@@ -40,6 +40,8 @@ macOS 构建使用临时签名，未经 Apple Developer ID 签名或公证。Win
 
 在运行结果的 **Artifacts** 中下载五个 `package-*` 产物和 `checksums`，解压后核对校验值。这些产物和发布说明 `release-notes` 保留 14 天。用于构建的 `game-resources` 保留两天。发布流程会在全部检查通过后将四个安装包、一个 Web 离线 ZIP 和 `SHA256SUMS.txt` 附到同一份 [Release 草稿](https://github.com/light-witness-lab/feather-trail/releases)。确认签名状态、安装体验和素材许可后再公开发布。
 
+同一标签已有 Release 时，重新构建会保留现有下载文件，新的产物可在构建记录中下载。
+
 版本标签的 `X`、`Y`、`Z` 均为 0 到 999 的整数。测试版编号 `N` 取 1 到 999999。各段均不能带前导零。Android `versionCode` 为 `1 + X × 1000000 + Y × 1000 + Z`，同一基础版本的测试包共用该值。
 
 ### Android 签名
