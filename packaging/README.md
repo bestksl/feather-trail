@@ -20,7 +20,7 @@ macOS 构建使用临时签名，未经 Apple Developer ID 签名或公证。Win
 ## 在 GitHub 上打包
 
 1. 打开 [Build installers](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)，点击 **Run workflow**，选择分支后运行。手动构建使用根目录 `package.json` 的版本号，默认只生成测试产物。
-2. 游戏回归测试通过后，流水线核对素材大小、内容哈希和录音署名，生成一份共享资源。三台桌面构建机分别启动游戏、检查场景和导出功能，Android 构建机验证 APK 签名及内置文件。
+2. 游戏回归测试通过后，流水线核对素材大小、内容哈希和录音署名，生成一份共享资源。三台桌面构建机分别测试游戏启动、录音、存档与导出。部分 Intel Mac 虚拟机缺少 WebGL，此时只测试地图选择界面与文件读写，并标出未验证 3D 渲染的警告。Android 构建机验证 APK 签名及内置文件。
 3. 在运行结果的 **Artifacts** 下载四个 `package-*` 压缩包和 `checksums`，解压后校验安装文件。产物保留 14 天。`game-resources` 仅用于构建，保留两天。
 4. 发布时从审核过的提交推送形如 `v0.1.0` 的版本标签。只有标签推送会在全部检查通过后创建 [Release 草稿](https://github.com/light-witness-lab/feather-trail/releases)，附四个安装包和校验文件。确认签名状态、安装体验和素材许可后，再由维护者公开发布。
 

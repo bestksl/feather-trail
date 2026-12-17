@@ -20,16 +20,33 @@ exports.run = async (app, window, home) => {
   page.on('console-message', details => {
     if (details.level === 'error') console.error(details.message);
   });
-  await window.loadURL(home + '?map=woods');
+  await window.loadURL(home);
+  // Some hosted Intel Macs expose neither a Metal device nor working Vulkan.
+  // Only those VMs may run the native menu/IO test without entering a 3D scene.
+  const canRender = await page.executeJavaScript(`(async () => {
+    while (document.querySelector('#homeGuide').disabled) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    const canvas = document.createElement('canvas');
+    return !!(canvas.getContext('webgl2') || canvas.getContext('webgl'));
+  })()`);
+  if (!canRender) {
+    assert.ok(process.env.GITHUB_ACTIONS && process.platform === 'darwin' && process.arch === 'x64',
+      'WebGL unavailable on this host');
+    console.warn('::warning::Intel runner lacks WebGL. Testing the menu, storage, assets and exports only.');
+  } else {
+    await window.loadURL(home + '?map=woods');
+  }
   const results = await page.executeJavaScript(`(async () => {
-    while (!window.XY_ENTERED) {
-      if (!document.querySelector('#loadError').hidden) throw Error('Failed to enter map');
+    while (${canRender} && !window.XY_ENTERED) {
+      if (!document.querySelector('#loadError')?.hidden) throw Error(document.querySelector('#loading').textContent);
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     const audio = await fetch('assets/call0.m4a?v=1');
     const decoded = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await audio.arrayBuffer());
     const points = await fetch('assets/grove.gs?v=1');
     return {
+      started: ${canRender} ? !!window.XY_ENTERED : !document.querySelector('#atlas').hidden,
       isolated: !window.require && !window.process && window.isSecureContext,
       saved: (await BirdAlbum.mode()) === 'indexedDB',
       offline: document.querySelector('#setupLive').hidden,
