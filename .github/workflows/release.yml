@@ -2,6 +2,15 @@ name: Build installers
 
 on:
   workflow_dispatch:
+    inputs:
+      beta:
+        description: 'Beta number for an unpublished preview draft on main (leave blank for artifacts only)'
+        type: string
+        required: false
+      android_run:
+        description: 'Optional successful main build ID to reuse its same-version test APK and signing identity'
+        type: string
+        required: false
   push:
     tags: ['v*.*.*']
 
@@ -29,7 +38,16 @@ jobs:
           package-manager-cache: false
       - name: Resolve version
         id: version
+        env:
+          BETA: ${{ inputs.beta }}
+          ANDROID_RUN: ${{ inputs.android_run }}
         run: |
+          if [[ -n "$BETA" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$BETA" =~ ^[1-9][0-9]{0,5}$ ]] || exit 1
+          fi
+          if [[ -n "$ANDROID_RUN" ]]; then
+            [[ "$ANDROID_RUN" =~ ^[0-9]+$ && -n "$BETA" ]] || exit 1
+          fi
           node <<'NODE'
           const {GITHUB_REF_TYPE, GITHUB_REF_NAME, GITHUB_OUTPUT} = process.env;
           const tag = GITHUB_REF_TYPE === 'tag' ? GITHUB_REF_NAME : 'v' + require('./package.json').version;
@@ -97,6 +115,9 @@ jobs:
 
   android:
     needs: check
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
@@ -111,11 +132,30 @@ jobs:
         with:
           name: game-resources
           path: dist/game
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.android_run || github.run_id }}
+      - name: Reuse the verified test APK for a desktop-only update
+        if: inputs.android_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ inputs.android_run }}
+        run: |
+          set -eo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR" | jq -e \
+            '.conclusion=="success" and .event=="workflow_dispatch" and .head_branch=="main" and .path==".github/workflows/release.yml"'
+          gh run download "$PRIOR" --repo "$GITHUB_REPOSITORY" -n package-android -D dist
+          gh run download "$PRIOR" --repo "$GITHUB_REPOSITORY" -n checksums -D dist
+          cd dist
+          apk="Feather-Trail-$APP_VERSION-android-test.apk"
+          test -s "$apk"
+          awk -v name="$apk" '$2==name {print}' SHA256SUMS.txt | sha256sum -c -
+          echo "Reused $apk from run $PRIOR" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        if: inputs.android_run == ''
         with:
           gradle-version: '8.9'
           cache-disabled: true
@@ -125,6 +165,7 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
           fi
       - name: Build APK
+        if: inputs.android_run == ''
         id: apk
         env:
           USE_SIGNING_KEY: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
@@ -201,8 +242,8 @@ jobs:
           retention-days: 14
 
   draft:
-    needs: verify
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [check, verify]
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || (github.event_name == 'workflow_dispatch' && inputs.beta != '' && github.ref == 'refs/heads/main')
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -217,8 +258,16 @@ jobs:
         working-directory: out
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.check.outputs.version }}
+          BETA: ${{ inputs.beta }}
         run: |
           sha256sum -c SHA256SUMS.txt
+          tag="$GITHUB_REF_NAME"
+          flags=(--verify-tag)
+          if [[ -n "$BETA" ]]; then
+            tag="$APP_VERSION-beta.$BETA"
+            flags=(--prerelease --target "$GITHUB_SHA")
+          fi
           {
             echo '《寻羽》离线版支持单人探索与 AI 鸟赛。真人联机请使用网页版。'
             echo
@@ -227,8 +276,8 @@ jobs:
             if compgen -G '*-test.apk' >/dev/null; then
               echo '- Android 为临时签名测试包。更换版本前，请先从图鉴导出完整备份。'
             fi
-            echo "- [安装、存档与校验](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/packaging/README.md)"
-            echo "- [素材与录音许可](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/SOURCES.md)含非商业使用条款。"
+            echo "- [安装、存档与校验](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/packaging/README.md)"
+            echo "- [素材与录音许可](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/SOURCES.md)含非商业使用条款。"
           } > notes.md
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "寻羽 · 羽迹 $GITHUB_REF_NAME" --notes-file notes.md *.dmg *.exe *.apk SHA256SUMS.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --draft \
+            --title "寻羽 · 羽迹 $tag" --notes-file notes.md *.dmg *.exe *.apk SHA256SUMS.txt

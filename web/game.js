@@ -70,7 +70,10 @@ function updateGoal(){
 const camera=$('camera');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 // Use a single landscape coordinate system, even when the OS keeps a portrait viewport.
-const touchDisplay=matchMedia('(pointer:coarse)');
+// The Electron shell always uses keyboard and mouse, including on hybrid PCs.
+const desktopApp=location.protocol==='feather:';
+camera.classList.toggle('desktopApp',desktopApp);
+const touchDisplay=matchMedia(desktopApp?'not all':'(pointer:coarse)');
 const root=document.documentElement;
 let turned=false;
 function orient(){
@@ -203,7 +206,7 @@ function steer(e){
   stick.firstElementChild.style.transform='translate('+pad.x*r+'px,'+pad.y*r+'px)';
 }
 stick.onpointerdown=e=>{
-  if(!ready||pad.id!==null)return;
+  if(desktopApp||!ready||pad.id!==null)return;
   e.preventDefault();pad.id=e.pointerId;stick.setPointerCapture(pad.id);steer(e);
 };
 stick.onpointermove=steer;
@@ -677,6 +680,7 @@ function gap(){
 }
 canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'||!ready||dialog.open)return;
+  if(desktopApp){e.preventDefault();return}
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
   if(!hold){stopScan()}
   const p={...position(e),drag:false};
@@ -687,7 +691,7 @@ canvas.addEventListener('pointerdown',e=>{
   },260);
 });
 canvas.onpointermove=e=>{
-  if(e.pointerType==='mouse')return;
+  if(desktopApp||e.pointerType==='mouse')return;
   const p=pointers.get(e.pointerId);
   if(!p||pointers.size>2)return;
   const {x,y}=position(e);
@@ -703,6 +707,7 @@ canvas.onpointermove=e=>{
   }
 };
 function endPointer(e){
+  if(desktopApp&&e.pointerType!=='mouse')return;
   if(e.pointerType!=='mouse'){clearTimeout(holdTimer);rig.duck=false}
   pointers.delete(e.pointerId);
   // Some browsers drop capture after releasing the left shutter button
@@ -971,7 +976,7 @@ function album(){
   panel('我的相册',photos.length+' 张',
     (photos.length?'<div class="gallery">'+photos.map((p,i)=>
       '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+birds[p.bird].name+'<b>'+(+p.score)+' 分</b></span></button>').join('')+'</div>':
-      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>按住右键或长按画面，等合焦后按下快门。</p><button class="primary" id="resume">继续找鸟</button></div>')+
+      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">相册和图鉴仅保存在本机。更换设备或卸载前，请先导出完整备份。</p>');
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
@@ -1048,7 +1053,7 @@ function toggleTrees(){
   toast(World.splats?'远景树冠 · 高斯泼溅实验（'+count+' 点）':'远景树冠 · 三维模型');
 }
 function help(){
-  const phone=matchMedia('(pointer:coarse),(max-width:860px)').matches;
+  const phone=!desktopApp&&matchMedia('(pointer:coarse),(max-width:860px)').matches;
   const steps=phone?[
     ['drag','行走','横握手机，左拇指推摇杆前后左右移动，右拇指滑动转头。锁定竖屏时，把手机顶端转向左边。'],
     ['waves','找鸟','点左上方的鸟卡换目标，轻点「听声」判断方向。靠得太近会惊飞鸟儿。'],
@@ -1056,16 +1061,16 @@ function help(){
     ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。长按画面上的鸟也可以临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
-    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按 R 回到步道起点。手机用左侧摇杆行走。'],
+    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按 R 回到步道起点。'],
     ['pin','找鸟','移动鼠标转向，靠近画面边缘持续巡视。按 H 听目标的方向。树干挡住鸟时，试着侧移几步。'],
     ['meter','漫游','按 V 锁定鼠标，边走边转身，转向时用中央白点取景。按 Esc 释放鼠标。'],
     ['focus','举镜','鼠标指向鸟，按住右键或 F 进入长焦取景，松开回到观察。'],
     ['plus','跟焦','举镜时移动鼠标跟随鸟儿，变焦镜头可用滚轮调整焦距。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
     ['camera','快门','按左键或空格拍摄。鸟会自行换位置，跟上飞行中的鸟，还能记录飞行抓拍。'],
-    ['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。用中央白点瞄准，轻点金色按钮举镜，绿框时点白色快门。点「收镜」回到观察。也可长按鸟儿临时举镜。'],
     ['meter','画质','在林荫步道按 G 或点左上角 3DGS 切换高清和流畅。花径和浅滩的 G 键控制远景树冠。'],
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
   ];
+  if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   steps.splice(1,0,['pin','地图','点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'选择机身和镜头。EVF 查看实际构图，红点保留外侧视野。框线内为拍摄范围，焦距按全画幅等效显示。']);
   steps.splice(3,0,['focus','生境构图','在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);

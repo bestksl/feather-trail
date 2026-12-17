@@ -1346,3 +1346,14 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .liveTag small{font-size:.9em;color:#dce5d8;font-weight:400}
 #camera:is(.aiming,.lifting) #liveTags,body:has(#dialog[open]) #liveTags{display:none}
 @media(max-height:500px),(pointer:coarse){.liveTag{height:19px;font-size:10px;padding:0 6px;gap:4px}}
+
+/* A compact desktop window can use the narrow layout without touch controls. */
+#camera.desktopApp :is(#gyro,#stick,#touchPoint,#af,#shutter),
+#camera.desktopApp :is(#observe,#onboard) .mobile{display:none!important}
+#camera.desktopApp :is(#observe,#onboard) .desktop{display:flex}
+#camera.desktopApp #zoomSlider{pointer-events:auto}
+@media(pointer:coarse),(max-width:860px){
+ #camera.desktopApp footer #listen{bottom:var(--home);right:var(--edge);width:46px;height:46px}
+ #camera.desktopApp #observe .desktop{gap:5px}
+ #camera.desktopApp #observe .desktop span{margin:0 3px}
+}

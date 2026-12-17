@@ -4,6 +4,8 @@
 
 离线版内置五张地图、六个场景、鸟类图鉴、野外录音与 AI 鸟赛。Mac 和 Windows 使用 Electron，Android 使用系统 WebView，三端共用同一份游戏资源。真人房需要服务器，请从网页版进入。
 
+**Mac 和 Windows** 使用键鼠，缩小窗口也会保留桌面操作。按 WASD 行走，按住鼠标右键或 F 举镜，用滚轮变焦，按左键或空格拍摄。**Android** 使用触控，横握手机，左手推摇杆，右手滑动取景，轻点「举镜」和快门。
+
 ## 选择安装包
 
 | 设备 | 文件名后缀 | 安装方式 |
@@ -19,12 +21,13 @@ macOS 构建使用临时签名，未经 Apple Developer ID 签名或公证。Win
 
 ## 在 GitHub 上打包
 
-1. 打开 [Build installers](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)，点击 **Run workflow**，选择分支后运行。手动构建使用根目录 `package.json` 的版本号，默认只生成测试产物。
+1. 打开 [Build installers](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)，点击 **Run workflow**，选择分支后运行。手动构建使用根目录 `package.json` 的版本号，两个输入留空时只生成测试产物。
 2. 游戏回归测试通过后，流水线核对素材大小、内容哈希和录音署名，生成一份共享资源。三台桌面构建机分别测试游戏启动、录音、存档与导出。部分 Intel Mac 虚拟机缺少 WebGL，此时只测试地图选择界面与文件读写，并标出未验证 3D 渲染的警告。Android 构建机验证 APK 签名及内置文件。
 3. 在运行结果的 **Artifacts** 下载四个 `package-*` 压缩包和 `checksums`，解压后校验安装文件。产物保留 14 天。`game-resources` 仅用于构建，保留两天。
-4. 发布时从审核过的提交推送形如 `v0.1.0` 的版本标签。只有标签推送会在全部检查通过后创建 [Release 草稿](https://github.com/light-witness-lab/feather-trail/releases)，附四个安装包和校验文件。确认签名状态、安装体验和素材许可后，再由维护者公开发布。
+4. 准备公开测试时，在 `main` 分支运行并填入正整数 `beta`，例如 `1` 会为 0.1.0 创建 `0.1.0-beta.1` 预发布草稿。若只改了桌面端，可以在 `android_run` 填入此前成功的同版本手动构建编号，沿用原 APK 及其测试签名。原构建的校验文件、APK 与共享资源必须仍在保留期内。
+5. 正式发版时，从审核过的提交推送形如 `v0.1.0` 的版本标签。两种流程均在全部检查通过后生成 [Release 草稿](https://github.com/light-witness-lab/feather-trail/releases)，附四个安装包和校验文件。确认签名状态、安装体验和素材许可后再公开发布。
 
-标签格式为 `vX.Y.Z`，每段为 0 到 999 的整数，不能带前导零。标签决定正式版本号，Android versionCode 为 `1 + X × 1000000 + Y × 1000 + Z`。每次升级使用更大的版本号。
+正式版本标签格式为 `vX.Y.Z`，每段为 0 到 999 的整数，不能带前导零。标签决定正式版本号，Android versionCode 为 `1 + X × 1000000 + Y × 1000 + Z`。每次升级使用更大的版本号。
 
 ### Android 签名
 

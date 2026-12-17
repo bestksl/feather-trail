@@ -5,6 +5,54 @@ const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
 
+// This function runs in the real game renderer. The smoke window is hidden,
+// so send DOM events to the game rather than relying on OS keyboard focus.
+async function checkControls(narrow) {
+  const waitFor = async (test, message) => {
+    const deadline = performance.now() + 12000;
+    while (!test()) {
+      if (performance.now() > deadline) throw Error(message);
+      await new Promise(requestAnimationFrame);
+    }
+  };
+  await waitFor(() => (innerWidth <= 860) === narrow && cam.w === canvas.clientWidth,
+    'Desktop viewport did not settle');
+  function checkLayout() {
+    for (const el of document.querySelectorAll('#stick, #gyro, #af, #shutter, #camera .mobile')) {
+      if (el.getClientRects().length) throw Error('Mobile control visible at ' + innerWidth + ': ' + (el.id || el.textContent));
+    }
+  }
+  checkLayout();
+  const key = (type, key) => document.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
+  for (const [letter, direction] of Object.entries({ w: 'up', a: 'left', s: 'down', d: 'right' })) {
+    const start = cam.walked;
+    key('keydown', letter);
+    if (!keys.has(direction)) throw Error('Key not handled: ' + letter);
+    if (letter === 'w') await waitFor(() => cam.walked > start, 'W did not move the player');
+    key('keyup', letter);
+    if (keys.size) throw Error('Movement stuck after key release');
+  }
+  key('keydown', 'f');
+  await waitFor(() => hold?.type === 'key' && !travel, 'F did not raise the camera');
+  checkLayout();
+  const before = tele;
+  canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, cancelable: true }));
+  if (tele <= before) throw Error('Mouse wheel did not zoom in');
+  key('keyup', 'f');
+  await waitFor(() => !hold && !travel && !camera.classList.contains('aiming'), 'F release did not lower the camera');
+  document.querySelector('#help').click();
+  const help = document.querySelector('#panel').innerText;
+  if (!dialog.open || !/右键/.test(help) || !/左键/.test(help) || /横握手机|摇杆|陀螺仪/.test(help)) {
+    throw Error('Incorrect desktop help at ' + innerWidth);
+  }
+  // The game's close handler clears held keys. Let it finish before resizing.
+  await new Promise(resolve => {
+    dialog.addEventListener('close', resolve, { once: true });
+    document.querySelector('#resume').click();
+  });
+  return innerWidth;
+}
+
 exports.prepare = app => {
   app.setPath('userData', fs.mkdtempSync(path.join(os.tmpdir(), 'feather-smoke-')));
   // Hosted runners may lack a physical GPU. This switch is never set in a release.
@@ -57,6 +105,13 @@ exports.run = async (app, window, home) => {
   })()`);
   console.log('Desktop checks', results);
   for (const [key, passed] of Object.entries(results)) assert.equal(passed, true, key);
+  if (canRender) {
+    for (const [width, height] of [[800, 500], [1200, 680]]) {
+      window.setContentSize(width, height);
+      const actual = await page.executeJavaScript(`(${checkControls})(${width <= 860})`, true);
+      console.log('Passed desktop controls at width', actual);
+    }
+  }
   // Exercise the actual game export functions but keep the dialog and files
   // out of the player's Downloads folder.
   async function exportFile(ext, action) {
