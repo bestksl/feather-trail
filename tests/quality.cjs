@@ -45,7 +45,7 @@ async function run(browser,mobile){
     const dpr={[alternate]:await p.evaluate(()=>cam.dpr)};
 
     await click('#place');
-    for(const size of [...(mobile?[{width:568,height:320},{width:390,height:844}]:[{width:800,height:500}]),viewport]){
+    for(const size of [...(mobile?[{width:568,height:320}]:[{width:800,height:500}]),{width:390,height:844},viewport]){
       await p.setViewportSize(size);
       await p.waitForFunction(expected=>turned===expected,mobile&&size.height>size.width);
       await checkPicker(p,alternate);

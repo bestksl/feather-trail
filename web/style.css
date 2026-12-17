@@ -1348,6 +1348,25 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #memoryTools #homeGuide svg{display:none}
 }
 #liveTags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+/* A narrow desktop browser stays upright. Stack the controls above the map strip. */
+@media(max-aspect-ratio:11/10),(max-width:555px){
+ html:not(.turned) #atlas{display:flex;flex-direction:column;gap:clamp(12px,2vh,24px);padding:3vh 4vw 4vh;overflow-y:auto;touch-action:pan-y;font-size:clamp(12px,3.4vw,16px)}
+ html:not(.turned) #atlas :is(.atlasTop,.atlasIntro,#qualityPicker,#regions){position:static;transform:none;flex:none}
+ html:not(.turned) #atlas .atlasTop{flex-wrap:wrap;gap:.6em}
+ html:not(.turned) #memoryTools{flex-wrap:wrap;justify-content:flex-end}
+ html:not(.turned) #atlas .atlasIntro{margin-top:auto;width:100%}
+ html:not(.turned) #atlas #aboutSite{line-height:1.6}
+ html:not(.turned) #atlas .districtLine{font-size:12px;letter-spacing:0;gap:.3em}
+ html:not(.turned) #atlas .atlasSelect{margin-top:1em;gap:.65em}
+ html:not(.turned) #atlas #period button{padding:0 .7em}
+ html:not(.turned) #atlas #enterSite{padding:0 .95em;gap:.5em}
+ html:not(.turned) #atlas #qualityPicker{width:min(100%,22em)}
+ html:not(.turned) #atlas #featureBird{top:18%;bottom:auto}
+ html:not(.turned) #atlas #regions{gap:1.8vw}
+ html:not(.turned) #atlas .region{height:clamp(58px,14vw,110px);border-radius:.65em;justify-content:center}
+ html:not(.turned) #atlas .region span{padding:.4em 0;font-size:clamp(10px,2.9vw,16px);letter-spacing:0}
+ html:not(.turned) #atlas .region small{right:.25em;top:.4em;padding:.15em .3em;letter-spacing:0;font-size:clamp(8px,2.3vw,11px);word-spacing:-.1em}
+}
 .liveTag{position:absolute;top:0;left:0;display:flex;align-items:center;gap:5px;height:23px;white-space:nowrap;background:#0c201cde;color:#fffdf3;font-size:12px;font-weight:600;padding:0 8px;border-radius:12px;border:1px solid #fff3;text-shadow:0 1px 2px #0007}
 .liveTag:before{content:'';width:7px;height:7px;background:#73d3ff;border-radius:50%}
 .liveTag[data-team="1"]:before{background:#ff8970}
