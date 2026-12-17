@@ -1,0 +1,79 @@
+// Run with python3 tests/loopback.py tests/first-lift.cjs. Never time a
+// screenshot, gl.finish or pixel readback in the measured animation.
+'use strict';
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const url=new URL(process.argv[2]);
+assert.equal(url.hostname,'127.0.0.1');
+url.search='?map=shushan&season=summer';
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
+ try{
+  const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,
+    hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+  const errors=[];
+  p.on('console',m=>{if(m.text().includes('During lift'))console.log(m.text())});
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==='error'||/GL_INVALID|Shader Error/.test(m.text()))errors.push(m.text().slice(0,240))});
+  await p.addInitScript(()=>{
+    let seed=10871;
+    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const calls=window.cost={linkProgram:0,createFramebuffer:0,getImageData:0};
+    window.addEventListener('pointerdown',e=>{
+      if(window.armed&&e.target.closest('#af')){
+        window.armed=false;window.logLift=true;
+      }
+    },true);
+    for(const name of Object.keys(calls)){
+      const api=name==='getImageData'?CanvasRenderingContext2D:WebGL2RenderingContext;
+      const original=api.prototype[name];
+      api.prototype[name]=function(...args){
+        if(window.logLift){
+          calls[name]++;
+          console.warn('During lift',name,new Error().stack?.slice(0,260));
+        }
+        return original.apply(this,args);
+      };
+    }
+  });
+  await p.goto(url.href);
+  await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&$('carried').classList.contains('depth'));
+  await p.evaluate(()=>{
+    const draw=World.draw;
+    World.draw=function(...args){
+      const measure=window.logLift&&hold;
+      if(!measure)return draw(...args);
+      const t=performance.now();
+      const result=draw(...args);
+      window.samples.push([t,performance.now()-t,cam.mm,raised]);
+      if(!travel)window.logLift=false;
+      return result;
+    };
+  });
+  for(const number of [1,2]){
+    await p.evaluate(()=>{window.samples=[];window.armed=true});
+    await p.tap('#af');
+    await p.waitForFunction(()=>!window.logLift&&hold&&!travel);
+    const {calls,rows,enabled}=await p.evaluate(()=>({calls:cost,rows:samples,enabled:!$('shutter').disabled}));
+    assert.deepEqual(calls,{linkProgram:0,createFramebuffer:0,getImageData:0});
+    assert.ok(enabled&&rows.length>=2);
+    assert.ok(rows.every(r=>r[3]>.55||r[2]===62));
+    assert.ok(rows.every(r=>r[3]<.7||Math.abs(r[2]-380)<.001));
+    const gap=Math.max(...rows.slice(1).map((row,i)=>row[0]-rows[i][0]));
+    const switchMs=rows.find(row=>row[2]>64)[1];
+    console.log('lift',number,'frames',rows.length,'max gap',gap.toFixed(1),'ms, lens draw',switchMs.toFixed(1),'ms',calls);
+    await p.tap('#af');
+    await p.waitForFunction(()=>!hold&&!travel);
+  }
+  const mid=await p.evaluate(()=>{
+    const before=lastCapture;
+    lift('button');animateLift(travel.start+.45*travel.duration);
+    shoot();
+    const state=[getComputedStyle(document.querySelector('.settings')).opacity,$('shutter').disabled,
+      before===lastCapture,!$('flash').classList.contains('active')];
+    releaseAll();
+    return state;
+  });
+  assert.deepEqual(mid,['0',true,true,true]);
+  assert.deepEqual(errors,[]);
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

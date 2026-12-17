@@ -1,0 +1,8 @@
+{
+  "name": "xunyu-local-preview",
+  "private": true,
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node test.cjs"
+  }
+}

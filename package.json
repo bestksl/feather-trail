@@ -1,0 +1,23 @@
+{
+  "name": "feather-trail",
+  "license": "MIT",
+  "version": "0.1.0",
+  "private": true,
+  "description": "寻羽 · 羽迹 | Feather Trail, a 3D bird photography game set in Hefei",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node preview/server.cjs",
+    "room": "cd room && go run . -static ../web",
+    "test:room": "cd room && go test ./...",
+    "build": "node scripts/entry.mjs && node scripts/offline.mjs",
+    "offline": "node scripts/offline.mjs",
+    "test": "node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs",
+    "test:browser": "node tests/isolated.cjs tests/backup.cjs && node tests/isolated.cjs tests/race-phone.cjs && node tests/isolated.cjs tests/peer-regroup.cjs && node tests/isolated.cjs tests/unified-save.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "sharp": "0.35.5"
+  }
+}

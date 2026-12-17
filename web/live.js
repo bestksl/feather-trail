@@ -1,0 +1,250 @@
+// Only an explicit Join opens a socket. The room never receives pictures, a save
+// file, a device location, or records from previous outings.
+window.LiveRoom=(()=>{
+  const el=id=>document.getElementById(id),badge=el('liveBadge'),setup=el('setupLive'),score=el('liveScore');
+  const supported=/^https?:$/.test(location.protocol)&&typeof WebSocket!=='undefined';
+  const colors=['蓝队','红队'],VALID=/^[A-Za-z0-9_\u4e00-\u9fff-]{1,10}$/;
+  let socket=null,self=null,players=[],leader=0,race=null,others=[],side=-1,duration=180;
+  let cancelled=false,timeout,prevPose='',lastSent=0,lastAt=0,rosterKey='',lastScore='',waiting=false;
+  const teamClass=n=>n?'raceR':'raceB';
+  const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
+  const range=p=>Math.hypot(cam.x-p.x,cam.z-p.z);
+  const shown=()=>dialog.open&&el('liveRoster');
+  const send=msg=>{
+    if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<4096)socket.send(JSON.stringify(msg));
+  };
+  function init(){
+    if(!supported)return;
+    setup.hidden=badge.hidden=false;
+    setup.onclick=badge.onclick=show;
+    score.onclick=board;
+    dialog.addEventListener('close',()=>{if(!self&&socket&&!dialog.open)leave()});
+    window.addEventListener('pagehide',()=>{if(socket)leave()});
+  }
+  function info(message){
+    const node=el('liveStatus');
+    if(node&&dialog.open)node.textContent=message;
+    else toast(message,3300);
+  }
+  function controls(){
+    const on=!!self;
+    el('camera').classList.toggle('onlineRoom',on);
+    badge.querySelector('span').textContent=on?colors[self.team]+' · '+Math.max(1,players.length)+'/8':'真人组队';
+    badge.setAttribute('aria-label',on?'真人组队 · '+colors[self.team]+' · '+Math.max(1,players.length)+' / 8':'真人组队');
+    badge.dataset.team=on?String(self.team):'';
+    score.hidden=!on||!race;
+    if(!score.hidden){
+      const [a,b]=race.teams.map(t=>t.length);
+      const text=race.phase==='running'?fmt(race.remaining):a===b?'平局':(a>b?'蓝':'红')+'队胜';
+      const key=[a,b,text].join('/');
+      if(key!==lastScore){
+        score.innerHTML='<span class="raceB">蓝 '+a+'</span><span class="raceR">红 '+b+'</span><b>'+text+'</b>';
+        lastScore=key;
+      }
+    }
+  }
+  function leave(message=''){
+    clearTimeout(timeout);
+    const old=socket,joined=!!self;
+    cancelled=true;socket=null;self=null;players=[];leader=0;race=null;others=[];waiting=false;
+    if(old){
+      old.onmessage=old.onclose=old.onerror=old.onopen=null;
+      old.close(1000);
+    }
+    prevPose='';lastAt=lastSent=0;
+    if(joined){
+      PeerDemo.online(false);controls();
+      if(dialog.open&&(dialog.matches('.livePanel,.liveStandings,.portraitDialog,.skinDialog')))dialog.close();
+      if(cam.place>=4&&ready)FieldMap.paint(cam,true);
+    }
+    if(el('liveJoin'))el('liveJoin').disabled=false;
+    if(message)info(message);
+  }
+  function join(){
+    if(socket||self||!el('liveName'))return;
+    const name=el('liveName').value.trim();
+    if(!VALID.test(name)){info('请用 1 至 10 个汉字、字母、数字、下划线或短横线。');return}
+    el('liveName').blur();el('liveJoin').disabled=true;info('正在加入大蜀山…');
+    cancelled=false;
+    try{
+      const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');
+      timeout=setTimeout(()=>leave('连接超时，请稍后重试。'),11000);
+      ws.onopen=()=>send({type:'join',name,team:side,skin:PeerDemo.skin});
+      ws.onerror=()=>leave('连接失败，请检查网络后重试。');
+      ws.onclose=()=>leave(self?'联机已断开，已退出真人房。':'连接已关闭，可以重新加入。');
+      ws.onmessage=e=>{
+        if(cancelled||socket!==ws)return;
+        let msg;
+        try{msg=JSON.parse(e.data)}catch{return leave('连接异常，请重新加入。')}
+        if(msg.type==='error'){leave(msg.message);return}
+        if(msg.type==='notice'){info(msg.message);return}
+        if(msg.type==='welcome'&&!self){
+          if(!dialog.open||!el('liveJoin'))return leave();
+          clearTimeout(timeout);
+          self={id:msg.id,team:msg.team,name,x:msg.x,z:msg.z};waiting=true;
+          store.set('liveID',name);dialog.close();
+          PeerDemo.online(true);controls();
+          if(!el('atlas').hidden){queuedGoal=undefined;Atlas.joinField()}
+          else if(cam.place!==4||cam.season!==1){Atlas.summer();locationChange(4)}
+          else{arrive();World.project();FieldMap.paint(cam,true)}
+          return;
+        }
+        if(msg.type==='state'&&self)state(msg);
+      };
+    }catch{leave('浏览器未能连接，请稍后重试。')}
+  }
+  function arrive(){
+    if(!self||!waiting)return;
+    waiting=false;
+    let {x,z}=self;
+    if(!World.clear(x,z)){
+      outer:for(const d of [.6,1.2,1.8,2.4,3])for(let a=0;a<6.28;a+=.6){
+        const u=x+Math.sin(a)*d,v=z+Math.cos(a)*d;
+        if(World.clear(u,v)){x=u;z=v;break outer}
+      }
+    }
+    Object.assign(cam,{x,z,y:Shushan.floor(x,z)+1.62,yaw:0,pitch:-.012,bob:0,sway:0});
+    World.project();prevPose='';lastSent=0;
+    toast('已加入'+colors[self.team]+' · 点左上角队名查看全房位置',2600);
+  }
+  function state(m){
+    const prev=race;
+    players=m.players;leader=m.leader;race=m.race||null;
+    const next=[];
+    for(const q of players){
+      if(q.id===self.id)continue;
+      let p=others.find(p=>p.id===q.id&&p.name===q.name);
+      if(!p)p={...q,live:true,pose:q.id-1,step:0,gait:0,lod:0};
+      p.goal=q;p.white=q.white;p.long=q.long;p.skin=q.skin;p.team=q.team;
+      if(dialog.open||Math.hypot(q.x-p.x,q.z-p.z)>3.5)Object.assign(p,q);
+      next.push(p);
+    }
+    others=next;PeerDemo.realtime(others);
+    controls();
+    if(race?.phase==='running'&&prev?.phase!=='running'){
+      if(shown()&&leader===self.id)dialog.close();
+      if(!dialog.open)toast('真人鸟赛开始 · '+race.seconds/60+' 分钟',2000);
+    }else if(prev?.phase==='running'&&race?.phase==='finished')toast('比赛结束 · '+score.innerText.replace(/\s+/g,' '),3700);
+    if(shown())roster();
+    if(dialog.open&&el('liveResult'))drawBoard();
+    el('parkPlan')?.dispatchEvent(new Event('presence'));
+  }
+  // The connection sees at most 10 small poses/s. Idle observers are silent.
+  function step(){
+    if(!self||!ready||waiting)return;
+    const now=performance.now(),dt=Math.min(.1,(now-lastAt)/1000);lastAt=now;
+    if(now-lastSent>=99){
+      lastSent=now;
+      const r=v=>Math.round(v*1000)/1000;
+      const payload={type:'pose',x:r(cam.x),z:r(cam.z),yaw:Math.max(-3.141,Math.min(3.141,r(World.angle(cam.yaw)))),pitch:r(cam.pitch),lift:r(raised),skin:PeerDemo.skin,...PeerDemo.equipment()};
+      const json=JSON.stringify(payload);
+      if(prevPose!==json&&socket.readyState===1&&socket.bufferedAmount<4096){socket.send(json);prevPose=json}
+    }
+    const k=1-Math.exp(-dt*16);
+    for(const p of others){
+      const q=p.goal,dx=(q.x-p.x)*k,dz=(q.z-p.z)*k,travel=Math.hypot(dx,dz);
+      p.x+=dx;p.z+=dz;p.yaw+=World.angle(q.yaw-p.yaw)*k;
+      p.pitch+=(q.pitch-p.pitch)*k;p.lift+=(q.lift-p.lift)*k;
+      p.step+=travel*4.6;
+      p.gait+=(Math.min(1,travel/Math.max(.001,dt))-p.gait)*k;
+      p.activity=p.lift>.7?'举镜':p.gait>.2?'行走':'观察';
+    }
+  }
+  function show(){
+    if(self){room();return}
+    if(BirdRace.running){toast('请先结束本局 AI 鸟赛再加入真人房。');return}
+    if(!supported||socket||dialog.open)return;
+    panel('真人组队','大蜀山 · 盛夏日间',
+      '<form class="liveJoinForm" autocomplete="off"><div class="liveLine"><strong>全服同一间房</strong><b id="liveCount">最多 8 人</b></div>'+
+      '<label for="liveName">你的 ID</label><input id="liveName" maxlength="10" placeholder="取一个名字，最多 10 个字" spellcheck="false" enterkeyhint="go">'+
+      '<div class="liveSides" role="group" aria-label="选择队伍">'+[-1,0,1].map(i=>'<button type="button" data-side="'+i+'">'+(i<0?'自动分队':colors[i])+'</button>').join('')+'</div>'+
+      '<p>蓝红各 4 席。进房后，其他玩家能看到你的 ID、游戏内位置和举镜动作。退出即停止共享。</p>'+
+      '<small id="liveStatus" role="status"></small><button id="liveJoin" class="primary" type="submit">加入真人房</button></form>','livePanel');
+    el('liveName').value=store.get('liveID','');
+    const options=[...dialog.querySelectorAll('[data-side]')];
+    function choose(i){side=i;options.forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.side===side)))}
+    choose(-1);
+    options.forEach(b=>b.onclick=()=>choose(+b.dataset.side));
+    el('liveJoin').form.onsubmit=e=>{e.preventDefault();join()};
+    const count=el('liveCount');
+    fetch('/live/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{
+      if(s?.capacity===8)count.textContent=s.count===8?'8 / 8 · 房间已满':s.count+' / 8 人在线';
+    }).catch(()=>{});
+  }
+  function room(){
+    if(!self)return;
+    rosterKey='';
+    panel('真人组队','大蜀山 · 盛夏日间',
+      '<div class="liveRoom"><div class="liveLine"><strong id="liveMe"></strong><b id="liveCount"></b></div>'+
+      '<div id="liveRoster"></div><small id="liveStatus" role="status">点名字转向对方。小地图可查看全员位置。</small>'+
+      '<div id="liveMatch"></div><div class="liveActions"><button id="liveSkin">我的皮肤</button><button id="livePhoto">拍人和合影</button><button id="liveLeave">退出房间</button></div></div>',
+      'livePanel',null);
+    el('liveLeave').onclick=()=>leave('已退出真人房');
+    el('liveSkin').onclick=()=>PeerDemo.wardrobe();
+    el('livePhoto').onclick=()=>PeerDemo.portrait();
+    roster();
+  }
+  function roster(){
+    const key=[leader,...players.map(p=>[p.id,p.name,p.team].join('/')),race?.phase].join(';');
+    if(key!==rosterKey){
+      rosterKey=key;
+      el('liveMe').textContent=colors[self.team]+' · '+self.name+(self.id===leader?'　房主':'');
+      el('liveCount').textContent=players.length+' / 8 人在线';
+      el('liveRoster').innerHTML=colors.map((c,i)=>'<div class="liveTeam '+teamClass(i)+'"><b>'+c+'　'+players.filter(p=>p.team===i).length+' / 4</b><div></div></div>').join('');
+      const lists=el('liveRoster').querySelectorAll('.liveTeam div');
+      for(const p of players){
+        const b=document.createElement('button'),title=document.createElement('span'),status=document.createElement('small');
+        title.textContent=p.name;b.dataset.player=p.id;b.type='button';
+        if(p.id===self.id)b.disabled=true;
+        b.onclick=()=>{
+          const other=players.find(x=>x.id===p.id);
+          if(!other)return;
+          cam.yaw=Math.atan2(other.x-cam.x,cam.z-other.z);cam.pitch=-.025;
+          World.project();dialog.close();toast('面向 '+other.name+' · '+Math.round(range(other))+' 米');
+        };
+        b.append(title,status);lists[p.team].append(b);
+      }
+      const host=self.id===leader,running=race?.phase==='running';
+      el('liveMatch').innerHTML=(race?'<button id="liveReview"></button>':'')+
+        (running?'':host?
+          '<div class="liveTimes">'+[60,180,600].map(t=>'<button data-live-time="'+t+'">'+t/60+' 分钟</button>').join('')+'<button id="liveStart" class="primary">'+(race?'再赛一局':'开始鸟赛')+'</button></div>':
+          '<small>自由拍摄中，房主可发起限时鸟赛。</small>');
+      const review=el('liveReview');
+      if(review)review.onclick=board;
+      if(el('liveStart')){
+        const opts=dialog.querySelectorAll('[data-live-time]');
+        const choose=t=>{duration=t;opts.forEach(b=>b.setAttribute('aria-pressed',String(t===+b.dataset.liveTime)))};
+        for(const b of opts)b.onclick=()=>choose(+b.dataset.liveTime);
+        choose(duration);
+        el('liveStart').onclick=()=>send({type:'start',seconds:duration});
+      }
+    }
+    for(const p of players){
+      const status=el('liveRoster').querySelector('[data-player="'+p.id+'"] small');
+      const text=(p.id===leader?'房主 ':'')+(p.id===self.id?'我':(p.lift>.75?'举镜 · ':'')+Math.round(range(p))+' m');
+      if(status.textContent!==text)status.textContent=text;
+    }
+    if(race)el('liveReview').textContent=(race.phase==='running'?'比赛中　':'赛果　')+score.innerText.replace(/\s+/g,' ')+'　查看鸟种 ›';
+  }
+  function board(){
+    if(!self||!race)return;
+    panel('真人鸟种赛','大蜀山 · '+race.seconds/60+' 分钟',
+      '<div id="liveResult"><div class="raceHeadline"><strong id="liveTime"></strong><span>同队同种只计一次，比赛不会暂停</span></div><div class="raceTeams"></div><button class="primary" id="liveContinue">回到林间</button></div>',
+      'racePanel resultsPanel liveStandings',room);
+    el('liveContinue').onclick=()=>dialog.close();drawBoard();
+  }
+  function drawBoard(){
+    const [a,b]=race.teams.map(t=>t.length),root=el('liveResult');
+    el('liveTime').textContent=race.phase==='running'?'剩余 '+fmt(race.remaining):a===b?'平局':(a>b?'蓝队':'红队')+'胜出';
+    const key=[race.phase,a,b].join('/');
+    if(root.dataset.key===key)return;
+    root.dataset.key=key;
+    root.querySelector('.raceTeams').innerHTML=race.teams.map((list,i)=>
+      '<div class="raceList team'+i+'"><div class="raceHead"><strong>'+colors[i]+'</strong><b>'+list.length+' <small>种</small></b></div><div class="raceEntries">'+
+      (list.length?list.map(e=>'<div class="raceEntry"><img alt="" src="'+file(e.id)+'"><span>'+birds[e.id].name+'</span><small>'+(VALID.test(e.name)?e.name:'')+'</small></div>').join(''):'<p>还没拍到鸟</p>')+'</div></div>').join('');
+  }
+  function shot(bird){
+    if(self&&race?.phase==='running')send({type:'shot',bird});
+  }
+  return {init,show,room,leave,step,arrive,shot,get self(){return self},get players(){return players},get leader(){return leader},get race(){return race},get waiting(){return waiting}};
+})();

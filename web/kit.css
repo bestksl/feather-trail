@@ -1,0 +1,76 @@
+/* The optical axis is measured from the eyepiece in each handheld view. */
+#carried{position:absolute;--span:calc(min(var(--field-w)*.48,var(--field-h)*.64)*var(--kit-scale,1));width:var(--span);aspect-ratio:768/509;bottom:calc(var(--span)*-.073);left:calc(50% - var(--span)*var(--axis,.5));pointer-events:none;transform-origin:var(--pivot);will-change:transform,opacity;filter:brightness(.89) saturate(.95)}
+#carried .grip{position:absolute;inset:0;transform:var(--swing,none);transform-origin:var(--pivot);transition:transform .08s linear}
+#camera.aiming #carried{opacity:0;z-index:2}
+#camera.aiming #carried .grip{transform:none}
+#camera #carried #gear{display:block;width:100%;height:100%;inset:0;opacity:1;transform:none;transition:none;clip-path:polygon(0% 100%,14% 56%,14% 0,86% 0,86% 57%,100% 100%);mask-image:none;filter:none}
+#camera.atNight #carried{filter:brightness(.61) saturate(.72) hue-rotate(9deg)}
+#shoe{position:absolute;transform:translate(-50%,-96%) rotate(0deg);width:17%;height:auto;aspect-ratio:120/132;opacity:0;filter:drop-shadow(-2px 3px 2px #0009)}
+#kitLabel{max-width:175px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#dialog.kit{width:min(1030px,calc(var(--field-w) - 26px));height:min(654px,calc(var(--field-h) - 34px));max-width:calc(var(--field-w) - 24px);max-height:calc(var(--field-h) - 20px);background:linear-gradient(122deg,#20342d,#0c1b17)}
+#dialog.kit #panel{flex:1;min-height:0;overflow:hidden;display:block;padding:18px}
+#dialog.kit .modalHead{flex:none;padding:14px 22px}
+.shelf{height:100%;display:grid;grid-template-columns:20fr 37fr 40fr;gap:16px}
+.shelf section{min-height:0;min-width:0;display:flex;flex-direction:column}
+.rackScroll{overflow-y:auto;overscroll-behavior:contain;position:relative;scrollbar-width:thin;scrollbar-color:#aac3b846 transparent;min-height:0;flex:1;padding-right:4px}
+.rackHead,.typeLabel{font-size:13px;letter-spacing:2px;color:#bbd0c4;display:flex;align-items:center;flex:none;height:40px;gap:8px;margin-bottom:8px;padding:0 8px}
+.typeLabel{margin:0}
+.lensRack .rackHead{border-radius:10px;background:#08171285;letter-spacing:0}
+#lensSearch{min-width:0;flex:1;background:none;border:0;font:inherit;outline:none;color:white;height:100%}
+#lensSearch::placeholder{color:#afc2b9}
+.rackHead:focus-within{outline:1px solid var(--accent)}
+#dialog.kit .rackScroll button{min-height:54px;height:auto;width:100%;gap:4px;align-items:flex-start;justify-content:center;border-radius:10px;margin-bottom:5px;padding:11px 12px;white-space:normal;text-align:left;line-height:1.3;background:#ffffff04;border:1px solid #d4ecdf18}
+#dialog.kit .rackScroll button:hover{background:#cce5cc0b}
+#dialog.kit .rackScroll button[aria-pressed=true],#dialog .sights button[aria-pressed=true]{border-color:#efcf7caa;background:#f6d27215;color:#ffe19b}
+#dialog.kit .rackScroll strong{font-size:14px;letter-spacing:.01em;font-weight:600;overflow-wrap:anywhere}
+#dialog.kit .rackScroll button small{font-size:12px;line-height:1.35;color:#afc2b9}
+#dialog .bodies .rackScroll small{letter-spacing:.08em;font-size:11px}
+#showroom{background:radial-gradient(ellipse at 53% 26%,#50615956,#0716127a 75%);border-radius:16px;padding:18px;gap:14px;border:1px solid #effff613}
+.product{position:relative;flex:1;min-height:0}
+.product small{position:absolute;top:0;left:0;pointer-events:none;font-size:11px;letter-spacing:2px;opacity:.73}
+#kitModel{position:absolute;width:100%;height:100%;inset:0}
+#kitStats{display:grid;gap:5px;font-size:15px;line-height:1.4;min-height:87px;align-content:center}
+#kitStats strong{overflow-wrap:anywhere}
+#kitStats span{color:var(--accent);font-size:13px}
+.sights{display:flex;gap:7px}
+.sights button{flex:1;gap:6px;min-height:40px;border:1px solid #fff3;border-radius:10px;font-size:14px}
+.sights i{width:15px;height:15px;border-radius:50%;border:1px solid currentColor;display:grid;place-items:center}
+.sights i:after{content:"";width:5px;height:5px;background:#ff483b;border-radius:50%;box-shadow:0 0 7px #ff4633aa}
+.noOptic{padding:12px 5px;color:#afc2b9}
+@media (pointer:coarse),(max-height:600px),(max-width:800px){
+ #dialog.kit{height:calc(var(--field-h) - 16px);max-height:calc(var(--field-h) - 16px);border-radius:16px}
+ #dialog.kit #panel{padding:9px 11px}
+ #dialog.kit .modalHead{padding:4px 14px}
+ #dialog.kit #panelMeta{display:block;font-size:11px}
+ .shelf{gap:7px;grid-template-columns:21fr 37fr 42fr}
+ #showroom{padding:9px;gap:7px;border-radius:12px}
+ #dialog.kit .rackScroll button{height:auto;min-height:43px;padding:6px 7px;gap:2px}
+ #dialog.kit .rackScroll strong,#kitStats{font-size:12px}
+ #dialog.kit .rackScroll button small,#kitStats small,#kitStats span,.product small{font-size:10px}
+ .rackHead,.typeLabel{font-size:11px;height:31px;gap:4px;margin-bottom:5px;padding:0 5px}
+ #kitStats{min-height:48px;gap:1px;line-height:1.28}
+ .sights button,#kitSave{min-height:33px;font-size:12px;border-radius:8px;padding:0 4px}
+ #dialog.kit .sights svg{width:16px;height:16px}
+ .lensRack .rackHead svg{display:none}
+ #carried{--span:calc(min(var(--field-w)*.38,var(--field-h)*.59)*var(--kit-scale,1))}
+}
+@media(prefers-reduced-motion:reduce){#carried .grip{transition:none}}
+
+
+#camera.aiming .settings :is(#third,#fstop){pointer-events:auto;position:relative;cursor:pointer;color:#ffdf86;background:#0c18185e;padding:4px;border-bottom:1px solid #ffdf86aa;border-radius:4px;min-width:2.3em}
+#camera.aiming .settings :is(#third,#fstop):after{content:'';position:absolute;inset:-6px -3px}
+#camera.aiming .settings button:focus-visible{outline-offset:1px}
+#camera.aiming .settings button:hover{background:#151910ba}
+.photo div{overflow-wrap:anywhere;min-width:0;line-height:1.5}
+@media(pointer:coarse),(max-height:520px){#camera.aiming .settings .fvScale{display:none}}
+
+/* Keep the eyecup and the shutter hand clear while the first-use hint is visible. */
+#camera:not(.aiming) #observe{bottom:auto;top:calc(var(--safe-t) + clamp(56px,9vh,92px));transform:translateX(-50%);padding:8px 13px;font-size:12px}
+#camera #observe[hidden]{display:none}
+@media (pointer:coarse),(max-width:1060px){
+ #camera:not(.aiming) #observe{top:calc(var(--safe-t) + var(--header) + 56px);font-size:11px;padding:6px 12px}
+}
+@media (max-height:380px),(pointer:coarse) and (orientation:portrait){#camera:not(.aiming) #observe{display:none}}
+
+#carried.depth .grip{visibility:hidden}
+#camera:has(#carried.depth) .shade{background:linear-gradient(#040c0b88,transparent 26%,transparent 75%,#040b0a27),radial-gradient(ellipse at center,transparent 44%,#04130942)}

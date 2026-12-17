@@ -1,0 +1,26 @@
+# Example server block for a local static site. Place inside an http context.
+server {
+    listen 127.0.0.1:8080;
+    server_name localhost;
+    root /var/www/xunyu/web;
+    index index.html;
+
+    types {
+        text/html html;
+        text/css css;
+        application/javascript js;
+        image/webp webp;
+        audio/mp4 m4a;
+        application/octet-stream gs;
+    }
+    default_type application/octet-stream;
+    gzip on;
+    gzip_types application/javascript text/css;
+    location = /healthz {
+        default_type text/plain;
+        return 200 "xunyu-ok\n";
+    }
+    location / {
+        try_files $uri $uri/ =404;
+    }
+}

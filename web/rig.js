@@ -1,0 +1,65 @@
+// Crop is a property of the active sensor area. An APS-C lens on an
+// APS-C body does not crop the frame twice. Tele always holds the 35 mm equivalent.
+const Shelf=(()=>{
+  const labels={
+    nikon:['尼康','Nikon','Z',[.995,1.026,.974]],
+    canon:['佳能','Canon','RF',[1.037,1,.959]],
+    sony:['索尼','SONY','E',[.976,1.005,1.035]],
+    om:['奥林巴斯','OM SYSTEM','M4/3',[.992,1.016,1.022]]
+  };
+  const bodies=[
+    ['nikon','Z9','nikon'],['z8','Z8','nikon'],['z70','Z70','nikon',1.5],
+    ['canon','EOS R5 Mark II','canon'],['r1','EOS R1','canon'],
+    ['sony','α1 II','sony'],['a1','α1','sony'],['a7v','α7 V','sony'],['a9iii','α9 III','sony'],
+    ['om','OM-1 Mark II','om',2],
+    ['rx10','RX10 V','sony',1,'胖卡 5'],['p1000','COOLPIX P1000','nikon',1,'125×'],['p1100','COOLPIX P1100','nikon',1,'125×']
+  ].map(([id,model,family,crop=1,tag])=>{
+    const [name,mark,mount,tint]=labels[family];
+    return {id,name,model,mark,family,mount,tint,crop,tag,fixed:!!tag};
+  });
+  function lenses(b){
+    const sony=b.id==='rx10';
+    const source=b.fixed?[{id:'fixed',crop:1,min:24,max:sony?600:3000,f:sony?2.4:2.8,endF:sony?4:8,
+      length:sony?110:172,diameter:sony?81:90,weight:sony?1100:1415,
+      name:sony?'ZEISS Vario-Sonnar T* 8.8–220mm F2.4–4':'NIKKOR 4.3–539mm F2.8–8'}]:NativeLenses[b.family];
+    return source.map(l=>{
+      const crop=Math.max(l.crop,b.crop),near=Math.round(l.min*crop),far=Math.round(l.max*crop);
+      return {...l,near,far,spec:(near===far?far:near+'–'+far)+' mm',mm:near===far?far:0,
+        factor:b.fixed?(sony?600/220:3000/539):crop,sway:Math.min(1.42,.54+l.weight/4300)};
+    }).filter(l=>l.far>=200);
+  }
+  function choose(id,code){
+    const body=bodies.find(b=>b.id===id)||bodies.find(b=>b.id==='canon');
+    const options=lenses(body);
+    // Only remap the active rig. Existing photos retain their original metadata.
+    const legacy=body.id==='sony'&&code==='863'?'sel400800g':null;
+    const optic=options.find(l=>l.id===(legacy||code))||options[0];
+    return {body,optic,legacyMM:legacy?800:0};
+  }
+  function asset(b,l){
+    if(b.fixed)return b.id;
+    const big=l.diameter>=130||l.length>=380,large=l.length>=260;
+    if(b.family==='nikon'){
+      if(b.id==='nikon')return big?'nikonbig':l.length<185?'nikonshort':'nikon';
+      return b.id+(large?'big':'');
+    }
+    if(b.family==='om')return l.id==='zoom'?'omlong':l.length<142?'omshort':'ommid';
+    if(b.family==='canon'){
+      const white=/RF(70-200|100-500|200-800)/.test(l.name)||(/ L\b/.test(l.name)&&l.max>=400);
+      if(b.id==='r1')return white?'r1':'r1short';
+      if(!white)return l.f===11?'canonblack':'canonshort';
+      return big?'canonbig':large?'camera':'canonmid';
+    }
+    const white=!l.name.startsWith('FE 100-400mm F5.6-8')&&/^FE (70-200|100-400|200-600|400-800|300mm|400mm|600mm)/.test(l.name);
+    if(!white)return b.id==='a7v'?'a7v':'sonyshort';
+    if(b.id==='a9iii')return large?'a9iiibig':'a9iii';
+    if(b.id==='a7v'&&large)return 'a7vbig';
+    if(b.id==='a1'&&!large)return 'a1';
+    return big?'sonybig':large?'sony':'a1';
+  }
+  function saved(){
+    try{return choose(localStorage.getItem('xy:body'),localStorage.getItem('xy:optic'))}
+    catch{return choose()}
+  }
+  return {bodies,lenses,choose,asset,saved};
+})();

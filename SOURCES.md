@@ -1,0 +1,91 @@
+# 寻羽 · 素材与录音授权
+
+## 许可范围
+
+[MIT 许可](LICENSE)适用于本项目原创代码。录音、图像、模型、点云、截图、海报和第三方库按各自的许可或声明使用。这里列出素材来源、参考资料和制作方式。生成提示词与出处说明本身不授予额外的素材使用权。未注明开放许可的素材如需单独提取或另行分发，请先向权利人确认授权。品牌和商标归各自权利人所有。
+
+- 内置 [Three.js 0.160.1](web/three.js) 保留原有 MIT 许可及署名。
+- 真人房的 Go 依赖由 [go.mod](room/go.mod) 与 [go.sum](room/go.sum) 指定。上游许可见 [Gorilla WebSocket](https://github.com/gorilla/websocket/blob/e064f32e3674/LICENSE) 和 [golang.org/x/net](https://github.com/golang/net/blob/v0.26.0/LICENSE)。
+- 项目沿用《寻羽》原版的三组飞行素材和两处程序场景。[游戏截图](docs/screenshots/README.md)来自游戏渲染和本机浏览器联调。[扫码海报](docs/poster.jpg)收录了游戏画面及原试玩入口。
+- 下方[同种实录](#同种实录)中的 358 个片段有逐条署名与许可，含 99 个限非商业使用的片段。
+
+## 摄影与环境
+
+以下素材来自 [Poly Haven](https://polyhaven.com/license)，使用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。此实验将不同来源的三维对象组合成一条虚拟步道。各素材的原始拍摄地点和拍摄条件不同。
+
+| 来源 | 作者 | 本地处理 |
+|---|---|---|
+| [River Walk 1](https://polyhaven.com/a/river_walk_1) | Greg Zaal | 远处 360° 森林，转为 4K WebP，触控设备限制背景纹理尺寸 |
+| [Tree Stump 02](https://polyhaven.com/a/tree_stump_02) | Rob Tuytel | 按表面积采样树桩，生成贴合表面的高斯椭球 |
+| [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk) | Rob Tuytel | 调整弯曲与粗细，生成高斯栖枝及鸟脚落点 |
+| [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01) | Kless Gyzen | 采样苔石，烘焙颜色与高斯方向 |
+| [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) | Rico Cilliers、Rob Tuytel | 取原 glTF 中的主干和粗分枝，合并邻近顶点 |
+| [Fern 02](https://polyhaven.com/a/fern_02) | Rico Cilliers、Rob Tuytel | 两种植株，基础色与透明度合并，重复实例化 |
+| [Stony Dirt Path](https://polyhaven.com/a/stony_dirt_path) | eye-candy.xyz | 土路漫反射贴图 |
+| [Leafy Grass](https://polyhaven.com/a/leafy_grass) | Charlotte Baglioni | 草地漫反射贴图 |
+
+渲染方法参考 [3D Gaussian Splatting](https://repo-sam.inria.fr/fungraph/3d-gaussian-splatting/)。本版高斯数据仅使用上表中的树桩、倒木和苔石生成。
+
+## 鸟与长焦器材
+
+鸟类与手持相机图由内置 imagegen 生成。第一人称手持图使用 `art/pov0.png` 至 `art/pov6.png` 及同名提示词，28 个视角按机身和镜头外形分组。部分搭配共用图像，铭文和按钮位置有简化，具体型号以器材菜单为准。原版提示词见 `art/prompts.json`，新增提示词见 `art/rest-prompts.json`、`art/field-prompts.json` 和 `art/flight-prompts.json`。新图集经透明轮廓分离、眼位与爪位校准后转为 WebP。鸟类外观与行为按游戏体验模拟。器材按原厂系统和焦段筛选，模型尺寸、取景画面和色调只用于游戏，无法复现实物的全部细节或光学性能。
+
+- 镜头逐项规格链接、画幅和重量取值见[尼康 Z 与索尼 E](art/camera-sources-ns.md)、[佳能 RF 与 M.ZUIKO](art/camera-sources-co.md)。原始资料表还包含未在游戏中开放的短焦型号。游戏使用 `scripts/equipment.cjs` 和 `web/rig.js` 筛选长焦组合。
+- 机身与一体机资料参考[尼康 Z70](https://www.nikon.com.cn/sc_CN/product/mirrorless/z70)、[佳能](https://www.canon.com.cn/info/products/2800.html)、[索尼 α7 V](https://www.sony.com.hk/en/electronics/interchangeable-lens-cameras/ilce-7m5)、[OM-1 Mark II](https://explore.omsystem.com/c/en/all-cameras/om-1-mark-ii)、[索尼 RX10 V](https://www.sony.com.cn/content/sonyportal/zh-cn/cms/newscenter/product/2026/20260709.html)、[尼康 P1000](https://imaging.nikon.com/imaging/lineup/coolpix/p/p1000/index.html) 与 [P1100](https://www.nikonusa.com/p/coolpix-p1100/26541/overview)。
+- 取景器参考[尼康](https://onlinemanual.nikonimglib.com/z9/en/camera_displays_323.html)、[佳能](https://cam.start.canon/en/C017/manual/html/UG-10_Reference_0100.html)、[索尼](https://helpguide.sony.net/ilc/2440/v1/en/contents/211h_iconlist_stl.html)、[OM SYSTEM](https://learning.omsystem.com/OM-1MarkII/zz_html_manual/en/switching_shooting_displays_18.html) 的说明书。游戏对显示内容和布局作了简化。
+
+## 金秋湖畔
+
+观鸟地图的湖畔封面用内置 imagegen 根据用户提供的秋日长椅图片生成，移除了人物、背包和标牌。天际线和湖面背景参考同一构图与光线，落叶草地为生成的平铺纹理。提示词位于 `art/autumn-prompts.json`，生成原稿为 `art/autumn.png`、`art/lakesky.png` 和 `art/goldfloor.png`。游戏使用压缩 WebP，服务器发布包不包含原始人物图片。树皮纹理复用上表中的 Jacaranda Tree。树枝、长椅和岸石均用程序生成三维几何。
+
+## 合肥观鸟地图
+
+- [合肥发布的大蜀山航拍资料图及火山瀑介绍](https://www.thepaper.cn/newsDetail_forward_15389268) 用于对照孤山轮廓、山顶塔和玄武岩石流形态。[大蜀山发射塔历史照片](https://commons.wikimedia.org/wiki/File:合肥市-安徽电视台-大蜀山发射塔_-_panoramio.jpg) 与[公园线路介绍](https://m.hf.bendibao.com/tour/56601.shtm) 用作地标和景观参考。蜀峰湾与主山景观在游戏中连接成紧凑的路线。
+- 鸟类参考[大蜀山仙八色鸫的观测报道](https://tidenews.com.cn/news.html?id=2478414)、[合肥灰翅鸫新记录](https://orientalhefei.zainanjing365.com/siteapp/gdmm/jsp?appscheme=&id=81536&method_name=shareJsp&service_name=gdmmArticle)、[合肥鸟种资料](https://www.queyueapp.com/regions/china/anhui/hefei)和[合肥小微湿地鸟类调查附表](https://www.biodiversity-science.net/fileup/1005-0094/SUPPL/supplFile_art_20220809104850.pdf)。灰翅鸫曾是当地新记录，游戏中提高了遇见它的机会。
+- 牛角大圩取景参考[巢湖观鸟报道](https://www.ctdsb.net/c1741_202407/2206453.html)、[包河田园秋色](https://www.cnr.cn/ah/tp/20221020/t20221020_526038835.shtml)和[牛角大圩介绍](https://m.hf.bendibao.com/jingdian/niujiaoda/content/)。
+- 以上资料仅供参考。网上照片没有打包进游戏。地标、地形比例、日夜鸟点和季节划分均为游戏创作。无真实鸟巢位置、个人定位或群聊数据。
+- 内置 imagegen 生成的封面、天际线、树丛、樱花素材见 `art/{shushan,coolridge,night,mountsky,bough,blossom}.png` 和对应的 `*-prompt.json`。圩田远景见 `art/poldersky.png`、`art/polder-prompts.json`。新增鸟种见 `art/rest6.png` 至 `rest9.png`、`art/flight6.png` 至 `flight9.png` 和 `rest30-prompts.json`、`flight30-prompts.json`。游戏中使用压缩后的资源。
+
+## 过场鸟类小知识
+
+过场短句写在 `web/atlas.js`，按游戏中的地图和季节选取。下列资料用于核对真实鸟类的习性与外形，游戏不会联网读取，部分行为仅在文字里介绍。
+
+- 林间与溪边可参考英国皇家鸟类保护协会的[普通翠鸟吞鱼](https://members.rspb.org.uk/how-do-kingfishers-hunt/)和[大斑啄木鸟敲击](https://www.rspb.org.uk/whats-happening/news/valentines-day)、香港观鸟会的[白鹡鸰](https://avifauna.hkbws.org.hk/species/0440/053830)、[北红尾鸲](https://avifauna.hkbws.org.hk/species/410/051100)、[戴胜](https://avifauna.hkbws.org.hk/species/0200/027600)，以及京都大学的[远东山雀叫声研究](https://diwpa.ecology.kyoto-u.ac.jp/wp-content/uploads/2021/03/diwpa_news-letter_no35.pdf#page=10)。
+- 花径鸟类可参考香港观鸟会的[暗绿绣眼鸟](https://avifauna.hkbws.org.hk/species/0360/043400)、[红嘴蓝鹊](https://avifauna.hkbws.org.hk/species/0260/033400)、[白头鹎](https://avifauna.hkbws.org.hk/species/0290/035900)、[红嘴相思鸟](https://avifauna.hkbws.org.hk/species/0370/044000)，以及[树麻雀](https://www.rspb.org.uk/birds-and-wildlife/tree-sparrow/)和[红耳鹎](https://www.lcsd.gov.hk/tc/green/birds/overview/bird_6.html)的识别资料。
+- 水鸟行为可参考[小白鹭觅食观察](https://www.wwt.org.uk/uploads/documents/2020-09-16/little-egret-abundance-wwt-washington-2019-2020.pdf#page=9)、[鸳鸯出巢](https://www.wildlifetrusts.org/wildlife-explorer/birds/waterfowl/mandarin-duck)、[绿头鸭叫声](https://www.allaboutbirds.org/guide/mallard/sounds)、[苍鹭](https://www.nwt.org.uk/wildlife-explorer/birds/herons-egrets-spoonbill-and-crane/grey-heron)、[黑翅长脚鹬](https://avifauna.hkbws.org.hk/species/0080/009800)、[白琵鹭](https://www.wildlifetrusts.org/visit/where-see-wildlife/where-see-summer-wildlife/where-see-spoonbill)、[东方白鹳](https://tsgw.taian.gov.cn/art/2026/1/21/art_363607_10320277.html)、[反嘴鹬](https://www.wildlifetrusts.org/wildlife-explorer/birds/wading-birds/avocet)和[普通鸬鹚](https://www.allaboutbirds.org/guide/Great_Cormorant/lifehistory)。
+- 山林鸟类可参考[仙八色鸫](https://www.forest.gov.tw/asrs_intro/news/0078351)、[银喉长尾山雀](https://tsgw.taian.gov.cn/art/2026/1/21/art_363607_10320243.html)、[灰翅鸫](https://wiki.biodiversity.cern.ac.cn/index.php/灰翅鸫)、[黑枕黄鹂](https://avifauna.hkbws.org.hk/species/0250/032400)和南京大学团队的[乌鸫模仿警报声](https://life.nju.edu.cn/lzq1/list.htm)与[灰喜鹊水位实验](https://www.nju.edu.cn/info/3191/217121.htm)。
+- 夜观鸟类可参考香港观鸟会的[领角鸮](https://avifauna.hkbws.org.hk/species/0190/027100)和[斑头鸺鹠](https://avifauna.hkbws.org.hk/species/0190/026900)，以及康奈尔鸟类学实验室的[鸮类耳羽](https://academy.allaboutbirds.org/feathers-article/)、[夜鹭活动规律](https://www.allaboutbirds.org/guide/black-crowned_night-heron)与[幼鸟羽色](https://www.allaboutbirds.org/guide/Black-crowned_Night-Heron/id)。
+
+## 设备方向
+
+摇拍的后摄方向推导参考 [W3C 设备方向示例](https://w3c.github.io/deviceorientation/#worked-example)。授权流程参考 [MDN 的 requestPermission 说明](https://developer.mozilla.org/en-US/docs/Web/API/DeviceOrientationEvent/requestPermission_static)。网页在用户点击后按需请求相对方向事件。
+
+## 360 种鸟图鉴
+
+- 新增鸟种名与学名从[雀跃合肥鸟种表](https://www.queyueapp.com/regions/china/anhui/hefei)筛选与整理，保留游戏原有的编号和用名。实际鸟类名录随观测和分类更新。另参阅[合肥鸟类名录 2.0 报道](https://ah.ifeng.com/c/8q5d20jyxQ5)。游戏收集表不等于当地完整鸟类名录。
+- 形态线索参考[中科院昆明动物研究所黄臀鹎资料](https://datacenter.kiz.ac.cn/DataBase/BirdDetail/532)，以及香港观鸟会的[青头潜鸭](https://avifauna.hkbws.org.hk/species/0020/002800)、[针尾沙锥](https://avifauna.hkbws.org.hk/species/0100/014000)、[灰纹鹟](https://avifauna.hkbws.org.hk/species/0400/047500)等资料。线索为游戏内寻鸟提示。生境、大小、出现概率、季节及昼夜分组均为游戏设定。
+- 游戏示意图使用内置 ImageGen 生成。透明原图在 `art/field30.png` 至 `art/field310.png`（步长 20）及 `art/fieldCorrections.png`，对应提示词在 `art/field*-prompt.json`。各物种的停栖图独立，飞行姿态按相似体型复用。羽色和形态可能有偏差，不能用作野外鉴定依据。
+- 这次补入的 30 种鸟和对应生境见 [hefei.json](art/hefei.json) 与 [hefei-ecology.json](art/hefei-ecology.json)。观测资料另参考[合肥新增鸟种报道](https://ah.people.com.cn/n2/2025/0129/c227131-41123509-2.html)、[白冠长尾雉](https://finance.sina.com.cn/jjxw/2026-04-05/doc-inhtmsuv5175394.shtml)和[黄腹山鹪莺](https://www.sohu.com/a/1005852176_121106832)。
+- 新增图稿由内置 imagegen 生成，见 `art/field330.png`、`field334.png`、`field340.png`、`field350.png` 与对应提示词。仙八色鸫和银喉长尾山雀的独立大图为 `art/hero-18.png`、`hero-19.png`，提示词和眼位、足位处理在 [hero-birds.cjs](scripts/hero-birds.cjs)。
+- 新飞行图集见 `art/flight10.png` 和 `art/flight10-prompts.json`。大鵟、家燕和白腰雨燕三组姿态供体型相近的鸟种复用。[飞行模板分配表](art/flight-models.json) 为 137 种来访鸟指定了独立于停栖分类的飞行模板。大蜀山近景纹理及提示词见 `art/shushan-detail.png` 和 `art/shushan-detail-prompt.json`。
+
+## 同种实录
+
+游戏收录 [iNaturalist](https://www.inaturalist.org/) 的 329 段和 [Xeno-canto](https://xeno-canto.org/) 的 29 段野外录音。每种鸟对应一个片段，青头潜鸭和花脸鸭暂缺，不替换为相近鸟种的叫声。来源按发布记录的学名匹配，涉及分类变动的条目另附 `taxonomyUrl`。未逐段进行人工听辨，录音可能含有其他鸟声或环境声。录音地点也可能在合肥以外。
+
+[逐条署名及许可清单](art/recordings.json) 记录作者、原始页面、来源学名、许可链接、剪辑起点和时长、原文件与片段的 SHA-256。文件名 `web/assets/call{id}.m4a` 中的编号对应清单的 `id`。游戏内的署名和授权信息由 [recordings.js](web/recordings.js) 提供，可从图鉴详情访问原始页面。片段经截取、低频噪声抑制、音量调整和首尾淡化，转为 32 kHz 单声道 AAC，保留原始速度和音高。处理方法见 [soundclips.py](scripts/soundclips.py)。
+
+| 原录音的许可或公共领域声明 | 片段数 |
+| --- | ---: |
+| [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | 118 |
+| [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 140 |
+| [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | 69 |
+| [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | 29 |
+| [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) | 1 |
+| [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | 1 |
+
+剪辑后的录音沿用各自原许可，包括相同方式共享条款。当前版本按免费非商业用途制作。分发时保留录音署名、许可链接和编辑说明。若计划将游戏用于商业场景，应先处理含 NC 条款的录音。
+
+## 宣传物料
+
+宣传图主视觉和生成提示词在 `art/publicity/shushan.png` 与 `art/publicity/key-art.json`。排版使用 `poster.html`，配图使用同目录的 `day.jpg` 和 `flight.jpg`。二维码 `qr.svg`、`qr.png` 指向已发布的[游戏入口](https://180.184.86.243:8443/)。本地构建不会更改该入口的版本。

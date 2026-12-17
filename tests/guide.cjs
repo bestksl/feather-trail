@@ -1,0 +1,115 @@
+// Exercise the real picker, a fresh profile, and a backup of a real photograph.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const url=new URL(process.argv[2]);
+assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.0.1');
+url.search='?season=summer';
+const capture=process.env.XY_CAPTURE;
+async function test(browser,width,height,save){
+  const touch=width!==1366;
+  const ctx=await browser.newContext({isMobile:touch,hasTouch:touch,viewport:{width,height},
+    serviceWorkers:'block',acceptDownloads:true,reducedMotion:'reduce'});
+  const p=await ctx.newPage();
+  const errors=[],requests=[];
+  p.setDefaultTimeout(14500);
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+  p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
+  await p.route('**/*',route=>{
+    const req=route.request(),u=new URL(req.url());
+    if(req.method()==='GET'&&u.origin===url.origin){
+      requests.push(u.pathname);return route.continue();
+    }
+    errors.push(req.method()+' '+u.origin);return route.abort();
+  });
+  const click=s=>touch?p.tap(s):p.click(s);
+  const shot=async name=>{
+    if(!capture)return;
+    await p.waitForFunction(()=>[...document.querySelectorAll('dialog img')].every(i=>i.complete&&i.naturalWidth));
+    await p.waitForTimeout(250);
+    await p.screenshot({path:path.join(capture,'guide-'+width+'-'+name+'.jpg'),quality:92});
+  };
+  const checkLayout=async()=>{
+    const problems=await p.evaluate(()=>['.guideTools','#panel','.guideFoot','#guideScroll'].filter(sel=>{
+      const n=document.querySelector(sel);return n.scrollWidth>n.clientWidth+2;
+    }));
+    assert.deepEqual(problems,[]);
+  };
+  try{
+    await p.goto(url.href);
+    await p.waitForFunction(()=>$('homeGuide').disabled===false);
+    await shot('home');
+    assert.equal(await p.textContent('#homeCount'),'0 / 360');
+    await click('#homeGuide');
+    await p.waitForFunction(()=>[...document.querySelectorAll('#guideGrid img')].every(i=>i.complete&&i.naturalWidth));
+    await shot('start');
+    await checkLayout();
+    const size=touch?8:15;
+    assert.equal(await p.locator('.birdCard.unseen').count(),size);
+    assert.ok(new Set(requests.filter(k=>/\/\d+\.webp$/.test(k))).size<=size);
+    assert.match(await p.locator('.birdCard img').first().evaluate(i=>getComputedStyle(i).filter),/grayscale/);
+    await click('#guideNext');await click('#guidePrev');
+    await p.selectOption('#guideRank','3');await p.selectOption('#guideSite','3');
+    assert.ok(await p.locator('[data-id="31"]').count()===1);
+    await p.selectOption('#guideRank','-1');await p.selectOption('#guideSite','-1');
+    await p.fill('#findBird','360');await click('[data-id="359"]');
+    await shot('detail');
+    await click('#back');assert.equal(await p.inputValue('#findBird'),'360');
+    await p.fill('#findBird','');
+    if(save){
+      await click('#manageSave');
+      const load=async data=>p.setInputFiles('#backupInput',{name:'寻羽.json',mimeType:'application/json',buffer:data});
+      await load(Buffer.from('{"format":false}'));
+      await p.waitForFunction(()=>$('saveStatus').textContent.includes('备份内容'));
+      assert.equal(await p.locator('#confirmRestore').count(),0);
+      await load(save);
+      await p.waitForSelector('#confirmRestore');await shot('preview');
+      assert.equal(await p.evaluate(()=>anyCount()),0);
+      await click('#cancelRestore');await load(save);await click('#confirmRestore');
+      await click('#openRestored');await click('[data-state=lit]');
+      const prev=JSON.parse(save.toString()).photos[0];
+      assert.deepEqual(await p.evaluate(()=>[anyCount(),photos.length,journal[18].score,photos[0].src,mountainRecords.has(18)]),[1,1,prev.score,prev.src,true]);
+      await p.reload();await p.waitForFunction(()=>$('homeCount').textContent==='1 / 360');
+      await click('#homeGuide');await click('[data-state=lit]');await click('[data-id="18"]');
+      await shot('restored');await click('#follow');
+      await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
+      await click('#af');await p.waitForFunction(()=>hold&&!travel);
+      await click('#flyMode');assert.equal(await p.getAttribute('#flyMode','aria-pressed'),'true');
+      await shot('fly');await click('#flyMode');await click('#af');
+      await p.waitForFunction(()=>!hold&&!travel);await click('#place');await click('#homeGuide');
+      await p.fill('#findBird','棉凫');await click('[data-id="30"]');await click('#follow');
+      await p.waitForFunction(()=>cam.place===2&&ready&&target===30);
+      await p.waitForFunction(()=>Wildlife.ids().some(i=>i>=30));
+    }else{
+      await p.fill('#findBird','Pitta nympha');await click('[data-id="18"]');await click('#follow');
+      await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
+      const eye=await p.evaluate(()=>{
+        const b=group.find(o=>o.id===18);
+        return [b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh];
+      });
+      await p.mouse.move(...eye);await p.mouse.down({button:'right'});
+      await p.waitForFunction(()=>lock===18&&!travel);
+      await p.mouse.click(...eye);
+      await p.waitForFunction(()=>photos.length===1&&!shooting);
+      await p.mouse.up({button:'right'});
+      await click('#book');await click('#guideNext');await shot('lit');
+      assert.equal(await p.locator('.birdCard.lit').count(),1);
+      await click('[data-state=unseen]');assert.equal(await p.textContent('#resultCount'),'共 359 种');
+      await click('#manageSave');await shot('backup');
+      const [download]=await Promise.all([p.waitForEvent('download'),click('#fullExport')]);
+      save=fs.readFileSync(await download.path());
+      const data=JSON.parse(save.toString());
+      assert.equal(data.photos[0].bird,18);assert.equal(data.journal.length,1);
+    }
+    assert.deepEqual(errors,[]);
+    console.log(width,height,'grey cards, pagination, filters, watch, backup and interface passed');
+    return save;
+  }finally{await ctx.close()}
+}
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,args:['--disable-background-networking']});
+ try{
+   const save=await test(browser,1366,768);
+   await test(browser,844,390,save);
+   await test(browser,320,568,save);
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

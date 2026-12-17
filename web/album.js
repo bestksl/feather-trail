@@ -1,0 +1,373 @@
+(() => {
+  'use strict';
+  const name='xunyu-v1', prefix=name+':', mergeKey='!merged-peer-v1';
+  let merged=false;
+  const photos = new Map(), best = new Map();
+  let db, local, storage = 'memory', generation = 0;
+
+  // Each collection has its own identity. Unlabelled photos belong to the
+  // original collection. Switching the identity never rewrites the archive.
+  const roundKey='!collection',sitesKey='!sites';
+  let importedSites={collection:0,lake:[],mountain:[]};
+  let round={id:0,revision:0};
+  const belongs=p=>(p.collection??0)===round.id;
+  function remember(key, value) {
+    if(key===sitesKey){
+      if(belongs(value))importedSites=value;
+      return;
+    }
+    if (key.startsWith('p:')) photos.set(value.id, value);
+    if (!belongs(value) || !Number.isInteger(value.bird) || value.bird < 0) return;
+    const current = best.get(value.bird);
+    if (!current || current.score < value.score) {
+      const { src, ...entry } = value;
+      best.set(value.bird, entry);
+    }
+  }
+
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open(name, 1);
+      const fail = () => {
+        clearTimeout(timer);
+        req.onsuccess = () => req.result.close();
+        reject(new Error('Storage unavailable'));
+      };
+      const timer = setTimeout(fail, 3000);
+      req.onupgradeneeded = () => req.result.createObjectStore('album');
+      req.onerror = req.onblocked = fail;
+      req.onsuccess = () => {
+        clearTimeout(timer);
+        const connection = req.result;
+        connection.onversionchange = () => connection.close();
+        resolve(connection);
+      };
+    });
+  }
+
+  function transaction(connection, mode, run) {
+    return new Promise((resolve, reject) => {
+      const tx = connection.transaction('album', mode);
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      try { run(tx.objectStore('album')); }
+      catch (err) { tx.abort(); reject(err); }
+    });
+  }
+
+  async function init() {
+    const entries=[];
+    function load(key,value){
+      if(key===mergeKey&&value?.done)merged=true;
+      if(key===roundKey){
+        if(Number.isSafeInteger(value?.id)&&value.revision>round.revision)round=value;
+      }else if(value && (key===sitesKey||key.startsWith('p:')||key.startsWith('j:')))entries.push([key,value]);
+    }
+    try {
+      const connection = await openDB();
+      await transaction(connection, 'readonly', store => {
+        store.openCursor().onsuccess = e => {
+          const cursor = e.target.result;
+          if (!cursor) return;
+          load(cursor.key, cursor.value);
+          cursor.continue();
+        };
+      });
+      db = connection;
+    } catch {}
+    // Earlier quota failures can leave a few photos in the fallback store.
+    try {
+      const ls = window.localStorage;
+      for (let i = 0; i < ls.length; i++) {
+        const key = ls.key(i);
+        if (!key || !key.startsWith(prefix)) continue;
+        try { load(key.slice(prefix.length), JSON.parse(ls.getItem(key))); }
+        catch {}
+      }
+      local = ls;
+    } catch {}
+    for(const [key,value] of entries)remember(key,value);
+    storage = db ? 'indexedDB' : local ? 'localStorage' : 'memory';
+  }
+
+  // Read the old /ai/ album without ever upgrading, deleting or mutating it.
+  // If the database does not exist, abort the creation in older WebKit.
+  async function previousAlbum(){
+    if(merged||(!db&&!local))return null;
+    const old='xunyu-peer-preview-v1', entries=new Map();
+    let current={id:0,revision:0};
+    function add(k,v){
+      if(!v)return;
+      if(k===roundKey){
+        if(Number.isSafeInteger(v.id)&&v.revision>current.revision)current=v;
+      }else if(k===sitesKey||k.startsWith('j:')||k.startsWith('p:'))entries.set(k,v);
+    }
+    if(db){
+      const databases=await indexedDB.databases?.().catch(()=>null);
+      if(!databases||databases.some(item=>item.name===old)){
+        const prior=await new Promise((resolve,reject)=>{
+          const r=indexedDB.open(old);
+          const timer=setTimeout(()=>{r.onsuccess=()=>r.result.close();reject(new Error('组队相册暂时不可用'))},4000);
+          r.onupgradeneeded=()=>{r.transaction.abort();clearTimeout(timer);resolve(null)};
+          r.onerror=()=>{clearTimeout(timer);reject(r.error)};
+          r.onsuccess=()=>{clearTimeout(timer);resolve(r.result)};
+        });
+        if(prior){
+          try{
+            await transaction(prior,'readonly',s=>{
+              s.openCursor().onsuccess=e=>{
+                const row=e.target.result;
+                if(row){add(row.key,row.value);row.continue()}
+              };
+            });
+          }finally{prior.close()}
+        }
+      }
+    }
+    if(local){
+      for(let i=0;i<local.length;i++){
+        const k=local.key(i);
+        if(k?.startsWith(old+':'))add(k.slice(old.length+1),JSON.parse(local.getItem(k)));
+      }
+    }
+    if(!entries.size)return null;
+    const sites={lake:[],mountain:[]},records=new Map(),shots=new Map();
+    const active=p=>(p.collection??0)===current.id;
+    for(const [key,p] of entries){
+      if(key===sitesKey){
+        if(active(p))for(const k of ['lake','mountain'])sites[k].push(...p[k]);
+        continue;
+      }
+      if(key.startsWith('p:'))shots.set(p.id,{...p,active:active(p)});
+      if(active(p)&&(!records.has(p.bird)||records.get(p.bird).score<p.score)){
+        const {src,...entry}=p;
+        records.set(p.bird,entry);
+      }
+    }
+    for(const site of ['lake','mountain']){
+      const key='xy-peer-preview:'+site+'Birds';
+      if((local?.getItem(key+'Collection')||'0')===String(current.id))
+        sites[site].push(...(local?.getItem(key)||'').split(',').filter(Boolean).map(Number));
+      sites[site]=[...new Set(sites[site].filter(id=>records.has(id)))];
+    }
+    return {header:{sites},records,shots};
+  }
+
+
+  async function changeCollection(previous){
+    const saved={id:round.id,records:new Map(best)};
+    const revision=Math.max(Date.now(),round.revision+1);
+    const next={id:previous?.id??revision,revision};
+    // Commit to durable storage before clearing anything in memory.
+    if(db)await transaction(db,'readwrite',s=>s.put(next,roundKey));
+    if(local){
+      try{local.setItem(prefix+roundKey,JSON.stringify(next))}
+      catch(e){if(!db)throw e}
+    }
+    generation++;round=next;
+    best.clear();
+    if(previous)for(const [key,entry] of previous.records)best.set(key,entry);
+    return saved;
+  }
+
+  async function put(photo) {
+    generation++;photo.collection=round.id;
+    const previous = best.get(photo.bird), key = 'p:' + photo.id;
+    remember(key, photo);
+    const winner = best.get(photo.bird);
+    const entryKey = 'j:' + photo.bird;
+    if (db) {
+      try {
+        await transaction(db, 'readwrite', store => {
+          store.put(photo, key);
+          if (winner !== previous) {
+            // Check the latest record inside this transaction in case another tab won.
+            store.get(entryKey).onsuccess = e => {
+              const other = e.target.result;
+              if (other && belongs(other) && other.score >= winner.score) remember(entryKey, other);
+              else store.put(winner, entryKey);
+            };
+          }
+        });
+        try {
+          local?.removeItem(prefix + key);
+          if (winner !== previous) local?.removeItem(prefix + entryKey);
+        } catch {}
+        return;
+      } catch {}
+    }
+    // Never evict earlier photos to make space for a new shot.
+    if (local) {
+      try {
+        if (winner !== previous) {
+          const prior = local.getItem(prefix + entryKey);
+          if (prior) remember(entryKey, JSON.parse(prior));
+          local.setItem(prefix + entryKey, JSON.stringify(best.get(photo.bird)));
+        }
+        local.setItem(prefix + key, JSON.stringify(photo));
+        if (storage !== 'memory') storage = 'localStorage';
+        return;
+      } catch {}
+    }
+    storage = 'memory';
+  }
+
+  async function remove(id) {
+    const key = 'p:' + id;
+    if (db) await transaction(db, 'readwrite', store => store.delete(key));
+    if (local) local.removeItem(prefix + key);
+    generation++;photos.delete(id);
+  }
+
+  // An import is prepared against one snapshot. Reject a stale preview
+  // instead of overwriting a newer shot, a deletion or a change of round.
+  function snapshot(){
+    return {
+      generation,collection:round.id,
+      journal:[...best.values()].map(p=>({...p})),
+      photos:[...photos.values()].map(p=>({...p}))
+    };
+  }
+
+  const changed=()=>new Error('存档已有变化，请刷新页面后重新选择备份。');
+  function reconcile(key,value,prior){
+    if(key===mergeKey&&prior?.done)throw changed();
+    if(key===roundKey){
+      if(prior?.revision>round.revision)throw changed();
+      return;
+    }
+    if(!prior)return value;
+    if(key.startsWith('p:')){
+      // The only update allowed on a duplicate is rejoining the current
+      // collection when that exact photograph is active in the backup.
+      if(prior.src!==value.src||prior.bird!==value.bird||prior.time!==value.time)throw changed();
+      return {...prior,collection:belongs(prior)?round.id:value.collection};
+    }
+    if(key.startsWith('j:')&&belongs(prior)&&prior.score>=value.score)return prior;
+    if(key===sitesKey&&belongs(prior)){
+      for(const field of ['lake','mountain'])
+        value[field]=[...new Set([...prior[field],...value[field]])];
+    }
+    return value;
+  }
+
+  async function commitImport(batch,fromPeer=false){
+    if(batch.generation!==generation)throw changed();
+    if(!db&&!local)throw new Error('浏览器未开放本地存储，无法持久恢复。');
+    const writes=new Map([[sitesKey,{collection:round.id,...batch.sites}]]);
+    for(const p of batch.journal)writes.set('j:'+p.bird,p);
+    for(const p of batch.photos)writes.set('p:'+p.id,p);
+    // The receipt must commit with the photos, even if space runs out.
+    // It survives a later 'forget' so old progress won't light up again.
+    if(fromPeer)writes.set(mergeKey,{done:true});
+    if(db){
+      let conflict;
+      const fallback=new Map();
+      // A second tab may have saved to localStorage while this tab was
+      // previewing. Migrate only the exact values included in this commit.
+      if(local){
+        try{
+          const current=local.getItem(prefix+roundKey);
+          reconcile(roundKey,null,current&&JSON.parse(current));
+          for(const [key,value] of writes){
+            const previous=local.getItem(prefix+key);
+            if(!previous)continue;
+            writes.set(key,reconcile(key,value,JSON.parse(previous)));
+            fallback.set(key,previous);
+          }
+        }catch{throw changed()}
+      }
+      try{
+        await transaction(db,'readwrite',store=>{
+          function fail(err){conflict=err;store.transaction.abort()}
+          function check(key,value){
+            store.get(key).onsuccess=e=>{
+              try{
+                const item=reconcile(key,value,e.target.result);
+                if(!item)return;
+                writes.set(key,item);store.put(item,key);
+              }catch(err){fail(err)}
+            };
+          }
+          check(roundKey);
+          // Keep a single atomic transaction, but limit outstanding original
+          // images so that large albums don't all get cloned at once.
+          const originals=[];
+          for(const [key,value] of writes){
+            if(key.startsWith('p:')&&!photos.has(value.id))originals.push([key,value]);
+            else check(key,value);
+          }
+          let at=0;
+          function enqueue(){
+            let bytes=0,request;
+            try{
+              while(at<originals.length&&bytes<4*1024*1024){
+                const [key,value]=originals[at++];
+                request=store.add(value,key);
+                bytes+=value.src.length;
+              }
+              if(at<originals.length)request.onsuccess=enqueue;
+            }catch(err){fail(err)}
+          }
+          enqueue();
+        });
+      }catch(err){
+        if(conflict?.message===changed().message)throw conflict;
+        if(err?.name==='ConstraintError')throw changed();
+        throw new Error('未能写入备份，请检查本机剩余空间。原存档未改动。');
+      }
+      try{
+        for(const [key,previous] of fallback){
+          if(local.getItem(prefix+key)===previous)local.removeItem(prefix+key);
+        }
+      }catch{}
+    }else{
+      // localStorage has no transactions. Keep prior strings until every
+      // write succeeds and unwind in reverse order on any quota failure.
+      const undo=[];
+      try{
+        const current=local.getItem(prefix+roundKey);
+        reconcile(roundKey,null,current&&JSON.parse(current));
+        for(const [key,value] of writes){
+          const k=prefix+key,prior=local.getItem(k);
+          const item=reconcile(key,value,prior&&JSON.parse(prior));
+          local.setItem(k,JSON.stringify(item));
+          undo.push([k,prior]);writes.set(key,item);
+        }
+      }catch(err){
+        for(const [key,prior] of undo.reverse()){
+          if(prior===null)local.removeItem(key);
+          else local.setItem(key,prior);
+        }
+        if(err?.message===changed().message)throw err;
+        throw new Error('本机空间不足，恢复已取消。可尝试仅导入图鉴备份。');
+      }
+    }
+    if(fromPeer)merged=true;
+    for(const [key,item] of writes)remember(key,item);
+    generation++;
+  }
+
+  let pending = init();
+  function queue(operation) {
+    const result = pending.then(operation);
+    pending = result.catch(() => {});
+    return result;
+  }
+  window.BirdAlbum = {
+    get collection(){return round.id},
+    belongs,
+    importedSites:()=>belongs(importedSites)?importedSites:null,
+    snapshot:()=>queue(snapshot),
+    previousAlbum:()=>queue(previousAlbum),
+    mergePrevious:batch=>queue(()=>commitImport(batch,true)),
+    commitImport:batch=>queue(()=>commitImport(batch)),
+    forget: () => queue(() => changeCollection()),
+    restore: saved => queue(() => changeCollection(saved)),
+    mode: () => queue(() => storage),
+    put: photo => queue(() => put({ ...photo })),
+    remove: id => queue(() => remove(id)),
+    list: () => queue(() => Array.from(photos.values(), p => ({ ...p })).sort((a, b) => b.time - a.time)),
+    journal: () => queue(() => Object.fromEntries(Array.from(best, ([id, p]) => [id, { ...p }])))
+  };
+})();

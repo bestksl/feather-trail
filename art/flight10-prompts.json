@@ -1,0 +1,15 @@
+{
+  "generator": "imagegen (built-in)",
+  "assets": [
+    {
+      "filename": "flight10.png",
+      "rows": [
+        "大鵟",
+        "家燕",
+        "白腰雨燕"
+      ],
+      "transparent_background": true,
+      "prompt": "Use case: photorealistic-natural\nAsset type: high-detail transparent PNG flight sprite sheet for a bird photography game, square canvas.\nProduce EXACTLY NINE whole individual isolated wildlife bird cutouts on an invisible regular 3 by 3 grid. One whole bird in each cell, no touching, no crop, generous transparent gutters. Camera is directly side-on at eye altitude, all nine birds facing RIGHT in level flight, profile, bill right and tail left, feet tucked, small sharp visible eye with catchlight. Each row shows the SAME individual three times, exact same body length, color, head, tail length and horizontal attitude across the three poses, only wing angle changes.\nTOP ROW: Adult light-morph Upland Buzzard (Buteo hemilasius) three times. Large stocky Asian hawk with a brown streaked cream head, dark eye, yellow cere, strongly hooked dark bill, cream underside streaked chocolate brown, barred short broad pale brown tail, very broad powerful brown wings with dark separated fingered primaries.\nMIDDLE ROW: Adult male Barn Swallow (Hirundo rustica) three times. Tiny short black bill, bright rusty-red forehead and throat, midnight blue-black chest collar, glossy blue-black head and back, creamy white underparts. Long tapered pointed triangular wings. Deeply FORKED tail with two LONG slender clearly separated dark tail streamers visible in all poses.\nBOTTOM ROW: Adult Pacific Swift (Apus pacificus) three times. Short dark bill, pale gray throat, dark sooty charcoal body with subtle pale scalloping underparts, bold white band across rump just before short forked black tail. Extremely long narrow sickle-like scythe wings. No swallow streamers.\nIn ALL THREE ROWS the columns are the three moments of a single wing beat.\nLEFT COLUMN: Both wings lifted steeply high UP in an open V. Wingtips far ABOVE the head, show both wings.\nMIDDLE COLUMN: Wings stretched level horizontally on both sides, flat straight gliding flight. Seen nearly edge-on, long foreshortened narrow plane sweeping back almost horizontally just above tail. Both wingtips level with the bird's shoulders. Absolutely no downward wings here. Thin low silhouette.\nRIGHT COLUMN: Both wings fully DOWN past belly in a powerful downstroke, tips pointing steeply towards the bottom of their cell.\nProfessional telephoto wildlife photography cutouts, neutral natural daylight, realistic finely detailed feathers, frozen motion, sharp faces and edges, no paint or outline. Preserve genuine alpha transparency everywhere around each bird. No charts, labels, typography, text, numbers, grid lines, borders, watermarks, checkerboard, scenery, ground shadows or motion blur."
+    }
+  ]
+}

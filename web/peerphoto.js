@@ -1,0 +1,97 @@
+// A photograph of the virtual observers, separate from the bird camera and journal.
+// Re-use the local 3D world. Staging a group never changes anyone's network pose.
+const PeerPhoto=(()=>{
+  const T=THREE;
+  function stage(list,shot,solo){
+    const floor=Shushan.floor,ordered=[...list].sort((a,b)=>a.team-b.team);
+    const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
+    const cx=.25,cz=12.6,ang=.07,dist=solo?3.45:6.1;
+    const targetY=floor(cx,cz)+.96;
+    const rx=cx-Math.sin(ang)*dist,rz=cz+Math.cos(ang)*dist;
+    shot.position.set(rx,targetY+.36,rz);
+    shot.lookAt(cx,targetY,cz);
+    shot.aspect=solo?4/3:count>5?2.1:16/9;
+    const height=solo?2.30:Math.max(2.72,(count*.815+(teams?.25:0)+1.15)/shot.aspect);
+    shot.zoom=1;shot.fov=2*Math.atan(height/(2*dist))*180/Math.PI;
+    return ordered.map((p,i)=>{
+      const side=(i-(count-1)/2)*.815+(teams?(p.team?.12:-.12):0);
+      const x=cx+Math.cos(ang)*side,z=cz+Math.sin(ang)*side+side*side*.022;
+      return {...p,x,z,yaw:Math.atan2(rx-x,z-rz),pitch:0,lift:0,gait:0,posed:true};
+    });
+  }
+  function render(scene,camera,renderer,flock,list,mode){
+    const shot=camera.clone(),staged=mode!=='view';
+    const people=staged?stage(list,shot,mode==='solo'):list;
+    shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
+    const root=new T.Group(),previous=renderer.getSize(new T.Vector2());
+    const oldRatio=renderer.getPixelRatio(),hidden=[];
+    const mobile=matchMedia('(pointer:coarse)').matches;
+    const w=Math.min(mobile?2048:2560,renderer.capabilities.maxTextureSize);
+    const h=Math.round(w/shot.aspect);
+    scene.add(root);
+    try{
+      if(staged)for(const bird of flock.values()){
+        if(bird.visible){bird.visible=false;hidden.push(bird)}
+      }
+      PeerBody.create(root).update(people,Shushan.floor);
+      // Give the backlit group a gentle fill without changing the forest.
+      if(staged)root.getObjectByName('Photographers').material.color.setRGB(1.39,1.36,1.30);
+      renderer.setDrawingBufferSize(w,h,1);
+      renderer.render(scene,shot);
+      return renderer.domElement.toDataURL('image/jpeg',.96);
+    }finally{
+      scene.remove(root);
+      for(const bird of hidden)bird.visible=true;
+      root.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
+        o.geometry?.dispose();o.material?.dispose();
+      });
+      renderer.setDrawingBufferSize(previous.x,previous.y,oldRatio);
+      renderer.render(scene,camera);
+    }
+  }
+  function open(all,visible,hide,back){
+    const modes={view:'现场抓拍',lineup:'排队合影',solo:'单人照'};
+    panel('拍人和合影','大蜀山 · '+Atlas.caption[cam.season],
+      '<div class="portraits"><div class="portraitView"><img id="photoFrame" alt="同场摄影者留影"></div>'+
+      '<div class="portraitsSide"><div class="portraitModes">'+
+      Object.entries(modes).map(([key,name])=>'<button type="button" data-shot-mode="'+key+'" id="photo'+key[0].toUpperCase()+key.slice(1)+'">'+name+'</button>').join('')+
+      '</div><div id="photoCount" aria-live="polite"></div><select id="photoPerson" aria-label="选一位摄影者" hidden></select>'+
+      '<p id="photoTip"></p><button id="photoSave" class="primary">'+icon('download')+' 保存原图</button></div></div>',
+      'portraitDialog',back);
+    const picker=$('photoPerson'),frame=$('photoFrame'),save=$('photoSave'),info=$('photoCount');
+    for(const p of all)picker.add(new Option((p.team?'红队 · ':'蓝队 · ')+p.name+(p.mine&&p.name!=='我'?'（我）':'')));
+    if(all.length>1)picker.selectedIndex=1;
+    const buttons=[...dialog.querySelectorAll('[data-shot-mode]')];
+    function choose(mode){
+      hide();
+      const list=mode==='view'?all.filter(p=>p.inFrame):mode==='solo'?[all[picker.selectedIndex]]:all;
+      const n=mode==='view'?visible:list.length;
+      for(const b of buttons)b.setAttribute('aria-pressed',String(mode===b.dataset.shotMode));
+      picker.hidden=mode!=='solo';
+      info.dataset.count=String(n);
+      info.textContent=mode==='view'?(n?'镜头前有 '+n+' 位同伴':'镜头前暂无同伴'):mode==='solo'?'选择拍摄对象':
+        '全员 '+n+' 人　·　蓝队 '+all.filter(p=>!p.team).length+'　红队 '+all.filter(p=>p.team).length;
+      $('photoTip').textContent=mode==='view'?'保存打开相机时的画面。想换个角度？关闭窗口，转身后再拍。':
+        mode==='solo'?'选择自己或同伴，在环山路拍一张纪念照。':'在环山路按队色排好，你也会入镜。大家在地图上的位置保持不变。';
+      try{
+        const url=World.portrait(list,mode);
+        if(!url.startsWith('data:image/jpeg'))throw Error('Missing portrait');
+        frame.src=url;frame.dataset.mode=mode;
+        save.disabled=false;
+        save.onclick=()=>{
+          const link=document.createElement('a');
+          link.href=url;link.download='寻羽-大蜀山-'+modes[mode]+'-'+Date.now()+'.jpg';
+          document.body.append(link);link.click();link.remove();
+        };
+      }catch(error){
+        console.error(error);save.disabled=true;frame.removeAttribute('src');
+        $('photoTip').textContent='暂时无法生成照片，请关闭窗口后重试。';
+      }
+    }
+    for(const b of buttons)b.onclick=()=>choose(b.dataset.shotMode);
+    picker.onchange=()=>choose('solo');
+    choose(visible?'view':'lineup');
+  }
+  return {open,render};
+})();

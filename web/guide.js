@@ -1,0 +1,169 @@
+// The guide draws one page at a time. A card never warms a 3D texture.
+const Guide=(()=>{
+  const rarity=['常见','少见','稀有','珍稀'];
+  const seasonText=b=>({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||(b.place>=4?'四季':'');
+  const number=b=>String(b.id+1).padStart(3,'0');
+  const tier=b=>b.id<30?'常驻':rarity[b.tier];
+  const locationText=b=>habitats[b.place][0]+(seasonText(b)?' · '+seasonText(b):'');
+  const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
+  const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
+  const options=(items)=>items.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('');
+  const pageSize=()=>touchDisplay.matches||innerHeight<580||innerWidth<720?8:15;
+  let filter;
+  function card(b,site){
+    const p=journal[b.id],local=site!=null,done=local?recorded(site,b):!!p;
+    const status=done&&p?'最佳 '+Number(p.score)+' 分':local?(b.id>=30?'正在来访':site>=4?FieldMap.hint(b.id):'本地待拍'):habitats[b.place][0];
+    return '<button class="birdCard '+(p?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(p?'已拍':'未拍')+'，'+status+'">'+
+      (!local?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
+      '<img alt="" decoding="async" src="'+file(b.id)+'"><div><strong>'+b.name+'</strong><span>'+status+'</span></div>'+
+      (done?'<i>'+icon('check')+'</i>':'')+'</button>';
+  }
+  function open(site){
+    filter={q:'',state:'all',site:site??-1,rank:-1,page:0};
+    show();
+  }
+  function show(){
+    if(!filter)return open();
+    panel('我的图鉴',anyCount()+' / '+birds.length+' 种已拍',
+      '<div class="guideTools"><div class="indexTabs">'+[['all','全部'],['lit','已拍'],['unseen','未拍']].map(([k,v])=>'<button data-state="'+k+'">'+v+'</button>').join('')+'</div>'+
+      '<label class="guideFind">'+icon('search')+'<input type="search" id="findBird" maxlength="70" placeholder="鸟名、学名、编号" aria-label="搜索鸟名、学名或编号"></label>'+
+      '<select id="guideSite" aria-label="按观鸟地筛选"><option value="-1">所有地图</option>'+options(habitats.map(h=>h[0]))+'</select>'+
+      '<select id="guideRank" aria-label="按稀有度筛选"><option value="-1">稀有度</option>'+options([...rarity,'常驻'])+'</select>'+
+      '<button class="exportBtn" id="manageSave">'+icon('download')+'备份与恢复</button></div>'+
+      '<div id="guideScroll"><div class="birdGrid" id="guideGrid"></div></div><div class="guideFoot"><span id="resultCount" aria-live="polite"></span><div class="pager">'+
+      '<button id="guidePrev" aria-label="上一页">'+icon('back')+'</button><select id="pageJump" aria-label="跳到指定页"></select><button id="guideNext" aria-label="下一页">'+icon('next')+'</button></div>'+
+      '<span class="guideHint">灰色为未拍，拍到后点亮</span></div>','guide');
+    $('findBird').value=filter.q;$('guideSite').value=filter.site;$('guideRank').value=filter.rank;
+    $('manageSave').onclick=backup;
+    const set=(k,v)=>{filter[k]=v;filter.page=0;render()};
+    $('findBird').oninput=e=>set('q',e.target.value);
+    $('guideSite').onchange=e=>set('site',+e.target.value);
+    $('guideRank').onchange=e=>set('rank',+e.target.value);
+    dialog.querySelectorAll('[data-state]').forEach(el=>el.onclick=()=>set('state',el.dataset.state));
+    $('guidePrev').onclick=()=>{filter.page--;render()};
+    $('guideNext').onclick=()=>{filter.page++;render()};
+    $('pageJump').onchange=e=>{filter.page=+e.target.value;render()};
+    render();
+  }
+  function render(){
+    const {state,site,rank}=filter,q=filter.q.toLowerCase().trim().replace(/^#/,'');
+    const list=birds.filter(b=>(state==='all'||!!journal[b.id]===(state==='lit'))&&
+      (site<0||belongsHere(site,b))&&(rank<0||(b.tier??4)===rank)&&
+      (!q||b.name.includes(q)||b.latin.toLowerCase().includes(q)||b.family?.includes(q)||Number(q)===b.id+1));
+    const size=pageSize(),pages=Math.max(1,Math.ceil(list.length/size));
+    const page=filter.page=clamp(filter.page,0,pages-1);
+    dialog.querySelectorAll('[data-state]').forEach(el=>el.setAttribute('aria-pressed',String(state===el.dataset.state)));
+    $('guideGrid').innerHTML=list.slice(page*size,(page+1)*size).map(b=>card(b)).join('')||
+      '<div class="noMatch">'+icon('book')+(state==='lit'?'这里还没有拍摄记录':'没有找到匹配的鸟种')+'<button id="clearFilter">查看全部鸟种</button></div>';
+    if(!list.length)$('clearFilter').onclick=()=>open();
+    $('guideGrid').querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>detail(+el.dataset.id));
+    $('resultCount').textContent='共 '+list.length+' 种';
+    $('guideScroll').scrollTop=0;
+    $('guidePrev').disabled=!page;$('guideNext').disabled=page===pages-1;
+    $('pageJump').innerHTML=options(Array.from({length:pages},(_,i)=>(i+1)+' / '+pages));
+    $('pageJump').value=page;
+  }
+  function detail(id){
+    const b=birds[id],p=journal[id],shot=p&&photos.find(x=>x.id===p.id);
+    const preview=p&&validImage(shot?.src||p.thumb);
+    const season=Wildlife.periods(id);
+    const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
+    const present=ready&&Wildlife.ids().includes(id);
+    const clip=audio.record(id);
+    const label=clip?.behavior==='bill rattling'?'试听击嘴声':clip?.behavior==='begging call'?'试听乞食声':
+      clip?.behavior==='flight call'?'试听飞鸣':'试听鸟声';
+    panel(b.name,locationText(b),
+      '<div class="detail"><div class="detailImg '+(p?'lit':'unseen')+'"><img class="'+(preview?'':'cutout')+'" src="'+(preview||file(id))+'" alt="'+b.name+'"></div>'+
+      '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
+      '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+b.clue+'</p>'+
+      (p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
+      (id>=30?'<div class="captionLine">'+(present?'正在附近活动':(b.place>=4?FieldMap.hint(id)+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
+      '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
+      (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
+      '<div class="voiceCredit" id="voiceCredit">'+(clip?'':'暂无可用的同种实录 · 野外仅提示方位和距离')+'</div>'+
+      '<span class="sourceNote">游戏示意图由 AI 生成，稀有度仅用于游戏</span></div></div>','species',show);
+    $('follow').onclick=()=>chooseBird(id);
+    if(!clip)return;
+    const link=(href,text)=>{
+      const a=document.createElement('a');
+      a.href=href;a.textContent=text;a.target='_blank';a.rel='noopener noreferrer';
+      return a;
+    };
+    const origin=clip.url.includes('xeno-canto.org')?'Xeno-canto':'iNaturalist';
+    $('voiceCredit').append('实录节选 · ',link(clip.url,clip.author+' / '+origin),' · ',
+      link(clip.licenseUrl,clip.license),' · 已调音');
+    const button=$('hear'),caption=button.querySelector('span');
+    const set=(text,playing)=>{
+      caption.textContent=text;
+      button.setAttribute('aria-pressed',String(playing));
+    };
+    set(volume?label:'开启声音并试听',false);
+    button.onclick=async()=>{
+      if(button.getAttribute('aria-pressed')==='true'){audio.stop();return}
+      if(!volume)setAudio(true);
+      audio.unlock();
+      set('载入中…',true);
+      const state=await audio.call(id,0,1,{
+        valid:()=>dialog.open&&button.isConnected,
+        started:()=>set('停止试听',true)
+      });
+      set(state==='failed'||state==='muted'?'重新试听':label,false);
+    };
+  }
+  function backup(){
+    if(shooting){setTimeout(()=>{if($('manageSave')&&dialog.open)backup()},120);return}
+    panel('备份与恢复','本机存档',
+      '<div class="saveSummary">'+icon('book')+' 已拍 '+anyCount()+' 种　·　相册 '+photos.length+' 张</div>'+
+      '<div class="saveActions">'+[false,true].map(full=>'<button id="'+(full?'fullExport':'guideExport')+'">'+icon('download')+
+        '<strong>'+(full?'导出完整备份':'导出图鉴')+'</strong><span>'+(full?'图鉴和相册全部原图，含失忆前的照片':'本轮鸟种、最佳缩略图、分数和地图进度')+'</span>'+
+        '<small>JSON　约 '+sizeLabel(Backup.estimate(full))+'</small></button>').join('')+'</div>'+
+      '<input id="backupInput" type="file" hidden accept=".json,application/json"><button id="importFile" class="primary">'+icon('restore')+'从本地文件恢复</button>'+
+      '<p class="saveInfo">换手机或清理浏览器前，请先保存文件。恢复时只在本机读取，合并去重并保留更高分。</p>'+
+      '<div id="saveStatus" role="status"></div><div id="savePlan"></div>','saves',show);
+    const status=$('saveStatus'),preview=$('savePlan'),input=$('backupInput');
+    let busy=false;
+    async function run(msg,fn){
+      if(busy)return;
+      busy=true;status.textContent=msg;preview.replaceChildren();
+      const buttons=[...dialog.querySelectorAll('button')];
+      buttons.forEach(b=>b.disabled=true);
+      const stop=e=>e.preventDefault();
+      dialog.addEventListener('cancel',stop);
+      try{await fn()}
+      catch(e){status.textContent=e.message||'操作未完成，原有存档已保留。'}
+      finally{
+        busy=false;buttons.forEach(b=>b.disabled=false);
+        dialog.removeEventListener('cancel',stop);
+        (preview.childElementCount?preview:status).scrollIntoView({block:'nearest'});
+      }
+    }
+    const download=full=>run('正在整理备份…',async()=>{
+      const data=await Backup.exportFile(full);
+      status.textContent='已生成 '+data.name+'（'+sizeLabel(data.size)+'），请保存文件。';
+    });
+    $('guideExport').onclick=()=>download(false);
+    $('fullExport').onclick=()=>download(true);
+    $('importFile').onclick=()=>{input.value='';input.click()};
+    input.onchange=()=>{
+      const file=input.files[0];if(!file)return;
+      run('正在校验文件与照片…',async()=>{
+        const plan=await Backup.preview(file);
+        input.value='';
+        status.textContent=shortDate(plan.created)+' · '+(plan.full?'完整备份':'图鉴备份')+' · '+plan.species+' 种 · '+plan.photos+' 张照片';
+        preview.innerHTML='<div>将点亮 '+plan.newSpecies+' 种　更新 '+plan.improved+' 项最佳　新增 '+plan.newPhotos+' 张照片'+
+          (plan.archived?'　含 '+plan.archived+' 张历史照片，保留原收藏状态':'')+'</div>'+
+          '<button class="primary" id="confirmRestore">确认合并恢复</button> <button class="secondary" id="cancelRestore">取消</button>';
+        $('cancelRestore').onclick=()=>{preview.replaceChildren();status.textContent='已取消，存档未更改。'};
+        $('confirmRestore').onclick=()=>run('正在写入本机…',async()=>{
+          await Backup.restore(plan);
+          endMemoryNotice();showProgress();if(window.XY_ENTERED)updateGoal();
+          status.textContent='恢复完成 · 已拍 '+anyCount()+' 种，照片 '+photos.length+' 张。';
+          preview.innerHTML='<button id="openRestored" class="primary">查看我的图鉴</button>';
+          $('openRestored').onclick=()=>open();
+        });
+        preview.scrollIntoView({block:'nearest'});
+      });
+    };
+  }
+  return {open,card,detail};
+})();

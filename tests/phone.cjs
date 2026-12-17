@@ -1,0 +1,136 @@
+// Touch input only, with a simultaneous two-thumb turn and a real camera capture.
+const assert=require('node:assert/strict'),path=require('node:path');
+const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
+const url=new URL((process.argv[2]?.startsWith('--')?null:process.argv[2])||pathToFileURL(path.join(__dirname,'../寻羽.html')).href);
+url.searchParams.set('map','woods');
+(async()=>{
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
+ try{
+  const rotated=process.argv.includes('--portrait');
+  const viewport=rotated?{width:390,height:844}:{width:844,height:390};
+  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport,deviceScaleFactor:2,offline:url.protocol==='file:'});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,220))});
+  const cdp=await p.context().newCDPSession(p);
+  const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type,
+    touchPoints:points.map(({x,y,id})=>rotated?{x:viewport.width-y,y:x,id}:{x,y,id})});
+  const point=async(selector,id=1)=>{
+    const box=await p.locator(selector).boundingBox();assert.ok(box,selector);
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    return rotated?{x:y,y:viewport.width-x,id}:{x,y,id};
+  };
+  const swipe=async (x,y,dx,dy)=>{
+    await touch('touchStart',{x,y,id:5});
+    for(let j=1;j<=4;j++)await touch('touchMove',{x:x+dx*j/4,y:y+dy*j/4,id:5});
+    await touch('touchEnd');await p.waitForTimeout(100);
+  };
+  await p.goto(url.href,{timeout:60000,waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:50000});
+  p.setDefaultTimeout(8000);
+  const checkLens=async()=>{
+    await p.waitForFunction(()=>Number(getComputedStyle($('finderHud')).opacity)>.99,null,{timeout:1500});
+    const lens=await p.evaluate(()=>{
+      const el=$('finderHud'),r=el.querySelector('.fvCup').getBoundingClientRect();
+      return {width:r.width,height:r.height,x:r.x+r.width/2,y:r.y+r.height/2,
+        vw:innerWidth,vh:innerHeight,opacity:getComputedStyle(el).opacity,shape:getComputedStyle(el.querySelector('.fvCup')).borderRadius,
+        dims:[cam.w,cam.h],free:getComputedStyle(el).pointerEvents==='none'};
+    });
+    assert.ok(Math.max(lens.width,lens.height)>Math.min(lens.width,lens.height)&&lens.shape!=='0px'&&lens.free);
+    assert.ok(Math.min(lens.width,lens.height)>=Math.min(lens.vw,lens.vh)*.76&&Math.max(lens.width,lens.height)<=Math.max(lens.vw,lens.vh));
+    assert.ok(Math.abs(lens.x-lens.vw/2)<1&&Math.abs(lens.y-lens.vh/2)<1&&Number(lens.opacity)>.99);
+    assert.ok(lens.dims[0]>lens.dims[1]);
+  };
+  assert.deepEqual(await p.evaluate(()=>[cam.w,cam.h,turned]),[844,390,rotated]);
+  const from=await p.evaluate(()=>[cam.z,cam.yaw]);
+  const left=await point('#stick'),right={x:541,y:181,id:2};
+  await touch('touchStart',left);left.y-=36;await touch('touchMove',left);
+  await touch('touchStart',left,right);
+  for(let i=0;i<6;i++)await touch('touchMove',left,{...right,x:right.x+i*11});
+  await p.waitForTimeout(330);await touch('touchEnd');await p.waitForTimeout(230);
+  const to=await p.evaluate(()=>[cam.z,cam.yaw,pad.id,hold]);
+  assert.ok(to[0]<from[0]-.29&&to[1]>from[1]+.09&&to[2]===null&&!to[3]);
+  await p.tap('#help');await p.tap('#trees');assert.ok(await p.evaluate(()=>TrailGS.active&&TrailGS.quality==='high'));
+  await p.tap('#home');await p.waitForTimeout(180);
+  // Follow the nearest visible perch with right thumb swipes only.
+  const id=await p.evaluate(()=>group.find(b=>b.visible&&Math.abs(b.x)<1&&b.z>0).id);
+  async function follow(gain){
+    for(let j=0;j<4;j++){
+      const [x,y]=await p.evaluate(id=>{
+        const b=group.find(o=>o.id===id);
+        return [b.left+b.eye[0]*b.sw-cam.w/2,b.sy+b.eye[1]*b.sh-cam.h/2];
+      },id);
+      if(Math.hypot(x,y)<3.5)break;
+      await swipe(540,175,Math.max(-141,Math.min(114,x/gain)),Math.max(-86,Math.min(84,y/gain)));
+    }
+  }
+  await follow(1.25);await p.tap('#af');await p.waitForFunction(()=>hold?.type==='button'&&!travel);
+  await checkLens();await follow(.84);await p.waitForFunction(id=>lock===id,id,{timeout:3200});
+  if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'lens.jpg'),quality:94,scale:'css'});
+  await p.tap('#shutter');await p.waitForFunction(()=>photos.length===1);
+  const shot=await p.evaluate(()=>[photos[0].bird,photos[0].src.length,photos[0].score]);
+  assert.equal(shot[0],id);assert.ok(shot[1]>20000);console.log('Two-thumb walk, pan, AF, shutter, JPEG',shot);
+  const sensor=await p.evaluate(async()=>{
+    const img=new Image();img.src=photos[0].src;await img.decode();
+    const c=document.createElement('canvas');c.width=160;c.height=80;
+    const g=c.getContext('2d');g.drawImage(img,0,0,160,80);
+    const sides=[0,145].map(x=>{
+      const rect=g.getImageData(x,0,15,80).data;
+      let sum=0;
+      for(let j=0;j<rect.length;j+=4)sum+=rect[j]+rect[j+1]+rect[j+2];
+      return Math.round(sum/(15*80*3));
+    });
+    return [img.width/img.height,...sides];
+  });
+  assert.ok(Math.abs(sensor[0]-844/390)<.01&&sensor[1]>18&&sensor[2]>18,'unmasked JPEG expected');
+  const zoom=await point('#zoomSlider');
+  // Narrow EVF gutters place the +/- buttons only 19px from the
+  // slider midpoint. Start on the rail, not on a neighbouring button.
+  const box=await p.locator('#zoomSlider').boundingBox();
+  const span=rotated?box.height:box.width;
+  assert.ok(span>=20);
+  await swipe(zoom.x-span*.25,zoom.y,span*.6,0);assert.ok(await p.evaluate(()=>cam.mm>660));
+  await swipe(zoom.x+span*.25,zoom.y,-span*.6,0);assert.ok(await p.evaluate(()=>cam.mm<360));
+  const mm=()=>p.evaluate(()=>cam.mm);
+  const start=await mm();
+  const fingers=radius=>[{x:422-radius,y:175,id:5},{x:422+radius,y:175,id:6}];
+  await touch('touchStart',...fingers(50));
+  for(const r of [60,70,85,100])await touch('touchMove',...fingers(r));
+  await p.waitForFunction(start=>cam.mm>start*1.9,start);
+  for(const r of [85,70,60,50])await touch('touchMove',...fingers(r));
+  await touch('touchEnd');await p.waitForTimeout(100);
+  assert.ok(Math.abs(await mm()-start)<6,'two-finger pinch reversed');
+  await p.tap('#third');assert.equal(await p.evaluate(()=>cam.focusThird),-1);
+  await p.tap('#third');assert.equal(await p.evaluate(()=>cam.focusThird),1);
+  await p.tap('#third');assert.equal(await p.evaluate(()=>cam.focusThird),0);
+  const fstop=await p.textContent('#fstop');await p.tap('#fstop');
+  assert.notEqual(await p.textContent('#fstop'),fstop);
+  await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+  await p.waitForFunction(()=>getComputedStyle($('finderHud')).visibility==='hidden');
+  await p.tap('#album');assert.equal(await p.locator('.gallery button').count(),1);await p.tap('#close');
+  const aim=await p.evaluate(()=>{
+    const b=group.find(b=>b.visible&&b.z>0&&Math.abs(b.x)<1);
+    return b?[b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh]:[422,195];
+  });
+  await touch('touchStart',{x:aim[0],y:aim[1],id:4});
+  await p.waitForFunction(()=>hold?.type==='touch'&&!travel);
+  await checkLens();await touch('touchCancel');
+  await p.waitForFunction(()=>!hold&&!travel);
+  await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
+  await p.setViewportSize(rotated?{width:844,height:390}:{width:390,height:844});
+  await p.waitForTimeout(460);
+  assert.ok(await p.evaluate(()=>hold?.type==='button'&&cam.w===844&&cam.h===390&&pad.id===null));
+  await checkLens();await p.tap('#af');
+  for(const [width,height] of [[320,568],[390,844],[667,375],[915,412],[768,1024]]){
+    await p.setViewportSize({width,height});await p.waitForTimeout(225);
+    const visible=await p.evaluate(()=>['stick','af','listen','album','kitBtn','task','place','help'].every(id=>{
+      const el=$(id),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+      return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(x,y));
+    }));
+    assert.ok(visible,'hit targets at '+width);
+    await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
+    await p.waitForTimeout(90);await checkLens();
+    await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'phone'+width+'.jpg'),quality:88});
+  }
+  assert.deepEqual(errors,[]);console.log('Zoom rail, pinch, thirds, aperture, JPEG edges, album, hold, EVF and screen rotations passed');await p.close();
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

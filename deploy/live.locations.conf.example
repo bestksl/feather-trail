@@ -1,0 +1,17 @@
+# Include in the HTTPS server block that serves web/ at the site root.
+# Match FEATHER_TRAIL_HOSTS to the public host and port.
+location = /live {
+    proxy_pass http://127.0.0.1:18769;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Origin $http_origin;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 75s;
+}
+
+location = /live/status {
+    proxy_pass http://127.0.0.1:18769;
+    proxy_set_header Host $http_host;
+    proxy_cache off;
+}
