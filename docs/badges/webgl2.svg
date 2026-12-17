@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="101" height="26" viewBox="0 0 101 26" role="img" aria-label="WebGL 2">
+  <rect width="101" height="26" rx="5" fill="#23363e"/>
+  <g stroke="#88e5cd" stroke-linejoin="round" stroke-width="1.4">
+    <path fill="none" d="m10 17 6-11 8 13z"/>
+    <path fill="#88e5cd" d="M9 16h2v2H9zM15 5h2v2h-2zM23 18h2v2h-2z"/>
+  </g>
+  <text x="33" y="17.5" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">WebGL 2</text>
+</svg>

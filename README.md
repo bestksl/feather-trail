@@ -1,14 +1,30 @@
 # 寻羽 · 羽迹 | Feather Trail
 
-**《寻羽》是一款以合肥为背景的第一人称 3D 观鸟摄影游戏。** 在大蜀山的阔叶林里循声寻找仙八色鸫，或在牛角大圩的芦苇荡旁等候水鸟起飞。你可以独自探索五处观鸟地，也可以与朋友联机，或和 AI 摄影师组队参加限时鸟赛。
+[![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-游戏收录了 **360 种鸟和 358 段野外录音**。图鉴会为每个鸟种保留你拍下的最高分照片。即使面对同一只鸟，换一支镜头，也能拍出截然不同的画面。
+**《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在手机或电脑上打开浏览器，循着鸟鸣探索合肥的五处观鸟地。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
 
-**[浏览器试玩](https://180.184.86.243:8443/)**　·　[32 张游戏截图](docs/screenshots/README.md)　·　[扫码海报](docs/poster.jpg)　·　[操作指南](docs/guide.md)　·　[技术演进](#技术演进)　·　[English](README.en.md)
+**[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods)** · [游戏首页](https://180.184.86.243:8443/) · [渲染笔记](docs/technical.md#高斯林荫步道) · [32 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
-[![大蜀山盛夏，八名玩家在环山路上会合。蓝队第一人称视角](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
+## 从 3D 高斯泼溅到长焦景深
 
-*大蜀山 · 盛夏日间，八人联机，蓝队视角。本文和[画廊](docs/screenshots/README.md)中的风景、鸟类与玩法画面均为游戏内实拍截图。*
+| 高斯中心点 · 调试视图 | 同机位 · 游戏实拍 |
+| --- | --- |
+| [![按深度着色的横枝和苔石高斯点云](docs/rendering/gaussian-centers.jpg)](docs/rendering/gaussian-centers.jpg) | [![同一机位下，翠鸟停在渲染后的横枝上](docs/rendering/woodland-render.jpg)](docs/rendering/woodland-render.jpg) |
+
+沿着翠鸟脚下的横枝往右看。左图每个点标出一个三维高斯的中心，横枝一直延伸到画面边缘。右图中，树干挡住了横枝的末端。鸟、树干和远处的树林由游戏单独绘制。
+
+**渲染林地**　步道上的树桩、倒木和苔石由[扫描模型采样](scripts/forest.cjs)生成。浏览器先加载 **16,785 个高斯点**，高清档再分两批补到 **320,174 个**。[WebGL 2 渲染器](web/gaussian.js)剔除视野外的点，将其余高斯投影成椭圆，按从远到近的顺序混合。按 **G** 或点「3DGS」可以切换画质。
+
+下图中，大斑啄木鸟停在步道右侧的横枝上。游戏里，举镜对准鸟眼，点光圈值或按 **I** 切换光圈。收小光圈时，鸟眼依然清晰，背景的枝叶也逐渐显出轮廓。
+
+| 林荫步道 · 3DGS 近景 | 大斑啄木鸟特写 |
+| --- | --- |
+| [![林荫步道上方的横枝上停着翠鸟和大斑啄木鸟](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg) | [![大斑啄木鸟的眼睛清晰，身后的枝叶虚化](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg) |
+
+**模拟镜头**　高斯点、三维模型和鸟的羽毛共用一张深度图。[镜头着色器](web/world.js)结合每个像素的深度、对焦距离、焦距和光圈，算出画面各处的虚化程度。详见[渲染笔记](docs/technical.md#高斯林荫步道)和[技术演进](#技术演进)。
+
+*除高斯中心点调试图外，本页和[画廊](docs/screenshots/README.md)中的场景均为游戏内实拍。*
 
 ## 同一只鸟，两支镜头
 
@@ -52,7 +68,13 @@
 
 ## 结伴观鸟与鸟种赛
 
+你可以独自探索，也可以约朋友或带上 AI 摄影师，到大蜀山比一比谁能在限时内拍到更多鸟种。
+
 ### 真人联机 · 在地图上找到彼此
+
+[![大蜀山盛夏，八名玩家在环山路上会合。蓝队第一人称视角](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
+
+*大蜀山 · 盛夏日间。镜头前的七位摄影师和正在取景的你，刚好组成两支四人队。*
 
 进入「真人组队」，取一个房间内唯一的昵称，加入红队或蓝队。所有玩家共用大蜀山盛夏日间的一间房，每队最多 4 人。打开小地图能看见双方的位置，点击名单中的名字，视角就会转向那位摄影师。
 
@@ -91,17 +113,9 @@
 | [林荫步道](https://180.184.86.243:8443/?map=woods) · 53 种 | 循着敲击声，寻找大斑啄木鸟。 |
 | [春樱花径](https://180.184.86.243:8443/?map=orchard) · 51 种 | 在花枝间追踪红嘴蓝鹊的长尾和暗绿绣眼鸟的白眼圈。 |
 
-| [![林荫步道的高斯场景](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg) | [![横枝上的大斑啄木鸟](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg) |
-| --- | --- |
-| 林荫步道 · 3D 高斯泼溅 | 大斑啄木鸟 |
 | [![金色的落叶、长椅和湖面](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![普通翠鸟的游戏内特写](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
+| --- | --- |
 | 金秋湖畔 | 普通翠鸟 |
-
-### 林荫步道的 3D 高斯泼溅
-
-步道上的树桩、倒木和苔石由扫描模型采样生成。[WebGL 2 渲染器](web/gaussian.js)先绘制 16,785 个高斯点，高清档再分两批补到 320,174 个。按 **G** 或点「3DGS」可切换画质。
-
-举起长焦后，高斯点、三维模型和鸟的羽毛共用同一张深度图。镜头对准枝头的鸟时，前景的倒木和远处的树林会随各自到焦平面的距离呈现不同程度的虚化。实现细节见[渲染笔记](docs/technical.md#高斯林荫步道)。
 
 ## 技术演进
 

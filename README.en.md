@@ -1,14 +1,30 @@
 # Feather Trail · 寻羽
 
-**Feather Trail is a first-person 3D bird photography game set in Hefei, China.** Follow birdsong through the broadleaf forest on Mount Dashu, or wait by the reeds at Niujiao Dawei for a flock to take flight. The game runs in a phone or desktop browser, with a Chinese interface.
+[![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-Your field guide keeps your highest-scoring photograph of each of the **360 species**. Take your time on a solo walk, bring AI companions along or meet friends on Mount Dashu for a race to photograph the most species.
+**Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across five sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game runs in a phone or desktop browser with a Chinese interface.
 
-**[Play in your browser](https://180.184.86.243:8443/)** · [32 in-game screenshots](docs/screenshots/README.md) · [QR poster](docs/poster.jpg) · [Controls](docs/guide.md) · [Roadmap](#technical-roadmap) · [简体中文](README.md)
+**[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods)** · [Play](https://180.184.86.243:8443/) · [Rendering notes](docs/technical.md#高斯林荫步道) · [32 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
-[![A full eight-player room on Mount Dashu, seen from the blue team](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
+## 3D Gaussian Splatting through a telephoto lens
 
-*Mount Dashu in summer. Seven photographers on the trail and one behind the camera make two teams of four. All scenery, birds and gameplay images here and in the gallery were captured in the game.*
+| Gaussian centers · debug view | In-game render · same viewpoint |
+| --- | --- |
+| [![Gaussian centers along a branch, colored by depth](docs/rendering/gaussian-centers.jpg)](docs/rendering/gaussian-centers.jpg) | [![A Common Kingfisher perched on the same branch in the rendered forest](docs/rendering/woodland-render.jpg)](docs/rendering/woodland-render.jpg) |
+
+Follow the branch under the kingfisher’s feet. On the left, each dot marks the center of a 3D Gaussian. The branch reaches the edge of the frame. On the right, the tree trunk hides the end of the branch. The game draws the bird, trunk and distant forest separately.
+
+**Rendering the trail** · We [sample scanned meshes](scripts/forest.cjs) to recreate stumps, fallen logs and mossy rocks with Gaussian splats. The browser loads **16,785 Gaussian splats** for the first view, then streams up to **320,174** at high quality. The [WebGL 2 renderer](web/gaussian.js) culls splats outside the view, projects the remaining Gaussians onto the screen as ellipses, then blends them from back to front. Press **G** or tap **3DGS** to switch quality levels.
+
+In the image below, a Great Spotted Woodpecker sits to the right of the path. In the game, focus on a bird’s eye, then tap the aperture value or press **I**. As you stop down, more of the foliage behind the bird comes into focus.
+
+| Woodland Trail · 3DGS | Woodpecker close-up |
+| --- | --- |
+| [![A kingfisher and woodpecker perched over the trail](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg) | [![The woodpecker’s eye in focus against soft foliage](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg) |
+
+**Simulating the lens** · When you raise the camera, splats, meshes and bird plumage share a depth buffer. The [lens shader](web/world.js) uses each pixel’s depth, the focus distance, focal length and aperture to estimate blur. [See the rendering notes](docs/technical.md#高斯林荫步道) or [explore the roadmap](#technical-roadmap).
+
+*Except for the Gaussian center visualization, all scenes here and in the [gallery](docs/screenshots/README.md) are in-game captures.*
 
 ## One bird, two lenses
 
@@ -39,7 +55,13 @@ On a phone, play in landscape, walk with your left thumb and look around with yo
 
 ## Two ways to team up on Mount Dashu
 
+Go solo, bring AI photographers or meet friends to see which team can photograph the most species before time runs out.
+
 ### Live multiplayer
+
+[![A full eight-player room on Mount Dashu, seen from the blue team](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
+
+*Mount Dashu in summer. Seven photographers on the trail and one behind the camera make two teams of four.*
 
 Choose **真人组队**, pick a unique nickname and join the blue or red team. The shared room is set on a summer day, with four seats per side. Open the map to locate other players or select a name on the roster to turn towards them.
 
@@ -69,17 +91,9 @@ The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop
 
 Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
-| [![The forest path](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg) | [![A woodpecker on a branch](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg) |
-| --- | --- |
-| Woodland Trail · 3D Gaussian Splatting | Great Spotted Woodpecker |
 | [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
+| --- | --- |
 | Autumn Lake | Common Kingfisher |
-
-### Gaussian splats through a telephoto lens
-
-Stumps, fallen logs and mossy rocks on the Woodland Trail are sampled from scanned meshes. The [WebGL 2 renderer](web/gaussian.js) draws the first view with 16,785 splats. Two more batches bring the total to 320,174 at high quality. Press **G** or tap **3DGS** to switch quality levels.
-
-Through the lens, splats, meshes and bird plumage share a depth buffer. With a perched bird in focus, the log in front and trees behind it blur according to their distance from the focal plane. See the [rendering notes](docs/technical.md#高斯林荫步道).
 
 ## Technical roadmap
 

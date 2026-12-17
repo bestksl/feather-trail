@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="188" height="26" viewBox="0 0 188 26" role="img" aria-label="3D Gaussian Splatting">
+  <rect width="188" height="26" rx="5" fill="#145949"/>
+  <g fill="none" stroke="#ffdb86" stroke-width="1.35" transform="translate(17 13) rotate(-32)">
+    <ellipse rx="9.5" ry="5.4"/>
+    <ellipse rx="6.1" ry="3.3"/>
+    <circle r="1.25" fill="#ffdb86" stroke="none"/>
+  </g>
+  <text x="33" y="17.5" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="bold">3D Gaussian Splatting</text>
+</svg>
