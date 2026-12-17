@@ -2,9 +2,13 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在手机或电脑上打开浏览器，循着鸟鸣探索合肥的五处观鸟地。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
+**《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在合肥的五处观鸟地，你可以循着鸟鸣寻找仙八色鸫，也可以在芦苇荡边等候水鸟起飞。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
 
-**[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods)** · [游戏首页](https://180.184.86.243:8443/) · [渲染笔记](docs/technical.md#高斯林荫步道) · [32 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
+**[网页版 · 立即游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 8 人联机。
+
+**[离线版 0.1.0 Beta 1](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-win-x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-x64.dmg) · [Android APK](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-android-test.apk)
+
+[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [32 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
 ## 从 3D 高斯泼溅到长焦景深
 
@@ -130,9 +134,12 @@
 
 ## 离线安装包
 
-macOS、Windows 和 Android 版都内置地图、录音和 AI 鸟赛。真人联机请使用网页版。换设备前，记得在图鉴中导出完整备份。
+离线版内置五张地图、野外录音和 AI 鸟赛。和朋友联机时，请打开[网页版](https://180.184.86.243:8443/)。不同版本的存档彼此独立，切换前请在「我的图鉴 → 备份与恢复」导出完整备份。
 
-[安装与存档说明](packaging/README.md)　·　[构建记录与测试包](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)　·　[GitHub Releases](https://github.com/light-witness-lab/feather-trail/releases)
+- **Windows 和 Mac**　用 WASD 行走，按住鼠标右键或 F 举镜，滚轮变焦，左键或空格拍照。缩小窗口也能保持键鼠操作。
+- **Android**　横握手机，左手推摇杆走动，右手滑动取景。轻点「举镜」，等对焦框变绿再点快门。
+
+[测试版下载与签名说明](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1) · [SHA-256](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/SHA256SUMS.txt) · [安装与存档说明](packaging/README.md) · [构建记录](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)
 
 ## 在本机运行
 

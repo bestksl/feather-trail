@@ -2,9 +2,13 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across five sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game runs in a phone or desktop browser with a Chinese interface.
+**Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across five sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game interface is in Chinese.
 
-**[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods)** · [Play](https://180.184.86.243:8443/) · [Rendering notes](docs/technical.md#高斯林荫步道) · [32 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
+**[Play in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or online multiplayer for up to eight players.
+
+**[Offline 0.1.0 Beta 1](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-win-x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-x64.dmg) · [Android APK](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-android-test.apk)
+
+[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [32 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
 ## 3D Gaussian Splatting through a telephoto lens
 
@@ -108,9 +112,12 @@ These are experiments under consideration. The current game runs in a browser wi
 
 ## Offline installers
 
-The macOS, Windows and Android builds include the maps, field recordings and AI races. Use the browser version for live multiplayer. Export a full backup from the field guide before switching devices.
+The offline beta includes all five maps, field recordings and AI races. Use the [web version](https://180.184.86.243:8443/) for live multiplayer. Saves stay on the device. Export a full backup from the field guide before switching versions.
 
-[Builds and test packages](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml) · [Releases](https://github.com/light-witness-lab/feather-trail/releases) · [Installation, backups and signing (Chinese)](packaging/README.md)
+- **Windows and macOS** · Walk with WASD. Hold the right mouse button or F to raise the camera, zoom with the mouse wheel and shoot with the left button or Space. Resizing the window keeps the keyboard and mouse controls.
+- **Android** · Hold the phone horizontally. Walk with the left thumbstick, swipe to look around and tap the camera button to aim and shoot.
+
+[Beta notes and signing details](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1) · [SHA-256](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/SHA256SUMS.txt) · [Installation and backups (Chinese)](packaging/README.md) · [Build workflow](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)
 
 ## Run locally
 
