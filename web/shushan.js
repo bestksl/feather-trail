@@ -47,6 +47,7 @@ const Shushan=(()=>{
     }
     const bark=swatch(0,0),basalt=swatch(1,0),litter=swatch(0,1),soil=swatch(1,1);
     const sky=texture('mountsky'),moss=texture('moss-small');
+    sky.wrapS=sky.wrapT=T.ClampToEdgeWrapping;
     const sun=new T.DirectionalLight(night?0xbad8ff:[0xffeed6,0xffe6a8,0xffc276,0xfff3e6][season],night?1.22:winter?2.25:3.6);
     sun.position.set(29,32,-28);sun.target.position.set(-6,0,0);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
@@ -61,10 +62,29 @@ const Shushan=(()=>{
       uniform sampler2D sky;
       uniform bool night;
       uniform float time;
+      // The sunset and cool ends of this landscape do not tile. Overlap
+      // just the southern sector, with continuous coordinates across +/-pi
+      // so the texture filter never treats a pixel as a whole panorama.
+      vec3 panorama(vec2 uv){
+        float s=fract(uv.x+.5)-.5;
+        // A narrower blend near the tree line keeps the buildings sharp.
+        float width=mix(.026,.075,smoothstep(.02,.15,abs(uv.y-.36)));
+        float edge=abs(s);
+        float tail=max(width-edge,0.);
+        float inset=.25*tail*tail/width;
+        // Keep both lookups continuous at north too. Sampling inside a
+        // varying branch can leave one-pixel mip lines at either boundary.
+        float opposite=edge*smoothstep(.1,.48,edge);
+        float west=1.-max(-s,opposite)-inset;
+        float east=max(s,opposite)+inset;
+        vec3 dusk=texture2D(sky,vec2(west,uv.y)).rgb;
+        vec3 haze=texture2D(sky,vec2(east,uv.y)).rgb;
+        return mix(dusk,haze,smoothstep(-width,width,s));
+      }
       vec3 sampleSky(vec3 d,vec2 wave){
         float a=atan(d.x,-d.z);
-        vec2 uv=vec2(.5+.159155*a,.36+.79*asin(clamp(d.y,-1.,1.)))+wave;
-        vec3 c=texture2D(sky,vec2(uv.x,clamp(uv.y,.03,.998))).rgb;
+        vec2 uv=vec2(.5+.159154943*a,.36+.79*asin(clamp(d.y,-1.,1.)))+wave;
+        vec3 c=panorama(vec2(uv.x,clamp(uv.y,.03,.998)));
         c=mix(c,vec3(.125,.34,.57),smoothstep(.78,1.19,uv.y));
         if(season>=2){
           float y=dot(c,vec3(.28,.58,.14));
