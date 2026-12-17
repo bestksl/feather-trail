@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+寻羽.html
+test-results/
+*.log
+/work/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+playwright-report/
+__pycache__/
+/room/room
+/room/room.exe
+/deploy/feather-trail-room
