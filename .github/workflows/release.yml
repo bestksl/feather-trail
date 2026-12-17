@@ -28,6 +28,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       code: ${{ steps.version.outputs.code }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -41,23 +42,20 @@ jobs:
         env:
           BETA: ${{ inputs.beta }}
           ANDROID_RUN: ${{ inputs.android_run }}
-        run: |
-          if [[ -n "$BETA" ]]; then
-            [[ "$GITHUB_REF" == refs/heads/main && "$BETA" =~ ^[1-9][0-9]{0,5}$ ]] || exit 1
-          fi
-          if [[ -n "$ANDROID_RUN" ]]; then
-            [[ "$ANDROID_RUN" =~ ^[0-9]+$ && -n "$BETA" ]] || exit 1
-          fi
-          node <<'NODE'
-          const {GITHUB_REF_TYPE, GITHUB_REF_NAME, GITHUB_OUTPUT} = process.env;
-          const tag = GITHUB_REF_TYPE === 'tag' ? GITHUB_REF_NAME : 'v' + require('./package.json').version;
-          if (!/^v(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})\.(0|[1-9]\d{0,2})$/.test(tag)) throw Error('Expected vX.Y.Z (0–999 per component)');
-          const version = tag.slice(1);
-          const code = 1 + version.split('.').reduce((acc, n) => acc * 1000 + Number(n), 0);
-          require('node:fs').appendFileSync(GITHUB_OUTPUT, 'version=' + version + '\ncode=' + code + '\n');
-          NODE
+        run: node packaging/release.cjs version
       - run: npm test
       - run: npm run build:app
+      - name: Build standalone offline Web ZIP
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: npm run package:web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-web
+          path: dist/feather-trail_${{ steps.version.outputs.version }}_web_offline.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
       - name: Share the verified offline game
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -74,9 +72,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-15, target: mac, arch: arm64, ext: dmg }
-          - { runner: macos-15-intel, target: mac, arch: x64, ext: dmg }
-          - { runner: windows-2025, target: win, arch: x64, ext: exe }
+          - { runner: macos-15, target: mac, platform: macos, arch: arm64, ext: dmg }
+          - { runner: macos-15-intel, target: mac, platform: macos, arch: x64, ext: dmg }
+          - { runner: windows-2025, target: win, platform: windows, arch: x64, ext: exe }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     env:
@@ -108,13 +106,15 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-${{ matrix.target }}-${{ matrix.arch }}
-          path: dist/desktop/Feather-Trail-${{ env.APP_VERSION }}-${{ matrix.target }}-${{ matrix.arch }}.${{ matrix.ext }}
+          path: dist/desktop/feather-trail_${{ env.APP_VERSION }}_${{ matrix.platform }}_${{ matrix.arch }}.${{ matrix.ext }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
 
   android:
     needs: check
+    outputs:
+      variant: ${{ steps.apk.outputs.variant || 'Debug' }}
     permissions:
       contents: read
       actions: read
@@ -132,8 +132,6 @@ jobs:
         with:
           name: game-resources
           path: dist/game
-          github-token: ${{ github.token }}
-          run-id: ${{ inputs.android_run || github.run_id }}
       - name: Reuse the verified test APK for a desktop-only update
         if: inputs.android_run != ''
         env:
@@ -146,10 +144,19 @@ jobs:
           gh run download "$PRIOR" --repo "$GITHUB_REPOSITORY" -n package-android -D dist
           gh run download "$PRIOR" --repo "$GITHUB_REPOSITORY" -n checksums -D dist
           cd dist
-          apk="Feather-Trail-$APP_VERSION-android-test.apk"
-          test -s "$apk"
-          awk -v name="$apk" '$2==name {print}' SHA256SUMS.txt | sha256sum -c -
-          echo "Reused $apk from run $PRIOR" >> "$GITHUB_STEP_SUMMARY"
+          # Accept both pre-migration debug APKs and the new universal name.
+          apks=(*.apk)
+          test "${#apks[@]}" -eq 1
+          source_apk=${apks[0]}
+          base=${APP_VERSION%%-*}
+          case "$source_apk" in
+            "Feather-Trail-$base-android-test.apk"|"feather-trail_${base}_android_universal.apk"|"feather-trail_${base}-beta."*"_android_universal.apk") ;;
+            *) echo "Expected a test APK from $base"; exit 1 ;;
+          esac
+          awk -v name="$source_apk" '$2==name {print}' SHA256SUMS.txt | sha256sum -c -
+          apk="feather-trail_${APP_VERSION}_android_universal.apk"
+          if [[ "$source_apk" != "$apk" ]]; then mv "$source_apk" "$apk"; fi
+          echo "Reused $source_apk from run $PRIOR as $apk" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -168,7 +175,7 @@ jobs:
         if: inputs.android_run == ''
         id: apk
         env:
-          USE_SIGNING_KEY: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          USE_SIGNING_KEY: ${{ github.event_name == 'push' && needs.check.outputs.prerelease == 'false' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         run: |
           variant=Debug
           if [[ "$USE_SIGNING_KEY" == true ]]; then variant=Release; fi
@@ -176,7 +183,7 @@ jobs:
           gradle --no-daemon -p packaging/android ":app:assemble$variant" \
             "-PversionName=$APP_VERSION" "-PversionCode=$VERSION_CODE"
           if [[ "$variant" == Debug ]]; then
-            cp packaging/android/app/build/outputs/apk/debug/app-debug.apk "dist/Feather-Trail-$APP_VERSION-android-test.apk"
+            cp packaging/android/app/build/outputs/apk/debug/app-debug.apk "dist/feather-trail_${APP_VERSION}_android_universal.apk"
             echo 'Android test build only. Export saved photos before switching builds.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Sign release APK
@@ -194,10 +201,17 @@ jobs:
           printf %s "$STORE" | base64 --decode > "$keyfile"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$keyfile" \
             --ks-key-alias "${KEY_ALIAS:?}" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --out "dist/Feather-Trail-$APP_VERSION-android.apk" \
+            --out "dist/feather-trail_${APP_VERSION}_android_universal.apk" \
             packaging/android/app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Check APK signature and embedded game
+        env:
+          VARIANT: ${{ steps.apk.outputs.variant || 'Debug' }}
         run: |
+          app_id=lab.lightwitness.feathertrail
+          if [[ "$VARIANT" == Debug ]]; then app_id="$app_id.debug"; fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/*.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='$app_id'" "$RUNNER_TEMP/badging"
+          echo "Android: $VARIANT ($app_id)" >> "$GITHUB_STEP_SUMMARY"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/*.apk
           unzip -q dist/*.apk 'assets/*' -d "$RUNNER_TEMP/apk"
           diff -qr dist/game "$RUNNER_TEMP/apk/assets"
@@ -215,23 +229,25 @@ jobs:
     timeout-minutes: 10
     env:
       APP_VERSION: ${{ needs.check.outputs.version }}
+      APK_VARIANT: ${{ needs.android.outputs.variant }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: packaging
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: package-*
           path: out
           merge-multiple: true
-      - name: Verify installer names and checksums
+      - name: Verify five filenames and prepare the release notes
+        run: node packaging/release.cjs verify
+      - name: Check the archive and all download digests
         working-directory: out
         run: |
-          base="Feather-Trail-$APP_VERSION"
-          test -s "$base-mac-arm64.dmg"
-          test -s "$base-mac-x64.dmg"
-          test -s "$base-win-x64.exe"
-          test -s "$base-android.apk" || test -s "$base-android-test.apk"
-          test "$(ls -1 | wc -l)" -eq 4
-          file *.dmg *.exe *.apk
-          sha256sum *.dmg *.exe *.apk | tee SHA256SUMS.txt
+          file *.dmg *.exe *.apk *.zip
+          unzip -t *.zip
+          sha256sum *.dmg *.exe *.apk *.zip | tee SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
           echo '### SHA-256' >> "$GITHUB_STEP_SUMMARY"
           sed 's/^/    /' SHA256SUMS.txt >> "$GITHUB_STEP_SUMMARY"
@@ -239,6 +255,11 @@ jobs:
         with:
           name: checksums
           path: out/SHA256SUMS.txt
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: notes.md
           retention-days: 14
 
   draft:
@@ -251,7 +272,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{package-*,checksums}'
+          pattern: '{package-*,checksums,release-notes}'
           path: out
           merge-multiple: true
       - name: Create an unpublished release for review
@@ -259,25 +280,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP_VERSION: ${{ needs.check.outputs.version }}
-          BETA: ${{ inputs.beta }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
         run: |
           sha256sum -c SHA256SUMS.txt
-          tag="$GITHUB_REF_NAME"
-          flags=(--verify-tag)
-          if [[ -n "$BETA" ]]; then
-            tag="$APP_VERSION-beta.$BETA"
-            flags=(--prerelease --target "$GITHUB_SHA")
+          tag="v$APP_VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url; then
+            echo "Release $tag already exists. Verified build artifacts are available on this run. Existing downloads were left unchanged." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          {
-            echo '《寻羽》离线版支持单人探索与 AI 鸟赛。真人联机请使用网页版。'
-            echo
-            echo '- Mac 请按芯片选择 arm64 或 x64。此版本没有 Apple 开发者签名或公证。'
-            echo '- Windows x64 安装程序未使用发行商证书签名。'
-            if compgen -G '*-test.apk' >/dev/null; then
-              echo '- Android 为临时签名测试包。更换版本前，请先从图鉴导出完整备份。'
-            fi
-            echo "- [安装、存档与校验](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/packaging/README.md)"
-            echo "- [素材与录音许可](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/SOURCES.md)含非商业使用条款。"
-          } > notes.md
+          flags=(--verify-tag)
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then flags=(--target "$GITHUB_SHA"); fi
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --draft \
-            --title "寻羽 · 羽迹 $tag" --notes-file notes.md *.dmg *.exe *.apk SHA256SUMS.txt
+            --title "寻羽 · 羽迹 $tag" --notes-file notes.md *.dmg *.exe *.apk *.zip SHA256SUMS.txt

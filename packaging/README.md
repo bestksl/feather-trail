@@ -1,37 +1,52 @@
-# 寻羽 · 离线安装包
+# 寻羽 · 离线下载与构建
 
-[构建记录与测试包](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)　·　[已发布版本](https://github.com/light-witness-lab/feather-trail/releases)　·　[在线联机](https://180.184.86.243:8443/)
+[下载 v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)　·　[全部版本](https://github.com/light-witness-lab/feather-trail/releases)　·　[在线联机](https://180.184.86.243:8443/)
 
-离线版内置五张地图、六个场景、鸟类图鉴、野外录音与 AI 鸟赛。Mac 和 Windows 使用 Electron，Android 使用系统 WebView，三端共用同一份游戏资源。真人房需要服务器，请从网页版进入。
+五个离线包都内置五张地图、六个场景、鸟类图鉴、野外录音与 AI 鸟赛。想和朋友联机，请打开[在线版](https://180.184.86.243:8443/)并点「真人组队」。
 
 **Mac 和 Windows** 使用键鼠，缩小窗口也会保留桌面操作。按 WASD 行走，按住鼠标右键或 F 举镜，用滚轮变焦，按左键或空格拍摄。**Android** 使用触控，横握手机，左手推摇杆，右手滑动取景，轻点「举镜」和快门。
 
-## 选择安装包
+## 选择下载文件
 
-| 设备 | 文件名后缀 | 安装方式 |
+在同一版 Release 的 **Assets** 中，按设备选择一个文件即可。版本标签带 `v`，文件名中的版本号省略 `v`，例如 `feather-trail_0.1.0-beta.1_windows_x64.exe`。
+
+| 设备 | 文件名后缀 | 使用方式 |
 | --- | --- | --- |
-| 搭载 Apple 芯片的 Mac | `mac-arm64.dmg` | 打开磁盘映像，把 Feather Trail 拖进「应用程序」。 |
-| 搭载 Intel 处理器的 Mac | `mac-x64.dmg` | 在「关于本机」中确认处理器型号后选择。 |
-| Windows x64 | `win-x64.exe` | 运行安装程序，选择安装位置。 |
-| Android 8.0 及以上 | `android.apk` 或 `android-test.apk` | 需要支持 WebGL 的系统 WebView 和 OpenGL ES 3.0。横握手机游玩。 |
+| Windows x64 | `_windows_x64.exe` | 运行安装程序，选择安装位置。 |
+| Mac（Apple 芯片） | `_macos_arm64.dmg` | 打开磁盘映像，把 Feather Trail 拖进「应用程序」。 |
+| Mac（Intel 处理器） | `_macos_x64.dmg` | 安装方式相同。可在「关于本机」中确认芯片或处理器型号。 |
+| Android 8.0 及以上 | `_android_universal.apk` | 安装 APK，横握手机游玩。需要支持 WebGL 的系统 WebView 和 OpenGL ES 3.0。 |
+| Web 离线版 | `_web_offline.zip` | 解压后，用支持 WebGL 的浏览器打开 `index.html`。无需安装应用或启动服务器。 |
 
-macOS 构建使用临时签名，未经 Apple Developer ID 签名或公证。Windows 构建没有发行商签名。系统可能提示来源未验证或阻止运行。请从本仓库下载并核对随包提供的 `SHA256SUMS.txt`。macOS 可使用 `shasum -a 256 文件名`，Windows PowerShell 可使用 `Get-FileHash 文件名 -Algorithm SHA256`。
+macOS 构建使用临时签名，未经 Apple Developer ID 签名或公证。Windows 构建没有发行商签名。系统可能提示来源未验证或阻止运行。当前 Android 测试版使用临时测试签名。
 
-**先备份，再换版本。** 网页版、桌面端、Android 测试版和正式版各自保存进度。在「我的图鉴 → 备份与恢复」导出完整备份，再到新版本里选择「从本地文件恢复」。Android 测试包由每次构建临时签名，可能无法覆盖安装。请在卸载旧版前把备份保存到应用外。
+同一版 Release 的 `SHA256SUMS.txt` 列出五个文件的校验值。核对下载的原文件时，macOS 可运行 `shasum -a 256 文件名`，Windows PowerShell 可运行 `Get-FileHash 文件名 -Algorithm SHA256`。Web 离线版请校验 ZIP。
+
+**先备份，再换版本。** 在线版、Web 离线版、桌面端、Android 测试版和正式版各自保存进度。在「我的图鉴 → 备份与恢复」导出完整备份，再到新版本里选择「从本地文件恢复」。Android 测试签名可能随构建而变化，导致无法覆盖安装。请在卸载旧版前把备份保存到应用外。
 
 ## 在 GitHub 上打包
 
-1. 打开 [Build installers](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)，点击 **Run workflow**，选择分支后运行。手动构建使用根目录 `package.json` 的版本号，两个输入留空时只生成测试产物。
-2. 游戏回归测试通过后，流水线核对素材大小、内容哈希和录音署名，生成一份共享资源。三台桌面构建机分别测试游戏启动、录音、存档与导出。部分 Intel Mac 虚拟机缺少 WebGL，此时只测试地图选择界面与文件读写，并标出未验证 3D 渲染的警告。Android 构建机验证 APK 签名及内置文件。
-3. 在运行结果的 **Artifacts** 下载四个 `package-*` 压缩包和 `checksums`，解压后校验安装文件。产物保留 14 天。`game-resources` 仅用于构建，保留两天。
-4. 准备公开测试时，在 `main` 分支运行并填入正整数 `beta`，例如 `1` 会为 0.1.0 创建 `0.1.0-beta.1` 预发布草稿。若只改了桌面端，可以在 `android_run` 填入此前成功的同版本手动构建编号，沿用原 APK 及其测试签名。原构建的校验文件、APK 与共享资源必须仍在保留期内。
-5. 正式发版时，从审核过的提交推送形如 `v0.1.0` 的版本标签。两种流程均在全部检查通过后生成 [Release 草稿](https://github.com/light-witness-lab/feather-trail/releases)，附四个安装包和校验文件。确认签名状态、安装体验和素材许可后再公开发布。
+打开 [Build installers](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)，点击 **Run workflow**。手动构建以根目录 `package.json` 中的版本号为基础，也可以通过推送标签触发构建。
 
-正式版本标签格式为 `vX.Y.Z`，每段为 0 到 999 的整数，不能带前导零。标签决定正式版本号，Android versionCode 为 `1 + X × 1000000 + Y × 1000 + Z`。每次升级使用更大的版本号。
+| 用途 | 触发方式 | 结果 |
+| --- | --- | --- |
+| 内部测试 | 选择分支，两个输入都留空 | 仅生成构建产物 |
+| 公开测试 | 选择 `main`，在 `beta` 填正整数，或推送 `vX.Y.Z-beta.N` 标签 | 预发布草稿。例如基础版本为 `0.1.0`、`beta` 为 `1` 时，标签为 `v0.1.0-beta.1` |
+| 正式发版 | 推送 `vX.Y.Z` 标签 | 正式版草稿 |
+
+若只改了桌面端，可在手动创建预发布草稿时将 `android_run` 设为同一基础版本此前成功的 `main` 手动构建编号，沿用已验签的 APK 和原测试签名。原构建的校验文件和 APK 必须仍在保留期内。流水线会逐一比对 APK 内置文件与本次构建的游戏资源。
+
+流水线核对素材、录音署名和游戏资源。三台桌面构建机分别测试游戏启动、录音、存档与导出。部分 Intel Mac 虚拟机缺少 WebGL，此时只测试地图选择界面与文件读写，并标出未验证 3D 渲染的警告。Android 构建机验证 APK 签名及内置文件。
+
+在运行结果的 **Artifacts** 中下载五个 `package-*` 产物和 `checksums`，解压后核对校验值。这些产物和发布说明 `release-notes` 保留 14 天。用于构建的 `game-resources` 保留两天。发布流程会在全部检查通过后将四个安装包、一个 Web 离线 ZIP 和 `SHA256SUMS.txt` 附到同一份 [Release 草稿](https://github.com/light-witness-lab/feather-trail/releases)。确认签名状态、安装体验和素材许可后再公开发布。
+
+版本标签的 `X`、`Y`、`Z` 均为 0 到 999 的整数。测试版编号 `N` 取 1 到 999999。各段均不能带前导零。Android `versionCode` 为 `1 + X × 1000000 + Y × 1000 + Z`，同一基础版本的测试包共用该值。
 
 ### Android 签名
 
-手动构建固定产出「寻羽测试版」，包名为 `lab.lightwitness.feathertrail.debug`。标签构建在未配置密钥时也会生成带 `-test` 标识的测试包。正式签名包的包名为 `lab.lightwitness.feathertrail`。在仓库 Actions Secrets 中配置以下四项，即可在下一次标签构建时签名。
+所有 APK 文件名均以 `_android_universal.apk` 结尾。签名状态可在 Release 说明和构建摘要中查看。
+
+手动构建、测试版标签和未配置发布密钥的正式版标签均产出「寻羽测试版」，包名为 `lab.lightwitness.feathertrail.debug`。在仓库 Actions Secrets 中配置以下四项后，推送正式版标签 `vX.Y.Z` 时会生成正式签名包，包名为 `lab.lightwitness.feathertrail`。
 
 | Secret | 内容 |
 | --- | --- |
@@ -44,7 +59,19 @@ macOS 构建使用临时签名，未经 Apple Developer ID 签名或公证。Win
 
 ## 在本地构建
 
-使用 Node.js 24。在仓库根目录运行以下命令，生成 `dist/game/`。若更新了鸟类素材或脚本清单，请先执行 `npm ci` 和 `npm run build` 更新 `web/files.js`。
+使用 Node.js 24。若更新了鸟类素材或脚本清单，请先执行 `npm ci` 和 `npm run build` 更新 `web/files.js`。
+
+### Web 离线版
+
+打包需要 `python3` 命令和 Python 标准库。在仓库根目录运行 `npm run package:web` 即可在 `dist/` 中生成 ZIP。默认版本号来自 `package.json`。指定测试版本时，在 `APP_VERSION` 中填写不带 `v` 的版本号。
+
+```sh
+APP_VERSION=0.1.0-beta.1 npm run package:web
+```
+
+### 桌面版与 Android
+
+桌面版采用 Electron，Android 使用系统 WebView。在仓库根目录运行以下命令，生成共享资源目录 `dist/game/`。
 
 ```sh
 npm test

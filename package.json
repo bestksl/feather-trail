@@ -13,8 +13,9 @@
     "test:room": "cd room && go test ./...",
     "build": "node scripts/entry.mjs && node scripts/offline.mjs",
     "build:app": "node scripts/package-game.mjs",
+    "package:web": "python3 scripts/package-web.py",
     "offline": "node scripts/offline.mjs",
-    "test": "node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs",
+    "test": "node tests/release.cjs && node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs",
     "test:browser": "node tests/isolated.cjs tests/backup.cjs && node tests/isolated.cjs tests/race-phone.cjs && node tests/isolated.cjs tests/peer-regroup.cjs && node tests/isolated.cjs tests/unified-save.cjs && node tests/isolated.cjs tests/quality.cjs"
   },
   "devDependencies": {

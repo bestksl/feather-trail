@@ -25,7 +25,7 @@ module.exports = {
     notarize: false
   },
   dmg: {
-    artifactName: 'Feather-Trail-${version}-mac-${arch}.${ext}',
+    artifactName: 'feather-trail_${version}_macos_${arch}.${ext}',
     sign: false
   },
   win: {
@@ -33,7 +33,7 @@ module.exports = {
     icon: '../icons/icon.ico'
   },
   nsis: {
-    artifactName: 'Feather-Trail-${version}-win-${arch}.${ext}',
+    artifactName: 'feather-trail_${version}_windows_${arch}.${ext}',
     oneClick: false,
     perMachine: false,
     allowToChangeInstallationDirectory: true,

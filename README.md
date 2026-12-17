@@ -4,9 +4,9 @@
 
 **《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在合肥的五处观鸟地，你可以循着鸟鸣寻找仙八色鸫，也可以在芦苇荡边等候水鸟起飞。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
 
-**[网页版 · 立即游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 8 人联机。
+**[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 8 人联机。
 
-**[离线版 0.1.0 Beta 1](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-win-x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-x64.dmg) · [Android APK](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-android-test.apk)
+**[离线下载 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
 [试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [32 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
@@ -132,14 +132,15 @@
 | 微信小游戏 | 先用一张地图验证触控行走、举镜拍照、相册和图鉴存档，再评估其余地图与联机功能的适配成本。 |
 | 多人观鸟 | 尝试让队友看到同一只鸟的起飞与落点，测试弱网和断线重连时能否保持一致。 |
 
-## 离线安装包
+## 离线游玩
 
-离线版内置五张地图、野外录音和 AI 鸟赛。和朋友联机时，请打开[网页版](https://180.184.86.243:8443/)。不同版本的存档彼此独立，切换前请在「我的图鉴 → 备份与恢复」导出完整备份。
+所有离线版都内置五张地图、野外录音和 AI 鸟赛。和朋友联机时，请打开[在线版](https://180.184.86.243:8443/)。各端独立保存进度，切换前请在「我的图鉴 → 备份与恢复」导出完整备份。
 
 - **Windows 和 Mac**　用 WASD 行走，按住鼠标右键或 F 举镜，滚轮变焦，左键或空格拍照。缩小窗口也能保持键鼠操作。
-- **Android**　横握手机，左手推摇杆走动，右手滑动取景。轻点「举镜」，等对焦框变绿再点快门。
+- **Android**　横握手机，左手推摇杆走动，右手滑动取景。轻点「举镜」，等对焦框变绿再点快门。当前 APK 使用临时测试签名。
+- **Web 离线版**　解压 ZIP 后，用支持 WebGL 的浏览器打开 `index.html` 即可游玩，无需启动服务器。
 
-[测试版下载与签名说明](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1) · [SHA-256](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/SHA256SUMS.txt) · [安装与存档说明](packaging/README.md) · [构建记录](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)
+[测试版下载与签名说明](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1) · [SHA-256](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/SHA256SUMS.txt) · [安装与存档说明](packaging/README.md) · [构建记录](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)
 
 ## 在本机运行
 
@@ -155,7 +156,7 @@ npm start
 
 **真人房**需要 Go 1.22 或更新版本。在仓库根目录执行 `npm run room`，然后用两个浏览器窗口访问 [本机联机入口](http://127.0.0.1:18769/)，用不同的昵称加入。此命令同时提供游戏页面和房间服务。详见[组队、测试与部署说明](preview/README.md)。
 
-**单人和 AI 的离线版**可以用 `npm run offline` 生成。直接打开生成的 `寻羽.html` 即可游玩。浏览器会按站点分别保存记录。换设备、切换入口或清理浏览器数据前，在图鉴的「备份与恢复」里导出完整备份。
+**Web 离线版**可用 `npm run offline` 生成单文件 `寻羽.html`，直接打开即可游玩。已安装 Python 3 时，运行 `npm run package:web` 可在 `dist/` 中生成含游戏和许可说明的 ZIP。
 
 ## 开发与测试
 

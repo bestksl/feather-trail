@@ -4,9 +4,9 @@
 
 **Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across five sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game interface is in Chinese.
 
-**[Play in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or online multiplayer for up to eight players.
+**[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to eight players.
 
-**[Offline 0.1.0 Beta 1](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-win-x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-mac-x64.dmg) · [Android APK](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/Feather-Trail-0.1.0-android-test.apk)
+**[Offline downloads · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
 [Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [32 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
@@ -110,14 +110,15 @@ These are experiments under consideration. The current game runs in a browser wi
 | WeChat Mini Games | Prototype movement, photography and local saves on one map before assessing the remaining maps and multiplayer. |
 | Shared birds | Synchronize one bird's takeoff and landing across clients, then test poor connections and reconnection. |
 
-## Offline installers
+## Playing offline
 
-The offline beta includes all five maps, field recordings and AI races. Use the [web version](https://180.184.86.243:8443/) for live multiplayer. Saves stay on the device. Export a full backup from the field guide before switching versions.
+Each offline package includes all five maps, field recordings and AI races. For live multiplayer, [play online](https://180.184.86.243:8443/). Each version saves progress locally. Export a full backup from the field guide before switching versions.
 
 - **Windows and macOS** · Walk with WASD. Hold the right mouse button or F to raise the camera, zoom with the mouse wheel and shoot with the left button or Space. Resizing the window keeps the keyboard and mouse controls.
-- **Android** · Hold the phone horizontally. Walk with the left thumbstick, swipe to look around and tap the camera button to aim and shoot.
+- **Android** · Hold the phone horizontally. Walk with the left thumbstick, swipe to look around and tap the camera button to aim and shoot. This APK uses a temporary test signature.
+- **Offline web ZIP** · Extract the archive and open `index.html` in a browser that supports WebGL. No server is required.
 
-[Beta notes and signing details](https://github.com/light-witness-lab/feather-trail/releases/tag/0.1.0-beta.1) · [SHA-256](https://github.com/light-witness-lab/feather-trail/releases/download/0.1.0-beta.1/SHA256SUMS.txt) · [Installation and backups (Chinese)](packaging/README.md) · [Build workflow](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)
+[Beta notes and signing details](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1) · [SHA-256](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/SHA256SUMS.txt) · [Installation and backups (Chinese)](packaging/README.md) · [Build workflow](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)
 
 ## Run locally
 
@@ -133,7 +134,7 @@ npm start
 
 To play with local clients, install Go 1.22 or later and run `npm run room` from the repository root. Open [the local multiplayer site](http://127.0.0.1:18769/) in two browser windows and join with different nicknames. For hosting, see the [server notes](preview/README.md) and [reverse proxy example](deploy/live.locations.conf.example). Set `FEATHER_TRAIL_HOSTS` to the public HTTPS host, including a non-default port if applicable.
 
-Run `npm run offline` to build `寻羽.html` for offline solo and AI play. To rebuild the asset manifest and run the automated checks, use the following commands.
+Run `npm run offline` to build a standalone `寻羽.html` for solo and AI play. With Python 3 installed, run `npm run package:web` to create a ZIP with the game and license notices in `dist/`. To rebuild the asset manifest and run the automated checks, use the following commands.
 
 ```sh
 npm ci

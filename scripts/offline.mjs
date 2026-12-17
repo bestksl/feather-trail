@@ -14,6 +14,7 @@ for (const path of readdirSync(new URL('../web/assets/',import.meta.url)).sort()
 const data=Buffer.concat(['grove','grove2','grove3'].map(key=>
   readFileSync(new URL('../web/assets/'+key+'.gs',import.meta.url)))).toString('base64');
 const doc=read('index.html')
+  .replace('<html lang="zh-CN">','<html lang="zh-CN" data-offline>')
   .replace(/<script src="start\.js"><\/script>/g,'')
   .replace('<span id="loadStage">正在加载高斯林景</span>', '<span id="loadStage">正在准备林荫步道</span>')
   .replace('<strong id="loadPercent">0%</strong>', '')
