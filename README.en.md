@@ -1,50 +1,96 @@
 # Feather Trail · 寻羽
 
-**Feather Trail is a first-person 3D bird photography game set in Hefei, China.** Open it in a browser on your phone or computer, put on headphones and follow the calls. Fill a field guide of 360 species with your own photographs.
+**Feather Trail is a first-person 3D bird photography game set in Hefei, China.** Follow birdsong through the broadleaf forest on Mount Dashu, or wait by the reeds at Niujiao Dawei for a flock to take flight. The game runs in a phone or desktop browser, with a Chinese interface.
 
-On the [Woodland Trail](https://180.184.86.243:8443/?map=woods), zoom to 800 mm and the tree trunk blocking your view of a kingfisher gets bigger too. Step sideways until the eye comes into view and the focus box turns green. The trail uses **3D Gaussian Splatting (3DGS)** to render stumps, fallen logs and mossy rocks. Even the splats on a log contribute to depth of field through the lens.
+Your field guide keeps your highest-scoring photograph of each of the **360 species**. Take your time on a solo walk, bring AI companions along or meet friends on Mount Dashu for a race to photograph the most species.
 
-Spend a quiet afternoon waiting for a kingfisher to skim the lake, or head to Mount Dashu with friends or AI companions and see which team can photograph the most species before time runs out.
+**[Play in your browser](https://180.184.86.243:8443/)** · [32 in-game screenshots](docs/screenshots/README.md) · [QR poster](docs/poster.jpg) · [Controls](docs/guide.md) · [Roadmap](#technical-roadmap) · [简体中文](README.md)
 
-**[Play in your browser](https://180.184.86.243:8443/)** · [22 in-game screenshots](docs/screenshots/README.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
+[![A full eight-player room on Mount Dashu, seen from the blue team](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
 
-[![First-person view of the trail on a touch screen](docs/screenshots/field-mobile.jpg)](docs/screenshots/README.md)
+*Mount Dashu in summer. Seven photographers on the trail and one behind the camera make two teams of four. All scenery, birds and gameplay images here and in the gallery were captured in the game.*
 
-> The game interface is in Chinese. All scenery, birds and gameplay images in this guide and the gallery were captured in the game.
+## One bird, two lenses
 
-## Explore five maps
+The same Fairy Pitta sits on a fallen log 11.3 metres from the camera in both shots. These viewfinder captures show how changing from a zoom at 200 mm to a 600 mm prime changes the composition. The camera body, viewpoint, bird pose and shutter speed stay the same.
 
-Find **360 species** across the daytime and night trails of Mount Dashu, the Niujiao Dawei wetlands, a lakeside in autumn, a woodland path and a cherry blossom trail. There are 30 resident species and 330 rotating visitors. Listen to field recordings for 358 species. The seasons, habitats and encounter rates are designed for play.
-
-| In the field | Through the lens |
+| Canon EOS R5 Mark II · RF 200–800 mm at 200 mm | Canon EOS R5 Mark II · RF 600 mm F4 prime |
 | --- | --- |
-| [![A woodland path rendered with Gaussian splats](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg)<br>Woodland Trail · 3DGS | [![A Great Spotted Woodpecker on a branch](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg)<br>Great Spotted Woodpecker |
-| [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg)<br>Autumn at the lake | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg)<br>Common Kingfisher |
+| [![Fairy Pitta in its forest habitat](docs/screenshots/pitta-200mm.jpg)](docs/screenshots/pitta-200mm.jpg) | [![The same pitta at 600 mm](docs/screenshots/pitta-600mm.jpg)](docs/screenshots/pitta-600mm.jpg) |
+| **1/1250 s · f/6.3 · ISO 800**<br>The wider view shows the bird in its habitat. | **1/1250 s · f/4 · ISO 320**<br>The eye stripe and blue wing patch stand out against soft foliage. |
 
-The [WebGL 2 renderer](web/gaussian.js) draws the first view of the Woodland Trail with 16,785 splats. Two more batches bring the total to 320,174 at high quality. Press **G** or tap **3DGS** to switch quality levels and compare the detail on a fallen log.
+The game simulates **13 cameras, 72 interchangeable lenses and 186 combinations**. Ten interchangeable-lens bodies account for 183 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **使用这套器材**. With a prime, move closer or farther away to reframe.
 
-## Take a photograph
-
-On a spring or summer day, follow the calls along the trail on Mount Dashu. Look for a flash of blue on a fallen log, raise your camera and focus on the eye of a Fairy Pitta. Wait until the frame turns green, then take the shot.
-
-- Pick from 13 simulated cameras and 72 interchangeable lenses, with **186 valid combinations**. Try a short focal length first, then zoom in for a close-up.
-- Select a bird in the field guide and tap **听声** when it appears. Web Audio pans the call left or right based on the bird’s bearing relative to the camera. Turn and listen again.
-- Use the electronic viewfinder for precise framing or the red dot sight to follow movement. Focus on the eye, then press **I** or tap the aperture value to stop down and watch the branches behind the bird sharpen. The [lens shader](web/world.js) uses focal length, aperture and per-pixel depth to estimate blur.
-- Switch on **飞版** and hold the shutter during the focus countdown. Pan as the bird takes off to shoot up to three frames at a simulated 1/80 s. Your panning speed determines the [background streaks](web/pursuit.js). Your tracking score depends on how far the eye drifts in the frame.
-
-[![A flying kingfisher with a motion-blurred background](docs/screenshots/kingfisher-flight.jpg)](docs/screenshots/kingfisher-flight.jpg)
-
-On a phone, hold the screen horizontally, move with your left thumb and look around with your right. On a computer, use WASD to move, right-click to raise the camera and left-click to shoot. **B** opens the field guide and **P** opens the album.
-
-## Go birding together
-
-On Mount Dashu, choose **AI 组队** to bring up to three companions or set up a 1v1 to 4v4 match. For a live game, choose **真人组队**, pick a nickname and join the red or blue team. The shared summer daytime room has four seats per side. With a player on each team, the host can start a 1, 3 or 10 minute race. Each species counts once per team.
-
-| AI group photo | Live room, host view |
+| [![Camera selection and model preview](docs/screenshots/camera-kit.jpg)](docs/screenshots/camera-kit.jpg) | [![Red dot sight with a wider field of view](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
 | --- | --- |
-| [![Eight photographers on the trail](docs/screenshots/ai-group-photo.jpg)](docs/screenshots/ai-group-photo.jpg) | [![Two local clients in the live room](docs/screenshots/live-room.jpg)](docs/screenshots/live-room.jpg) |
+| **Camera kit** · Rotate the model to inspect a pairing. [See all camera systems](docs/guide.md#选择器材). | **Viewfinder** · Choose a focus point in the EVF or use the red dot sight to track birds outside the frame. |
 
-Photos and discoveries stay in the browser. Export a backup from the field guide before changing devices or clearing site data. The live server shares nicknames, team assignments, in-game poses, equipment appearance and race records. It uses client-reported species and keeps a single room in memory.
+## From call to capture
+
+| [![Eye focus on the pitta](docs/screenshots/finder-evf.jpg)](docs/screenshots/finder-evf.jpg) | [![A kingfisher in flight against a motion-blurred background](docs/screenshots/kingfisher-flight.jpg)](docs/screenshots/kingfisher-flight.jpg) |
+| --- | --- |
+| **Perched** · Focus on the eye and stop down to bring more branches into focus. | **In flight** · Pan with the bird to keep the eye steady in the frame. |
+
+- **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera.
+- **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
+- **Panning.** Enable **飞版** and hold the shutter during the focus countdown for a burst of up to three shots. Swipe or rotate a phone with gyroscope support. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
+
+On a phone, play in landscape, walk with your left thumb and look around with your right. On a computer, use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
+
+## Two ways to team up on Mount Dashu
+
+### Live multiplayer
+
+Choose **真人组队**, pick a unique nickname and join the blue or red team. The shared room is set on a summer day, with four seats per side. Open the map to locate other players or select a name on the roster to turn towards them.
+
+| [![Four players on each team](docs/screenshots/live-roster.png)](docs/screenshots/live-roster.png) | [![Live players on the mountain map](docs/screenshots/live-map.png)](docs/screenshots/live-map.png) |
+| --- | --- |
+| **Roster** · See who's nearby and who's raising a camera. | **Map** · Split up to cover more ground, then meet by the lake. |
+
+With at least one player on each side, the host can start a **1, 3 or 10 minute race**. Four teammates photographing the same pitta earn one species for their team. The opposing team can still record it. The team with more distinct species at the finish wins.
+
+[![A full live room on the lakeside boardwalk at sunset](docs/screenshots/live-lake.png)](docs/screenshots/live-lake.png)
+
+*The [Go room server](room/) synchronizes positions, orientation, camera gestures and scores over WebSockets. Each browser simulates its own birds and stores its own photos and field guide. Export a backup before changing devices or clearing site data.*
+
+### AI photographers
+
+Day or night, choose **AI 组队** to bring up to three companions or set up a 1v1 to 4v4 match with up to seven bots. Your blue teammates follow you on the trail. During a race, Songfeng watches your chosen subject while other players look for species their team still needs.
+
+| [![Choosing individual AI players](docs/screenshots/ai-squad.jpg)](docs/screenshots/ai-squad.jpg) | [![Three companions on the forest path](docs/screenshots/ai-teammates.jpg)](docs/screenshots/ai-teammates.jpg) |
+| --- | --- |
+| **Pick your teams** · Select each photographer or use a preset. | **Regroup** · Call your companions back into view. |
+| [![Species and first sightings by team](docs/screenshots/bird-race-result.jpg)](docs/screenshots/bird-race-result.jpg) | [![A group portrait with seven AI photographers](docs/screenshots/ai-portrait.jpg)](docs/screenshots/ai-portrait.jpg) |
+| **Results** · See who recorded each species first. | **Group portraits** · Pick one of six outfits and line up for the camera. |
+
+The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop, raise its camera and hold its aim for at least **1.15 seconds**. The game checks for obstructions before [awarding credit](web/birdrace.js). Its records last only for the race. Your field guide and album contain your own work.
+
+## Five maps, six scenes
+
+Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
+
+| [![The forest path](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg) | [![A woodpecker on a branch](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg) |
+| --- | --- |
+| Woodland Trail · 3D Gaussian Splatting | Great Spotted Woodpecker |
+| [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
+| Autumn Lake | Common Kingfisher |
+
+### Gaussian splats through a telephoto lens
+
+Stumps, fallen logs and mossy rocks on the Woodland Trail are sampled from scanned meshes. The [WebGL 2 renderer](web/gaussian.js) draws the first view with 16,785 splats. Two more batches bring the total to 320,174 at high quality. Press **G** or tap **3DGS** to switch quality levels.
+
+Through the lens, splats, meshes and bird plumage share a depth buffer. With a perched bird in focus, the log in front and trees behind it blur according to their distance from the focal plane. See the [rendering notes](docs/technical.md#高斯林荫步道).
+
+## Technical roadmap
+
+These are experiments under consideration. The current game runs in a browser with a Go multiplayer service.
+
+| Direction | First experiment |
+| --- | --- |
+| Mobile rendering | Repeat a walk, a camera lift and a burst on the same trail. Measure sorting time, graphics memory use and time to the first shot. |
+| Rust and WebAssembly | If splat culling and sorting dominate CPU time, benchmark a small Rust/Wasm implementation against JavaScript, including the cost of transferring data. |
+| WeChat Mini Games | Prototype movement, photography and local saves on one map before assessing the remaining maps and multiplayer. |
+| Shared birds | Synchronize one bird's takeoff and landing across clients, then test poor connections and reconnection. |
 
 ## Run locally
 
