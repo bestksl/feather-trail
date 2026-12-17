@@ -47,7 +47,7 @@
     </div>
     <i class="split"></i>
     <button id="place" title="地图 · 选择观鸟地 (M)" aria-haspopup="dialog"><i data-icon="pin"></i><span class="mapHint">地图</span><span id="placeName">林荫步道</span><i data-icon="down"></i></button>
-    <button id="density" title="切换高斯点数量 (G)" hidden></button>
+    <button id="density" title="切换取景画质和林道细节 (G)" hidden></button>
     <div class="spacer"></div>
     <nav>
       <button id="book" title="鸟类图鉴 (B)"><i data-icon="book"></i><span>图鉴</span><b id="count">0 / 360</b></button>
@@ -145,6 +145,14 @@
         <button id="enterSite"><span id="enterText"></span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
       </div>
     </div>
+    <aside id="qualityPicker" aria-label="取景画质">
+      <div role="group" aria-label="画质" aria-describedby="qualityHint">
+        <strong><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 5-4 3 2 5-6 6 7"/></svg>画质</strong>
+        <button type="button" data-quality="low">流畅</button>
+        <button type="button" data-quality="high">高清</button>
+      </div>
+      <p id="qualityHint" aria-live="polite"></p>
+    </aside>
     <span id="featureBird"></span>
     <div id="regions" role="group" aria-label="选择观鸟地"></div>
   </section>

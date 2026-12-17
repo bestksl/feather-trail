@@ -200,7 +200,11 @@ const World = (() => {
   function resize(){
     if(!renderer)init();
     cam.w=canvas.clientWidth;cam.h=canvas.clientHeight;
-    cam.dpr=Math.min(devicePixelRatio||1,matchMedia('(pointer:coarse)').matches?1.5:1.8,2250/Math.max(cam.w,cam.h));
+    // Only the live view is scaled here. Still photos have their own capture pass.
+    const edge=Math.max(cam.w,cam.h),dpr=devicePixelRatio||1;
+    cam.dpr=SceneQuality.level==='high'
+      ?Math.min(Math.max(dpr,1.15),2.25,2400/edge)
+      :Math.min(dpr,1.5,1650/edge);
     renderer.setPixelRatio(cam.dpr);renderer.setSize(cam.w,cam.h,false);
     project();
   }

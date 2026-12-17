@@ -1028,10 +1028,14 @@ function densityLabel(){
   const pct=TrailGS.percent;
   b.dataset.pct=pct+'%';
   b.style.setProperty('--progress',pct+'%');
-  b.title=TrailGS.loading?'高斯泼溅细节已加载 '+pct+'%，可以继续拍摄':'切换高斯点数量 (G)';
+  b.title=TrailGS.loading?'高斯泼溅细节已加载 '+pct+'%，可以继续拍摄':'切换取景画质和林道细节 (G)';
   b.setAttribute('aria-pressed',String(high));
 }
 window.addEventListener('grovechange',densityLabel);
+window.addEventListener('scenequalitychange',()=>{
+  if(ready)World.resize();
+  densityLabel();
+});
 window.addEventListener('groveprogress',()=>{
   const b=$('density'),pct=TrailGS.percent+'%';
   if(b.dataset.pct===pct)return;
@@ -1041,7 +1045,6 @@ window.addEventListener('groveprogress',()=>{
 window.addEventListener('groveretry',()=>{if(TrailGS.active)toast('网络较慢，保留当前细节。切换画质可重试。')});
 function switchDensity(){
   TrailGS.setQuality(TrailGS.quality==='low'?'high':'low');
-  densityLabel();
   toast('实景林道 · '+(TrailGS.quality==='high'?'高清':'流畅')+(TrailGS.loading?' · 正在补充细节':' · '+(TrailGS.stats().count/10000).toFixed(1)+' 万点'));
 }
 $('density').onclick=switchDensity;

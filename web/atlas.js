@@ -5,6 +5,32 @@ try{
     if(previous!==null&&localStorage.getItem('xy:'+key)===null)localStorage.setItem('xy:'+key,previous);
   }
 }catch{}
+// The map picker can appear before the renderer and the trail have loaded.
+const SceneQuality=(()=>{
+  const controls=document.querySelectorAll('#qualityPicker [data-quality]');
+  const hint=document.getElementById('qualityHint');
+  const valid=q=>q==='low'||q==='high';
+  let level=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches?'low':'high';
+  try{
+    const saved=localStorage.getItem('xy:quality');
+    if(valid(saved))level=saved;
+  }catch{}
+  function paint(){
+    for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.quality===level));
+    hint.textContent=level==='high'?'羽毛更清晰，转动镜头时可能卡顿。':'跟拍更顺。想看清羽毛，试试高清。';
+  }
+  function set(q){
+    if(!valid(q)||q===level)return;
+    level=q;
+    try{localStorage.setItem('xy:quality',level)}catch{}
+    paint();
+    window.dispatchEvent(new Event('scenequalitychange'));
+  }
+  for(const b of controls)b.onclick=()=>set(b.dataset.quality);
+  paint();
+  return {get level(){return level},set};
+})();
+
 // The picker is usable while the engine downloads. Only commit to a scene's
 // large textures and point data once the visitor has chosen a destination.
 const Atlas=(()=>{

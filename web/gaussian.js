@@ -3,7 +3,7 @@
 const TrailGS=(()=>{
   'use strict';
   const T=THREE;
-  let quality=matchMedia('(pointer:coarse)').matches?'low':'high',live=null;
+  let live=null;
   const vertex=/* glsl */ `
     uniform highp usampler2D ellipsoids;
     uniform vec2 filterPx;
@@ -62,7 +62,7 @@ const TrailGS=(()=>{
       if(r>7.5625||alpha<.006)discard;
       gl_FragColor=vec4(color.rgb,alpha);
     }`;
-  const goal=()=>quality==='low'?GROVE.low:GROVE.count;
+  const goal=()=>SceneQuality.level==='low'?GROVE.low:GROVE.count;
   const available=()=>typeof window.XY_GS==='string'?GROVE.count:(window.XY_GS?.length||0)/16;
   let pending=null,received=0,download=null;
   async function part(name,start,end,signal){
@@ -264,15 +264,13 @@ const TrailGS=(()=>{
       }
       geom.instanceCount=visible;sortMs=performance.now()-now;sorts++;
     }
-    const stats=()=>({quality,count:n,visible:geom.instanceCount,sortMs:+sortMs.toFixed(2),sorts,
+    const stats=()=>({quality:SceneQuality.level,count:n,visible:geom.instanceCount,sortMs:+sortMs.toFixed(2),sorts,
       decodeMs:+ready.toFixed(1),gpuKB:Math.ceil(data.tex.image.data.byteLength/1024)});
     const dispose=()=>{data.tex.dispose();live=null};
     return live={rebuild,tick,dispose,stats};
   }
-  function setQuality(q){
-    if((q==='low'||q==='high')&&quality!==q){quality=q;live?.rebuild();upgrade()}
-  }
+  window.addEventListener('scenequalitychange',()=>{live?.rebuild();upgrade()});
   return {load,attach,upgrade,liftAt,stopUpgrade:()=>download?.abort(),get loading(){return !!pending&&available()<goal()},
-    get percent(){return Math.min(100,Math.floor((available()*16+received)*100/(goal()*16)))},setQuality,stats:()=>live?.stats()||{quality,count:0,visible:0},
-    get quality(){return quality},get active(){return !!live}};
+    get percent(){return Math.min(100,Math.floor((available()*16+received)*100/(goal()*16)))},setQuality:SceneQuality.set,stats:()=>live?.stats()||{quality:SceneQuality.level,count:0,visible:0},
+    get quality(){return SceneQuality.level},get active(){return !!live}};
 })();
