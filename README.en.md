@@ -1,12 +1,16 @@
 # Feather Trail · 寻羽
 
-[简体中文](README.md) · [Play in your browser](https://180.184.86.243:8443/) · [22 in-game screenshots](docs/screenshots/README.md) · [QR poster](docs/poster.jpg)
+**Feather Trail is a first-person 3D bird photography game set in Hefei, China.** Open it in a browser on your phone or computer and take your camera along the forest paths of Mount Dashu or through the reed beds of the Niujiao Dawei wetlands.
 
-Follow the sound of a bird through the forest on Mount Dashu. Look for a flash of blue on a fallen log, raise your camera and focus on the eye of a Fairy Pitta. Wait until the frame turns green, then take the shot.
+Sometimes you'll hear a bird long before you spot it on a branch right above you. Get too close and it might fly away. Find a clear angle, wait for it to peek out and take the shot. **Every time you photograph a new species, your own picture goes into your field guide.**
+
+Spend a quiet afternoon waiting for a kingfisher to skim the lake, or head to Mount Dashu with friends or AI companions and see which team can photograph the most species before time runs out.
+
+**[Play in your browser](https://180.184.86.243:8443/)** · [22 in-game screenshots](docs/screenshots/README.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
 [![First-person view of the trail on a touch screen](docs/screenshots/field-mobile.jpg)](docs/screenshots/README.md)
 
-**Feather Trail** is a 3D bird photography game set in Hefei, China. It runs in a browser with Three.js and WebGL. The game interface is in Chinese. All scenery, birds and gameplay images in this guide and the gallery were captured in the game.
+> The game interface is in Chinese. All scenery, birds and gameplay images in this guide and the gallery were captured in the game.
 
 ## Explore five maps
 
@@ -17,6 +21,8 @@ Find **360 species** across the daytime and night trails of Mount Dashu, the Niu
 | [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
 
 ## Take a photograph
+
+On a spring or summer day, follow the calls along the trail on Mount Dashu. Look for a flash of blue on a fallen log, raise your camera and focus on the eye of a Fairy Pitta. Wait until the frame turns green, then take the shot.
 
 - Pick from 13 simulated cameras and 72 interchangeable lenses, with **186 valid combinations**. Try a short focal length first, then zoom in for a close-up.
 - Open the field guide, select a bird, then use **听声** to hear where it is when nearby. Use the electronic viewfinder for precise framing or the red dot sight to follow movement.
@@ -37,6 +43,8 @@ On Mount Dashu, choose **AI 组队** to bring up to three companions or set up a
 Photos and discoveries stay in the browser. Export a backup from the field guide before changing devices or clearing site data. The live server shares nicknames, team assignments, in-game poses, equipment appearance and race records. It uses client-reported species and keeps a single room in memory.
 
 ## Run locally
+
+The browser client uses Three.js and WebGL for rendering. A Go server synchronizes player movements and race scores over WebSockets.
 
 Use Node.js 22.13 or later. The game assets are included. For solo play and AI teams, run the following commands and open [the local preview](http://127.0.0.1:8765/).
 
