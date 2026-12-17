@@ -1,8 +1,8 @@
 # Feather Trail · 寻羽
 
-**Feather Trail is a first-person 3D bird photography game set in Hefei, China.** Open it in a browser on your phone or computer and take your camera along the forest paths of Mount Dashu or through the reed beds of the Niujiao Dawei wetlands.
+**Feather Trail is a first-person 3D bird photography game set in Hefei, China.** Open it in a browser on your phone or computer, put on headphones and follow the calls. Fill a field guide of 360 species with your own photographs.
 
-Sometimes you'll hear a bird long before you spot it on a branch right above you. Get too close and it might fly away. Find a clear angle, wait for it to peek out and take the shot. **Every time you photograph a new species, your own picture goes into your field guide.**
+On the [Woodland Trail](https://180.184.86.243:8443/?map=woods), zoom to 800 mm and the tree trunk blocking your view of a kingfisher gets bigger too. Step sideways until the eye comes into view and the focus box turns green. The trail uses **3D Gaussian Splatting (3DGS)** to render stumps, fallen logs and mossy rocks. Even the splats on a log contribute to depth of field through the lens.
 
 Spend a quiet afternoon waiting for a kingfisher to skim the lake, or head to Mount Dashu with friends or AI companions and see which team can photograph the most species before time runs out.
 
@@ -16,17 +16,21 @@ Spend a quiet afternoon waiting for a kingfisher to skim the lake, or head to Mo
 
 Find **360 species** across the daytime and night trails of Mount Dashu, the Niujiao Dawei wetlands, a lakeside in autumn, a woodland path and a cherry blossom trail. There are 30 resident species and 330 rotating visitors. Listen to field recordings for 358 species. The seasons, habitats and encounter rates are designed for play.
 
-| Autumn at the lake | Common Kingfisher |
+| In the field | Through the lens |
 | --- | --- |
-| [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
+| [![A woodland path rendered with Gaussian splats](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg)<br>Woodland Trail · 3DGS | [![A Great Spotted Woodpecker on a branch](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg)<br>Great Spotted Woodpecker |
+| [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg)<br>Autumn at the lake | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg)<br>Common Kingfisher |
+
+The [WebGL 2 renderer](web/gaussian.js) draws the first view of the Woodland Trail with 16,785 splats. Two more batches bring the total to 320,174 at high quality. Press **G** or tap **3DGS** to switch quality levels and compare the detail on a fallen log.
 
 ## Take a photograph
 
 On a spring or summer day, follow the calls along the trail on Mount Dashu. Look for a flash of blue on a fallen log, raise your camera and focus on the eye of a Fairy Pitta. Wait until the frame turns green, then take the shot.
 
 - Pick from 13 simulated cameras and 72 interchangeable lenses, with **186 valid combinations**. Try a short focal length first, then zoom in for a close-up.
-- Open the field guide, select a bird, then use **听声** to hear where it is when nearby. Use the electronic viewfinder for precise framing or the red dot sight to follow movement.
-- Switch on **飞版** and hold the shutter during the focus countdown. Pan as the bird takes off to shoot a burst of up to three frames with a simulated 1/80 s exposure.
+- Select a bird in the field guide and tap **听声** when it appears. Web Audio pans the call left or right based on the bird’s bearing relative to the camera. Turn and listen again.
+- Use the electronic viewfinder for precise framing or the red dot sight to follow movement. Focus on the eye, then press **I** or tap the aperture value to stop down and watch the branches behind the bird sharpen. The [lens shader](web/world.js) uses focal length, aperture and per-pixel depth to estimate blur.
+- Switch on **飞版** and hold the shutter during the focus countdown. Pan as the bird takes off to shoot up to three frames at a simulated 1/80 s. Your panning speed determines the [background streaks](web/pursuit.js). Your tracking score depends on how far the eye drifts in the frame.
 
 [![A flying kingfisher with a motion-blurred background](docs/screenshots/kingfisher-flight.jpg)](docs/screenshots/kingfisher-flight.jpg)
 
