@@ -2,7 +2,7 @@
 // file, a device location, or records from previous outings.
 window.LiveRoom=(()=>{
   const el=id=>document.getElementById(id),badge=el('liveBadge'),setup=el('setupLive'),score=el('liveScore');
-  const supported=/^https?:$/.test(location.protocol)&&typeof WebSocket!=='undefined';
+  const supported=!document.documentElement.hasAttribute('data-offline')&&/^https?:$/.test(location.protocol)&&typeof WebSocket!=='undefined';
   const colors=['蓝队','红队'],VALID=/^[A-Za-z0-9_\u4e00-\u9fff-]{1,10}$/;
   let socket=null,self=null,players=[],leader=0,race=null,others=[],side=-1,duration=180;
   let cancelled=false,timeout,prevPose='',lastSent=0,lastAt=0,rosterKey='',lastScore='',waiting=false;

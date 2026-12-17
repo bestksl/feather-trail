@@ -9,3 +9,5 @@ web/files.js linguist-generated
 web/green.js linguist-generated
 web/grove.js linguist-generated
 web/recordings.js linguist-generated
+*.icns binary
+*.ico binary

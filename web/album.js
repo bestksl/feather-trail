@@ -253,7 +253,7 @@
 
   async function commitImport(batch,fromPeer=false){
     if(batch.generation!==generation)throw changed();
-    if(!db&&!local)throw new Error('浏览器未开放本地存储，无法持久恢复。');
+    if(!db&&!local)throw new Error('本地存储不可用，无法持久恢复。');
     const writes=new Map([[sitesKey,{collection:round.id,...batch.sites}]]);
     for(const p of batch.journal)writes.set('j:'+p.bird,p);
     for(const p of batch.photos)writes.set('p:'+p.id,p);

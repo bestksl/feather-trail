@@ -1,0 +1,19 @@
+{
+  "name": "feather-trail-desktop",
+  "version": "0.1.0",
+  "productName": "Feather Trail",
+  "description": "寻羽 · 羽迹 | Feather Trail — 3D bird photography",
+  "author": "Light Witness Lab",
+  "private": true,
+  "license": "MIT",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "smoke": "electron . --smoke-test",
+    "dist": "electron-builder --config builder.cjs --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0"
+  }
+}

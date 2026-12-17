@@ -92,6 +92,12 @@ These are experiments under consideration. The current game runs in a browser wi
 | WeChat Mini Games | Prototype movement, photography and local saves on one map before assessing the remaining maps and multiplayer. |
 | Shared birds | Synchronize one bird's takeoff and landing across clients, then test poor connections and reconnection. |
 
+## Offline installers
+
+The macOS, Windows and Android builds include the maps, field recordings and AI races. Use the browser version for live multiplayer. Export a full backup from the field guide before switching devices.
+
+[Builds and test packages](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml) · [Releases](https://github.com/light-witness-lab/feather-trail/releases) · [Installation, backups and signing (Chinese)](packaging/README.md)
+
 ## Run locally
 
 The browser client uses Three.js and WebGL for rendering. A Go server synchronizes player movements and race scores over WebSockets.

@@ -811,6 +811,7 @@ header{transition:opacity .17s}
 .atlasTop{top:max(calc(var(--field-h)*.05),var(--safe-t));display:flex;align-items:center;gap:1.25em;font-weight:500;letter-spacing:.16em}
 .atlasTop>i{height:1.15em;border-left:1px solid #ffffff73}
 #atlas .brand h1{font-size:1.9em}
+html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;font-size:.85em;letter-spacing:.08em;color:#ffe096;border:1px solid #f6da8866;padding:.25em .6em;border-radius:1em}
 #atlas .brand svg{width:2.8em;height:2.5em}
 #memoryTools{display:flex;align-items:center;margin-left:auto;gap:.75em;letter-spacing:.04em;white-space:nowrap}
 #memoryTools button{gap:.48em;letter-spacing:.06em;border-radius:2em;min-height:2.8em;padding:.48em 1.12em;background:#05161294;border:1px solid #ffffff59;backdrop-filter:blur(9px)}

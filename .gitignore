@@ -14,3 +14,8 @@ __pycache__/
 /room/room
 /room/room.exe
 /deploy/feather-trail-room
+/dist/
+*.jks
+*.keystore
+*.pfx
+*.mobileprovision

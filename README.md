@@ -114,6 +114,12 @@
 | 微信小游戏 | 先用一张地图验证触控行走、举镜拍照、相册和图鉴存档，再评估其余地图与联机功能的适配成本。 |
 | 多人观鸟 | 尝试让队友看到同一只鸟的起飞与落点，测试弱网和断线重连时能否保持一致。 |
 
+## 离线安装包
+
+macOS、Windows 和 Android 版都内置地图、录音和 AI 鸟赛。真人联机请使用网页版。换设备前，记得在图鉴中导出完整备份。
+
+[安装与存档说明](packaging/README.md)　·　[构建记录与测试包](https://github.com/light-witness-lab/feather-trail/actions/workflows/release.yml)　·　[GitHub Releases](https://github.com/light-witness-lab/feather-trail/releases)
+
 ## 在本机运行
 
 **单人和 AI 组队**只需要 Node.js。游戏资源已包含在 `web/` 中，克隆仓库后即可启动。

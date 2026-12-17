@@ -118,7 +118,7 @@ const Guide=(()=>{
         '<strong>'+(full?'导出完整备份':'导出图鉴')+'</strong><span>'+(full?'图鉴和相册全部原图，含失忆前的照片':'本轮鸟种、最佳缩略图、分数和地图进度')+'</span>'+
         '<small>JSON　约 '+sizeLabel(Backup.estimate(full))+'</small></button>').join('')+'</div>'+
       '<input id="backupInput" type="file" hidden accept=".json,application/json"><button id="importFile" class="primary">'+icon('restore')+'从本地文件恢复</button>'+
-      '<p class="saveInfo">换手机或清理浏览器前，请先保存文件。恢复时只在本机读取，合并去重并保留更高分。</p>'+
+      '<p class="saveInfo">更换设备或清除存档前，请先保存备份。恢复时只在本机读取，合并去重并保留更高分。</p>'+
       '<div id="saveStatus" role="status"></div><div id="savePlan"></div>','saves',show);
     const status=$('saveStatus'),preview=$('savePlan'),input=$('backupInput');
     let busy=false;

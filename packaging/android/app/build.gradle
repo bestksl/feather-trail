@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+def game = file('../../../dist/game')
+def icon = file('../../icons/icon.png')
+def launcher = tasks.register('launcherIcon', Sync) {
+    from icon
+    into layout.buildDirectory.dir('generated/launcher/drawable-nodpi')
+}
+
+android {
+    namespace 'lab.lightwitness.feathertrail'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig {
+        applicationId 'lab.lightwitness.feathertrail'
+        manifestPlaceholders = [appName: '寻羽']
+        minSdk 26
+        targetSdk 35
+        versionCode providers.gradleProperty('versionCode').orElse('1').get().toInteger()
+        versionName providers.gradleProperty('versionName').orElse('0.1.0').get()
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            manifestPlaceholders = [appName: '寻羽测试版']
+            debuggable false
+        }
+    }
+    sourceSets {
+        main {
+            assets.srcDir game
+            res.srcDir layout.buildDirectory.dir('generated/launcher').get().asFile
+        }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn launcher
+    doFirst {
+        if (!new File(game, 'index.html').isFile() || !icon.isFile()) {
+            throw new GradleException('Run npm run build:app at the repository root before building the APK.')
+        }
+    }
+}

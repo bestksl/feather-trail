@@ -972,7 +972,7 @@ function album(){
     (photos.length?'<div class="gallery">'+photos.map((p,i)=>
       '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+birds[p.bird].name+'<b>'+(+p.score)+' 分</b></span></button>').join('')+'</div>':
       '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>按住右键或长按画面，等合焦后按下快门。</p><button class="primary" id="resume">继续找鸟</button></div>')+
-    '<p class="muted">相册和图鉴仅保存在当前浏览器，喜欢的作品记得下载。</p>');
+    '<p class="muted">相册和图鉴仅保存在本机。更换设备或卸载前，请先导出完整备份。</p>');
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
 }
@@ -997,7 +997,7 @@ function showPhoto(p,status='',transient=false){
       '</button><button class="secondary" id="download" title="下载照片" aria-label="下载照片">'+icon('download')+'</button></div>'+
     (status?'':'<button id="remove" class="textBtn">'+icon('trash')+'删除照片</button>')+
     '</div></div>','result',status?null:album);
-  $('critique').textContent=transient?'浏览器存储空间不足或已禁用，照片仅本次可见，请下载。':p.note;
+  $('critique').textContent=transient?'本地存储空间不足或已禁用，照片仅本次可见，请下载。':p.note;
   $('download').onclick=()=>download(p);
   $('continue').onclick=()=>{
     if(!status)return album();
