@@ -33,12 +33,12 @@ const Pursuit=(()=>{
   }
   function choose(center){
     if(!enabled){
-      const last=group.find(b=>b.id===acquire);
+      const last=group.find(b=>b.key===acquire);
       if(last?.flight&&inFrame(last,.48))return last;
       if(center)return center;
       return group.find(b=>b.flight&&inFrame(b,.22));
     }
-    const keep=group.find(b=>b.id===acquire);
+    const keep=group.find(b=>b.key===acquire);
     if(keep?.flight&&inFrame(keep))return keep;
     if(center&&!center.flight)return center;
     let found,nearest=Infinity;
@@ -51,13 +51,13 @@ const Pursuit=(()=>{
   }
   function step(dt){
     if(!enabled||!hold||travel||!dt)return;
-    const b=group.find(b=>b.id===lock);
+    const b=group.find(b=>b.key===lock);
     if(!b||!b.flight){
       previous=null;vx=vy=slip=0;cam.streak=null;
-      if(!b||b.mode!=='rest'){perch=null;return}
-      if(perch!==b.id){perch=b.id;due=clock+1.25}
+      if(!b||b.mode!=='rest'||b.wait>0){perch=null;return}
+      if(perch!==b.key){perch=b.key;due=clock+1.25}
       if(clock>=due&&World.onBird(b,cam.w/2,cam.h/2)){
-        const launched=Wildlife.launch(b.id,clock,cam,environmentalSound);
+        const launched=World.launch(b,clock,environmentalSound);
         due=clock+4;
         if(launched){perch=null;group=World.flock(clock)}
         else toast('暂时没有空落点，可换一只鸟追拍',1900);
@@ -73,7 +73,7 @@ const Pursuit=(()=>{
     lostUntil=0;
     const [x,y]=eye(b),f=World.scale();
     // Only measure the player's actual pan and residual eye motion.
-    if(previous?.id===b.id){
+    if(previous?.key===b.key){
       const gain=1-Math.exp(-dt*10);
       const drift=Math.hypot(x-previous.x,y-previous.y)/(dt*cam.h);
       slip+=(Math.min(drift,4)-slip)*gain;
@@ -81,12 +81,13 @@ const Pursuit=(()=>{
       vy+=((cam.pitch-previous.pitch)/dt-vy)*gain;
       cam.streak=[vx*f/80,vy*f/80];
     }
-    previous={id:b.id,yaw:cam.yaw,pitch:cam.pitch,x,y};
+    previous={key:b.key,yaw:cam.yaw,pitch:cam.pitch,x,y};
   }
   function status(b){
     if(b.flight)return burst?.n?'连拍 '+burst.n+' / 3':slip>.54?'跟住鸟眼':b.stage||'飞版追焦';
+    if(b.wait>0)return '稍歇 '+Math.ceil(b.wait)+' s';
     if(b.mode!=='rest')return '已合焦';
-    const left=perch===b.id?due-clock:1.25;
+    const left=perch===b.key?due-clock:1.25;
     return left>1.3?'已合焦':left>.05?'起飞 '+left.toFixed(1)+' s':'准备起飞';
   }
   function frame(b){
@@ -106,7 +107,7 @@ const Pursuit=(()=>{
     if(burst.id!=null&&lock!==burst.id)return;
     const elapsed=performance.now()-lastCapture;
     if(elapsed<180||lock==null)return;
-    const b=group.find(o=>o.id===lock);
+    const b=group.find(o=>o.key===lock);
     if(!b)return;
     burst.id=lock;
     // Hold during countdown to arm the shutter. Avoid aliasing the frame

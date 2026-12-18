@@ -221,6 +221,17 @@ async function check(browser,width,height,mobile){
       if(max===3000)await shot(brand);
       await lower();
     }
+    for(const [id,kind,expected,mode] of [
+      ['p1000','flight',380,'dot'],['canon','habitat',140,'evf'],['nikon','detail',600,'evf']
+    ]){
+      await tap('#kitBtn');await body(id);
+      await tap('[data-preset='+kind+']');
+      assert.match(await p.innerText('#kitSave'),new RegExp(expected+' mm'));
+      if(kind==='habitat')await shot('habitat-kit');
+      await close('#kitSave');
+      assert.deepEqual(await p.evaluate(()=>[CameraKit.body.id,tele,CameraKit.mode,Pursuit.enabled]),[id,expected,mode,kind==='flight']);
+      if(kind==='habitat')assert.equal(await p.evaluate(()=>CameraKit.aperture(tele)),8);
+    }
     // Import an old in-game preference that paired Sony with a Nikon lens.
     await p.evaluate(()=>{store.set('body','sony');store.set('optic','863')});
     await p.reload();await loaded();

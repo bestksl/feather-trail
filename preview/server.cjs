@@ -16,6 +16,7 @@ async function serve(req,res){
     res.writeHead(302,{'Location':'/'+req.url.slice(raw.length),'Cache-Control':'no-cache'}).end();
     return;
   }
+  if(raw==='/api/me')return res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end('{"enabled":false}');
   const url=raw==='/'?'/index.html':raw.replace(/^\/ai\//,'/');
   if(!/^\/(?:index\.html|[\w-]+\.(?:js|css)|assets\/[\w-]+\.(?:gs|webp|m4a))$/.test(url))return fail(404);
   const file=root+url;

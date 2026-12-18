@@ -74,3 +74,17 @@
 
 #carried.depth .grip{visibility:hidden}
 #camera:has(#carried.depth) .shade{background:linear-gradient(#040c0b88,transparent 26%,transparent 75%,#040b0a27),radial-gradient(ellipse at center,transparent 44%,#04130942)}
+.kitPresets{display:flex;flex:none;gap:6px;margin-bottom:8px}
+#dialog.kit .kitPresets button{flex:1;min-width:0;height:34px;background:#effff608;color:#daebdf;border:1px solid #d5efdb38;font-size:13px;border-radius:9px}
+#dialog.kit .kitPresets button:hover{background:#e2eed51a}
+#dialog.kit .kitPresets button[aria-pressed=true]{color:#ffe096;border-color:#efcf7ca8;background:#f6d2721a}
+@media (pointer:coarse),(max-height:600px),(max-width:800px){
+ .kitPresets{margin-bottom:5px;gap:4px}
+ #dialog.kit .kitPresets button{height:28px;font-size:12px;padding:0}
+}
+#kitStats .packTrial{color:#b9eaca;font-size:12px;line-height:1.42}
+@media(pointer:coarse),(max-height:600px),(max-width:800px){
+ #kitStats .packTrial{font-size:10px;line-height:1.2}
+ #kitStats{flex-shrink:0}
+ #showroom{gap:5px}
+}

@@ -1,0 +1,152 @@
+// Use a local -db instance with disposable data only. This test creates accounts.
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const url=new URL(process.argv[2]),errors=[];
+assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&url.href===url.origin+'/');
+const login='bird'+crypto.randomUUID().slice(0,15),password=crypto.randomUUID(),next=crypto.randomUUID();
+const shot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env.XY_CAPTURE+'/'+name+'.png'}):undefined;
+async function open(browser,mobile=false){
+  const p=await browser.newPage({viewport:mobile?{width:812,height:375}:{width:1366,height:768},
+    hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'});
+  p.setDefaultTimeout(8500);
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('request',r=>{
+    if(r.url().includes('/api/')&&/data:image|thumb|;base64/.test(r.postData()||''))errors.push('Photo upload');
+  });
+  p.on('response',r=>{if(r.status()>=500)errors.push('Server failure: '+r.status())});
+  await p.goto(url.href,{waitUntil:'domcontentloaded'});
+  await p.waitForSelector('#accountOpen');
+  return p;
+}
+const summary=p=>p.evaluate(()=>[FieldAccount.user?.name||'',anyCount(),photos.length,FieldAccount.user?.count||0]);
+async function credentials(p,mode,name,pass,code){
+  await p.click('#accountOpen');
+  if(mode==='register'){await p.click('#newPlayer');await p.fill('#playerName','山雀')}
+  if(mode==='recover'){await p.click('#forgotPassword');await p.fill('#playerCode',code)}
+  await p.fill('#playerLogin',name);
+  await p.fill('#playerPassword',pass);
+  await p.click('#authSubmit');
+  let recovery;
+  if(mode!=='login'){
+    recovery=await p.textContent('#recoveryText');
+    assert.ok(recovery.length>=26);
+    await p.click('#recoveryDone');
+  }
+  await p.waitForSelector('#saveProfile');
+  return recovery;
+}
+async function logout(p){
+  await p.click('#signOut');
+  await p.waitForSelector('#accountOpen:not(.signed)');
+}
+(async()=>{
+ const browser=await chromium.launch();
+ let current;
+ try{
+  const a=current=await open(browser);
+  // Preserve an old device-local observation across separate user identities.
+  await a.evaluate(async()=>{
+    const src=document.createElement('canvas').toDataURL('image/jpeg');
+    const time=Date.now();
+    await db.put({id:String(time),time,src,thumb:src,bird:19,place:4,score:89,
+      mm:140,season:1,sharp:40,compose:25,size:24,habitat:true,body:'nikon',optic:'640',fstop:'F4',iso:500,speed:'1/1250',note:'湖边'});
+  });
+  await a.reload();
+  await a.waitForSelector('#accountOpen');
+  assert.deepEqual(await summary(a),['',1,1,0]);
+  const recovery=await credentials(a,'register',login,password);
+  assert.deepEqual(await summary(a),['山雀',0,0,0]);
+  assert.equal(await a.isChecked('#publicRank'),false);
+  await a.fill('#playerName','松林摄影师');
+  await a.check('#publicRank');
+  await a.click('#saveProfile');
+  await a.waitForFunction(()=>FieldAccount.user?.public&&FieldAccount.user.name==='松林摄影师');
+  for(let n=0;n<2;n++){
+    await a.click('#mergeGuest');
+    await a.click('#confirmGuest');
+    await a.waitForSelector('#saveProfile');
+    assert.deepEqual(await summary(a),['松林摄影师',1,1,0]);
+  }
+  await shot(a,'profile');
+  await a.click('#seeRanks');
+  await a.waitForSelector('.playerRow.mine');
+  await shot(a,'rank');
+  await a.click('#back');
+  assert.doesNotMatch(await a.textContent('#accountError'),/object/);
+  await a.click('#close');
+  await a.click('#setupTeam');await a.click('#skinPick');
+  await a.click('[data-skin="lake"]');await a.click('#skinDone');
+  await a.click('#peerDone');await a.click('#enterSite');
+  await a.waitForFunction(()=>ready&&!dialog.open,{},{timeout:30000});
+  await a.click('#kitBtn');await a.click('[data-body="nikon"]');
+  await a.click('[data-optic="640"]');await a.click('[data-sight=dot]');await a.click('#kitSave');
+  await a.waitForFunction(()=>FieldAccount.user.preferences?.optic==='640'&&FieldAccount.user.preferences.skin==='lake');
+  await a.click('#place');await a.click('#accountOpen');
+  await logout(a);
+  assert.deepEqual(await summary(a),['',1,1,0]);
+  const b=current=await open(browser,true);
+  await shot(b,'phone');
+  await credentials(b,'login',login,password);
+  await shot(b,'profile-phone');
+  assert.deepEqual(await b.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,Shelf.saved().optic.id,store.get('sight')]),['lake','nikon','640','dot']);
+  assert.deepEqual(await summary(b),['松林摄影师',1,0,0]);
+  assert.deepEqual(await b.evaluate(()=>[journal[19].cloud,mountainRecords.has(19),journal[19].score]),[true,true,89]);
+  await b.click('#close');
+  await b.click('#homeGuide');
+  await b.click('#manageSave');
+  assert.match(await b.innerText('.saveSummary'),/图鉴 1 种.*本机可导出 0 种/);
+  await b.click('#back');
+  await b.click('[data-state="lit"]');
+  await b.click('.birdCard[data-id="19"]');
+  assert.match(await b.textContent('.captionLine'),/账号记录/);
+  await b.click('#close');
+  await b.click('#forget');
+  await b.waitForSelector('#undoForget');
+  assert.equal((await summary(b))[1],0);
+  await b.click('#undoForget');
+  await b.waitForFunction(()=>anyCount()===1);
+  await b.click('#accountOpen');
+  await b.click('#syncNow');
+  await b.waitForFunction(()=>document.getElementById('accountError').textContent.includes('已同步'));
+  await logout(b);
+  assert.deepEqual(await summary(b),['',0,0,0]);
+  const rotated=await credentials(b,'recover',login,next,recovery);
+  assert.notEqual(rotated,recovery);
+  assert.deepEqual(await summary(b),['松林摄影师',1,0,0]);
+  current=a;
+  await credentials(a,'login',login,next);
+  assert.deepEqual(await summary(a),['松林摄影师',1,1,0]);
+  // A second device adds a species after B has last loaded its journal.
+  assert.equal(await a.evaluate(async()=>{
+    const {id:uid,generation}=FieldAccount.user;
+    const res=await fetch('/api/journal',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({uid,generation,birds:[{bird:18,score:94,site:2}]})});
+    return res.status;
+  }),200);
+  current=b;
+  await b.click('#close');
+  await b.click('#forget');
+  await b.waitForSelector('#undoForget');
+  await b.reload();
+  await b.click('#accountOpen');
+  await b.click('#undoCloud');
+  await b.waitForFunction(()=>anyCount()===2&&!document.getElementById('undoCloud'));
+  assert.deepEqual(await b.evaluate(()=>[journal[18].score,mountainRecords.has(18),journal[19].score]),[94,true,89]);
+  await b.route('**/api/me',r=>r.abort());
+  await b.reload();
+  await b.click('#continueGuest');
+  await b.waitForSelector('#enterSite');
+  assert.deepEqual(await summary(b),['',0,0,0]);
+  current=a;
+  await logout(a);
+  await credentials(a,'register','a'+login,password);
+  assert.deepEqual(await summary(a),['山雀',0,0,0]);
+  assert.deepEqual(await a.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,store.get('sight','evf')]),['pine','canon','evf']);
+  assert.deepEqual(errors,[]);
+  console.log('PASS account UI, merge twice, nickname, opt-in, remote-only journal, reset and undo, recovery, cross-device undo on refresh, explicit network fallback, guest and second account isolation');
+ }catch(e){
+  console.error(errors,await current?.evaluate(()=>({title:document.getElementById('panelTitle')?.textContent,status:document.getElementById('accountError')?.textContent,home:document.getElementById('homeCount')?.textContent})).catch(()=>null));
+  throw e;
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

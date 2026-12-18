@@ -33,8 +33,8 @@ if(out)fs.mkdirSync(out,{recursive:true});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&cam.season===1);
   await tap('#peerBadge');await tap('[data-squad="4v4"]');await shot('squad');
   await tap('#skinPick');
-  assert.equal(await p.locator('[data-skin]').count(),6);
-  for(const id of ['pine','night','mist','ember','lake','dune']){
+  assert.equal(await p.locator('[data-skin]').count(),9);
+  for(const id of ['pine','night','mist','ember','lake','dune','polar','puffer','plush']){
     await tap('[data-skin="'+id+'"]');
     assert.equal(await p.getAttribute('[data-skin][aria-pressed=true]','data-skin'),id);
     assert.equal(await p.isVisible('#skinFallback'),false);

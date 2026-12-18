@@ -99,10 +99,10 @@ func TestPoseAndSlowSubscribers(t *testing.T) {
 	p := enter(t, r, "甲", 0)
 	q := enter(t, r, "乙", 1)
 	now := time.Now()
-	pose := message{Type: "pose", X: ptr(2.0), Z: ptr(5.5), Yaw: ptr(-.3), Pitch: ptr(.4), Lift: ptr(1.0), White: true, Long: true, Skin: "lake"}
+	pose := message{Type: "pose", X: ptr(2.0), Z: ptr(5.5), Yaw: ptr(-.3), Pitch: ptr(.4), Lift: ptr(1.0), White: true, Long: true, Skin: "lake", Rig: 256}
 	r.update(p, pose, now)
 	want := p.player
-	if want.Lift != 1 || want.Z != 5.5 || want.Yaw != -.3 || want.Skin != "lake" || !want.Long || !want.White {
+	if want.Lift != 1 || want.Z != 5.5 || want.Yaw != -.3 || want.Skin != "lake" || !want.Long || !want.White || want.Rig != 256 {
 		t.Fatalf("%+v", want)
 	}
 	for _, bad := range []string{
@@ -111,6 +111,7 @@ func TestPoseAndSlowSubscribers(t *testing.T) {
 		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":-0.1}`,
 		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":1.01}`,
 		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":0,"skin":"unknown"}`,
+		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":0,"rig":257}`,
 	} {
 		var badPose message
 		if err := json.Unmarshal([]byte(bad), &badPose); err != nil {
@@ -130,7 +131,7 @@ func TestPoseAndSlowSubscribers(t *testing.T) {
 		t.Fatal("unbounded queue")
 	}
 	var scene state
-	if err := json.Unmarshal(<-q.frames, &scene); err != nil || len(scene.Players) != 2 || scene.Players[0].X != 9.9 || scene.Race != nil {
+	if err := json.Unmarshal(<-q.frames, &scene); err != nil || len(scene.Players) != 2 || scene.Players[0].X != 9.9 || scene.Players[0].Rig != 256 || scene.Race != nil {
 		t.Fatalf("bad frame %+v", scene)
 	}
 	r.broadcast(now)
@@ -165,20 +166,35 @@ func TestRace(t *testing.T) {
 		r.update(p, message{Type: "shot", Bird: ptr(bird)}, now.Add(delta))
 	}
 	shoot(blue, 0, 0)
-	shoot(blue, 359, time.Millisecond)
+	shoot(blue, 352, time.Millisecond)
 	shoot(blue, 0, time.Second)
 	shoot(p, 0, time.Second)
 	shoot(red, 0, time.Second)
 	shoot(red, -1, 2*time.Second)
 	shoot(red, 360, 2*time.Second)
-	shoot(red, 359, 4*time.Second)
+	shoot(red, 359, 3*time.Second)
+	shoot(blue, 3, 3*time.Second) // visiting bird, not in the summer race
+	shoot(red, 352, 4*time.Second)
 	shoot(p, 1, 60*time.Second)
 	r.broadcast(now.Add(60 * time.Second))
 	g := r.race
+	// An event timestamped before the deadline but processed after the result
+	// must never mutate the score, even if it was delayed waiting for the lock.
+	shoot(p, 19, 59*time.Second)
+	r.update(p, message{Type: "report", Match: g.Match, Bird: ptr(18), X: ptr(1.0), Z: ptr(1.0)}, g.end.Add(-time.Millisecond))
+	if len(g.intel[0]) != 0 {
+		t.Fatal("report accepted after final whistle")
+	}
 	if len(g.Teams[0]) != 1 || len(g.Teams[1]) != 2 || g.Teams[0][0].Name != blue.Name || g.Remaining != 0 || g.Phase != "finished" {
 		t.Fatalf("wrong finish %+v", g.Teams)
 	}
 	r.leave(blue)
+	replacement := enter(t, r, "甲", 0)
+	r.broadcast(now.Add(61 * time.Second))
+	if replacement.ID != blue.ID || len(g.Results) != 3 || g.Results[0].Join == replacement.joined || g.Results[0].Kinds != 1 || g.Results[0].First != 1 {
+		t.Fatal("slot reuse changed final standings")
+	}
+	r.leave(replacement)
 	if r.race != g || g.Teams[0][0].Name != "甲" {
 		t.Fatal("score lost on exit")
 	}

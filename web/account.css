@@ -1,0 +1,85 @@
+#memoryTools #accountOpen.signed{background:#173f34e6;color:#fff5d7;border-color:#ffe9958c}
+#accountOpen span{max-width:7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dialog.playerPanel{width:min(520px,calc(var(--field-w)*.93));max-height:calc(var(--field-h)*.91)}
+.playerPanel .modalHead{padding:17px 23px}
+.playerPanel #panel{padding:19px 23px 23px;touch-action:pan-y}
+.profilePage,.playerForm{display:grid;gap:15px;grid-template-columns:minmax(0,1fr);font-size:14px}
+#panel .profilePage p{font-size:13px;line-height:1.65;color:#c7d8cd}
+.profilePage [aria-busy=true],.profilePage[aria-busy=true]{opacity:.65}
+.playerForm label{display:grid;gap:7px;color:#e3ecdf}
+.playerForm input:not([type=checkbox]),#recoveryText{padding:10px 13px;border:1px solid #e1efd838;border-radius:10px;background:#04151087;min-width:0;width:100%;color:white;font:inherit;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+.playerForm input::placeholder{font-size:14px;color:#aabdb4}
+.playerForm input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#recoveryText{font-family:monospace;letter-spacing:.07em;text-align:center;color:var(--accent);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.playerForm .playerShare{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:28px}
+.playerShare input{width:18px;height:18px;accent-color:var(--accent)}
+.playerFigures,.playerLinks{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.playerFigures>*,.playerLinks button{background:#c5f1d30c;border:1px solid #d5e4c41a;color:#d7e6df;border-radius:10px;min-height:38px;font-size:13px}
+.playerFigures>*{display:grid;justify-content:center;text-align:center;gap:5px;padding:12px 3px}
+.playerFigures small{font-size:12px}
+.playerFigures b{color:#fff;font-size:18px;font-weight:600}
+.playerFigures button b,.rankNote b,.playerRow strong{color:var(--accent)}
+.playerLinks button:hover,.playerFigures button:hover{background:#d3f7c420}
+.rankNote{display:grid;gap:6px;border-left:2px solid var(--accent);padding-left:12px}
+#playerRanks{display:grid;gap:4px}
+.playerRow{display:grid;grid-template-columns:3em 1fr auto;gap:4px;align-items:center;border-bottom:1px solid #ffffff15;padding:10px;font-variant-numeric:tabular-nums}
+.playerRow b{color:#b3c4ba}
+.playerRow.mine{background:#79cf9e1f;border-radius:10px;color:#a6edba;border:0}
+#accountError{color:#ffe199;line-height:1.45;font-size:13px}
+#accountError:empty{display:none}
+#livePersonal{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;line-height:1.55}
+@media(max-width:1180px),(max-height:580px){
+ #memoryTools:has(#accountOpen:not([hidden])){gap:.4em;font-size:12px}
+ #memoryTools:has(#accountOpen:not([hidden])) button{padding:.38em .7em}
+ #accountOpen span{max-width:4em}
+}
+@media(max-width:930px),(max-height:455px){
+ #memoryTools:has(#accountOpen:not([hidden])){gap:4px;font-size:11px}
+ #memoryTools:has(#accountOpen:not([hidden])) button{padding:.38em .55em;min-height:30px}
+ #memoryTools:has(#accountOpen:not([hidden])) :is(#setupTeam,#setupLive,#homeGuide) svg{display:none}
+ #memoryTools #accountOpen.signed svg{display:none}
+ .playerPanel .modalHead{padding:7px 16px}
+ .playerPanel #panel{padding:10px 16px 16px}
+ .profilePage,.playerForm{gap:9px}
+ .playerForm label{gap:3px;font-size:13px}
+ .playerForm input:not([type=checkbox]){padding:6px 10px}
+ .playerFigures>*{padding:7px 2px;gap:2px}
+ .profilePage .primary{min-height:37px}
+}
+@media(max-width:760px){
+ #memoryTools:has(#accountOpen:not([hidden])) #homeCount{display:none}
+ #memoryTools:has(#returnSite:not([hidden])) #rankOpen{display:none}
+ #atlas .atlasTop:has(#accountOpen:not([hidden])){gap:.6em}
+}
+@media(max-width:700px){
+ #memoryTools #rankOpen{display:none}
+}
+#scopeOpen,#intelOpen,#scopeMask button{border:1px solid #c6e2ce8a;background:#102720de;color:#f7f3df;border-radius:24px;white-space:nowrap}
+#scopeOpen[aria-pressed=true],#scopeMask #sendReport{background:var(--accent);color:#13251c}
+#scopeMask{pointer-events:none;position:absolute;z-index:7;inset:0;display:flex;justify-content:center;align-items:center}
+#scopeMask::before{content:"";position:absolute;inset:0;background:#07120ded;mask-image:radial-gradient(circle at 39% 50%,transparent 39%,#000 41%),radial-gradient(circle at 61% 50%,transparent 39%,#000 41%);mask-composite:intersect}
+#scopeRing{border:1.5px solid #faf4d49e;box-shadow:0 0 5px #0006;aspect-ratio:1;width:calc(var(--field-h)*.27);border-radius:50%;position:relative}
+#scopeInfo{position:absolute;bottom:18%;padding:6px 14px;white-space:nowrap;background:#15221acc;border-radius:20px;font-size:14px;color:var(--accent)}
+#scopeMask button{position:absolute;right:max(var(--safe-r),6%);pointer-events:auto;bottom:22%;width:74px;height:54px;font-size:16px}
+#scopeMask #scopeExit{bottom:calc(22% + 62px)}
+#camera.binocular :is(#endurance,#liveBadge,#task,.actions,#carried,#turnBack,#birdNote,#fieldSocial,#observe,#centerDot,.fieldKit,#crouch,#gyroRest,#stick){visibility:hidden}
+#teamNotes,#intelList{display:grid;gap:10px}
+#intelList{background:#0002;padding:13px 14px;border-radius:12px;font-size:14px}
+#intelList>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#intelList>div:not(:first-child){border-top:1px solid #fff2;padding-top:9px}
+#intelList small{display:block;color:#bad2cb;font-size:12px;margin-top:4px}
+#liveAwards{font-size:13px;color:var(--accent);line-height:1.65;padding:8px 12px;background:#ffda7212;border-radius:10px}
+#matchHistory{display:grid;gap:8px}
+#matchHistory article{padding:10px 14px;border-radius:12px;background:#ffffff0a;display:grid;gap:6px}
+#matchHistory strong{color:#ffdf86}
+#matchHistory time{color:#bbd6c8;font-size:12px}
+@media (pointer:coarse),(max-width:850px),(max-height:550px){
+ #fieldSocial:has(#scopeOpen:not([hidden])){display:grid;grid-template-columns:repeat(3,auto);gap:4px}
+ #fieldSocial:has(#scopeOpen:not([hidden])) #liveScore{grid-column:1/-1}
+ #scopeMask button{font-size:13px;width:64px;height:40px}
+ #scopeMask #scopeExit{bottom:calc(22% + 49px)}
+ #scopeInfo{bottom:18%;font-size:12px}
+}
+#accountUnavailable{width:min(448px,calc(var(--field-w) - 24px));padding:23px;overflow:auto}
+#accountUnavailable p{line-height:1.7;color:#dce8df}
+#accountUnavailable h2{font-size:20px}

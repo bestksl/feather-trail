@@ -9,13 +9,14 @@
   },
   "scripts": {
     "start": "node preview/server.cjs",
+    "room:accounts": "mkdir -p work && cd room && go run . -static ../web -db ../work/players.sqlite3 -listen 127.0.0.1:60778",
     "room": "cd room && go run . -static ../web",
     "test:room": "cd room && go test ./...",
     "build": "node scripts/entry.mjs && node scripts/offline.mjs",
     "build:app": "node scripts/package-game.mjs",
     "package:web": "python3 scripts/package-web.py",
     "offline": "node scripts/offline.mjs",
-    "test": "node tests/release.cjs && node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs",
+    "test": "node tests/release.cjs && node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs && node tests/gyro.cjs && node tests/fieldcraft-motion.cjs && node tests/endurance.cjs",
     "test:browser": "node tests/isolated.cjs tests/backup.cjs && node tests/isolated.cjs tests/race-phone.cjs && node tests/isolated.cjs tests/peer-regroup.cjs && node tests/isolated.cjs tests/unified-save.cjs && node tests/isolated.cjs tests/quality.cjs"
   },
   "devDependencies": {

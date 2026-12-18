@@ -76,7 +76,7 @@ const Guide=(()=>{
       '<div class="detail"><div class="detailImg '+(p?'lit':'unseen')+'"><img class="'+(preview?'':'cutout')+'" src="'+(preview||file(id))+'" alt="'+b.name+'"></div>'+
       '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
       '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+b.clue+'</p>'+
-      (p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
+      (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
       (id>=30?'<div class="captionLine">'+(present?'正在附近活动':(b.place>=4?FieldMap.hint(id)+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
       '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
@@ -112,13 +112,14 @@ const Guide=(()=>{
   }
   function backup(){
     if(shooting){setTimeout(()=>{if($('manageSave')&&dialog.open)backup()},120);return}
-    panel('备份与恢复','本机存档',
-      '<div class="saveSummary">'+icon('book')+' 已拍 '+anyCount()+' 种　·　相册 '+photos.length+' 张</div>'+
+    const owner=window.FieldAccount?.user;
+    panel('备份与恢复',owner?'本机 · '+owner.name:'本机存档',
+      '<div class="saveSummary">'+icon('book')+(owner?' 图鉴 '+anyCount()+' 种 · 本机可导出 '+db.localSpecies+' 种':' 已拍 '+anyCount()+' 种')+' · 相册 '+photos.length+' 张</div>'+
       '<div class="saveActions">'+[false,true].map(full=>'<button id="'+(full?'fullExport':'guideExport')+'">'+icon('download')+
         '<strong>'+(full?'导出完整备份':'导出图鉴')+'</strong><span>'+(full?'图鉴和相册全部原图，含失忆前的照片':'本轮鸟种、最佳缩略图、分数和地图进度')+'</span>'+
         '<small>JSON　约 '+sizeLabel(Backup.estimate(full))+'</small></button>').join('')+'</div>'+
       '<input id="backupInput" type="file" hidden accept=".json,application/json"><button id="importFile" class="primary">'+icon('restore')+'从本地文件恢复</button>'+
-      '<p class="saveInfo">更换设备或清除存档前，请先保存备份。恢复时只在本机读取，合并去重并保留更高分。</p>'+
+      '<p class="saveInfo">更换设备或清除存档前，请先保存备份。仅导出本机记录与照片。登录后，合并的鸟种和分数同步到个人图鉴，不计入鸟种榜。</p>'+
       '<div id="saveStatus" role="status"></div><div id="savePlan"></div>','saves',show);
     const status=$('saveStatus'),preview=$('savePlan'),input=$('backupInput');
     let busy=false;
@@ -139,7 +140,7 @@ const Guide=(()=>{
     }
     const download=full=>run('正在整理备份…',async()=>{
       const data=await Backup.exportFile(full);
-      status.textContent='已生成 '+data.name+'（'+sizeLabel(data.size)+'），请保存文件。';
+      status.textContent='已生成 '+data.name+'（'+sizeLabel(data.size)+'），含 '+data.species+' 种、'+data.photos+' 张原片。请保存文件。';
     });
     $('guideExport').onclick=()=>download(false);
     $('fullExport').onclick=()=>download(true);
@@ -149,8 +150,8 @@ const Guide=(()=>{
       run('正在校验文件与照片…',async()=>{
         const plan=await Backup.preview(file);
         input.value='';
-        status.textContent=shortDate(plan.created)+' · '+(plan.full?'完整备份':'图鉴备份')+' · '+plan.species+' 种 · '+plan.photos+' 张照片';
-        preview.innerHTML='<div>将点亮 '+plan.newSpecies+' 种　更新 '+plan.improved+' 项最佳　新增 '+plan.newPhotos+' 张照片'+
+        status.textContent=(owner?'合并到 '+owner.name+' 的本机存档 · ':'')+shortDate(plan.created)+' · '+(plan.full?'完整备份':'图鉴备份')+' · '+plan.species+' 种 · '+plan.photos+' 张照片';
+        preview.innerHTML='<div>本机将点亮 '+plan.newSpecies+' 种　更新 '+plan.improved+' 项最佳　新增 '+plan.newPhotos+' 张照片'+
           (plan.archived?'　含 '+plan.archived+' 张历史照片，保留原收藏状态':'')+'</div>'+
           '<button class="primary" id="confirmRestore">确认合并恢复</button> <button class="secondary" id="cancelRestore">取消</button>';
         $('cancelRestore').onclick=()=>{preview.replaceChildren();status.textContent='已取消，存档未更改。'};

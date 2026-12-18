@@ -1148,7 +1148,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .portraitView{border-radius:12px;background:#06110d;overflow:hidden}
 #photoFrame{display:block;width:100%;max-height:min(calc(var(--field-h) - 145px),610px);object-fit:contain}
 .portraitsSide{display:grid;gap:15px;align-content:center;min-width:0}
-.portraitModes{display:flex;flex-wrap:wrap;align-items:center;gap:4px;background:#071e17a8;padding:4px;border-radius:13px}
+.portraitModes{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4px;background:#071e17a8;padding:4px;border-radius:13px}
 .portraitModes button{flex:auto;height:40px;border-radius:10px;font-size:14px;font-weight:550;color:#e6efe5}
 .portraitModes button[aria-pressed=true]{background:#ffdc84;color:#17382b}
 #photoCount{font-size:16px;font-weight:600;color:#ffe09b}
@@ -1383,4 +1383,102 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #camera.desktopApp footer #listen{bottom:var(--home);right:var(--edge);width:46px;height:46px}
  #camera.desktopApp #observe .desktop{gap:5px}
  #camera.desktopApp #observe .desktop span{margin:0 3px}
+}
+
+/* Independent thumb controls remain outside both the saved frame and EVF. */
+.fieldMotion{
+ display:none;position:absolute;z-index:5;flex-direction:column;gap:1px;
+ width:clamp(44px,calc(var(--field-h)*.12),50px);aspect-ratio:1;border-radius:50%;
+ background:#11261ed9;color:#fffef3;border:1px solid #fffa;
+ font-size:11px;font-weight:600;line-height:1.15;touch-action:none
+}
+.fieldMotion svg{width:19px;height:19px}
+.fieldMotion[aria-pressed=true]{background:#ffe095;border-color:#fff2be;color:#19291f}
+#camera:is(.aiming,.lifting) #turnBack{display:none}
+@media(pointer:coarse),(max-width:860px){
+ #camera:not(.desktopApp) .fieldMotion{display:flex}
+ #camera #crouch,#camera #gyroRest{left:calc(var(--rim) + var(--joy) + 10px)}
+ #camera #crouch{bottom:calc(var(--lift) + var(--joy)*.57)}
+ #camera #gyroRest{bottom:var(--lift)}
+ #camera #turnBack{bottom:var(--lift);right:calc(var(--rim) + var(--snap) + 13px)}
+ #camera.aiming :is(#crouch,#gyroRest){bottom:calc(var(--lift) + var(--joy) + 9px)}
+ #camera.aiming #crouch{left:calc(var(--safe-l) + 15px)}
+ #camera.aiming #gyroRest{left:calc(var(--safe-l) + 72px)}
+ #stick.slow:after{
+   content:'缓步';position:absolute;bottom:0;padding:2px 8px;
+   font-size:11px;color:#ffdd8d;background:#112319b8;border-radius:20px;pointer-events:none
+ }
+ #camera #loading[hidden]+#birdNote{max-width:calc(var(--field-w) - 2 * (var(--rim) + var(--joy) + 45px))}
+}
+@media(pointer:fine) and (any-pointer:coarse) and (min-width:861px){
+ #camera:not(.desktopApp) #gyroRest{display:flex;bottom:var(--bottom);left:var(--edge)}
+}
+#gyroGain{
+ display:flex;align-items:center;gap:4px;margin:0 0 18px;border-radius:12px;
+ background:#ffffff09;border:1px solid var(--line);font-size:13px;padding:4px
+}
+#gyroGain strong{padding:0 8px;flex:1}
+#gyroGain button{flex:1;border-radius:9px;height:38px;max-width:84px}
+#gyroGain button[aria-pressed=true]{background:#ffda78;color:#142317;font-weight:600}
+
+/* Nine looks in one view, including the narrow rotated phone layout. */
+#dialog.skinDialog{width:min(794px,calc(var(--field-w) - 22px))}
+.skinRoom{grid-template-columns:minmax(0,1fr) minmax(0,1.13fr)}
+.skinList{grid-template-columns:repeat(3,minmax(0,1fr))}
+.skinList button{gap:7px;white-space:nowrap}
+.skinList [data-skin="polar"] i{background:linear-gradient(140deg,#f6ffff 20%,#63dbff 54%,#2868a9 55%)}
+.skinList [data-skin="puffer"] i{background:linear-gradient(#ffb239,#fc4819 55%,#d22816 76%,#39251f 77%)}
+.skinList [data-skin="plush"] i{background:linear-gradient(35deg,#ffeabb 26%,#b2dc28 27%,#72af29)}
+.skinRoom:has([data-skin="polar"][aria-pressed=true]) .skinView{background:radial-gradient(ellipse at 40% 77%,#add9e8,#396588 59%,#18324b)}
+.skinRoom:has([data-skin="puffer"][aria-pressed=true]) .skinView{background:radial-gradient(ellipse at 44% 67%,#ffc784,#a45b42 56%,#41283e)}
+.skinRoom:has([data-skin="plush"][aria-pressed=true]) .skinView{background:radial-gradient(ellipse at 43% 80%,#dde788,#719548 58%,#1d4b36)}
+@media(max-width:720px) and (orientation:landscape),(pointer:coarse) and (max-height:720px) and (orientation:portrait){
+ .skinRoom{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:10px}
+ .skinList button{gap:4px;font-size:12px}
+ .skinList i{width:15px;height:15px}
+}
+@media(max-width:555px) and (orientation:landscape),(pointer:coarse) and (max-height:555px) and (orientation:portrait){
+ .skinList button{flex-direction:column;gap:2px;font-size:11px;min-height:37px}
+}
+@media(max-width:610px) and (pointer:fine) and (orientation:portrait){
+ .skinRoom{grid-template-columns:1fr;gap:12px}
+ #skinCanvas{max-height:31vh}
+}
+
+/* Only the ten-minute race uses a field pack. Keep the counters outside
+   the sensor when aiming, including on the CSS-rotated phone layout. */
+#endurance{
+ position:absolute;z-index:6;display:flex;align-items:center;gap:10px;white-space:nowrap;
+ left:var(--edge);top:calc(var(--safe-t) + var(--header) + 55px);
+ font-size:12px;line-height:1.3;padding:5px 8px 5px 12px;
+ background:#10221de8;border:1px solid #ffffff45;border-radius:14px;pointer-events:none
+}
+#endurance span{color:#eaf0e8;min-width:66px;--meter:#98e0a3}
+#endurance span+span{--meter:#9fd9ff}
+#endurance span.low{--meter:#ffa36a;color:#ffb890}
+#endurance span:after{content:"";display:block;height:3px;margin-top:4px;border-radius:4px;
+ background:linear-gradient(90deg,var(--meter) var(--value),#ffffff26 var(--value))}
+#endurance b{font-weight:600}
+#endurance button{color:#ffe19a;background:#ffffff12;padding:0 7px;border-radius:9px;height:34px;pointer-events:auto}
+#endurance button.ready{background:#ffda78;color:#172a20}
+#camera.binocular #endurance{visibility:hidden}
+#camera .fvCell:before{clip-path:inset(0 calc(100% - var(--pack-level,100%)) 0 0)}
+#camera.aiming #endurance{
+ left:auto;right:var(--edge);top:calc(var(--safe-t) + 72px);align-items:stretch;
+ flex-direction:column;gap:6px;padding:9px;border-radius:12px
+}
+#camera.aiming #endurance button{display:none}
+@media(pointer:coarse),(max-width:860px){
+ #endurance{
+  left:50%;transform:translateX(-50%);top:auto;bottom:calc(var(--safe-b) + 8px);
+  font-size:11px;padding:3px 4px 3px 9px;gap:7px
+ }
+ #endurance span{min-width:54px}
+ #camera.aiming #endurance{
+  top:calc(var(--safe-t) + 2px);left:50%;right:auto;bottom:auto;
+  flex-direction:row;gap:8px;padding:1px 7px;font-size:10px;
+  color:white;border:0;line-height:1.2;pointer-events:none
+ }
+ #camera.aiming #endurance span{min-width:0}
+ #camera.aiming #endurance span:after{display:none}
 }

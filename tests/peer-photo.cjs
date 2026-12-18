@@ -87,6 +87,8 @@ async function check(browser,origin,offline){
   const view=await photograph(p,label,'view',8);
   const lineup=await photograph(p,label,'lineup',8);
   assert.ok(!view.equals(lineup),'Lineup must export a new photograph');
+  const action=await photograph(p,label,'action',8);
+  assert.ok(!action.equals(lineup),'Raised cameras must change the group shot');
   assert.deepEqual(await p.evaluate(()=>PeerDemo.poses()),positions,'Lineup must leave AI positions intact');
   await p.tap('#close');
   await p.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===7);

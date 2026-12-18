@@ -13,9 +13,10 @@ const Shushan=(()=>{
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'沿倒木找仙八色鸫，枝梢上有银喉长尾山雀。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
-    {name:'蜀峰湾',x:11.75,z:11,yaw:.43,pitch:-.09,day:'沿栈道看水边的木桩，找亮蓝色的普通翠鸟。',night:'从木栏望向浅水区，留意夜鹭的白色脸颊。'}
+    {name:'蜀峰湾',x:11.75,z:11,yaw:.43,pitch:-.09,day:'沿栈道看水边的木桩，找亮蓝色的普通翠鸟。',night:'从木栏望向浅水区，留意夜鹭的白色脸颊。'},
+    {name:'湖畔疏林',x:10.5,z:-22,yaw:Math.PI/2,pitch:0,day:'用 70–200 mm 拍枝头的银喉长尾山雀群，拉近拍单只。',night:'山雀已歇息。沿湖往南走，到蜀峰湾找夜鹭。'}
   ];
-  const zone=(x,z)=>x>8?2:x<-9&&z<1?1:0;
+  const zone=(x,z)=>x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
   function spots(id){
     if(id===18)return anchors.low;
@@ -25,6 +26,85 @@ const Shushan=(()=>{
     return anchors.tree;
   }
   const resources=['mountsky','bough','shushan-detail','leaves-small','moss-small'];
+  // Each individual has its own foot anchors, plus a refuge on another
+  // shrub. A photo samples the same trip as the preview, including the wings.
+  function dayFlock(seats){
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const members=seats.map(({home,refuge,size,face},i)=>({
+      id:19,key:'lake-'+i,home,refuge,size,face,at:home,phase:i*2.39,landed:0,
+      look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
+    }));
+    let last=-1;
+    function depart(a,t,practice){
+      const to=a.away?a.home:a.refuge;
+      // A bird may have hopped to the other side of its twig. Start the
+      // trip at its current feet, not the original landing coordinate.
+      const p=sample(a,t);
+      a.at=[p.x,p.y,p.z];
+      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:2.6+.35*sin(a.phase),
+        rate:6.25+.47*sin(a.phase),height:practice?.78:1.09+.26*cos(a.phase),
+        bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
+      a.face=Math.sign(to[2]-a.at[2]);
+      a.depart=null;
+    }
+    function launch(key,t,emit){
+      const a=members.find(b=>b.key===key);
+      if(!a||a.trip)return false;
+      depart(a,t,true);
+      emit?.('wings',a.id,...a.at);
+      return true;
+    }
+    const near=(cam,p)=>hypot(cam.x-p[0],cam.z-p[2])<(cam.flushRadius??1.68);
+    function step(t,cam){
+      if(t===last)return;
+      if(t<last)for(const a of members){
+        a.at=a.home;a.trip=a.depart=null;a.away=false;a.landed=0;
+      }
+      last=t;
+      let startled=false;
+      for(const a of members){
+        if(a.trip){
+          if(t<a.trip.start+a.trip.duration)continue;
+          a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;
+        }
+        if(t>a.look+a.span){
+          a.look=t+2.8+1.2*sin(t+a.phase);
+          a.span=.95+.32*cos(t+a.phase);
+          a.stretch=.085*sin(1.9*t+a.phase);
+        }
+        if(!a.away&&near(cam,a.at))startled=true;
+        if(a.away&&(near(cam,a.at)||t-a.landed>8+3*sin(a.phase))&&!near(cam,a.home))a.depart=t;
+      }
+      members.forEach((a,i)=>{
+        if(a.trip)return;
+        // One alarm, several waves. Avoid flying straight back at the player.
+        if(startled&&!a.away&&a.depart==null&&!near(cam,a.refuge))
+          a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
+        if(a.depart!=null&&t>=a.depart)depart(a,t,false);
+      });
+    }
+    function sample(a,t){
+      const p=Wildlife.sample(a.id,t,a);
+      if(!a.trip){
+        const aspect=sin(a.phase-2.39),lean=cos(a.phase)*aspect;
+        p.tilt=.26*lean;
+        p.poseX*=1-.17*aspect**2;
+        if(reduce&&!p.shared)return p;
+        const nod=max(0,min(1,(t-a.look)/a.span));
+        p.tilt-=.25*sin(Math.PI*nod)**2*abs(aspect);
+        // Short hops between two contacts on the same landing. Only turn
+        // while airborne, with a separate clock for every bird.
+        const span=8.3+2*cos(a.phase),phase=(t-a.landed)/span+(a.landed?0:a.phase);
+        const hop=max(0,1-(1-phase%1)*span/.32);
+        const side=Math.floor(phase)%2?1-hop:hop;
+        p.z+=.094*side*a.face;
+        p.y+=.092*4*hop*(1-hop);
+        if(side>.5)p.flip=!p.flip;
+      }
+      return p;
+    }
+    return {step,launch,members,sample};
+  }
   function create(scene,images,night,season=1){
     const spring=season===0,summer=season===1,autumn=season===2,winter=season===3;
     const obstacles=[],occluders=[],owned=[],mobile=matchMedia('(pointer:coarse)').matches;
@@ -237,16 +317,18 @@ const Shushan=(()=>{
       const axis=seat.clone().sub(knot);axis.y=0;axis.normalize();
       const heel=seat.clone().addScaledVector(axis,-.19);heel.y-=.004;
       const toe=seat.clone().addScaledVector(axis,.18);toe.y+=.003;
-      const path=new T.CatmullRomCurve3([pivot,knot,heel,seat,toe,tip]).getPoints(20);
-      const sizes=[.113,.073,.043,.039,.036,.014],sides=12;
+      limb([pivot,knot,heel,seat,toe,tip],[.113,.073,.043,.039,.036,.014]);
+    }
+    function limb(nodes,sizes,random=rnd,sides=12){
+      const path=new T.CatmullRomCurve3(nodes).getPoints((nodes.length-1)*4);
       // Consume the same three seed values as the former three cylinders.
-      const phase=rnd()*6.28,roll=rnd()*6.28;let drift=rnd();
+      const phase=random()*6.28,roll=random()*6.28;let drift=random();
       for(let i=0;i<path.length;i++){
-        const p=path[i],prev=path[max(0,i-1)],next=path[min(20,i+1)];
+        const p=path[i],prev=path[max(0,i-1)],next=path[min(path.length-1,i+1)];
         const forward=next.clone().sub(prev).normalize();
         const side=new V().crossVectors(up,forward).normalize();
         const crown=new V().crossVectors(forward,side);
-        const n=min(4,i>>2),r=sizes[n]+(sizes[n+1]-sizes[n])*(i/4-n);
+        const n=min(sizes.length-2,i>>2),r=sizes[n]+(sizes[n+1]-sizes[n])*(i/4-n);
         drift+=p.distanceTo(prev)*2.25;
         for(let j=0;j<=sides;j++){
           const a=Math.PI*2*j/sides;
@@ -447,6 +529,75 @@ const Shushan=(()=>{
     const cylinder=new T.CylinderGeometry(.62,1,1,8,1,true);
     cylinder.attributes.uv.array.forEach((v,i,a)=>{if(i%2)a[i]*=2.75});
     const wood=new T.MeshLambertMaterial({map:bark,color:0xd1c8b6});
+    // A low stand on the lake margin. The points are physical contacts,
+    // measured east, south (relative to the stop) and up. Signed scale
+    // controls the first facing. Leave gaps through to the water behind.
+    const roostSeats=[];
+    if(!night){
+      const shore=stations[3].z,stems=[];
+      for(const list of [fronds,crowns]){
+        for(let i=list.length-1;i>=0;i--){
+          const m=list[i][0].elements;
+          if(m[12]>9&&abs(m[14]-shore)<4)list.splice(i,1);
+        }
+      }
+      function twig(at,direction){
+        let start=at;
+        if(at.x<16&&at.y<1.5&&abs(at.z-shore)<.46)direction=Math.sign(at.z-shore)||1;
+        const length=.28+detail()*.48,angle=.09+detail()*1.18;
+        const nodes=[at],radii=[.008];
+        for(let k=0;k<3;k++){
+          const end=start.clone().add(new V((detail()-.36)*.12,length*(sin(angle)*.31+detail()*.09),direction*length*(cos(angle)*.32+detail()*.08)));
+          nodes.push(end);radii.push(.0057-k*.0019);
+          const tip=end.clone().add(new V((detail()-.43)*.13,.017+.078*detail(),direction*(.03+.07*detail())));
+          branch(end,tip,.0024,.9,stems);
+          if(!winter&&detail()<.24){
+            const h=.069+.09*detail();
+            add(leaves,tip.x,tip.y,tip.z,h*.51,h,h,2.45+detail(),Math.PI/2,(detail()-.4)*1.61,.56+detail());
+            add(leaves,end.x,end.y,end.z,h*.37,h*.78,h,2.78,1.14,direction*.87,.82);
+          }
+          start=end;
+        }
+        limb(nodes,radii,detail,6);
+      }
+      function shrub(rootX,rootZ,points,side){
+        let stem=new V(rootX,-.08,shore+rootZ);
+        const nodes=[stem],radii=[.037];
+        for(const [x,z,y,scale] of points){
+          const face=Math.sign(scale),r=.009+detail()*.006;
+          const seat=new V(x,y-r,shore+z);
+          const fork=new V(x+.16+detail()*.19,y-.06-detail()*.22,shore+z-side*(.17+detail()*.29));
+          const knee=stem.clone().lerp(fork,.48).add(new V(.07,.02,side*(detail()-.61)*.24));
+          nodes.push(knee,fork);radii.push(.032-.008*y,.029-.008*y);
+          if(detail()<.63)twig(knee,-side);
+          const heel=seat.clone(),toe=seat.clone();
+          heel.z+=.047*face-.12*side;toe.z+=.047*face+.115*side;
+          heel.y-=.005;toe.y+=.006;
+          const end=toe.clone().add(new V((detail()-.45)*.24,.021+detail()*.17,side*(.065+detail()*.19)));
+          limb([fork,heel,seat,toe,end],[r*1.31,r*1.08,r,r*.94,.006],detail,8);
+          if(detail()<.77)twig(end,side);
+          const home=[x,y,shore+z];
+          // Additional perches farther along the bank for staggered flights.
+          const j=roostSeats.length,sign=j%2?-1:1;
+          const rz=shore+sign*(5.3+j*.187),rx=bank(rz)-1.28-.65*cos(j);
+          const refuge=[rx,y+.3+.26*sin(j),rz];
+          const foot=new V(rx,refuge[1]-.011,rz);
+          const off=foot.clone().add(new V(0,0,-.19*sign));
+          branch(new V(rx-.34,-.1,rz-sign*.75),off,.032,.74,stems);
+          branch(off,foot.clone().add(new V(0,0,.19*sign)),.013,.74,stems);
+          roostSeats.push({home,refuge,size:abs(scale),face});
+          stem=fork;
+        }
+        limb(nodes,radii,detail,8);
+        twig(stem,side);
+      }
+      shrub(15.7,-1.6,[[16.06,-.57,.87,.84],[16.4,-.047,1.556,.91],[16.43,.64,2.06,-.82],[16.57,1.4,2.72,.86]],1);
+      shrub(15.95,1.04,[[15.82,.10,.83,-.79],[15.31,-.69,1.29,-.91],[15.26,-1.19,1.91,.81],[15.09,-2.27,2.65,-.92]],-1);
+      shrub(14.86,.04,[[14.92,.49,1.12,.91],[14.89,.96,1.59,-.83],[15.12,1.85,2.16,.88]],1);
+      shrub(13.34,-2.05,[[13.44,-1.18,1.22,-.85],[13.65,-.90,1.59,.89]],1);
+      shrub(14.46,2.72,[[14.29,1.58,.91,-.87],[14.18,1.01,1.23,.85]],-1);
+      occluders.push(batch(stems,cylinder,wood));
+    }
     const trees=tiles(trunks,15,cylinder,wood,true);
     const branches=new T.BufferGeometry();
     branches.setAttribute('position',new T.Float32BufferAttribute(limbs.p,3));
@@ -517,7 +668,7 @@ const Shushan=(()=>{
           vec3 c=season==0?vec3(1.,.62,.69):season==2?vec3(.94,.38,.02):season==3?vec3(.87,.92,1.):night?vec3(.8,1.,.24):vec3(1.,.86,.49);
           gl_FragColor=vec4(c,season==1?k*exp(-d*8.):k*(night?.43:.71)*(1.-smoothstep(.07,.47,d)));}`
     }));scene.add(lights);
-    return {obstacles,occluders,setSplats:()=>0,
+    return {obstacles,occluders,roost:night?null:dayFlock(roostSeats),setSplats:()=>0,
       tick(t,camera,reduce){
         uniforms.time.value=reduce?0:t;lights.visible=!reduce;
         uniforms.strength.value=camera.zoom>1.2?.26:1.;

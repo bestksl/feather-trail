@@ -37,7 +37,7 @@ window.LiveTags=(()=>{
     root.hidden=false;
     for(const el of pool.values())el.used=false;
     for(const p of visible){
-      const dx=p.x-cam.x,dz=p.z-cam.z,ground=Shushan.floor(p.x,p.z),dy=ground+1.83-cam.y-cam.bob;
+      const dx=p.x-cam.x,dz=p.z-cam.z,ground=Shushan.floor(p.x,p.z),dy=ground+1.83-.56*(p.stance||0)-cam.y-cam.bob;
       const forward=dx*s-dz*c,depth=forward*cp+dy*sp;
       if(depth<.95)continue;
       const x=cam.w*.5+f*(dx*c+dz*s-cam.sway)/depth;
@@ -45,7 +45,7 @@ window.LiveTags=(()=>{
       if(x<5||x>cam.w-5||y<cam.h*.18||y>cam.h*.77)continue;
       const el=tag(p);
       if(t<el.check||t-el.check>.4+(p.id%5)*.017){
-        el.clear=World.peerSight(cam,{x:p.x,y:ground+1.66,z:p.z});el.check=t;
+        el.clear=World.peerSight(cam,{x:p.x,y:ground+1.66-.56*(p.stance||0),z:p.z});el.check=t;
       }
       if(!el.clear)continue;
       const dist=Math.max(1,Math.round(Math.hypot(dx,dz)))+' m';

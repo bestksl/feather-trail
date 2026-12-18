@@ -13,6 +13,7 @@
   boot.ready=Atlas.first.then(async site=>{
     const lake=site===3;
     const classic=new URLSearchParams(location.search).has('classic')||!window.WebGL2RenderingContext;
+    await window.FieldAccount?.ready;
     const saved=Shelf.saved(),gear=Shelf.asset(saved.body,saved.optic);
     const first=Wildlife.starters(site,Atlas.season);
     const keys=['flight'+Math.floor(first[0]/3)+'.webp',...first.map(i=>i+'.webp'),gear+'.webp'];

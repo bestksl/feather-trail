@@ -156,6 +156,8 @@ npm start
 
 **真人房**需要 Go 1.22 或更新版本。在仓库根目录执行 `npm run room`，然后用两个浏览器窗口访问 [本机联机入口](http://127.0.0.1:18769/)，用不同的昵称加入。此命令同时提供游戏页面和房间服务。详见[组队、测试与部署说明](preview/README.md)。
 
+**账号与战术赛测试版**可用 `npm run room:accounts` 启动，打开[本机试玩](http://127.0.0.1:60778/)。SQLite 文件放在 `work/players.sqlite3`，只同步图鉴摘要和偏好，原片留在浏览器。详见[试玩方式、计分与存档](docs/fieldcraft.md)。
+
 **Web 离线版**可用 `npm run offline` 生成单文件 `寻羽.html`，直接打开即可游玩。已安装 Python 3 时，运行 `npm run package:web` 可在 `dist/` 中生成含游戏和许可说明的 ZIP。
 
 ## 开发与测试

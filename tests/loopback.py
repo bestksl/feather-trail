@@ -16,6 +16,16 @@ csp = ("default-src 'self'; img-src 'self' data: blob:; "
 class Site(SimpleHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
+    def do_GET(self):
+        if self.path != '/api/me':
+            return super().do_GET()
+        data = b'{"enabled":false}'
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def log_message(self, *args):
         pass
 

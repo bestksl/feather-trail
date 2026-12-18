@@ -97,7 +97,7 @@ const Backup=(()=>{
       check(typeof row.note==='string'&&row.note.length<=256&&!/[<>\x00-\x1f]/.test(row.note));
       p.note=row.note;
     }
-    for(const key of ['pan','gyro','flight','guest']){
+    for(const key of ['pan','gyro','flight','guest','habitat']){
       if(row[key]!=null)check(typeof row[key]==='boolean');
       p[key]=row[key]??false;
     }
@@ -106,7 +106,7 @@ const Backup=(()=>{
 
   function estimate(full){
     const size=p=>(p.thumb?.length||0)+(p.src?.length||0)+380;
-    return 256+Object.values(journal).reduce((n,p)=>n+size(p),0)+
+    return 256+(db.localJournalBytes??Object.values(journal).reduce((n,p)=>n+size(p),0))+
       (full?photos.reduce((n,p)=>n+size(p),0):0);
   }
   async function exportFile(full=false){
@@ -299,6 +299,7 @@ const Backup=(()=>{
     journal=await db.journal();
     photos=await db.list();
     restoreSites();persistSites();
+    window.FieldAccount?.changed();
     return plan;
   }
   async function mergePrevious(){
@@ -307,5 +308,13 @@ const Backup=(()=>{
     const {batch}=merge(await db.snapshot(),previous);
     await db.mergePrevious(batch);
   }
-  return {estimate,exportFile,preview,restore,restoreSites,mergePrevious};
+  async function guestPlan(){
+    const old=await db.guestAlbum();
+    if(!old)return null;
+    const {stats,batch}=merge(await db.snapshot(),old);
+    const plan=Object.freeze({species:old.records.size,photos:old.shots.size,...stats});
+    plans.set(plan,batch);
+    return plan;
+  }
+  return {estimate,exportFile,preview,restore,restoreSites,mergePrevious,guestPlan};
 })();

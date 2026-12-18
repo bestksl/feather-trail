@@ -25,7 +25,22 @@ async function client(browser,team){
   p.on('pageerror',err=>errors.push(err.message));
   p.on('console',e=>{if(/CONTEXT_LOST|GL_INVALID|Shader Error/.test(e.text()))errors.push(e.text().slice(0,160))});
   await p.goto(base.href,{waitUntil:'domcontentloaded'});
-  await p.click('#setupLive');await p.fill('#liveName',names[team]);
+  if(process.env.XY_TEST_ACCOUNTS){
+    const player=await p.evaluate(async name=>{
+      const post=(path,body)=>fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+      const join=await post('register',{login:'shot'+crypto.randomUUID().slice(0,16),password:crypto.randomUUID(),name});
+      if(!join.user)throw Error(join.error);
+      return post('profile',{uid:join.user.id,public:true});
+    },names[team]);
+    assert.equal(player.user.name,names[team]);
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.waitForSelector('#accountOpen.signed');
+    await p.click('#setupLive');
+    assert.equal(await p.inputValue('#liveName'),names[team]);
+    assert.equal(await p.locator('#liveName').isEditable(),false);
+  }else{
+    await p.click('#setupLive');await p.fill('#liveName',names[team]);
+  }
   await p.click('[data-side="'+team+'"]');
   return p;
 }
@@ -35,89 +50,7 @@ async function join(p,team){
     cam.place===4&&cam.season===1&&LiveRoom.self?.name===name&&LiveRoom.self.team===team&&
     group.some(b=>b.id===18&&!b.flight),{team,name:names[team]});
 }
-// Lifting and lowering the camera can finish synchronously in reduced-motion
-// mode. Wait for the actual render before using the resulting pixel coordinates.
-async function nextFrame(p){
-  const previous=await p.evaluate(()=>clock);
-  await p.waitForFunction(t=>clock>t,previous,{timeout:4000});
-}
-async function locateEye(p,id){
-  // A visible bird can be targeted anywhere in frame. For off-screen birds,
-  // use a short real mouse drag and remeasure after every render. A single
-  // wheel delta does not have the same scale across displays and platforms.
-  for(let attempt=0;attempt<6;attempt++){
-    await nextFrame(p);
-    const target=await p.evaluate(id=>{
-      const b=group.find(b=>b.id===id&&!b.flight);
-      if(!b||LiveRoom.race?.phase!=='running')return null;
-      const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*(b.eye[1]+.035);
-      const {az,el}=World.bearing(b.x,b.y,b.z);
-      return {x,y,inside:b.visible&&x>45&&x<cam.w-45&&y>90&&y<cam.h-75,
-        dx:-az*World.scale(),dy:el*World.scale()};
-    },id);
-    if(!target)return null;
-    if(target.inside)return [target.x,target.y];
-    const limit=(n,max)=>Math.max(-max,Math.min(max,n));
-    await p.mouse.move(683,384);
-    await p.mouse.down();
-    try{await p.mouse.move(683+limit(target.dx,525),384+limit(target.dy,250),{steps:3})}
-    finally{await p.mouse.up()}
-  }
-  return null;
-}
-async function expose(p,id,n,label){
-  for(let attempt=0;attempt<3;attempt++){
-    const saved=await tryExposure(p,id,n,label);
-    if(saved)return true;
-    if(!await p.evaluate(id=>LiveRoom.race?.remaining>5&&group.some(b=>b.id===id&&!b.flight),id))break;
-  }
-  return false;
-}
-async function tryExposure(p,id,n,label){
-  const eye=await locateEye(p,id);
-  if(!eye)return false;
-  await p.mouse.move(...eye);
-  await p.keyboard.down('f');
-  try{
-    await p.waitForFunction(()=>!!hold&&!travel&&PeerDemo.stats().visible===0,null,{timeout:4500});
-    let [x,y]=eye;
-    for(let i=0;i<5;i++){
-      await nextFrame(p);
-      const offset=await p.evaluate(id=>{
-        const b=group.find(b=>b.id===id&&b.visible&&!b.flight);
-        if(!b)return null;
-        const [cx,cy]=World.sight();
-        return [(b.left+b.sw*b.eye[0]-cx)/.94,(b.sy+b.sh*(b.eye[1]+.035)-cy)/.94];
-      },id);
-      if(!offset)return false;
-      if(Math.hypot(...offset)<2)break;
-      x+=offset[0];y+=offset[1];
-      if(x<1||x>1365||y<1||y>767)return false;
-      await p.mouse.move(x,y);
-    }
-    try{
-      await p.waitForFunction(id=>(lock===id&&moveRate<.15&&performance.now()-lastCapture>460)||
-        !group.some(b=>b.id===id&&!b.flight),id,{timeout:2600});
-    }catch(e){if(e.name==='TimeoutError')return false;throw e}
-    const focused=()=>p.evaluate(id=>lock===id&&LiveRoom.race?.phase==='running',id);
-    if(!await focused())return false;
-    if(out){await image(p,label);if(!await focused())return false}
-    await p.keyboard.press('Space');
-    await p.waitForFunction(n=>!shooting&&(photos.length>=n||lock===null),n,{timeout:6500});
-    if(await p.evaluate(n=>photos.length<n,n))return false;
-    const item=await p.evaluate(async()=>{
-      const [p]=await BirdAlbum.list();
-      return {id:p.bird,bird:birds[p.bird].name,time:p.time,mm:p.mm,score:p.score,place:p.place,
-        season:p.season,jpeg:p.src.startsWith('data:image/jpeg;base64,')};
-    });
-    assert.equal(item.id,id);assert.equal(item.place,4);assert.equal(item.season,1);assert.ok(item.jpeg);
-    console.log(label,item.bird,item.time,item.mm+' mm','personal score',item.score);
-    return true;
-  }finally{
-    await p.keyboard.up('f');
-    await p.waitForFunction(()=>!hold&&!travel);
-  }
-}
+const {expose}=require('./exposure.cjs');
 async function verify(pages,captures){
   const teams=captures.map((ids,i)=>[...new Set(ids)].map(id=>({id,name:names[i]})));
   await Promise.all(pages.map(async (p,i)=>{
@@ -192,6 +125,20 @@ async function verify(pages,captures){
       assert.equal(await p.innerText('#liveTime'),expected);
       assert.deepEqual(await p.locator('#liveResult .raceList').evaluateAll(nodes=>
         nodes.map(n=>n.querySelectorAll('.raceEntry').length)),[a,b]);
+      if(process.env.XY_TEST_ACCOUNTS){
+        const [me,rank]=await p.evaluate(async()=>Promise.all(['me','rank'].map(path=>fetch('/api/'+path).then(r=>r.json()))));
+        const expectedBirds=[...new Set(captures[i])].sort((x,y)=>x-y);
+        assert.deepEqual(me.birds.map(b=>b.bird),expectedBirds);
+        assert.equal(me.user.count,expectedBirds.length);
+        assert.equal(rank.mine.count,expectedBirds.length);
+        assert.ok(rank.mine.rank>0);
+        await p.waitForFunction(async()=>{const {rows}=await fetch('/api/history').then(r=>r.json());return rows?.[0]?.match===LiveRoom.race.match});
+        const history=await p.evaluate(()=>fetch('/api/history').then(r=>r.json()));
+        assert.deepEqual(history.rows[0].birds.sort((x,y)=>x-y),expectedBirds);
+        assert.deepEqual([history.rows[0].blue,history.rows[0].red],[a,b]);
+        assert.match(await p.innerText('#liveAwards'),/至尊鸟友/);
+        assert.match(await p.innerText('#livePersonal'),new RegExp(names[i]+'（我） '+expectedBirds.length+' 种'));
+      }
       await image(p,i?'red-result':'blue-result');
     }
     assert.deepEqual(errors,[]);

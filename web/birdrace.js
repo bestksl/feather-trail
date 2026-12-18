@@ -97,10 +97,13 @@ window.BirdRace=(()=>{
      '<p>你在蓝队。同队拍到同一种鸟只记一次，两队分别计数。种数相同就打平，照片评分不影响胜负。</p>'+
      '<div class="raceRange">'+[60,180,600].map(v=>'<button data-seconds="'+v+'" aria-pressed="'+(v===duration)+'">'+v/60+' 分钟</button>').join('')+'</div>'+
      '<div class="raceRoster"><span class="raceB">蓝队 '+blue+' 人（含你）</span><span class="raceR">红队 '+(red||blue)+' 人</span></div>'+
-     '<small>'+(red?'开赛后锁定阵容，离开地图或切换季节会清空本局。':'开始时自动补齐红队 AI，也可以先到 AI 组队里选人。')+'</small>'+
+     '<small id="raceBrief">'+(red?'开赛后锁定阵容，离开地图或切换季节会清空本局。':'开始时自动补齐红队 AI，也可以先到 AI 组队里选人。')+'</small>'+
      '<div class="raceActions"><button class="secondary" id="raceSquad">AI 组队</button><button class="primary" id="raceStart">开始鸟赛</button></div></div>','racePanel');
     const ranges=dialog.querySelectorAll('[data-seconds]');
-    for(const b of ranges)b.onclick=()=>{duration=Number(b.dataset.seconds);for(const q of ranges)q.setAttribute('aria-pressed',String(q===b))};
+    const note=$('raceBrief'),regular=note.textContent;
+    const explain=()=>note.textContent=duration===600&&typeof Endurance!=='undefined'?Endurance.brief():regular;
+    explain();
+    for(const b of ranges)b.onclick=()=>{duration=Number(b.dataset.seconds);explain();for(const q of ranges)q.setAttribute('aria-pressed',String(q===b))};
     $('raceStart').onclick=()=>start(duration);
     $('raceSquad').onclick=()=>{dialog.close();$('peerBadge').click()};
   }
@@ -125,7 +128,8 @@ window.BirdRace=(()=>{
     };
   }
   badge.onclick=()=>{if(!ready||dialog.open||hold||cam.place<4)return;phase==='idle'?setup():board()};
-  return {visit,tick,shot,observe,seen,get running(){return phase==='running'},stats:()=>({
+  return {visit,tick,shot,observe,seen,get running(){return phase==='running'},
+    get tacticalId(){return phase==='running'&&seconds===600?number:0},stats:()=>({
     number,phase,seconds,remaining:left,teams:teams.map(m=>[...m.keys()]),winner:phase==='finished'?winner():null,
     entries:teams.map(m=>Array.from(m.values(),e=>({...e})))
   })};

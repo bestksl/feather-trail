@@ -4,11 +4,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {once}=require('node:events'),{chromium}=require('playwright');
 const {createServer}=require('../preview/server.cjs');
 const out=process.env.XY_CAPTURE;
+const extras=['polar','puffer','plush'];
 if(out)fs.mkdirSync(out,{recursive:true});
 
 async function capture(p,name){
   if(!out)return;
   await p.screenshot({path:path.join(out,name+'.png')});
+}
+async function original(p,name){
+  if(!out)return;
+  const jpeg=await p.getAttribute('#photoFrame','src');
+  fs.writeFileSync(path.join(out,name+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
 }
 async function preview(p){
   const canvas=p.locator('#skinCanvas');
@@ -58,11 +64,11 @@ async function portraits(p,save){
   const ally=names.findIndex((name,i)=>i!==me&&name.includes('蓝队'));
   assert.ok(me>=0&&ally>=0,'Expected the player and a blue teammate');
   const player=await photo(p,'solo',me);
-  if(save)await capture(p,'skin-player');
+  if(save){await capture(p,save+'-player');await original(p,save+'-player')}
   const teammate=await photo(p,'solo',ally);
   const lineup=await photo(p,'lineup');
   assert.equal(await p.getAttribute('#photoCount','data-count'),'4');
-  if(save)await capture(p,'skin-lineup');
+  if(save){await capture(p,save+'-lineup');await original(p,save+'-lineup')}
   await p.click('#back');
   await p.waitForSelector('#skinPick');
   return {player,teammate,lineup};
@@ -86,12 +92,44 @@ function changed(a,b){
     await p.click('#skinPick');
     await p.waitForSelector('[data-skin][aria-pressed="true"]');
     const ids=await p.locator('[data-skin]').evaluateAll(nodes=>nodes.map(b=>b.dataset.skin));
-    assert.equal(ids.length,6);
-    assert.equal(new Set(ids).size,6);
+    assert.deepEqual(ids,['pine','dune','lake','ember','mist','night',...extras]);
     ids.forEach(id=>assert.match(id,/^[a-z]+$/i));
     const initial=await selected(p);
     const alternatives=ids.filter(id=>id!==initial);
-    for(const id of [alternatives[0],initial,...alternatives.slice(1)])await choose(p,id);
+    for(const id of [alternatives[0],initial,...alternatives.slice(1)]){
+      await choose(p,id);
+      if(extras.includes(id)){
+        await preview(p);
+        assert.ok(await p.isHidden('#skinFallback'));
+        await capture(p,id+'-picker');
+      }
+    }
+    // A full room, even with the largest outfit on all eight players, must
+    // fit each detail level's buffer. Verify a separate garment at range.
+    const batches=await p.evaluate(ids=>{
+      const result=[];
+      for(const lod of [0,1,2]){
+        const scene=new THREE.Scene(),body=PeerBody.create(scene),counts=[];
+        for(const skin of ids){
+          const players=Array.from({length:8},(_,pose)=>({skin,pose,lod,live:true,x:pose,z:0,yaw:0,team:pose%2,
+            lift:pose%3?.87:0,stance:pose%2,long:true,white:true,rig:96}));
+          const size=body.update(players,()=>0);
+          const g=scene.getObjectByName('Photographers').geometry;
+          if(!g.attributes.position.array.every(Number.isFinite))throw Error('Nonfinite coordinates');
+          const hat=Wardrobe.skins.find(o=>o.id===skin).crown;
+          const tint=new THREE.Color(hat).toArray().map(x=>Math.round(x*255));
+          const c=g.attributes.color.array;
+          let visible=false;
+          for(let i=0;i<g.attributes.color.updateRanges[0].count;i+=3)
+            if(c[i]===tint[0]&&c[i+1]===tint[1]&&c[i+2]===tint[2]){visible=true;break}
+          if(!visible)throw Error('Missing hat at detail '+lod+' for '+skin);
+          counts.push(size);
+        }
+        result.push(counts);
+      }
+      return result;
+    },extras);
+    console.log('8 photographers per tier',batches);
     const saved=alternatives.at(-1);
     await preview(p);
     await p.click('#skinDone');
@@ -107,19 +145,44 @@ function changed(a,b){
     await p.waitForLoadState('networkidle');
     await p.click('#peerBadge');
     // Stay in the paused menus to keep the scene, light and AI roster fixed.
-    const before=await portraits(p,false);
+    const before=await portraits(p,saved);
+    for(const id of extras.filter(id=>id!==saved)){
+      await p.click('#skinPick');await choose(p,id);await p.click('#skinDone');
+      const other=await portraits(p,id);
+      assert.ok(changed(before.player,other.player)>100&&changed(before.lineup,other.lineup)>20,'Missing '+id);
+      assert.ok(changed(before.teammate,other.teammate)<10,'Outfit leaked to a teammate');
+    }
     await p.click('#skinPick');
-    assert.equal(await selected(p),saved);
+    assert.equal(await selected(p),extras.filter(id=>id!==saved).at(-1));
     await choose(p,alternatives[0]);
     await preview(p);
     await capture(p,'skin-picker');
     await p.click('#skinDone');
-    const after=await portraits(p,true);
+    const after=await portraits(p,'skin');
     const delta=Object.fromEntries(Object.keys(before).map(k=>[k,changed(before[k],after[k])]));
     assert.ok(delta.player>100&&delta.lineup>20,'Skin missing from photos '+JSON.stringify(delta));
     assert.ok(delta.teammate<10,'Unexpected teammate change '+JSON.stringify(delta));
     assert.deepEqual(errors,[]);
-    console.log('PASS six skins, preview, persistence, solo and group photos, unchanged teammate',delta);
+    await p.close();
+    for(const [width,height] of [[844,390],[320,568]]){
+      const touch=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+      touch.setDefaultTimeout(12000);
+      touch.on('pageerror',e=>errors.push(e.message));
+      touch.on('websocket',ws=>errors.push('Unexpected WebSocket '+ws.url()));
+      await touch.goto('http://127.0.0.1:'+server.address().port+'/?season=summer');
+      await touch.tap('#setupTeam');await touch.tap('#skinPick');
+      for(const id of ids){
+        await touch.tap('[data-skin="'+id+'"]');
+        assert.equal(await selected(touch),id);
+      }
+      await capture(touch,'phone-'+width);
+      const fit=await touch.evaluate(()=>[$('panel').scrollHeight-$('panel').clientHeight,
+        $('panel').scrollWidth-$('panel').clientWidth,$('skinFallback').hidden]);
+      assert.ok(fit[0]<=1&&fit[1]<=1&&fit[2],'skin menu overflow '+width+' '+fit);
+      await touch.tap('#skinDone');await touch.close();
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS nine skins, preview, persistence, solo and group photos, unchanged teammate, phone layouts',delta);
   }finally{
     await browser.close();
     await new Promise(resolve=>server.close(resolve));

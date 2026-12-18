@@ -57,9 +57,26 @@ const Shelf=(()=>{
     if(b.id==='a1'&&!large)return 'a1';
     return big?'sonybig':large?'sony':'a1';
   }
+  // Start with an angle of view, then choose among compatible lenses.
+  // Point-and-shoot cameras keep their built-in lens. Distances are equivalent mm.
+  const presets=[
+    {id:'habitat',label:'生境',mm:140,near:70,far:200,mode:'evf',iris:8},
+    {id:'detail',label:'特写',mm:600,near:600,far:600,mode:'evf',iris:0},
+    {id:'flight',label:'飞版',mm:380,near:100,far:400,mode:'dot',iris:0}
+  ];
+  function recommend(options,kind){
+    const spec=presets.find(p=>p.id===kind);
+    const distance=l=>Math.max(0,l.near-spec.mm,spec.mm-l.far);
+    const fit=l=>Math.abs(l.near-spec.near)+Math.abs(l.far-spec.far);
+    const [optic]=[...options].sort((a,b)=>distance(a)-distance(b)||fit(a)-fit(b)||a.endF-b.endF||a.weight-b.weight);
+    return {...spec,optic,mm:Math.min(optic.far,Math.max(optic.near,spec.mm))};
+  }
   function saved(){
-    try{return choose(localStorage.getItem('xy:body'),localStorage.getItem('xy:optic'))}
+    try{
+      const key=k=>window.FieldAccount?.key(k)||'xy:'+k;
+      return choose(localStorage.getItem(key('body')),localStorage.getItem(key('optic')))
+    }
     catch{return choose()}
   }
-  return {bodies,lenses,choose,asset,saved};
+  return {bodies,lenses,choose,asset,saved,presets,recommend};
 })();

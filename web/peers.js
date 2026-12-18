@@ -103,7 +103,7 @@ window.PeerDemo=(()=>{
       lastStep=t;
       if(!live)AiFlock.step(people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
       if(!live&&BirdRace.running)BirdRace.observe(people,flock,t);
-      const key=people.map(p=>[p.id,Math.round(p.x*4),Math.round(p.z*4),Math.round(p.yaw*10),p.lift>.8].join('/')).join(';');
+      const key=people.map(p=>[p.id,Math.round(p.x*4),Math.round(p.z*4),Math.round(p.yaw*10),p.lift>.8,p.stance>.5].join('/')).join(';');
       if(key!==lastRevision){revision++;lastRevision=key}
     }
     if(quality==='off'||raised>.06||hold){hide();return}
@@ -136,11 +136,14 @@ window.PeerDemo=(()=>{
     }
     if(live&&big)LiveTags.map(g,people,px,pz);
   }
-  function equipment(){
-    const {body,optic}=CameraKit;
-    return {long:optic.length>=265||optic.diameter>=125,
-      white:!body.fixed&&((body.family==='canon'&&/RF(70-200|100-500|200-800)| L\b/.test(optic.name))||
-        (body.family==='sony'&&/^FE (70-200|100-400|200-600|400-800|300mm|400mm|600mm)/.test(optic.name)))};
+  function equipment({body,optic}=CameraKit.body&&CameraKit.optic?CameraKit:Shelf.saved()){
+    // The lobby can be the very first action, before CameraKit.init().
+    // Matches the showroom finishes. Fixed-lens compacts have black barrels.
+    const white=!body.fixed&&(
+      (body.family==='canon'&&/RF(70-200|100-500|200-800)| L\b/.test(optic.name))||
+      (body.family==='sony'&&!optic.name.startsWith('FE 100-400mm F5.6-8')&&/^FE (70-200|100-400|200-600|400-800|300mm|400mm|600mm)/.test(optic.name))||
+      (body.family==='om'&&/150-400/.test(optic.name)));
+    return {long:optic.length>=265||optic.diameter>=125,white,rig:PeerBody.rig(body,optic)};
   }
   function portrait(){
     const who=LiveRoom.self;
@@ -174,7 +177,7 @@ window.PeerDemo=(()=>{
     options.forEach((option,i)=>{
       const item=Wardrobe.skins[i];
       option.firstElementChild.style.backgroundColor=item.color;
-      option.onclick=()=>{skin=item;store.set('playerSkin',skin.id);show()};
+      option.onclick=()=>{skin=item;store.set('playerSkin',skin.id);FieldAccount.preferences({skin:skin.id});show()};
     });
     $('skinDone').onclick=done;
     show();
@@ -253,7 +256,8 @@ window.PeerDemo=(()=>{
   }
   button.onclick=()=>open();
   return {init,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
-    poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity})=>({id,name,x,z,yaw,pitch,lift,team,focus,activity})),
+    poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})=>
+      ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})),
     get revision(){return revision},stats:()=>({mode:quality,simulated:!live&&people.length>0,players:people.length,
       visible:visible.length,triangles:geometry,draws,lod:visible.map(p=>p.lod),room:live?1:null})};
 })();

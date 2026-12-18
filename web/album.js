@@ -1,6 +1,7 @@
 (() => {
   'use strict';
-  const name='xunyu-v1', prefix=name+':', mergeKey='!merged-peer-v1';
+  let name='xunyu-v1', prefix=name+':';
+  const mergeKey='!merged-peer-v1';
   let merged=false;
   const photos = new Map(), best = new Map();
   let db, local, storage = 'memory', generation = 0;
@@ -56,6 +57,12 @@
   }
 
   async function init() {
+    await window.FieldAccount?.ready;
+    const account=window.FieldAccount?.user;
+    if(account){
+      name='xunyu-player-'+account.albumKey;
+      prefix=name+':';
+    }
     const entries=[];
     function load(key,value){
       if(key===mergeKey&&value?.done)merged=true;
@@ -86,15 +93,21 @@
       }
       local = ls;
     } catch {}
+    if(account && round.epoch!==account.generation){
+      // Keep archived JPEGs when a different device starts a new collection.
+      round={id:-2-account.generation,revision:Math.max(Date.now(),round.revision+1),epoch:account.generation};
+      if(db)try{await transaction(db,'readwrite',s=>s.put(round,roundKey))}catch{storage='memory'}
+      if(local)try{local.setItem(prefix+roundKey,JSON.stringify(round))}catch{}
+    }
     for(const [key,value] of entries)remember(key,value);
     storage = db ? 'indexedDB' : local ? 'localStorage' : 'memory';
   }
 
   // Read the old /ai/ album without ever upgrading, deleting or mutating it.
   // If the database does not exist, abort the creation in older WebKit.
-  async function previousAlbum(){
-    if(merged||(!db&&!local))return null;
-    const old='xunyu-peer-preview-v1', entries=new Map();
+  async function previousAlbum(guest=false){
+    if((!guest&&(merged||window.FieldAccount?.user))||(!db&&!local))return null;
+    const old=guest?'xunyu-v1':'xunyu-peer-preview-v1', entries=new Map();
     let current={id:0,revision:0};
     function add(k,v){
       if(!v)return;
@@ -145,7 +158,7 @@
       }
     }
     for(const site of ['lake','mountain']){
-      const key='xy-peer-preview:'+site+'Birds';
+      const key=(guest?'xy:':'xy-peer-preview:')+site+'Birds';
       if((local?.getItem(key+'Collection')||'0')===String(current.id))
         sites[site].push(...(local?.getItem(key)||'').split(',').filter(Boolean).map(Number));
       sites[site]=[...new Set(sites[site].filter(id=>records.has(id)))];
@@ -158,6 +171,7 @@
     const saved={id:round.id,records:new Map(best)};
     const revision=Math.max(Date.now(),round.revision+1);
     const next={id:previous?.id??revision,revision};
+    if(window.FieldAccount?.user)next.epoch=FieldAccount.user.generation;
     // Commit to durable storage before clearing anything in memory.
     if(db)await transaction(db,'readwrite',s=>s.put(next,roundKey));
     if(local){
@@ -356,10 +370,17 @@
   }
   window.BirdAlbum = {
     get collection(){return round.id},
+    get localSpecies(){return best.size},
+    get localJournalBytes(){
+      let size=0;
+      for(const record of best.values())size+=(record.thumb?.length||0)+380;
+      return size;
+    },
     belongs,
     importedSites:()=>belongs(importedSites)?importedSites:null,
     snapshot:()=>queue(snapshot),
-    previousAlbum:()=>queue(previousAlbum),
+    previousAlbum:()=>queue(()=>previousAlbum()),
+    guestAlbum:()=>queue(()=>previousAlbum(true)),
     mergePrevious:batch=>queue(()=>commitImport(batch,true)),
     commitImport:batch=>queue(()=>commitImport(batch)),
     forget: () => queue(() => changeCollection()),

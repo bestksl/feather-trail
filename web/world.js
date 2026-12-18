@@ -132,6 +132,11 @@ const World = (() => {
   function insideMask(b,x,y){
     const fx=(x-b.left)/b.sw;
     let v=(y-b.sy)/b.sh,u=b.flip?1-fx:fx;
+    if(b.tilt){
+      const {fx,fy}=birds[b.id],c=Math.cos(b.tilt),s=Math.sin(b.tilt);
+      const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
+      u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
+    }
     if(b.action){
       const cs=Math.cos(b.action.pitch),sn=Math.sin(b.action.pitch);
       const ex=b.flip?1-b.eye[0]:b.eye[0],ey=b.eye[1],dx=u-ex,dy=(ey-v)*b.sh/b.sw;
@@ -182,6 +187,7 @@ const World = (() => {
   const wide=62, reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const cam={x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
+    crouched:false,stance:0,flushRadius:1.68,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};
   let renderer,scene,land,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
@@ -228,7 +234,7 @@ const World = (() => {
   }
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
-      mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false});
+      mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:1.68,velocityX:0,velocityZ:0});
     if(cam.place>=4){
       cam.z=16;cam.y=1.62+Shushan.floor(0,16);
       cam.pitch=cam.place===5?.079:-.012;
@@ -278,10 +284,24 @@ const World = (() => {
   function clear(x,z){
     return Trail.walkable(x,z,cam.place)&&!land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2);
   }
+  // Check the short segment to a nearby perch against trunk footprints.
+  // This uses the same solids as walking and doesn't raycast the canopy.
+  function screened(x,z){
+    const dx=x-cam.x,dz=z-cam.z,d2=dx*dx+dz*dz;
+    if(!d2)return false;
+    return land.obstacles.some(o=>{
+      const ox=o.x-cam.x,oz=o.z-cam.z,t=(ox*dx+oz*dz)/d2;
+      return t>0&&t<1&&(ox-dx*t)**2+(oz-dz*t)**2<o.r*o.r;
+    });
+  }
   let lastFoot=0;
-  function walk(side,forward,dt,aim){
+  function walk(side,forward,dt,aim,slow=false){
+    const target=Number(cam.crouched);
+    cam.stance+=(target-cam.stance)*(reduce?1:-Math.expm1(-dt*12));
+    if(Math.abs(cam.stance-target)<.001)cam.stance=target;
     const effort=Math.hypot(side,forward);
-    const step=(TrailGS.active?(aim?.61:1.94):(aim?.85:3.05))*dt/Math.max(1,effort);
+    const speed=(TrailGS.active?(aim?.61:1.94):(aim?.85:3.05))*(slow?.39:1)*(1-.44*cam.stance);
+    const step=speed*dt/Math.max(1,effort);
     const dx=(side*Math.cos(cam.yaw)+forward*Math.sin(cam.yaw))*step;
     const dz=(side*Math.sin(cam.yaw)-forward*Math.cos(cam.yaw))*step;
     const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
@@ -293,8 +313,13 @@ const World = (() => {
     const moved=Math.hypot(cam.x-oldX,cam.z-oldZ);
     cam.blocked=effort>.53&&moved<step*.1;
     cam.walked+=moved;cam.stride+=moved*3.98;
-    cam.y=1.62+Trail.floor(cam.x,cam.z,cam.place);
-    const w=reduce?0:Math.min(1,moved/Math.max(dt,.001)/2.75)*(aim?.27*cam.swayFactor:1);
+    cam.y=1.62-.62*cam.stance+Trail.floor(cam.x,cam.z,cam.place);
+    // Use actual ground speed for both keyboard and analogue stick movement.
+    const pace=Math.min(1,moved/Math.max(dt,.001)/2.75);
+    cam.velocityX=(cam.x-oldX)/Math.max(dt,.001);
+    cam.velocityZ=(cam.z-oldZ)/Math.max(dt,.001);
+    cam.flushRadius=1.68-.32*cam.stance-.36*(1-pace);
+    const w=reduce?0:pace*(1-.35*cam.stance)*(aim?.27*cam.swayFactor:1);
     const k=1-Math.exp(-dt*18);
     cam.sway+=(Math.sin(cam.stride)*.036*w-cam.sway)*k;
     cam.bob+=(-Math.cos(cam.stride*2)*.033*w-cam.bob)*k;
@@ -302,7 +327,7 @@ const World = (() => {
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
       const material=cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):cam.place===3?(Math.abs(cam.z-9.7-.36*Math.sin(cam.x*.37))<1?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':Math.abs(cam.x-Trail.path(cam.z))<1.37?'gravel':'grass';
-      BirdSound.footstep(material,aim?.39:.81);
+      BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;
   }
@@ -336,16 +361,22 @@ const World = (() => {
       delete masks[id];delete images[id];
     }
   }
-  function pose(b,t){
-    const id=b.id,model=Wildlife.flightModel(id),a=Wildlife.sample(id,t);
+  function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
+    const id=b.id,model=Wildlife.flightModel(id);
     const {x,z,wing,air,mode}=a,flight=wing>=0,box=flight?frames[model][wing]:null;
     // Each perch already describes its contact surface, including GS branches.
     const y=a.y;
     const flip=flight?(a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw)<0):a.flip;
-    const [ex,ey]=flight?[(box[4]-box[0])/box[2],(box[5]-box[1])/box[3]]:eyes[id];
+    let [ex,ey]=flight?[(box[4]-box[0])/box[2],(box[5]-box[1])/box[3]]:eyes[id];
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
     const w=base*(flight?flightWidth[model]:a.poseX),h=flight?w*box[3]/box[2]:restH*a.poseY;
     let pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
+    // A bird leans about its feet. Use the same transform for the texture,
+    // the eye and the inverse AF mask so it never slides off the perch.
+    if(a.tilt){
+      const c=Math.cos(a.tilt),s=Math.sin(a.tilt),dx=ex-b.fx,dy=(b.fy-ey)*h/w;
+      ex=b.fx+dx*c-dy*s;ey=b.fy-(dx*s+dy*c)*w/h;
+    }
     if(flight){
       const middle=frames[model][1],offset=(middle[4]-middle[0])/middle[2]-.5;
       // Position the eye independently of which pose is visible, including
@@ -365,13 +396,27 @@ const World = (() => {
     const sw=s*w,sh=s*h;
     const left=cam.w/2+s*local.x-pivotX*sw,sy=cam.h/2-s*local.y-pivotY*sh;
     const visible=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
-    return {id,x,y,z,mode,air,visible,depth,guest:a.guest,wing,flight,box,flip,width:w,height:h,pivotX,pivotY,
-      action:a.action,stage:a.action?.stage,
+    return {id,key,x,y,z,mode,air,visible,depth,guest:a.guest,wing,flight,box,flip,width:w,height:h,pivotX,pivotY,
+      action:a.action,stage:a.action?.stage,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:flight?birds.length+id*3+wing:id,eye:[flip?1-ex:ex,ey]};
   }
   function flock(t){
     project();
-    return Wildlife.ids().map(i=>pose(birds[i],t)).sort((a,b)=>b.depth-a.depth);
+    const group=Wildlife.ids().map(i=>pose(birds[i],t));
+    const roost=land?.roost;
+    if(roost&&Math.hypot(cam.x-15,cam.z-Shushan.stations[3].z)<25){
+      if(!Wildlife.shared)roost.step(t,cam);
+      for(let i=0;i<roost.members.length;i++){
+        const a=Wildlife.roomMember(roost.members[i],i);
+        const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t),a.key);
+        if(b.visible)group.push(b);
+      }
+    }
+    return group.sort((a,b)=>b.depth-a.depth);
+  }
+  function launch(b,t,emit){
+    if(b.shared)return !b.wait&&LiveRoom.launch(b.id);
+    return b.key===b.id?Wildlife.launch(b.id,t,cam,emit):land.roost?.launch(b.key,t,emit);
   }
   function peerSight(p,b){
     const eye=new T.Vector3(p.x,Shushan.floor(p.x,p.z)+1.6,p.z);
@@ -385,6 +430,11 @@ const World = (() => {
     occlusion.setFromCamera(centerRay,camera);
     occlusion.far=b.depth*Math.hypot(1,(x-cam.w/2)/scale(),(y-cam.h/2)/scale())-.035;
     return !land.occluders.some(o=>occlusion.intersectObject(o,false).length);
+  }
+  function eyeVisible(b,frame){
+    const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*b.eye[1];
+    if(x<0||x>cam.w||y<0||y>cam.h||!onBird(b,x,y))return false;
+    return !frame.some(o=>o.visible&&o.depth<b.depth&&insideMask(o,x,y));
   }
   function texture(b){
     if(spriteTex.has(b.maskKey))return spriteTex.get(b.maskKey);
@@ -504,7 +554,7 @@ const World = (() => {
     return optics;
   }
   function viewfinder(t,group,locked,settling){
-    const observe=cam.mm<=wide+2;
+    const observe=cam.mm<=wide+2||cam.binocular;
     if(!renderer.capabilities.isWebGL2||(observe&&warmed)){renderer.render(scene,camera);return}
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
@@ -513,7 +563,10 @@ const World = (() => {
     const {screen,target,uniforms,ortho}=lensPass();
     uniforms.pixel.value.set(1/canvas.width,1/canvas.height);
     const [sx,sy]=sight();
-    const subject=group.find(o=>o.id===locked)||group.find(o=>o.visible&&insideMask(o,sx,sy));
+    let subject=group.find(o=>o.key===locked);
+    for(let i=group.length-1;!subject&&i>=0;i--){
+      if(group[i].visible&&insideMask(group[i],sx,sy))subject=group[i];
+    }
     const progress=locked===null?settling:1;
     uniforms.focus.value=subject?subject.depth*(.64+.36*progress):8.6;
     uniforms.tint.value.fromArray(cam.tint);
@@ -599,12 +652,12 @@ const World = (() => {
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
-      let mesh=flockMeshes.get(b.id);
+      let mesh=flockMeshes.get(b.key);
       if(!mesh){
         mesh=new T.Mesh(new T.PlaneGeometry(1,1,18,18),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
           color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
         mesh.add(footShadow());
-        flockMeshes.set(b.id,mesh);scene.add(mesh);
+        flockMeshes.set(b.key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
       articulate(mesh,b);
@@ -615,10 +668,11 @@ const World = (() => {
         shadow.scale.set(duck?1.02:.46,duck?.19:.08,1);
         shadow.position.set(birds[b.id].fx-.5,.493-b.pivotY,0);
       }
-      mesh.position.set((.5-b.pivotX)*b.width,(b.pivotY-.5)*b.height,0).applyQuaternion(camera.quaternion);
+      mesh.quaternion.copy(camera.quaternion);
+      if(b.tilt)mesh.rotateZ(b.flip?-b.tilt:b.tilt);
+      mesh.position.set((.5-b.pivotX)*b.width,(b.pivotY-.5)*b.height,0).applyQuaternion(mesh.quaternion);
       mesh.position.add(new T.Vector3(b.x,b.y,b.z));
       mesh.scale.set(b.flip?-b.width:b.width,b.height,1);
-      mesh.quaternion.copy(camera.quaternion);
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,camera,reduce,group);viewfinder(t,group,locked,settling);
@@ -631,15 +685,12 @@ const World = (() => {
     try{
       cam.mm=mm;
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/previous.mm);
-      const birds=flock(t),subject=birds.find(b=>b.id===id);
+      const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(!subject?.visible)return null;
-      if(mm!==previous.mm){
-        const x=subject.left+subject.sw*subject.eye[0],y=subject.sy+subject.sh*subject.eye[1];
-        if(x<0||x>cam.w||y<0||y>cam.h||!onBird(subject,x,y))return null;
-      }
+      if(mm!==previous.mm&&!eyeVisible(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1);
-      return {...grade(subject),...World.snapshot()};
+      return {...grade(subject,birds),...World.snapshot()};
     }finally{
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
@@ -662,6 +713,6 @@ const World = (() => {
   function portrait(list,mode){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode);
   }
-  return {peerSight,portrait,foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,
-    bearing,walk,clear,preload,file,snapshot,clamp,setSplats,get splats(){return enabled},get splatCount(){return splatCount}};
+  return {peerSight,portrait,foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+    bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

@@ -19,7 +19,16 @@ const Wardrobe=(()=>{
       coat:0x8469a1,sleeve:0xbba8cf,pants:0x4c485d,strap:0x574365,accent:0xf6d297,collar:0xffefcd,gear:'scarf'},
     {id:'night',name:'夜林潜行',description:'夜观头灯与深靛软壳衣',color:'#485f77',
       hat:'lamp',crown:0x34485b,trim:0x182836,hair:0x251f20,cut:'short',
-      coat:0x2c415b,sleeve:0x52667a,pants:0x222e39,strap:0x152532,accent:0xf5b354,collar:0x1e303f,gear:'night'}
+      coat:0x2c415b,sleeve:0x52667a,pants:0x222e39,strap:0x152532,accent:0xf5b354,collar:0x1e303f,gear:'night'},
+    {id:'polar',name:'极地远征',description:'冰蓝长风衣 · 绒边兜帽与极光雪镜',color:'#82dcff',
+      hat:'hood',crown:0x67bdea,trim:0x205179,hair:0x312733,cut:'short',glasses:0x12a3cb,
+      coat:0x84d9f3,sleeve:0xf1fbff,pants:0x203757,strap:0x254b68,accent:0xff9324,collar:0xfaf1d9,gear:'polar',signature:true},
+    {id:'puffer',name:'日落绒光',description:'晚霞渐变羽绒服 · 羊毛针织帽',color:'#ff592a',
+      hat:'beanie',crown:0x253247,trim:0x142333,hair:0x30221b,cut:'short',
+      coat:0xde361b,sleeve:0xff5d23,pants:0x323744,strap:0x303445,accent:0xffc43e,collar:0x222837,gear:'puffer',signature:true},
+    {id:'plush',name:'绣眼团子',description:'绣眼鸟连体服 · 白眼圈和橘子小嘴',color:'#b4de39',
+      hat:'bird',crown:0xabd82b,trim:0x567711,hair:0x433223,cut:'short',
+      coat:0x98c532,sleeve:0xb9db50,pants:0x80a426,strap:0x5b7c2a,accent:0xff921f,collar:0xfff5d5,gear:'plush',signature:true}
   ];
   let studio=null,timer=0;
   function release(){
@@ -59,11 +68,13 @@ const Wardrobe=(()=>{
         renderer.setSize(width,height,false);
       camera.aspect=w/h;
       camera.position.set(-.17,1.47,3.77);
-      camera.lookAt(-.17,1.245,0);
-      camera.zoom=Math.min(1,camera.aspect/.89);
+      camera.lookAt(-.17,skin.signature?1.252:1.225,0);
+      camera.zoom=Math.min(1,camera.aspect/.89)*(skin.signature?.85:.89);
       camera.updateProjectionMatrix();
-      body.update([{x:0,z:0,yaw:Math.PI+.4,pitch:0,team,pose:0,posed:true,portrait:true,
-        mine:true,skin:skin.id,white:true,long:true}],()=>0);
+      const gear=typeof PeerDemo!=='undefined'&&CameraKit.body&&CameraKit.optic?
+        PeerDemo.equipment():{white:true,long:true};
+      body.update([{x:0,z:0,yaw:Math.PI+(skin.signature?.23:.4),pitch:0,team,pose:0,posed:true,portrait:true,
+        mine:true,skin:skin.id,...gear}],()=>0);
       renderer.render(scene,camera);
       ctx.drawImage(renderer.domElement,0,0,w,h);
       clearTimeout(timer);

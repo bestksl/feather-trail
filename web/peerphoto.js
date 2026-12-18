@@ -2,26 +2,33 @@
 // Re-use the local 3D world. Staging a group never changes anyone's network pose.
 const PeerPhoto=(()=>{
   const T=THREE;
-  function stage(list,shot,solo){
+  function stage(list,shot,solo,action){
     const floor=Shushan.floor,ordered=[...list].sort((a,b)=>a.team-b.team);
     const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
     const cx=.25,cz=12.6,ang=.07,dist=solo?3.45:6.1;
-    const targetY=floor(cx,cz)+.96;
+    const targetY=floor(cx,cz)+(action?1.05:.96);
     const rx=cx-Math.sin(ang)*dist,rz=cz+Math.cos(ang)*dist;
     shot.position.set(rx,targetY+.36,rz);
     shot.lookAt(cx,targetY,cz);
     shot.aspect=solo?4/3:count>5?2.1:16/9;
-    const height=solo?2.30:Math.max(2.72,(count*.815+(teams?.25:0)+1.15)/shot.aspect);
+    const height=solo?2.30:Math.max(2.72,(count*.815+(teams?.25:0)+(action?2.49:1.15))/shot.aspect);
     shot.zoom=1;shot.fov=2*Math.atan(height/(2*dist))*180/Math.PI;
     return ordered.map((p,i)=>{
       const side=(i-(count-1)/2)*.815+(teams?(p.team?.12:-.12):0);
       const x=cx+Math.cos(ang)*side,z=cz+Math.sin(ang)*side+side*side*.022;
+      if(action){
+        // Fan out from the centre, leaving room for the hoods at both edges.
+        // Use the live aiming rig, including its actual hands and support point.
+        const edge=count===1?1:2*Math.abs(i/(count-1)-.5);
+        const yaw=ang+Math.PI+(i*2<count?1:-1)*(.54+(p.long?.47:.19)*edge);
+        return {...p,x,z,yaw,pitch:[.29,.19,.34,.21][i%4],lift:1,gait:0,stance:0,posed:false};
+      }
       return {...p,x,z,yaw:Math.atan2(rx-x,z-rz),pitch:0,lift:0,gait:0,posed:true};
     });
   }
   function render(scene,camera,renderer,flock,list,mode){
     const shot=camera.clone(),staged=mode!=='view';
-    const people=staged?stage(list,shot,mode==='solo'):list;
+    const people=staged?stage(list,shot,mode==='solo',mode==='action'):list;
     shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
     const root=new T.Group(),previous=renderer.getSize(new T.Vector2());
     const oldRatio=renderer.getPixelRatio(),hidden=[];
@@ -51,7 +58,7 @@ const PeerPhoto=(()=>{
     }
   }
   function open(all,visible,hide,back){
-    const modes={view:'现场抓拍',lineup:'排队合影',solo:'单人照'};
+    const modes={view:'现场抓拍',lineup:'排队合影',action:'举镜合影',solo:'单人照'};
     panel('拍人和合影','大蜀山 · '+Atlas.caption[cam.season],
       '<div class="portraits"><div class="portraitView"><img id="photoFrame" alt="同场摄影者留影"></div>'+
       '<div class="portraitsSide"><div class="portraitModes">'+
@@ -73,6 +80,7 @@ const PeerPhoto=(()=>{
       info.textContent=mode==='view'?(n?'镜头前有 '+n+' 位同伴':'镜头前暂无同伴'):mode==='solo'?'选择拍摄对象':
         '全员 '+n+' 人　·　蓝队 '+all.filter(p=>!p.team).length+'　红队 '+all.filter(p=>p.team).length;
       $('photoTip').textContent=mode==='view'?'保存打开相机时的画面。想换个角度？关闭窗口，转身后再拍。':
+        mode==='action'?'全队抬起相机追拍。只改变合影里的姿势，地图位置不变。':
         mode==='solo'?'选择自己或同伴，在环山路拍一张纪念照。':'在环山路按队色排好，你也会入镜。大家在地图上的位置保持不变。';
       try{
         const url=World.portrait(list,mode);

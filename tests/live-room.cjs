@@ -83,6 +83,15 @@ async function synced(sender,observer,who){
     await phone.waitForFunction(()=>PeerDemo.stats().visible===1&&PeerDemo.stats().draws>0);
     await photo(phone,'mobile-field');
     console.log('Shared roster',host,guest);
+    await pc.keyboard.press('Control');
+    await phone.waitForFunction(()=>PeerDemo.poses()[0]?.stance>.91);
+    await photo(phone,'peer-crouch');
+    await pc.keyboard.press('Control');
+    await phone.waitForFunction(()=>PeerDemo.poses()[0]?.stance<.1);
+    await phone.tap('#crouch');
+    await pc.waitForFunction(()=>PeerDemo.poses()[0]?.stance>.91);
+    await phone.tap('#crouch');
+    await pc.waitForFunction(()=>PeerDemo.poses()[0]?.stance<.1);
     await pc.keyboard.down('w');
     try{
       await pc.waitForFunction(v=>Math.hypot(cam.x-v.x,cam.z-v.z)>.85,before);

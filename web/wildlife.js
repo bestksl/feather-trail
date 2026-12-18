@@ -30,6 +30,72 @@ const Wildlife=(()=>{
   const range=(a,b)=>a+(b-a)*Math.random();
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
   let site=-1,period,low,actors=[],visitors,spots,now,nextCall,lastEvent,nextVisit,lastGuest;
+  // In the daytime room, permanent Shushan anchors are identical on all
+  // devices. Keep species on disjoint circuits and stagger their takeoffs.
+  // Each row: species, indices in its habitat, seconds per stop, initial offset.
+  const routes=[
+    [18,[0,1,0,2],24,0],[19,[0,1],17,4.1],[21,[2,10],16.6,9.3],
+    [23,[3,6],18.7,7.4],[10,[4,5,8],20.1,3.2],[11,[0,1,3],16.4,6],
+    [22,[0,1,2],22,8.3],[0,[6,8,9],16.7,2.9],[1,[0,2,4],14.8,8.6]
+  ];
+  let room=null;
+  function itinerary(id,path,interval,offset,phase){
+    return {id,path,interval,offset,phase,face:1,landed:0,trip:null,size:.99+.05*Math.sin(phase),
+      span:1.35,stretch:.027*Math.cos(phase),wait:0};
+  }
+  // Derive both endpoints and the wing beat directly from authoritative
+  // seconds. No local timers to replay on late join or returning from a tab.
+  // A shared launch advances this leg to the server's timestamp. The bird
+  // waits on the next branch until its ordinary route catches up.
+  function routeAt(a,t,command){
+    const {id,path,interval,offset,phase}=a;
+    const leg=Math.floor((t+offset)/interval),i=leg%path.length;
+    const from=path[i],to=path[(i+1)%path.length],prev=path[(i+path.length-1)%path.length];
+    const duration=Math.min(4.92,3.68+dist(from,to)*.17);
+    const begin=interval*leg-offset,scheduled=begin+interval-duration;
+    const start=command>=begin&&command<scheduled?command:scheduled;
+    const direction=(p,q)=>Math.sign(q[0]-p[0]||q[2]-p[2])||1;
+    const landed=t>=start+duration;
+    a.at=landed?to:from;a.face=t>=start?direction(from,to):direction(prev,from);
+    a.landed=landed?start+duration:begin;
+    a.look=begin+2.1+((leg+phase)%4);
+    a.wait=landed?Math.max(0,begin+interval-t):0;
+    if(t<start||landed)a.trip=null;
+    else if(a.trip?.start!==start){
+      a.trip={from,to,type:'flight',start,duration,rate:frequency(id)*(.94+.07*Math.sin(phase+leg)),
+        height:.91+Math.min(.85,dist(from,to)*.068),bend:.09*Math.cos(phase+leg),glide:true,departFace:direction(prev,from)};
+    }
+    return a;
+  }
+  function syncRoom(t,commands={},emit){
+    if(site!==4||period!==1||!Number.isFinite(t)){
+      room=null;return;
+    }
+    if(!room){
+      const main=new Map();
+      for(const [id,indices,interval,offset] of routes){
+        const path=indices.map(i=>Shushan.spots(id)[i]);
+        main.set(id,itinerary(id,path,interval,offset,id*1.724));
+      }
+      room={main,members:[],reserved:new Set([...main.values()].flatMap(a=>a.path))};
+    }
+    room.time=Math.max(room.time||0,t);room.commands=commands;
+    for(const a of room.main.values()){
+      const last=a.trip;
+      routeAt(a,room.time,commands[a.id]);
+      if(a.trip&&last!==a.trip&&room.time-a.trip.start<.3)emit?.('wings',a.id,...a.at);
+    }
+  }
+  function roomMember(a,i){
+    if(!room)return a;
+    if(!room.members[i]){
+      const route=itinerary(a.id,[a.home,a.refuge],26,1.5+i*.83,a.phase);
+      Object.assign(route,{key:a.key,home:a.home,refuge:a.refuge,size:a.size});
+      room.members[i]=route;
+    }
+    const command=room.commands[a.id];
+    return routeAt(room.members[i],room.time,command==null?undefined:command+(i%5)*.083);
+  }
   function available(a,p){
     // Reserve both endpoints until landing. A late load must not occupy a
     // departing bird's branch, or a destination already being approached.
@@ -65,7 +131,7 @@ const Wildlife=(()=>{
   }
   function resident(id,first,extra){
     const choices=territory(id);
-    const free=choices.filter(p=>available(null,p));
+    const free=choices.filter(p=>available(null,p)&&(id<30||!room?.reserved.has(p)));
     if(!free.length)return false;
     let preferred=free;
     if(site>=4&&!extra)preferred=free.slice(0,first?1:2);
@@ -82,6 +148,7 @@ const Wildlife=(()=>{
     return true;
   }
   function reset(id,reduce,season=-1){
+    room=null;
     period=season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
     // Trail can also be used without loading the optional Gaussian renderer.
@@ -163,7 +230,7 @@ const Wildlife=(()=>{
   }
   function depart(a,t){
     if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
-    const free=a.spots.filter(p=>p!==a.prev&&dist(p,a.at)>2.65&&available(a,p));
+    const free=a.spots.filter(p=>p!==a.prev&&dist(p,a.at)>2.65&&available(a,p)&&!room?.reserved.has(p));
     const near=free.filter(p=>dist(p,a.at)<14);
     const to=chooseSpot(a.id,near.length&&Math.random()<.80?near:free);
     if(!to){a.due=t+1;return}
@@ -175,23 +242,37 @@ const Wildlife=(()=>{
   function visit(t){
     const choices=visitors.filter(i=>i!==lastGuest);
     const id=pick(choices.length?choices:visitors);
-    const free=territory(id).filter(p=>available(null,p));
+    const free=territory(id).filter(p=>available(null,p)&&!room?.reserved.has(p));
     if(!free.length){nextVisit=t+3;return}
     const to=pick(free);
     const a={id,at:[to[0]<0?23:-23,3.8,range(-14,14)],guest:true,phase:0,size:.91};
     start(a,to,t,'flight');actors.push(a);lastGuest=id;nextVisit=Infinity;
   }
-  function step(t,emit,viewer){
+  // Give the pitta and large waders extra space. Running straight at a bird
+  // is more alarming than passing it sideways. Cover helps at the edge of
+  // hearing, but getting very close will still flush it.
+  const wary=new Set([15,16,18,24,25,29]);
+  function alarmed(a,viewer,screened){
+    const [x,y,z]=a.at;
+    if(Math.abs(viewer.y-y)>=1.55)return false;
+    const dx=x-viewer.x,dz=z-viewer.z,d=Math.hypot(dx,dz);
+    if(viewer.flushRadius==null)return d<1.68;
+    const closing=(dx*(viewer.velocityX||0)+dz*(viewer.velocityZ||0))/Math.max(.01,d);
+    const radius=viewer.flushRadius+(wary.has(model(a.id))?.14:0)+.055*closing;
+    return d<radius&&(d<radius*.77||!screened?.(x,z));
+  }
+  function step(t,emit,viewer,screened){
     now=t;
     if(t>=nextVisit&&visitors.length&&t-lastEvent>1.5)visit(t);
     for(const a of actors){
+      if(room?.main.has(a.id))continue;
       if(a.trip){
         if(t<a.trip.start+a.trip.duration)continue;
         if(a.leaving){actors=actors.filter(o=>o!==a);nextVisit=t+range(17,30);continue}
         a.prev=a.at;a.at=a.trip.to;a.trip=null;
         rest(a,t,a.guest?range(8,16):low?range(22,35):duck(a.id)?range(3,6):site===5?range(15,25):range(6,13));
       }else if((t>=a.due&&t-lastEvent>(low?2.5:1.45))||
-        (viewer&&Math.hypot(viewer.x-a.at[0],viewer.z-a.at[2])<1.68&&Math.abs(viewer.y-a.at[1])<1.55)){
+        (viewer&&alarmed(a,viewer,screened))){
         depart(a,t);
         if(a.trip?.type==='flight')emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
@@ -199,7 +280,7 @@ const Wildlife=(()=>{
       }
     }
     if(t>=nextCall){
-      const a=pick(actors.filter(a=>!a.trip));
+      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip));
       if(a)emit?.('song',a.id,...a.at);
       nextCall=t+range(4.5,8);
     }
@@ -239,8 +320,9 @@ const Wildlife=(()=>{
     const stage=sec<.55?'起飞':left<.6?'收翼落地':glide>.68?'滑翔':pull>.08?'收翼':'展翅';
     return {wing,stroke,pull,shoulder,tip,bank,pitch,bob,enter,leave,stage,glide};
   }
-  function sample(id,t){
-    const a=actors.find(b=>b.id===id),tr=a.trip;
+  function sample(id,t,a=room?.main.get(id)||actors.find(b=>b.id===id)){
+    if(a.path)t=room.time;
+    const tr=a.trip;
     let action;
     let [x,y,z]=a.at,wing=-1,air=0,mode='rest',dx=0,dz=0,poseX=1,poseY=1;
     if(tr){
@@ -279,7 +361,7 @@ const Wildlife=(()=>{
         // Keep a swimmer's lateral distance from the changing shoreline.
         x+=Trail.shore(z)-Trail.shore(tr.from[2])*(1-k)-Trail.shore(tr.to[2])*k;
       }
-    }else if(!low){
+    }else if(!low||a.path){
       // Foreshorten briefly when looking around. Scale about the foot pivot,
       // never translate the perch or flip the whole silhouette between poses.
       const f=(t-a.look)/a.span,look=f>0&&f<1?Math.sin(Math.PI*f)**2:0;
@@ -288,8 +370,10 @@ const Wildlife=(()=>{
       poseY=1+a.stretch*look+breath;
     }
     if(duck(id)&&!low&&(mode!=='flight'||tr?.pass))y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
-    return {x,y,z,air,dx,dz,wing,mode,action,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY};
+    return {x,y,z,air,dx,dz,wing,mode,action,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+      shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
-  return {residents,model,flightModel,exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists};
+  return {residents,model,flightModel,exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+    syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();
