@@ -38,6 +38,7 @@ async function check(b){
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await p.waitForFunction(()=>$('turnBack').getAttribute('aria-pressed')==='false');
     assert.deepEqual(await p.evaluate(()=>[cam.yaw,cam.pitch,tele]),start);
+    await p.tap('#autoShot');
     const pos=await kitButton('#macroOpen','微距');
     await p.evaluate(()=>{
       window.layers=[];
@@ -67,9 +68,16 @@ async function check(b){
       assert.ok(await p.evaluate(()=>layers.length>0&&KitSwap.dip===0));
       const next=await kitButton(into?'#microTele':'#macroOpen',into?'长焦':'微距');
       for(const key in pos)assert.ok(Math.abs(pos[key]-next[key])<=1,'button changed '+key);
+      if(into)assert.ok(!await p.locator('#microShoot').evaluate(el=>el.classList.contains('panMode')));
+      else{
+        assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'true');
+        assert.match(await p.getAttribute('#shutter','aria-label'),/移镜/);
+      }
       await snap('ready-'+dir);
     }
     assert.deepEqual(await p.evaluate(()=>[cam.yaw,cam.pitch,tele]),start);
+    await p.tap('#autoShot');
+    assert.match(await p.getAttribute('#shutter','aria-label'),/拍摄/);
     const moves=await p.evaluate(()=>layers.length);
     await p.emulateMedia({reducedMotion:'reduce'});
     await p.tap('#macroOpen');await insect();

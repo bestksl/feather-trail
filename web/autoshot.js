@@ -3,6 +3,7 @@ const AutoShot=(()=>{
   const limit=200,button=document.getElementById('autoShot');
   let session=null,subject=null,count=0,lostAt=null,next=0;
   function paint(){
+    setAutoPan(!!session);
     const label=session?'自动 · '+session.left:'自动拍摄';
     button.setAttribute('aria-pressed',String(!!session));
     button.querySelector('span').textContent=label;
@@ -54,5 +55,5 @@ const AutoShot=(()=>{
     if(lastCapture!==before)count++;
   }
   button.onclick=toggle;
-  return {update,toggle};
+  return {update,toggle,get active(){return !!session}};
 })();

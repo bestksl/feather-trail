@@ -477,6 +477,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   audio.zoom();
 }
 function lower(immediate=false){
+  cancelShutterGrip();
   clearTimeout(holdTimer);
   if(!hold&&!immediate)return;
   // Return to the wide view without undoing the walk or the player's tracking.
@@ -976,21 +977,23 @@ canvas.onpointermove=e=>{
   if(pointers.size===2){
     const before=gap();p.x=x;p.y=y;p.time=e.timeStamp;
     if(hold)setZoom(tele*gap()/before);
-  }else{
-    const pixels=Math.hypot(x-p.x,y-p.y);
-    if(!p.drag&&pixels<(hold?1.5:4))return;
-    clearTimeout(holdTimer);p.drag=true;
-    const mm=travel?.mm??cam.mm;
-    // Constant, equal travel on both axes while walking. Use the destination
-    // focal length during a transition so lowering the finder never stalls a pan.
-    const wideRate=cam.h>cam.w?1.95:cam.ride||cam.aboard||Scouting.active?1.25:1.55;
-    const sensitivity=hold?Handling.drag(pixels,e.timeStamp-p.time,mm):wideRate;
-    p.time=e.timeStamp;
-    const rate=sensitivity*touchRates[touchGain]*cam.mm/mm;
-    nudge((p.x-x)*rate,(p.y-y)*rate);p.x=x;p.y=y;
-    if(!hold)rig.duck=Math.abs(2*x/cam.w-1)<.37&&y>cam.h*.605;
-  }
+  }else dragView(p,e,x,y);
 };
+// Share the same drag threshold, direction and zoom-dependent sensitivity.
+function dragView(p,e,x,y){
+  const pixels=Math.hypot(x-p.x,y-p.y);
+  if(!p.drag&&pixels<(hold?1.5:4))return;
+  clearTimeout(holdTimer);p.drag=true;
+  const mm=travel?.mm??cam.mm;
+  // Constant, equal travel on both axes while walking. Use the destination
+  // focal length during a transition so lowering the finder never stalls a pan.
+  const wideRate=cam.h>cam.w?1.95:cam.ride||cam.aboard||Scouting.active?1.25:1.55;
+  const sensitivity=hold?Handling.drag(pixels,e.timeStamp-p.time,mm):wideRate;
+  p.time=e.timeStamp;
+  const rate=sensitivity*touchRates[touchGain]*cam.mm/mm;
+  nudge((p.x-x)*rate,(p.y-y)*rate);p.x=x;p.y=y;
+  if(!hold)rig.duck=Math.abs(2*x/cam.w-1)<.37&&y>cam.h*.605;
+}
 function endPointer(e){
   if(desktopApp&&e.pointerType!=='mouse')return;
   if(e.pointerType!=='mouse'){clearTimeout(holdTimer);rig.duck=false}
@@ -1024,15 +1027,47 @@ grip.onpointerdown=e=>{
 grip.onclick=e=>{
   if(e.detail===0&&!e.pointerType){if(hold)lower();else lift('button')}
 };
-$('shutter').onpointerdown=e=>{
-  if(e.button===0){
-    e.preventDefault();
-    $('shutter').setPointerCapture(e.pointerId);
-    Pursuit.press(e.pointerId);
-  }
+const shutter=$('shutter'),mobileHint=$('onboard').querySelector('.mobile');
+const sceneLabel=canvas.getAttribute('aria-label');
+const manualTitle=shutter.title,manualLabel=shutter.getAttribute('aria-label'),manualHint=mobileHint.innerHTML;
+let shutterGrip=null;
+function cancelShutterGrip(){
+  if(!shutterGrip)return;
+  const {id}=shutterGrip;
+  shutterGrip=null;
+  Pursuit.release(id);
+  if(shutter.hasPointerCapture(id))shutter.releasePointerCapture(id);
+}
+function setAutoPan(enabled){
+  if(shutter.classList.contains('panMode')===enabled)return;
+  cancelShutterGrip();
+  shutter.classList.toggle('panMode',enabled);
+  const symbol=shutter.querySelector('i');
+  symbol.dataset.icon=enabled?'drag':'camera';
+  symbol.innerHTML=icon(symbol.dataset.icon);
+  shutter.title=enabled?'按住拖动移镜，松手停止':manualTitle;
+  shutter.setAttribute('aria-label',enabled?'移镜，按住拖动，合焦自动拍摄':manualLabel);
+  if(touchDisplay.matches)canvas.setAttribute('aria-label',enabled?'左摇杆移动，举镜后拖动移镜，合焦自动拍摄':sceneLabel);
+  mobileHint.innerHTML=enabled?'拖动移镜<br>绿框自动拍摄':manualHint;
+}
+shutter.onpointerdown=e=>{
+  if(e.button!==0||!hold||shutterGrip)return;
+  e.preventDefault();
+  shutter.setPointerCapture(e.pointerId);
+  shutterGrip={id:e.pointerId,...position(e),time:e.timeStamp,drag:false};
+  if(!AutoShot.active)Pursuit.press(e.pointerId);
 };
-$('shutter').onpointerup=$('shutter').onpointercancel=$('shutter').onlostpointercapture=e=>Pursuit.release(e.pointerId,e.type!=='pointerup');
-$('shutter').onclick=e=>{if(e.detail===0 && !e.pointerType)shoot()};
+shutter.onpointermove=e=>{
+  if(!AutoShot.active||!hold||shutterGrip?.id!==e.pointerId)return;
+  const {x,y}=position(e);
+  dragView(shutterGrip,e,x,y);
+};
+shutter.onpointerup=shutter.onpointercancel=shutter.onlostpointercapture=e=>{
+  if(shutterGrip?.id===e.pointerId)cancelShutterGrip();
+};
+shutter.onclick=e=>{
+  if(!AutoShot.active&&e.detail===0&&!e.pointerType)shoot();
+};
 canvas.onwheel=e=>{
   e.preventDefault();
   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?cam.h:1);
@@ -1085,7 +1120,7 @@ function fitView(){
   const latched=hold?.type==='button';
   const before=cam.w<cam.h;
   if(latched){
-    clearTimeout(holdTimer);releaseRest();resetStick();pointers.clear();keys.clear();ctrlAlone=false;
+    cancelShutterGrip();clearTimeout(holdTimer);releaseRest();resetStick();pointers.clear();keys.clear();ctrlAlone=false;
     lastMouse=null;stopScan();Pursuit.reset();clearFocus();
   }else releaseAll();
   World.resize();
@@ -1301,7 +1336,7 @@ function album(){
   panel('我的相册',photos.length+' 张',
     (photos.length?'<div class="gallery">'+photos.map((p,i)=>
       '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+birds[p.bird].name+'<b>'+(+p.score)+' 分</b></span></button>').join('')+'</div>':
-      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?'点举镜，等对焦框变绿，轻点白色快门。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
+      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后拖动「移镜」跟鸟，合焦后自动拍摄。':'点举镜，等对焦框变绿，轻点白色快门。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>');
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
@@ -1386,7 +1421,7 @@ function help(){
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。按住「回头」看身后，松开恢复原视角，行走方向不变。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点鸟卡换目标，点「听声」听鸟鸣、看方位和距离。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
-    ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
+    ['camera','拍摄','绿框亮起后点白色快门。开启「自动拍摄」后，拖动「移镜」跟鸟，合焦自动连拍，每次开启限 200 张。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按住 Q 看身后，松开恢复原视角。按 R 回到步道起点。'],

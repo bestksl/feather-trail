@@ -56,6 +56,9 @@
    content:'拍摄';font-size:12px;line-height:1.3;font-weight:650
  }
  #camera.pursuit #shutter span:after{content:'连拍';height:auto;display:block;text-align:center}
+ #camera #shutter.panMode span{background:linear-gradient(145deg,#fff0be,#f6cf75)}
+ #camera #shutter.panMode span:after{content:'移镜'}
+ #camera #shutter.panMode:active span{background:#ffdc85;transform:scale(.96)}
  #camera #reticle.locked~footer #shutter,#camera #microAf.locked~.miRight #microShoot{
    border-color:#a5ffbf;box-shadow:0 0 0 3px #43de884d,0 2px 12px #05241394
  }

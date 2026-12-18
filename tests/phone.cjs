@@ -79,14 +79,19 @@ url.searchParams.set('map','woods');
     assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'auto.jpg'),quality:94,scale:'css'});
   }
-  const total=auto?4:1;
-  await p.tap('#shutter');await p.waitForFunction(n=>photos.length===n,total);
+  const shutterLabel=()=>p.evaluate(()=>getComputedStyle($('shutter').querySelector('span'),'::after').content);
   if(auto){
+    assert.match(await shutterLabel(),/移镜/);
+    assert.match(await p.getAttribute('#shutter','aria-label'),/移镜/);
+    await p.tap('#shutter');await p.waitForTimeout(450);
+    assert.equal(await p.evaluate(()=>photos.length),3,'move button tapped without firing');
     assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
     await p.tap('#autoShot');
     assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
-    console.log('Automatic burst and manual override passed');
+    assert.match(await shutterLabel(),/拍摄/);
   }
+  const total=auto?4:1;
+  await p.tap('#shutter');await p.waitForFunction(n=>photos.length===n,total);
   const shot=await p.evaluate(()=>[photos[0].bird,photos[0].src.length,photos[0].score]);
   assert.equal(shot[0],id);assert.ok(shot[1]>20000);console.log('Two-thumb walk, pan, AF, shutter, JPEG',shot);
   const sensor=await p.evaluate(async()=>{
@@ -136,6 +141,25 @@ url.searchParams.set('map','woods');
   await checkLens();await touch('touchCancel');
   await p.waitForFunction(()=>!hold&&!travel);
   await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
+  if(auto){
+    await p.tap('#autoShot');
+    const pad=await point('#stick'),pan=await point('#shutter',2);
+    const view=()=>p.evaluate(()=>[cam.yaw,cam.pitch,cam.z]);
+    const initial=await view();
+    await touch('touchStart',pad);pad.y-=32;await touch('touchMove',pad);
+    await touch('touchStart',pad,pan);
+    for(let i=1;i<=5;i++)await touch('touchMove',pad,{...pan,x:pan.x-18*i,y:pan.y-8*i});
+    await p.waitForTimeout(280);
+    const moved=await view();
+    assert.ok(moved[0]<initial[0]&&moved[1]>initial[1]&&moved[2]<initial[2],JSON.stringify({initial,moved}));
+    await touch('touchEnd');await p.waitForTimeout(150);
+    assert.ok(await p.evaluate(()=>!shutterGrip&&pad.id===null&&!!hold));
+    await touch('touchStart',pan);await touch('touchCancel');
+    assert.ok(await p.evaluate(()=>!shutterGrip&&!!hold));
+    await p.tap('#autoShot');
+    assert.match(await shutterLabel(),/拍摄|连拍/);
+    console.log('PASS move-only tap, manual restore, simultaneous stick + pan, drag outside and cancel');
+  }
   // Restore a resizable test window before emulating a physical rotation.
   if(await p.evaluate(()=>!!document.fullscreenElement)){
     await p.evaluate(()=>document.exitFullscreen());

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('nod
 const label={},button={querySelector:()=>label,setAttribute(k,v){this[k]=v}};
 let now=0,saved=0;
 const env={
-  ready:true,dialog:{open:false},document:{getElementById:()=>button},camera:{classList:{contains:()=>false}},
+  setAutoPan(active){env.pan=active},ready:true,dialog:{open:false},document:{getElementById:()=>button},camera:{classList:{contains:()=>false}},
   performance:{now:()=>now},lock:0,hold:true,travel:null,shooting:false,pendingShot:null,
   lastCapture:-Infinity,Pursuit:{bursting:false},toast(){},
   async shoot(){env.lastCapture=now;saved++;return true}
@@ -14,6 +14,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   await frame();
   assert.equal(saved,0);
   auto.toggle();
+  assert.equal(env.pan,true);
   for(const field of ['travel','shooting','pendingShot']){
     env[field]=true;await frame();env[field]=null;
   }
@@ -36,6 +37,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   }
   assert.equal(saved,200);
   assert.equal(button['aria-pressed'],'false');
+  assert.equal(env.pan,false);
   auto.toggle();
   assert.equal(label.textContent,'自动 · 200');
   for(let i=0;i<67;i++){
@@ -44,6 +46,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   }
   assert.equal(saved,400);
   assert.equal(button['aria-pressed'],'false');
+  assert.equal(env.pan,false);
   auto.toggle();
   let finish;
   env.shoot=()=>new Promise(resolve=>{finish=resolve});
@@ -53,5 +56,6 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   assert.equal(label.textContent,'自动 · 200','previous JPEG finished after restart');
   env.shoot=async()=>false;await frame();
   assert.equal(button['aria-pressed'],'false','stop on storage error');
+  assert.equal(env.pan,false);
   console.log('PASS automatic shutter, focus loss, 200-photo limit and in-flight restart');
 })().catch(e=>{console.error(e);process.exitCode=1});
