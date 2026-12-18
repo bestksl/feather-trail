@@ -7,7 +7,70 @@ const FieldMap=(()=>{
   let layer=null,lastZone=-1;
   const hint=code=>zoneHint(Wildlife.model(code));
   const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22,28].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
-  const px=x=>(x+89)*5,pz=z=>(z+72)*5;
+  // Draw once per place. Use the same metre scale and axis convention
+  // as the mountain, with a different origin for each park.
+  let place=-1;
+  const left=()=>Trail.parks[place]?-72:-89,top=()=>(Trail.parks[place]?.cz||0)-72;
+  const px=x=>(x-left())*5,pz=z=>(z-top())*5;
+  const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
+  function lowland(plan){
+    layer=document.createElement('canvas');layer.width=layer.height=size;
+    const g=layer.getContext('2d'),lake=place===3;
+    g.fillStyle=lake?'#61442e':'#344c32';g.fillRect(0,0,size,size);
+    let seed=981;
+    const rnd=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
+    const line=(points,w,color)=>{
+      g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));
+      g.lineWidth=w;g.strokeStyle=color;g.stroke();
+    };
+    const route=points=>{line(points,12,'#392917');line(points,7,'#e4c38b')};
+    const samples=(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i));
+    const lakeBlue='#285968';
+    if(lake){
+      for(let j=0;j<2350;j++){
+        const x=rnd()*144-72,z=rnd()*105;
+        g.fillStyle=Math.abs(x)<8?'#ffd04259':x<-21?'#d444164c':x>26?'#8eaa515e':'#ed942340';
+        g.beginPath();g.arc(px(x),pz(z),4+rnd()*15,0,Math.PI*2);g.fill();
+      }
+      g.fillStyle=lakeBlue;g.fillRect(0,0,size,pz(-2.5));
+      for(let i=0;i<88;i++){
+        g.fillStyle='#9bded637';g.fillRect(rnd()*size,rnd()*pz(-3),7+rnd()*42,2);
+      }
+      for(const f of [Trail.lakeRoad,Trail.parkRoad,Trail.inland])route(samples(-70,70,x=>[x,f(x)]));
+      for(const s of [-1,1]){
+        route(samples(10,68,z=>[s*Trail.avenue(z),z]));
+        route([[26*s,10],[26*s,68]]);
+        route([[48*s,10],[48*s,-17]]);
+        g.fillStyle='#e9a66b';g.fillRect(px(s*48)-18,pz(-18),36,30);
+      }
+      route([[0,20],[0,68]]);
+    }else{
+      for(let i=0;i<440;i++){
+        const x=rnd()*106-53,z=rnd()*128-64;
+        g.fillStyle=x<-23?'#de916236':'#d6bc4933';
+        g.fillRect(px(x),pz(z),10+rnd()*40,12+rnd()*31);
+      }
+      for(let x=-19;x<-6;x++)line([[x,-31],[x,31]],3,'#eabc5277');
+      const river=samples(-72,72,z=>[Trail.shore(z),z]).concat(samples(-72,72,z=>[Trail.far(z,2),z]).reverse());
+      g.beginPath();for(const [x,z] of river)g.lineTo(px(x),pz(z));g.fillStyle=lakeBlue;g.fill();
+      g.beginPath();g.ellipse(px(36),pz(-7),50,50/.68,0,0,Math.PI*2);g.fill();
+      for(const x of [-49,-20.4,21.4,49])route([[x,-66],[x,66]]);
+      route(samples(-66,66,z=>[Trail.path(z),z]));
+      route(samples(-66,66,z=>[Trail.far(z,2)+2.45,z]));
+      for(const z of Trail.bridgesAt(2)){
+        route([[-49,z],[z===-5?21.4:49,z]]);
+        line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],10,'#ff944d');
+      }
+    }
+    g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
+    if(lake)g.strokeRect(px(-70),pz(-1.7),700,398.5);
+    else g.strokeRect(px(-55),pz(-66),550,660);
+    g.setLineDash([]);
+    for(const s of plan.stations){
+      g.beginPath();g.arc(px(s.x),pz(s.z),15,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
+      g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
+    }
+  }
   const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56]];
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
@@ -56,7 +119,11 @@ const FieldMap=(()=>{
     });
   }
   function draw(canvas,cam,big){
-    if(!layer)relief();
+    const plan=Trail.parks[cam.place];
+    if(place!==cam.place||!layer){
+      place=cam.place;
+      if(plan)lowland(plan);else relief();
+    }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
     g.setTransform(scale,0,0,scale,0,0);
     const zoom=big?1:window.PeerDemo?.nearby?5:2.6;
@@ -64,14 +131,15 @@ const FieldMap=(()=>{
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
       g.fillStyle='#183928';g.fillRect(0,0,size,size);
-      g.drawImage(layer,sx(-89),sz(-72),size*zoom,size*zoom);
+      g.drawImage(layer,sx(left()),sz(top()),size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
       g.fillRect(588,648,100,3);g.font='21px sans-serif';g.fillText('20 m',638,631);
-      Shushan.stations.forEach(({x,z,name},i)=>{
-        const tx=px(x)+offsets[i][0],ty=pz(z)+offsets[i][1];
+      stops(cam.place).forEach(({x,z,name,offset},i)=>{
+        const shift=offset||offsets[i];
+        const tx=px(x)+shift[0],ty=pz(z)+shift[1];
         g.font='bold 29px sans-serif';g.lineJoin='round';g.lineWidth=9;
         g.strokeStyle='#142c22';g.strokeText(name,tx,ty);
         g.fillStyle='#fff2be';g.fillText(name,tx,ty);
@@ -87,7 +155,7 @@ const FieldMap=(()=>{
   function paint(cam,force){
     const nearby=!!window.PeerDemo?.nearby,revision=window.PeerDemo?.revision;
     const x=Math.round(cam.x*4),z=Math.round(cam.z*4),yaw=Math.round(cam.yaw*56);
-    const immediate=force||nearby!==last.nearby;
+    const immediate=force||place!==cam.place||nearby!==last.nearby;
     if(!immediate&&x===last.x&&z===last.z&&yaw===last.yaw&&revision===last.revision)return;
     // About 20 Hz on touch devices. Forced paints and team zoom changes bypass
     // the limit. Only remember drawn positions so the final turn isn't lost.
@@ -95,20 +163,27 @@ const FieldMap=(()=>{
     if(!immediate&&touch.matches&&now-last.time<48)return;
     last.x=x;last.z=z;last.yaw=yaw;last.revision=revision;last.nearby=nearby;last.time=now;
     draw(mini,cam,false);
-    const zone=Shushan.zone(cam.x,cam.z);
-    if(force||lastZone!==zone)mini.nextElementSibling.textContent=Shushan.stations[zone].name;
+    const stations=stops(cam.place);
+    const dist=s=>Math.hypot(cam.x-s.x,cam.z-s.z);
+    const zone=Trail.parks[cam.place]?stations.reduce((best,s,i)=>dist(s)<dist(stations[best])?i:best,0):Shushan.zone(cam.x,cam.z);
+    if(force||lastZone!==zone)mini.nextElementSibling.textContent=stations[zone].name;
     lastZone=zone;
   }
   function open(cam,target,move){
-    const night=cam.place===5;
-    const clue=(s,i)=>night?s.night:i===0&&cam.season>=2?'留意路边树杈，找银喉长尾山雀的长尾羽。':
+    const night=cam.place===5,plan=Trail.parks[cam.place],stations=stops(cam.place);
+    const title=(plan?.title||'大蜀山')+'地图';
+    const model=Wildlife.model(target);
+    const where=!plan?hint(target):model===7||model===8?(cam.place===2?'木桥两侧的水道':'栈桥外的湖面'):
+      cam.place===2?(model===26||model<3?'河岸的木桩':'北汊与莲塘的浅滩'):
+      model===6?'长椅前的岸石':'长椅和林间低枝';
+    const clue=(s,i)=>plan?s.day:night?s.night:i===0&&cam.season>=2?'留意路边树杈，找银喉长尾山雀的长尾羽。':
       i===1&&cam.season<2?'在苔石上找乌鸫，听坡边的啄木声。':s.day;
-    panel('大蜀山地图',Atlas.caption[cam.season]+' · '+(night?'夜观':'日间'),
-      '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="大蜀山游戏地图，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
-      '<p>目标 · '+birds[target].name+'　'+hint(target)+'</p>'+
-      Shushan.stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>金色为环山车道，约 293 米。点站名或地图前往。</small></div></div>','parkMenu');
-    const go=i=>move(i,clue(Shushan.stations[i],i));
+    panel(title,plan?'实时位置 · 北朝上':Atlas.caption[cam.season]+' · '+(night?'夜观':'日间'),
+      '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
+      '<p>目标 · '+birds[target].name+'　'+where+'</p>'+
+      stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
+      '<small>'+(plan?.note||'金色为环山车道，约 293 米。')+'点站名或地图前往。</small></div></div>','parkMenu');
+    const go=i=>move(i,clue(stations[i],i));
     const canvas=document.getElementById('parkPlan');
     draw(canvas,cam,true);
     canvas.addEventListener('presence',()=>draw(canvas,cam,true));
@@ -116,9 +191,10 @@ const FieldMap=(()=>{
     canvas.onclick=e=>{
       const x=e.offsetX*size/canvas.clientWidth,y=e.offsetY*size/canvas.clientHeight;
       let stop=-1,closest=51;
-      Shushan.stations.forEach((s,i)=>{
+      stations.forEach((s,i)=>{
+        const shift=s.offset||offsets[i];
         const dx=px(s.x)-x,dy=pz(s.z)-y;
-        const d=Math.min(Math.hypot(dx,dy),Math.hypot((dx+offsets[i][0])*.7,(dy+offsets[i][1])*1.7));
+        const d=Math.min(Math.hypot(dx,dy),Math.hypot((dx+shift[0])*.7,(dy+shift[1])*1.7));
         if(d<closest){stop=i;closest=d}
       });
       if(stop>=0)go(stop);
@@ -174,7 +250,7 @@ const FieldMap=(()=>{
       g.drawImage(source,(x-span/2)*size,(z-span/2)*size,span*size,span*size,0,0,size,size);
     }
     function tick(now){
-      if(!ready||travel||hold||dialog.open||cam.place<4||Scouting.active||document.hidden){close();return}
+      if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active||document.hidden){close();return}
       if(now-then>=50){drawLive();then=now}
       frame=requestAnimationFrame(tick);
     }
@@ -227,7 +303,7 @@ const FieldMap=(()=>{
     }
     function toggle(){
       if(!sheet.hidden){close();return}
-      if(!ready||travel||hold||dialog.open||cam.place<4||Scouting.active)return;
+      if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active)return;
       hideTips();sheet.hidden=false;camera.classList.add('readingMap');
       trigger.setAttribute('aria-expanded','true');
       $('mapStops').textContent=cam.aboard?'航线':'站点';

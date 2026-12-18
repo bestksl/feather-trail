@@ -630,9 +630,9 @@ function advance(dt,now){
   if(cam.blocked&&!cam.ride){
     if(!blockedAt)blockedAt=now;
     if(now-blockedAt>420&&now-lastHint>5200){
-      const edge=cam.place===2?(Math.abs(cam.x)>24.8||Math.abs(cam.z)>33.8):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
+      const edge=cam.place===2?(Math.abs(cam.x)>54.8||Math.abs(cam.z)>65.8):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
       const water=cam.x>Trail.shore(cam.z)-1&&cam.x<Trail.far(cam.z,cam.place)+1;
-      toast(cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':cam.x<-63.8||Math.abs(cam.z)>63.8?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Math.abs(cam.x)>13.85||cam.z>19.85?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?'已到步道边界，转身继续探索':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
+      toast(cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':cam.x<-63.8||Math.abs(cam.z)>63.8?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Math.abs(cam.x)>69.85||cam.z>77.85?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?'已到步道边界，转身继续探索':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
       lastHint=now;
     }
   }else blockedAt=0;
@@ -647,7 +647,7 @@ function advance(dt,now){
     $('needle').style.transform='rotate('+(-deg)+'deg)';
   }
   if(cam.place===6&&!hold)Ferry.paint();
-  else if(cam.place>=4&&!hold)FieldMap.paint(cam);
+  else if(cam.place>=2&&!hold)FieldMap.paint(cam);
   // Freeze one room instant for observation, AF, EVF and every pass of the
   // same shutter. A subsequent frame catches up after a menu or a tab switch.
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
@@ -771,9 +771,13 @@ async function locationChange(id,goal){
   else invite();
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures);
   lens();updateGoal();group=World.flock(0);track(0);World.draw(0,group,null);
-  $('minimap').hidden=id<4;
+  $('minimap').hidden=id<2;
+  if(id>=2&&id<=3){
+    $('minimap').setAttribute('aria-label',habitats[id][0]+'地图');
+    $('minimap').title=habitats[id][0]+'地图 (N)';
+  }
   if(id===6)Ferry.paint(true);
-  else if(id>=4)FieldMap.paint(cam,true);
+  else if(id>=2)FieldMap.paint(cam,true);
   camera.classList.toggle('atNight',id===5);
   if(!window.XY_ENTERED&&!store.get('finderSeen','')){
     $('observe').hidden=false;
@@ -1351,12 +1355,12 @@ function locations(){
   showProgress();
 }
 function openFieldMap(){
-  if(!ready||cam.place<4||dialog.open)return;
+  if(!ready||cam.place<2||dialog.open)return;
   if(cam.place===6){Ferry.open(true);return}
   FieldMap.open(cam,target,(i,clue)=>{
     if(cam.ride){dialog.close();toast('下车后可以快速前往站点');return}
-    const station=Shushan.stations[i];
-    Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+Shushan.floor(station.x,station.z),
+    const station=(Trail.parks[cam.place]||Shushan).stations[i];
+    Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+Trail.floor(station.x,station.z,cam.place),
       yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
     group=World.flock(clock);FieldMap.paint(cam,true);
     dialog.close();toast(station.name+'  ·  '+clue,4500);
@@ -1466,8 +1470,7 @@ function switchDensity(){
 }
 $('density').onclick=switchDensity;
 function toggleTrees(){
-  if(cam.place>=4){openFieldMap();return}
-  if(cam.place===3){toast('金秋湖畔 · 三维公园与湖面倒影');return}
+  if(cam.place>=3){openFieldMap();return}
   if(TrailGS.active){switchDensity();return}
   const count=World.setSplats(!World.splats);
   toast(World.splats?'远景树冠 · 高斯泼溅实验（'+count+' 点）':'远景树冠 · 三维模型');

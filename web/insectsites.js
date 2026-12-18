@@ -23,9 +23,16 @@ const InsectSites=(()=>{
   const grove=[[1.18,9.54,0,11.6],[-1.18,7.06,0,8],[-.79,13.93,0,12.7],[1.08,4.8,0,5.35],[-1.01,2.58,0,3.3]];
 
   function layout(place){
-    const points=place===0&&TrailGS.active?grove:patches[place];
+    // Keep the original five guide locations, with the same species
+    // using a second patch in the outer park. Only the nearest one is drawn.
+    const extra=place===2?[
+      [-36,-49,-36,-51],[34,10,36,10],[20,45,21.4,45],[-21,49,-21,51],[-6,-49,-6,-51]
+    ]:place===3?[
+      [-51,1,-49,1],[45,4,47,4],[-52,37,-54,37],[1.8,47,0,47],[51,42,53,42]
+    ]:[];
+    const points=place===0&&TrailGS.active?grove:patches[place].concat(extra);
     return points.map(([x,z,u,v],i)=>{
-      const id=MacroField.routes[place][i];
+      const id=MacroField.routes[place][i%MacroField.routes[place].length];
       // On the scanned trail, lift low leaves above the fern fronds.
       const height=MacroField.species[id].kind==='bark'?.075:[0,16,17].includes(id)&&points!==grove?.095:.235;
       return {id,x,y:Trail.floor(x,z,place),z,height,yaw:Math.atan2(u-x,v-z)};

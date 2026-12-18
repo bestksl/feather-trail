@@ -129,7 +129,7 @@ const Wildlife=(()=>{
     if(site===6)return Laoshan.spots(id);
     if(site>=4)return Shushan.spots(id);
     if(duck(id))return Trail.pools(id-7,site);
-    if(site===3&&id===6)return LakePark.bankSpots();
+    if(site===3&&id===6)return LakePark.bankSpots().concat(Trail.lakePosts);
     if(site===2){
       // Stilts and avocets use the shallows. Keep the larger birds clear
       // of the cormorant's drying posts, even as the other birds move.
@@ -143,6 +143,7 @@ const Wildlife=(()=>{
   // A large lake has several groups of the same species. Keep one actor per
   // species for AF, field calls and the album, and reuse it for a local group
   // only after its old territory is well behind the observer.
+  const widePark=()=>site===2||site===3||site===6;
   let lakeView=null,lastSurvey=0,lastArrival=0;
   const lakeDistance=p=>Math.hypot(p[0]-lakeView.x,p[2]-lakeView.z);
   function inView(p){
@@ -173,7 +174,8 @@ const Wildlife=(()=>{
       const lateral=(side<0?-1:1)*range(15,19);
       const ahead=(Math.abs(lateral)-2)/v.span;
       const x=v.x+lateral*v.c+ahead*v.s,z=v.z+lateral*v.s-ahead*v.c;
-      const from=[x,Math.max(p[1]+1.4,Laoshan.floor(x,z)+3.2),z];
+      const ground=site===6?Laoshan.floor(x,z):Trail.floor(x,z,site);
+      const from=[x,Math.max(p[1]+1.4,ground+3.2),z];
       if(inView(from)||dist(from,p)>30||dist(from,p)<5||!available(a,from))continue;
       a.at=from;
       start(a,p,t,'flight');
@@ -225,7 +227,7 @@ const Wildlife=(()=>{
     // Space the first waterbirds along the route from the pier to open water.
     const post=site===6&&({15:1,26:2,29:3})[id];
     if(post&&free.includes(choices[post]))preferred=[choices[post]];
-    else if(site===6&&extra&&lakeView){
+    else if(widePark()&&extra&&lakeView){
       const local=localSpots(free,false);
       if(local.length)preferred=local;
       else if(id>=30){
@@ -316,7 +318,7 @@ const Wildlife=(()=>{
       :a.spots;
     for(const p of options){
       const d=dist(a.at,p);
-      if(d<2.35||!available(a,p)||(site===6&&d>30))continue;
+      if(d<2.35||!available(a,p)||(widePark()&&d>30))continue;
       const px=p[0]-cam.x,pz=p[2]-cam.z,r1=Math.hypot(px,pz);
       const turn=Math.atan2(rx*pz-rz*px,rx*px+rz*pz);
       const pan=Math.abs(turn);
@@ -358,7 +360,7 @@ const Wildlife=(()=>{
     let refuge,best=-Infinity;
     for(const p of a.spots){
       const d=dist(a.at,p);
-      if(d<.5||(site===6&&d>30)||room?.reserved.has(p)||!available(a,p))continue;
+      if(d<.5||(widePark()&&d>30)||room?.reserved.has(p)||!available(a,p))continue;
       if(site===6&&duck(a.id)&&!islandPassage(a.at,p))continue;
       const range=Math.hypot(p[0]-viewer.x,p[2]-viewer.z);
       const away=((p[0]-x)*ux+(p[2]-z)*uz)/d;
@@ -379,7 +381,7 @@ const Wildlife=(()=>{
     if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
     const free=a.spots.filter(p=>{
       const d=dist(a.at,p);
-      return d>2.65&&(site!==6||d<=30)&&!room?.reserved.has(p)&&available(a,p)
+      return d>2.65&&(!widePark()||d<=30)&&!room?.reserved.has(p)&&available(a,p)
         &&(site!==6||!duck(a.id)||islandPassage(a.at,p));
     });
     if(free.length>1){
@@ -390,7 +392,8 @@ const Wildlife=(()=>{
     const to=chooseSpot(a.id,near.length&&Math.random()<.80?near:free);
     if(!to){a.due=t+1;return}
     // Swim only when both endpoints lie on the same side of each bridge.
-    const swimming=duck(a.id)&&(site===3||site===6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
+    const crossesPier=site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
+    const swimming=!crossesPier&&duck(a.id)&&(site===3||site===6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
       &&(a.face*(to[0]-a.at[0])>-.35*dist(a.at,to))&&Math.random()<.88;
     start(a,to,t,swimming?'swim':'flight');
   }
@@ -458,7 +461,7 @@ const Wildlife=(()=>{
     if(viewer&&!entry)entry={x:viewer.x,z:viewer.z};
     const entering=viewer?.walked===0&&!viewer.velocityX&&!viewer.velocityZ&&!viewer.ride&&!viewer.aboard&&
       viewer.x===entry.x&&viewer.z===entry.z;
-    if(site===6&&viewer)surveyLake(t,viewer);
+    if(widePark()&&viewer)surveyLake(t,viewer);
     if(t>=nextVisit&&visitors.length&&t-lastEvent>1.5)visit(t);
     for(const a of actors){
       const shared=room?.main.get(a.id);

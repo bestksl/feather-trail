@@ -46,7 +46,11 @@ const LakePark=(()=>{
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=angleUV(d);
-          vec3 col=texture2D(sky,uv).rgb;
+          // Use continuous derivatives across atan's back seam. Without
+          // this the two pixels at due south sample the smallest mip.
+          vec2 dx=dFdx(uv),dy=dFdy(uv);
+          dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+          vec3 col=textureGrad(sky,uv,dx,dy).rgb;
           col=mix(col,vec3(.185,.383,.558),smoothstep(.79,1.21,uv.y));
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
@@ -115,7 +119,10 @@ const LakePark=(()=>{
         float m=.5+.24*sin(p.x*.83+p.y*.36)+.23*sin(p.y*1.6-p.x*.13);
         vec3 cover=texture2D(map,st.yx*.852+vec2(1.4,3.9)).rgb;
         vec3 base=mix(albedo,cover,smoothstep(.19,.87,m));
-        float path=abs(p.y-9.7-.36*sin(p.x*.37));
+        float path=min(abs(p.y-9.7-.36*sin(p.x*.37)),min(abs(p.y-40.-3.8*sin(p.x*.13)),abs(p.y-68.-2.*sin(p.x*.11))));
+        float limit=max(9.7-p.y,p.y-68.);
+        path=min(path,max(limit,min(abs(abs(p.x)-55.-3.*sin(p.y*.15)),abs(abs(p.x)-26.))));
+        path=min(path,min(max(max(limit,20.-p.y),abs(p.x)),max(p.y-10.,abs(abs(p.x)-48.))));
         float edge=smoothstep(.79,1.16,path+.088*sin(31.*p.x)+base.r*.54);
         vec3 gravel=vec3(.38,.295,.215)*(.89+.36*albedo.g);
         float sun=.98+.24*sin(1.43*p.x+.8*p.y+sin(p.y*1.46));
@@ -200,6 +207,7 @@ const LakePark=(()=>{
     shrub.castShadow=true;
     const drifting=instances(touch?42:92,shape,new T.MeshBasicMaterial({side:T.DoubleSide}),o=>o.scale.setScalar(.06));
     drifting.frustumCulled=false;
+    const expansion=Lowlands.build(scene,3,obstacles,occluders);
     const seeds=Array.from({length:drifting.count},()=>[rnd()*29-14.5,rnd()*8,rnd()*21-2,rnd()*7]);
     const ripples=[];
     const wave=new T.RingGeometry(.965,1,56);
@@ -208,6 +216,7 @@ const LakePark=(()=>{
       mesh.rotation.x=-Math.PI/2;mesh.visible=false;scene.add(mesh);ripples.push(mesh);
     }
     function tick(time,camera,reduce,group){
+      expansion.tick(camera);
       uniforms.time.value=reduce?0:time;
       rays.material.uniforms.light.value=camera.zoom>1.1?.32:1;
       drifting.visible=!reduce;
@@ -229,7 +238,7 @@ const LakePark=(()=>{
         ring.scale.set(s,s*.66,1);ring.material.opacity=.24*(1-k);
       });
     }
-    function dispose(){trees?.dispose?.();bench?.dispose?.();owned.forEach(tex=>tex.dispose())}
+    function dispose(){expansion.dispose();trees?.dispose?.();bench?.dispose?.();owned.forEach(tex=>tex.dispose())}
     return {tick,obstacles,occluders,dispose,setSplats:()=>0};
   }
   return {create,bankSpots};

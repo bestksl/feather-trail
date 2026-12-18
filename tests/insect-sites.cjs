@@ -10,7 +10,7 @@ const images=new Proxy({},{get:()=>({width:64,height:64})});
 let mobile=false;
 const TrailGS={active:false,attach:()=>({dispose(){}}),liftAt:()=>0};
 const sources=['grove','green','woodland','ridge','shushan','laoshan','lakebench','laketrees',
-  'lake','trail','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
+  'lake','trail','lowlands','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
     fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage}=vm.runInNewContext(
   sources+'\n;({Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage})',
@@ -23,7 +23,8 @@ function check(place,season=1){
     place<6?Shushan.create(scene,images,place===5,season):Laoshan.create(scene,images);
   scene.updateMatrixWorld(true);
   const sites=InsectSites.layout(place);
-  assert.deepEqual(sites.map(p=>p.id),MacroField.routes[place]);
+  const ids=MacroField.routes[place];
+  assert.deepEqual(sites.map(p=>p.id),place===2||place===3?ids.concat(ids):ids);
   const [spawnX,spawnZ]=place===6?[-.35,199.9]:[0,place>=4?16:place===3?13.9:11.6];
   const distance=p=>Math.hypot(p.x-spawnX,p.z-spawnZ);
   assert.equal(distance(sites[0]),Math.min(...sites.map(distance)));
@@ -84,4 +85,4 @@ for(mobile of [false,true]){
     else check(place);
   }
 }
-console.log('PASS 35 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');
+console.log('PASS 45 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');

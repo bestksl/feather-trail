@@ -85,6 +85,7 @@ const Habitat=(()=>{
         ${bridges.map(b=>'cover=min(cover,abs(p.y-('+b.toFixed(1)+')-.9));').join('\n')}
         float nearSide=3.25+sin(p.y*.28)*.72+sin(p.y*.56)*.24;
         float edge=min(p.x-nearSide,nearSide+9.+.8*cos(p.y*.34)-p.x);
+        edge=max(edge,10.-length((p-vec2(36.,-7.))*vec2(1.,.68)));
         float shelter=smoothstep(1.,2.3,cover+.13*f)*smoothstep(.18,1.57,edge+.06*f);
         c=mix(c*.32+vec3(.025,.026,.012),c,shelter);
         c+=vec3(1.,.83,.48)*shelter*exp(-sun*7.)*(.26+smoothstep(1.,2.3,f)*falloff);
@@ -129,24 +130,22 @@ const Habitat=(()=>{
     }
     // The trail and riverbed are cut into the same continuous mesh.
     function trailDistance(x,z){
-      const d=min(abs(x-path(z)),abs(x-far(z)-2.45)*1.28,...bridges.map(b=>abs(b-z)*1.2+max(0,path(z)-x,x-far(z)-2.6)));
-      if(!marsh)return d;
-      // An outer farm circuit joins the bridge approaches across the dikes.
-      return min(d,abs(x+20.4),abs(x-21.4),...bridges.map(b=>abs(b-z)*1.36+max(0,-20.4-x,x-21.4)));
+      if(marsh)return Trail.dike(x,z);
+      return min(abs(x-path(z)),abs(x-far(z)-2.45)*1.28,...bridges.map(b=>abs(b-z)*1.2+max(0,path(z)-x,x-far(z)-2.6)));
     }
-    const terrain=new T.PlaneGeometry(88,88,marsh?144:236,marsh?176:236).rotateX(-PI/2);
+    const terrain=new T.PlaneGeometry(marsh?136:88,marsh?156:88,marsh?248:236,marsh?284:236).rotateX(-PI/2);
     const pts=terrain.attributes.position,colors=[];
     for(let i=0;i<pts.count;i++){
       let x=pts.getX(i),z=pts.getZ(i);
       if(marsh){
         // Stretch only beyond the play area to keep the horizon filled.
-        x+=Math.sign(x)*max(0,abs(x)-29)*3;
-        z+=Math.sign(z)*max(0,abs(z)-36)*5;
+        x+=Math.sign(x)*max(0,abs(x)-58)*3;
+        z+=Math.sign(z)*max(0,abs(z)-69)*5;
         pts.setX(i,x);pts.setZ(i,z);
       }
       const height=ground(x,z);
       pts.setY(i,height);
-      const edge=max(bank(z)-x,x-far(z));
+      const edge=min(max(bank(z)-x,x-far(z)),marsh?Trail.pond(x,z):Infinity);
       const road=trailDistance(x,z);
       const mix=min(1,max(0,(road-1.04+r(-.23,.23))/.45));
       let c=color(p.path).lerp(new C(p.grass),mix);
@@ -349,8 +348,8 @@ const Habitat=(()=>{
     }
     // A denser ring of distant trees encloses the playable trail on every side.
     if(marsh)for(let i=0;i<116;i++){
-      const x=i%2?r(-42,42):pick([-1,1])*r(39,46);
-      const z=i%2?pick([-1,1])*r(47,54):r(-52,52);
+      const x=i%2?r(-64,64):pick([-1,1])*r(58,64);
+      const z=i%2?pick([-1,1])*r(69,73):r(-71,71);
       if(x>bank(z)-2&&x<far(z)+2)continue;
       const h=r(1.2,2.5);
       crown(x,h*.3,z,h*.82,[0x805228,0x7a6826,0x947129,0xa8641b],false);
@@ -428,7 +427,7 @@ const Habitat=(()=>{
       }
       const anchors=Trail.perches(place);
       for(let j=0;j<(touch?1050:1750);j++){
-        const z=r(-39,39),x=rand()<.5?bank(z)+r(-.64,.46):far(z)+r(-.54,.58);
+        const z=r(-67,67),x=rand()<.5?bank(z)+r(-.64,.46):far(z)+r(-.54,.58);
         if(bridges.some(b=>abs(z-b)<1.42)||anchors.some(([u,,v])=>hypot(x-u,z-v)<1.08))continue;
         if(z>6&&z<8.7&&x<5)continue;
         const s=r(.046,.24);
@@ -440,8 +439,8 @@ const Habitat=(()=>{
       }
       // Dense bands of high reeds stand beyond the outer farm circuits.
       for(let i=0;i<(touch?1250:2400);i++){
-        const x=i%2?r(-28,28):pick([-1,1])*r(25.1,28);
-        const z=i%2?pick([-1,1])*r(34.1,37):r(-37,37);
+        const x=i%2?r(-58,58):pick([-1,1])*r(55.1,58);
+        const z=i%2?pick([-1,1])*r(66.1,69):r(-69,69);
         if(x>bank(z)&&x<far(z))continue;
         const h=.73+.36*sin(x*1.17+z*.56)+.4*rand();
         if(i%4===0)reed(x,z,h,false);
@@ -606,6 +605,7 @@ const Habitat=(()=>{
       for(const mesh of distant)mesh.visible=!enabled;
       return splats?.count||0;
     }
+    const expansion=marsh&&Lowlands.build(scene,place,obstacles,occluders);
     const wakes=[];
     if(marsh)for(let i=0;i<6;i++){
       const ring=new T.Mesh(new T.RingGeometry(.968,1,52).rotateX(-PI/2),
@@ -613,6 +613,7 @@ const Habitat=(()=>{
       scene.add(ring);wakes.push(ring);
     }
     function tick(t,camera,low,birds){
+      if(expansion)expansion.tick(camera);
       wakes.forEach((ring,i)=>{
         const bird=birds.find(b=>b.id===7+Math.floor(i/3));
         ring.visible=!!bird&&!bird.flight;
@@ -633,7 +634,7 @@ const Habitat=(()=>{
       }
       if(splats?.mesh.visible)splats.update(camera);
     }
-    return {tick,obstacles,occluders,setSplats,dispose(){panorama?.dispose();soil?.dispose()}};
+    return {tick,obstacles,occluders,setSplats,dispose(){if(expansion)expansion.dispose();panorama?.dispose();soil?.dispose()}};
   }
   return {create};
 })();

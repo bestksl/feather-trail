@@ -26,7 +26,7 @@ for(const [scene,gs] of [[0,true],[0,false],[1,false],[2,false],[3,false],[4,fal
   TrailGS.active=gs;
   const all=residents[scene],ids=all.slice(0,3),extra=all.slice(3);
   const bridges=scene===3?[]:trail.bridgesAt(scene);
-  if(scene<3)assert.equal(bridges.length,scene===2?4:2);
+  if(scene<3)assert.equal(bridges.length,scene===2?6:2);
   const guests=new Set(),spots=all.map(()=>new Set());
   for(let run=0;run<10;run++){
     const low=run===0;
