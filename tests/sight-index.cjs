@@ -1,0 +1,98 @@
+// Compare the real mobile occluders against Three, with only canvas drawing stubbed.
+const T=require('../web/three.js'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
+const document={createElement:()=>({getContext:()=>draw})};
+const images=new Proxy({},{get:()=>({width:40,height:40})});
+const sources=['green','woodland','ridge','shushan','laoshan','occlusion'].map(name=>
+  fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+const {Shushan,Laoshan,SightIndex}=new Function('THREE','document','matchMedia',sources+'\nreturn {Shushan,Laoshan,SightIndex}')(
+  T,document,()=>({matches:true}));
+function build(map,night=false){
+  const scene=new T.Scene(),land=map.create(scene,images,night,1);
+  scene.updateMatrixWorld(true);
+  return land;
+}
+const stops=[[-.35,199.9],[0,225],[-88,Laoshan.coast(-88)+4.5],[88,Laoshan.coast(88)+4.5],
+  [0,264],[0,91],[0,69],[0,5.4],[0,-72],[-78,-4],[78,-4],[3.4,152],[-131,6],[7,-97],[128,2]];
+const boat=(x,z)=>z>94&&z<194||Math.abs(x)>105||z<-86;
+function ray(a,b){
+  const dir=b.clone().sub(a),far=dir.length()-.035;
+  return new T.Raycaster(a,dir.normalize(),.02,far);
+}
+function measure(rays,test){
+  const samples=[],hits=rays.map(r=>{
+    const t=performance.now(),hit=test(r);
+    samples.push(performance.now()-t);
+    return hit;
+  });
+  samples.sort((a,b)=>a-b);
+  return {hits,p95:+samples[Math.floor(samples.length*.95)].toFixed(3)};
+}
+function compare(map,views){
+  const land=build(map),perches=map.perches().map(p=>new T.Vector3(...p));
+  const rays=views.flatMap(([x,z])=>{
+    const eye=new T.Vector3(x,map===Laoshan&&boat(x,z)?2.4:map.floor(x,z)+1.62,z);
+    const targets=perches.slice().sort((a,b)=>eye.distanceToSquared(a)-eye.distanceToSquared(b)).slice(0,6);
+    return targets.map(p=>ray(eye,p.clone().add(new T.Vector3(0,.21,0))))
+      .concat(ray(eye,eye.clone().add(new T.Vector3(0,-10,0))));
+  });
+  const t=performance.now(),blocked=SightIndex.build(land.occluders),buildMs=performance.now()-t;
+  const base=measure(rays,r=>land.occluders.some(m=>r.intersectObject(m,false).length>0));
+  const indexed=measure(rays,blocked);
+  assert.deepEqual(indexed.hits,base.hits);
+  assert.ok(base.hits.includes(true)&&base.hits.includes(false));
+  console.log(map===Laoshan?'Laoshan':'Shushan',{rays:rays.length,blocked:base.hits.filter(Boolean).length,
+    buildMs:+buildMs.toFixed(1),originalP95ms:base.p95,indexedP95ms:indexed.p95});
+  land.dispose();
+}
+compare(Laoshan,stops);
+compare(Shushan,Shushan.stations.map(({x,z})=>[x,z]).concat([[-40,0],[-43.5,3],[12,4],[-18,-8],[0,-6],[-36,38]]));
+
+// Segment end points, face culling and changes to static state.
+const shape=new T.PlaneGeometry(24,24),surface=new T.Mesh(shape,new T.MeshBasicMaterial());
+const visible=(z=4,x=0,near=.02,far=12)=>new T.Raycaster(new T.Vector3(x,0,z),
+  new T.Vector3(0,0,-Math.sign(z)),near,far);
+function check(mesh){
+  const blocked=SightIndex.build([mesh]);
+  return (probe,expected)=>{
+    const original=probe.intersectObject(mesh,false).length>0;
+    assert.equal(original,expected);
+    assert.equal(blocked(probe),original);
+  };
+}
+const plane=check(surface);
+plane(visible(4,10,4,4),true);
+plane(visible(4,0,.01,3.99),false);
+plane(visible(4,0,4.01),false);
+plane(visible(-4),false);
+surface.material.side=T.BackSide;
+plane(visible(-4),true);
+plane(visible(4),false);
+surface.material.side=T.DoubleSide;
+plane(visible(-4),true);
+plane(visible(4),true);
+surface.layers.set(1);
+plane(visible(),false);
+surface.layers.set(0);
+surface.position.x=50;surface.updateMatrixWorld();
+plane(visible(4,50),true);
+surface.position.x=0;surface.updateMatrixWorld();
+shape.setDrawRange(0,0);plane(visible(),false);
+shape.setDrawRange(0,Infinity);
+shape.translate(30,0,0);plane(visible(4,30),true);
+
+for(const dynamic of [false,true]){
+  const trees=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),3);
+  if(dynamic)trees.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const transform=x=>new T.Matrix4().makeScale(2,8,1).setPosition(x,0,0);
+  for(let i=0;i<3;i++)trees.setMatrixAt(i,transform(i*12));
+  const test=check(trees);
+  test(visible(4,24.8),true);
+  test(visible(4,16),false);
+  trees.setMatrixAt(0,transform(32));
+  trees.instanceMatrix.needsUpdate=true;
+  trees.computeBoundingSphere();
+  test(visible(4,32),true);
+  test(visible(4,0),false);
+}

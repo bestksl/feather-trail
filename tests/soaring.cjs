@@ -6,15 +6,15 @@ const source=name=>fs.readFileSync(path.join(__dirname,'../web/'+name+'.js'),'ut
 const noop=()=>{};
 const sim=vm.createContext({
   window:{},document:{getElementById:()=>({clientWidth:844,clientHeight:390,getContext:()=>({}),addEventListener:noop})},atob,
-  THREE:{...require('../web/three.js'),WebGLRenderer:class{shadowMap={};setPixelRatio(){}setSize(){}}},
-  SceneQuality:{},devicePixelRatio:1,matchMedia:()=>({matches:false}),Atlas:{season:1},
+  THREE:{...require('../web/three.js'),WebGLRenderer:class{shadowMap={};setPixelRatio(){}setSize(){}setDrawingBufferSize(){}}},
+  SceneQuality:{},location:{protocol:'file:'},devicePixelRatio:1,matchMedia:()=>({matches:false}),Atlas:{season:1},
   Image:class{width=300;height=320;set src(url){queueMicrotask(()=>this.onload())}},
   Shushan:{create:()=>({occluders:[],setSplats:noop}),floor:()=>1},
   camera:{classList:{toggle:noop}},$:()=>({setAttribute:noop}),toast:noop,lens:noop,
   acquire:null,ready:true,dialog:{open:false},tele:380,roomSeconds:undefined
 });
 const {Soaring,Sky,World,Pursuit,cam}=vm.runInContext(
-  ['files','catalog','wildlife','soaring','flight','world','pursuit'].map(source).join('\n')+
+  ['files','catalog','wildlife','soaring','flight','cadence','occlusion','world','pursuit'].map(source).join('\n')+
   `\nconst cam=World.cam;
   // Keep this isolated from the random resting birds that require map assets.
   Wildlife.reset=()=>{};

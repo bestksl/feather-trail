@@ -4,8 +4,11 @@ const Ferry=(()=>{
   const T=THREE, by=id=>document.getElementById(id);
   const {PI,sin,cos,min,max,hypot,atan2}=Math;
   const root=by('camera'),button=by('ferryOpen'),hud=by('ferryHud'),pause=by('ferryPause');
+  const mini=by('minimap'),compass=mini.querySelector('canvas'),label=mini.querySelector('span');
+  const action=button.querySelector('span'),remaining=by('ferryLeft'),progress=by('ferryProgress');
   const tag=document.createElement('button');
   tag.id='captainTag';tag.type='button';tag.hidden=true;tag.setAttribute('aria-label','和周船长对话');
+  tag.style.left=tag.style.top='0';
   tag.innerHTML='<svg viewBox="0 0 32 32"><path d="M27 14a11 10 0 0 1-14 10l-6 3 1-6C-2 8 18-3 26 10Z" fill="currentColor"/><path stroke="#18372f" stroke-linecap="round" stroke-width="2.8" d="M11 14h.1m4.5 0h.1m4.5 0h.1"/></svg><span>周船长</span>';
   root.append(tag);
   const docks=[{name:'中庙码头',z:196},{name:'姥山岛码头',z:91}];
@@ -40,6 +43,7 @@ const Ferry=(()=>{
     return {curve,length:curve.getLength(),speed:i?10.5:6.5};
   });
   let service=null,port=0,voyage=null,last='',marker=new T.Vector3();
+  let tagX,tagY,lastPaint=-Infinity,lastProgress=-1;
   const near=()=>hypot(cam.x,cam.z-docks[port].z)<8.5;
   const heading=(x,z)=>atan2(x,-z);
   function hint(id){
@@ -62,9 +66,16 @@ const Ferry=(()=>{
         marker.y+=.32;
         marker.project(lens);
         const show=marker.z<1&&marker.z>0&&Math.abs(marker.x)<.88&&marker.y<.54&&marker.y>-.56;
-        tag.hidden=!show;
-        if(show){tag.style.left=((marker.x+1)*50)+'%';tag.style.top=((1-marker.y)*50)+'%'}
-      }else tag.hidden=true;
+        if(tag.hidden===show)tag.hidden=!show;
+        if(show){
+          // Move the label without laying out the HUD as the camera turns.
+          const x=Math.round((marker.x+1)*cam.w*.5),y=Math.round((1-marker.y)*cam.h*.5);
+          if(x!==tagX||y!==tagY){
+            tag.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';
+            tagX=x;tagY=y;
+          }
+        }
+      }else if(!tag.hidden)tag.hidden=true;
     },dispose(){
       land.dispose();craft.dispose();
       if(service===craft)service=null;
@@ -85,8 +96,8 @@ const Ferry=(()=>{
   function visit(id){
     voyage=null;port=0;status();button.hidden=id!==6;
     root.classList.toggle('atIsland',id===6);
-    by('minimap').setAttribute('aria-label',id===6?'巢湖游船航线图':'大蜀山地图');
-    by('minimap').title=id===6?'游船航线图 (N)':'大蜀山地图 (N)';
+    mini.setAttribute('aria-label',id===6?'巢湖游船航线图':'大蜀山地图');
+    mini.title=id===6?'游船航线图 (N)':'大蜀山地图 (N)';
   }
   function home(view){
     // Reset to the current shore. Only a conversation can start a crossing.
@@ -151,8 +162,12 @@ const Ferry=(()=>{
     cam.velocityX=dt?(cam.x-oldX)/dt:0;cam.velocityZ=dt?(cam.z-oldZ)/dt:0;
     cam.flushRadius=1.75+v.speed*.19;
     const left=v.done?docks[1-port].name:v.wait?'已停船':Math.ceil(v.length-v.distance)+' m';
-    if(by('ferryLeft').textContent!==left)by('ferryLeft').textContent=left;
-    by('ferryProgress').style.transform='scaleX('+f+')';
+    if(remaining.textContent!==left)remaining.textContent=left;
+    const fraction=Math.round(f*1000);
+    if(fraction!==lastProgress){
+      progress.style.transform='scaleX('+(fraction/1000)+')';
+      lastProgress=fraction;
+    }
     World.project();
     return 0;
   }
@@ -321,15 +336,18 @@ const Ferry=(()=>{
     g.lineWidth=big?4:10/zoom;g.strokeStyle='#0f322d';g.stroke();g.fillStyle='#fff3b4';g.fill();g.restore();
   }
   function paint(force=false){
+    const now=performance.now();
+    if(!force&&now-lastPaint<50)return;
+    lastPaint=now;
     const key=[Math.round(cam.x),Math.round(cam.z),Math.round(cam.yaw*28),port,!!voyage].join('/');
     if(!force&&last===key)return;
     last=key;
     const name=voyage?'航线图':near()?'和船长对话':port?'岛上导览':'中庙导览';
-    button.querySelector('span').textContent=name;
-    const mini=by('minimap');
+    if(action.textContent!==name)action.textContent=name;
     const nearby=stops[port].find(([,x,z])=>hypot(x-cam.x,z-cam.z)<24);
-    mini.querySelector('span').textContent=voyage?'巢湖航线':near()?docks[port].name:nearby?.[0]||(port?'姥山岛':'中庙');
-    map(mini.querySelector('canvas'),false);
+    const title=voyage?'巢湖航线':near()?docks[port].name:nearby?.[0]||(port?'姥山岛':'中庙');
+    if(label.textContent!==title)label.textContent=title;
+    map(compass,false);
   }
   return {visit,create,home,step,paint,open,toggle,flock,hint,get voyage(){return voyage},get port(){return port}};
 })();

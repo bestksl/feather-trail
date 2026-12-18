@@ -147,16 +147,27 @@ const World = (() => {
     renderer.shadowMap.autoUpdate=false;
     canvas.addEventListener('webglcontextrestored',()=>{warmed=false;renderer.shadowMap.needsUpdate=true});
   }
+  let mobilePreview=false,highPreview=false,previewRatio=1;
+  function tune(){
+    // Budget only live pixels. Keep the original ratio for stills and bursts.
+    const base=mobilePreview&&!highPreview?Math.min(previewRatio,Math.sqrt(960000/(cam.w*cam.h))):previewRatio;
+    const dpr=mobilePreview?Math.max(Math.min(1,base),base*FramePace.scale):base;
+    if(cam.dpr===dpr&&canvas.width===Math.floor(cam.w*dpr)&&canvas.height===Math.floor(cam.h*dpr))return;
+    cam.dpr=dpr;
+    // Set size and pixel ratio together, avoiding two backing store resets.
+    renderer.setDrawingBufferSize(cam.w,cam.h,dpr);
+  }
   function resize(){
     if(!renderer)init();
     cam.w=canvas.clientWidth;cam.h=canvas.clientHeight;
-    // Only the live view is scaled here. Still photos have their own capture pass.
     const edge=Math.max(cam.w,cam.h),dpr=devicePixelRatio||1;
-    cam.dpr=SceneQuality.level==='high'
+    mobilePreview=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+    highPreview=SceneQuality.level==='high';
+    FramePace.configure(mobilePreview,highPreview);
+    previewRatio=highPreview
       ?Math.min(Math.max(dpr,1.15),2.25,2400/edge)
       :Math.min(dpr,1.5,1650/edge);
-    renderer.setPixelRatio(cam.dpr);renderer.setSize(cam.w,cam.h,false);
-    project();
+    tune();project();
   }
   function project(){
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
@@ -223,6 +234,9 @@ const World = (() => {
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
       scene.updateMatrixWorld(true);
+      // Only the mountain and island maps have large static meshes along
+      // the autofocus ray. Build once behind the map cover.
+      if(place>=4)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
@@ -320,6 +334,7 @@ const World = (() => {
       delete masks[id];delete images[id];
     }
   }
+  let flightCenter;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
     const {x,z,wing,air,mode}=a,flight=wing>=0;
@@ -327,6 +342,16 @@ const World = (() => {
     const y=a.y;
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
     if(flight){
+      // Secondary birds only join the visible flock. Avoid skinning wings
+      // and projecting every vertex when the entire bird (including the
+      // foot-to-flight transition) is safely outside a frustum plane.
+      if(key!==id){
+        const p=(flightCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+        const d=-p.z,r=4*Math.max(base,base*flightWidth[model],restH);
+        const tx=cam.w/(2*scale()),ty=cam.h/(2*scale());
+        if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
+          return {visible:false};
+      }
       const rigKey='flight:'+key;
       let rig=rigs.get(rigKey);
       const right=Wildlife.facing(id)>0;
@@ -385,18 +410,21 @@ const World = (() => {
     if(b.shared)return !b.wait&&LiveRoom.launch(b.id);
     return b.key===b.id?Wildlife.launch(b.id,t,cam,emit):land.roost?.launch(b.key,t,emit);
   }
+  function blocked(probe){
+    return land.blockedRay?land.blockedRay(probe):land.occluders.some(o=>probe.intersectObject(o,false).length);
+  }
   function peerSight(p,b){
     const eye=new T.Vector3(p.x,Shushan.floor(p.x,p.z)+1.6,p.z);
     const ray=new T.Vector3(b.x,b.y,b.z).sub(eye),limit=ray.length()-.06;
     const probe=new T.Raycaster(eye,ray.normalize(),.02,limit);
-    return !land.occluders.some(o=>probe.intersectObject(o,false).length);
+    return !blocked(probe);
   }
   function onBird(b,x,y){
     if(!b.visible||!insideMask(b,x,y))return false;
     centerRay.set(2*x/cam.w-1,1-2*y/cam.h);
     occlusion.setFromCamera(centerRay,camera);
     occlusion.far=b.depth*Math.hypot(1,(x-cam.w/2)/scale(),(y-cam.h/2)/scale())-.035;
-    return !land.occluders.some(o=>occlusion.intersectObject(o,false).length);
+    return !blocked(occlusion);
   }
   function eyeVisible(b,frame){
     const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*b.eye[1];
@@ -422,7 +450,7 @@ const World = (() => {
       target.depthTexture=new T.DepthTexture(canvas.width,canvas.height);
       const uniforms={
         picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
-        flow:{value:new T.Vector2()},cap:{value:1},
+        flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
         eye:{value:new T.Vector4()},
         limits:{value:new T.Vector2(camera.near,camera.far)},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
       };
@@ -433,6 +461,8 @@ const World = (() => {
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap;
+          uniform int taps;
+          uniform vec2 glass;
           uniform vec3 tint;
           uniform vec4 eye;
           float distanceAt(vec2 p){
@@ -440,6 +470,13 @@ const World = (() => {
             return limits.x*limits.y/(limits.y-d*(limits.y-limits.x));
           }
           void main(){
+            // Outside the opaque eyecup we only need the base colour.
+            // The red dot, animation and exposure use the whole image.
+            if(any(greaterThan(abs(tex*2.-1.),glass))){
+              gl_FragColor=vec4(textureLod(picture,tex,0.).rgb*tint,1.);
+              #include <colorspace_fragment>
+              return;
+            }
             float z=distanceAt(tex);
             // A common physical focus plane for meshes, splat depths and
             // plumage. Ignore tiny surface / depth quantisation differences.
@@ -460,9 +497,10 @@ const World = (() => {
             if(radius>.55||lengthPx>1.){
               vec2 dir=vec2(1.,0.);float weight=1.;
               mat2 rot=mat2(-.73737,.67549,-.67549,-.73737);
-              float lod=clamp(log2(max(1.,radius*.36+lengthPx*.045)),0.,2.5);
+              float lod=clamp(log2(max(1.,radius*(taps<16 ? .48 : .36)+lengthPx*.045)),0.,2.5);
               for(int i=0;i<16;i++){
-                float t=(float(i)+.5)/16.;
+                if(i>=taps)break;
+                float t=(float(i)+.5)/float(taps);
                 vec2 uv=tex+pixel*(dir*radius*sqrt(t)+smear*(fract(t*7.)-.5));
                 float sampleZ=distanceAt(uv);
                 // Refuse *in-focus* silhouettes on either side of the
@@ -485,7 +523,7 @@ const World = (() => {
     optics.target.setSize(canvas.width,canvas.height);
     return optics;
   }
-  function viewfinder(t,group,locked,settling){
+  function viewfinder(t,group,locked,settling,capture,eyecup){
     const observe=cam.mm<=wide+2||cam.binocular;
     if(!renderer.capabilities.isWebGL2||(observe&&warmed)){renderer.render(scene,camera);return}
     // Offscreen lighting and the depth pass generate different WebGL programs
@@ -493,6 +531,14 @@ const World = (() => {
     // compiling still leaves lazy linking, buffer creation and the first
     // texture binds until the player's first lift on some drivers.
     const {screen,target,uniforms,ortho}=lensPass();
+    // The live depth pass can use fewer samples. Still images and flying
+    // bursts use the complete aperture, even on the lightest preview tier.
+    const live=mobilePreview&&!capture;
+    const reduced=FramePace.scale<1;
+    uniforms.taps.value=!live?16:highPreview?(reduced?12:16):(reduced?8:10);
+    // Conservative bounds for both .fvCup layouts. No layout query per frame.
+    if(live&&eyecup)uniforms.glass.value.set(Math.max(.52,1.64*cam.h/cam.w),.94);
+    else uniforms.glass.value.set(1,1);
     uniforms.limits.value.set(camera.near,camera.far);
     uniforms.pixel.value.set(1/canvas.width,1/canvas.height);
     const [sx,sy]=sight();
@@ -538,7 +584,7 @@ const World = (() => {
     return shadow;
   }
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5];
-  function draw(t,group,locked,settling=0){
+  function draw(t,group,locked,settling=0,capture=false,eyecup=false){
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
@@ -577,13 +623,13 @@ const World = (() => {
       mesh.scale.set(b.flip?-b.width:b.width,b.height,1);
     }
     window.PeerDemo?.update(scene,cam,t,group);
-    land.tick(t,camera,reduce,group);viewfinder(t,group,locked,settling);
+    land.tick(t,camera,reduce,group);viewfinder(t,group,locked,settling,capture,eyecup);
   }
   function expose(t,id,mm,flight,grade){
     const previous={mm:cam.mm,dpr:cam.dpr,streak:cam.streak};
     const mobile=matchMedia('(pointer:coarse)').matches;
     const edge=flight?(mobile?1440:1920):(mobile?2048:2560);
-    const ratio=Math.max(cam.dpr,Math.min(edge,renderer.capabilities.maxTextureSize)/Math.max(cam.w,cam.h));
+    const ratio=Math.max(previewRatio,Math.min(edge,renderer.capabilities.maxTextureSize)/Math.max(cam.w,cam.h));
     try{
       cam.mm=mm;
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/previous.mm);
@@ -591,7 +637,7 @@ const World = (() => {
       if(!subject?.visible)return null;
       if(mm!==previous.mm&&!eyeVisible(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
-      draw(t,birds,id,1);
+      draw(t,birds,id,1,true);
       return {...grade(subject,birds),...World.snapshot()};
     }finally{
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
@@ -616,5 +662,5 @@ const World = (() => {
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
   return {peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
-    bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,get splats(){return enabled},get splatCount(){return splatCount}};
+    bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

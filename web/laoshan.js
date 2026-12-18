@@ -159,13 +159,17 @@ const Laoshan=(()=>{
           c=mix(c,vec3(.98,.74,.50),.66*(1.-smoothstep(-.05,.18,elevation)));
           c+=vec3(.31,.108,.014)*exp(-2.6*a);
           c+=vec3(1.23,.58,.31)*exp(-13.*a)+vec3(1.9,1.8,1.6)*(1.-smoothstep(.012,.014,a));
-          for(int i=0;i<4;++i){
-            float j=float(i);
-            float s=angle+j*1.91;
-            float crest=.056-j*.015+.013*sin(s*8.)+.008*cos(s*17.)+
-              .005*sin(s*29.)+.003*sin(s*46.)+.0015*sin(s*108.);
-            vec3 tint=mix(vec3(.62,.52,.47),vec3(.13,.22,.25),j/3.);
-            c=mix(c,tint+vec3(.3,.13,.03)*exp(-3.*a),.82*(1.-smoothstep(crest-.002,crest+.001,h)));
+          // The highest possible crest including its soft edge is .0875.
+          if(h<.088){
+            vec3 glow=vec3(.3,.13,.03)*exp(-3.*a);
+            for(int i=0;i<4;++i){
+              float j=float(i);
+              float s=angle+j*1.91;
+              float crest=.056-j*.015+.013*sin(s*8.)+.008*cos(s*17.)+
+                .005*sin(s*29.)+.003*sin(s*46.)+.0015*sin(s*108.);
+              vec3 tint=mix(vec3(.62,.52,.47),vec3(.13,.22,.25),j/3.);
+              c=mix(c,tint+glow,.82*(1.-smoothstep(crest-.002,crest+.001,h)));
+            }
           }
           c=mix(c,vec3(.56,.58,.54),.67*(1.-smoothstep(-.02,.07,h)));
           gl_FragColor=vec4(c,1.);
@@ -173,7 +177,8 @@ const Laoshan=(()=>{
         }
       `
     }));
-    sky.frustumCulled=false;sky.renderOrder=-4;scene.add(sky);
+    // Draw at the far plane after land and the opaque lake surface.
+    sky.frustumCulled=false;sky.renderOrder=3;scene.add(sky);
 
     // Static meshes are batched by material instead of uploading a draw for
     // each plank, roof tile or twig. Keep aiming raycasts off the decoration.
@@ -196,7 +201,17 @@ const Laoshan=(()=>{
     const tube=new T.CylinderGeometry(1,1,1,5,1,true);
     const cyl=new T.CylinderGeometry(1,1,1,7),leafcard=new T.PlaneGeometry(1,1);
     const stone=new T.DodecahedronGeometry(.5,0);
+    // A single sphere around both shores is always visible. Split only the
+    // two heavy batches on mobile. Keep the central island steps together.
+    if(mobile){
+      trim.regions=[trim,batch(),batch(),batch()];
+      stones.regions=[stones,batch(rock,true),batch(rock,true)];
+    }
     function stamp(b,g,tint,k=1){
+      if(b.regions){
+        const {x,z}=dummy.position;
+        b=b.regions[z>143?(x<0?1:2):b===trim&&x>0?3:0];
+      }
       const {position:p,normal:n,uv}=g.attributes,base=b.p.length/3;
       rgb.set(tint).multiplyScalar(k);
       dummy.updateMatrix();

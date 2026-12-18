@@ -241,12 +241,16 @@ const Shushan=(()=>{
         }
         return c;
       }`;
-    const vertexShader='varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}';
     const box=new T.BoxGeometry(4,4,4);
     function shell(shader,order){
+      // On phones, let opaque surfaces reject the panorama before its
+      // trigonometry and texture lookups. The transparent sun stays on top.
+      const behind=mobile&&order<0;
+      const vertexShader='varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);'+
+        (behind?'gl_Position.z=gl_Position.w;':'')+'}';
       const mesh=new T.Mesh(box,new T.ShaderMaterial({side:T.BackSide,uniforms,vertexShader,
-        transparent:order>0,depthWrite:false,depthTest:false,fragmentShader:common+shader}));
-      mesh.renderOrder=order;mesh.frustumCulled=false;scene.add(mesh);
+        transparent:order>0,depthWrite:false,depthTest:behind,fragmentShader:common+shader}));
+      mesh.renderOrder=behind?99:order;mesh.frustumCulled=false;scene.add(mesh);
     }
     shell(`void main(){gl_FragColor=vec4(sampleSky(normalize(ray),vec2(0.)),1.);
        #include <colorspace_fragment>
@@ -428,7 +432,34 @@ const Shushan=(()=>{
         diffuseColor.rgb*=floorColor*light;
       `);
     };
-    const ground=new T.Mesh(g,mat);ground.receiveShadow=true;scene.add(ground);
+    const ambient=new Float32Array(pos.count).fill(1);
+    g.setAttribute('shade',new T.BufferAttribute(ambient,1));
+    function ground(geometry){
+      const mesh=new T.Mesh(geometry,mat);
+      mesh.receiveShadow=true;scene.add(mesh);
+    }
+    if(!mobile)ground(g);
+    else{
+      // Partition indices only. Normals and all five vertex attributes are
+      // shared across patches to keep the slopes and contact shade seamless.
+      const {widthSegments:w,heightSegments:h}=g.parameters;
+      const side=winter?54:42,point=new V();
+      for(let z=0;z<h;z+=side)for(let x=0;x<w;x+=side){
+        const right=min(w,x+side),bottom=min(h,z+side);
+        const cell=new T.BufferGeometry(),bounds=new T.Box3();
+        for(const key in g.attributes)cell.setAttribute(key,g.attributes[key]);
+        const indices=new Uint16Array((right-x)*(bottom-z)*6);
+        for(let row=z;row<=bottom;row++){
+          for(let col=x;col<=right;col++)bounds.expandByPoint(point.fromBufferAttribute(pos,row*(w+1)+col));
+          if(row===bottom)break;
+          const start=(row*w+x)*6,length=(right-x)*6;
+          indices.set(g.index.array.subarray(start,start+length),(row-z)*length);
+        }
+        cell.setIndex(new T.BufferAttribute(indices,1));
+        cell.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
+        ground(cell);
+      }
+    }
     const ridge=Ridge.build(scene,images,night,obstacles,occluders,{basalt,bark,season});
     const tree=[],hill=[];
     anchors={...ridge,tree,hill};
@@ -695,7 +726,6 @@ const Shushan=(()=>{
 
     // Bake the soft contact from trees, the log, rocks and rail into the
     // terrain once. Evaluate only the tiny grid neighbourhood of each base.
-    const ambient=new Float32Array(pos.count).fill(1);
     for(const {x,z,r} of obstacles){
       const span=.39+r*2,ix=Math.round((x+88)*1.5),iz=Math.round((z+84)*1.5);
       const k=Math.ceil(span*1.5);
@@ -704,7 +734,6 @@ const Shushan=(()=>{
         ambient[u]=min(ambient[u],.38+.62*min(1,(dx*dx+dz*dz)/(span*span)));
       }
     }
-    g.setAttribute('shade',new T.BufferAttribute(ambient,1));
     const cylinder=new T.CylinderGeometry(.62,1,1,8,1,true);
     cylinder.attributes.uv.array.forEach((v,i,a)=>{if(i%2)a[i]*=2.75});
     const wood=new T.MeshLambertMaterial({map:bark,color:0xd1c8b6});
@@ -849,7 +878,45 @@ const Shushan=(()=>{
       blossom.emissiveMap=blossom.map;
       tiles(blooms,21,new T.PlaneGeometry(1.25,.81).translate(0,.405,0),blossom,true);
     }
-    if(!winter)tiles(fronds,10,Woodland.shape(2),new T.MeshLambertMaterial({map:texture('leaves-small'),side:T.DoubleSide,alphaTest:.46,color:autumn?0xffad50:0xd5e7ad}));
+    if(!winter){
+      const fern=Woodland.shape(2);
+      const foliage=new T.MeshLambertMaterial({map:texture('leaves-small'),side:T.DoubleSide,alphaTest:.46,color:autumn?0xffad50:0xd5e7ad});
+      if(mobile)visibleFerns(fronds,fern,foliage);
+      else tiles(fronds,10,fern,foliage);
+    }
+    // A fern costs 784 triangles. Keep every leaf of visible plants, but
+    // avoid drawing whole 10 m groups at the edge of a long lens. Ferns
+    // receive light without casting shadows or participating in AF probes.
+    function visibleFerns(data,geometry,material){
+      const plants=batch(data,geometry,material),tint=new T.Color();
+      plants.frustumCulled=false;
+      plants.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      plants.instanceColor.setUsage(T.DynamicDrawUsage);
+      geometry.computeBoundingSphere();
+      const bounds=data.map(([matrix])=>geometry.boundingSphere.clone().applyMatrix4(matrix));
+      const ids=new Int32Array(data.length).fill(-1);
+      const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum();
+      // This also runs for a separate group-photo camera, before Three
+      // uploads instance data. Skip the second pass of a stationary view.
+      scene.onBeforeRender=(renderer,scene,camera)=>{
+        view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+        if(view.equals(previous))return;
+        previous.copy(view);frustum.setFromProjectionMatrix(view);
+        let n=0,start=data.length;
+        for(let i=0;i<data.length;i++){
+          if(!frustum.intersectsSphere(bounds[i]))continue;
+          if(ids[n]!==i){
+            start=min(start,n);ids[n]=i;
+            plants.setMatrixAt(n,data[i][0]);plants.setColorAt(n,tint.setScalar(data[i][1]));
+          }
+          n++;
+        }
+        plants.visible=n>0;plants.count=n;
+        if(start<n)for(const a of [plants.instanceMatrix,plants.instanceColor]){
+          a.clearUpdateRanges();a.addUpdateRange(start*a.itemSize,(n-start)*a.itemSize);a.needsUpdate=true;
+        }
+      };
+    }
     // Tapered grass tufts instead of single floating spikes. Shape follows
     // the previous pitch and yaw of each shoreline or forest-floor clump.
     const grass=new T.BufferGeometry(),bladePos=[],bladeColor=[];

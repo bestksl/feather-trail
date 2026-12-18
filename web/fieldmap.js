@@ -2,7 +2,9 @@
 // of real wildlife or wildlife locations are used here.
 const FieldMap=(()=>{
   const mini=document.querySelector('#minimap canvas'),size=720;
-  let layer=null,last='',lastZone=-1;
+  const touch=matchMedia('(pointer:coarse)');
+  const last={x:null,z:null,yaw:null,revision:null,nearby:null,time:-Infinity};
+  let layer=null,lastZone=-1;
   const hint=code=>zoneHint(Wildlife.model(code));
   const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22,28].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
   const px=x=>(x+89)*5,pz=z=>(z+72)*5;
@@ -83,9 +85,16 @@ const FieldMap=(()=>{
     g.beginPath();g.moveTo(0,-21);g.lineTo(13,14);g.lineTo(0,9);g.lineTo(-13,14);g.closePath();g.stroke();g.fill();g.restore();
   }
   function paint(cam,force){
-    const key=[Math.round(cam.x*4),Math.round(cam.z*4),Math.round(cam.yaw*56),window.PeerDemo?.revision].join('/');
-    if(!force&&key===last)return;
-    last=key;draw(mini,cam,false);
+    const nearby=!!window.PeerDemo?.nearby,revision=window.PeerDemo?.revision;
+    const x=Math.round(cam.x*4),z=Math.round(cam.z*4),yaw=Math.round(cam.yaw*56);
+    const immediate=force||nearby!==last.nearby;
+    if(!immediate&&x===last.x&&z===last.z&&yaw===last.yaw&&revision===last.revision)return;
+    // About 20 Hz on touch devices. Forced paints and team zoom changes bypass
+    // the limit. Only remember drawn positions so the final turn isn't lost.
+    const now=performance.now();
+    if(!immediate&&touch.matches&&now-last.time<48)return;
+    last.x=x;last.z=z;last.yaw=yaw;last.revision=revision;last.nearby=nearby;last.time=now;
+    draw(mini,cam,false);
     const zone=Shushan.zone(cam.x,cam.z);
     if(force||lastZone!==zone)mini.nextElementSibling.textContent=Shushan.stations[zone].name;
     lastZone=zone;

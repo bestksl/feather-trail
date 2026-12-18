@@ -32,7 +32,8 @@ const assert=require('node:assert/strict');
       const pixels=birds=>{
         World.draw(0,birds,0,1);
         const px=new Uint8Array(36);
-        gl.readPixels(cam.w/2-1,cam.h/2-1,3,3,gl.RGBA,gl.UNSIGNED_BYTE,px);
+        // Probe the optical centre in backing pixels, independent of preview DPR.
+        gl.readPixels(Math.floor(gl.drawingBufferWidth/2)-1,Math.floor(gl.drawingBufferHeight/2)-1,3,3,gl.RGBA,gl.UNSIGNED_BYTE,px);
         return px;
       };
       const before=pixels([{...group[0],visible:false}]),after=pixels(group);

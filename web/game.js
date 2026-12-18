@@ -76,7 +76,7 @@ const desktopApp=location.protocol==='feather:';
 camera.classList.toggle('desktopApp',desktopApp);
 const touchDisplay=matchMedia(desktopApp?'not all':'(pointer:coarse)');
 const root=document.documentElement;
-let turned=false;
+let turned=false,turnedBounds=null;
 function orient(){
   const next=touchDisplay.matches&&innerHeight>innerWidth;
   const changed=turned!==next;
@@ -87,7 +87,9 @@ function orient(){
 orient();
 function position(e){
   if(!turned)return {x:e.clientX,y:e.clientY};
-  const box=camera.getBoundingClientRect();
+  // A rotated playfield has one origin for both thumbs. Re-measure after a
+  // viewport change, not after each HUD write during a swipe or a pinch.
+  const box=turnedBounds??=camera.getBoundingClientRect();
   return {x:e.clientY-box.top,y:box.right-e.clientX};
 }
 function vector(x,y){return turned?{x:y,y:-x}:{x,y}}
@@ -207,7 +209,7 @@ function environmentalSound(type,id,x,y,z){
       valid:()=>ready&&!dialog.open&&ticket===placeTicket&&Wildlife.ids().includes(id)});
   }
 }
-const stick=$('stick'),pad={id:null,x:0,y:0};
+const stick=$('stick'),pad={id:null,x:0,y:0,box:null,aiming:false};
 // Independent pointer capture lets either thumb keep moving while the other
 // one returns the phone to neutral or raises the lens.
 function fieldButton(id,label,shape){
@@ -251,15 +253,19 @@ function aboutFace(){
 crouch.onclick=toggleCrouch;
 turnBack.onclick=aboutFace;
 function resetStick(){
-  pad.id=null;pad.x=pad.y=0;stick.firstElementChild.style.transform='';
+  pad.id=pad.box=null;pad.x=pad.y=0;stick.firstElementChild.style.transform='';
   stick.classList.remove('slow');
 }
 function steer(e){
   if(pad.id!==e.pointerId)return;
-  const box=stick.getBoundingClientRect(),r=box.width*.34;
+  // Raising the finder can move the stick while the walking thumb is down.
+  const aiming=camera.classList.contains('aiming');
+  if(!pad.box||pad.aiming!==aiming){
+    pad.box=stick.getBoundingClientRect();pad.aiming=aiming;
+  }
+  const box=pad.box,r=box.width*.34;
   const {x,y}=vector(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
-  const k=Math.max(r,Math.hypot(x,y));
-  const distance=Math.hypot(x,y);
+  const distance=Math.hypot(x,y),k=Math.max(r,distance);
   const amount=distance<.09*r?0:.6+.4*Math.min(1,distance/r);
   stick.classList.toggle('slow',amount>0&&distance<.55*r);
   pad.x=x/k*amount;pad.y=y/k*amount;
@@ -397,6 +403,7 @@ function subjectAt(x,y){
   }
   return null;
 }
+const reticleBox={x:null,y:null,size:null};
 function track(dt){
   if(!hold)return;
   const [x,y]=World.sight();
@@ -416,13 +423,20 @@ function track(dt){
   }
   const locked=lock!=null;
   const {x:fx,y:fy,size}=chasing||Pursuit.enabled&&!subject&&!travel?Pursuit.frame(subject):{x,y,size:clamp(Math.min(cam.w,cam.h)*.11,45,95)*(locked?.82:1)};
-  el.style.cssText='left:'+fx+'px;top:'+fy+'px;width:'+size+'px;height:'+size*.78+'px';
+  const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size;
+  if(changed){
+    reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;
+    el.style.cssText='left:'+fx+'px;top:'+fy+'px;width:'+size+'px;height:'+size*.78+'px';
+  }
   el.classList.toggle('locked',locked);el.classList.toggle('waiting',acquire!=null&&!locked);
-  meter.hidden=acquire==null||locked;
-  if(!meter.hidden){
-    meter.style.left=fx+'px';meter.style.top=(fy+size*.39+12)+'px';
+  const showMeter=acquire!=null&&!locked;
+  if(showMeter){
+    if(changed||meter.hidden){
+      meter.style.left=fx+'px';meter.style.top=(fy+size*.39+12)+'px';
+    }
     meter.firstElementChild.style.transform='scaleX('+progress+')';
   }
+  if(meter.hidden===showMeter)meter.hidden=!showMeter;
   $('focusState').classList.toggle('locked',locked);
   const status=locked?(Pursuit.enabled?Pursuit.status(subject):subject.flight?'飞行合焦':'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':'寻找焦点';
   const label=$('focusState').lastElementChild;
@@ -496,13 +510,14 @@ function advance(dt,now){
 
 function render(now){
   requestAnimationFrame(render);
-  if (!ready || dialog.open || document.hidden){frameTime=now;Endurance.pause();return}
-  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||window.PeerDemo?.moving||group.some(b=>b.flight);
-  if(now-frameTime<1000/(moving?60:30)-1)return;
+  if (!ready || dialog.open || document.hidden){frameTime=now;FramePace.pause();Endurance.pause();return}
+  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
+  if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
+  if(FramePace.changed)World.tune();
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   advance(dt,now);group=World.flock(clock);Pursuit.step(dt);track(dt);Pursuit.repeat();
   Finder.update();
-  World.draw(clock,group,lock,progress);
+  World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
   if(!Scouting.active&&!cam.ride)World.foreground(clock,raised);
 }
 
@@ -883,6 +898,7 @@ FieldScreen.init(active=>{
   button.setAttribute('aria-label',button.title);
 });
 function fitView(){
+  turnedBounds=pad.box=null;
   const changed=orient();
   if(!ready||(!changed&&cam.w===canvas.clientWidth&&cam.h===canvas.clientHeight))return;
   // A browser toolbar or a physical rotation can resize without changing aspect.

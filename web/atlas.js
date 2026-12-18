@@ -17,7 +17,9 @@ const SceneQuality=(()=>{
   }catch{}
   function paint(){
     for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.quality===level));
-    hint.textContent=level==='high'?'羽毛更清晰，转动镜头时可能卡顿。':'跟拍更顺。想看清羽毛，试试高清。';
+    hint.textContent=level==='high'
+      ?'优先保留羽毛细节，手机持续掉帧时微调预览。'
+      :'优先跟拍流畅，保存原片时保持画质。';
   }
   function set(q){
     if(!valid(q)||q===level)return;
