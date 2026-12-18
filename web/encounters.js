@@ -6,14 +6,33 @@ const Encounters=(()=>{
     let cursor=rng()*items.reduce((n,a)=>n+weight(a),0);
     return items.find(a=>(cursor-=weight(a))<0)??items.at(-1);
   };
-  function draw(pool,logged,watch,misses=0,dry=0,rng=Math.random){
+  // These are game weights, not survey frequencies. Apply them within
+  // a rarity tier, after the existing season filter and target guarantee.
+  function habitatWeight(b,habitat){
+    if(!habitat)return 1;
+    const m=b.base,bank=m===0||m===1||m===29,rock=m===20||m===22;
+    const canopy=m===10||m===12||m===13||m===14||m===21||m===23||m===5;
+    const aerial=m===27||m===28;
+    const match=habitat==='water'?bank:habitat==='rock'?rock||m===11:
+      habitat==='ridge'?aerial||canopy:canopy||m===18;
+    // Give passage migrants a short seasonal advantage, never exclude
+    // a species solely because the observer is at another stop.
+    const weight=match ? 3.5 : (bank||rock||aerial ? .65 : 1);
+    return weight*(b.season==='pass'?1.35:1);
+  }
+  function habitat(cam){
+    if(cam.place!==4&&cam.place!==5)return null;
+    const zone=Shushan.zone(cam.x,cam.z);
+    return zone===2||zone===3?'water':zone===1?'rock':zone===5?'ridge':'forest';
+  }
+  function draw(pool,logged,watch,misses=0,dry=0,rng=Math.random,area=null){
     if(!pool.length)return;
     const sought=pool.find(b=>b.id===watch);
     if(sought&&(misses+1>=limits[sought.tier]||rng()<boost[sought.tier]))return sought;
     const bins=odds.map((weight,tier)=>({weight,tier,birds:pool.filter(b=>b.tier===tier)})).filter(a=>a.birds.length);
     const rare=bins.filter(a=>a.tier>=2);
     const bin=pick(dry>=12&&rare.length?rare:bins,a=>a.weight,rng);
-    return pick(bin.birds,a=>logged[a.id]?1:2.5,rng);
+    return pick(bin.birds,a=>(logged[a.id]?1:2.5)*habitatWeight(a,area),rng);
   }
   let visit;
   function reset(place,season){
@@ -38,17 +57,17 @@ const Encounters=(()=>{
     let pool=v.pool.filter(b=>!v.order.includes(b.id));
     const fresh=pool.filter(b=>!v.recent.includes(b.id)||b.id===v.watch);
     if(fresh.length)pool=fresh;
-    const bird=draw(pool,journal,v.watch,v.misses,v.dry);
+    const bird=draw(pool,journal,v.watch,v.misses,v.dry,Math.random,habitat(cam));
     if(!bird){v.due=clock+5;return}
     v.busy=true;
     World.preload([bird.id],'low').then(()=>{
       if(visit!==v||!ready||dialog.open||shooting||document.hidden)return;
       if(old!=null&&(old===lock||old===target||old===acquire||hold&&group.find(b=>b.id===old)?.visible))return;
-      if(!Wildlife.exchange(bird.id,old)){
+      if(!Wildlife.exchange(bird.id,old,cam)){
         // A small group of logs or water posts can fill before the third
         // slot. Try swapping a bird from that same habitat instead.
         const alternate=resting.find(id=>id!==old&&id!==target&&id!==lock&&id!==acquire&&
-          (!hold||!group.find(b=>b.id===id)?.visible)&&Wildlife.exchange(bird.id,id));
+          (!hold||!group.find(b=>b.id===id)?.visible)&&Wildlife.exchange(bird.id,id,cam));
         if(alternate==null)return;
         old=alternate;
       }
@@ -58,7 +77,7 @@ const Encounters=(()=>{
       if(v.watch!=null)v.misses++;
       group=World.flock(clock);
       if(bird.id===target){
-        v.watch=null;updateGoal();toast(bird.name+'出现了 · 点听声找方向',4300);
+        v.watch=null;updateGoal();toast(bird.name+'出现了 · 留意附近的鸟鸣',4300);
       }else if(!hold&&!journal[bird.id]&&v.order.length===3&&$('toast').hidden&&$('receipt').hidden){
         toast('新来访 · '+bird.name+'　点拍摄目标查看',3000);
       }
@@ -68,5 +87,5 @@ const Encounters=(()=>{
       World.trim();v.busy=false;v.due=Math.max(v.due,clock+1);
     });
   }
-  return {reset,draw,wait,step,odds,limits};
+  return {reset,draw,wait,step,odds,limits,habitat};
 })();

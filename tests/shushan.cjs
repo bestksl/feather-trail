@@ -31,7 +31,7 @@ async function run(browser,width,height,mobile){
         $('loading').hidden&&$('atlas').hidden,id);
       if(id>=4)assert.equal(await p.evaluate(()=>cam.season),id===5?3:rotated?2:mobile?0:1);
       assert.equal(await p.evaluate(()=>turned),rotated);
-      assert.equal(await p.isVisible('#minimap'),id>=4);
+      assert.equal(await p.isVisible('#minimap'),id>=2);
       assert.equal(await p.evaluate(()=>$('camera').classList.contains('atNight')),id===5);
     };
     const photograph=async(id,site,n)=>{
@@ -78,7 +78,7 @@ async function run(browser,width,height,mobile){
     assert.equal(await p.textContent('#destination'),'大蜀山');
     assert.equal(await p.getAttribute('#sunrise','aria-pressed'),'true');
     assert.match(await p.textContent('#aboutSite'),/环山路|蜀峰湾|火山/);
-    assert.equal(await p.locator('[data-scene]').count(),6);
+    assert.deepEqual(await p.locator('[data-scene]').evaluateAll(nodes=>nodes.map(n=>+n.dataset.scene).sort()),[0,1,2,3,4,6,7]);
     assert.equal(await p.getAttribute('[data-season=random]','aria-pressed'),'true');
     await shot('menu');
     await enter(4);

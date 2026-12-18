@@ -9,7 +9,7 @@ const sim=vm.createContext({
   THREE:{...require('../web/three.js'),WebGLRenderer:class{shadowMap={};setPixelRatio(){}setSize(){}setDrawingBufferSize(){}}},
   SceneQuality:{},location:{protocol:'file:'},devicePixelRatio:1,matchMedia:()=>({matches:false}),Atlas:{season:1},
   Image:class{width=300;height=320;set src(url){queueMicrotask(()=>this.onload())}},
-  Shushan:{create:()=>({occluders:[],setSplats:noop}),floor:()=>1},
+  Shushan:{peak:34,create:()=>({occluders:[],setSplats:noop}),floor:()=>1},
   camera:{classList:{toggle:noop}},$:()=>({setAttribute:noop}),toast:noop,lens:noop,
   acquire:null,ready:true,dialog:{open:false},tele:380,roomSeconds:undefined
 });
@@ -20,7 +20,7 @@ const {Soaring,Sky,World,Pursuit,cam}=vm.runInContext(
   Wildlife.reset=()=>{};
   Object.defineProperty(Wildlife,'roomTime',{get(){return roomSeconds}});
   ({Soaring,Sky:Wildlife,World,Pursuit,cam})`,sim);
-const summit={place:4,x:-45.45,y:27.62,z:0,pitch:-.21,yaw:Math.PI/2,mm:62,w:844,h:390};
+const summit={place:4,x:-44.65,y:35.62,z:0,pitch:-.20,yaw:Math.PI/2,mm:62,w:844,h:390};
 const frames=t=>{
   const group=[];
   Soaring.append(group,t,summit,({id},_,s,key)=>({id,key,...s,visible:true}),World.birds);
@@ -65,7 +65,7 @@ const frames=t=>{
       const last=prev[j];
       assert.equal(b.key,'soar-'+b.id);
       assert.ok(!b.shared&&!b.guest&&b.mode==='flight');
-      assert.ok(b.x>=-20&&b.x<=4&&Math.abs(b.z)<=10&&b.y>=19&&b.y<=29);
+      assert.ok(b.x>=-20&&b.x<=4&&Math.abs(b.z)<=10&&b.y>=27&&b.y<=37);
       assert.ok(Math.hypot(b.x-last.x,b.y-last.y,b.z-last.z)<2.6/30);
       assert.ok(Number.isFinite(b.action.pitch)&&Number.isFinite(b.action.pull));
       assert.ok((last.dx*b.dz-last.dz*b.dx)*b.action.bank>0,'bank into the orbit');

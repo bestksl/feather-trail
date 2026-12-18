@@ -343,16 +343,17 @@ const Ridge=(()=>{
 
     // Along the higher ring the trail opens onto a timber lookout. Flush
     // central planks use the same level grade as the walkable summit.
+    const deck=Shushan.peak;
     for(let i=0;i<25;i++){
       const x=-45.79+.15*i;
-      box(boards,[x,26.003,0],.144,.073,8.5,i%3?0xb7a18d:0xd1bdab);
+      box(boards,[x,deck+.003,0],.144,.073,8.5,i%3?0xb7a18d:0xd1bdab);
     }
     for(let i=0;i<=6;i++){
       const x=-42.25,z=(i-3)*1.4;
-      box(boards,[x,26.48,z],.124,1.06,.124,0x967359,0,.009);
-      box(iron,[x,27.031,z],.148,.062,.148,0x514336);
-      if(i%2===0)box(lights,[x-.07,26.77,z],.012,.095,.086,night?0xffb466:0xc3b582);
-      if(i<6)for(const h of [.37,.9])box(boards,[x,26+h,z+.7],.08,.09,1.34,0xdac0a1);
+      box(boards,[x,deck+.48,z],.124,1.06,.124,0x967359,0,.009);
+      box(iron,[x,deck+1.031,z],.148,.062,.148,0x514336);
+      if(i%2===0)box(lights,[x-.07,deck+.77,z],.012,.095,.086,night?0xffb466:0xc3b582);
+      if(i<6)for(const h of [.37,.9])box(boards,[x,deck+h,z+.7],.08,.09,1.34,0xdac0a1);
     }
     for(let k=-12;k<=12;k++)obstacles.push({x:-42.25,z:k*.35,r:.084});
     // Small enamel trail marker on the actual observation rail, visible on
@@ -372,9 +373,9 @@ const Ridge=(()=>{
       g.stroke();
       const m=tex(g.canvas);
       const marker=new T.Mesh(new T.PlaneGeometry(1.67,.425),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:night?0xa1b4a6:0x92928a}));
-      marker.rotation.y=-PI/2;marker.position.set(-42.395,27.20,z);scene.add(marker);
-      box(boards,[-42.33,27.2,z],.118,.47,1.72,0x856947,0,.016);
-      for(const a of [-.52,.52])box(iron,[-42.25,26.99,z+a],.066,.44,.066,0x403d36);
+      marker.rotation.y=-PI/2;marker.position.set(-42.395,deck+1.2,z);scene.add(marker);
+      box(boards,[-42.33,deck+1.2,z],.118,.47,1.72,0x856947,0,.016);
+      for(const a of [-.52,.52])box(iron,[-42.25,deck+.99,z+a],.066,.44,.066,0x403d36);
     }
     // Shelter on the mountain pass, with a pitched green roof, open timber
     // framing and a warm hanging lamp. Keep the carriageway unobstructed.
@@ -407,10 +408,17 @@ const Ridge=(()=>{
     }
     // The relay mast is distant, so use four tapered lattice legs and a few
     // carefully placed platforms rather than a full set of antenna hardware.
-    const red=0xbc3528,white=0xe4e0cb,tx=0,tz=-54;
+    const red=0xbc3528,white=0xe4e0cb,tx=-62,tz=-9;
+    const footing=floor(tx,tz)-3.75;
     function corner(i,y){
       const half=.162+.078*(19.5-y);
-      return [tx+(i===0||i===3?1:-1)*half,y,tz+(i<2?1:-1)*half];
+      return [tx+(i===0||i===3?1:-1)*half,y+footing,tz+(i<2?1:-1)*half];
+    }
+    for(let i=0;i<4;i++){
+      const [x,y,z]=corner(i,3.75);
+      const foot=floor(x,z);
+      bar(truss,[x,foot-.18,z],[x,y+.24,z],.18,0x55585b,.14,8);
+      obstacles.push({x,z,r:.23});
     }
     for(let j=-5;j<10;j++){
       const y=9+1.05*j,tint=(j+8)%4<2?white:red;
@@ -421,11 +429,26 @@ const Ridge=(()=>{
         bar(truss,a,c,.023,tint,.023,4);
         bar(truss,b,corner((i+1)%4,y),.023,tint,.023,4);
       }
-      if([4,7,9].includes(j))bar(truss,[tx,y,tz],[tx,y+.12,tz],j===4?1.17:.76,white,j===4?1.17:.76,12);
+      if([4,7,9].includes(j))bar(truss,[tx,footing+y,tz],[tx,footing+y+.12,tz],j===4?1.17:.76,white,j===4?1.17:.76,12);
     }
-    for(let i=0;i<7;i++)bar(truss,[tx,19.5+i*.5,tz],[tx,20+i*.5,tz],.138-i*.012,i%2?white:red,.13-i*.012);
-    if(night)append(lights,new T.SphereGeometry(.124,6,4).translate(tx,23,tz),0xff3923);
+    for(let i=0;i<7;i++)bar(truss,[tx,footing+19.5+i*.5,tz],[tx,footing+20+i*.5,tz],.138-i*.012,i%2?white:red,.13-i*.012);
+    if(night)append(lights,new T.SphereGeometry(.124,6,4).translate(tx,footing+23,tz),0xff3923);
 
+    // Basalt ribs and a rest bench sit just off the higher woodland trail.
+    for(let i=0;i<34;i++){
+      const x=-51-random()*27,z=Shushan.ridgePath(x)+(i%2?1:-1)*(1.95+random()*2.3);
+      if(abs(x+64)<2||abs(x+71)<2)continue;
+      stone(basalt,x,z,.26+.69*random(),null,-.06);
+    }
+    {
+      const x=-74,z=Shushan.ridgePath(x)-2.1,y=floor(x,z);
+      for(const side of [-.8,.8]){
+        const u=x+side;
+        bar(iron,[u,floor(u,z)-.14,z],[u,y+.44,z],.065,0x3d4239);
+        obstacles.push({x:u,z,r:.22});
+      }
+      for(let i=-1;i<=1;i++)box(boards,[x,y+.47,z+i*.16],2.1,.085,.146,0xb98c62);
+    }
     const matte=opts=>new T.MeshLambertMaterial({vertexColors:true,...opts});
     finish(sign,matte({map:labels,emissiveMap:labels,emissive:night?0x9cacc2:0x616161}),false);
     finish(boards,new T.MeshPhongMaterial({vertexColors:true,map:woodMap,shininess:13,specular:0x392f22}));

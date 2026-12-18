@@ -5,16 +5,25 @@ const Shushan=(()=>{
   const path=z=>1.72*sin((z-12)*.129);
   const bank=z=>15.5+1.12*sin(z*.21)+.67*cos(z*.34);
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
+  const peak=34;
+  // The room protocol still shares a 64 m boundary. The western footpath
+  // extends beyond it only on local outings (including AI races).
+  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-80;
+  const ridgePath=x=>2.8*sin((x+48)*.23);
+  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-76-x),z-ridgePath(x));
   function floor(x,z){
     const a=abs(z),base=.095*max(0,8-x)*.72+.0228*min(42,max(0,8-x))*cos(.1*z)
       +.156*max(0,-z-5)*min(1,max(0,(11-x)/12))-.57*max(0,x-bank(z)+.49);
     const rim=blend((a-22)/26);
     const rise=blend((-x-24+rim*21)/(18+rim*20));
-    const crest=26-.32*max(0,a-6)-.24*max(0,-x-52);
+    const crown=blend((63-a)/53);
+    const shoulder=blend((-x-52)/31);
+    const crest=26+(peak-26)*crown-.32*max(0,a-6)-.19*max(0,-x-52)
+      +shoulder*(1.42*cos(.18*z+.15*x)+.63*sin(.32*x-.24*z))-.22*max(0,-x-75);
     return base+(crest-base)*rise;
   }
   const limit=64;
-  const walkable=(x,z)=>x>-limit&&x<bank(z)-.6&&abs(z)<limit;
+  const walkable=(x,z)=>x>westBound()&&x<bank(z)-.6&&abs(z)<limit;
   // Two carriageways, four quarter bends and two level straights. Sample
   // the lane centre every metre for the map and the driver's guide.
   const taper=z=>min(1,max(0,(40-abs(z))/9));
@@ -46,14 +55,14 @@ const Shushan=(()=>{
   const board=(x,z)=>summitDeck(x,z)||(abs(x-12)<1.19&&abs(z-4)<9);
   const spur=x=>3+x*.92+1.65*sin(x*.35);
   const oldTrail=(x,z)=>min(abs(x-path(z)),x<12&&x>-20?abs(z-spur(x))*.95+.36:100);
-  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100);
+  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26);
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'沿倒木找仙八色鸫，枝梢上有银喉长尾山雀。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
     {name:'蜀峰湾',x:11.75,z:11,yaw:.43,pitch:-.09,day:'沿栈道看水边的木桩，找亮蓝色的普通翠鸟。',night:'从木栏望向浅水区，留意夜鹭的白色脸颊。'},
     {name:'湖畔疏林',x:10.5,z:-22,yaw:Math.PI/2,pitch:0,day:'用 70–200 mm 拍枝头的银喉长尾山雀群，拉近拍单只。',night:'山雀已歇息。沿湖往南走，到蜀峰湾找夜鹭。'},
     {name:'北山口',x:-18,z:-50,yaw:0,pitch:.18,day:'山口向北，找横枝上白脸的远东山雀。',night:'望向山口北侧的树杈，找领角鸮。'},
-    {name:'蜀山之巅',x:-45.45,z:0,yaw:Math.PI/2,pitch:-.21,day:'向东俯瞰湖城，找林海上方盘旋的猛禽。',night:'俯看湖畔灯火，沿崖边树枝找斑头鸺鹠。'},
+    {name:'蜀山之巅',x:-44.65,z:0,yaw:Math.PI/2,pitch:-.20,day:'东看湖城与盘旋的猛禽，背后小径通往西脊。',night:'俯看湖畔灯火，沿崖边树枝找斑头鸺鹠。'},
     {name:'南坡花谷',x:-18,z:50,yaw:Math.PI,pitch:.08,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'}
   ];
   const zone=(x,z)=>z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
@@ -70,8 +79,8 @@ const Shushan=(()=>{
   // shrub. A photo samples the same trip as the preview, including the wings.
   function dayFlock(seats){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3},i)=>({
-      id,stop,key:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false},i)=>({
+      id,stop,west,key:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     let last=-1;
@@ -311,7 +320,7 @@ const Shushan=(()=>{
     // model or submitting a draw call for each facade and window.
     function skyline(){
       const sheet=document.createElement('canvas');
-      sheet.width=mobile?1536:2460;sheet.height=sheet.width/4;
+      sheet.width=mobile?3072:4096;sheet.height=sheet.width/4;
       const c=sheet.getContext('2d');
       c.scale(sheet.width/2460,sheet.height/615);
       let state=78256;
@@ -327,39 +336,101 @@ const Shushan=(()=>{
       hills(457,night?'#203655':'#bbaea2',1.3,26);
       hills(476,night?'#1c324a':'#a5a4a0',4.3,29);
       hills(513,night?'#1a2b41':'#88989c',.45,18);
-      for(let layer=0;layer<3;layer++){
-        const fill=night?['#1d3447','#162d42','#122638']:['#97abb5','#8198a7','#687f8e'];
-        for(let x=1;x<2460;){
-          const w=Math.round(6+15*noise()),tone=noise();
-          const cluster=Math.max(0,sin(x/76)+.49*cos(x*.021)+.67);
-          const h=21+Math.round(noise()*54+cluster*(17+noise()*41));
-          const y=575+layer*9-h;
-          c.fillStyle=fill[layer];
-          c.fillRect(x,y,w,h);
-          if(noise()>.59)c.fillRect(x+2,y-4,w-5,4);
-          if(h>112&&noise()>.43)c.fillRect(x+w*.6,y-26,1.3,26);
-          c.fillStyle=night?'#05131d66':'#4c606655';c.fillRect(x+w*.7,y,w*.3,h);
-          c.fillStyle=night?'#4a5f6e5c':'#fee7d56b';c.fillRect(x,y,w*.23,h);
-          for(let j=y+2;j<y+h;j+=4){
-            if(!night){c.fillStyle=tone>.42?'#5c717c6b':'#dbe4e255';c.fillRect(x+1,j,w*.73,1.5)}
-            else for(let i=x+2;i<x+w-1;i+=4)if(noise()>.47){
-              c.fillStyle=noise()>.42?'#ffce80':'#73c9ff';
-              c.fillRect(i,j,2.5,1.7);
-            }
+      // Distant suburbs, two office clusters, then the lower courtyard
+      // blocks along the water. Depth is baked into the same reflection map.
+      const paint=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+      function face(color,...pts){
+        c.fillStyle=color;c.beginPath();c.moveTo(pts[0],pts[1]);
+        for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+        c.closePath();c.fill();
+      }
+      const zones=[[310,112,1],[784,96,.73],[1110,140,.58],[1418,102,1.2],[1738,78,.72],[2094,155,1]];
+      const density=x=>zones.reduce((n,[at,width,k])=>n+k*Math.exp(-(((x-at)/width)**2)),0);
+      function building(x,base,w,h,layer,type=0){
+        const top=base-h,side=w*.28,d=side*.5;
+        const glass=type>0,step=layer===0?2:layer===1?3:4;
+        const bright=night?['#283d58','#1a3249','#23354a']:['#c2c5c5','#91a8b4','#e3cfb8'];
+        const shade=night?['#1a2e49','#11243f','#101e2d']:['#97a4b0','#597990','#6c7886'];
+        const facade=c.createLinearGradient(0,top,0,base);
+        facade.addColorStop(0,glass?(night?'#315174':'#b6d0d6'):bright[layer]);
+        facade.addColorStop(.48,glass?(night?'#152941':'#7198ab'):bright[layer]);
+        facade.addColorStop(1,shade[layer]);
+        paint(facade,x,top,w-side,h);
+        face(shade[layer],x+w-side,top,x+w,top-d,x+w,base-d,x+w-side,base);
+        face(night?'#405069':'#e9d8c8',x,top,x+side,top-d,x+w,top-d,x+w-side,top);
+        const front=w-side,light=noise();
+        if(glass){
+          for(let u=0;u<front;u+=3.2)paint(u<front*.38?'#ffead842':'#16334842',x+u,top,.92,h);
+          paint(night?'#6995b9':'#ffebd0',x,top,1.3,h);
+        }
+        for(let y=top+step;y<base-1;y+=step){
+          if(!night){
+            paint(glass?'#25466440':'#45576f73',x+1,y,front-1.3,glass?.85:1.48);
+            if(!glass&&layer>0)for(let u=3;u<front-1;u+=4)paint('#ffe3cb74',x+u,y,1,1.5);
+          }else{
+            const row=noise();
+            for(let u=1;u<front-1;u+=step)if(noise()<.08+row*.49)
+              paint(noise()<.68?light>.32?'#ffd78f':'#d6ecfc':'#7398c2',x+u,y,step*.6,step*.46);
+            if(row>.84)paint('#ffe1a345',x+w-side,y-1,side,1);
           }
-          x+=w+noise()*14;
+        }
+        if(type===2){
+          // Set-back crowns with lit parapets and a maintenance mast.
+          paint(shade[1],x+3,top-13,w-6,12);
+          paint(night?'#ffd683':'#efd8ba',x+3,top-13,w-6,2);
+          paint(shade[1],x+w*.52,top-32,1.15,20);
+          if(night)paint('#ff6942',x+w*.52-.6,top-33,2.3,2.2);
+        }else if(type===3){
+          face(night?'#304868':'#849faf',x,top,x+front,top-23,x+w,top-d,x+front,top+2);
+          paint(night?'#a1deff':'#ffe6cd',x+front-1,top-23,1.5,h+23);
+        }else if(noise()>.36){
+          paint(shade[layer],x+side,top-4,w*.42,3.6);
         }
       }
-      hills(565,night?'#0c2534':'#5c756d',2.5,8);
-      hills(587,night?'#0d2231':'#435e59',5.9,6);
+      for(let layer=0;layer<2;layer++){
+        for(let x=0;x<2450;){
+          const w=layer?12+noise()*21:6+noise()*10;
+          const h=(layer?51:39)+noise()*52+density(x)*(22+noise()*92);
+          building(x,layer?563:531,w,h,layer,layer&&noise()>.48?1:0);
+          x+=w*(.62+noise()*.94);
+        }
+        c.globalCompositeOperation='source-atop';
+        paint(night?'#27446544':layer?'#e3c8b32a':'#f3dbbf5e',0,390,2460,185);
+        c.globalCompositeOperation='source-over';
+      }
+      for(const [x,w,h,k] of [[287,38,216,2],[748,36,181,3],[1035,32,142,1],
+        [1084,33,178,2],[1118,28,170,1],[1320,35,172,1],[1376,46,251,3],
+        [1434,35,198,2],[1482,27,157,1],[1733,30,155,3],[2092,42,221,2]])
+        building(x,561,w,h,1,k);
+      hills(534,night?'#112d39':'#637c76',2.5,7);
+      for(let x=0;x<2450;){
+        const count=2+Math.floor(noise()*4),w=16+noise()*14,h=22+noise()**2*76;
+        for(let j=0;j<count;j++){
+          building(x,576+sin(x*.043)*6,w,h+(j%2)*4,2);
+          x+=w+4+noise()*8;
+        }
+        x+=12+noise()*62;
+      }
+      hills(568,night?'#132934':'#566f60',5.9,7);
+      // The curved shoreline road tracks the park belt. Vary tree tops,
+      // streetlamps, lanes and reflected headlights independently.
+      for(let x=0;x<2460;x+=2){
+        const y=582+5*sin(x*.016)+2*cos(x*.031),r=4+noise()*11;
+        paint(night?'#142236':'#9a968b',x,y,2.2,10);
+        paint(night?'#b68952':'#dccdb4',x,y+5,2,.9);
+        if(night&&noise()<.28)paint(noise()<.5?'#ffb74d':'#f4eacf',x,y+noise()*7,2.6,1.5);
+        c.fillStyle=night?'#0c2130':noise()>.5?'#456854':'#67835d';
+        c.beginPath();c.arc(x,y-r*.73,r,0,Math.PI*2);c.fill();
+      }
+      hills(594,night?'#0b1e2a':'#3b584c',.1,3);
       const haze=c.createLinearGradient(0,360,0,612);
       haze.addColorStop(0,night?'#19375818':'#fff6de1e');
-      haze.addColorStop(.65,night?'#25466717':'#e9ddc74a');
-      haze.addColorStop(1,night?'#25466437':'#839b965e');
+      haze.addColorStop(.65,night?'#25466717':'#e9ddc72a');
+      haze.addColorStop(1,night?'#25466437':'#839b963c');
       c.globalCompositeOperation='source-atop';c.fillStyle=haze;c.fillRect(0,360,2460,255);
       c.globalCompositeOperation='source-over';
       // Feather the distant ridges into the atmospheric gradient.
-      const veil=c.createLinearGradient(0,404,0,526);
+      const veil=c.createLinearGradient(0,206,0,345);
       veil.addColorStop(0,'rgba(255,255,255,0)');veil.addColorStop(1,'white');
       c.globalCompositeOperation='destination-in';c.fillStyle=veil;c.fillRect(0,0,2460,615);
       c.globalCompositeOperation='source-over';
@@ -374,6 +445,70 @@ const Shushan=(()=>{
       return mesh;
     }
     const city=skyline();
+    // Nearer districts need parallax as the player moves along the ridge.
+    // One instanced draw shares a facade strip across the waterfront.
+    function waterfront(){
+      const sheet=document.createElement('canvas');
+      sheet.width=160;sheet.height=320;
+      const c=sheet.getContext('2d');
+      let state=35747;
+      const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+      c.fillStyle=night?'#283346':'#ede8df';c.fillRect(0,0,160,320);
+      for(let i=0;i<24;i++){
+        const y=3+i*13;
+        c.fillStyle=night?'#192939':'#b9baba';c.fillRect(0,y,160,2);
+        for(let j=0;j<9;j++){
+          const x=4+j*17;
+          c.fillStyle=night?(rand()<.58?'#152339':rand()<.62?'#ffd387':'#c6e1f7'):'#7a8995';
+          c.fillRect(x,y+3,j%3===1?14:11,7);
+        }
+      }
+      const map=texture(sheet);
+      map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+      const solid=new T.BoxGeometry(),uv=solid.attributes.uv;
+      const shading=[];
+      for(let i=0;i<uv.count;i++){
+        const face=Math.floor(i/4);
+        if(face===2||face===3)uv.setXY(i,.002,.002);
+        const tone=face===2?1.13:face===1?.96:.66;
+        shading.push(tone,tone,tone);
+      }
+      solid.setAttribute('color',new T.Float32BufferAttribute(shading,3));
+      const matrix=new T.Matrix4(),buildings=[];
+      for(let z=-86;z<86;){
+        const length=2.8+rand()*2.7,count=2+Math.floor(rand()*3);
+        const height=4+rand()*8.8;
+        const tint=night?0xffe6c1:[0xbfcbd4,0xb8c1c1,0xc0b9b1,0xa5bbc9][Math.floor(rand()*4)];
+        for(let j=0;j<count;j++){
+          const y=height+rand()*.84,x=53+rand()*5;
+          matrix.makeRotationY(-.23).scale(new V(2.6,y,length)).setPosition(x,y/2-.32,z);
+          buildings.push([matrix.clone(),tint]);
+          matrix.makeScale(1.45,.35,length*.42).setPosition(x,y-.21,z);
+          buildings.push([matrix.clone(),tint]);
+          z+=length+1.4;
+        }
+        z+=3+rand()*7;
+      }
+      const block=new T.InstancedMesh(solid,new T.MeshBasicMaterial({map,vertexColors:true,fog:false,transparent:true}),buildings.length);
+      buildings.forEach(([pose,tint],i)=>{block.setMatrixAt(i,pose);block.setColorAt(i,new T.Color(tint))});
+      block.name='Shufeng Bay waterfront';
+      const shore=new T.Group();shore.add(block);
+      // A tree belt and the shore hide the foundations, not the lake.
+      const green=night?0x112933:[0x627d64,0x476852,0x846047,0x637175][season];
+      const land=new T.Mesh(new T.BoxGeometry(15,.81,185),new T.MeshBasicMaterial({color:green,fog:false,transparent:true}));
+      land.position.set(55,.02,0);shore.add(land);
+      const trees=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
+        new T.MeshBasicMaterial({color:green,transparent:true,fog:false}),324);
+      for(let i=0;i<trees.count;i++){
+        const r=.61+rand()*.86;
+        matrix.makeScale(r,r*(.66+rand()),r).setPosition(48+rand()*3,.49,(rand()-.5)*183);
+        trees.setMatrixAt(i,matrix);trees.setColorAt(i,new T.Color().setScalar(.64+rand()*.83));
+      }
+      shore.add(trees);scene.add(shore);
+      return shore;
+    }
+    const district=waterfront();
+
     uniforms.cityMap={value:city.material.map};
     // A soft bank of mist follows the valley bottom below the lookout.
     const mist=new T.Mesh(new T.PlaneGeometry(138,22),new T.ShaderMaterial({
@@ -605,7 +740,7 @@ const Shushan=(()=>{
     ])grow(x,z,8+rnd()*4,.22+.21*rnd(),[px,pz,h,m]);
     // Leave shoulders and the view from each pull-off open.
     function turnout(x,z){
-      return (x>-25&&x<-11&&abs(z)>46&&abs(z)<61)||(x>-58&&x<-26&&abs(z)<11);
+      return (x>-25&&x<-11&&abs(z)>46&&abs(z)<61)||(x>-58&&x<-26&&abs(z)<11||ridgeDistance(x,z)<2.4||hypot(x+62,z+9)<3);
     }
     for(let j=0;j<435;j++){
       const x=rnd()*56-44,z=rnd()*88-44;
@@ -623,7 +758,8 @@ const Shushan=(()=>{
     }
     for(let j=0;j<55;j++){
       const z=-76+rnd()*152;
-      bush(-68-rnd()*9,floor(-68,z)-.24,z,5+rnd()*6,3);
+      const x=-82-rnd()*5;
+      bush(x,floor(x,z)-.24,z,5+rnd()*6,3);
     }
     // A separate outer woodland. Sparse taller stands frame the high pass,
     // while the sunny south meadow is open enough for a long approach.
@@ -676,7 +812,7 @@ const Shushan=(()=>{
     // The sparse edge tufts are sufficient even on coarse-pointer devices.
     for(let j=0;j<(mobile?2400:5700);j++){
       const x=rnd()*80-65,z=rnd()*130-65;
-      if((abs(z)<38&&x>-35)||road(x,z)<2.47||x>bank(z)-.2)continue;
+      if(ridgeDistance(x,z)<1.65||(abs(z)<38&&x>-35)||road(x,z)<2.47||x>bank(z)-.2)continue;
       const h=.13+.28*rnd(),y=floor(x,z);
       add(reeds,x,y+h*.36,z,.023,h,.018,.23,rnd()*6.,rnd()-.5,.69+.53*rnd());
       if(z>42&&x>-36&&j%3===0){
@@ -854,6 +990,88 @@ const Shushan=(()=>{
         roostSeats.push({id:stop===5?11:stop===4?19:10,stop,home,refuge,size:.95,face:-1});
       }
     }
+    // Separate, physical ridge perches for visiting forest birds. Keep
+    // them out of the indexed routes used by the synchronized flock.
+    anchors.upland=[
+      stopPerch(5,-5.8,1.55,2.18,2.65),stopPerch(5,-8.9,-4.9,-1.54,2.12),
+      stopPerch(5,-11.7,3.84,1.87,2.34),stopPerch(5,-14.5,-2.12,-1.94,2.81)
+    ];
+    if(westBound()<-64)anchors.upland.push(
+      stopPerch(5,-19.9,6.1,1.8,1.85),stopPerch(5,-25.2,-1.8,-1.93,2.28));
+    // Two low forks beyond the summit. Reuse the roost animation so these
+    // birds really land on the branch and can retreat when approached.
+    if(westBound()<-64){
+      const home=stopPerch(5,-15.8,2.1,2.35,1.74);
+      const refuge=stopPerch(5,-22.7,-5.6,-1.9,2.63);
+      roostSeats.push({id:night?27:10,stop:5,home,refuge,size:1,face:1,west:true});
+    }
+    // Break up the summit clearing with a continuous, lower woodland layer.
+    // Use a separate stream so changing the density never moves a bird perch.
+    {
+      const saved=seed;seed=18477;
+      const clearPath=(x,z,r)=>road(x,z)>2.18+r&&ridgeDistance(x,z)>1.06+r&&
+        !summitDeck(x,z,.38+r)&&hypot(x+62,z+9)>2.34+r&&hypot(x+74,z+1.51)>1.34+r;
+      const safe=(x,z)=>!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+2.15)**2);
+      for(let j=0;j<315;j++){
+        const x=-50.3-rnd()*34,z=(rnd()-.5)*(j<144?33:145);
+        if(!clearPath(x,z,1.03)||!safe(x,z))continue;
+        grow(x,z,5.9+rnd()*5.8,.14+rnd()*.16);
+      }
+      // Camphor and oak saplings, azaleas, short verdant shoots, then
+      // tufts of grass and flowers. Leave a sight line below the thermals.
+      for(let j=0;j<930;j++){
+        const x=-33-rnd()*51,z=(rnd()-.5)*(j<570?24:97);
+        if(!clearPath(x,z,.3))continue;
+        const y=floor(x,z),slope=x>-42&&abs(z)<8;
+        const scale=.52+rnd()**2*(slope?.72:x<-52?2.05:1.41);
+        const azalea=spring&&rnd()<.11;
+        if(!winter||j%4===0)bush(x,y-.06,z,scale,3,azalea);
+        if(j%7===0&&!winter){
+          const size=.52+.5*rnd();
+          add(fronds,x,y-.02,z,size,size,size,0,6.28*rnd(),0);
+        }
+      }
+      for(let j=0;j<630;j++){
+        const x=-38-rnd()*41,z=(rnd()-.5)*21;
+        if(!clearPath(x,z,.08))continue;
+        const h=.12+rnd()*.38;
+        for(let i=0;i<6;i++){
+          const a=i*2.4,px=x+.16*cos(a),pz=z+.16*sin(a),y=floor(px,pz);
+          add(reeds,px,y+h*.34,pz,.025,h*(.71+.4*rnd()),.019,.21+.49*rnd(),a,.16,.65+.54*rnd());
+          if(i<3&&j%8===0)add(flowers,px,y+h*.82,pz,.036,.023,.037,0,a,0);
+        }
+      }
+      // Extend the outer canopy below the edge of the playable terrain.
+      // A single indexed surface closes the gaps looking down the slopes.
+      const verts=[],rgb=[],ix=[];
+      const tint=night?0x122637:[0x719255,0x527747,0x926137,0x91a19e][season];
+      const base=new T.Color(tint);
+      for(let i=0;i<=160;i++){
+        const angle=i*Math.PI/80,dx=cos(angle),dz=sin(angle);
+        const radius=1/max(abs(dx)/54,abs(dz)/84);
+        for(let j=0;j<7;j++){
+          const d=radius-4+j*6;
+          const x=dx*d-34,z=dz*d;
+          const edge=floor(dx*radius-34,dz*radius);
+          const ripple=sin(x*.38+cos(z*.21))*.81+.65*cos(z*.49+x*.13);
+          const y=j===0?floor(x,z)-1.6:edge+3.2+ripple-.62*j*j;
+          verts.push(x,min(y,edge+4),z);
+          const l=.55+.25*rnd()+.085*ripple;
+          rgb.push(base.r*l,base.g*l,base.b*l);
+          const n=i*7+j;
+          if(i&&j&&x<9)ix.push(n-8,n-7,n,n,n-1,n-8);
+          if((j===1||j===2)&&x<8)
+            bush(x,y-1.15,z,3.7+1.9*rnd(),3);
+        }
+      }
+      const forest=new T.BufferGeometry();
+      forest.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+      forest.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      forest.setIndex(ix);
+      const outer=new T.Mesh(forest,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+      outer.name='Shushan outer ridge';scene.add(outer);
+      seed=saved;
+    }
     const trees=tiles(trunks,18,cylinder,wood,true);
     const branches=new T.BufferGeometry();
     branches.setAttribute('position',new T.Float32BufferAttribute(limbs.p,3));
@@ -966,6 +1184,8 @@ const Shushan=(()=>{
       tick(t,camera,reduce){
         city.material.opacity=blend((camera.position.y-8)/12);
         city.visible=city.material.opacity>.001;
+        district.visible=city.visible;
+        if(district.visible)for(const part of district.children)part.material.opacity=city.material.opacity;
         mist.visible=camera.position.y>10;
         uniforms.time.value=reduce?0:t;lights.visible=!reduce;
         uniforms.strength.value=camera.zoom>1.2?.26:1.;
@@ -973,5 +1193,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,path,spur,bank,board,summitDeck,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources};
+  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources};
 })();

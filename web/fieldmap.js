@@ -4,8 +4,12 @@ const FieldMap=(()=>{
   const mini=document.querySelector('#minimap canvas'),size=720;
   const touch=matchMedia('(pointer:coarse)');
   const last={x:null,z:null,yaw:null,revision:null,nearby:null,time:-Infinity};
-  let layer=null,lastZone=-1;
-  const hint=code=>zoneHint(Wildlife.model(code));
+  let layer=null,lastZone=-1,westEdge=null;
+  function hint(code){
+    if(code>=30&&typeof group!=='undefined'&&group.some(b=>b.key===code&&b.x<-35&&Math.abs(b.z)<25))
+      return '蜀山之巅 · 西脊林道';
+    return zoneHint(Wildlife.model(code));
+  }
   const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22,28].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
   // Draw once per place. Use the same metre scale and axis convention
   // as the mountain, with a different origin for each park.
@@ -113,8 +117,12 @@ const FieldMap=(()=>{
     g.beginPath();for(let x=-20;x<=12;x+=.1)g.lineTo(px(x),pz(Shushan.spur(x)));g.stroke();
     g.strokeStyle='#fac681';g.lineWidth=14;g.beginPath();g.moveTo(px(12),pz(-5));g.lineTo(px(12),pz(13));g.stroke();
     g.strokeStyle='#edebc877';g.lineWidth=2;g.setLineDash([6,6]);
-    g.beginPath();g.moveTo(px(-64),pz(-64));g.lineTo(px(-64),pz(64));g.lineTo(px(Shushan.bank(64)),pz(64));
-    g.moveTo(px(-64),pz(-64));g.lineTo(px(Shushan.bank(-64)),pz(-64));g.stroke();g.setLineDash([]);
+    const west=Shushan.westBound();
+    g.beginPath();g.moveTo(px(west),pz(-64));g.lineTo(px(west),pz(64));g.lineTo(px(Shushan.bank(64)),pz(64));
+    g.moveTo(px(west),pz(-64));g.lineTo(px(Shushan.bank(-64)),pz(-64));g.stroke();g.setLineDash([]);
+    g.beginPath();g.strokeStyle='#f6e2ad';g.lineWidth=4;
+    for(let x=-48;x>=Math.max(-76,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
+    g.stroke();
     Shushan.stations.forEach(({x,z},i)=>{
       g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),31,0,Math.PI*2);g.fill();
       g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
@@ -122,7 +130,9 @@ const FieldMap=(()=>{
   }
   function draw(canvas,cam,big){
     const plan=Trail.parks[cam.place];
-    if(place!==cam.place||!layer){
+    const edge=plan?null:Shushan.westBound();
+    if(place!==cam.place||!layer||edge!==westEdge){
+      westEdge=edge;
       place=cam.place;
       if(plan)lowland(plan);else relief();
     }
@@ -168,8 +178,10 @@ const FieldMap=(()=>{
     const stations=stops(cam.place);
     const dist=s=>Math.hypot(cam.x-s.x,cam.z-s.z);
     const zone=Trail.parks[cam.place]?stations.reduce((best,s,i)=>dist(s)<dist(stations[best])?i:best,0):Shushan.zone(cam.x,cam.z);
-    if(force||lastZone!==zone)mini.nextElementSibling.textContent=stations[zone].name;
-    lastZone=zone;
+    const ridge=!Trail.parks[cam.place]&&zone===5&&cam.x<-52&&Math.abs(cam.z)<10;
+    const name=ridge?'西脊林道':stations[zone].name;
+    if(force||lastZone!==name)mini.nextElementSibling.textContent=name;
+    lastZone=name;
   }
   function open(cam,target,move){
     const night=cam.place===5,plan=Trail.parks[cam.place],stations=stops(cam.place);

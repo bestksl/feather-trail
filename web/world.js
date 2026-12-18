@@ -424,7 +424,7 @@ const World = (() => {
       if(!Wildlife.shared)roost.step(t,cam,screened,notify);
       for(let i=0;i<roost.members.length;i++){
         const perch=roost.members[i],stop=Shushan.stations[perch.stop];
-        if(Math.hypot(cam.x-stop.x,cam.z-stop.z)>26||!images[perch.id]?.naturalWidth)continue;
+        if(Math.hypot(cam.x-(perch.west?perch.home[0]:stop.x),cam.z-(perch.west?perch.home[2]:stop.z))>26||!images[perch.id]?.naturalWidth)continue;
         const a=Wildlife.roomMember(perch,i);
         // Only the simulation tick can send a request. Rendering a photo
         // or rechecking focus must never trigger another shared flight.

@@ -101,3 +101,9 @@
 宣传图主视觉和生成提示词在 `art/publicity/shushan.png` 与 `art/publicity/key-art.json`。排版使用 `poster.html`，配图使用同目录的 `day.jpg` 和 `flight.jpg`。二维码 `qr.svg`、`qr.png` 指向已发布的[游戏入口](https://180.184.86.243:8443/)。本地构建不会更改该入口的版本。
 
 [联机与换镜海报](docs/poster.jpg)使用[图文排版](art/publicity/field-guide.html)与[样式表](art/publicity/field-guide.css)。[配图目录](art/publicity/guide/)收录游戏器材预览模型的渲染图和翠鸟摇拍序列。封面使用[大蜀山插画](art/shushan.png)，实拍画面见[截图集](docs/screenshots/README.md)。八人房、AI 组队和换镜示例均来自游戏。联机测试使用临时昵称，部分画面在本机浏览器中安排角色站位和镜头方向后拍摄。
+
+### 大蜀山西脊、湖城远景和来访鸟
+
+山体轮廓与林带分层参考[安徽师范大学生命科学学院的植物调研](https://biology.ahnu.edu.cn/info/1061/4360.htm)和[合肥蜀山森林公园资源调查研究](https://m.fx361.com/news/2021/0701/11887126.html)。游戏的山顶平台高 34 个场景米，西脊步道、林下栖枝和临湖街区均为程序化缩景。没有使用实景扫描或真实鸟巢坐标。
+
+大蜀山的林鸟和季节背景参考[中安在线的合肥观鸟报道](https://ah.anhuinews.com/hf/wzlz/xx/201710/t20171023_2820869.html)。来访权重是玩法参数，不代表野外观测频率。地图与季节先限定可出现的鸟种，再按原稀有度抽档。同档内，适合当前生境的候选权重为 3.5，其他候选为 1 或 0.65，过境鸟在春秋乘 1.35，未收集鸟乘 2.5。游戏保留指定目标保底与连续遇不到稀有鸟时的补偿。

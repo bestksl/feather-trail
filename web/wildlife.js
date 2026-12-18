@@ -217,8 +217,14 @@ const Wildlife=(()=>{
       if(!cut&&++count===2)break;
     }
   }
-  function resident(id,first,extra){
-    const choices=territory(id);
+  function resident(id,first,extra,viewer){
+    const mountain=viewer&&id>=30&&(site===4||site===5);
+    let choices=territory(id);
+    if(mountain&&viewer.x<-35&&Math.abs(viewer.z)<25&&!driller(id)&&
+       [5,10,12,13,14,21,23,27,28].includes(model(id))){
+      const ridge=Shushan.upland();
+      if(ridge.some(p=>available(null,p)))choices=ridge;
+    }
     const free=choices.filter(p=>available(null,p)&&(id<30||!room?.reserved.has(p)));
     if(!free.length)return false;
     let preferred=free;
@@ -239,6 +245,19 @@ const Wildlife=(()=>{
         preferred=free.filter(p=>!inView(p));
         if(!preferred.length)return false;
       }
+    }
+    if(mountain){
+      // Stay outside flushing distance. Prefer nearby lateral perches to
+      // popping a bird into the centre of a photograph in progress.
+      const s=Math.sin(viewer.yaw),c=Math.cos(viewer.yaw);
+      const nearby=[],side=[];
+      for(const p of free){
+        const x=p[0]-viewer.x,z=p[2]-viewer.z,d=Math.hypot(x,z);
+        if(d<4||d>23)continue;
+        nearby.push(p);
+        if(x*s-z*c<d*.66)side.push(p);
+      }
+      if(nearby.length)preferred=side.length?side:nearby;
     }
     const at=chooseSpot(id,preferred.length?preferred:free);
     const a={id,at,spots:choices,phase:range(0,6),face:Math.random()<.5?1:-1,size:range(.91,1.07)};
@@ -275,14 +294,14 @@ const Wildlife=(()=>{
   }
   // Only retire an earlier encounter when its replacement has a legal perch.
   // Snapshot the old list so a failed draw cannot remove a bird.
-  function exchange(id,old){
+  function exchange(id,old,viewer){
     if(id<30||(site===7?!riverVisitor(id):site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
       if(old<30||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
       actors=actors.filter(a=>a.id!==old);
     }
-    if(resident(id,false,true))return true;
+    if(resident(id,false,true,viewer))return true;
     actors=before;return false;
   }
   // Don't send a waterbird across the island or through a harbour pier.

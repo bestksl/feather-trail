@@ -220,7 +220,7 @@ window.FieldDrive=(()=>{
     const s=Math.sin(yaw),c=Math.cos(yaw);
     for(const a of [0,-d,d]){
       const u=x+s*a,v=z-c*a;
-      if(!World.clear(u,v,r)||u+r>Shushan.bank(v)-.6||Math.abs(v)+r>=64||u-r<=-64)return false;
+      if(!World.clear(u,v,r)||u+r>Shushan.bank(v)-.6||Math.abs(v)+r>=64||u-r<=Shushan.westBound())return false;
     }
     return true;
   }

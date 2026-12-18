@@ -24,10 +24,10 @@ const Soaring=(()=>{
     // drive both the body heading and the climb angle used by AF.
     const omega=turn/(high?-28:36),a=t*omega+(high?1.95:-.42);
     const c=cos(a),s=sin(a),rx=river?15:high?9:8.8,rz=river?16:high?7.7:9.2;
-    const x=(river?(high?-4:3):high?-5.8:-11)-rx*c,z=(river?(high?-17:-6):high?1:-.55)+rz*s;
+    const x=(river?(high?-4:3):high?-5:-10.2)-rx*c,z=(river?(high?-17:-6):high?1:-.55)+rz*s;
     const dx=omega*rx*s,dz=omega*rz*c;
     const swell=t*.25+(high?1.5:0);
-    const y=(river?(high?24:17):high?26.95:22.55)+1.13*s+.66*sin(swell);
+    const y=(river?(high?24:17):Shushan.peak+(high?.95:-3.45))+1.13*s+.66*sin(swell);
     const climb=1.13*omega*c+.165*cos(swell);
     // A short bout of flapping between long glides, with the wingtips lagging
     // the shoulders.
