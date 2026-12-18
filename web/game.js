@@ -356,13 +356,13 @@ function animateLift(now){
     lens();
   }
 }
-function lift(type,x=cam.w/2,y=cam.h/2,id=null){
+function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
   if(rig.free){x=cam.w/2;y=cam.h/2}
-  const [u,v]=World.point(x,y);
+  const [u,v]=restore?[restore.yaw,restore.pitch]:World.point(x,y);
   hold={type,id,offsetYaw:World.angle(u-cam.yaw),offsetPitch:v-cam.pitch};
   clearFocus();moveRate=panDistance=0;
   camera.classList.add('aiming');
@@ -637,6 +637,7 @@ async function locationChange(id,goal){
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
   PanGyro.reset();ready=true;window.XY_ENTERED=true;Atlas.arrived();
+  CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
   setTimeout(()=>{
     if(ticket!==placeTicket)return;
@@ -787,6 +788,7 @@ canvas.onmousedown=e=>{
   lastMouse=position(e);
   if(e.button===2){
     pointers.delete('mouse');
+    if(hold?.type==='swap'){lower();return}
     lift('right',lastMouse.x,lastMouse.y);
   }else if(e.button===0){
     if(hold)Pursuit.press('mouse');
@@ -806,7 +808,7 @@ window.addEventListener('mousemove',e=>{
   const {x,y}=position(e),prev=lastMouse;
   lastMouse={x,y};
   if(hold){
-    if(prev&&hold.type!=='touch'&&(hold.type!=='button'||e.target===canvas&&e.buttons===1))
+    if(prev&&hold.type!=='touch'&&((hold.type!=='button'&&hold.type!=='swap')||e.target===canvas&&e.buttons===1))
       mouseLook(x-prev.x,y-prev.y);
     return;
   }
@@ -989,7 +991,8 @@ document.onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||!ready||dialog.open)return;
   Atlas.hideNote();
   if(e.key==='Escape'){leaveFieldInput();return}
-  if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.open(cam.place);return}
+  if(e.key.toLowerCase()==='f'&&hold?.type==='swap'&&!e.repeat){lower();return}
+  if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
   if(e.key==='Shift'){keys.add('slow');return}
   if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();return}
   if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6)Ferry.open();else FieldDrive.menu()}return}
@@ -1112,7 +1115,7 @@ function locations(){
   Atlas.open(cam.place,i=>{
     const goal=queuedGoal;queuedGoal=undefined;
     if(LiveRoom.waiting||i!==cam.place||((i===4||i===5)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
-    World.resize();PanGyro.reset();ready=true;frameTime=performance.now();
+    World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();
     if(goal!=null){target=goal;updateGoal();requestTarget(goal)}
   });
   showProgress();
@@ -1259,7 +1262,7 @@ function help(){
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   steps.splice(1,0,['pin','地图','点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
-  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'选择机身和镜头。EVF 查看实际构图，红点保留外侧视野。框线内为拍摄范围，焦距按全画幅等效显示。']);
+  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「微距」或「长焦」一键互换，电脑按 Z。长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图','在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','飞版',(phone?'点「飞版」':'点「飞版」或按 T')+'，举镜对准停鸟。起飞后自己转动镜头，把鸟眼留在中央框内，按住'+(phone?'白色快门':'左键或空格')+'最多连拍三张。失去目标时，先用短焦找回。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
@@ -1306,7 +1309,7 @@ async function init(){
   journal=await db.journal();photos=await db.list();
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
-  PeerDemo.init();LiveRoom.init();FieldAccount.init();Macro.init();
+  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   const start=await Atlas.first;
   if(window.XY_BOOT){

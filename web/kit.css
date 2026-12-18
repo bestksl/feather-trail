@@ -88,3 +88,25 @@
  #kitStats{flex-shrink:0}
  #showroom{gap:5px}
 }
+
+/* Both drafts stay visible while the player edits the highlighted rig. */
+#dialog.kit #panelMeta{display:flex;gap:7px;min-width:0;flex:1}
+#dialog.kit .modalHead h2{white-space:nowrap;flex:none}
+#dialog.kit #close{flex:none}
+#dialog.kit [data-slot]{min-width:0;max-width:45%;gap:.72em;height:42px;padding:0 1.1em;border:1px solid #ffffff27;border-radius:12px;background:#081a1475;color:#e3eee8;white-space:nowrap}
+#dialog.kit [data-slot] b{color:#bed2c8;letter-spacing:.025em}
+#dialog.kit [data-slot] span{min-width:0;text-overflow:ellipsis;overflow:hidden;font-size:.94em}
+#dialog.kit [data-slot][aria-pressed=true]{color:#fff4cf;border-color:#e5c674b5;background:#f8dc8120}
+#dialog.kit [data-slot][aria-pressed=true] b{color:var(--accent)}
+@media(pointer:coarse),(max-width:800px),(max-height:600px){
+ #dialog.kit [data-slot]{height:32px;gap:.5em;border-radius:9px;padding:0 .8em;max-width:none;flex:1}
+ #dialog.kit #panelMeta{gap:5px}
+ #dialog.kit .modalHead h2{font-size:15px}
+ #dialog.kit .modalHead{gap:8px}
+}
+@media(max-width:715px) and (orientation:landscape),(pointer:coarse) and (max-height:715px) and (orientation:portrait){
+ #dialog.kit .modalHead h2{display:none}
+}
+@media(max-width:540px) and (pointer:fine){
+ #dialog.kit [data-slot] span{display:none}
+}

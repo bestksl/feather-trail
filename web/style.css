@@ -1085,7 +1085,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 }
 /* Keep the flight switch under the thumb even with the viewfinder raised. */
 #camera.aiming .fieldKit{display:flex;z-index:6;right:var(--edge);top:calc(20px + var(--safe-t))}
-#camera.aiming .fieldKit button:not(#flyMode){display:none}
+#camera.aiming .fieldKit button:not(#flyMode,#macroOpen){display:none}
 #camera.aiming #flyMode{height:40px;border-color:#ffdfa780}
 #camera #flyMode svg{width:18px;height:18px;color:inherit;display:block}
 #camera.aiming:not(.pursuit) #flyMode{color:#ffda78;background:#223127}

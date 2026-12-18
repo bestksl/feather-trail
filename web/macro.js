@@ -3,13 +3,14 @@
 const Macro=(()=>{
   'use strict';
   const {species,names,patches,routes}=MacroField;
-  const apertures=[2.8,4,5.6,8,11,16],lenses=[60,100,180];
-  const view={mm:100,ratio:1,at:new THREE.Vector3(),tilt:0,az:0,aspect:1};
+  const apertures=[2.8,4,5.6,8,11,16];
+  const view={mm:100,sensor:36,ratio:1,at:new THREE.Vector3(),tilt:0,az:0,aspect:1};
   const af={x:.5,y:.5,hit:null,eye:false,since:0,depth:0};
   const fingers=new Map(),blocked=[],approach=[];
   let root,stage,subject,site,wasInField=false,active=false,wide=false,angle=false,saving=false;
   let archiveReady,previousFocus,w,h,aperture=8,raf,t=0,prev=0,depart,reticleTime=0,dirty=false;
   let toastTimer,receiptTimer,latest,session=0;
+  let raisedView,lastFrame;
   const distance=()=>view.mm*(1+1/view.ratio);
   const speed=()=>site===5?'1/250':'1/500';
   const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2/50)*50);
@@ -34,6 +35,8 @@ const Macro=(()=>{
         <label class="miPlace"><span id="microPlace"></span>${icon('down')}
           <select id="microSite" aria-label="选择微距地点">${names.map((n,i)=>'<option value="'+i+'">'+n+' · '+patches[i]+'</option>').join('')}</select>
         </label>
+        <button id="microTele" title="切换到长焦 (Z)">${icon('swap')}长焦<kbd>Z</kbd></button>
+        <button id="microKit" title="选择两套器材 (K)" aria-label="选择两套器材" aria-haspopup="dialog">${icon('camera')}<span>器材</span></button>
         <button id="microGuide" title="昆虫图鉴 (B)">${icon('book')}<span>昆虫图鉴</span><b id="microProgress"></b></button>
         <button id="microPhotos" title="微距相册 (P)" aria-label="微距相册">${icon('image')}<span>相册</span></button>
         <button id="microHelp" aria-label="微距操作指南">${icon('help')}</button>
@@ -45,7 +48,7 @@ const Macro=(()=>{
       </div>
       <div class="miExposure">
         <span id="microStatus"></span>
-        <div><button id="microLens" title="更换微距镜头"></button>
+        <div><span id="microBody"></span><button id="microLens" title="更换微距镜头"></button>
         <button id="microAperture" title="调整光圈 (I)"></button>
         <small id="microMeta"></small></div>
       </div>
@@ -67,6 +70,7 @@ const Macro=(()=>{
       <button id="microReceipt" aria-label="查看刚拍的照片" hidden><img alt=""><span></span></button>
       <div id="microTips" hidden><div>
         <h2>${icon('butterfly')}微距拍虫</h2>
+        <p><b>换机</b>　点「器材」分别装备 A 长焦和 B 微距。点「长焦」或按 Z 切回拍鸟。</p>
         <p><b>找虫</b>　点左上角换地点，点「找虫」观察 5 处花叶。点编号靠近，左右箭头换目标。</p>
         <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指、滚轮或 ± 调倍率。靠得太快可能惊动昆虫，稍等它会回来。</p>
         <p><b>对焦</b>　点虫身，绿框亮起后按快门。对准复眼更清晰。点焦距切换镜头，点光圈调整景深，F 值越大清晰范围越宽。</p>
@@ -76,7 +80,9 @@ const Macro=(()=>{
       </div></div>`;
     $('macroStart').disabled=false;
     $('macroStart').onclick=()=>{FieldScreen.enter();open(Atlas.selected)};
-    $('macroOpen').onclick=()=>open(cam.place);
+    $('macroOpen').onclick=switchToMacro;
+    $('microTele').onclick=switchToTele;
+    $('microKit').onclick=CameraKit.open;
     $('microLink').onclick=()=>archive($('panelTitle').textContent==='我的相册'?'album':'guide');
     $('microExit').onclick=close;
     $('microSite').onchange=e=>{choose(+e.target.value);root.focus({preventScroll:true})};
@@ -94,9 +100,7 @@ const Macro=(()=>{
     $('microMove').onclick=()=>movement(!angle);
     $('microIn').onclick=()=>zoom(1.18);$('microOut').onclick=()=>zoom(1/1.18);
     $('microLens').onclick=()=>{
-      view.mm=lenses[(lenses.indexOf(view.mm)+1)%lenses.length];
-      af.hit=null;change();audio.zoom();
-      mark(view.mm+' mm 微距镜头 · 同倍率下，焦距越长，拍摄距离越远');
+      CameraKit.cycleMacro();updateKit();
     };
     $('microAperture').onclick=()=>{
       aperture=apertures[(apertures.indexOf(aperture)+1)%apertures.length];
@@ -107,6 +111,34 @@ const Macro=(()=>{
     window.addEventListener('blur',()=>fingers.clear());
     document.addEventListener('visibilitychange',()=>{prev=0;fingers.clear()});
   }
+  function readKit(){
+    const {body,optic}=CameraKit.macro;
+    view.mm=optic.mm;view.sensor=36/body.crop;
+    $('microBody').textContent=body.model;
+    $('microKit').title=body.mark+' '+body.model+' · '+optic.name+' (K)';
+    $('microLens').title='切换微距镜头 · '+body.model+' · 等效 '+optic.spec;
+    $('microTele').title='切换到长焦 (Z) · '+CameraKit.body.model+' · '+CameraKit.optic.spec;
+  }
+  function updateKit(){
+    const old=view.sensor;
+    readKit();
+    // A body change should preserve the subject's size in the frame.
+    view.ratio=clamp(view.ratio*view.sensor/old,.07,2);
+    af.hit=null;approach.length=0;change();audio.zoom();
+    mark('微距 · '+CameraKit.macro.body.model+' · '+view.mm+' mm');
+  }
+  function switchToMacro(){
+    if(!ready||active||dialog.open)return;
+    const saved=lastFrame?.origin===cam.place?lastFrame:null;
+    open(saved?.site??cam.place,saved?.id,saved);
+  }
+  function switchToTele(){
+    if(!stage||dialog.open)return;
+    lastFrame={origin:wasInField?cam.place:site,site,id:subject.id,at:view.at.clone(),
+      density:view.ratio/view.sensor,az:view.az,tilt:view.tilt,x:af.x,y:af.y};
+    close();
+    if(!wasInField)Atlas.startField(site);
+  }
   function enter(){
     if(active)return true;
     if(shooting||cam.ride||LiveRoom.self){
@@ -116,6 +148,7 @@ const Macro=(()=>{
     previousFocus=dialog.open?(ready?$('macroOpen'):$('macroStart')):document.activeElement;
     if(dialog.open)dialog.close();
     wasInField=ready;
+    raisedView=ready&&hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
     if(ready){exitRoam();releaseAll();dismissReceipt();hideTips();Atlas.hideNote();ready=false}
     audio.stop();active=true;session++;
     archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
@@ -132,10 +165,13 @@ const Macro=(()=>{
     subject=clue=null;af.hit=null;tips(false);mark('');clearTimeout(receiptTimer);
     $('microPins').replaceChildren();$('microReceipt').hidden=true;
     for(const el of blocked.splice(0))el.inert=false;
-    if(wasInField){World.resize();PanGyro.reset();ready=true;frameTime=performance.now()}
+    if(wasInField){
+      World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();
+      if(raisedView)lift(touchDisplay.matches?'button':'swap',cam.w/2,cam.h/2,null,raisedView);
+    }
     (previousFocus?.offsetWidth&&previousFocus!==document.body?previousFocus:wasInField?$('macroOpen'):$('macroStart')).focus({preventScroll:true});
   }
-  function open(place,id){
+  function open(place,id,saved){
     if(!enter())return;
     try{
       if(!stage){
@@ -146,8 +182,15 @@ const Macro=(()=>{
         prev=t=0;resize();raf=requestAnimationFrame(loop);
       }
       root.inert=false;root.focus({preventScroll:true});
-      choose(place,id);
-      mark('轻点复眼对焦 · 绿框亮起后按快门',3900);
+      readKit();choose(place,id);
+      if(saved){
+        view.at.copy(saved.at);view.az=saved.az;view.tilt=saved.tilt;
+        view.ratio=clamp(saved.density*view.sensor,.07,2);
+        af.x=saved.x;af.y=saved.y;af.hit=null;change();
+        stage.setCamera(view);focus();status();
+      }
+      audio.zoom();
+      mark(saved?'微距 · '+CameraKit.macro.body.model+' · '+view.mm+' mm':'轻点复眼对焦 · 绿框亮起后按快门',saved?1500:3900);
     }catch(error){
       close();console.error(error);
       alert('微距场景无法打开，请检查浏览器的 WebGL 支持后重试。');
@@ -202,7 +245,7 @@ const Macro=(()=>{
     root.classList.remove('miWide');$('microPins').replaceChildren();
     const item=species[s.id],spread=item.unit==='翼展';
     view.at.copy(s.center);view.az=0;view.tilt=MacroStage.elevation(s.id);
-    view.ratio=clamp(36*(spread?.49:.344)/item.size*Math.min(1,1.86/view.aspect),.09,2);
+    view.ratio=clamp(view.sensor*(spread?.49:.344)/item.size*Math.min(1,1.86/view.aspect),.07,2);
     af.hit=null;af.eye=false;af.x=af.y=.5;af.depth=distance();
     depart=t+21+Math.random()*15;mark('');change();
     // Start over the thorax. On a raised body the centre may be empty.
@@ -275,11 +318,11 @@ const Macro=(()=>{
     dirty=true;
   }
   function pan(dx,dy){
-    const scale=36/view.ratio/w,sin=Math.sin(view.az),cos=Math.cos(view.az);
+    const scale=view.sensor/view.ratio/w,sin=Math.sin(view.az),cos=Math.cos(view.az);
     view.at.x+=(-dx*cos-dy*sin*Math.sin(view.tilt))*scale;
     view.at.y+=dy*Math.cos(view.tilt)*scale;
     view.at.z+=(dx*sin-dy*cos*Math.sin(view.tilt))*scale;
-    view.at.sub(subject.center).clampLength(0,25/view.ratio).add(subject.center);
+    view.at.sub(subject.center).clampLength(0,.7*view.sensor/view.ratio).add(subject.center);
     dirty=true;
   }
   function nearestEye(s){
@@ -314,7 +357,7 @@ const Macro=(()=>{
   function loop(time){
     if(!stage)return;
     raf=requestAnimationFrame(loop);
-    if(root.inert||!$('microTips').hidden||document.hidden){prev=0;return}
+    if(root.inert||dialog.open||!$('microTips').hidden||document.hidden){prev=0;return}
     if(time-prev<(dirty||fingers.size?12:30))return;
     if(prev)t+=Math.min(.1,(time-prev)/1000);
     prev=time;
@@ -336,7 +379,7 @@ const Macro=(()=>{
   }
   function calculate(hit){
     const s=hit.spot,eye=nearestEye(s),center=stage.project(s.center.clone().sub(s.foot).add(s.bug.root.position));
-    const radius=species[s.id].size*view.ratio/36;
+    const radius=species[s.id].size*view.ratio/view.sensor;
     const miss=Math.hypot(af.x-eye.x,(af.y-eye.y)/view.aspect);
     const sharp=af.eye?45:Math.round(41-17*clamp(miss/Math.max(radius*.52,.04),0,1));
     const third=Math.min(...[1/3,.5,2/3].map(x=>Math.abs(x-center.x)));
@@ -355,7 +398,7 @@ const Macro=(()=>{
     if(!af.hit){mark('焦点没有落在昆虫上，轻点虫身重新对焦');return}
     if(!locked()){mark('等对焦框变绿再按快门',900);return}
     const from=session,hit=af.hit,time=Date.now();
-    const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,
+    const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,body:CameraKit.macro.body.id,
       aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
     saving=true;
     try{
@@ -420,7 +463,7 @@ const Macro=(()=>{
     };
   }
   function keyboard(e){
-    if(!active||MacroAlbum.opened||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(!active||MacroAlbum.opened||dialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
     e.stopPropagation();
     if(e.target===$('microSite')&&[' ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
     if(e.key==='Tab')return;
@@ -435,10 +478,10 @@ const Macro=(()=>{
       if(k==='a'||k==='d')return orbit(k==='a'?-.1:.1,0);
     }
     if(e.repeat)return;
-    const action={escape:close,z:close,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
+    const action={escape:close,z:switchToTele,k:CameraKit.open,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
       r:()=>frame(subject),f:overview,' ':shoot,b:()=>archive('guide'),p:()=>archive('album'),
       i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
     if(action)action();
   }
-  return {init,open,get active(){return active}};
+  return {init,open,switchToMacro,updateKit,get active(){return active}};
 })();

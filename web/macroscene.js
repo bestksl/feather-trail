@@ -141,7 +141,7 @@ const MacroStage=(()=>{
       const distance=mm*(1+1/ratio);
       camera.position.set(Math.sin(az)*Math.cos(tilt),Math.sin(tilt),Math.cos(az)*Math.cos(tilt)).multiplyScalar(distance).add(at);
       camera.aspect=aspect;
-      camera.fov=360/Math.PI*Math.atan(18/(aspect*mm*(1+ratio)));
+      camera.fov=360/Math.PI*Math.atan((view.sensor||36)/(2*aspect*mm*(1+ratio)));
       camera.near=Math.max(.5,Math.min(distance*.18,28));camera.far=distance+2200;
       camera.lookAt(at);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
       uniforms.clip.value.set(camera.near,camera.far);
@@ -199,7 +199,7 @@ const MacroStage=(()=>{
       if(!hasDepth){renderer.render(scene,camera);return}
       target.setSize(width,height);
       uniforms.focus.value=focus;uniforms.aspect.value=aspect;
-      uniforms.diameter.value=.32*mm*ratio/(36*aperture);
+      uniforms.diameter.value=.32*mm*ratio/((state.sensor||36)*aperture);
       renderer.setRenderTarget(target);
       try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
       renderer.render(screen,ortho);

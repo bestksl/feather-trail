@@ -1,5 +1,6 @@
 const CameraKit=(()=>{
-  const {bodies,lenses}=Shelf;
+  const {bodies,lenses,macroLenses}=Shelf;
+  let macro,initialMM=0,mounted=false,pendingPreset=null;
   let body,optic,mode,zoom=new Map();
   const idPair=(b,l)=>b.id+'-'+l.id;
   const clampZoom=n=>clamp(Math.round(n),optic.near,optic.far);
@@ -36,17 +37,48 @@ const CameraKit=(()=>{
     Handheld.mount(body,optic,mode,install);
     lens();
   }
-  function init(){
+  function setMacro(b,l){
+    macro={body:b,optic:l};
+    store.set('macroBody',b.id);store.set('macroMM',l.mm);
+    shortcut();
+  }
+  function shortcut(){
+    $('macroOpen').title='切换到微距 (Z) · '+macro.body.model+' · '+macro.optic.mm+' mm';
+    $('macroOpen').setAttribute('aria-label',$('macroOpen').title);
+  }
+  function cycleMacro(){
+    const choices=macroLenses(macro.body);
+    setMacro(macro.body,choices[(choices.findIndex(o=>o.id===macro.optic.id)+1)%choices.length]);
+  }
+  // The map can launch macro before the bird scene has loaded its assets.
+  function prepare(){
     const start=Shelf.saved();
-    body=start.body;optic=start.optic;
+    body=start.body;optic=start.optic;initialMM=start.legacyMM;
     mode=store.get('sight')==='dot'?'dot':'evf';
+    const id=store.get('macroBody',body.id);
+    const b=bodies.find(o=>o.id===id&&!o.fixed)||bodies.find(o=>o.id==='canon');
+    const choices=macroLenses(b);
+    macro={body:b,optic:choices.find(o=>o.mm===Number(store.get('macroMM',100)))||choices[1]};
+    shortcut();
+  }
+  function init(){
+    mounted=true;
     $('kitBtn').onclick=open;
-    sync(start.legacyMM);
+    sync(pendingPreset?.mm||initialMM,false,pendingPreset?.iris);
+  }
+  function resume(){
+    if(!ready||!pendingPreset)return;
+    const preset=pendingPreset;pendingPreset=null;
+    const pan=preset.id==='flight';
+    if(pan!==Pursuit.enabled)Pursuit.toggle();
+    if(!pan)toast(preset.label+' · '+tele+' mm · F'+aperture(tele),1600);
   }
   const normalize=s=>s.toLowerCase().replace(/[\s–—-]/g,'');
   function open(){
-    if(!ready)return;
-    let b=body,l=optic,m=mode,choices=lenses(body),preset=null;
+    if((!ready&&!Macro.active)||dialog.open)return;
+    let isMacro=Macro.active;
+    const drafts={tele:{b:body,l:optic,m:mode,preset:null},macro:{b:macro.body,l:macro.optic,m:'evf',preset:null}};
+    let b,l,m,choices,preset;
     const bodyList=bodies.map(a=>(a.id==='rx10'?'<div class="typeLabel">一体长焦</div>':'')+
       '<button data-body="'+a.id+'"><small>'+a.mark+(a.tag?' · '+a.tag:a.crop===1.5?' · DX':'')+'</small>'+
       '<strong>'+a.model+'</strong></button>').join('');
@@ -60,16 +92,32 @@ const CameraKit=(()=>{
       '<div id="kitStats"></div><div class="sights"><button data-sight="evf">'+icon('focus')+'EVF</button><button data-sight="dot"><i></i>红点</button></div>'+
       '<button id="kitSave" class="primary">使用这套器材</button></section></div>','kit');
     const input=$('lensSearch'),list=$('options');
+    $('panelMeta').innerHTML='<button data-slot="tele"><b>A　长焦</b><span></span></button>'+
+      '<button data-slot="macro"><b>B　微距</b><span></span></button>';
+    const current=()=>isMacro?'macro':'tele';
+    const compatible=o=>isMacro?macroLenses(o):lenses(o);
     const flag=(attr,id)=>dialog.querySelectorAll('[data-'+attr+']').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[attr]===id)));
     function preview(){
+      drafts[current()]={b,l,m,preset};
+      flag('slot',current());
+      for(const [slot,d] of Object.entries(drafts)){
+        const tab=dialog.querySelector('[data-slot="'+slot+'"]');
+        tab.querySelector('span').textContent=d.b.model+' · '+(slot==='macro'?d.l.mm+' mm':d.l.spec);
+        tab.title=d.b.mark+' '+d.b.model+' · '+d.l.name;
+      }
       flag('body',b.id);flag('optic',l.id);flag('sight',m);flag('preset',preset?.id);
       $('kitSave').disabled=Endurance.locked;
-      $('kitSave').textContent=Endurance.locked?'战术赛中 · 已锁定器材':preset?'使用'+preset.label+'搭配 · '+preset.mm+' mm':'使用这套器材';
-      const detail=b.fixed?'固定镜头':l.length+' mm 长 · Ø '+l.diameter+' mm · '+l.weight+' g';
-      $('panelMeta').textContent=b.mark+' '+b.model;
-      const p=Endurance.profile(b,l,m);
-      $('kitStats').innerHTML='<strong>'+l.name+'</strong><span>等效 '+l.spec+'　'+(l.mm?'定焦':'变焦')+'</span><small>'+detail+'</small>'+
-        '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒 · 单电约 '+p.power+' 秒</small>';
+      $('kitSave').textContent=Endurance.locked?'战术赛中 · 已锁定器材':preset?'装备两套 · '+preset.label+' '+preset.mm+' mm':'装备两套器材';
+      if(isMacro){
+        $('kitStats').innerHTML='<strong>'+b.model+' · '+l.name+'</strong><span>'+b.mount+' 卡口　等效 '+l.spec+'</span>'+
+          '<small>模拟微距定焦 · 最高 2× · 1× 时约 '+l.mm/5+' cm</small>'+
+          '<small class="packTrial">同倍率下，长焦距可离昆虫更远。<br>拍摄中点「长焦 / 微距」或按 Z 互换。</small>';
+      }else{
+        const detail=b.fixed?'固定镜头':l.length+' mm 长 · Ø '+l.diameter+' mm · '+l.weight+' g';
+        const p=Endurance.profile(b,l,m);
+        $('kitStats').innerHTML='<strong>'+l.name+'</strong><span>等效 '+l.spec+'　'+(l.mm?'定焦':'变焦')+'</span><small>'+detail+'</small>'+
+          '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒，单电约 '+p.power+' 秒</small>';
+      }
       const cv=$('kitModel');
       try{Showcase.show(cv,b,l,m)}catch{
         cv.style.background='center / contain no-repeat url("'+file(Shelf.asset(b,l))+'")';
@@ -80,7 +128,7 @@ const CameraKit=(()=>{
       const q=normalize(input.value);
       const subset=choices.filter(l=>normalize(l.name+' '+l.spec+' '+l.id).includes(q));
       $('mountTag').textContent=b.fixed?'内置':b.mount+' · '+subset.length;
-      list.innerHTML=subset.map(o=>'<button data-optic="'+o.id+'"><strong>'+o.name+'</strong><small>等效 '+o.spec+(o.mm?'　定焦':'　变焦')+'</small></button>').join('')||
+      list.innerHTML=subset.map(o=>'<button data-optic="'+o.id+'"><strong>'+o.name+'</strong><small>'+(isMacro?o.hint:'等效 '+o.spec+(o.mm?'　定焦':'　变焦'))+'</small></button>').join('')||
         '<div class="noOptic">没有匹配的镜头</div>';
       list.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
         preset=null;l=choices.find(o=>o.id===btn.dataset.optic);preview();
@@ -97,8 +145,8 @@ const CameraKit=(()=>{
     input.oninput=render;
     dialog.querySelectorAll('[data-body]').forEach(btn=>btn.onclick=()=>{
       const next=bodies.find(o=>o.id===btn.dataset.body);
-      choices=lenses(next);
-      l=(next.id===body.id?optic:next.family===b.family&&choices.find(o=>o.id===l.id))||choices[0];
+      choices=compatible(next);
+      l=(isMacro?choices.find(o=>o.id===l.id):next.id===body.id?optic:next.family===b.family&&choices.find(o=>o.id===l.id))||choices[0];
       b=next;input.value='';input.disabled=b.fixed;
       input.placeholder=b.fixed?'固定镜头':'搜索镜头或焦段';
       if(preset)selectPreset(preset.id);else{render();preview()}
@@ -106,23 +154,33 @@ const CameraKit=(()=>{
     dialog.querySelectorAll('[data-sight]').forEach(btn=>btn.onclick=()=>{m=btn.dataset.sight;preview()});
     $('kitSave').onclick=()=>{
       if(Endurance.locked){preview();return}
-      const install=m!==mode||m==='dot'&&b!==body;
-      zoom.set(idPair(body,optic),tele);
-      body=b;optic=l;mode=m;
-      store.set('body',b.id);store.set('optic',l.id);store.set('sight',m);
-      FieldAccount.preferences({body:b.id,optic:l.id,sight:m});
-      dialog.close();sync(preset?.mm,install,preset?.iris);
-      if(preset){
-        const pan=preset.id==='flight';
-        if(pan!==Pursuit.enabled)Pursuit.toggle();
-        if(!pan)toast(preset.label+' · '+tele+' mm · F'+aperture(tele),1600);
+      const a=drafts.tele;
+      if(a.b!==body||a.l.id!==optic.id||a.m!==mode||a.preset){
+        const install=a.m!==mode||a.m==='dot'&&a.b!==body;
+        if(mounted)zoom.set(idPair(body,optic),tele);
+        body=a.b;optic=a.l;mode=a.m;pendingPreset=a.preset;initialMM=0;
+        store.set('body',body.id);store.set('optic',optic.id);store.set('sight',mode);
+        FieldAccount.preferences({body:body.id,optic:optic.id,sight:mode});
+        if(mounted)sync(a.preset?.mm,install,a.preset?.iris);
       }
+      setMacro(drafts.macro.b,drafts.macro.l);
+      dialog.close();resume();
+      if(Macro.active)Macro.updateKit();
+      else if(!a.preset)toast('已装备长焦和微距 · 按 Z 或点「微距」切换',2000);
     };
-    input.disabled=b.fixed;input.placeholder=b.fixed?'固定镜头':'搜索镜头或焦段';
-    render();preview();
-    for(const btn of dialog.querySelectorAll('button[aria-pressed=true]')){
-      if(btn.parentElement.classList.contains('rackScroll'))btn.parentElement.scrollTop=btn.offsetTop-5;
+    function edit(slot){
+      isMacro=slot==='macro';
+      ({b,l,m,preset}=drafts[slot]);choices=compatible(b);
+      input.value='';input.disabled=b.fixed;input.placeholder=b.fixed?'固定镜头':'搜索镜头或焦段';
+      dialog.querySelectorAll('.typeLabel,.kitPresets,.sights').forEach(el=>el.hidden=isMacro);
+      for(const o of bodies)if(o.fixed)dialog.querySelector('[data-body="'+o.id+'"]').hidden=isMacro;
+      render();preview();
+      for(const btn of dialog.querySelectorAll('.rackScroll button[aria-pressed=true]')){
+        btn.parentElement.scrollTop=btn.offsetTop-5;
+      }
     }
+    dialog.querySelectorAll('[data-slot]').forEach(btn=>btn.onclick=()=>edit(btn.dataset.slot));
+    edit(current());
   }
   function caption(photo){
     const b=bodies.find(item=>item.id===photo.body);
@@ -131,5 +189,6 @@ const CameraKit=(()=>{
     if(!l||!photo.rigVersion)return b.name+' '+(photo.optic==='zoom'?'变焦':photo.optic||'')+'　';
     return b.mark+' '+b.model+' · '+l.name+(photo.sight==='dot'?' · 红点':'')+'　'+(l.factor===1?'':'等效 ');
   }
-  return {init,open,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,get mode(){return mode},get optic(){return optic},get body(){return body}};
+  return {prepare,init,open,resume,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
+    get macro(){return macro},get mode(){return mode},get optic(){return optic},get body(){return body}};
 })();

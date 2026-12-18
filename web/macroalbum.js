@@ -162,7 +162,8 @@ const MacroAlbum=(()=>{
       try{image.src=source;await image.decode()}catch{throw bad()}
       finally{image.removeAttribute('src')}
     }
-    return {id,insect,place,time,mm,aperture,ratio,distance,speed,iso,score,sharp,compose,size,note,thumb,src};
+    const body=typeof row.body==='string'&&row.body.length<=32?row.body:undefined;
+    return {id,insect,place,time,body,mm,aperture,ratio,distance,speed,iso,score,sharp,compose,size,note,thumb,src};
   }
   async function importFile(file){
     const data=JSON.parse(await file.text());
@@ -282,6 +283,7 @@ const MacroAlbum=(()=>{
   }
   function photo(p,back=()=>list('album',true)){
     const b=insects[p.insect];
+    const body=p.body&&Shelf.bodies.find(item=>item.id===p.body);
     const shots=order(),index=shots.indexOf(p);
     const move=(delta,label,name)=>'<button data-turn="'+delta+'" aria-label="'+label+'"'+(!shots[index+delta]?' disabled':'')+'>'+icon(name)+'</button>';
     replace('album','<div class="maSpread"><button class="maHero maPhoto" id="maInspect" title="放大查看">'+
@@ -289,7 +291,7 @@ const MacroAlbum=(()=>{
       '<div class="maSide"><div class="maScroll"><div class="maFilm">'+move(-1,'上一张','back')+'<span>'+(index+1)+' / '+shots.length+'</span>'+move(1,'下一张','next')+'</div>'+
       '<h2>'+escape(b.name)+'</h2><small>'+places[p.place]+' · '+stamp(p.time)+'</small>'+
       '<div class="maScore"><strong>'+p.score+' <small>分</small></strong><span>对焦 '+p.sharp+'<br>构图 '+p.compose+'　主体 '+p.size+'</span></div>'+
-      '<p>'+escape(p.note)+'</p><div class="maData">'+p.mm+' mm　F'+p.aperture+'　'+escape(p.speed)+' s　ISO '+p.iso+
+      '<p>'+escape(p.note)+'</p><div class="maData">'+(body?body.mark+' '+body.model+' · 微距<br>':'')+p.mm+' mm　F'+p.aperture+'　'+escape(p.speed)+' s　ISO '+p.iso+
       '<br>放大 '+Number(p.ratio.toFixed(2))+'×　距离 '+Number(p.distance.toFixed(1))+' cm</div></div>'+
       '<div class="maFoot"><button class="maPlain" id="maAgain">'+icon('focus')+'再拍</button>'+
       '<button id="macroDownload" class="maGold" disabled>'+icon('download')+'保存原图</button></div></div></div>',back);

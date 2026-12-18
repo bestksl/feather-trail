@@ -28,6 +28,16 @@ const Shelf=(()=>{
         factor:b.fixed?(sony?600/220:3000/539):crop,sway:Math.min(1.42,.54+l.weight/4300)};
     }).filter(l=>l.far>=200);
   }
+  // Simulated primes for the insect stage. Here mm is the physical focal
+  // length. The camera's active sensor controls framing at a given ratio.
+  function macroLenses(b){
+    if(b.fixed)return [];
+    return [[60,78,68,'近摄 · 花叶细节'],[100,124,79,'通用 · 花间昆虫'],[180,182,86,'远摄 · 易惊昆虫']].map(([mm,length,diameter,hint])=>{
+      const equiv=Math.round(mm*b.crop);
+      return {id:'macro'+mm,mm,min:mm,max:mm,length,diameter,f:2.8,
+        name:mm+' mm F2.8 微距',spec:equiv+' mm',hint};
+    });
+  }
   function choose(id,code){
     const body=bodies.find(b=>b.id===id)||bodies.find(b=>b.id==='canon');
     const options=lenses(body);
@@ -78,5 +88,5 @@ const Shelf=(()=>{
     }
     catch{return choose()}
   }
-  return {bodies,lenses,choose,asset,saved,presets,recommend};
+  return {bodies,lenses,macroLenses,choose,asset,saved,presets,recommend};
 })();

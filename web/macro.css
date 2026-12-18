@@ -147,3 +147,26 @@
 #microView #microClue{position:absolute;bottom:var(--mi-b);left:var(--mi-l);gap:1em;padding:.75em 1.22em;background:var(--mi-ink);border:1px solid var(--mi-frame);backdrop-filter:blur(14px);border-radius:1.1em;white-space:normal;text-align:left;max-width:calc(100% - var(--mi-l) - var(--mi-r) - 8em)}
 #microClue b{display:block;color:var(--mi-glow);margin-bottom:.24em;letter-spacing:.04em}
 #microClue svg{color:var(--mi-glow)}
+
+#camera #macroOpen,#microView #microTele{color:#ffdf91;border:1px solid #ffe3978c;background:#16291dda}
+#camera #macroOpen:hover,#microView #microTele:hover{border-color:#ffe8a6;background:#374629}
+#microBody{font-size:.91em;font-weight:600;color:#fff4d2;text-shadow:0 1px 6px #000}
+#microView #microTele{margin-left:auto}
+#microView #microGuide{margin-left:0}
+#macroOpen kbd,#microTele kbd{font:600 .87em var(--mono);border:1px solid #ffe39762;border-radius:4px;padding:.18em .31em}
+@media (pointer:coarse),(max-width:1090px){
+ #macroOpen kbd,#microTele kbd{display:none}
+}
+@media (pointer:coarse){
+ #camera.aiming #macroOpen{height:37px;padding:0 11px}
+}
+@container micro (max-height:525px) or (max-width:1040px){
+ #microBody{display:none}
+}
+@container micro (max-width:760px){
+ #microKit span,#microGuide span,.miBrand{display:none}
+}
+@container micro (max-width:500px){
+ #microTele svg,#microPhotos span,#microGuide b{display:none}
+ #microView #microExit,#microView #microKit,#microView #microGuide,#microView #microPhotos{padding:0}
+}

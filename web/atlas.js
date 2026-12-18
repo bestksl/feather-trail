@@ -78,7 +78,7 @@ window.FieldScreen=(()=>{
     // touch in the scene, preserving the gyro's own permission gesture.
     document.getElementById('camera').addEventListener('pointerup',e=>{
       if(!attempted&&e.pointerType==='touch'&&e.isPrimary&&window.XY_ENTERED&&
-        document.getElementById('atlas').hidden&&!e.target.closest('#fullscreen,#gyro,input,textarea,select'))enter();
+        document.getElementById('atlas').hidden&&!e.target.closest('#fullscreen,#gyro,[aria-haspopup=dialog],input,textarea,select'))enter();
     },true);
   }
   document.addEventListener('fullscreenchange',sync);
@@ -285,5 +285,9 @@ const Atlas=(()=>{
     if(i===4||i===5)visited=true;
     loading(i,true);
   });
-  return {first,open,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},modeLabel,loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
+  function startField(place){
+    select(place);
+    el('enterSite').click();
+  }
+  return {first,open,startField,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},modeLabel,loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();
