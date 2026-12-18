@@ -120,3 +120,19 @@
 }
 #kitMotion canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #camera.exchanging :is(#macroOpen,#microTele){pointer-events:none}
+@media (pointer:fine){
+  #camera:not(.aiming) .fieldKit #autoShot{position:absolute;top:calc(100% + 9px);right:0}
+}
+#camera .fieldKit button#autoShot{
+  display:flex;justify-content:center;min-width:94px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;touch-action:manipulation
+}
+#autoShot kbd{font:inherit;font-size:11px;border:1px solid currentColor;border-radius:4px;padding:1px 4px;opacity:.8}
+@media (pointer:coarse){
+  #camera .fieldKit button#autoShot{
+    position:fixed;right:calc(var(--switch-r) + 88px);top:calc(var(--switch-y) - 22px);
+    min-width:80px;height:44px;padding:0 7px;font-size:13px;font-weight:600
+  }
+  #camera .fieldKit #autoShot[aria-pressed=false]{background:#14291de8;border-color:#ffe39762}
+  #autoShot kbd{display:none}
+}

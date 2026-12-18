@@ -64,10 +64,29 @@ url.searchParams.set('map','woods');
       await swipe(540,175,Math.max(-141,Math.min(114,x/gain)),Math.max(-86,Math.min(84,y/gain)));
     }
   }
-  await follow(1.25);await p.tap('#af');await p.waitForFunction(()=>hold?.type==='button'&&!travel);
+  const auto=process.argv.includes('--auto');
+  assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
+  if(auto)await p.tap('#autoShot');
+  await follow(1.25);
+  assert.equal(await p.evaluate(()=>photos.length),0);
+  await p.tap('#af');await p.waitForFunction(()=>hold?.type==='button'&&!travel);
   await checkLens();await follow(.84);await p.waitForFunction(id=>lock===id,id,{timeout:3200});
   if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'lens.jpg'),quality:94,scale:'css'});
-  await p.tap('#shutter');await p.waitForFunction(()=>photos.length===1);
+  if(auto){
+    await p.waitForFunction(()=>photos.length===3);
+    await p.waitForTimeout(650);
+    assert.deepEqual(await p.evaluate(()=>photos.map(o=>o.bird)),[id,id,id]);
+    assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'auto.jpg'),quality:94,scale:'css'});
+  }
+  const total=auto?4:1;
+  await p.tap('#shutter');await p.waitForFunction(n=>photos.length===n,total);
+  if(auto){
+    assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
+    await p.tap('#autoShot');
+    assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
+    console.log('Automatic burst and manual override passed');
+  }
   const shot=await p.evaluate(()=>[photos[0].bird,photos[0].src.length,photos[0].score]);
   assert.equal(shot[0],id);assert.ok(shot[1]>20000);console.log('Two-thumb walk, pan, AF, shutter, JPEG',shot);
   const sensor=await p.evaluate(async()=>{
@@ -107,7 +126,7 @@ url.searchParams.set('map','woods');
   assert.notEqual(await p.textContent('#fstop'),fstop);
   await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
   await p.waitForFunction(()=>getComputedStyle($('finderHud')).visibility==='hidden');
-  await p.tap('#album');assert.equal(await p.locator('.gallery button').count(),1);await p.tap('#close');
+  await p.tap('#album');assert.equal(await p.locator('.gallery button').count(),total);await p.tap('#close');
   const aim=await p.evaluate(()=>{
     const b=group.find(b=>b.visible&&b.z>0&&Math.abs(b.x)<1);
     return b?[b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh]:[422,195];
@@ -128,7 +147,7 @@ url.searchParams.set('map','woods');
   await checkLens();await p.tap('#af');
   for(const [width,height] of [[320,568],[390,844],[667,375],[915,412],[768,1024]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(225);
-    const visible=await p.evaluate(()=>['stick','af','listen','album','kitBtn','task','place','help'].every(id=>{
+    const visible=await p.evaluate(()=>['stick','af','listen','album','kitBtn','autoShot','task','place','help'].every(id=>{
       const el=$(id),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
       return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(x,y));
     }));

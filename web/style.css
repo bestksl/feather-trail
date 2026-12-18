@@ -1086,7 +1086,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 }
 /* Keep the flight switch under the thumb even with the viewfinder raised. */
 #camera.aiming .fieldKit{display:flex;z-index:6;right:var(--edge);top:calc(20px + var(--safe-t))}
-#camera.aiming .fieldKit button:not(#macroOpen){display:none}
+#camera.aiming .fieldKit button:not(#macroOpen,#autoShot){display:none}
 @media(pointer:coarse){
  #camera.aiming .fieldKit{top:calc(116px + var(--safe-t));right:calc(var(--safe-r) + 18px)}
 }

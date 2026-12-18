@@ -100,5 +100,5 @@ const Pursuit=(()=>{
     if(burst&&before!==lastCapture){burst.n++;burst.wing=b.wing}
   }
   return {observe,reset,choose,step,frame,status,press,release,repeat,
-    get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};
+    get bursting(){return !!burst},get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};
 })();

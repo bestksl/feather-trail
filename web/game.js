@@ -659,6 +659,7 @@ function render(now){
        !group.some(b=>b.key===acquire&&b.mode==='rest'))pendingShot=null;
     else if(lock===pendingShot.key){pendingShot=null;shoot()}
   }
+  AutoShot.update();
   Finder.update();
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
   if(!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised);
@@ -886,7 +887,8 @@ async function shoot(){
     const transient=await db.mode()==='memory';
     if(first||record)audio.success();
     if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',transient,raceNew);
-  }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。')}
+    return true;
+  }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。');return false}
   finally{shooting=false;$('forget').disabled=false;if(!$('atlas').hidden)showProgress()}
 }
 // Mouse button chords emit mousedown/up for each button, but pointerdown/up
@@ -1148,7 +1150,7 @@ document.onkeydown=e=>{
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);
   if(e.key==='-')return setZoom(tele-30);
   if(e.repeat)return;
-  const action={c:third,i:CameraKit.cycleAperture,n:openFieldMap,k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
+  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:openFieldMap,k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
   if(action){e.preventDefault();action()}
 };
 
