@@ -17,7 +17,7 @@ assert.equal(url.hostname,'127.0.0.1');
   await p.goto(url.href);
   for(const id of [4,5]){
     if(id===5){await tap('#place');await tap('#moonlight')}
-    await tap('[data-season="summer"]');await tap('#enterSite');
+    await tap('[data-season="summer"]');await tap('#enterSite');await tap('#startGame');
     await p.waitForFunction(id=>ready&&cam.place===id&&typeof World!=='undefined',id);
     const test=await p.evaluate(()=>{
       const route=Shushan.route;

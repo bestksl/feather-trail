@@ -15,7 +15,7 @@ async function run(browser,mobile){
     p.on('console',m=>{if(/GL_INVALID|CONTEXT_LOST|Shader Error/i.test(m.text()))errors.push(m.text().slice(0,200))});
     await p.goto(url.href);
     await tap(mobile?'[data-season=summer]':'[data-season=autumn]');
-    await tap('#enterSite');
+    await tap('#enterSite');await tap('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4&&group.length>=3);
     assert.equal(await p.evaluate(()=>group.filter(b=>b.key!==b.id).length),0);
     await tap('#minimap');await tap('[data-stop="3"]');

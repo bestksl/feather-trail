@@ -17,7 +17,7 @@ assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
   await shot('seasons');
   for(const [index,key] of ['spring','summer','autumn','winter'].entries()){
     if(index)await p.click('#place');
-    await p.click('[data-season="'+key+'"]');await p.click('#enterSite');
+    await p.click('[data-season="'+key+'"]');await p.click('#enterSite');await p.click('#startGame');
     await p.waitForFunction(i=>ready&&cam.place===4&&cam.season===i&&group.filter(b=>b.id<30&&!b.guest).length===(i<2?9:8),index);
     const data=await p.evaluate(()=>{
       const quality=$('scene').getContext('webgl2');
@@ -28,14 +28,14 @@ assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
     assert.equal(ids.includes(18),index<2);assert.equal(ids.includes(21),index<2);
     assert.equal(ids.includes(20),index>=2);
     await shot(key);
-    await p.click('#place');await p.click('#moonlight');await p.click('#enterSite');
+    await p.click('#place');await p.click('#moonlight');await p.click('#enterSite');await p.click('#startGame');
     await p.waitForFunction(i=>ready&&cam.place===5&&cam.season===i&&group.filter(b=>b.id<30&&!b.guest).length===3,index);
     await shot(key+'-night');
-    await p.click('#place');await p.click('#sunrise');await p.click('#enterSite');
+    await p.click('#place');await p.click('#sunrise');await p.click('#enterSite');await p.click('#startGame');
     await p.waitForFunction(i=>ready&&cam.place===4&&cam.season===i,index);
     console.log(key,'day/night round trip passed');
   }
-  await p.click('#place');await p.click('[data-season=random]');await p.click('#enterSite');
+  await p.click('#place');await p.click('[data-season=random]');await p.click('#enterSite');await p.click('#startGame');
   await p.waitForFunction(()=>ready&&cam.season!==3);
   const before=await p.evaluate(()=>cam.season);
   await p.click('#place');await p.click('[data-season=winter]');await p.click('#returnSite');

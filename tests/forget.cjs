@@ -105,7 +105,7 @@ async function run(browser,width,height,localOnly){
     await forget();await reload();await check(zero,{});
     console.log(width,'legacy photo import, deleted best, all maps, undo and repeated reset passed');
 
-    await tap('#enterSite');
+    await tap('#enterSite');await tap('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4&&group.some(o=>o.id===18&&o.visible));
     assert.deepEqual(await p.evaluate(()=>[CameraKit.body.id,CameraKit.optic.id,turned,target]),
       ['nikon','640',width<height,18]);

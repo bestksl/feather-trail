@@ -3,7 +3,7 @@
 const PeerPhoto=(()=>{
   const T=THREE;
   function stage(list,shot,solo,action){
-    const floor=Shushan.floor,ordered=[...list].sort((a,b)=>a.team-b.team);
+    const floor=(x,z)=>Trail.floor(x,z,cam.place),ordered=[...list].sort((a,b)=>a.team-b.team);
     const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
     const cx=.25,cz=12.6,ang=.07,dist=solo?3.45:6.1;
     const targetY=floor(cx,cz)+(action?1.05:.96);
@@ -41,7 +41,7 @@ const PeerPhoto=(()=>{
       if(staged)for(const bird of flock.values()){
         if(bird.visible){bird.visible=false;hidden.push(bird)}
       }
-      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:Shushan.floor);
+      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:(x,z)=>Trail.floor(x,z,cam.place));
       // Give the backlit group a gentle fill without changing the forest.
       if(staged)root.getObjectByName('Photographers').material.color.setRGB(1.39,1.36,1.30);
       renderer.setDrawingBufferSize(w,h,1);
@@ -60,7 +60,7 @@ const PeerPhoto=(()=>{
   }
   function open(all,visible,hide,back,carShot){
     const modes={view:'现场抓拍',lineup:'排队合影',action:'举镜合影',solo:'单人照',vehicle:FieldDrive.atPeak()?'山顶合影':'车旁合影'};
-    panel('拍人和合影','大蜀山 · '+Atlas.caption[cam.season],
+    panel('拍人和合影',habitats[cam.place][0],
       '<div class="portraits"><div class="portraitView"><img id="photoFrame" alt="同场摄影者留影"></div>'+
       '<div class="portraitsSide"><div class="portraitModes">'+
       Object.entries(modes).map(([key,name])=>'<button type="button" data-shot-mode="'+key+'" id="photo'+key[0].toUpperCase()+key.slice(1)+'">'+name+'</button>').join('')+

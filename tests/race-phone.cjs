@@ -22,7 +22,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
  async function photo(mode,name){
    await tap('[data-shot-mode="'+mode+'"]');
    await p.waitForFunction(m=>{const f=$('photoFrame');return f?.dataset.mode===m&&f.complete&&f.naturalWidth>0&&!$('photoSave').disabled},mode);
-   if(mode==='lineup')assert.equal(await p.getAttribute('#photoCount','data-count'),'8');
+   if(mode==='lineup')assert.equal(await p.getAttribute('#photoCount','data-count'),'6');
    await shot(name+'-ui');
    const [d]=await Promise.all([p.waitForEvent('download'),tap('#photoSave')]);
    if(out)await d.saveAs(path.join(out,name+'.jpg'));
@@ -31,7 +31,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
  try{
   await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map=shushan&season=summer',{waitUntil:'domcontentloaded',timeout:45000});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&cam.season===1);
-  await tap('#peerBadge');await tap('[data-squad="4v4"]');await shot('squad');
+  await tap('#peerBadge');await tap('[data-squad="3v3"]');await shot('squad');
   await tap('#skinPick');
   assert.equal(await p.locator('[data-skin]').count(),9);
   for(const id of ['pine','night','mist','ember','lake','dune','polar','puffer','plush']){

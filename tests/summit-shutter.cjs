@@ -14,7 +14,7 @@ assert.equal(site.hostname,'127.0.0.1');
   const screen=name=>page.screenshot({path:out+name+'.png'});
   try{
     await page.goto(site.href);
-    await page.click('[data-season=summer]');await page.click('#enterSite');
+    await page.click('[data-season=summer]');await page.click('#enterSite');await page.click('#startGame');
     await page.waitForFunction(()=>ready&&!dialog.open&&cam.place===4);
     await page.click('#minimap');
     await screen('map');

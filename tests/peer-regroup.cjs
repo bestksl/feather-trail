@@ -30,14 +30,13 @@ const {pathToFileURL}=require('url'),{chromium}=require('playwright');
       };
       try{
         await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?season=summer');
-        await tap('#setupTeam');await tap('[data-ai="0"]');await tap('#peerDone');
-        await tap('#enterSite');await p.waitForFunction(()=>ready&&cam.place===4);
+        await tap('#enterSite');await tap('#startGame');await p.waitForFunction(()=>ready&&cam.place===4);
         await inView(1);await shot('first');
-        await tap('#peerBadge');await tap('[data-squad="allies"]');await tap('#peerDone');await inView(3);
+        await tap('#peerBadge');await tap('[data-squad="allies"]');await tap('#peerDone');await inView(2);
         await p.evaluate(()=>{cam.yaw+=Math.PI;World.project()});
         await tap('#peerBadge');await tap('[data-squad="allies"]');
         assert.equal(await p.innerText('#peerDone'),'集合队友');
-        await tap('#peerDone');await inView(3);await shot('regroup');
+        await tap('#peerDone');await inView(2);await shot('regroup');
         const turnedAt=await p.evaluate(()=>{cam.yaw+=Math.PI;World.project();return clock});
         await inView(1,turnedAt);
         await p.evaluate(()=>{cam.pitch=.92;World.project()});

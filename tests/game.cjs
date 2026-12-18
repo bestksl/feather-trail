@@ -83,7 +83,7 @@ const output=process.env.XY_CAPTURE;
      assert.equal(await page.evaluate(async()=>(await BirdAlbum.list()).length),0);
    };
    await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-   await click('[data-scene="0"]');await click('#enterSite');
+   await click('[data-scene="0"]');await click('#enterSite');await click('#startGame');
    await scene(0);
    await page.waitForTimeout(700);await wide();
    await snap('start');
@@ -130,7 +130,7 @@ const output=process.env.XY_CAPTURE;
        await click('#place');await click('[data-scene="4"]');
        if(i===27)await click('#moonlight');
        else await click('[data-season=summer]');
-       await click('#enterSite');
+       await click('#enterSite');await click('#startGame');
      }
      if(i===20){
        await click('#book');await page.fill('#findBird','021');await click('[data-id="20"]');await click('#follow');
@@ -190,7 +190,7 @@ const output=process.env.XY_CAPTURE;
      }
      await click('#continue');
    }
-   await page.reload();await click('#enterSite');
+   await page.reload();await click('#enterSite');await click('#startGame');
    await page.waitForFunction(()=>document.getElementById('total').textContent==='30');
    await click('#book');await wait('.birdCard');assert.equal(await page.textContent('#resultCount'),'共 360 种');
    await snap('book');
@@ -201,10 +201,10 @@ const output=process.env.XY_CAPTURE;
    await click('.gallery button');await click('#remove');await click('#delete');await wait('.gallery');
    assert.equal(await page.locator('.gallery button').count(),29);
    await page.keyboard.press('Escape');await click('#place');await wait('[data-scene="1"]');await snap('map');
-   await click('[data-scene="1"]');await click('#enterSite');await scene(3);await wide();await snap('orchard');
+   await click('[data-scene="1"]');await click('#enterSite');await click('#startGame');await scene(3);await wide();await snap('orchard');
    await click('#task');await click('[data-id="4"]');
    await click('#help');await click('#resume');
-   await click('#audio');await click('#audio');await page.reload();await click('#enterSite');
+   await click('#audio');await click('#audio');await page.reload();await click('#enterSite');await click('#startGame');
    await page.waitForFunction(()=>document.getElementById('total').textContent==='29');
    assert.equal(await page.locator('#count').textContent(),'30 / 360');
    assert.deepEqual(errors,[]);

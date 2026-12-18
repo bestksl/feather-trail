@@ -48,7 +48,7 @@ if(direct)url.searchParams.set('map','laoshan');
    await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
    if(!direct){
      await tap('[data-scene="6"]');await p.waitForFunction(()=>$('atlasView').complete&&$('atlasView').naturalWidth>0);
-     await shot('menu');await tap('#enterSite');
+     await shot('menu');await tap('#enterSite');await tap('#startGame');
    }
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===6&&!dialog.open,null,{timeout:30000});
    await p.waitForTimeout(550);await shot('pier');
@@ -115,10 +115,10 @@ if(direct)url.searchParams.set('map','laoshan');
    }
    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:85000});
    await tap('#ferryPause');await p.waitForFunction(()=>!cam.aboard&&Ferry.port===0);
-   await tap('#place');await tap('[data-scene="4"]');await tap('#enterSite');
+   await tap('#place');await tap('[data-scene="4"]');await tap('#enterSite');await tap('#startGame');
    await p.waitForFunction(()=>cam.place===4&&ready);
    assert.ok(await p.isVisible('#motor'));assert.ok(!await p.isVisible('#ferryOpen'));
-   await tap('#place');await tap('[data-scene="6"]');await tap('#enterSite');
+   await tap('#place');await tap('[data-scene="6"]');await tap('#enterSite');await tap('#startGame');
    await p.waitForFunction(()=>ready&&cam.place===6&&!cam.aboard);
    if(!process.env.XY_SKIPPHOTO)assert.ok(await p.evaluate(()=>count(6)>=1&&photos.length===2));
    assert.deepEqual(errors,[]);

@@ -77,9 +77,9 @@ async function logout(p){
   await a.click('#back');
   assert.doesNotMatch(await a.textContent('#accountError'),/object/);
   await a.click('#close');
-  await a.click('#setupTeam');await a.click('#skinPick');
+  await a.click('#enterSite');await a.click('#skinPick');
   await a.click('[data-skin="lake"]');await a.click('#skinDone');
-  await a.click('#peerDone');await a.click('#enterSite');
+  await a.click('#startGame');
   await a.waitForFunction(()=>ready&&!dialog.open,{},{timeout:30000});
   await a.click('#kitBtn');await a.click('[data-body="nikon"]');
   await a.click('[data-optic="640"]');await a.click('[data-sight=dot]');await a.click('#kitSave');

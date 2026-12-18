@@ -4,8 +4,8 @@ window.PeerDemo=(()=>{
   const names=['松风','小满','青禾','晚霞','丹枫','云雀','赤羽'];
   const teams=[['蓝队','跟随你找鸟'],['红队','独立选鸟']];
   const presets=[
-    ['solo','单人',0,0],['allies','只带队友',3,0],
-    ...[1,2,3,4].map(n=>[n+'v'+n,n+'v'+n,n-1,n])
+    ['solo','单人',0,0],['allies','带 2 名队友',2,0],
+    ...[1,2,3].map(n=>[n+'v'+n,n+'v'+n,n-1,n])
   ];
   const modes=[['field','分级轮廓'],['lite','极简轮廓'],['off','隐藏人物']];
   const visible=[];
@@ -23,16 +23,19 @@ window.PeerDemo=(()=>{
   function init(){
     const savedSkin=store.get('playerSkin','');
     skin=Wardrobe.skins.find(s=>s.id===savedSkin)||Wardrobe.skins[0];
-    const saved=store.get('aiSquad','').split(',');
-    lineup(names.map((_,id)=>id).filter(id=>saved.includes(String(id))));
-    $('setupTeam').disabled=false;
-    $('setupTeam').onclick=()=>open();
+    const saved=store.get('aiSquad','0').split(',');
+    const ids=names.map((_,id)=>id).filter(id=>saved.includes(String(id)));
+    // Migrate crowded legacy groups to the two-person default, preserving solo.
+    const blue=ids.filter(i=>i<3),red=ids.filter(i=>i>=3);
+    lineup(blue.length>2||red.length>3?blue.slice(0,1).concat(red.slice(0,2)):ids);
+    if(ids.length!==chosen.length)store.set('aiSquad',chosen.join(','));
   }
+  const ground=(x,z)=>Trail.floor(x,z,World.cam.place);
   function lineup(ids){
-    chosen=ids;
-    Atlas.modeLabel(ids.length+1);
-    const label=ids.length?'AI 组队 · '+(ids.length+1)+' 人':'AI 组队';
-    $('setupTeam').querySelector('span').textContent=button.querySelector('span').textContent=label;
+    const own=ids.filter(i=>i<3).slice(0,2),rivals=ids.filter(i=>i>=3).slice(0,3);
+    chosen=ids=own.concat(rivals);
+    const label=rivals.length?'蓝 '+(own.length+1)+' · 红 '+rivals.length:'队伍 · '+(own.length+1)+' 人';
+    button.querySelector('span').textContent=label;
     button.setAttribute('aria-label',label);
     if(!active)return;
     people=people.filter(p=>ids.includes(p.id));
@@ -63,14 +66,13 @@ window.PeerDemo=(()=>{
   }
   function attach(scene){
     sceneRef=scene;model=null;if(!live)people=[];hide();revision++;
-    active=World.cam.place===4||World.cam.place===5;
-    button.hidden=!active;
-    if(!active)return;
+    active=true;
+    button.hidden=false;
     if(!live)lineup(chosen);
   }
   function inFrame(p,centered=false){
     const f=World.scale(),c=Math.cos(cam.yaw),s=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
-    const dx=p.x-cam.x,dz=p.z-cam.z,dy=Shushan.floor(p.x,p.z)+.88-cam.y;
+    const dx=p.x-cam.x,dz=p.z-cam.z,dy=ground(p.x,p.z)+.88-cam.y;
     const forward=dx*s-dz*c,depth=forward*cp+dy*sp;
     if(centered&&(Math.abs(dx*c+dz*s)>depth*cam.w*.44/f||Math.abs(dy*cp-forward*sp)>depth*cam.h*.42/f))return 0;
     if(depth<.67||Math.abs(dx*c+dz*s)>depth*cam.w/(2*f)+.68||Math.abs(dy*cp-forward*sp)>depth*cam.h/(2*f)+1.06)return 0;
@@ -78,7 +80,7 @@ window.PeerDemo=(()=>{
   }
   // Only test occlusion on explicit formation changes, not on every frame.
   function easyToSee(p){
-    return inFrame(p,true)>0&&World.peerSight(cam,{x:p.x,z:p.z,y:Shushan.floor(p.x,p.z)+1.35});
+    return inFrame(p,true)>0&&World.peerSight(cam,{x:p.x,z:p.z,y:ground(p.x,p.z)+1.35});
   }
   function gather(){
     if(!active||quality==='off'||BirdRace.running||!people.some(p=>!p.team))return;
@@ -95,6 +97,7 @@ window.PeerDemo=(()=>{
   function update(scene,cam,t,flock){
     if(scene!==sceneRef)attach(scene);
     if(!active)return;
+    if(cam.aboard){hide();lastStep=t;return}
     // Movement runs at the view's cadence, including while the finder hides
     // bodies. Extra exposure passes at the same game time reuse this pose.
     const dt=t-lastStep;
@@ -103,7 +106,7 @@ window.PeerDemo=(()=>{
       if(live)LiveRoom.step();
       else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
     }
-    FieldDrive.update(scene,t,people,live,quality);
+    if(cam.place===4||cam.place===5)FieldDrive.update(scene,t,people,live,quality);
     if(!people.length)return;
     // The map and AI race checks need fewer samples than a walking body.
     if(!Number.isFinite(dt)||dt<0||t-lastMap>=.05-.001){
@@ -133,7 +136,7 @@ window.PeerDemo=(()=>{
     if(pose===lastPose)return;
     lastPose=pose;
     if(!model&&visible.length)model=PeerBody.create(scene);
-    geometry=model?model.update(visible,Shushan.floor):0;
+    geometry=model?model.update(visible,ground):0;
     draws=geometry?2:0;
   }
   function map(g,px,pz,big){
@@ -170,8 +173,66 @@ window.PeerDemo=(()=>{
     for(const p of all){p.portrait=true;p.lod=2}
     PeerPhoto.open(all,all.filter(p=>p.inFrame).length,hide,()=>live?LiveRoom.room():open(true),carShot===true);
   }
-  function wardrobe(){
-    const done=()=>live?LiveRoom.room():open(true);
+  // Keep changes local to the dialog until the player actually leaves the map.
+  function chooseGame(go){
+    if(dialog.open||live)return;
+    let versus=false,allies=chosen.filter(id=>id<3).length,size=2;
+    const single='<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>';
+    function draw(){
+      panel('选择玩法',$('destination').textContent,
+        '<div class="playModes" role="group" aria-label="游戏模式">'+
+        '<button data-play="solo">'+single+'<span>单人游戏<small>自由探索，随时拍摄</small></span></button>'+
+        '<button data-play="team">'+button.querySelector('svg').outerHTML+'<span>组队游戏<small>红蓝两队，限时鸟赛</small></span></button></div>'+
+        '<div class="playChoices"><strong id="partyTitle"></strong><div id="partySizes" role="group" aria-labelledby="partyTitle"></div></div>'+
+        '<p id="partyNote" aria-live="polite"></p>'+
+        '<div class="playActions"><button id="skinPick"><i></i>我的皮肤</button>'+
+        '<button id="macroStart">'+icon('butterfly')+'微距拍虫</button>'+
+        '<button id="setupLive">真人房</button>'+
+        '<button id="startGame" class="primary"></button></div>','playPanel');
+      const skinButton=$('skinPick');
+      skinButton.firstElementChild.style.backgroundColor=skin.color;
+      skinButton.title='当前皮肤 · '+skin.name;
+      skinButton.onclick=()=>wardrobe(draw);
+      $('macroStart').onclick=()=>launch(true);
+      $('setupLive').onclick=()=>{dialog.close();LiveRoom.show()};
+      $('startGame').onclick=()=>launch(false);
+      for(const b of dialog.querySelectorAll('[data-play]'))b.onclick=()=>{versus=b.dataset.play==='team';options()};
+      options();
+    }
+    function options(){
+      for(const b of dialog.querySelectorAll('[data-play]'))b.setAttribute('aria-pressed',String(versus===(b.dataset.play==='team')));
+      $('partyTitle').textContent=versus?'每队人数':'AI 队友';
+      $('partySizes').innerHTML=(versus?[[2,'2 对 2'],[3,'3 对 3']]:[[0,'不带'],[1,'带 1 名'],[2,'带 2 名']])
+        .map(([n,label])=>'<button data-count="'+n+'">'+label+'</button>').join('');
+      for(const b of $('partySizes').children)b.onclick=()=>{
+        if(versus)size=+b.dataset.count;else allies=+b.dataset.count;
+        describe();
+      };
+      describe();
+    }
+    function describe(){
+      for(const b of $('partySizes').children)b.setAttribute('aria-pressed',String(+b.dataset.count===(versus?size:allies)));
+      $('partyNote').textContent=versus?'你和 '+(size-1)+' 名 AI 队友对阵 '+size+' 名 AI。3 分钟内拍到的鸟种多就赢。':
+        allies?'你和 '+allies+' 名 AI 队友一起探索。举镜时队友会让开画面。':'独自探索，没有队友和对手。随时可以在场内添加队友。';
+      $('startGame').textContent=versus?'开始鸟赛':'开始探索';
+      $('macroStart').hidden=versus;
+      $('setupLive').hidden=!versus||!LiveRoom.supported||BirdRace.running;
+    }
+    function launch(macro){
+      const own=versus?size-1:allies;
+      const fill=(pool,n)=>pool.filter(i=>chosen.includes(i)).concat(pool.filter(i=>!chosen.includes(i))).slice(0,n);
+      const roster=fill([0,1,2],own).concat(versus?fill([3,4,5,6],size):[]);
+      BirdRace.prepare(versus);
+      if(quality==='off'&&roster.length)mode('field');
+      lineup(roster);store.set('aiSquad',chosen.join(','));
+      dialog.close();
+      if(macro)Macro.switchToMacro(true);
+      else go();
+    }
+    draw();
+  }
+  function wardrobe(back){
+    const done=typeof back==='function'?back:()=>live?LiveRoom.room():open(true);
     panel('我的皮肤',(LiveRoom.self?.team?'红队':'蓝队')+' · 摄影师',
       '<div class="skinRoom"><div class="skinView">'+
       '<canvas id="skinCanvas" width="520" height="500" aria-label="我的皮肤预览"></canvas>'+
@@ -225,12 +286,13 @@ window.PeerDemo=(()=>{
     const panelRoot=$('panel');
     function refresh(){
       const blue=chosen.filter(id=>id<3).length,red=chosen.length-blue;
-      $('panelMeta').textContent='本地模拟 · '+(chosen.length+1)+' / 8 人';
+      $('panelMeta').textContent='每队最多 3 人';
       const regroup=!setup&&blue>0&&!BirdRace.running&&quality!=='off'&&people.some(p=>!p.team&&!easyToSee(p));
       $('peerDone').textContent=regroup?'集合队友':chosen.length?'完成组队':'单人拍摄';
       $('side0').textContent=blue+1+' 人';$('side1').textContent=red+' 人';
       for(const b of panelRoot.querySelectorAll('[data-ai]')){
         const id=Number(b.dataset.ai),added=chosen.includes(id),p=people.find(a=>a.id===id);
+        b.disabled=BirdRace.running||(!added&&(id<3?blue>=2:red>=3));
         b.setAttribute('aria-pressed',String(added));
         b.setAttribute('aria-label',(added?'移除':'添加')+(id<3?'队友':'对手')+names[id]);
         b.firstElementChild.innerHTML=icon(added?'check':'plus');
@@ -243,8 +305,8 @@ window.PeerDemo=(()=>{
       for(const b of panelRoot.querySelectorAll('[data-peer]'))b.setAttribute('aria-pressed',String(b.dataset.peer===quality));
       $('peerStatus').textContent=BirdRace.running?'本局阵容已锁定，比赛结束后可重新组队。':quality==='off'&&chosen.length?'已隐藏人物和队伍标记，选择轮廓即可恢复。':
         blue?blue+' 名蓝队队友 · '+red+' 名红队对手。'+(regroup?'点「集合队友」让队友回到前方。':'举镜拍鸟时人物会隐藏。'):
-        red?'你独自对战 '+red+' 名红队对手。想带队友，点蓝队名字或选「只带队友」。':
-        '当前是单人拍摄。点蓝队名字添加队友，或选「只带队友」。';
+        red?'你独自对战 '+red+' 名红队对手。点蓝队名字可以添加队友。':
+        '当前是单人拍摄。点蓝队名字添加队友。';
     }
     for(const b of panelRoot.querySelectorAll('[data-ai],[data-squad]'))b.disabled=BirdRace.running;
     function select(ids){
@@ -273,7 +335,7 @@ window.PeerDemo=(()=>{
     refresh();
   }
   button.onclick=()=>open();
-  return {init,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
+  return {init,chooseGame,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
     poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})=>
       ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})),
     get moving(){return visible.some(p=>p.gait>.025||p.lift>.01&&p.lift<.99||p.stance>.01&&p.stance<.99)},

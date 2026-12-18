@@ -18,7 +18,7 @@ const AiFlock=(()=>{
       const a=cam.yaw+(k%2?1:-1)*Math.ceil(k/2)*.2;
       const q=slot(id,cam,a);
       if(k>15){q.x=(q.x+cam.x)/2;q.z=(q.z+cam.z)/2}
-      if(q.x>13&&q.z>-5&&q.z<13)continue;
+      if((cam.place===4||cam.place===5)&&q.x>13&&q.z>-5&&q.z<13)continue;
       if(World.clear(q.x,q.z)&&others.every(p=>distance(p,q)>.92)){
         if(spot===cam)spot=q;
         if(!preferred||preferred(q)){spot=q;break}
@@ -158,7 +158,7 @@ const AiFlock=(()=>{
       const tracking=bird&&!speed&&elapsed>.4+.17*(p.id%4)&&elapsed<period-.75;
       p.lift=clamp(p.lift+(tracking?1:-1)*dt*2.6,0,1);
       const yaw=speed?p.course:bird?Math.atan2(bird.x-p.x,p.z-bird.z):cam.yaw+Math.sin(t+p.id)*.4;
-      const pitch=!speed&&bird?Math.atan2(bird.y-Shushan.floor(p.x,p.z)-1.6,distance(p,bird)):0;
+      const pitch=!speed&&bird?Math.atan2(bird.y-Trail.floor(p.x,p.z,cam.place)-1.6,distance(p,bird)):0;
       p.yaw+=clamp(World.angle(yaw-p.yaw)*k,-4.6*dt,4.6*dt);
       p.pitch+=(clamp(pitch,-.78,.78)-p.pitch)*k;
       if(speed){

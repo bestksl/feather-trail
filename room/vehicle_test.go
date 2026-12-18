@@ -13,13 +13,13 @@ func vehiclePose(x, z float64) message {
 }
 
 func TestVehicleSeats(t *testing.T) {
-	for kind, capacity := range map[string]int{"bike": 2, "trike": 3, "jeep": 4} {
+	for kind, seats := range map[string]int{"bike": 2, "trike": 3, "jeep": 4} {
 		t.Run(kind, func(t *testing.T) {
 			r := newRoom()
 			now := time.Now()
 			driver := enter(t, r, "阿林", 0)
-			riders := []*member{enter(t, r, "甲", 0), enter(t, r, "乙", 0), enter(t, r, "丙", 0)}
-			for i := 0; i < 4; i++ {
+			riders := []*member{enter(t, r, "甲", 0), enter(t, r, "乙", 0)}
+			for i := 0; i < teamSize; i++ {
 				enter(t, r, fmt.Sprintf("红%d", i), 1)
 			}
 			r.update(driver, message{Type: "drive", Kind: kind}, now)
@@ -32,7 +32,7 @@ func TestVehicleSeats(t *testing.T) {
 				}(rider)
 			}
 			wg.Wait()
-			if _, code := r.join(joining("第九人", 0)); code != "full" {
+			if _, code := r.join(joining("第七人", 0)); code != "full" {
 				t.Fatal("car changed room capacity")
 			}
 			r.broadcast(now)
@@ -40,7 +40,7 @@ func TestVehicleSeats(t *testing.T) {
 			if err := json.Unmarshal(<-driver.frames, &state); err != nil {
 				t.Fatal(err)
 			}
-			if len(state.Players) != 8 {
+			if len(state.Players) != capacity {
 				t.Fatal("vehicle consumed a player slot")
 			}
 			occupied := map[float64]bool{}
@@ -52,12 +52,12 @@ func TestVehicleSeats(t *testing.T) {
 					}
 					continue
 				}
-				if !ok || i >= 4 || (i == 0) != (seat == 0) || p["kind"] != kind || p["driver"] != float64(driver.ID) || occupied[seat] || int(seat) >= capacity {
+				if !ok || i >= teamSize || (i == 0) != (seat == 0) || p["kind"] != kind || p["driver"] != float64(driver.ID) || occupied[seat] || int(seat) >= seats {
 					t.Fatalf("invalid seat in frame: %+v", p)
 				}
 				occupied[seat] = true
 			}
-			if len(occupied) != capacity {
+			if len(occupied) != min(teamSize, seats) {
 				t.Fatalf("occupied seats %v", occupied)
 			}
 		})
@@ -67,7 +67,7 @@ func TestVehicleSeats(t *testing.T) {
 func TestVehicleAccessAndExit(t *testing.T) {
 	r := newRoom()
 	now := time.Now()
-	a, b, c, d := enter(t, r, "甲", 0), enter(t, r, "乙", 0), enter(t, r, "丙", 0), enter(t, r, "丁", 0)
+	a, b, c := enter(t, r, "甲", 0), enter(t, r, "乙", 0), enter(t, r, "丁", 0)
 	red := enter(t, r, "红", 1)
 	ride := func(driver int) message { return message{Type: "ride", Driver: driver} }
 	drive := message{Type: "drive", Kind: "trike"}
@@ -93,32 +93,30 @@ func TestVehicleAccessAndExit(t *testing.T) {
 	reject(b, drive)
 	reject(c, ride(b.ID))
 	r.update(c, ride(a.ID), now)
-	reject(d, ride(a.ID))
 	if *b.Seat != 1 || *c.Seat != 2 {
 		t.Fatal("idempotent ride took another seat")
 	}
 	r.update(b, walk, now)
-	r.update(d, ride(a.ID), now)
-	if *d.Seat != 1 || *c.Seat != 2 || b.Seat != nil {
+	if *c.Seat != 2 || b.Seat != nil {
 		t.Fatal("passenger exit changed another seat")
 	}
 	r.update(b, drive, now)
 	r.update(a, walk, now)
-	if c.Driver != 0 || d.Driver != 0 || a.Kind != "" || b.Driver != b.ID {
+	if c.Driver != 0 || a.Kind != "" || b.Driver != b.ID {
 		t.Fatal("driver exit affected another vehicle")
 	}
 	r.update(c, ride(b.ID), now)
-	r.update(d, ride(b.ID), now)
+	r.update(a, ride(b.ID), now)
 	r.leave(c)
 	c2 := enter(t, r, "戊", 0)
-	if c2.Seat != nil || d.Driver != b.ID {
+	if c2.Seat != nil || a.Driver != b.ID {
 		t.Fatal("passenger disconnect leaked seat")
 	}
 	r.leave(b)
 	b2 := enter(t, r, "己", 0)
 	r.update(b2, drive, now)
 	r.leave(b)
-	if d.Seat != nil || b2.Driver != b2.ID || b2.ID != b.ID {
+	if a.Seat != nil || b2.Driver != b2.ID || b2.ID != b.ID {
 		t.Fatal("reused driver slot inherited passengers")
 	}
 }

@@ -39,9 +39,10 @@ async function join(p,home,name,team){
   await p.goto(base.href+(home?'':'?map=shushan&season=summer'),{waitUntil:'domcontentloaded'});
   if(!home){
     await p.waitForFunction(atField);
-    assert.ok(await p.evaluate(()=>!LiveRoom.self&&!PeerDemo.poses().length));
+    assert.ok(await p.evaluate(()=>!LiveRoom.self&&PeerDemo.poses().length===1));
   }
-  await press(home?'#setupLive':'#liveBadge');
+  if(!home)await press('#place');
+  await press('#enterSite');await press('[data-play=team]');await press('#setupLive');
   await p.fill('#liveName',name);
   await press('[data-side="'+team+'"]');
   await photo(p,home?'join-home':'join-field');
@@ -133,7 +134,7 @@ async function synced(sender,observer,who){
     }
     await photo(pc,'desktop-race');
     await pc.click('#liveBadge');await pc.click('#liveLeave');
-    await pc.waitForFunction(()=>!LiveRoom.self&&!PeerDemo.poses().length);
+    await pc.waitForFunction(()=>!LiveRoom.self&&PeerDemo.poses().length===1);
     // A host menu may still be open after starting the match.
     if(await phone.isVisible('dialog[open]'))await phone.tap('#close');
     await phone.waitForFunction(()=>LiveRoom.players.length===1&&LiveRoom.players[0].id===LiveRoom.self.id&&
@@ -144,8 +145,8 @@ async function synced(sender,observer,who){
     await pc.click('#peerBadge');await pc.click('[data-squad="1v1"]');await pc.click('#peerDone');
     await pc.waitForFunction(()=>!LiveRoom.self&&PeerDemo.stats().simulated&&PeerDemo.poses().length===1);
     await pc.click('#peerBadge');await pc.click('[data-squad="solo"]');await pc.click('#peerDone');
-    await pc.waitForFunction(()=>!LiveRoom.self&&!PeerDemo.poses().length);
-    await pc.goto(base.href,{waitUntil:'domcontentloaded'});await pc.click('#setupLive');
+    await pc.waitForFunction(()=>!LiveRoom.self&&PeerDemo.poses().length===1);
+    await pc.goto(base.href,{waitUntil:'domcontentloaded'});await pc.click('#enterSite');await pc.click('[data-play=team]');await pc.click('#setupLive');
     assert.equal(await pc.inputValue('#liveName'),guest.name);
     assert.deepEqual(errors,[]);
     console.log('PASS two real clients, names, positions, orientation, lift, map, shared race, leave, solo/AI and saved ID');

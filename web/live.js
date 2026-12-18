@@ -1,7 +1,7 @@
 // Only an explicit Join opens a socket. The room never receives pictures, a save
 // file, a device location, or records from previous outings.
 window.LiveRoom=(()=>{
-  const el=id=>document.getElementById(id),badge=el('liveBadge'),setup=el('setupLive'),score=el('liveScore');
+  const el=id=>document.getElementById(id),badge=el('liveBadge'),score=el('liveScore');
   const supported=!document.documentElement.hasAttribute('data-offline')&&/^https?:$/.test(location.protocol)&&typeof WebSocket!=='undefined';
   const colors=['蓝队','红队'],VALID=/^[A-Za-z0-9_\u4e00-\u9fff-]{1,10}$/;
   let socket=null,self=null,players=[],leader=0,race=null,others=[],side=-1,duration=180;
@@ -25,8 +25,7 @@ window.LiveRoom=(()=>{
   };
   function init(){
     if(!supported)return;
-    setup.hidden=badge.hidden=false;
-    setup.onclick=badge.onclick=show;
+    badge.onclick=show;
     score.onclick=board;
     dialog.addEventListener('close',()=>{if(!self&&socket&&!dialog.open)leave()});
     window.addEventListener('pagehide',()=>{if(socket)leave()});
@@ -37,10 +36,10 @@ window.LiveRoom=(()=>{
     else toast(message,3300);
   }
   function controls(){
-    const on=!!self;
+    const on=!!self;badge.hidden=!on;
     el('camera').classList.toggle('onlineRoom',on);
-    badge.querySelector('span').textContent=on?colors[self.team]+' · '+Math.max(1,players.length)+'/8':'真人组队';
-    badge.setAttribute('aria-label',on?'真人组队 · '+colors[self.team]+' · '+Math.max(1,players.length)+' / 8':'真人组队');
+    badge.querySelector('span').textContent=on?colors[self.team]+' · '+Math.max(1,players.length)+'/6':'真人组队';
+    badge.setAttribute('aria-label',on?'真人组队 · '+colors[self.team]+' · '+Math.max(1,players.length)+' / 6':'真人组队');
     badge.dataset.team=on?String(self.team):'';
     score.hidden=!on||!race;
     if(!score.hidden){
@@ -226,10 +225,10 @@ window.LiveRoom=(()=>{
     if(BirdRace.running){toast('请先结束本局 AI 鸟赛再加入真人房。');return}
     if(!supported||socket||dialog.open)return;
     panel('真人组队','大蜀山 · 盛夏日间',
-      '<form class="liveJoinForm" autocomplete="off"><div class="liveLine"><strong>全服同一间房</strong><b id="liveCount">最多 8 人</b></div>'+
+      '<form class="liveJoinForm" autocomplete="off"><div class="liveLine"><strong>全服同一间房</strong><b id="liveCount">最多 6 人</b></div>'+
       '<label for="liveName">你的 ID</label><input id="liveName" maxlength="10" placeholder="取一个名字，最多 10 个字" spellcheck="false" enterkeyhint="go">'+
       '<div class="liveSides" role="group" aria-label="选择队伍">'+[-1,0,1].map(i=>'<button type="button" data-side="'+i+'">'+(i<0?'自动分队':colors[i])+'</button>').join('')+'</div>'+
-      '<p>蓝红各 4 席。进房后，其他玩家能看到你的 ID、游戏内位置和举镜动作。退出即停止共享。</p>'+
+      '<p>蓝红各 3 席。进房后，其他玩家能看到你的 ID、游戏内位置和举镜动作。退出即停止共享。</p>'+
       '<small id="liveStatus" role="status"></small><button id="liveJoin" class="primary" type="submit">加入真人房</button></form>','livePanel');
     el('liveName').value=FieldAccount.user?.name||store.get('liveID','');
     el('liveName').readOnly=!!FieldAccount.user;
@@ -241,7 +240,7 @@ window.LiveRoom=(()=>{
     el('liveJoin').form.onsubmit=e=>{e.preventDefault();join()};
     const count=el('liveCount');
     fetch('/live/status',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(s=>{
-      if(s?.capacity===8)count.textContent=s.count===8?'8 / 8 · 房间已满':s.count+' / 8 人在线';
+      if(s?.capacity===6)count.textContent=s.count===6?'6 / 6 · 房间已满':s.count+' / 6 人在线';
     }).catch(()=>{});
   }
   function room(){
@@ -262,8 +261,8 @@ window.LiveRoom=(()=>{
     if(key!==rosterKey){
       rosterKey=key;
       el('liveMe').textContent=colors[self.team]+' · '+self.name+(self.id===leader?'　房主':'');
-      el('liveCount').textContent=players.length+' / 8 人在线';
-      el('liveRoster').innerHTML=colors.map((c,i)=>'<div class="liveTeam '+teamClass(i)+'"><b>'+c+'　'+players.filter(p=>p.team===i).length+' / 4</b><div></div></div>').join('');
+      el('liveCount').textContent=players.length+' / 6 人在线';
+      el('liveRoster').innerHTML=colors.map((c,i)=>'<div class="liveTeam '+teamClass(i)+'"><b>'+c+'　'+players.filter(p=>p.team===i).length+' / 3</b><div></div></div>').join('');
       const lists=el('liveRoster').querySelectorAll('.liveTeam div');
       for(const p of players){
         const b=document.createElement('button'),title=document.createElement('span'),status=document.createElement('small');
@@ -348,5 +347,5 @@ window.LiveRoom=(()=>{
   function shot(bird){
     if(self&&race?.phase==='running')send({type:'shot',bird,match:race.match});
   }
-  return {init,show,room,leave,step,transport,arrive,shot,launch,sendIntel,get departures(){return departures},get clock(){return offset+performance.now()/1000},get self(){return self},get players(){return players},get leader(){return leader},get race(){return race},get waiting(){return waiting}};
+  return {init,supported,show,room,leave,step,transport,arrive,shot,launch,sendIntel,get departures(){return departures},get clock(){return offset+performance.now()/1000},get self(){return self},get players(){return players},get leader(){return leader},get race(){return race},get waiting(){return waiting}};
 })();

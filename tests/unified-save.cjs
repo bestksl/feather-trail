@@ -104,9 +104,9 @@ async function inspect(){
       assert.deepEqual(state.lake,forgotten?[]:[0,6]);
       assert.deepEqual(state.mountain,forgotten?[]:[18,19,27]);
       assert.equal(state.volume,'off');assert.equal(state.unrelated,'OK');
-      await p.click('#setupTeam');await p.click('#skinPick');
+      await p.click('#enterSite');await p.click('#skinPick');
       assert.equal(await p.getAttribute('[data-skin][aria-pressed="true"]','data-skin'),'mist');
-      await p.click('#skinDone');await p.click('#peerDone');
+      await p.click('#skinDone');await p.click('#close');
     }
     await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
     await check();

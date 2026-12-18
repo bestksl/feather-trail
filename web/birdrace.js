@@ -24,6 +24,14 @@ window.BirdRace=(()=>{
     badge.innerHTML=flag+(phase==='idle'?'鸟赛':'<span class="raceB">蓝 '+a+'</span><span class="raceR">红 '+b+'</span><span>'+(live?time(left):outcome())+'</span>');
     badge.setAttribute('aria-label',phase==='idle'?'开始鸟种赛':'鸟种赛，蓝队 '+a+' 种，红队 '+b+' 种，'+(live?'剩余 '+time(left):outcome()));
   }
+  let pending=false;
+  function prepare(race){
+    pending=race;phase='idle';clear();left=0;display();
+  }
+  function arrive(){
+    if(!pending)return;
+    pending=false;start(180);
+  }
   function visit(id,period){
     if(place!==id||season!==period){phase='idle';clear();left=0}
     else if(phase==='running'){
@@ -35,10 +43,10 @@ window.BirdRace=(()=>{
       ends=left;
     }
     place=id;season=period;
-    badge.hidden=id<4||id===6;display();
+    badge.hidden=false;display();
   }
   function start(duration){
-    if(!ready||cam.place<4||cam.place===6||phase==='running')return;
+    if(!ready||phase==='running')return;
     if(!who(1).length)PeerDemo.addOpponents();
     if(!who(1).length)return;
     seconds=duration;clear();number++;left=seconds;ends=clock+seconds;phase='running';
@@ -77,7 +85,7 @@ window.BirdRace=(()=>{
       if(!b||p.focus!==state.focus||p.lift<.93||p.activity!=='跟拍'||t<state.next){
         state.focus=p.focus;state.since=t;continue;
       }
-      const dx=b.x-p.x,dz=b.z-p.z,dy=b.y-Shushan.floor(p.x,p.z)-1.6;
+      const dx=b.x-p.x,dz=b.z-p.z,dy=b.y-Trail.floor(p.x,p.z,cam.place)-1.6;
       const dist=Math.hypot(dx,dz);
       if(dist<1.45||dist>18||Math.abs(World.angle(Math.atan2(dx,-dz)-p.yaw))>.065||
           Math.abs(Math.atan2(dy,dist)-p.pitch)>.09){
@@ -92,7 +100,7 @@ window.BirdRace=(()=>{
   function setup(){
     let duration=seconds;
     const blue=who(0).length+1,red=who(1).length;
-    panel('鸟种赛','大蜀山 · '+(cam.place===5?'夜观':Atlas.caption[cam.season]),
+    panel('鸟种赛',habitats[cam.place][0],
      '<div class="raceSetup"><h3>限时找鸟，拍到的鸟种多就赢</h3>'+
      '<p>你在蓝队。同队拍到同一种鸟只记一次，两队分别计数。种数相同就打平，照片评分不影响胜负。</p>'+
      '<div class="raceRange">'+[60,180,600].map(v=>'<button data-seconds="'+v+'" aria-pressed="'+(v===duration)+'">'+v/60+' 分钟</button>').join('')+'</div>'+
@@ -114,7 +122,7 @@ window.BirdRace=(()=>{
   }
   function board(){
     const done=phase==='finished';
-    panel('鸟种赛',done?'大蜀山 · '+(seconds/60)+' 分钟':'已暂停 · 剩余 '+time(left),
+    panel('鸟种赛',done?habitats[cam.place][0]+' · '+(seconds/60)+' 分钟':'已暂停 · 剩余 '+time(left),
       '<div id="raceResult"><div class="raceHeadline">'+
       '<strong>'+(done?outcome():'本局鸟种')+'</strong><span>同队同种只记一次，种数多的一队获胜</span></div>'+
       '<div class="raceTeams">'+teams.map(column).join('')+'</div>'+
@@ -127,8 +135,8 @@ window.BirdRace=(()=>{
       phase='idle';left=0;clear();display();dialog.close();
     };
   }
-  badge.onclick=()=>{if(!ready||dialog.open||hold||cam.place<4||cam.place===6)return;phase==='idle'?setup():board()};
-  return {visit,tick,shot,observe,seen,get running(){return phase==='running'},
+  badge.onclick=()=>{if(!ready||dialog.open||hold)return;phase==='idle'?setup():board()};
+  return {prepare,arrive,visit,tick,shot,observe,seen,get running(){return phase==='running'},
     get tacticalId(){return phase==='running'&&seconds===600?number:0},stats:()=>({
     number,phase,seconds,remaining:left,teams:teams.map(m=>[...m.keys()]),winner:phase==='finished'?winner():null,
     entries:teams.map(m=>Array.from(m.values(),e=>({...e})))

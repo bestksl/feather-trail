@@ -6,7 +6,7 @@ const angle=v=>Math.atan2(Math.sin(v),Math.cos(v));
 const race={running:false,seen:()=>false};
 const World={angle,scale:()=>540,wide:62};
 const AI=vm.runInNewContext(fs.readFileSync(filename,'utf8')+';AiFlock',
-  {World,Shushan:{floor:()=>0},BirdRace:race,window:{BirdRace:race}},{filename});
+  {World,Trail:{floor:()=>0},habitats:[[],[],[],[],['大蜀山'],['夜观']],BirdRace:race,window:{BirdRace:race}},{filename});
 function setup(count=1){
   World.clear=()=>true;
   const cam={x:0,z:0,yaw:0,w:1280,mm:62},people=[];

@@ -6,7 +6,7 @@ import (
 )
 
 // The driver is the vehicle's anchor. We can derive all occupancy from the
-// eight existing room slots, so a car never consumes a player or outlives one.
+// existing room slots, so a car never consumes a player or outlives one.
 var seatsByKind = map[string]int{"bike": 2, "trike": 3, "jeep": 4}
 
 // All vehicle transitions run under the same lock as movement and admission.
@@ -37,7 +37,7 @@ func (r *room) board(p *member, m message, now time.Time) string {
 			return "请靠近队友的车，在 8 米内上车。"
 		}
 		kind = driver.Kind
-		var occupied [teamSize]bool
+		var occupied [4]bool // the jeep still has four physical seats
 		for _, q := range r.members {
 			if q != nil && q.Driver == driver.ID {
 				occupied[*q.Seat] = true

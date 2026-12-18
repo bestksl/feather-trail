@@ -206,7 +206,7 @@ async function exercise(browser,url,mobile){
     for(const id of [other,here]){
       if(id===here)await click('#place');
       await click('[data-scene="'+id+'"]');
-      await click('#enterSite');
+      await click('#enterSite');await click('#startGame');
       await p.waitForFunction(id=>ready&&cam.place===id&&group.length>0&&!document.querySelector('dialog[open]')&&document.querySelector('#loading').hidden,id,{timeout:25000});
       await waitFrames();
       report[id===here?'returned':'away']=await status(id===here);

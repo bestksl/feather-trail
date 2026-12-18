@@ -747,7 +747,7 @@ async function locationChange(id,goal){
     $('observe').hidden=false;
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
-  PanGyro.reset();ready=true;window.XY_ENTERED=true;Atlas.arrived();
+  PanGyro.reset();ready=true;window.XY_ENTERED=true;Atlas.arrived();BirdRace.arrive();
   CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
   setTimeout(()=>{
@@ -1190,7 +1190,7 @@ async function changeMemory(undo){
     $('memoryStatus').textContent='还没有记录鸟种';
     memoryTimer=setTimeout(endMemoryNotice,2400);return;
   }
-  const buttons=['forget','undoForget','enterSite','macroStart','returnSite','homeGuide','accountOpen','rankOpen'].map($);
+  const buttons=['forget','undoForget','enterSite','returnSite','homeGuide','accountOpen','rankOpen'].map($);
   buttons.forEach(b=>b.disabled=true);
   try{
     if(undo){
@@ -1239,7 +1239,7 @@ function locations(){
   Atlas.open(cam.place,i=>{
     const goal=queuedGoal;queuedGoal=undefined;
     if(LiveRoom.waiting||i!==cam.place||((i===4||i===5)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
-    World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();
+    World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
     if(goal!=null){target=goal;updateGoal();requestTarget(goal)}
   });
   showProgress();
@@ -1436,7 +1436,7 @@ async function init(){
   journal=await db.journal();photos=await db.list();
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
-  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();
+  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();$('enterSite').disabled=false;
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   const start=await Atlas.first;
   if(window.XY_BOOT){

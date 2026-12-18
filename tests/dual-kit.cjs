@@ -114,8 +114,8 @@ async function check(browser,width,height,mobile){
 
     // Equip both cameras before mounting any telephoto gear on the initial map.
     const home=new URL(url);home.searchParams.delete('map');
-    await p.goto(home.href,{timeout:45000});await p.waitForSelector('#macroStart:enabled');
-    await tap('[data-scene="2"]');await tap('#macroStart');await macro(60);
+    await p.goto(home.href,{timeout:45000});await p.waitForSelector('#enterSite:enabled');
+    await tap('[data-scene="2"]');await tap('#enterSite');await tap('#macroStart');await macro(60);
     assert.equal(await p.inputValue('#microSite'),'2');
     await p.selectOption('#microSite','3');await macro(60);
     const ratio=async()=>parseFloat(await p.textContent('#microRatio'));

@@ -181,20 +181,12 @@ const Atlas=(()=>{
     else hideNote();
   }
   const buttons=Array.from(root.querySelectorAll('[data-season]'));
-  let squadSize=1;
-  function modeLabel(size=squadSize){
-    squadSize=size;
-    const resume=current===selected&&(selected===6||selected<4||draft===season);
-    el('enterText').textContent=resume?'继续拍摄':selected===6?'前往码头':selected<4?'进入拍摄':
-      (squadSize>1?'组队':'单人')+(selected===5?'夜观':'拍摄');
-  }
   function pickSeason(choice){
     draft=choice;description(selected);
     buttons.forEach((b,i)=>b.setAttribute('aria-pressed',choice===i-1));
-    modeLabel();
   }
   buttons.forEach((b,i)=>b.onclick=()=>pickSeason(i-1));
-  let selected=4,current,resolveFirst,enterGoal,enterLive;
+  let selected=4,current,resolveFirst,enterGoal,enterLive,enterSelected;
   const first=new Promise(resolve=>{resolveFirst=resolve});
   if(matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth)document.documentElement.classList.add('turned');
   const cover=(i,season)=>i===4&&season>=2?'coolridge':data[i][4];
@@ -225,8 +217,6 @@ const Atlas=(()=>{
     el('period').hidden=el('seasons').hidden=i<4||i===6;
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
-    modeLabel();
-    el('setupTeam').hidden=i<4||i===6;
     el('featureBird').hidden=i<4;
     root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
@@ -257,7 +247,8 @@ const Atlas=(()=>{
     }
     enterLive=()=>{select(4);pickSeason(1);go(4)};
     enterGoal=(place,id)=>{if(place!==6)follow(id);draft=season;go(place)};
-    el('enterSite').onclick=()=>go(selected);
+    enterSelected=()=>go(selected);
+    el('enterSite').onclick=()=>PeerDemo.chooseGame(enterSelected);
     el('returnSite').onclick=()=>{draft=season;go(current)};
     if(place!=null)el('enterSite').focus({preventScroll:true});
   }
@@ -287,7 +278,7 @@ const Atlas=(()=>{
   });
   function startField(place){
     select(place);
-    el('enterSite').click();
+    enterSelected();
   }
-  return {first,open,startField,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},modeLabel,loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
+  return {first,open,startField,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();

@@ -11,7 +11,7 @@ url.searchParams.set('map','woods');
 await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000})
 await p.locator('#loading').waitFor({state:'hidden',timeout:45000})
 await p.waitForTimeout(400)
-await p.keyboard.press('m');await p.click('[data-scene="0"]');await p.click('#enterSite');await p.locator('#loading').waitFor({state:'hidden'})
+await p.keyboard.press('m');await p.click('[data-scene="0"]');await p.click('#enterSite');await p.click('#startGame');await p.locator('#loading').waitFor({state:'hidden'})
 const id=await p.evaluate(()=>group.find(b=>b.visible&&b.z>0&&Math.abs(b.x)<1).id);
 const gaze=async()=>p.evaluate(id=>{const b=group.find(b=>b.id===id),e=b.eye;return {x:b.left+e[0]*b.sw,y:b.sy+e[1]*b.sh,cx:b.cx,cy:b.cy}},id)
 const b=await gaze()

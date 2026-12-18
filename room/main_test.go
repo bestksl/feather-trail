@@ -46,10 +46,10 @@ func TestConcurrentCapacity(t *testing.T) {
 	close(ready)
 	wg.Wait()
 	sides, leader := r.sides()
-	if sides != [2]int{4, 4} || leader != 1 {
+	if sides != [2]int{3, 3} || leader != 1 {
 		t.Fatalf("bad capacity %v leader=%d", sides, leader)
 	}
-	if _, code := r.join(joining("第九位", -1)); code != "full" {
+	if _, code := r.join(joining("第七位", -1)); code != "full" {
 		t.Fatal(code)
 	}
 	for i, p := range r.members {
@@ -62,7 +62,7 @@ func TestConcurrentCapacity(t *testing.T) {
 	replacement := enter(t, r, first.Name, -1)
 	r.leave(first) // A stale cleanup cannot remove the replacement.
 	sides, leader = r.sides()
-	if sides != [2]int{4, 4} || replacement.ID != 1 || replacement.Team != 0 || leader != 2 {
+	if sides != [2]int{3, 3} || replacement.ID != 1 || replacement.Team != 0 || leader != 2 {
 		t.Fatal("reused seat, balance or succession failed")
 	}
 }
@@ -85,9 +85,8 @@ func TestAdmission(t *testing.T) {
 	}
 	enter(t, r, "B", 0)
 	enter(t, r, "C", 0)
-	enter(t, r, "D", 0)
 	if _, code := r.join(joining("E", 0)); code != "team" {
-		t.Fatal("five blue players")
+		t.Fatal("four blue players")
 	}
 	if p := enter(t, r, "蓝绿色", -1); p.Team != 1 {
 		t.Fatal("unbalanced join")
@@ -271,7 +270,7 @@ func TestWebSocket(t *testing.T) {
 			if reply.Type != "error" || reply.Code != expected {
 				t.Fatalf("got %+v expected %q", reply, expected)
 			}
-		} else if reply.Type != "welcome" || reply.ID < 1 || reply.ID > 8 {
+		} else if reply.Type != "welcome" || reply.ID < 1 || reply.ID > capacity {
 			t.Fatal(reply)
 		}
 		return ws
@@ -287,7 +286,7 @@ func TestWebSocket(t *testing.T) {
 			var status struct{ Count, Capacity int }
 			err = json.NewDecoder(resp.Body).Decode(&status)
 			resp.Body.Close()
-			if err != nil || status.Capacity != 8 {
+			if err != nil || status.Capacity != capacity {
 				t.Fatalf("invalid status %+v %v", status, err)
 			}
 			if status.Count == want {
@@ -304,11 +303,11 @@ func TestWebSocket(t *testing.T) {
 	dial("鹭a", "taken")
 	dial("  ", "name")
 	second := dial("乙", "")
-	for i := 0; i < 6; i++ {
+	for i := 0; i < capacity-2; i++ {
 		dial(fmt.Sprintf("玩家%d", i), "")
 	}
-	dial("第九人", "full")
-	count(8)
+	dial("第七人", "full")
+	count(capacity)
 	pose := map[string]any{"type": "pose", "x": -2.1, "z": 5.6, "yaw": 1.09, "pitch": -.3, "lift": 1, "white": true, "long": true, "skin": "mist"}
 	if err := first.WriteJSON(pose); err != nil {
 		t.Fatal(err)
@@ -318,24 +317,24 @@ func TestWebSocket(t *testing.T) {
 		if err := second.ReadJSON(&s); err != nil {
 			t.Fatal(err)
 		}
-		if len(s.Players) == 8 && s.Players[0].X == -2.1 && s.Players[0].Skin == "mist" && s.Players[0].Lift == 1 {
+		if len(s.Players) == capacity && s.Players[0].X == -2.1 && s.Players[0].Skin == "mist" && s.Players[0].Lift == 1 {
 			break
 		}
 	}
 	first.Close()
-	count(7)
+	count(capacity - 1)
 	next := dial("鹭A", "")
-	count(8)
+	count(capacity)
 	next.WriteJSON(message{Type: "leave"})
-	count(7)
+	count(capacity - 1)
 	oversized := dial("大包", "")
 	oversized.WriteMessage(websocket.TextMessage, []byte(strings.Repeat("x", maxPacket+1)))
-	count(7)
+	count(capacity - 1)
 	noisy := dial("限流", "")
 	for i := 0; i < 70; i++ {
 		if noisy.WriteJSON(pose) != nil {
 			break
 		}
 	}
-	count(7)
+	count(capacity - 1)
 }

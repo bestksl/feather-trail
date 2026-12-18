@@ -11,7 +11,7 @@ async function client(browser,name,mobile){
   p.on('pageerror',e=>{console.log(e.message);errors.push(e.message)});
   p.on('console',m=>{if(/CONTEXT_LOST|GL_INVALID|Shader Error/.test(m.text()))errors.push(m.text().slice(0,160))});
   p.setDefaultTimeout(14000);
-  await p.goto(url.href);await p.click('#setupLive');await p.fill('#liveName',name);
+  await p.goto(url.href);await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#setupLive');await p.fill('#liveName',name);
   return p;
 }
 async function join(p){

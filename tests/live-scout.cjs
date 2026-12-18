@@ -12,7 +12,7 @@ const screenshot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env
         isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',serviceWorkers:'block'});
       players.push(p);p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(13000);
       await p.goto(server.href,{waitUntil:'domcontentloaded'});
-      await p.click('#setupLive');await p.fill('#liveName',name);await p.click('[data-side="'+team+'"]');await p.click('#liveJoin');
+      await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#setupLive');await p.fill('#liveName',name);await p.click('[data-side="'+team+'"]');await p.click('#liveJoin');
       await p.waitForFunction(()=>LiveRoom.self&&ready&&Wildlife.shared&&!dialog.open);
       return p;
     }

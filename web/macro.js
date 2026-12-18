@@ -82,8 +82,6 @@ const Macro=(()=>{
         <button id="microGotIt">继续拍摄</button>
       </div></div>`;
     if(touchDisplay.matches)root.querySelectorAll('.miKeys,kbd').forEach(el=>el.remove());
-    $('macroStart').disabled=false;
-    $('macroStart').onclick=()=>{FieldScreen.enter();switchToMacro(true)};
     $('macroOpen').onclick=()=>switchToMacro();
     $('microTele').onclick=switchToTele;
     $('microKit').onclick=CameraKit.open;
@@ -214,7 +212,7 @@ const Macro=(()=>{
       if(dialog.open)dialog.close();
       toast(shooting?'请稍候，正在保存照片':cam.ride?'请先下车再拍微距':'请先离开真人房再拍微距');return false;
     }
-    previousFocus=dialog.open?(ready?$('macroOpen'):$('macroStart')):document.activeElement;
+    previousFocus=dialog.open?(ready?$('macroOpen'):$('enterSite')):document.activeElement;
     if(dialog.open)dialog.close();
     wasInField=ready;
     raisedView=ready&&hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
@@ -240,7 +238,7 @@ const Macro=(()=>{
       World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();
       if(raisedView)lift(touchDisplay.matches?'button':'swap',cam.w/2,cam.h/2,null,raisedView);
     }
-    (previousFocus?.offsetWidth&&previousFocus!==document.body?previousFocus:wasInField?$('macroOpen'):$('macroStart')).focus({preventScroll:true});
+    (previousFocus?.offsetWidth&&previousFocus!==document.body?previousFocus:wasInField?$('macroOpen'):$('enterSite')).focus({preventScroll:true});
   }
   function open(place,id,saved){
     if(!enter())return;

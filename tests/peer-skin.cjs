@@ -88,7 +88,7 @@ function changed(a,b){
     p.on('pageerror',e=>errors.push(e.message));
     p.on('websocket',ws=>errors.push('Unexpected WebSocket '+ws.url()));
     await p.goto('http://127.0.0.1:'+server.address().port+'/?season=summer');
-    await p.click('#setupTeam');
+    await p.click('#enterSite');
     await p.click('#skinPick');
     await p.waitForSelector('[data-skin][aria-pressed="true"]');
     const ids=await p.locator('[data-skin]').evaluateAll(nodes=>nodes.map(b=>b.dataset.skin));
@@ -133,14 +133,15 @@ function changed(a,b){
     const saved=alternatives.at(-1);
     await preview(p);
     await p.click('#skinDone');
-    await p.waitForSelector('#peerDone');
+    await p.waitForSelector('#startGame');
     // A fresh document must restore the selection without a second confirmation.
     await p.reload();
-    await p.click('#setupTeam');await p.click('#skinPick');
+    await p.click('#enterSite');await p.click('#skinPick');
     assert.equal(await selected(p),saved);
     await p.click('#skinDone');
-    await p.click('[data-squad="2v2"]');await p.click('#peerDone');
-    await p.click('#enterSite');
+    await p.click('#startGame');
+    await p.waitForFunction(()=>ready);
+    await p.click('#peerBadge');await p.click('[data-squad="2v2"]');await p.click('#peerDone');
     await p.waitForFunction(()=>ready&&cam.place===4&&PeerDemo.stats().players===3);
     await p.waitForLoadState('networkidle');
     await p.click('#peerBadge');
@@ -170,7 +171,7 @@ function changed(a,b){
       touch.on('pageerror',e=>errors.push(e.message));
       touch.on('websocket',ws=>errors.push('Unexpected WebSocket '+ws.url()));
       await touch.goto('http://127.0.0.1:'+server.address().port+'/?season=summer');
-      await touch.tap('#setupTeam');await touch.tap('#skinPick');
+      await touch.tap('#enterSite');await touch.tap('#skinPick');
       for(const id of ids){
         await touch.tap('[data-skin="'+id+'"]');
         assert.equal(await selected(touch),id);

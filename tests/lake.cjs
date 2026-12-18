@@ -26,7 +26,7 @@ async function run(browser,width,height,mobile,direct){
    await p.waitForFunction(()=>[...document.querySelectorAll('.region img')].every(im=>im.complete&&im.naturalWidth));
    assert.equal(await p.locator('.region').count(),6);
    await shot('menu');
-   await tap('[data-scene="3"]');await tap('#enterSite');
+   await tap('[data-scene="3"]');await tap('#enterSite');await tap('#startGame');
  }
  await p.waitForFunction(()=>ready&&cam.place===3&&group.length>=3);
  console.log(width,'in lake ms',Date.now()-start);
@@ -62,7 +62,7 @@ async function run(browser,width,height,mobile,direct){
  await tap('#place');await p.waitForFunction(()=>!document.getElementById("atlas").hidden&&[...document.querySelectorAll('.region img')].every(im=>im.complete&&im.naturalWidth));
  await shot('map');
  assert.equal(await p.textContent('[data-scene="3"] small'),'已拍 1 / '+await p.evaluate(()=>localBirds(3).length));
- await tap('[data-scene="0"]');await tap('#enterSite');
+ await tap('[data-scene="0"]');await tap('#enterSite');await tap('#startGame');
  await p.waitForFunction(()=>cam.place===0&&ready&&TrailGS.active);
  assert.equal(await p.evaluate(()=>$('scene').getContext('webgl2').getError()),0);
  assert.deepEqual(errors,[]);console.log(width,'lake AF, capture, album, map progress, return to forest passed');

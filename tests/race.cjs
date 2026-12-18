@@ -22,7 +22,7 @@ const game={
   window:{},document:{getElementById:$},$,dialog,panel,hideTips(){},toast(){},
   ready:true,hold:false,clock:0,cam:{place:4,season:1},Atlas:{caption:['春','夏','秋','冬']},
   birds:Array.from({length:360},(_,id)=>({name:'鸟'+id})),file:id=>id+'.webp',
-  PeerDemo:{poses:()=>people,addOpponents:()=>people.push(red)},Shushan:{floor:()=>0},
+  PeerDemo:{poses:()=>people,addOpponents:()=>people.push(red)},Trail:{floor:()=>0},habitats:[[],[],[],[],['大蜀山'],['夜观']],
   World:{
     angle:x=>Math.atan2(Math.sin(x),Math.cos(x)),
     peerSight(p,bird){rays.push([p.id,bird.id]);return !blocked.has(p.id)}
@@ -150,6 +150,6 @@ visit(4,2);
 assert.equal(stats().phase,'idle');counts();
 start(60);race.shot(19,game.clock);
 visit(0,2);
-assert.equal(stats().phase,'idle');assert.ok($('raceBadge').hidden);counts();
-$('raceBadge').click();assert.equal(dialog.open,false);
+assert.equal(stats().phase,'idle');assert.ok(!$('raceBadge').hidden);counts();
+$('raceBadge').click();assert.equal(dialog.open,true);
 console.log('PASS AI species race: 60/180/600s, duplicate suppression, team independence, sight and lift, tie, both winners, cutoff, restart and resets');

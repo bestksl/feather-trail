@@ -4,7 +4,7 @@
 
 **Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **360 bird species** and **18 insect species** across Hefei, China. The interface is in Chinese.
 
-**[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to eight players.
+**[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to six players.
 
 **[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md), [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅), or switch between telephoto and [macro photography](docs/guide.md#微距拍虫) with one key.
 
@@ -79,9 +79,9 @@ Go solo, bring AI photographers or meet friends to see which team can photograph
 
 [![A full eight-player room on Mount Dashu, seen from the blue team](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
 
-*Mount Dashu in summer. Seven photographers on the trail and one behind the camera make two teams of four.*
+*An earlier version of Mount Dashu in summer. Each team now has up to three players.*
 
-Choose **真人组队**, pick a unique nickname and join the blue or red team. The shared room is set on a summer day, with four seats per side. Open the map to locate other players or select a name on the roster to turn towards them.
+Choose **进入游戏 → 组队游戏 → 真人房**, pick a unique nickname and join the blue or red team. The shared room is set on a summer day, with three seats per side. Open the map to locate other players or select a name on the roster to turn towards them.
 
 | [![Four players on each team](docs/screenshots/live-roster.png)](docs/screenshots/live-roster.png) | [![Live players on the mountain map](docs/screenshots/live-map.png)](docs/screenshots/live-map.png) |
 | --- | --- |
@@ -95,7 +95,7 @@ With at least one player on each side, the host can start a **1, 3 or 10 minute 
 
 ### AI photographers
 
-Day or night, choose **AI 组队** to bring up to three companions or set up a 1v1 to 4v4 match with up to seven bots. Your blue teammates follow you on the trail. During a race, Songfeng watches your chosen subject while other players look for species their team still needs.
+Select **进入游戏**. Solo play starts with one AI companion. You can also explore alone or bring two companions. Team play starts a three-minute 2v2 race, with 3v3 available as an option. Your blue teammates follow you on the trail. During a race, Songfeng watches your chosen subject while other players look for species their team still needs.
 
 | [![Choosing individual AI players](docs/screenshots/ai-squad.jpg)](docs/screenshots/ai-squad.jpg) | [![Three companions on the forest path](docs/screenshots/ai-teammates.jpg)](docs/screenshots/ai-teammates.jpg) |
 | --- | --- |

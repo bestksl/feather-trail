@@ -61,6 +61,7 @@ async function check(browser,mode){
     if(!direct){
       assert.deepEqual((await read()).entries,[]);
       if(desktop)await p.click('#enterSite');else await p.tap('#enterSite');
+      if(desktop)await p.click('#startGame');else await p.tap('#startGame');
     }
     await readyInField();
     if(direct){
@@ -71,7 +72,7 @@ async function check(browser,mode){
       await p.tap('#scene');
     }
     const available=!desktop&&mode!=='unsupported',accepted=available&&mode!=='denied';
-    const expected=available?[[direct?'scene':'enterSite',true,true]]:[];
+    const expected=available?[[direct?'scene':'startGame',true,true]]:[];
     if(accepted)await button(true);
     assert.deepEqual((await read()).entries,expected,mode+' fullscreen gesture');
     assert.deepEqual((await read()).locks,accepted?['landscape']:[]);

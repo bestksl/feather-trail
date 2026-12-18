@@ -15,7 +15,7 @@ async function check(browser,width,height,phone,site){
   };
   try{
     await p.goto(url,{timeout:45000});
-    await p.waitForSelector('#macroStart:enabled');
+    await p.waitForSelector('#enterSite:enabled');
     await p.evaluate(()=>{
       const create=MacroStage.create,save=MacroAlbum.save;
       window.shots=[];window.motion=0;
@@ -36,7 +36,7 @@ async function check(browser,width,height,phone,site){
         const result=await save(photo);shots.push(photo);return result;
       };
     });
-    await tap('[data-scene="'+site+'"]');await tap('#macroStart');
+    await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#macroStart');
     await p.waitForFunction(()=>$('microAf').className==='locked');
     assert.ok(await p.evaluate(site=>{
       const s=FieldInsects.current;

@@ -114,10 +114,10 @@ function unique(teams){
     await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&window.BirdRace&&cam.place===4&&cam.season===1&&
       [18,19].every(id=>group.some(b=>b.id===id)));
-    await click('#peerBadge');await click('[data-squad="4v4"]');
+    await click('#peerBadge');await click('[data-squad="3v3"]');
     await shot('squad');
     await click('#peerDone');
-    await page.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===7&&PeerDemo.stats().visible>0);
+    await page.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===5&&PeerDemo.stats().visible>0);
     const peers=await page.evaluate(()=>PeerDemo.poses());
     assert.equal(peers.filter(p=>p.team===0).length,3);
     assert.equal(peers.filter(p=>p.team===1).length,4);
@@ -173,7 +173,7 @@ function unique(teams){
       fs.writeFileSync(path.join(out,'race.json'),JSON.stringify({elapsed,shots,live,result},null,2));
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS offline AI 4v4, one minute, distinct species, repeat and final standings');
+    console.log('PASS offline AI 3v3, one minute, distinct species, repeat and final standings');
   }catch(e){
     await shot('error').catch(()=>{});
     console.error(errors);

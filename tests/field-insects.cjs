@@ -62,7 +62,7 @@ async function exercise(browser,touch){
   try{
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
     await tap('[data-scene="4"]');
-    await tap('#enterSite:enabled');
+    await tap('#enterSite:enabled');await tap('#startGame');
     await field();
     await p.locator('#insectHint').waitFor({state:'visible'});
     const ref=await p.evaluateHandle(()=>{

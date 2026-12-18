@@ -44,7 +44,7 @@ async function run(browser,mobile){
     await click(option(alternate));
     await p.reload(load);
     await checkPicker(p,alternate);
-    await click('#enterSite');await arrive(4);
+    await click('#enterSite');await click('#startGame');await arrive(4);
     const dpr={[alternate]:await p.evaluate(()=>cam.dpr)};
     // Chromium cannot emulate another device size while the window is fullscreen.
     if(await p.evaluate(()=>!!document.fullscreenElement)){
@@ -64,7 +64,7 @@ async function run(browser,mobile){
     assert.ok(dpr.low>0&&dpr.low<dpr.high,JSON.stringify(dpr));
 
     await click('#place');await click('[data-scene="0"]');await click(option(alternate));
-    await click('#enterSite');await arrive(0);
+    await click('#enterSite');await click('#startGame');await arrive(0);
     assert.equal(await p.evaluate(()=>TrailGS.active&&TrailGS.quality),alternate);
     await click('#density');
     assert.equal(await p.evaluate(()=>TrailGS.quality),initial);

@@ -16,7 +16,7 @@ async function setup(browser,width,height,touch=false){
   p.on('console',m=>{if(m.type()==='error'||/GL_INVALID/i.test(m.text()))errors.push(m.text().slice(0,180))});
   p.on('dialog',d=>{errors.push(d.message());d.dismiss()});
   p.setDefaultTimeout(10000);
-  await p.goto(start,{timeout:45000});await p.waitForSelector('#macroStart:enabled');
+  await p.goto(start,{timeout:45000});await p.waitForSelector('#enterSite:enabled');
   // Observe projection in the actual game. Never synthesize a focus hit.
   await p.evaluate(()=>{
     const create=MacroStage.create;
@@ -67,7 +67,7 @@ async function approach(p,id,touch=false){
 }
 async function desktop(browser){
   const p=await setup(browser,1366,768);
-  await p.click('#macroStart');await lock(p);await fit(p);
+  await p.click('#enterSite');await p.click('#macroStart');await lock(p);await fit(p);
   assert.equal(await p.evaluate(()=>speciesId()),3);
   await capture(p,'macro-butterfly');
   const initial=await p.textContent('#homeCount');
@@ -168,7 +168,7 @@ async function desktop(browser){
   await p.waitForSelector('[data-insect="3"]');
   assert.deepEqual(await p.evaluate(()=>[MacroAlbum.count,MacroAlbum.best(3)?.score,photos.length]),[2,best.score,0]);
   await p.click('#macroClose');
-  await p.click('#enterSite');await p.waitForFunction(()=>ready,null,{timeout:45000});
+  await p.click('#enterSite');await p.click('#startGame');await p.waitForFunction(()=>ready,null,{timeout:45000});
   await p.click('#macroOpen');await lock(p);assert.equal(await p.evaluate(()=>ready),false);
   await p.keyboard.press('Escape');await p.waitForFunction(()=>ready&&!KitSwap.busy);
   await p.click('#album');await p.click('#microLink');
@@ -183,7 +183,7 @@ async function desktop(browser){
 }
 async function phone(browser,width,height){
   const p=await setup(browser,width,height,true);
-  await p.tap('[data-scene="2"]');await p.tap('#macroStart');await lock(p);await fit(p);
+  await p.tap('[data-scene="2"]');await p.tap('#enterSite');await p.tap('#macroStart');await lock(p);await fit(p);
   assert.equal(await p.inputValue('#microSite'),'2');
   await p.tap('#microHelp');await p.tap('#microGotIt');
   await p.touchscreen.tap(...await p.evaluate(()=>eyePixel()));

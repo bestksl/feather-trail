@@ -35,11 +35,11 @@ async function client(browser,team){
     assert.equal(player.user.name,names[team]);
     await p.reload({waitUntil:'domcontentloaded'});
     await p.waitForSelector('#accountOpen.signed');
-    await p.click('#setupLive');
+    await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#setupLive');
     assert.equal(await p.inputValue('#liveName'),names[team]);
     assert.equal(await p.locator('#liveName').isEditable(),false);
   }else{
-    await p.click('#setupLive');await p.fill('#liveName',names[team]);
+    await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#setupLive');await p.fill('#liveName',names[team]);
   }
   await p.click('[data-side="'+team+'"]');
   return p;

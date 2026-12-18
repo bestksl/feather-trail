@@ -26,7 +26,7 @@ async function run(browser,width,height,mobile){
     const seasons=['spring','summer','autumn','winter'];
     const enter=async id=>{
       if(id>=4)await tap('[data-season="'+seasons[id===5?3:rotated?2:mobile?0:1]+'"]');
-      await tap('#enterSite');
+      await tap('#enterSite');await tap('#startGame');
       await p.waitForFunction(id=>typeof ready!=='undefined'&&ready&&cam.place===id&&group.length>=3&&
         $('loading').hidden&&$('atlas').hidden,id);
       if(id>=4)assert.equal(await p.evaluate(()=>cam.season),id===5?3:rotated?2:mobile?0:1);

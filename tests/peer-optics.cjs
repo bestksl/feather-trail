@@ -11,7 +11,7 @@ assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.
     p.on('console',m=>{if(/GL_INVALID|CONTEXT_LOST|Shader Error/i.test(m.text()))errors.push(m.text().slice(0,160))});
     await p.goto(url.href);await p.locator('#enterSite').waitFor();
     const lobby=await p.evaluate(()=>PeerDemo.equipment());
-    await p.click('[data-season=summer]');await p.click('#enterSite');
+    await p.click('[data-season=summer]');await p.click('#enterSite');await p.click('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4);
     assert.deepEqual(await p.evaluate(()=>PeerDemo.equipment()),lobby);
     const data=await p.evaluate(()=>{

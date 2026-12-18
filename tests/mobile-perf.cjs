@@ -40,8 +40,8 @@ async function profile(browser,site){
       TrailGS.stats().count===(SceneQuality.level==='high'?GROVE.count:GROVE.low)&&
       TrailGS.stats().visible>0,null,{timeout:30000});
     if(site==='team'){
-      await p.tap('#peerBadge');await p.tap('[data-squad="4v4"]');await p.tap('#peerDone');
-      await p.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===7);
+      await p.tap('#peerBadge');await p.tap('[data-squad="3v3"]');await p.tap('#peerDone');
+      await p.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===5);
     }else if(site==='laoshan'){
       await p.tap('#captainTag');await p.tap('[data-sail="1"]');
       await p.waitForFunction(()=>cam.aboard);

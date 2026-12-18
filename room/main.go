@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	capacity  = 8
+	capacity  = 6
 	teamSize  = capacity / 2
 	beat      = 5 * time.Second
 	writeWait = 2 * time.Second
@@ -29,7 +29,7 @@ const (
 )
 
 var (
-	spawns      = [capacity][2]float64{{0, 16}, {1.8, 12.5}, {-1.8, 12.5}, {-4.4, 10.4}, {4.4, 10.4}, {-1.7, 8}, {1.7, 8}, {0.5, 9.8}}
+	spawns      = [capacity][2]float64{{0, 16}, {1.8, 12.5}, {-1.8, 12.5}, {-4.4, 10.4}, {4.4, 10.4}, {-1.7, 8}}
 	namePattern = regexp.MustCompile(`^[A-Za-z0-9_\x{4e00}-\x{9fff}-]{1,10}$`)
 	skins       = map[string]bool{"pine": true, "dune": true, "lake": true, "ember": true, "mist": true, "night": true, "polar": true, "puffer": true, "plush": true}
 )
