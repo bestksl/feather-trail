@@ -10,10 +10,10 @@ const images=new Proxy({},{get:()=>({width:64,height:64})});
 let mobile=false;
 const TrailGS={active:false,attach:()=>({dispose(){}}),liftAt:()=>0};
 const sources=['grove','green','woodland','ridge','shushan','laoshan','lakebench','laketrees',
-  'lake','trail','habitat','insects','macrodata','insectsites'].map(name=>
+  'lake','trail','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
     fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
-const {Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites}=vm.runInNewContext(
-  sources+'\n;({Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites})',
+const {Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage}=vm.runInNewContext(
+  sources+'\n;({Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage})',
   {THREE:T,TrailGS,document,atob,matchMedia:q=>({matches:mobile&&q.includes('coarse')})});
 
 function check(place,season=1){
@@ -50,7 +50,22 @@ function check(place,season=1){
     const ray=new T.Vector3(x,y+.16,z).sub(eye);
     const cast=new T.Raycaster(eye,ray.clone().normalize(),0,ray.length());
     assert.equal(cast.intersectObjects(land.occluders,true).length,0,note+' sightline');
-    if(!TrailGS.active){
+    if(TrailGS.active){
+      // Cut-out ferns don't stop bird AF, but even a single frond can fill
+      // a macro frame. Check the central sight line and both margins using
+      // the actual instanced geometry, for both mobile and desktop foliage.
+      const ferns=scene.children.filter(o=>o.isInstancedMesh&&o.material.alphaTest);
+      assert.ok(ferns.length);
+      const item=MacroField.species[p.id],tilt=MacroStage.elevation(p.id);
+      const height=(item.kind==='bark'?.105:.235)+item.size*.00018;
+      const focus=new T.Vector3(x,y+height,z);
+      const distance=.18*(1+item.size/(36*.344))+.15;
+      for(const angle of [yaw,yaw-.07,yaw+.07]){
+        const axis=new T.Vector3(Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),Math.cos(angle)*Math.cos(tilt));
+        const view=new T.Raycaster(focus,axis,0,distance);
+        assert.equal(view.intersectObjects(ferns,true).length,0,note+' obscured by ferns');
+      }
+    }else{
       // Check the rendered terrain too. The island in particular has a
       // coarse mesh, so the analytic ground height can differ at the shore.
       cast.set(new T.Vector3(x,y+1,z),new T.Vector3(0,-1,0));cast.far=1.1;

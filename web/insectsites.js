@@ -19,7 +19,7 @@ const InsectSites=(()=>{
     [[2.15,205.7,.59,205.47],[-4,78,0,79],[12,82,10,80],[-86,209,-88,207],[-2,6,0,5.4]]
   ];
   // The scanned trail is only three metres wide. Stagger the two verges.
-  const grove=[[1.18,9.54,0,11.6],[-1.18,7.06,0,8],[-1.19,13.93,0,12.7],[1.18,4.7,0,5.35],[-1.21,2.58,0,3.3]];
+  const grove=[[1.18,9.54,0,11.6],[-1.18,7.06,0,8],[-.79,13.93,0,12.7],[1.08,4.8,0,5.35],[-1.01,2.58,0,3.3]];
 
   function layout(place){
     const points=place===0&&TrailGS.active?grove:patches[place];
