@@ -989,6 +989,7 @@ document.onkeydown=e=>{
   if(e.ctrlKey||e.metaKey||e.altKey||!ready||dialog.open)return;
   Atlas.hideNote();
   if(e.key==='Escape'){leaveFieldInput();return}
+  if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.open(cam.place);return}
   if(e.key==='Shift'){keys.add('slow');return}
   if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();return}
   if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6)Ferry.open();else FieldDrive.menu()}return}
@@ -1018,6 +1019,8 @@ function panel(title,meta,html,mode='',back){
   dialog.className=mode;
   $('panelTitle').textContent=title;
   $('panelMeta').textContent=meta;
+  $('microLink').hidden=title!=='我的图鉴'&&title!=='我的相册';
+  $('microLink').textContent=title==='我的相册'?'微距相册':'昆虫图鉴';
   $('panel').innerHTML=html;
   $('back').hidden=!back;
   $('back').onclick=back||null;
@@ -1060,7 +1063,7 @@ async function changeMemory(undo){
     $('memoryStatus').textContent='还没有记录鸟种';
     memoryTimer=setTimeout(endMemoryNotice,2400);return;
   }
-  const buttons=['forget','undoForget','enterSite','returnSite','homeGuide','accountOpen','rankOpen'].map($);
+  const buttons=['forget','undoForget','enterSite','macroStart','returnSite','homeGuide','accountOpen','rankOpen'].map($);
   buttons.forEach(b=>b.disabled=true);
   try{
     if(undo){
@@ -1158,7 +1161,7 @@ function album(){
     (photos.length?'<div class="gallery">'+photos.map((p,i)=>
       '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+birds[p.bird].name+'<b>'+(+p.score)+' 分</b></span></button>').join('')+'</div>':
       '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
-    '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备或卸载前，请先导出完整备份。</p>');
+    '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>');
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
 }
@@ -1303,7 +1306,7 @@ async function init(){
   journal=await db.journal();photos=await db.list();
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
-  PeerDemo.init();LiveRoom.init();FieldAccount.init();
+  PeerDemo.init();LiveRoom.init();FieldAccount.init();Macro.init();
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   const start=await Atlas.first;
   if(window.XY_BOOT){

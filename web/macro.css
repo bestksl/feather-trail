@@ -1,0 +1,149 @@
+#camera.onlineRoom #macroOpen{display:none}
+#macroStart,#microLink{background:#0c251cbd;backdrop-filter:blur(12px);color:#ffe6a4;border:1px solid #ffe8ad7a;border-radius:3em;white-space:nowrap}
+#macroStart{height:3.38em;padding:0 1.18em;font-weight:600}
+#macroStart i{margin-right:.5em}
+#macroStart:hover,#microLink:hover{background:#263d29ee;border-color:var(--accent)}
+#microLink{padding:.4em .95em;font-size:13px}
+@media (max-width:960px) and (orientation:landscape),(pointer:coarse) and (max-height:960px) and (orientation:portrait){
+ .atlasSelect #macroStart{padding:0 .8em}
+ .atlasSelect #enterSite{padding:0 1.2em;gap:.5em}
+ .atlasSelect #period button{padding:0 .7em}
+ #microLink{font-size:12px}
+}
+@media (max-width:710px) and (orientation:landscape),(pointer:coarse) and (max-height:710px) and (orientation:portrait){
+ .atlasSelect #macroStart span,.fieldKit #gyro span{display:none}
+ .atlasSelect #period button{padding:0 .48em;gap:.23em}
+ #atlas .atlasSelect{gap:.45em}
+ .atlasSelect #enterSite{padding:0 .9em}
+}
+@media (max-width:555px){
+ html:not(.turned) .atlasSelect #macroStart span{display:none}
+ html:not(.turned) .atlasSelect{flex-wrap:wrap}
+}
+@media (max-width:560px) and (orientation:portrait) and (pointer:fine){
+ #camera:not(.aiming) .fieldKit{flex-direction:column;gap:6px}
+ #camera:not(.aiming) .fieldKit button{padding:0 9px}
+}
+#camera > #microView:not([hidden]){
+ visibility:visible!important;position:absolute;inset:0;z-index:130;overflow:hidden;outline:none;
+ container:micro / size;background:#122318;color:#fffdf5;
+ --mi-ink:#0a1d17cc;--mi-frame:#f4ffe836;--mi-glow:#ffdf92;--mi-mint:#aeffb4;
+ --mi-l:calc(var(--safe-l) + max(12px,var(--field-w)*.03));
+ --mi-r:calc(var(--safe-r) + max(12px,var(--field-w)*.03));
+ --mi-b:calc(var(--safe-b) + max(12px,var(--field-h)*.045));
+ --mi-t:calc(var(--safe-t) + max(8px,var(--field-h)*.035));
+ font-size:clamp(12px,calc(var(--field-h)*.0195),17px);line-height:1.35;
+}
+#microScene,.miVignette,#microPins,#microFlash,#microTips{position:absolute;inset:0;width:100%;height:100%}
+#microScene{cursor:crosshair;touch-action:none}
+#microScene:active{cursor:grabbing}
+.miVignette,#microPins,#microFlash{pointer-events:none}
+.miVignette{background:linear-gradient(#03140c94,transparent 23%,transparent 70%,#00100999)}
+#microFlash{background:white;opacity:0}
+#microView svg{width:1.35em;height:1.35em}
+#microView button,.miPlace{white-space:nowrap;font-weight:520;min-height:2.95em;min-width:2.95em;gap:.55em;border-radius:3em}
+#microView button:hover{color:var(--mi-glow)}
+#microView button:focus:not(:focus-visible){outline:none}
+.miTrack,.miExposure,.miRight,.miTools,.miTop{position:absolute;display:flex;align-items:center;gap:.65em;pointer-events:none}
+#microView :is(button,select),.miPlace{pointer-events:auto}
+.miTop{left:var(--mi-l);right:var(--mi-r);top:var(--mi-t)}
+.miTop button,.miPlace,.miTools button,.miTrack,.miZoom,.miExposure button,#microToast,#microView #microReceipt,#microPins button{
+ background:var(--mi-ink);border:1px solid var(--mi-frame);backdrop-filter:blur(14px);border-radius:3em;box-shadow:0 3px 18px #04140c1f
+}
+.miTop button:not(#microHelp),.miPlace,.miTools button:not(#microReset){padding:0 1.1em}
+.miTop #microExit{padding-left:.7em}
+.miBrand,.miPlace{display:flex;align-items:center}
+.miBrand{gap:.45em;font:600 1.52em/1.3 'Songti SC',STSong,serif;letter-spacing:.1em;margin:0 .35em}
+.miBrand svg,#microGuide b,.miTools svg,.miPlace svg,.miTrack svg{color:var(--mi-glow)}
+.miPlace{position:relative;cursor:pointer;gap:.6em}
+.miPlace select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.miPlace:focus-within{border-color:var(--mi-glow)}
+#microGuide{margin-left:auto}
+#microProgress{font:600 .95em var(--mono)}
+.miTrack,.miExposure{bottom:var(--mi-b)}
+.miTrack{left:var(--mi-l);padding:.34em;gap:.12em}
+#microInfo{display:flex;flex-direction:column;gap:.17em!important;min-width:8em!important}
+#microName{font-size:1.24em;font-weight:600;letter-spacing:.09em}
+#microPatch{color:#dde9d2;font-size:.79em;letter-spacing:.045em}
+.miTrack button:is(:first-child,:last-child){background:#ffffff12}
+.miExposure{left:50%;transform:translateX(-50%);flex-direction:column;gap:.39em;white-space:nowrap}
+.miExposure>div{display:flex;align-items:center;gap:.55em;font-family:var(--mono)}
+.miExposure button{padding:0 1em;color:var(--mi-glow)}
+#microMeta{font-size:.92em;font-weight:600;text-shadow:0 1px 5px #000,0 1px 12px #000}
+#microStatus{display:flex;align-items:center;gap:.48em;font-weight:600;text-shadow:0 1px 5px #000,0 1px 12px #000}
+#microStatus:before{content:"";width:.52em;height:.52em;border-radius:50%;background:currentColor;box-shadow:0 1px 6px #03150975}
+#microStatus.locked,#microAf.locked{color:var(--mi-mint)}
+.miRight{right:var(--mi-r);bottom:calc(var(--mi-b) + 4.25em);flex-direction:column;gap:1.3em}
+.miZoom{display:flex;align-items:center;flex-direction:column;padding:.2em .3em;gap:.34em}
+#microRatio{font:600 .92em var(--mono);color:var(--mi-glow);text-align:center}
+#microView #microShoot{width:6.15em;height:6.15em;border:2px solid #fffdf2df;border-radius:50%;color:#263315;background:linear-gradient(145deg,#fff3c6,#f9c760);box-shadow:inset 0 0 0 4px #1724188c,0 4px 25px #0915066b}
+#microShoot svg{width:2.28em;height:2.28em}
+#microView #microShoot:active{transform:scale(.92)}
+.miTools{right:var(--mi-r);bottom:var(--mi-b)}
+#microMove[aria-pressed=true]{border-color:var(--mi-glow);color:var(--mi-glow)}
+#microAf{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:clamp(24px,5.4cqh,52px);aspect-ratio:1;color:var(--mi-glow);filter:drop-shadow(0 1px 3px #0007)}
+#microAf i{position:absolute;width:34%;height:34%;border:2px solid currentColor}
+#microAf i:nth-child(1){left:0;top:0;border-width:2px 0 0 2px}
+#microAf i:nth-child(2){right:0;top:0;border-width:2px 2px 0 0}
+#microAf i:nth-child(3){left:0;bottom:0;border-width:0 0 2px 2px}
+#microAf i:nth-child(4){right:0;bottom:0;border-width:0 2px 2px 0}
+#microToast,#microView #microReceipt{position:absolute;top:calc(var(--mi-t) + 4.2em);left:50%;transform:translateX(-50%)}
+#microToast{pointer-events:none;padding:.62em 1.23em;font-size:.94em;white-space:nowrap}
+#microView #microReceipt{gap:.92em;padding:.33em 1.5em .33em .33em;text-align:left;border-radius:1em;background:#071912ed}
+#microReceipt img{width:6.8em;height:4.45em;object-fit:cover;border-radius:.75em}
+#microReceipt b,#microReceipt small{display:block}
+#microReceipt b{color:var(--mi-glow);font-size:1.1em}
+#microReceipt small{font-size:.93em;margin-top:.2em}
+#microTips{display:grid;place-items:center;background:#04160dc9;backdrop-filter:blur(9px);touch-action:manipulation}
+#microTips>div{width:min(35em,91%);max-height:92cqh;overflow:auto;padding:1.35em 1.8em;background:#11291f;border:1px solid var(--mi-frame);border-radius:1.5em}
+#microTips h2{display:flex;align-items:center;gap:.5em;font-size:1.32em}
+#microTips p{line-height:1.65;color:#dae9dc;margin:.85em 0}
+#microTips b,#microTips h2 svg{color:var(--mi-glow)}
+#microView #microGotIt{width:100%;background:var(--mi-glow);color:#12291e}
+#microPins button{position:absolute;transform:translate(-50%,-150%);padding:0 .84em;color:var(--mi-glow);font-family:var(--mono)}
+#microPins button:after{content:"";position:absolute;top:100%;height:1.42em;width:1px;background:#fff4bd}
+.miWide :is(.miTrack,.miRight,.miExposure,#microMove,#microReset){display:none}
+@media(pointer:coarse){.miKeys{display:none}}
+@container micro (max-height:525px) or (max-width:940px){
+ .miTop,.miTools{gap:.45em}
+ .miBrand{margin:0;font-size:1.25em}
+ .miTop button:not(#microHelp),.miPlace,.miTools button:not(#microReset){padding:0 .86em}
+ .miRight{gap:1em;bottom:calc(var(--mi-b) + 3.9em)}
+ #microView #microShoot{width:5.65em;height:5.65em}
+ #microInfo{min-width:7em!important}
+ .miTrack{padding:.23em}
+ #microMeta{display:none}
+ .miExposure{gap:.23em}
+ .miExposure button{min-height:2.75em!important}
+ .miExposure>div{gap:.4em}
+ #microToast,#microView #microReceipt{top:calc(var(--mi-t) + 3.65em)}
+ #microView #microReceipt img{width:5.8em;height:3.6em}
+ #microTips>div{width:min(48em,91%);padding:.8em 1.4em}
+ #microTips p{margin:.4em 0}
+}
+@container micro (max-height:360px) or (max-width:715px){
+ #microView #microShoot{width:5em;height:5em}
+ .miRight{gap:.55em;bottom:calc(var(--mi-b) + 3.5em)}
+ .miZoom{padding:0;gap:0}
+ #microPhotos span,#microExit span,.miBrand{display:none}
+ .miTools button:not(#microReset),.miTop button:not(#microHelp){padding:0 .65em}
+ .miTrack{gap:0}
+ .miTrack button:is(:first-child,:last-child){min-width:2.5em!important}
+ #microName{font-size:1.08em}
+ #microPatch{font-size:.75em}
+}
+@container micro (max-width:550px){
+ #microGuide span,.miTools #microMove svg,.miTools #microWide svg,#microPatch{display:none}
+ .miExposure{bottom:calc(var(--mi-b) + 4.1em)}
+ .miTrack #microInfo{min-width:5.8em!important}
+}
+@container micro (max-aspect-ratio:1/1){
+ .miTop,.miRight,.miTrack,.miTools,.miExposure{font-size:12px}
+ .miTop{gap:.2em}
+ #microToast,#microView #microReceipt{white-space:normal;width:max-content;max-width:92%;font-size:12px;top:calc(var(--mi-t) + 4em)}
+ .miTrack{left:12px}
+ .miTools{right:12px}
+}
+#microView #microClue{position:absolute;bottom:var(--mi-b);left:var(--mi-l);gap:1em;padding:.75em 1.22em;background:var(--mi-ink);border:1px solid var(--mi-frame);backdrop-filter:blur(14px);border-radius:1.1em;white-space:normal;text-align:left;max-width:calc(100% - var(--mi-l) - var(--mi-r) - 8em)}
+#microClue b{display:block;color:var(--mi-glow);margin-bottom:.24em;letter-spacing:.04em}
+#microClue svg{color:var(--mi-glow)}

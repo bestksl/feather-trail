@@ -132,10 +132,10 @@ const Guide=(()=>{
     panel('备份与恢复',owner?'本机 · '+owner.name:'本机存档',
       '<div class="saveSummary">'+icon('book')+(owner?' 图鉴 '+anyCount()+' 种 · 本机可导出 '+db.localSpecies+' 种':' 已拍 '+anyCount()+' 种')+' · 相册 '+photos.length+' 张</div>'+
       '<div class="saveActions">'+[false,true].map(full=>'<button id="'+(full?'fullExport':'guideExport')+'">'+icon('download')+
-        '<strong>'+(full?'导出完整备份':'导出图鉴')+'</strong><span>'+(full?'图鉴和相册全部原图，含失忆前的照片':'本轮鸟种、最佳缩略图、分数和地图进度')+'</span>'+
+        '<strong>'+(full?'导出完整备份':'导出图鉴')+'</strong><span>'+(full?'鸟类图鉴和拍鸟原图，含失忆前的照片':'本轮鸟种、最佳缩略图、分数和地图进度')+'</span>'+
         '<small>JSON　约 '+sizeLabel(Backup.estimate(full))+'</small></button>').join('')+'</div>'+
       '<input id="backupInput" type="file" hidden accept=".json,application/json"><button id="importFile" class="primary">'+icon('restore')+'从本地文件恢复</button>'+
-      '<p class="saveInfo">更换设备或清除存档前，请先保存备份。仅导出本机记录与照片。登录后，合并的鸟种和分数同步到个人图鉴，不计入鸟种榜。</p>'+
+      '<p class="saveInfo">仅备份本机观鸟记录。昆虫照片请在微距相册单独备份。登录后，合并的鸟种和分数同步到个人图鉴，不计入鸟种榜。</p>'+
       '<div id="saveStatus" role="status"></div><div id="savePlan"></div>','saves',show);
     const status=$('saveStatus'),preview=$('savePlan'),input=$('backupInput');
     let busy=false;

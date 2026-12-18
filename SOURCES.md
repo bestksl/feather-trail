@@ -47,6 +47,15 @@
 - 以上资料仅供参考。网上照片没有打包进游戏。地标、地形比例、日夜鸟点和季节划分均为游戏创作。无真实鸟巢位置、个人定位或群聊数据。
 - 内置 imagegen 生成的封面、天际线、树丛、樱花素材见 `art/{shushan,coolridge,night,mountsky,bough,blossom}.png` 和对应的 `*-prompt.json`。圩田远景见 `art/poldersky.png`、`art/polder-prompts.json`。新增鸟种见 `art/rest6.png` 至 `rest9.png`、`art/flight6.png` 至 `flight9.png` 和 `rest30-prompts.json`、`flight30-prompts.json`。游戏中使用压缩后的资源。
 
+## 微距昆虫
+
+昆虫、植物、翅纹与叶脉由 `web/insects.js` 和 `web/microflora.js` 在本机生成。图鉴缩略图来自同一套三维模型。地点、数量、标称尺寸与惊飞行为为游戏设定。以下资料仅供核对自然史和摄影概念，游戏未打包这些网站的图像。
+
+- 柑橘凤蝶的寄主和菜粉蝶的学名参考[中国科学院华南植物园蝶类名录](https://scbg.cas.cn/wz/ylyy/202307/t20230706_6806626.html)。小红蛱蝶的名称参考[崇明湿地生物多样性数据库](https://www.cmwetlands.com/index.php?classid=12997&t=show&z_id=1910)。
+- 红蜻的体色参考[台湾生命大百科](https://taieol.tw/pages/108575)。黑蚱蝉的发音器参考[上海自然博物馆](https://www.snhm.org.cn/cpjc/info.htm?eid=954)。中华大刀螳的形态与名称参考[澳门生物多样性资料库](https://www.macaubiodiversity.org/tenodera-sinensis/)。
+- 独角仙与铜绿丽金龟的分类参考[台湾生命大百科](https://taieol.tw/pages/236027)和[国家农业科学数据中心](https://trop.catas.cn/contents/1399/111895.html)。
+- 放大倍率与景深的关系参考[尼康微距拍摄指南](https://www.nikonusa.com/learn-and-explore/c/tips-and-techniques/easy-macro-photography-with-the-af-s-dx-micro-nikkor-40mm-f-2-8g-lens)。取景器采用简化的薄透镜与景深模拟，焦段和光圈不对应某一款商品。
+
 ## 过场鸟类小知识
 
 过场短句写在 `web/atlas.js`，按游戏中的地图和季节选取。下列资料用于核对真实鸟类的习性与外形，游戏不会联网读取，部分行为仅在文字里介绍。

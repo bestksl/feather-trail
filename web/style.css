@@ -1419,6 +1419,11 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  }
  #camera #loading[hidden]+#birdNote{max-width:calc(var(--field-w) - 2 * (var(--rim) + var(--joy) + 45px))}
 }
+@media(max-width:560px) and (orientation:portrait) and (pointer:fine){
+ #camera #loading[hidden]+#birdNote{max-width:88%;bottom:calc(var(--bottom) + 65px)}
+ #camera #loading[hidden]+#birdNote strong{font-size:0}
+ #camera #loading[hidden]+#birdNote svg{width:18px;height:18px}
+}
 @media(pointer:fine) and (any-pointer:coarse) and (min-width:861px){
  #camera:not(.desktopApp) #gyroRest{display:flex;bottom:var(--bottom);left:var(--edge)}
 }

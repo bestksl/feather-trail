@@ -1,0 +1,444 @@
+// A second, millimetre-scale finder. Keep the field and its simulation clock
+// paused while inspecting a patch. Bird progress and race logic stay separate.
+const Macro=(()=>{
+  'use strict';
+  const {species,names,patches,routes}=MacroField;
+  const apertures=[2.8,4,5.6,8,11,16],lenses=[60,100,180];
+  const view={mm:100,ratio:1,at:new THREE.Vector3(),tilt:0,az:0,aspect:1};
+  const af={x:.5,y:.5,hit:null,eye:false,since:0,depth:0};
+  const fingers=new Map(),blocked=[],approach=[];
+  let root,stage,subject,site,wasInField=false,active=false,wide=false,angle=false,saving=false;
+  let archiveReady,previousFocus,w,h,aperture=8,raf,t=0,prev=0,depart,reticleTime=0,dirty=false;
+  let toastTimer,receiptTimer,latest,session=0;
+  const distance=()=>view.mm*(1+1/view.ratio);
+  const speed=()=>site===5?'1/250':'1/500';
+  const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2/50)*50);
+  const locked=()=>af.hit&&t-af.since>=.18;
+  function mark(msg,ms=2600){
+    clearTimeout(toastTimer);
+    $('microToast').textContent=msg;$('microToast').hidden=!msg;
+    if(msg)toastTimer=setTimeout(()=>mark(''),ms);
+  }
+  function init(){
+    root=document.createElement('section');root.id='microView';root.hidden=true;
+    root.setAttribute('aria-label','微距拍虫');root.tabIndex=-1;
+    camera.append(root);
+    root.innerHTML=`
+      <canvas id="microScene" aria-label="微距取景器"></canvas>
+      <div class="miVignette"></div>
+      <div id="microPins"></div><button id="microClue" hidden></button>
+      <div id="microAf" hidden><i></i><i></i><i></i><i></i></div>
+      <div class="miTop">
+        <button id="microExit" title="退出微距 (Esc)" aria-label="退出微距">${icon('back')}<span>返回</span></button>
+        <div class="miBrand">${icon('butterfly')}微距</div>
+        <label class="miPlace"><span id="microPlace"></span>${icon('down')}
+          <select id="microSite" aria-label="选择微距地点">${names.map((n,i)=>'<option value="'+i+'">'+n+' · '+patches[i]+'</option>').join('')}</select>
+        </label>
+        <button id="microGuide" title="昆虫图鉴 (B)">${icon('book')}<span>昆虫图鉴</span><b id="microProgress"></b></button>
+        <button id="microPhotos" title="微距相册 (P)" aria-label="微距相册">${icon('image')}<span>相册</span></button>
+        <button id="microHelp" aria-label="微距操作指南">${icon('help')}</button>
+      </div>
+      <div class="miTrack">
+        <button id="microPrev" aria-label="上一处 (Q)">${icon('back')}</button>
+        <button id="microInfo" title="查看昆虫资料"><small id="microPatch"></small><strong id="microName"></strong></button>
+        <button id="microNext" aria-label="下一处 (E)">${icon('next')}</button>
+      </div>
+      <div class="miExposure">
+        <span id="microStatus"></span>
+        <div><button id="microLens" title="更换微距镜头"></button>
+        <button id="microAperture" title="调整光圈 (I)"></button>
+        <small id="microMeta"></small></div>
+      </div>
+      <div class="miRight">
+        <div class="miZoom">
+          <button id="microIn" aria-label="放大">${icon('plus')}</button>
+          <span id="microRatio"></span>
+          <button id="microOut" aria-label="缩小">${icon('minus')}</button>
+        </div>
+        <button id="microShoot" title="拍摄 (空格)" aria-label="拍摄">${icon('camera')}</button>
+      </div>
+      <div class="miTools">
+        <button id="microWide" title="切换全景 (F)"></button>
+        <button id="microMove" title="切换拖动方式" aria-pressed="false"></button>
+        <button id="microReset" title="恢复构图 (R)" aria-label="恢复构图">${icon('focus')}</button>
+      </div>
+      <div id="microToast" role="status" hidden></div>
+      <div id="microFlash"></div>
+      <button id="microReceipt" aria-label="查看刚拍的照片" hidden><img alt=""><span></span></button>
+      <div id="microTips" hidden><div>
+        <h2>${icon('butterfly')}微距拍虫</h2>
+        <p><b>找虫</b>　点左上角换地点，点「找虫」观察 5 处花叶。点编号靠近，左右箭头换目标。</p>
+        <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指、滚轮或 ± 调倍率。靠得太快可能惊动昆虫，稍等它会回来。</p>
+        <p><b>对焦</b>　点虫身，绿框亮起后按快门。对准复眼更清晰。点焦距切换镜头，点光圈调整景深，F 值越大清晰范围越宽。</p>
+        <p><b>收集</b>　对焦 45 分，构图 30 分，主体大小 25 分。点虫名看资料和佳作。照片保存在本机，可在微距相册中备份。</p>
+        <p class="miKeys">Q / E 换目标　W / S 调倍率　A / D 转角　R 复位　空格拍摄　Esc 返回</p>
+        <button id="microGotIt">继续拍摄</button>
+      </div></div>`;
+    $('macroStart').disabled=false;
+    $('macroStart').onclick=()=>{FieldScreen.enter();open(Atlas.selected)};
+    $('macroOpen').onclick=()=>open(cam.place);
+    $('microLink').onclick=()=>archive($('panelTitle').textContent==='我的相册'?'album':'guide');
+    $('microExit').onclick=close;
+    $('microSite').onchange=e=>{choose(+e.target.value);root.focus({preventScroll:true})};
+    $('microPrev').onclick=()=>step(-1);$('microNext').onclick=()=>step(1);
+    $('microInfo').onclick=()=>archive('guide',subject.id);
+    $('microGuide').onclick=()=>archive('guide');
+    $('microPhotos').onclick=()=>archive('album');
+    $('microReceipt').onclick=()=>archive('photo',latest);
+    $('microHelp').onclick=()=>tips(true);
+    $('microGotIt').onclick=()=>tips(false);
+    $('microTips').onclick=e=>{if(e.target===$('microTips'))tips(false)};
+    $('microWide').onclick=overview;
+    $('microClue').onclick=()=>frame(clue);
+    $('microReset').onclick=()=>frame(subject);
+    $('microMove').onclick=()=>movement(!angle);
+    $('microIn').onclick=()=>zoom(1.18);$('microOut').onclick=()=>zoom(1/1.18);
+    $('microLens').onclick=()=>{
+      view.mm=lenses[(lenses.indexOf(view.mm)+1)%lenses.length];
+      af.hit=null;change();audio.zoom();
+      mark(view.mm+' mm 微距镜头 · 同倍率下，焦距越长，拍摄距离越远');
+    };
+    $('microAperture').onclick=()=>{
+      aperture=apertures[(apertures.indexOf(aperture)+1)%apertures.length];
+      change();mark('F'+aperture+(aperture<6?' · 浅景深，突出复眼':' · 扩大清晰范围，保留更多细节'),1800);
+    };
+    $('microShoot').onclick=shoot;
+    window.addEventListener('keydown',keyboard,true);
+    window.addEventListener('blur',()=>fingers.clear());
+    document.addEventListener('visibilitychange',()=>{prev=0;fingers.clear()});
+  }
+  function enter(){
+    if(active)return true;
+    if(shooting||cam.ride||LiveRoom.self){
+      if(dialog.open)dialog.close();
+      toast(shooting?'请稍候，正在保存照片':cam.ride?'请先下车再拍微距':'请先离开真人房再拍微距');return false;
+    }
+    previousFocus=dialog.open?(ready?$('macroOpen'):$('macroStart')):document.activeElement;
+    if(dialog.open)dialog.close();
+    wasInField=ready;
+    if(ready){exitRoam();releaseAll();dismissReceipt();hideTips();Atlas.hideNote();ready=false}
+    audio.stop();active=true;session++;
+    archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
+    archiveReady.then(progress);
+    for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&!el.inert){
+      el.inert=true;blocked.push(el);
+    }
+    return true;
+  }
+  function close(){
+    if(!active)return;
+    active=false;root.hidden=true;fingers.clear();cancelAnimationFrame(raf);
+    if(stage){stage.dispose();stage=null}
+    subject=clue=null;af.hit=null;tips(false);mark('');clearTimeout(receiptTimer);
+    $('microPins').replaceChildren();$('microReceipt').hidden=true;
+    for(const el of blocked.splice(0))el.inert=false;
+    if(wasInField){World.resize();PanGyro.reset();ready=true;frameTime=performance.now()}
+    (previousFocus?.offsetWidth&&previousFocus!==document.body?previousFocus:wasInField?$('macroOpen'):$('macroStart')).focus({preventScroll:true});
+  }
+  function open(place,id){
+    if(!enter())return;
+    try{
+      if(!stage){
+        root.hidden=false;
+        const canvas=$('microScene').cloneNode(false);
+        $('microScene').replaceWith(canvas);
+        stage=MacroStage.create(canvas);input(canvas);
+        prev=t=0;resize();raf=requestAnimationFrame(loop);
+      }
+      root.inert=false;root.focus({preventScroll:true});
+      choose(place,id);
+      mark('轻点复眼对焦 · 绿框亮起后按快门',3900);
+    }catch(error){
+      close();console.error(error);
+      alert('微距场景无法打开，请检查浏览器的 WebGL 支持后重试。');
+    }
+  }
+  function archive(tab,id){
+    if(!enter())return;
+    root.inert=true;fingers.clear();$('microReceipt').hidden=true;
+    const from=session;
+    archiveReady.then(()=>{if(active&&from===session)MacroAlbum.open(tab,id)});
+  }
+  function resume(){
+    root.inert=false;
+    if(!stage){close();return}
+    prev=0;progress();root.focus({preventScroll:true});
+  }
+  function seek(id){
+    const place=stage?site:wasInField?cam.place:Atlas.selected;
+    open(routes[place].includes(id)?place:species[id].sites[0],id);
+  }
+  function progress(){
+    $('microProgress').textContent=MacroAlbum.count+' / '+species.length;
+    if(stage&&subject)label();
+  }
+  function tips(on){
+    $('microTips').hidden=!on;prev=0;fingers.clear();
+    if(active)(on?$('microGotIt'):root).focus({preventScroll:true});
+  }
+  function resize(){
+    w=root.clientWidth;h=root.clientHeight;view.aspect=w/h;dirty=true;
+  }
+  function label(){
+    const item=species[subject.id],n=stage.spots.indexOf(subject)+1;
+    $('microPatch').textContent=patches[site]+'　0'+n+' / 05';
+    $('microName').textContent=item.name+(MacroAlbum.has(item.id)?' ✓':'');
+    $('microInfo').title=item.latin+' · '+item.unit+' '+item.size+' mm';
+  }
+  function choose(place,id=routes[place][0]){
+    if(site!==place||!stage.spots.length)stage.load(place);
+    site=place;$('microSite').value=place;$('microPlace').textContent=names[place];
+    $('microReceipt').hidden=true;
+    frame(stage.spots.find(s=>s.id===id));
+  }
+  function step(d){
+    const items=stage.spots;
+    frame(items[(items.indexOf(subject)+d+items.length)%items.length]);audio.zoom();
+  }
+  function frame(s){
+    subject=s;wide=false;label();movement(false);
+    approach.length=0;$('microClue').hidden=true;$('microReceipt').hidden=true;
+    $('microWide').innerHTML=icon('open')+'找虫';
+    root.classList.remove('miWide');$('microPins').replaceChildren();
+    const item=species[s.id],spread=item.unit==='翼展';
+    view.at.copy(s.center);view.az=0;view.tilt=MacroStage.elevation(s.id);
+    view.ratio=clamp(36*(spread?.49:.344)/item.size*Math.min(1,1.86/view.aspect),.09,2);
+    af.hit=null;af.eye=false;af.x=af.y=.5;af.depth=distance();
+    depart=t+21+Math.random()*15;mark('');change();
+    // Start over the thorax. On a raised body the centre may be empty.
+    stage.tick(t);stage.setCamera(view);
+    const eye=stage.eye(s);
+    for(const f of [0,.25,.5,.75,1]){
+      const x=.5+(eye.x-.5)*f,y=.5+(eye.y-.5)*f;
+      if(stage.locate(x,y)?.spot===s){af.x=x;af.y=y;break}
+    }
+    focus();status();
+  }
+  let clue;
+  function overview(){
+    if(wide){frame(subject);return}
+    const missing=stage.spots.filter(s=>!MacroAlbum.has(s.id));
+    const pool=missing.length?missing:stage.spots;
+    const options=pool.filter(s=>s!==clue);
+    clue=options.length?options[Math.floor(Math.random()*options.length)]:pool[0];
+    $('microClue').innerHTML=icon('leaf')+'<span><b>'+(missing.length?'本地还差 '+missing.length+' 种':'本地已集齐')+
+      '　·　'+species[clue.id].name+'</b>'+species[clue.id].hint+'</span>'+icon('next');
+    $('microClue').hidden=false;
+    wide=true;root.classList.add('miWide');$('microAf').hidden=true;
+    $('microWide').innerHTML=icon('shrink')+'取景';
+    $('microReceipt').hidden=true;mark('点选花叶上的编号，靠近观察');
+    showPerches();
+  }
+  function showPerches(){
+    stage.setCamera({at:new THREE.Vector3(0,3,0),mm:30,ratio:.043,tilt:.35,az:0,aspect:view.aspect});
+    $('microPins').replaceChildren();
+    for(const [i,s] of stage.spots.entries()){
+      const pin=document.createElement('button'),q=stage.project(s.center);
+      pin.style.left=q.x*100+'%';pin.style.top=q.y*100+'%';
+      pin.textContent='0'+(i+1)+(MacroAlbum.has(s.id)?' ✓':'');
+      pin.title=species[s.id].hint;
+      pin.onclick=()=>frame(s);$('microPins').append(pin);
+    }
+  }
+  function change(){
+    dirty=true;
+    $('microLens').textContent=view.mm+' mm';
+    $('microAperture').textContent='F'+aperture;
+    $('microMeta').textContent=speed()+'　ISO '+iso()+'　'+(distance()/10).toFixed(1)+' cm';
+    $('microRatio').textContent=view.ratio.toFixed(2)+'×';
+  }
+  function movement(rotate){
+    angle=rotate;
+    $('microMove').setAttribute('aria-pressed',String(rotate));
+    $('microMove').innerHTML=(rotate?icon('drag')+'平移':icon('gyro')+'转角');
+  }
+  function disturb(){
+    if(subject.start!=null)return;
+    subject.start=t;depart=t+26+Math.random()*12;
+    mark('昆虫受惊了，停一停等它回来',3000);
+  }
+  function zoom(factor){
+    if(wide)return;
+    const before=view.ratio;
+    view.ratio=clamp(before*factor,.07,2);
+    // Measure approach over a short interval, regardless of the number
+    // of events sent by a wheel, pinch, keyboard or on-screen button.
+    const now=performance.now();
+    while(approach.length&&now-approach[0].time>240)approach.shift();
+    approach.push({time:now,ratio:before});
+    if(distance()<195&&view.ratio/approach[0].ratio>1.28)disturb();
+    change();
+  }
+  function orbit(dx,dy){
+    view.az=clamp(view.az+dx,-1.28,1.28);
+    view.tilt=clamp(view.tilt+dy,.15,1.46);
+    dirty=true;
+  }
+  function pan(dx,dy){
+    const scale=36/view.ratio/w,sin=Math.sin(view.az),cos=Math.cos(view.az);
+    view.at.x+=(-dx*cos-dy*sin*Math.sin(view.tilt))*scale;
+    view.at.y+=dy*Math.cos(view.tilt)*scale;
+    view.at.z+=(dx*sin-dy*cos*Math.sin(view.tilt))*scale;
+    view.at.sub(subject.center).clampLength(0,25/view.ratio).add(subject.center);
+    dirty=true;
+  }
+  function nearestEye(s){
+    const a=stage.eye(s),b=stage.eye(s,1);
+    const offset=e=>Math.hypot((e.x-af.x)*w,(e.y-af.y)*h);
+    return offset(a)<offset(b)?a:b;
+  }
+  function focus(){
+    const e=nearestEye(subject);
+    // Allow a fingertip to miss a tiny compound eye by a few pixels. A real
+    // surface must still be visible at the eye for the higher focus score.
+    const near=e.x>0&&e.x<1&&e.y>0&&e.y<1&&Math.hypot((e.x-af.x)*w,(e.y-af.y)*h)<(touchDisplay.matches?16:10);
+    const precise=near&&stage.locate(e.x,e.y);
+    const snap=precise&&precise.spot===subject&&precise.eye;
+    const hit=snap?precise:stage.locate(af.x,af.y);
+    if(snap){af.x=e.x;af.y=e.y}
+    if(af.hit?.spot!==hit?.spot||af.eye!==!!hit?.eye)af.since=t;
+    af.hit=hit;af.eye=!!hit?.eye;
+    af.depth=hit?.depth??distance();reticleTime=t;
+    const box=$('microAf');
+    box.hidden=false;box.style.left=af.x*100+'%';box.style.top=af.y*100+'%';
+  }
+  function status(){
+    const color=locked()?'locked':af.hit?'tracking':'idle',box=$('microAf');
+    if(box.className!==color){
+      box.className=color;if(locked())audio.focus();
+    }
+    const label=locked()?(af.eye?'复眼合焦':'已合焦'):af.hit?'对焦中':'点昆虫对焦';
+    if($('microStatus').textContent!==label)$('microStatus').textContent=label;
+    $('microStatus').className=color;
+  }
+  function loop(time){
+    if(!stage)return;
+    raf=requestAnimationFrame(loop);
+    if(root.inert||!$('microTips').hidden||document.hidden){prev=0;return}
+    if(time-prev<(dirty||fingers.size?12:30))return;
+    if(prev)t+=Math.min(.1,(time-prev)/1000);
+    prev=time;
+    if(w!==root.clientWidth||h!==root.clientHeight){
+      resize();if(wide)showPerches();
+    }
+    // Only animals capable of sustained flight leave their perch unaided.
+    if(!wide&&t>=depart&&[1,2,3,4,5,6,7,14,15].includes(subject.id))disturb();
+    stage.tick(t);
+    if(!wide){
+      stage.setCamera(view);
+      if(dirty||t-reticleTime>.09||subject.flight)focus();
+      status();
+    }
+    const limit=touchDisplay.matches?1080:1500;
+    const width=Math.round(Math.min(w*Math.min(devicePixelRatio,1.5),limit,limit*view.aspect));
+    stage.draw(width,Math.round(width/view.aspect),wide?728:af.depth,wide?16:aperture);
+    dirty=false;
+  }
+  function calculate(hit){
+    const s=hit.spot,eye=nearestEye(s),center=stage.project(s.center.clone().sub(s.foot).add(s.bug.root.position));
+    const radius=species[s.id].size*view.ratio/36;
+    const miss=Math.hypot(af.x-eye.x,(af.y-eye.y)/view.aspect);
+    const sharp=af.eye?45:Math.round(41-17*clamp(miss/Math.max(radius*.52,.04),0,1));
+    const third=Math.min(...[1/3,.5,2/3].map(x=>Math.abs(x-center.x)));
+    const offset=Math.hypot(third,Math.abs(.48-center.y)*.7);
+    const cut=eye.x<.02||eye.x>.98||eye.y<.02||eye.y>.98;
+    const compose=Math.round(clamp(31-65*offset-(cut?13:0),0,30));
+    const fill=radius*(species[s.id].unit==='翼展'?1:1.22);
+    const size=Math.round(25*clamp(Math.min(fill/.51,1-(fill-.67)*1.45),0,1));
+    const note=cut?'把复眼留在画面内。':fill>.8?'稍微拉远，给触角和翅尖留白。':fill<.44?'再放大一点，表现更多纹理。':
+      !af.eye?'轻点复眼合焦，眼部锐度还能再提高。':compose<26?'试着把主体移到画面三分线附近。':'复眼清晰，主体突出。';
+    return {sharp,compose,size,score:sharp+compose+size,note};
+  }
+  async function shoot(){
+    if(!stage||wide||saving||root.inert)return;
+    stage.setCamera(view);focus();status();
+    if(!af.hit){mark('焦点没有落在昆虫上，轻点虫身重新对焦');return}
+    if(!locked()){mark('等对焦框变绿再按快门',900);return}
+    const from=session,hit=af.hit,time=Date.now();
+    const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,
+      aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
+    saving=true;
+    try{
+      audio.shutter();mark('');
+      $('microFlash').animate([{opacity:.72},{opacity:0}],{duration:210});
+      const width=Math.round((touchDisplay.matches?1920:2400)*Math.min(1,view.aspect));
+      Object.assign(photo,stage.snapshot(width,Math.round(width/view.aspect),af.depth,aperture));
+      const result=await MacroAlbum.save(photo);
+      if(!active||from!==session)return;
+      progress();if(result.first||result.record)audio.success();
+      if(root.inert||photo.place!==site)return;
+      latest=photo.id;
+      const r=$('microReceipt');
+      r.querySelector('img').src=photo.thumb;
+      const record=result.first?'新图鉴':result.record?'新纪录':'已保存';
+      r.querySelector('span').innerHTML='<b>'+species[photo.insect].name+'　'+photo.score+' 分</b><small>'+
+        (result.transient?'仅本次有效，请及时备份':record+' · '+photo.note)+'</small>';
+      r.hidden=false;clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>r.hidden=true,5200);
+    }catch(error){
+      console.error(error);
+      if(active&&from===session)mark('未能保存这张照片，请检查设备空间后重试');
+    }finally{saving=false}
+  }
+  function input(c){
+    c.oncontextmenu=e=>e.preventDefault();
+    c.onwheel=e=>{e.preventDefault();zoom(Math.exp(clamp(-e.deltaY*.0018,-.23,.23)))};
+    c.onpointerdown=e=>{
+      c.setPointerCapture(e.pointerId);
+      const p=position(e);
+      fingers.set(e.pointerId,{...p,origin:p,drag:false,rotate:e.button===2||angle});
+      if(fingers.size>1)for(const f of fingers.values())f.drag=true;
+    };
+    c.onpointermove=e=>{
+      const f=fingers.get(e.pointerId);if(!f)return;
+      const p=position(e);
+      if(!f.drag&&Math.hypot(p.x-f.origin.x,p.y-f.origin.y)<5)return;
+      f.drag=true;
+      if(wide)return;
+      const dx=p.x-f.x,dy=p.y-f.y;
+      if(fingers.size>1){
+        const b=[...fingers.values()].find(v=>v!==f);
+        const d=Math.hypot(f.x-b.x,f.y-b.y);
+        if(d>8)zoom(Math.hypot(p.x-b.x,p.y-b.y)/d);
+      }else if(f.rotate)orbit(-dx/w*3.5,dy/h*1.8);
+      else pan(dx,dy);
+      Object.assign(f,p);
+    };
+    c.onlostpointercapture=c.onpointercancel=e=>fingers.delete(e.pointerId);
+    c.onpointerup=e=>{
+      const f=fingers.get(e.pointerId);fingers.delete(e.pointerId);
+      if(!f||f.drag)return;
+      const p=position(e);af.x=clamp(p.x/w,0,1);af.y=clamp(p.y/h,0,1);
+      if(wide){
+        const tapped=stage.spots.find(s=>{
+          const q=stage.project(s.center);
+          return Math.hypot(q.x*w-p.x,q.y*h-p.y)<Math.max(26,.066*w);
+        });
+        if(tapped)frame(tapped);
+        return;
+      }
+      af.since=t;dirty=true;mark('');
+    };
+  }
+  function keyboard(e){
+    if(!active||MacroAlbum.opened||e.ctrlKey||e.altKey||e.metaKey)return;
+    e.stopPropagation();
+    if(e.target===$('microSite')&&[' ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
+    if(e.key==='Tab')return;
+    if(e.key==='Enter'&&e.target.tagName==='BUTTON')return;
+    e.preventDefault();
+    if(root.inert)return;
+    const k=e.key.toLowerCase();
+    if(!$('microTips').hidden){if(k==='escape'||k==='?'||k===' ')tips(false);return}
+    if(!wide){
+      if(['w','+','='].includes(k))return zoom(1.11);
+      if(['s','-'].includes(k))return zoom(1/1.11);
+      if(k==='a'||k==='d')return orbit(k==='a'?-.1:.1,0);
+    }
+    if(e.repeat)return;
+    const action={escape:close,z:close,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
+      r:()=>frame(subject),f:overview,' ':shoot,b:()=>archive('guide'),p:()=>archive('album'),
+      i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
+    if(action)action();
+  }
+  return {init,open,get active(){return active}};
+})();

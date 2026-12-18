@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="finder.css">
 <link rel="stylesheet" href="driving.css">
 <link rel="stylesheet" href="ferry.css">
+<link rel="stylesheet" href="macro.css">
+<link rel="stylesheet" href="macroalbum.css">
 </head>
 <body>
 <main id="camera">
@@ -79,6 +81,7 @@
   <div class="fieldKit">
     <button id="gyro" aria-pressed="false" aria-label="陀螺仪摇拍" title="陀螺仪摇拍"><i data-icon="gyro"></i><span>陀螺仪</span></button>
     <button id="flyMode" aria-pressed="false" aria-label="飞版追拍" title="飞版追拍 (T)"><i data-icon="wing"></i>飞版</button>
+    <button id="macroOpen" title="微距拍虫 (Z)"><i data-icon="butterfly"></i>微距</button>
     <button id="kitBtn" aria-haspopup="dialog" title="选择器材 (K)"><i data-icon="camera"></i>器材<span id="kitLabel"></span><i data-icon="down"></i></button>
   </div>
   <div class="frame">
@@ -162,6 +165,7 @@
           <button id="moonlight"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/></svg>夜观</button>
         </div>
         <button id="enterSite"><span id="enterText"></span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="macroStart" disabled><i data-icon="butterfly"></i>微距<span>拍虫</span></button>
       </div>
     </div>
     <aside id="qualityPicker" aria-label="取景画质">
@@ -197,7 +201,7 @@
   </aside>
 </main>
 <dialog id="dialog" aria-labelledby="panelTitle">
-  <div class="modalHead"><button class="tool" id="back" title="返回" aria-label="返回" hidden><i data-icon="back"></i></button><h2 id="panelTitle"></h2><span id="panelMeta"></span><button id="close" class="tool" aria-label="关闭" title="关闭 (Esc)"><i data-icon="close"></i></button></div>
+  <div class="modalHead"><button class="tool" id="back" title="返回" aria-label="返回" hidden><i data-icon="back"></i></button><h2 id="panelTitle"></h2><span id="panelMeta"></span><button id="microLink" hidden>昆虫图鉴</button><button id="close" class="tool" aria-label="关闭" title="关闭 (Esc)"><i data-icon="close"></i></button></div>
   <div id="panel"></div>
 </dialog>
 <script src="files.js"></script>
@@ -256,6 +260,12 @@
 <script src="birdrace.js"></script>
 <script src="endurance.js"></script>
 <script src="handling.js"></script>
+<script src="insects.js"></script>
+<script src="microflora.js"></script>
+<script src="macrodata.js"></script>
+<script src="macroscene.js"></script>
+<script src="macroalbum.js"></script>
+<script src="macro.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

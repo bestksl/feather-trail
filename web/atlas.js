@@ -285,5 +285,5 @@ const Atlas=(()=>{
     if(i===4||i===5)visited=true;
     loading(i,true);
   });
-  return {first,open,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},modeLabel,loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season}};
+  return {first,open,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},modeLabel,loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();

@@ -1,0 +1,149 @@
+#camera > #macroArchive:not([hidden]) {
+  visibility:visible!important; position:absolute; inset:0; z-index:145;
+  display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr);
+  place-items:center; text-shadow:none; container:ma / size;
+  padding:calc(var(--safe-t) + 2.5%) calc(var(--safe-r) + 4%) calc(var(--safe-b) + 2.5%) calc(var(--safe-l) + 4%);
+  background:#04140fbd; backdrop-filter:blur(9px);
+  color:#f6f9f2; --ma-gold:var(--accent,#ffda78); --ma-soft:#bdcdc3; --ma-line:#d3f7df25;
+  font-size:clamp(13px,calc(var(--field-h)*.023),16px); line-height:1.5;
+}
+#macroArchive .maShell{
+  --ma-pad:clamp(14px,calc(var(--field-h)*.036),32px);
+  width:min(1100px,100%); height:min(810px,100%); min-width:0; min-height:0;
+  display:flex; flex-direction:column; overflow:hidden;
+  border:1px solid #b7d7bc40; border-radius:22px; box-shadow:0 20px 70px #020b0a75;
+  background:radial-gradient(ellipse at top left,#284236 0%,#152d25 55%,#0f211c);
+}
+#macroArchive :is(button,select){outline-offset:-2px;touch-action:manipulation;
+  font:inherit; font-weight:550; display:inline-flex; align-items:center; justify-content:center;
+  white-space:nowrap; gap:.45em; min-height:38px; min-width:38px; color:inherit}
+#macroArchive button:hover{color:var(--ma-gold)}
+#macroArchive svg{width:1.25em;height:1.25em}
+#macroArchive :is(.maBar,.maTabs,.maFilters,.maFoot,.maScore,.maFilm,.maSites){display:flex;align-items:center;gap:.7em}
+#macroArchive .maBar{padding:.96em var(--ma-pad);gap:.8em}
+#macroArchive .maTitle{display:flex;align-items:baseline;gap:.7em;white-space:nowrap;margin-right:auto}
+#macroArchive .maTitle span:first-child{font:700 1.55em/1.15 'Songti SC',STSong,serif;letter-spacing:.08em}
+#macroArchive #maCount{font-size:.85em;color:var(--ma-gold);font-weight:550;letter-spacing:.07em}
+#macroArchive .maTabs{background:#06151070;border:1px solid var(--ma-line);border-radius:2em;padding:3px;gap:.1em}
+#macroArchive .maTabs button{padding:0 1.2em;border-radius:1.5em;font-size:.94em;min-height:34px;transition:none}
+#macroArchive .maTabs button[aria-pressed=true],#macroArchive button.maGold{
+  background:linear-gradient(115deg,#ffeaac,#f2c760);color:#253121;font-weight:650}
+#macroArchive :is(#macroClose,#maBack,#macroBackup,.maFilm button){border-radius:50%;border:1px solid var(--ma-line);background:#ffffff09}
+#macroArchive #macroBackup{border-radius:2em;padding:0 .9em;font-size:.95em}
+#macroArchive .maLine{flex:none;height:2px;background:#e2f4eb15}
+#macroArchive #maProgress{height:100%;background:var(--ma-gold)}
+#macroArchive #maWarning{font-size:.86em;padding:.42em var(--ma-pad);background:#ffd46c18;color:#ffe4a1}
+#macroArchive #maWarning:empty{display:none}
+#macroArchive #maContent{display:flex;flex:1;flex-direction:column;min-height:0;outline:none}
+#macroArchive .maScroll{overflow-y:auto;overscroll-behavior:contain;touch-action:manipulation;scrollbar-width:thin;scrollbar-color:#bdd1bc56 transparent}
+#macroArchive .maFilters{margin:0 var(--ma-pad);padding:.94em 0 0;gap:.3em}
+#macroArchive .maFilters select{margin-right:.7em;background:#13281f;color:#ecf5ee;letter-spacing:.04em;padding:0 .65em;border:1px solid var(--ma-line);border-radius:.72em}
+#macroArchive .maFilters button{border:1px solid transparent;color:var(--ma-soft);padding:0 .8em;border-radius:1.4em;font-size:.93em}
+#macroArchive .maFilters button[aria-pressed=true]{color:var(--ma-gold);background:#fee28c12;border-color:#fbe89c44}
+#macroArchive .maFilters small{margin-left:auto;color:var(--ma-soft)}
+#macroArchive #maList{flex:1;margin:1.1em 0 0;padding:0 var(--ma-pad) var(--ma-pad)}
+#macroArchive .maGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1em}
+#macroArchive .maGrid button{display:block;position:relative;overflow:hidden;background:#ffffff07;border:1px solid var(--ma-line);border-radius:14px;text-align:left}
+#macroArchive .maGrid button:hover{border-color:var(--ma-gold);background:#ffdb7912}
+#macroArchive .maArt,#macroArchive .maHero{
+  position:relative;display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 54% 42%,#6d895e6e,transparent 70%),linear-gradient(145deg,#324b3c,#122922)}
+#macroArchive .maArt{aspect-ratio:1.5}
+#macroArchive .maArt img,#macroArchive .maHero img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#macroArchive img[data-model]{transform:scale(1.25)}
+#macroArchive img[data-model]:not([src]){opacity:0}
+#macroArchive .maFilled img{object-fit:cover}
+#macroArchive .maMark,#macroArchive .maPoints,#macroArchive .maHero b{
+  position:absolute;display:inline-flex;align-items:center;gap:.45em;padding:.28em .62em;font-size:.77em;font-weight:550;
+  color:#fff;border-radius:2em;background:#051b16ba;backdrop-filter:blur(6px)}
+#macroArchive .maMark{left:.63em;top:.65em}
+#macroArchive [data-insect] .maMark{font:500 .72em var(--mono);letter-spacing:.04em;color:#f1f6e4}
+#macroArchive .maPoints{right:.65em;bottom:.6em;color:var(--ma-gold)}
+#macroArchive .maCaption{display:grid;padding:.58em .8em .65em;gap:.15em}
+#macroArchive .maCaption :is(strong,small){overflow:hidden;text-overflow:ellipsis}
+#macroArchive .maCaption strong{font-weight:600;font-size:1em}
+#macroArchive .maCaption small{font-size:.79em;font-weight:400;color:var(--ma-soft)}
+#macroArchive [data-insect] .maCaption small{display:flex;justify-content:space-between;gap:.3em}
+#macroArchive .maGrid:has([data-macro-photo]){grid-template-columns:repeat(4,minmax(0,1fr))}
+#macroArchive [data-macro-photo] .maArt{aspect-ratio:1.7}
+#macroArchive .maEmpty,#macroArchive .maBackup{flex:1;display:grid;justify-items:center;align-content:safe center;text-align:center;gap:1em;color:var(--ma-soft)}
+#macroArchive .maEmpty>svg,#macroArchive .maBackup>div>svg{width:2.6em;height:2.6em;color:var(--ma-gold);margin:0 auto}
+#macroArchive .maBackup>div{padding:var(--ma-pad);max-width:34em}
+#macroArchive .maBackup p{margin:.6em 0;line-height:1.7}
+#macroArchive #maStatus{color:var(--ma-gold);min-height:1.65em}
+#macroArchive .maBackup .maFoot{margin-top:1em}
+#macroArchive .maSpread{
+  flex:1;position:relative;display:grid;grid-template-columns:minmax(0,1.63fr) minmax(0,1fr);
+  gap:var(--ma-pad);padding:var(--ma-pad);min-height:0;grid-template-rows:minmax(0,1fr)}
+#macroArchive .maHero{border-radius:15px;border:1px solid var(--ma-line)}
+#macroArchive .maHero b{right:1em;bottom:1em;font-size:.83em;padding:.45em .9em;color:var(--ma-gold)}
+#macroArchive button.maPhoto{background:#07100e;cursor:zoom-in}
+#macroArchive button.maPhoto.maLarge{position:absolute;inset:6px;z-index:1;cursor:zoom-out}
+#macroArchive .maSide{display:flex;flex-direction:column;min-height:0}
+#macroArchive .maSide .maScroll{padding-right:.8em;flex:1}
+#macroArchive .maSide p{line-height:1.75;color:#e2ede5;white-space:normal}
+#macroArchive .maSide p.maSites{margin-top:.85em;color:#dbecd8;align-items:baseline;font-size:.94em}
+#macroArchive .maSites svg{align-self:flex-start;margin-top:.2em;color:var(--ma-soft)}
+#macroArchive h2{font:700 1.7em/1.3 'Songti SC',STSong,serif;letter-spacing:.055em;margin:.36em 0 .16em;color:white}
+#macroArchive h3{font-size:.95em;margin:1.1em 0 .3em;letter-spacing:.08em;color:var(--ma-gold)}
+#macroArchive .maSide small,#macroArchive .maSide em{color:var(--ma-soft)}
+#macroArchive .maSide em{font:italic 1.07em Georgia,serif}
+#macroArchive .maSide .maLabel{color:var(--ma-gold);letter-spacing:.075em}
+#macroArchive .maFilm{font-size:.85em;float:right;color:var(--ma-soft)}
+#macroArchive .maFilm button{min-width:30px;min-height:30px}
+#macroArchive .maScore{margin:1em 0;gap:1.25em;padding:.9em 0;border-block:1px solid var(--ma-line)}
+#macroArchive .maScore strong{font:550 1.95em/1.2 var(--mono);color:var(--ma-gold)}
+#macroArchive .maScore strong small{font:500 .53em sans-serif;color:inherit}
+#macroArchive .maScore span{font-size:.92em;line-height:1.6}
+#macroArchive .maData{font-size:.94em;margin-top:1em;color:var(--ma-soft);line-height:1.8}
+#macroArchive .maFoot{padding-top:1em;gap:.8em}
+#macroArchive button:is(.maPlain,.maGold){min-height:3em;padding:0 1em;border-radius:2em}
+#macroArchive button.maPlain{background:#ffffff0c;border:1px solid var(--ma-line)}
+#macroArchive .maFoot button{flex:1}
+#macroArchive .maFoot #macroDownload{flex:1.4}
+#macroArchive button.maGold:hover{filter:brightness(1.09)}
+@container ma (max-width:980px){
+  #macroArchive .maGrid{grid-template-columns:repeat(5,minmax(0,1fr))}
+}
+@container ma (max-width:730px){
+  #macroArchive .maGrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #macroArchive .maGrid:has([data-macro-photo]){grid-template-columns:repeat(3,minmax(0,1fr))}
+  #macroArchive .maSpread{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)}
+  #macroArchive #macroBackup{padding:0}
+  #macroArchive #macroBackup span{display:none}
+}
+@container ma (max-height:500px){
+  #macroArchive .maShell{--ma-pad:12px;border-radius:15px}
+  #macroArchive .maBar{padding:.5em var(--ma-pad);gap:.5em}
+  #macroArchive .maFilters{padding-top:.55em}
+  #macroArchive .maFilters :is(select,button){min-height:30px}
+  #macroArchive #maList{margin-top:.6em}
+  #macroArchive .maGrid{gap:.7em}
+  #macroArchive .maCaption{padding:.36em .64em .45em}
+  #macroArchive .maArt{aspect-ratio:1.6}
+  #macroArchive .maSide p{font-size:.96em;line-height:1.58}
+  #macroArchive .maSide .maFoot{padding-top:.54em}
+  #macroArchive .maFoot button{min-height:34px;padding:0 .6em}
+  #macroArchive .maScore{margin:.6em 0;padding:.5em 0}
+  #macroArchive h2{margin:.18em 0;font-size:1.35em}
+  #macroArchive h3{margin:.65em 0 .25em}
+  #macroArchive .maFilm button{min-width:26px;min-height:26px}
+  #macroArchive .maTitle{gap:.4em}
+}
+@container ma (max-width:560px){
+  #macroArchive .maTitle{flex-direction:column;gap:0}
+  #macroArchive .maTitle span:first-child{font-size:1.24em}
+  #macroArchive .maTabs button{padding:0 .8em}
+  #macroArchive .maFilm{float:none}
+}
+@container ma (max-width:475px){
+  #macroArchive .maTitle span:first-child,#macroArchive .maTabs svg{display:none}
+  #macroArchive .maBar{gap:.35em;padding:.58em}
+  #macroArchive .maGrid,#macroArchive .maGrid:has([data-macro-photo]){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #macroArchive .maSpread{grid-template-columns:1fr;grid-template-rows:minmax(0,40%) minmax(0,1fr)}
+  #macroArchive .maFilters button{padding:0 .5em}
+  #macroArchive .maFilters small{display:none}
+}
+@media (max-height:500px),(max-width:500px){
+  #camera > #macroArchive:not([hidden]){padding:calc(var(--safe-t) + 6px) calc(var(--safe-r) + 9px) calc(var(--safe-b) + 6px) calc(var(--safe-l) + 9px)}
+}
