@@ -31,8 +31,8 @@ function persistSites(){
     store.set(key+'Collection',String(db.collection));
   }
 }
-const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i>=4?mountainRecords.has(b.id):!!journal[b.id];
-const belongsHere=(i,b)=>b.id<30?Wildlife.residents[i].includes(b.id):i===6?Wildlife.islandVisitor(b.id):b.place===i;
+const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
+const belongsHere=(i,b)=>b.id<30?Wildlife.residents[i].includes(b.id):i===7?Wildlife.riverVisitor(b.id)||b.id===174||b.id===160:i===6?Wildlife.islandVisitor(b.id):b.place===i;
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
@@ -632,7 +632,7 @@ function advance(dt,now){
     if(now-blockedAt>420&&now-lastHint>5200){
       const edge=cam.place===2?(Math.abs(cam.x)>54.8||Math.abs(cam.z)>65.8):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
       const water=cam.x>Trail.shore(cam.z)-1&&cam.x<Trail.far(cam.z,cam.place)+1;
-      toast(cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':cam.x<-63.8||Math.abs(cam.z)>63.8?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Math.abs(cam.x)>69.85||cam.z>77.85?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?'已到步道边界，转身继续探索':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
+      toast(cam.place===7?'沿河岸行走，可从坝顶或下游木桥过河':cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':cam.x<-63.8||Math.abs(cam.z)>63.8?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Math.abs(cam.x)>69.85||cam.z>77.85?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?'已到步道边界，转身继续探索':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
       lastHint=now;
     }
   }else blockedAt=0;
@@ -696,6 +696,7 @@ async function addResident(bird,ticket){
   if(Wildlife.populate([bird.id]).length)group=World.flock(clock);
 }
 async function requestTarget(id){
+  if(cam.place===7&&Soaring.ids().includes(id)){toast(Heng.hint(id));return}
   const ticket=placeTicket;
   if(!Wildlife.ids().includes(id)){
     if(id>=30){
@@ -734,7 +735,7 @@ async function locationChange(id,goal){
       if(ticket!==placeTicket)return;
     }
     const first=Wildlife.starters(id,Atlas.season);
-    const scenery=id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
+    const scenery=id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
     const basic=World.preload([...first,...scenery],'high');
     const gs=!id&&window.WebGL2RenderingContext&&!(new URLSearchParams(location.search).has('classic'));
     const extra=gs?Promise.all([TrailGS.load(),World.preload(['woods','moss','soil','trunk','leaves'].map(k=>window.XUNYU_ASSETS?k:k+'-small'))]).then(()=>true,()=>false):false;
@@ -772,7 +773,7 @@ async function locationChange(id,goal){
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures);
   lens();updateGoal();group=World.flock(0);track(0);World.draw(0,group,null);
   $('minimap').hidden=id<2;
-  if(id>=2&&id<=3){
+  if(id===7||id>=2&&id<=3){
     $('minimap').setAttribute('aria-label',habitats[id][0]+'地图');
     $('minimap').title=habitats[id][0]+'地图 (N)';
   }
@@ -1381,7 +1382,7 @@ function chooseBird(id,preferredSite){
   else{target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
-  const visitors=Wildlife.ids().filter(id=>id>=30).map(id=>birds[id]);
+  const visitors=Wildlife.ids().filter(id=>id>=30).concat(i===7?Soaring.ids():[]).map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">选择现场的鸟，听到鸟鸣时留意左上角提示。来访鸟会定时轮换。<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
@@ -1501,6 +1502,7 @@ function help(){
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
   if(hasGyro)steps.splice(5,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
+  else if(cam.place===7)steps.push(['drag','坝顶观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷。']);
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到电瓶车旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每拍 20 张掉一格，80 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);

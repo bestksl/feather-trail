@@ -6,7 +6,7 @@ const Guide=(()=>{
   const number=b=>String(b.id+1).padStart(3,'0');
   const tier=b=>b.id<30?'常驻':rarity[b.tier];
   const locationText=(b,site)=>[habitats[site][0],seasonText(b,site)].filter(Boolean).join(' · ');
-  const localHint=(id,site)=>site===6?Ferry.hint(id):mountain(site)?FieldMap.hint(id):'';
+  const localHint=(id,site)=>site===7?Heng.hint(id):site===6?Ferry.hint(id):mountain(site)?FieldMap.hint(id):'';
   // These birds also appear in Shushan. Keep their guide IDs and sounds but
   // point photographers to the lakeshore instead of a different map.
   const islandClues={
@@ -16,7 +16,7 @@ const Guide=(()=>{
     178:'从船上望向水边，黑白斑驳的大头上竖着蓬松羽冠。',
     301:'望向湖边，灰背下露出一片亮黄，尾羽格外修长。'
   };
-  const clue=(b,site)=>site===6?(islandClues[b.id]??b.clue):b.clue;
+  const clue=(b,site)=>site===7?Heng.hint(b.id):site===6?(islandClues[b.id]??b.clue):b.clue;
   const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
   const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const options=(items)=>items.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('');
@@ -25,7 +25,7 @@ const Guide=(()=>{
   function card(b,site,inGuide=false){
     const p=journal[b.id],done=site>=0?recorded(site,b):!!p;
     const status=done&&p?'最佳 '+Number(p.score)+' 分':site<0?habitats[b.place][0]:
-      !inGuide&&b.id>=30?'正在来访':localHint(b.id,site)||'本地待拍';
+      !inGuide&&b.id>=30&&site!==7?'正在来访':localHint(b.id,site)||'本地待拍';
     return '<button class="birdCard '+(done?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(done?'已拍':'未拍')+'，'+status+'">'+
       (inGuide?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
       '<img alt="" decoding="async" src="'+file(b.id)+'"><div><strong>'+b.name+'</strong><span>'+status+'</span></div>'+
@@ -93,7 +93,7 @@ const Guide=(()=>{
       '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
       '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+clue(b,site)+'</p>'+
       (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
-      (id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
+      (site===7&&(id===174||id===160)?'<div class="captionLine">坝顶朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
       '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
       '<div class="voiceCredit" id="voiceCredit">'+(clip?'':'暂无可用的同种实录 · 野外仅提示方位和距离')+'</div>'+

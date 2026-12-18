@@ -1,11 +1,11 @@
 // Adult sizes in this simulated field guide are the dimensions of our
 // models. Locations are game encounters, not occurrence records.
 const MacroField=(()=>{
-  const names=['林荫步道','春樱花径','牛角大圩','金秋湖畔','大蜀山','大蜀山夜观','姥山岛'];
-  const patches=['林下新叶','花径蜜源','浅滩苇岸','湖畔花草','山麓花丛','夜色树干','岛岸草甸'];
+  const names=['林荫步道','春樱花径','牛角大圩','金秋湖畔','大蜀山','大蜀山夜观','姥山岛','横排头'];
+  const patches=['林下新叶','花径蜜源','浅滩苇岸','湖畔花草','山麓花丛','夜色树干','岛岸草甸','淠河浅滩'];
   // The order is shared by the field sites and the optional species list.
   const routes=[[0,11,10,13,17],[3,1,2,14,4],[6,7,5,12,0],[5,14,4,7,16],
-    [3,0,1,11,15],[9,10,8,13,16],[1,2,6,12,17]];
+    [3,0,1,11,15],[9,10,8,13,16],[1,2,6,12,17],[6,7,5,12,0]];
   const species=[
     ['七星瓢虫','Coccinella septempunctata','leaf','沿着叶脉找一颗红色的小圆点。','左右鞘翅合拢时，靠近头部的两块半斑拼成一颗完整黑斑。'],
     ['中华蜜蜂','Apis cerana cerana','daisy','在白色花瓣之间寻找采粉的身影。','工蜂后足有花粉篮，采到的花粉会被整理成团带回巢中。'],

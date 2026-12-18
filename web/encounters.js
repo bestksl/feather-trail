@@ -17,7 +17,7 @@ const Encounters=(()=>{
   }
   let visit;
   function reset(place,season){
-    visit={pool:birds.filter(b=>b.id>=30&&(place===6?Wildlife.islandVisitor(b.id):b.place===place&&Wildlife.present(b.id,season))),
+    visit={pool:birds.filter(b=>b.id>=30&&(place===7?Wildlife.riverVisitor(b.id):place===6?Wildlife.islandVisitor(b.id):b.place===place&&Wildlife.present(b.id,season))),
       order:[],recent:[],due:.9,busy:false,watch:null,dry:0,misses:0};
     World.trim();
   }

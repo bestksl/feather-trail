@@ -7,27 +7,27 @@ const Soaring=(()=>{
 
   function visit(place,season,preload){
     routes=[];
-    if(place!==4)return;
+    if(place!==4&&place!==7)return;
     // World.trim also protects these IDs while their masks are still loading.
     // Never let a previous visit's late completion enable the new scene.
     const load=async keys=>{
       try{await preload(keys,'low');return true}catch{return false}
     };
-    routes=[164,seasonal[season]??166].map(id=>({id,key:'soar-'+id,ready:false}));
+    routes=(place===7?[174,160]:[164,seasonal[season]??166]).map(id=>({id,key:'soar-'+id,ready:false}));
     return Promise.all(routes.map(async bird=>{
       bird.ready=await load([bird.id]);
     }));
   }
 
-  function sample(t,high,shared){
+  function sample(t,high,shared,river){
     // Different orbits and wingbeats prevent synchronous crossings. Tangents
     // drive both the body heading and the climb angle used by AF.
     const omega=turn/(high?-28:36),a=t*omega+(high?1.95:-.42);
-    const c=cos(a),s=sin(a),rx=high?9:8.8,rz=high?7.7:9.2;
-    const x=(high?-5.8:-11)-rx*c,z=(high?1:-.55)+rz*s;
+    const c=cos(a),s=sin(a),rx=river?15:high?9:8.8,rz=river?16:high?7.7:9.2;
+    const x=(river?(high?-4:3):high?-5.8:-11)-rx*c,z=(river?(high?-17:-6):high?1:-.55)+rz*s;
     const dx=omega*rx*s,dz=omega*rz*c;
     const swell=t*.25+(high?1.5:0);
-    const y=(high?26.95:22.55)+1.13*s+.66*sin(swell);
+    const y=(river?(high?24:17):high?26.95:22.55)+1.13*s+.66*sin(swell);
     const climb=1.13*omega*c+.165*cos(swell);
     // A short bout of flapping between long glides, with the wingtips lagging
     // the shoulders.
@@ -47,12 +47,13 @@ const Soaring=(()=>{
   }
 
   function append(group,t,cam,pose,birds){
-    if(!routes.length||cam.place!==4||hypot(cam.x+48,cam.z)>24)return;
+    const river=cam.place===7;
+    if(!routes.length||(!river&&(cam.place!==4||hypot(cam.x+48,cam.z)>24)))return;
     const clock=Wildlife.roomTime;
     for(let i=0;i<routes.length;i++){
       const {ready,id,key}=routes[i];
       if(!ready)continue;
-      const b=pose(birds[id],t,sample(clock??t,i===1,clock!=null),key);
+      const b=pose(birds[id],t,sample(clock??t,i===1,clock!=null,river),key);
       if(b.visible)group.push(b);
     }
   }

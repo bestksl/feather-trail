@@ -14,6 +14,7 @@
   const path=name=>local.get(name)||asset(name);
   const fmt=n=>n>=1000000?(n/1e6).toFixed(2)+' MB':Math.ceil(n/1000)+' KB';
   function terrain(site,season){
+    if(site===7)return ['mountsky.webp','soil-small.webp'];
     if(site===6)return ['mountsky.webp','shushan-detail.webp','bough.webp','moss-small.webp'];
     if(site>=4)return ['mountsky.webp','bough.webp','shushan-detail.webp','leaves-small.webp','moss-small.webp',
       ...(season<=0?['blossom.webp']:[])];
@@ -29,7 +30,7 @@
       list.push('grove2.gs',mobile?'woods2.webp':'woods.webp','moss.webp','soil.webp','trunk.webp','leaves.webp');
       if(SceneQuality.level==='high')list.push('grove3.gs');
     }
-    return [...new Set([...list,...Wildlife.residents[site].concat(Wildlife.guestLists[site]).map(id=>id+'.webp')])];
+    return [...new Set([...list,...Wildlife.residents[site].concat(Wildlife.guestLists[site],site===7?[174,160]:[]).map(id=>id+'.webp')])];
   }
   const picker=el('qualityPicker');
   picker.append(el('featureBird'));

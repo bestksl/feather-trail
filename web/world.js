@@ -7,7 +7,8 @@ const World = (() => {
     ['金秋湖畔','落日时分','autumn','1/1250',500],
     ['大蜀山','晨光','shushan','1/1250',640],
     ['大蜀山夜观','月下','night','1/250',3200],
-    ['巢湖姥山岛','湖上斜阳','laoshan','1/1600',500]
+    ['巢湖姥山岛','湖上斜阳','laoshan','1/1600',500],
+    ['横排头','淠河晨曦','hengpaitou','1/2000',500]
   ];
   const birds = [
     ["普通翠鸟","找亮蓝色的背影，常从枯枝低飞到苔石上。",0.5609,0.8731],
@@ -195,7 +196,10 @@ const World = (() => {
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0});
-    if(cam.place===6){
+    if(cam.place===7){
+      const {x,z,yaw,pitch}=Heng.plan.stations[0];
+      Object.assign(cam,{x,z,yaw,pitch,y:1.62+Heng.floor(x,z)});
+    }else if(cam.place===6){
       Ferry.home(cam);
     }else if(cam.place>=4){
       cam.z=16;cam.y=1.62+Shushan.floor(0,16);
@@ -230,6 +234,8 @@ const World = (() => {
           console.warn('林地载入失败',error.message);
           scene=new T.Scene();land=Habitat.create(scene,place,images);
         }
+      }else if(place===7){
+        cam.season=-1;land=Heng.create(scene,images);
       }else if(place===6){
         cam.season=-1;
         land=Ferry.create(scene,images);
@@ -310,7 +316,7 @@ const World = (() => {
     if(cam.jumpTime>0)lastFoot=cam.walked;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
-      const material=cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Math.abs(cam.x-Trail.path(cam.z)))<1.37?'gravel':'grass';
+      const material=cam.place===7?(Math.abs(cam.z+48)<1.8&&Math.abs(cam.x)<23?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Math.abs(cam.x-Trail.path(cam.z)))<1.37?'gravel':'grass';
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;

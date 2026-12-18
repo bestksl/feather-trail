@@ -26,7 +26,8 @@ const FieldMap=(()=>{
     const route=points=>{line(points,12,'#392917');line(points,7,'#e4c38b')};
     const samples=(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i));
     const lakeBlue='#285968';
-    if(lake){
+    if(place===7)Heng.chart({g,line,route,samples,px,pz});
+    else if(lake){
       for(let j=0;j<2350;j++){
         const x=rnd()*144-72,z=rnd()*105;
         g.fillStyle=Math.abs(x)<8?'#ffd04259':x<-21?'#d444164c':x>26?'#8eaa515e':'#ed942340';
@@ -63,7 +64,8 @@ const FieldMap=(()=>{
       }
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
-    if(lake)g.strokeRect(px(-70),pz(-1.7),700,398.5);
+    if(place===7)g.strokeRect(px(-69),pz(-68),690,680);
+    else if(lake)g.strokeRect(px(-70),pz(-1.7),700,398.5);
     else g.strokeRect(px(-55),pz(-66),550,660);
     g.setLineDash([]);
     for(const s of plan.stations){
@@ -173,7 +175,7 @@ const FieldMap=(()=>{
     const night=cam.place===5,plan=Trail.parks[cam.place],stations=stops(cam.place);
     const title=(plan?.title||'大蜀山')+'地图';
     const model=Wildlife.model(target);
-    const where=!plan?hint(target):model===7||model===8?(cam.place===2?'木桥两侧的水道':'栈桥外的湖面'):
+    const where=cam.place===7?Heng.hint(target):!plan?hint(target):model===7||model===8?(cam.place===2?'木桥两侧的水道':'栈桥外的湖面'):
       cam.place===2?(model===26||model<3?'河岸的木桩':'北汊与莲塘的浅滩'):
       model===6?'长椅前的岸石':'长椅和林间低枝';
     const clue=(s,i)=>plan?s.day:night?s.night:i===0&&cam.season>=2?'留意路边树杈，找银喉长尾山雀的长尾羽。':

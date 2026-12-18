@@ -34,7 +34,7 @@ async function run(browser,width,height,map){
     assert.ok(survey.area>10000);
     assert.ok(survey.stops.every(s=>s[1]&&s[2]===1));
     await p.waitForTimeout(350);
-    for(let i=0;i<7;i++){
+    for(let i=0;i<survey.stops.length;i++){
       if(touch)await tap('#minimap');else await p.keyboard.press('n');
       if(!i){await tap('#mapIn');await tap('#mapFollow');await tap('#mapOut')}
       await tap('#mapStops');
@@ -48,12 +48,20 @@ async function run(browser,width,height,map){
       console.log(map,i,state);assert.ok(state[0]);assert.ok(state[1]>0,`no birds within 32 m of ${map} station ${i}`);
       await photo('stop'+i);
     }
+    if(map==='hengpaitou'){
+      await tap('#minimap');await tap('#mapStops');await tap('[data-stop="1"]');
+      await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'),null,{timeout:18000});
+      assert.equal(await p.evaluate(()=>localBirds(cam.place).length),17);
+      await tap('#task');await tap('[data-id="174"]');
+      await p.waitForFunction(()=>target===174&&!dialog.open);
+      await photo('raptors');
+    }
     assert.deepEqual(errors,[]);
   }catch(e){await photo('err');throw e}finally{await p.close()}
 }
 (async()=>{
   const b=await chromium.launch();
-  try{for(const [w,h] of [[844,390],[1280,720],[320,568]])for(const map of ['niujiao','autumn']){
+  try{for(const [w,h] of [[844,390],[1280,720],[320,568]])for(const map of (process.env.TEST_MAP?[process.env.TEST_MAP]:['niujiao','autumn','hengpaitou'])){
     try{await run(b,w,h,map)}catch(e){console.error(map,w,e);process.exitCode=1}
   }}finally{await b.close()}
 })()

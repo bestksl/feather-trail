@@ -24,7 +24,7 @@ async function run(browser,width,height,mobile,direct){
  if(!direct){
    await tap('#place');await p.waitForFunction(()=>!document.getElementById("atlas").hidden);
    await p.waitForFunction(()=>[...document.querySelectorAll('.region img')].every(im=>im.complete&&im.naturalWidth));
-   assert.equal(await p.locator('.region').count(),6);
+   assert.equal(await p.locator('.region').count(),7);
    await shot('menu');
    await tap('[data-scene="3"]');await tap('#enterSite');await tap('#startGame');
  }

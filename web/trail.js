@@ -32,6 +32,7 @@ const Trail=(()=>{
   }
   const station=(name,x,z,yaw,pitch,day,dx,dy)=>({name,x,z,yaw,pitch,day,offset:[dx,dy]});
   const parks={
+    get 7(){return Heng.plan},
     2:{title:'牛角大圩',note:'六桥连通东西两岸。金色小路通往稻田、荷塘和芦苇滩。',cz:0,stations:[
       station('水湾入口',0,11.6,.27,-.13,'从近岸的石头开始，沿水面找游动的野鸭。',-79,33),
       station('风车花田',-13.9,-9,.5,.12,'花丛里有昆虫，风车旁的木桩常有鸟停脚。',-67,-37),
@@ -70,6 +71,7 @@ const Trail=(()=>{
   }
   const board=(x,z,p)=>p===3?pier(x,z):p<3&&!(p===0&&TrailGS.active)&&bridgesAt(p).some(b=>abs(b-z)<halfBridge)&&x>shore(z)-1.55&&x<far(z,p)+1.55;
   const walkable=(x,z,p)=>{
+    if(p===7)return Heng.walkable(x,z);
     if(p===6)return Laoshan.walkable(x,z);
     if(p>=4)return Shushan.walkable(x,z);
     if(p===3)return (abs(x)<70&&z>-1.7&&z<78)||(pier(x,z)&&abs(abs(x)-48)<(z<-12.3?3.28:1.38)&&z>-17.7);
@@ -86,6 +88,7 @@ const Trail=(()=>{
     return bank+max(0,-x-6,x-14)*.044*(1+sin(z*.34)*.53);
   }
   function floor(x,z,p){
+    if(p===7)return Heng.floor(x,z);
     if(p===6)return Laoshan.floor(x,z);
     if(p>=4)return Shushan.floor(x,z);
     if(p===3)return pier(x,z)?.13:0;
@@ -108,6 +111,7 @@ const Trail=(()=>{
     [15.46,-11.77,13.71,1.33,-11.38],[-12,-8.7,-10.24,1.39,-7.55]
   ];
   function perches(place){
+    if(place===7)return Heng.spots;
     if(place===6)return Laoshan.perches();
     if(place>=4)return Shushan.perches();
     if(place===3)return [...LakeBench.perches(),...LakeTrees.perches(),...LakePark.bankSpots(),...lakeBranches,...lakePosts];

@@ -2,7 +2,7 @@
 // bird guide, its backups and the species-race totals.
 const MacroAlbum=(()=>{
   'use strict';
-  const places=['林荫步道','春樱花径','牛角大圩','金秋湖畔','大蜀山','大蜀山夜观','姥山岛'];
+  const places=['林荫步道','春樱花径','牛角大圩','金秋湖畔','大蜀山','大蜀山夜观','姥山岛','横排头'];
   const photos=new Map(),champions=new Map(),temporary=new Map(),previews=new Map();
   const format='feather-trail-insects-v1';
   let insects,seek,onClose,thumbnail,root,content,ready,db,local,prefix;

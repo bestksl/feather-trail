@@ -10,22 +10,22 @@ const images=new Proxy({},{get:()=>({width:64,height:64})});
 let mobile=false;
 const TrailGS={active:false,attach:()=>({dispose(){}}),liftAt:()=>0};
 const sources=['grove','green','woodland','ridge','shushan','laoshan','lakebench','laketrees',
-  'lake','trail','lowlands','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
+  'lake','trail','lowlands','heng','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
     fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
-const {Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage}=vm.runInNewContext(
-  sources+'\n;({Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage})',
+const {Heng,Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage}=vm.runInNewContext(
+  sources+'\n;({Heng,Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage})',
   {THREE:T,TrailGS,document,atob,matchMedia:q=>({matches:mobile&&q.includes('coarse')})});
 
 function check(place,season=1){
   const scene=new T.Scene();
   const land=TrailGS.active?Woodland.create(scene,images,{}):
     place<3?Habitat.create(scene,place,images):place===3?LakePark.create(scene,images):
-    place<6?Shushan.create(scene,images,place===5,season):Laoshan.create(scene,images);
+    place<6?Shushan.create(scene,images,place===5,season):place===7?Heng.create(scene,images):Laoshan.create(scene,images);
   scene.updateMatrixWorld(true);
   const sites=InsectSites.layout(place);
   const ids=MacroField.routes[place];
   assert.deepEqual(sites.map(p=>p.id),place===2||place===3?ids.concat(ids):ids);
-  const [spawnX,spawnZ]=place===6?[-.35,199.9]:[0,place>=4?16:place===3?13.9:11.6];
+  const [spawnX,spawnZ]=place===7?[24,-15]:place===6?[-.35,199.9]:[0,place>=4?16:place===3?13.9:11.6];
   const distance=p=>Math.hypot(p.x-spawnX,p.z-spawnZ);
   assert.equal(distance(sites[0]),Math.min(...sites.map(distance)));
   if(place===6)assert(distance(sites[0])<6.5); // Spawn is on the pier.
@@ -37,7 +37,7 @@ function check(place,season=1){
     for(const q of sites)if(p!==q){
       assert(Math.hypot(x-q.x,z-q.z)>(TrailGS.active?3:5.5),note+' spacing');
     }
-    const board=place===6?Laoshan.board(x,z):place>=4?Shushan.board(x,z):Trail.board(x,z,place);
+    const board=place===7?Math.abs(z+48)<1.8:place===6?Laoshan.board(x,z):place>=4?Shushan.board(x,z):Trail.board(x,z,place);
     assert(!board,note+' on decking');
     assert.equal(y,Trail.floor(x,z,place));
     // Check the same footprint as World.clear, including the approach from
@@ -80,9 +80,9 @@ for(mobile of [false,true]){
   TrailGS.active=true;
   check(0);
   TrailGS.active=false;
-  for(let place=0;place<7;place++){
+  for(let place=0;place<8;place++){
     if(place===4||place===5)for(let season=0;season<4;season++)check(place,season);
     else check(place);
   }
 }
-console.log('PASS 45 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');
+console.log('PASS 50 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');

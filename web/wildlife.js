@@ -1,11 +1,12 @@
 // Poses are sampled without mutating the simulation. Rendering, AF and the
 // shutter can all sample the same instant, even while new textures are loading.
 const Wildlife=(()=>{
-  const guestLists=[[3,4,5],[1,2],[0,1,2],[9,10,11],[3,4,5],[],[]];
+  const guestLists=[[3,4,5],[1,2],[0,1,2],[9,10,11],[3,4,5],[],[],[]];
   // The first three load first. Species can live at several sites
   // without duplicating their permanent guide IDs or textures.
   const residents=[[0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],
-    [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23]];
+    [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],[6,15,26,7,8,16,0,1,4,13,29,25]];
+  const riverVisitor=id=>[42,74,77].includes(id);
   // This island has its own roster. Keep the original home map for every
   // bird so pre-existing guides, saved photos and race eligibility are stable.
   const islandIDs=new Set([32,35,36,41,42,48,49,52,53,54,55,56,57,58,59,60,62,63,69,73,74,75,76,77,
@@ -104,6 +105,9 @@ const Wildlife=(()=>{
     return routeAt(room.members[i],room.time,command==null?undefined:command+(i%5)*.083);
   }
   function available(a,p){
+    // Never start a flight or swim through the dam or the gatehouse.
+    // Changing between the two levels is allowed only out of view.
+    if(site===7&&a?.at&&(a.at[2]-20)*(p[2]-20)<0)return false;
     // Reserve both endpoints until landing. A late load must not occupy a
     // departing bird's branch, or a destination already being approached.
     return actors.every(b=>b===a||(dist(b.at,p)>1.52&&(!b.trip||dist(b.trip.to,p)>1.52)));
@@ -126,6 +130,7 @@ const Wildlife=(()=>{
   function territory(id){
     if(driller(id)&&bark.length)return bark;
     id=model(id);
+    if(site===7)return Heng.birds(id);
     if(site===6)return Laoshan.spots(id);
     if(site>=4)return Shushan.spots(id);
     if(duck(id))return Trail.pools(id-7,site);
@@ -143,7 +148,7 @@ const Wildlife=(()=>{
   // A large lake has several groups of the same species. Keep one actor per
   // species for AF, field calls and the album, and reuse it for a local group
   // only after its old territory is well behind the observer.
-  const widePark=()=>site===2||site===3||site===6;
+  const widePark=()=>site===2||site===3||site===6||site===7;
   let lakeView=null,lastSurvey=0,lastArrival=0;
   const lakeDistance=p=>Math.hypot(p[0]-lakeView.x,p[2]-lakeView.z);
   function inView(p){
@@ -156,7 +161,7 @@ const Wildlife=(()=>{
     const near=[],outer=[];
     for(const p of points){
       const d=lakeDistance(p);
-      if(d<5||d>38||(!cut&&inView(p))||(actor&&!available(actor,p)))continue;
+      if(d<5||d>38||(!cut&&inView(p))||(actor&&!available(site===7?null:actor,p)))continue;
       (d<24?near:outer).push(p);
     }
     return near.length?near:outer;
@@ -250,7 +255,7 @@ const Wildlife=(()=>{
     });
     room=null;entry=null;
     lakeView=null;lastSurvey=lastArrival=0;
-    period=id===6?-1:season;
+    period=id>=6?-1:season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
     // Trail can also be used without loading the optional Gaussian renderer.
     spots=site===0&&typeof TrailGS==='undefined'?Trail.limbs.map(a=>a.slice(2)):Trail.perches(site);
@@ -271,7 +276,7 @@ const Wildlife=(()=>{
   // Only retire an earlier encounter when its replacement has a legal perch.
   // Snapshot the old list so a failed draw cannot remove a bird.
   function exchange(id,old){
-    if(id<30||(site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
+    if(id<30||(site===7?!riverVisitor(id):site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
       if(old<30||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
@@ -392,8 +397,8 @@ const Wildlife=(()=>{
     const to=chooseSpot(a.id,near.length&&Math.random()<.80?near:free);
     if(!to){a.due=t+1;return}
     // Swim only when both endpoints lie on the same side of each bridge.
-    const crossesPier=site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
-    const swimming=!crossesPier&&duck(a.id)&&(site===3||site===6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
+    const crossesPier=site===7?(a.at[2]+48)*(to[2]+48)<0:site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
+    const swimming=!crossesPier&&duck(a.id)&&(site===3||site>=6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
       &&(a.face*(to[0]-a.at[0])>-.35*dist(a.at,to))&&Math.random()<.88;
     start(a,to,t,swimming?'swim':'flight');
   }
@@ -451,7 +456,7 @@ const Wildlife=(()=>{
     const k=ease((t-tr.start)/tr.duration),[x,y,z]=tr.from;
     const px=x+(tr.to[0]-x)*k,pz=z+(tr.to[2]-z)*k;
     // Keep a swimmer's lateral distance from the changing shoreline.
-    const curve=site===3||site===6?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
+    const curve=site===3||site>=6?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
     return [px+curve,y+(tr.to[1]-y)*k,pz];
   }
   function step(t,emit,viewer,screened,notify,launch){
@@ -632,6 +637,6 @@ const Wildlife=(()=>{
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
-  return {islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

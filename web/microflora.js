@@ -340,7 +340,7 @@ const Microflora=(()=>{
   function garden(site=0,seed=1){
     const group=new T.Group(),b=batch(group),water=batch(group,true),r=random(seed+':'+site);
     group.name='macro-garden';
-    const wet=site===2||site===3||site===6,autumn=site===3;
+    const wet=site===2||site===3||site===6||site===7,autumn=site===3;
     const palettes=[
       [0x284b2a,0x518039,0x89ad43,0xbed754],
       [0x3d6e3d,0x629c42,0x95be54,0xd7e078],

@@ -10,8 +10,9 @@ const Lowlands=(()=>{
     const rand=(a,b)=>a+random()*(b-a);
     const obj=new T.Object3D(),up=new V(0,1,0);
     const batches={},assets=[];
+    let base=0;
     function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0){
-      obj.position.set(x,y,z);obj.scale.set(w,h,d);
+      obj.position.set(x,y+base,z);obj.scale.set(w,h,d);
       if(ry?.isQuaternion)obj.quaternion.copy(ry);
       else obj.rotation.set(rx,ry,rz,'YXZ');
       obj.updateMatrix();
@@ -74,7 +75,7 @@ const Lowlands=(()=>{
       g.fillStyle='#fff3c6';g.font='bold 68px sans-serif';g.textAlign='center';g.fillText(text,256,96);
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;assets.push(map);
       const mesh=new T.Mesh(new T.BoxGeometry(1.88,.53,.085),new T.MeshBasicMaterial({map}));
-      mesh.position.set(x,1.51,z);mesh.rotation.y=angle;scene.add(mesh);occluders.push(mesh);
+      mesh.position.set(x,1.51+base,z);mesh.rotation.y=angle;scene.add(mesh);occluders.push(mesh);
       post(x,z,1.31,.08);
     }
     // Each card is a cutout of a branched spray with individually lit leaves.
@@ -94,16 +95,17 @@ const Lowlands=(()=>{
     function tree(x,z,h,tint){
       const r=.023*h+.037;
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
-      stick(foot,fork,r,0x5a3927);obstacles.push({x,z,r,bark:[x+.14,h*.28,z-.12,r*.92]});
+      stick(foot,fork,r,0x5a3927);obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
       for(let j=0;j<7;j++){
         const a=j*2.4+x,k=h*(j===0?.04:.19+.13*sin(a*1.3));
         const tip=new V(x+k*cos(a),h*(j===0?1:.67+.22*cos(a)),z+k*sin(a));
         stick(fork,tip,.058,0x5c412c);
-        crowns.push([tip,tint,h*.48,a]);
+        tip.y+=base;crowns.push([tip,tint,h*.48,a]);
       }
     }
     const color=x=>lake?(x<-20?0xe6571b:x>32?0xf39725:0xffcc2e):0x9eaa43;
-    if(lake){
+    if(id===7)Heng.furnish({box,add,post,lodge,tree,shelter,sign,obstacles,rand,random,level:y=>base=y});
+    else if(lake){
       for(const [x,y,z] of Trail.lakeBranches){
         const s=x>0?1:-1;
         tree(x+1.62*s,z,6.2+random()*3,color(x));
@@ -180,7 +182,7 @@ const Lowlands=(()=>{
     fade.addColorStop(0,'#241b11ad');fade.addColorStop(1,'#25130600');
     ctx.fillStyle=fade;ctx.fillRect(0,0,128,128);
     const shadow=new T.CanvasTexture(shade);assets.push(shadow);
-    for(const o of obstacles)if(o.bark)add('shade',o.x-1,.013,o.z+1,6.6,8,1,0xffffff,0,-PI/2);
+    for(const o of obstacles)if(o.bark)add('shade',o.x-1,(id===7?Heng.floor(o.x,o.z):0)+.013,o.z+1,6.6,8,1,0xffffff,0,-PI/2);
     for(const [v,tint,w,a] of crowns){
       add('spray',v.x,v.y,v.z,w,w*.81,1,tint,a,-.42);
       add('spray',v.x,v.y-.37,v.z,w,w*.77,1,tint,a+1.6,.69);
@@ -188,7 +190,9 @@ const Lowlands=(()=>{
     }
     for(let i=0;i<(touch?3100:6200);i++){
       const x=rand(lake?-73:-58,lake?73:58),z=lake?rand(-1,80):rand(-68,68);
-      if(lake){
+      if(id===7){
+        if(abs(x)>Heng.bank(z)+.8&&Heng.road(x,z)>1.65)add('grass',x,Heng.floor(x,z)+.12,z,.075,rand(.23,.61),.064,0x8c983d,i,.3);
+      }else if(lake){
         if(abs(x)<17&&z<20)continue;
         const flower=x>31&&x<55&&z>29&&z<49;
         if(flower&&Trail.parkPath(x,z)>1.55){
@@ -238,7 +242,7 @@ const Lowlands=(()=>{
       }
     }
     return {tick(camera){
-      const reach=touch?44:61;
+      const reach=id===7?114:touch?44:61;
       for(const m of cells)m.visible=m.boundingSphere.center.distanceTo(camera.position)<reach+m.boundingSphere.radius;
     },dispose(){assets.forEach(t=>t.dispose())}};
   }
