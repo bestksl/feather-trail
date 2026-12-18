@@ -1554,6 +1554,9 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  display:flex;align-items:center;gap:10px
 }
 .fieldPrefs .prefsRow{font-size:16px}
+.fieldPrefs .prefsRow.prefsSave{margin-top:8px;justify-content:space-between;font-size:13px}
+#syncSave{flex:none;padding:10px 15px;border-radius:13px;color:var(--accent);background:#ffffff10}
+#syncNow{color:var(--accent);font-weight:650}
 .fieldPrefs .prefsRow strong{font-weight:550}
 #dialog.fieldPrefs p{font-size:13px;line-height:1.5;color:#c3d3c8;margin:8px 0 0}
 .fieldPrefs [role=group]{margin-left:auto;gap:3px;background:#0003;border-radius:15px;padding:3px}

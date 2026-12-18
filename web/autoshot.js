@@ -28,7 +28,7 @@ const AutoShot=(()=>{
   async function capture(run){
     run.saving=true;
     let saved;
-    try{saved=await shoot()}finally{run.saving=false}
+    try{saved=await shoot(true)}finally{run.saving=false}
     if(outing===run&&saved===false){enabled=false;paint()}
   }
   function update(){

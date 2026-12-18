@@ -60,7 +60,8 @@ url.search='?map=woods';
       cam.pitch=1;group=World.flock(clock);
       const before=lastCapture;
       await shoot();
-      const missed=lastCapture===before&&!$('flash').classList.contains('active')&&!pendingShot;
+      const scenic=lastCapture>before&&photos[0]?.bird===null&&!pendingShot&&anyCount()===0;
+      await new Promise(r=>setTimeout(r,330));
       const aim=()=>{
         cam.pitch=0;
         for(let i=0;i<5;i++){
@@ -78,13 +79,13 @@ url.search='?map=woods';
       lower(true);
       const cancelled=pendingShot===null;
       lift('button');if(travel)animateLift(travel.start+travel.duration+1);
-      aim();await shoot();return {missed,early,cancelled,fine};
+      aim();await shoot();return {scenic,early,cancelled,fine};
     });
-    assert.ok(result.missed&&result.early&&result.cancelled&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
-    await p.waitForFunction(()=>photos.length===1&&!shooting,null,{timeout:6000});
+    assert.ok(result.scenic&&result.early&&result.cancelled&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
+    await p.waitForFunction(()=>photos.length===2&&!shooting,null,{timeout:6000});
     await p.waitForTimeout(350);
-    assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].bird,photos[0].src.startsWith('data:image/jpeg;base64,')]),[1,0,true]);
+    assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].bird,photos[0].src.startsWith('data:image/jpeg;base64,')]),[2,0,true]);
     assert.deepEqual(errors,[]);
-    console.log('PASS approach warning, Ctrl, fine aim, early tap, cancel, miss and one saved JPEG');
+    console.log('PASS approach warning, Ctrl, fine aim, early tap, cancel, scenic exposure and bird JPEG');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

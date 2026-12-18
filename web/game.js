@@ -19,7 +19,7 @@ function restoreSites(){
     for(const id of store.get(key,'').split(',').filter(Boolean))set.add(Number(id));
   };
   restore('lakeBirds',lakeRecords);restore('mountainBirds',mountainRecords);restore('islandBirds',islandRecords);
-  for(const p of photos)if(!p.guest&&db.belongs(p)){
+  for(const p of photos)if(p.bird!=null&&!p.guest&&db.belongs(p)){
     if(p.place===3)lakeRecords.add(p.bird);
     if(p.place===4||p.place===5)mountainRecords.add(p.bird);
     if(p.place===6)islandRecords.add(p.bird);
@@ -112,13 +112,33 @@ if(!['off','standard','sensitive'].includes(gyroGain))gyroGain='standard';
 function gyroState(message){
   $('gyro').setAttribute('aria-pressed',String(PanGyro.active));
   $('gyro').setAttribute('aria-busy',String(PanGyro.pending));
-  $('gyro').querySelector('span').textContent=PanGyro.pending?'授权中':'陀螺仪';
+  $('gyro').querySelector('span').textContent=PanGyro.pending?'连接中':'陀螺仪';
+  $('gyro').title=PanGyro.active?'关闭陀螺仪':PanGyro.pending?'取消开启陀螺仪':'开启陀螺仪';
+  $('gyro').setAttribute('aria-label',$('gyro').title);
   gyroRest.hidden=!PanGyro.active;
   if(!PanGyro.active)releaseRest();
   if(message)toast(message);
 }
+// Permission APIs on iOS require a user gesture. Ask on the departure tap,
+// before the fullscreen transition consumes that activation.
+let triedGyro=false;
+function defaultGyro(gesture=false){
+  if(triedGyro||desktopApp||!touchDisplay.matches||!window.DeviceOrientationEvent||
+     !window.isSecureContext||store.get('gyroEnabled','on')==='off')return;
+  if(!gesture&&typeof DeviceOrientationEvent.requestPermission==='function')return;
+  triedGyro=true;
+  PanGyro.toggle(()=>gyroState());gyroState();
+}
+document.addEventListener('click',e=>{
+  if(e.isTrusted&&e.target.closest('#startGame,#macroStart,#returnSite'))defaultGyro(true);
+},true);
+document.addEventListener('touchend',e=>{
+  if(ready&&!dialog.open&&e.target.closest('#scene,#stick,#af'))defaultGyro(true);
+},{capture:true,passive:true});
 $('gyro').onclick=()=>{
   if(!ready||dialog.open)return;
+  triedGyro=true;
+  store.set('gyroEnabled',PanGyro.active||PanGyro.pending?'off':'on');
   PanGyro.toggle(gyroState);
   gyroState();
 };
@@ -274,7 +294,7 @@ function syncStance(){
   crouch.firstElementChild.innerHTML=cam.crouched?standShape:crouchShape;
   crouch.querySelector('span').textContent=action;
   crouch.title='点按或从摇杆滑到这里'+action;
-  stick.setAttribute('aria-label','移动摇杆，拖到「'+action+'」切换姿态');
+  stick.setAttribute('aria-label','移动摇杆，向上越过外圈跳跃，拖到「'+action+'」切换姿态');
 }
 syncStance();
 function toggleCrouch(){
@@ -301,6 +321,7 @@ crouch.onclick=toggleCrouch;
 function resetStick(){
   pad.id=pad.box=null;pad.x=pad.y=0;stick.firstElementChild.style.transform='';
   stick.classList.remove('slow');
+  pad.jumped=false;jump.classList.remove('primed','launched');
   pad.stanceBox=null;pad.latched=false;pad.trail.length=0;
   crouch.classList.remove('nearStick','stickHit');
 }
@@ -347,6 +368,17 @@ function steer(e){
   const amount=cam.ride?(distance<.09*r?0:distance/k*(.6+.4*distance/k)):Handling.stick(distance/r);
   stick.classList.toggle('slow',amount>0&&distance<.55*r);
   pad.x=x/Math.max(.001,distance)*amount;pad.y=y/Math.max(.001,distance)*amount;
+  // Movement saturates at .34 diameters. A distinct upward overtravel
+  // crosses the jump marker once, without giving up pointer capture.
+  if(pad.stanceBox&&e.type==='pointermove'){
+    const reach=-y/box.width,forward=Math.abs(x)<-y*.75;
+    if(reach<.46){pad.jumped=false;jump.classList.remove('launched')}
+    jump.classList.toggle('primed',forward&&reach>.38&&!pad.jumped);
+    if(forward&&reach>=.70&&!pad.jumped&&!travel&&!cam.ride&&!cam.aboard){
+      pad.jumped=true;jump.classList.remove('primed');jump.classList.add('launched');
+      jump.click();
+    }
+  }
   if(pad.stanceBox)pad.trail.push({time:e.timeStamp,x:pad.x,y:pad.y});
   // The handle stays under the thumb even at the slow end of the curve.
   stick.firstElementChild.style.transform='translate('+x/k*r+'px,'+y/k*r+'px)';
@@ -542,8 +574,10 @@ function track(dt){
     meter.firstElementChild.style.transform='scaleX('+progress+')';
   }
   if(meter.hidden===showMeter)meter.hidden=!showMeter;
-  $('focusState').classList.toggle('locked',locked);
-  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'微距 · 寻找焦点'):'寻找焦点';
+  const scenery=!subject&&!travel&&stable&&!FieldInsects.searching&&!Pursuit.lost;
+  el.classList.toggle('scenery',scenery);
+  $('focusState').classList.toggle('locked',locked||scenery);
+  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'微距 · 寻找焦点'):scenery?'景物合焦':'寻找焦点';
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
@@ -745,7 +779,7 @@ async function locationChange(id,goal){
     $('observe').hidden=false;
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
-  PanGyro.reset();ready=true;window.XY_ENTERED=true;Atlas.arrived();BirdRace.arrive();
+  PanGyro.reset();ready=true;defaultGyro();window.XY_ENTERED=true;Atlas.arrived();BirdRace.arrive();
   CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
   setTimeout(()=>{
@@ -819,14 +853,28 @@ function receipt(p,status,transient,raceNew){
   dismissReceipt();
   const el=$('receipt');
   $('receiptThumb').src=p.thumb;
-  $('receiptTitle').textContent=transient?'存储不足，请下载':(p.pan?'飞版摇拍':p.flight?'飞行抓拍':status)+'  ·  '+p.score+' 分';
+  $('receiptTitle').textContent=p.bird===null?(transient?'请下载原片':'风景照片 · 已保存'):transient?'存储不足，请下载':(p.pan?'飞版摇拍':p.flight?'飞行抓拍':status)+'  ·  '+p.score+' 分';
   if(!transient&&raceNew!==undefined)$('receiptTitle').textContent=raceNew?'蓝队新增 1 种':'蓝队已拍过该鸟种';
-  $('receiptText').textContent=birds[p.bird].name+(p.guest&&LiveRoom.race?.phase==='running'?'  ·  过境访客，只记图鉴':p.habitat?'  ·  生境':p.guest?'  ·  过境访客':count(p.place)===localBirds(p.place).length?'  ·  本地集齐':'');
+  $('receiptText').textContent=p.bird===null?habitats[p.place][0]+' · '+p.mm+' mm':birds[p.bird].name+(p.guest&&LiveRoom.race?.phase==='running'?'  ·  过境访客，只记图鉴':p.habitat?'  ·  生境':p.guest?'  ·  过境访客':count(p.place)===localBirds(p.place).length?'  ·  本地集齐':'');
   el.onclick=()=>{dismissReceipt();showPhoto(p,status,transient)};
   el.hidden=false;
   receiptTimeout=setTimeout(dismissReceipt,transient?10000:4400);
 }
-async function shoot(){
+async function scenePhoto(){
+  shooting=true;$('forget').disabled=true;
+  try{
+    const {image}=World.expose(clock,null,tele,false,null);
+    const time=Date.now(),p={id:String(time),time,bird:null,place:cam.place,season:cam.place===4||cam.place===5?Atlas.season:null,
+      body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
+      speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
+    lastCapture=performance.now();CameraPower.spend();shutterEffect();
+    Object.assign(p,await image);await db.put(p);photos=await db.list();updateGoal();
+    if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',await db.mode()==='memory');
+    return true;
+  }catch{toast('没有保存成功，请检查设备空间。');return false}
+  finally{shooting=false;$('forget').disabled=false}
+}
+async function shoot(auto=false){
   if(!ready || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.flying?180:260))return;
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!CameraPower.canShoot()||!Endurance.canAim())return;
@@ -835,6 +883,7 @@ async function shoot(){
   group=World.flock(clock);track(0);
   const b=group.find(b=>b.key===lock);
   if(!b){
+    if(auto===true)return;
     if(FieldInsects.searching&&FieldInsects.target(...World.sight())){
       const [x,y]=World.sight();
       Macro.switchToMacro(false,false,{x,y});return;
@@ -846,8 +895,7 @@ async function shoot(){
       pendingShot={key:acquire,until:performance.now()+160};
       return;
     }
-    toast(acquire!=null?'还没合焦，等对焦框变绿再拍。':FieldInsects.searching?'对准鸟合焦拍摄，或点昆虫拍特写。':'没有合焦，把对焦框移到鸟身上。',1550);
-    return;
+    return scenePhoto();
   }
   shooting=true;$('forget').disabled=true;
   try{
@@ -1194,7 +1242,7 @@ document.onkeydown=e=>{
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);
   if(e.key==='-')return setZoom(tele-30);
   if(e.repeat)return;
-  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
+  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>hold?Pursuit.press('key'):jump.click(),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
   if(action){e.preventDefault();action()}
 };
 
@@ -1344,19 +1392,19 @@ $('homeGuide').onclick=book;
 function album(){
   panel('我的相册',photos.length+' 张',
     (photos.length?'<div class="gallery">'+photos.map((p,i)=>
-      '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+birds[p.bird].name+'<b>'+(+p.score)+' 分</b></span></button>').join('')+'</div>':
-      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜，等对焦框变绿，轻点白色快门。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
+      '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+(p.bird===null?'风景<b>'+habitats[p.place][0]+'</b>':birds[p.bird].name+'<b>'+(+p.score)+' 分</b>')+'</span></button>').join('')+'</div>':
+      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜后可随时拍风景，锁定鸟眼后拍摄可记录鸟种。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>');
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
 }
 function download(p){
   const link=document.createElement('a');
-  link.href=validImage(p.src);link.download='旷野之翼-'+birds[p.bird].name+'-'+Number(p.time)+'.jpg';
+  link.href=validImage(p.src);link.download='旷野之翼-'+(p.bird===null?'风景':birds[p.bird].name)+'-'+Number(p.time)+'.jpg';
   document.body.append(link);link.click();link.remove();
 }
 function showPhoto(p,status='',transient=false){
-  const b=birds[p.bird],done=b.id<30&&residentGoal(p.place)==null;
+  const scene=p.bird===null,b=scene?{name:'风景照片'}:birds[p.bird],done=!scene&&b.id<30&&residentGoal(p.place)==null;
   const other=habitats.slice(1).map((_,n)=>(p.place+n+1)%habitats.length).find(i=>residentGoal(i)!=null);
   const nextPlace=done && other!=null && !!status;
   const when=new Date(Number(p.time)).toLocaleDateString('zh-CN');
@@ -1364,14 +1412,14 @@ function showPhoto(p,status='',transient=false){
   const scores=[['对焦',+p.sharp,45],['构图',+p.compose,30],[p.habitat?'生境':'占比',+p.size,25]];
   panel(b.name,meta,
     '<div class="resultGrid"><div class="photo"><img src="'+validImage(p.src)+'" alt="'+b.name+'的照片"><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
-    '<div class="score"><div class="points"><strong>'+Number(p.score)+'</strong> / 100 分</div>'+
-    scores.map(([label,n,max])=>'<div class="rating"><span>'+label+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join('')+
+    '<div class="score">'+(scene?'<h3>'+habitats[p.place][0]+'</h3>':'<div class="points"><strong>'+Number(p.score)+'</strong> / 100 分</div>'+
+    scores.map(([label,n,max])=>'<div class="rating"><span>'+label+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join(''))+
     '<p id="critique"></p><div class="resultBtns"><button class="primary" id="continue">'+
       (status?(nextPlace?'下一站 · '+habitats[other][0]:'继续拍摄'):'回到相册')+
       '</button><button class="secondary" id="download" title="下载照片" aria-label="下载照片">'+icon('download')+'</button></div>'+
     (status?'':'<button id="remove" class="textBtn">'+icon('trash')+'删除照片</button>')+
     '</div></div>','result',status?null:album);
-  $('critique').textContent=transient?'本地存储空间不足或已禁用，照片仅本次可见，请下载。':p.note;
+  $('critique').textContent=transient?'本地存储空间不足或已禁用，照片仅本次可见，请下载。':scene?'自由拍摄 · '+when+'，不计入图鉴或鸟赛。':p.note;
   $('download').onclick=()=>download(p);
   $('continue').onclick=()=>{
     if(!status)return album();
@@ -1380,7 +1428,7 @@ function showPhoto(p,status='',transient=false){
   };
   if(!status)$('remove').onclick=()=>{
     panel('删除这张照片？','',
-      '<p>这张照片将从相册移除。图鉴会保留最高分和缩略图。</p><div class="resultBtns confirm"><button id="cancel" class="secondary">取消</button><button class="primary" id="delete">确认删除</button></div>','compact');
+      '<p>这张照片将从相册移除。图鉴记录不受影响。</p><div class="resultBtns confirm"><button id="cancel" class="secondary">取消</button><button class="primary" id="delete">确认删除</button></div>','compact');
     $('cancel').onclick=()=>showPhoto(p);
     $('delete').onclick=async()=>{
       try{await db.remove(p.id);photos=await db.list();updateGoal();album()}
@@ -1427,13 +1475,13 @@ function toggleTrees(){
 function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
-    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。摇杆左上跳跃，左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
+    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。向前推满是行走，再上推到「跳跃」就能边走边跳。回拉进圈可再跳。左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点鸟卡换目标。听到鸟鸣时，左上角会短暂显示鸟名和方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
-    ['camera','拍摄','绿框亮起后点白色快门。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
+    ['camera','拍摄','随时可按快门，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
-    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 回到步道起点。'],
+    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 回到步道起点。'],
     ['pin','找鸟','单击画面或按 V 环视，按 H 听声。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
@@ -1448,7 +1496,7 @@ function help(){
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'最多连拍三张。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
-  if(hasGyro)steps.splice(5,0,['gyro','摇拍','点「陀螺仪」并允许使用方向数据。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
+  if(hasGyro)steps.splice(5,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到电瓶车旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每拍 20 张掉一格，80 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);

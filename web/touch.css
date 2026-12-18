@@ -183,7 +183,17 @@
     left:max(calc(var(--safe-l) + 5px),calc(var(--rim) - 44px));width:44px;height:44px
   }
   #camera:not(.riding) #crouch,#camera.aiming #crouch{bottom:max(calc(var(--safe-b) + 6px),calc(var(--lift) - 21px))}
-  #camera:not(.riding) #jump,#camera.aiming #jump{bottom:calc(var(--lift) + var(--joy) - 23px)}
+  #camera:not(.riding) #jump,#camera.aiming #jump{
+    bottom:calc(var(--lift) + var(--joy)*1.23 - 22px);left:calc(var(--rim) + var(--joy)*.5 - 22px);
+    background:#0c251c99;border-color:#fffc;transition:background .12s,color .12s
+  }
+  #camera #jump.primed{color:#ffdc80;border-color:currentColor;background:#122a20da}
+  #camera #jump.primed span{font-size:0}
+  #camera #jump.primed span:after{content:'上推跳';font-size:11px}
+  #camera #jump.launched{background:#ffda84;color:#1a301c}
+  #camera #gyro[aria-pressed=true]:after{content:'开';font-weight:700}
+  #camera #gyro[aria-pressed=false][aria-busy=false]:after{content:'关'}
+  #camera #gyro{gap:4px}
   #camera #rideBike{right:calc(var(--shoot-r) + var(--snap) + 10px);bottom:calc(var(--lift) + var(--joy)*.64);height:44px}
   #camera.aiming footer #shutter.panMode{
     background:radial-gradient(circle,#071c1c94,#1127206e);
@@ -244,3 +254,5 @@
 #peerFind strong,#peerFind span{display:block}
 #peerFind span{color:#bcecd7;font-size:.92em;letter-spacing:.04em}
 #camera:is(.readingMap,.searchingInsects,.lifting,.aiming) #peerFind{display:none}
+
+#camera #reticle.scenery:not(.locked){color:#b3ebee}

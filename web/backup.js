@@ -33,7 +33,7 @@ const Backup=(()=>{
     return Object.fromEntries(siteNames.map(k=>[k,new Set([...current[k],...(saved[k]??[])].filter(birdId))]));
   }
   function markSite(sites,p){
-    if(!p.guest)sites[placeSite[p.place]]?.add(p.bird);
+    if(p.bird!=null&&!p.guest)sites[placeSite[p.place]]?.add(p.bird);
   }
   function restoreSites(){
     const saved=db.importedSites();
@@ -80,12 +80,13 @@ const Backup=(()=>{
       img.removeAttribute('src');
     }catch{throw new Error('备份中有损坏的照片，未写入任何记录。')}
   }
-  function metadata(row){
+  function metadata(row,photo=false){
     check(row&&typeof row.id==='string'&&/^\d{1,17}(?:~\d{1,6})?$/.test(row.id));
     const {id,bird,place,time,score,sharp,compose,size,mm,speed,fstop,iso}=row;
-    check(birdId(bird),'备份中有当前版本不认识的鸟种，请更新游戏后再试。');
-    check(integer(place,habitats.length-1)&&timestamp(time)&&integer(score,100));
-    check(integer(sharp,45)&&integer(compose,30)&&integer(size,25)&&sharp+compose+size===score);
+    const scene=photo&&bird===null;
+    if(!scene)check(birdId(bird),'备份中有当前版本不认识的鸟种，请更新游戏后再试。');
+    check(integer(place,habitats.length-1)&&timestamp(time)&&(scene||integer(score,100)));
+    if(!scene)check(integer(sharp,45)&&integer(compose,30)&&integer(size,25)&&sharp+compose+size===score);
     check(integer(mm,3000,1)&&integer(iso,204800,1));
     check(typeof speed==='string'&&/^1\/[1-9]\d{0,5}$/.test(speed));
     check(typeof fstop==='string'&&/^F\d{1,2}(?:\.\d)?$/.test(fstop));
@@ -95,7 +96,7 @@ const Backup=(()=>{
     const cameraBody=typeof Shelf!=='undefined'&&Shelf.bodies.find(b=>b.id===row.body);
     if(row.body!=null){check(cameraBody||['nikon','canon','sony'].includes(row.body));p.body=row.body}
     if(row.optic!=null){
-      check((cameraBody&&Shelf.lenses(cameraBody).some(l=>l.id===row.optic))||
+      check((cameraBody&&[...Shelf.lenses(cameraBody),...(Shelf.macroLenses?.(cameraBody)||[])].some(l=>l.id===row.optic))||
         (!row.rigVersion&&['640','863','663','zoom'].includes(row.optic)));
       p.optic=row.optic;
     }
@@ -141,7 +142,7 @@ const Backup=(()=>{
     }
     add(photoStart);
     if(full)for(const [i,item] of state.photos.entries()){
-      const p=metadata(item);
+      const p=metadata(item,true);
       p.active=(item.collection??0)===state.collection;
       p.src=jpeg(item.src,4096,10*MB);
       add((i?',':'')+JSON.stringify(p));
@@ -206,13 +207,13 @@ const Backup=(()=>{
       if(section==='journal'&&line===photoStart){section='photos';continue}
       const photo=section==='photos',group=photo?shots:records;
       check(line.startsWith(group.size?',{':'{'));
-      const raw=parse(group.size?line.slice(1):line),p=metadata(raw);
+      const raw=parse(group.size?line.slice(1):line),p=metadata(raw,photo);
       if(photo){
         check(header.full&&typeof raw.active==='boolean'&&!shots.has(p.id));
         p.active=raw.active;
         p.src=jpeg(raw.src,4096,10*MB);
         const best=records.get(p.bird);
-        check(!p.active||(best&&best.score>=p.score));
+        check(p.bird===null||!p.active||(best&&best.score>=p.score));
         shots.set(p.id,p);
       }else{
         check(!records.has(p.bird)&&raw.src==null);

@@ -24,11 +24,23 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   const point=async sel=>{const r=await p.locator(sel).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2,id:1}};
   const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
   const origin=await point('#stick'),jump=await point('#jump'),crouch=await point('#crouch');
-  assert.ok(width>height?jump.x<origin.x&&jump.y<origin.y&&crouch.x<origin.x&&crouch.y>origin.y:
-    jump.y<origin.y&&jump.x>origin.x&&crouch.y<origin.y&&crouch.x<origin.x);
+  assert.ok(width>height?Math.abs(jump.x-origin.x)<2&&jump.y<origin.y&&crouch.x<origin.x&&crouch.y>origin.y:
+    Math.abs(jump.y-origin.y)<2&&jump.x>origin.x&&crouch.y<origin.y&&crouch.x<origin.x);
   const base=await p.evaluate(()=>cam.y);
   await tap('#jump');await p.waitForFunction(y=>cam.y>y+.18,base);
   await p.waitForFunction(()=>cam.jumpTime===0);
+  const stickWidth=(await p.locator('#stick').boundingBox()).width;
+  const forward=t=>({...origin,x:origin.x+(width<height?t:0),y:origin.y-(width>height?t:0)});
+  await touch('touchStart',origin);await touch('touchMove',forward(stickWidth*.49));
+  await p.waitForTimeout(160);
+  const z=await p.evaluate(()=>{if(cam.jumpTime)throw Error('walk triggered jump');return cam.z});
+  await touch('touchMove',forward(stickWidth*.78));
+  await p.waitForFunction(z=>cam.jumpTime>0&&cam.z<z-.04,z,{timeout:3000});
+  await snap('jump');await p.waitForFunction(()=>!cam.jumpTime);
+  await touch('touchMove',forward(stickWidth*.82));assert.equal(await p.evaluate(()=>cam.jumpTime),0);
+  await touch('touchMove',forward(stickWidth*.32));await touch('touchMove',forward(stickWidth*.8));
+  await p.waitForFunction(()=>cam.jumpTime>0);await touch('touchEnd');await p.waitForFunction(()=>!cam.jumpTime);
+  await p.keyboard.press('r');
   await tap('#crouch');await p.waitForFunction(()=>cam.crouched);await tap('#crouch');
   if(!process.env.TEST_URL){
    await p.evaluate(()=>{

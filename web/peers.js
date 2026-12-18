@@ -228,7 +228,7 @@ window.PeerDemo=(()=>{
     let versus=host,duration=180,allies=chosen.filter(id=>id<3).length,size=2;
     const single='<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>';
     function draw(){
-      panel(host?'举办鸟赛':'选择玩法',$('destination').textContent,
+      panel(host?'举办鸟赛':'选择玩法',FieldAccount.user?$('destination').textContent:'游客可直接玩 · 清理浏览器数据会丢失本机存档',
         '<div class="playModes" role="group" aria-label="游戏模式">'+
         '<button data-play="solo">'+single+'<span>单人游戏<small>自由探索，随时拍摄</small></span></button>'+
         '<button data-play="team">'+button.querySelector('svg').outerHTML+'<span>组队游戏<small>红蓝两队，限时鸟赛</small></span></button></div>'+

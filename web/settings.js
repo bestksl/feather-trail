@@ -55,6 +55,7 @@ const FieldSettings=(()=>{
         <button id="fpsSwitch" role="switch" aria-label="游戏中显示帧率"><span>常显</span><i></i></button>
       </div>
       <p>静止时约 30 FPS，移动或举镜时目标为 60 FPS。</p>
+      ${FieldAccount.user?'<div class="prefsRow prefsSave"><span role="status" id="syncStatus">玩家编号 '+FieldAccount.user.id+'</span><button id="syncSave">同步存档</button></div>':'<p>游客进度仅存本机，清除网站数据会丢失。'+(FieldAccount.enabled?'回首页登录可同步鸟类图鉴。':'')+'</p>'}
       <div class="prefsActions"><button id="exitGame">退出游戏</button><button id="resumeGame">继续游戏</button></div>`,'fieldPrefs');
     sync();
     for(const b of dialog.querySelectorAll('[data-level]'))b.onclick=()=>SceneQuality.set(b.dataset.level);
@@ -62,6 +63,13 @@ const FieldSettings=(()=>{
       shown=!shown;
       try{localStorage.setItem('xy:showFps',shown?'1':'0')}catch{}
       sync();
+    };
+    const save=$('syncSave'),status=$('syncStatus');
+    if(save)save.onclick=async()=>{
+      save.disabled=true;status.textContent='同步中…';
+      try{status.textContent=await FieldAccount.syncSave()}
+      catch(e){status.textContent=e.message}
+      finally{save.disabled=false}
     };
     $('resumeGame').onclick=()=>dialog.close();
     $('exitGame').onclick=confirmExit;

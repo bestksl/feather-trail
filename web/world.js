@@ -477,7 +477,7 @@ const World = (() => {
         thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
         eye:{value:new T.Vector4()},
-        limits:{value:new T.Vector2(camera.near,camera.far)},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
+        limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
       };
       const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
         vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -487,6 +487,7 @@ const World = (() => {
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap;
+          uniform vec2 spot;
           uniform int taps;
           uniform vec2 glass;
           uniform vec3 tint;
@@ -507,12 +508,16 @@ const World = (() => {
               #include <colorspace_fragment>
               return;
             }
+            // When no eye is tracked, focus at the actual depth under the
+            // selected AF point, including transparent foliage and splats.
+            float plane=focus>0.?focus:max(.35,distanceAt(spot));
+            float pupil=aperture/plane;
             // A single projection keeps the wings continuous across the frame.
             // Sample the existing mip chain instead of another camera or blur pass.
             vec2 edge=abs(tex*2.-1.);
             if(any(greaterThan(edge,glass))){
               float k=smoothstep(glass.x,1.,max(edge.x,edge.y));
-              float defocus=smoothstep(.02,.33,abs(distanceAt(tex)-focus)/max(.1,focus));
+              float defocus=smoothstep(.02,.33,abs(distanceAt(tex)-plane)/max(.1,plane));
               vec3 side=textureLod(picture,tex,.78+1.05*k+1.14*defocus).rgb*tint;
               gl_FragColor=vec4(side*(.86-.28*k),1.);
               #include <colorspace_fragment>
@@ -521,8 +526,8 @@ const World = (() => {
             float z=distanceAt(tex);
             // A common physical focus plane for meshes, splat depths and
             // plumage. Ignore tiny surface / depth quantisation differences.
-            float delta=abs(z-focus);
-            float coc=aperture*max(delta-.022,0.)/max(z,.05);
+            float delta=abs(z-plane);
+            float coc=pupil*max(delta-.022,0.)/max(z,.05);
             float radius=coc*inversesqrt(1.+coc*coc/(cap*cap));
             vec2 smear=flow*smoothstep(.008,.038,delta);
             // Estimate the relief of the distant wing and trailing tail on
@@ -530,7 +535,7 @@ const World = (() => {
             if(eye.z>0. && delta<.006){
               vec2 q=(tex-eye.xy)*eye.zw;
               float tissue=smoothstep(.27,.82,abs(q.x))*(.74+.26*smoothstep(.05,.6,abs(q.y)));
-              float soft=min(1.9,aperture*.078/z)*tissue;
+              float soft=min(1.9,pupil*.078/z)*tissue;
               radius=max(radius,soft);
             }
             vec3 c=textureLod(picture,tex,0.).rgb;
@@ -546,9 +551,9 @@ const World = (() => {
                 float sampleZ=distanceAt(uv);
                 // Refuse *in-focus* silhouettes on either side of the
                 // subject, even for a foreground grass blade in front of it.
-                float keep=smoothstep(.15,.67,abs(sampleZ-focus)/max(.025,min(delta,focus*.4)));
-                if(delta<.006)keep=1.-smoothstep(.007,.022,abs(sampleZ-focus));
-                float level=lod*smoothstep(.02,.12,abs(sampleZ-focus)/focus);
+                float keep=smoothstep(.15,.67,abs(sampleZ-plane)/max(.025,min(delta,plane*.4)));
+                if(delta<.006)keep=1.-smoothstep(.007,.022,abs(sampleZ-plane));
+                float level=lod*smoothstep(.02,.12,abs(sampleZ-plane)/plane);
                 c+=textureLod(picture,uv,level).rgb*keep;
                 weight+=keep;dir=rot*dir;
               }
@@ -633,16 +638,18 @@ const World = (() => {
       if(group[i].visible&&insideMask(group[i],sx,sy))subject=group[i];
     }
     const progress=locked===null?settling:1;
-    uniforms.focus.value=subject?subject.depth*(.64+.36*progress):8.6;
-    if(!subject&&locked==null&&!capture&&!observe&&typeof FieldInsects!=='undefined'){
-      uniforms.focus.value=FieldInsects.focusDistance(sx,sy,uniforms.focus.value);
+    uniforms.spot.value.set(sx/cam.w,1-sy/cam.h);
+    uniforms.focus.value=subject?subject.depth*(.64+.36*progress):0;
+    if(!subject&&locked==null&&!observe&&typeof FieldInsects!=='undefined'){
+      const near=FieldInsects.focusDistance(sx,sy,8.6);
+      if(near<8.6)uniforms.focus.value=near;
     }
     uniforms.tint.value.fromArray(cam.tint);
     // Project the entrance pupil (metres) at the focused range. The
     // gradual cap keeps the sample budget constant even at 800 mm.
     const f=CameraKit.aperture(cam.mm);
     const pupil=cam.mm/(1000*f*(CameraKit.optic?.factor||1));
-    uniforms.aperture.value=scale()*cam.dpr*pupil/(2*Math.max(.35,uniforms.focus.value))*
+    uniforms.aperture.value=scale()*cam.dpr*pupil*.5*
       clamp((cam.mm-wide)/138,0,1);
     uniforms.cap.value=clamp(canvas.height*.016,6,16);
     const eye=uniforms.eye.value;
@@ -729,11 +736,11 @@ const World = (() => {
       cam.frame=1;cam.mm=mm;
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
-      if(!subject?.visible)return null;
-      if(mm!==previous.mm&&!eyeVisible(subject,birds))return null;
+      if(id!=null&&!subject?.visible)return null;
+      if(id!=null&&mm!==previous.mm&&!eyeVisible(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
-      return {...grade(subject,birds),image:World.snapshot()};
+      return {...(id==null?{}:grade(subject,birds)),image:World.snapshot()};
     }finally{
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);

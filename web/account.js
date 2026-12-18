@@ -3,9 +3,10 @@ window.FieldAccount=(()=>{
   'use strict';
   const online=!document.documentElement.hasAttribute('data-offline')&&/^https?:$/.test(location.protocol);
   let user=null,enabled=false,cloud=[],tasks=Promise.resolve(),error='',busy=false;
+  const pendingPrefs=new Map();
   const by=id=>document.getElementById(id);
   const prefix=()=>user?'xy:player:'+user.albumKey+':':'xy:';
-  const key=k=>['volume','quality','finderSeen','gyroGain','mouseGain'].includes(k)?'xy:'+k:prefix()+k;
+  const key=k=>['volume','quality','finderSeen','gyroGain','gyroEnabled','mouseGain'].includes(k)?'xy:'+k:prefix()+k;
   async function api(path,body,initial=false){
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),path==='me'?3500:12000);
     try{
@@ -44,8 +45,16 @@ window.FieldAccount=(()=>{
     try{localStorage.setItem('xy:signed',data.user?'yes':'no')}catch{}
     enabled=true;user=data.user;cloud=data.birds||[];
     if(!user)return;
-    const prefs=user.preferences;
-    if(!prefs)return;
+    for(const part of ['skin','camera']){
+      try{
+        const changes=JSON.parse(localStorage.getItem(key('unsent-'+part)));
+        if(changes)pendingPrefs.set(part,changes);
+      }catch{}
+    }
+    cachePrefs(user.preferences);
+  }).catch(chooseLocal):Promise.resolve();
+  function cachePrefs(prefs){
+    prefs=Object.assign({},prefs,...pendingPrefs.values());
     try{
       if(prefs.skin)localStorage.setItem(key('playerSkin'),prefs.skin);
       if(prefs.body){
@@ -55,7 +64,7 @@ window.FieldAccount=(()=>{
         }
       }
     }catch{}
-  }).catch(chooseLocal):Promise.resolve();
+  }
   function absorb(data,reset=false){
     if(!data.user||data.user.id!==user.id||data.user.albumKey!==user.albumKey||(!reset&&data.user.generation!==user.generation))
       throw Error('登录账号或图鉴轮次已改变，请刷新。');
@@ -77,12 +86,37 @@ window.FieldAccount=(()=>{
     tasks=job.catch(e=>{error=e.message});
     return job;
   }
+  // Keep failed uploads per player and per preference group. Never replay
+  // a different account's loadout, or post stale defaults on a fresh device.
+  function remember(part,changes){
+    const name=key('unsent-'+part);
+    if(changes)pendingPrefs.set(part,changes);else pendingPrefs.delete(part);
+    try{
+      if(changes)localStorage.setItem(name,JSON.stringify(changes));
+      else localStorage.removeItem(name);
+    }catch{}
+  }
+  async function upload(part,changes){
+    if(pendingPrefs.get(part)!==changes)return;
+    absorb(await api('preferences',{...changes,uid:user.id}));
+    if(pendingPrefs.get(part)===changes)remember(part,null);
+    overlay();showProgress();
+  }
   function preferences(changes){
     if(!user)return;
-    schedule(async()=>{
-      absorb(await api('preferences',{uid:user.id,...changes}));
-      overlay();showProgress();
-    }).catch(()=>toast('搭配已保存在本机，账号同步失败。请稍后重新选择。',3300));
+    const part=changes.skin?'skin':'camera';
+    remember(part,changes);
+    schedule(()=>upload(part,changes)).catch(()=>toast('搭配已存本机，联网后请点「同步存档」。',3300));
+  }
+  async function syncSave(){
+    if(!user)throw Error('请先登录。');
+    await tasks;
+    await sync(true);
+    await schedule(async()=>{
+      for(const [part,changes] of pendingPrefs)await upload(part,changes);
+      cachePrefs(user.preferences);
+    });
+    return '已同步 · 鸟类图鉴 '+cloud.length+' 种';
   }
   function sync(force=false){
     if(!user)return Promise.resolve();
@@ -192,7 +226,7 @@ window.FieldAccount=(()=>{
       (join?input('playerName','公开昵称','房间里显示的名字，最多 10 个字','nickname','maxlength="10"'):'')+
       (recover?input('playerCode','恢复码','注册时保存的一次性恢复码','off','spellcheck="false"'):'')+
       input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"')+
-      '<p>同步鸟种、最佳分数、器材和皮肤，原片保留在本机。游客档需手动合并。</p>'+
+      '<p>游客可直接玩，清除网站数据会丢失游客档。登录可同步鸟类图鉴、器材和皮肤，游客档需手动合并。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
       join||recover?()=>auth('login'):null);
@@ -226,9 +260,9 @@ window.FieldAccount=(()=>{
       '<form id="nameForm" class="playerForm">'+input('playerName','显示昵称','最多 10 个字','nickname','maxlength="10"')+
       '<label class="playerShare"><input type="checkbox" id="publicRank">在鸟种榜公开昵称和联机种数</label>'+
       '<button id="saveProfile" class="primary" type="submit">保存资料</button></form>'+
-      '<div class="playerLinks"><button id="mergeGuest">合并游客档</button><button id="syncNow">同步图鉴</button><button id="signOut">退出登录</button></div>'+
+      '<div class="playerLinks"><button id="mergeGuest">合并游客档</button><button id="syncNow">同步存档</button><button id="signOut">退出登录</button></div>'+
       (user.canUndo?'<button class="secondary" id="undoCloud">合并上一次失忆前的图鉴</button>':'')+
-      '<button class="secondary" id="recentRaces">我的真人鸟赛　›</button><p>登录时载入上次的器材和皮肤。图鉴跨设备同步，照片原片需单独备份。</p>');
+      '<button class="secondary" id="recentRaces">我的真人鸟赛　›</button><p>合并两端鸟类图鉴，保留最高分和拍摄地点。器材和皮肤下次进入生效。原片和昆虫记录留在本机。</p>');
     by('playerName').value=user.name;
     by('publicRank').checked=user.public;
     fail(message||error);
@@ -246,7 +280,20 @@ window.FieldAccount=(()=>{
       });
     };
     by('mergeGuest').onclick=()=>action(guest);
-    by('syncNow').onclick=()=>action(async()=>{await sync(true);profile('已同步到个人图鉴。')});
+    const syncButton=by('syncNow'),status=by('accountError');
+    syncButton.parentElement.after(status);
+    syncButton.onclick=()=>action(async()=>{
+      syncButton.textContent='同步中…';
+      try{
+        const result=await syncSave();
+        dialog.querySelector('.playerFigures b').textContent=anyCount()+' 种';
+        fail(result);
+      }catch(e){fail(e.message)}
+      finally{
+        syncButton.textContent='同步存档';
+        status.scrollIntoView({block:'nearest'});
+      }
+    });
     by('signOut').onclick=()=>action(async()=>{
       await tasks;
       await api('logout',{uid:user.id});
@@ -312,5 +359,5 @@ window.FieldAccount=(()=>{
       for(const player of rows||[])row('#'+player.rank,player.name+(player.me?' · 我':''),player.count,player.me);
     }).catch(e=>{if(root.isConnected)root.textContent=e.message});
   }
-  return {ready,init,key,changed,reset,undo,preferences,refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
+  return {ready,init,key,changed,reset,undo,preferences,syncSave,refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
 })();

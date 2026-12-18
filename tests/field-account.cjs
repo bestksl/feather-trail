@@ -84,6 +84,14 @@ async function logout(p){
   await a.click('#kitBtn');await a.click('[data-body="nikon"]');
   await a.click('[data-optic="640"]');await a.click('[data-sight=dot]');await a.click('#kitSave');
   await a.waitForFunction(()=>FieldAccount.user.preferences?.optic==='640'&&FieldAccount.user.preferences.skin==='lake');
+  // Retry only a failed preference write and report actual server state.
+  await a.route('**/api/preferences',r=>r.abort(),{times:1});
+  await a.evaluate(()=>FieldAccount.preferences({skin:'lake'}));
+  await a.waitForFunction(()=>localStorage.getItem(FieldAccount.key('unsent-skin'))!==null);
+  await a.click('#settingsBtn');
+  await a.click('#syncSave');await a.waitForFunction(()=>document.getElementById('syncStatus').textContent.includes('已同步'));
+  assert.equal(await a.evaluate(()=>localStorage.getItem(FieldAccount.key('unsent-skin'))),null);
+  await a.click('#resumeGame');
   await a.click('#place');
   const viewport=a.viewportSize();
   await a.setViewportSize({width:1350,height:900});
@@ -122,8 +130,13 @@ async function logout(p){
   await b.waitForFunction(()=>anyCount()===1);
   assert.ok(await b.evaluate(()=>islandRecords.has(19)));
   await b.click('#accountOpen');
+  // A local best and a remote site flag should both survive a manual sync.
+  await b.evaluate(()=>{journal[19].score=95});
+  await b.fill('#playerName','未提交昵称');
   await b.click('#syncNow');
   await b.waitForFunction(()=>document.getElementById('accountError').textContent.includes('已同步'));
+  assert.equal(await b.inputValue('#playerName'),'未提交昵称');
+  assert.deepEqual(await b.evaluate(async()=>{const x=await (await fetch('/api/me')).json();return x.birds.map(b=>[b.bird,b.score,b.site])}),[[19,95,6]]);
   await logout(b);
   assert.deepEqual(await summary(b),['',0,0,0]);
   const rotated=await credentials(b,'recover',login,next,recovery);
@@ -147,7 +160,7 @@ async function logout(p){
   await b.click('#accountOpen');
   await b.click('#undoCloud');
   await b.waitForFunction(()=>anyCount()===2&&!document.getElementById('undoCloud'));
-  assert.deepEqual(await b.evaluate(()=>[journal[18].score,mountainRecords.has(18),journal[19].score,[...islandRecords]]),[94,true,89,[19]]);
+  assert.deepEqual(await b.evaluate(()=>[journal[18].score,mountainRecords.has(18),journal[19].score,[...islandRecords]]),[94,true,95,[19]]);
   await b.route('**/api/me',r=>r.abort());
   await b.reload();
   await b.click('#continueGuest');

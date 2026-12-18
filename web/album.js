@@ -153,7 +153,7 @@
         continue;
       }
       if(key.startsWith('p:'))shots.set(p.id,{...p,active:active(p)});
-      if(active(p)&&(!records.has(p.bird)||records.get(p.bird).score<p.score)){
+      if(Number.isInteger(p.bird)&&active(p)&&(!records.has(p.bird)||records.get(p.bird).score<p.score)){
         const {src,...entry}=p;
         records.set(p.bird,entry);
       }
