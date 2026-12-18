@@ -1,0 +1,69 @@
+// Headless WebGL validation of the ferry. Run with tests/isolated.cjs.
+'use strict';
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
+(async()=>{
+  const browser=await chromium.launch({headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:936,height:484},offline:true});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'||/GL_INVALID|CONTEXT_LOST|Shader Error/.test(m.text()))errors.push(m.text().slice(0,1200))});
+    await page.setContent('<style>body{margin:0}</style>');
+    await page.addScriptTag({path:path.resolve(__dirname,'../web/three.js')});
+    await page.addScriptTag({path:path.resolve(__dirname,'../web/laoshan.js')});
+    await page.addScriptTag({path:path.resolve(__dirname,'../web/chaohuboat.js')});
+    const debug=!!process.env.XY_FERRY_DEBUG;
+    const images=debug?Object.fromEntries(['shushan-detail','mountsky','bough','moss-small'].map(k=>
+      [k,require('node:fs').readFileSync(path.resolve(__dirname,'../web/assets/'+k+'.webp'),'base64')])):null;
+    const {frames,stats}=await page.evaluate(async images=>{
+      const T=THREE,renderer=new T.WebGLRenderer({antialias:true});
+      renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
+      const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.046,165),scene=new T.Scene();
+      scene.background=new T.Color(0xf3d2ad);scene.fog=new T.FogExp2(0xe5ccb3,.008);
+      const land=images?Laoshan.create(scene,Object.fromEntries(await Promise.all(Object.entries(images).map(async ([k,data])=>{
+        const i=new Image();i.src='data:image/webp;base64,'+data;await i.decode();return [k,i];
+      })))):null;
+      const kit=ChaohuBoat.create(scene,{}),frames=[],statistics=[];
+      let disposed=0;
+      const arm=kit.boat.getObjectByName('Pilot right arm'),facing=kit.boat.userData.captain.parent;
+      const lake=scene.getObjectByName('Chaohu lake');
+      for(const t of [lake.material.uniforms.lake.value,kit.boat.children[0].material.map])t.addEventListener('dispose',()=>disposed++);
+      const box=new T.Box3().setFromObject(kit.boat);
+      const head=kit.boat.userData.captain.getWorldPosition(new T.Vector3()).toArray();
+      kit.boat.position.set(3.4,0,84);
+      for(const [x,h,z,yaw,pitch,speed,t] of [
+        [-.35,2.72,87.9,.13,-.06,0,0],[.9,2.72,84.4,1.05,-.29,0,2],[0,2.72,82.2,2.12,-.25,0,3],
+        [3.4,2.4,83.55,0,-.098,4,4],[3.4,2.4,83.55,-1.56,-.21,6,5],
+        [3.4,2.4,83.55,.5,-.14,6,2],[7,3.7,95,-.26,-.25,6,2]
+      ]){
+        camera.position.set(x,h,z);camera.rotation.set(pitch,-yaw,0,'YXZ');
+        kit.boat.userData.aboard=speed!==0;
+        kit.tick(t,camera,false,speed);renderer.render(scene,camera);
+        if(t===0&&arm.rotation.x<1.5)throw Error('Captain must greet visitors on the jetty');
+        if(speed>0&&(Math.abs(arm.rotation.x)>.01||Math.cos(facing.rotation.y)<.99))
+          throw Error('Captain must be at the wheel during the voyage');
+        statistics.push([renderer.info.render.calls,renderer.info.render.triangles]);
+        if(images)frames.push(renderer.domElement.toDataURL('image/jpeg',.88));
+      }
+      kit.boat.rotation.y=-Math.PI;
+      kit.boat.userData.aboard=false;
+      camera.position.set(0,2.72,86);
+      kit.tick(5,camera,true,0);
+      const towardJetty=facing.getWorldDirection(new T.Vector3()).x;
+      if(towardJetty<.89)throw Error('On return, captain should still face the jetty');
+      kit.tick(6,camera,true,0);
+      kit.dispose();land?.dispose();
+      scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});renderer.dispose();
+      return {frames,stats:{head,box:box.getSize(new T.Vector3()).toArray(),statistics,disposed,
+        upright:kit.boat.children[0].rotation.x===0&&kit.boat.children[0].position.y===0}};
+    },images);
+    assert.deepEqual(errors,[]);
+    assert.ok(stats.head.every((n,i)=>Math.abs(n-[-1.01,2.36,-.4][i])<.001));
+    assert.ok(stats.box[0]<3.11&&stats.box[2]<8.5);
+    assert.equal(stats.disposed,2);
+    assert.ok(stats.upright);
+    if(!debug)assert.ok(stats.statistics.every(([draw,tris])=>draw<=6&&tris<16000));
+    console.log('PASS ferry, captain, water, wake shader, reduced motion and texture disposal',stats);
+    if(frames.length)for(const frame of frames)console.log(frame);
+  }finally{await browser.close()}
+})().catch(err=>{console.error(err);process.exitCode=1});

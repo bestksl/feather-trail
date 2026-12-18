@@ -1,11 +1,17 @@
 // Poses are sampled without mutating the simulation. Rendering, AF and the
 // shutter can all sample the same instant, even while new textures are loading.
 const Wildlife=(()=>{
-  const guestLists=[[3,4,5],[1,2],[0,1,2],[9,10,11],[3,4,5],[]];
-  // The first three share an atlas. Species can live at several sites
+  const guestLists=[[3,4,5],[1,2],[0,1,2],[9,10,11],[3,4,5],[],[]];
+  // The first three load first. Species can live at several sites
   // without duplicating their permanent guide IDs or textures.
   const residents=[[0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],
-    [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29]];
+    [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23]];
+  // This island has its own roster. Keep the original home map for every
+  // bird so pre-existing guides, saved photos and race eligibility are stable.
+  const islandIDs=new Set([32,35,36,41,42,48,49,52,53,54,55,56,57,58,59,60,62,63,69,73,74,75,76,77,
+    78,80,81,83,90,91,95,97,108,110,111,112,115,128,129,130,131,132,133,134,136,138,160,178,179,180,
+    181,196,219,220,301,303,349,354]);
+  const islandVisitor=id=>islandIDs.has(id);
   // Game seasons group late spring with summer and autumn with winter.
   // A negative season is the union, useful for guide data and simulation tests.
   const added=typeof Catalog==='undefined'?[]:Catalog.slice(30);
@@ -21,7 +27,8 @@ const Wildlife=(()=>{
     5.1,6.3,4.8,4.7,4.2,3.6,1.95,3.68,3.4,3.72,4.2,2.58];
   rates.push(2.32,5.4,4.9);
   const flightModel=id=>id<30?id:(Catalog[id].flight??Catalog[id].base);
-  const frequency=id=>rates[flightModel(id)];
+  const falcon=id=>id>=30&&Catalog[id].latin.startsWith('Falco ');
+  const frequency=id=>falcon(id)?3.7:rates[flightModel(id)];
   for(const bird of added){
     restFace.push(bird.right?1:-1);
   }
@@ -116,6 +123,7 @@ const Wildlife=(()=>{
   }
   function territory(id){
     id=model(id);
+    if(site===6)return Laoshan.spots(id);
     if(site>=4)return Shushan.spots(id);
     if(duck(id))return Trail.pools(id-7,site);
     if(site===3&&id===6)return LakePark.bankSpots();
@@ -141,15 +149,18 @@ const Wildlife=(()=>{
     else if(site===3)preferred=free.filter(p=>p[2]>1&&p[2]<6&&Math.abs(p[0])<7);
     else if(duck(id))preferred=free.filter(p=>p[2]<10&&p[2]>=-2);
     else if(!extra)preferred=free.filter(p=>dist(p,actors[0].at)>4);
+    // Space the first waterbirds along the route from the pier to open water.
+    const post=site===6&&({15:1,26:2,29:3})[id];
+    if(post&&free.includes(choices[post]))preferred=[choices[post]];
     const at=chooseSpot(id,preferred.length?preferred:free);
     const a={id,at,spots:choices,phase:range(0,6),face:Math.random()<.5?1:-1,size:range(.91,1.07)};
-    rest(a,now,low?range(22,36):first?range(13,18):extra?range(5,15):range(3,9));
+    rest(a,now,low||post?range(22,36):first?range(13,18):extra?range(5,15):range(3,9));
     actors.push(a);
     return true;
   }
   function reset(id,reduce,season=-1){
     room=null;
-    period=season;
+    period=id===6?-1:season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
     // Trail can also be used without loading the optional Gaussian renderer.
     spots=site===0&&typeof TrailGS==='undefined'?Trail.limbs.map(a=>a.slice(2)):Trail.perches(site);
@@ -170,7 +181,7 @@ const Wildlife=(()=>{
   // Only retire an earlier encounter when its replacement has a legal perch.
   // Snapshot the old list so a failed draw cannot remove a bird.
   function exchange(id,old){
-    if(id<30||Catalog[id]?.place!==site||!present(id,period)||actors.some(a=>a.id===id))return false;
+    if(id<30||(site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
       if(old<30||!actors.some(a=>a.id===old&&!a.trip))return false;
@@ -179,9 +190,20 @@ const Wildlife=(()=>{
     if(resident(id,false,true))return true;
     actors=before;return false;
   }
+  // Don't send a waterbird across the island or through a harbour pier.
+  // Probe the crossing even when both endpoints happen to be open water.
+  function islandPassage(a,b){
+    const d=dist(a,b);
+    if(d>32)return false;
+    for(let i=1;i<d;i++){
+      const x=a[0]+(b[0]-a[0])*i/d,z=a[2]+(b[2]-a[2])*i/d;
+      if(Laoshan.floor(x,z)>.32||Laoshan.board(x,z))return false;
+    }
+    return true;
+  }
   function start(a,to,t,type){
     const from=a.at,d=dist(from,to),swim=type==='swim';
-    const duration=swim?d/range(.6,1.14):1.7+d/range(2.45,3.45);
+    const duration=swim?d/range(.6,1.14):.94+d/range(3.15,4.28);
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
       bend:swim?0:range(-1,1)*Math.min(.135,1.55/d),
       rate:frequency(a.id)*range(.90,1.10),glide:Math.random()<.66};
@@ -206,13 +228,13 @@ const Wildlife=(()=>{
       :a.spots;
     for(const p of options){
       const d=dist(a.at,p);
-      if(d<2.35||!available(a,p))continue;
+      if(d<2.35||!available(a,p)||(site===6&&d>30))continue;
       const px=p[0]-cam.x,pz=p[2]-cam.z,r1=Math.hypot(px,pz);
       const turn=Math.atan2(rx*pz-rz*px,rx*px+rz*pz);
       const pan=Math.abs(turn);
       if(r1<1.55||pan>1.45)continue;
       const score=Math.abs(pan-.47)+Math.max(0,.22-pan)*5+(pan<.15?.8:0)+Math.max(0,pan-.85)*1.4+
-        Math.abs(Math.log(r1/r))+.052*Math.abs(d-7)+.11*Math.abs(p[1]-y)+
+        .56*Math.abs(Math.log(r1/r))+.052*Math.abs(d-7)+.11*Math.abs(p[1]-y)+
         (p===a.prev?.16:0)+(turn*a.face<0?.14:0)+range(0,.13);
       if(score<best){best=score;to=p;sweep=turn;end=r1}
     }
@@ -221,7 +243,14 @@ const Wildlife=(()=>{
     const duration=Math.min(10.65,3.6+d*.285+Math.abs(sweep)*2.85);
     // Freeze the camera centre now. Pan and range ease independently in
     // world space, so moving the phone afterwards cannot steer the bird.
-    const pass={cx:cam.x,cz:cam.z,yaw,sweep,r,end};
+    // Even two branches at equal depth can give a head-on approach and
+    // a departing view. Bound the inward excursion by the nearer endpoint.
+    // On a nearly radial route limit the bow so the tangent never stalls
+    // or flips through 180 degrees just to reach the next perch.
+    const near=Math.min(r,end),lateral=near*Math.abs(sweep);
+    const depth=Math.min(.38*d,.28*near,.16*Math.abs(end-r)+.41*lateral,4.5);
+    const bow=Math.sin(a.phase+t*1.37)>0&&near>2.3?-Math.min(depth,near-1.6):depth;
+    const pass={cx:cam.x,cz:cam.z,yaw,sweep,r,end,bow};
     a.trip={from:a.at,to,type:'flight',start:t,duration,pass,departFace:a.face,
       height:.78+Math.min(1,d*.071)+Math.abs(to[1]-y)*.31,rate:frequency(id)*range(.90,1.08)};
     a.leaving=!!a.guest;a.face=Math.sign(sweep)||a.face;lastEvent=t;
@@ -230,12 +259,13 @@ const Wildlife=(()=>{
   }
   function depart(a,t){
     if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
-    const free=a.spots.filter(p=>p!==a.prev&&dist(p,a.at)>2.65&&available(a,p)&&!room?.reserved.has(p));
+    const free=a.spots.filter(p=>p!==a.prev&&dist(p,a.at)>2.65&&available(a,p)&&!room?.reserved.has(p)
+      &&(site!==6||(duck(a.id)?islandPassage(a.at,p):dist(a.at,p)<26)));
     const near=free.filter(p=>dist(p,a.at)<14);
     const to=chooseSpot(a.id,near.length&&Math.random()<.80?near:free);
     if(!to){a.due=t+1;return}
     // Swim only when both endpoints lie on the same side of each bridge.
-    const swimming=duck(a.id)&&(site===3||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
+    const swimming=duck(a.id)&&(site===3||site===6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
       &&(a.face*(to[0]-a.at[0])>-.35*dist(a.at,to))&&Math.random()<.88;
     start(a,to,t,swimming?'swim':'flight');
   }
@@ -288,37 +318,84 @@ const Wildlife=(()=>{
   const ease=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};
   // The clock is independent of frame rate. Both shoulders share a beat.
   // The primaries lag the wrist and fold toward the tail on the recovery.
-  function stroke(a,tr,u){
-    const m=flightModel(a.id),sec=tr.duration*u,left=tr.duration-sec;
-    const water=m===7||m===8,swift=m===31||m===32,soar=m===30||m===24;
+  function stroke(a,tr,u,m,slope,turn){
+    const sec=tr.duration*u,left=tr.duration-sec;
+    const water=duck(a.id),swift=m===31||m===32,soar=m===30||m===24;
     const broad=tr.rate<3.2,light=tr.rate>4.1;
     const mid=.49+.064*Math.sin(a.phase+tr.rate);
-    const span=water?0:soar?.24:swift?.18:broad?.155:light?.057:.092;
+    const span=water?0:falcon(a.id)?.13:soar?.24:swift?.18:broad?.155:light?.057:.092;
     const glide=span&&(tr.pass||tr.glide||soar||swift)?
       ease((span-Math.abs(u-mid))*tr.duration/.19):0;
     // More power leaving a perch, then shorter bouts of strokes interleaved
     // with coasting. Slow the photographed action enough for deliberate pans.
     const rate=tr.rate*(tr.pass?.69:.82);
-    const cycles=rate*(sec+.13*(1-Math.exp(-sec*2.3))+.053*Math.sin(8*u+a.phase)
-      +.026*Math.sin(sec*4+a.phase)+.08*ease((.72-left)/.72));
+    const cycles=rate*(sec+.13*(1-Math.exp(-sec*2.3))
+      +.023*(Math.sin(sec*4+a.phase)-Math.sin(a.phase))+.08*ease((.72-left)/.72));
     const theta=2*Math.PI*cycles;
-    const brake=ease(1-left/.49);
-    const flap=(1-glide)*(1-brake*.8);
-    const angle=theta+.145*Math.sin(theta);
-    const shoulder=flap*Math.cos(angle)+.86*brake;
-    const tip=flap*Math.cos(angle-.48)+.92*brake;
+    const brake=ease(1-left/(broad?.79:.52));
+    const flap=(1-glide)*(1-brake*.88);
+    // Faster power stroke, then a folded, slower recovery. Large wings
+    // flex longer at the tip. Flare into a high V before the feet touch.
+    const angle=theta-.19*Math.cos(theta);
+    const shoulder=flap*Math.cos(angle)+.82*brake;
+    const tip=flap*Math.cos(angle-(broad?.62:swift?.33:.49))+.88*brake;
     const reach=.42*shoulder+.58*tip;
     const wing=reach>.24?0:reach<-.35?2:1;
     const stroke=Math.min(1,Math.abs(reach));
     const pull=Math.max(0,-Math.sin(angle))*flap;
     const enter=ease(sec/.34),leave=ease(left/.34);
-    const plane=Math.sin(u*Math.PI);
-    const bank=plane*Math.sin(2*Math.PI*u+a.phase)*(swift?.20:soar?.14:.095);
-    const pitch=(.17*Math.exp(-sec*2.6)+.069*Math.cos(u*Math.PI)+.18*brake
-      +.021*shoulder+.024*Math.sin(8*u+a.phase))*(1-.28*glide);
+    const bank=(swift?.64:broad?.36:.51)*Math.tanh(turn)*enter*leave;
+    const pitch=(broad?.36:.52)*slope*(1-brake)+.11*Math.exp(-sec*3)
+      +(water?.21:.34)*brake+.026*shoulder;
     const bob=-flap*Math.cos(angle-.35)*Math.min(.018,.029/tr.rate)*enter*leave;
     const stage=sec<.55?'起飞':left<.6?'收翼落地':glide>.68?'滑翔':pull>.08?'收翼':'展翅';
-    return {wing,stroke,pull,shoulder,tip,bank,pitch,bob,enter,leave,stage,glide};
+    return {wing,stroke,pull,shoulder,tip,bank,pitch,bob,enter,leave,brake,stage,glide};
+  }
+  // One continuous curve supplies position, flight direction and roll.
+  // Use derivatives rather than the last frame so AF, photos and late
+  // joiners all see exactly the same turn at the same simulation time.
+  function flightPath(a,tr,u){
+    const m=flightModel(a.id),{from=a.at,to,duration,pass}=tr;
+    // Hermite progress. Depart with a push, slow before touching down.
+    // Practising a pan gets a gentler start for manual focus acquisition.
+    const push=pass?.13:duck(a.id)?.46:.86,land=.16;
+    const k=u*u*(3-2*u)+u*(1-u)*(push*(1-u)-land*u);
+    const speed=(6*u*(1-u)+push*(1-u)*(1-3*u)+land*u*(3*u-2))/duration;
+    const q=4*k*(1-k),s=1-2*k;
+    let x,z,dx,dz,ddx,ddz;
+    if(pass){
+      const {cx,cz,yaw,sweep,r,end,bow}=pass;
+      const heading=yaw+sweep*k,radius=r+(end-r)*k+bow*q;
+      const sin=Math.sin(heading),cos=Math.cos(heading);
+      const dr=end-r+4*bow*s,radial=-8*bow-radius*sweep*sweep;
+      x=cx+radius*sin;z=cz-radius*cos;
+      dx=dr*sin+radius*sweep*cos;dz=-dr*cos+radius*sweep*sin;
+      ddx=radial*sin+2*dr*sweep*cos;ddz=-radial*cos+2*dr*sweep*sin;
+    }else{
+      // A lateral bow plus a reverse bend changes heading through the
+      // flight. The offset vanishes at both exact foot anchors.
+      const vx=to[0]-from[0],vz=to[2]-from[2];
+      const bow=tr.bend*(tr.rate<3.2?1.13:1.62);
+      const twist=Math.sin(a.phase+tr.rate)*Math.min(m===31||m===32?.19:.097,1.3/Math.max(1,Math.hypot(vx,vz)));
+      const bend=q*(bow+twist*s),d=4*s*(bow+twist*s)-2*q*twist,dd=-8*bow-24*twist*s;
+      x=from[0]+vx*k-vz*bend;z=from[2]+vz*k+vx*bend;
+      dx=vx-vz*d;dz=vz+vx*d;ddx=-vz*dd;ddz=vx*dd;
+    }
+    const run=Math.max(.01,Math.hypot(dx,dz));
+    // Signed lateral acceleration. Account for the slowed practice clock.
+    const turn=(dx*ddz-dz*ddx)/run*speed*speed/(pass?1.55:4.5);
+    // Kingfishers skim low. Wagtails and woodpeckers fly in shallow
+    // bounds, whereas waterbirds climb progressively off the water.
+    const skim=a.id===0||m===31||m===32||a.id>=30&&/^(Alcedo|Ceryle|Megaceryle|Halcyon) /.test(Catalog[a.id].latin);
+    const height=skim?Math.max(.84,tr.height*.62):tr.height;
+    const lead=duck(a.id)?-.22:tr.rate<3.2?.08:.27;
+    const bounce=m===1||m===11?.128:tr.rate>4.1&&!skim?.044:0;
+    const phase=4*Math.PI*k+a.phase,sine=bounce*Math.sin(phase);
+    const arc=height*q*(1+lead*s+q*sine);
+    const rise=height*(4*s*(1+lead*s+2*q*sine)+q*(4*Math.PI*bounce*q*Math.cos(phase)-2*lead));
+    const slope=Math.atan2(to[1]-from[1]+rise,run);
+    const action=stroke(a,tr,u,m,slope,turn),air=arc+action.bob;
+    return {x,y:from[1]+(to[1]-from[1])*k+air,z,air,dx,dz,action,wing:action.wing};
   }
   function sample(id,t,a=room?.main.get(id)||actors.find(b=>b.id===id)){
     if(a.path)t=room.time;
@@ -328,38 +405,14 @@ const Wildlife=(()=>{
     if(tr){
       mode=tr.type;
       const u=Math.max(0,Math.min(1,(t-tr.start)/tr.duration));
-      const smooth=u*u*(3-2*u);
-      // Vary the acceleration and the balance between climb and descent.
-      // Keep the movement monotone and meet the exact world anchors.
-      const k=smooth+(mode==='flight'?.088*Math.sin(a.phase+tr.rate)*Math.sin(Math.PI*smooth)**2:0);
-      dx=tr.to[0]-x;dz=tr.to[2]-z;
-      x+=dx*k;z+=dz*k;y+=(tr.to[1]-y)*k;
       if(mode==='flight'){
-        action=stroke(a,tr,u);
-        wing=action.wing;
-        const lift=Math.sin(Math.PI*u);
-        const arc=tr.height*lift*(.12+.88*lift)*(1+.152*Math.sin(Math.PI*2*u)*Math.cos(a.phase));
-        air=arc+action.bob;
-        if(tr.pass){
-          const {cx,cz,yaw,sweep,r,end}=tr.pass;
-          const heading=yaw+sweep*k,radius=r+(end-r)*k;
-          const sin=Math.sin(heading),cos=Math.cos(heading);
-          x=cx+radius*sin;z=cz-radius*cos;
-          // Tangent at this point on the arc keeps the head leading the body.
-          dx=(end-r)*sin+radius*sweep*cos;dz=(r-end)*cos+radius*sweep*sin;
-
-        }else{
-          // A shallow lateral arc with zero displacement at both foot anchors.
-          const bend=tr.bend*4*k*(1-k);
-          x-=dz*bend;z+=dx*bend;
-          // Differentiate the bend too, so the bill leads a curved approach.
-          const turn=tr.bend*4*(1-2*k);
-          [dx,dz]=[dx-dz*turn,dz+dx*turn];
-        }
-        y+=air;
-      }else if(site!==3){
+        ({x,y,z,air,dx,dz,wing,action}=flightPath(a,tr,u));
+      }else{
+        const k=u*u*(3-2*u);
+        dx=tr.to[0]-x;dz=tr.to[2]-z;
+        x+=dx*k;z+=dz*k;y+=(tr.to[1]-y)*k;
         // Keep a swimmer's lateral distance from the changing shoreline.
-        x+=Trail.shore(z)-Trail.shore(tr.from[2])*(1-k)-Trail.shore(tr.to[2])*k;
+        if(site!==3&&site!==6)x+=Trail.shore(z)-Trail.shore(tr.from[2])*(1-k)-Trail.shore(tr.to[2])*k;
       }
     }else if(!low||a.path){
       // Foreshorten briefly when looking around. Scale about the foot pivot,
@@ -369,11 +422,11 @@ const Wildlife=(()=>{
       poseX=1-.023*look-breath*.35;
       poseY=1+a.stretch*look+breath;
     }
-    if(duck(id)&&!low&&(mode!=='flight'||tr?.pass))y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
+    if(duck(id)&&!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
     return {x,y,z,air,dx,dz,wing,mode,action,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
-  return {residents,model,flightModel,exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

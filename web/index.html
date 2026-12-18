@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="kit.css">
 <link rel="stylesheet" href="finder.css">
 <link rel="stylesheet" href="driving.css">
+<link rel="stylesheet" href="ferry.css">
 </head>
 <body>
 <main id="camera">
@@ -34,6 +35,7 @@
   <div id="finderGlass" aria-hidden="true"><div class="dial"></div><div class="optics"></div></div>
   <div id="centerDot" hidden></div>
   <div id="fieldSocial">
+  <button id="ferryOpen" hidden type="button" aria-haspopup="dialog" title="巢湖游船 (U)"><svg viewBox="0 0 26 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V5h16v6M11 5V2h4v3M6 17l-4-5 11-4 11 4-4 5M13 8v8M2 21q3-4 7 0 4-4 8 0 4-4 7 0"/></svg><span>乘船</span></button>
   <button type="button" hidden aria-haspopup="dialog" id="liveBadge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M8 7a6.4 6.4 0 0 0 0 10M16 7a6.4 6.4 0 0 1 0 10M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></svg><span>真人组队</span></button>
   <button id="peerBadge" hidden aria-label="AI 组队" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 19c.2-6.9 12.8-6.9 13 0M15.5 5a3.4 3.4 0 0 1 0 6.3m2 3.1q4 1 4 4.6"/></svg><span>AI 组队</span></button>
   <button id="motor" type="button" aria-haspopup="dialog" hidden title="选择载具 (U)"><svg viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="m3 10 3-7h14l3 7v8H3ZM3 10h20M1 8h3m18 0h3M5 18v3m16-3v3M6 14h3m8 0h3"/></svg><span>载具</span></button>
@@ -41,6 +43,11 @@
   <button id="scopeOpen" hidden title="双筒望远镜 (X)" aria-pressed="false">双筒</button>
   <button id="intelOpen" hidden title="队内鸟讯 (J)">鸟讯</button>
   <button id="liveScore" type="button" hidden aria-haspopup="dialog"></button>
+  </div>
+  <div id="ferryHud" hidden>
+    <div class="sailingInfo"><span id="ferryLeg"></span><strong id="ferryLeft"></strong><i><b id="ferryProgress"></b></i></div>
+    <button id="ferryPause" type="button">停船</button>
+    <button id="ferryLook" type="button">看船头</button>
   </div>
   <div id="motorHud" hidden>
     <div class="trip"><strong id="tripSpeed"></strong><small>km/h</small><span id="tripDetail"></span></div>
@@ -215,11 +222,15 @@
 <script src="lake.js"></script>
 <script src="ridge.js"></script>
 <script src="shushan.js"></script>
+<script src="laoshan.js"></script>
+<script src="chaohuboat.js"></script>
+<script src="ferry.js"></script>
 <script src="fieldmap.js"></script>
 <script src="trail.js"></script>
 <script src="canopy.js"></script>
 <script src="habitat.js"></script>
 <script src="soaring.js"></script>
+<script src="flight.js"></script>
 <script src="world.js"></script>
 <script src="showcase.js"></script>
 <script src="handheld.js"></script>

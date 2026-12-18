@@ -69,6 +69,7 @@ window.FieldAccount=(()=>{
       if(!journal[bird]||journal[bird].score<score)journal[bird]={bird,score,cloud:true};
       if(site&1)lakeRecords.add(bird);
       if(site&2)mountainRecords.add(bird);
+      if(site&4)islandRecords.add(bird);
     }
   }
   function schedule(fn){
@@ -87,7 +88,7 @@ window.FieldAccount=(()=>{
     if(!user)return Promise.resolve();
     const uid=user.id,generation=user.generation;
     const list=Object.values(journal).map(({bird,score})=>({bird,score,site:
-      (lakeRecords.has(bird)?1:0)|(mountainRecords.has(bird)?2:0)}));
+      (lakeRecords.has(bird)?1:0)|(mountainRecords.has(bird)?2:0)|(islandRecords.has(bird)?4:0)}));
     const known=new Map(cloud.map(b=>[b.bird,b]));
     const delta=list.filter(({bird,score,site})=>{
       const prior=known.get(bird);

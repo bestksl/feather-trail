@@ -37,16 +37,17 @@ const Atlas=(()=>{
   const el=id=>document.getElementById(id),root=el('atlas');
   const url=new URLSearchParams(location.search);
   const path=key=>window.XUNYU_ASSETS?.[key]||'assets/'+key+'.webp?v='+window.XY_FILES?.rev[key+'.webp'];
-  const routes=['woods','orchard','niujiao','autumn','shushan','night'];
+  const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan'];
   const data=[
     ['林荫步道','林间晨光  /  3D 高斯泼溅','在斑驳的树影下慢慢走，听大斑啄木鸟敲击树干。','menuwoods','woods-small'],
     ['春樱花径','花林  /  午后','穿过花树和木桥，在粉白花簇间找暗绿绣眼鸟的白色眼圈。','menuorchard','orchard'],
     ['牛角大圩','合肥 · 包河区  /  湿地','巢湖边的圩田与水道交错。沿芦苇荡慢行，去浅滩看反嘴鹬，或等鸬鹚飞上木桩。','menumarsh','marsh'],
     ['金秋湖畔','湖岸  /  落日','在金色落叶间绕过长椅，朝湖边走。低枝有翠鸟停留，水面上是成对的涟漪。','autumn','autumn'],
     ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','shushan','shushan'],
-    ['大蜀山','合肥 · 蜀山区  /  夜观','入夜后，听领角鸮在林间应答。去火山瀑附近寻找斑头鸺鹠，或在蜀峰湾等夜鹭落脚。','night','night']
+    ['大蜀山','合肥 · 蜀山区  /  夜观','入夜后，听领角鸮在林间应答。去火山瀑附近寻找斑头鸺鹠，或在蜀峰湾等夜鹭落脚。','night','night'],
+    ['姥山岛','合肥 · 巢湖  /  湖岛','在中庙码头登船，循着文峰塔的塔影驶向姥山岛。停船看鸬鹚晾翅，靠岸后沿山路去找林间的小鸟。','menulaoshan','laoshan']
   ];
-  const ids=[4,2,3,0,1];
+  const ids=[4,6,2,3,0,1];
   const seasons=['spring','summer','autumn','winter'];
   const caption=['春日','盛夏','金秋','冬雪'];
   const draw=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
@@ -128,8 +129,8 @@ const Atlas=(()=>{
   let squadSize=1;
   function modeLabel(size=squadSize){
     squadSize=size;
-    const resume=current===selected&&(selected<4||draft===season);
-    el('enterText').textContent=resume?'继续拍摄':selected<4?'进入拍摄':
+    const resume=current===selected&&(selected===6||selected<4||draft===season);
+    el('enterText').textContent=resume?'继续拍摄':selected===6?'前往码头':selected<4?'进入拍摄':
       (squadSize>1?'组队':'单人')+(selected===5?'夜观':'拍摄');
   }
   function pickSeason(choice){
@@ -148,7 +149,7 @@ const Atlas=(()=>{
       el('atlasView').dataset.cover=image;
       el('atlasView').src=path(image);
     }
-    el('featureBird').textContent=i===4?(draft>=2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':'';
+    el('featureBird').textContent=i===4?(draft>=2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'文峰塔 · 巢湖':'';
     if(i===4&&draft<0){
       el('aboutSite').textContent='沿环山路走进古火山的阔叶林。春夏在倒木旁寻觅仙八色鸫，秋冬去火山瀑的苔石间找灰翅鸫。';
       return;
@@ -166,11 +167,13 @@ const Atlas=(()=>{
     el('destination').textContent=name;
     el('district').textContent=location;
     description(i);
-    el('period').hidden=el('seasons').hidden=i<4;
+    el('period').hidden=el('seasons').hidden=i<4||i===6;
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
     modeLabel();
-    el('setupTeam').hidden=el('featureBird').hidden=i<4;
+    el('setupTeam').hidden=i<4||i===6;
+    el('featureBird').hidden=i<4;
+    root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
   }
   function open(place,enter){
@@ -188,7 +191,7 @@ const Atlas=(()=>{
     select(place??4);
     function go(i){
       if(el('enterSite').disabled)return;
-      if(i>=4){
+      if(i===4||i===5){
         if(draft===-1&&visited)season=(season+1+draw(3))%4;
         else if(draft>=0)season=draft;
         visited=true;
@@ -197,7 +200,7 @@ const Atlas=(()=>{
       enter(i);
     }
     enterLive=()=>{select(4);pickSeason(1);go(4)};
-    enterGoal=(place,id)=>{follow(id);draft=season;go(place)};
+    enterGoal=(place,id)=>{if(place!==6)follow(id);draft=season;go(place)};
     el('enterSite').onclick=()=>go(selected);
     el('returnSite').onclick=()=>{draft=season;go(current)};
     if(place!=null)el('enterSite').focus({preventScroll:true});
@@ -215,7 +218,7 @@ const Atlas=(()=>{
     el('loading').classList.toggle('lakeLoading',i===3);
     el('loadError').hidden=true;
     el('loadPlace').textContent=classic?'翡翠溪谷':data[i][0];
-    el('loadTech').textContent=i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
+    el('loadTech').textContent=i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     if(!initial||i!==0||classic)el('loadView').style.backgroundImage='url("'+path(i>=4?cover(i,season):data[i][3])+'")';
     document.querySelector('.loadArt').hidden=i!==0;
@@ -223,7 +226,7 @@ const Atlas=(()=>{
     el('loading').hidden=false;
   }
   first.then(i=>{
-    if(i>=4)visited=true;
+    if(i===4||i===5)visited=true;
     loading(i,true);
   });
   return {first,open,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},modeLabel,loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season}};

@@ -16,12 +16,13 @@
     await window.FieldAccount?.ready;
     const saved=Shelf.saved(),gear=Shelf.asset(saved.body,saved.optic);
     const first=Wildlife.starters(site,Atlas.season);
-    const keys=['flight'+Math.floor(first[0]/3)+'.webp',...first.map(i=>i+'.webp'),gear+'.webp'];
+    const keys=[...first.map(i=>i+'.webp'),gear+'.webp'];
     if(lake)keys.unshift('lakesky.webp','goldfloor.webp','trunk-small.webp');
+    else if(site===6)keys.unshift('mountsky.webp','shushan-detail.webp','bough.webp','moss-small.webp');
     else if(site>=4)keys.unshift('mountsky.webp','bough.webp','shushan-detail.webp','leaves-small.webp','moss-small.webp');
     else if(site===2)keys.unshift('poldersky.webp','soil-small.webp');
     else if(!site&&!classic)keys.unshift('woods-small.webp','grove.gs','soil-small.webp','leaves-small.webp','moss-small.webp','trunk-small.webp');
-    if(site>=4&&Atlas.season===0)keys.unshift('blossom.webp');
+    if((site===4||site===5)&&Atlas.season===0)keys.unshift('blossom.webp');
     const bytes=new Map(),sizes=new Map();
     for(const name of [...info.js,...keys])sizes.set(name,info.sizes[name]);
     let raf=0,finished=false;
@@ -83,7 +84,6 @@
       const src=URL.createObjectURL(new Blob(chunks,{type:'image/webp'}));
       urls[name.slice(0,-5)]=src;
       if(name==='woods-small.webp'||name==='lakesky.webp')el('loadView').style.backgroundImage='url("'+src+'")';
-      if(name==='flight0.webp')el('loadBird').src=src;
     }
     const ready=Promise.all(keys.map(name=>get(name).catch(()=>{})));
     function done(){

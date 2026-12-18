@@ -63,7 +63,7 @@ window.PeerDemo=(()=>{
   }
   function attach(scene){
     sceneRef=scene;model=null;if(!live)people=[];hide();revision++;
-    active=World.cam.place>=4;
+    active=World.cam.place===4||World.cam.place===5;
     button.hidden=!active;
     if(!active)return;
     if(!live)lineup(chosen);

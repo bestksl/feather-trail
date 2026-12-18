@@ -18,7 +18,7 @@ const {sim,trail}=vm.runInNewContext(files.map(source).join('\n')+'\n({sim:Wildl
 const flyers=new Set(),swimmers=new Set(),calls=new Set(),moving=new Set();
 const residents=[
   [0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],[0,1,2,6,7,8],
-  [18,19,20,21,22,23,0,1,10,11],[27,28,29]
+  [18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23]
 ];
 assert.deepEqual(Array.from(sim.residents,a=>[...a]),residents);
 assert.equal(sim.populate([9]).length,0);

@@ -53,11 +53,12 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
 CREATE INDEX IF NOT EXISTS session_uid ON sessions(uid);
+-- Site flags accumulate independently of the best score: 1 lake, 2 mountain, 4 island.
 CREATE TABLE IF NOT EXISTS journal (
  uid INTEGER NOT NULL REFERENCES accounts(uid) ON DELETE CASCADE,
  bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 359),
  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
- site INTEGER NOT NULL CHECK (site BETWEEN 0 AND 3),
+ site INTEGER NOT NULL CHECK (site BETWEEN 0 AND 7),
  PRIMARY KEY (uid,bird)
 );
 -- A reset holds one complete prior round, including birds from other devices.
@@ -70,7 +71,7 @@ CREATE TABLE IF NOT EXISTS journal_backup (
  uid INTEGER NOT NULL REFERENCES journal_resets(uid) ON DELETE CASCADE,
  bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 359),
  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
- site INTEGER NOT NULL CHECK (site BETWEEN 0 AND 3),
+ site INTEGER NOT NULL CHECK (site BETWEEN 0 AND 7),
  PRIMARY KEY (uid,bird)
 );
 -- Only the Go room server writes these rows. The game client still
@@ -174,6 +175,57 @@ func (a *accounts) safeStaticFile(root, path string) bool {
 	return info.Mode().IsRegular() && (a.file == nil || !os.SameFile(info, a.file))
 }
 
+// SQLite cannot widen CHECK constraints in place. Upgrade both the active
+// journal and the undo snapshot in one transaction, including the version
+// marker. Earlier databases may have a journal but no undo feature.
+func prepareAccountDB(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var version int
+	if err = tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		return err
+	}
+	if version > 1 {
+		return fmt.Errorf("unsupported account schema version %d", version)
+	}
+	var prior []string
+	if version == 0 {
+		for _, table := range []string{"journal", "journal_backup"} {
+			var exists bool
+			if err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?)", table).Scan(&exists); err != nil {
+				return err
+			}
+			if !exists {
+				continue
+			}
+			if _, err = tx.Exec("ALTER TABLE " + table + " RENAME TO " + table + "_v0"); err != nil {
+				return err
+			}
+			prior = append(prior, table)
+		}
+	}
+	if _, err = tx.Exec(schema); err != nil {
+		return err
+	}
+	for _, table := range prior {
+		if _, err = tx.Exec("INSERT INTO " + table + "(uid,bird,score,site) SELECT uid,bird,score,site FROM " + table + "_v0"); err != nil {
+			return err
+		}
+		if _, err = tx.Exec("DROP TABLE " + table + "_v0"); err != nil {
+			return err
+		}
+	}
+	if version == 0 {
+		if _, err = tx.Exec("PRAGMA user_version = 1"); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func openAccounts(path string) (*accounts, error) {
 	if path == "" {
 		return nil, errors.New("empty account database path")
@@ -210,7 +262,7 @@ func openAccounts(path string) (*accounts, error) {
 	// Keep serial transactions short. Password derivation and network I/O
 	// both run outside transactions.
 	db.SetMaxOpenConns(1)
-	if _, err = db.Exec(schema); err != nil {
+	if err = prepareAccountDB(db); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open account database (requires SQLite and CGO): %w", err)
 	}

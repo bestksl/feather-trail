@@ -9,7 +9,7 @@ const source=file=>fs.readFileSync(path.join(__dirname,'..','web',file),'utf8');
 const shell=`<!doctype html><meta charset="utf-8"><input type=file>
 <script>${source('album.js')}</script><script>${source('backup.js')}</script>
 <script>
-const db=BirdAlbum,birds=Array(330),habitats=Array(6),lakeRecords=new Set(),mountainRecords=new Set();
+const db=BirdAlbum,birds=Array(330),habitats=Array(7),lakeRecords=new Set(),mountainRecords=new Set(),islandRecords=new Set();
 let photos=[],journal={};
 function persistSites(){} // Force site recovery from the same transaction as the journal.
 async function sync(){journal=await db.journal();photos=await db.list();Backup.restoreSites()}
@@ -19,12 +19,13 @@ async function add(bird,place,score,n=bird,color='#087800',guest=false){
   const time=1700000000000+n,src=c.toDataURL('image/jpeg');
   await db.put({id:String(time),bird,place,score,time,src,thumb:src,
     body:'nikon',optic:'640',mm:600,iso:500,fstop:'F4',speed:'1/1250',
-    sharp:score-55,compose:30,size:25,season:1,guest,note:'稳稳跟拍，眼睛清晰。'});
+    sharp:score-55,compose:30,size:25,season:place===6?null:1,guest,note:'稳稳跟拍，眼睛清晰。'});
   if(!guest&&place===3)lakeRecords.add(bird);
-  if(!guest&&place>=4)mountainRecords.add(bird);
+  if(!guest&&(place===4||place===5))mountainRecords.add(bird);
+  if(!guest&&place===6)islandRecords.add(bird);
   await sync();
 }
-async function reset(){const previous=await db.forget();lakeRecords.clear();mountainRecords.clear();await sync();return previous}
+async function reset(){const previous=await db.forget();lakeRecords.clear();mountainRecords.clear();islandRecords.clear();await sync();return previous}
 window.ready=sync();
 </script>`;
 
@@ -64,10 +65,10 @@ const restore=p=>p.evaluate(()=>Backup.restore(window.plan));
 const status=p=>p.evaluate(()=>({
   scores:Object.fromEntries(Object.entries(journal).map(([key,p])=>[key,p.score])),
   photos:photos.length,archived:photos.filter(p=>!db.belongs(p)).length,
-  lake:[...lakeRecords].sort(),mountain:[...mountainRecords].sort()
+  lake:[...lakeRecords].sort(),mountain:[...mountainRecords].sort(),island:[...islandRecords].sort()
 }));
-const empty={scores:{},photos:0,archived:0,lake:[],mountain:[]};
-const expected={scores:{'18':98,'228':84,'329':91},photos:4,archived:1,lake:[228],mountain:[18]};
+const empty={scores:{},photos:0,archived:0,lake:[],mountain:[],island:[]};
+const expected={scores:{'18':98,'228':84,'329':91},photos:4,archived:1,lake:[228],mountain:[18],island:[]};
 const reload=async p=>{await p.reload();await p.evaluate(()=>ready)};
 function modify(bytes,fn){
   // Recalculate CRC to ensure untrusted input is validated even when intact.
@@ -131,6 +132,33 @@ async function conflict(browser,full){
   await original.context().close();
 }
 
+async function island(browser,mode,old){
+  const p=await open(browser,mode);
+  // Earlier v1 backups and IndexedDB records had no island field.
+  const original=modify(old,s=>s.replace(',"island":[]',''));
+  assert.equal(JSON.parse(original).sites.island,undefined);
+  await preview(p,original);await restore(p);await reload(p);
+  assert.deepEqual(await status(p),expected);
+  await p.evaluate(async()=>{
+    await add(18,6,71,37); // Island record, global high score stays in Shushan.
+    await add(1,6,94,38);
+    await add(3,6,88,39,'#443322',true); // Guest, no checklist entry.
+  });
+  await reload(p); // No localStorage markers: infer sites from active photos.
+  const light=await exportBackup(p,false),full=await exportBackup(p,true);
+  assert.deepEqual(JSON.parse(light).sites.island.sort(),[1,18]);
+  assert.equal(JSON.parse(full).photos.find(p=>p.bird===1&&p.active).season,null);
+  await p.context().close();
+  const dest=await open(browser,mode);
+  const combined={...expected,scores:{...expected.scores,1:94,3:88},island:[1,18]};
+  await preview(dest,light);await restore(dest);await reload(dest);
+  assert.deepEqual(await status(dest),{...combined,photos:0,archived:0});
+  await preview(dest,full);await restore(dest);
+  await preview(dest,original);await restore(dest);await reload(dest);
+  assert.deepEqual(await status(dest),{...combined,photos:7});
+  await dest.context().close();
+}
+
 async function failures(browser,mode,full){
   const p=await open(browser,mode);
   if(mode!=='none'){
@@ -164,6 +192,10 @@ async function corrupt(browser,full){
     modify(full,s=>s.replace('"version":1','"version":99')),
     modify(full,s=>s.replace('"score":98','"score":102')),
     modify(full,s=>s.replace('"bird":18','"bird":330')),
+    modify(full,s=>s.replace('"island":[]','"island":[18,18]')),
+    modify(full,s=>s.replace('"island":[]','"island":[20]')),
+    modify(full,s=>s.replace('"island":[]','"island":null')),
+    modify(full,s=>s.replace('"place":4','"place":7')),
     modify(full,s=>s.replace('1/1250','<script>alert(1)</script>')),
     modify(full,s=>s.replace('data:image/jpeg','data:image/svg+xml')),
     modify(full,s=>s.replace('base64,/9j','base64,AAAA'))]){
@@ -272,6 +304,7 @@ async function large(browser){
     for(const mode of ['indexedDB','localStorage']){
       await roundTrip(browser,mode,full,light);
       await failures(browser,mode,full);
+      await island(browser,mode,full);
     }
     await failures(browser,'none',full);
     await conflict(browser,full);await corrupt(browser,full);

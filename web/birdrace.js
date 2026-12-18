@@ -35,10 +35,10 @@ window.BirdRace=(()=>{
       ends=left;
     }
     place=id;season=period;
-    badge.hidden=id<4;display();
+    badge.hidden=id<4||id===6;display();
   }
   function start(duration){
-    if(!ready||cam.place<4||phase==='running')return;
+    if(!ready||cam.place<4||cam.place===6||phase==='running')return;
     if(!who(1).length)PeerDemo.addOpponents();
     if(!who(1).length)return;
     seconds=duration;clear();number++;left=seconds;ends=clock+seconds;phase='running';
@@ -127,7 +127,7 @@ window.BirdRace=(()=>{
       phase='idle';left=0;clear();display();dialog.close();
     };
   }
-  badge.onclick=()=>{if(!ready||dialog.open||hold||cam.place<4)return;phase==='idle'?setup():board()};
+  badge.onclick=()=>{if(!ready||dialog.open||hold||cam.place<4||cam.place===6)return;phase==='idle'?setup():board()};
   return {visit,tick,shot,observe,seen,get running(){return phase==='running'},
     get tacticalId(){return phase==='running'&&seconds===600?number:0},stats:()=>({
     number,phase,seconds,remaining:left,teams:teams.map(m=>[...m.keys()]),winner:phase==='finished'?winner():null,

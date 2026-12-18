@@ -848,7 +848,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #qualityHint{margin:.56em 0 0 .32em;font-size:max(11px,.91em);line-height:1.45;color:#f3f5e9}
 #featureBird{position:absolute;right:var(--gutter);bottom:calc(25% + 8.1em);font-size:.84em;display:flex;gap:.7em;align-items:center;letter-spacing:.14em}
 #featureBird:before{content:"";width:2.9em;border-top:1px solid #fff9}
-#regions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.05em;bottom:calc(var(--field-h)*.059 + var(--safe-b))}
+#regions{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1.05em;bottom:calc(var(--field-h)*.059 + var(--safe-b))}
 .region{height:min(calc(var(--field-h)*.158),calc(var(--field-w)*.096));isolation:isolate;border-radius:1em;position:relative;overflow:hidden;border:1px solid #ffffff45;justify-content:flex-start;align-items:end;text-shadow:0 2px 6px #000;background:#183229}
 .region img,.region:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .region img{transition:transform .4s}

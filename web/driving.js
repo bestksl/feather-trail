@@ -45,7 +45,7 @@ window.FieldDrive=(()=>{
     return portraits;
   }
   function menu(){
-    if(!ready||cam.place<4||hold||travel||dialog.open)return;
+    if(!ready||cam.place<4||cam.place===6||hold||travel||dialog.open)return;
     if(cam.ride){walk();return}
     const self=LiveRoom.self;
     panel('山野车库',atPeak()?'蜀山之巅':'大蜀山 · 环山路',
@@ -132,7 +132,7 @@ window.FieldDrive=(()=>{
     World.project();
     if(!silent)toast(atPeak()&&cam.place===4?'蜀山之巅 · 看向湖面上空，留意盘旋的猛禽':'已下车 · 可以举镜拍鸟了',2900);
   }
-  function visit(place){reset();button.hidden=place<4}
+  function visit(place){reset();button.hidden=place<4||place===6}
   function reset(){
     if(!cam.ride)return;
     cam.ride=null;speed=tilt=orbit=0;guide=null;localSeats=0;

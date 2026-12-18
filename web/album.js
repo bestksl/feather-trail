@@ -9,7 +9,8 @@
   // Each collection has its own identity. Unlabelled photos belong to the
   // original collection. Switching the identity never rewrites the archive.
   const roundKey='!collection',sitesKey='!sites';
-  let importedSites={collection:0,lake:[],mountain:[]};
+  const siteFields=['lake','mountain','island'];
+  let importedSites={collection:0,lake:[],mountain:[],island:[]};
   let round={id:0,revision:0};
   const belongs=p=>(p.collection??0)===round.id;
   function remember(key, value) {
@@ -144,11 +145,11 @@
       }
     }
     if(!entries.size)return null;
-    const sites={lake:[],mountain:[]},records=new Map(),shots=new Map();
+    const sites={lake:[],mountain:[],island:[]},records=new Map(),shots=new Map();
     const active=p=>(p.collection??0)===current.id;
     for(const [key,p] of entries){
       if(key===sitesKey){
-        if(active(p))for(const k of ['lake','mountain'])sites[k].push(...p[k]);
+        if(active(p))for(const k of siteFields)sites[k].push(...(p[k]??[]));
         continue;
       }
       if(key.startsWith('p:'))shots.set(p.id,{...p,active:active(p)});
@@ -157,7 +158,7 @@
         records.set(p.bird,entry);
       }
     }
-    for(const site of ['lake','mountain']){
+    for(const site of siteFields){
       const key=(guest?'xy:':'xy-peer-preview:')+site+'Birds';
       if((local?.getItem(key+'Collection')||'0')===String(current.id))
         sites[site].push(...(local?.getItem(key)||'').split(',').filter(Boolean).map(Number));
@@ -259,8 +260,8 @@
     }
     if(key.startsWith('j:')&&belongs(prior)&&prior.score>=value.score)return prior;
     if(key===sitesKey&&belongs(prior)){
-      for(const field of ['lake','mountain'])
-        value[field]=[...new Set([...prior[field],...value[field]])];
+      for(const field of siteFields)
+        value[field]=[...new Set([...(prior[field]??[]),...(value[field]??[])])];
     }
     return value;
   }

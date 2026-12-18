@@ -6,9 +6,9 @@ const World = (() => {
     ['牛角大圩','黄昏','marsh','1/1000',640],
     ['金秋湖畔','落日时分','autumn','1/1250',500],
     ['大蜀山','晨光','shushan','1/1250',640],
-    ['大蜀山夜观','月下','night','1/250',3200]
+    ['大蜀山夜观','月下','night','1/250',3200],
+    ['巢湖姥山岛','湖上斜阳','laoshan','1/1600',500]
   ];
-  // Album IDs 0–8 are stable. Each atlas holds three birds from one site.
   const birds = [
     ["普通翠鸟","找亮蓝色的背影，常从枯枝低飞到苔石上。",0.5609,0.8731],
     ["白鹡鸰","看细长的黑白尾羽，留意苔石和横枝。",0.6833,0.917],
@@ -41,46 +41,8 @@ const World = (() => {
     ["斑头鸺鹠","火山瀑的斜坡旁有几根横枝，仔细找圆头和浅色横斑。",0.5855,0.9224],
     ["夜鹭","去蜀峰湾栈道，沿木栏和岸边的石头寻找黑冠与白颊。",0.4448,0.9367]
   ].map(([name,clue,fx,fy],id)=>{
-    const atlas=Math.floor(id/3);
-    return {id,name,clue,fx,fy,atlas,place:Wildlife.residents.findIndex(ids=>ids.includes(id))};
+    return {id,name,clue,fx,fy,place:Wildlife.residents.findIndex(ids=>ids.includes(id))};
   });
-  // Source rectangles followed by eye coordinates. Align the bodies, not
-  // the centres of the changing wing silhouettes, while cycling the wings.
-  const frames=[
-    [[26,25,389,299,300,217],[428,172,407,160,718,210],[846,175,402,259,1125,217]],
-    [[11,425,395,302,343,621],[416,581,411,149,766,618],[831,579,413,269,1182,617]],
-    [[10,818,395,315,331,1024],[417,975,400,172,747,1021],[831,975,412,277,1166,1026]],
-    [[33,43,368,278,331,222],[444,180,368,130,744,220],[849,177,382,243,1160,220]],
-    [[34,431,366,291,348,611],[437,570,370,142,754,613],[842,567,380,275,1168,613]],
-    [[8,833,397,304,348,1026],[409,984,411,136,763,1019],[832,987,412,251,1189,1021]],
-    [[12,28,408,306,326,252],[427,180,404,155,740,250],[840,208,407,244,1156,250]],
-    [[16,429,394,322,345,648],[426,604,394,148,758,647],[844,607,394,263,1172,648]],
-    [[8,835,405,308,342,1040],[423,1010,408,137,756,1040],[842,1010,407,244,1178,1040]],
-    [[0,0,424,313,307,179],[424,0,424,217,731,51],[848,0,424,292,1155,44]],
-    [[0,313,395,297,322,487],[395,313,395,185,717,349],[790,313,395,258,1112,349]],
-    [[0,610,418,298,335,779],[418,610,418,185,753,640],[836,610,418,264,1171,641]],
-    [[0,0,412,297,340,184],[412,0,412,211,752,75],[824,0,412,302,1164,71]],
-    [[0,302,419,298,349,476],[419,302,419,173,768,336],[838,302,419,273,1187,335]],
-    [[0,600,415,289,333,762],[415,600,415,181,748,635],[830,600,415,281,1163,634]],
-    [[0,0,418,292,311,227],[418,0,418,125,729,60],[836,0,418,231,1147,32]],
-    [[0,292,406,302,320,523],[406,292,406,133,726,353],[812,292,406,218,1132,311]],
-    [[0,594,407,289,304,818],[407,594,407,127,711,657],[814,594,407,225,1118,628]],
-    [[0,0,421,302,283,199],[421,0,421,179,704,34],[842,0,421,271,1125,33]],
-    [[0,302,433,284,328,492],[433,302,433,165,761,342],[866,302,433,249,1194,343]],
-    [[0,586,427,310,323,787],[427,586,427,168,750,612],[854,586,427,265,1177,614]],
-    [[0,0,413,275,315,182],[413,0,413,182,728,27],[826,0,413,253,1141,27]],
-    [[0,275,417,288,314,452],[417,275,417,179,731,301],[834,275,417,270,1148,305]],
-    [[0,563,430,317,335,736],[430,563,430,159,765,587],[860,563,430,255,1195,589]],
-    [[0,0,410,312,331,231],[410,0,410,164,741,93],[820,0,410,208,1151,35]],
-    [[0,312,411,295,317,536],[411,312,411,145,728,388],[822,312,411,208,1139,349]],
-    [[0,607,413,307,351,834],[413,607,413,139,764,668],[826,607,413,207,1177,636]],
-    [[0,0,417,309,296,212],[417,0,417,162,713,64],[834,0,417,283,1130,66]],
-    [[0,309,440,321,309,517],[440,309,440,155,749,355],[880,309,440,268,1189,356]],
-    [[0,630,436,327,312,852],[436,630,436,146,748,671],[872,630,436,260,1184,675]],
-    [[0,0,424,330,321,252],[424,0,424,140,745,80],[848,0,424,279,1169,32]],
-    [[0,330,428,306,316,545],[428,330,428,88,744,361],[856,330,428,253,1172,354]],
-    [[0,636,444,306,312,862],[444,636,444,94,756,668],[888,636,444,284,1200,666]]
-  ];
   const flightWidth=[1.22,1.09,1.22,1.20,1.19,1.16,1.56,1.18,1.17,
     1.41,1.32,1.56,1.34,1.32,1.24,1.63,1.52,1.52,
     1.30,1.12,1.20,1.22,1.20,1.14,1.76,1.52,1.60,1.57,1.50,1.58, 1.28,1.28,1.67];
@@ -94,42 +56,31 @@ const World = (() => {
   };
   const images = {};
   const masks=[];
-  // Unpack the precomputed 96x96 alpha masks without querying the GPU.
+  // One outline per species, shared by the perched sprite and flight mesh.
   async function masksFor(key,image){
-    const single=Number.isInteger(key),start=single?0:Number(key.slice(6))*3;
-    const base=single?key:birds.length+start*3;
     const encoded=window.XY_FILES?.af?.[key];
     if(encoded){
-      encoded.forEach((str,i)=>{
-        const runs=atob(str),alpha=new Uint8Array(96*96);
-        let offset=0;
-        for(let j=0;j<runs.length;j++){
-          const end=offset+runs.charCodeAt(j);
-          if(j%2)alpha.fill(255,offset,end);
-          offset=end;
-        }
-        masks[base+i]=alpha;
-      });
+      const runs=atob(encoded),alpha=new Uint8Array(96*96);
+      let offset=0;
+      for(let j=0;j<runs.length;j++){
+        const end=offset+runs.charCodeAt(j);
+        if(j%2)alpha.fill(255,offset,end);
+        offset=end;
+      }
+      masks[key]=alpha;
       return;
     }
-    // Guests also need their RGB channels for flight plumage.
+    // Builds without sharp obtain the same silhouette on first load.
     try{await image.decode()}catch{/* onload already succeeded */}
     await afterLift();
-    const boxes=single?[null]:frames.slice(start,start+3).flat();
     const c=document.createElement('canvas'),size=96;
-    c.width=size;c.height=size*boxes.length;
+    c.width=c.height=size;
     const g=c.getContext('2d',{willReadFrequently:true});
-    boxes.forEach((box,i)=>{
-      if(box)g.drawImage(image,...box.slice(0,4),0,i*size,size,size);
-      else g.drawImage(image,0,0,size,size);
-    });
-    const stride=size*size*4;
-    try{
-      const pixels=g.getImageData(0,0,c.width,c.height).data;
-      boxes.forEach((_,i)=>{masks[base+i]=pixels.subarray(i*stride,(i+1)*stride)});
-    }catch{/* Raw file URL */}
+    g.drawImage(image,0,0,size,size);
+    try{masks[key]=g.getImageData(0,0,size,size).data}catch{/* Raw file URL */}
   }
   function insideMask(b,x,y){
+    if(b.rig)return BirdFlight.hit(b,x,y);
     const fx=(x-b.left)/b.sw;
     let v=(y-b.sy)/b.sh,u=b.flip?1-fx:fx;
     if(b.tilt){
@@ -137,14 +88,7 @@ const World = (() => {
       const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
-    if(b.action){
-      const cs=Math.cos(b.action.pitch),sn=Math.sin(b.action.pitch);
-      const ex=b.flip?1-b.eye[0]:b.eye[0],ey=b.eye[1],dx=u-ex,dy=(ey-v)*b.sh/b.sw;
-      u=ex+dx*cs+dy*sn;v=ey-(dy*cs-dx*sn)*b.sw/b.sh;
-    }
-    // Shared wing poses outlive any one guest. Keep their model indices
-    // independent of the transient per-species texture cache.
-    const pixels=masks[b.flight?birds.length+Wildlife.flightModel(b.id)*3+b.wing:b.id];
+    const pixels=masks[b.id];
     if(!pixels)return Math.hypot(u-.5,v-.5)<.4;
     const channels=pixels.length===96*96?1:4;
     const tolerance=clamp(Math.round(5*96/Math.min(b.sw,b.sh)),1,7);
@@ -172,7 +116,7 @@ const World = (() => {
         };
         im.onload=()=>{
           im.cancel=null;
-          if(Number.isInteger(k)||String(k).startsWith('flight'))done(masksFor(k,im));
+          if(Number.isInteger(k))done(masksFor(k,im));
           else done();
         };
         im.onerror=()=>{ delete images[k]; fail(new Error('资源载入失败')); };
@@ -193,7 +137,7 @@ const World = (() => {
   const camera=new T.PerspectiveCamera(58,1,.046,165);
   const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const occlusion=new T.Raycaster(),centerRay=new T.Vector2(0,0);
-  const spriteTex=new Map();
+  const spriteTex=new Map(),rigs=new Map();
   function init(){
     const context=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:false})||
       canvas.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:false});
@@ -236,7 +180,9 @@ const World = (() => {
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:1.68,velocityX:0,velocityZ:0});
-    if(cam.place>=4){
+    if(cam.place===6){
+      Ferry.home(cam);
+    }else if(cam.place>=4){
       cam.z=16;cam.y=1.62+Shushan.floor(0,16);
       cam.pitch=cam.place===5?.079:-.012;
     }
@@ -255,16 +201,20 @@ const World = (() => {
     });
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     spriteTex.forEach(tex=>tex.dispose());spriteTex.clear();
-    flockMeshes.clear();scene.clear();
+    for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
+    rigs.clear();flockMeshes.clear();scene.clear();
   }
   function center(place){
-    if(!scene||place!==cam.place||(place>=4&&cam.season!==Atlas.season)){
+    if(!scene||place!==cam.place||((place===4||place===5)&&cam.season!==Atlas.season)){
       dispose();warmed=false;scene=new T.Scene();if(place===0&&World.useGrove&&renderer.capabilities.isWebGL2){
         try{land=Woodland.create(scene,images,canvas)}
         catch(error){
           console.warn('林地载入失败',error.message);
           scene=new T.Scene();land=Habitat.create(scene,place,images);
         }
+      }else if(place===6){
+        cam.season=-1;
+        land=Ferry.create(scene,images);
       }else if(place>=4){
         cam.season=Atlas.season;
         land=Shushan.create(scene,images,place===5,cam.season);
@@ -329,7 +279,7 @@ const World = (() => {
     if(cam.walked<lastFoot)lastFoot=0;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
-      const material=cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):cam.place===3?(Math.abs(cam.z-9.7-.36*Math.sin(cam.x*.37))<1?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':Math.abs(cam.x-Trail.path(cam.z))<1.37?'gravel':'grass';
+      const material=cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):cam.place===3?(Math.abs(cam.z-9.7-.36*Math.sin(cam.x*.37))<1?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':Math.abs(cam.x-Trail.path(cam.z))<1.37?'gravel':'grass';
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;
@@ -344,7 +294,7 @@ const World = (() => {
   if(typeof Catalog!=='undefined')Catalog.forEach((entry,id)=>{
     if(id<30){Object.assign(birds[id],entry);return}
     const [fx,fy]=entry.foot;
-    birds.push({...entry,id,fx,fy,atlas:Math.floor(Wildlife.flightModel(id)/3)});
+    birds.push({...entry,id,fx,fy});
     eyes.push(entry.eye);lengths.push(entry.length);
   });
   // Drop inactive visitor textures and alpha masks, even on long outings.
@@ -359,50 +309,58 @@ const World = (() => {
         mesh.traverse(o=>{o.geometry.dispose();o.material.dispose()});
         mesh.removeFromParent();flockMeshes.delete(id);
       }
-      for(const k of [id,...[0,1,2].map(w=>birds.length+id*3+w)]){
-        spriteTex.get(k)?.dispose();spriteTex.delete(k);
+      for(const [key,r] of rigs){
+        if(r.geometry.userData.species!==id)continue;
+        const flying=flockMeshes.get(key);
+        if(flying){flying.material.dispose();flying.removeFromParent();flockMeshes.delete(key)}
+        r.geometry.dispose();rigs.delete(key);
       }
+      spriteTex.get(id)?.dispose();spriteTex.delete(id);
       delete masks[id];delete images[id];
     }
   }
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
-    const {x,z,wing,air,mode}=a,flight=wing>=0,box=flight?frames[model][wing]:null;
+    const {x,z,wing,air,mode}=a,flight=wing>=0;
     // Each perch already describes its contact surface, including GS branches.
     const y=a.y;
-    const flip=flight?(a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw)<0):a.flip;
-    let [ex,ey]=flight?[(box[4]-box[0])/box[2],(box[5]-box[1])/box[3]]:eyes[id];
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
-    const w=base*(flight?flightWidth[model]:a.poseX),h=flight?w*box[3]/box[2]:restH*a.poseY;
-    let pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
+    if(flight){
+      const rigKey='flight:'+key;
+      let rig=rigs.get(rigKey);
+      const right=Wildlife.facing(id)>0;
+      if(!rig){
+        rig=BirdFlight.make(b,images[id],masks[id],eyes[id],right);
+        rigs.set(rigKey,rig);
+      }
+      const {enter=1}=a.action||{};
+      const sign=enter<1?(a.departFace??a.face):a.face;
+      const restX=(eyes[id][0]-b.fx)*base*((sign>0)===right?1:-1);
+      const restY=(b.fy-eyes[id][1])*restH;
+      const length=base*flightWidth[model]*rig.bodyScale;
+      const frame=BirdFlight.project(rig,a,camera,cam,scale(),length,restX,restY,restH);
+      return {id,key,x,y,z,mode,air,guest:a.guest,wing,flight,rig,rigKey,length,
+        flip:a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw)<0,
+        action:a.action,stage:a.action?.stage,shared:a.shared,wait:a.wait,
+        maskKey:birds.length+id*3+wing,...frame};
+    }
+    const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
+    let [ex,ey]=eyes[id];
+    const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
     // A bird leans about its feet. Use the same transform for the texture,
     // the eye and the inverse AF mask so it never slides off the perch.
     if(a.tilt){
       const c=Math.cos(a.tilt),s=Math.sin(a.tilt),dx=ex-b.fx,dy=(b.fy-ey)*h/w;
       ex=b.fx+dx*c-dy*s;ey=b.fy-(dx*s+dy*c)*w/h;
     }
-    if(flight){
-      const middle=frames[model][1],offset=(middle[4]-middle[0])/middle[2]-.5;
-      // Position the eye independently of which pose is visible, including
-      // the transition from / to the exact resting foot anchor.
-      const {enter=1,leave=1}=a.action||{};
-      const mix=enter*leave;
-      const restingSign=enter<1?a.departFace:a.face;
-      const sourceSign=a.flip?-a.face:a.face;
-      const restX=(eyes[id][0]-b.fx)*base*(restingSign===sourceSign?1:-1);
-      const eyeX=restX*(1-mix)+(flip?-1:1)*offset*w*mix;
-      const eyeY=(b.fy-eyes[id][1])*restH*(1-mix)+(w*.085+restH*.38)*mix;
-      pivotX=(flip?1-ex:ex)-eyeX/w;
-      pivotY=ey+eyeY/h;
-    }
     const local=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
     const depth=-local.z,s=scale()/Math.max(.01,depth);
     const sw=s*w,sh=s*h;
     const left=cam.w/2+s*local.x-pivotX*sw,sy=cam.h/2-s*local.y-pivotY*sh;
     const visible=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
-    return {id,key,x,y,z,mode,air,visible,depth,guest:a.guest,wing,flight,box,flip,width:w,height:h,pivotX,pivotY,
+    return {id,key,x,y,z,mode,air,visible,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,tilt:a.tilt,shared:a.shared,wait:a.wait,
-      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:flight?birds.length+id*3+wing:id,eye:[flip?1-ex:ex,ey]};
+      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
   }
   function flock(t){
     project();
@@ -412,12 +370,13 @@ const World = (() => {
       if(!Wildlife.shared)roost.step(t,cam);
       for(let i=0;i<roost.members.length;i++){
         const perch=roost.members[i],stop=Shushan.stations[perch.stop];
-        if(Math.hypot(cam.x-stop.x,cam.z-stop.z)>26||!images[perch.id]?.naturalWidth||!images['flight'+birds[perch.id].atlas]?.naturalWidth)continue;
+        if(Math.hypot(cam.x-stop.x,cam.z-stop.z)>26||!images[perch.id]?.naturalWidth)continue;
         const a=Wildlife.roomMember(perch,i);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t),a.key);
         if(b.visible)group.push(b);
       }
     }
+    if(cam.place===6)Ferry.flock(group,t,pose,birds);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     return group.sort((a,b)=>b.depth-a.depth);
   }
@@ -444,45 +403,10 @@ const World = (() => {
     return !frame.some(o=>o.visible&&o.depth<b.depth&&insideMask(o,x,y));
   }
   function texture(b){
-    if(spriteTex.has(b.maskKey))return spriteTex.get(b.maskKey);
-    let im=images[b.id];
-    if(b.flight){
-      const c=document.createElement('canvas');c.width=b.box[2];c.height=b.box[3];
-      c.getContext('2d').drawImage(images['flight'+birds[b.id].atlas],...b.box.slice(0,4),0,0,c.width,c.height);
-      if(b.id>=30){
-        // Transfer local plumage tones to the shared wing pose. Keep the
-        // original feather lightness and alpha for contour and AF.
-        const g=c.getContext('2d'),body=masks[b.id],data=g.getImageData(0,0,c.width,c.height);
-        const pix=data.data,lookup=[];
-        const bird=birds[b.id];
-        for(let j=0;j<4;j++)for(let i=0;i<6;i++){
-          let r=0,v=0,b=0,n=0;
-          for(let y=24*j;y<24*(j+1);y++)for(let x=16*i;x<16*(i+1);x++){
-            const p=4*(96*y+(bird.right?x:95-x));
-            if(body?.[p+3]>155){r+=body[p];v+=body[p+1];b+=body[p+2];n++}
-          }
-          lookup.push(n?[r/n,v/n,b/n]:null);
-        }
-        const colors=lookup.map((v,i)=>v||lookup[i%6+6]||lookup[i%6+12]||lookup[8]||[126,121,115]);
-        for(let j=0,k=0;j<c.height;j++)for(let i=0;i<c.width;i++,k+=4){
-          if(!pix[k+3])continue;
-          // Bilinear palette sampling avoids coloured rectangular seams.
-          const x=clamp((i+.5)*6/c.width-.5,0,5),y=clamp((j+.5)*4/c.height-.5,0,3);
-          const ix=Math.floor(x),iy=Math.floor(y),low=iy*6,high=Math.min(3,iy+1)*6;
-          const nx=Math.min(5,ix+1),wx=x-ix,wy=y-iy;
-          const lum=(pix[k]*.3+pix[k+1]*.59+pix[k+2]*.11);
-          for(let v=0;v<3;v++){
-            const a=colors[low+ix][v]*(1-wx)+colors[low+nx][v]*wx;
-            const b=colors[high+ix][v]*(1-wx)+colors[high+nx][v]*wx;
-            pix[k+v]=pix[k+v]*.12+lum*.37+(a+(b-a)*wy)*.59-10;
-          }
-        }
-        g.putImageData(data,0,0);
-      }
-      im=c;
-    }
+    if(spriteTex.has(b.id))return spriteTex.get(b.id);
+    const im=images[b.id];
     const tex=new T.Texture(im);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
-    spriteTex.set(b.maskKey,tex);return tex;
+    spriteTex.set(b.id,tex);return tex;
   }
   // The depth buffer keeps the focus plane sharp. Aperture samples in the
   // background are rejected at depth discontinuities to avoid halos on birds.
@@ -611,63 +535,32 @@ const World = (() => {
     shadow.renderOrder=-1;
     return shadow;
   }
-  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef];
-  // Each flight pose supplies the feather colours. A persistent mesh folds
-  // the two wings out of the image plane at the shoulder and wrist. The
-  // leading edge and primaries travel different arcs. Head and feet stay
-  // rigid. Vertex positions are always derived from UVs, never accumulated.
-  function articulate(mesh,b){
-    const {position,uv}=mesh.geometry.attributes;
-    const flight=b.action;
-    if(!flight&&!mesh.userData.airborne)return;
-    mesh.userData.airborne=!!flight;
-    const ex=b.flip?1-b.eye[0]:b.eye[0],ey=b.eye[1],aspect=b.height/b.width;
-    const tilt=flight?.pitch||0;
-    const cs=Math.cos(tilt),sn=Math.sin(tilt);
-    const side=b.wing===0?1:b.wing===2?-1:0;
-    const span=side===1?ey*aspect:(1-ey)*aspect;
-    const hinge=side===1?.048:.128;
-    const shoulder=ex-.22;
-    const reach=flight?.stroke||0,bank=flight?.bank||0;
-    const angle=1.16*(1-reach)+.12*(flight?.pull||0);
-    const wrist=angle+(flight?.pull||0)*.36+.24*(reach-Math.abs(flight?.tip||0));
-    const split=Math.max(.018,(span-hinge)*.47);
-    for(let i=0;i<position.count;i++){
-      const u=uv.getX(i),v=uv.getY(i);
-      if(!flight){position.setXYZ(i,u-.5,v-.5,0);continue}
-      let dx=u-ex,dy=(v-1+ey)*aspect,dz=0;
-      // Blend through the axilla. Leave the head, beak and tail unaffected.
-      const lateral=clamp((u-shoulder)*12,-1,1);
-      const feather=clamp((ex+.045-u)*14,0,1)*clamp((u-.052)*8,0,1);
-      const d=Math.max(0,side*dy-hinge);
-      if(side&&d>0&&feather){
-        const inner=Math.min(d,split),outer=d-inner;
-        const a=angle+bank*lateral,h=wrist+bank*lateral;
-        dy+=feather*side*(inner*Math.cos(a)+outer*Math.cos(h)-d);
-        dz=-feather*lateral*(inner*Math.sin(a)+outer*Math.sin(h));
-        dx-=feather*(.06*d+.22*outer)*flight.pull;
-      }else if(!side){
-        const tip=feather*clamp((-dy-.085)*6,0,1);
-        dy+=tip*(bank*lateral*.3+.065*flight.tip);
-        dz=-tip*lateral*.135;
-      }
-      position.setXYZ(i,ex-.5+dx*cs-dy*sn,.5-ey+(dx*sn+dy*cs)/aspect,dz*b.width);
-    }
-    position.needsUpdate=true;
-  }
+  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5];
   function draw(t,group,locked,settling=0){
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
+      if(b.rig){
+        let mesh=flockMeshes.get(b.rigKey);
+        if(!mesh){
+          mesh=new T.Mesh(b.rig.geometry,new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
+            color:light[cam.place],vertexColors:true,alphaTest:.08}));
+          // The deformed bounds were already projected for AF and culling.
+          mesh.frustumCulled=false;
+          flockMeshes.set(b.rigKey,mesh);scene.add(mesh);
+        }
+        mesh.visible=true;mesh.scale.setScalar(b.length);
+        mesh.position.copy(b.rig.origin);mesh.quaternion.copy(b.rig.q);
+        continue;
+      }
       let mesh=flockMeshes.get(b.key);
       if(!mesh){
-        mesh=new T.Mesh(new T.PlaneGeometry(1,1,18,18),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
+        mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
           color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
         mesh.add(footShadow());
         flockMeshes.set(b.key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
-      articulate(mesh,b);
       const shadow=mesh.children[0];
       shadow.visible=!b.flight;
       if(shadow.visible){

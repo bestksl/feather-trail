@@ -49,12 +49,14 @@ async function logout(p){
   await a.evaluate(async()=>{
     const src=document.createElement('canvas').toDataURL('image/jpeg');
     const time=Date.now();
-    await db.put({id:String(time),time,src,thumb:src,bird:19,place:4,score:89,
-      mm:140,season:1,sharp:40,compose:25,size:24,habitat:true,body:'nikon',optic:'640',fstop:'F4',iso:500,speed:'1/1250',note:'湖边'});
+    const shot={id:String(time),time,src,thumb:src,bird:19,place:4,score:89,
+      mm:140,season:1,sharp:40,compose:25,size:24,habitat:true,body:'nikon',optic:'640',fstop:'F4',iso:500,speed:'1/1250',note:'湖边'};
+    await db.put(shot);
+    await db.put({...shot,id:String(time+1),time:time+1,place:6,season:null,sharp:32,score:81});
   });
   await a.reload();
   await a.waitForSelector('#accountOpen');
-  assert.deepEqual(await summary(a),['',1,1,0]);
+  assert.deepEqual(await summary(a),['',1,2,0]);
   const recovery=await credentials(a,'register',login,password);
   assert.deepEqual(await summary(a),['山雀',0,0,0]);
   assert.equal(await a.isChecked('#publicRank'),false);
@@ -66,7 +68,7 @@ async function logout(p){
     await a.click('#mergeGuest');
     await a.click('#confirmGuest');
     await a.waitForSelector('#saveProfile');
-    assert.deepEqual(await summary(a),['松林摄影师',1,1,0]);
+    assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   }
   await shot(a,'profile');
   await a.click('#seeRanks');
@@ -84,28 +86,34 @@ async function logout(p){
   await a.waitForFunction(()=>FieldAccount.user.preferences?.optic==='640'&&FieldAccount.user.preferences.skin==='lake');
   await a.click('#place');await a.click('#accountOpen');
   await logout(a);
-  assert.deepEqual(await summary(a),['',1,1,0]);
+  assert.deepEqual(await summary(a),['',1,2,0]);
   const b=current=await open(browser,true);
   await shot(b,'phone');
   await credentials(b,'login',login,password);
   await shot(b,'profile-phone');
   assert.deepEqual(await b.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,Shelf.saved().optic.id,store.get('sight')]),['lake','nikon','640','dot']);
   assert.deepEqual(await summary(b),['松林摄影师',1,0,0]);
-  assert.deepEqual(await b.evaluate(()=>[journal[19].cloud,mountainRecords.has(19),journal[19].score]),[true,true,89]);
+  assert.deepEqual(await b.evaluate(()=>[journal[19].cloud,mountainRecords.has(19),islandRecords.has(19),journal[19].score]),[true,true,true,89]);
   await b.click('#close');
   await b.click('#homeGuide');
   await b.click('#manageSave');
   assert.match(await b.innerText('.saveSummary'),/图鉴 1 种.*本机可导出 0 种/);
   await b.click('#back');
   await b.click('[data-state="lit"]');
+  await b.selectOption('#guideSite','6');
+  assert.equal(await b.textContent('#resultCount'),'共 1 种');
   await b.click('.birdCard[data-id="19"]');
+  assert.match(await b.textContent('#panelMeta'),/姥山岛/);
+  assert.doesNotMatch(await b.textContent('.detail'),/环山路/);
   assert.match(await b.textContent('.captionLine'),/账号记录/);
   await b.click('#close');
   await b.click('#forget');
   await b.waitForSelector('#undoForget');
   assert.equal((await summary(b))[1],0);
+  assert.equal(await b.evaluate(()=>islandRecords.size),0);
   await b.click('#undoForget');
   await b.waitForFunction(()=>anyCount()===1);
+  assert.ok(await b.evaluate(()=>islandRecords.has(19)));
   await b.click('#accountOpen');
   await b.click('#syncNow');
   await b.waitForFunction(()=>document.getElementById('accountError').textContent.includes('已同步'));
@@ -116,7 +124,7 @@ async function logout(p){
   assert.deepEqual(await summary(b),['松林摄影师',1,0,0]);
   current=a;
   await credentials(a,'login',login,next);
-  assert.deepEqual(await summary(a),['松林摄影师',1,1,0]);
+  assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   // A second device adds a species after B has last loaded its journal.
   assert.equal(await a.evaluate(async()=>{
     const {id:uid,generation}=FieldAccount.user;
@@ -132,7 +140,7 @@ async function logout(p){
   await b.click('#accountOpen');
   await b.click('#undoCloud');
   await b.waitForFunction(()=>anyCount()===2&&!document.getElementById('undoCloud'));
-  assert.deepEqual(await b.evaluate(()=>[journal[18].score,mountainRecords.has(18),journal[19].score]),[94,true,89]);
+  assert.deepEqual(await b.evaluate(()=>[journal[18].score,mountainRecords.has(18),journal[19].score,[...islandRecords]]),[94,true,89,[19]]);
   await b.route('**/api/me',r=>r.abort());
   await b.reload();
   await b.click('#continueGuest');

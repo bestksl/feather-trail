@@ -16,7 +16,10 @@ url.searchParams.set('map','woods');
       await p.evaluate(async id=>{
         await locationChange(id);
         const visitors=Wildlife.guestLists[id];
-        await World.preload([...visitors,'flight'+birds[visitors[0]].place]);
+        await World.preload(visitors);
+        // The synchronous simulation below outruns the real-time GS loader.
+        // Enable the visitors once their own images have finished loading.
+        Wildlife.invite(visitors);
       },scene);
       await p.mouse.move(683,384);
       await p.mouse.down({button:'right'});

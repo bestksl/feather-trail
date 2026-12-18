@@ -29,7 +29,7 @@ async function exercise(site){
       check(perch(b,birds[id].base),'invalid perch '+id);
       check(group.every(a=>a.id===id||a.mode!=='rest'||Math.hypot(a.x-b.x,a.z-b.z)>1.52),'overlap '+id);
     }else if(b.flight){
-      check(b.box?.length===6&&b.box.every(Number.isFinite)&&[0,1,2].includes(b.wing),'bad wing frame '+id);
+      check(b.rig.geometry.userData.species===id&&[0,1,2].includes(b.wing),'bad flight mesh '+id);
     }else check(b.mode==='swim'&&Wildlife.duck(id),'invalid swim '+id);
     return b;
   }
@@ -63,7 +63,7 @@ async function exercise(site){
       check(ready&&cam.place===site,'load failure');
       ready=false; // pause the wall-clock RAF and scheduled encounter draws
       const lineup=Wildlife.lineup(site,season);
-      await World.preload([...new Set(lineup.flatMap(id=>[id,'flight'+birds[id].atlas]))]);
+      await World.preload(lineup);
       const batch=pending.filter(b=>Wildlife.present(b.id,season));
       check(batch.length,'no eligible season for '+pending[0].id);
       const denied=birds.slice(30).filter(b=>b.place!==site||!Wildlife.present(b.id,season));
@@ -72,10 +72,10 @@ async function exercise(site){
       const visitors=[];
       let flights=0,swims=0,retries=0;
       for(const bird of batch){
-        const {id,base,atlas}=bird;
+        const {id,base}=bird;
         const old=visitors.length===3?visitors[0]:undefined;
-        check(atlas===Math.floor((bird.flight??base)/3),'atlas mismatch '+id);
-        await World.preload([id,'flight'+atlas]);
+        check(Wildlife.flightModel(id)===(bird.flight??base),'motion mismatch '+id);
+        await World.preload([id]);
         let status='no available perch';
         for(let trial=0;trial<6;trial++){
           seed=(id*7133+trial*569+17)>>>0;

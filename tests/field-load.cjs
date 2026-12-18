@@ -70,6 +70,7 @@ assert.equal(url.hostname,'127.0.0.1');
     }
   }
   assert.equal(keys.size,120);assert.deepEqual(errors,[]);
+  assert.ok(!calls.some(path=>/\/flight\d+\.webp$/.test(path)),'legacy flight atlas requested');
   console.log('Saved rig, isolated texture failure + retry, fast site switches, 30 resting + 90 flying eye masks passed');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

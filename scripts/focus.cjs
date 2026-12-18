@@ -1,4 +1,4 @@
-// Generate hit-test data for resident birds and flight atlases, not photos.
+// Bake one silhouette per species for both resting AF and flying geometry.
 // The byte stream alternates clear and solid pixels (alpha > 135).
 'use strict';
 function pack(alpha){
@@ -12,7 +12,7 @@ function pack(alpha){
   runs.push(count);
   return Buffer.from(runs).toString('base64');
 }
-module.exports=async function outlines(read){
+module.exports=async function outlines(read,assets){
   // Keep builds possible on machines without native image tools. The game
   // falls back to its canvas path if no precomputed outline is available.
   let sharp;
@@ -20,16 +20,11 @@ module.exports=async function outlines(read){
     if(e.code!=='MODULE_NOT_FOUND')throw e;
     console.warn('No sharp package. Generating AF masks in the browser.');return {};
   }
-  const frames=JSON.parse(read('world.js').toString().match(/const frames=(\[[\s\S]*?\]);/)[1]);
   const encode=async img=>pack(await img.ensureAlpha().resize(96,96,{fit:'fill'}).extractChannel('alpha').raw().toBuffer());
   const masks={};
-  for(let i=0;i<30;i++)masks[i]=[await encode(sharp(read('assets/'+i+'.webp')))];
-  for(let i=0;i<frames.length;i+=3){
-    const key='flight'+(i/3),atlas=sharp(read('assets/'+key+'.webp'));
-    masks[key]=[];
-    for(const [left,top,width,height] of frames.slice(i,i+3).flat()){
-      masks[key].push(await encode(atlas.clone().extract({left,top,width,height})));
-    }
+  for(const file of assets){
+    if(!/^\d+\.webp$/.test(file))continue;
+    masks[parseInt(file,10)]=await encode(sharp(read('assets/'+file)));
   }
   return masks;
 };

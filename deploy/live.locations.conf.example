@@ -1,7 +1,9 @@
 # Include in the HTTPS server block that serves web/ at the site root.
 # Match FEATHER_TRAIL_HOSTS to the public host and port.
 # Enable alongside -db /path/outside/the/web/root/players.sqlite3.
+# Use Referrer-Policy: same-origin on the HTML response to preserve Origin on POST.
 location ^~ /api/ {
+    client_max_body_size 48k;
     proxy_pass http://127.0.0.1:18769;
     proxy_set_header Host $http_host;
     proxy_set_header Origin $http_origin;

@@ -53,7 +53,7 @@
     chorus.start(ctx.currentTime);
   }
 
-  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003]];
+  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .029]];
   let season=1;
   function scene(i, period=season) {
     stop();

@@ -8,7 +8,7 @@ const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&!url.username&&!url.password);
 url.search='?season=summer';
 const old={0:84,3:82,6:87,15:89,18:100,27:94};
-const initial=[1,1,2,2,2],zero=[0,0,0,0,0],one=[0,0,0,0,1];
+const zero=Array(7).fill(0),one=[0,0,0,0,1,0,0];
 
 async function seed(localOnly){
   // Real JPEG data for the gallery. Best records can outlive deleted shots.
@@ -45,10 +45,12 @@ async function seed(localOnly){
   for(const [key,value] of Object.entries({'xy:body':'nikon','xy:optic':'640',
     'xy:volume':'off','xy:lakeBirds':'6','xy:mountainBirds':'27',unrelated:'keep'}))
     localStorage.setItem(key,value);
+  if(localOnly)localStorage.setItem('xy:islandBirds','0');
   return src;
 }
 
 async function run(browser,width,height,localOnly){
+  const initial=[1,1,2,2,2,0,localOnly?1:0];
   const mobile=width<1000,errors=[];
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:mobile?2:1,
     isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:false});
@@ -74,7 +76,7 @@ async function run(browser,width,height,localOnly){
     async function check(progress,best,total=2){
       await p.waitForFunction(values=>{
         const cards=document.querySelectorAll('#regions .region small');
-        return !document.querySelector('#atlas').hidden&&cards.length===5&&
+        return !document.querySelector('#atlas').hidden&&cards.length===6&&
           Array.from(cards).every(el=>Number(el.textContent.match(/\d+/)?.[0])===values[el.parentElement.dataset.scene]);
       },progress);
       const state=await p.evaluate(async jpeg=>{

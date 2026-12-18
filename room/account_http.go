@@ -338,7 +338,7 @@ func mergeJournal(tx *sql.Tx, uid int64, in accountInput) error {
 	}
 	defer stmt.Close()
 	for _, b := range in.Birds {
-		if b.Bird == nil || *b.Bird < 0 || *b.Bird >= 360 || b.Score == nil || *b.Score < 0 || *b.Score > 100 || b.Site < 0 || b.Site > 3 {
+		if b.Bird == nil || *b.Bird < 0 || *b.Bird >= 360 || b.Score == nil || *b.Score < 0 || *b.Score > 100 || b.Site < 0 || b.Site > 7 {
 			return badInput("图鉴记录无效，未合并。")
 		}
 		if _, err := stmt.Exec(uid, *b.Bird, *b.Score, b.Site); err != nil {

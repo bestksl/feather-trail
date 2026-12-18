@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>寻羽 · 飞行对照</title><style>
+*{box-sizing:border-box}
+body{margin:0;color:#eaf1e7;background:#102720;font:15px/1.5 -apple-system,"PingFang SC",sans-serif}
+main{max-width:1540px;padding:0 4.2vw 18px;margin:auto}
+header,nav,.transport,.row,footer{display:flex;align-items:center;gap:12px}
+header,footer,.row{justify-content:space-between}
+header{height:10vh;min-height:58px}
+b{font-size:21px;letter-spacing:.13em}
+small{font-size:12px;color:#a4b9af;letter-spacing:.11em}
+button,select{font:inherit;cursor:pointer;color:inherit;border:1px solid #ffffff35;border-radius:9px;padding:8px 15px;background:#19372e}
+button:hover,select:hover{border-color:#eed58a}
+button[aria-pressed=true],#play{color:#152d23;background:#f4d88e;border-color:transparent}
+select{max-width:38vw}
+option{background:#152d23;color:white}
+.viewer{display:grid;grid-template-columns:26% 1fr;border-radius:18px;overflow:hidden;height:61vh;min-height:340px;border:1px solid #476155}
+aside{background:#213d33;padding:clamp(15px,2.6vw,44px);display:flex;flex-direction:column;min-height:0}
+h1{font-weight:600;margin:0;font-size:clamp(22px,2.35vw,38px);letter-spacing:.04em}
+em{font:italic 17px Georgia;color:#bdcfc2;letter-spacing:.025em}
+#rest{flex:1;min-height:0;width:100%;object-fit:contain;padding:18px 0;filter:drop-shadow(0 8px 6px #0e241a55)}
+#view{position:relative;background:radial-gradient(ellipse at 50% 62%,#dde6d5,#a9c3c1 64%,#8daead);isolation:isolate;overflow:hidden;color:#234038}
+#scene{position:absolute;width:100%;height:100%;cursor:grab;touch-action:none;display:block;z-index:0}
+#scene:active{cursor:grabbing}
+#view .row{position:absolute;left:22px;right:22px;top:19px;pointer-events:none}
+.badge{font:500 13px -apple-system,sans-serif;letter-spacing:.1em;border:1px solid #41605948;padding:5px 10px;border-radius:20px;background:#e5efde55}
+#view nav{position:absolute;bottom:16px;width:100%;justify-content:center;gap:5px}
+#view button{color:#25473a;background:#eefff3a6;border:none;padding:7px 16px}
+#view button[aria-pressed=true]{background:#14392e;color:#fff}
+.transport{height:10vh;min-height:62px}
+#play{width:86px;font-weight:600}
+input{flex:1;min-width:40px;accent-color:#efd68c;cursor:ew-resize}
+#timer{font:14px monospace;color:#b9cfc2}
+#picks{display:flex;overflow:auto;gap:9px;scrollbar-width:thin}
+#picks button{flex:1;min-width:102px;padding:9px;white-space:nowrap;font-size:13px}
+#picks img{display:block;height:clamp(35px,7vh,76px);max-width:90px;width:100%;object-fit:contain;margin:0 auto 5px}
+footer{margin-top:16px}
+footer small{letter-spacing:0}
+@media(max-width:800px){body{font-size:13px}
+main{padding:0 12px}
+em{font-size:13px}
+#view .row{left:10px;right:10px;top:10px}
+#view nav{bottom:10px}
+#view button{padding:5px 10px}
+#hint,header small{display:none}
+.transport{gap:6px}
+.viewer{height:59vh;min-height:242px}
+#timer{font-size:12px}
+#picks button{min-width:83px;padding:5px}
+select{max-width:43vw;padding:7px}
+b{font-size:17px}
+h1{font-size:19px}
+}
+@media(max-width:550px) and (orientation:portrait){.viewer{grid-template-columns:1fr;grid-template-rows:26% 1fr;height:63vh}
+aside{display:grid;grid-template-columns:36% 64%;padding:9px 12px;column-gap:14px;grid-template-rows:repeat(3,1fr)}
+aside .row{grid-column:2;grid-row:1;justify-content:start}
+#rest{grid-row:1/-1;grid-column:1;height:100%;padding:5px}
+h1,em{grid-column:2}
+#timer{display:none}
+#play{width:58px;padding:8px}
+footer{align-items:start}
+}
+@media(max-height:535px) and (orientation:landscape){main{padding:0 14px 8px}
+header,.transport{height:13vh;min-height:44px}
+.viewer{height:69vh;min-height:208px}
+aside{padding:12px 18px}
+h1{font-size:18px}
+em{font-size:13px}
+button,select{font-size:13px;padding:5px 9px}
+b{font-size:17px}
+#view .row{top:10px;left:10px;right:10px}
+#hint{font-size:12px}
+#view nav{bottom:6px}
+#view button{padding:4px 11px}
+#picks{margin-top:4vh}
+#rest{padding:5px 0}
+.badge{font-size:12px}
+header small{display:none}
+}
+</style>
+</head>
+<body>
+<main><header><nav><b>寻羽 · 飞行对照</b><small>FEATHER TRAIL</small></nav>
+<select id="species" aria-label="选择鸟种"></select></header>
+<div class="viewer"><aside><div class="row"><small>停栖原图</small><small id="num"></small></div><img id="rest" alt="停栖时的样子"><h1></h1><em></em></aside>
+<div id="view"><canvas id="scene"></canvas><div class="row">
+<span class="badge" id="phase">飞行</span>
+<span id="hint">拖动切换角度 · 滚轮缩放</span></div>
+<nav>
+<button data-cam="arc">随航线</button>
+<button data-cam="side">侧面</button>
+<button data-cam="front">迎面</button>
+<button data-cam="back">背面</button></nav></div></div>
+<div class="transport">
+<button id="play">暂停</button>
+<input id="seek" aria-label="飞行进度" type="range" min="0" max="7" step=".001" value="1">
+<span id="timer"></span>
+<select id="speed" aria-label="播放速度"><option value=".25">0.25 ×</option><option value=".5" selected>0.5 ×</option><option value="1">1 ×</option></select></div>
+<div id="picks"></div><footer><small>《寻羽》本地模型预览 · 使用游戏内鸟种图和飞行动作，统一展示比例。</small><small>空格键播放或暂停</small></footer></main>
+<!-- bundled flight engine and plumage -->
+<script>
+const images=window.FLIGHT_IMAGES;
+const $=s=>document.querySelector(s),T=THREE,canvas=$('#scene');
+const render=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+const stage=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.02,100);
+let time=.69,current=0,token=0,playing=true,actor,model,rig,mode='arc',az=.18,el=.16,scale=1,last=performance.now(),drag;
+const turn=Math.PI*2,change=kind=>{mode=kind;scale=1;el=kind==='arc'?.16:.02;document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===mode))};
+for(const b of World.birds)$('#species').add(new Option(String(b.id+1).padStart(3,'0')+'　'+b.name,b.id));
+for(const i of [18,0,5,32,17,6,99,164,189,222]){
+ const b=document.createElement('button'),im=new Image();im.src=images[i];b.dataset.bird=i;b.append(im,World.birds[i].name);
+ b.onclick=()=>choose(i);$('#picks').append(b);
+}
+async function choose(i){
+ const local=++token,b=World.birds[i],im=new Image();im.src=images[i];await im.decode();if(local!==token)return;
+ $('#species').value=i;$('#rest').src=im.src;$('h1').textContent=b.name;$('em').textContent=b.latin;
+ $('#num').textContent=String(i+1).padStart(3,'0')+' / '+World.birds.length;current=i;
+ document.querySelectorAll('[data-bird]').forEach(t=>t.setAttribute('aria-pressed',+t.dataset.bird===i));
+ if(model){stage.remove(model);model.geometry.dispose();model.material.map.dispose();model.material.dispose()}
+ const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');g.drawImage(im,0,0,96,96);
+ rig=BirdFlight.make(b,im,g.getImageData(0,0,96,96).data,World.eyes[i],Wildlife.facing(i)>0);
+ const map=new T.Texture(im);map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true;
+ model=new T.Mesh(rig.geometry,new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.08}));
+ model.frustumCulled=false;stage.add(model);
+ const from=[-4,1,-9],to=[4,1,-9];
+ actor={id:i,at:from,phase:1.3,size:1,face:1,trip:{type:'flight',from,to,duration:7,rate:Wildlife.frequency(i),start:0,height:1.7,bend:.18,glide:true,departFace:1}};
+}
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ render.setPixelRatio(Math.min(2,devicePixelRatio));render.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+}
+function update(t){
+ if(playing)time=(time+Math.min(.06,.001*(t-last))*Number($('#speed').value))%7;
+ last=t;
+ if(!actor){requestAnimationFrame(update);return}
+ const a=Wildlife.sample(current,time,actor);
+ const heading=Math.atan2(a.dz,a.dx);
+ if(mode!=='manual')az=mode==='arc'?.22:heading+(mode==='front'?-turn*.25:mode==='back'?turn*.25:0);
+ const dist=3.42/Math.min(1,cam.aspect)/scale;
+ cam.position.set(a.x-dist*Math.sin(az)*Math.cos(el),a.y+.24+dist*Math.sin(el),a.z+dist*Math.cos(az)*Math.cos(el));
+ cam.lookAt(a.x,a.y+.24,a.z);cam.updateMatrixWorld();
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ BirdFlight.project(rig,a,cam,{w,h},h*cam.projectionMatrix.elements[5]/2,1,.38,.32,.64);
+ model.position.copy(rig.origin);model.quaternion.copy(rig.q);render.render(stage,cam);
+ $('#phase').textContent=a.action.stage;$('#seek').value=time;$('#timer').textContent=time.toFixed(2)+' / 7.00 s';
+ requestAnimationFrame(update);
+}
+const play=v=>{playing=v;$('#play').textContent=v?'暂停':'播放'};
+$('#play').onclick=()=>play(!playing);$('#seek').oninput=e=>{play(false);time=Number(e.target.value)};
+$('#species').onchange=e=>choose(+e.target.value);
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>change(b.dataset.cam));
+addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&e.target.tagName!=='SELECT'){e.preventDefault();play(!playing)}});
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,a:az,b:el};const z=scale;change('manual');el=drag.b;scale=z};
+canvas.onpointermove=e=>{if(drag){az=drag.a+(e.clientX-drag.x)*.012;el=Math.max(-1.4,Math.min(1.4,drag.b+(e.clientY-drag.y)*.009))}};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onwheel=e=>{e.preventDefault();scale=Math.max(.6,Math.min(2.2,scale*Math.exp(-e.deltaY*.002)))};
+new ResizeObserver(resize).observe(canvas);resize();change('arc');choose(18);requestAnimationFrame(update);
+</script>
+</body>
+</html>

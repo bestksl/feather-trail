@@ -1,20 +1,33 @@
 // The guide draws one page at a time. A card never warms a 3D texture.
 const Guide=(()=>{
   const rarity=['常见','少见','稀有','珍稀'];
-  const seasonText=b=>({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||(b.place>=4?'四季':'');
+  const mountain=site=>site===4||site===5;
+  const seasonText=(b,site)=>mountain(site)?({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||'四季':'';
   const number=b=>String(b.id+1).padStart(3,'0');
   const tier=b=>b.id<30?'常驻':rarity[b.tier];
-  const locationText=b=>habitats[b.place][0]+(seasonText(b)?' · '+seasonText(b):'');
+  const locationText=(b,site)=>[habitats[site][0],seasonText(b,site)].filter(Boolean).join(' · ');
+  const localHint=(id,site)=>site===6?Ferry.hint(id):mountain(site)?FieldMap.hint(id):'';
+  // These birds also appear in Shushan. Keep their guide IDs and sounds but
+  // point photographers to the lakeshore instead of a different map.
+  const islandClues={
+    19:'沿登岛小路找伸向光亮处的细枝，留意白脸和比身体还长的尾羽。',
+    29:'向码头周围的水岸看，找黑色的头顶和两侧的白颊。',
+    83:'沿湖岸找白色从脸延伸到胸腹、尾下栗红的身影。',
+    178:'从船上望向水边，黑白斑驳的大头上竖着蓬松羽冠。',
+    301:'望向湖边，灰背下露出一片亮黄，尾羽格外修长。'
+  };
+  const clue=(b,site)=>site===6?(islandClues[b.id]??b.clue):b.clue;
   const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
   const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const options=(items)=>items.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('');
   const pageSize=()=>touchDisplay.matches||innerHeight<580||innerWidth<720?8:15;
   let filter;
-  function card(b,site){
-    const p=journal[b.id],local=site!=null,done=local?recorded(site,b):!!p;
-    const status=done&&p?'最佳 '+Number(p.score)+' 分':local?(b.id>=30?'正在来访':site>=4?FieldMap.hint(b.id):'本地待拍'):habitats[b.place][0];
-    return '<button class="birdCard '+(p?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(p?'已拍':'未拍')+'，'+status+'">'+
-      (!local?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
+  function card(b,site,inGuide=false){
+    const p=journal[b.id],done=site>=0?recorded(site,b):!!p;
+    const status=done&&p?'最佳 '+Number(p.score)+' 分':site<0?habitats[b.place][0]:
+      !inGuide&&b.id>=30?'正在来访':localHint(b.id,site)||'本地待拍';
+    return '<button class="birdCard '+(done?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(done?'已拍':'未拍')+'，'+status+'">'+
+      (inGuide?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
       '<img alt="" decoding="async" src="'+file(b.id)+'"><div><strong>'+b.name+'</strong><span>'+status+'</span></div>'+
       (done?'<i>'+icon('check')+'</i>':'')+'</button>';
   }
@@ -47,42 +60,45 @@ const Guide=(()=>{
   }
   function render(){
     const {state,site,rank}=filter,q=filter.q.toLowerCase().trim().replace(/^#/,'');
-    const list=birds.filter(b=>(state==='all'||!!journal[b.id]===(state==='lit'))&&
+    $('panelMeta').textContent=(site<0?anyCount()+' / '+birds.length:count(site)+' / '+localBirds(site).length)+' 种已拍';
+    const list=birds.filter(b=>(state==='all'||(site<0?!!journal[b.id]:recorded(site,b))===(state==='lit'))&&
       (site<0||belongsHere(site,b))&&(rank<0||(b.tier??4)===rank)&&
       (!q||b.name.includes(q)||b.latin.toLowerCase().includes(q)||b.family?.includes(q)||Number(q)===b.id+1));
     const size=pageSize(),pages=Math.max(1,Math.ceil(list.length/size));
     const page=filter.page=clamp(filter.page,0,pages-1);
     dialog.querySelectorAll('[data-state]').forEach(el=>el.setAttribute('aria-pressed',String(state===el.dataset.state)));
-    $('guideGrid').innerHTML=list.slice(page*size,(page+1)*size).map(b=>card(b)).join('')||
+    $('guideGrid').innerHTML=list.slice(page*size,(page+1)*size).map(b=>card(b,site,true)).join('')||
       '<div class="noMatch">'+icon('book')+(state==='lit'?'这里还没有拍摄记录':'没有找到匹配的鸟种')+'<button id="clearFilter">查看全部鸟种</button></div>';
     if(!list.length)$('clearFilter').onclick=()=>open();
-    $('guideGrid').querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>detail(+el.dataset.id));
+    $('guideGrid').querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>detail(+el.dataset.id,site));
     $('resultCount').textContent='共 '+list.length+' 种';
     $('guideScroll').scrollTop=0;
     $('guidePrev').disabled=!page;$('guideNext').disabled=page===pages-1;
     $('pageJump').innerHTML=options(Array.from({length:pages},(_,i)=>(i+1)+' / '+pages));
     $('pageJump').value=page;
   }
-  function detail(id){
-    const b=birds[id],p=journal[id],shot=p&&photos.find(x=>x.id===p.id);
+  function detail(id,selection=-1){
+    const b=birds[id],site=selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:b.place;
+    const p=(selection<0||recorded(site,b))?journal[id]:null,shot=p&&photos.find(x=>x.id===p.id);
     const preview=p&&validImage(shot?.src||p.thumb);
-    const season=Wildlife.periods(id);
+    const season=mountain(site)&&Wildlife.periods(id);
     const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
-    const present=ready&&Wildlife.ids().includes(id);
+    const present=ready&&cam.place===site&&Wildlife.ids().includes(id);
+    const hint=localHint(id,site);
     const clip=audio.record(id);
     const label=clip?.behavior==='bill rattling'?'试听击嘴声':clip?.behavior==='begging call'?'试听乞食声':
       clip?.behavior==='flight call'?'试听飞鸣':'试听鸟声';
-    panel(b.name,locationText(b),
+    panel(b.name,locationText(b,site),
       '<div class="detail"><div class="detailImg '+(p?'lit':'unseen')+'"><img class="'+(preview?'':'cutout')+'" src="'+(preview||file(id))+'" alt="'+b.name+'"></div>'+
       '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
-      '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+b.clue+'</p>'+
+      '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+clue(b,site)+'</p>'+
       (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
-      (id>=30?'<div class="captionLine">'+(present?'正在附近活动':(b.place>=4?FieldMap.hint(id)+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
+      (id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
       '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
       '<div class="voiceCredit" id="voiceCredit">'+(clip?'':'暂无可用的同种实录 · 野外仅提示方位和距离')+'</div>'+
       '<span class="sourceNote">游戏示意图由 AI 生成，稀有度仅用于游戏</span></div></div>','species',show);
-    $('follow').onclick=()=>chooseBird(id);
+    $('follow').onclick=()=>chooseBird(id,selection>=0?selection:undefined);
     if(!clip)return;
     const link=(href,text)=>{
       const a=document.createElement('a');
@@ -166,5 +182,5 @@ const Guide=(()=>{
       });
     };
   }
-  return {open,card,detail};
+  return {open,card,detail,clue};
 })();

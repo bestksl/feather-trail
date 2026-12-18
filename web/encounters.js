@@ -17,7 +17,7 @@ const Encounters=(()=>{
   }
   let visit;
   function reset(place,season){
-    visit={pool:birds.filter(b=>b.id>=30&&b.place===place&&Wildlife.present(b.id,season)),
+    visit={pool:birds.filter(b=>b.id>=30&&(place===6?Wildlife.islandVisitor(b.id):b.place===place&&Wildlife.present(b.id,season))),
       order:[],recent:[],due:.9,busy:false,watch:null,dry:0,misses:0};
     World.trim();
   }
@@ -41,7 +41,7 @@ const Encounters=(()=>{
     const bird=draw(pool,journal,v.watch,v.misses,v.dry);
     if(!bird){v.due=clock+5;return}
     v.busy=true;
-    World.preload([bird.id,'flight'+bird.atlas],'low').then(()=>{
+    World.preload([bird.id],'low').then(()=>{
       if(visit!==v||!ready||dialog.open||shooting||document.hidden)return;
       if(old!=null&&(old===lock||old===target||old===acquire||hold&&group.find(b=>b.id===old)?.visible))return;
       if(!Wildlife.exchange(bird.id,old)){

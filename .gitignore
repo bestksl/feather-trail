@@ -4,6 +4,8 @@ node_modules/
 test-results/
 *.log
 /work/
+*.sqlite3
+*.sqlite3-*
 .env
 .env.*
 *.key

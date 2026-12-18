@@ -23,15 +23,23 @@ const Backup=(()=>{
   }
   const footer=crc=>'],"crc32":"'+((~crc)>>>0).toString(16).padStart(8,'0')+'"}';
 
-  const currentSites=()=>({
-    lake:[...lakeRecords].filter(birdId),
-    mountain:[...mountainRecords].filter(birdId)
-  });
+  // The two Shushan views share one checklist. The island is independent
+  // even when the same bird's best shot was taken on the mountain.
+  const siteNames=['lake','mountain','island'];
+  const placeSite={3:'lake',4:'mountain',5:'mountain',6:'island'};
+  const siteRecords=()=>({lake:lakeRecords,mountain:mountainRecords,island:islandRecords});
+  function siteSets(saved={}){
+    const current=siteRecords();
+    return Object.fromEntries(siteNames.map(k=>[k,new Set([...current[k],...(saved[k]??[])].filter(birdId))]));
+  }
+  function markSite(sites,p){
+    if(!p.guest)sites[placeSite[p.place]]?.add(p.bird);
+  }
   function restoreSites(){
     const saved=db.importedSites();
     if(!saved)return;
-    for(const id of saved.lake)if(birdId(id))lakeRecords.add(id);
-    for(const id of saved.mountain)if(birdId(id))mountainRecords.add(id);
+    const current=siteRecords();
+    for(const k of siteNames)for(const id of saved[k]??[])if(birdId(id))current[k].add(id);
   }
 
   // Never accept external URLs, HTML, arbitrary keys or raw storage keys.
@@ -111,13 +119,13 @@ const Backup=(()=>{
   }
   async function exportFile(full=false){
     const state=await db.snapshot(),created=Date.now(),parts=[];
-    const header={format,version:1,created,full:!!full,sites:currentSites()};
+    const header={format,version:1,created,full:!!full,sites:{}};
     // localStorage can lose its map keys independently of the photo store.
     // Recover missing locations from the active round, excluding visitors.
-    for(const [key,here] of [['lake',p=>p.place===3],['mountain',p=>p.place>=4]]){
-      const saved=new Set(header.sites[key]);
-      header.sites[key]=state.journal.filter(p=>saved.has(p.bird)||(!p.guest&&here(p))).map(p=>p.bird);
-    }
+    const sites=siteSets();
+    for(const p of state.photos)if((p.collection??0)===state.collection)markSite(sites,p);
+    for(const p of state.journal)markSite(sites,p);
+    for(const k of siteNames)header.sites[k]=state.journal.filter(p=>sites[k].has(p.bird)).map(p=>p.bird);
     let total=0,crc=-1,dirty=0;
     function add(line,checksum=true){
       const bytes=encoder.encode(line+'\n');
@@ -186,7 +194,11 @@ const Backup=(()=>{
         check(header?.format===format);
         check(header.version===1,'无法识别这个备份版本，请先更新游戏。');
         check(timestamp(header.created)&&typeof header.full==='boolean');
-        for(const list of [header.sites?.lake,header.sites?.mountain]){
+        check(header.sites&&typeof header.sites==='object'&&!Array.isArray(header.sites));
+        // Original version 1 exports predate the ferry route.
+        if(header.sites.island===undefined)header.sites.island=[];
+        for(const k of siteNames){
+          const list=header.sites[k];
           check(Array.isArray(list)&&list.length<=birds.length&&list.every(birdId)&&new Set(list).size===list.length);
         }
         section='journal';continue;
@@ -208,7 +220,7 @@ const Backup=(()=>{
       }
     }
     check(section==='end');
-    for(const key of ['lake','mountain'])check(header.sites[key].every(id=>records.has(id)));
+    for(const key of siteNames)check(header.sites[key].every(id=>records.has(id)));
     return {header,records,shots};
   }
 
@@ -218,8 +230,8 @@ const Backup=(()=>{
   const same=(a,b)=>a.bird===b.bird&&a.time===b.time&&a.place===b.place&&a.score===b.score&&
     a.thumb===b.thumb&&(!a.src||!b.src||a.src===b.src);
   function merge(state,backup){
-    const {records,shots,header}=backup,sites=currentSites();
-    const batch={generation:state.generation,sites,journal:[],photos:[]};
+    const {records,shots,header}=backup,sites=siteSets(header.sites);
+    const batch={generation:state.generation,sites:{},journal:[],photos:[]};
     const best=new Map(state.journal.map(p=>[p.bird,p]));
     const taken=new Map([...state.journal,...state.photos].map(p=>[p.id,p]));
     const album=new Map(state.photos.map(p=>[p.id,p])),aliases=new Map();
@@ -231,8 +243,6 @@ const Backup=(()=>{
     }
     state.photos.forEach(index);
     const stats={newSpecies:0,newPhotos:0,improved:0,archived:0};
-    const lake=new Set([...sites.lake,...header.sites.lake]);
-    const mountain=new Set([...sites.mountain,...header.sites.mountain]);
     function identify(p){
       // A prior merge on another device may already have assigned a suffix.
       const match=byTime.get(p.time+'-'+p.bird)?.find(item=>same(item,p));
@@ -249,10 +259,7 @@ const Backup=(()=>{
       aliases.set(key,item.id);
       const old=album.get(item.id);
       if(!active)stats.archived++;
-      else if(!item.guest){
-        if(item.place===3)lake.add(item.bird);
-        if(item.place>=4)mountain.add(item.bird);
-      }
+      else markSite(sites,item);
       if(!old){
         stats.newPhotos++;
         item.collection=active?state.collection:-1;
@@ -264,6 +271,7 @@ const Backup=(()=>{
     }
     batch.photos=[...pending.values()];
     for(const p of records.values()){
+      markSite(sites,p);
       const old=best.get(p.bird);
       if(old&&old.score>=p.score)continue;
       if(old)stats.improved++;
@@ -272,7 +280,7 @@ const Backup=(()=>{
       const id=linked&&same(linked,p)?aliases.get(p.id):identify(p);
       batch.journal.push({...p,id,collection:state.collection});
     }
-    sites.lake=[...lake];sites.mountain=[...mountain];
+    for(const k of siteNames)batch.sites[k]=[...sites[k]];
     return {stats,batch};
   }
 

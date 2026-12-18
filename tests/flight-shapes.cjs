@@ -1,0 +1,78 @@
+// node tests/flight-shapes.cjs — requires sharp, but no browser or WebGL context.
+'use strict';
+const assert=require('node:assert/strict');
+const {createHash}=require('node:crypto');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const sharp=require('sharp'),THREE=require('../web/three.js');
+const web=path.join(__dirname,'../web');
+const source=name=>fs.readFileSync(path.join(web,name+'.js'),'utf8');
+const {World,Wildlife,BirdFlight}=vm.runInNewContext(
+  ['catalog','wildlife','flight','world'].map(source).join('\n')+'\n;({World,Wildlife,BirdFlight})',
+  {THREE,window:{},document:{getElementById:()=>({})},matchMedia:()=>({matches:false})}
+);
+const originals=[...require('../art/rest-frames.json'),...require('../art/rest30-frames.json')];
+
+async function main(){
+  assert.equal(World.birds.length,360);
+  const seen=new WeakSet(),signatures=new Map();
+  const cam={w:900,h:540},camera=new THREE.PerspectiveCamera(45,cam.w/cam.h,.05,100);
+  camera.position.z=5;camera.updateMatrixWorld();
+  const focal=cam.h*camera.projectionMatrix.elements[5]/2;
+  for(const [id,bird] of World.birds.entries()){
+    const label=id+' '+bird.name;
+    assert.equal(bird.id,id,label);
+    const image=sharp(path.join(web,'assets',id+'.webp'));
+    const {width,height}=await image.metadata();
+    const mask=await image.ensureAlpha().resize(96,96,{fit:'fill'}).extractChannel('alpha').raw().toBuffer();
+    assert.equal(mask.length,96*96,label);
+    const eye=World.eyes[id],right=bird.right??originals[id]?.right;
+    assert.equal(typeof right,'boolean',label);
+    assert.equal(Wildlife.facing(id)>0,right,label+' wrong source orientation');
+    const [x,y]=eye.map(v=>Math.floor(v*96));
+    assert.ok(mask[y*96+x]>135,label+' eye is outside its source silhouette');
+    const rig=BirdFlight.make(bird,{width,height},mask,eye,right);
+    const {geometry}=rig;
+    assert.ok(geometry instanceof THREE.BufferGeometry,label);
+    assert.equal(geometry.userData.species,id,label);
+    assert.ok(!seen.has(geometry),label+' shares mutable geometry with another species');
+    seen.add(geometry);
+    const {position,uv}=geometry.attributes;
+    assert.equal(position.itemSize,3,label);
+    assert.equal(uv.itemSize,2,label);
+    assert.ok(position.count>=3&&position.count===uv.count,label+' incomplete mesh');
+    assert.ok(uv.array.every(v=>v>=0&&v<=1),label+' invalid texture coordinate');
+    if(geometry.index)assert.ok(geometry.index.array.every(i=>i<position.count),label+' invalid triangle');
+    // Wing vertices are initialized by the first animation step.
+    rig.move({shoulder:.7,tip:.95});
+    const raised=position.array.slice();
+    assert.ok(raised.every(Number.isFinite),label+' non-finite upstroke');
+    rig.move({shoulder:-.7,tip:-.95});
+    assert.ok(position.array.every(Number.isFinite),label+' non-finite downstroke');
+    assert.ok(position.array.some((v,i)=>v!==raised[i]),label+' wing pose never changes');
+    signatures.set(id,createHash('sha256').update(position.array).update(uv.array).digest('hex'));
+    let last;
+    for(const angle of [0,Math.PI/2-.001,Math.PI/2,Math.PI/2+.001,Math.PI,Math.PI*1.5]){
+      const dx=Math.cos(angle),dz=Math.sin(angle);
+      const a={x:0,y:0,z:0,dx,dz,action:{glide:1,bank:.17}};
+      const frame=BirdFlight.project(rig,a,camera,cam,focal,1,0,0,.8);
+      const direction=new THREE.Vector3(1,0,0).applyQuaternion(rig.q);
+      assert.ok(direction.x*dx+direction.z*dz>.999,label+' does not face along its path');
+      const px=frame.left+frame.eye[0]*frame.sw,py=frame.sy+frame.eye[1]*frame.sh;
+      assert.ok(frame.visible&&BirdFlight.hit({...frame,rig},px,py),label+' missed eye AF');
+      assert.ok(!BirdFlight.hit({...frame,rig},frame.left-10,py),label+' empty space selected');
+      if(last&&angle-last.angle<.002)assert.ok(Math.hypot(px-last.px,py-last.py)<1,label+' jumps at head-on crossing');
+      last={angle,px,py};
+    }
+    geometry.dispose();
+  }
+
+  // A distinct ID on a copy of a generic mesh would still let a peregrine
+  // turn into a buzzard. Compare actual vertices and source coordinates.
+  for(const ids of [[0,99,178,179],[7,30,49],[17,31,32],[164,166,189,340]]){
+    const names=ids.map(id=>World.birds[id].name).join(' / ');
+    assert.equal(new Set(ids.map(Wildlife.flightModel)).size,1,names+' no longer share a motion profile');
+    assert.equal(new Set(ids.map(id=>signatures.get(id))).size,ids.length,names+' share a flight shape');
+  }
+  console.log('PASS 360 flight meshes, source eye anchors, wing motion, finite positions and UVs, distinct species sharing flight profiles');
+}
+main().catch(err=>{console.error(err);process.exitCode=1});

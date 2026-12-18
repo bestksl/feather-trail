@@ -1,0 +1,131 @@
+// Runs solely against a loopback preview or the self-contained game.
+// Simulate passengers using only the game's controls and actual shutter.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')));
+assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');
+const out=process.env.XY_CAPTURE,mobile=process.env.XY_MOBILE==='1',long=process.env.XY_ROUND==='1';
+const portrait=mobile&&process.env.XY_PORTRAIT==='1',direct=process.env.XY_DIRECT==='1';
+if(direct)url.searchParams.set('map','laoshan');
+(async()=>{
+ const browser=await chromium.launch(),p=await browser.newPage({viewport:portrait?{width:320,height:568}:mobile?{width:844,height:390}:{width:1440,height:810},isMobile:mobile,hasTouch:mobile,
+    reducedMotion:direct?'no-preference':'reduce',offline:url.protocol==='file:',serviceWorkers:'block'});
+ try{
+   const errors=[],tap=s=>mobile?p.tap(s):p.click(s);
+   p.on('pageerror',e=>{if(!errors.length)console.error(e.stack);errors.push(e.message)});
+   p.on('console',m=>{if(m.type()==='error'||/GL_INVALID|CONTEXT_LOST/.test(m.text())){if(errors.length<3)console.error(m.text().slice(0,220));errors.push(m.text().slice(0,100))}});
+   p.setDefaultTimeout(11500);
+   if(out)fs.mkdirSync(out,{recursive:true});
+   const shot=key=>out?p.screenshot({path:path.join(out,key+'.jpg'),quality:96}):null;
+   const cdp=await p.context().newCDPSession(p),touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+   async function snap(name){
+     const eye=await p.evaluate(preferred=>{
+       const rank=b=>b.id===preferred?0:b.depth;
+       for(const b of [...group].sort((a,b)=>rank(a)-rank(b))){
+         if(!b.visible||b.depth<4||b.depth>40||b.flight||!World.eyeVisible(b,group))continue;
+         const x=b.left+b.eye[0]*b.sw,y=b.sy+b.eye[1]*b.sh;
+         if(document.elementFromPoint(x,y)?.id==='scene')return {x,y,key:b.key,n:photos.length};
+       }
+     },name==='wharf'?6:26);
+     console.log(name,eye);
+     assert.ok(eye);
+     const f={id:1,x:eye.x,y:eye.y};
+     if(mobile)await touch('touchStart',f);
+     else{await p.mouse.move(f.x,f.y);await p.mouse.down({button:'right'})}
+     await p.waitForFunction(key=>!travel&&hold&&lock===key,eye.key,{timeout:4000});
+     await shot(name+'-evf');
+     if(mobile){
+       const b=await p.locator('#shutter').boundingBox();
+       await touch('touchStart',f,{id:2,x:b.x+b.width/2,y:b.y+b.height/2});
+     }else await p.keyboard.press('Space');
+     await p.waitForFunction(n=>!shooting&&photos.length===n+1,eye.n);
+     if(mobile)await touch('touchEnd');else await p.mouse.up({button:'right'});
+     await p.waitForFunction(()=>!hold&&!travel);
+     const pic=await p.evaluate(()=>{const s=photos[0];return {bird:birds[s.bird].name,site:s.place,score:s.score,src:s.src,credited:islandRecords.has(s.bird)&&!mountainRecords.has(s.bird)}});
+     assert.ok(pic.site===6&&pic.score&&pic.credited);
+     if(out)fs.writeFileSync(path.join(out,name+'-original.jpg'),Buffer.from(pic.src.split(',')[1],'base64'));
+     console.log(pic.bird,pic.score);
+   }
+   await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
+   if(!direct){
+     await tap('[data-scene="6"]');await p.waitForFunction(()=>$('atlasView').complete&&$('atlasView').naturalWidth>0);
+     await shot('menu');await tap('#enterSite');
+   }
+   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===6&&!dialog.open,null,{timeout:30000});
+   await p.waitForTimeout(550);await shot('pier');
+   if(out){await p.waitForFunction(()=>$('birdNote').hidden&&$('observe').hidden);await shot('pier-clear')}
+   assert.equal(await p.isVisible('#motor'),false);assert.equal(await p.isVisible('#peerBadge'),false);
+   assert.equal(await p.isVisible('#raceBadge'),false);
+   if(!process.env.XY_SKIPPHOTO)await snap('wharf');
+   await p.waitForFunction(()=>!$('captainTag').hidden);
+   assert.equal(await p.evaluate(()=>turned),portrait);
+   await tap('#captainTag');await shot('captain');
+   await tap('#close');await p.waitForTimeout(360);
+   assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&cam.z>80));
+   if(mobile)await tap('#ferryOpen');else await p.keyboard.press('u');
+   assert.equal(await p.locator('[data-sail]').count(),2);
+   await tap('[data-sail="0"]');
+   await p.waitForFunction(()=>cam.aboard&&cam.z<76);
+   await tap('#ferryPause');
+   await p.waitForFunction(()=>Ferry.voyage?.wait);
+   const here=await p.evaluate(()=>[cam.x,cam.z]);
+   await p.keyboard.press('r');await p.keyboard.down('w');await p.keyboard.down('d');await p.waitForTimeout(320);
+   await p.keyboard.up('w');await p.keyboard.up('d');
+   assert.deepEqual(await p.evaluate(()=>[cam.x,cam.z]),here);
+   await p.waitForFunction(()=>$('toast').hidden);await shot('lake');
+   if(!process.env.XY_SKIPPHOTO)await snap('ferry');
+   await tap('#ferryLook');
+   if(direct){
+     await tap('#minimap');assert.equal(await p.locator('[data-sail]').count(),0);
+     await tap('#voyageAction');
+   }else await tap('#ferryPause');
+   if(!mobile){
+     // Looking through the finder must not interrupt the captain.
+     const before=await p.evaluate(()=>cam.z);
+     await p.keyboard.down('f');await p.waitForFunction(z=>hold&&!travel&&cam.z<z-1,before);
+     await p.keyboard.up('f');await p.waitForFunction(()=>!hold&&!travel);
+   }
+   await p.waitForFunction(()=>cam.z<53);await shot('arrival');
+   await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:36000});await shot('land');
+   await tap('#ferryPause');
+   await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);await shot('island');
+   if(!mobile){
+     await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<30);await p.keyboard.up('w');
+   }
+   await tap('#minimap');await shot('walk');await tap('[data-wharf="2"]');
+   await p.waitForFunction(()=>!dialog.open&&cam.z<6);
+   await p.waitForTimeout(500);await shot('pagoda');
+   if(mobile){await tap('#minimap');await tap('[data-wharf="0"]')}
+   else await p.keyboard.press('r');
+   assert.ok(await p.evaluate(()=>Ferry.port===1&&cam.z===35&&!cam.aboard));
+   await tap('#ferryOpen');
+   await tap(long?'[data-sail="1"]':'[data-sail="0"]');
+   if(long){
+     await p.waitForFunction(()=>cam.x>45,null,{timeout:34000});await shot('east');
+     if(!mobile){
+       await p.keyboard.press('g');await p.waitForFunction(()=>Ferry.voyage.wait);
+       await p.mouse.move(720,405);
+       const [dx,dy]=await p.evaluate(()=>[World.angle(Math.atan2(-cam.x,cam.z)-cam.yaw)*World.scale(),(cam.pitch-.09)*World.scale()]);
+       await p.mouse.wheel(dx,dy);
+       await p.waitForFunction(()=>Math.abs(World.angle(Math.atan2(-cam.x,cam.z)-cam.yaw))<.1&&$('toast').hidden);
+       await shot('island-view');await tap('#ferryLook');
+       await p.keyboard.press('g');await p.waitForFunction(()=>!Ferry.voyage.wait);
+     }
+     await p.waitForFunction(()=>cam.z< -38,null,{timeout:38000});await shot('north');
+     await p.waitForFunction(()=>cam.x< -43,null,{timeout:38500});await shot('west');
+   }
+   await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:50000});
+   await tap('#ferryPause');await p.waitForFunction(()=>!cam.aboard&&Ferry.port===0);
+   await tap('#place');await tap('[data-scene="4"]');await tap('#enterSite');
+   await p.waitForFunction(()=>cam.place===4&&ready);
+   assert.ok(await p.isVisible('#motor'));assert.ok(!await p.isVisible('#ferryOpen'));
+   await tap('#place');await tap('[data-scene="6"]');await tap('#enterSite');
+   await p.waitForFunction(()=>ready&&cam.place===6&&!cam.aboard);
+   if(!process.env.XY_SKIPPHOTO)assert.ok(await p.evaluate(()=>count(6)>=1&&photos.length===2));
+   assert.deepEqual(errors,[]);
+   console.log('PASS captain dialogue, direct route, passenger controls, disembark, tower, return, map switch',mobile?'touch':'PC',long?'island loop':'direct');
+ }catch(e){
+   if(out)await p.screenshot({path:path.join(out,'error.png')});
+   console.error(await p.evaluate(()=>({error:document.querySelector('#loadError')?.innerText,pos:typeof cam==='object'?[cam.x,cam.y,cam.z,cam.place,cam.aboard]:null,toast:$('toast').textContent,dialog:dialog.open&&$('panelTitle').innerText,ready})).catch(()=>null));
+   throw e;
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

@@ -12,7 +12,7 @@ async function test(browser,width,height,save){
   const p=await ctx.newPage();
   const errors=[],requests=[];
   p.setDefaultTimeout(14500);
-  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack||e.message)});
   p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
   await p.route('**/*',route=>{
     const req=route.request(),u=new URL(req.url());
@@ -100,6 +100,20 @@ async function test(browser,width,height,save){
       const data=JSON.parse(save.toString());
       assert.equal(data.photos[0].bird,18);assert.equal(data.journal.length,1);
     }
+    // A visiting species also lives at Shushan. The filtered guide must
+    // keep its island hint and destination, without a mountain season.
+    if(await p.locator('#dialog').evaluate(d=>d.open))await click('#close');
+    await click('#book');
+    await p.selectOption('#guideSite','6');
+    const total=await p.evaluate(()=>localBirds(6).length);
+    assert.ok(total>14);
+    assert.equal(await p.textContent('#resultCount'),'共 '+total+' 种');
+    assert.equal(await p.textContent('#panelMeta'),'0 / '+total+' 种已拍');
+    await p.fill('#findBird','冠鱼狗');await click('[data-id="178"]');
+    assert.match(await p.textContent('#panelMeta'),/姥山岛/);
+    assert.doesNotMatch(await p.textContent('.detail'),/环山路|蜀峰湾|大蜀山/);
+    await click('#follow');
+    await p.waitForFunction(()=>cam.place===6&&ready&&target===178);
     assert.deepEqual(errors,[]);
     console.log(width,height,'grey cards, pagination, filters, watch, backup and interface passed');
     return save;

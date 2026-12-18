@@ -1,5 +1,5 @@
-// node tests/soaring.cjs — real perspective projection and baked flight AF
-// masks, no WebGL context or network needed.
+// node tests/soaring.cjs — real perspective projection and flight geometry,
+// no WebGL context or network needed.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const source=name=>fs.readFileSync(path.join(__dirname,'../web/'+name+'.js'),'utf8');
@@ -14,7 +14,7 @@ const sim=vm.createContext({
   acquire:null,ready:true,dialog:{open:false},tele:380,roomSeconds:undefined
 });
 const {Soaring,Sky,World,Pursuit,cam}=vm.runInContext(
-  ['files','catalog','wildlife','soaring','world','pursuit'].map(source).join('\n')+
+  ['files','catalog','wildlife','soaring','flight','world','pursuit'].map(source).join('\n')+
   `\nconst cam=World.cam;
   // Keep this isolated from the random resting birds that require map assets.
   Wildlife.reset=()=>{};
@@ -38,19 +38,19 @@ const frames=t=>{
     await Soaring.visit(4,season,(keys,priority)=>{
       assert.equal(priority,'low');loaded.push(...keys);
     });
-    assert.deepEqual(loaded,['flight10',164,[175,166,162,170][season]]);
+    assert.deepEqual(loaded,[164,[175,166,162,170][season]]);
     for(const id of Soaring.ids()){
-      assert.equal(World.birds[id].atlas,10);assert.ok(Sky.present(id,season));
+      assert.equal(Sky.flightModel(id),30);assert.ok(Sky.present(id,season));
     }
   }
   let release;
-  const pending=Soaring.visit(4,1,([id])=>id==='flight10'&&new Promise(r=>{release=r}));
+  const pending=Soaring.visit(4,1,([id])=>id===164&&new Promise(r=>{release=r}));
   assert.equal(frames(5).length,0);
   Soaring.visit(5,1,noop);release();await pending;
   assert.equal(frames(5).length,0,'stale loads after scene change');
   await Soaring.visit(4,1,([id])=>{if(id===164)throw Error('missing bird')});
   assert.deepEqual(frames(4).map(b=>b.id),[166]);
-  await Soaring.visit(4,1,([id])=>{if(id==='flight10')return Promise.reject(Error('missing atlas'))});
+  await Soaring.visit(4,1,()=>Promise.reject(Error('missing bodies')));
   assert.equal(frames(4).length,0);
   await Soaring.visit(4,1,noop);
   sim.roomSeconds=0;
@@ -68,15 +68,15 @@ const frames=t=>{
       assert.ok(b.x>=-20&&b.x<=4&&Math.abs(b.z)<=10&&b.y>=19&&b.y<=29);
       assert.ok(Math.hypot(b.x-last.x,b.y-last.y,b.z-last.z)<2.6/30);
       assert.ok(Number.isFinite(b.action.pitch)&&Number.isFinite(b.action.pull));
+      assert.ok((last.dx*b.dz-last.dz*b.dx)*b.action.bank>0,'bank into the orbit');
       phases.add(b.action.stage);wings.add(b.wing);
     }
     prev=now;
   }
   assert.equal(phases.size,3);assert.equal(wings.size,3);
 
-  // Body images are needed for plumage, while flight AF reads the real
-  // shared atlas. No canvas or RGB interpolation is needed in this test.
-  for(const id of Soaring.ids())sim.window.XY_FILES.af[id]=[];
+  // A build without precomputed silhouettes still exercises projection.
+  for(const id of Soaring.ids())sim.window.XY_FILES.af[id]??=[];
   World.resize();World.center(4);
   await Soaring.visit(4,1,World.preload);
   assert.equal(World.flock(1).length,0,'visible outside summit');

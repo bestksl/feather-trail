@@ -10,6 +10,7 @@ const Trail=(()=>{
   const water=-.27;
   const board=(x,z,p)=>p<3&&!(p===0&&TrailGS.active)&&bridgesAt(p).some(b=>abs(b-z)<halfBridge)&&x>shore(z)-1.55&&x<far(z,p)+1.55;
   const walkable=(x,z,p)=>{
+    if(p===6)return Laoshan.walkable(x,z);
     if(p>=4)return Shushan.walkable(x,z);
     if(p===3)return abs(x)<14&&z>-1.7&&z<20;
     if(p===0&&TrailGS.active)return abs(x)<1.48&&z>2.35&&z<14.1;
@@ -25,6 +26,7 @@ const Trail=(()=>{
     return bank+max(0,-x-6,x-14)*.044*(1+sin(z*.34)*.53);
   }
   function floor(x,z,p){
+    if(p===6)return Laoshan.floor(x,z);
     if(p>=4)return Shushan.floor(x,z);
     if(p===3||(p===0&&TrailGS.active))return 0;
     if(board(x,z,p)){
@@ -45,6 +47,7 @@ const Trail=(()=>{
     [15.46,-11.77,13.71,1.33,-11.38],[-12,-8.7,-10.24,1.39,-7.55]
   ];
   function perches(place){
+    if(place===6)return Laoshan.perches();
     if(place>=4)return Shushan.perches();
     if(place===3)return [...LakeBench.perches(),...LakeTrees.perches(),...LakePark.bankSpots()];
     if(place===0&&TrailGS.active)return GROVE.perches;
