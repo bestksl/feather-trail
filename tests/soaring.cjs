@@ -81,7 +81,7 @@ const frames=t=>{
   await Soaring.visit(4,1,World.preload);
   assert.equal(World.flock(1).length,0,'visible outside summit');
   Object.assign(cam,summit);
-  Pursuit.toggle();
+  assert.equal(Pursuit.flying,false);
   for(let t=0;t<36;t+=.25){
     Object.assign(cam,summit);
     const wide=World.flock(t);

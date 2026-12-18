@@ -1,0 +1,100 @@
+// npm run build && node tests/isolated.cjs tests/thumb-controls.cjs
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const {pathToFileURL}=require('node:url');
+const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
+url.searchParams.set('map','orchard');
+async function check(browser,width,height){
+  const p=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,offline:url.protocol==='file:'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(16000);
+  const cdp=await p.context().newCDPSession(p);
+  const input=async(type,...touchPoints)=>{
+    await cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+    // Wait for Chromium to dispatch coalesced motion before sampling the pad.
+    if(type==='touchMove')await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+  };
+  const point=async(id,n=1)=>{
+    const box=await p.locator('#'+id).boundingBox();
+    assert.ok(box,id);
+    const x=box.x+box.width/2,y=box.y+box.height/2;
+    assert.equal(await p.evaluate(({id,x,y})=>$(id).contains(document.elementFromPoint(x,y)),{id,x,y}),true,id+' obstructed');
+    return {x,y,id:n};
+  };
+  const offset=(pt,x,y)=>({...pt,x:pt.x+(width>height?x:-y),y:pt.y+(width>height?y:x)});
+  const same=(a,b)=>assert.ok(Math.hypot(a.x-b.x,a.y-b.y)<2,JSON.stringify({a,b}));
+  const state=()=>p.evaluate(()=>[cam.crouched,pad.id!==null,pad.x,pad.y]);
+  const capture=async tag=>{
+    await p.waitForTimeout(260);
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'hands-'+tag+'-'+width+'.jpg'),quality:94});
+  };
+  try{
+    await p.goto(url.href,{timeout:60000});
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!travel&&!dialog.open,null,{timeout:60000});
+    const origin=await point('stick'),target=await point('crouch'),raise=await point('af'),swap=await point('macroOpen');
+    const forward=offset(origin,0,-27);
+    await input('touchStart',origin);
+    // A diagonal and a wide sidestep must not switch stance.
+    await input('touchMove',offset(origin,28,-24));
+    await input('touchMove',offset(origin,65,0));
+    assert.equal((await state())[0],false);
+    await input('touchMove',forward);await p.waitForTimeout(160);
+    const walk=await state();
+    assert.ok(walk[3]<-.2&&Math.abs(walk[2])<.02);
+    await input('touchMove',target);
+    assert.deepEqual(await state(),[true,...walk.slice(1)]);
+    assert.equal(await p.textContent('#crouch span'),'起身');
+    await input('touchMove',offset(target,4,-3));
+    await input('touchMove',offset(target,-27,2));
+    await input('touchMove',target);
+    assert.equal((await state())[0],true,'button-edge jitter must not rearm');
+    await capture('crouch');
+    await input('touchMove',origin);
+    await input('touchMove',target);
+    assert.equal((await state())[0],false);
+    await input('touchCancel');assert.deepEqual(await state(),[false,false,0,0]);
+    await input('touchStart',origin);await input('touchMove',target);await input('touchEnd');
+    assert.deepEqual(await state(),[true,false,0,0]);
+    await p.tap('#crouch');assert.equal((await state())[0],false);
+    await p.tap('#listen');
+    await p.waitForFunction(()=>!$('toast').hidden&&/米/.test($('toast').textContent));
+    console.log('clue',await p.innerText('#toast'));
+    await p.tap('#audio');await p.tap('#listen');
+    assert.match(await p.innerText('#toast'),/米.*已静音/);
+    assert.equal(await p.isVisible('#observe'),false);
+    await p.tap('#audio');
+    await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
+    same(origin,await point('stick'));same(target,await point('crouch'));
+    same(raise,await point('shutter'));same(swap,await point('macroOpen'));
+    await input('touchStart',origin);await input('touchMove',target);await input('touchEnd');
+    assert.deepEqual(await state(),[true,false,0,0]);
+    await p.tap('#crouch');await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+    // With a temporary long press, either finger can leave the pinch first.
+    const a={id:2,x:width/2,y:height/2},b={...offset(a,65,0),id:3};
+    await input('touchStart',a);await p.waitForFunction(()=>hold?.type==='touch'&&!travel);
+    await input('touchStart',a,b);await input('touchMove',a,offset(b,25,0));
+    await input('touchEnd',b);
+    assert.ok(await p.evaluate(()=>hold?.type==='touch'));
+    await input('touchEnd');await p.waitForFunction(()=>!hold&&!travel);
+    await p.tap('#help');
+    await p.tap('#touchGain [data-gain="fine"]');
+    await p.tap('#resume');await p.tap('#help');
+    assert.equal(await p.getAttribute('#touchGain [data-gain="fine"]','aria-pressed'),'true');
+    await p.tap('#resume');await p.tap('#macroOpen');
+    await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked');
+    same(raise,await point('microShoot'));same(swap,await point('microTele'));
+    const minus=await point('microOut'),plus=await point('microIn');
+    assert.ok(width>height?minus.x<plus.x:minus.y<plus.y);
+    await p.tap('#microShoot');await p.waitForSelector('#microReceipt');await capture('macro');
+    assert.deepEqual(errors,[]);
+    console.log('PASS stance, pinch, dual-kit reach, clues and preferences',width,height);
+  }finally{await p.close()}
+}
+(async()=>{
+  const browser=await chromium.launch();
+  try{for(const [w,h] of [[844,390],[320,568]])await check(browser,w,h)}
+  finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

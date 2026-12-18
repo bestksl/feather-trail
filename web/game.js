@@ -40,17 +40,22 @@ const residentGoal=i=>residents(i).find(b=>!recorded(i,b))?.id;
 const pending=i=>residentGoal(i)??Wildlife.ids().find(id=>id>=30&&belongsHere(i,birds[id])&&!recorded(i,birds[id]));
 const validImage=s=>typeof s==='string' && /^data:image\/jpeg;base64,[a-zA-Z0-9+\/=]+$/.test(s)?s:'';
 const fstop=()=>'F'+CameraKit.aperture(tele);
-const speed=()=>Pursuit.enabled?'1/80':habitats[cam.place][3];
+const speed=()=>Pursuit.flying?'1/80':habitats[cam.place][3];
 const iso=()=>{
   const f=CameraKit.aperture(tele);
   const base=habitats[cam.place][4];
-  if(Pursuit.enabled)return Math.max(100,Math.round(base*80/Number(habitats[cam.place][3].slice(2))*(f/5.6)**2/10)*10);
+  if(Pursuit.flying)return Math.max(100,Math.round(base*80/Number(habitats[cam.place][3].slice(2))*(f/5.6)**2/10)*10);
   // Round to a third-stop ISO dial at the site's fixed shutter speed.
   const value=base*(f/5.6)**2;
   return [100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400].reduce((a,b)=>
     Math.abs(a-value)<=Math.abs(b-value)?a:b);
 };
 function toast(msg,delay=2400){
+  if(touchDisplay.matches)$('observe').hidden=true;
+  if(touchDisplay.matches&&hold){
+    $('onboard').hidden=true;
+    if(!$('receipt').hidden)dismissReceipt();
+  }
   clearTimeout(savedToast);$('toast').textContent=msg;$('toast').hidden=false;
   savedToast=setTimeout(()=>$('toast').hidden=true,delay);
 }
@@ -75,6 +80,11 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const desktopApp=location.protocol==='feather:';
 camera.classList.toggle('desktopApp',desktopApp);
 const touchDisplay=matchMedia(desktopApp?'not all':'(pointer:coarse)');
+if(touchDisplay.matches){
+  $('scene').setAttribute('aria-label','左摇杆移动，右手滑动转向，点举镜对焦，轻点快门拍摄，飞行中长按连拍');
+  $('shutter').title='轻点拍摄，飞行时按住连拍';
+  $('af').title='轻点举镜或收镜';
+}
 const root=document.documentElement;
 let turned=false,turnedBounds=null;
 function orient(){
@@ -112,7 +122,6 @@ $('gyro').onclick=()=>{
   PanGyro.toggle(gyroState);
   gyroState();
 };
-$('flyMode').onclick=Pursuit.toggle;
 function motionInput(dt){
   if(cam.ride||!PanGyro.active)return;
   // Extra horizontal gain is for looking around, never for aiming the lens.
@@ -135,6 +144,15 @@ const rig={vx:0,vy:0,free:false,duck:false};
 const centerDot=$('centerDot'),roam=$('roam');
 const movementKeys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
 const mouseRates={fine:.65,standard:1,fast:1.45};
+const touchRates={fine:.72,standard:1,fast:1.35};
+let touchGain=store.get('touchGain','standard');
+if(!Object.hasOwn(touchRates,touchGain))touchGain='standard';
+let haptic=store.get('haptic','on')==='on'?'on':'off';
+function tripShutter(){
+  audio.shutter();
+  if(!touchDisplay.matches||reduced.matches||haptic==='off'||!navigator.vibrate)return;
+  try{navigator.vibrate(12)}catch{/* Some browsers block vibration. */}
+}
 let mouseGain=store.get('mouseGain','standard'),wantLock=false;
 if(!Object.hasOwn(mouseRates,mouseGain))mouseGain='standard';
 function stopScan(){
@@ -153,8 +171,7 @@ function mouseLook(dx,dy){
   const mm=travel?.mm??cam.mm;
   const wideRate=.08*Math.PI/180;
   const gain=rig.free?wideRate*World.scale()*World.wide/mm:.94*cam.mm/mm;
-  const flight=hold&&Pursuit.enabled?clamp(mm/300,1.1,2.7):1;
-  const rate=gain*mouseRates[mouseGain]*flight*(hold&&keys.has('slow')?.45:1);
+  const rate=gain*mouseRates[mouseGain]*(hold&&keys.has('slow')?.45:1);
   nudge(-dx*rate,-dy*rate);
 }
 function exitRoam(){
@@ -209,7 +226,7 @@ function environmentalSound(type,id,x,y,z){
       valid:()=>ready&&!dialog.open&&ticket===placeTicket&&Wildlife.ids().includes(id)});
   }
 }
-const stick=$('stick'),pad={id:null,x:0,y:0,box:null,aiming:false};
+const stick=$('stick'),pad={id:null,x:0,y:0,box:null,aiming:false,stanceBox:null,latched:false,trail:[]};
 // Independent pointer capture lets either thumb keep moving while the other
 // one returns the phone to neutral or raises the lens.
 function fieldButton(id,label,shape){
@@ -219,6 +236,8 @@ function fieldButton(id,label,shape){
   return $(id);
 }
 const crouch=fieldButton('crouch','下蹲','<circle cx="15" cy="4.5" r="2.2"/><path d="m13 8-6 5 8 1 2 7m-4-13 2 3h5M7 13l4 4-5 4H3"/>');
+const crouchShape=crouch.firstElementChild.innerHTML;
+const standShape='<circle cx="12" cy="4" r="2.4"/><path d="M12 9v5m-7 0 4-5h6l4 5m-7 0-4 8m4-8 4 8"/>';
 const turnBack=fieldButton('turnBack','回头','<path d="M18 20v-9a6 6 0 0 0-12 0v5m-4-4 4 4 4-4"/>');
 const gyroRest=fieldButton('gyroRest','回正','<circle cx="12" cy="12" r="7.4"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/><circle cx="12" cy="12" r="1"/>');
 gyroRest.hidden=true;gyroRest.title='按住回正，松开继续转动';
@@ -236,7 +255,11 @@ gyroRest.onpointerdown=e=>{
 gyroRest.onlostpointercapture=gyroRest.onpointercancel=gyroRest.onpointerup=releaseRest;
 function syncStance(){
   crouch.setAttribute('aria-pressed',String(cam.crouched));
-  crouch.querySelector('span').textContent=cam.crouched?'起身':'下蹲';
+  const action=cam.crouched?'起身':'下蹲';
+  crouch.firstElementChild.innerHTML=cam.crouched?standShape:crouchShape;
+  crouch.querySelector('span').textContent=action;
+  crouch.title='点按或从摇杆滑到这里'+action;
+  stick.setAttribute('aria-label','移动摇杆，拖到「'+action+'」切换姿态');
 }
 syncStance();
 function toggleCrouch(){
@@ -270,40 +293,77 @@ turnBack.onclick=aboutFace;
 function resetStick(){
   pad.id=pad.box=null;pad.x=pad.y=0;stick.firstElementChild.style.transform='';
   stick.classList.remove('slow');
+  pad.stanceBox=null;pad.latched=false;pad.trail.length=0;
+  crouch.classList.remove('nearStick','stickHit');
+}
+// The thumb stays captured by the stick. Enter the actual button once,
+// then return inside the stick to re-arm. All hit testing uses screen
+// coordinates, so a portrait lock and landscape use the same path.
+function slideStance(e,distance){
+  const box=pad.stanceBox;
+  if(!box?.width||cam.ride||cam.aboard||dialog.open||!ready)return false;
+  if(pad.latched){
+    if(distance>pad.box.width*.46)return true;
+    pad.latched=false;pad.trail.length=0;crouch.classList.remove('stickHit');
+  }
+  const gap=Math.hypot(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2)-box.width/2;
+  crouch.classList.toggle('nearStick',gap>0&&gap<18);
+  // Leave full diagonal movement inside the pad untouched. When the thumb
+  // crosses the button, keep the walk from just before that short detour.
+  const path=pad.trail;
+  while(path.length>1&&path[1].time<=e.timeStamp-95)path.shift();
+  if(gap<=0&&!travel&&distance>pad.box.width*.5){
+    const before=path[0];
+    pad.x=before?.x??0;pad.y=before?.y??0;
+    pad.latched=true;path.length=0;
+    stick.classList.remove('slow');
+    stick.firstElementChild.style.transform='translate('+pad.x*pad.box.width*.34+'px,'+pad.y*pad.box.height*.34+'px)';
+    crouch.classList.add('stickHit');
+    toggleCrouch();
+    return true;
+  }
+  return false;
 }
 function steer(e){
   if(pad.id!==e.pointerId)return;
-  // Raising the finder can move the stick while the walking thumb is down.
+  // Cache hit areas for the gesture and remeasure after a layout change.
   const aiming=camera.classList.contains('aiming');
   if(!pad.box||pad.aiming!==aiming){
     pad.box=stick.getBoundingClientRect();pad.aiming=aiming;
+    pad.stanceBox=e.pointerType!=='mouse'&&!cam.ride&&!cam.aboard?crouch.getBoundingClientRect():null;
   }
   const box=pad.box,r=box.width*.34;
   const {x,y}=vector(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
   const distance=Math.hypot(x,y),k=Math.max(r,distance);
+  if(slideStance(e,distance))return;
   const amount=cam.ride?(distance<.09*r?0:distance/k*(.6+.4*distance/k)):Handling.stick(distance/r);
   stick.classList.toggle('slow',amount>0&&distance<.55*r);
   pad.x=x/Math.max(.001,distance)*amount;pad.y=y/Math.max(.001,distance)*amount;
+  if(pad.stanceBox)pad.trail.push({time:e.timeStamp,x:pad.x,y:pad.y});
   // The handle stays under the thumb even at the slow end of the curve.
   stick.firstElementChild.style.transform='translate('+x/k*r+'px,'+y/k*r+'px)';
 }
 stick.onpointerdown=e=>{
-  if(desktopApp||!ready||pad.id!==null)return;
+  if(desktopApp||!ready||dialog.open||pad.id!==null||e.button!==0)return;
   e.preventDefault();pad.id=e.pointerId;stick.setPointerCapture(pad.id);steer(e);
 };
 stick.onpointermove=steer;
-stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{if(pad.id===e.pointerId)resetStick()};
+stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
+  if(pad.id!==e.pointerId)return;
+  if(e.type==='pointerup'&&!pad.latched&&pad.stanceBox)steer(e);
+  resetStick();
+};
 
 function third(){
-  if(!hold||travel||dialog.open||Pursuit.enabled||CameraKit.mode==='dot')return;
+  if(!hold||travel||dialog.open||CameraKit.mode==='dot')return;
   cam.focusThird=cam.focusThird===-1?1:cam.focusThird===1?0:-1;
   clearFocus();lens();
 }
 $('third').onclick=third;
 $('fstop').onclick=CameraKit.cycleAperture;
 function lens(){
-  if(Pursuit.enabled||CameraKit.mode==='dot')cam.focusThird=0;
-  $('third').hidden=Pursuit.enabled||CameraKit.mode==='dot';
+  if(CameraKit.mode==='dot')cam.focusThird=0;
+  $('third').hidden=CameraKit.mode==='dot';
   $('third').textContent=cam.focusThird===1?'右侧':cam.focusThird===-1?'左侧':'中央';
   $('mm').innerHTML=tele+'<span> mm</span>';
   $('zoomSlider').value=tele;
@@ -369,6 +429,10 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   camera.classList.toggle('rightHold',type==='right');
   gripState(true);
   $('onboard').hidden=store.get('finderSeen','')==='1';
+  if(touchDisplay.matches&&!$('onboard').hidden){
+    const view=hold;
+    setTimeout(()=>{if(hold===view)$('onboard').hidden=true},3500);
+  }
   travelTo(CameraKit.view(),u,v);
   audio.zoom();
 }
@@ -426,8 +490,9 @@ function track(dt){
   if(!hold)return;
   const [x,y]=World.sight();
   const subject=!travel&&Pursuit.choose(subjectAt(x,y));
-  const chasing=subject?.flight;
-  const motion=(chasing&&Pursuit.enabled?Pursuit.slip*28:moveRate+panDistance)+Endurance.blur*10;
+  const chasing=!!subject?.flight;
+  Pursuit.observe(chasing);
+  const motion=(chasing?Pursuit.slip*28:moveRate+panDistance)+Endurance.blur*10;
   const el=$('reticle'), meter=$('focusMeter');
   if(!subject || subject.key!==acquire || motion>(subject.flight?190:80)){
     if(lock!=null||acquire!=null)clearFocus();
@@ -440,7 +505,7 @@ function track(dt){
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
-  const {x:fx,y:fy,size}=chasing||Pursuit.enabled&&!subject&&!travel?Pursuit.frame(subject):{x,y,size:clamp(Math.min(cam.w,cam.h)*.11,45,95)*(locked?.82:1)};
+  const {x:fx,y:fy,size}=chasing?Pursuit.frame():{x,y,size:clamp(Math.min(cam.w,cam.h)*.11,45,95)*(locked?.82:1)};
   const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size;
   if(changed){
     reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;
@@ -456,7 +521,7 @@ function track(dt){
   }
   if(meter.hidden===showMeter)meter.hidden=!showMeter;
   $('focusState').classList.toggle('locked',locked);
-  const status=locked?(Pursuit.enabled?Pursuit.status(subject):subject.flight?'飞行合焦':'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':'寻找焦点';
+  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':'寻找焦点';
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
@@ -467,13 +532,16 @@ function clue(){
   const {az,el,range}=World.bearing(b.x,b.y,b.z);
   const id=target;
   const valid=()=>ready&&!dialog.open&&target===id&&group.some(b=>b.id===id);
-  audio.call(id,Math.sin(az),1,{valid}).then(status=>{
-    if(status==='failed'&&valid())toast('鸟声加载失败，稍后可重试');
-  });
   const sector=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
   const dir=sector[(Math.round(az*4/Math.PI)+8)%8];
   const tip=b.flight?'正在飞行':el>.22?'往高处看':el<-.22?'往低处看':b.mode==='swim'?'留意水面':'留意附近的动静';
-  toast(dir+'约 '+Math.round(range)+' 米，'+tip+(audio.record(id)?'':' · 暂无实录'),2600);
+  const direction=birds[id].name+' · '+dir+'约 '+Math.round(range)+' 米，'+tip;
+  const message=direction+(!audio.record(id)?' · 暂无实录':!volume?' · 已静音':'');
+  toast(message,3000);
+  audio.call(id,Math.sin(az),1,{valid}).then(status=>{
+    if(status==='failed'&&valid()&&!$('toast').hidden&&$('toast').textContent===message)
+      toast(direction+' · 鸟声加载失败',2500);
+  });
 }
 function nudge(dx,dy){
   if(cam.ride)return FieldDrive.pan(dx,dy);
@@ -541,7 +609,7 @@ function render(now){
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   advance(dt,now);group=World.flock(clock,approachHint);Pursuit.step(dt);track(dt);Pursuit.repeat();
   if(pendingShot){
-    if(performance.now()>pendingShot.until||Pursuit.enabled||acquire!==pendingShot.key||
+    if(performance.now()>pendingShot.until||Pursuit.flying||acquire!==pendingShot.key||
        !group.some(b=>b.key===acquire&&b.mode==='rest'))pendingShot=null;
     else if(lock===pendingShot.key){pendingShot=null;shoot()}
   }
@@ -658,7 +726,7 @@ async function locationChange(id,goal){
   store.set('place',id);
 }
 function shutterEffect(){
-  audio.shutter();
+  tripShutter();
   if(cam.place===5)return;
   $('flash').classList.remove('active');void $('flash').offsetWidth;$('flash').classList.add('active');
 }
@@ -670,7 +738,7 @@ function evaluateShot(b,frameBirds=[]){
   const [x,y]=World.sight();
   const [ex,ey]=b.eye;
   const miss=Math.hypot((x-b.left)/b.sw-ex,(y-b.sy)/b.sh-ey);
-  const pan=Pursuit.enabled&&b.flight;
+  const pan=b.flight;
   let sharp=pan?clamp(Math.round(46-Pursuit.slip*24-distance(b)*4),20,45):
     clamp(Math.round(47-miss*26-moveRate*(b.flight?.039:.38)),20,45);
   sharp=clamp(sharp-Math.round(Endurance.blur*4),20,45);
@@ -718,7 +786,7 @@ function receipt(p,status,transient,raceNew){
   receiptTimeout=setTimeout(dismissReceipt,transient?10000:4400);
 }
 async function shoot(){
-  if(!ready || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.enabled?180:260))return;
+  if(!ready || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.flying?180:260))return;
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!Endurance.canAim())return;
   hideTips();pendingShot=null;
@@ -728,7 +796,7 @@ async function shoot(){
   if(!b){
     // Accept a slightly early tap for one specific, still-perched subject.
     // No timer can fire after lowering the camera or switching subjects.
-    if(!Pursuit.enabled&&acquire!=null&&(1-progress)*Handling.focusSeconds(tele)<=.12&&
+    if(!Pursuit.flying&&acquire!=null&&(1-progress)*Handling.focusSeconds(tele)<=.12&&
        group.some(o=>o.key===acquire&&o.mode==='rest')){
       pendingShot={key:acquire,until:performance.now()+160};
       return;
@@ -861,9 +929,10 @@ canvas.onpointermove=e=>{
     if(!p.drag&&pixels<(hold?1.5:4))return;
     clearTimeout(holdTimer);p.drag=true;
     const mm=travel?.mm??cam.mm;
-    const sensitivity=hold?(Pursuit.enabled?clamp(mm/285,1.15,2.8):Handling.drag(pixels,e.timeStamp-p.time))*cam.mm/mm:(cam.h>cam.w?1.95:1.25);
+    const sensitivity=hold?Handling.drag(pixels,e.timeStamp-p.time,mm)*cam.mm/mm:(cam.h>cam.w?1.95:1.25);
     p.time=e.timeStamp;
-    nudge((p.x-x)*sensitivity,(p.y-y)*sensitivity);p.x=x;p.y=y;
+    const rate=sensitivity*touchRates[touchGain];
+    nudge((p.x-x)*rate,(p.y-y)*rate);p.x=x;p.y=y;
     if(!hold)rig.duck=Math.abs(2*x/cam.w-1)<.37&&y>cam.h*.605;
   }
 };
@@ -873,7 +942,13 @@ function endPointer(e){
   pointers.delete(e.pointerId);
   // Some browsers drop capture after releasing the left shutter button
   // even when the right button is still down. The chord is still active.
-  if(hold?.id===e.pointerId)lower();
+  if(hold?.type==='touch'&&hold.id===e.pointerId){
+    const next=[...pointers].find(([id])=>id!=='mouse');
+    if(!next)lower();
+    else{
+      hold.id=next[0];next[1].time=e.timeStamp;next[1].drag=false;
+    }
+  }
   else if(hold?.type==='right' && e.pointerType==='mouse' &&
           (e.type==='pointercancel'||(e.type==='lostpointercapture' && !(e.buttons&2))))lower();
 }
@@ -892,7 +967,7 @@ grip.onclick=e=>{
 $('shutter').onpointerdown=e=>{
   if(e.button===0){
     e.preventDefault();
-    if(Pursuit.enabled)$('shutter').setPointerCapture(e.pointerId);
+    $('shutter').setPointerCapture(e.pointerId);
     Pursuit.press(e.pointerId);
   }
 };
@@ -1012,7 +1087,7 @@ document.onkeydown=e=>{
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);
   if(e.key==='-')return setZoom(tele-30);
   if(e.repeat)return;
-  const action={c:third,i:CameraKit.cycleAperture,n:openFieldMap,k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),t:Pursuit.toggle,f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
+  const action={c:third,i:CameraKit.cycleAperture,n:openFieldMap,k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
   if(action){e.preventDefault();action()}
 };
 
@@ -1163,7 +1238,7 @@ function album(){
   panel('我的相册',photos.length+' 张',
     (photos.length?'<div class="gallery">'+photos.map((p,i)=>
       '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+birds[p.bird].name+'<b>'+(+p.score)+' 分</b></span></button>').join('')+'</div>':
-      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
+      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?'点举镜，等对焦框变绿，轻点白色快门。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>');
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
@@ -1245,9 +1320,9 @@ function toggleTrees(){
 function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
-    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步，点「下蹲」降低视角，点「回头」看向身后。竖屏锁定时，手机顶端朝左。'],
-    ['waves','找鸟','点鸟卡换目标，点「听声」辨方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
-    ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调鸟眼，快滑跟拍。变焦镜头可滑动焦距条或双指变焦。'],
+    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。点「回头」看向身后。竖屏锁定时，手机顶端朝左。'],
+    ['waves','找鸟','点鸟卡换目标，点「听声」听鸟鸣、看方位和距离。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
+    ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
     ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。长按画面上的鸟也可以临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
@@ -1261,18 +1336,19 @@ function help(){
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
-  steps.splice(1,0,['pin','地图','点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
-  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「微距」或「长焦」一键互换，电脑按 Z。长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
-  steps.splice(3,0,['focus','生境构图','在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
-  steps.splice(4,0,['wing','飞版',(phone?'点「飞版」':'点「飞版」或按 T')+'，举镜对准停鸟。起飞后自己转动镜头，把鸟眼留在中央框内，按住'+(phone?'白色快门':'左键或空格')+'最多连拍三张。失去目标时，先用短焦找回。']);
+  steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图，点小地图换观鸟点。大蜀山可选日间或夜观。':'点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
+  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「微距」或「长焦」切换。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
+  steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
+  steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'最多连拍三张。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
   if(hasGyro)steps.splice(5,0,['gyro','摇拍','点「陀螺仪」并允许使用方向数据。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
-  if(cam.place===6)steps.push(['drag','湖上观鸟','点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
-  else if(cam.place>=4)steps.push(['drag','载具','点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
-  steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。电量降到一半后，点「换电」或按 E 使用备用电池。最后一块耗尽，可原地应急补电。']);
+  if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
+  else if(cam.place>=4)steps.push(['drag','载具',phone?'点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
+  steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。电量降到一半后，点「换电」使用备用电池。最后一块耗尽，可原地应急补电。']);
   panel('操作指南','旷野之翼 · 自然摄影手记',
     '<div class="fieldOptions"><button id="home" class="secondary">回到步道起点</button><button id="trees" class="secondary"></button></div>'+
-    (!phone?'<div id="mouseGain" role="group" aria-label="鼠标灵敏度"><strong>鼠标灵敏度</strong><button data-gain="fine">精细</button><button data-gain="standard">标准</button><button data-gain="fast">灵敏</button></div>':'')+
+    '<div id="'+(phone?'touchGain':'mouseGain')+'" role="group" aria-label="'+(phone?'滑动灵敏度':'鼠标灵敏度')+'"><strong>'+(phone?'滑动灵敏度':'鼠标灵敏度')+'</strong><button data-gain="fine">精细</button><button data-gain="standard">标准</button><button data-gain="fast">灵敏</button></div>'+
+    (phone&&navigator.vibrate&&!reduced.matches?'<div id="haptic" role="group" aria-label="快门振动"><strong>快门振动</strong><button data-gain="off">关闭</button><button data-gain="on">开启</button></div>':'')+
     (hasGyro?'<div id="gyroGain" role="group" aria-label="陀螺仪水平快转"><strong>陀螺仪快转</strong><button data-gain="off">关闭</button><button data-gain="standard">标准</button><button data-gain="sensitive">灵敏</button></div>':'')+
     '<div class="steps">'+steps.map(([ic,label,desc])=>'<div>'+icon(ic)+'<strong>'+label+'</strong><p>'+desc+'</p></div>').join('')+'</div><p class="muted">林荫步道长约 12 米。点左上角 3DGS 切换高清和流畅。近景由三维扫描生成高斯点，远景使用森林全景。大蜀山和牛角大圩按生境缩景创作，鸟点为游戏模拟，不能用于实地导航。鸟和相机使用生成图像，鸟声来自同种野外实录，缺录音时只提示方位。</p><button class="primary" id="resume">继续找鸟</button>','compact');
   const refresh=()=>{
@@ -1290,7 +1366,9 @@ function help(){
     options.forEach(b=>b.onclick=()=>{current=b.dataset.gain;select(current);store.set(id,current);update()});
     update();
   }
-  if(!phone)gainOptions('mouseGain',mouseGain,value=>mouseGain=value);
+  if(phone)gainOptions('touchGain',touchGain,value=>touchGain=value);
+  else gainOptions('mouseGain',mouseGain,value=>mouseGain=value);
+  if($('haptic'))gainOptions('haptic',haptic,value=>haptic=value);
   if(hasGyro)gainOptions('gyroGain',gyroGain,value=>gyroGain=value);
   refresh();$('trees').onclick=()=>{toggleTrees();refresh()};
   if(cam.place===6)$('home').textContent=cam.aboard?'航行中':Ferry.port?'回到姥山岛码头':'回到中庙码头';

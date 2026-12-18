@@ -37,7 +37,7 @@
 
 停栖时，鸟的透明贴图朝向镜头，脚爪对齐栖点。起飞后，[flight.js](../web/flight.js) 利用同一鸟种的轮廓和眼位构建三维鸟体，从图中收拢的翅膀上取样，绘制展开的双翼。猛禽、隼类、燕类和涉禽的翼形、尾形与动作各有差异。侧面图无法提供完整的背腹和翼下花纹，这些部位采用近似表现。
 
-[wildlife.js](../web/wildlife.js) 根据飞行轨迹的切线计算鸟的朝向，转弯时侧倾，落地前减速抬头。单人练习飞版时，游戏按起飞瞬间的相机位置规划航线，之后转动镜头不会改变航线。[山顶猛禽](../web/soaring.js)沿各自的轨道盘旋，交替振翅和滑翔。自动对焦使用投影后的眼位，鸟迎面飞来时焦点会在两侧眼位之间平滑过渡。
+[wildlife.js](../web/wildlife.js) 根据飞行轨迹的切线计算鸟的朝向，转弯时侧倾，落地前减速抬头。举镜和合焦不会触发起飞，转动镜头也不会改变航线。[山顶猛禽](../web/soaring.js)沿各自的轨道盘旋，交替振翅和滑翔。自动对焦使用投影后的眼位，鸟迎面飞来时焦点会在两侧眼位之间平滑过渡。
 
 运行 `npm run test:flight` 检查飞行方向、落地减速、房间时钟、猛禽盘旋和 360 种鸟的几何与眼位。需要 sharp，无需浏览器。
 
@@ -61,7 +61,7 @@
 - `web/lake.js` 负责公园、湖面、光照和落叶，`web/laketrees.js` 和 `web/lakebench.js` 提供树木及长椅的几何、遮挡和栖点。用 `node scripts/autumn.cjs` 转换贴图。发布前依次运行 `node scripts/entry.mjs` 和 `node scripts/offline.mjs`。
 - `node tests/lake.cjs` 测试本地版。通过 `python3 tests/loopback.py tests/lake.cjs` 测试网页直达、菜单进入、椅背对焦、拍摄、相册、湖畔进度和返回林道。
 
-- `web/index.html` 和 `web/style.css` 定义横版界面，`web/finder.js` 与 `web/finder.css` 绘制取景信息和红点瞄具。
+- `web/index.html` 和 `web/style.css` 定义横版界面，web/touch.css 统一两套取景器的触控位置，`web/finder.js` 与 `web/finder.css` 绘制取景信息和红点瞄具。
 - `web/three.js` 内置 Three.js 0.160.1，文件开头保留 MIT 许可。`web/trail.js` 统一定义地面、桥梁、水道和栖点。`web/habitat.js` 生成树木、草地、阳光、雾和水面。`web/canopy.js` 实现高斯树冠。
 - `web/wildlife.js` 管理随机栖点、飞行、游动、鸣叫与访客的到达和离开。`web/world.js` 管理场景、相机、粒子、对焦轮廓和画面渲染。`web/game.js` 管理对焦、拍摄、评分、目标和图鉴。
 - `web/album.js` 使用 IndexedDB 保存进度，存储受限时使用 localStorage 或内存。`web/sound.js` 使用 Web Audio 播放实录并处理氛围和提示音。`web/icons.js` 提供界面图标。

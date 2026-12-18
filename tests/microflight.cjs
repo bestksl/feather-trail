@@ -20,8 +20,16 @@ async function check(browser,width,height,phone,site){
       const create=MacroStage.create,save=MacroAlbum.save;
       window.shots=[];window.motion=0;
       MacroStage.create=c=>{
-        const stage=window.patch=create(c),aim=stage.setCamera;
-        stage.setCamera=view=>{aim(view);if(view.streak)motion=Math.max(motion,view.streak.length())};
+        const stage=window.patch=create(c),aim=stage.setCamera,tick=stage.tick;
+        stage.tick=t=>{window.sim=t;tick(t)};
+        window.read=()=>{
+          const s=stage.spots[2],eye=stage.eye(s),box=$('microAf');
+          const w=c.clientWidth,h=c.clientHeight;
+          const x=parseFloat(box.style.left)/100,y=parseFloat(box.style.top)/100;
+          return {t:sim-s.start,air:s.airborne,dx:w*(x-eye.x),dy:h*(y-eye.y),
+            w,h,x,y,lock:box.className,at:axis,count:shots.length,phase:s.phase};
+        };
+        stage.setCamera=view=>{aim(view);window.axis=[...view.at.toArray(),view.ratio,view.az,view.tilt];if(view.streak)motion=Math.max(motion,view.streak.length())};
         return stage;
       };
       MacroAlbum.save=async photo=>{
@@ -30,24 +38,63 @@ async function check(browser,width,height,phone,site){
     });
     await tap('[data-scene="'+site+'"]');await tap('#macroStart');
     await p.waitForFunction(()=>$('microAf').className==='locked');
-    if(phone)await tap('#microFlight');else await p.keyboard.press('t');
-    assert.equal(await p.getAttribute('#microFlight','aria-pressed'),'true');
+    assert.equal(await p.locator('#microFlight,#flyMode').count(),0);
+    if(phone){
+      await tap('#microHelp');
+      assert.doesNotMatch(await p.innerText('#microTips'),/滚轮|空格|按 Z|Esc/);
+      assert.equal(await p.getAttribute('#microPrev','aria-label'),'上一处');
+      assert.equal(await p.getAttribute('#microNext','aria-label'),'下一处');
+      await tap('#microGotIt');
+    }else await p.keyboard.press('t');
+    // Use shorter magnification for a manually tracked moving subject.
+    for(let n=0;n<4;n++)await tap('#microOut');
+    await p.waitForFunction(()=>$('microAf').className==='locked');
+    await p.waitForFunction(()=>axis[3].toFixed(2)+'×'===$('microRatio').textContent&&$('microToast').hidden);
+    // Only shorten the random waiting period. Motion is driven by the real
+    // flight path. Without input, composition and focus point must stay put.
+    const before=await p.evaluate(()=>{
+      const s=patch.spots[2];
+      if(s.start!=null)throw Error('premature flight');
+      s.depart=sim+.4;return read();
+    });
+    const lost=await (await p.waitForFunction(()=>{
+      const a=read();return a.air&&a.t>.88&&a.lock==='idle'&&a;
+    })).jsonValue();
+    assert.deepEqual(lost.at,before.at);assert.deepEqual([lost.x,lost.y],[before.x,before.y]);
+    assert.equal(lost.lock,'idle');assert.ok(await p.evaluate(()=>motion<1e-6));
     const shutter=await p.locator('#microShoot').boundingBox();
     const cdp=phone?await p.context().newCDPSession(p):null;
-    if(phone)await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
-      {x:shutter.x+shutter.width*.5,y:shutter.y+shutter.height*.5}]});
-    else await p.keyboard.down('Space');
-    await p.waitForFunction(()=>shots.length===3);
+    const point={id:2,x:shutter.x+shutter.width*.5,y:shutter.y+shutter.height*.5};
+    let u=before.w*.36,v=before.h*.58,held=false;
+    const finger=()=>width<height?{id:1,x:width-v,y:u}:{id:1,x:u,y:v};
+    const fingers=type=>cdp.send('Input.dispatchTouchEvent',{type,
+      touchPoints:type==='touchEnd'?[]:held?[finger(),point]:[finger()]});
+    if(phone)await fingers('touchStart');
+    else{await p.mouse.move(u,v);await p.mouse.down()}
+    const trace=[];
+    // The second finger must be able to press while the first finger pans.
+    for(let i=0;i<160;i++){
+      const a=await p.evaluate(()=>read());
+      if(!a.air||a.count===3)break;
+      trace.push([a.t.toFixed(2),a.dx.toFixed(),a.dy.toFixed(),a.lock,a.count,a.phase]);
+      if(!held&&a.lock==='locked'){
+        held=true;
+        if(phone)await fingers('touchStart');else await p.keyboard.down('Space');
+      }
+      u+=a.dx*.88;v+=a.dy*.88;
+      if(phone)await fingers('touchMove');else await p.mouse.move(u,v);
+      await p.waitForTimeout(18);
+    }
+    assert.ok(held,JSON.stringify(trace.slice(-8)));
     await p.waitForTimeout(400);
-    if(phone)await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    else await p.keyboard.up('Space');
+    if(phone)await fingers('touchEnd');else{await p.keyboard.up('Space');await p.mouse.up()}
     await p.waitForTimeout(250);await capture('burst');
     const result=await p.evaluate(()=>({
       total:shots.length,distinct:new Set(shots.map(x=>x.src)).size,
       phases:shots.map(x=>x.flight),speed:shots.map(x=>x.speed),ids:new Set(shots.map(x=>x.insect)).size,
       progress:MacroAlbum.count,birds:photos.length,motion
     }));
-    assert.equal(result.total,3);assert.equal(result.distinct,3);
+    assert.equal(result.total,3,JSON.stringify(trace.slice(-8)));assert.equal(result.distinct,3);
     assert.ok(result.phases.every(v=>v&&v!=='停栖'));
     assert.ok(result.speed.every(v=>v==='1/125'));
     assert.deepEqual([result.ids,result.progress,result.birds],[1,1,0]);assert.ok(result.motion>.001);
@@ -60,9 +107,19 @@ async function check(browser,width,height,phone,site){
     await tap('[data-macro-photo="0"]');await p.waitForSelector('#macroDownload:enabled');
     assert.match(await p.innerText('.maSide'),/飞版/);await capture('album');
     await tap('#macroClose');await p.waitForFunction(()=>patch.spots[2].start==null);
-    await tap('#microFlight');assert.equal(await p.getAttribute('#microFlight','aria-pressed'),'false');
     await tap('#microReset');await p.waitForFunction(()=>$('microAf').className==='locked');
-    await tap('#microShoot');await p.waitForFunction(()=>shots.length===4);
+    // Holding the shutter on a stationary insect still takes exactly one picture.
+    const resting=await p.evaluate(()=>read());
+    if(phone){
+      u=resting.w*.32;v=resting.h*.52;held=false;
+      await fingers('touchStart');held=true;await fingers('touchStart');
+    }
+    else await p.keyboard.down('Space');
+    await p.waitForFunction(()=>shots.length===4);await p.waitForTimeout(660);
+    if(phone)await fingers('touchEnd');else await p.keyboard.up('Space');
+    const final=await p.evaluate(()=>read());
+    assert.equal(final.count,4);
+    assert.deepEqual([final.x,final.y],[resting.x,resting.y],'resting finger must not change focus');
     assert.ok(await p.evaluate(()=>!shots[3].flight&&photos.length===0));
     assert.deepEqual(errors,[]);
     console.log('PASS',width,result);

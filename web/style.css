@@ -95,6 +95,7 @@ small{font-size:12px;color:var(--accent);letter-spacing:2px}
 .action:hover i{background:#ffffff2e}
 .action svg{width:24px;height:24px}
 #shutter{border:3px solid white;padding:5px;border-radius:50%;width:clamp(80px,10.7vh,100px);aspect-ratio:1;box-shadow:0 3px 15px #0002}
+#shutter span i{display:none}
 #shutter span{display:block;width:100%;height:100%;border-radius:50%;background:#fff;transition:.17s}
 #shutter:hover span{transform:scale(.93)}
 #shutter:active span{background:var(--accent);transform:scale(.8)}
@@ -1085,13 +1086,9 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 }
 /* Keep the flight switch under the thumb even with the viewfinder raised. */
 #camera.aiming .fieldKit{display:flex;z-index:6;right:var(--edge);top:calc(20px + var(--safe-t))}
-#camera.aiming .fieldKit button:not(#flyMode,#macroOpen){display:none}
-#camera.aiming #flyMode{height:40px;border-color:#ffdfa780}
-#camera #flyMode svg{width:18px;height:18px;color:inherit;display:block}
-#camera.aiming:not(.pursuit) #flyMode{color:#ffda78;background:#223127}
+#camera.aiming .fieldKit button:not(#macroOpen){display:none}
 @media(pointer:coarse){
  #camera.aiming .fieldKit{top:calc(116px + var(--safe-t));right:calc(var(--safe-r) + 18px)}
- #camera.aiming #flyMode{height:37px;padding:0 13px}
 }
 
 /* Local squad controls, shared by the atlas and the field. */
@@ -1427,13 +1424,13 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 @media(pointer:fine) and (any-pointer:coarse) and (min-width:861px){
  #camera:not(.desktopApp) #gyroRest{display:flex;bottom:var(--bottom);left:var(--edge)}
 }
-:is(#gyroGain,#mouseGain){
+:is(#gyroGain,#mouseGain,#touchGain,#haptic){
  display:flex;align-items:center;gap:4px;margin:0 0 18px;border-radius:12px;
  background:#ffffff09;border:1px solid var(--line);font-size:13px;padding:4px
 }
-:is(#gyroGain,#mouseGain) strong{padding:0 8px;flex:1}
-:is(#gyroGain,#mouseGain) button{flex:1;border-radius:9px;height:38px;max-width:84px}
-:is(#gyroGain,#mouseGain) button[aria-pressed=true]{background:#ffda78;color:#142317;font-weight:600}
+:is(#gyroGain,#mouseGain,#touchGain,#haptic) strong{padding:0 8px;flex:1}
+:is(#gyroGain,#mouseGain,#touchGain,#haptic) button{flex:1;border-radius:9px;height:38px;max-width:84px}
+:is(#gyroGain,#mouseGain,#touchGain,#haptic) button[aria-pressed=true]{background:#ffda78;color:#142317;font-weight:600}
 
 /* Nine looks in one view, including the narrow rotated phone layout. */
 #dialog.skinDialog{width:min(794px,calc(var(--field-w) - 22px))}

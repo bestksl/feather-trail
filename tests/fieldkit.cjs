@@ -229,7 +229,7 @@ async function check(browser,width,height,mobile){
       assert.match(await p.innerText('#kitSave'),new RegExp(expected+' mm'));
       if(kind==='habitat')await shot('habitat-kit');
       await close('#kitSave');
-      assert.deepEqual(await p.evaluate(()=>[CameraKit.body.id,tele,CameraKit.mode,Pursuit.enabled]),[id,expected,mode,kind==='flight']);
+      assert.deepEqual(await p.evaluate(()=>[CameraKit.body.id,tele,CameraKit.mode,Pursuit.flying]),[id,expected,mode,false]);
       if(kind==='habitat')assert.equal(await p.evaluate(()=>CameraKit.aperture(tele)),8);
     }
     // Import an old in-game preference that paired Sony with a Nikon lens.

@@ -1,0 +1,106 @@
+/* One right-thumb position for raising either camera and releasing the shutter.
+   Coordinates use the landscape field, even on a portrait-locked display. */
+@media (pointer:coarse){
+ #camera{
+   --shoot-r:calc(var(--safe-r) + clamp(18px,var(--field-w)*.035,54px));
+   --shoot-b:calc(max(10px,var(--safe-b)) + clamp(54px,var(--field-h)*.14,78px));
+   --switch-y:calc(var(--field-h) - var(--shoot-b) - var(--snap) - 57px);
+   --switch-r:calc(var(--shoot-r) + var(--snap)*.5 - 40px);
+   --dial-r:calc(var(--safe-r) + clamp(8px,var(--field-w)*.018,26px));
+   --dial-y:calc(var(--safe-t) + max(62px,var(--field-h)*.035 + 52px));
+ }
+ #camera:not(.aiming) footer .actions #af,#camera.aiming footer .actions #shutter,
+ #microView .miRight{right:var(--shoot-r);bottom:var(--shoot-b)}
+ #camera footer .actions #listen,#camera.aiming footer .actions #af{
+   bottom:calc(var(--shoot-b) + var(--snap)*.55 - 13px);
+   right:calc(var(--shoot-r) + var(--snap) + 10px);width:50px;height:50px
+ }
+ #camera #turnBack{bottom:calc(var(--shoot-b) - 28px);right:calc(var(--shoot-r) + var(--snap) + 12px)}
+ #camera{--stick-left:calc(var(--safe-l) + clamp(14px,var(--field-w)*.03,46px))}
+ #camera:not(.riding) #stick{left:var(--stick-left)}
+ #camera :is(#crouch,#gyroRest),#camera.aiming :is(#crouch,#gyroRest){
+   left:calc(var(--stick-left) + var(--joy) + 3px)
+ }
+ #camera #crouch,#camera.aiming #crouch{bottom:calc(var(--lift) + var(--joy)*.77)}
+ #camera #gyroRest,#camera.aiming #gyroRest{bottom:var(--lift)}
+ #camera #crouch{transition:box-shadow .12s}
+ #camera #crouch.nearStick{outline:2px solid var(--accent);outline-offset:3px}
+ #camera #crouch.stickHit{box-shadow:0 0 0 5px #ffdf8959,0 0 0 7px #fff6}
+ #camera .fieldKit #macroOpen,#microView:not(.miWide) #microTele{
+   position:fixed;top:var(--switch-y);right:var(--switch-r);
+   width:80px;height:44px;font-size:13px;font-weight:600;gap:6px;padding:0;
+   background:#14291de8;border-color:#ffe3a591;box-shadow:0 2px 8px #06191336
+ }
+ #microView:not(.miWide) #microTele{
+   position:absolute;top:calc(var(--switch-y) - var(--mi-t));right:calc(var(--switch-r) - var(--mi-r))
+ }
+ #camera .fieldKit :is(#kitBtn,#gyro),#camera #album,#camera #task{min-height:44px}
+ #camera .fieldKit{align-items:center}
+ #camera #microShoot,#camera footer #shutter{
+   width:var(--snap);height:var(--snap);padding:5px;touch-action:none;gap:0;
+   background:#17251c9e;border:2px solid white;box-shadow:0 3px 14px #03150a70;
+   transition:box-shadow .13s,border-color .13s
+ }
+ #camera #microShoot{
+   color:#15291d;flex-direction:column;
+   background:radial-gradient(circle closest-side,#fff 83%,#16251ca3 86%)
+ }
+ #camera #shutter span{
+   color:#15291d;display:flex;align-items:center;justify-content:center;flex-direction:column;
+   background:#fff;transform:none;transition:transform .1s
+ }
+ #camera #shutter span i{display:flex}
+ #camera #microShoot svg,#camera #shutter svg{width:24px;height:24px}
+ #camera #shutter span:after,#camera #microView:not(.miFlying) #microShoot:after{
+   content:'拍摄';font-size:12px;line-height:1.3;font-weight:650
+ }
+ #camera.pursuit #shutter span:after{content:'连拍';height:auto;display:block;text-align:center}
+ #camera #reticle.locked~footer #shutter,#camera #microAf.locked~.miRight #microShoot{
+   border-color:#a5ffbf;box-shadow:0 0 0 3px #43de884d,0 2px 12px #05241394
+ }
+ #camera #shutter:active span,#camera #microShoot:active{transform:scale(.92)}
+ #camera #shutter:active span{background:#ffe59c}
+ #camera #microShoot:active{background:radial-gradient(circle closest-side,#ffe59c 83%,#16251ca3 86%)}
+ #camera[data-finder].aiming .zoom,#microView .miZoom{
+   position:absolute;top:var(--dial-y);right:var(--dial-r);width:148px;height:46px;transform:none;
+   flex-direction:row;gap:0;padding:0;justify-content:space-between;
+   border:1px solid #fff4;border-radius:28px;background:#0a2019c9;backdrop-filter:blur(10px)
+ }
+ #microView .miZoom{
+   top:auto;right:calc(var(--dial-r) - var(--shoot-r));
+   bottom:calc(var(--field-h) - var(--shoot-b) - var(--dial-y) - 46px)
+ }
+ #microView #microIn{order:3}
+ #microView #microOut{order:-1}
+ #microView #microRatio{font-size:13px;font-weight:600}
+ #camera[data-finder].aiming .zoom button,#microView .miZoom button{
+   width:44px;height:44px;border:0;border-radius:50%;background:#ffffff0d;color:white
+ }
+ #camera[data-finder].aiming .zoom button:active,#microView .miZoom button:active{background:#ffe18055}
+ #camera[data-finder].aiming .zoom .rail{height:44px;margin:0 4px}
+ #camera[data-finder].aiming .zoom #mm{bottom:calc(100% + 6px)}
+ #camera.aiming .settings :is(#third,#fstop){min-width:44px;min-height:30px;border-radius:8px;background:#0c1818a8}
+ #camera.aiming .settings :is(#third,#fstop):after{inset:-7px 0}
+ #camera[data-finder].aiming #onboard{
+   display:block;left:var(--fv-tag-x);top:calc(var(--fv-tag-y) + 82px);bottom:auto;
+   border:0;background:none;transform:none;text-align:left;padding:0;line-height:1.65;
+   font-size:11px;font-weight:550;color:#ffdf92;backdrop-filter:none;text-shadow:0 1px 4px #000
+ }
+ #onboard .mobile{display:block}
+ #camera[data-finder].aiming #receipt{min-height:44px}
+ #microView #microToast{top:calc(var(--mi-t) + 51px);max-width:46%;white-space:normal;text-align:center}
+ #microView #microReceipt,#microView.miFlying #microReceipt{
+   left:var(--mi-l);right:auto;top:calc(var(--mi-t) + 51px);transform:none;min-height:44px;
+   padding:4px 10px 4px 4px;max-width:30%;gap:7px;white-space:normal
+ }
+ #microView #microReceipt small{display:none}
+ #microView #microReceipt img{display:block;width:42px;height:34px}
+ #microView #microReceipt b{font-size:12px}
+ #microView #microReceipt.temporary small{display:block;color:#ffdf91}
+ #microView:has(#microToast:not([hidden])) #microReceipt{visibility:hidden}
+ :is(#haptic,#touchGain,#gyroGain) button{height:44px}
+ @container micro (max-width:650px){
+   #microView #microReceipt img{display:none}
+   #microView #microReceipt{padding:4px 8px}
+ }
+}

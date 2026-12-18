@@ -23,7 +23,9 @@ async function run(browser,touch){
   try{
     await p.goto(url.href);
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length>=3);
-    if(touch)await p.tap('#flyMode');else await p.click('#flyMode');
+    assert.equal(await p.locator('#flyMode').count(),0);
+    await p.keyboard.press('t');
+    assert.equal(await p.evaluate(()=>Pursuit.flying),false);
     const start=await read();
     let x=start.x,y=start.y;
     const cdp=await ctx.newCDPSession(p);
@@ -32,6 +34,11 @@ async function run(browser,touch){
     else{await p.mouse.move(x,y);await p.mouse.down({button:'right'})}
     await p.waitForFunction(()=>lock===18&&!travel);
     const locked=await read();
+    // A still lens must not launch a resting subject. Drive one known
+    // path explicitly in the fixture, so we can reproduce the loss of focus.
+    await p.waitForTimeout(1650);
+    assert.equal((await read()).airborne,false);
+    assert.ok(await p.evaluate(()=>World.launch(group.find(b=>b.id===18),clock)));
     await p.waitForFunction(()=>group.some(b=>b.id===18&&b.flight)&&lock===null);
     const lost=await read();
     assert.ok(lost.airborne&&lost.lock===null);
@@ -52,7 +59,22 @@ async function run(browser,touch){
     }
     assert.ok(tracked===6&&poses.size>2&&Math.hypot(lost.yaw-b.yaw,lost.pitch-b.pitch)>.01);
     assert.ok(Math.hypot(...b.streak)>.1);
-    if(touch)await finger('touchEnd');else await p.mouse.up({button:'right'});
+    assert.equal(await p.evaluate(()=>photos.length),0,'panning cannot expose a photo');
+    // One quick press during a manual pan is a single exposure. The shutter
+    // must not steal the finger that is steering the lens.
+    if(touch){
+      const box=await p.locator('#shutter').boundingBox();
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+        {id:5,x,y},{id:6,x:box.x+box.width/2,y:box.y+box.height/2}
+      ]});
+      await finger('touchEnd');
+    }else{
+      await p.mouse.down({button:'left'});await p.mouse.up({button:'left'});
+      await p.mouse.up({button:'right'});
+    }
+    await p.waitForFunction(()=>!shooting&&!hold&&!travel);
+    assert.deepEqual(await p.evaluate(()=>photos.map(o=>[o.bird,o.pan,o.flight])),[[18,true,true]]);
+    assert.equal(await p.evaluate(()=>Pursuit.flying),false);
     console.log(width,'fixed aim, lost AF after takeoff, reacquired by',touch?'touch alone':'mouse alone',
       'at',b.mm,'mm. No gyro or automatic rotation.');
     assert.deepEqual(errors,[]);

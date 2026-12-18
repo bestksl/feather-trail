@@ -69,9 +69,7 @@ const CameraKit=(()=>{
   function resume(){
     if(!ready||!pendingPreset)return;
     const preset=pendingPreset;pendingPreset=null;
-    const pan=preset.id==='flight';
-    if(pan!==Pursuit.enabled)Pursuit.toggle();
-    if(!pan)toast(preset.label+' · '+tele+' mm · F'+aperture(tele),1600);
+    toast(preset.label+' · '+tele+' mm · F'+aperture(tele),1600);
   }
   const normalize=s=>s.toLowerCase().replace(/[\s–—-]/g,'');
   function open(){
@@ -111,7 +109,7 @@ const CameraKit=(()=>{
       if(isMacro){
         $('kitStats').innerHTML='<strong>'+b.model+' · '+l.name+'</strong><span>'+b.mount+' 卡口　等效 '+l.spec+'</span>'+
           '<small>模拟微距定焦 · 最高 2× · 1× 时约 '+l.mm/5+' cm</small>'+
-          '<small class="packTrial">同倍率下，长焦距可离昆虫更远。<br>拍摄中点「长焦 / 微距」或按 Z 互换。</small>';
+          '<small class="packTrial">同倍率下，长焦距可离昆虫更远。<br>点「长焦」或「微距」切换。'+(touchDisplay.matches?'':'也可按 Z。')+'</small>';
       }else{
         const detail=b.fixed?'固定镜头':l.length+' mm 长 · Ø '+l.diameter+' mm · '+l.weight+' g';
         const p=Endurance.profile(b,l,m);
@@ -166,7 +164,7 @@ const CameraKit=(()=>{
       setMacro(drafts.macro.b,drafts.macro.l);
       dialog.close();resume();
       if(Macro.active)Macro.updateKit();
-      else if(!a.preset)toast('已装备长焦和微距 · 按 Z 或点「微距」切换',2000);
+      else if(!a.preset)toast(touchDisplay.matches?'已装备双机 · 点「微距」切换':'已装备长焦和微距 · 按 Z 或点「微距」切换',2000);
     };
     function edit(slot){
       isMacro=slot==='macro';

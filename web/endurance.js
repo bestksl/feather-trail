@@ -124,7 +124,7 @@ const Endurance=(()=>{
   }
   function fire(){
     if(!active)return;
-    round.battery=limit(round.battery-(Pursuit.enabled?.57:.32));
+    round.battery=limit(round.battery-(Pursuit.flying?.57:.32));
     save();paint();
   }
   function tick(dt,now,speed){

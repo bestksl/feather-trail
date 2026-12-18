@@ -7,6 +7,10 @@ assert.ok(input.stick(.5)>.25&&input.stick(.5)<.4);
 for(let i=0;i<=110;i++)assert.ok(input.stick(i/100)<=input.stick((i+1)/100));
 near(input.drag(.4,8),input.drag(2,40));
 assert.ok(input.drag(1,30)<input.drag(20,30));
+near(input.drag(2,40,800),input.drag(2,40,180));
+near(input.drag(15,10,800),input.drag(30,20,800));
+assert.ok(input.drag(30,20,800)>input.drag(30,20,380));
+assert.ok(input.drag(50,10,3000)<1.8);
 assert.ok(input.focusSeconds(380)<.4&&input.focusSeconds(800)<.51);
 for(const hz of [15,30,60,90,120,144]){
   const rig={vx:0,vy:0},dt=1/hz;

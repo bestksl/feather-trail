@@ -20,11 +20,15 @@ const Handling=(()=>{
     if(Math.abs(rig.vy)<.002)rig.vy=0;
     return [x+(vx-x)*mean,y+(vy-y)*mean];
   }
-  function drag(distance,ms){
+  function drag(distance,ms,mm=380){
     // Slow finger motion is for the eye, a deliberate sweep for reframing.
     // Use event time, never the number of events in a display frame.
-    const u=Math.min(1,Math.max(0,(distance/Math.max(1,ms)-.045)/.33));
-    return .46+.46*u*u*(3-2*u);
+    const speed=distance/Math.max(1,ms);
+    const curve=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+    // Extra travel for a fast swipe with a long lens. Crossing a moving
+    // subject never changes the gain or accelerates an eye adjustment.
+    const reach=Math.min(.82,Math.max(0,(mm-300)/650));
+    return .46+.46*curve((speed-.045)/.33)+reach*curve((speed-.45)/1.05);
   }
   // Integrate lens motion over a fixed time window. An identical sweep
   // should give the same AF and sharpness at different display refresh rates.

@@ -20,7 +20,7 @@
 | --- | --- |
 | Cherry Blossom Trail · Swallowtail | Niujiao Daxu · Red dragonfly |
 
-In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Press **Z** to switch to macro and tap the butterfly’s eye. Once the focus box turns green, press **T** and hold the shutter for a three-frame burst as it takes off. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
+In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Tap **微距** or press **Z** to switch to macro and tap the butterfly’s eye. When it takes off, drag to keep it in frame. Once the focus box turns green, tap for one shot or hold for up to three. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
 
 ## 3D Gaussian Splatting through a telephoto lens
 
@@ -65,7 +65,7 @@ The telephoto system simulates **13 cameras, 72 interchangeable lenses and 186 c
 
 - **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera.
 - **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
-- **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. Enable **飞版** and hold the shutter during the focus countdown for a burst of up to three shots. Swipe or rotate a phone with gyroscope support. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
+- **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. When the bird takes off, swipe or rotate a phone with gyroscope support to keep its eye in focus. Hold the shutter for up to three shots. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
 
 On phones the game requests fullscreen on entry. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
 
@@ -165,6 +165,7 @@ npm run build
 npm test
 npm run test:flight
 npm run test:browser
+npm run test:touch
 npm run test:macro
 npm run test:room  # requires Go
 ```

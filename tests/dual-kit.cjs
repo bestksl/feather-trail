@@ -86,7 +86,7 @@ async function check(browser,width,height,mobile){
     else{await key('=');await key('i')}
     const raised=await framing();
     assert.notEqual(raised[0],original[0]);assert.notEqual(raised[2],original[2]);
-    await fit('#macroOpen,#flyMode');await shot('finder');
+    await fit('#macroOpen');assert.equal(await p.locator('#flyMode').count(),0);await shot('finder');
     if(mobile)await tap('#macroOpen');
     else{await key('z');await p.keyboard.up('f')}
     await macro(180);await fit('#microTele,#microKit,#microLens,#microShoot');await shot('insect');

@@ -20,7 +20,7 @@ assert.equal(site.hostname,'127.0.0.1');
     await screen('map');
     await page.click('[data-stop="5"]');
     await page.waitForFunction(()=>!dialog.open&&group.some(b=>b.key==='soar-164'));
-    await page.click('#flyMode');
+    assert.equal(await page.locator('#flyMode').count(),0);
     await page.waitForFunction(()=>$('toast').hidden);
     await screen('summit');
     for(const id of [164,166]){
@@ -46,7 +46,7 @@ assert.equal(site.hostname,'127.0.0.1');
             const status=await page.evaluate(key=>{
               const b=group.find(o=>o.key===key);
               if(!b)return;
-              const k=Math.max(1.1,Math.min(2.7,cam.mm/300));
+              const k=.94; // default unlocked finder pixels
               return {dx:(b.left+b.sw*b.eye[0]-cam.w/2)/k,dy:(b.sy+b.sh*b.eye[1]-cam.h/2)/k,locked:lock===key,frames:photos.length};
             },key);
             if(!status)break;

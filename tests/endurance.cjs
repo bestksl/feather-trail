@@ -9,7 +9,7 @@ function session(hz=60,saved=new Map()){
   const app={$,FieldAccount:{key:k=>'profile:'+k},camera:{insertAdjacentHTML(){},style:{setProperty(){},removeProperty(){}}},
     sessionStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},
     ready:true,dialog:{open:false},toast(){},acquire:null,hold:null,lower(){app.hold=null},
-    cam:{stance:0,swayFactor:1},tele:600,reduced:{matches:true},Pursuit:{enabled:false},
+    cam:{stance:0,swayFactor:1},tele:600,reduced:{matches:true},Pursuit:{flying:false},
     BirdRace:{tacticalId:0},LiveRoom:{self:null}};
   const {Shelf,Endurance:E}=vm.runInNewContext(source,app);
   const equip=(id,optic)=>app.CameraKit={...Shelf.choose(id,optic),mode:'evf'};
@@ -61,7 +61,7 @@ const original=session(20,pack);
 original.live('first',60);original.tick(2);assert.ok(!original.E.locked);
 original.live('first',180);original.tick(2);assert.ok(!original.E.locked);
 original.live('first');original.tick(2);assert.ok(original.E.locked);
-original.app.Pursuit.enabled=true;
+original.app.Pursuit.flying=true;
 for(let i=0;i<100;i++)original.E.fire();
 const resumed=session(60,pack);
 resumed.live('first');resumed.tick(1);

@@ -31,8 +31,7 @@ async function run(browser,width,height,touch,site,season,bird){
    await tap('#kitBtn');await tap('[data-optic="640"]');await tap('#kitSave');
    await p.waitForFunction(()=>!dialog.open);
   }
-  await tap('#flyMode');
-  assert.equal(await p.getAttribute('#flyMode','aria-pressed'),'true');
+  assert.equal(await p.locator('#flyMode').count(),0);
   await shot('mode');
   const get=()=>p.evaluate(id=>{
    const b=group.find(o=>o.id===id);
@@ -49,18 +48,13 @@ async function run(browser,width,height,touch,site,season,bird){
   else{await p.mouse.move(x,y);await p.mouse.down({button:'right'})}
   await p.waitForFunction(id=>lock===id&&!travel,bird);
   await shot('wait');
-  // A press in the countdown waits for take-off. It must not fill the
-  // album with three images of a motionless bird.
+  // Trigger a deterministic flight only in this test. The player must pan.
   let shutter,pressed=false,swung=false;
   if(touch){
    const r=await p.locator('#shutter').boundingBox();
    shutter={id:2,x:r.x+r.width/2,y:r.y+r.height/2};
   }
-  if(width===320){
-   await fingers('touchStart',finger,shutter);
-   await p.waitForTimeout(110);
-   assert.equal(await p.evaluate(()=>photos.length),0);
-  }
+  assert.ok(await p.evaluate(id=>World.launch(group.find(b=>b.id===id),clock),bird));
   await p.waitForFunction(id=>group.find(o=>o.id===id).flight,bird);
   const start=Date.now();
   while(Date.now()-start<1350){
@@ -71,13 +65,12 @@ async function run(browser,width,height,touch,site,season,bird){
     alpha-=state.u*27;beta-=state.v*27;
     await p.evaluate(([a,b])=>orientSample(a,b),[alpha,beta]);
    }else{
-    x+=state.u*height*3.1;y+=state.v*height*3.1;
+    x+=(state.x-width/2)*.75;y+=(state.y-height/2)*.75;
     await p.mouse.move(x,y);
    }
    if(!pressed&&Date.now()-start>535){
     await shot('track');
-    if(width===320)assert.ok(await p.evaluate(()=>photos.every(o=>o.flight)));
-    else if(touch)await fingers('touchStart',finger,shutter);
+    if(touch)await fingers('touchStart',finger,shutter);
     else await p.mouse.down({button:'left'});
     pressed=true;
    }
@@ -98,8 +91,6 @@ async function run(browser,width,height,touch,site,season,bird){
    const src=await p.evaluate(()=>photos.map(p=>p.src));
    src.forEach((s,i)=>fs.writeFileSync(path.join(process.env.XY_CAPTURE,'pursuit-burst'+width+'-'+i+'.jpg'),Buffer.from(s.split(',')[1],'base64')));
   }
-  await tap('#flyMode');
-  assert.equal(await p.getAttribute('#flyMode','aria-pressed'),'false');
   await tap('#album');await tap('[data-shot="0"]');
   assert.match(await p.textContent('#panelMeta'),/飞版摇拍/);
   if(touch)assert.match(await p.textContent('#panelMeta'),/陀螺仪/);

@@ -73,8 +73,7 @@ async function test(browser,width,height,save){
       await shot('restored');await click('#follow');
       await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
       await click('#af');await p.waitForFunction(()=>hold&&!travel);
-      await click('#flyMode');assert.equal(await p.getAttribute('#flyMode','aria-pressed'),'true');
-      await shot('fly');await click('#flyMode');await click('#af');
+      await shot('fly');await click('#af');
       await p.waitForFunction(()=>!hold&&!travel);await click('#place');await click('#homeGuide');
       await p.fill('#findBird','棉凫');await click('[data-id="30"]');await click('#follow');
       await p.waitForFunction(()=>cam.place===2&&ready&&target===30);

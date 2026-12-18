@@ -72,7 +72,7 @@ const Shelf=(()=>{
   const presets=[
     {id:'habitat',label:'生境',mm:140,near:70,far:200,mode:'evf',iris:8},
     {id:'detail',label:'特写',mm:600,near:600,far:600,mode:'evf',iris:0},
-    {id:'flight',label:'飞版',mm:380,near:100,far:400,mode:'dot',iris:0}
+    {id:'flight',label:'红点',mm:380,near:100,far:400,mode:'dot',iris:0}
   ];
   function recommend(options,kind){
     const spec=presets.find(p=>p.id===kind);

@@ -62,8 +62,9 @@ async function compare(pages,label){
     await first.waitForFunction(()=>LiveRoom.players.length===2);
     const start=await compare(pages,'late join');
     assert.ok(start.every(f=>f.birds.find(o=>o.key===18).x===-2.82));
-    await first.bringToFront();await first.click('#flyMode');
+    await first.bringToFront();
     await point(first,18);
+    await first.evaluate(()=>LiveRoom.launch(18)); // explicit protocol fixture, separate from aiming
     await Promise.all(pages.map(p=>p.waitForFunction(()=>LiveRoom.departures[18]>0&&group.some(o=>o.key===18&&o.flight))));
     await first.mouse.up({button:'right'});
     await first.waitForFunction(()=>Wildlife.roomTime-LiveRoom.departures[18]>1.6);

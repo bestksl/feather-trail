@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="ferry.css">
 <link rel="stylesheet" href="macro.css">
 <link rel="stylesheet" href="macroalbum.css">
+<link rel="stylesheet" href="touch.css">
 </head>
 <body>
 <main id="camera">
@@ -80,7 +81,6 @@
 
   <div class="fieldKit">
     <button id="gyro" aria-pressed="false" aria-label="陀螺仪摇拍" title="陀螺仪摇拍"><i data-icon="gyro"></i><span>陀螺仪</span></button>
-    <button id="flyMode" aria-pressed="false" aria-label="飞版追拍" title="飞版追拍 (T)"><i data-icon="wing"></i>飞版</button>
     <button id="macroOpen" title="切换到微距 (Z)"><i data-icon="butterfly"></i>微距<kbd>Z</kbd></button>
     <button id="kitBtn" aria-haspopup="dialog" title="选择器材 (K)"><i data-icon="camera"></i>器材<span id="kitLabel"></span><i data-icon="down"></i></button>
   </div>
@@ -108,11 +108,11 @@
 
   <div id="observe">
     <div class="desktop"><em>WASD</em> 行走<span></span><b id="lookLabel">单击环视 · Esc 释放</b><span></span><i data-icon="mouse"></i>按住右键举镜<span></span>左键拍摄</div>
-    <div class="mobile">左手移动　·　右手转向　·　轻点举镜</div>
+    <div class="mobile">左手移动　·　摇杆滑到「下蹲」　·　右手转向</div>
   </div>
   <div id="onboard" class="pill">
     <span class="desktop">移动鼠标跟焦　·　滚轮变焦　·　左键拍摄</span>
-    <span class="mobile">滑动跟焦　·　绿框时拍摄</span>
+    <span class="mobile">绿框轻点拍摄<br>飞行长按连拍</span>
   </div>
   <div class="pill" id="toast" role="status" hidden></div>
   <footer>
@@ -122,7 +122,7 @@
     </button>
     <div class="actions">
       <button id="af" class="action" title="轻点举镜（右键或 F）" aria-pressed="false"><i data-icon="camera"></i><span>举镜</span></button>
-      <button id="shutter" aria-label="拍摄" title="举镜时按左键或空格拍摄"><span></span></button>
+      <button id="shutter" aria-label="拍摄，飞行中按住连拍" title="举镜时按左键或空格拍摄"><span><i data-icon="camera"></i></span></button>
       <button id="listen" class="action" title="听声辨位 (H)"><i data-icon="waves"></i><span>听声</span></button>
     </div>
     <button id="album" title="我的相册 (P)">

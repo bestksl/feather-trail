@@ -158,7 +158,23 @@
  #macroOpen kbd,#microTele kbd{display:none}
 }
 @media (pointer:coarse){
- #camera.aiming #macroOpen{height:37px;padding:0 11px}
+ #microView :is(.miTop button,.miPlace,.miZoom button,.miTools button,.miTrack button,.miExposure button,#microGotIt){
+   min-width:44px;min-height:44px!important;touch-action:manipulation
+ }
+ #microView .miTop #microKit{margin-left:auto}
+ #microView.miWide .miTop #microKit{margin-left:0}
+ @container micro (max-width:690px){
+   #microView .miTools button:not(#microReset) svg{display:none}
+   #microView .miTools{gap:4px}
+   #microView .miTools button{padding:0 7px}
+   #microView .miTrack #microInfo{min-width:6.8em!important}
+   #microView .miExposure button{padding:0 .6em}
+ }
+ @container micro (max-width:540px){
+   #microView .miTop{gap:3px}
+   #microView .miTrack #microInfo{min-width:5em!important}
+   #microView .miTop #microGuide b{display:none}
+ }
 }
 @container micro (max-height:525px) or (max-width:1040px){
  #microBody{display:none}
@@ -171,13 +187,7 @@
  #microView #microExit,#microView #microKit,#microView #microGuide,#microView #microPhotos{padding:0}
 }
 
-#microView #microFlight{
- position:absolute;left:var(--mi-l);top:calc(var(--mi-t) + 3.75em);padding:0 1.08em;
- border:1px solid #ffe6a075;color:var(--mi-glow);background:var(--mi-ink);backdrop-filter:blur(10px)
-}
-#microView #microFlight[aria-pressed=true]{color:#16251f;background:linear-gradient(125deg,#ffefba,#f5ca6e)}
-#microPhase{padding-left:.65em;border-left:1px solid #1e3b3470;font-size:.91em;font-weight:600;color:inherit;letter-spacing:.02em}
-#microPhase:empty,#microShoot span,#microView.miWide #microFlight{display:none}
+#microShoot span{display:none}
 .miFlying #microShoot{flex-direction:column;gap:0!important}
 .miFlying #microShoot span{display:block;font-weight:650}
 .miFlying #microShoot svg{width:1.68em;height:1.68em}
@@ -189,12 +199,9 @@
  #microView.miFlying #microReceipt img{width:4em;height:2.4em}
 }
 @container micro (max-width:750px){
- #microView #microFlight{padding:0 .73em;top:calc(var(--mi-t) + 3.48em)}
- #microView.miFlying #microFlight svg{display:none}
  #microView.miFlying #microReceipt img{display:none}
  #microView.miFlying #microReceipt{padding:.55em 1em;max-width:48%;white-space:normal}
 }
 @container micro (max-width:545px){
- #microView #microFlight{top:calc(var(--mi-t) + 7.75em)}
  #microView.miFlying #microReceipt{max-width:92%}
 }
