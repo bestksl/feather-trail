@@ -23,7 +23,7 @@ async function check(browser,width,height,phone,site){
         const stage=window.patch=create(c),aim=stage.setCamera,tick=stage.tick;
         stage.tick=t=>{window.sim=t;tick(t)};
         window.read=()=>{
-          const s=stage.spots[2],eye=stage.eye(s),box=$('microAf');
+          const s=FieldInsects.current,eye=stage.eye(s),box=$('microAf');
           const w=c.clientWidth,h=c.clientHeight;
           const x=parseFloat(box.style.left)/100,y=parseFloat(box.style.top)/100;
           return {t:sim-s.start,air:s.airborne,dx:w*(x-eye.x),dy:h*(y-eye.y),
@@ -38,6 +38,11 @@ async function check(browser,width,height,phone,site){
     });
     await tap('[data-scene="'+site+'"]');await tap('#macroStart');
     await p.waitForFunction(()=>$('microAf').className==='locked');
+    assert.ok(await p.evaluate(site=>{
+      const s=FieldInsects.current;
+      return patch.spots.length===1&&patch.spots[0]===s&&s.root.parent===World.field.scene&&
+        s.id===MacroField.routes[site][0];
+    },site),'the finder must track the single nearby insect in the walking scene');
     assert.equal(await p.locator('#microFlight,#flyMode').count(),0);
     if(phone){
       await tap('#microHelp');
@@ -53,7 +58,7 @@ async function check(browser,width,height,phone,site){
     // Only shorten the random waiting period. Motion is driven by the real
     // flight path. Without input, composition and focus point must stay put.
     const before=await p.evaluate(()=>{
-      const s=patch.spots[2];
+      const s=FieldInsects.current;
       if(s.start!=null)throw Error('premature flight');
       s.depart=sim+.4;return read();
     });
@@ -106,7 +111,7 @@ async function check(browser,width,height,phone,site){
     assert.equal(await p.locator('[data-macro-photo]').count(),3);
     await tap('[data-macro-photo="0"]');await p.waitForSelector('#macroDownload:enabled');
     assert.match(await p.innerText('.maSide'),/飞版/);await capture('album');
-    await tap('#macroClose');await p.waitForFunction(()=>patch.spots[2].start==null);
+    await tap('#macroClose');await p.waitForFunction(()=>FieldInsects.current.start==null);
     await tap('#microReset');await p.waitForFunction(()=>$('microAf').className==='locked');
     // Holding the shutter on a stationary insect still takes exactly one picture.
     const resting=await p.evaluate(()=>read());

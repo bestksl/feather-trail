@@ -202,6 +202,7 @@ const World = (() => {
   }
   function dispose(){
     if(!scene)return;
+    if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
     window.FieldDrive?.dispose();
     land?.dispose?.();
     const materials=new Set(),geometries=new Set();
@@ -241,6 +242,7 @@ const World = (() => {
       splatCount=land.setSplats(enabled);
     }
     cam.place=place;home();Wildlife.reset(place,reduce,cam.season);
+    if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
   }
   function setSplats(on){
@@ -591,7 +593,7 @@ const World = (() => {
     return shadow;
   }
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5];
-  function draw(t,group,locked,settling=0,capture=false,eyecup=false){
+  function prepare(t,group,lens=camera){
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
@@ -630,7 +632,12 @@ const World = (() => {
       mesh.scale.set(b.flip?-b.width:b.width,b.height,1);
     }
     window.PeerDemo?.update(scene,cam,t,group);
-    land.tick(t,camera,reduce,group);viewfinder(t,group,locked,settling,capture,eyecup);
+    land.tick(t,lens,reduce,group);
+  }
+  function draw(t,group,locked,settling=0,capture=false,eyecup=false){
+    prepare(t,group);
+    if(typeof FieldInsects!=='undefined')FieldInsects.step(cam,t);
+    viewfinder(t,group,locked,settling,capture,eyecup);
   }
   function expose(t,id,mm,flight,grade){
     const previous={mm:cam.mm,dpr:cam.dpr,streak:cam.streak};
@@ -678,6 +685,6 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+  return {get field(){return {scene,renderer,camera,prepare}},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

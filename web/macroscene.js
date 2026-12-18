@@ -1,5 +1,5 @@
-// Close-focus stage in millimetres. The finder and saved frame share the
-// same scene, pose, perspective, aperture and focus plane. No UI in photos.
+// Lens math and insect models use millimetres. A field perch transforms that
+// optical frame to map metres without moving the walker or copying the animal.
 const MacroStage=(()=>{
   'use strict';
   const T=THREE,V=T.Vector3,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
@@ -95,9 +95,33 @@ const MacroStage=(()=>{
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`;
-  function create(canvas){
+  function makeSpot(parent,site,id,foot,rotation,shadow=shade()){
+    const sp=MacroField.species[id],bug=Insects.create(id);
+    const width=sp.kind==='bark'?Math.max(54,sp.size*1.25):sp.kind==='reed'?40:clamp(sp.size*1.26,40,96);
+    const plant=Microflora.perch(sp.kind,width,37*site+MacroField.routes[site].indexOf(id)+1);
+    plant.position.copy(foot);plant.rotation.y=rotation;
+    const contact=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+      map:shadow,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+    contact.rotation.x=-Math.PI/2;contact.position.copy(foot);contact.position.y+=.15;
+    const width0=sp.size*(spread(id)?.48:1);
+    contact.scale.set(width0*1.05,width0*.58,1);
+    bug.root.position.copy(foot);bug.root.rotation.y=heading(id);
+    parent.add(plant,contact,bug.root);
+    parent.updateMatrixWorld(true);
+    const bounds=new T.Box3().setFromObject(plant);
+    return {id,bug,foot,contact,plant,bounds,center:foot.clone().add(new V(0,lift(id),0)),start:null,flight:0};
+  }
+  function standaloneRenderer(canvas){
     const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
-    const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,1,3500);
+    return renderer;
+  }
+  function create(canvas){
+    const field=typeof FieldInsects==='undefined'?null:World.field;
+    const renderer=field?.renderer||standaloneRenderer(canvas);
+    const scene=field?.scene||new T.Scene(),camera=new T.PerspectiveCamera(36,1,1,3500);
+    const anchor=field?FieldInsects.current.root:null;
+    const unit=field ? .001 : 1;
+    const worldPoint=p=>anchor?anchor.localToWorld(p.clone()):p;
     const ray=new T.Raycaster(),point=new T.Vector2(),screen=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
     const hasDepth=renderer.capabilities.isWebGL2||renderer.extensions.has('WEBGL_depth_texture');
     const target=new T.WebGLRenderTarget(1,1,{samples:renderer.capabilities.isWebGL2?Math.min(2,renderer.capabilities.maxSamples):0});
@@ -107,14 +131,16 @@ const MacroStage=(()=>{
     const material=new T.ShaderMaterial({uniforms,defines:{SAMPLES:touchDisplay.matches?14:23},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:fragment,depthTest:false,depthWrite:false});
     screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
-    const spots=[];
+    const spots=field?[FieldInsects.current]:[];
     function clear(){
+      if(field)return;
       for(const s of spots){scene.remove(s.bug.root);s.bug.dispose()}
       spots.length=0;
       scene.background?.dispose();scene.background=null;
       free(scene);scene.clear();
     }
     function load(site){
+      if(field)return;
       clear();scene.background=backdrop(site);
       scene.fog=new T.FogExp2(site===5?0x172637:0x9ba467,site===5?.00043:.00019);
       lights(scene,site===5);
@@ -122,20 +148,8 @@ const MacroStage=(()=>{
       const shadow=shade();
       const ids=MacroField.routes[site];
       for(const [j,index] of [3,1,0,2,4].entries()){
-        const id=ids[index],sp=MacroField.species[id],bug=Insects.create(id);
         const foot=new V((j-2)*155,[20,8,27,1,19][j],[-21,29,0,-37,18][j]);
-        const width=sp.kind==='bark'?Math.max(54,sp.size*1.25):sp.kind==='reed'?40:clamp(sp.size*1.26,40,96);
-        const plant=Microflora.perch(sp.kind,width,37*site+index+1);
-        plant.position.copy(foot);plant.rotation.y=.23*Math.sin(j*4.5+site);
-        const contact=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
-          map:shadow,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
-        contact.rotation.x=-Math.PI/2;contact.position.copy(foot);contact.position.y+=.15;
-        const width0=sp.size*(spread(id)?.48:1);
-        contact.scale.set(width0*1.05,width0*.58,1);
-        bug.root.position.copy(foot);bug.root.rotation.y=heading(id);
-        scene.add(plant,contact,bug.root);
-        const bounds=new T.Box3().setFromObject(plant);
-        spots.push({id,bug,foot,contact,plant,bounds,center:foot.clone().add(new V(0,lift(id),0)),start:null,flight:0});
+        spots.push(makeSpot(scene,site,ids[index],foot,.23*Math.sin(j*4.5+site),shadow));
       }
     }
     let state;
@@ -146,12 +160,15 @@ const MacroStage=(()=>{
       camera.position.set(Math.sin(az)*Math.cos(tilt),Math.sin(tilt),Math.cos(az)*Math.cos(tilt)).multiplyScalar(distance).add(at);
       camera.aspect=aspect;
       camera.fov=360/Math.PI*Math.atan((view.sensor||36)/(2*aspect*mm*(1+ratio)));
-      camera.near=Math.max(.5,Math.min(distance*.18,28));camera.far=distance+2200;
-      camera.lookAt(at);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-      uniforms.clip.value.set(camera.near,camera.far);
+      if(anchor)anchor.localToWorld(camera.position);
+      camera.near=Math.max(.5,Math.min(distance*.18,28))*unit;
+      camera.far=field?field.camera.far:distance+2200;
+      camera.lookAt(worldPoint(at));camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+      uniforms.clip.value.set(camera.near/unit,camera.far/unit);
     }
     const rest={x:0,y:0,z:0,pitch:0,yaw:0,roll:0,beat:0,stage:'停栖'};
     function tick(t){
+      if(field){InsectMotion.tick(spots[0],t,true);return}
       for(const s of spots){
         const {bug,foot}=s;
         let p=s.start==null?rest:MicroFlight.pose(s.id,t-s.start);
@@ -164,20 +181,21 @@ const MacroStage=(()=>{
         bug.root.updateMatrixWorld(true);
       }
     }
-    function project(p){
+    function project(p){return projected(worldPoint(p))}
+    function projected(p){
       const v=p.clone().project(camera);
       return {x:.5+v.x*.5,y:.5-v.y*.5,z:v.z};
     }
     function eye(s,side=0){
       const p=s.bug.root.localToWorld((side?s.bug.otherEye:s.bug.eye).clone());
-      return {...project(p),distance:p.distanceTo(camera.position)};
+      return {...projected(p),distance:p.distanceTo(camera.position)/unit};
     }
     function locate(x,y){
       point.set(x*2-1,1-y*2);ray.setFromCamera(point,camera);
       let nearest;
       for(const s of spots){
         const p=s.bug.root.position;
-        if(ray.ray.distanceToPoint(p)>Insects.sizes[s.id]*1.5)continue;
+        if(ray.ray.distanceToPoint(worldPoint(p))>Insects.sizes[s.id]*1.5*unit)continue;
         const hit=ray.intersectObject(s.bug.root,true)[0];
         if(hit&&(!nearest||hit.distance<nearest.distance))nearest={
           spot:s,distance:hit.distance,point:hit.point,eye:!!hit.object.userData.compoundEye
@@ -188,14 +206,18 @@ const MacroStage=(()=>{
       for(const s of spots){
         if(!ray.ray.intersectsBox(s.bounds))continue;
         const obstruction=ray.intersectObject(s.plant,true)[0];
-        if(obstruction&&obstruction.distance+.05<nearest.distance)return null;
+        if(obstruction&&obstruction.distance+.05*unit<nearest.distance)return null;
       }
-      nearest.depth=-nearest.point.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      nearest.depth=-nearest.point.clone().applyMatrix4(camera.matrixWorldInverse).z/unit;
+      nearest.distance/=unit;
       return nearest;
     }
     function draw(width,height,focus,aperture){
       const {ratio,mm,aspect}=state;
-      if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
+      if(field){
+        if(canvas.width!==width||canvas.height!==height)renderer.setDrawingBufferSize(width,height,1);
+        field.prepare(clock,group,camera);
+      }else if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
       if(!hasDepth){renderer.render(scene,camera);return}
       target.setSize(width,height);
       uniforms.focus.value=focus;uniforms.aspect.value=aspect;
@@ -218,6 +240,7 @@ const MacroStage=(()=>{
     }
     function dispose(){
       clear();target.dispose();screen.children[0].geometry.dispose();material.dispose();
+      if(field)return;
       renderer.dispose();renderer.forceContextLoss();
     }
     return {load,spots,draw,snapshot,tick,eye,project,setCamera,locate,dispose};
@@ -242,5 +265,5 @@ const MacroStage=(()=>{
       const image=studio.domElement.toDataURL('image/webp',.91);thumbs.set(id,image);return image;
     }finally{bug.dispose()}
   }
-  return {create,elevation,thumbnail};
+  return {create,elevation,thumbnail,makeSpot,free};
 })();

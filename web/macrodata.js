@@ -3,7 +3,7 @@
 const MacroField=(()=>{
   const names=['林荫步道','春樱花径','牛角大圩','金秋湖畔','大蜀山','大蜀山夜观','姥山岛'];
   const patches=['林下新叶','花径蜜源','浅滩苇岸','湖畔花草','山麓花丛','夜色树干','岛岸草甸'];
-  // The first subject is the central perch. The other four flank it.
+  // The order is shared by the field sites and the optional species list.
   const routes=[[0,11,10,13,17],[3,1,2,14,4],[6,7,5,12,0],[5,14,4,7,16],
     [3,0,1,11,15],[9,10,8,13,16],[1,2,6,12,17]];
   const species=[

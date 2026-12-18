@@ -26,7 +26,7 @@
 }
 #camera > #microView:not([hidden]){
  visibility:visible!important;position:absolute;inset:0;z-index:130;overflow:hidden;outline:none;
- container:micro / size;background:#122318;color:#fffdf5;
+ container:micro / size;background:transparent;color:#fffdf5;
  --mi-ink:#0a1d17cc;--mi-frame:#f4ffe836;--mi-glow:#ffdf92;--mi-mint:#aeffb4;
  --mi-l:calc(var(--safe-l) + max(12px,var(--field-w)*.03));
  --mi-r:calc(var(--safe-r) + max(12px,var(--field-w)*.03));
@@ -100,8 +100,8 @@
 #microTips p{line-height:1.65;color:#dae9dc;margin:.85em 0}
 #microTips b,#microTips h2 svg{color:var(--mi-glow)}
 #microView #microGotIt{width:100%;background:var(--mi-glow);color:#12291e}
-#microPins button{position:absolute;transform:translate(-50%,-150%);padding:0 .84em;color:var(--mi-glow);font-family:var(--mono)}
-#microPins button:after{content:"";position:absolute;top:100%;height:1.42em;width:1px;background:#fff4bd}
+#microPins:not(:empty){display:flex;flex-wrap:wrap;gap:.6em;align-content:center;justify-content:center;padding:0 12%;background:#09170f55}
+#microPins button{padding:.4em 1em;color:var(--mi-glow)}
 .miWide :is(.miTrack,.miRight,.miExposure,#microMove,#microReset){display:none}
 @media(pointer:coarse){.miKeys{display:none}}
 @container micro (max-height:525px) or (max-width:940px){
@@ -205,3 +205,26 @@
 @container micro (max-width:545px){
  #microView.miFlying #microReceipt{max-width:92%}
 }
+
+/* The lens borrows #scene. Only its controls replace the walking HUD. */
+#camera.focusingInsect > [inert]:not(#scene):not(#kitMotion){visibility:hidden!important}
+#camera.focusingInsect #scene{visibility:visible!important;opacity:1!important;filter:none}
+#insectHint{
+  position:absolute;z-index:8;bottom:calc(var(--safe-b) + 20%);left:50%;transform:translateX(-50%);
+  padding:.48em .62em .48em .9em;gap:.58em;min-height:40px;white-space:nowrap;
+  font-size:clamp(12px,calc(var(--field-h)*.021),15px);font-variant-numeric:tabular-nums;
+  color:#fffce8;border:1px solid #efefbc69;background:#102d24d9;backdrop-filter:blur(9px);
+  border-radius:3em;box-shadow:0 3px 14px #0a190c1f;touch-action:manipulation;
+}
+#insectHint svg{color:#ffe190;width:1.38em;height:1.38em}
+#insectHint small{font-size:.93em;color:#ffe190;border-left:1px solid #fff4;padding:0 .4em 0 .72em}
+#insectHint:hover{background:#1b392cee;border-color:#ffdd8b}
+#insectMark{
+  position:absolute;pointer-events:none;z-index:5;transform:translate(-50%,-50%);
+  width:34px;height:34px;border:1.5px dashed #ffe39cc9;border-radius:50%;
+  filter:drop-shadow(0 1px 2px #071f17c9);
+}
+#insectHint[hidden]+#insectMark,
+#camera:is(.aiming,.exchanging,.focusingInsect,.onlineRoom) :is(#insectHint,#insectMark),
+#camera:has(#atlas:not([hidden]),#toast:not([hidden]),#receipt:not([hidden])) :is(#insectHint,#insectMark){display:none}
+@media(pointer:coarse){#insectHint{min-height:44px;bottom:calc(var(--safe-b) + 17%)}}

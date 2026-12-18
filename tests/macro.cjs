@@ -43,7 +43,27 @@ async function fit(p,selector='#microView button'){
   }),[]);
 }
 async function lock(p){
-  await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked'&&$('microAf').offsetWidth>0);
+  await p.waitForFunction(()=>Macro.active&&!KitSwap.busy&&$('microAf').className==='locked'&&$('microAf').offsetWidth>0,null,{timeout:45000});
+}
+async function approach(p,id,touch=false){
+  // Selecting a clue returns to the field. Start on the path facing that
+  // perch, then take the final step with the normal collision checks.
+  await p.waitForFunction(()=>ready&&!Macro.active&&FieldInsects.seeking,null,{timeout:45000});
+  const target=await p.evaluate(()=>{
+    const q=FieldInsects.seeking;
+    const x=q.x+Math.sin(q.yaw)*1.2,z=q.z+Math.cos(q.yaw)*1.2;
+    if(!World.clear(x,z))throw Error('No approach to '+q.id+' on map '+cam.place);
+    Object.assign(cam,{x,z,yaw:-q.yaw,pitch:-.84});
+    const moved=World.walk(0,1,.08,false);
+    return {id:q.id,moved};
+  });
+  assert.equal(target.id,id);
+  assert.ok(target.moved>.1);
+  await p.waitForFunction(id=>FieldInsects.current?.id===id&&$('insectHint').offsetWidth&&$('insectHint').textContent.includes('微距'),id);
+  if(touch)await p.tap('#insectHint');
+  else await p.click('#insectHint');
+  await lock(p);
+  assert.equal(await p.evaluate(()=>speciesId()),id);
 }
 async function desktop(browser){
   const p=await setup(browser,1366,768);
@@ -75,17 +95,19 @@ async function desktop(browser){
   assert.equal(best.sharp,45);assert.ok(best.score>first.score);
   await capture(p,'macro-record');
   await p.click('#microWide');assert.equal(await p.locator('#microPins button').count(),5);
-  await p.click('#microPins button:nth-child(2)');await lock(p);
-  assert.equal(await p.evaluate(()=>speciesId()),0);
+  const position=await p.evaluate(()=>[cam.place,cam.x,cam.z]);
+  await p.click('#microPins button:nth-child(2)');
+  assert.deepEqual(await p.evaluate(()=>[cam.place,cam.x,cam.z]),position);
+  await approach(p,0);
   // One small adjustment should be safe, a quick push on a short lens
   // should disturb a beetle. Reframing does not teleport it home.
   await p.click('#microLens');await p.click('#microLens');
   await p.click('#microIn');
-  assert.equal(await p.evaluate(()=>patch.spots[1].start),null);
+  assert.equal(await p.evaluate(()=>FieldInsects.current.start),null);
   await p.evaluate(()=>{$('microOut').click();$('microIn').click();$('microIn').click()});
-  await p.waitForFunction(()=>patch.spots[1].flight>.01);
+  await p.waitForFunction(()=>FieldInsects.current.flight>.01);
   await p.click('#microReset');
-  await p.waitForFunction(()=>patch.spots[1].start===null);await lock(p);
+  await p.waitForFunction(()=>FieldInsects.current.start===null);await lock(p);
   await p.click('#microLens');
   await p.click('#microLens');assert.equal(await p.textContent('#microLens'),'180 mm');
   await p.keyboard.press('i');assert.equal(await p.textContent('#microAperture'),'F11');
@@ -103,36 +125,44 @@ async function desktop(browser){
   assert.equal(await p.inputValue('#microSite'),'5');
   assert.equal(await p.evaluate(()=>speciesId()),9);
   await capture(p,'macro-night');
-  const all=await p.evaluate(async()=>{
-    const result=[];
-    for(let i=0;i<MacroField.routes.length;i++){
-      $('microSite').value=i;$('microSite').dispatchEvent(new Event('change'));
-      for(let n=0;n<5;n++){
-        const id=speciesId(),s=patch.spots.find(s=>s.id===id),eye=patch.eye(s);
+  await p.emulateMedia({reducedMotion:'reduce'});
+  const routes=await p.evaluate(()=>MacroField.routes),all=[];
+  let blocked;
+  for(const [i,route] of routes.entries()){
+    await p.selectOption('#microSite',String(i));
+    // The island starts on the pier. Its nearest insect is on the bank.
+    if(i===6)await approach(p,route[0]);
+    else await lock(p);
+    for(const [n,id] of route.entries()){
+      if(n){await p.click('#microNext');await approach(p,id)}
+      const result=await p.evaluate(()=>{
+        const s=FieldInsects.current,eye=patch.eye(s);
         const hit=patch.locate(eye.x,eye.y);
         const box=$('microAf'),at=patch.locate(parseFloat(box.style.left)/100,parseFloat(box.style.top)/100);
-        result.push([i,id,hit?.spot.id,at?.spot.id,eye.x,eye.y]);
-        $('microNext').click();
-      }
-      await new Promise(requestAnimationFrame);
+        return [cam.place,speciesId(),hit?.spot===s,at?.spot===s,eye.x,eye.y];
+      });
+      assert.deepEqual(result.slice(0,4),[i,id,true,true]);
+      all.push(result);
+      // From both low angles the stag beetle's body hides its eye.
+      // The nearest body surface must win even at the projected eye.
+      if(i===0&&id===10)blocked=await p.evaluate(()=>{
+        const beetle=FieldInsects.current;
+        return [-1.28,1.28].map(az=>{
+          patch.setCamera({at:beetle.center,mm:100,ratio:.35,tilt:.15,az,aspect:16/9});
+          const eye=patch.eye(beetle),surface=patch.locate(eye.x,eye.y);
+          return surface?.spot===beetle&&!surface.eye;
+        });
+      });
     }
-    return result;
-  });
+  }
+  assert.equal(all.length,35);
   assert.equal(new Set(all.map(x=>x[1])).size,18);
-  assert.deepEqual(all.filter(([,id,hit,at,x,y])=>id!==hit||id!==at||x<0||x>1||y<0||y>1),[]);
-  // Low-angle shots across two flowers can put a wing or the neighbouring
-  // perch in front of a butterfly's eye. The nearest visible surface wins.
-  const blocked=await p.evaluate(()=>{
-    patch.load(1);patch.tick(0);
-    const white=patch.spots[3];
-    return [-1.28,1.28].map(az=>{
-      patch.setCamera({at:white.center,mm:100,ratio:.35,tilt:.15,az,aspect:16/9});
-      const eye=patch.eye(white),surface=patch.locate(eye.x,eye.y);
-      return !surface||surface.spot!==white||!surface.eye;
-    });
-  });
+  assert.deepEqual(all.filter(([,,,,x,y])=>!(x>=0&&x<=1&&y>=0&&y<=1)),[]);
   assert.deepEqual(blocked,[true,true]);
   await p.keyboard.press('Escape');
+  await p.waitForFunction(()=>ready&&!KitSwap.busy);
+  await p.click('#place');await p.waitForSelector('#atlas');
+  await p.emulateMedia({reducedMotion:'no-preference'});
   assert.equal(await p.textContent('#homeCount'),initial);
   await p.reload({timeout:45000});await p.click('#homeGuide:enabled');await p.click('#microLink');
   await p.waitForSelector('[data-insect="3"]');
@@ -159,19 +189,19 @@ async function phone(browser,width,height){
   await p.touchscreen.tap(...await p.evaluate(()=>eyePixel()));
   await p.waitForFunction(()=>$('microStatus').textContent==='复眼合焦');
   const other=await p.evaluate(()=>{
-    const v=patch.eye(patch.spots[2],1),r=$('microScene').getBoundingClientRect();
+    const v=patch.eye(FieldInsects.current,1),r=$('microScene').getBoundingClientRect();
     return turned?[r.right-r.width*v.y,r.top+r.height*v.x]:[r.left+r.width*v.x,r.top+r.height*v.y];
   });
   await p.touchscreen.tap(...other);
   await p.waitForFunction(()=>$('microStatus').textContent==='复眼合焦'&&
-    Math.abs(parseFloat($('microAf').style.left)/100-patch.eye(patch.spots[2],1).x)<.007);
+    Math.abs(parseFloat($('microAf').style.left)/100-patch.eye(FieldInsects.current,1).x)<.007);
   await capture(p,'macro-phone-'+width);await p.tap('#microShoot');await p.waitForSelector('#microReceipt');
   assert.equal(await p.evaluate(()=>MacroAlbum.best(6)?.sharp),45);
   await p.tap('#microWide');await fit(p);await capture(p,'macro-overview-'+width);
-  await p.tap('#microPins button:nth-child(4)');await lock(p);
+  await p.tap('#microPins button:nth-child(4)');await approach(p,12,true);
   await p.tap('#microInfo');await p.tap('#macroClose');
   await p.tap('#microExit');
-  await p.tap('#enterSite');await p.waitForFunction(()=>ready,null,{timeout:45000});
+  await p.waitForFunction(()=>ready&&!KitSwap.busy);
   await capture(p,'macro-birds-'+width);await fit(p,'.fieldKit button');
   await p.tap('#macroOpen');await lock(p);await p.tap('#microExit');
   await p.waitForFunction(()=>!KitSwap.busy);
