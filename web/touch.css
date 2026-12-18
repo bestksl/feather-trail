@@ -2,8 +2,9 @@
    Coordinates use the landscape field, even on a portrait-locked display. */
 @media (pointer:coarse){
  #camera{
-   --shoot-r:calc(var(--safe-r) + clamp(18px,var(--field-w)*.035,54px));
-   --shoot-b:calc(max(10px,var(--safe-b)) + clamp(54px,var(--field-h)*.14,78px));
+   /* Use the original walking grip on both sides, including notch insets. */
+   --shoot-r:var(--rim);
+   --shoot-b:max(calc(var(--safe-b) + 52px),calc(var(--lift) + (var(--joy) - var(--snap))*.5));
    --switch-y:calc(var(--field-h) - var(--shoot-b) - var(--snap) - 57px);
    --switch-r:calc(var(--shoot-r) + var(--snap)*.5 - 40px);
    --dial-r:calc(var(--safe-r) + clamp(8px,var(--field-w)*.018,26px));
@@ -11,17 +12,17 @@
  }
  #camera:not(.aiming) footer .actions #af,#camera.aiming footer .actions #shutter,
  #microView .miRight{right:var(--shoot-r);bottom:var(--shoot-b)}
+ /* Leave the 44px macro controls below the shutter even on a short screen. */
+ #microView:not(.miWide) .miTools{bottom:min(var(--mi-b),calc(var(--shoot-b) - 48px))}
  #camera footer .actions #listen,#camera.aiming footer .actions #af{
-   bottom:calc(var(--shoot-b) + var(--snap)*.55 - 13px);
+   bottom:calc(var(--lift) + var(--joy)*.64);
    right:calc(var(--shoot-r) + var(--snap) + 10px);width:50px;height:50px
  }
- #camera #turnBack{bottom:calc(var(--shoot-b) - 28px);right:calc(var(--shoot-r) + var(--snap) + 12px)}
- #camera{--stick-left:calc(var(--safe-l) + clamp(14px,var(--field-w)*.03,46px))}
- #camera:not(.riding) #stick{left:var(--stick-left)}
+ #camera:not(.riding) #stick{left:var(--rim)}
  #camera :is(#crouch,#gyroRest),#camera.aiming :is(#crouch,#gyroRest){
-   left:calc(var(--stick-left) + var(--joy) + 3px)
+   left:calc(var(--rim) + var(--joy) + 10px)
  }
- #camera #crouch,#camera.aiming #crouch{bottom:calc(var(--lift) + var(--joy)*.77)}
+ #camera #crouch,#camera.aiming #crouch{bottom:calc(var(--lift) + var(--joy)*.57)}
  #camera #gyroRest,#camera.aiming #gyroRest{bottom:var(--lift)}
  #camera #crouch{transition:box-shadow .12s}
  #camera #crouch.nearStick{outline:2px solid var(--accent);outline-offset:3px}

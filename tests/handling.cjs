@@ -3,9 +3,10 @@ const input=vm.runInNewContext(fs.readFileSync(__dirname+'/../web/handling.js','
 const near=(x,y,tol=1e-5)=>assert.ok(Math.abs(x-y)<tol,x+' vs '+y);
 near(input.stick(.09),0);near(input.stick(.09001),0);
 near(input.stick(1.2),1);
-assert.ok(input.stick(.5)>.25&&input.stick(.5)<.4);
+near(input.stick(.5),.4,.01);
 for(let i=0;i<=110;i++)assert.ok(input.stick(i/100)<=input.stick((i+1)/100));
 near(input.drag(.4,8),input.drag(2,40));
+near(input.drag(4,75),.84);
 assert.ok(input.drag(1,30)<input.drag(20,30));
 near(input.drag(2,40,800),input.drag(2,40,180));
 near(input.drag(15,10,800),input.drag(30,20,800));

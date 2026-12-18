@@ -36,6 +36,34 @@ async function check(browser,width,height){
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!travel&&!dialog.open,null,{timeout:60000});
     const origin=await point('stick'),target=await point('crouch'),raise=await point('af'),swap=await point('macroOpen');
     const forward=offset(origin,0,-27);
+    const w=Math.max(width,height),h=Math.min(width,height);
+    const left=width>height?origin.x:origin.y,right=w-(width>height?raise.x:raise.y);
+    assert.ok(Math.abs(left-(w*.067+Math.max(90,h*.28)/2))<1,'walking grip moved');
+    assert.ok(Math.abs(right-(w*.067+Math.max(68,h*.205)/2))<1,'shutter grip moved');
+    // A resting thumb should never turn a pan into telephoto while walking.
+    // Repeat in the opposite order and reverse the diagonal on a rotated field.
+    const thumb={x:width/2,y:height/2,id:2},sweep=offset(thumb,120,-60);
+    const view=()=>p.evaluate(()=>[cam.yaw,cam.pitch,cam.mm,!!hold,!!travel]);
+    const start=await view();
+    for(const stickFirst of [true,false]){
+      const a=stickFirst?thumb:sweep,b=stickFirst?sweep:thumb;
+      if(stickFirst){
+        await input('touchStart',origin);await input('touchMove',forward);
+        await input('touchStart',forward,a);
+      }else{
+        await input('touchStart',a);await input('touchStart',a,origin);
+        await input('touchMove',a,forward);
+      }
+      await p.waitForTimeout(390);
+      assert.deepEqual((await view()).slice(2),[start[2],false,false],'unexpected long press');
+      if(stickFirst)await input('touchMove',forward,b);
+      else await input('touchMove',b,forward);
+      const [yaw,pitch]=await view();
+      const expected=stickFirst?120*1.55*2*Math.tan(29*Math.PI/180)/h:0;
+      assert.ok(Math.abs(yaw-start[0]-expected)<.005,'horizontal turn');
+      assert.ok(Math.abs(pitch-start[1]-expected/2)<.005,'up/down ratio');
+      await input('touchEnd');
+    }
     await input('touchStart',origin);
     // A diagonal and a wide sidestep must not switch stance.
     await input('touchMove',offset(origin,28,-24));
@@ -86,6 +114,12 @@ async function check(browser,width,height){
     await p.tap('#resume');await p.tap('#macroOpen');
     await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked');
     same(raise,await point('microShoot'));same(swap,await point('microTele'));
+    const space=await p.evaluate(()=>{
+      const shutter=$('microShoot').getBoundingClientRect();
+      const tools=document.querySelector('.miTools').getBoundingClientRect();
+      return turned?shutter.left-tools.right:tools.top-shutter.bottom;
+    });
+    assert.ok(space>=3,'macro toolbar overlaps shutter');
     const minus=await point('microOut'),plus=await point('microIn');
     assert.ok(width>height?minus.x<plus.x:minus.y<plus.y);
     await p.tap('#microShoot');await p.waitForSelector('#microReceipt');await capture('macro');

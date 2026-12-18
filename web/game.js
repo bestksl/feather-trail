@@ -378,6 +378,9 @@ function steer(e){
 }
 stick.onpointerdown=e=>{
   if(desktopApp||!ready||dialog.open||pad.id!==null||e.button!==0)return;
+  // The other thumb may already be resting on the scene. Reserve that
+  // gesture for looking around even if the walking thumb lifts first.
+  clearTimeout(holdTimer);
   e.preventDefault();pad.id=e.pointerId;stick.setPointerCapture(pad.id);steer(e);
 };
 stick.onpointermove=steer;
@@ -952,7 +955,7 @@ canvas.addEventListener('pointerdown',e=>{
   const p={...position(e),drag:false,time:e.timeStamp};
   pointers.set(e.pointerId,p);
   clearTimeout(holdTimer);
-  if(!hold && !Scouting.active && pointers.size===1)holdTimer=setTimeout(()=>{
+  if(!hold && !Scouting.active && pointers.size===1 && pad.id===null)holdTimer=setTimeout(()=>{
     if(!p.drag && pointers.has(e.pointerId))lift('touch',p.x,p.y,e.pointerId);
   },260);
 });
@@ -969,9 +972,12 @@ canvas.onpointermove=e=>{
     if(!p.drag&&pixels<(hold?1.5:4))return;
     clearTimeout(holdTimer);p.drag=true;
     const mm=travel?.mm??cam.mm;
-    const sensitivity=hold?Handling.drag(pixels,e.timeStamp-p.time,mm)*cam.mm/mm:(cam.h>cam.w?1.95:1.25);
+    // Constant, equal travel on both axes while walking. Use the destination
+    // focal length during a transition so lowering the finder never stalls a pan.
+    const wideRate=cam.h>cam.w?1.95:cam.ride||cam.aboard||Scouting.active?1.25:1.55;
+    const sensitivity=hold?Handling.drag(pixels,e.timeStamp-p.time,mm):wideRate;
     p.time=e.timeStamp;
-    const rate=sensitivity*touchRates[touchGain];
+    const rate=sensitivity*touchRates[touchGain]*cam.mm/mm;
     nudge((p.x-x)*rate,(p.y-y)*rate);p.x=x;p.y=y;
     if(!hold)rig.duck=Math.abs(2*x/cam.w-1)<.37&&y>cam.h*.605;
   }
@@ -1366,7 +1372,7 @@ function help(){
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。按住「回头」看身后，松开恢复原视角，行走方向不变。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点鸟卡换目标，点「听声」听鸟鸣、看方位和距离。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
-    ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。长按画面上的鸟也可以临时举镜。'],
+    ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按住 Q 看身后，松开恢复原视角。按 R 回到步道起点。'],

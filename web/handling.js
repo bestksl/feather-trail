@@ -3,7 +3,8 @@
 const Handling=(()=>{
   function stick(radius){
     const u=Math.min(1,Math.max(0,(radius-.09)/.91));
-    return u*(.55+.45*u);
+    // Keep a quiet centre, then recover the original 40% pace at half throw.
+    return u*(.78+.22*u);
   }
   function walk(rig,x,y,dt,instant){
     const length=Math.hypot(x,y);
@@ -28,7 +29,8 @@ const Handling=(()=>{
     // Extra travel for a fast swipe with a long lens. Crossing a moving
     // subject never changes the gain or accelerates an eye adjustment.
     const reach=Math.min(.82,Math.max(0,(mm-300)/650));
-    return .46+.46*curve((speed-.045)/.33)+reach*curve((speed-.45)/1.05);
+    // Keep the original slow drag ratio even after pausing on the glass.
+    return .84+.12*curve((speed-.08)/.35)+reach*curve((speed-.45)/1.05);
   }
   // Integrate lens motion over a fixed time window. An identical sweep
   // should give the same AF and sharpness at different display refresh rates.
