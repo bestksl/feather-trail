@@ -60,7 +60,7 @@ function field(reduce){
       rotation={set(){}};updateProjectionMatrix(){}updateMatrixWorld(){}
     },
     WebGLRenderer:class{shadowMap={};setSize(){}setPixelRatio(){}setDrawingBufferSize(){}},
-    Scene:class{updateMatrixWorld(){}},Raycaster:class{},Vector2:class{}
+    Scene:class{updateMatrixWorld(){}},Raycaster:class{},Vector2:class{},Vector3:class{}
   };
   const {World:w,Wildlife:sim,Trail:trail}=vm.runInNewContext(
     ['trail','wildlife','cadence','world'].map(source).join('\n')+'\n({World,Wildlife,Trail})',{
@@ -78,7 +78,7 @@ function field(reduce){
     return {distance:cam.walked,loudest:Math.max(...footsteps),radius:cam.flushRadius};
   };
   const ordinary=walk(1);
-  near(ordinary.distance,6.10,.001);near(ordinary.radius,1.68,.001);
+  near(ordinary.distance,6.10,.001);near(ordinary.radius,3.4,.001);
   w.home();const slow=walk(1,true);
   w.home();const thumb=walk(.39);
   near(slow.distance,thumb.distance,.001);
@@ -89,6 +89,8 @@ function field(reduce){
   else assert.ok(cam.stance>0&&cam.stance<1);
   walk(0);near(eye.y,trail.floor(cam.x,cam.z,1)+1,.0001);
   const crouching=walk(1,true);
+  near(crouching.radius,slow.radius*.5,.001);
+  near(walk(1).radius,ordinary.radius*.5,.001);
   assert.ok(crouching.distance<slow.distance&&crouching.loudest<slow.loudest);
   assert.ok(crouching.radius<slow.radius&&slow.radius<ordinary.radius);
   const id=sim.ids()[0],bird=sim.sample(id,0);
@@ -98,10 +100,10 @@ function field(reduce){
   assert.ok(!w.screened(cam.x+1,cam.z+1));
   const approach=(d,flushRadius,velocityX=0,covered=false)=>
     sim.step(.1,null,{x:bird.x+d,y:bird.y,z:bird.z,flushRadius,velocityX},()=>covered);
-  approach(1.56,slow.radius);assert.equal(sim.sample(id,.12).mode,'rest');
-  approach(1.56,ordinary.radius,3);assert.equal(sim.sample(id,.12).mode,'rest');
-  approach(1.56,ordinary.radius,-3,true);assert.equal(sim.sample(id,.12).mode,'rest');
-  approach(1.56,ordinary.radius);assert.equal(sim.sample(id,.12).mode,'flight');
+  approach(3.3,slow.radius);assert.equal(sim.sample(id,.12).mode,'rest');
+  approach(3.3,ordinary.radius,3);assert.equal(sim.sample(id,.12).mode,'rest');
+  approach(3.3,ordinary.radius,-3,true);assert.equal(sim.sample(id,.12).mode,'rest');
+  approach(3.3,ordinary.radius);assert.equal(sim.sample(id,.12).mode,'flight');
   sim.reset(1,reduce);
   const next=sim.ids()[0],other=sim.sample(next,0);
   sim.step(.1,null,{x:other.x+.6,z:other.z,y:other.y,flushRadius:crouching.radius},()=>true);

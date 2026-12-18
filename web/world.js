@@ -131,7 +131,7 @@ const World = (() => {
   const wide=62, reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   const cam={x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
-    crouched:false,stance:0,flushRadius:1.68,velocityX:0,velocityZ:0,
+    crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};
   let renderer,scene,land,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
@@ -191,7 +191,7 @@ const World = (() => {
   }
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
-      mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:1.68,velocityX:0,velocityZ:0});
+      mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0});
     if(cam.place===6){
       Ferry.home(cam);
     }else if(cam.place>=4){
@@ -268,7 +268,8 @@ const World = (() => {
     cam.stance+=(target-cam.stance)*(reduce?1:-Math.expm1(-dt*12));
     if(Math.abs(cam.stance-target)<.001)cam.stance=target;
     const effort=Math.hypot(side,forward);
-    const speed=(TrailGS.active?(aim?.61:1.94):(aim?.85:3.05))*(slow?.39:1)*(1-.44*cam.stance);
+    const strideSpeed=TrailGS.active?1.94:3.05,stanceSpeed=1-.44*cam.stance;
+    const speed=(aim?(TrailGS.active?.61:.85):strideSpeed)*(slow?.39:1)*stanceSpeed;
     const step=speed*dt/Math.max(1,effort);
     const dx=(side*Math.cos(cam.yaw)+forward*Math.sin(cam.yaw))*step;
     const dz=(side*Math.sin(cam.yaw)-forward*Math.cos(cam.yaw))*step;
@@ -286,8 +287,11 @@ const World = (() => {
     const pace=Math.min(1,moved/Math.max(dt,.001)/2.75);
     cam.velocityX=(cam.x-oldX)/Math.max(dt,.001);
     cam.velocityZ=(cam.z-oldZ)/Math.max(dt,.001);
-    cam.flushRadius=1.68-.32*cam.stance-.36*(1-pace);
-    const w=reduce?0:pace*(1-.35*cam.stance)*(aim?.27*cam.swayFactor:1);
+    // Compare equivalent stick positions. Crouching already slows the
+    // stride, so remove that factor before halving the alarm distance.
+    const effortRate=Math.min(1,moved/Math.max(dt,.001)/(strideSpeed*stanceSpeed));
+    cam.flushRadius=(2.6+.8*effortRate)*(1-.5*cam.stance);
+    const w=reduce?0:pace*(1-.35*cam.stance)*(aim?.21*cam.swayFactor*Math.min(1,380/cam.mm):1);
     const k=1-Math.exp(-dt*18);
     cam.sway+=(Math.sin(cam.stride)*.036*w-cam.sway)*k;
     cam.bob+=(-Math.cos(cam.stride*2)*.033*w-cam.bob)*k;
@@ -388,16 +392,19 @@ const World = (() => {
       action:a.action,stage:a.action?.stage,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
   }
-  function flock(t){
+  function flock(t,notify){
     project();
     const group=Wildlife.ids().map(i=>pose(birds[i],t));
     const roost=land?.roost;
     if(roost){
-      if(!Wildlife.shared)roost.step(t,cam);
+      if(!Wildlife.shared)roost.step(t,cam,screened,notify);
       for(let i=0;i<roost.members.length;i++){
         const perch=roost.members[i],stop=Shushan.stations[perch.stop];
         if(Math.hypot(cam.x-stop.x,cam.z-stop.z)>26||!images[perch.id]?.naturalWidth)continue;
         const a=Wildlife.roomMember(perch,i);
+        // Only the simulation tick can send a request. Rendering a photo
+        // or rechecking focus must never trigger another shared flight.
+        if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t),a.key);
         if(b.visible)group.push(b);
       }
@@ -638,7 +645,7 @@ const World = (() => {
       if(mm!==previous.mm&&!eyeVisible(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
-      return {...grade(subject,birds),...World.snapshot()};
+      return {...grade(subject,birds),image:World.snapshot()};
     }finally{
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
@@ -646,15 +653,25 @@ const World = (() => {
       if(mm!==previous.mm||ratio!==previous.dpr)draw(t,flock(t),id,1);
     }
   }
-  function snapshot(){
+  async function snapshot(){
+    // Copy both sizes at the shutter instant, before restoring the EVF.
+    // Encode the copies asynchronously so panning can continue while saving.
     const save=(max,q)=>{
       const c=document.createElement('canvas'),ratio=Math.min(1,max/Math.max(canvas.width,canvas.height));
       c.width=Math.round(canvas.width*ratio);c.height=Math.round(canvas.height*ratio);
       const c2=c.getContext('2d');
       c2.imageSmoothingQuality='high';c2.drawImage(canvas,0,0,c.width,c.height);
-      return c.toDataURL('image/jpeg',q);
+      if(!c.toBlob)return c.toDataURL('image/jpeg',q);
+      return new Promise((resolve,reject)=>c.toBlob(blob=>{
+        if(!blob){reject(new Error('JPEG encoding failed'));return}
+        const reader=new FileReader();
+        reader.onerror=()=>reject(reader.error);
+        reader.onload=()=>resolve(reader.result);
+        reader.readAsDataURL(blob);
+      },'image/jpeg',q));
     };
-    return {src:save(2560,.955),thumb:save(360,.78)};
+    const [src,thumb]=await Promise.all([save(2560,.955),save(360,.78)]);
+    return {src,thumb};
   }
   // Excluded from exposure and depth-of-field passes, including red-dot JPEGs.
   function foreground(t,lift){Handheld.paint(renderer,t,lift)}

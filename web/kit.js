@@ -31,7 +31,7 @@ const CameraKit=(()=>{
     $('kitBtn').title='选择器材 (K) · '+body.model+' '+optic.name;
     $('kitBtn').setAttribute('aria-label',$('kitBtn').title);
     $('kitMeter').textContent=body.mark+'  '+(optic.factor!==1?'等效':'定焦');
-    $('onboard').querySelector('.desktop').textContent=optic.mm?'移动鼠标跟焦　·　前后走动构图　·　左键拍摄':'移动鼠标跟焦　·　滚轮变焦　·　左键拍摄';
+    $('onboard').querySelector('.desktop').textContent=optic.mm?'Shift 微调　·　前后走动构图　·　左键拍摄':'Shift 微调　·　滚轮变焦　·　左键拍摄';
     Finder.sync(body,optic,mode);
     Handheld.mount(body,optic,mode,install);
     lens();

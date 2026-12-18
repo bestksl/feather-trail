@@ -45,7 +45,7 @@ const Wildlife=(()=>{
     [23,[3,6],18.7,7.4],[10,[4,5,8],20.1,3.2],[11,[0,1,3],16.4,6],
     [22,[0,1,2],22,8.3],[0,[6,8,9],16.7,2.9],[1,[0,2,4],14.8,8.6]
   ];
-  let room=null;
+  let room=null,entry=null;
   function itinerary(id,path,interval,offset,phase){
     return {id,path,interval,offset,phase,face:1,landed:0,trip:null,size:.99+.05*Math.sin(phase),
       span:1.35,stretch:.027*Math.cos(phase),wait:0};
@@ -84,7 +84,7 @@ const Wildlife=(()=>{
         const path=indices.map(i=>Shushan.spots(id)[i]);
         main.set(id,itinerary(id,path,interval,offset,id*1.724));
       }
-      room={main,members:[],reserved:new Set([...main.values()].flatMap(a=>a.path))};
+      room={main,members:[],requests:new Map(),reserved:new Set([...main.values()].flatMap(a=>a.path))};
     }
     room.time=Math.max(room.time||0,t);room.commands=commands;
     for(const a of room.main.values()){
@@ -237,7 +237,7 @@ const Wildlife=(()=>{
     return true;
   }
   function reset(id,reduce,season=-1){
-    room=null;
+    room=null;entry=null;
     lakeView=null;lastSurvey=lastArrival=0;
     period=id===6?-1:season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
@@ -284,7 +284,7 @@ const Wildlife=(()=>{
     const from=a.at,d=dist(from,to),swim=type==='swim';
     const duration=swim?d/range(.6,1.14):.94+d/range(3.15,4.28);
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
-      bend:swim?0:range(-1,1)*Math.min(.135,1.55/d),
+      bend:swim||!d?0:range(-1,1)*Math.min(.135,1.55/d),
       rate:frequency(a.id)*range(.90,1.10),glide:Math.random()<.66};
     // Choose the next resting side only while airborne. A resting bird
     // never flips in place, and a floating duck keeps its current profile.
@@ -336,6 +336,36 @@ const Wildlife=(()=>{
     emit?.('wings',id,x,y,z);
     return true;
   }
+  // Prefer a clear route away from the observer. In a crowded territory the
+  // previous perch is still a valid refuge, even if it is the only free one.
+  function flee(a,t,viewer){
+    const [x,y,z]=a.at,dx=x-viewer.x,dz=z-viewer.z,r=Math.hypot(dx,dz);
+    const ux=r?dx/r:a.face||1,uz=r?dz/r:0;
+    if(a.guest){
+      a.leaving=true;
+      start(a,[x+21*ux,y+3,z+21*uz],t,'flight');
+      return;
+    }
+    let refuge,best=-Infinity;
+    for(const p of a.spots){
+      const d=dist(a.at,p);
+      if(d<.5||(site===6&&d>30)||room?.reserved.has(p)||!available(a,p))continue;
+      if(site===6&&duck(a.id)&&!islandPassage(a.at,p))continue;
+      const range=Math.hypot(p[0]-viewer.x,p[2]-viewer.z);
+      const away=((p[0]-x)*ux+(p[2]-z)*uz)/d;
+      const score=(range>r?6:0)+(range>(viewer.flushRadius??2.6)+.4?3:0)+
+        2*away+Math.min(1,d/5)-Math.abs(d-9)*.04;
+      if(score>best){best=score;refuge=p}
+    }
+    if(refuge){start(a,refuge,t,'flight');return}
+    // No free branch. Circle out over the same territory and land on the
+    // reserved perch instead of disappearing or displacing another bird.
+    const radius=2.3;
+    start(a,a.at,t,'flight');
+    a.trip.duration=4.6;
+    a.trip.pass={cx:x+radius*ux,cz:z+radius*uz,yaw:Math.atan2(-ux,uz),
+      r:radius,end:radius,sweep:2*Math.PI,bow:0};
+  }
   function depart(a,t){
     if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
     const free=a.spots.filter(p=>{
@@ -343,7 +373,7 @@ const Wildlife=(()=>{
       return d>2.65&&(site!==6||d<=30)&&!room?.reserved.has(p)&&available(a,p)
         &&(site!==6||!duck(a.id)||islandPassage(a.at,p));
     });
-    if(site!==6||free.length>1){
+    if(free.length>1){
       const prev=free.indexOf(a.prev);
       if(prev>=0)free.splice(prev,1);
     }
@@ -364,32 +394,95 @@ const Wildlife=(()=>{
     const a={id,at:[to[0]<0?23:-23,3.8,range(-14,14)],guest:true,phase:0,size:.91};
     start(a,to,t,'flight');actors.push(a);lastGuest=id;nextVisit=Infinity;
   }
-  // Give the pitta and large waders extra space. Running straight at a bird
-  // is more alarming than passing it sideways. Cover helps at the edge of
-  // hearing, but getting very close will still flush it.
+  // The alarm is horizontal. Reconstruct standing eye height so crouching
+  // never changes which low branches or waterbirds are within earshot.
   const wary=new Set([15,16,18,24,25,29]);
-  function alarmed(a,viewer,screened){
-    const [x,y,z]=a.at;
-    if(Math.abs(viewer.y-y)>=1.55)return false;
+  function alarm(id,x,y,z,viewer,screened){
+    if(!viewer)return 0;
+    const stance=viewer.stance??(viewer.crouched?1:0),scale=1-.5*stance;
     const dx=x-viewer.x,dz=z-viewer.z,d=Math.hypot(dx,dz);
-    if(viewer.flushRadius==null)return d<1.68;
+    const base=viewer.flushRadius??2.6*scale;
+    if(d>base+2.4+.14+.2)return 0;
+    const height=Math.abs((viewer.y??y)+.62*stance-y);
+    if(height>=5)return 0;
     const closing=(dx*(viewer.velocityX||0)+dz*(viewer.velocityZ||0))/Math.max(.01,d);
-    const radius=viewer.flushRadius+(wary.has(model(a.id))?.14:0)+.055*closing;
-    return d<radius&&(d<radius*.77||!screened?.(x,z));
+    const pace=Math.max(-1,Math.min(1,closing/(3.05*(1-.44*stance))));
+    let radius=(base+scale*((wary.has(model(id))?.14:0)+.2*pace))*Math.min(1,(5-height)/2.5);
+    if(d<radius*.77)return 2;
+    if(d>=radius&&(closing<=.05||d>radius+2.4))return 0;
+    if(screened?.(x,z))radius*=.77;
+    if(d<radius)return 2;
+    return closing>.05&&d<=radius+2.4?1:0;
   }
-  function step(t,emit,viewer,screened){
+  // Shared birds move on the room clock. Only request a departure and wait
+  // for a confirmed flight before showing an alarm. A whole species shares
+  // the server's five second cooldown, including the extra roost members.
+  function checkShared(a,viewer,screened,notify,launch){
+    if(!room||!viewer||viewer.ride||viewer.aboard)return;
+    const {id}=a,request=room.requests.get(id),command=room.commands[id];
+    if(a.trip){
+      if(request?.actor===a&&command!=null&&command!==request.previous&&room.time-request.time<5){
+        request.actor=null;
+        notify?.(2,id);
+      }
+      return;
+    }
+    if(a.wait||room.time-Math.max(request?.time??-Infinity,command??-Infinity)<5)return;
+    const level=alarm(id,...a.at,viewer,screened);
+    if(level===1)notify?.(1,id);
+    if(level===2&&launch){
+      const sent=launch(id);
+      room.requests.set(id,{time:room.time,actor:sent===false?null:a,previous:command});
+    }
+  }
+  function swimmer(tr,t){
+    const k=ease((t-tr.start)/tr.duration),[x,y,z]=tr.from;
+    const px=x+(tr.to[0]-x)*k,pz=z+(tr.to[2]-z)*k;
+    // Keep a swimmer's lateral distance from the changing shoreline.
+    const curve=site===3||site===6?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
+    return [px+curve,y+(tr.to[1]-y)*k,pz];
+  }
+  function step(t,emit,viewer,screened,notify,launch){
     now=t;
+    // Some side perches are already close to the starting point. Let the
+    // player look around while the rest of the local flock loads.
+    if(viewer&&!entry)entry={x:viewer.x,z:viewer.z};
+    const entering=viewer?.walked===0&&!viewer.velocityX&&!viewer.velocityZ&&!viewer.ride&&!viewer.aboard&&
+      viewer.x===entry.x&&viewer.z===entry.z;
     if(site===6&&viewer)surveyLake(t,viewer);
     if(t>=nextVisit&&visitors.length&&t-lastEvent>1.5)visit(t);
     for(const a of actors){
-      if(room?.main.has(a.id))continue;
-      if(a.trip){
-        if(t<a.trip.start+a.trip.duration)continue;
+      const shared=room?.main.get(a.id);
+      if(shared){
+        if(!entering)checkShared(shared,viewer,screened,notify,launch);
+        continue;
+      }
+      if(a.trip&&t>=a.trip.start+a.trip.duration){
         if(a.leaving){actors=actors.filter(o=>o!==a);nextVisit=t+range(17,30);continue}
-        a.prev=a.at;a.at=a.trip.to;a.trip=null;
+        a.prev=a.at;a.at=a.trip.to;a.trip=null;a.entryGap=null;
         rest(a,t,a.guest?range(8,16):low?range(22,35):duck(a.id)?range(3,6):site===5?range(15,25):range(6,13));
-      }else if((t>=a.due&&t-lastEvent>(low?2.5:1.45))||
-        (viewer&&alarmed(a,viewer,screened))){
+        continue;
+      }
+      if(a.trip&&(!viewer||a.trip.type!=='swim'))continue;
+      const at=a.trip?swimmer(a.trip,t):a.at;
+      // For a bird beside the entrance, walking away or brushing past it
+      // isn't a new approach. Arm it after a real approach or a clear exit.
+      if(viewer&&(entering||a.entryGap!=null)){
+        const gap=Math.hypot(at[0]-viewer.x,at[2]-viewer.z);
+        if(entering)a.entryGap=gap<4?gap:null;
+        else if(gap>=4||gap<a.entryGap-.08||viewer.ride||viewer.aboard)a.entryGap=null;
+      }
+      const level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
+      if(level===2){
+        a.at=at;
+        flee(a,t,viewer);
+        emit?.('wings',a.id,...at);
+        notify?.(2,a.id);
+        continue;
+      }
+      if(level===1)notify?.(1,a.id);
+      if(a.trip)continue;
+      if(t>=a.due&&t-lastEvent>(low?2.5:1.45)){
         depart(a,t);
         if(a.trip?.type==='flight')emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
@@ -495,11 +588,8 @@ const Wildlife=(()=>{
       if(mode==='flight'){
         ({x,y,z,air,dx,dz,wing,action}=flightPath(a,tr,u));
       }else{
-        const k=u*u*(3-2*u);
         dx=tr.to[0]-x;dz=tr.to[2]-z;
-        x+=dx*k;z+=dz*k;y+=(tr.to[1]-y)*k;
-        // Keep a swimmer's lateral distance from the changing shoreline.
-        if(site!==3&&site!==6)x+=Trail.shore(z)-Trail.shore(tr.from[2])*(1-k)-Trail.shore(tr.to[2])*k;
+        [x,y,z]=swimmer(tr,t);
       }
     }else if(!low||a.path){
       // Foreshorten briefly when looking around. Scale about the foot pivot,
@@ -515,5 +605,5 @@ const Wildlife=(()=>{
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
   return {islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
-    syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
+    alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

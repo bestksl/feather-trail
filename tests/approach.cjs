@@ -1,0 +1,90 @@
+// Use the same real woodland perch for each pass. Run via tests/isolated.cjs.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const path=require('node:path'),{pathToFileURL}=require('node:url');
+const url=new URL(process.argv[2]||pathToFileURL(path.resolve('寻羽.html')));
+assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');
+url.search='?map=woods';
+(async()=>{
+  const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||undefined});
+  try{
+    const p=await browser.newPage({viewport:{width:1120,height:630},offline:url.protocol==='file:',reducedMotion:'reduce'});
+    const errors=[];
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.goto(url.href,{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&TrailGS.active&&group.length>=6);
+    const reset=()=>p.evaluate(()=>{
+      releaseAll();World.home();hideTips();dismissReceipt();
+      lastWarning=lastFlush=-Infinity;
+      for(let i=0;i<150;i++){
+        Wildlife.reset(0,true);
+        const b=Wildlife.sample(0,0);
+        if(b.x!==GROVE.perches[0][0])continue;
+        cam.yaw=Math.atan2(b.x-cam.x,cam.z-b.z);
+        group=World.flock(clock);return;
+      }
+      throw Error('Failed to find near perch');
+    });
+    const shot=name=>process.env.XY_CAPTURE&&p.screenshot({path:path.join(process.env.XY_CAPTURE,name+'.jpg'),quality:93});
+    const distances=[];
+    for(const low of [false,true]){
+      await reset();
+      if(low){
+        await p.keyboard.press('Control');
+        await p.waitForFunction(()=>cam.stance===1);
+        assert.match(await p.textContent('#toast'),/惊飞距离减半/);
+      }
+      await p.keyboard.down('w');
+      if(!low){
+        await p.waitForFunction(()=>!$('toast').hidden&&$('toast').textContent.includes('再近会惊飞'));
+        await p.keyboard.up('w');
+        await shot('approach');
+        await p.keyboard.down('w');
+      }else{
+        await p.waitForFunction(()=>cam.walked>3);
+        assert.equal(await p.evaluate(()=>Wildlife.sample(0,clock).mode),'rest');
+      }
+      const d=await p.waitForFunction(()=>{
+        if(Wildlife.sample(0,clock).mode!=='flight')return false;
+        const [x,,z]=GROVE.perches[0];
+        return Math.hypot(cam.x-x,cam.z-z);
+      },null,{timeout:9000});
+      await p.keyboard.up('w');
+      distances.push(await d.jsonValue());
+      await shot(low?'low-flight':'flight');
+    }
+    console.log('Woodland approach, standing and crouched (m)',distances);
+    assert.ok(Math.abs(distances[0]-3.53)<.21&&Math.abs(distances[1]-1.765)<.14);
+    await reset();
+    const result=await p.evaluate(async()=>{
+      lift('button');if(travel)animateLift(travel.start+travel.duration+1);
+      cam.pitch=1;group=World.flock(clock);
+      const before=lastCapture;
+      await shoot();
+      const missed=lastCapture===before&&!$('flash').classList.contains('active')&&!pendingShot;
+      const aim=()=>{
+        cam.pitch=0;
+        for(let i=0;i<5;i++){
+          group=World.flock(clock);
+          const b=group.find(b=>b.id===0);
+          [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
+        }
+        group=World.flock(clock);clearFocus();track(Handling.focusSeconds(tele)-.04);
+      };
+      const oldYaw=cam.yaw;
+      mouseLook(10,0);const normal=cam.yaw-oldYaw;cam.yaw=oldYaw;
+      keys.add('slow');mouseLook(10,0);keys.delete('slow');
+      const fine=(cam.yaw-oldYaw)/normal;panDistance=0;
+      aim();await shoot();const early=pendingShot?.key===0;
+      lower(true);
+      const cancelled=pendingShot===null;
+      lift('button');if(travel)animateLift(travel.start+travel.duration+1);
+      aim();await shoot();return {missed,early,cancelled,fine};
+    });
+    assert.ok(result.missed&&result.early&&result.cancelled&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
+    await p.waitForFunction(()=>photos.length===1&&!shooting,null,{timeout:6000});
+    await p.waitForTimeout(350);
+    assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].bird,photos[0].src.startsWith('data:image/jpeg;base64,')]),[1,0,true]);
+    assert.deepEqual(errors,[]);
+    console.log('PASS approach warning, Ctrl, fine aim, early tap, cancel, miss and one saved JPEG');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

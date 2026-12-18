@@ -94,8 +94,7 @@ const Shushan=(()=>{
       emit?.('wings',a.id,...a.at);
       return true;
     }
-    const near=(cam,p)=>hypot(cam.x-p[0],cam.z-p[2])<(cam.flushRadius??1.68);
-    function step(t,cam){
+    function step(t,cam,screened,notify){
       if(t===last)return;
       if(t<last)for(const a of members){
         a.at=a.home;a.trip=a.depart=null;a.away=false;a.landed=0;
@@ -112,15 +111,23 @@ const Shushan=(()=>{
           a.span=.95+.32*cos(t+a.phase);
           a.stretch=.085*sin(1.9*t+a.phase);
         }
-        if(!a.away&&near(cam,a.at))startled.add(a.stop);
-        if(a.away&&(near(cam,a.at)||t-a.landed>8+3*sin(a.phase))&&!near(cam,a.home))a.depart=t;
+        const alarm=Wildlife.alarm(a.id,...a.at,cam,screened);
+        if(alarm===1)notify?.(1,a.id);
+        if(!a.away&&alarm===2)startled.add(a.stop);
+        if(a.away&&(alarm===2||t-a.landed>8+3*sin(a.phase))&&Wildlife.alarm(a.id,...a.home,cam,screened)!==2){
+          a.depart=t;
+          if(alarm===2)notify?.(2,a.id);
+        }
       }
       members.forEach((a,i)=>{
         if(a.trip)return;
         // One alarm, several waves. Avoid flying straight back at the player.
-        if(startled.has(a.stop)&&!a.away&&a.depart==null&&!near(cam,a.refuge))
+        if(startled.has(a.stop)&&!a.away&&a.depart==null&&Wildlife.alarm(a.id,...a.refuge,cam,screened)!==2)
           a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
-        if(a.depart!=null&&t>=a.depart)depart(a,t,false);
+        if(a.depart!=null&&t>=a.depart){
+          if(!a.away)notify?.(2,a.id);
+          depart(a,t,false);
+        }
       });
     }
     function sample(a,t){

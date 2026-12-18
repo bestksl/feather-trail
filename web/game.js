@@ -95,7 +95,7 @@ function position(e){
 function vector(x,y){return turned?{x:y,y:-x}:{x,y}}
 const defaultLens=()=>clamp(Math.round(375*Math.min(1,canvas.clientWidth/canvas.clientHeight)/10)*10,220,480);
 let tele=defaultLens(),hold=null,travel=null,focusTime=0,lastCapture=-Infinity;
-let lastMouse=null,receiptTimeout,moveRate=0,holdTimer;
+let lastMouse=null,receiptTimeout,moveRate=0,holdTimer,panDistance=0,pendingShot=null;
 const grip=$('af');
 let gyroGain=store.get('gyroGain','standard');
 if(!['off','standard','sensitive'].includes(gyroGain))gyroGain='standard';
@@ -154,7 +154,7 @@ function mouseLook(dx,dy){
   const wideRate=.08*Math.PI/180;
   const gain=rig.free?wideRate*World.scale()*World.wide/mm:.94*cam.mm/mm;
   const flight=hold&&Pursuit.enabled?clamp(mm/300,1.1,2.7):1;
-  const rate=gain*mouseRates[mouseGain]*flight;
+  const rate=gain*mouseRates[mouseGain]*flight*(hold&&keys.has('slow')?.45:1);
   nudge(-dx*rate,-dy*rate);
 }
 function exitRoam(){
@@ -242,7 +242,22 @@ syncStance();
 function toggleCrouch(){
   if(!ready||dialog.open||travel||cam.ride||cam.aboard)return;
   cam.crouched=!cam.crouched;syncStance();clearFocus();
-  if(!touchDisplay.matches)toast(cam.crouched?'蹲姿 · 缓慢靠近':'已起身',900);
+  if(!hold)toast(cam.crouched?'已下蹲 · 惊飞距离减半':'已起身',cam.crouched?1650:900);
+}
+let lastWarning=-Infinity,lastFlush=-Infinity;
+function approachHint(level,id){
+  if(hold||travel||cam.ride||cam.aboard||Scouting.active||!$('receipt').hidden||
+     !group.some(b=>b.id===id&&b.visible))return;
+  const now=performance.now();
+  const tip=touchDisplay.matches?'点「下蹲」':'轻按 Ctrl 蹲下';
+  if(level===1){
+    if(cam.crouched||now-lastWarning<24000||now-lastFlush<10000||!$('toast').hidden)return;
+    lastWarning=now;
+    toast('再近会惊飞 · '+tip+'可再靠近一半',2300);
+  }else if(now-lastFlush>6500&&($('toast').hidden||now-lastWarning<2300)){
+    lastFlush=now;
+    toast(birds[id].name+'受惊飞走了 · '+(cam.crouched?'停下等它落稳':'下次先'+tip),2000);
+  }
 }
 function aboutFace(){
   if(cam.ride)return;
@@ -266,10 +281,11 @@ function steer(e){
   const box=pad.box,r=box.width*.34;
   const {x,y}=vector(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
   const distance=Math.hypot(x,y),k=Math.max(r,distance);
-  const amount=distance<.09*r?0:.6+.4*Math.min(1,distance/r);
+  const amount=cam.ride?(distance<.09*r?0:distance/k*(.6+.4*distance/k)):Handling.stick(distance/r);
   stick.classList.toggle('slow',amount>0&&distance<.55*r);
-  pad.x=x/k*amount;pad.y=y/k*amount;
-  stick.firstElementChild.style.transform='translate('+pad.x*r+'px,'+pad.y*r+'px)';
+  pad.x=x/Math.max(.001,distance)*amount;pad.y=y/Math.max(.001,distance)*amount;
+  // The handle stays under the thumb even at the slow end of the curve.
+  stick.firstElementChild.style.transform='translate('+x/k*r+'px,'+y/k*r+'px)';
 }
 stick.onpointerdown=e=>{
   if(desktopApp||!ready||pad.id!==null)return;
@@ -344,11 +360,11 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
-  stopScan();hideTips();dismissReceipt();
+  rig.duck=false;hideTips();dismissReceipt();
   if(rig.free){x=cam.w/2;y=cam.h/2}
   const [u,v]=World.point(x,y);
   hold={type,id,offsetYaw:World.angle(u-cam.yaw),offsetPitch:v-cam.pitch};
-  clearFocus();moveRate=0;
+  clearFocus();moveRate=panDistance=0;
   camera.classList.add('aiming');
   camera.classList.toggle('rightHold',type==='right');
   gripState(true);
@@ -362,7 +378,8 @@ function lower(immediate=false){
   // Return to the wide view without undoing the walk or the player's tracking.
   const x=hold?(travel?.yaw??cam.yaw)-hold.offsetYaw:travel?.yaw??cam.yaw;
   const y=hold?(travel?.pitch??cam.pitch)-hold.offsetPitch:travel?.pitch??cam.pitch;
-  hold=null;moveRate=0;clearFocus();stopScan();Pursuit.reset();
+  hold=null;moveRate=panDistance=0;clearFocus();rig.duck=false;Pursuit.reset();
+  if(immediate)stopScan();
   camera.classList.remove('rightHold');
   if(immediate)camera.classList.remove('aiming');
   gripState(false);
@@ -382,14 +399,15 @@ function setZoom(n){
   if(!ready||!hold||CameraKit.optic.mm)return;
   const next=CameraKit.clampZoom(n);
   if(next===tele)return;
-  if(Math.abs(next-tele)>45)clearFocus();
+  pendingShot=null;
+  if(Math.abs(next-tele)>Math.max(45,tele*.18))clearFocus();
   tele=next;
   if(travel)travel.mm=CameraKit.view();
   else{cam.mm=CameraKit.view();World.project()}
   lens();audio.zoom();hideTips();
 }
 function clearFocus(){
-  lock=null;acquire=null;progress=0;focusTime=0;
+  pendingShot=null;lock=null;acquire=null;progress=0;focusTime=0;
   $('reticle').classList.remove('locked','waiting');
   $('focusState').classList.remove('locked');
   $('focusMeter').hidden=true;
@@ -409,7 +427,7 @@ function track(dt){
   const [x,y]=World.sight();
   const subject=!travel&&Pursuit.choose(subjectAt(x,y));
   const chasing=subject?.flight;
-  const motion=(chasing&&Pursuit.enabled?Pursuit.slip*28:moveRate)+Endurance.blur*10;
+  const motion=(chasing&&Pursuit.enabled?Pursuit.slip*28:moveRate+panDistance)+Endurance.blur*10;
   const el=$('reticle'), meter=$('focusMeter');
   if(!subject || subject.key!==acquire || motion>(subject.flight?190:80)){
     if(lock!=null||acquire!=null)clearFocus();
@@ -418,7 +436,7 @@ function track(dt){
   const stable=motion<(subject?.flight?145:26);
   if(acquire!=null && lock==null){
     focusTime=stable?focusTime+dt*Endurance.focus:Math.max(0,focusTime-dt*1.8);
-    progress=clamp(focusTime/(subject?.flight?.105:.38+.00045*Math.min(900,tele)),0,1);
+    progress=clamp(focusTime/(subject?.flight?.105:Handling.focusSeconds(tele)),0,1);
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
@@ -459,7 +477,7 @@ function clue(){
 }
 function nudge(dx,dy){
   if(cam.ride)return FieldDrive.pan(dx,dy);
-  if(hold)moveRate+=Math.hypot(dx,dy);
+  if(hold)panDistance+=Math.hypot(dx,dy)*720/Math.max(1,cam.h);
   if(travel){
     travel.yaw-=dx/World.scale();travel.pitch+=dy/World.scale();return;
   }
@@ -470,15 +488,21 @@ function advance(dt,now){
   animateLift(now);motionInput(dt);
   const dx=Number(keys.has('right'))-Number(keys.has('left'))+pad.x;
   const dy=Number(keys.has('down'))-Number(keys.has('up'))+pad.y;
-  const k=reduced.matches?1:1-Math.exp(-dt*18);
-  rig.vx+=(dx-rig.vx)*k;rig.vy+=(dy-rig.vy)*k;
-  if(Math.abs(rig.vx)<.005)rig.vx=0;
-  if(Math.abs(rig.vy)<.005)rig.vy=0;
   const stance=cam.stance;
-  const moved=cam.aboard?Ferry.step(dt):cam.ride?FieldDrive.step(rig.vx,-rig.vy,dt):World.walk(rig.vx,-rig.vy,dt,!!hold,keys.has('slow'));
+  let moved;
+  if(cam.ride||cam.aboard){
+    const k=reduced.matches?1:1-Math.exp(-dt*18);
+    rig.vx+=(dx-rig.vx)*k;rig.vy+=(dy-rig.vy)*k;
+    if(Math.abs(rig.vx)<.005)rig.vx=0;
+    if(Math.abs(rig.vy)<.005)rig.vy=0;
+    moved=cam.aboard?Ferry.step(dt):FieldDrive.step(rig.vx,-rig.vy,dt);
+  }else{
+    const [side,back]=Handling.walk(rig,dx,dy,dt,reduced.matches);
+    moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
+  }
   Endurance.tick(dt,now,cam.ride?0:moved/Math.max(dt,.001));
   if(crouch.getAttribute('aria-pressed')!==String(cam.crouched))syncStance();
-  if(hold)moveRate+=(moved+Math.abs(cam.stance-stance)*.62)*170*cam.swayFactor;
+  if(hold)panDistance+=(moved+Math.abs(cam.stance-stance)*.62)*170*cam.swayFactor;
   if(cam.blocked&&!cam.ride){
     if(!blockedAt)blockedAt=now;
     if(now-blockedAt>420&&now-lastHint>5200){
@@ -503,19 +527,24 @@ function advance(dt,now){
   // Freeze one room instant for observation, AF, EVF and every pass of the
   // same shutter. A subsequent frame catches up after a menu or a tab switch.
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
-  Wildlife.step(clock,environmentalSound,cam,World.screened);
+  Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch);
   if(!travel)Encounters.step();
-  moveRate*=Math.exp(-dt*14);
+  moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
 }
 
 function render(now){
   requestAnimationFrame(render);
   if (!ready || dialog.open || document.hidden){frameTime=now;FramePace.pause();Endurance.pause();return}
-  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
+  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
   if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
-  advance(dt,now);group=World.flock(clock);Pursuit.step(dt);track(dt);Pursuit.repeat();
+  advance(dt,now);group=World.flock(clock,approachHint);Pursuit.step(dt);track(dt);Pursuit.repeat();
+  if(pendingShot){
+    if(performance.now()>pendingShot.until||Pursuit.enabled||acquire!==pendingShot.key||
+       !group.some(b=>b.key===acquire&&b.mode==='rest'))pendingShot=null;
+    else if(lock===pendingShot.key){pendingShot=null;shoot()}
+  }
   Finder.update();
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
   if(!Scouting.active&&!cam.ride)World.foreground(clock,raised);
@@ -579,6 +608,7 @@ async function locationChange(id,goal){
     $('retry').onclick=()=>locationChange(id,goal);return;
   }
   if(ticket!==placeTicket)return;
+  lastWarning=lastFlush=-Infinity;
   clock=0;World.resize();World.center(id);LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
   if(!id&&!TrailGS.active){
     habitats[0].splice(0,3,'翡翠溪谷','清晨','stream');
@@ -687,15 +717,21 @@ function receipt(p,status,transient,raceNew){
   receiptTimeout=setTimeout(dismissReceipt,transient?10000:4400);
 }
 async function shoot(){
-  if(!ready || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.enabled?180:420))return;
+  if(!ready || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.enabled?180:260))return;
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!Endurance.canAim())return;
-  hideTips();lastCapture=performance.now();Endurance.fire();
+  hideTips();pendingShot=null;
   // Recheck after the latest input, even if the next animation frame has not run.
   group=World.flock(clock);track(0);
-  shutterEffect();
   const b=group.find(b=>b.key===lock);
   if(!b){
+    // Accept a slightly early tap for one specific, still-perched subject.
+    // No timer can fire after lowering the camera or switching subjects.
+    if(!Pursuit.enabled&&acquire!=null&&(1-progress)*Handling.focusSeconds(tele)<=.12&&
+       group.some(o=>o.key===acquire&&o.mode==='rest')){
+      pendingShot={key:acquire,until:performance.now()+160};
+      return;
+    }
     toast(acquire!=null?'还没合焦，等对焦框变绿再拍。':'没有合焦，把对焦框移到鸟身上。',1550);
     return;
   }
@@ -704,13 +740,16 @@ async function shoot(){
     store.set('finderSeen','1');
     // The dot sight observes a wide field. Render the exposure again through
     // the taking lens at the very same instant, even on a low-DPI device.
-    const shot=World.expose(clock,lock,tele,b.flight,evaluateShot);
-    if(!shot){toast('鸟眼已出画，重新瞄准后拍摄');return}
+    const exposure=World.expose(clock,lock,tele,b.flight,evaluateShot);
+    if(!exposure){toast('鸟眼已出画，重新瞄准后拍摄');return}
+    const {image,...shot}=exposure;
+    lastCapture=performance.now();Endurance.fire();shutterEffect();
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
     const time=Date.now();
     const p={...shot,id:String(time),bird:b.id,place:cam.place,time,season:cam.place===4||cam.place===5?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
+    Object.assign(p,await image);
     await db.put(p);
     journal=await db.journal();photos=await db.list();
     $('toast').hidden=true;
@@ -751,7 +790,7 @@ canvas.onmousedown=e=>{
     lift('right',lastMouse.x,lastMouse.y);
   }else if(e.button===0){
     if(hold)Pursuit.press('mouse');
-    else if(!rig.free){stopScan();pointers.set('mouse',{...lastMouse,drag:false})}
+    else if(!rig.free){rig.duck=false;pointers.set('mouse',{...lastMouse,drag:false})}
   }
 };
 window.addEventListener('mousemove',e=>{
@@ -799,8 +838,8 @@ canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'||!ready||dialog.open)return;
   if(desktopApp){e.preventDefault();return}
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
-  if(!hold){stopScan()}
-  const p={...position(e),drag:false};
+  if(!hold)rig.duck=false;
+  const p={...position(e),drag:false,time:e.timeStamp};
   pointers.set(e.pointerId,p);
   clearTimeout(holdTimer);
   if(!hold && !Scouting.active && pointers.size===1)holdTimer=setTimeout(()=>{
@@ -813,12 +852,15 @@ canvas.onpointermove=e=>{
   if(!p||pointers.size>2)return;
   const {x,y}=position(e);
   if(pointers.size===2){
-    const before=gap();p.x=x;p.y=y;
+    const before=gap();p.x=x;p.y=y;p.time=e.timeStamp;
     if(hold)setZoom(tele*gap()/before);
   }else{
-    if(!p.drag && Math.hypot(x-p.x,y-p.y)<4)return;
+    const pixels=Math.hypot(x-p.x,y-p.y);
+    if(!p.drag&&pixels<(hold?1.5:4))return;
     clearTimeout(holdTimer);p.drag=true;
-    const sensitivity=hold?(Pursuit.enabled?clamp(cam.mm/285,1.15,2.8):.84):(cam.h>cam.w?1.95:1.25);
+    const mm=travel?.mm??cam.mm;
+    const sensitivity=hold?(Pursuit.enabled?clamp(mm/285,1.15,2.8):Handling.drag(pixels,e.timeStamp-p.time))*cam.mm/mm:(cam.h>cam.w?1.95:1.25);
+    p.time=e.timeStamp;
     nudge((p.x-x)*sensitivity,(p.y-y)*sensitivity);p.x=x;p.y=y;
     if(!hold)rig.duck=Math.abs(2*x/cam.w-1)<.37&&y>cam.h*.605;
   }
@@ -1198,16 +1240,16 @@ function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步，点「下蹲」降低视角，点「回头」看向身后。竖屏锁定时，手机顶端朝左。'],
-    ['waves','找鸟','点左上方的鸟卡换目标，轻点「听声」判断方向。靠得太近会惊飞鸟儿。'],
-    ['focus','举镜','用中央白点瞄准鸟，点金色按钮使用 EVF 或红点取景。举镜后仍可走动，滑动屏幕跟焦，使用变焦镜头时可横滑焦距条或双指变焦。'],
+    ['waves','找鸟','点鸟卡换目标，点「听声」辨方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
+    ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调鸟眼，快滑跟拍。变焦镜头可滑动焦距条或双指变焦。'],
     ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。长按画面上的鸟也可以临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 Q 回头，R 回到步道起点。'],
-    ['pin','找鸟','单击画面或按 V 开始环视，用中央白点找鸟。按 H 听目标的方向。'],
+    ['pin','找鸟','单击画面或按 V 环视，按 H 听声。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
-    ['plus','跟焦','举镜时移动鼠标跟随鸟儿，变焦镜头可用滚轮调整焦距。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
+    ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。用滚轮变焦。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
     ['camera','快门','按左键或空格拍摄。鸟会自行换位置，跟上飞行中的鸟，还能记录飞行抓拍。'],
     ['meter','画质','在林荫步道按 G 或点左上角 3DGS 切换高清和流畅。花径和浅滩的 G 键控制远景树冠。'],
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
