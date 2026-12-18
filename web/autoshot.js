@@ -14,7 +14,7 @@ const AutoShot=(()=>{
     subject=null;count=0;lostAt=null;
   }
   function toggle(){
-    if(!ready||dialog.open||camera.classList.contains('exchanging'))return;
+    if(!ready||dialog.open||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit'))return;
     session=session?null:{left:limit,saving:false};
     reset();paint();
     toast(session?'已开启自动拍摄 · 绿框连拍 3 张，最多 200 张':'已关闭自动拍摄');
@@ -48,7 +48,7 @@ const AutoShot=(()=>{
     }
     lostAt=null;
     if(count>=3||session.saving||pendingShot||shooting||Pursuit.bursting||now<next||
-       now-lastCapture<300||camera.classList.contains('exchanging'))return;
+       now-lastCapture<300||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit'))return;
     next=now+300;
     const before=lastCapture;
     capture(session);

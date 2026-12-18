@@ -92,7 +92,7 @@ async function exercise(browser,touch){
     };
     await sameField('near',true);
     await capture('near');
-    await tap('#macroOpen');
+    await tap('#macroOpen');await tap('[data-loadout=macro]');
     await p.waitForFunction(()=>!KitSwap.busy&&FieldInsects.searching&&!Macro.active);
     await p.waitForFunction(()=>cam.pitch<-.34&&$('toast').offsetWidth>0);
     const hint=await p.locator('#toast').boundingBox();
@@ -116,7 +116,7 @@ async function exercise(browser,touch){
     await p.waitForFunction(()=>document.querySelector('#microReceipt img')?.naturalWidth>0);
     assert.equal(await p.evaluate(()=>MacroAlbum.count),1);
     await sameField('photo',false);
-    await tap('#microTele');
+    await tap('#microTele');await tap('[data-loadout=tele]');
     await field();
     await sameField('tele',true);
 
@@ -128,14 +128,14 @@ async function exercise(browser,touch){
     }),'lens should only resolve an insect under the focus point');
     await walkBack(p,touch);
     const far=await p.evaluate(()=>[cam.x,cam.z,cam.yaw,cam.pitch]);
-    await tap('#macroOpen');
+    await tap('#macroOpen');await tap('[data-loadout=macro]');
     await p.waitForFunction(()=>!KitSwap.busy&&FieldInsects.searching&&!Macro.active);
     assert.doesNotMatch(await p.textContent('#toast'),/前方|身后|左侧|右侧|[0-9] m/);
     await capture('search');
     assert.ok(await ref.evaluate(r=>ready&&!Macro.active&&!KitSwap.busy&&cam.place===4&&
       World.field.scene===r.scene&&document.getElementById('scene')===r.canvas),'distant macro opened a separate scene');
     assert.deepEqual(await p.evaluate(()=>[cam.x,cam.z,cam.yaw,cam.pitch]),far);
-    await tap('#macroOpen');
+    await tap('#macroOpen');await tap('[data-loadout=tele]');
     await field();
     assert.ok(await p.evaluate(()=>!FieldInsects.searching),'cannot stow macro');
     assert.deepEqual(errors,[]);

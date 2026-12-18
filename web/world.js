@@ -215,6 +215,8 @@ const World = (() => {
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     spriteTex.forEach(tex=>tex.dispose());spriteTex.clear();
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
+    for(const copy of warmBirds.children)copy.material.dispose();
+    warmBirds.clear();
     rigs.clear();flockMeshes.clear();scene.clear();
   }
   function center(place){
@@ -464,7 +466,7 @@ const World = (() => {
       });
       target.depthTexture=new T.DepthTexture(canvas.width,canvas.height);
       const uniforms={
-        picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
+        thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
         eye:{value:new T.Vector4()},
         limits:{value:new T.Vector2(camera.near,camera.far)},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
@@ -473,6 +475,7 @@ const World = (() => {
         vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`
           varying vec2 tex;
+          uniform bool thermal;
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap;
@@ -485,6 +488,17 @@ const World = (() => {
             return limits.x*limits.y/(limits.y-d*(limits.y-limits.x));
           }
           void main(){
+            if(thermal){
+              vec3 base=textureLod(picture,tex,0.).rgb;
+              float grey=sqrt(dot(base,vec3(.21,.72,.07)));
+              float nearField=1./(1.+.065*distanceAt(tex));
+              float value=clamp(.62*grey+.3*nearField,0.,1.);
+              vec3 cold=mix(vec3(.003,.006,.024),vec3(.046,.079,.21),smoothstep(0.,.56,value));
+              cold=mix(cold,vec3(.32,.49,.62),smoothstep(.4,1.,value));
+              gl_FragColor=vec4(cold*(1.-.75*dot(tex-.5,tex-.5)),1.);
+              #include <colorspace_fragment>
+              return;
+            }
             // Outside the opaque eyecup we only need the base colour.
             // The red dot, animation and exposure use the whole image.
             if(any(greaterThan(abs(tex*2.-1.),glass))){
@@ -538,14 +552,61 @@ const World = (() => {
     optics.target.setSize(canvas.width,canvas.height);
     return optics;
   }
+  // Simulated false colour. Reuse the live lens depth, including foliage and
+  // terrain. Only the actual bird geometry gets a warm pass, never its box.
+  const warmBirds=new T.Scene();
+  function heatMap(target){
+    let count=0;
+    for(const mesh of flockMeshes.values()){
+      if(!mesh.visible)continue;
+      let copy=warmBirds.children[count++];
+      if(!copy){
+        const material=new T.ShaderMaterial({
+          uniforms:{plumage:{value:null},depth:{value:target.depthTexture},size:{value:new T.Vector2()}},
+          side:T.DoubleSide,depthTest:false,depthWrite:false,
+          vertexShader:`
+            varying vec2 tex;
+            void main(){
+              tex=uv;
+              gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            }`,
+          fragmentShader:`
+            varying vec2 tex;
+            uniform sampler2D plumage,depth;
+            uniform vec2 size;
+            void main(){
+              vec4 bird=texture2D(plumage,tex);
+              if(bird.a<.105 || gl_FragCoord.z>texture2D(depth,gl_FragCoord.xy/size).r+.000001)discard;
+              float heat=clamp(.22+sqrt(dot(bird.rgb,vec3(.3,.55,.15)))*1.32,0.,1.);
+              vec3 colour=mix(vec3(1.,.065,.006),vec3(1.,.69,.055),smoothstep(.1,.75,heat));
+              gl_FragColor=vec4(mix(colour,vec3(1.,.97,.69),smoothstep(.65,1.,heat)),1.);
+              #include <colorspace_fragment>
+            }`
+        });
+        copy=new T.Mesh(mesh.geometry,material);
+        copy.matrixAutoUpdate=false;copy.frustumCulled=false;
+        warmBirds.add(copy);
+      }
+      copy.visible=true;copy.geometry=mesh.geometry;copy.matrix.copy(mesh.matrixWorld);
+      copy.matrixWorldNeedsUpdate=true;
+      const u=copy.material.uniforms;
+      u.plumage.value=mesh.material.map;u.size.value.set(target.width,target.height);
+    }
+    for(let i=count;i<warmBirds.children.length;i++)warmBirds.children[i].visible=false;
+    const clear=renderer.autoClear;
+    renderer.autoClear=false;
+    try{renderer.render(warmBirds,camera)}finally{renderer.autoClear=clear}
+  }
   function viewfinder(t,group,locked,settling,capture,eyecup){
     const observe=cam.mm<=wide+2||cam.binocular;
-    if(!renderer.capabilities.isWebGL2||(observe&&warmed)){renderer.render(scene,camera);return}
+    const thermal=!!cam.thermal&&!capture;
+    if(!renderer.capabilities.isWebGL2||(observe&&warmed&&!thermal)){renderer.render(scene,camera);return}
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
     // compiling still leaves lazy linking, buffer creation and the first
     // texture binds until the player's first lift on some drivers.
     const {screen,target,uniforms,ortho}=lensPass();
+    uniforms.thermal.value=thermal;
     // The live depth pass can use fewer samples. Still images and flying
     // bursts use the complete aperture, even on the lightest preview tier.
     const live=mobilePreview&&!capture;
@@ -588,7 +649,8 @@ const World = (() => {
     renderer.render(screen,ortho);
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.
-    if(observe)renderer.render(scene,camera);
+    if(thermal)heatMap(target);
+    else if(observe)renderer.render(scene,camera);
   }
   // A soft contact shadow at the foot pivot, behind the bird and depth-tested
   // against the same perch as the plumage. No ground shadow follows a flight.

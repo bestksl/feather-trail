@@ -37,7 +37,7 @@ const Macro=(()=>{
         <label class="miPlace"><span id="microPlace"></span>${icon('down')}
           <select id="microSite" aria-label="选择微距地点">${names.map((n,i)=>'<option value="'+i+'">'+n+' · '+patches[i]+'</option>').join('')}</select>
         </label>
-        <button id="microTele" title="${shortcut('切换到长焦','Z')}">${icon('swap')}长焦<kbd>Z</kbd></button>
+        <button id="microTele" title="选择装备">${icon('swap')}<span>装备</span></button>
         <button id="microKit" title="${shortcut('选择两套器材','K')}" aria-label="选择两套器材" aria-haspopup="dialog">${icon('camera')}<span>器材</span></button>
         <button id="microGuide" title="${shortcut('昆虫图鉴','B')}">${icon('book')}<span>昆虫图鉴</span><b id="microProgress"></b></button>
         <button id="microPhotos" title="${shortcut('微距相册','P')}" aria-label="微距相册">${icon('image')}<span>相册</span></button>
@@ -72,7 +72,7 @@ const Macro=(()=>{
       <button id="microReceipt" aria-label="查看刚拍的照片" hidden><img alt=""><span></span></button>
       <div id="microTips" hidden><div>
         <h2>${icon('butterfly')}微距拍虫</h2>
-        <p><b>换机</b>　点「器材」分别装备 A 长焦和 B 微距。点「长焦」<span class="miKeys">或按 Z</span>切回拍鸟。</p>
+        <p><b>换机</b>　点「器材」分别装备 A 长焦和 B 微距。点「装备」选「长焦套装」<span class="miKeys">或按 Z</span>切回拍鸟。</p>
         <p><b>找虫</b>　走近花草，留意低处的动静。换上微距后，点虫子或对准它举镜。点「找虫」可查阅本地昆虫的习性。</p>
         <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指捏合或点 ± 调倍率<span class="miKeys">，也可用滚轮</span>。靠得太快可能惊动昆虫，稍等它会回来。</p>
         <p><b>对焦</b>　点虫身，绿框亮起后按快门。对准复眼更清晰。点焦距切换镜头，点光圈调整景深，F 值越大清晰范围越宽。</p>
@@ -82,8 +82,7 @@ const Macro=(()=>{
         <button id="microGotIt">继续拍摄</button>
       </div></div>`;
     if(touchDisplay.matches)root.querySelectorAll('.miKeys,kbd').forEach(el=>el.remove());
-    $('macroOpen').onclick=()=>switchToMacro();
-    $('microTele').onclick=switchToTele;
+    KitSwap.picker(switchToMacro,switchToTele);
     $('microKit').onclick=CameraKit.open;
     $('microLink').onclick=()=>archive($('panelTitle').textContent==='我的相册'?'album':'guide');
     $('microExit').onclick=back;
@@ -134,7 +133,7 @@ const Macro=(()=>{
     $('microBody').textContent=body.model;
     $('microKit').title=shortcut(body.mark+' '+body.model+' · '+optic.name,'K');
     $('microLens').title='切换微距镜头 · '+body.model+' · 等效 '+optic.spec;
-    $('microTele').title=shortcut('切换到长焦','Z')+' · '+CameraKit.body.model+' · '+CameraKit.optic.spec;
+    $('microTele').title='选择装备 · 当前为微距套装';
   }
   function updateKit(){
     track.burst=null;fingers.clear();
@@ -212,12 +211,15 @@ const Macro=(()=>{
     else if(stage)switchToTele();
     else close();
   }
-  function switchToTele(){
+  function switchToTele(thermal=false){
     if(KitSwap.busy||!stage||dialog.open)return;
     lastFrame=subject.airborne?null:{point:subject.point,at:view.at.clone(),density:view.ratio/view.sensor,
       az:view.az,tilt:view.tilt,x:af.x,y:af.y};
     track.burst=null;fingers.clear();root.inert=true;
-    KitSwap.run(false,close);
+    KitSwap.run(false,()=>{
+      if(thermal){raisedView=null;KitSwap.heat(true)}
+      close();
+    });
   }
   function enter(){
     if(active)return true;

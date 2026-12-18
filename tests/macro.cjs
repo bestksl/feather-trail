@@ -171,7 +171,7 @@ async function desktop(browser){
   await p.click('#macroClose');
   await p.click('#enterSite');await p.click('#startGame');await p.waitForFunction(()=>ready,null,{timeout:45000});
   await require('./find-insect.cjs')(p);
-  await p.click('#macroOpen');await lock(p);assert.equal(await p.evaluate(()=>ready),false);
+  await p.click('#macroOpen');await p.click('[data-loadout=macro]');await lock(p);assert.equal(await p.evaluate(()=>ready),false);
   await p.keyboard.press('Escape');await p.waitForFunction(()=>ready&&!KitSwap.busy);
   await p.click('#album');await p.click('#microLink');
   await p.waitForSelector('[data-macro-photo="0"]');
@@ -205,7 +205,7 @@ async function phone(browser,width,height){
   await p.tap('#microExit');
   await p.waitForFunction(()=>ready&&!KitSwap.busy);
   await capture(p,'macro-birds-'+width);await fit(p,'.fieldKit button');
-  await p.tap('#macroOpen');await lock(p);await p.tap('#microExit');
+  await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');await lock(p);await p.tap('#microExit');
   await p.waitForFunction(()=>!KitSwap.busy);
   assert.equal(await p.evaluate(()=>ready&&!Macro.active),true);
   await p.close();

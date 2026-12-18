@@ -66,10 +66,19 @@ url.searchParams.set('map','woods');
   }
   const auto=process.argv.includes('--auto');
   assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
-  if(auto)await p.tap('#autoShot');
+  if(auto){
+    await p.tap('#autoShot');
+    await p.tap('#macroOpen');
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'equipment.jpg'),quality:94,scale:'css'});
+    await p.tap('[data-loadout=thermal]');
+    await p.waitForFunction(()=>cam.thermal&&!KitSwap.busy);
+    await p.waitForTimeout(300);
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'spot.jpg'),quality:94,scale:'css'});
+  }
   await follow(1.25);
   assert.equal(await p.evaluate(()=>photos.length),0);
   await p.tap('#af');await p.waitForFunction(()=>hold?.type==='button'&&!travel);
+  if(auto)assert.ok(await p.evaluate(()=>!cam.thermal&&AutoShot.active));
   await checkLens();await follow(.84);await p.waitForFunction(id=>lock===id,id,{timeout:3200});
   if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'lens.jpg'),quality:94,scale:'css'});
   if(auto){

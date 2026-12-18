@@ -39,7 +39,7 @@ async function check(b){
     await p.waitForFunction(()=>$('turnBack').getAttribute('aria-pressed')==='false');
     assert.deepEqual(await p.evaluate(()=>[cam.yaw,cam.pitch,tele]),start);
     await p.tap('#autoShot');
-    const pos=await kitButton('#macroOpen','微距');
+    const pos=await kitButton('#macroOpen','装备');
     await p.evaluate(()=>{
       window.layers=[];
       window.contexts=0;
@@ -55,18 +55,19 @@ async function check(b){
     for(const dir of ['macro','tele']){
       const into=dir==='macro';
       await p.tap(into?'#macroOpen':'#microTele');
+      await p.tap('[data-loadout='+dir+']');
       await p.keyboard.press('z'); // Ignore repeated switches during the gesture.
       if(into)await insect();else await field();
       const [label,body,lens]=await p.evaluate(into=>{
         const {body,optic}=into?CameraKit.macro:CameraKit;
-        return [into?'已切换到微距':'已切换到长焦',body.mark+' '+body.model,optic.name];
+        return [into?'微距套装':'长焦套装',body.mark+' '+body.model,optic.name];
       },into);
       assert.deepEqual(await p.locator('#kitNotice > *').allTextContents(),[label,body,lens]);
       assert.ok(await p.isVisible('#kitNotice'));
       assert.equal(await p.locator('#kitMotion canvas').count(),0);
       assert.equal(await p.evaluate(()=>window.contexts),0);
       assert.ok(await p.evaluate(()=>layers.length>0&&KitSwap.dip===0));
-      const next=await kitButton(into?'#microTele':'#macroOpen',into?'长焦':'微距');
+      const next=await kitButton(into?'#microTele':'#macroOpen','装备');
       for(const key in pos)assert.ok(Math.abs(pos[key]-next[key])<=1,'button changed '+key);
       if(into)assert.ok(!await p.locator('#microShoot').evaluate(el=>el.classList.contains('panMode')));
       else{
@@ -80,10 +81,17 @@ async function check(b){
     assert.match(await p.getAttribute('#shutter','aria-label'),/拍摄/);
     const moves=await p.evaluate(()=>layers.length);
     await p.emulateMedia({reducedMotion:'reduce'});
-    await p.tap('#macroOpen');await insect();
-    await p.tap('#microTele');await field();
+    await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');await insect();
+    await p.tap('#microTele');await p.tap('[data-loadout=tele]');await field();
     assert.equal(await p.evaluate(()=>layers.length),moves);
     await p.waitForSelector('#kitNotice',{state:'hidden'});
+    await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');await insect();
+    await p.tap('#microTele');await p.tap('[data-loadout=thermal]');
+    await field();
+    assert.ok(await p.evaluate(()=>cam.thermal&&!hold&&!FieldInsects.searching));
+    await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');await insect();
+    assert.ok(await p.evaluate(()=>!cam.thermal));
+    await p.tap('#microTele');await p.tap('[data-loadout=tele]');await field();
     assert.deepEqual(errors,[]);
     console.log('PASS',url.protocol,'touch hold and release, two-way camera animation, input guard, same button bounds, reduced motion',pos);
   }finally{await p.close()}

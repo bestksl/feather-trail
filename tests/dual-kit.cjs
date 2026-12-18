@@ -14,6 +14,10 @@ async function check(browser,width,height,mobile){
   p.on('pageerror',e=>errors.push(e.message));
   p.on('console',m=>{if(m.type()==='error'||/GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,200))});
   const tap=selector=>mobile?p.tap(selector):p.click(selector);
+  const swap=async into=>{
+    await tap(into?'#macroOpen':'#microTele');
+    await tap(into?'[data-loadout=macro]':'[data-loadout=tele]');
+  };
   const key=k=>p.keyboard.press(k);
   const slot=id=>tap('#dialog [data-slot="'+id+'"]');
   const body=id=>tap('#dialog [data-body="'+id+'"]');
@@ -88,29 +92,29 @@ async function check(browser,width,height,mobile){
     const raised=await framing();
     assert.notEqual(raised[0],original[0]);assert.notEqual(raised[2],original[2]);
     await fit('#macroOpen');assert.equal(await p.locator('#flyMode').count(),0);await shot('finder');
-    if(mobile)await tap('#macroOpen');
+    if(mobile)await swap(true);
     else{await key('z');await p.keyboard.up('f')}
     await macro(180);await fit('#microTele,#microKit,#microLens,#microShoot');await shot('insect');
     await tap('#microShoot');await p.waitForSelector('#microReceipt');
     assert.deepEqual(await insectPhoto(),['sony',180]);
-    if(mobile)await tap('#microTele');else await key('z');
+    if(mobile)await swap(false);else await key('z');
     await field();
     assert.deepEqual(await pair(),saved);
     assert.deepEqual(await framing(),raised,'telephoto view and aperture must survive a round trip');
     assert.equal(await p.evaluate(()=>!!hold),true);
 
     // Editing from the macro finder must apply in place and leave the telephoto lens alone.
-    await tap('#macroOpen');await macro(180);await tap('#microKit');
+    await swap(true);await macro(180);await tap('#microKit');
     await selected('sony','macro180');
     await body('z8');await lens('macro60');await tap('#kitSave');await macro(60);
     const changed=[...saved.slice(0,3),'z8',60];
     assert.deepEqual(await pair(),changed);
-    await tap('#microTele');await field();
+    await swap(false);await field();
     assert.deepEqual(await framing(),raised);
     await p.reload({timeout:45000});await field();
     assert.deepEqual(await pair(),changed);
     await require('./find-insect.cjs')(p);
-    await tap('#macroOpen');await macro(60);
+    await swap(true);await macro(60);
     await p.waitForFunction(()=>MacroAlbum.count===1);
     assert.deepEqual(await insectPhoto(),['sony',180],'changing the kit must not relabel an existing shot');
 
@@ -130,12 +134,12 @@ async function check(browser,width,height,mobile){
       assert.ok((await p.getAttribute('#microLens','title')).includes(100*crop+' mm'));
       assert.ok(Math.abs(full/crop-await ratio())<.011,'sensor crop must preserve framing');
     }
-    await tap('#microTele');await field();
+    await swap(false);await field();
     assert.equal(await p.evaluate(()=>cam.place),3,'use the location selected in the macro finder');
     assert.deepEqual(await pair(),['nikon','640','evf','om',100]);
     assert.equal(await p.evaluate(()=>tele),600);
     await require('./find-insect.cjs')(p);
-    await tap('#macroOpen');await macro(100);
+    await swap(true);await macro(100);
     assert.equal(await p.inputValue('#microSite'),'3');
     assert.deepEqual(errors,[]);
     console.log('PASS dual kit '+width+' × '+height+' drafts, save, cancel, reload, finder swap and macro capture');

@@ -459,6 +459,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
     Macro.switchToMacro(false,false,rig.free||type==='key'?{x:cam.w/2,y:cam.h/2}:{x,y});return;
   }
   endGlance();
+  if(cam.thermal)KitSwap.heat(false);
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
   if(rig.free){x=cam.w/2;y=cam.h/2}
@@ -654,6 +655,7 @@ function render(now){
   if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
+  if(cam.thermal&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
   advance(dt,now);group=World.flock(clock,approachHint);Pursuit.step(dt);track(dt);Pursuit.repeat();
   if(pendingShot){
     if(performance.now()>pendingShot.until||Pursuit.flying||acquire!==pendingShot.key||
@@ -663,7 +665,7 @@ function render(now){
   AutoShot.update();
   Finder.update();
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
-  if(!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised,KitSwap.dip);
+  if(!cam.thermal&&!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised,KitSwap.dip);
 }
 
 // Late arrivals belong to the visit that requested them.
@@ -698,6 +700,7 @@ async function locationChange(id,goal){
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
   FieldDrive.visit(id);Ferry.visit(id);
   const ticket=++placeTicket;
+  if(cam.thermal)KitSwap.heat(false);
   ready=false;releaseAll();dismissReceipt();
   $('toast').hidden=true;
   if(id!==0&&TrailGS.active){
@@ -1435,7 +1438,7 @@ function help(){
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图，点小地图换观鸟点。大蜀山可选日间或夜观。':'点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
-  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。留意花草间的动静，换上「微距」，走近后点虫子或对准它举镜。点「长焦」继续拍鸟。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
+  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'最多连拍三张。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;

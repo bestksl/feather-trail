@@ -80,7 +80,7 @@ async function test(browser,width,height){
     assert.ok(Math.abs(searching.yaw-origin.yaw)<1e-9,'search started facing backwards');
     await p.keyboard.up('q');
     await checkFront(searching);
-    await p.tap('#macroOpen');
+    await p.tap('#macroOpen');await p.tap('[data-loadout=tele]');
     await p.waitForFunction(()=>ready&&!FieldInsects.searching);
     await checkFront(searching);
     assert.deepEqual(errors,[]);

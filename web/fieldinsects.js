@@ -27,15 +27,13 @@ const FieldInsects=(()=>{
     if(!on)seeking=null;
     const hud=document.getElementById('camera'),swap=document.getElementById('macroOpen');
     hud.classList.toggle('searchingInsects',on);
-    const text=Array.from(swap.childNodes).find(n=>n.nodeType===3&&n.textContent.trim());
-    if(text)text.textContent=on?'长焦':'微距';
-    swap.setAttribute('aria-pressed',String(on));
+    if(on&&World.cam.thermal)KitSwap.heat(false);
     if(on){
       Atlas.hideNote();hideTips();
       if(World.cam.pitch>-.34){World.cam.pitch=-.42;World.project()}
       toast(touchDisplay.matches?'微距 · 走近后轻点虫子':'微距 · 点击虫子或对准后按 F',2400);
     }
-    swap.title=on?'切回长焦 (Z)':'换上微距 (Z)';
+    swap.title=on?'选择装备 · 当前为微距套装':'选择装备';
     gripState(false);
   }
   function clear(){

@@ -16,11 +16,87 @@ const KitSwap=(()=>{
     const key=Shelf.asset(body,optic);
     if(hand.dataset.key!==key){hand.src=file(key);hand.dataset.key=key}
   }
+  // The two field views use the same small selector and the same handoff.
+  function picker(switchMacro,switchTele){
+    const menu=document.createElement('div');
+    menu.id='kitChoices';menu.setAttribute('role','group');menu.setAttribute('aria-label','选择装备');
+    const options=[['tele','长焦套装','camera'],['macro','微距套装','butterfly'],['thermal','热成像','waves']];
+    const anchors=[$('macroOpen'),$('microTele')];
+    let anchor=null;
+    const selected=()=>cam.thermal?'thermal':Macro.active||FieldInsects.searching?'macro':'tele';
+    function close(){
+      if(!anchor)return;
+      anchor.setAttribute('aria-expanded','false');
+      camera.classList.remove('pickingKit');
+      menu.remove();anchor=null;
+    }
+    function pick(id){
+      const previous=selected();
+      anchor.focus({preventScroll:true});close();
+      if(id===previous||current)return;
+      if(shooting){toast('照片保存中，请稍后换装');return}
+      if(id==='thermal'&&!World.field.renderer.capabilities.isWebGL2){
+        toast('热成像需要 WebGL 2');return;
+      }
+      if(id==='macro')return switchMacro();
+      if(Macro.active)return switchTele(id==='thermal');
+      run(false,()=>{
+        if(hold||travel)releaseAll();
+        if(FieldInsects.searching)FieldInsects.search(false);
+        heat(id==='thermal');
+      });
+    }
+    for(const [id,label,symbol] of options){
+      const b=document.createElement('button');
+      b.dataset.loadout=id;b.innerHTML=icon(symbol)+label;
+      b.onclick=()=>pick(id);
+      menu.append(b);
+    }
+    function open(el){
+      if(anchor||current){close();return}
+      if(dialog.open||(!ready&&!Macro.active))return;
+      anchor=el;
+      const id=selected();
+      for(const b of menu.children)b.setAttribute('aria-pressed',String(id===b.dataset.loadout));
+      (Macro.active?$('microView'):camera).append(menu);
+      const r=el.getBoundingClientRect();
+      const {x,y}=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
+      const gap=(turned?r.width:r.height)/2+8;
+      const w=menu.offsetWidth,h=menu.offsetHeight;
+      menu.style.left=clamp(x+(turned?r.height:r.width)/2-w,8,camera.clientWidth-w-8)+'px';
+      menu.style.top=(touchDisplay.matches&&y>gap+h+6?y-gap-h:y+gap)+'px';
+      el.setAttribute('aria-expanded','true');camera.classList.add('pickingKit');
+      menu.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    }
+    for(const el of anchors){
+      el.setAttribute('aria-expanded','false');
+      el.onclick=()=>open(el);
+    }
+    window.addEventListener('pointerdown',e=>{
+      if(anchor&&!menu.contains(e.target)&&!anchor.contains(e.target))close();
+    },true);
+    window.addEventListener('keydown',e=>{
+      if(!anchor)return;
+      if(e.key==='Escape'){
+        e.stopImmediatePropagation();e.preventDefault();anchor.focus({preventScroll:true});close();
+      }else if(!['Tab','Enter',' '].includes(e.key))close();
+      else if(e.key===' '&&menu.contains(e.target))e.stopImmediatePropagation();
+    },true);
+    window.addEventListener('resize',close);
+    window.addEventListener('blur',close);
+    menu.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==anchor)close()});
+  }
+  function heat(on){
+    cam.thermal=on;
+    camera.classList.toggle('heatView',on);
+    $('macroOpen').querySelector('span').textContent=on?'热成像':'装备';
+    if(on){hideTips();dismissReceipt();toast('热成像 · 找到鸟后举镜拍摄')}
+  }
   function notify(macro){
     clearTimeout(timer);
     if(document.hidden||(!ready&&!Macro.active))return;
     const {body,optic}=macro?CameraKit.macro:CameraKit;
-    title.textContent=macro?'已切换到微距':'已切换到长焦';
+    title.textContent=macro?'微距套装':'长焦套装';
     model.textContent=body.mark+' '+body.model;
     lens.textContent=optic.name;
     note.hidden=false;
@@ -36,6 +112,7 @@ const KitSwap=(()=>{
     function handoff(){
       if(switched)return;
       switched=true;
+      if(intoMacro&&cam.thermal)heat(false);
       change();
     }
     function finish(){
@@ -47,7 +124,7 @@ const KitSwap=(()=>{
         hand.hidden=true;hand.style.removeProperty('transform');hand.style.removeProperty('opacity');
         camera.classList.remove('exchanging');
         done();
-        if(intoMacro===(Macro.active||FieldInsects.searching))notify(intoMacro);
+        if(!cam.thermal&&intoMacro===(Macro.active||FieldInsects.searching))notify(intoMacro);
       }
     }
     function tick(now){
@@ -81,5 +158,5 @@ const KitSwap=(()=>{
   for(const event of ['keydown','pointerdown','mousedown','click'])window.addEventListener(event,guard,true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)current?.finish()});
   window.addEventListener('pagehide',()=>current?.finish());
-  return {run,prepare,notify,get busy(){return !!current},get dip(){return dip}};
+  return {run,prepare,notify,picker,heat,get busy(){return !!current},get dip(){return dip}};
 })();
