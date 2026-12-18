@@ -2,7 +2,7 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**《旷野之翼》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 生态摄影游戏。** 在合肥大蜀山循声找鸟，去巢湖坐船看鸬鹚，或在牛角大圩的草叶间找一只红蜻。游戏收录了 **360 种鸟**和 **18 种昆虫**。你拍下的照片会成为两本图鉴的插图。
+**《旷野之翼》是[光证实验室](https://github.com/light-witness-lab)出品的第一人称 3D 生态摄影游戏。** 在合肥大蜀山循声找鸟，去巢湖坐船看鸬鹚，或在牛角大圩的草叶间找一只红蜻。游戏收录了 **360 种鸟**和 **18 种昆虫**。你拍下的照片会成为两本图鉴的插图。
 
 **[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 8 人联机。
 
