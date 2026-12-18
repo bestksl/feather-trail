@@ -1,0 +1,81 @@
+// Compare the live frame, the sensor and the actual pixels outside the frame.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const sharp=require('sharp'),path=require('node:path');
+const url=new URL(process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
+url.search='?map=shushan&season=summer';
+async function check(browser,width,height){
+  const touch=width<1000;
+  const p=await browser.newPage({viewport:{width,height},isMobile:touch,hasTouch:touch,
+    reducedMotion:'reduce',offline:url.protocol==='file:'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
+    await p.waitForFunction(()=>window.XY_ENTERED&&ready&&group.some(b=>b.id===18),null,{timeout:90000});
+    const result=await p.evaluate(async()=>{
+      const bird=()=>World.flock(clock).find(o=>o.id===18);
+      const b=bird();
+      lift('button',b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]);
+      const r=document.querySelector('.fvCup').getBoundingClientRect();
+      const {renderer,camera:lens,scene}=World.field;
+      const frame=cam.frame;
+      const dims=[(turned?r.height:r.width)/cam.w,(turned?r.width:r.height)/cam.h];
+      const preview=World.scale(),actual=cam.mm;
+      const point=new THREE.Vector3(b.x,b.y,b.z);
+      cam.yaw+=.025;cam.pitch+=.012;
+      World.project();
+      const a=point.clone().project(lens);
+      const exposure=World.expose(clock,18,tele,false,()=>({
+        uv:point.clone().project(lens).toArray(),scale:World.scale()
+      }));
+      if(!exposure)throw new Error('missing sensor image');
+      const restored=World.scale();
+      const ratio=exposure.scale/preview;
+      cam.focusThird=1;
+      const third=World.sight()[0]/cam.w;
+      cam.focusThird=0;
+      // Pan past the bird. Its perch must now be beyond the saved left edge,
+      // yet still be projected, drawn and visible in the peripheral strip.
+      for(let i=0;i<5;i++){
+        const v=point.clone().project(lens);
+        World.pan(-(v.x+.91)*cam.w/2,v.y*cam.h/2);
+      }
+      const v=point.clone().project(lens);
+      const birds=World.flock(clock);
+      let passes=0;
+      const render=renderer.render;
+      renderer.render=function(s,c){if(s===scene)passes++;return render.call(this,s,c)};
+      try{World.draw(clock,birds,null,0,false,true)}finally{renderer.render=render}
+      const result={frame,dims,ratio,preview,actual,restored,third,passes,
+        delta:Math.hypot(a.x-frame*exposure.uv[0],a.y-frame*exposure.uv[1]),
+        x:v.x,visible:!!birds.find(o=>o.id===18)?.visible};
+      await exposure.image;
+      return result;
+    });
+    const {frame,dims,ratio,preview,restored,third,passes,delta,x,visible}=result;
+    assert.ok(frame>=.8&&frame<.9&&dims.every(n=>Math.abs(n-frame)<.001),JSON.stringify(result));
+    assert.ok(Math.abs(ratio*frame-1)<1e-5&&delta<1e-5&&restored===preview,'EVF differs from saved crop');
+    assert.ok(Math.abs(third-(.5+frame/6))<1e-5);
+    assert.ok(x< -frame&&x> -1&&visible,JSON.stringify(result));
+    assert.equal(passes,1);
+    const image=await p.screenshot({type:'jpeg',quality:92,scale:'css',path:process.env.XY_CAPTURE&&path.join(process.env.XY_CAPTURE,'outside-'+width+'.jpg')});
+    const pixels=await sharp(image).rotate(width<height?-90:0).removeAlpha().raw().toBuffer({resolveWithObject:true});
+    const {width:w,height:h,channels:n}=pixels.info;
+    let bright=0,count=0;
+    for(let y=Math.floor(h*.36);y<h*.57;y++)for(let i=2;i<w*.074;i++){
+      const j=(y*w+i)*n;
+      if(pixels.data[j]+pixels.data[j+1]+pixels.data[j+2]>54)bright++;
+      count++;
+    }
+    assert.ok(bright>count*.2,'empty or black peripheral field');
+    await p.evaluate(()=>lower(true));
+    assert.equal(await p.evaluate(()=>cam.frame),1);
+    assert.deepEqual(errors,[]);
+    console.log('PASS',width,height,'live margins, one scene pass, thirds, sensor crop and restore');
+  }finally{await p.close()}
+}
+(async()=>{
+  const b=await chromium.launch();
+  try{for(const [w,h] of [[1366,768],[844,390],[320,568]])await check(b,w,h)}
+  finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

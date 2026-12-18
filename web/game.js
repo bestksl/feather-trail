@@ -438,6 +438,7 @@ function animateLift(now){
   const fraction=(value,base)=>end===base?t:(value-base)/(end-base);
   const k=fraction(view.pan,first.pan),zoomT=fraction(view.zoom,first.zoom);
   cam.mm=travel.fromMM*Math.pow(travel.mm/travel.fromMM,zoomT);
+  cam.frame=dot?1:1-(1-World.finderFrame)*view.zoom;
   cam.yaw=travel.fromYaw+World.angle(travel.yaw-travel.fromYaw)*k;
   cam.pitch=travel.fromPitch+(travel.pitch-travel.fromPitch)*k;
   World.project();
@@ -493,7 +494,7 @@ function lower(immediate=false){
   if(!shooting && performance.now()-lastCapture>500)$('toast').hidden=true;
   if(immediate){
     travel=null;raised=0;Handheld.reset();camera.classList.remove('lifting');
-    cam.mm=World.wide;cam.yaw=x;cam.pitch=y;World.project();
+    cam.frame=1;cam.mm=World.wide;cam.yaw=x;cam.pitch=y;World.project();
   }else{travelTo(World.wide,x,y);audio.zoom()}
 }
 function releaseAll(){
@@ -858,8 +859,7 @@ async function shoot(){
   shooting=true;$('forget').disabled=true;
   try{
     store.set('finderSeen','1');
-    // The dot sight observes a wide field. Render the exposure again through
-    // the taking lens at the very same instant, even on a low-DPI device.
+    // Both sights show extra live space outside the recorded frame.
     const exposure=World.expose(clock,lock,tele,b.flight,evaluateShot);
     if(!exposure){toast('鸟眼已出画，重新瞄准后拍摄');return}
     const {image,...shot}=exposure;

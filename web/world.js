@@ -130,7 +130,10 @@ const World = (() => {
   const T=THREE, canvas=document.getElementById('scene');
   const wide=62, reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
-  const cam={x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
+  // The EVF and the sensor use the same optical centre. Only the live
+  // projection includes the extra field on all four sides.
+  const finderFrame=.82;
+  const cam={frame:1,x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
     crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};
   let renderer,scene,land,enabled=false,splatCount=0,flockMeshes=new Map();
@@ -174,14 +177,14 @@ const World = (() => {
     camera.far=cam.place===6?650:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
-    camera.zoom=cam.mm/wide;
+    camera.zoom=cam.mm*cam.frame/wide;
     camera.position.set(cam.x+cam.sway*Math.cos(cam.yaw),cam.y+cam.bob,cam.z+cam.sway*Math.sin(cam.yaw));
     camera.rotation.set(cam.pitch,-cam.yaw,0,'YXZ');
     if(cam.ride)FieldDrive.chase(camera);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   }
   const scale=()=>cam.h*camera.projectionMatrix.elements[5]*.5;
-  const sight=()=>[cam.w*(.5+(cam.focusThird||0)/6),cam.h/2];
+  const sight=()=>[cam.w*(.5+(cam.focusThird||0)*cam.frame/6),cam.h/2];
   function point(px,py){
     const v=new T.Vector3(2*px/cam.w-1,1-2*py/cam.h,.5).unproject(camera).sub(camera.position).normalize();
     return [Math.atan2(v.x,-v.z),Math.asin(v.y)];
@@ -191,7 +194,7 @@ const World = (() => {
   }
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
-      mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0});
+      frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0});
     if(cam.place===6){
       Ferry.home(cam);
     }else if(cam.place>=4){
@@ -499,10 +502,14 @@ const World = (() => {
               #include <colorspace_fragment>
               return;
             }
-            // Outside the opaque eyecup we only need the base colour.
-            // The red dot, animation and exposure use the whole image.
-            if(any(greaterThan(abs(tex*2.-1.),glass))){
-              gl_FragColor=vec4(textureLod(picture,tex,0.).rgb*tint,1.);
+            // A single projection keeps the wings continuous across the frame.
+            // Sample the existing mip chain instead of another camera or blur pass.
+            vec2 edge=abs(tex*2.-1.);
+            if(any(greaterThan(edge,glass))){
+              float k=smoothstep(glass.x,1.,max(edge.x,edge.y));
+              float defocus=smoothstep(.02,.33,abs(distanceAt(tex)-focus)/max(.1,focus));
+              vec3 side=textureLod(picture,tex,.78+1.05*k+1.14*defocus).rgb*tint;
+              gl_FragColor=vec4(side*(.86-.28*k),1.);
               #include <colorspace_fragment>
               return;
             }
@@ -612,9 +619,7 @@ const World = (() => {
     const live=mobilePreview&&!capture;
     const reduced=FramePace.scale<1;
     uniforms.taps.value=!live?16:highPreview?(reduced?12:16):(reduced?8:10);
-    // Conservative bounds for both .fvCup layouts. No layout query per frame.
-    if(live&&eyecup)uniforms.glass.value.set(Math.max(.52,1.64*cam.h/cam.w),.94);
-    else uniforms.glass.value.set(1,1);
+    uniforms.glass.value.setScalar(eyecup&&!capture?cam.frame:1);
     uniforms.limits.value.set(camera.near,camera.far);
     uniforms.pixel.value.set(1/canvas.width,1/canvas.height);
     const [sx,sy]=sight();
@@ -711,13 +716,13 @@ const World = (() => {
     viewfinder(t,group,locked,settling,capture,eyecup);
   }
   function expose(t,id,mm,flight,grade){
-    const previous={mm:cam.mm,dpr:cam.dpr,streak:cam.streak};
+    const previous={mm:cam.mm,frame:cam.frame,dpr:cam.dpr,streak:cam.streak};
     const mobile=matchMedia('(pointer:coarse)').matches;
     const edge=flight?(mobile?1440:1920):(mobile?2048:2560);
     const ratio=Math.max(previewRatio,Math.min(edge,renderer.capabilities.maxTextureSize)/Math.max(cam.w,cam.h));
     try{
-      cam.mm=mm;
-      if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/previous.mm);
+      cam.frame=1;cam.mm=mm;
+      if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(!subject?.visible)return null;
       if(mm!==previous.mm&&!eyeVisible(subject,birds))return null;
@@ -728,7 +733,7 @@ const World = (() => {
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
       project();
-      if(mm!==previous.mm||ratio!==previous.dpr)draw(t,flock(t),id,1);
+      if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1)draw(t,flock(t),id,1,false,previous.frame<1);
     }
   }
   async function snapshot(){
@@ -756,6 +761,6 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {get field(){return {scene,renderer,camera,prepare}},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+  return {get field(){return {scene,renderer,camera,prepare}},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

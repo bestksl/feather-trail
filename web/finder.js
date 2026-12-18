@@ -118,6 +118,7 @@ const Finder=(()=>{
   function sync(body,optic,mode){
     if(!root)mount();
     const family=styles[body.family]?body.family:'canon';
+    root.style.setProperty('--fv-frame',World.finderFrame);
     root.dataset.family=family;
     root.dataset.finder=mode==='dot'?'dot':'evf';
     brand.textContent=body.mark;model.textContent=body.model;

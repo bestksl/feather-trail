@@ -4,7 +4,7 @@
  --fv-w:min(calc(var(--field-w) - 230px),calc(var(--field-h)*1.62));
  --fv-h:min(calc(var(--field-h)*.915),calc(var(--fv-w)*.77));
  --fv-font:clamp(12px,min(calc(var(--fv-w)*.019),calc(var(--fv-h)*.03)),21px);
- --fv-rim:clamp(8px,calc(var(--fv-h)*.024),26px);
+ --fv-rim:clamp(2px,calc(var(--fv-h)*.005),5px);
  --fv-tag-x:max(var(--safe-l),calc(var(--field-w)*.026),16px);
  --fv-tag-y:max(calc(var(--safe-t) + 13px),calc(var(--field-h)*.046));
 }
@@ -34,30 +34,44 @@
 [data-family=canon] .fvStamp strong,[data-family=sony] .fvStamp strong{font-family:Georgia,'Times New Roman',serif}
 [data-family=sony] .fvStamp strong{letter-spacing:.02em}
 [data-family=om] .fvStamp strong,[data-family=panasonic] .fvStamp strong{font-size:clamp(14px,calc(var(--field-h)*.025),22px)}
-/* Eyecup, metal lip and inner glass. The large clear centre has no blur filter. */
+/* This frame is the actual sensor crop. Lettering sits over the live
+   periphery, so keep the side labels readable even against bright sky. */
+#camera[data-finder=evf]:is(.aiming,.lifting){
+ --fv-w:calc(var(--field-w)*var(--fv-frame));
+ --fv-h:calc(var(--field-h)*var(--fv-frame));
+}
+#camera[data-finder=evf] :is(.fvStamp,#focusState,#onboard,#mm){
+ text-shadow:0 1px 2px #000,0 0 5px #000,0 1px 10px #000b;
+}
+#camera[data-finder=evf].aiming .frame #focusState{max-width:max(115px,calc(var(--field-w)*.1))}
+#camera[data-finder=evf].aiming #onboard{max-width:max(145px,calc(var(--field-w)*.13))}
+#camera[data-finder=evf].aiming #receipt{max-width:max(140px,calc(var(--field-w)*.12))}
+#camera[data-finder=evf] .fvStamp{
+ flex-direction:row;align-items:baseline;gap:.5em;
+ top:calc(var(--safe-t) + max(5px,calc(var(--field-h)*.022)));
+}
+#camera[data-finder=evf] .fvStamp:after{position:absolute;bottom:-3px}
+#camera[data-finder=evf] #finderHud{
+ background:radial-gradient(ellipse at center,transparent 55%,#06111332 83%,#02060675);
+}
+
 .fvCup{
  position:absolute;left:50%;top:50%;width:var(--fv-w);height:var(--fv-h);
- border-radius:29% / 44%;transform:translate(-50%,-50%) scale(1.085);
- transition:transform .2s ease-in;box-shadow:0 0 0 160vmax #040507fb;
+ border-radius:calc(var(--fv-h)*.069);transform:translate(-50%,-50%) scale(1.02);
+ transition:none;box-shadow:0 0 0 160vmax #09131828,0 0 14px 2px #0006;
 }
 /* animateLift drives the iris. A second transition would hold a partly
    closed eyecup for 240 ms if the last animation frame was missed. */
 .aiming .fvCup{transform:translate(-50%,-50%);transition:none}
 .fvCup:before,.fvCup:after,.fvScreen{content:'';position:absolute;inset:0;border-radius:inherit}
 .fvCup:before{
- inset:calc(var(--fv-rim)*-.96);
- background:conic-gradient(from -41deg,#53595a,#17191a 9%,#3d4244 16%,#101214 24%,#494d50 33%,#1d1e20 43%,#07080a 55%,#303438 70%,#101213 78%,#53595a);
- -webkit-mask:radial-gradient(#000,#000) content-box,linear-gradient(#000,#000);
- -webkit-mask-composite:xor;mask-composite:exclude;padding:calc(var(--fv-rim)*1.2);
- box-shadow:inset 0 0 0 1px #696b6c85,inset 0 0 0 3px #000b,inset 0 0 0 4px #ffffff27,inset 0 0 7px 5px #0008;
+ inset:calc(var(--fv-rim)*-1);border:var(--fv-rim) solid #111a1dcc;
+ box-shadow:0 0 0 1px #d4e3de5e,0 2px 6px #0005;
 }
-.fvCup:after{
- inset:-2px;border:2px solid #080a0c;
- box-shadow:0 0 0 1px #89908d82,0 0 0 3px #0b1013,inset 0 0 0 1px #cedce459,inset 0 0 calc(var(--fv-rim)*1.55) 3px #000d;
-}
+.fvCup:after{box-shadow:inset 0 0 0 1px #e2ede8a6,inset 0 0 13px #0005}
 .fvScreen{
  overflow:hidden;
- background:linear-gradient(#03080b79,transparent 19%,transparent 79%,#03080ba0),radial-gradient(ellipse at center,transparent 52%,#0611121f 79%,#050608a3);
+ background:linear-gradient(#03080b5c,transparent 20%,transparent 78%,#03080b74);
 }
 .fvTop,.fvLeft,.fvRight,.fvDrive,.fvQuality{
  display:flex;align-items:center;gap:.65em;white-space:nowrap;
@@ -212,8 +226,7 @@
 #camera.lifting :is(#reticle,#focusState,.settings,.zoom,#onboard,.fvStamp,.fvTop,.fvGuides,.fvGate,.fvDot){opacity:var(--through);transition:none}
 #camera.lifting :is(.zoom,.zoom *, .settings,.settings *){pointer-events:none}
 #camera.lifting .fvCup{
- transform:translate(-50%,-50%) scale(calc(.22 + .78*var(--iris)));
- box-shadow:0 0 0 240vmax #040507;
- background:rgb(4 5 7 / calc(.4 - .4*var(--iris)));transition:none;
+ transform:translate(-50%,-50%) scale(calc(.96 + .04*var(--iris)));
+ opacity:var(--iris);transition:none;
 }
 #camera.lifting .fvCup:before,#camera.lifting .fvCup:after{opacity:var(--iris)}
