@@ -98,6 +98,7 @@ const Finder=(()=>{
     layer.innerHTML=`
       <div class="fvStamp"><strong></strong><span></span></div>
       <div class="fvCup">
+        <i class="fvBrow"></i>
         <div class="fvScreen">
           <div class="fvTop">
             <div class="fvLeft"><b class="fvM">M</b><b class="fvAF"></b>${af}${bird}<span class="fvDrive">${single}${burst}<b></b></span></div>

@@ -38,7 +38,7 @@ async function check(browser,width,height){
       // yet still be projected, drawn and visible in the peripheral strip.
       for(let i=0;i<5;i++){
         const v=point.clone().project(lens);
-        World.pan(-(v.x+.91)*cam.w/2,v.y*cam.h/2);
+        World.pan(-(v.x+(1+frame)/2)*cam.w/2,v.y*cam.h/2);
       }
       const v=point.clone().project(lens);
       const birds=World.flock(clock);
@@ -53,7 +53,7 @@ async function check(browser,width,height){
       return result;
     });
     const {frame,dims,ratio,preview,restored,third,passes,delta,x,visible}=result;
-    assert.ok(frame>=.8&&frame<.9&&dims.every(n=>Math.abs(n-frame)<.001),JSON.stringify(result));
+    assert.ok(frame>=.89&&frame<=.92&&dims.every(n=>Math.abs(n-frame)<.001),JSON.stringify(result));
     assert.ok(Math.abs(ratio*frame-1)<1e-5&&delta<1e-5&&restored===preview,'EVF differs from saved crop');
     assert.ok(Math.abs(third-(.5+frame/6))<1e-5);
     assert.ok(x< -frame&&x> -1&&visible,JSON.stringify(result));
@@ -61,13 +61,18 @@ async function check(browser,width,height){
     const image=await p.screenshot({type:'jpeg',quality:92,scale:'css',path:process.env.XY_CAPTURE&&path.join(process.env.XY_CAPTURE,'outside-'+width+'.jpg')});
     const pixels=await sharp(image).rotate(width<height?-90:0).removeAlpha().raw().toBuffer({resolveWithObject:true});
     const {width:w,height:h,channels:n}=pixels.info;
-    let bright=0,count=0;
-    for(let y=Math.floor(h*.36);y<h*.57;y++)for(let i=2;i<w*.074;i++){
-      const j=(y*w+i)*n;
-      if(pixels.data[j]+pixels.data[j+1]+pixels.data[j+2]>54)bright++;
-      count++;
+    // Check clear space above both shoulders as well as beside the cup.
+    function lit(x0,x1,y0,y1){
+      let bright=0,count=0;
+      for(let y=Math.floor(h*y0);y<h*y1;y++)for(let i=Math.floor(w*x0);i<w*x1;i++){
+        const j=(y*w+i)*n;
+        if(pixels.data[j]+pixels.data[j+1]+pixels.data[j+2]>54)bright++;
+        count++;
+      }
+      return bright/count;
     }
-    assert.ok(bright>count*.2,'empty or black peripheral field');
+    assert.ok(lit(0,.022,.36,.57)>.2,'empty or black peripheral field');
+    assert.ok(lit(0,.021,0,.086)>.5&&lit(.979,1,0,.086)>.5,'opaque upper corners');
     await p.evaluate(()=>lower(true));
     assert.equal(await p.evaluate(()=>cam.frame),1);
     assert.deepEqual(errors,[]);

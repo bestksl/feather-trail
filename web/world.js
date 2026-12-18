@@ -132,7 +132,7 @@ const World = (() => {
   const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
   // The EVF and the sensor use the same optical centre. Only the live
   // projection includes the extra field on all four sides.
-  const finderFrame=.82;
+  const finderFrame=.90;
   const cam={frame:1,x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
     crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};

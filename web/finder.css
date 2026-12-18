@@ -4,7 +4,7 @@
  --fv-w:min(calc(var(--field-w) - 230px),calc(var(--field-h)*1.62));
  --fv-h:min(calc(var(--field-h)*.915),calc(var(--fv-w)*.77));
  --fv-font:clamp(12px,min(calc(var(--fv-w)*.019),calc(var(--fv-h)*.03)),21px);
- --fv-rim:clamp(2px,calc(var(--fv-h)*.005),5px);
+ --fv-rim:clamp(10px,calc(var(--fv-h)*.037),42px);
  --fv-tag-x:max(var(--safe-l),calc(var(--field-w)*.026),16px);
  --fv-tag-y:max(calc(var(--safe-t) + 13px),calc(var(--field-h)*.046));
 }
@@ -52,26 +52,66 @@
 }
 #camera[data-finder=evf] .fvStamp:after{position:absolute;bottom:-3px}
 #camera[data-finder=evf] #finderHud{
- background:radial-gradient(ellipse at center,transparent 55%,#06111332 83%,#02060675);
+ background:linear-gradient(#08101714,transparent 30%,#07111522);
 }
 
+/* The cup follows the sensor window. Give the brow a larger radius than
+   the lower lip, leaving both shoulders open to the moving landscape. */
 .fvCup{
  position:absolute;left:50%;top:50%;width:var(--fv-w);height:var(--fv-h);
- border-radius:calc(var(--fv-h)*.069);transform:translate(-50%,-50%) scale(1.02);
- transition:none;box-shadow:0 0 0 160vmax #09131828,0 0 14px 2px #0006;
+ --lip:calc(var(--fv-rim)*.32);
+ --brow:calc(var(--fv-h)*.33);
+ --heel:calc(var(--fv-h)*.14);
+ border-radius:var(--brow) var(--brow) var(--heel) var(--heel);
+ transform:translate(-50%,-50%) scale(1.02);
+ box-shadow:0 0 0 var(--fv-rim) #101316,0 0 0 calc(var(--fv-rim) + 1px) #050708,
+  0 2px calc(var(--fv-rim)*.5) var(--fv-rim) #0007;
 }
-/* animateLift drives the iris. A second transition would hold a partly
-   closed eyecup for 240 ms if the last animation frame was missed. */
-.aiming .fvCup{transform:translate(-50%,-50%);transition:none}
+.aiming .fvCup{transform:translate(-50%,-50%)}
 .fvCup:before,.fvCup:after,.fvScreen{content:'';position:absolute;inset:0;border-radius:inherit}
+/* Rounded rubber shell and a deeply recessed, bevelled glass seat.
+   Only the perimeter is painted. Keep the live image and JPEG untouched. */
 .fvCup:before{
- inset:calc(var(--fv-rim)*-1);border:var(--fv-rim) solid #111a1dcc;
- box-shadow:0 0 0 1px #d4e3de5e,0 2px 6px #0005;
+ inset:calc(var(--fv-rim)*-1);
+ border-radius:calc(var(--brow) + var(--fv-rim)) calc(var(--brow) + var(--fv-rim))
+  calc(var(--heel) + var(--fv-rim)) calc(var(--heel) + var(--fv-rim));
+ box-shadow:inset 0 1px 1px #b6c5d06e,
+  inset 1px 2px calc(var(--fv-rim)*.17) #495053,
+  inset 1px -2px calc(var(--fv-rim)*.15) #020405,
+  inset 0 0 0 calc(var(--fv-rim)*.36) #272b2e,
+  inset 0 0 calc(var(--fv-rim)*.17) calc(var(--fv-rim)*.41) #0b0d0f,
+  inset 0 0 0 calc(var(--fv-rim)*.52) #171b1f,
+  inset 0 0 0 calc(var(--fv-rim)*.57) #050709,
+  inset 0 -1px 2px calc(var(--fv-rim)*.60) #646b6f,
+  inset 0 0 0 var(--fv-rim) #0b0d10;
 }
-.fvCup:after{box-shadow:inset 0 0 0 1px #e2ede8a6,inset 0 0 13px #0005}
+.fvBrow{
+ content:'';position:absolute;inset:calc(-1 * var(--fv-rim));
+ padding:calc(var(--fv-rim)*.49);
+ border-radius:calc(var(--brow) + var(--fv-rim)) calc(var(--brow) + var(--fv-rim))
+  calc(var(--heel) + var(--fv-rim)) calc(var(--heel) + var(--fv-rim));
+ background:conic-gradient(from 0deg,#7484920a,#8c99a330 59deg,#0003 83deg,#0000 117deg,
+  #080c11a8 148deg,#03050866 210deg,#c6dfed0a 255deg,#e8f5fa45 304deg,#7484920a);
+}
+.fvCup:after,.fvBrow{
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.fvCup:after{
+ inset:calc(-1 * var(--lip));
+ border-radius:calc(var(--brow) + var(--lip)) calc(var(--brow) + var(--lip))
+  calc(var(--heel) + var(--lip)) calc(var(--heel) + var(--lip));
+ padding:var(--lip);
+ background:conic-gradient(#080a0d 0deg,#121517 51deg,#4d565d 67deg,#151b1e 90deg,
+  #687179 112deg,#303538 129deg,#535c64 179deg,#1c2227 235deg,#14191d 266deg,
+  #465157 292deg,#060809 310deg,#080a0d);
+}
 .fvScreen{
  overflow:hidden;
- background:linear-gradient(#03080b5c,transparent 20%,transparent 78%,#03080b74);
+ box-shadow:inset 0 0 0 1px #000, inset 0 1px 3px 1px #bdd8e36b,
+  inset 0 0 var(--lip) 2px #020911b3,inset 0 0 calc(var(--fv-rim)*1.24) #04203463;
+ background:radial-gradient(ellipse at 50% 49%,transparent 56%,#06152626 79%,#06141b7a 99%),
+  linear-gradient(#03080b6b,transparent 20%,transparent 78%,#03080b74);
 }
 .fvTop,.fvLeft,.fvRight,.fvDrive,.fvQuality{
  display:flex;align-items:center;gap:.65em;white-space:nowrap;
@@ -172,6 +212,7 @@
 #camera[data-finder] .fvStamp,#camera[data-finder].aiming #focusState{overflow-wrap:anywhere}
 @media(min-width:861px) and (pointer:fine){
  #camera[data-finder].aiming #onboard{left:var(--fv-tag-x);text-align:left;transform:none;max-width:calc(50% - var(--fv-w)*.44 - var(--fv-tag-x));line-height:1.8}
+ #camera[data-finder=evf].aiming #onboard{max-width:29%;width:max-content;text-wrap:balance;word-break:keep-all;text-shadow:0 1px 3px #000,0 0 5px #000}
  #camera[data-finder].aiming #receipt{left:var(--fv-tag-x);top:calc(var(--fv-tag-y) + 134px);max-width:calc(50% - var(--fv-w)*.48 - var(--fv-tag-x))}
  #camera[data-finder].aiming #receipt img{display:none}
  #camera[data-finder].aiming .zoom{right:max(61px,min(calc(var(--field-w)*.068),calc(25% - var(--fv-w)*.25)));transform:translate(50%,-50%)}
