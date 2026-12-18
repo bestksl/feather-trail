@@ -98,6 +98,8 @@
 
 ## 宣传物料
 
+[2026 年 12 月 18 日更新图](docs/media/update-2026-12-18.jpg)、[短片封面](docs/media/field-highlights.jpg)和[30 秒游戏实录](docs/media/field-highlights.mp4)均取自本仓库 `5dce883` 版本的三维游戏。短片以脚本控制走位、运镜和快门，按每秒 30 帧录制游戏渲染画面。同行角色为 AI 队友，照片与评分取自游戏相册。配乐和环境声为本片合成，快门与合焦音使用[游戏音效代码](web/sound.js)，未混入第三方鸟鸣录音。
+
 宣传图主视觉和生成提示词在 `art/publicity/shushan.png` 与 `art/publicity/key-art.json`。排版使用 `poster.html`，配图使用同目录的 `day.jpg` 和 `flight.jpg`。二维码 `qr.svg`、`qr.png` 指向已发布的[游戏入口](https://180.184.86.243:8443/)。本地构建不会更改该入口的版本。
 
 [联机与换镜海报](docs/poster.jpg)使用[图文排版](art/publicity/field-guide.html)与[样式表](art/publicity/field-guide.css)。[配图目录](art/publicity/guide/)收录游戏器材预览模型的渲染图和翠鸟摇拍序列。封面使用[大蜀山插画](art/shushan.png)，实拍画面见[截图集](docs/screenshots/README.md)。八人房、AI 组队和换镜示例均来自游戏。联机测试使用临时昵称，部分画面在本机浏览器中安排角色站位和镜头方向后拍摄。

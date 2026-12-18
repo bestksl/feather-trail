@@ -6,13 +6,19 @@
 
 **[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 6 人联机。
 
+[![点击观看 30 秒游戏实录。大蜀山、横排头、巢湖各十秒](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
+
+**[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
+
+跟 AI 队友登上蜀山之巅，等灰喜鹊落在枝头。到横排头，把镜头抬向坝顶盘旋的黑鸢。最后搭船去姥山岛，拍下巢湖木桩上的鸬鹚。
+
 **[运行最新源码](#在本机运行)**　[乘船去姥山岛](docs/laoshan.md)，骑车登上[大蜀山之巅](docs/fieldcraft.md#骑上蜀山之巅)，或带上两套器材，在长焦拍鸟和[微距拍虫](docs/guide.md#微距拍虫)之间一键切换。
 
 **[离线下载 · 原名《寻羽》 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
 > 已发布的测试版有五张地图。姥山岛、双机双镜和昆虫飞版请用最新源码体验。
 
-[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [44 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
+[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [47 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
 ## 从鸟眼到复眼
 

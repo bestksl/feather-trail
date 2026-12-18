@@ -2,7 +2,15 @@
 
 [项目首页](../../README.md)　·　[在线试玩](https://180.184.86.243:8443/)　·　[操作指南](../guide.md)　·　[扫码海报](../poster.jpg)
 
-这里收录了 44 张游戏内实拍截图和相机直出的照片。点击图片可查看大图。部分早期截图保留了当时的游戏名《寻羽》。
+这里收录了 47 张游戏内实拍截图和相机直出的照片。点击图片可查看大图。部分早期截图保留了当时的游戏名《寻羽》。
+
+## 三次快门
+
+[30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)里的三张照片都来自游戏相册。点击原片可放大查看羽毛、枝叶和水面的细节。
+
+| [![蜀山之巅，灰喜鹊停在枝头](shushan-azure-winged-magpie.jpg)](shushan-azure-winged-magpie.jpg) | [![横排头坝顶，黑鸢在空中转向](hengpaitou-black-kite.jpg)](hengpaitou-black-kite.jpg) | [![巢湖水面，普通鸬鹚停在木桩上](chaohu-great-cormorant.jpg)](chaohu-great-cormorant.jpg) |
+| --- | --- | --- |
+| **00:00　大蜀山 · 灰喜鹊**<br>200 mm · 1/1250 s · 93 分 | **00:10　横排头 · 黑鸢**<br>420 mm · 1/80 s · 95 分 | **00:20　巢湖 · 普通鸬鹚**<br>265 mm · 1/1600 s · 96 分 |
 
 ## 从淠河到蜀山之巅
 
