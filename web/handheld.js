@@ -148,7 +148,7 @@ const Handheld=(()=>{
     };
     if(img.complete)show();else img.decode().then(show,()=>{});
   }
-  function paint(renderer,t,lift){
+  function paint(renderer,t,lift,dip=0){
     if(!skin||lift>=.83)return;
     const mobile=touchDisplay.matches;
     const dot=CameraKit.mode==='dot';
@@ -186,7 +186,7 @@ const Handheld=(()=>{
       (-level+bounce)*z-align*dotHeight,-z);
     holder.rotation.set(0,0,roll);
     const limit=bottom*Math.cos(roll)-edge*Math.abs(Math.sin(roll))-.504*z;
-    holder.position.y=Math.min(holder.position.y,limit);
+    holder.position.y=Math.min(holder.position.y,limit)-dip*.62*z;
     const u=skin.material.uniforms;
     const fade=dot?1-phase(lift,true).seat:1-smooth(.635,end,lift);
     const proximity=dot?0:smooth(.44,.66,lift);

@@ -43,6 +43,7 @@ const CameraKit=(()=>{
     shortcut();
   }
   function shortcut(){
+    KitSwap.prepare();
     $('macroOpen').title='切换到微距'+(touchDisplay.matches?'':' (Z)')+' · '+macro.body.model+' · '+macro.optic.mm+' mm';
     $('macroOpen').setAttribute('aria-label',$('macroOpen').title);
   }
@@ -74,7 +75,7 @@ const CameraKit=(()=>{
   const normalize=s=>s.toLowerCase().replace(/[\s–—-]/g,'');
   function open(){
     if((!ready&&!Macro.active)||dialog.open)return;
-    let isMacro=Macro.active;
+    let isMacro=Macro.active||FieldInsects.searching;
     const drafts={tele:{b:body,l:optic,m:mode,preset:null},macro:{b:macro.body,l:macro.optic,m:'evf',preset:null}};
     let b,l,m,choices,preset;
     const bodyList=bodies.map(a=>(a.id==='rx10'?'<div class="typeLabel">一体长焦</div>':'')+
@@ -164,7 +165,7 @@ const CameraKit=(()=>{
       setMacro(drafts.macro.b,drafts.macro.l);
       dialog.close();resume();
       if(Macro.active)Macro.updateKit();
-      else if(!a.preset)toast(touchDisplay.matches?'已装备双机 · 点「微距」切换':'已装备长焦和微距 · 按 Z 或点「微距」切换',2000);
+      else KitSwap.notify(FieldInsects.searching);
     };
     function edit(slot){
       isMacro=slot==='macro';

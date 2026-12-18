@@ -263,20 +263,6 @@
     noise(lastZoom, .024, .045, 2800);
   }
 
-  // Cloth and strap movement, then a short two-part metal latch.
-  function exchange(seated) {
-    if (!audible()) return;
-    const t = ctx.currentTime;
-    if (!seated) {
-      noise(t, .29, .055, 840, .8, .045, bus, 330);
-      noise(t + .21, .24, .04, 440, 1.3, .04, bus, 1250);
-      return;
-    }
-    noise(t, .046, .10, 1280, 1.2);
-    noise(t + .052, .036, .075, 3260, 1.1);
-    tone(t + .051, .068, .058, 284, 142, 111);
-  }
-
   function success() {
     if (!audible()) return;
     [784, 988, 1319].forEach((hz, i) => tone(ctx.currentTime + .09 * i, .62, .075, hz));
@@ -355,6 +341,6 @@
   }
 
   document.addEventListener('visibilitychange', sync);
-  window.BirdSound = { unlock, enable, focus, shutter, success, exchange, zoom, scene, takeoff, footstep,
+  window.BirdSound = { unlock, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
     record, call, stop };
 })();

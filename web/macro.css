@@ -207,5 +207,5 @@
 }
 
 /* The lens borrows #scene. Only its controls replace the walking HUD. */
-#camera.focusingInsect > [inert]:not(#scene):not(#kitMotion){visibility:hidden!important}
+#camera.focusingInsect > [inert]:not(#scene):not(#kitMotion):not(#kitNotice){visibility:hidden!important}
 #camera.focusingInsect #scene{visibility:visible!important;opacity:1!important;filter:none}

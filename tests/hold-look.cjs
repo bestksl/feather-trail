@@ -75,7 +75,7 @@ async function test(browser,width,height){
     await p.tap('#resume');
     await p.keyboard.down('q');await checkBack(origin);
     await p.keyboard.press('z');
-    await p.waitForFunction(()=>FieldInsects.searching&&!Macro.active);
+    await p.waitForFunction(()=>!KitSwap.busy&&FieldInsects.searching&&!Macro.active);
     const searching=await bearing();
     assert.ok(Math.abs(searching.yaw-origin.yaw)<1e-9,'search started facing backwards');
     await p.keyboard.up('q');

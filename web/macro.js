@@ -143,7 +143,7 @@ const Macro=(()=>{
     // A body change should preserve the subject's size in the frame.
     view.ratio=clamp(view.ratio*view.sensor/old,.07,2);
     af.hit=null;approach.length=0;change();audio.zoom();
-    mark('微距 · '+CameraKit.macro.body.model+' · '+view.mm+' mm');
+    KitSwap.notify(true);
   }
   function visit(place,id){
     const home=!$('atlas').hidden||(active&&fromHome);
@@ -177,23 +177,32 @@ const Macro=(()=>{
     }
     endGlance();
     if(FieldInsects.searching&&!point&&!requested){
-      FieldInsects.search(false);hideTips();return;
+      KitSwap.run(false,()=>{FieldInsects.search(false);hideTips()});return;
     }
+    const searching=FieldInsects.searching;
     const spot=FieldInsects.nearby(!!requested,point?.x,point?.y);
     if(!spot){
       if(point){toast('走近一点，再对准虫子',1350);return}
-      if(hold||travel)releaseAll();
-      FieldInsects.search(true);
+      const search=()=>{if(hold||travel)releaseAll();FieldInsects.search(true)};
+      if(requested)search();else KitSwap.run(true,search);
       return;
     }
     const saved=lastFrame?.point===spot.point&&!spot.airborne?lastFrame:null;
-    if(!enter())return;
-    fromHome=!!requested?.home;
-    $('microAf').className='';
-    KitSwap.run(true,!!raisedView,!!requested,()=>{
+    // Keep the walking scene live until the old lens is below the frame.
+    // Store the view now, since the user can release F during the gesture.
+    const viewBefore=hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
+    const focusSpot=()=>{
+      if(!ready||FieldInsects.current!==spot||!enter())return;
+      raisedView=viewBefore;
+      fromHome=!!requested?.home;
+      FieldInsects.restore(spot);
+      $('microAf').className='';
       open(cam.place,spot.id,saved);
       if(stage&&KitSwap.busy){root.inert=true;paint()}
-    },()=>{
+    };
+    // Focusing a camera already in your hands is not a second exchange.
+    if(searching||requested){focusSpot();return}
+    KitSwap.run(true,focusSpot,()=>{
       if(stage){root.inert=false;prev=0;root.focus({preventScroll:true})}
     });
   }
@@ -208,7 +217,7 @@ const Macro=(()=>{
     lastFrame=subject.airborne?null:{point:subject.point,at:view.at.clone(),density:view.ratio/view.sensor,
       az:view.az,tilt:view.tilt,x:af.x,y:af.y};
     track.burst=null;fingers.clear();root.inert=true;
-    KitSwap.run(false,!!raisedView,false,close);
+    KitSwap.run(false,close);
   }
   function enter(){
     if(active)return true;
@@ -261,7 +270,8 @@ const Macro=(()=>{
         stage.setCamera(view);focus();status();
       }
       audio.zoom();
-      mark(saved?'微距 · '+CameraKit.macro.body.model+' · '+view.mm+' mm':'轻点复眼对焦 · 绿框亮起后按快门',saved?1500:3900);
+      if(!saved)mark('轻点复眼对焦 · 绿框亮起后按快门',3000);
+      else mark('');
     }catch(error){
       close();console.error(error);
       alert('微距场景无法打开，请检查浏览器的 WebGL 支持后重试。');

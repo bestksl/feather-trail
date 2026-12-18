@@ -690,7 +690,7 @@ const World = (() => {
     return {src,thumb};
   }
   // Excluded from exposure and depth-of-field passes, including red-dot JPEGs.
-  function foreground(t,lift){Handheld.paint(renderer,t,lift)}
+  function foreground(t,lift,dip){Handheld.paint(renderer,t,lift,dip)}
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }

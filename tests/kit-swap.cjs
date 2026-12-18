@@ -41,28 +41,41 @@ async function check(b){
     const pos=await kitButton('#macroOpen','微距');
     await p.evaluate(()=>{
       window.layers=[];
-      new MutationObserver(records=>{
-        for(const r of records)for(const n of r.addedNodes)if(n.id==='kitMotion')layers.push(n.dataset.to);
-      }).observe(camera,{childList:true});
+      window.contexts=0;
+      const get=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+        if(type.includes('webgl'))contexts++;
+        return get.call(this,type,...args);
+      };
+      new MutationObserver(()=>{
+        if(KitSwap.busy&&KitSwap.dip>0)layers.push(KitSwap.dip);
+      }).observe($('kitMotion'),{attributes:true});
     });
     for(const dir of ['macro','tele']){
       const into=dir==='macro';
       await p.tap(into?'#macroOpen':'#microTele');
-      await p.waitForSelector('#kitMotion[data-to="'+dir+'"] canvas');
       await p.keyboard.press('z'); // Ignore repeated switches during the gesture.
-      await p.waitForFunction(m=>KitSwap.busy&&m===!$('microView').hidden,into);
-      if(process.env.XY_CAPTURE){await p.waitForTimeout(220);await snap('swap-'+dir)}
       if(into)await insect();else await field();
-      assert.equal(await p.locator('#kitMotion').count(),0);
+      const [label,body,lens]=await p.evaluate(into=>{
+        const {body,optic}=into?CameraKit.macro:CameraKit;
+        return [into?'已切换到微距':'已切换到长焦',body.mark+' '+body.model,optic.name];
+      },into);
+      assert.deepEqual(await p.locator('#kitNotice > *').allTextContents(),[label,body,lens]);
+      assert.ok(await p.isVisible('#kitNotice'));
+      assert.equal(await p.locator('#kitMotion canvas').count(),0);
+      assert.equal(await p.evaluate(()=>window.contexts),0);
+      assert.ok(await p.evaluate(()=>layers.length>0&&KitSwap.dip===0));
       const next=await kitButton(into?'#microTele':'#macroOpen',into?'长焦':'微距');
       for(const key in pos)assert.ok(Math.abs(pos[key]-next[key])<=1,'button changed '+key);
       await snap('ready-'+dir);
     }
     assert.deepEqual(await p.evaluate(()=>[cam.yaw,cam.pitch,tele]),start);
+    const moves=await p.evaluate(()=>layers.length);
     await p.emulateMedia({reducedMotion:'reduce'});
     await p.tap('#macroOpen');await insect();
     await p.tap('#microTele');await field();
-    assert.deepEqual(await p.evaluate(()=>window.layers),['macro','tele']);
+    assert.equal(await p.evaluate(()=>layers.length),moves);
+    await p.waitForSelector('#kitNotice',{state:'hidden'});
     assert.deepEqual(errors,[]);
     console.log('PASS',url.protocol,'touch hold and release, two-way camera animation, input guard, same button bounds, reduced motion',pos);
   }finally{await p.close()}

@@ -134,13 +134,13 @@ const FieldInsects=(()=>{
     if(quick&&!current)step(World.cam,clock);
     if(!current||range(current.point,World.cam)>near||(!quick&&!target(x,y)))return null;
     if(searching)search(false);
-    seeking=null;restore(current);
+    seeking=null;
     return current;
   }
   function next(d){
     const route=MacroField.routes[site];
     return route[(route.indexOf(current.id)+d+route.length)%route.length];
   }
-  return {visit,dispose,step,seek,nearby,next,search,target,focusDistance,get searching(){return searching},
+  return {visit,dispose,step,seek,nearby,restore,next,search,target,focusDistance,get searching(){return searching},
     get current(){return current},get seeking(){return seeking}};
 })();

@@ -420,7 +420,7 @@ async function afterLift(){
 function travelTo(mm,yaw,pitch){
   const end=hold?1:0;
   const weight=clamp(.92+CameraKit.optic.weight/18000,.94,1.18);
-  const duration=reduced.matches?0:Math.abs(end-raised)*(hold?415:344)*weight;
+  const duration=reduced.matches||KitSwap.busy?0:Math.abs(end-raised)*(hold?415:344)*weight;
   const dot=CameraKit.mode==='dot';
   travel={start:performance.now(),duration,from:raised,end,dot,initial:Handheld.phase(raised,dot),
     fromYaw:cam.yaw,fromPitch:cam.pitch,fromMM:cam.mm,yaw,pitch,mm};
@@ -649,7 +649,7 @@ function advance(dt,now){
 function render(now){
   requestAnimationFrame(render);
   if (!ready || dialog.open || document.hidden){frameTime=now;FramePace.pause();Endurance.pause();return}
-  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
+  const moving=KitSwap.busy||cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
   if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
@@ -662,7 +662,7 @@ function render(now){
   AutoShot.update();
   Finder.update();
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
-  if(!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised);
+  if(!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised,KitSwap.dip);
 }
 
 // Late arrivals belong to the visit that requested them.
