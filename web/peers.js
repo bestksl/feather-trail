@@ -146,8 +146,7 @@ window.PeerDemo=(()=>{
     if(scene!==sceneRef)attach(scene);
     if(!active)return;
     if(cam.aboard){hide();lastStep=t;return}
-    // Movement runs at the view's cadence, including while the finder hides
-    // bodies. Extra exposure passes at the same game time reuse this pose.
+    // The finder and full-resolution exposure reuse the same pose at a given time.
     const dt=t-lastStep;
     if(dt!==0){
       lastStep=t;
@@ -164,7 +163,7 @@ window.PeerDemo=(()=>{
       const key=people.map(p=>[p.id,Math.round(p.x*4),Math.round(p.z*4),Math.round(p.yaw*10),p.lift>.8,p.stance>.5].join('/')).join(';');
       if(key!==lastRevision){revision++;lastRevision=key}
     }
-    if(quality==='off'||raised>.06||hold){hide();return}
+    if(quality==='off'){hide();return}
     visible.length=0;
     for(const p of people){
       if(p.kind)continue;
@@ -174,7 +173,7 @@ window.PeerDemo=(()=>{
       visible.push(p);
     }
     if(live){
-      if(cam.ride)LiveTags.hide();
+      if(cam.ride||hold||raised>.06)LiveTags.hide();
       else LiveTags.frame(visible.concat(people.filter(p=>p.kind&&!p.seat)),cam,t);
     }
     // Sub-millimetre residuals in a stopped pose do not need another
@@ -235,16 +234,14 @@ window.PeerDemo=(()=>{
         '<div class="playChoices"><strong id="partyTitle"></strong><div id="partySizes" role="group" aria-labelledby="partyTitle"></div></div>'+
         '<div id="partyRule"><select id="partyTime" aria-label="鸟赛时长"><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="600">10 分钟</option></select><p id="partyNote" aria-live="polite"></p></div>'+
         '<div class="playActions"><button id="skinPick"><i></i>我的皮肤</button>'+
-        '<button id="macroStart">'+icon('butterfly')+'微距拍虫</button>'+
         '<button id="setupLive">真人房</button>'+
         '<button id="startGame" class="primary"></button></div>','playPanel');
       const skinButton=$('skinPick');
       skinButton.firstElementChild.style.backgroundColor=skin.color;
       skinButton.title='当前皮肤 · '+skin.name;
       skinButton.onclick=()=>wardrobe(draw);
-      $('macroStart').onclick=()=>launch(true);
       $('setupLive').onclick=()=>{dialog.close();LiveRoom.show()};
-      $('startGame').onclick=()=>launch(false);
+      $('startGame').onclick=launch;
       $('partyTime').value=String(duration);
       $('partyTime').onchange=()=>{duration=Number($('partyTime').value);describe()};
       if(host)dialog.querySelector('.playModes').hidden=true;
@@ -266,12 +263,11 @@ window.PeerDemo=(()=>{
       for(const b of $('partySizes').children)b.setAttribute('aria-pressed',String(+b.dataset.count===(versus?size:allies)));
       $('partyTime').hidden=!versus;
       $('partyNote').textContent=versus?'你和 '+(size-1)+' 名 AI 队友对阵 '+size+' 名 AI。拍到的鸟种多就赢，同队去重。'+(duration===600?'战术赛锁定器材，注意体力和电量。':''):
-        allies?'你和 '+allies+' 名 AI 队友一起探索。举镜时队友会让开画面。':'独自探索，没有队友和对手。随时可以在场内添加队友。';
+        allies?'你和 '+allies+' 名 AI 队友一起探索。举镜也能拍到队友。':'独自探索，没有队友和对手。随时可以在场内添加队友。';
       $('startGame').textContent=versus?'开始鸟赛':'开始探索';
-      $('macroStart').hidden=versus;
       $('setupLive').hidden=!versus||!LiveRoom.supported||BirdRace.running;
     }
-    function launch(macro){
+    function launch(){
       const own=versus?size-1:allies;
       const fill=(pool,n)=>pool.filter(i=>chosen.includes(i)).concat(pool.filter(i=>!chosen.includes(i))).slice(0,n);
       const roster=fill([0,1,2],own).concat(versus?fill([3,4,5,6],size):[]);
@@ -279,8 +275,7 @@ window.PeerDemo=(()=>{
       if(quality==='off'&&roster.length)mode('field');
       lineup(roster);store.set('aiSquad',chosen.join(','));
       dialog.close();
-      if(macro)Macro.switchToMacro(true);
-      else go();
+      go();
     }
     draw();
   }
@@ -357,7 +352,7 @@ window.PeerDemo=(()=>{
       }
       for(const b of panelRoot.querySelectorAll('[data-peer]'))b.setAttribute('aria-pressed',String(b.dataset.peer===quality));
       $('peerStatus').textContent=BirdRace.running?'本局阵容已锁定，比赛结束后可重新组队。':quality==='off'&&chosen.length?'已隐藏人物和队伍标记，选择轮廓即可恢复。':
-        blue?blue+' 名蓝队队友 · '+red+' 名红队对手。'+(regroup?'点「集合队友」让队友回到前方。':'举镜拍鸟时人物会隐藏。'):
+        blue?blue+' 名蓝队队友 · '+red+' 名红队对手。'+(regroup?'点「集合队友」让队友回到前方。':'可以直接举镜拍下队友。'):
         red?'你独自对战 '+red+' 名红队对手。点蓝队名字可以添加队友。':
         '当前是单人拍摄。点蓝队名字添加队友。';
     }
@@ -388,7 +383,7 @@ window.PeerDemo=(()=>{
     refresh();
   }
   button.onclick=()=>open();
-  return {init,chooseGame,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
+  return {blocks:ray=>!!model?.blocks(ray),init,chooseGame,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
     poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig})=>
       ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig})),
     get moving(){return visible.some(p=>p.hop>0||p.gait>.025||p.lift>.01&&p.lift<.99||p.stance>.01&&p.stance<.99)},

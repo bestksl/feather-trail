@@ -22,6 +22,7 @@ async function check(browser,width,height,side){
     await snap('home');
     if(side===3)await click('[data-scene="1"]');
     await click('#enterSite');await snap('single');
+    assert.equal(await p.locator('#macroStart,#microSite').count(),0);
     const selected=()=>p.locator('#partySizes [aria-pressed=true]').getAttribute('data-count');
     assert.equal(await selected(),'1');
     await click('#skinPick');await click('#skinDone');

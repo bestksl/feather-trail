@@ -29,7 +29,11 @@ for(const hz of [30,60,120])for(const mode of ['lite','field']){
   p.gait=0;frame(2);
   assert.equal(demo.moving,false);
   frame(3);assert.equal(pos.version,previous+1);
-  env.raised=1;frame(4);assert.equal(mesh.visible,false);
+  env.raised=1;env.hold={};frame(4);assert.equal(mesh.visible,true);
+  const probe=new THREE.Raycaster(new THREE.Vector3(p.x,1,0),new THREE.Vector3(0,0,-1),.01,5);
+  assert.ok(demo.blocks(probe));
+  probe.far=2;assert.ok(!demo.blocks(probe));
+  env.hold=null;
   env.raised=0;frame(5);assert.equal(mesh.visible,true);
   demo.realtime([]);frame(6);assert.equal(mesh.visible,false);
 }

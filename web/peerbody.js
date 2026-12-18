@@ -698,7 +698,11 @@ const PeerBody=(()=>{
     function upload(attribute,used){
       attribute.clearUpdateRanges();attribute.addUpdateRange(0,used);attribute.needsUpdate=true;
     }
+    // Bound each moving body and lens in world units. Avoid rescanning
+    // every vertex in the eight-person buffer for each autofocus test.
+    const bounds=new T.Sphere(),individual=new T.Sphere(new T.Vector3(),1.65);
     function update(list,floor){
+      bounds.makeEmpty();
       count=at=0;shadow.count=0;
       if(list.length>cap)throw new RangeError('At most eight photographers per frame');
       // Expand only when a photo needs it. Every capped solid has 2V-4
@@ -718,6 +722,8 @@ const PeerBody=(()=>{
         }
         const base=Y;
         Y+=p.hop||0;
+        individual.center.set(X,Y+1,Z);
+        bounds.union(individual);
         body(p,style?2:p.lod,floor,style,kit);
         Y=base;
         if(p.rider)continue;
@@ -729,6 +735,7 @@ const PeerBody=(()=>{
       }
       if(at*3>pos.length||count>ix.length)throw new Error('Photographer geometry capacity exceeded');
       mesh.visible=shadow.visible=!!at;geo.setDrawRange(0,count);
+      geo.boundingSphere=bounds;
       if(at){
         for(const a of Object.values(geo.attributes))upload(a,at*3);
         upload(geo.index,count);shadow.instanceMatrix.needsUpdate=true;
@@ -736,7 +743,7 @@ const PeerBody=(()=>{
       return count/3+shadow.count*2;
     }
     function hide(){mesh.visible=shadow.visible=false}
-    return {update,hide};
+    return {update,hide,blocks:ray=>mesh.visible&&ray.intersectObject(mesh,false).length>0};
   }
   return {create,rig,optics};
 })();

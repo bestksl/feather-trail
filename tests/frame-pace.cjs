@@ -1,6 +1,6 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const fresh=()=>vm.runInNewContext(fs.readFileSync('web/cadence.js','utf8')+';FramePace');
-for(const hz of [30,60,75,90,120,144]){
+for(const hz of [30,60,75,90,120,144,165,240]){
   const loop=fresh();
   loop.configure(true);
   for(const busy of [true,false]){
@@ -8,13 +8,23 @@ for(const hz of [30,60,75,90,120,144]){
     loop.pause();
     for(let i=0;i<10*hz;i++){
       const now=i*1000/hz;
+      loop.measure(now);
       if(loop.frame(now,busy,true))frames.push(now);
     }
     const rate=frames.length/10;
-    assert.ok(Math.abs(rate-Math.min(hz,busy?60:30))<.2,'pacing at '+hz+' Hz: '+rate);
+    assert.ok(Math.abs(rate-hz)<.2,'pacing at '+hz+' Hz: '+rate);
+    assert.equal(loop.hz,hz);
+    loop.resetRate();assert.equal(loop.hz,0);
     if(hz>=60)assert.equal(loop.scale,1,'healthy rendering stays sharp');
   }
 }
+const display=fresh();
+let tick=0;
+for(const hz of [120,60,90,144]){
+  for(let i=0;i<96;i++)display.measure(tick+=(i%5?1:2)*1000/hz);
+  assert.equal(display.hz,hz);
+}
+display.measure(tick+1200);assert.equal(display.hz,0);
 const pace=fresh();
 pace.configure(true);
 let now=0;

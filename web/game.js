@@ -130,7 +130,7 @@ function defaultGyro(gesture=false){
   PanGyro.toggle(()=>gyroState());gyroState();
 }
 document.addEventListener('click',e=>{
-  if(e.isTrusted&&e.target.closest('#startGame,#macroStart,#returnSite'))defaultGyro(true);
+  if(e.isTrusted&&e.target.closest('#startGame,#returnSite'))defaultGyro(true);
 },true);
 document.addEventListener('touchend',e=>{
   if(ready&&!dialog.open&&e.target.closest('#scene,#stick,#af'))defaultGyro(true);
@@ -468,7 +468,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
     if(rig.free||type==='key'){x=cam.w/2;y=cam.h/2}
     // The macro prime can focus to infinity. A missed insect still raises
     // the actual camera, with the wide field of the selected B lens.
-    if(FieldInsects.target(x,y)){Macro.switchToMacro(false,false,{x,y});return}
+    if(FieldInsects.target(x,y)){Macro.switchToMacro({x,y});return}
   }
   if(cam.thermal)KitSwap.viewHeat(false);
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
@@ -890,7 +890,7 @@ async function shoot(auto=false){
     if(auto===true)return;
     if(FieldInsects.searching&&FieldInsects.target(...World.sight())){
       const [x,y]=World.sight();
-      Macro.switchToMacro(false,false,{x,y});return;
+      Macro.switchToMacro({x,y});return;
     }
     // Accept a slightly early tap for one specific, still-perched subject.
     // No timer can fire after lowering the camera or switching subjects.
@@ -995,7 +995,7 @@ window.addEventListener('mouseup',e=>{
       const {x,y}=position(e);
       if(Math.hypot(x-p.x,y-p.y)<4){
         if(FieldDrive.pickBike(x,y))return;
-        if(FieldInsects.searching)Macro.switchToMacro(false,false,{x,y});
+        if(FieldInsects.searching)Macro.switchToMacro({x,y});
         else if(canvas.requestPointerLock)toggleRoam();
       }
     }
@@ -1049,7 +1049,7 @@ function endPointer(e){
   pointers.delete(e.pointerId);
   if(e.type==='pointerup'&&press&&!press.drag&&e.timeStamp-press.time<250&&!pointers.size){
     if(FieldDrive.pickBike(press.x,press.y))return;
-    if(FieldInsects.searching)Macro.switchToMacro(false,false,press);
+    if(FieldInsects.searching)Macro.switchToMacro(press);
   }
   // Some browsers drop capture after releasing the left shutter button
   // even when the right button is still down. The chord is still active.

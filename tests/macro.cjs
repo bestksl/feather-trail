@@ -68,7 +68,7 @@ async function approach(p,id,touch=false){
 }
 async function desktop(browser){
   const p=await setup(browser,1366,768);
-  await p.click('#enterSite');await p.click('#macroStart');await lock(p);await fit(p);
+  await p.click('[data-scene="4"]');await p.click('#enterSite');await p.click('#startGame');await require('./find-insect.cjs')(p);await p.keyboard.press('z');await lock(p);await fit(p);
   assert.equal(await p.evaluate(()=>speciesId()),3);
   await capture(p,'macro-butterfly');
   const initial=await p.textContent('#homeCount');
@@ -123,17 +123,16 @@ async function desktop(browser){
   await p.waitForFunction(()=>document.querySelectorAll('#maList img').length===18&&[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
   await capture(p,'macro-insects');
   await p.click('[data-insect="9"]');await p.click('#macroSeek');await approach(p,9);
-  assert.equal(await p.inputValue('#microSite'),'5');
+  assert.equal(await p.evaluate(()=>String(cam.place)),'5');
   assert.equal(await p.evaluate(()=>speciesId()),9);
   await capture(p,'macro-night');
   await p.emulateMedia({reducedMotion:'reduce'});
   const routes=await p.evaluate(()=>MacroField.routes),all=[];
   let blocked;
   for(const [i,route] of routes.entries()){
-    await p.selectOption('#microSite',String(i));
-    // The island starts on the pier. Its nearest insect is on the bank.
-    if(i===6)await approach(p,route[0]);
-    else await lock(p);
+    await p.keyboard.press('Escape');await p.waitForFunction(()=>ready&&!KitSwap.busy);
+    await p.evaluate(async i=>{await locationChange(i);FieldInsects.seek(MacroField.routes[i][0])},i);
+    await approach(p,route[0]);
     for(const [n,id] of route.entries()){
       if(n){await p.click('#microNext');await approach(p,id)}
       const result=await p.evaluate(()=>{
@@ -185,8 +184,8 @@ async function desktop(browser){
 }
 async function phone(browser,width,height){
   const p=await setup(browser,width,height,true);
-  await p.tap('[data-scene="2"]');await p.tap('#enterSite');await p.tap('#macroStart');await lock(p);await fit(p);
-  assert.equal(await p.inputValue('#microSite'),'2');
+  await p.tap('[data-scene="2"]');await p.tap('#enterSite');await p.tap('#startGame');await require('./find-insect.cjs')(p);await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');await lock(p);await fit(p);
+  assert.equal(await p.evaluate(()=>String(cam.place)),'2');
   await p.tap('#microHelp');await p.tap('#microGotIt');
   await p.touchscreen.tap(...await p.evaluate(()=>eyePixel()));
   await p.waitForFunction(()=>$('microStatus').textContent==='复眼合焦');

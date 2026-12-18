@@ -121,9 +121,9 @@ async function check(browser,width,height,mobile){
     // Equip both cameras before mounting any telephoto gear on the initial map.
     const home=new URL(url);home.searchParams.delete('map');
     await p.goto(home.href,{timeout:45000});await p.waitForSelector('#enterSite:enabled');
-    await tap('[data-scene="2"]');await tap('#enterSite');await tap('#macroStart');await macro(60);
-    assert.equal(await p.inputValue('#microSite'),'2');
-    await p.selectOption('#microSite','3');await macro(60);
+    await tap('[data-scene="3"]');await tap('#enterSite');await tap('#startGame');await field();
+    await require('./find-insect.cjs')(p);await swap(true);await macro(60);
+    assert.equal(await p.locator('#microSite').count(),0);
     const ratio=async()=>parseFloat(await p.textContent('#microRatio'));
     const full=await ratio();
     for(const [id,crop] of [['z70',1.5],['om',2]]){
@@ -135,12 +135,12 @@ async function check(browser,width,height,mobile){
       assert.ok(Math.abs(full/crop-await ratio())<.011,'sensor crop must preserve framing');
     }
     await swap(false);await field();
-    assert.equal(await p.evaluate(()=>cam.place),3,'use the location selected in the macro finder');
+    assert.equal(await p.evaluate(()=>cam.place),3,'return to the original field location');
     assert.deepEqual(await pair(),['nikon','640','evf','om',100]);
     assert.equal(await p.evaluate(()=>tele),600);
     await require('./find-insect.cjs')(p);
     await swap(true);await macro(100);
-    assert.equal(await p.inputValue('#microSite'),'3');
+    assert.equal(await p.evaluate(()=>cam.place),3);
     assert.deepEqual(errors,[]);
     console.log('PASS dual kit '+width+' × '+height+' drafts, save, cancel, reload, finder swap and macro capture');
   }finally{await p.close()}

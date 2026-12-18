@@ -46,7 +46,7 @@ async function tryExposure(p,id,n,label){
   await p.mouse.move(...eye);
   await p.keyboard.down('f');
   try{
-    await p.waitForFunction(()=>!!hold&&!travel&&PeerDemo.stats().visible===0,null,{timeout:4500});
+    await p.waitForFunction(()=>!!hold&&!travel&&raised===1,null,{timeout:4500});
     let [x,y]=eye;
     for(let i=0;i<5;i++){
       await nextFrame(p);

@@ -11,7 +11,7 @@ const Macro=(()=>{
   let root,stage,subject,site,wasInField=false,active=false,wide=false,angle=false,saving=false;
   let archiveReady,previousFocus,w,h,aperture=8,raf,t=0,prev=0,reticleTime=0,dirty=false;
   let toastTimer,disturbance=false,receiptTimer,latest,session=0;
-  let raisedView,lastFrame,pending,fromHome=false;
+  let raisedView,lastFrame,pending;
   const distance=()=>view.mm*(1+1/view.ratio);
   const speed=()=>subject?.airborne?'1/125':site===5?'1/250':'1/500';
   const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2*(subject?.airborne?(site===5?.5:.25):1)/50)*50);
@@ -24,7 +24,7 @@ const Macro=(()=>{
   }
   function init(){
     root=document.createElement('section');root.id='microView';root.hidden=true;
-    root.setAttribute('aria-label','微距拍虫');root.tabIndex=-1;
+    root.setAttribute('aria-label','微距取景');root.tabIndex=-1;
     camera.append(root);
     root.innerHTML=`
       <div id="microScene" aria-label="微距取景器"></div>
@@ -34,9 +34,7 @@ const Macro=(()=>{
       <div class="miTop">
         <button id="microExit" title="${shortcut('退出微距','Esc')}" aria-label="退出微距">${icon('back')}<span>返回</span></button>
         <div class="miBrand">${icon('butterfly')}微距</div>
-        <label class="miPlace"><span id="microPlace"></span>${icon('down')}
-          <select id="microSite" aria-label="选择微距地点">${names.map((n,i)=>'<option value="'+i+'">'+n+' · '+patches[i]+'</option>').join('')}</select>
-        </label>
+        <span class="miPlace" id="microPlace"></span>
         <button id="microTele" title="选择装备">${icon('swap')}<span>装备</span></button>
         <button id="microKit" title="${shortcut('选择两套器材','K')}" aria-label="选择两套器材" aria-haspopup="dialog">${icon('camera')}<span>器材</span></button>
         <button id="microGuide" title="${shortcut('昆虫图鉴','B')}">${icon('book')}<span>昆虫图鉴</span><b id="microProgress"></b></button>
@@ -72,7 +70,7 @@ const Macro=(()=>{
       <div id="microFlash"></div>
       <button id="microReceipt" aria-label="查看刚拍的照片" hidden><img alt=""><span></span></button>
       <div id="microTips" hidden><div>
-        <h2>${icon('butterfly')}微距拍虫</h2>
+        <h2>${icon('butterfly')}微距取景</h2>
         <p><b>换机</b>　点「器材」分别装备 A 长焦和 B 微距。点「装备」选「长焦套装」<span class="miKeys">或按 Z</span>切回拍鸟。</p>
         <p><b>找虫</b>　走近花草，留意低处的动静。换上微距后，点虫子或对准它举镜。点「找虫」可查阅本地昆虫的习性。</p>
         <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指捏合或点 ± 调倍率<span class="miKeys">，也可用滚轮</span>。靠得太快可能惊动昆虫，稍等它会回来。</p>
@@ -87,7 +85,6 @@ const Macro=(()=>{
     $('microKit').onclick=CameraKit.open;
     $('microLink').onclick=()=>archive($('panelTitle').textContent==='我的相册'?'album':'guide');
     $('microExit').onclick=back;
-    $('microSite').onchange=e=>visit(+e.target.value);
     $('microPrev').onclick=()=>step(-1);$('microNext').onclick=()=>step(1);
     $('microInfo').onclick=()=>archive('guide',subject.id);
     $('microGuide').onclick=()=>archive('guide');
@@ -146,9 +143,8 @@ const Macro=(()=>{
     KitSwap.notify(true);
   }
   function visit(place,id){
-    const home=!$('atlas').hidden||(active&&fromHome);
     if(active){raisedView=null;close()}
-    const request=pending={place,id,home};
+    const request=pending={place,id};
     // Atlas resolves the initial visit asynchronously. A return to the
     // current site can also complete synchronously without reloading it.
     function afterArrival(){
@@ -165,25 +161,23 @@ const Macro=(()=>{
   function arrived(){
     const request=pending;pending=null;
     if(!request||request.place!==cam.place)return;
-    if(request.id!=null){FieldInsects.seek(request.id);return}
-    switchToMacro(false,request);
+    FieldInsects.seek(request.id);
   }
-  function switchToMacro(home=false,requested=false,point=null){
+  function switchToMacro(point=null){
     if(KitSwap.busy||active||dialog.open)return;
-    if(home){visit(Atlas.selected);return}
     if(!ready||cam.ride||cam.aboard||LiveRoom.self||shooting){
       if(cam.ride||cam.aboard)toast('下车或上岸后，沿路边花草找虫');
       return;
     }
-    if(FieldInsects.searching&&!point&&!requested){
+    if(FieldInsects.searching&&!point){
       KitSwap.run(false,()=>{FieldInsects.search(false);hideTips()});return;
     }
     const searching=FieldInsects.searching;
-    const spot=FieldInsects.nearby(!!requested,point?.x,point?.y);
+    const spot=FieldInsects.nearby(point?.x,point?.y);
     if(!spot){
       if(point){toast('走近一点，再对准虫子',1350);return}
       const search=()=>{if(hold||travel)releaseAll();FieldInsects.search(true)};
-      if(requested)search();else KitSwap.run(true,search);
+      KitSwap.run(true,search);
       return;
     }
     const saved=lastFrame?.point===spot.point&&!spot.airborne?lastFrame:null;
@@ -193,22 +187,20 @@ const Macro=(()=>{
     const focusSpot=()=>{
       if(!ready||FieldInsects.current!==spot||!enter())return;
       raisedView=viewBefore;
-      fromHome=!!requested?.home;
       FieldInsects.restore(spot);
       $('microAf').className='';
       open(cam.place,spot.id,saved);
       if(stage&&KitSwap.busy){root.inert=true;paint()}
     };
     // Focusing a camera already in your hands is not a second exchange.
-    if(searching||requested){focusSpot();return}
+    if(searching){focusSpot();return}
     KitSwap.run(true,focusSpot,()=>{
       if(stage){root.inert=false;prev=0;root.focus({preventScroll:true})}
     });
   }
   function back(){
     if(KitSwap.busy)return;
-    if(fromHome){close();locations()}
-    else if(stage)switchToTele();
+    if(stage)switchToTele();
     else close();
   }
   function switchToTele(thermal=false){
@@ -232,7 +224,7 @@ const Macro=(()=>{
     wasInField=ready;
     raisedView=ready&&hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
     if(ready){exitRoam();releaseAll();dismissReceipt();hideTips();Atlas.hideNote();ready=false}
-    active=true;session++;fromHome=false;
+    active=true;session++;
     archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
     archiveReady.then(progress);
     for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&el.id!=='frameRate'&&!el.inert){
@@ -313,7 +305,7 @@ const Macro=(()=>{
   }
   function choose(place,id=routes[place][0]){
     if(cam.place!==place||FieldInsects.current?.id!==id)throw Error('昆虫不在当前取景位置');
-    site=place;$('microSite').value=place;$('microPlace').textContent=names[place];
+    site=place;$('microPlace').textContent=names[place];
     $('microReceipt').hidden=true;
     frame(stage.spots.find(s=>s.id===id));
   }
@@ -457,7 +449,6 @@ const Macro=(()=>{
     if(root.inert||(dialog.open&&!FieldSettings.active())||!$('microTips').hidden||document.hidden){
       prev=0;track.burst=null;FieldSettings.pause();return;
     }
-    if(time-prev<(dirty||fingers.size||subject?.start!=null?12:30))return;
     if(dialog.open){prev=time;track.burst=null;paint();FieldSettings.frame(time);return}
     const dt=prev?Math.min(.1,(time-prev)/1000):0;
     clock+=dt;t=clock;
@@ -584,7 +575,6 @@ const Macro=(()=>{
   function keyboard(e){
     if(!active||MacroAlbum.opened||dialog.open||e.ctrlKey||e.altKey||e.metaKey)return;
     e.stopPropagation();
-    if(e.target===$('microSite')&&[' ','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key))return;
     if(e.key==='Tab')return;
     if(e.key==='Enter'&&e.target.tagName==='BUTTON')return;
     e.preventDefault();
@@ -604,5 +594,5 @@ const Macro=(()=>{
       i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
     if(action)action();
   }
-  return {init,open:visit,switchToMacro,updateKit,close,get saving(){return saving},get active(){return active}};
+  return {init,switchToMacro,updateKit,close,get saving(){return saving},get active(){return active}};
 })();

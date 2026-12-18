@@ -449,7 +449,9 @@ const World = (() => {
     centerRay.set(2*x/cam.w-1,1-2*y/cam.h);
     occlusion.setFromCamera(centerRay,camera);
     occlusion.far=b.depth*Math.hypot(1,(x-cam.w/2)/scale(),(y-cam.h/2)/scale())-.035;
-    return !blocked(occlusion);
+    // Only test moving foreground geometry after a bird mask hit. Never
+    // focus through a photographer or a vehicle, including in a saved JPEG.
+    return !blocked(occlusion)&&!window.PeerDemo?.blocks(occlusion)&&!window.FieldDrive?.blocks(occlusion);
   }
   function eyeVisible(b,frame){
     const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*b.eye[1];
@@ -635,7 +637,7 @@ const World = (() => {
     const [sx,sy]=sight();
     let subject=group.find(o=>o.key===locked);
     for(let i=group.length-1;!subject&&i>=0;i--){
-      if(group[i].visible&&insideMask(group[i],sx,sy))subject=group[i];
+      if(onBird(group[i],sx,sy))subject=group[i];
     }
     const progress=locked===null?settling:1;
     uniforms.spot.value.set(sx/cam.w,1-sy/cam.h);

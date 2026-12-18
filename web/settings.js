@@ -22,19 +22,25 @@ const FieldSettings=(()=>{
     window.addEventListener('scenequalitychange',()=>{pause();sync()});
     window.addEventListener('visibilitychange',pause);
   }
-  function pause(){frames=first=0;value='—'}
+  function pause(){frames=first=0;value='—';FramePace.resetRate()}
+  function refreshLabel(){
+    const el=$('refreshHint');
+    if(el)el.textContent='自动高刷 · '+(FramePace.hz?'浏览器刷新约 '+FramePace.hz+' Hz':'跟随屏幕刷新率');
+  }
   function frame(now){
+    FramePace.measure(now);
     if(!first){first=now;return}
     frames++;
     if(now-first<750)return;
     value=String(Math.round(frames*1000/(now-first)));
     first=now;frames=0;
     if(shown)badge.textContent=value+' FPS';
-    if(active()&&$('fpsValue'))$('fpsValue').textContent=value;
+    if(active()&&$('fpsValue')){$('fpsValue').textContent=value;refreshLabel()}
   }
   function sync(){
     badge.hidden=!shown;badge.textContent=value+' FPS';
     if(!$('fpsSwitch'))return;
+    refreshLabel();
     $('fpsSwitch').setAttribute('aria-checked',String(shown));
     $('fpsValue').textContent=value;
     for(const b of dialog.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(b.dataset.level===SceneQuality.level));
@@ -54,7 +60,7 @@ const FieldSettings=(()=>{
       <div class="prefsRow"><strong>实时帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
         <button id="fpsSwitch" role="switch" aria-label="游戏中显示帧率"><span>常显</span><i></i></button>
       </div>
-      <p>静止时约 30 FPS，移动或举镜时目标为 60 FPS。</p>
+      <p id="refreshHint"></p>
       ${FieldAccount.user?'<div class="prefsRow prefsSave"><span role="status" id="syncStatus">玩家编号 '+FieldAccount.user.id+'</span><button id="syncSave">同步存档</button></div>':'<p>游客进度仅存本机，清除网站数据会丢失。'+(FieldAccount.enabled?'回首页登录可同步鸟类图鉴。':'')+'</p>'}
       <div class="prefsActions"><button id="exitGame">退出游戏</button><button id="resumeGame">继续游戏</button></div>`,'fieldPrefs');
     sync();

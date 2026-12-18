@@ -364,10 +364,20 @@ window.FieldDrive=(()=>{
       }
     }
     for(const [id,car] of cars)if(!live.has(id)){container.remove(car);car.userData.dispose();cars.delete(id)}
-    container.visible=!!live.size&&!hold&&raised<.06;
+    container.visible=live.size>0;
     if(!container.visible){riders?.hide();return}
     if(!riders)riders=PeerBody.create(container);
     if(t!==lastTick){riders.update(packed,Shushan.floor);lastTick=t}
+  }
+  function blocks(ray){
+    if(!container?.visible)return false;
+    if(riders?.blocks(ray))return true;
+    for(const car of cars.values()){
+      for(const part of car.children){
+        if(part.material.depthWrite&&ray.intersectObject(part,false).length)return true;
+      }
+    }
+    return false;
   }
   function portrait(){
     if(cam.ride)brake();
@@ -405,6 +415,6 @@ window.FieldDrive=(()=>{
   button.onclick=menu;
   by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
   by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
-  return {menu,pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+  return {blocks,menu,pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
     surface,get chosen(){return selected},get fleet(){return container},get cruise(){return !!guide}};
 })();

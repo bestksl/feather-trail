@@ -66,7 +66,7 @@ function unique(teams){
     await page.mouse.move(683,384);
     await page.keyboard.down('f');
     try{
-      await page.waitForFunction(()=>hold&&!travel&&PeerDemo.stats().visible===0);
+      await page.waitForFunction(()=>hold&&!travel&&raised===1);
       const clear=await page.evaluate(([id,fill])=>{
         const bird=()=>World.flock(clock).find(b=>b.id===id);
         const initial=bird();

@@ -93,7 +93,7 @@ async function check(browser,origin,offline){
   await p.tap('#close');
   await p.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===7);
   await p.tap('#af');
-  await p.waitForFunction(()=>hold&&!travel&&PeerDemo.stats().visible===0);
+  await p.waitForFunction(()=>hold&&!travel&&raised===1);
   await p.tap('#af');
   await p.waitForFunction(()=>!hold&&!travel&&PeerDemo.stats().players===7);
   await p.tap('#peerBadge');await p.tap('#peerPhoto');await p.tap('#photoSolo');

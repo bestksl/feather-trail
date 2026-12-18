@@ -36,7 +36,8 @@ async function check(browser,width,height,phone,site){
         const result=await save(photo);shots.push(photo);return result;
       };
     });
-    await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#macroStart');
+    await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#startGame');
+    await require('./find-insect.cjs')(p);await tap('#macroOpen');await tap('[data-loadout=macro]');
     await p.waitForFunction(()=>$('microAf').className==='locked');
     assert.ok(await p.evaluate(site=>{
       const s=FieldInsects.current;

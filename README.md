@@ -114,7 +114,7 @@
 
 | [![AI 组队面板中可单独选择蓝红两队成员](docs/screenshots/ai-squad.jpg)](docs/screenshots/ai-squad.jpg) | [![三位 AI 队友在夕阳下的环山路集合](docs/screenshots/ai-teammates.jpg)](docs/screenshots/ai-teammates.jpg) |
 | --- | --- |
-| **自选阵容** · 从 1 对 1 到 4 对 4，也可以只带队友。 | **集合队友** · 转身后召集蓝队，举镜拍鸟时人物自动隐藏。 |
+| **自选阵容** · 从 1 对 1 到 4 对 4，也可以只带队友。 | **集合队友** · 转身后召集蓝队，举镜可以拍下队友和载具。 |
 | [![两队拍到的鸟种和首次记录者](docs/screenshots/bird-race-result.jpg)](docs/screenshots/bird-race-result.jpg) | [![八名摄影师在大蜀山环山路上排队合影](docs/screenshots/ai-portrait.jpg)](docs/screenshots/ai-portrait.jpg) |
 | **赛后回顾** · 查看每个鸟种是谁先拍到的。 | **留张合影** · 换上极地服、羽绒服或绣眼玩偶装，和队友在山顶合影。 |
 

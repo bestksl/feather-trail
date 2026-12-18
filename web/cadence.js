@@ -1,13 +1,13 @@
-// Render on a clock, not every Nth display refresh. In particular a 90 Hz
-// panel needs alternating one- and two-refresh waits for a 60 Hz target.
+// Draw every browser frame. Estimate observed cadence independently of
+// throughput: a few missed callbacks shouldn't halve the refresh estimate.
 const FramePace=(()=>{
   const standard=[1,.85,.7],sharp=[1,.9,.8];
   let scales=standard;
-  let interval=0,due=0,last=0,tier=0,auto=false,changed=false;
+  let last=0,tier=0,auto=false,changed=false;
   let elapsed=0,count=0,slow=0,good=0,rest=0;
   function clear(){elapsed=count=slow=0}
   function pause(){
-    interval=due=last=good=0;
+    last=good=0;
     clear();
   }
   function configure(enabled,high=false){
@@ -15,21 +15,34 @@ const FramePace=(()=>{
     if(auto!==enabled||next!==scales){auto=enabled;scales=next;tier=rest=0}
     changed=false;pause();
   }
-  function frame(now,active,settled){
-    const period=1000/(active?60:30);
-    if(period!==interval||now<last||now-last>250){
-      if(now<last||now-last>250)pause();
-      due=now;interval=period;last=now;
+  const samples=[];
+  let prior=null,hz=0;
+  function resetRate(){prior=null;hz=0;samples.length=0}
+  function measure(now){
+    if(prior!==null){
+      const ms=now-prior;
+      if(ms>250||ms<0)resetRate();
+      else if(ms>0){
+        samples.push(ms);
+        if(samples.length>=32){
+          samples.sort((a,b)=>a-b);
+          const typical=samples[7];
+          hz=Math.round(1000/typical);
+          samples.length=0;
+        }
+      }
     }
-    if(now+1<due)return false;
-    due=now-due>=period?now+period:due+period;
+    prior=now;
+  }
+  function frame(now,active,settled){
+    if(now<last||now-last>250)pause();
+    if(!last)last=now;
     const dt=now-last;last=now;changed=false;
-    // Never count the intentional idle cap, lens travel, a shutter readback,
+    // Never count idle time, lens travel, a shutter readback,
     // or a long pause as evidence that the GPU is overloaded.
     if(!auto||!active||!settled||dt<=0||dt>145)return true;
     if(rest>0){rest-=dt;return true}
     elapsed+=dt;count++;
-    // A healthy 75 Hz panel has a 26.7 ms interval every four frames.
     if(dt>30)slow++;
     if(elapsed<1100)return true;
     const average=elapsed/count;
@@ -42,5 +55,5 @@ const FramePace=(()=>{
     clear();
     return true;
   }
-  return {configure,frame,pause,get scale(){return scales[tier]},get changed(){return changed}};
+  return {configure,frame,pause,measure,resetRate,get hz(){return hz},get scale(){return scales[tier]},get changed(){return changed}};
 })();

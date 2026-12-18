@@ -159,11 +159,8 @@ const FieldInsects=(()=>{
     const p=current.point;
     p.start=current.start;p.depart=current.depart;
   }
-  function nearby(quick,x,y){
-    // The explicit map shortcut can start at the first perch. In the field
-    // the photographer must find the subject before bringing up the lens.
-    if(quick&&!current)step(World.cam,clock);
-    if(!current||range(current.point,World.cam)>near||(!quick&&!target(x,y)))return null;
+  function nearby(x,y){
+    if(!current||range(current.point,World.cam)>near||!target(x,y))return null;
     if(searching)search(false);
     seeking=null;
     return current;

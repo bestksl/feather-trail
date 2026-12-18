@@ -58,7 +58,7 @@ url.search='?map=shushan&season=summer';
   await click('#minimap');await click('#mapStops');await p.waitForTimeout(270);await shot('map');await click('#close');
   await p.waitForFunction(()=>!dialog.open);
   await p.evaluate(()=>lift('button'));
-  await p.waitForFunction(()=>hold&&!travel&&PeerDemo.stats().visible===0);
+  await p.waitForFunction(()=>hold&&!travel&&raised===1);
   await shot('aim');await p.evaluate(()=>lower());
   await p.waitForFunction(()=>!hold&&!travel&&PeerDemo.stats().players===5);
   await p.evaluate(()=>{cam.yaw+=Math.PI;World.project()});

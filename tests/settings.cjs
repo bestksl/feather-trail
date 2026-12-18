@@ -25,6 +25,8 @@ async function check(browser,width,height){
     await hit('#fpsSwitch');
     await p.waitForFunction(()=>Number($('fpsValue')?.textContent)>0,null,{timeout:5000});
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
+    await p.waitForFunction(()=>/\d+ Hz/.test($('refreshHint').textContent),null,{timeout:5000});
+    console.log(width,await p.innerText('#refreshHint'),await p.innerText('#fpsValue'),'FPS');
     assert.equal(await p.getAttribute('#qualityPicker [data-quality=high]','aria-pressed'),'true');
     await photo('menu');
     await hit('#resumeGame');
@@ -53,7 +55,7 @@ async function check(browser,width,height){
     await hit('#settingsBtn');
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
     await hit('#resumeGame');
-    await p.evaluate(()=>Macro.open(cam.place));
+    await require('./find-insect.cjs')(p);await hit('#macroOpen');await hit('[data-loadout=macro]');
     await p.waitForFunction(()=>Macro.active&&!KitSwap.busy,null,{timeout:9000});
     if(await p.isVisible('#microGotIt'))await hit('#microGotIt');
     assert.ok(await p.isVisible('#frameRate'));
