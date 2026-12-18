@@ -21,6 +21,47 @@ const Woodland=(()=>{
     g.setAttribute('uv',new T.InterleavedBufferAttribute(buffer,2,6));
     g.setIndex(new T.BufferAttribute(new Uint16Array(unpack(indices)),1));return g;
   }
+  // All trail trees reuse one static, double-sided bark mesh. The authoring
+  // order keeps neighbouring triangles together. Share one set of small
+  // local boxes, instead of raycasting 21k faces on each tree every frame.
+  function trailSight(bark,trees,occluders){
+    const pos=bark.attributes.position,ids=bark.index.array;
+    const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),hit=new T.Vector3();
+    const local=new T.Ray(),inverse=new T.Matrix4(),blocks=[],hits=[];
+    const stride=64*3;
+    bark.computeBoundingBox();
+    for(let start=0;start<ids.length;start+=stride){
+      const end=Math.min(ids.length,start+stride),box=new T.Box3();
+      for(let i=start;i<end;i++)box.expandByPoint(a.fromBufferAttribute(pos,ids[i]));
+      blocks.push({box:box.expandByScalar(1e-7),start,end});
+    }
+    return probe=>{
+      const {ray,near,far}=probe;
+      for(const tree of trees){
+        if(!probe.layers.test(tree.layers))continue;
+        local.copy(ray).applyMatrix4(inverse.copy(tree.matrixWorld).invert());
+        if(!local.intersectsBox(bark.boundingBox))continue;
+        for(const {box,start,end} of blocks){
+          if(!local.intersectsBox(box))continue;
+          for(let i=start;i<end;i+=3){
+            a.fromBufferAttribute(pos,ids[i]);
+            b.fromBufferAttribute(pos,ids[i+1]);
+            c.fromBufferAttribute(pos,ids[i+2]);
+            if(!local.intersectTriangle(a,b,c,false,hit))continue;
+            // The trunks have non-uniform scales. Compare in world metres.
+            const d=hit.applyMatrix4(tree.matrixWorld).distanceTo(ray.origin);
+            if(d>=near&&d<=far)return true;
+          }
+        }
+      }
+      // Keep the actual splat cores and perch tubes in the autofocus test.
+      for(let i=trees.length;i<occluders.length;i++){
+        hits.length=0;
+        if(probe.intersectObject(occluders[i],false,hits).length)return true;
+      }
+      return false;
+    };
+  }
   function create(scene,images,canvas){
     const source=k=>images[k]?.naturalWidth?images[k]:images[k+'-small'];
     const textureImage=source('woods'),owned=[];
@@ -162,7 +203,8 @@ const Woodland=(()=>{
         tex.dispose();tex.image=images[key];tex.needsUpdate=true;
       }
     }
-    return {tick,obstacles,occluders,dispose,refine,setSplats:()=>gs.stats().count};
+    const blockedRay=trailSight(bark,trunks,occluders);
+    return {tick,obstacles,occluders,blockedRay,dispose,refine,setSplats:()=>gs.stats().count};
   }
   return {create,shape};
 })();
