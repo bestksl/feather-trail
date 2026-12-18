@@ -341,6 +341,70 @@ const Ridge=(()=>{
       stone(basalt,x,z,r,null,r*.19);
     }
 
+    // Along the higher ring the trail opens onto a timber lookout. Flush
+    // central planks use the same level grade as the walkable summit.
+    for(let i=0;i<25;i++){
+      const x=-45.79+.15*i;
+      box(boards,[x,26.003,0],.144,.073,8.5,i%3?0xb7a18d:0xd1bdab);
+    }
+    for(let i=0;i<=6;i++){
+      const x=-42.25,z=(i-3)*1.4;
+      box(boards,[x,26.48,z],.124,1.06,.124,0x967359,0,.009);
+      box(iron,[x,27.031,z],.148,.062,.148,0x514336);
+      if(i%2===0)box(lights,[x-.07,26.77,z],.012,.095,.086,night?0xffb466:0xc3b582);
+      if(i<6)for(const h of [.37,.9])box(boards,[x,26+h,z+.7],.08,.09,1.34,0xdac0a1);
+    }
+    for(let k=-12;k<=12;k++)obstacles.push({x:-42.25,z:k*.35,r:.084});
+    // Small enamel trail marker on the actual observation rail, visible on
+    // approach as well as from the portrait camera. Leave the eastern sky clear.
+    {
+      const g=canvas(768,196),z=-1.68;
+      g.drawImage(grain,0,0,768,196);
+      g.fillStyle='#123e34e0';g.fillRect(0,0,768,196);
+      g.lineWidth=4;g.strokeStyle='#e3c78d';g.strokeRect(10,10,748,176);
+      g.fillStyle='#ffedbe';g.textBaseline='middle';g.textAlign='center';
+      g.font='700 96px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillText('蜀 山 之 巅',426,83);
+      g.font='bold 25px sans-serif';g.fillText('D A S H U S H A N    /    S U M M I T',426,150);
+      g.fillStyle='#ffcb5c';g.beginPath();g.arc(84,67,17,0,2*PI);g.fill();
+      g.lineWidth=7;g.lineJoin='round';g.beginPath();
+      for(const [a,b] of [[45,134],[85,91],[101,107],[132,63],[183,134],[45,134]])g.lineTo(a,b);
+      g.stroke();
+      const m=tex(g.canvas);
+      const marker=new T.Mesh(new T.PlaneGeometry(1.67,.425),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:night?0xa1b4a6:0x92928a}));
+      marker.rotation.y=-PI/2;marker.position.set(-42.395,27.20,z);scene.add(marker);
+      box(boards,[-42.33,27.2,z],.118,.47,1.72,0x856947,0,.016);
+      for(const a of [-.52,.52])box(iron,[-42.25,26.99,z+a],.066,.44,.066,0x403d36);
+    }
+    // Shelter on the mountain pass, with a pitched green roof, open timber
+    // framing and a warm hanging lamp. Keep the carriageway unobstructed.
+    const ax=-11,az=-56,ay=floor(ax,az)+.56;
+    for(let i of [-1,1]){
+      for(let j of [-1,1]){
+        const x=ax+i*1.72,z=az+j*1.28;
+        bar(boards,[x,floor(x,z)-.12,z],[x,ay+2.62,z],.115,0xba8161);
+        obstacles.push({x,z,r:.15});
+      }
+      box(boards,[ax,ay+2.57,az+i*1.28],4.2,.18,.19,0x9d684a);
+      box(boards,[ax+1.72*i,ay+2.46,az],.17,.21,3.7,0xa37d5e);
+      box(boards,[ax+1.72*i,ay+.16,az],.42,.13,2.6,0xb98b6f);
+      append(iron,new T.BoxGeometry(4.7,.14,2.18).rotateX(.39*i).translate(ax,ay+3.09,az+i),0x254f48);
+      for(let j=-10;j<=10;j++)
+        bar(iron,[ax+j*.22,ay+3.59,az],[ax+j*.22,ay+2.76,az+i*2],.039,0x42625d,.05,6);
+    }
+    for(let j=-8;j<=8;j++)box(boards,[ax,ay-.13,az+.174*j],3.83,.099,.167,0xc4b5a7);
+    bar(iron,[ax,ay+3.3,az],[ax,ay+2.52,az],.022,0x24211c);
+    bar(lights,[ax,ay+2.23,az],[ax,ay+2.53,az],.128,night?0xffb94d:0xd5b38c,.14,8);
+    // A low split-rail fence follows the meadows at the southern bend.
+    for(let i=0;i<17;i++){
+      const x=-35+i*1.41,z=53.95+.27*sin(i*.62),y=floor(x,z);
+      if(i===9||i===10||i===11)continue;
+      bar(boards,[x,y-.08,z],[x,y+.89,z],.072,0xccaa88,.061);
+      obstacles.push({x,z,r:.08});
+      if(i===8||i===16)continue;
+      const q=x+1.41,v=53.95+.27*sin((i+1)*.62);
+      for(const h of [.36,.73])bar(boards,[x,y+h,z],[q,floor(q,v)+h,v],.047,0xae946f);
+    }
     // The relay mast is distant, so use four tapered lattice legs and a few
     // carefully placed platforms rather than a full set of antenna hardware.
     const red=0xbc3528,white=0xe4e0cb,tx=0,tz=-54;

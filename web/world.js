@@ -221,6 +221,7 @@ const World = (() => {
     camera.zoom=cam.mm/wide;
     camera.position.set(cam.x+cam.sway*Math.cos(cam.yaw),cam.y+cam.bob,cam.z+cam.sway*Math.sin(cam.yaw));
     camera.rotation.set(cam.pitch,-cam.yaw,0,'YXZ');
+    if(cam.ride)FieldDrive.chase(camera);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   }
   const scale=()=>cam.h*camera.projectionMatrix.elements[5]*.5;
@@ -243,6 +244,7 @@ const World = (() => {
   }
   function dispose(){
     if(!scene)return;
+    window.FieldDrive?.dispose();
     land?.dispose?.();
     const materials=new Set(),geometries=new Set();
     scene.traverse(o=>{
@@ -274,6 +276,7 @@ const World = (() => {
       splatCount=land.setSplats(enabled);
     }
     cam.place=place;home();Wildlife.reset(place,reduce,cam.season);
+    if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
   }
   function setSplats(on){
     enabled=!!on;if(land)splatCount=land.setSplats(enabled);
@@ -281,8 +284,8 @@ const World = (() => {
   }
   // Resolve each component separately so a diagonal step slides along a bank.
   // Substeps prevent tunnelling through trunks after a long animation frame.
-  function clear(x,z){
-    return Trail.walkable(x,z,cam.place)&&!land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2);
+  function clear(x,z,radius=.24){
+    return Trail.walkable(x,z,cam.place)&&!land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+radius)**2);
   }
   // Check the short segment to a nearby perch against trunk footprints.
   // This uses the same solids as walking and doesn't raycast the canopy.
@@ -347,6 +350,7 @@ const World = (() => {
   // Drop inactive visitor textures and alpha masks, even on long outings.
   function trim(){
     const live=new Set(Wildlife.ids());
+    if(typeof Soaring!=='undefined')for(const id of Soaring.ids())live.add(id);
     for(const key of Object.keys(images)){
       const id=Number(key);
       if(!(id>=30)||live.has(id)||images[id].cancel)continue;
@@ -404,14 +408,17 @@ const World = (() => {
     project();
     const group=Wildlife.ids().map(i=>pose(birds[i],t));
     const roost=land?.roost;
-    if(roost&&Math.hypot(cam.x-15,cam.z-Shushan.stations[3].z)<25){
+    if(roost){
       if(!Wildlife.shared)roost.step(t,cam);
       for(let i=0;i<roost.members.length;i++){
-        const a=Wildlife.roomMember(roost.members[i],i);
+        const perch=roost.members[i],stop=Shushan.stations[perch.stop];
+        if(Math.hypot(cam.x-stop.x,cam.z-stop.z)>26||!images[perch.id]?.naturalWidth||!images['flight'+birds[perch.id].atlas]?.naturalWidth)continue;
+        const a=Wildlife.roomMember(perch,i);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t),a.key);
         if(b.visible)group.push(b);
       }
     }
+    if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     return group.sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
@@ -710,9 +717,9 @@ const World = (() => {
   }
   // Excluded from exposure and depth-of-field passes, including red-dot JPEGs.
   function foreground(t,lift){Handheld.paint(renderer,t,lift)}
-  function portrait(list,mode){
-    return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode);
+  function portrait(list,mode,kind){
+    return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {peerSight,portrait,foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+  return {peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

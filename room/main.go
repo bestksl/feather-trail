@@ -25,6 +25,7 @@ const (
 	beat      = 5 * time.Second
 	writeWait = 2 * time.Second
 	maxPacket = 512
+	parkLimit = 64 // metres, shared with Shushan.walkable and the field map
 )
 
 var (
@@ -34,6 +35,9 @@ var (
 )
 
 type player struct {
+	Kind     string  `json:"kind,omitempty"`
+	Driver   int     `json:"driver,omitempty"`
+	Seat     *int    `json:"seat,omitempty"` // driver seat 0 must appear on the wire
 	First    int     `json:"first,omitempty"`
 	Assists  int     `json:"assists,omitempty"`
 	Logs     int     `json:"logs,omitempty"`
@@ -54,6 +58,8 @@ type player struct {
 }
 
 type message struct {
+	Kind     string `json:"kind"`
+	Driver   int    `json:"driver"`
 	Crouched bool   `json:"crouched"`
 	Match    string `json:"match"`
 	UID      int64  `json:"uid"`
@@ -116,10 +122,12 @@ type state struct {
 }
 
 type member struct {
-	identity   uint64
-	lastReport time.Time
-	who        *accountUser
-	personal   [360]bool
+	lastDrive   time.Time
+	driveCredit float64
+	identity    uint64
+	lastReport  time.Time
+	who         *accountUser
+	personal    [360]bool
 	player
 	joined   uint64
 	lastShot time.Time
@@ -249,6 +257,7 @@ func (r *room) leave(p *member) {
 	if r.members[p.ID-1] != p {
 		return
 	}
+	r.dismount(p)
 	r.race.saveSeat(p)
 	r.members[p.ID-1] = nil
 	r.dirty = true
@@ -280,7 +289,17 @@ func (r *room) update(p *member, m message, now time.Time) string {
 	if r.members[p.ID-1] != p {
 		return ""
 	}
+	if p.Driver != 0 {
+		switch m.Type {
+		case "shot", "report", "claim", "launch":
+			return "请先下车，再拍鸟或处理鸟讯。"
+		}
+	}
 	switch m.Type {
+	case "drive", "ride":
+		return r.board(p, m, now)
+	case "walk":
+		r.dismount(p)
 	case "report", "claim":
 		return r.scout(p, m, now)
 	case "launch":
@@ -297,7 +316,7 @@ func (r *room) update(p *member, m message, now time.Time) string {
 		r.departures[*m.Bird] = tick
 		r.dirty = true
 	case "pose":
-		if !bounded(m.X, 36) || !bounded(m.Z, 36) || !bounded(m.Yaw, 3.142) || !bounded(m.Pitch, 1.571) ||
+		if !bounded(m.X, parkLimit) || !bounded(m.Z, parkLimit) || !bounded(m.Yaw, 3.142) || !bounded(m.Pitch, 1.571) ||
 			!bounded(m.Lift, 1) || *m.Lift < 0 {
 			return ""
 		}
@@ -313,11 +332,22 @@ func (r *room) update(p *member, m message, now time.Time) string {
 			return ""
 		}
 		next := p.player
-		next.Crouched = m.Crouched
-		next.X, next.Z, next.Yaw, next.Pitch, next.Lift = *m.X, *m.Z, *m.Yaw, *m.Pitch, *m.Lift
+		if p.Driver == 0 {
+			next.Crouched, next.Lift = m.Crouched, *m.Lift
+		}
+		// A rider can change their own outfit, never move the vehicle.
+		if p.Driver == 0 || p.Driver == p.ID {
+			if p.Driver != 0 && !p.canDrive(*m.X, *m.Z, now) {
+				return ""
+			}
+			next.X, next.Z, next.Yaw, next.Pitch = *m.X, *m.Z, *m.Yaw, *m.Pitch
+		}
 		next.White, next.Long, next.Skin, next.Rig = m.White, m.Long, m.Skin, m.Rig
 		if next != p.player {
 			p.player = next
+			if p.Driver == p.ID {
+				r.movePassengers(p)
+			}
 			r.dirty = true
 		}
 	case "start":

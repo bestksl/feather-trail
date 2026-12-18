@@ -1,0 +1,354 @@
+// Vehicles share the photographer's map coordinates. A separate chase view
+// keeps all movement, flock distances and network poses on the road surface.
+window.FieldDrive=(()=>{
+  const T=THREE, by=id=>document.getElementById(id), button=by('motor'), hud=by('motorHud');
+  const kinds={bike:{name:'青柠电瓶车',speed:9},trike:{name:'山野三蹦子',speed:7.5},jeep:{name:'林地越野车',speed:10.5}};
+  const specs=VehicleModel.specs;
+  let selected='bike',speed=0,orbit=0,tilt=0,resetAt=0,guide=null;
+  let cars=new Map(),container,riders,lastTick=-1,localSeats=0,portraits=null;
+  const atPeak=()=>Math.hypot(cam.x+48,cam.z)<6.2;
+  function surface(x,z){
+    return Shushan.floor(x,z)+(Shushan.summitDeck(x,z) ? .04 : 0);
+  }
+  function nearest(){
+    let distance=Infinity,index=0;
+    Shushan.route.forEach(([x,z],i)=>{
+      const d=(x-cam.x)**2+(z-cam.z)**2;
+      if(d<distance){distance=d;index=i}
+    });
+    return {index,distance:Math.sqrt(distance)};
+  }
+  function previews(renderer){
+    if(portraits)return portraits;
+    const scene=new T.Scene(),lens=new T.OrthographicCamera(-2.5,2.5,1.45,-1.45,.01,30);
+    const old=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio();
+    const sun=new T.DirectionalLight(0xfff5db,2.5);
+    sun.position.set(-3,6,-4);
+    scene.background=new T.Color(0xe7eddc);
+    scene.add(new T.HemisphereLight(0xfaffff,0xaeb5bd,2),sun);
+    const images={};
+    try{
+      renderer.setDrawingBufferSize(390,226,1);
+      for(const kind of Object.keys(kinds)){
+        const vehicle=VehicleModel.create(kind);
+        scene.add(vehicle);
+        try{
+          const spec=specs[kind],y=spec.height*.48;
+          lens.position.set(5,y+2.6,-3.7);
+          lens.lookAt(0,y,0);lens.zoom=Math.min(1.8,4.6/(.88*spec.length+.61*spec.width));lens.updateProjectionMatrix();
+          renderer.render(scene,lens);
+          images[kind]=renderer.domElement.toDataURL('image/jpeg',.91);
+        }finally{scene.remove(vehicle);vehicle.userData.dispose()}
+      }
+    }finally{renderer.setDrawingBufferSize(old.x,old.y,ratio)}
+    portraits=images;
+    return portraits;
+  }
+  function menu(){
+    if(!ready||cam.place<4||hold||travel||dialog.open)return;
+    if(cam.ride){walk();return}
+    const self=LiveRoom.self;
+    panel('山野车库',atPeak()?'蜀山之巅':'大蜀山 · 环山路',
+      '<div id="motorChoices">'+Object.entries(kinds).map(([k,v])=>
+        '<button data-car="'+k+'"><img alt=""><div><b>'+v.name+'</b><span>'+specs[k].seats.length+' 座</span></div></button>').join('')+'</div>'+
+      '<div id="rideOptions"></div>'+
+      '<p id="driveGuide">左摇杆或 WASD 驾驶，拖动画面环顾。靠近环线可沿路上山，下车后再拍鸟。</p>'+
+      '<div class="garageBtns"><button class="secondary" id="groupCar">'+(atPeak()?'山顶合影':'车旁合影')+'</button><button class="primary" id="mountCar">上车</button></div>','garagePanel');
+    const cards=dialog.querySelectorAll('[data-car]');
+    const imgs=World.garage();
+    const pick=k=>{
+      selected=k;
+      for(const card of cards)card.setAttribute('aria-pressed',String(card.dataset.car===k));
+      by('mountCar').textContent=k==='bike'?'骑上电瓶车':'驾驶'+kinds[k].name;
+    };
+    cards.forEach(b=>{b.firstChild.src=imgs[b.dataset.car];b.onclick=()=>pick(b.dataset.car)});
+    pick(selected);
+    by('groupCar').onclick=portrait;
+    by('mountCar').onclick=()=>{
+      if(!safe(cam.x,cam.z,cam.yaw,selected)){
+        by('driveGuide').textContent='这里空间不足，走到开阔的环山路上再上车。';return;
+      }
+      if(self)send('drive',{kind:selected});
+      else mount({kind:selected,driver:0,seat:0});
+    };
+    if(self)options(LiveRoom.players,self);
+  }
+  function options(players,self){
+    const box=by('rideOptions');
+    if(!box||!dialog.open)return;
+    const nearby=players.filter(p=>p.team===self.team&&p.id!==self.id&&p.kind&&p.driver===p.id);
+    const rows=nearby.map(p=>{
+      const dist=Math.hypot(cam.x-p.x,cam.z-p.z);
+      const full=players.filter(q=>q.driver===p.id).length>=specs[p.kind].seats.length;
+      const text='搭乘 '+p.name+' 的'+kinds[p.kind].name+'　'+(full?'满座':dist>=8?'请靠近至 8 米内':Math.round(dist)+' m');
+      return {id:p.id,off:full||dist>=8,text};
+    });
+    const key=JSON.stringify(rows);if(box.dataset.key===key)return;
+    box.dataset.key=key;box.replaceChildren();
+    for(const r of rows){
+      const b=document.createElement('button');
+      b.textContent=r.text;b.dataset.ride=r.id;b.disabled=r.off;b.onclick=()=>send('ride',{driver:r.id});
+      box.append(b);
+    }
+  }
+  function send(type,data){
+    if(LiveRoom.transport(type,data)){
+      if(dialog.open)dialog.close();
+    }else toast('暂时无法连接车队，请稍后重试');
+  }
+  function mount(p){
+    if(dialog.open)dialog.close();
+    releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
+    selected=p.kind;
+    speed=orbit=tilt=0;
+    guide=null;
+    cam.ride={kind:p.kind,driver:p.driver,seat:p.seat};
+    Object.assign(cam,{crouched:false,stance:0,pitch:0,bob:0,sway:0,blocked:false});
+    if(p.seat)Object.assign(cam,{x:p.x,z:p.z,yaw:p.yaw});
+    cam.y=Shushan.floor(cam.x,cam.z)+1.62;
+    camera.classList.add('riding');
+    hud.hidden=false;button.hidden=true;
+    by('tripBrake').hidden=by('summitRide').hidden=!!p.seat;
+    by('stick').setAttribute('aria-label','驾驶摇杆');
+    camera.classList.toggle('passenger',!!p.seat);
+    toast(p.seat?'搭乘中 · 拖动画面环顾':touchDisplay.matches?'左摇杆驾驶 · 右手滑屏环顾':'W / S 前进倒车 · A / D 转弯 · 空格停车',2000);
+    World.project();
+  }
+  function walk(){
+    if(!cam.ride)return;
+    brake();
+    if(LiveRoom.self)send('walk');
+    else dismount();
+  }
+  function dismount(silent=false){
+    if(!cam.ride)return;
+    const rider=cam.ride;
+    if(rider.seat&&LiveRoom.self){
+      const d=LiveRoom.players.find(q=>q.id===LiveRoom.self.id);
+      if(d)Object.assign(cam,{x:d.x,z:d.z,yaw:d.yaw});
+    }
+    reset();
+    if(atPeak()){cam.yaw=Math.PI/2;cam.pitch=-.16}
+    World.project();
+    if(!silent)toast(atPeak()&&cam.place===4?'蜀山之巅 · 看向湖面上空，留意盘旋的猛禽':'已下车 · 可以举镜拍鸟了',2900);
+  }
+  function visit(place){reset();button.hidden=place<4}
+  function reset(){
+    if(!cam.ride)return;
+    cam.ride=null;speed=tilt=orbit=0;guide=null;localSeats=0;
+    releaseAll();stopScan();PanGyro.reset();
+    cam.y=Shushan.floor(cam.x,cam.z)+1.62;
+    Object.assign(cam,{pitch:-.025,blocked:false,flushRadius:1.68,velocityX:0,velocityZ:0});
+    camera.classList.remove('riding','passenger');
+    by('stick').setAttribute('aria-label','步行摇杆');
+    hud.hidden=true;button.hidden=cam.place<4;
+  }
+  function receive(players,self){
+    const p=players.find(a=>a.id===self.id);
+    if(!p||cam.place<4)return;
+    if(p.kind&&kinds[p.kind]){
+      if(!cam.ride||cam.ride.driver!==p.driver||cam.ride.kind!==p.kind)mount(p);
+    }else if(cam.ride)dismount();
+    options(players,self);
+  }
+  function pan(dx,dy){
+    orbit=World.angle(orbit-dx/World.scale());
+    tilt=clamp(tilt+dy/World.scale(),-.36,.28);
+    resetAt=performance.now()+1200;
+  }
+  function chase(view){
+    const kind=cam.ride.kind,yaw=cam.yaw+orbit;
+    const distance=kind==='jeep'?6.15:kind==='trike'?5.2:4.25;
+    const y=cam.y+(kind==='jeep'?.06:-.18);
+    const x=cam.x-Math.sin(yaw)*distance,z=cam.z+Math.cos(yaw)*distance;
+    const h=Math.max(Shushan.floor(x,z)+1.3,y+distance*(.42-tilt));
+    view.position.set(x,h,z);
+    view.lookAt(cam.x,y,cam.z);
+  }
+  function safe(x,z,yaw,kind){
+    const spec=specs[kind],r=spec.width*.45,d=spec.length*.5-r;
+    const s=Math.sin(yaw),c=Math.cos(yaw);
+    for(const a of [0,-d,d]){
+      const u=x+s*a,v=z-c*a;
+      if(!World.clear(u,v,r)||u+r>Shushan.bank(v)-.6||Math.abs(v)+r>=64||u-r<=-64)return false;
+    }
+    return true;
+  }
+  function brake(){
+    speed=0;guide=null;resetStick();keys.clear();stopScan();
+  }
+  function toPeak(){
+    if(!cam.ride||cam.ride.seat)return;
+    if(guide){brake();return}
+    if(atPeak()){brake();walk();return}
+    const {index,distance}=nearest();
+    if(distance>2.65){toast('请先驶上小地图里的环山路，再点「沿路上山」');return}
+    brake();
+    const route=Shushan.route,finish=route.findIndex(([x,z])=>x===-48&&z===0);
+    const n=route.length,sign=(finish-index+n)%n<n*.5?1:-1;
+    guide={index,finish,sign};
+    toast('沿路上山 · 推摇杆或按方向键随时接管',1700);
+  }
+  function guided(dt){
+    const route=Shushan.route,n=route.length;
+    let left=dt*Math.max(speed,0),actual=0;
+    for(let i=0;i<4&&guide;i++){
+      const [x,z]=route[guide.index],dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);
+      if(d<.002){
+        if(guide.index===guide.finish){brake();toast('已到蜀山之巅 · 点合影，或下车找猛禽',3900);break}
+        guide.index=(guide.index+n+guide.sign)%n;
+        continue;
+      }
+      const amount=Math.min(left,d),u=cam.x+dx*amount/d,v=cam.z+dz*amount/d;
+      const yaw=Math.atan2(dx,-dz);
+      if(!safe(u,v,yaw,selected)){brake();cam.blocked=true;toast('前方有障碍，请手动绕行');break}
+      cam.yaw=World.angle(cam.yaw+World.angle(yaw-cam.yaw)*Math.min(1,dt*10));
+      cam.x=u;cam.z=v;left-=amount;actual+=amount;
+      if(left<.001)break;
+    }
+    return actual;
+  }
+  function step(side,forward,dt){
+    if(!(dt>0))return 0;
+    const {kind,seat,driver}=cam.ride;
+    const x=cam.x,z=cam.z;
+    cam.blocked=false;
+    if(seat){
+      const p=LiveRoom.players.find(a=>a.id===driver);
+      if(p){
+        const k=Math.hypot(p.x-x,p.z-z)>4?1:-Math.expm1(-dt*17);
+        cam.x+=(p.x-x)*k;cam.z+=(p.z-z)*k;
+        cam.yaw=World.angle(cam.yaw+World.angle(p.yaw-cam.yaw)*k);
+        speed+=(Math.hypot(cam.x-x,cam.z-z)/dt-speed)*Math.min(1,dt*3);
+      }
+    }else{
+      if(Math.abs(side)>.09||Math.abs(forward)>.09)guide=null;
+      const max=kinds[kind].speed;
+      const throttle=guide?.index!=null?1:clamp(forward,-1,1);
+      const goal=(throttle<0?.45:1)*throttle*max*(keys.has('slow')?.38:1);
+      const accel=(goal*speed<0||!throttle?16:8)*dt;
+      speed+=clamp(goal-speed,-accel,accel);
+      if(guide)guided(dt);
+      else{
+        const next=World.angle(cam.yaw+side*dt*(speed<-.12?-1:1)*(1.84-Math.abs(speed)*.061));
+        if(safe(x,z,next,kind))cam.yaw=next;
+        const steps=Math.max(1,Math.ceil(Math.abs(speed*dt)/.12));
+        const dx=speed*dt*Math.sin(cam.yaw)/steps,dz=-speed*dt*Math.cos(cam.yaw)/steps;
+        for(let i=0;i<steps;i++){
+          if(!safe(cam.x+dx,cam.z+dz,cam.yaw,kind)){
+            speed=0;cam.blocked=true;break;
+          }
+          cam.x+=dx;cam.z+=dz;
+        }
+      }
+    }
+    const distance=Math.hypot(cam.x-x,cam.z-z);
+    if(Math.abs(speed)>.5&&performance.now()>resetAt){
+      const k=-Math.expm1(-dt*3);orbit*=1-k;tilt*=1-k;
+    }
+    cam.y=Shushan.floor(cam.x,cam.z)+1.62;cam.walked+=distance;
+    cam.velocityX=(cam.x-x)/dt;cam.velocityZ=(cam.z-z)/dt;
+    cam.flushRadius=1.7+Math.min(4,Math.abs(speed)*.45);
+    const count=LiveRoom.self?LiveRoom.players.filter(p=>p.driver===driver).length:1+localSeats;
+    const put=(id,t)=>{if(by(id).textContent!==t)by(id).textContent=t};
+    put('tripSpeed',String(Math.round(Math.abs(speed)*3.6)));
+    put('tripDetail',(cam.blocked?'请绕行':seat?'乘客':kinds[kind].name)+' · '+count+'/'+specs[kind].seats.length+' 人');
+    put('summitRide',guide?'取消巡航':atPeak()?'到站下车':'沿路上山');
+    by('summitRide').setAttribute('aria-pressed',String(!!guide));
+    World.project();return distance;
+  }
+  function dispose(){
+    for(const car of cars.values()){car.removeFromParent();car.userData.dispose()}
+    cars.clear();lastTick=-1;container=null;riders=null;
+  }
+  function update(scene,t,people,online,quality){
+    if(!cam.ride&&!cars.size&&!people.some(p=>p.kind))return;
+    if(!online){
+      localSeats=0;
+      for(const p of people){
+        if(cam.ride&&!p.team&&localSeats<specs[selected].seats.length-1){
+          Object.assign(p,{kind:selected,driver:0,seat:++localSeats,x:cam.x,z:cam.z,yaw:cam.yaw,lift:0,stance:0,activity:'搭乘'});
+        }else if(p.kind){
+          Object.assign(p,{kind:null,driver:null,seat:0,lastX:cam.x+100});
+        }
+      }
+    }
+    const traveling=people.filter(p=>p.kind&&(quality!=='off'||!cam.ride));
+    if(cam.ride)traveling.push({...cam.ride,x:cam.x,z:cam.z,yaw:cam.yaw,team:LiveRoom.self?.team??0,mine:true,pose:0,skin:PeerDemo.skin});
+    if(!container&&!traveling.length)return;
+    if(!container){container=new T.Group();scene.add(container)}
+    const live=new Set(),packed=[];
+    for(const driver of traveling){
+      if(driver.seat)continue;
+      const {kind,team}=driver,own=cam.ride?.driver===driver.driver;
+      const body=own?cam:driver;
+      const {x,z,yaw}=body,dist=Math.hypot(x-cam.x,z-cam.z);
+      if(dist>45)continue;
+      const key=[driver.driver,kind,team].join('/');
+      let vehicle=cars.get(key);
+      if(!vehicle){
+        vehicle=VehicleModel.create(kind,team);
+        container.add(vehicle);cars.set(key,vehicle);
+      }else{
+        const {x:lx,z:lz}=vehicle.position;
+        vehicle.userData.roll((x-lx)*Math.sin(yaw)-(z-lz)*Math.cos(yaw));
+      }
+      live.add(key);
+      const c=Math.cos(yaw),s=Math.sin(yaw);
+      const slope=(dx,dz)=>Math.atan((Shushan.floor(x+dx,z+dz)-Shushan.floor(x-dx,z-dz))*.5);
+      const base=surface(x,z);
+      vehicle.position.set(x,base+.018,z);
+      vehicle.rotation.set(slope(s,-c),-yaw,slope(c,s),'YXZ');
+      for(const p of traveling){
+        if(p.driver!==driver.driver)continue;
+        const seat=specs[kind].seats[p.seat];if(!seat)continue;
+        const pos=new T.Vector3(...seat).applyQuaternion(vehicle.quaternion).add(vehicle.position);
+        packed.push({...p,x:pos.x,z:pos.z,yaw,pitch:0,lift:0,stance:0,gait:0,
+          lod:dist<10?2:1,rider:{base:pos.y-seat[1],height:seat[1],pilot:!p.seat,bike:kind==='bike'}});
+      }
+    }
+    for(const [id,car] of cars)if(!live.has(id)){container.remove(car);car.userData.dispose();cars.delete(id)}
+    container.visible=!!live.size&&!hold&&raised<.06;
+    if(!container.visible){riders?.hide();return}
+    if(!riders)riders=PeerBody.create(container);
+    if(t!==lastTick){riders.update(packed,Shushan.floor);lastTick=t}
+  }
+  function portrait(){
+    if(cam.ride)brake();
+    PeerDemo.portrait(true);
+  }
+  function stageCar(root,shot,list,kind){
+    const high=atPeak(),count=list.length,spec=specs[kind];
+    const angle=high?Math.PI/2:.04;
+    const cx=high?-44.6:.12,cz=high?0:12.6,c=Math.cos(angle),s=Math.sin(angle);
+    const order=[...list].sort((a,b)=>a.team-b.team);
+    const lane=kind==='bike'?2.02:kind==='trike'?3.03:4.32;
+    const width=Math.max(4.62,lane+.823*count+.87);
+    const h=Math.max(2.77,width/(count>4?2.12:1.78)),d=Math.max(5.1,width*1.04);
+    const look=Shushan.floor(cx,cz)+(high?1.14:1.03);
+    shot.aspect=width/h;shot.zoom=1;shot.fov=Math.atan(h/(2*d))*360/Math.PI;
+    shot.position.set(cx-d*s,look+d*(high?.232:.095),cz+d*c);
+    shot.lookAt(cx,look,cz);
+    const local=(u,v)=>[cx+c*u+s*v,cz+s*u-c*v];
+    const [x,z]=local(-count*.398,.08);
+    const car=VehicleModel.create(kind,list[0].team);
+    car.position.set(x,surface(x,z)+.008,z);
+    car.rotation.y=Math.PI-(kind==='bike'?1.1:.87)-angle;
+    root.add(car);
+    return order.map((p,i)=>{
+      const [x,z]=local(lane*.5+.81*(i-(count-1)*.5),-.13+.05*Math.abs(i-count/2));
+      return {...p,x,z,yaw:Math.atan2(shot.position.x-x,z-shot.position.z),pitch:0,lift:0,gait:0,stance:0,posed:true};
+    });
+  }
+  function key(code){
+    if(code===' ')brake();
+    else if(code==='n')openFieldMap();
+    else if(code==='p')portrait();
+    else if(code==='g')toPeak();
+  }
+  button.onclick=menu;
+  by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
+  by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
+  return {menu,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+    surface,get chosen(){return selected},get fleet(){return container},get cruise(){return !!guide}};
+})();

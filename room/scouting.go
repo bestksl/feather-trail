@@ -59,7 +59,7 @@ func (r *room) scout(p *member, m message, now time.Time) string {
 		prev.Recorder = p.Name
 		prev.recorder = p.identity
 	} else {
-		if !bounded(m.X, 60) || !bounded(m.Z, 60) || now.Sub(p.lastReport) < time.Second {
+		if !bounded(m.X, parkLimit) || !bounded(m.Z, parkLimit) || now.Sub(p.lastReport) < time.Second {
 			return ""
 		}
 		if prev != nil && prev.Until > tick {

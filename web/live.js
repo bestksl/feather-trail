@@ -63,7 +63,7 @@ window.LiveRoom=(()=>{
     }
     departures={};offset=NaN;prevPose='';lastAt=lastSent=0;
     if(joined){
-      Scouting.state();PeerDemo.online(false);controls();FieldAccount.refresh();
+      FieldDrive.reset();Scouting.state();PeerDemo.online(false);controls();FieldAccount.refresh();
       if(dialog.open&&(dialog.matches('.livePanel,.liveStandings,.portraitDialog,.skinDialog')))dialog.close();
       if(cam.place>=4&&ready)FieldMap.paint(cam,true);
     }
@@ -122,11 +122,13 @@ window.LiveRoom=(()=>{
     syncClock(m.roomTicks);departures=m.departures||{};
     const prev=race;
     players=m.players;leader=m.leader;race=m.race||null;
+    FieldDrive.receive(players,self);
     const next=[];
     for(const q of players){
       if(q.id===self.id)continue;
       let p=others.find(p=>p.id===q.id&&p.name===q.name);
       if(!p)p={...q,live:true,stance:q.crouched?1:0,pose:q.id-1,step:0,gait:0,lod:0};
+      p.kind=q.kind;p.driver=q.driver;p.seat=q.seat;
       p.goal=q;p.white=q.white;p.long=q.long;p.rig=q.rig;p.skin=q.skin;p.team=q.team;
       if(dialog.open||Math.hypot(q.x-p.x,q.z-p.z)>3.5)Object.assign(p,q);
       next.push(p);
@@ -143,17 +145,23 @@ window.LiveRoom=(()=>{
     el('parkPlan')?.dispatchEvent(new Event('presence'));
   }
   // The connection sees at most 10 small poses/s. Idle observers are silent.
-  function step(){
+  function transport(type,data={}){
+    if(!self||!ready||waiting)return false;
+    step(true);
+    return send({type,...data});
+  }
+  function step(force=false){
     if(!self||!ready||waiting)return;
     Scouting.step();
     const now=performance.now(),dt=Math.min(.1,(now-lastAt)/1000);lastAt=now;
-    if(now-lastSent>=99){
+    if(force||now-lastSent>=99){
       lastSent=now;
       const r=v=>Math.round(v*1000)/1000;
       const payload={type:'pose',crouched:!!cam.crouched,x:r(cam.x),z:r(cam.z),yaw:Math.max(-3.141,Math.min(3.141,r(World.angle(cam.yaw)))),pitch:r(cam.pitch),lift:r(raised),skin:PeerDemo.skin,...PeerDemo.equipment()};
       const json=JSON.stringify(payload);
-      if(prevPose!==json&&socket.readyState===1&&socket.bufferedAmount<4096){socket.send(json);prevPose=json}
+      if((force||prevPose!==json)&&socket.readyState===1&&socket.bufferedAmount<4096){socket.send(json);prevPose=json}
     }
+    if(force)return;
     const k=1-Math.exp(-dt*16);
     for(const p of others){
       const q=p.goal,dx=(q.x-p.x)*k,dz=(q.z-p.z)*k,travel=Math.hypot(dx,dz);
@@ -167,6 +175,7 @@ window.LiveRoom=(()=>{
   }
   function show(){
     if(self){room();return}
+    if(cam.ride){toast('请先下车再加入真人房');return}
     if(BirdRace.running){toast('请先结束本局 AI 鸟赛再加入真人房。');return}
     if(!supported||socket||dialog.open)return;
     panel('真人组队','大蜀山 · 盛夏日间',
@@ -239,7 +248,7 @@ window.LiveRoom=(()=>{
     }
     for(const p of players){
       const status=el('liveRoster').querySelector('[data-player="'+p.id+'"] small');
-      const text=(p.id===leader?'房主 ':'')+(p.id===self.id?'我':(p.lift>.75?'举镜 · ':'')+Math.round(range(p))+' m');
+      const text=(p.id===leader?'房主 ':'')+(p.kind?(p.seat?'搭乘 ':'驾驶 '):'')+(p.id===self.id?'我':(p.lift>.75?'举镜 · ':'')+Math.round(range(p))+' m');
       if(status.textContent!==text)status.textContent=text;
     }
     if(race)el('liveReview').textContent=(race.phase==='running'?'比赛中　':'赛果　')+score.innerText.replace(/\s+/g,' ')+'　查看鸟种 ›';
@@ -292,5 +301,5 @@ window.LiveRoom=(()=>{
   function shot(bird){
     if(self&&race?.phase==='running')send({type:'shot',bird,match:race.match});
   }
-  return {init,show,room,leave,step,arrive,shot,launch,sendIntel,get departures(){return departures},get clock(){return offset+performance.now()/1000},get self(){return self},get players(){return players},get leader(){return leader},get race(){return race},get waiting(){return waiting}};
+  return {init,show,room,leave,step,transport,arrive,shot,launch,sendIntel,get departures(){return departures},get clock(){return offset+performance.now()/1000},get self(){return self},get players(){return players},get leader(){return leader},get race(){return race},get waiting(){return waiting}};
 })();

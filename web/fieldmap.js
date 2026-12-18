@@ -5,7 +5,8 @@ const FieldMap=(()=>{
   let layer=null,last='',lastZone=-1;
   const hint=code=>zoneHint(Wildlife.model(code));
   const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22,28].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
-  const px=x=>(x+43)*9,pz=z=>(z+40)*9;
+  const px=x=>(x+89)*5,pz=z=>(z+72)*5;
+  const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56]];
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
@@ -18,7 +19,7 @@ const FieldMap=(()=>{
       g.beginPath();
       for(let a=0;a<=6.3;a+=.017){
         let r=i*27+13*Math.sin(4*a+i*.19)+7*Math.sin(9*a)+4*Math.cos(a*13+i*.45);
-        g.lineTo(87+.72*r*Math.cos(a),r*1.19*Math.sin(a));
+        g.lineTo(156+.45*r*Math.cos(a),351+r*1.1*Math.sin(a));
       }
       g.stroke();
     }
@@ -29,22 +30,26 @@ const FieldMap=(()=>{
       g.beginPath();g.arc(random()*size,random()*size,2+random()*10,0,Math.PI*2);g.fill();
     }
     g.beginPath();
-    for(let z=-40;z<=40;z+=.25)g.lineTo(px(Shushan.bank(z)),pz(z));
+    for(let z=-72;z<=72;z+=.25)g.lineTo(px(Shushan.bank(z)),pz(z));
     g.lineTo(size,size);g.lineTo(size,0);g.closePath();g.fillStyle='#2b6271';g.fill();
     g.lineWidth=7;g.strokeStyle='#6f9988';g.stroke();
     for(let j=0;j<72;j++){
-      const x=565+random()*173,y=random()*size;
+      const x=555+random()*169,y=random()*size;
       g.fillStyle='#b2eae13e';g.fillRect(x,y,6+random()*32,2);
     }
     g.strokeStyle='#eee2b2';g.lineWidth=6;g.lineCap='round';
-    g.beginPath();for(let z=-36;z<=36;z+=.1)g.lineTo(px(Shushan.path(z)),pz(z));g.stroke();
+    g.beginPath();
+    for(const [x,z] of Shushan.route)g.lineTo(px(x),pz(z));
+    g.closePath();g.strokeStyle='#503b22';g.lineWidth=15;g.stroke();
+    g.strokeStyle='#ffcd74';g.lineWidth=9;g.stroke();
+    g.strokeStyle='#eee2b2';g.lineWidth=4;
     g.beginPath();for(let x=-20;x<=12;x+=.1)g.lineTo(px(x),pz(Shushan.spur(x)));g.stroke();
     g.strokeStyle='#fac681';g.lineWidth=14;g.beginPath();g.moveTo(px(12),pz(-5));g.lineTo(px(12),pz(13));g.stroke();
     g.strokeStyle='#edebc877';g.lineWidth=2;g.setLineDash([6,6]);
-    g.beginPath();g.moveTo(px(-36),pz(-36));g.lineTo(px(-36),pz(36));g.lineTo(px(Shushan.bank(36)),pz(36));
-    g.moveTo(px(-36),pz(-36));g.lineTo(px(Shushan.bank(-36)),pz(-36));g.stroke();
+    g.beginPath();g.moveTo(px(-64),pz(-64));g.lineTo(px(-64),pz(64));g.lineTo(px(Shushan.bank(64)),pz(64));
+    g.moveTo(px(-64),pz(-64));g.lineTo(px(Shushan.bank(-64)),pz(-64));g.stroke();g.setLineDash([]);
     Shushan.stations.forEach(({x,z},i)=>{
-      g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),68,0,Math.PI*2);g.fill();
+      g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),31,0,Math.PI*2);g.fill();
       g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
     });
   }
@@ -52,19 +57,19 @@ const FieldMap=(()=>{
     if(!layer)relief();
     const g=canvas.getContext('2d'),scale=canvas.width/size;
     g.setTransform(scale,0,0,scale,0,0);
-    const zoom=!big&&window.PeerDemo?.nearby?3.25:1;
+    const zoom=big?1:window.PeerDemo?.nearby?5:2.6;
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
       g.fillStyle='#183928';g.fillRect(0,0,size,size);
-      g.drawImage(layer,sx(-43),sz(-40),size*zoom,size*zoom);
+      g.drawImage(layer,sx(-89),sz(-72),size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
-      g.fillRect(598,648,90,3);g.font='21px sans-serif';g.fillText('10 m',643,631);
+      g.fillRect(588,648,100,3);g.font='21px sans-serif';g.fillText('20 m',638,631);
       Shushan.stations.forEach(({x,z,name},i)=>{
-        const tx=px(x)+(i===2?86:-82),ty=pz(z)+(i===0?65:-57);
+        const tx=px(x)+offsets[i][0],ty=pz(z)+offsets[i][1];
         g.font='bold 29px sans-serif';g.lineJoin='round';g.lineWidth=9;
         g.strokeStyle='#142c22';g.strokeText(name,tx,ty);
         g.fillStyle='#fff2be';g.fillText(name,tx,ty);
@@ -93,7 +98,7 @@ const FieldMap=(()=>{
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="大蜀山游戏地图，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
       '<p>目标 · '+birds[target].name+'　'+hint(target)+'</p>'+
       Shushan.stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>点圆圈或站名可前往。鸟点随游戏随机变化。</small></div></div>','parkMenu');
+      '<small>金色为环山车道，约 293 米。点站名或地图前往。</small></div></div>','parkMenu');
     const go=i=>move(i,clue(Shushan.stations[i],i));
     const canvas=document.getElementById('parkPlan');
     draw(canvas,cam,true);
@@ -101,14 +106,15 @@ const FieldMap=(()=>{
     // Make the circles themselves usable on landscape and rotated handsets.
     canvas.onclick=e=>{
       const x=e.offsetX*size/canvas.clientWidth,y=e.offsetY*size/canvas.clientHeight;
-      let stop=-1,closest=116;
+      let stop=-1,closest=51;
       Shushan.stations.forEach((s,i)=>{
-        const d=Math.hypot(px(s.x)-x,pz(s.z)-y);
+        const dx=px(s.x)-x,dy=pz(s.z)-y;
+        const d=Math.min(Math.hypot(dx,dy),Math.hypot((dx+offsets[i][0])*.7,(dy+offsets[i][1])*1.7));
         if(d<closest){stop=i;closest=d}
       });
       if(stop>=0)go(stop);
     };
     document.querySelectorAll('[data-stop]').forEach(el=>el.onclick=()=>go(+el.dataset.stop));
   }
-  return {open,paint,hint};
+  return {open,paint,hint,px,pz};
 })();

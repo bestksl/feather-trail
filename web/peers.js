@@ -95,27 +95,33 @@ window.PeerDemo=(()=>{
   function update(scene,cam,t,flock){
     if(scene!==sceneRef)attach(scene);
     if(live&&active)LiveRoom.step();
-    if(!active||!people.length)return;
+    if(!active)return;
+    FieldDrive.update(scene,t,people,live,quality);
+    if(!people.length)return;
     const dt=t-lastStep,advance=dt<0||dt>=(quality==='field'?1/24:1/16)-.001;
     // Tick even when the player's viewfinder hides people. Re-rendering a
     // photograph at the same clock time must not move any of the photographers.
     if(advance){
       lastStep=t;
-      if(!live)AiFlock.step(people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
-      if(!live&&BirdRace.running)BirdRace.observe(people,flock,t);
+      if(!live)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
+      if(!live&&BirdRace.running)BirdRace.observe(people.filter(p=>!p.kind),flock,t);
       const key=people.map(p=>[p.id,Math.round(p.x*4),Math.round(p.z*4),Math.round(p.yaw*10),p.lift>.8,p.stance>.5].join('/')).join(';');
       if(key!==lastRevision){revision++;lastRevision=key}
     }
     if(quality==='off'||raised>.06||hold){hide();return}
-    if(!advance&&draws)return;
+    if(!advance&&draws&&!cam.ride)return;
     visible.length=0;
     for(const p of people){
+      if(p.kind)continue;
       const height=inFrame(p);
       if(height<10)continue;
       p.lod=quality==='lite'?0:height>(p.lod===2?106:123)?2:height>(p.lod>=1?47:54)?1:0;
       visible.push(p);
     }
-    if(live)LiveTags.frame(visible,cam,t);
+    if(live){
+      if(cam.ride)LiveTags.hide();
+      else LiveTags.frame(visible.concat(people.filter(p=>p.kind&&!p.seat)),cam,t);
+    }
     if(!model&&visible.length)model=PeerBody.create(scene);
     geometry=model?model.update(visible,Shushan.floor):0;
     draws=geometry?2:0;
@@ -123,9 +129,11 @@ window.PeerDemo=(()=>{
   function map(g,px,pz,big){
     if(!active||quality==='off')return;
     for(const p of people){
+      if(p.seat)continue;
       const x=px(p.x)-360,z=pz(p.z)-360,d=Math.hypot(x,z);
       const edge=!big&&d>307,k=edge?307/d:1,r=big?10:edge?23:30;
       g.save();g.translate(360+x*k,360+z*k);
+      if(p.kind){g.fillStyle=p.team?'#ff8060':'#70d6ff';g.strokeStyle='#102319';g.lineWidth=5;g.beginPath();g.arc(0,0,r*1.6,0,Math.PI*2);g.stroke()}
       g.rotate(edge?Math.atan2(x,-z):p.yaw);
       g.fillStyle=p.team?'#ff8060':'#70d6ff';g.strokeStyle='#101e19';g.lineWidth=big?4:9;g.lineJoin='round';
       if(!edge&&p.lift>.8){
@@ -145,12 +153,12 @@ window.PeerDemo=(()=>{
       (body.family==='om'&&/150-400/.test(optic.name)));
     return {long:optic.length>=265||optic.diameter>=125,white,rig:PeerBody.rig(body,optic)};
   }
-  function portrait(){
+  function portrait(carShot=false){
     const who=LiveRoom.self;
     const local={team:who?.team??0,name:who?.name||'我',mine:true,skin:skin.id,...equipment()};
-    const all=[{...local,pose:who?who.id-1:0},...people.map(p=>({...p,pose:live?p.id-1:p.id+1,inFrame:inFrame(p)>0}))];
+    const all=[{...local,pose:who?who.id-1:0},...people.map(p=>({...p,pose:live?p.id-1:p.id+1,inFrame:!p.kind&&inFrame(p)>0}))];
     for(const p of all){p.portrait=true;p.lod=2}
-    PeerPhoto.open(all,all.filter(p=>p.inFrame).length,hide,()=>live?LiveRoom.room():open(true));
+    PeerPhoto.open(all,all.filter(p=>p.inFrame).length,hide,()=>live?LiveRoom.room():open(true),carShot===true);
   }
   function wardrobe(){
     const done=()=>live?LiveRoom.room():open(true);

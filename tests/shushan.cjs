@@ -91,12 +91,12 @@ async function run(browser,width,height,mobile){
     for(const stop of [1,2]){
       await tap('#minimap');
       await p.locator('#parkPlan').waitFor();
-      assert.equal(await p.locator('[data-stop]').count(),4);
+      assert.equal(await p.locator('[data-stop]').count(),7);
       if(stop===1){
         await shot('map');
         const point=await p.evaluate(()=>{
           const s=Shushan.stations[1],r=$('parkPlan').getBoundingClientRect();
-          const u=(s.x+43)/80,v=(s.z+40)/80;
+          const u=FieldMap.px(s.x)/720,v=FieldMap.pz(s.z)/720;
           return [r.left+(turned?1-v:u)*r.width,r.top+(turned?u:v)*r.height];
         });
         if(mobile)await p.touchscreen.tap(...point);else await p.mouse.click(...point);

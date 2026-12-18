@@ -536,7 +536,8 @@ const PeerBody=(()=>{
       const posed=style&&p.posed,k=p.pose&7;
       const lift=posed?0:p.lift||0,walk=posed?0:p.gait||0,step=Math.sin(p.step||0)*walk;
       const low=posed?0:(p.stance||0);
-      const b=-.033*lift-.024*walk*Math.abs(step)-.56*low;
+      const rider=p.rider;
+      const b=rider?rider.height-.813:-.033*lift-.024*walk*Math.abs(step)-.56*low;
       const team=style?(p.team?0xe95842:0x458fcb):(p.team?0xc5523c:0x4280a4);
       const jacket=kit?kit.coat:style?style[0]:p.team?0x756050:0x485e59;
       const light=kit?kit.sleeve:style?style[1]:p.team?0x987d60:0x63847b;
@@ -550,6 +551,11 @@ const PeerBody=(()=>{
         const foot=v(x,.081+ground+rise,z);
         const knee=v(s*(.122+.05*low),.476+b*.24+rise*.42,z*.55-.068-rise*.5-.30*low);
         const hip=v(s*.091,.90+b,.03);
+        if(rider){
+          const spread=rider.bike?(rider.pilot?.15:.225):.136;
+          knee.set(s*spread,.847+b,-.335);
+          foot.set(s*spread,rider.bike?(rider.pilot?.325:.419):.469+b,rider.bike?(rider.pilot?-.23:-.12):-.288);
+        }
         if(mid){
           solid(knee,hip,[[0,.077],[.42,.097],[.9,.112],[1,.096]],pant,limb);
           solid(foot,knee,[[0,.064],[.25,.07],[.72,.083],[1,.079]],style||kit?pant:0x363b34,limb);
@@ -606,6 +612,19 @@ const PeerBody=(()=>{
           tube(v(0,hy+.058,hz-.074),v(0,hy+.038,hz-.205),.027,.018,team,4);
           if(mid)solid(v(0,hy+.044,hz-.115),v(0,hy+.056,hz-.115),[[0,.099,.105],[1,.097,.102]],team,sides);
         }
+      }
+      if(rider){
+        // Seated observers stow gear. The driver's hands meet the controls.
+        for(const s of [-1,1]){
+          const shoulder=v(s*.188,h,-.05);
+          const hand=rider.pilot?v(s*(rider.bike?.28:.181),rider.bike?1.06:1.265+b,rider.bike?-.44:-.48):v(s*.165,.99+b,-.292);
+          const elbow=v(s*.263,rider.pilot?1.11+b:1.115+b,rider.pilot?-.209:-.03);
+          tube(shoulder,elbow,.092,.078,jacket,limb);
+          tube(elbow,hand,.076,.044,light,limb);
+          tube(toward(elbow,hand,.84),hand,.052,.046,skin,limb);
+          tube(toward(shoulder,elbow,.28),toward(shoulder,elbow,.52),.097,.092,team,limb);
+        }
+        return;
       }
       // A single optic axis. Both hands follow the body and the support
       // point on the lens. Long lenses change length and support position.
@@ -687,8 +706,13 @@ const PeerBody=(()=>{
         const kit=style||selected?.signature?selected:null;
         const turn=p.yaw+(style&&p.posed?style[6]:0);
         H=style&&p.posed?style[5]:1;
-        X=p.x;Z=p.z;Y=floor(X,Z);C=Math.cos(turn);S=Math.sin(turn);
+        X=p.x;Z=p.z;Y=p.rider?.base??floor(X,Z);C=Math.cos(turn);S=Math.sin(turn);
+        if(p.rider&&!p.rider.bike){
+          H=kit?.gear==='polar'||kit?.gear==='plush'?.74:.83;
+          Y+=(1-H)*p.rider.height;
+        }
         body(p,style?2:p.lod,floor,style,kit);
+        if(p.rider)continue;
         stamp.position.set(X,Y+.022,Z);
         stamp.rotation.set(Math.atan2(floor(X,Z+.15)-floor(X,Z-.15),.30)-Math.PI/2,0,
           Math.atan2(floor(X+.15,Z)-floor(X-.15,Z),.30),'ZXY');

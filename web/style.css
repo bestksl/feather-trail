@@ -919,6 +919,15 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 }
 
 #parkPlan{cursor:pointer}
+#dialog.parkMenu .stationList{overflow-y:auto;max-height:min(68vh,calc(var(--field-h) - 96px));padding-right:4px;overscroll-behavior:contain;scrollbar-width:thin}
+#dialog.parkMenu .stationList button{min-height:40px}
+@media(max-height:540px),(pointer:coarse){
+ #dialog.parkMenu .stationList{max-height:calc(var(--field-h) - 93px);grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dialog.parkMenu .stationList>p,#dialog.parkMenu .stationList>small{grid-column:1/-1}
+ #dialog.parkMenu .stationList button{padding:4px 6px;min-height:38px;gap:3px}
+ #dialog.parkMenu .stationList button small{font-size:10px;line-height:1.28}
+ #dialog.parkMenu .stationList button svg{width:10px;flex-shrink:0}
+}
 #camera:has(#atlas:not([hidden])) > :not(#atlas){visibility:hidden}
 .atNight:not(.aiming) #gear{filter:brightness(.56) saturate(.76)}
 #loading:has(.loadArt[hidden]) #loadView{background-position:60% center;background-size:cover}

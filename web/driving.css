@@ -1,0 +1,66 @@
+/* The garage uses the same meshes as the road and the portrait booth. */
+#camera #motor{border-radius:28px;border:1px solid #f9de9b99;background:#18362eee;display:flex;align-items:center;gap:6px;color:#ffe196;white-space:nowrap;font-weight:650}
+#motor svg{width:1.3em;height:1.3em}
+#dialog.garagePanel{width:min(728px,calc(var(--field-w) - 20px));height:fit-content;max-height:calc(var(--field-h) - 16px);background:linear-gradient(145deg,#274237,#0b1d18)}
+#dialog.garagePanel .modalHead{padding:15px 24px}
+#dialog.garagePanel #panel{padding:16px 24px 22px}
+#motorChoices{display:grid;grid-template-columns:repeat(3,1fr);gap:13px}
+#motorChoices button{position:relative;display:block;background:#e7eddc;border:3px solid transparent;overflow:hidden;min-width:0;color:#183027;border-radius:17px;text-align:left}
+#motorChoices button[aria-pressed=true]{border-color:#ffda78}
+#motorChoices button[aria-pressed=true]::after{content:"✓";font-size:14px;text-align:center;line-height:24px;position:absolute;right:6px;top:6px;width:24px;height:24px;border-radius:50%;color:#143227;background:#ffda78;font-weight:bold}
+#motorChoices img{width:100%;max-height:min(145px,calc(var(--field-h)*.27));display:block;object-fit:contain}
+#motorChoices button div{display:flex;gap:5px;align-items:center;justify-content:space-between;padding:5px 10px 11px;font-size:15px}
+#motorChoices button span{font-size:12px;opacity:.77}
+#driveGuide{font-size:14px;line-height:1.65;color:#d5e3d8;margin:16px 0}
+.garageBtns{display:grid;gap:12px;grid-template-columns:1fr 1.4fr}
+.garageBtns button{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center}
+#rideOptions:empty{display:none}
+#rideOptions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#rideOptions button{padding:10px;border-radius:12px;background:#345c4e;color:#d4ffe7}
+#rideOptions button:disabled{opacity:.7}
+#camera.riding :is(.actions,.fieldMotion,.fieldKit,#endurance,#task,#observe,#carried,#scopeOpen,#intelOpen,#centerDot,#onboard,#roam){display:none!important}
+#camera.riding.passenger #stick{display:none}
+#motorHud{pointer-events:none;position:absolute;inset:0;z-index:5}
+#motorHud .trip,.driveKeys{display:flex;position:absolute;gap:10px;align-items:center;justify-content:center}
+#motorHud .trip{bottom:calc(var(--safe-b,0px) + 24px);left:50%;transform:translateX(-50%);background:#112720ef;color:#fff5dd;border:1px solid #d3e4c566;white-space:nowrap;padding:7px 18px;border-radius:28px}
+#tripSpeed{color:#ffdf8e;font:700 21px/1.2 ui-monospace,monospace}
+#motorHud .trip small{font-size:11px;margin-left:-5px}
+#tripDetail{font-size:13px;letter-spacing:.02em;border-left:1px solid #ffffff44;padding-left:10px}
+.driveKeys{pointer-events:auto;right:calc(var(--edge) + 12px);bottom:calc(var(--bottom) + 192px);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.driveKeys button{height:45px;color:#fff3d3;background:#102921ec;padding:0 16px;border-radius:24px;font-weight:600;font-size:14px;border:1px solid #fff4d490}
+#tripWalk{grid-column:1/-1;background:#ffdd89;color:#162a24}
+#summitRide{grid-column:1/-1;color:#adffde}
+#summitRide[aria-pressed=true]{background:#225548}
+.passenger #tripPortrait{grid-column:1/-1}
+#portraitVehicle{font:inherit;font-size:14px;background:#18352a;color:white;border:1px solid #edefdd65;padding:6px;border-radius:8px;width:100%}
+#photoVehicle{grid-column:1/-1}
+@media(pointer:coarse),(max-width:860px){
+ #camera #fieldSocial{grid-template-columns:repeat(3,auto);gap:4px}
+ #camera #fieldSocial #raceBadge{grid-column:auto}
+ #camera.onlineRoom #fieldSocial:has(#scopeOpen:not([hidden])){grid-template-columns:repeat(4,auto)}
+ #camera #fieldSocial :is(#liveScore,#raceBadge:not([data-phase="idle"])){grid-column:1/-1}
+ .driveKeys{bottom:calc(var(--safe-b,0px) + 20px);right:var(--edge);gap:5px}
+ .driveKeys button{height:38px;min-width:54px;padding:0 9px;font-size:12px}
+ #motorHud .trip{bottom:calc(var(--safe-b,0px) + 8px);gap:8px;padding:5px 12px}
+ #tripDetail{font-size:11px}
+ #tripSpeed{font-size:16px}
+ #portraitVehicle{font-size:12px;padding:4px}
+}
+@media(max-height:520px),(max-width:610px){
+ #dialog.garagePanel{width:min(560px,calc(var(--field-w) - 20px))}
+ #dialog.garagePanel .modalHead{padding:7px 16px}
+ #dialog.garagePanel #panel{padding:9px 15px 13px}
+ #motorChoices{gap:7px}
+ #motorChoices button{border-width:2px;border-radius:12px}
+ #motorChoices button div{font-size:12px;padding:4px 6px 6px}
+ #motorChoices button span{font-size:10px}
+ #driveGuide,#rideOptions button{font-size:12px;line-height:1.4}
+ #driveGuide{margin:9px 0}
+ .garageBtns button{min-height:34px;font-size:13px}
+ #motorChoices img{max-height:calc(var(--field-h)*.22)}
+ #dialog .portraitsSide{gap:6px}
+ #dialog .portraitModes button{height:29px}
+}
+@media(max-height:335px),(max-width:340px){
+ .portraitDialog:has(#portraitVehicle:not([hidden])) #photoTip{display:none}
+}

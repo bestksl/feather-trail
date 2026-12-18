@@ -111,7 +111,8 @@ async function lensChanges(p,before){
   console.log('Lineup pixels changed per player',delta);
   assert.ok(delta[1]>delta[0]+60&&delta[2]>delta[0]+60,'Both remote camera changes must be visible');
 }
-(async()=>{
+module.exports={client,equip,synchronized,players,errors,out,save};
+if(process.argv[1]===__filename)(async()=>{
   fs.mkdirSync(out,{recursive:true});
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,
     args:['--disable-background-networking']});

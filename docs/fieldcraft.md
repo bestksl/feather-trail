@@ -8,6 +8,15 @@
 2. **同一机位拍两张**　大蜀山日间打开小地图，去「湖畔疏林」，从器材页选「生境」，用中焦给枝条和鸟群留白。再选「特写」拍单只。预设按机身和现有镜头调整。生境照按清晰 45、构图 30、环境呈现 25 分评价。一张照片按合焦主鸟记种，十只同种也只记一种。相册能下载无操作界面的原片。
 3. **合影**　先在「AI 组队 → 我的皮肤」选择极地远征、日落绒光或绣眼团子，保存后进真人房。队友的相机用长度、粗细、机身和色环表现差异，远处切到简化模型。在房间里点「拍人和合影」，可选现场抓拍、排队合影、举镜合影或单人照，切换姿势不改变地图位置。拍人和合影不计鸟种。
 
+## 骑上蜀山之巅
+
+大蜀山昼、夜地图共用一条约 293 米的金色环线。北山口、蜀山之巅、南坡花谷连同原来四站都可以步行到达。游戏里山顶地面高度为 26 米，山形、路线和鸟点用于玩法，不用于实地导航。
+
+- **骑行**　进入大蜀山，点「载具 → 骑上电瓶车 → 沿路上山」。也可以自己开，电脑用 WASD 或方向键，手机用左摇杆。向前或向后推控制油门，左右转弯，拖动画面环顾。按空格或点「停车」会刹车并停止巡航。按 U 开车库或下车，驾驶中按 G 开关巡航，到站后按 G 下车。切换到其他窗口时也会刹车。
+- **搭乘**　青柠电瓶车 2 座，山野三蹦子 3 座，林地越野车 4 座，都含驾驶位。队友在 8 米内打开「载具」可选搭乘。驾驶员下车或离开，车上人员一起下车。乘客可自行下车。每间房仍限 8 人。上车时暂停拍鸟、报点和快速换站。
+- **合影**　到站后点「合影」或按 P，切换车型后点「保存原图」。也可以步行时点「小地图 → 蜀山之巅 → 载具 → 山顶合影」。合影会按队伍排列同场角色和所选车，只在拍照时排队，原来的位置、座位和鸟种计分保持不变。下载的 JPEG 单独保存，拍人不写入鸟类相册。
+- **拍猛禽**　白天下车，面向东侧湖城。留意蛇雕和当季猛禽，按春、夏、秋、冬分别是灰脸鵟鹰、凤头鹰、黑冠鹃隼和苍鹰。先在宽视野找到轮廓，再用长焦手动跟拍。各鸟复用同一套猛禽展翼动作，羽色按鸟种调整。夜间看路牌上方的树枝，找斑头鸺鹠。
+
 ## 真人鸟赛
 
 首页选「真人组队」。单个房间仅限 8 人，红蓝各 4 席。各队至少一人，房主可以发起 1、3 或 10 分钟比赛。模拟不同玩家时请用相互隔离的浏览器资料，已登录账号不能重复占位。
@@ -46,9 +55,13 @@ mkdir -p work
 
 ```sh
 export XY_CAPTURE=work/qa-shots
-for test in field-account live-costumes live-flock live-scout live-eight; do
+mkdir -p "$XY_CAPTURE"
+for test in field-account live-costumes live-flock live-scout live-eight mountain-loop drive-park live-summit summit-shutter; do
   node tests/isolated.cjs "tests/$test.cjs" http://127.0.0.1:60777/ || break
 done
+XY_MOBILE=1 node tests/isolated.cjs tests/drive-park.cjs http://127.0.0.1:60777/
+XY_MOBILE=1 node tests/isolated.cjs tests/mountain-loop.cjs http://127.0.0.1:60777/
+node tests/isolated.cjs tests/peer-photo.cjs 寻羽.html
 XY_TEST_ACCOUNTS=1 node tests/isolated.cjs tests/live-shutter.cjs http://127.0.0.1:60777/
 ```
 

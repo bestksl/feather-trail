@@ -13,7 +13,7 @@ const Scouting=(()=>{
   }
   function toggle(){
     if(active)return close();
-    if(!live()||!ready||hold||travel||dialog.open)return;
+    if(cam.ride||!live()||!ready||hold||travel||dialog.open)return;
     hideTips();dismissReceipt();stopScan();PanGyro.reset();
     cam.binocular=true;cam.mm=World.wide*4;World.project();
     active=true;by('camera').classList.add('binocular');
@@ -96,7 +96,7 @@ const Scouting=(()=>{
     root.querySelector('p').textContent='本队待拍常驻鸟　'+(remaining.map(id=>birds[id].name).join(' · ')||'全部拍到');
   }
   function journalPanel(){
-    if(!live()||!ready||dialog.open)return;
+    if(cam.ride||!live()||!ready||dialog.open)return;
     close();shown='';
     panel('队内鸟讯',LiveRoom.self.team?'红队':'蓝队',
       '<div id="teamNotes"><small>方向指向最后发现的位置。队友拍到新种，报点和接手记录的队员可获协作荣誉。</small><div id="intelList"></div><p></p><button id="returnScout" class="primary">继续观察</button></div>','livePanel',null);

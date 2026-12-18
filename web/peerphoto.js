@@ -26,21 +26,22 @@ const PeerPhoto=(()=>{
       return {...p,x,z,yaw:Math.atan2(rx-x,z-rz),pitch:0,lift:0,gait:0,posed:true};
     });
   }
-  function render(scene,camera,renderer,flock,list,mode){
-    const shot=camera.clone(),staged=mode!=='view';
-    const people=staged?stage(list,shot,mode==='solo',mode==='action'):list;
+  function render(scene,camera,renderer,flock,list,mode,kind){
+    const shot=camera.clone(),staged=mode!=='view',root=new T.Group();
+    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind):staged?stage(list,shot,mode==='solo',mode==='action'):list;
     shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
-    const root=new T.Group(),previous=renderer.getSize(new T.Vector2());
+    const previous=renderer.getSize(new T.Vector2());
     const oldRatio=renderer.getPixelRatio(),hidden=[];
     const mobile=matchMedia('(pointer:coarse)').matches;
     const w=Math.min(mobile?2048:2560,renderer.capabilities.maxTextureSize);
     const h=Math.round(w/shot.aspect);
     scene.add(root);
     try{
+      if(staged&&FieldDrive.fleet?.visible){FieldDrive.fleet.visible=false;hidden.push(FieldDrive.fleet)}
       if(staged)for(const bird of flock.values()){
         if(bird.visible){bird.visible=false;hidden.push(bird)}
       }
-      PeerBody.create(root).update(people,Shushan.floor);
+      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:Shushan.floor);
       // Give the backlit group a gentle fill without changing the forest.
       if(staged)root.getObjectByName('Photographers').material.color.setRGB(1.39,1.36,1.30);
       renderer.setDrawingBufferSize(w,h,1);
@@ -57,15 +58,19 @@ const PeerPhoto=(()=>{
       renderer.render(scene,camera);
     }
   }
-  function open(all,visible,hide,back){
-    const modes={view:'现场抓拍',lineup:'排队合影',action:'举镜合影',solo:'单人照'};
+  function open(all,visible,hide,back,carShot){
+    const modes={view:'现场抓拍',lineup:'排队合影',action:'举镜合影',solo:'单人照',vehicle:FieldDrive.atPeak()?'山顶合影':'车旁合影'};
     panel('拍人和合影','大蜀山 · '+Atlas.caption[cam.season],
       '<div class="portraits"><div class="portraitView"><img id="photoFrame" alt="同场摄影者留影"></div>'+
       '<div class="portraitsSide"><div class="portraitModes">'+
       Object.entries(modes).map(([key,name])=>'<button type="button" data-shot-mode="'+key+'" id="photo'+key[0].toUpperCase()+key.slice(1)+'">'+name+'</button>').join('')+
       '</div><div id="photoCount" aria-live="polite"></div><select id="photoPerson" aria-label="选一位摄影者" hidden></select>'+
+      '<select id="portraitVehicle" aria-label="合影载具" hidden>'+Object.entries(FieldDrive.kinds).map(([k,v])=>'<option value="'+k+'">'+v.name+'</option>').join('')+'</select>'+
       '<p id="photoTip"></p><button id="photoSave" class="primary">'+icon('download')+' 保存原图</button></div></div>',
       'portraitDialog',back);
+    const cars=$('portraitVehicle');
+    cars.value=FieldDrive.chosen;
+    cars.onchange=()=>choose('vehicle');
     const picker=$('photoPerson'),frame=$('photoFrame'),save=$('photoSave'),info=$('photoCount');
     for(const p of all)picker.add(new Option((p.team?'红队 · ':'蓝队 · ')+p.name+(p.mine&&p.name!=='我'?'（我）':'')));
     if(all.length>1)picker.selectedIndex=1;
@@ -76,14 +81,15 @@ const PeerPhoto=(()=>{
       const n=mode==='view'?visible:list.length;
       for(const b of buttons)b.setAttribute('aria-pressed',String(mode===b.dataset.shotMode));
       picker.hidden=mode!=='solo';
+      cars.hidden=mode!=='vehicle';
       info.dataset.count=String(n);
       info.textContent=mode==='view'?(n?'镜头前有 '+n+' 位同伴':'镜头前暂无同伴'):mode==='solo'?'选择拍摄对象':
         '全员 '+n+' 人　·　蓝队 '+all.filter(p=>!p.team).length+'　红队 '+all.filter(p=>p.team).length;
-      $('photoTip').textContent=mode==='view'?'保存打开相机时的画面。想换个角度？关闭窗口，转身后再拍。':
+      $('photoTip').textContent=mode==='vehicle'?(FieldDrive.atPeak()?'山巅观景台 · 湖城在身后。':'环山路 · 去蜀山之巅可拍山顶合影。'):mode==='view'?'保存打开相机时的画面。想换个角度？关闭窗口，转身后再拍。':
         mode==='action'?'全队抬起相机追拍。只改变合影里的姿势，地图位置不变。':
         mode==='solo'?'选择自己或同伴，在环山路拍一张纪念照。':'在环山路按队色排好，你也会入镜。大家在地图上的位置保持不变。';
       try{
-        const url=World.portrait(list,mode);
+        const url=World.portrait(list,mode,cars.value);
         if(!url.startsWith('data:image/jpeg'))throw Error('Missing portrait');
         frame.src=url;frame.dataset.mode=mode;
         save.disabled=false;
@@ -99,7 +105,7 @@ const PeerPhoto=(()=>{
     }
     for(const b of buttons)b.onclick=()=>choose(b.dataset.shotMode);
     picker.onchange=()=>choose('solo');
-    choose(visible?'view':'lineup');
+    choose(carShot||cam.ride?'vehicle':visible?'view':'lineup');
   }
   return {open,render};
 })();
