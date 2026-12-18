@@ -37,6 +37,8 @@
   </svg></div></div>
   <div id="finderGlass" aria-hidden="true"><div class="dial"></div><div class="optics"></div></div>
   <div id="centerDot" hidden></div>
+  <div id="callHint" role="status" hidden><i data-icon="waves"></i><span></span></div>
+  <button id="rideBike" hidden><i data-icon="next"></i>骑车</button>
   <div id="fieldSocial">
   <button id="ferryOpen" hidden type="button" aria-haspopup="dialog" title="巢湖游船 (U)"><svg viewBox="0 0 26 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V5h16v6M11 5V2h4v3M6 17l-4-5 11-4 11 4-4 5M13 8v8M2 21q3-4 7 0 4-4 8 0 4-4 7 0"/></svg><span>乘船</span></button>
   <button type="button" hidden aria-haspopup="dialog" id="liveBadge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M8 7a6.4 6.4 0 0 0 0 10M16 7a6.4 6.4 0 0 1 0 10M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></svg><span>真人组队</span></button>
@@ -124,7 +126,7 @@
     <div class="actions">
       <button id="af" class="action" title="轻点举镜（右键或 F）" aria-pressed="false"><i data-icon="camera"></i><span>举镜</span></button>
       <button id="shutter" aria-label="拍摄，飞行中按住连拍" title="举镜时按左键或空格拍摄"><span><i data-icon="camera"></i></span></button>
-      <button id="listen" class="action" title="听声辨位 (H)"><i data-icon="waves"></i><span>听声</span></button>
+
     </div>
     <button id="album" title="我的相册 (P)">
       <span class="stack"><i data-icon="image"></i></span><span>相册 <b id="total">0</b></span>
@@ -163,6 +165,7 @@
           <button id="sunrise"><svg viewBox="0 0 24 24" stroke="currentColor" stroke-linecap="round" fill="none" stroke-width="1.75"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>日间</button>
           <button id="moonlight"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/></svg>夜观</button>
         </div>
+        <button id="hostRace" disabled aria-haspopup="dialog">举办鸟赛</button>
         <button id="enterSite" disabled aria-haspopup="dialog"><span id="enterText">进入游戏</span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
       </div>
     </div>

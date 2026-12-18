@@ -23,7 +23,7 @@ const KitSwap=(()=>{
     const options=[['tele','长焦套装','camera'],['macro','微距套装','butterfly'],['thermal','热成像','waves']];
     const anchors=[$('macroOpen'),$('microTele')];
     let anchor=null;
-    const selected=()=>cam.thermal?'thermal':Macro.active||FieldInsects.searching?'macro':'tele';
+    const selected=()=>cam.heatKit?'thermal':Macro.active||FieldInsects.searching?'macro':'tele';
     function close(){
       if(!anchor)return;
       anchor.setAttribute('aria-expanded','false');
@@ -57,7 +57,10 @@ const KitSwap=(()=>{
       if(dialog.open||(!ready&&!Macro.active))return;
       anchor=el;
       const id=selected();
-      for(const b of menu.children)b.setAttribute('aria-pressed',String(id===b.dataset.loadout));
+      for(const b of menu.children){
+        b.classList.remove('hoverChoice');
+        b.setAttribute('aria-pressed',String(id===b.dataset.loadout));
+      }
       (Macro.active?$('microView'):camera).append(menu);
       const r=el.getBoundingClientRect();
       const {x,y}=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
@@ -70,7 +73,26 @@ const KitSwap=(()=>{
     }
     for(const el of anchors){
       el.setAttribute('aria-expanded','false');
-      el.onclick=()=>open(el);
+      // A tap leaves the choices open. Hold and slide to equip in one gesture.
+      el.onpointerdown=e=>{
+        if(e.button!==0||e.pointerType==='mouse')return;
+        e.preventDefault();el.setPointerCapture(e.pointerId);open(el);
+      };
+      const pointed=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('#kitChoices button');
+      el.onpointermove=e=>{
+        if(anchor!==el||!el.hasPointerCapture(e.pointerId))return;
+        const hit=pointed(e);
+        for(const b of menu.children)b.classList.toggle('hoverChoice',b===hit);
+      };
+      el.onpointerup=e=>{
+        if(anchor!==el||!el.hasPointerCapture(e.pointerId))return;
+        const hit=pointed(e);
+        for(const b of menu.children)b.classList.remove('hoverChoice');
+        if(hit)pick(hit.dataset.loadout);
+      };
+      el.onpointercancel=close;
+      el.oncontextmenu=e=>e.preventDefault();
+      el.onclick=e=>{if(!e.detail||!e.pointerType||e.pointerType==='mouse')open(el)};
     }
     window.addEventListener('pointerdown',e=>{
       if(anchor&&!menu.contains(e.target)&&!anchor.contains(e.target))close();
@@ -87,10 +109,15 @@ const KitSwap=(()=>{
     menu.addEventListener('focusout',e=>{if(e.relatedTarget&&!menu.contains(e.relatedTarget)&&e.relatedTarget!==anchor)close()});
   }
   function heat(on){
+    cam.heatKit=on;
+    viewHeat(on);
+    if(on){hideTips();dismissReceipt();toast('热成像 · 举镜拍摄，收镜继续找鸟')}
+  }
+  function viewHeat(on){
     cam.thermal=on;
     camera.classList.toggle('heatView',on);
     $('macroOpen').querySelector('span').textContent=on?'热成像':'装备';
-    if(on){hideTips();dismissReceipt();toast('热成像 · 找到鸟后举镜拍摄')}
+
   }
   function notify(macro){
     clearTimeout(timer);
@@ -112,7 +139,7 @@ const KitSwap=(()=>{
     function handoff(){
       if(switched)return;
       switched=true;
-      if(intoMacro&&cam.thermal)heat(false);
+      if(intoMacro&&cam.heatKit)heat(false);
       change();
     }
     function finish(){
@@ -158,5 +185,5 @@ const KitSwap=(()=>{
   for(const event of ['keydown','pointerdown','mousedown','click'])window.addEventListener(event,guard,true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)current?.finish()});
   window.addEventListener('pagehide',()=>current?.finish());
-  return {run,prepare,notify,picker,heat,get busy(){return !!current},get dip(){return dip}};
+  return {run,prepare,notify,picker,heat,viewHeat,get busy(){return !!current},get dip(){return dip}};
 })();

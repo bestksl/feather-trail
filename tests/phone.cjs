@@ -180,7 +180,7 @@ url.searchParams.set('map','woods');
   await checkLens();await p.tap('#af');
   for(const [width,height] of [[320,568],[390,844],[667,375],[915,412],[768,1024]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(225);
-    const visible=await p.evaluate(()=>['stick','af','listen','album','kitBtn','autoShot','task','place','help'].every(id=>{
+    const visible=await p.evaluate(()=>['stick','af','jump','crouch','album','kitBtn','autoShot','task','place','help'].every(id=>{
       const el=$(id),r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
       return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(x,y));
     }));

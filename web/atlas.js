@@ -248,6 +248,7 @@ const Atlas=(()=>{
     enterLive=()=>{select(4);pickSeason(1);go(4)};
     enterGoal=(place,id)=>{if(place!==6)follow(id);draft=season;go(place)};
     enterSelected=()=>go(selected);
+    el('hostRace').onclick=()=>PeerDemo.chooseGame(enterSelected,true);
     el('enterSite').onclick=()=>PeerDemo.chooseGame(enterSelected);
     el('returnSite').onclick=()=>{draft=season;go(current)};
     if(place!=null)el('enterSite').focus({preventScroll:true});

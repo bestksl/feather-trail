@@ -87,10 +87,10 @@ async function check(browser,width,height){
     await input('touchStart',origin);await input('touchMove',target);await input('touchEnd');
     assert.deepEqual(await state(),[true,false,0,0]);
     await p.tap('#crouch');assert.equal((await state())[0],false);
-    await p.tap('#listen');
+    await p.keyboard.press('h');
     await p.waitForFunction(()=>!$('toast').hidden&&/米/.test($('toast').textContent));
     console.log('clue',await p.innerText('#toast'));
-    await p.tap('#audio');await p.tap('#listen');
+    await p.tap('#audio');await p.keyboard.press('h');
     assert.match(await p.innerText('#toast'),/米.*已静音/);
     assert.equal(await p.isVisible('#observe'),false);
     await p.tap('#audio');

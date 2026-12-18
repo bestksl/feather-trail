@@ -190,6 +190,6 @@
 #camera #kitChoices button[aria-pressed=true] svg{color:inherit}
 #camera #kitChoices button:hover:not([aria-pressed=true]){background:#ffffff19}
 #camera #macroOpen[aria-expanded=true],#microView #microTele[aria-expanded=true]{border-color:#ffde8d}
-#camera:is(.pickingKit,.searchingInsects) #autoShot,#camera.heatView :is(#autoShot,#carried,#observe,#birdNote){visibility:hidden}
+#camera:is(.pickingKit,.searchingInsects) #autoShot,#camera.heatView :is(#carried,#observe,#birdNote){visibility:hidden}
 #camera.heatView #macroOpen{border-color:#ffb276;color:#ffcd90;background:#301b23ef}
 #camera.heatView #centerDot{box-shadow:0 0 0 5px #08102788,0 0 0 6px #ffe6be94}

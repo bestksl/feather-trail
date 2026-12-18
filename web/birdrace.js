@@ -20,17 +20,18 @@ window.BirdRace=(()=>{
     if(lastKey===key)return;
     lastKey=key;
     const live=phase==='running';
+    badge.hidden=phase==='idle';
     badge.dataset.phase=phase;
     badge.innerHTML=flag+(phase==='idle'?'鸟赛':'<span class="raceB">蓝 '+a+'</span><span class="raceR">红 '+b+'</span><span>'+(live?time(left):outcome())+'</span>');
     badge.setAttribute('aria-label',phase==='idle'?'开始鸟种赛':'鸟种赛，蓝队 '+a+' 种，红队 '+b+' 种，'+(live?'剩余 '+time(left):outcome()));
   }
   let pending=false;
-  function prepare(race){
-    pending=race;phase='idle';clear();left=0;display();
+  function prepare(race,duration=180){
+    pending=race?duration:0;phase='idle';clear();left=0;display();
   }
   function arrive(){
     if(!pending)return;
-    pending=false;start(180);
+    const duration=pending;pending=0;start(duration);
   }
   function visit(id,period){
     if(place!==id||season!==period){phase='idle';clear();left=0}
@@ -43,7 +44,7 @@ window.BirdRace=(()=>{
       ends=left;
     }
     place=id;season=period;
-    badge.hidden=false;display();
+    display();
   }
   function start(duration){
     if(!ready||phase==='running')return;
@@ -135,7 +136,7 @@ window.BirdRace=(()=>{
       phase='idle';left=0;clear();display();dialog.close();
     };
   }
-  badge.onclick=()=>{if(!ready||dialog.open||hold)return;phase==='idle'?setup():board()};
+  badge.onclick=()=>{if(!ready||dialog.open||hold)return;if(phase!=='idle')board()};
   return {prepare,arrive,visit,tick,shot,observe,seen,get running(){return phase==='running'},
     get tacticalId(){return phase==='running'&&seconds===600?number:0},stats:()=>({
     number,phase,seconds,remaining:left,teams:teams.map(m=>[...m.keys()]),winner:phase==='finished'?winner():null,

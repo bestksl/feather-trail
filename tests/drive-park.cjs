@@ -19,7 +19,7 @@ assert.equal(url.hostname,'127.0.0.1');
      cam.yaw=Math.atan2(p.x-cam.x,cam.z-p.z);
      for(let i=0;i<18;i++)World.walk(0,1,.08,false);
    });
-   await tap('#motor');await tap('#mountCar');await p.waitForFunction(()=>cam.ride?.kind==='bike');
+   await tap('#rideBike');await p.waitForFunction(()=>cam.ride?.kind==='bike');
    await p.waitForTimeout(300);await snap('drive');
    if(mobile){
      const cdp=await p.context().newCDPSession(p),box=await p.locator('#stick').boundingBox();

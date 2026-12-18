@@ -121,9 +121,10 @@ function unique(teams){
     const peers=await page.evaluate(()=>PeerDemo.poses());
     assert.equal(peers.filter(p=>p.team===0).length,3);
     assert.equal(peers.filter(p=>p.team===1).length,4);
-    await click('#raceBadge');await click('[data-seconds="60"]');await shot('setup');
+    await click('#place');await click('#hostRace');await click('[data-count="3"]');
+    await page.selectOption('#partyTime','60');await shot('setup');
     const started=Date.now();
-    await click('#raceStart');
+    await click('#startGame');
     await field('start');
     assert.equal((await race()).seconds,60);
     const home=await page.evaluate(()=>[cam.yaw,cam.pitch]);

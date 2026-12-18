@@ -17,9 +17,9 @@ async function phone(browser,url,width,height){
     await p.screenshot({path:path.join(out,'pack-'+width+'-'+name+'.png')});
   };
   const start=async t=>{
-    await tap('#raceBadge');await tap('[data-seconds="'+t+'"]');
-    if(t===600)assert.match(await p.innerText('#raceBrief'),/kg.*备电/);
-    await tap('#raceStart');await wait(()=>BirdRace.running);
+    await tap('#place');await tap('#hostRace');await p.selectOption('#partyTime',String(t));
+    if(t===600)assert.match(await p.innerText('#partyNote'),/体力和电量/);
+    await tap('#startGame');await wait(()=>BirdRace.running);
   };
   const stop=async()=>{
     await tap('#raceBadge');await tap('#raceOther');await tap('#raceOther');

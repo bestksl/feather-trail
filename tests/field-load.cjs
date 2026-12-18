@@ -29,7 +29,7 @@ assert.equal(url.hostname,'127.0.0.1');
   await page.evaluate(()=>chooseBird(11));
   await page.waitForFunction(()=>$('toast').textContent.includes('重试'));
   offline=false;
-  await page.click('#listen');
+  await page.keyboard.press('h');
   await page.waitForFunction(()=>Wildlife.ids().includes(11)&&target===11);
   await page.evaluate(async()=>{
     await Promise.all([locationChange(1,14),locationChange(2,17),locationChange(0,9)]);

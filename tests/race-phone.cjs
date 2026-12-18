@@ -43,8 +43,10 @@ if(out)fs.mkdirSync(out,{recursive:true});
   await tap('#skinDone');await tap('#peerDone');
   await p.waitForFunction(()=>PeerDemo.stats().visible>=4&&$('toast').hidden);
   await tap('#minimap');await p.waitForTimeout(330);await shot('map');await tap('#close');
-  await tap('#raceBadge');await tap('[data-seconds="60"]');await shot('options');
-  await tap('#raceStart');
+  assert.equal(await p.isVisible('#raceBadge'),false);
+  await tap('#place');await tap('#hostRace');await tap('[data-count="3"]');
+  await p.selectOption('#partyTime','60');await shot('options');
+  await tap('#startGame');
   await p.waitForFunction(()=>BirdRace.running&&$('toast').hidden);
   await shot('forest');
   // Slow software WebGL advances the game clock by at most 80 ms per frame.
@@ -66,8 +68,9 @@ if(out)fs.mkdirSync(out,{recursive:true});
   await tap('#raceOther');await tap('#raceOther');
   assert.equal(await p.evaluate(()=>BirdRace.stats().phase),'idle');
   await tap('#peerBadge');await tap('[data-squad="solo"]');await tap('#peerDone');
-  await tap('#raceBadge');await tap('#raceStart');
-  assert.equal(await p.evaluate(()=>PeerDemo.poses().filter(p=>p.team===1).length),1);
+  await tap('#place');await tap('#hostRace');await tap('#startGame');
+  await p.waitForFunction(()=>BirdRace.running);
+  assert.equal(await p.evaluate(()=>PeerDemo.poses().filter(p=>p.team===1).length),2);
   assert.deepEqual(errors,[]);
   console.log('PASS mobile team selection, skins, group, solo, race pause, quit and automatic opponent.');
  }catch(e){await shot('error').catch(()=>{});console.error(errors);throw e}

@@ -290,6 +290,10 @@ const World = (() => {
     cam.blocked=effort>.53&&moved<step*.1;
     cam.walked+=moved;cam.stride+=moved*3.98;
     cam.y=1.62-.62*cam.stance+Trail.floor(cam.x,cam.z,cam.place);
+    if(cam.jumpTime>0){
+      cam.jumpTime=Math.max(0,cam.jumpTime-dt);
+      cam.y+=4.905*cam.jumpTime*(.62-cam.jumpTime);
+    }
     // Use actual ground speed for both keyboard and analogue stick movement.
     const pace=Math.min(1,moved/Math.max(dt,.001)/2.75);
     cam.velocityX=(cam.x-oldX)/Math.max(dt,.001);
@@ -303,6 +307,7 @@ const World = (() => {
     cam.sway+=(Math.sin(cam.stride)*.036*w-cam.sway)*k;
     cam.bob+=(-Math.cos(cam.stride*2)*.033*w-cam.bob)*k;
     if(cam.walked<lastFoot)lastFoot=0;
+    if(cam.jumpTime>0)lastFoot=cam.walked;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
       const material=cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):cam.place===3?(Math.abs(cam.z-9.7-.36*Math.sin(cam.x*.37))<1?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':Math.abs(cam.x-Trail.path(cam.z))<1.37?'gravel':'grass';

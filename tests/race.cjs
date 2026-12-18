@@ -37,12 +37,17 @@ function visit(place,season){
   game.clock=0;Object.assign(game.cam,{place,season});race.visit(place,season);
 }
 function start(seconds){
-  if(!dialog.open)$('raceBadge').click();
-  if(stats().phase==='finished')$('raceOther').click();
-  const option=dialog.options.find(o=>+o.dataset.seconds===seconds);
-  assert.ok(option);
-  option.click();
-  $('raceStart').click();
+  if(stats().phase==='idle'){
+    assert.ok($('raceBadge').hidden);
+    race.prepare(true,seconds);race.arrive();
+  }else{
+    if(!dialog.open)$('raceBadge').click();
+    if(stats().phase==='finished')$('raceOther').click();
+    const option=dialog.options.find(o=>+o.dataset.seconds===seconds);
+    assert.ok(option);
+    option.click();
+    $('raceStart').click();
+  }
   assert.equal(dialog.open,false);
   assert.ok(race.running);
   assert.equal(stats().remaining,seconds);
@@ -150,6 +155,6 @@ visit(4,2);
 assert.equal(stats().phase,'idle');counts();
 start(60);race.shot(19,game.clock);
 visit(0,2);
-assert.equal(stats().phase,'idle');assert.ok(!$('raceBadge').hidden);counts();
-$('raceBadge').click();assert.equal(dialog.open,true);
+assert.equal(stats().phase,'idle');assert.ok($('raceBadge').hidden);counts();
+$('raceBadge').click();assert.equal(dialog.open,false);
 console.log('PASS AI species race: 60/180/600s, duplicate suppression, team independence, sight and lift, tie, both winners, cutoff, restart and resets');

@@ -57,6 +57,11 @@ window.FieldDrive=(()=>{
     }
     return parked;
   }
+  const ride=by('rideBike');
+  function nearbyBike(){
+    return ready&&!hold&&!travel&&!cam.ride&&!LiveRoom.self&&bikeRange()<=2.6;
+  }
+  ride.onclick=()=>{if(nearbyBike()&&!dialog.open)rideBike()};
   function rideBike(){
     if(bikeRange()>2.6)return false;
     Object.assign(cam,parked);
@@ -132,7 +137,7 @@ window.FieldDrive=(()=>{
     if(dialog.open)dialog.close();
     releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
     if(FieldInsects.searching)FieldInsects.search(false);
-    selected=p.kind;
+    ride.hidden=true;selected=p.kind;
     speed=orbit=tilt=0;
     guide=null;
     cam.ride={kind:p.kind,driver:p.driver,seat:p.seat};
@@ -177,7 +182,7 @@ window.FieldDrive=(()=>{
     World.project();
     if(!silent)toast(atPeak()&&cam.place===4?'蜀山之巅 · 看向湖面上空，留意盘旋的猛禽':'已下车 · 可以举镜拍鸟了',2900);
   }
-  function visit(place){reset();parked=null;button.hidden=place<4||place===6}
+  function visit(place){ride.hidden=true;reset();parked=null;button.hidden=place<4||place===6}
   function reset(){
     if(!cam.ride)return;
     cam.ride=null;speed=tilt=orbit=0;guide=null;localSeats=0;
@@ -304,11 +309,13 @@ window.FieldDrive=(()=>{
   }
   function dispose(){
     for(const car of cars.values()){car.removeFromParent();car.userData.dispose()}
-    cars.clear();lastTick=-1;container=null;riders=null;
+    ride.hidden=true;cars.clear();lastTick=-1;container=null;riders=null;
   }
   function update(scene,t,people,online,quality){
     const showBike=!online&&cam.ride?.kind!=='bike';
     if(showBike)parking();
+    const near=showBike&&nearbyBike();
+    if(ride.hidden===near)ride.hidden=!near;
     if(!showBike&&!cam.ride&&!cars.size&&!people.some(p=>p.kind))return;
     if(!online){
       localSeats=0;

@@ -1,0 +1,75 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href;
+(async()=>{
+ const b=await chromium.launch();
+ try{
+ for(const [width,height] of [[844,390],[320,568]]){
+  const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
+  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+  p.setDefaultTimeout(9000);
+  const snap=async key=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,key+width+'.jpg'),quality:91})};
+  const tap=s=>p.tap(s),wait=f=>p.waitForFunction(f,null,{timeout:70000});
+  await p.goto(url,{timeout:120000,waitUntil:'domcontentloaded'});
+  await wait(()=>document.querySelector('#hostRace:enabled'));
+  await snap('map');
+  await tap('#hostRace');await snap('host');
+  await p.selectOption('#partyTime','60');
+  await tap('#startGame');await wait(()=>ready&&BirdRace.running);
+  assert.equal(await p.evaluate(()=>BirdRace.stats().seconds),60);
+  await tap('#raceBadge');await tap('#raceOther');await tap('#raceOther');
+  assert.equal(await p.isVisible('#raceBadge'),false);
+  await snap('field');
+  const cdp=await p.context().newCDPSession(p);
+  const point=async sel=>{const r=await p.locator(sel).boundingBox();return {x:r.x+r.width/2,y:r.y+r.height/2,id:1}};
+  const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:points});
+  const origin=await point('#stick'),jump=await point('#jump'),crouch=await point('#crouch');
+  assert.ok(width>height?jump.x<origin.x&&jump.y<origin.y&&crouch.x<origin.x&&crouch.y>origin.y:
+    jump.y<origin.y&&jump.x>origin.x&&crouch.y<origin.y&&crouch.x<origin.x);
+  const base=await p.evaluate(()=>cam.y);
+  await tap('#jump');await p.waitForFunction(y=>cam.y>y+.18,base);
+  await p.waitForFunction(()=>cam.jumpTime===0);
+  await tap('#crouch');await p.waitForFunction(()=>cam.crouched);await tap('#crouch');
+  if(!process.env.TEST_URL){
+   await p.evaluate(()=>{
+     audio.stop();$('callHint').hidden=true;
+     const id=Wildlife.ids().find(id=>audio.record(id));
+     environmentalSound('song',id,cam.x+6,cam.y,cam.z-6);
+   });
+   await p.waitForSelector('#callHint');
+   await snap('call');
+   assert.match(await p.innerText('#callHint'),/鸣叫.*米/);
+   assert.equal(await p.evaluate(()=>getComputedStyle($('callHint')).pointerEvents),'none');
+  }
+  await tap('#autoShot');
+  await touch('touchStart',await point('#macroOpen'));
+  await p.waitForSelector('[data-loadout=thermal]');
+  const choice=await point('[data-loadout=thermal]');
+  await touch('touchMove',choice);await touch('touchEnd');
+  await p.waitForFunction(()=>cam.thermal&&!KitSwap.busy);
+  await tap('#af');await p.waitForFunction(()=>hold&&!travel&&!cam.thermal);
+  const pan=await point('#shutter');
+  const view=()=>p.evaluate(()=>[cam.yaw,cam.pitch]);
+  const prev=await view();
+  await touch('touchStart',pan);await touch('touchMove',{...pan,x:pan.x+15,y:pan.y+(width>height?-15:15)});
+  await p.waitForTimeout(230);const a=await view();
+  await snap('joystick');await p.waitForTimeout(220);
+  const c=await view();
+  assert.ok(a[0]>prev[0]&&a[1]>prev[1]&&c[0]>a[0]&&c[1]>a[1],JSON.stringify([prev,a,c]));
+  await touch('touchEnd');await p.waitForTimeout(100);const still=await view();
+  await p.waitForTimeout(190);assert.deepEqual(await view(),still);
+  await tap('#af');await p.waitForFunction(()=>!hold&&!travel&&cam.thermal);
+  await snap('restored');await tap('#macroOpen');await tap('[data-loadout=tele]');
+  await p.waitForFunction(()=>!cam.thermal&&!KitSwap.busy);
+  if(!process.env.TEST_URL){
+   await p.evaluate(()=>{
+     cam.yaw=Math.atan2(-4.05-cam.x,cam.z-11.9);
+     for(let i=0;i<18;i++)World.walk(0,1,.08,false);
+   });
+   await p.waitForSelector('#rideBike');await snap('bike');
+   await tap('#rideBike');await p.waitForFunction(()=>cam.ride?.kind==='bike');
+  }
+  assert.deepEqual(errors,[]);console.log('PASS field controls',width,height);await p.close();
+ }
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
