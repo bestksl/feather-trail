@@ -53,7 +53,7 @@ async function check(browser,width,height){
       return result;
     });
     const {frame,dims,ratio,preview,restored,third,passes,delta,x,visible}=result;
-    assert.ok(frame>=.89&&frame<=.92&&dims.every(n=>Math.abs(n-frame)<.001),JSON.stringify(result));
+    assert.ok(Math.abs(frame-.6)<.001&&dims.every(n=>Math.abs(n-frame)<.001),JSON.stringify(result));
     assert.ok(Math.abs(ratio*frame-1)<1e-5&&delta<1e-5&&restored===preview,'EVF differs from saved crop');
     assert.ok(Math.abs(third-(.5+frame/6))<1e-5);
     assert.ok(x< -frame&&x> -1&&visible,JSON.stringify(result));
@@ -73,6 +73,9 @@ async function check(browser,width,height){
     }
     assert.ok(lit(0,.022,.36,.57)>.2,'empty or black peripheral field');
     assert.ok(lit(0,.021,0,.086)>.5&&lit(.979,1,0,.086)>.5,'opaque upper corners');
+    assert.ok(lit(.32,.68,.975,.99)<.05,'scenery leaks below the camera');
+    const rim=await p.locator('.fvCup').evaluate(el=>parseFloat(getComputedStyle(el,'::before').top)*-1/el.clientHeight);
+    assert.ok(Math.abs(rim-.15)<.005,'rubber rim thickness');
     await p.evaluate(()=>lower(true));
     assert.equal(await p.evaluate(()=>cam.frame),1);
     assert.deepEqual(errors,[]);

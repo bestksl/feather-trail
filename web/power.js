@@ -1,0 +1,70 @@
+// One photographer, two physical packs and one card shared by both bodies.
+// A real shutter release costs power. Focusing, reviewing and exporting do not.
+const CameraPower=(()=>{
+  const capacity=80,cardSize=200;
+  let slot,used=0,second=false,changing=false,timer,refresh;
+  const left=()=>capacity*(second?2:1)-used;
+  const remaining=()=>Math.min(cardSize-used,2*capacity-used);
+  const bars=()=>Math.ceil(left()/(capacity/4));
+  function persist(){
+    try{sessionStorage.setItem(slot,JSON.stringify({used,second}))}catch{}
+  }
+  function init(onUpdate){
+    slot=FieldAccount.key('field.pack');
+    refresh=onUpdate;
+    try{
+      const snap=JSON.parse(sessionStorage.getItem(slot));
+      if(Number.isInteger(snap?.used)&&snap.used>=0&&snap.used<=capacity*2){
+        used=snap.used;
+        second=used>capacity||used===capacity&&snap.second===true;
+      }
+    }catch{}
+    for(const [parent,id] of [[camera,'swapBattery'],[$('microView'),'microBattery']]){
+      const panel=document.createElement('div');
+      panel.className='batteryPrompt';panel.hidden=true;
+      panel.setAttribute('role','status');
+      panel.innerHTML='<span></span><button type="button" id="'+id+'">换电池</button>';
+      parent.append(panel);$(id).onclick=change;
+    }
+    paint();
+  }
+  function paint(){
+    const n=bars();
+    camera.style.setProperty('--pack-level',n*25+'%');
+    camera.dataset.bars=n;
+    camera.dataset.pack=second?'2':'1';
+    const message=changing?'正在更换电池…':!second?'电池 1 已耗尽':'两块电池已耗尽 · 本次拍摄结束';
+    for(const id of ['swapBattery','microBattery']){
+      const button=$(id),panel=button.parentNode;
+      panel.hidden=!!left();
+      button.hidden=second||changing;
+      panel.firstElementChild.textContent=message;
+    }
+    $('shutter').disabled=!hold||!!travel||!canShoot();
+    $('microShoot').disabled=!canShoot();
+    const meter=$('kitInventory');
+    if(meter)meter.dispatchEvent(new Event('powerchange'));
+    refresh();
+  }
+  function canShoot(){return left()>0&&!changing}
+  function spend(){
+    if(!canShoot())return false;
+    used++;persist();paint();
+    return true;
+  }
+  function change(){
+    if(left()||second||changing||dialog.open)return;
+    changing=true;paint();
+    timer=setTimeout(()=>{
+      changing=false;second=true;persist();paint();
+    },1200);
+  }
+  function reset(){
+    clearTimeout(timer);used=0;second=changing=false;persist();paint();
+  }
+  function summary(){
+    const first=second?0:left(),spare=second?left():capacity;
+    return {first,spare,second,used,card:cardSize-used,total:remaining()};
+  }
+  return {init,canShoot,spend,change,reset,summary,get left(){return left()},get bars(){return bars()}};
+})();

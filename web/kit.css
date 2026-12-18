@@ -184,9 +184,19 @@
 }
 #autoShot kbd{font:inherit;font-size:11px;border:1px solid currentColor;border-radius:4px;padding:1px 4px;opacity:.8}
 @media (pointer:coarse){
+  #camera{
+    --auto-right:max(calc(var(--safe-r) + 10px),calc(var(--switch-r) - 24px));
+    --auto-bottom:calc(var(--shoot-b) - 45px)
+  }
   #camera .fieldKit button#autoShot{
-    position:fixed;right:calc(var(--switch-r) + 88px);top:calc(var(--switch-y) - 22px);
-    min-width:80px;height:44px;padding:0 7px;font-size:13px;font-weight:600
+    /* Follow the same thumb position before and after raising the lens. */
+    position:fixed;right:var(--auto-right);bottom:var(--auto-bottom);
+    width:84px;min-width:84px;height:38px;padding:0 5px;font-size:13px;font-weight:600
+  }
+  #camera .fieldKit button#autoShot::after{content:"";position:absolute;inset:-3px 0}
+  #camera.aiming #finderSettings{
+    right:calc(var(--auto-right) + 92px);bottom:calc(var(--auto-bottom) - 1px);
+    width:40px;height:40px
   }
   #camera .fieldKit #autoShot[aria-pressed=false]{background:#14291de8;border-color:#ffe39762}
   #autoShot kbd{display:none}
@@ -211,3 +221,49 @@
 #camera:is(.pickingKit,.searchingInsects) #autoShot,#camera.heatView :is(#carried,#observe,#birdNote){visibility:hidden}
 #camera.heatView #macroOpen{border-color:#ffb276;color:#ffcd90;background:#301b23ef}
 #camera.heatView #centerDot{box-shadow:0 0 0 5px #08102788,0 0 0 6px #ffe6be94}
+
+/* Keep the three quick choices closest to the thumb. */
+#camera #kitChoices{
+  display:grid;grid-template-columns:1fr 1fr .9fr;width:min(378px,calc(var(--field-w) - 24px));
+  font-size:12px;color:#fff7df;line-height:1.35;box-shadow:0 6px 26px #020f0b73
+}
+#camera #kitChoices button{padding:0 5px;min-width:0}
+#kitInventory{grid-column:1/-1;padding:5px 8px 2px;font-variant-numeric:tabular-nums}
+.packRig,.packInfo,.packCell{display:flex;align-items:center;white-space:nowrap}
+.packRig{gap:9px;line-height:1.6}
+.packRig b,.packInfo strong{color:#ffe19a;font-weight:600}
+.packRig span:last-child{overflow:hidden;text-overflow:ellipsis;color:#d2e2d9}
+.packInfo{
+  margin-top:4px;border-top:1px solid #fff2;padding-top:5px;
+  justify-content:space-between;color:#d4dfd7
+}
+.packCell{gap:4px;color:#afc6ba}
+.packCell.loaded{color:#aaf3b7}
+#camera .fvCell{display:inline-block;font-style:normal;flex-shrink:0}
+#camera[data-bars="1"] :is(.fvTop,.fvReflex,#microView) .fvCell{color:#ffbd63}
+#camera[data-bars="0"] :is(.fvTop,.fvReflex,#microView) .fvCell{color:#ff775c}
+#camera :is(.microCell,.dotCell){
+ position:absolute;top:calc(var(--safe-t) + 65px);left:50%;transform:translateX(-50%);
+ font-size:15px;pointer-events:none
+}
+#camera .microCell{left:calc(var(--mi-l) + 17px);top:calc(var(--mi-t) + 91px)}
+#microView.miWide .microCell{visibility:hidden}
+#camera .batteryPrompt{
+ position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);z-index:112;
+ display:flex;align-items:center;gap:12px;white-space:nowrap;color:#ffe3bc;
+ background:#1c201bed;border:1px solid #f7bc8073;border-radius:25px;padding:4px 5px 4px 15px;
+ font-size:14px;font-weight:600;pointer-events:none
+}
+#camera .batteryPrompt button{background:#ffdc8c;color:#14231d;min-height:44px;border-radius:22px;padding:0 15px;pointer-events:auto}
+#camera .batteryPrompt:has(button[hidden]){padding:9px 15px}
+#camera[data-pack="2"][data-bars="0"] .batteryPrompt{top:61%;font-size:12px}
+#camera.aiming[data-pack="2"][data-bars="0"] > .batteryPrompt{top:92%}
+#camera .batteryPrompt button:disabled,#camera #microShoot:disabled{opacity:.4}
+#camera .packInfo .packCell{gap:3px}
+#camera #kitChoices button:focus:not(:focus-visible){outline:none}
+#camera:is(.riding,.pickingKit,.binocular) .batteryPrompt,#camera:has(#atlas:not([hidden])) .batteryPrompt{visibility:hidden}
+@media(pointer:coarse) and (max-height:360px),(pointer:coarse) and (max-width:360px){
+ #kitInventory{padding:2px 5px 0;font-size:11px}
+ .packRig{line-height:1.4}
+ #camera #kitChoices{width:min(345px,calc(var(--field-w) - 20px))}
+}

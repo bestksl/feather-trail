@@ -52,12 +52,24 @@ const KitSwap=(()=>{
       b.onclick=()=>pick(id);
       menu.append(b);
     }
+    const inventory=document.createElement('div');
+    inventory.id='kitInventory';
+    menu.prepend(inventory);inventory.addEventListener('powerchange',listGear);
+    function listGear(){
+      const {first,spare,second,card,total}=CameraPower.summary();
+      const rig=(label,{body,optic})=>'<div class="packRig"><b>'+label+'</b><span>'+body.mark+' '+body.model+'</span><span title="'+optic.name+'">'+optic.name.replace(/ (?:IS|VR|OSS|G OSS|DG|Di|USM)\b.*/,'')+'</span></div>';
+      const cell=(n,charge,active)=>'<span class="packCell'+(active?' loaded':'')+'">'+n+
+        '<i class="fvCell" style="--pack-level:'+Math.ceil(charge/20)*25+'%"></i>'+charge+'</span>';
+      inventory.innerHTML=rig('A 长焦',CameraKit.longKit)+rig('B 微距',CameraKit.macro)+
+        '<div class="packInfo"><span>电池 ×2</span>'+cell(1,first,!second)+cell(2,spare,second)+
+        '<span>存储卡余 '+card+' 张</span><strong>可拍 '+total+' 张</strong></div>';
+    }
     function open(el){
       if(anchor||current){close();return}
       if(dialog.open||(!ready&&!Macro.active))return;
-      anchor=el;
+      anchor=el;listGear();
       const id=selected();
-      for(const b of menu.children){
+      for(const b of menu.querySelectorAll('button')){
         b.classList.remove('hoverChoice');
         b.setAttribute('aria-pressed',String(id===b.dataset.loadout));
       }
@@ -67,7 +79,7 @@ const KitSwap=(()=>{
       const gap=(turned?r.width:r.height)/2+8;
       const w=menu.offsetWidth,h=menu.offsetHeight;
       menu.style.left=clamp(x+(turned?r.height:r.width)/2-w,8,camera.clientWidth-w-8)+'px';
-      menu.style.top=(touchDisplay.matches&&y>gap+h+6?y-gap-h:y+gap)+'px';
+      menu.style.top=clamp(touchDisplay.matches||y+gap+h>camera.clientHeight-6?y-gap-h:y+gap,5,camera.clientHeight-h-5)+'px';
       el.setAttribute('aria-expanded','true');camera.classList.add('pickingKit');
       menu.querySelector('[aria-pressed=true]').focus({preventScroll:true});
     }
@@ -82,12 +94,12 @@ const KitSwap=(()=>{
       el.onpointermove=e=>{
         if(anchor!==el||!el.hasPointerCapture(e.pointerId))return;
         const hit=pointed(e);
-        for(const b of menu.children)b.classList.toggle('hoverChoice',b===hit);
+        for(const b of menu.querySelectorAll('button'))b.classList.toggle('hoverChoice',b===hit);
       };
       el.onpointerup=e=>{
         if(anchor!==el||!el.hasPointerCapture(e.pointerId))return;
         const hit=pointed(e);
-        for(const b of menu.children)b.classList.remove('hoverChoice');
+        for(const b of menu.querySelectorAll('button'))b.classList.remove('hoverChoice');
         if(hit)pick(hit.dataset.loadout);
       };
       el.onpointercancel=close;

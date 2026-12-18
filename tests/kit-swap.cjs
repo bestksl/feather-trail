@@ -29,15 +29,6 @@ async function check(b){
     await field();
     await require('./find-insect.cjs')(p);
     const start=await p.evaluate(()=>[cam.yaw,cam.pitch,tele]);
-    const back=await p.locator('#turnBack').boundingBox();
-    const cdp=await p.context().newCDPSession(p);
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:back.x+back.width/2,y:back.y+back.height/2}]});
-    await p.waitForFunction(()=>$('turnBack').getAttribute('aria-pressed')==='true');
-    assert.ok(Math.cos(await p.evaluate(()=>cam.yaw)-start[0])<-.9999);
-    await snap('hold-back');
-    await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
-    await p.waitForFunction(()=>$('turnBack').getAttribute('aria-pressed')==='false');
-    assert.deepEqual(await p.evaluate(()=>[cam.yaw,cam.pitch,tele]),start);
     await p.tap('#autoShot');
     const pos=await kitButton('#macroOpen','装备');
     await p.evaluate(()=>{

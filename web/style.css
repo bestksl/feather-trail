@@ -1399,16 +1399,12 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  font-size:11px;font-weight:600;line-height:1.15;touch-action:none
 }
 .fieldMotion svg{width:19px;height:19px}
-#turnBack.pressing{border-color:#ffe095;box-shadow:0 0 0 4px #ffe09539;transform:scale(.96)}
-#turnBack[aria-pressed=true] svg{transform:scaleX(-1)}
 .fieldMotion[aria-pressed=true]{background:#ffe095;border-color:#fff2be;color:#19291f}
-#camera:is(.aiming,.lifting) #turnBack{display:none}
 @media(pointer:coarse),(max-width:860px){
  #camera:not(.desktopApp) .fieldMotion{display:flex}
  #camera #crouch,#camera #gyroRest{left:calc(var(--rim) + var(--joy) + 10px)}
  #camera #crouch{bottom:calc(var(--lift) + var(--joy)*.57)}
  #camera #gyroRest{bottom:var(--lift)}
- #camera #turnBack{bottom:var(--lift);right:calc(var(--rim) + var(--snap) + 13px)}
  #camera.aiming :is(#crouch,#gyroRest){bottom:calc(var(--lift) + var(--joy) + 9px)}
  #camera.aiming #crouch{left:calc(var(--safe-l) + 15px)}
  #camera.aiming #gyroRest{left:calc(var(--safe-l) + 72px)}
@@ -1458,7 +1454,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #skinCanvas{max-height:31vh}
 }
 
-/* Only the ten-minute race uses a field pack. Keep the counters outside
+/* Only the ten-minute race uses stamina. Keep the counter outside
    the sensor when aiming, including on the CSS-rotated phone layout. */
 #endurance{
  position:absolute;z-index:6;display:flex;align-items:center;gap:10px;white-space:nowrap;
@@ -1467,20 +1463,16 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  background:#10221de8;border:1px solid #ffffff45;border-radius:14px;pointer-events:none
 }
 #endurance span{color:#eaf0e8;min-width:66px;--meter:#98e0a3}
-#endurance span+span{--meter:#9fd9ff}
 #endurance span.low{--meter:#ffa36a;color:#ffb890}
 #endurance span:after{content:"";display:block;height:3px;margin-top:4px;border-radius:4px;
  background:linear-gradient(90deg,var(--meter) var(--value),#ffffff26 var(--value))}
 #endurance b{font-weight:600}
-#endurance button{color:#ffe19a;background:#ffffff12;padding:0 7px;border-radius:9px;height:34px;pointer-events:auto}
-#endurance button.ready{background:#ffda78;color:#172a20}
 #camera.binocular #endurance{visibility:hidden}
 #camera .fvCell:before{clip-path:inset(0 calc(100% - var(--pack-level,100%)) 0 0)}
 #camera.aiming #endurance{
  left:auto;right:var(--edge);top:calc(var(--safe-t) + 72px);align-items:stretch;
  flex-direction:column;gap:6px;padding:9px;border-radius:12px
 }
-#camera.aiming #endurance button{display:none}
 @media(pointer:coarse),(max-width:860px){
  #endurance{
   left:50%;transform:translateX(-50%);top:auto;bottom:calc(var(--safe-b) + 8px);

@@ -4,7 +4,7 @@
  --fv-w:min(calc(var(--field-w) - 230px),calc(var(--field-h)*1.62));
  --fv-h:min(calc(var(--field-h)*.915),calc(var(--fv-w)*.77));
  --fv-font:clamp(12px,min(calc(var(--fv-w)*.019),calc(var(--fv-h)*.03)),21px);
- --fv-rim:clamp(10px,calc(var(--fv-h)*.037),42px);
+ --fv-rim:calc(var(--fv-h)*.15);
  --fv-tag-x:max(var(--safe-l),calc(var(--field-w)*.026),16px);
  --fv-tag-y:max(calc(var(--safe-t) + 13px),calc(var(--field-h)*.046));
 }
@@ -21,7 +21,7 @@
 }
 #camera.aiming #finderHud{opacity:1;visibility:visible;transition:none}
 #finderHud *{pointer-events:none}
-#camera[data-finder=dot] .fvCup,#camera[data-finder=evf] .fvReflex{display:none}
+#camera[data-finder=dot] :is(.fvHousing,.fvCup),#camera[data-finder=evf] .fvReflex{display:none}
 .fvStamp{
  position:absolute;left:var(--fv-tag-x);top:var(--fv-tag-y);z-index:1;
  display:flex;flex-direction:column;align-items:flex-start;gap:6px;
@@ -55,11 +55,16 @@
  background:linear-gradient(#08101714,transparent 30%,#07111522);
 }
 
+/* Shoulder and rear display surround sit behind the eyecup. The deck
+   meets the glass at its lower edge and fills the rest of the view. */
+.fvHousing{
+ position:absolute;left:0;bottom:-1px;width:100%;height:calc(var(--field-h)*.34 + 1px)
+}
 /* The cup follows the sensor window. Give the brow a larger radius than
    the lower lip, leaving both shoulders open to the moving landscape. */
 .fvCup{
  position:absolute;left:50%;top:50%;width:var(--fv-w);height:var(--fv-h);
- --lip:calc(var(--fv-rim)*.32);
+ --lip:calc(var(--fv-rim)*.22);
  --brow:calc(var(--fv-h)*.33);
  --heel:calc(var(--fv-h)*.14);
  border-radius:var(--brow) var(--brow) var(--heel) var(--heel);
@@ -78,9 +83,9 @@
  box-shadow:inset 0 1px 1px #b6c5d06e,
   inset 1px 2px calc(var(--fv-rim)*.17) #495053,
   inset 1px -2px calc(var(--fv-rim)*.15) #020405,
-  inset 0 0 0 calc(var(--fv-rim)*.36) #272b2e,
+  inset 0 0 calc(var(--fv-rim)*.22) calc(var(--fv-rim)*.18) #24282a,
   inset 0 0 calc(var(--fv-rim)*.17) calc(var(--fv-rim)*.41) #0b0d0f,
-  inset 0 0 0 calc(var(--fv-rim)*.52) #171b1f,
+  inset 0 0 0 calc(var(--fv-rim)*.52) #181b1e,
   inset 0 0 0 calc(var(--fv-rim)*.57) #050709,
   inset 0 -1px 2px calc(var(--fv-rim)*.60) #646b6f,
   inset 0 0 0 var(--fv-rim) #0b0d10;
@@ -109,7 +114,7 @@
 .fvScreen{
  overflow:hidden;
  box-shadow:inset 0 0 0 1px #000, inset 0 1px 3px 1px #bdd8e36b,
-  inset 0 0 var(--lip) 2px #020911b3,inset 0 0 calc(var(--fv-rim)*1.24) #04203463;
+  inset 0 0 var(--lip) 2px #020911b3,inset 0 0 calc(var(--fv-rim)*.59) #04203463;
  background:radial-gradient(ellipse at 50% 49%,transparent 56%,#06152626 79%,#06141b7a 99%),
   linear-gradient(#03080b6b,transparent 20%,transparent 78%,#03080b74);
 }
@@ -127,7 +132,7 @@
 .pursuit .fvDrive b,.pursuit .fvDrive .fvBurst{display:block}
 .pursuit .fvDrive{color:#ffdb87}
 .fvCell{position:relative;width:1.67em;height:.93em;border:.11em solid currentColor;border-radius:.13em;box-shadow:0 1px 2px #000a;margin-right:.1em;background:#0004}
-.fvCell:before{content:'';position:absolute;inset:13% 7%;background:repeating-linear-gradient(90deg,#fff 0 18%,transparent 18% 27%)}
+.fvCell:before{content:'';position:absolute;inset:13% 7%;background:repeating-linear-gradient(90deg,currentColor 0 20%,transparent 20% 25%)}
 .fvCell:after{content:'';position:absolute;left:calc(100% + .1em);top:26%;height:48%;width:.16em;background:currentColor}
 .fvGuides,.fvGate{position:absolute;pointer-events:none}
 .fvGuides{inset:24% 16%;color:#fff9;--corner:clamp(10px,calc(var(--fv-w)*.026),36px)}
@@ -241,6 +246,7 @@
  .fvTop{left:13%;right:13%}
  .fvLeft,.fvRight{gap:.55em}
  .fvCell{border-width:1px}
+ #camera .fvTop .fvCell{width:22px;height:12px}
  .fvScale{width:6em;font-size:.8em}
  .fvSight{width:min(calc(var(--field-w)*.5),calc(var(--field-h)*.87))}
  #camera[data-finder].aiming .fieldKit{top:calc(var(--safe-t) + 112px)}
@@ -255,7 +261,8 @@
  #camera[data-finder] .fvGuides{inset:24% 14%}
 }
 @media(max-width:630px) and (orientation:landscape),(max-height:630px) and (orientation:portrait),(max-width:510px) and (orientation:portrait){
- #camera[data-finder] .fvCell,#camera[data-finder] .fvBird,#camera[data-finder] .fvEV{display:none}
+ #camera[data-finder=evf].aiming .fvTop{right:22%}
+ #camera[data-finder] .fvBird,#camera[data-finder] .fvEV{display:none}
  #camera[data-finder].aiming .settings{gap:.65em;font-size:10px}
  #camera[data-finder].aiming #focusState{font-size:10px}
 }
@@ -266,6 +273,7 @@
 #camera.lifting #finderHud{visibility:visible;opacity:var(--seat);transition:none}
 #camera.lifting :is(#reticle,#focusState,.settings,.zoom,#onboard,.fvStamp,.fvTop,.fvGuides,.fvGate,.fvDot){opacity:var(--through);transition:none}
 #camera.lifting :is(.zoom,.zoom *, .settings,.settings *){pointer-events:none}
+#camera.lifting .fvHousing{transform:translateY(calc((1 - var(--iris))*35%))}
 #camera.lifting .fvCup{
  transform:translate(-50%,-50%) scale(calc(.96 + .04*var(--iris)));
  opacity:var(--iris);transition:none;

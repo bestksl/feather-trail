@@ -22,15 +22,14 @@ function session(hz=60,saved=new Map()){
   function live(match,seconds=600){
     app.LiveRoom={self:{},race:{match,seconds,phase:'running'}};
   }
-  return {E,app,Shelf,tick,equip,live,get energy(){return parseInt($('strength').textContent)},
-    get battery(){return parseInt($('charge').textContent)}};
+  return {E,app,Shelf,tick,equip,live,get energy(){return parseInt($('strength').textContent)}};
 }
 {
   const {Shelf,E}=session();
   for(const b of Shelf.bodies)for(const l of Shelf.lenses(b))for(const m of ['evf','dot']){
     const profile=E.profile(b,l,m);
     assert.ok(Object.values(profile).every(Number.isFinite),b.id+' '+l.id);
-    assert.ok(profile.kg>.5&&profile.hold>13&&profile.power>100);
+    assert.ok(profile.kg>.5&&profile.hold>13);
     if(b.fixed&&m==='evf')assert.equal(profile.kg,(l.weight+110)/1000);
   }
 }
@@ -43,10 +42,8 @@ for(const hz of [15,60,120]){
   assert.ok(heavy<35&&s.E.blur>0&&s.E.focus<1);
   s.tick(7);
   assert.ok(!s.app.hold&&!s.E.canAim());
-  const battery=s.battery;
   s.tick(6);
   assert.ok(s.E.canAim()&&s.energy>=22);
-  assert.equal(s.battery,battery,'rest never recharges');
   s.app.BirdRace.tacticalId=2;s.app.hold=true;s.app.cam.stance=1;s.tick(18);
   assert.ok(s.energy>heavy,'crouched support');
   s.app.BirdRace.tacticalId=3;s.equip('nikon','663');s.app.cam.stance=0;s.tick(18);
@@ -61,15 +58,9 @@ const original=session(20,pack);
 original.live('first',60);original.tick(2);assert.ok(!original.E.locked);
 original.live('first',180);original.tick(2);assert.ok(!original.E.locked);
 original.live('first');original.tick(2);assert.ok(original.E.locked);
-original.app.Pursuit.flying=true;
-for(let i=0;i<100;i++)original.E.fire();
+original.app.hold=true;original.tick(8);
 const resumed=session(60,pack);
-resumed.live('first');resumed.tick(1);
-assert.equal(resumed.battery,original.battery,'a reconnect must not refill the pack');
-resumed.E.change();resumed.tick(2);assert.ok(!resumed.E.canAim());
-resumed.tick(1.1);assert.ok(resumed.E.canAim()&&resumed.battery===100);
-for(let i=0;i<315;i++)resumed.E.fire();
-assert.ok(!resumed.E.canAim());
-resumed.E.change();resumed.tick(9.1);assert.equal(resumed.battery,24);
-resumed.live('second');resumed.tick(1);assert.equal(resumed.battery,100);
-console.log('PASS rig weights, AF, rest, crouch, 15/60/120 Hz, short rounds, reconnect, replacement, emergency supply and reset');
+resumed.live('first');resumed.tick(.1);
+assert.ok(resumed.energy<90,'same round keeps stamina');
+resumed.live('second');resumed.tick(1);assert.equal(resumed.energy,100);
+console.log('PASS rig weights, AF, rest, crouch, 15/60/120 Hz, short rounds, reconnect and reset');

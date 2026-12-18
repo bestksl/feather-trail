@@ -64,7 +64,7 @@
 #scopeInfo{position:absolute;bottom:18%;padding:6px 14px;white-space:nowrap;background:#15221acc;border-radius:20px;font-size:14px;color:var(--accent)}
 #scopeMask button{position:absolute;right:max(var(--safe-r),6%);pointer-events:auto;bottom:22%;width:74px;height:54px;font-size:16px}
 #scopeMask #scopeExit{bottom:calc(22% + 62px)}
-#camera.binocular :is(#endurance,#liveBadge,#task,.actions,#carried,#turnBack,#birdNote,#fieldSocial,#observe,#centerDot,.fieldKit,#crouch,#gyroRest,#stick){visibility:hidden}
+#camera.binocular :is(#endurance,#liveBadge,#task,.actions,#carried,#birdNote,#fieldSocial,#observe,#centerDot,.fieldKit,#crouch,#gyroRest,#stick){visibility:hidden}
 #teamNotes,#intelList{display:grid;gap:10px}
 #intelList{background:#0002;padding:13px 14px;border-radius:12px;font-size:14px}
 #intelList>div{display:flex;align-items:center;justify-content:space-between;gap:6px}

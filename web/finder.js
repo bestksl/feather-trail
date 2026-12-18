@@ -97,6 +97,47 @@ const Finder=(()=>{
     layer.setAttribute('aria-hidden','true');
     layer.innerHTML=`
       <div class="fvStamp"><strong></strong><span></span></div>
+      <svg class="fvHousing" viewBox="0 0 1200 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="fvBack" x2="0" y2="1">
+            <stop stop-color="#474c50"/><stop offset=".23" stop-color="#24282b"/>
+            <stop offset=".4" stop-color="#141719"/><stop offset="1" stop-color="#090b0d"/>
+          </linearGradient>
+          <linearGradient id="fvShoulder" x2="0" y2="1">
+            <stop stop-color="#0a0c0f"/><stop offset=".12" stop-color="#52575a"/>
+            <stop offset=".19" stop-color="#34383b"/><stop offset=".64" stop-color="#181a1c"/>
+            <stop offset="1" stop-color="#080a0b"/>
+          </linearGradient>
+          <linearGradient id="fvDial" x2="1" y2="0">
+            <stop stop-color="#0b0e11"/><stop offset=".28" stop-color="#494e50"/>
+            <stop offset=".81" stop-color="#1d2124"/><stop offset="1" stop-color="#06080a"/>
+          </linearGradient>
+          <pattern id="fvGrip" width="8" height="8" patternUnits="userSpaceOnUse">
+            <path d="M0 0h1M4 4h1" stroke="#fff" opacity=".09" stroke-width="1.6"/>
+            <path d="M0 2h1M4 6h1" stroke="#000" opacity=".35" stroke-width="2"/>
+          </pattern>
+          <pattern id="fvKnobs" width="6" height="6" patternUnits="userSpaceOnUse">
+            <path d="M1 0V6" stroke="#020304" stroke-width="3" opacity=".8"/>
+            <path d="M3 0V6" stroke="#aab1bc" opacity=".45"/>
+          </pattern>
+          <g id="fvControlDial">
+            <rect width="127" height="55" rx="13" fill="url(#fvDial)" stroke="#08090b" stroke-width="3"/>
+            <rect y="5" width="127" height="41" rx="8" fill="url(#fvKnobs)"/>
+            <path d="M8 3H119M1 36H126" stroke="#c6d1d4" stroke-opacity=".35" stroke-width="2"/>
+          </g>
+          <path id="fvDeck" d="M-20 81Q18 64 81 63H128Q151 63 165 46L208 5H225V84H975V5H992L1035 46Q1049 63 1072 63H1119Q1182 64 1220 81V220H-20Z"/>
+        </defs>
+        <use href="#fvControlDial" x="14" y="30"/>
+        <use href="#fvControlDial" x="1059" y="30"/>
+        <use href="#fvDeck" fill="url(#fvBack)" stroke="#08090b" stroke-width="5"/>
+        <use href="#fvDeck" fill="url(#fvGrip)"/>
+        <path d="M-5 77Q19 66 79 66H130Q154 66 170 46L208 9M992 9L1030 46Q1046 66 1070 66H1121Q1180 66 1205 77"
+          fill="none" stroke="#a0a6a9" stroke-width="2" opacity=".5"/>
+        <path d="M-5 116H137Q159 116 171 128L202 161H998L1029 128Q1041 116 1063 116H1205" fill="none" stroke="#050608" stroke-width="4"/>
+        <path d="M158 61V119Q158 154 196 156H1004Q1042 154 1042 119V61" fill="none" stroke="#030407" stroke-width="11" opacity=".65"/>
+        <rect x="232" y="167" width="736" height="166" rx="23" fill="url(#fvShoulder)" stroke="#030506" stroke-width="5"/>
+        <rect x="245" y="180" width="710" height="160" rx="13" fill="#090c10" stroke="#171b20" stroke-width="4"/>
+      </svg>
       <div class="fvCup">
         <i class="fvBrow"></i>
         <div class="fvScreen">
@@ -107,7 +148,7 @@ const Finder=(()=>{
           <div class="fvGuides"><i></i><i></i><i></i><i></i></div>
         </div>
       </div>
-      <div class="fvReflex">${sight}<div class="fvGate"><i></i><i></i><i></i><i></i></div><i class="fvDot"></i></div>`;
+      <div class="fvReflex"><i class="fvCell dotCell"></i>${sight}<div class="fvGate"><i></i><i></i><i></i><i></i></div><i class="fvDot"></i></div>`;
     // Insert below the original reticle, AF meter, and touch controls.
     get('finderGlass').after(layer);
     const find=s=>layer.querySelector(s);

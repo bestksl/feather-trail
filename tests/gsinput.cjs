@@ -161,7 +161,7 @@ async function exercise(browser,url,mobile){
         round:style.borderRadius!=='0px',free:style.pointerEvents==='none',mm:cam.mm};
     });
     assert.ok(lens.round&&lens.free&&lens.w>lens.h);
-    assert.ok(lens.h>=viewport.height*.76&&lens.h<=viewport.height+1);
+    assert.ok(Math.abs(lens.h-viewport.height*.6)<1&&Math.abs(lens.w-viewport.width*.6)<1);
     assert.ok(Math.abs(lens.center[0]-viewport.width/2)<1&&Math.abs(lens.center[1]-viewport.height/2)<1);
     assert.ok(lens.mm>=200&&lens.mm<=800);report.lens=lens;
     if(mobile)await followTouch(.84);

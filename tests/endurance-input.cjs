@@ -48,19 +48,21 @@ async function phone(browser,url,width,height){
     });
     assert.ok(!overlap,'Endurance meter overlaps manual zoom');
     await tick(130);await wait(()=>!hold&&!travel);
-    assert.match(await p.innerText('#swapBattery'),/休息/);
+    assert.ok(parseInt(await p.innerText('#strength'))<22,'still recovering from exhaustion');
     await tap('#af');assert.ok(await p.evaluate(()=>!hold));
     await tick(5);
-    await tap('#swapBattery');await wait(()=>$('swapBattery').disabled);
+    assert.equal(await p.evaluate(()=>CameraPower.left),80,'time alone never drains the battery');
+    await p.evaluate(()=>{for(let i=0;i<80;i++)CameraPower.spend()});
+    await tap('#swapBattery');await wait(()=>$('swapBattery').hidden);
     await shot('swap');
-    await tick(3.1);assert.equal(await p.innerText('#charge'),'100%');
+    await wait(()=>CameraPower.left===80);
     await stop();await wait(()=>$('endurance').hidden);
     await start(180);
     assert.ok(await p.evaluate(()=>$('endurance').hidden&&!Endurance.locked&&Endurance.focus===1));
     await stop();
     await start(600);await wait(()=>!$('endurance').hidden);
     assert.equal(await p.innerText('#strength'),'100%');
-    assert.match(await p.innerText('#swapBattery'),/换电/);
+    assert.equal(await p.evaluate(()=>CameraPower.summary().second),true);
     assert.deepEqual(errors,[]);
     console.log('PASS tactical HUD, rest, battery, equipment lock, short race and reset',width,height);
   }catch(e){await shot('error').catch(()=>{});console.error(errors);throw e}

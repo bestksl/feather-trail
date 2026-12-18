@@ -68,6 +68,7 @@ const Macro=(()=>{
         <button id="microReset" title="${shortcut('恢复构图','R')}" aria-label="恢复构图">${icon('focus')}</button>
       </div>
       <div id="microToast" role="status" hidden></div>
+      <i class="fvCell microCell"></i>
       <div id="microFlash"></div>
       <button id="microReceipt" aria-label="查看刚拍的照片" hidden><img alt=""><span></span></button>
       <div id="microTips" hidden><div>
@@ -174,7 +175,6 @@ const Macro=(()=>{
       if(cam.ride||cam.aboard)toast('下车或上岸后，沿路边花草找虫');
       return;
     }
-    endGlance();
     if(FieldInsects.searching&&!point&&!requested){
       KitSwap.run(false,()=>{FieldInsects.search(false);hideTips()});return;
     }
@@ -498,6 +498,7 @@ const Macro=(()=>{
     return {sharp,compose,size,score:sharp+compose+size,note};
   }
   async function shoot(source){
+    if(!CameraPower.canShoot()){track.burst=null;return}
     if(!stage||wide||saving||root.inert||dialog.open||!$('microTips').hidden)return;
     track.aim(stage,view,subject);focus();status();
     if(!af.hit){mark(subject.airborne?'滑动跟住昆虫，绿框亮起再拍':'轻点虫身重新对焦',1200);return}
@@ -517,6 +518,8 @@ const Macro=(()=>{
       $('microFlash').animate([{opacity:photo.flight ? .2 : .72},{opacity:0}],{duration:photo.flight?95:210});
       const width=Math.round((touchDisplay.matches?1920:2400)*Math.min(1,view.aspect));
       Object.assign(photo,stage.snapshot(width,Math.round(width/view.aspect),af.depth,aperture));
+      CameraPower.spend();
+      if(!CameraPower.left)track.burst=null;
       const result=await MacroAlbum.save(photo);
       if(!active||from!==session)return;
       progress();if(result.first||result.record)audio.success();
@@ -594,6 +597,7 @@ const Macro=(()=>{
       if(k==='a'||k==='d')return orbit(k==='a'?-.1:.1,0);
     }
     if(e.repeat)return;
+    if(k==='e'&&!CameraPower.left){CameraPower.change();return}
     if(k===' '&&!wide){press('space');return}
     const action={escape:back,z:switchToTele,k:CameraKit.open,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
       r:()=>frame(subject),f:overview,b:()=>archive('guide'),p:()=>archive('album'),

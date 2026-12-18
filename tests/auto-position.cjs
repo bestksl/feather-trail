@@ -1,0 +1,60 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
+const url=new URL(process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
+url.search='?map=shushan&season=summer';
+(async()=>{
+ const browser=await chromium.launch();
+ try{
+  for(const [width,height] of [[844,390],[320,568]]){
+   const p=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+   const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
+   const shot=async key=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,key+width+'.jpg'),quality:94})};
+   p.setDefaultTimeout(7500);
+   await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
+   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:65000});
+   await p.waitForTimeout(350);
+   assert.equal(await p.locator('#turnBack').count(),0);
+   const yaw=await p.evaluate(()=>cam.yaw);
+   await p.keyboard.down('q');await p.waitForTimeout(250);
+   assert.equal(await p.evaluate(()=>cam.yaw),yaw);
+   await p.keyboard.up('q');
+   const check=async id=>{
+    const r=await p.evaluate(id=>{
+     function box(which){
+      const rect=$(which).getBoundingClientRect();
+      return turned?[rect.top,innerWidth-rect.right,rect.height,rect.width]:[rect.left,rect.top,rect.width,rect.height];
+     }
+     const [x,y,w,h]=box('autoShot'),[u,v,a,b]=box(id),[gx,,gw]=box('finderSettings');
+     return [x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw];
+    },id);
+    assert.ok(r[0],JSON.stringify(r));return r.slice(1,5);
+   };
+   const start=await check('af');await shot('walk');
+   await p.tap('#macroOpen');await p.waitForSelector('#kitInventory');await shot('inventory');
+   assert.equal(await p.locator('.packRig').count(),2);
+   assert.match(await p.innerText('.packInfo'),/160 张/);
+   await p.tap('[data-loadout=tele]');
+   await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
+   assert.deepEqual(await check('shutter'),start);
+   await p.tap('#autoShot');await p.waitForFunction(()=>AutoShot.active);
+   await shot('finder');await p.tap('#autoShot');
+   assert.ok(await p.evaluate(()=>!AutoShot.active));
+   await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+   if(!process.env.TEST_URL){
+    for(let i=1;i<=4;i++){
+     const bars=await p.evaluate(()=>{for(let j=0;j<20;j++)CameraPower.spend();return CameraPower.bars});
+     assert.equal(bars,4-i);
+    }
+    await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
+    await shot('empty');await p.tap('#swapBattery');
+    await p.waitForFunction(()=>CameraPower.left===80);
+    assert.equal(await p.evaluate(()=>CameraPower.summary().card),120);
+    await p.evaluate(()=>{for(let j=0;j<80;j++)CameraPower.spend()});
+    await shot('spent');
+    assert.equal(await p.isVisible('#swapBattery'),false);
+    assert.ok(await p.evaluate(()=>!CameraPower.spend()&&!CameraPower.canShoot()));
+   }
+   assert.deepEqual(errors,[]);
+   console.log('PASS auto position, inventory, battery',width,height);await p.close();
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

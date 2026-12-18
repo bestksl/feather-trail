@@ -135,7 +135,7 @@ const CameraKit=(()=>{
         const detail=b.fixed?'固定镜头':l.length+' mm 长 · Ø '+l.diameter+' mm · '+l.weight+' g';
         const p=Endurance.profile(b,l,m);
         $('kitStats').innerHTML='<strong>'+l.name+'</strong><span>等效 '+l.spec+'　'+(l.mm?'定焦':'变焦')+'</span><small>'+detail+'</small>'+
-          '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒，单电约 '+p.power+' 秒</small>';
+          '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒，每块电池 80 张</small>';
       }
       const cv=$('kitModel');
       try{Showcase.show(cv,b,l,m)}catch{
@@ -214,5 +214,5 @@ const CameraKit=(()=>{
   }
   return {prepare,init,open,resume,fieldMacro,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
     get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
-    get macro(){return macro},get mode(){return field?'evf':mode},get optic(){return field?.optic??optic},get body(){return field?.body??body}};
+    get longKit(){return {body,optic}},get macro(){return macro},get mode(){return field?'evf':mode},get optic(){return field?.optic??optic},get body(){return field?.body??body}};
 })();

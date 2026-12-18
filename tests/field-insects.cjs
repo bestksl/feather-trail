@@ -111,6 +111,7 @@ async function exercise(browser,touch){
     await p.waitForFunction(t=>Macro.active&&clock>t+.2&&group.length>0,t);
     await capture('macro');
     await p.locator('#microAf.locked').waitFor({state:'visible'});
+    const charge=await p.evaluate(()=>CameraPower.left);
     await tap('#microShoot');
     await p.locator('#microReceipt').waitFor({state:'visible'});
     await p.waitForFunction(()=>document.querySelector('#microReceipt img')?.naturalWidth>0);
@@ -119,6 +120,7 @@ async function exercise(browser,touch){
     await tap('#microTele');await tap('[data-loadout=tele]');
     await field();
     await sameField('tele',true);
+    assert.equal(await p.evaluate(()=>CameraPower.left),charge-1,'both cameras share one pack');
 
     assert.ok(await p.locator('#insectHint').isHidden(),'repeat notification after shooting');
     assert.ok(await p.evaluate(()=>{

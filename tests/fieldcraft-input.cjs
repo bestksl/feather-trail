@@ -66,11 +66,7 @@ async function phone(browser,width,height){
     const low=(await view())[2];
     assert.ok(Math.abs(h-low-.62)<.001);
     assert.equal(await page.textContent('#crouch'),'起身');
-    await touch('touchStart',await button('#turnBack'));
-    await wait(()=>$('turnBack').getAttribute('aria-pressed')==='true');
-    await near(x+180,y,'manual turn');
-    await touch('touchEnd');await near(x,y,'manual return');
-    await pose(0,-15,true);await page.tap('#gyro');
+    await page.tap('#gyro');await pose(0,-15,true);
     await wait(()=>PanGyro.active&&!$('gyroRest').hidden);
     await page.evaluate(()=>window.addEventListener('deviceorientation',e=>{if(e.isTrusted)window.lastPose=e}));
     await pose(5,-13);await near(x+5,y+2,'small movement');
@@ -80,16 +76,10 @@ async function phone(browser,width,height){
     await touch('touchEnd');await wait(()=>$('gyroRest').getAttribute('aria-pressed')==='false');
     await pose(-25,-25);await near(x+5,y+2,'clutch release');
     await pose(-20,-23);await near(x+10,y+4,'reframed');
-    await touch('touchStart',await button('#turnBack'));
-    await wait(()=>$('turnBack').getAttribute('aria-pressed')==='true');
-    await pose(-17,-22);await near(x+190,y+4,'turn with gyro');
-    await touch('touchEnd');await near(x+10,y+4,'restore after gyro');
-    await pose(-16,-21);
     await page.tap('#af');await wait(()=>hold?.type==='button'&&!travel);
     await near(x+10,y+4,'same direction on lift');
-    assert.ok(await page.isHidden('#turnBack'));
     await button('#crouch');await button('#gyroRest');
-    await pose(-11,-19);await settle();
+    await pose(-15,-21);await settle();
     const [az,el]=await view(),delta=(az-x-10+540)%360-180;
     assert.ok(delta>1&&delta<5.6&&el>y+4&&el<y+7,'finer steering through EVF');
     await touch('touchStart',await button('#gyroRest'));await pose(0,-15);
@@ -107,10 +97,8 @@ async function phone(browser,width,height){
     await touch('touchEnd');await wait(()=>pad.id===null);
     await page.keyboard.press('Control');await wait(()=>cam.stance===1);
     await page.keyboard.press('Control');await wait(()=>cam.stance===0);
-    await page.keyboard.down('q');await near(az+180,el,'keyboard turn');
-    await page.keyboard.up('q');await near(az,el,'keyboard return');
     assert.deepEqual(errors,[]);
-    console.log(width+'×'+height+': quiet steps, crouch, gyro, clutch, turn, EVF and keyboard passed');
+    console.log(width+'×'+height+': quiet steps, crouch, gyro, clutch, EVF and keyboard passed');
   }catch(e){
     if(errors.length)console.error(errors);
     throw e;
