@@ -3,7 +3,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const start=process.argv[2]||pathToFileURL(path.resolve(__dirname,'../寻羽.html')).href;
+const start=process.argv[2]||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')).href;
 const errors=[];
 async function capture(p,name){
   if(!process.env.XY_CAPTURE)return;

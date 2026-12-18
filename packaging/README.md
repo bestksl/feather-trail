@@ -1,8 +1,10 @@
-# 寻羽 · 离线下载与构建
+# 旷野之翼 · Wings of the Wild · 离线下载与构建
 
 [下载 v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)　·　[全部版本](https://github.com/light-witness-lab/feather-trail/releases)　·　[在线联机](https://180.184.86.243:8443/)
 
-五个离线包都内置五张地图、六个场景、鸟类图鉴、野外录音与 AI 鸟赛。想和朋友联机，请打开[在线版](https://180.184.86.243:8443/)并点「真人组队」。
+**v0.1.0-beta.1** 发布时的游戏名是《寻羽》（Feather Trail）。这版的五个离线包都内置五张地图、六个场景、鸟类图鉴、野外录音与 AI 鸟赛。想和朋友联机，请打开[在线版](https://180.184.86.243:8443/)并点「真人组队」。
+
+从当前源码构建的游戏使用新名称《旷野之翼》（Wings of the Wild）。Mac 和 Windows 版沿用旧版的本地存档目录。请先退出旧版，再启动新版。
 
 **Mac 和 Windows** 使用键鼠，缩小窗口也会保留桌面操作。按 WASD 行走，按住鼠标右键或 F 举镜，用滚轮变焦，按左键或空格拍摄。**Android** 使用触控，横握手机，左手推摇杆，右手滑动取景，轻点「举镜」和快门。
 
@@ -13,7 +15,7 @@
 | 设备 | 文件名后缀 | 使用方式 |
 | --- | --- | --- |
 | Windows x64 | `_windows_x64.exe` | 运行安装程序，选择安装位置。 |
-| Mac（Apple 芯片） | `_macos_arm64.dmg` | 打开磁盘映像，把 Feather Trail 拖进「应用程序」。 |
+| Mac（Apple 芯片） | `_macos_arm64.dmg` | 打开磁盘映像，把游戏拖进「应用程序」。 |
 | Mac（Intel 处理器） | `_macos_x64.dmg` | 安装方式相同。可在「关于本机」中确认芯片或处理器型号。 |
 | Android 8.0 及以上 | `_android_universal.apk` | 安装 APK，横握手机游玩。需要支持 WebGL 的系统 WebView 和 OpenGL ES 3.0。 |
 | Web 离线版 | `_web_offline.zip` | 解压后，用支持 WebGL 的浏览器打开 `index.html`。无需安装应用或启动服务器。 |
@@ -50,7 +52,7 @@ Apple 芯片构建机长时间排队时，可在手动运行时勾选 `intel_fal
 
 所有 APK 文件名均以 `_android_universal.apk` 结尾。签名状态可在 Release 说明和构建摘要中查看。
 
-手动构建、测试版标签和未配置发布密钥的正式版标签均产出「寻羽测试版」，包名为 `lab.lightwitness.feathertrail.debug`。在仓库 Actions Secrets 中配置以下四项后，推送正式版标签 `vX.Y.Z` 时会生成正式签名包，包名为 `lab.lightwitness.feathertrail`。
+手动构建、测试版标签和未配置发布密钥的正式版标签均产出「旷野之翼测试版」，包名为 `lab.lightwitness.feathertrail.debug`。在仓库 Actions Secrets 中配置以下四项后，推送正式版标签 `vX.Y.Z` 时会生成正式签名包，包名为 `lab.lightwitness.feathertrail`。
 
 | Secret | 内容 |
 | --- | --- |

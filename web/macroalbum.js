@@ -139,7 +139,7 @@ const MacroAlbum=(()=>{
     }
     parts.push(']}');
     const url=URL.createObjectURL(new Blob(parts,{type:'application/json'}));
-    download(url,'寻羽-微距相册-'+now+'.json');
+    download(url,'旷野之翼-微距相册-'+now+'.json');
     setTimeout(()=>URL.revokeObjectURL(url),60000);
     return '已导出 '+photos.size+' 张原片和拍摄记录。';
   }
@@ -305,7 +305,7 @@ const MacroAlbum=(()=>{
     };
     original(p.id).then(src=>{
       img.src=src;button.disabled=false;
-      button.onclick=()=>download(src,'寻羽-'+b.name+'-'+p.time+'.jpg');
+      button.onclick=()=>download(src,'旷野之翼-'+b.name+'-'+p.time+'.jpg');
     }).catch(()=>{button.textContent='原片不可用'});
   }
   function backup(){

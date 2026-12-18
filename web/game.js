@@ -772,7 +772,7 @@ async function shoot(){
     const transient=await db.mode()==='memory';
     if(first||record)audio.success();
     if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',transient,raceNew);
-  }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《寻羽》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。')}
+  }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。')}
   finally{shooting=false;$('forget').disabled=false;if(!$('atlas').hidden)showProgress()}
 }
 // Mouse button chords emit mousedown/up for each button, but pointerdown/up
@@ -1170,7 +1170,7 @@ function album(){
 }
 function download(p){
   const link=document.createElement('a');
-  link.href=validImage(p.src);link.download='寻羽-'+birds[p.bird].name+'-'+Number(p.time)+'.jpg';
+  link.href=validImage(p.src);link.download='旷野之翼-'+birds[p.bird].name+'-'+Number(p.time)+'.jpg';
   document.body.append(link);link.click();link.remove();
 }
 function showPhoto(p,status='',transient=false){
@@ -1270,7 +1270,7 @@ function help(){
   if(cam.place===6)steps.push(['drag','湖上观鸟','点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place>=4)steps.push(['drag','载具','点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。电量降到一半后，点「换电」或按 E 使用备用电池。最后一块耗尽，可原地应急补电。']);
-  panel('操作指南','寻羽 · 长焦观鸟手记',
+  panel('操作指南','旷野之翼 · 自然摄影手记',
     '<div class="fieldOptions"><button id="home" class="secondary">回到步道起点</button><button id="trees" class="secondary"></button></div>'+
     (!phone?'<div id="mouseGain" role="group" aria-label="鼠标灵敏度"><strong>鼠标灵敏度</strong><button data-gain="fine">精细</button><button data-gain="standard">标准</button><button data-gain="fast">灵敏</button></div>':'')+
     (hasGyro?'<div id="gyroGain" role="group" aria-label="陀螺仪水平快转"><strong>陀螺仪快转</strong><button data-gain="off">关闭</button><button data-gain="standard">标准</button><button data-gain="sensitive">灵敏</button></div>':'')+

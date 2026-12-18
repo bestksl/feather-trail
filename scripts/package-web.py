@@ -15,10 +15,10 @@ if not re.fullmatch(r'\d+\.\d+\.\d+(?:-beta\.[1-9]\d*)?', version, re.ASCII):
 
 output = root / 'dist' / f'feather-trail_{version}_web_offline.zip'
 output.parent.mkdir(exist_ok=True)
-instructions = f"""寻羽 · Feather Trail {version} · Web 离线版
+instructions = f"""旷野之翼 · Wings of the Wild {version} · Web 离线版
 
 解压后，用支持 WebGL 的浏览器打开 index.html。无需安装或联网。
-可以独自观鸟，也可以和 AI 队友参加鸟赛。真人组队请使用在线版。
+可以独自拍鸟、拍虫，也可以和 AI 队友参加鸟赛。真人组队请使用在线版。
 
 在首页选择观鸟地和画质。高清更容易看清羽毛，转动镜头卡顿时可切换到流畅。
 电脑用 WASD 走动，按住右键举镜，滚轮变焦，左键拍摄。手机横握，用左侧摇杆走动，点「举镜」取景。

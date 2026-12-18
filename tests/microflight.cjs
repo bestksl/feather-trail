@@ -2,7 +2,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const url=process.argv[2]||pathToFileURL(path.join(__dirname,'../寻羽.html')).href;
+const url=process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href;
 async function check(browser,width,height,phone,site){
   const p=await browser.newPage({viewport:{width,height},isMobile:phone,hasTouch:phone,offline:url.startsWith('file:')});
   const errors=[];

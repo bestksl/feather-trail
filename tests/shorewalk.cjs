@@ -1,6 +1,6 @@
 // Verify each shore using the game's actual touch controls. No camera warps.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')));
+const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.set('map','laoshan');
 (async()=>{
  const browser=await chromium.launch();

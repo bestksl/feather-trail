@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
   const p=await b.newPage({viewport:{width:1366,height:768}});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,185))});
-  const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../寻羽.html')).href);
+  const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href);
   url.searchParams.set('map','woods');
   if(!process.argv[2])url.searchParams.set('classic','1');
   await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});

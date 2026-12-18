@@ -1,7 +1,7 @@
 // Runs solely against a loopback preview or the self-contained game.
 // Simulate passengers using only the game's controls and actual shutter.
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')));
+const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');
 const out=process.env.XY_CAPTURE,mobile=process.env.XY_MOBILE==='1',long=process.env.XY_ROUND==='1';
 const portrait=mobile&&process.env.XY_PORTRAIT==='1',direct=process.env.XY_DIRECT==='1';

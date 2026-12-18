@@ -40,7 +40,7 @@ function releaseNotes({APP_VERSION, GITHUB_REPOSITORY, GITHUB_RUN_ID, APK_VARIAN
   const signature = APK_VARIANT === 'Release' ? '正式签名' : '临时测试签名';
   return `**[在线游玩](https://180.184.86.243:8443/)** · [试玩 3D 高斯泼溅步道](https://180.184.86.243:8443/?map=woods) · [操作指南](${source}/docs/guide.md)
 
-《寻羽》是一款以合肥为背景的第一人称 3D 观鸟摄影游戏。沿大蜀山的环山路循声找鸟，在牛角大圩等候水鸟起飞，用自己的照片点亮 360 种鸟的图鉴。
+《旷野之翼》（Wings of the Wild）是一款以合肥为背景的第一人称 3D 生态摄影游戏。在大蜀山循声找鸟，换上微距镜头拍下昆虫的复眼，或乘船去姥山岛，把湖光山色收入镜中。
 
 ## 离线下载 · ${tag}
 

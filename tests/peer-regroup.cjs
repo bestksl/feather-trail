@@ -29,7 +29,7 @@ const {pathToFileURL}=require('url'),{chromium}=require('playwright');
         },{n,turnedAt},{timeout:turnedAt==null?2800:60000});
       };
       try{
-        await p.goto(pathToFileURL(path.resolve('寻羽.html')).href+'?season=summer');
+        await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?season=summer');
         await tap('#setupTeam');await tap('[data-ai="0"]');await tap('#peerDone');
         await tap('#enterSite');await p.waitForFunction(()=>ready&&cam.place===4);
         await inView(1);await shot('first');

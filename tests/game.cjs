@@ -1,7 +1,7 @@
-// node tests/game.cjs [寻羽.html] or python3 tests/loopback.py tests/game.cjs
+// node tests/game.cjs [旷野之翼.html] or python3 tests/loopback.py tests/game.cjs
 const {chromium}=require('playwright'),path=require('node:path'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url');
-const source=process.argv[2]||path.join(__dirname,'../寻羽.html');
+const source=process.argv[2]||path.join(__dirname,'../旷野之翼.html');
 const url=/^(https?|file):/i.test(source)?source:pathToFileURL(path.resolve(source)).href;
 const endpoint=new URL(url);
 assert.ok(endpoint.protocol==='file:'||endpoint.protocol==='http:'&&endpoint.hostname==='127.0.0.1');

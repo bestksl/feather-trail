@@ -205,7 +205,7 @@ const Ferry=(()=>{
     }
     panel(local?area+'导览':onboard?'游船航线':'周船长',local?'步行探索　/　'+stops[port].length+' 处鸟点':from+'　→　'+to,
       '<div class="ferryPanel"><canvas id="passage" width="600" height="600" aria-label="湖上航线和当前位置"></canvas>'+
-      '<div class="ferryText"><div class="fleetByline">'+(local?(port?'环山步道　/　岛岸':'中庙老街　/　湖岸'):'寻羽 07　/　周船长')+'</div><p>'+intro+'</p>'+actions+
+      '<div class="ferryText"><div class="fleetByline">'+(local?(port?'环山步道　/　岛岸':'中庙老街　/　湖岸'):'旷野之翼 07　/　周船长')+'</div><p>'+intro+'</p>'+actions+
       '<div class="ferryNote">'+note+'</div></div></div>','ferryDialog');
     map(by('passage'),true,local);
     for(const el of dialog.querySelectorAll('[data-sail]'))el.onclick=()=>depart(+el.dataset.sail);

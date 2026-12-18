@@ -3,7 +3,7 @@
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../寻羽.html')));
+const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.0.1');
 url.searchParams.set('map','orchard');
 

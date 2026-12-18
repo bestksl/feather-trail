@@ -22,4 +22,4 @@ const doc=read('index.html')
   .replace(/<link rel="stylesheet" href="(kit|finder|account|driving|ferry|macro|macroalbum)\.css">/g,(_,file)=>'<style>'+read(file+'.css')+'</style>')
   .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style><script>window.XUNYU_ASSETS='+JSON.stringify(assets)+';window.XY_GS="'+data+'";</script>')
   .replace(/<script src="(\w+.js)"><\/script>/g,(_,file)=>'<script>\n'+read(file)+'\n</script>');
-writeFileSync(process.argv[2] || fileURLToPath(new URL('../寻羽.html',import.meta.url)),doc);
+writeFileSync(process.argv[2] || fileURLToPath(new URL('../旷野之翼.html',import.meta.url)),doc);

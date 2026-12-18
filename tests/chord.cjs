@@ -6,7 +6,7 @@ const p=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:"r
 p.on('pageerror',e=>err.push(e.message));p.on('console',m=>{if(m.type()==='error')err.push(m.text())});
 p.setDefaultTimeout(6600)
 let c=p.mouse,r={button:'right'},l={button:'left'}
-const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.join(__dirname,'../寻羽.html')));
+const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.join(__dirname,'../旷野之翼.html')));
 url.searchParams.set('map','woods');
 await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000})
 await p.locator('#loading').waitFor({state:'hidden',timeout:45000})

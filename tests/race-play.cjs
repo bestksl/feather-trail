@@ -1,10 +1,10 @@
-// XY_CAPTURE=work/race node tests/isolated.cjs tests/race-play.cjs 寻羽.html
+// XY_CAPTURE=work/race node tests/isolated.cjs tests/race-play.cjs 旷野之翼.html
 // One real-time round. No network, saved-state injection, RNG override or clock changes.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
-const source=process.argv[2]||'寻羽.html';
+const source=process.argv[2]||'旷野之翼.html';
 const url=source.startsWith('file:')?new URL(source):pathToFileURL(path.resolve(source));
 assert.ok(url.protocol==='file:'&&!url.hostname);
 url.search='?map=shushan&season=summer';

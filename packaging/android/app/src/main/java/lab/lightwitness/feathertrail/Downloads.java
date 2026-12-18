@@ -48,7 +48,7 @@ final class Downloads extends WebMessagePort.WebMessageCallback {
         if (data.startsWith("save:") && !pending) {
             String name = data.substring(5);
             boolean json = name.endsWith(".json");
-            if (!name.startsWith("寻羽-") || name.length() > 128 || name.contains("/") ||
+            if (!name.startsWith("旷野之翼-") || name.length() > 128 || name.contains("/") ||
                     name.contains("\\") || (!json && !name.endsWith(".jpg"))) {
                 finish("文件名无效");
                 return;

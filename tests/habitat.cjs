@@ -2,7 +2,7 @@
 // exports the actual saved JPEGs from the album without touching the pixels.
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')));
+const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.0.1');
 
 async function run(browser,mobile){

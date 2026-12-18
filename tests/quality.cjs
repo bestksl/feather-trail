@@ -1,7 +1,7 @@
 // node tests/isolated.cjs tests/quality.cjs
 const assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const url=pathToFileURL(path.join(__dirname,'../寻羽.html')).href;
+const url=pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href;
 const option=q=>'#qualityPicker button[data-quality="'+q+'"]';
 
 async function checkPicker(p,quality){
@@ -38,6 +38,9 @@ async function run(browser,mobile){
   try{
     await p.goto(url,load);
     await checkPicker(p,initial);
+    for(const selector of ['#atlasBrand h1','header h1','.loadTitle']){
+      assert.equal(await p.textContent(selector),'旷野之翼');
+    }
     await click(option(alternate));
     await p.reload(load);
     await checkPicker(p,alternate);

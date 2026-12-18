@@ -1,7 +1,7 @@
 // Touch input only, with a simultaneous two-thumb turn and a real camera capture.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
-const url=new URL((process.argv[2]?.startsWith('--')?null:process.argv[2])||pathToFileURL(path.join(__dirname,'../寻羽.html')).href);
+const url=new URL((process.argv[2]?.startsWith('--')?null:process.argv[2])||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href);
 url.searchParams.set('map','woods');
 (async()=>{
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});

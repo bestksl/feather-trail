@@ -1,16 +1,28 @@
-# 寻羽 · 羽迹 | Feather Trail
+# 旷野之翼 | Wings of the Wild
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在合肥的六处观鸟地，你可以循着鸟鸣寻找仙八色鸫，也可以在芦苇荡边等候水鸟起飞。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
+**《旷野之翼》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 生态摄影游戏。** 在合肥大蜀山循声找鸟，去巢湖坐船看鸬鹚，或在牛角大圩的草叶间找一只红蜻。游戏收录了 **360 种鸟**和 **18 种昆虫**。你拍下的照片会成为两本图鉴的插图。
 
 **[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 8 人联机。
 
-**[运行最新源码](#在本机运行)**　到中庙码头找周船长，[乘船去姥山岛](docs/laoshan.md)。看见木桩上的鸬鹚，可以请他停船拍照。也可以骑车登上[大蜀山之巅](docs/fieldcraft.md#骑上蜀山之巅)，跟拍盘旋的猛禽。
+**[运行最新源码](#在本机运行)**　[乘船去姥山岛](docs/laoshan.md)，骑车登上[大蜀山之巅](docs/fieldcraft.md#骑上蜀山之巅)，或带上两套器材，在长焦拍鸟和[微距拍虫](docs/guide.md#微距拍虫)之间一键切换。
 
-**[离线下载 · 五张地图，暂不含姥山岛 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
+**[离线下载 · 原名《寻羽》 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
-[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [32 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
+> 已发布的测试版有五张地图。姥山岛、双机双镜和昆虫飞版请用最新源码体验。
+
+[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [36 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
+
+## 从鸟眼到复眼
+
+| [![春樱花径的柑橘凤蝶，复眼已经合焦](docs/screenshots/macro-papilio.jpg)](docs/screenshots/macro-papilio.jpg) | [![牛角大圩的红蜻，四片翅膀在叶面上展开](docs/screenshots/macro-dragon.jpg)](docs/screenshots/macro-dragon.jpg) |
+| --- | --- |
+| 春樱花径 · 柑橘凤蝶 | 牛角大圩 · 红蜻 |
+
+打开「器材」，给 A 机装上长焦，给 B 机选一支微距定焦。按 **Z** 切到微距，点一下蝴蝶的复眼。对焦框变绿后，按 **T** 开启「飞版」，按住快门，用三张连拍记录它起飞的瞬间。切回长焦，镜头会回到刚才的焦段和朝向。
+
+在七个场景里，昆虫各有自己的落脚点。白天去花间找凤蝶，入夜再到大蜀山的树干上找独角仙。[查看双机双镜和微距实拍](docs/screenshots/README.md#双机双镜与微距拍虫)
 
 ## 从 3D 高斯泼溅到长焦景深
 
@@ -41,11 +53,11 @@
 | [![200 mm 取景，倒木与周围林地完整入画](docs/screenshots/pitta-200mm.jpg)](docs/screenshots/pitta-200mm.jpg) | [![600 mm 取景，仙八色鸫的眼纹和蓝色翼斑清晰可见](docs/screenshots/pitta-600mm.jpg)](docs/screenshots/pitta-600mm.jpg) |
 | **1/1250 秒 · F6.3 · ISO 800**<br>保留林地、倒木和栖枝，交代鸟与环境的关系。 | **1/1250 秒 · F4 · ISO 320**<br>视野收窄，枝叶逐渐虚化，眼纹和蓝色翼斑更醒目。 |
 
-游戏模拟了 **13 款相机、72 款可换镜头，共 186 种搭配**。点击「器材」或按 **K**，选定机身后就能按型号或焦段搜索兼容镜头。变焦镜头可以直接调整取景范围，定焦镜头则需要摄影师自己走位。
+长焦系统模拟了 **13 款相机、72 款可换镜头，共 186 种搭配**。点击「器材」或按 **K**，选定机身后就能按型号或焦段搜索兼容镜头。变焦镜头可以直接调整取景范围，定焦镜头则需要摄影师自己走位。
 
-| [![按卡口选择镜头并旋转器材模型](docs/screenshots/camera-kit.jpg)](docs/screenshots/camera-kit.jpg) | [![红点瞄具保留取景框外的视野](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
+| [![按卡口选择镜头并旋转器材模型](docs/screenshots/kit-tele.jpg)](docs/screenshots/kit-tele.jpg) | [![红点瞄具保留取景框外的视野](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
 | --- | --- |
-| **挑选器材** · 拖动模型查看机身与镜头的组合，确认后点「使用这套器材」。 | **选择取景方式** · EVF 可切换对焦点，红点瞄具让你在追飞时也能看见画框外的动静。 |
+| **挑选器材** · 拖动模型查看机身与镜头的组合，确认后点「装备两套器材」。 | **选择取景方式** · EVF 可切换对焦点，红点瞄具让你在追飞时也能看见画框外的动静。 |
 
 <details>
 <summary>查看 13 款模拟相机和各系统的镜头选择</summary>
@@ -130,7 +142,7 @@
 
 游客可以直接拍照。服务器启用账号功能后，点「登录 → 注册账号」，注册后保存恢复码。登录后可改昵称、同步图鉴进度和最高分，在个人资料里合并本机游客档，或选择在鸟种榜公开联机种数。
 
-**原片留在拍照的浏览器里。** 换设备或清理网站数据前，请到「我的图鉴 → 备份与恢复」导出完整备份。详见[账号和存档说明](docs/guide.md#我的图鉴和存档)。
+**原片保存在拍照的浏览器里。** 换设备、更换离线文件或清理网站数据前，先在「我的图鉴 → 备份与恢复」导出鸟类完整备份，再到「微距相册 → 备份」单独导出昆虫记录。新版可导入《寻羽》导出的鸟类备份。[查看存档说明](docs/guide.md#我的图鉴和存档)
 
 ## 技术演进
 
@@ -145,7 +157,7 @@
 
 ## 离线游玩
 
-已发布的 **v0.1.0-beta.1** 安装包和 ZIP 含五张地图、野外录音和 AI 鸟赛。要体验姥山岛、山顶载具和新版飞行动作，请用当前源码构建离线版。离线存档只保存在本机，登录同步和真人组队需联网。
+**v0.1.0-beta.1** 以《寻羽》发布，包含五张地图、野外录音和 AI 鸟赛。当前源码还支持姥山岛、山顶载具、微距拍虫与飞版连拍。离线存档保存在本机，登录同步和真人组队需联网。
 
 - **Windows 和 Mac**　用 WASD 行走，按住鼠标右键或 F 举镜，滚轮变焦，左键或空格拍照。缩小窗口也能保持键鼠操作。
 - **Android**　横握手机，左手推摇杆走动，右手滑动取景。轻点「举镜」，等对焦框变绿再点快门。当前 APK 使用临时测试签名。
@@ -169,7 +181,7 @@ npm start
 
 **启用账号**需安装 C 编译器并开启 CGO。用 `npm run room:accounts` 启动，打开[本机试玩](http://127.0.0.1:60778/)。SQLite 文件放在 `work/players.sqlite3`，记录账号、图鉴摘要、偏好和联机成绩，原片留在浏览器。详见[试玩方式、计分与存档](docs/fieldcraft.md)。
 
-**Web 离线版**可用 `npm run offline` 生成单文件 `寻羽.html`，直接打开即可游玩。已安装 Python 3 时，运行 `npm run package:web` 可在 `dist/` 中生成含游戏和许可说明的 ZIP。
+**Web 离线版**可用 `npm run offline` 生成单文件 `旷野之翼.html`，直接打开即可游玩。已安装 Python 3 时，运行 `npm run package:web` 可在 `dist/` 中生成含游戏和许可说明的 ZIP。
 
 ## 开发与测试
 
@@ -183,6 +195,7 @@ npx playwright install chromium
 npm run build
 npm run test:flight
 npm run test:browser
+npm run test:macro
 npm run test:room  # 需要 Go
 ```
 

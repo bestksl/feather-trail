@@ -21,6 +21,7 @@ for (const {version} of [beta, tag('v1.23.4')]) {
   assert.deepEqual(Object.values(names), files.map(suffix => 'feather-trail_' + version + '_' + suffix));
   const env = {APP_VERSION:version, GITHUB_REPOSITORY:'light-witness-lab/feather-trail', GITHUB_RUN_ID:'123'};
   const notes = releaseNotes({...env, APK_VARIANT:'Debug'});
+  assert.ok(notes.includes('旷野之翼'));
   for (const name of [...Object.values(names), 'SHA256SUMS.txt']) assert.ok(notes.includes('/releases/download/v' + version + '/' + name + ')'));
   assert.ok(notes.includes('临时测试签名'));
   assert.ok(releaseNotes({...env, APK_VARIANT:'Release'}).includes('正式签名'));

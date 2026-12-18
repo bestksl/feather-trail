@@ -1,6 +1,6 @@
 // Run on the built file or with python3 tests/loopback.py tests/seasons.cjs.
 const {chromium}=require('playwright'),path=require('node:path'),assert=require('node:assert/strict');
-const url=process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')).href;
+const url=process.argv[2]||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')).href;
 assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
 (async()=>{
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});

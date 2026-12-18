@@ -1,5 +1,7 @@
 #memoryTools #accountOpen.signed{background:#173f34e6;color:#fff5d7;border-color:#ffe9958c}
 #accountOpen span{max-width:7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Keep the full game title, player name and return button on one row. */
+#memoryTools:has(#accountOpen:not([hidden])){font-size:min(1em,calc(var(--field-w)*.011));gap:.5em}
 #dialog.playerPanel{width:min(520px,calc(var(--field-w)*.93));max-height:calc(var(--field-h)*.91)}
 .playerPanel .modalHead{padding:17px 23px}
 .playerPanel #panel{padding:19px 23px 23px;touch-action:pan-y}

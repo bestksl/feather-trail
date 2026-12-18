@@ -1,6 +1,7 @@
 .DS_Store
 node_modules/
 寻羽.html
+旷野之翼.html
 test-results/
 *.log
 /work/

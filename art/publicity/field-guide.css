@@ -23,7 +23,7 @@ h1 { font: 900 211px/1.19 var(--serif); margin: 3px 0px 10px -10px; letter-spaci
 .stats div + div::before { content: ""; position: absolute; left: 0px; width: 1.5px; background: var(--line); height: 66%; top: 15%; }
 .stats b { font: normal 94px/.98 var(--num); letter-spacing: -0.035em; color: var(--gold); display: block; font-size: 75px; }
 .stats span { display: block; line-height: 1.42; font-size: 28px; letter-spacing: 0.025em; margin-top: 2px; }
-.frontFoot { bottom: 0px; background: var(--cream); color: var(--pine); display: flex; align-items: center; position: relative; grid-area: 6 / 2; place-self: stretch end; width: 658px; height: auto; margin: 33px 52px 33px 0px; overflow: hidden; }
+.frontFoot { bottom: 0px; background: var(--cream); color: var(--pine); display: flex; align-items: center; position: relative; place-self: stretch end; width: 658px; height: auto; margin: 33px 52px 33px 0px; overflow: hidden; }
 .frontFoot .hand { position: absolute; bottom: 0px; object-fit: contain; width: 240px; left: 50px; }
 .call { margin-left: 413px; }
 .call p { font-size: 65px; color: var(--pine); }
@@ -34,13 +34,19 @@ h3 { font-weight: 650; font-size: 43px; line-height: 1.28; letter-spacing: 0.045
 h3 span { font-weight: 500; font-size: 27px; color: var(--gold); margin-left: 25px; letter-spacing: 0.01em; }
 main { position: relative; overflow: hidden; background: var(--pine); --gold: #ffda81; width: 1728px; height: auto; display: grid; grid-template-columns: 1008px 720px; }
 header { position: relative; background: rgb(10, 40, 31); height: 474px; }
-.heroIntro .overt { font-size: 29px; letter-spacing: 0.135em; }
-.heroIntro h1 { margin: -2px 0px 0px -7px; line-height: 1.16; letter-spacing: 0.08em; font-size: 164px; }
+.heroIntro .overt { font-size: 26px; letter-spacing: 0.095em; }
+.heroIntro h1 { margin: 6px 0 8px -7px; line-height: 1.16; letter-spacing: 0.05em; font-size: 148px; }
 .heroIntro .kicker { font-weight: 550; line-height: 1.26; letter-spacing: 0.14em; font-size: 39px; }
 .sub { display: flex; align-items: center; white-space: nowrap; gap: 25px; height: auto; }
 .sub i { flex: 1 1 0%; height: 1.5px; background: var(--line); }
 .sub h2 { letter-spacing: 0.015em; font-size: 47px; }
 .sub p { color: rgb(225, 233, 221); font-weight: 450; font-size: 28px; letter-spacing: 0.035em; }
+.macro { margin: 0 52px; padding: 19px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 400px 400px; align-items: center; gap: 18px; }
+.macro > div { padding-right: 20px; }
+.macro .sub { margin-bottom: 8px; }
+.macro .sub p { color: var(--gold); font-size: 26px; font-weight: 600; }
+.macro > div > p { font-size: 26px; line-height: 1.78; white-space: nowrap; color: #e4eae1; }
+.macro b { color: var(--gold); font-weight: 600; margin-right: 16px; }
 .views,  .birdsRow { display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 12px; }
 .views figure,  .birdsRow figure { position: relative; display: flex; flex-direction: column; align-items: center; }
  .birdsRow { grid-template-columns: repeat(5, minmax(0px, 1fr)); }
@@ -102,7 +108,7 @@ header { position: relative; background: rgb(10, 40, 31); height: 474px; }
 .marks { line-height: 1.45; display: flex; align-items: center; justify-content: space-around; background: rgb(29, 68, 58); margin: 29px 0px 0px; font-size: 27px; padding: 13px 24px; letter-spacing: 0.04em; margin-top: 14px; }
 .marks b { font-weight: 600; color: var(--gold); }
 .marks i { width: 1px; height: 27px; background: rgba(255, 255, 255, 0.267); }
-.air { grid-area: 6 / 1; padding: 0px 30px 33px 52px; }
+.air { padding: 0px 30px 33px 52px; }
 .air .sub { margin-bottom: 27px; height: 90px; margin: 0px; }
 .air .views { gap: 10px; }
 .air img { height: 176px; }
@@ -139,8 +145,7 @@ section.party { position: static; width: 100%; height: auto; padding: 0px 52px 2
 .teams h3 { font-size: 32px; line-height: 1.4; letter-spacing: 0.05em; margin-top: 10px; }
 .teams h3 span { font-size: 26px; color: var(--gold); font-weight: 500; margin-left: 10px; letter-spacing: 0.04em; }
 .teams p { line-height: 1.6; color: rgb(228, 234, 225); font-size: 24px; }
-.air,  .frontFoot { grid-row: 7; }
 main .songbook { padding: 21px 52px 22px; }
 main .bag { padding: 0px 52px 24px; }
-main .frontFoot { grid-area: 7 / 2; }
-main .air { grid-area: 7 / 1; }
+main .frontFoot { grid-column: 2; }
+main .air { grid-column: 1; }

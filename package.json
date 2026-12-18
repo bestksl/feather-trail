@@ -3,7 +3,7 @@
   "license": "MIT",
   "version": "0.1.0",
   "private": true,
-  "description": "寻羽 · 羽迹 | Feather Trail, a 3D bird photography game set in Hefei",
+  "description": "旷野之翼 | Wings of the Wild, a first-person 3D wildlife photography game set in Hefei",
   "engines": {
     "node": ">=22.13.0"
   },

@@ -185,7 +185,7 @@ window.FieldAccount=(()=>{
   const input=(id,label,placeholder,auto,extra='')=>'<label>'+label+'<input id="'+id+'" name="'+id+'" required autocomplete="'+auto+'" placeholder="'+placeholder+'" '+extra+'></label>';
   function auth(mode){
     const join=mode==='register',recover=mode==='recover';
-    const title=join?'注册账号':recover?'找回账号':'登录寻羽';
+    const title=join?'注册账号':recover?'找回账号':'登录旷野之翼';
     ui(title,'游客也能直接拍摄',
       '<form id="authForm" class="playerForm">'+
       input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"')+

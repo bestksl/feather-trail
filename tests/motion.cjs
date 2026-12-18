@@ -1,7 +1,7 @@
 // Runs against the standalone build by default. Input uses real mouse/key/touch events.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),path=require('node:path');
-const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../寻羽.html')).href);
+const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href);
 url.searchParams.set('map','woods');
 if(!process.argv[2])url.searchParams.set('classic','1');
 (async()=>{

@@ -107,7 +107,8 @@ jobs:
         run: |
           hdiutil verify ../../dist/desktop/*.dmg
           codesign --verify --deep --strict ../../dist/desktop/mac*/*.app
-          binary=(../../dist/desktop/mac*/*.app/Contents/MacOS/"Feather Trail")
+          product_name=$(node -p "require('./package.json').productName")
+          binary=(../../dist/desktop/mac*/*.app/Contents/MacOS/"$product_name")
           test "$(lipo -archs "${binary[0]}")" = "${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}"
           if [[ "$(uname -m)" != "$(lipo -archs "${binary[0]}")" ]]; then
             echo 'Cross-built the arm64 image. The smoke test ran on the Intel host.' >> "$GITHUB_STEP_SUMMARY"
@@ -301,4 +302,4 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" != tag ]]; then flags=(--target "$GITHUB_SHA"); fi
           if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" "${flags[@]}" --draft \
-            --title "寻羽 · 羽迹 $tag" --notes-file notes.md *.dmg *.exe *.apk *.zip SHA256SUMS.txt
+            --title "旷野之翼 · Wings of the Wild $tag" --notes-file notes.md *.dmg *.exe *.apk *.zip SHA256SUMS.txt

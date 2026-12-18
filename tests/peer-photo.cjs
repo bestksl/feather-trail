@@ -1,4 +1,4 @@
-// XY_CAPTURE=work/photos node tests/isolated.cjs tests/peer-photo.cjs [寻羽.html]
+// XY_CAPTURE=work/photos node tests/isolated.cjs tests/peer-photo.cjs [旷野之翼.html]
 // Test a loopback web page and an offline session. Prefer the standalone build.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
@@ -58,7 +58,7 @@ async function photograph(p,label,mode,total){
   return bytes;
 }
 async function check(browser,origin,offline){
-  const single=offline&&(process.argv[2]||(fs.existsSync('寻羽.html')&&'寻羽.html'));
+  const single=offline&&(process.argv[2]||(fs.existsSync('旷野之翼.html')&&'旷野之翼.html'));
   const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},
     deviceScaleFactor:3,offline:!!single,acceptDownloads:true,serviceWorkers:'block'});
   const label=offline?'offline':'web';

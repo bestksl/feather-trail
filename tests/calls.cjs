@@ -1,5 +1,5 @@
 // python3 tests/loopback.py tests/calls.cjs
-// node tests/calls.cjs file:///absolute/path/to/寻羽.html
+// node tests/calls.cjs file:///absolute/path/to/旷野之翼.html
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');

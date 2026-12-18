@@ -84,7 +84,14 @@ async function logout(p){
   await a.click('#kitBtn');await a.click('[data-body="nikon"]');
   await a.click('[data-optic="640"]');await a.click('[data-sight=dot]');await a.click('#kitSave');
   await a.waitForFunction(()=>FieldAccount.user.preferences?.optic==='640'&&FieldAccount.user.preferences.skin==='lake');
-  await a.click('#place');await a.click('#accountOpen');
+  await a.click('#place');
+  const viewport=a.viewportSize();
+  await a.setViewportSize({width:1350,height:900});
+  await a.waitForSelector('#returnSite');
+  const back=await a.locator('#returnSite').boundingBox();
+  assert.ok(back.x+back.width<=1350,'return button clipped on a signed-in map');
+  await a.setViewportSize(viewport);
+  await a.click('#accountOpen');
   await logout(a);
   assert.deepEqual(await summary(a),['',1,2,0]);
   const b=current=await open(browser,true);

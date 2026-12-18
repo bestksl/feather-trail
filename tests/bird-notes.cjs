@@ -1,6 +1,6 @@
 // Run via tests/loopback.py or with no URL against the standalone page.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
-const url=process.argv[2]||require('node:url').pathToFileURL(require('node:path').resolve('寻羽.html')).href;
+const url=process.argv[2]||require('node:url').pathToFileURL(require('node:path').resolve('旷野之翼.html')).href;
 assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});

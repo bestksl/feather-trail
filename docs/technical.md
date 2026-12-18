@@ -1,4 +1,4 @@
-# 寻羽 · 技术说明
+# 旷野之翼 · 技术说明
 
 [返回项目首页](../README.md)　·　[飞行与对焦](#飞行与对焦)　·　[巢湖姥山岛](laoshan.md)　·　[真人房部署](../preview/README.md)　·　[素材与录音](../SOURCES.md)
 
@@ -18,7 +18,7 @@
 - web/gaussian.js 在 WebGL 2 下按视锥裁剪及深度排序。web/woodland.js 处理植被、地面与遮挡。scripts/forest.cjs、scripts/green.cjs 和 scripts/floor.cjs 是离线素材转换脚本。发布使用 web/ 下已经生成的数据，无需上传源模型或安装渲染依赖。
 - 加载页显示首屏文件的估算进度。WebP、点云使用浏览器实际读到的字节数，脚本加载完成前采用预估压缩体积，完成后按浏览器资源计时修正。命中缓存也计入就绪大小。首屏优先加载所选机身和首组鸟的图像。可以开始操作后再补齐其余鸟种、精细纹理和访客。画质按钮上的百分比表示当前目标档位已取得的高斯数据比例。
 - 修改 JS、WebP 或点云后执行 `node scripts/entry.mjs`，更新 files.js 版本号和字节清单。scripts/preview.cjs 负责生成预览贴图，scripts/splash.cjs 将低清底图嵌入首页，scripts/light.cjs 使用原素材目录生成轻量相机图和旧版展翅图。这三项仅在重新处理贴图时使用。
-- 通过 `python3 tests/loopback.py tests/webverify.cjs` 验证本地网页入口和横屏触控。测试使用独立浏览器会话，照片只写到临时上下文。node tests/gsdepth.cjs 寻羽.html 复测遮挡与合焦，node tests/gswalk.cjs 寻羽.html 测步道往返，node tests/gsinput.cjs 寻羽.html 测桌面与触控拍摄。
+- 通过 `python3 tests/loopback.py tests/webverify.cjs` 验证本地网页入口和横屏触控。测试使用独立浏览器会话，照片只写到临时上下文。node tests/gsdepth.cjs 旷野之翼.html 复测遮挡与合焦，node tests/gswalk.cjs 旷野之翼.html 测步道往返，node tests/gsinput.cjs 旷野之翼.html 测桌面与触控拍摄。
 
 ## 图鉴资源构建与验证
 
@@ -26,7 +26,7 @@
 - 需要重建贴图时，运行 `node scripts/specimens330.cjs` 处理首批 300 种来访鸟，`node scripts/hefeisprites.cjs` 处理新增 30 种。两者可加 `--check` 只读校验。若重建了旧版 `specimens30.cjs`，最后再运行 `node scripts/hero-birds.cjs` 更新仙八色鸫和银喉长尾山雀。
 - 已收录的声音片段随源码提供。用 `python3 tests/loopback.py tests/calls.cjs` 检查录音的物种关联、解码、试听、缓存和静音处理。原始长录音未打包，重新裁剪需另备带本地路径的来源清单、macOS 的 afconvert 与 NumPy，参数见 `scripts/soundclips.py`。
 - 运行 `node tests/encounters.cjs` 检查基础概率、未拍权重和守候上限。运行 `python3 tests/loopback.py tests/arrivals.cjs` 检查 330 种来访鸟实景落点、眼部遮罩与飞行。
-- 运行 `python3 tests/loopback.py tests/guide.cjs` 验证主界面、翻页、实拍、导出与新设备恢复。用 `node tests/backup.cjs` 和 `node tests/backup-offline.cjs 寻羽.html` 验证存档兼容、合并、失败回滚与离线恢复。
+- 运行 `python3 tests/loopback.py tests/guide.cjs` 验证主界面、翻页、实拍、导出与新设备恢复。用 `node tests/backup.cjs` 和 `node tests/backup-offline.cjs 旷野之翼.html` 验证存档兼容、合并、失败回滚与离线恢复。
 - 运行 `python3 tests/loopback.py tests/bird-notes.cjs` 检查过场科普轮换、加载重试、刷新去重和入场收起。用 `node tests/isolated.cjs tests/bird-notes.cjs` 检查离线版。
 
 ## 独立的测试浏览器

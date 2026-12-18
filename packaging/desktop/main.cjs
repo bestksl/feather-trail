@@ -1,5 +1,6 @@
 'use strict';
 const { app, BrowserWindow, Menu, protocol, session, shell } = require('electron');
+const { mkdirSync } = require('node:fs');
 const { readFile } = require('node:fs/promises');
 const path = require('node:path');
 
@@ -87,7 +88,16 @@ function openGame() {
   return window;
 }
 
-if (smoke) require('./smoke.cjs').prepare(app);
+// Electron derives its profile location from productName. Keep the original
+// directory so a renamed build opens the player's existing IndexedDB album.
+if (smoke) {
+  require('./smoke.cjs').prepare(app);
+} else {
+  const profile = path.join(app.getPath('appData'), 'Feather Trail');
+  mkdirSync(profile, { recursive: true });
+  app.setPath('userData', profile);
+}
+app.setPath('sessionData', app.getPath('userData'));
 if (process.platform === 'win32') app.setAppUserModelId('lab.lightwitness.feathertrail');
 app.whenReady().then(async () => {
   configureSession(session.defaultSession);

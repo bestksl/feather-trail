@@ -95,7 +95,7 @@ const PeerPhoto=(()=>{
         save.disabled=false;
         save.onclick=()=>{
           const link=document.createElement('a');
-          link.href=url;link.download='寻羽-大蜀山-'+modes[mode]+'-'+Date.now()+'.jpg';
+          link.href=url;link.download='旷野之翼-大蜀山-'+modes[mode]+'-'+Date.now()+'.jpg';
           document.body.append(link);link.click();link.remove();
         };
       }catch(error){

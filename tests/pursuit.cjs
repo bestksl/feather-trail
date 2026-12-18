@@ -2,7 +2,7 @@
 // mouse or simulated phone orientation. No camera, clock or flock overrides.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../寻羽.html')));
+const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.0.1');
 async function run(browser,width,height,touch,site,season,bird){
  const ctx=await browser.newContext({isMobile:touch,hasTouch:touch,viewport:{width,height},deviceScaleFactor:touch?2:1,

@@ -10,7 +10,7 @@ for (const name of ['index.html', 'assets', 'credits']) {
 
 module.exports = {
   appId: 'lab.lightwitness.feathertrail',
-  productName: 'Feather Trail',
+  productName: require('./package.json').productName,
   extraMetadata: { version },
   directories: { output: '../../dist/desktop' },
   files: ['main.cjs'],

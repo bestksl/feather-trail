@@ -1,6 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const {pathToFileURL}=require('node:url'),path=require('node:path');
-const url=process.argv[2]||pathToFileURL(path.resolve('寻羽.html')).href;
+const url=process.argv[2]||pathToFileURL(path.resolve('旷野之翼.html')).href;
 const endpoint=new URL(url);
 assert.ok(endpoint.protocol==='file:'||endpoint.protocol==='http:'&&endpoint.hostname==='127.0.0.1');
 async function run(browser,width,height,mobile,direct){

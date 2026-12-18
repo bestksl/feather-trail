@@ -1,7 +1,7 @@
 // Use the same real woodland perch for each pass. Run via tests/isolated.cjs.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
-const url=new URL(process.argv[2]||pathToFileURL(path.resolve('寻羽.html')));
+const url=new URL(process.argv[2]||pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');
 url.search='?map=woods';
 (async()=>{

@@ -9,7 +9,7 @@ const assert=require('node:assert/strict');
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))});
-   const input=process.argv[2]||'寻羽.html';
+   const input=process.argv[2]||'旷野之翼.html';
    const url=/^file:/i.test(input)?new URL(input):pathToFileURL(path.resolve(input));
    url.searchParams.set('map','woods');
    await page.goto(url.href);

@@ -1,4 +1,4 @@
-# 寻羽 · 拍摄、组队与账号
+# 旷野之翼 · 拍摄、组队与账号
 
 [操作指南](guide.md) · [乘船拍鸟](laoshan.md) · [真人鸟赛](#真人鸟赛) · [账号与存档](#账号与存档) · [运行与复验](#运行与复验)
 
@@ -52,6 +52,7 @@ npm run build
 npm test
 npm run test:flight
 npm run test:browser
+npm run test:macro
 (cd room && go test -race ./... && go vet ./...)
 ```
 
@@ -70,7 +71,7 @@ for test in field-account live-costumes live-flock live-scout live-eight mountai
 done
 XY_MOBILE=1 node tests/isolated.cjs tests/drive-park.cjs http://127.0.0.1:60777/
 XY_MOBILE=1 node tests/isolated.cjs tests/mountain-loop.cjs http://127.0.0.1:60777/
-node tests/isolated.cjs tests/peer-photo.cjs 寻羽.html
+node tests/isolated.cjs tests/peer-photo.cjs 旷野之翼.html
 XY_TEST_ACCOUNTS=1 node tests/isolated.cjs tests/live-shutter.cjs http://127.0.0.1:60777/
 ```
 

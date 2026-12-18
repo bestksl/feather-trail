@@ -3,7 +3,7 @@
 // keeping the test window and the host's screen orientation untouched.
 'use strict';
 const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=require('playwright');
-const base=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')));
+const base=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(base.protocol==='file:'||base.protocol==='http:'&&base.hostname==='127.0.0.1');
 
 function installScreen(mode){

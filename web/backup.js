@@ -7,7 +7,7 @@ const Backup=(()=>{
   const jpegPrefix='data:image/jpeg;base64,';
   const encoder=new TextEncoder();
   const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
-  const invalid='备份内容不完整或格式有误，请重新选择《寻羽》导出的原始文件。';
+  const invalid='备份内容不完整或格式有误，请重新选择《旷野之翼》导出的原始文件。';
   const tooLarge='备份超过 512 MB，请改用图鉴备份。';
   function check(ok,message=invalid){if(!ok)throw new Error(message)}
   const integer=(v,max,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -152,7 +152,7 @@ const Backup=(()=>{
     const link=document.createElement('a'),url=URL.createObjectURL(file);
     const localTime=created-new Date(created).getTimezoneOffset()*60000;
     const stamp=new Date(localTime).toISOString().slice(0,19).replace(/[T:]/g,'-');
-    const name='寻羽-'+(full?'完整':'图鉴')+'-'+stamp+'.json';
+    const name='旷野之翼-'+(full?'完整':'图鉴')+'-'+stamp+'.json';
     link.href=url;link.download=name;
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);

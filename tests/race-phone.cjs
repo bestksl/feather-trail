@@ -29,7 +29,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
    assert.ok(fs.statSync(await d.path()).size>10000);
  }
  try{
-  await p.goto(pathToFileURL(path.resolve('寻羽.html')).href+'?map=shushan&season=summer',{waitUntil:'domcontentloaded',timeout:45000});
+  await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map=shushan&season=summer',{waitUntil:'domcontentloaded',timeout:45000});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&cam.season===1);
   await tap('#peerBadge');await tap('[data-squad="4v4"]');await shot('squad');
   await tap('#skinPick');

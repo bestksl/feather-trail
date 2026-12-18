@@ -1,4 +1,4 @@
-# 寻羽 · 单人拍摄、AI 组队与真人房
+# 旷野之翼 · 单人拍摄、AI 组队与真人房
 
 以下联机和账号说明对应仓库当前源码。要在本机体验最新功能，见[启动本机联调](#启动本机联调)。
 
@@ -54,7 +54,7 @@ FEATHER_TRAIL_HOSTS=birds.example.org ./deploy/feather-trail-room
 
 ## 开始拍摄
 
-直接用浏览器打开构建好的 `寻羽.html`，或在项目根目录运行以下命令并访问[本机预览](http://127.0.0.1:8765/)。预览服务仅使用 Node.js 内置模块。
+直接用浏览器打开构建好的 `旷野之翼.html`，或在项目根目录运行以下命令并访问[本机预览](http://127.0.0.1:8765/)。预览服务仅使用 Node.js 内置模块。
 
 ```sh
 npm start --prefix preview
@@ -92,11 +92,11 @@ node scripts/offline.mjs
 node preview/test.cjs
 node tests/race.cjs
 node tests/isolated.cjs tests/unified-save.cjs
-node tests/isolated.cjs tests/race-play.cjs 寻羽.html
+node tests/isolated.cjs tests/race-play.cjs 旷野之翼.html
 node tests/isolated.cjs tests/race-phone.cjs
 node tests/isolated.cjs tests/peer-room.cjs
 node tests/isolated.cjs tests/peer-skin.cjs
 node tests/isolated.cjs tests/peers.cjs
-node tests/isolated.cjs tests/peer-photo.cjs 寻羽.html
+node tests/isolated.cjs tests/peer-photo.cjs 旷野之翼.html
 python3 tests/loopback.py tests/peer-bench.cjs
 ```

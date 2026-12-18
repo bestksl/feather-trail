@@ -22,7 +22,7 @@ const ChaohuBoat=(()=>{
     g.quadraticCurveTo(36,156,15,149);g.quadraticCurveTo(34,148,56,157);
     g.quadraticCurveTo(74,139,96,138);g.lineTo(79,160);g.lineTo(98,157);
     g.quadraticCurveTo(82,180,60,181);g.closePath();g.fill();
-    g.font='bold 50px "PingFang SC", "Microsoft YaHei", sans-serif';g.fillText('寻羽  07',229,175);
+    g.font='bold 40px "PingFang SC", "Microsoft YaHei", sans-serif';g.fillText('旷野之翼 07',229,175,244);
     let seed=574;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     for(let k=0;k<600;k++){
@@ -217,7 +217,7 @@ const ChaohuBoat=(()=>{
       pos.length=indices.length=normal.length=color.length=uv.length=0;
       return mesh;
     }
-    const vessel=part('Xunyu 07');
+    const vessel=part('Wings of the Wild 07');
     // Captain's local origin is at his feet. He turns to the visitor in
     // port and lowers the greeting hand to the helm once under way.
     const uniform=0x1b3a5c,lapel=0x2a5374,suit=0x162b42,skin=0xffba84,
@@ -477,7 +477,7 @@ const ChaohuBoat=(()=>{
     const boat=new T.Group(),map=paint(),{vessel,body,captain,hand}=launch(map),lake=lakeMap();
     let last=null,greeting=0;
     boat.userData.captain=captain;
-    boat.name='Chaohu ferry';vessel.name='Xunyu 07';boat.add(vessel);
+    boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
     const uniforms={time:{value:0},throttle:{value:0},lake:{value:lake},course:{value:new T.Vector4()}};
     const water=new T.Mesh(new T.PlaneGeometry(4096,4096),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
     water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=90;

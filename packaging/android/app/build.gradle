@@ -15,7 +15,7 @@ android {
     buildToolsVersion '35.0.0'
     defaultConfig {
         applicationId 'lab.lightwitness.feathertrail'
-        manifestPlaceholders = [appName: '寻羽']
+        manifestPlaceholders = [appName: '旷野之翼']
         minSdk 26
         targetSdk 35
         versionCode providers.gradleProperty('versionCode').orElse('1').get().toInteger()
@@ -24,7 +24,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix '.debug'
-            manifestPlaceholders = [appName: '寻羽测试版']
+            manifestPlaceholders = [appName: '旷野之翼测试版']
             debuggable false
         }
     }

@@ -2,7 +2,7 @@
 // Reproducible scene and camera position. No image edits or simulated capture.
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright'),sharp=require('sharp');
-const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../寻羽.html')));
+const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.0.1');
 const out=process.env.XY_CAPTURE||'work';
 fs.mkdirSync(out,{recursive:true});

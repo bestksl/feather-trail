@@ -21,7 +21,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
   };
   const results=[];
   for(const [map,season] of [['shushan','summer'],['shushan','autumn'],['shushan','winter'],['shushan','spring'],['night','summer']]){
-    await p.goto(pathToFileURL(path.resolve('寻羽.html')).href+'?map='+map+'&season='+season,{waitUntil:'domcontentloaded'});
+    await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map='+map+'&season='+season,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place>=4);
     if(map==='shushan'&&season==='summer'){
       await p.tap('#peerBadge');await p.tap('[data-squad="allies"]');await p.tap('#peerDone');

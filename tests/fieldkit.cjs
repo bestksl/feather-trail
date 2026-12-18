@@ -1,11 +1,11 @@
 // python3 tests/loopback.py tests/fieldkit.cjs
-// node tests/fieldkit.cjs file:///absolute/path/to/寻羽.html
+// node tests/fieldkit.cjs file:///absolute/path/to/旷野之翼.html
 'use strict';
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
-const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../寻羽.html')));
+const url=new URL(process.argv[2]||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
 url.searchParams.set('map','woods');
 const offline=url.protocol==='file:';
 assert.ok(offline||url.protocol==='http:'&&url.hostname==='127.0.0.1');

@@ -69,6 +69,9 @@ exports.run = async (app, window, home) => {
     if (details.level === 'error') console.error(details.message);
   });
   await window.loadURL(home);
+  assert.equal(app.getName(), require('./package.json').productName);
+  assert.match(page.getTitle(), /旷野之翼/);
+  assert.equal(app.getPath('sessionData'), app.getPath('userData'));
   // Some hosted Intel Macs expose neither a Metal device nor working Vulkan.
   // Only those VMs may run the native menu/IO test without entering a 3D scene.
   const canRender = await page.executeJavaScript(`(async () => {
@@ -118,9 +121,10 @@ exports.run = async (app, window, home) => {
     const file = path.join(app.getPath('userData'), 'test.' + ext);
     const saved = new Promise((resolve, reject) => {
       page.session.once('will-download', (event, item) => {
-        if (event.defaultPrevented || !item.getFilename().endsWith('.' + ext)) {
+        const name = item.getFilename();
+        if (event.defaultPrevented || !name.startsWith('旷野之翼-') || !name.endsWith('.' + ext)) {
           event.preventDefault();
-          reject(Error('Rejected ' + ext + ' download'));
+          reject(Error('Rejected ' + ext + ' download: ' + name));
           return;
         }
         item.setSavePath(file);

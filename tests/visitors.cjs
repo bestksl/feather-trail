@@ -2,7 +2,7 @@
 // clock in small steps to follow a visitor without depending on wall-clock speed.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
-const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../寻羽.html')).href);
+const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href);
 url.searchParams.set('map','woods');
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});

@@ -1,16 +1,26 @@
-# Feather Trail · 寻羽
+# Wings of the Wild · 旷野之翼
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across six sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game interface is in Chinese.
+**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **360 bird species** and **18 insect species** across Hefei, China. The interface is in Chinese.
 
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to eight players.
 
-**[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md) or [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅). Explore 11 stops along the Zhongmiao waterfront and across the island. Ask Captain Zhou to stop for a photo or follow circling raptors above Mount Dashu through a telephoto lens.
+**[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md), [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅), or switch between telephoto and [macro photography](docs/guide.md#微距拍虫) with one key.
 
-**[Offline downloads · five maps, excludes Laoshan Island · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
+**[Offline downloads · Feather Trail · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
-[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [32 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
+> The published beta uses the original title, Feather Trail, and includes five maps. Build from source for Laoshan Island, dual camera kits and insect flight photography.
+
+[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [36 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
+
+## From birds to butterflies
+
+| [![A swallowtail on a pink flower](docs/screenshots/macro-papilio.jpg)](docs/screenshots/macro-papilio.jpg) | [![A red dragonfly resting on a leaf](docs/screenshots/macro-dragon.jpg)](docs/screenshots/macro-dragon.jpg) |
+| --- | --- |
+| Cherry Blossom Trail · Swallowtail | Niujiao Daxu · Red dragonfly |
+
+In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Press **Z** to switch to macro and tap the butterfly’s eye. Once the focus box turns green, press **T** and hold the shutter for a three-frame burst as it takes off. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
 
 ## 3D Gaussian Splatting through a telephoto lens
 
@@ -41,9 +51,9 @@ The same Fairy Pitta sits on a fallen log 11.3 metres from the camera in both sh
 | [![Fairy Pitta in its forest habitat](docs/screenshots/pitta-200mm.jpg)](docs/screenshots/pitta-200mm.jpg) | [![The same pitta at 600 mm](docs/screenshots/pitta-600mm.jpg)](docs/screenshots/pitta-600mm.jpg) |
 | **1/1250 s · f/6.3 · ISO 800**<br>The wider view shows the bird in its habitat. | **1/1250 s · f/4 · ISO 320**<br>The eye stripe and blue wing patch stand out against soft foliage. |
 
-The game simulates **13 cameras, 72 interchangeable lenses and 186 combinations**. Ten interchangeable-lens bodies account for 183 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **使用这套器材**. With a prime, move closer or farther away to reframe.
+The telephoto system simulates **13 cameras, 72 interchangeable lenses and 186 combinations**. Ten interchangeable-lens bodies account for 183 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **装备两套器材**. With a prime, move closer or farther away to reframe.
 
-| [![Camera selection and model preview](docs/screenshots/camera-kit.jpg)](docs/screenshots/camera-kit.jpg) | [![Red dot sight with a wider field of view](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
+| [![Camera selection and model preview](docs/screenshots/kit-tele.jpg)](docs/screenshots/kit-tele.jpg) | [![Red dot sight with a wider field of view](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
 | --- | --- |
 | **Camera kit** · Rotate the model to inspect a pairing. [See all camera systems](docs/guide.md#选择器材). | **Viewfinder** · Choose a focus point in the EVF or use the red dot sight to track birds outside the frame. |
 
@@ -107,7 +117,7 @@ Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at ni
 
 Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Save your recovery code when it appears. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences.
 
-**Original photos stay in the browser that took them.** Before switching devices or clearing site data, open **我的图鉴 → 备份与恢复** and export a full backup.
+**Original photos stay in the browser that took them.** Before switching devices, replacing the offline file or clearing site data, export a full bird backup from **我的图鉴 → 备份与恢复**. Back up the insect album separately under **微距相册 → 备份**. Bird backups from Feather Trail still work.
 
 ## Technical roadmap
 
@@ -122,7 +132,7 @@ These are experiments under consideration. The current game runs in a browser wi
 
 ## Playing offline
 
-The published **v0.1.0-beta.1** downloads still contain five maps, field recordings and AI races. Build from the current source for Laoshan Island, summit rides and the new flight animations. Offline builds save locally. Accounts and live multiplayer require a server.
+The **v0.1.0-beta.1** downloads were released as Feather Trail with five maps, field recordings and AI races. Build from the current source for Laoshan Island, summit rides, macro photography and in-flight bursts. Offline builds save locally. Accounts and live multiplayer require a server.
 
 - **Windows and macOS** · Walk with WASD. Hold the right mouse button or F to raise the camera, zoom with the mouse wheel and shoot with the left button or Space. Resizing the window keeps the keyboard and mouse controls.
 - **Android** · Hold the phone horizontally. Walk with the left thumbstick, swipe to look around and tap the camera button to aim and shoot. This APK uses a temporary test signature.
@@ -146,7 +156,7 @@ To play with local clients, install Go 1.22 or later and run `npm run room` from
 
 To enable accounts, use a C compiler with CGO enabled and run `npm run room:accounts`. Open [the local account server](http://127.0.0.1:60778/). It keeps SQLite data in `work/players.sqlite3`.
 
-Run `npm run offline` to build a standalone `寻羽.html` for solo and AI play. With Python 3 installed, run `npm run package:web` to create a ZIP with the game and license notices in `dist/`. To rebuild the asset manifest and run the automated checks, use the following commands.
+Run `npm run offline` to build a standalone `旷野之翼.html` for solo and AI play. With Python 3 installed, run `npm run package:web` to create a ZIP with the game and license notices in `dist/`. To rebuild the asset manifest and run the automated checks, use the following commands.
 
 ```sh
 npm ci
@@ -155,6 +165,7 @@ npm run build
 npm test
 npm run test:flight
 npm run test:browser
+npm run test:macro
 npm run test:room  # requires Go
 ```
 
