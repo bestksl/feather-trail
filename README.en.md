@@ -2,11 +2,13 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across five sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game interface is in Chinese.
+**Feather Trail is a first-person bird photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong across six sites in Hefei, China. Your field guide saves your best shot of each of **360 species**. The game interface is in Chinese.
 
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to eight players.
 
-**[Offline downloads · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
+**[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md) or [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅). Ask Captain Zhou to stop for a photo or follow circling raptors through a telephoto lens.
+
+**[Offline downloads · five maps, excludes Laoshan Island · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
 [Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [32 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
@@ -53,9 +55,11 @@ The game simulates **13 cameras, 72 interchangeable lenses and 186 combinations*
 
 - **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera.
 - **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
-- **Panning.** Enable **飞版** and hold the shutter during the focus countdown for a burst of up to three shots. Swipe or rotate a phone with gyroscope support. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
+- **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. Enable **飞版** and hold the shutter during the focus countdown for a burst of up to three shots. Swipe or rotate a phone with gyroscope support. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
 
 On a phone, play in landscape, walk with your left thumb and look around with your right. On a computer, use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
+
+**Flight viewer** · [See a sample](docs/rendering/flight-preview.png) or run `npm run build:flight` and open `dist/flight-preview.html` in a browser. Pick any of the 360 species, rotate the view and slow playback to a quarter speed. Each mesh uses the perched bird’s own image. Underwing markings and rear views are approximations.
 
 ## Two ways to team up on Mount Dashu
 
@@ -73,11 +77,11 @@ Choose **真人组队**, pick a unique nickname and join the blue or red team. T
 | --- | --- |
 | **Roster** · See who's nearby and who's raising a camera. | **Map** · Split up to cover more ground, then meet by the lake. |
 
-With at least one player on each side, the host can start a **1, 3 or 10 minute race**. Four teammates photographing the same pitta earn one species for their team. The opposing team can still record it. The team with more distinct species at the finish wins.
+With at least one player on each side, the host can start a **1, 3 or 10 minute race**. Four teammates photographing the same pitta earn one species for their team. The opposing team can still record it. The team with more distinct species at the finish wins. Equal counts mean a draw. Use binoculars to send a sighting to your team. In ten-minute races, choose your kit before the start and watch your stamina and battery.
 
 [![A full live room on the lakeside boardwalk at sunset](docs/screenshots/live-lake.png)](docs/screenshots/live-lake.png)
 
-*The [Go room server](room/) synchronizes positions, orientation, camera gestures and scores over WebSockets. Each browser simulates its own birds and stores its own photos and field guide. Export a backup before changing devices or clearing site data.*
+*The [Go room server](room/) synchronizes positions, orientation, camera gestures and scores over WebSockets. Players share the movements of resident birds. Each browser schedules its own visiting birds.*
 
 ### AI photographers
 
@@ -87,17 +91,23 @@ Day or night, choose **AI 组队** to bring up to three companions or set up a 1
 | --- | --- |
 | **Pick your teams** · Select each photographer or use a preset. | **Regroup** · Call your companions back into view. |
 | [![Species and first sightings by team](docs/screenshots/bird-race-result.jpg)](docs/screenshots/bird-race-result.jpg) | [![A group portrait with seven AI photographers](docs/screenshots/ai-portrait.jpg)](docs/screenshots/ai-portrait.jpg) |
-| **Results** · See who recorded each species first. | **Group portraits** · Pick one of six outfits and line up for the camera. |
+| **Results** · See who recorded each species first. | **Group portraits** · Choose a parka, a down jacket or a white-eye mascot suit for a summit portrait. |
 
 The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop, raise its camera and hold its aim for at least **1.15 seconds**. The game checks for obstructions before [awarding credit](web/birdrace.js). Its records last only for the race. Your field guide and album contain your own work.
 
-## Five maps, six scenes
+## Six maps, seven scenes
 
-Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
+Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 72 species, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
 | [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
 | --- | --- |
 | Autumn Lake | Common Kingfisher |
+
+## Accounts and backups
+
+Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Save your recovery code when it appears. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences.
+
+**Original photos stay in the browser that took them.** Before switching devices or clearing site data, open **我的图鉴 → 备份与恢复** and export a full backup.
 
 ## Technical roadmap
 
@@ -108,11 +118,11 @@ These are experiments under consideration. The current game runs in a browser wi
 | Mobile rendering | Repeat a walk, a camera lift and a burst on the same trail. Measure sorting time, graphics memory use and time to the first shot. |
 | Rust and WebAssembly | If splat culling and sorting dominate CPU time, benchmark a small Rust/Wasm implementation against JavaScript, including the cost of transferring data. |
 | WeChat Mini Games | Prototype movement, photography and local saves on one map before assessing the remaining maps and multiplayer. |
-| Shared birds | Synchronize one bird's takeoff and landing across clients, then test poor connections and reconnection. |
+| Shared birds | Check resident flight paths over poor connections and after reconnecting, then evaluate shared visitor sightings. |
 
 ## Playing offline
 
-Each offline package includes all five maps, field recordings and AI races. For live multiplayer, [play online](https://180.184.86.243:8443/). Each version saves progress locally. Export a full backup from the field guide before switching versions.
+The published **v0.1.0-beta.1** downloads still contain five maps, field recordings and AI races. Build from the current source for Laoshan Island, summit rides and the new flight animations. Offline builds save locally. Accounts and live multiplayer require a server.
 
 - **Windows and macOS** · Walk with WASD. Hold the right mouse button or F to raise the camera, zoom with the mouse wheel and shoot with the left button or Space. Resizing the window keeps the keyboard and mouse controls.
 - **Android** · Hold the phone horizontally. Walk with the left thumbstick, swipe to look around and tap the camera button to aim and shoot. This APK uses a temporary test signature.
@@ -134,6 +144,8 @@ npm start
 
 To play with local clients, install Go 1.22 or later and run `npm run room` from the repository root. Open [the local multiplayer site](http://127.0.0.1:18769/) in two browser windows and join with different nicknames. For hosting, see the [server notes](preview/README.md) and [reverse proxy example](deploy/live.locations.conf.example). Set `FEATHER_TRAIL_HOSTS` to the public HTTPS host, including a non-default port if applicable.
 
+To enable accounts, use a C compiler with CGO enabled and run `npm run room:accounts`. Open [the local account server](http://127.0.0.1:60778/). It keeps SQLite data in `work/players.sqlite3`.
+
 Run `npm run offline` to build a standalone `寻羽.html` for solo and AI play. With Python 3 installed, run `npm run package:web` to create a ZIP with the game and license notices in `dist/`. To rebuild the asset manifest and run the automated checks, use the following commands.
 
 ```sh
@@ -141,6 +153,7 @@ npm ci
 npx playwright install chromium
 npm run build
 npm test
+npm run test:flight
 npm run test:browser
 npm run test:room  # requires Go
 ```

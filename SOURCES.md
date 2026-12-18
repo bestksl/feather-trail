@@ -5,8 +5,8 @@
 [MIT 许可](LICENSE)适用于本项目原创代码。录音、图像、模型、点云、截图、海报和第三方库按各自的许可或声明使用。这里列出素材来源、参考资料和制作方式。生成提示词与出处说明本身不授予额外的素材使用权。未注明开放许可的素材如需单独提取或另行分发，请先向权利人确认授权。品牌和商标归各自权利人所有。
 
 - 内置 [Three.js 0.160.1](web/three.js) 保留原有 MIT 许可及署名。
-- 真人房的 Go 依赖由 [go.mod](room/go.mod) 与 [go.sum](room/go.sum) 指定。上游许可见 [Gorilla WebSocket](https://github.com/gorilla/websocket/blob/e064f32e3674/LICENSE) 和 [golang.org/x/net](https://github.com/golang/net/blob/v0.26.0/LICENSE)。
-- 项目沿用《寻羽》原版的三组飞行素材和两处程序场景。[游戏截图](docs/screenshots/README.md)来自游戏渲染和本机浏览器联调。[扫码海报](docs/poster.jpg)收录了游戏画面及原试玩入口。
+- 真人房的 Go 依赖及校验值见 [go.mod](room/go.mod) 和 [go.sum](room/go.sum)。[Gorilla WebSocket v1.5.4-0.20250319132907-e064f32e3674](https://github.com/gorilla/websocket/blob/e064f32e3674/LICENSE) 使用 BSD-2-Clause 许可，[go-sqlite3 v1.14.22](https://github.com/mattn/go-sqlite3/blob/v1.14.22/LICENSE) 使用 MIT 许可。[x/crypto v0.25.0](https://github.com/golang/crypto/blob/v0.25.0/LICENSE)、[x/net v0.26.0](https://github.com/golang/net/blob/v0.26.0/LICENSE) 和 [x/sys v0.22.0](https://github.com/golang/sys/blob/v0.22.0/LICENSE) 使用 BSD-3-Clause 许可。
+- 项目保留《寻羽》原版的两处程序场景和早期飞行素材。[游戏截图](docs/screenshots/README.md)来自游戏渲染和本机浏览器联调。[扫码海报](docs/poster.jpg)收录了游戏画面及原试玩入口。
 - 下方[同种实录](#同种实录)中的 358 个片段有逐条署名与许可，含 99 个限非商业使用的片段。
 
 ## 摄影与环境
@@ -43,6 +43,7 @@
 - [合肥发布的大蜀山航拍资料图及火山瀑介绍](https://www.thepaper.cn/newsDetail_forward_15389268) 用于对照孤山轮廓、山顶塔和玄武岩石流形态。[大蜀山发射塔历史照片](https://commons.wikimedia.org/wiki/File:合肥市-安徽电视台-大蜀山发射塔_-_panoramio.jpg) 与[公园线路介绍](https://m.hf.bendibao.com/tour/56601.shtm) 用作地标和景观参考。蜀峰湾与主山景观在游戏中连接成紧凑的路线。
 - 鸟类参考[大蜀山仙八色鸫的观测报道](https://tidenews.com.cn/news.html?id=2478414)、[合肥灰翅鸫新记录](https://orientalhefei.zainanjing365.com/siteapp/gdmm/jsp?appscheme=&id=81536&method_name=shareJsp&service_name=gdmmArticle)、[合肥鸟种资料](https://www.queyueapp.com/regions/china/anhui/hefei)和[合肥小微湿地鸟类调查附表](https://www.biodiversity-science.net/fileup/1005-0094/SUPPL/supplFile_art_20220809104850.pdf)。灰翅鸫曾是当地新记录，游戏中提高了遇见它的机会。
 - 牛角大圩取景参考[巢湖观鸟报道](https://www.ctdsb.net/c1741_202407/2206453.html)、[包河田园秋色](https://www.cnr.cn/ah/tp/20221020/t20221020_526038835.shtml)和[牛角大圩介绍](https://m.hf.bendibao.com/jingdian/niujiaoda/content/)。
+- 巢湖姥山岛的地形、码头、文峰塔与游船均由程序建模，选图页的 `laoshan.webp` 和 `menulaoshan.webp` 取自游戏画面。实景参考与出处见[场景与图鉴](docs/laoshan.md#场景与图鉴)。
 - 以上资料仅供参考。网上照片没有打包进游戏。地标、地形比例、日夜鸟点和季节划分均为游戏创作。无真实鸟巢位置、个人定位或群聊数据。
 - 内置 imagegen 生成的封面、天际线、树丛、樱花素材见 `art/{shushan,coolridge,night,mountsky,bough,blossom}.png` 和对应的 `*-prompt.json`。圩田远景见 `art/poldersky.png`、`art/polder-prompts.json`。新增鸟种见 `art/rest6.png` 至 `rest9.png`、`art/flight6.png` 至 `flight9.png` 和 `rest30-prompts.json`、`flight30-prompts.json`。游戏中使用压缩后的资源。
 
@@ -64,10 +65,10 @@
 
 - 新增鸟种名与学名从[雀跃合肥鸟种表](https://www.queyueapp.com/regions/china/anhui/hefei)筛选与整理，保留游戏原有的编号和用名。实际鸟类名录随观测和分类更新。另参阅[合肥鸟类名录 2.0 报道](https://ah.ifeng.com/c/8q5d20jyxQ5)。游戏收集表不等于当地完整鸟类名录。
 - 形态线索参考[中科院昆明动物研究所黄臀鹎资料](https://datacenter.kiz.ac.cn/DataBase/BirdDetail/532)，以及香港观鸟会的[青头潜鸭](https://avifauna.hkbws.org.hk/species/0020/002800)、[针尾沙锥](https://avifauna.hkbws.org.hk/species/0100/014000)、[灰纹鹟](https://avifauna.hkbws.org.hk/species/0400/047500)等资料。线索为游戏内寻鸟提示。生境、大小、出现概率、季节及昼夜分组均为游戏设定。
-- 游戏示意图使用内置 ImageGen 生成。透明原图在 `art/field30.png` 至 `art/field310.png`（步长 20）及 `art/fieldCorrections.png`，对应提示词在 `art/field*-prompt.json`。各物种的停栖图独立，飞行姿态按相似体型复用。羽色和形态可能有偏差，不能用作野外鉴定依据。
+- 游戏示意图使用内置 ImageGen 生成。透明原图在 `art/field30.png` 至 `art/field310.png`（步长 20）及 `art/fieldCorrections.png`，对应提示词在 `art/field*-prompt.json`。每个鸟种都有独立的停栖图。[飞行模型](web/flight.js)通过本种图像的轮廓和眼位构建鸟体，展开的双翼从图中收拢的翅膀取色。羽色和形态可能有偏差，不能用作野外鉴定依据。
 - 这次补入的 30 种鸟和对应生境见 [hefei.json](art/hefei.json) 与 [hefei-ecology.json](art/hefei-ecology.json)。观测资料另参考[合肥新增鸟种报道](https://ah.people.com.cn/n2/2025/0129/c227131-41123509-2.html)、[白冠长尾雉](https://finance.sina.com.cn/jjxw/2026-04-05/doc-inhtmsuv5175394.shtml)和[黄腹山鹪莺](https://www.sohu.com/a/1005852176_121106832)。
 - 新增图稿由内置 imagegen 生成，见 `art/field330.png`、`field334.png`、`field340.png`、`field350.png` 与对应提示词。仙八色鸫和银喉长尾山雀的独立大图为 `art/hero-18.png`、`hero-19.png`，提示词和眼位、足位处理在 [hero-birds.cjs](scripts/hero-birds.cjs)。
-- 新飞行图集见 `art/flight10.png` 和 `art/flight10-prompts.json`。大鵟、家燕和白腰雨燕三组姿态供体型相近的鸟种复用。[飞行模板分配表](art/flight-models.json) 为 137 种来访鸟指定了独立于停栖分类的飞行模板。大蜀山近景纹理及提示词见 `art/shushan-detail.png` 和 `art/shushan-detail-prompt.json`。
+- 早期飞行图集见 `art/flight10.png` 和 `art/flight10-prompts.json`。当前版本沿用[飞行分组](art/flight-models.json)调整翼形、翼展和振翅节奏，飞行时不再加载旧图集。大蜀山近景纹理及提示词见 `art/shushan-detail.png` 和 `art/shushan-detail-prompt.json`。
 
 ## 同种实录
 

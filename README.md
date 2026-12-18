@@ -2,11 +2,13 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在合肥的五处观鸟地，你可以循着鸟鸣寻找仙八色鸫，也可以在芦苇荡边等候水鸟起飞。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
+**《寻羽》是 [Light Witness Lab](https://github.com/light-witness-lab) 开发的第一人称 3D 观鸟摄影游戏。** 在合肥的六处观鸟地，你可以循着鸟鸣寻找仙八色鸫，也可以在芦苇荡边等候水鸟起飞。图鉴收录 **360 种鸟**，为每种鸟保留你拍下的最高分照片。
 
 **[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 8 人联机。
 
-**[离线下载 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
+**[运行最新源码](#在本机运行)**　到中庙码头找周船长，[乘船去姥山岛](docs/laoshan.md)。看见木桩上的鸬鹚，可以请他停船拍照。也可以骑车登上[大蜀山之巅](docs/fieldcraft.md#骑上蜀山之巅)，跟拍盘旋的猛禽。
+
+**[离线下载 · 五张地图，暂不含姥山岛 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
 [试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [32 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
@@ -68,7 +70,9 @@
 
 - **听声辨位**　358 种鸟配有同种野外录音。选定在场的目标后，点「听声」或按 **H**。每次播放时，[Web Audio](web/sound.js) 会根据鸟相对镜头的方向调整左右声道。
 - **长焦景深**　举镜后点光圈数值或按 **I**。[镜头着色器](web/world.js)根据焦距、光圈、对焦距离和画面里每个像素的深度估算虚化程度。
-- **慢门追飞**　开启「飞版」，在合焦倒数时按住快门，滑屏或转动支持陀螺仪的手机跟拍，一次最多连拍三张。模拟快门为 **1/80 秒**。[摇镜速度](web/pursuit.js)决定背景拖影，鸟眼在画面中的漂移影响跟焦得分。
+- **慢门追飞**　鸟在[起飞、转弯和降落](web/flight.js)时会改变振翅、侧倾和展尾动作。开启「飞版」，在合焦倒数时按住快门，滑屏或转动支持陀螺仪的手机跟拍，一次最多连拍三张。模拟快门为 **1/80 秒**。[摇镜速度](web/pursuit.js)决定背景拖影，鸟眼在画面中的漂移影响跟焦得分。
+
+**飞行对照**　[查看示例](docs/rendering/flight-preview.png) · 运行 `npm run build:flight`，在浏览器打开 `dist/flight-preview.html`。选一只鸟，把停栖原图与飞行中的头纹、喙和尾羽放在一起看。可以拖动视角、暂停，或用四分之一速度观察转弯时两翼的变化。飞行外形由每种鸟的停栖图生成，翼下花纹和背面细节是近似效果。
 
 ## 结伴观鸟与鸟种赛
 
@@ -80,17 +84,17 @@
 
 *大蜀山 · 盛夏日间。镜头前的七位摄影师和正在取景的你，刚好组成两支四人队。*
 
-进入「真人组队」，取一个房间内唯一的昵称，加入红队或蓝队。所有玩家共用大蜀山盛夏日间的一间房，每队最多 4 人。打开小地图能看见双方的位置，点击名单中的名字，视角就会转向那位摄影师。
+进入「真人组队」，用账号昵称或临时取一个房内唯一的昵称，加入红队或蓝队。所有玩家共用大蜀山盛夏日间的一间房，每队最多 4 人。打开小地图能看见双方的位置，点击名单中的名字，视角就会转向那位摄影师。
 
 | [![红蓝两队各有四人，房主选择三分钟鸟赛](docs/screenshots/live-roster.png)](docs/screenshots/live-roster.png) | [![大蜀山地图标出联机玩家的位置与朝向](docs/screenshots/live-map.png)](docs/screenshots/live-map.png) |
 | --- | --- |
 | **房间名单** · 看谁正在举镜，谁离你最近。 | **队伍地图** · 从环山路到蜀峰湾，分头找鸟，随时会合。 |
 
-只要双方都有队员，房主就能发起 **1、3 或 10 分钟**的鸟种赛。假如蓝队四人都拍到了仙八色鸫，蓝队的记录只增加一种。红队也能独立记录这个鸟种。比赛结束时，记录的鸟种更多的一队获胜。
+只要双方都有队员，房主就能发起 **1、3 或 10 分钟**的鸟种赛。假如蓝队四人都拍到了仙八色鸫，蓝队的记录只增加一种。红队也能独立记录这个鸟种。比赛结束时，记录的鸟种更多的一队获胜。平种数即平局。用双筒望远镜给队友报点，让队友去拍本队还缺的鸟。10 分钟赛还要分配体力和机身电量，出发前记得挑好装备。
 
 [![蜀峰湾木栈道，七名队员面向镜头，湖面映着夕阳](docs/screenshots/live-lake.png)](docs/screenshots/live-lake.png)
 
-*蜀峰湾 · 八名摄影师在栈道会合。[Go 房间服务](room/)通过 WebSocket 同步位置、朝向、举镜动作和比分。各端独立模拟鸟群，照片与图鉴保存在自己的浏览器里。*
+*蜀峰湾 · 八名摄影师在栈道会合。[Go 房间服务](room/)通过 WebSocket 同步位置、朝向、举镜动作和比分。同场玩家能看到常驻鸟一起起飞，轮换访客由各端生成。*
 
 ### AI 摄影师 · 从单人练习到 4 对 4
 
@@ -100,11 +104,11 @@
 | --- | --- |
 | **自选阵容** · 从 1 对 1 到 4 对 4，也可以只带队友。 | **集合队友** · 转身后召集蓝队，举镜拍鸟时人物自动隐藏。 |
 | [![两队拍到的鸟种和首次记录者](docs/screenshots/bird-race-result.jpg)](docs/screenshots/bird-race-result.jpg) | [![八名摄影师在大蜀山环山路上排队合影](docs/screenshots/ai-portrait.jpg)](docs/screenshots/ai-portrait.jpg) |
-| **赛后回顾** · 查看每个鸟种是谁先拍到的。 | **留张合影** · 六套服装可选，支持现场抓拍、排队合影和单人照。 |
+| **赛后回顾** · 查看每个鸟种是谁先拍到的。 | **留张合影** · 换上极地服、羽绒服或绣眼玩偶装，和队友在山顶合影。 |
 
 每位 AI 摄影师都要停稳、举镜，持续瞄准至少 **1.15 秒**。计分前，游戏还会检查它和鸟之间有没有遮挡。[选位](web/aiflock.js)和[计分](web/birdrace.js)都在本机完成，离线也能比赛。AI 的成绩只在当局有效，相册和图鉴只收录你自己的作品。
 
-## 五处观鸟地，六个场景
+## 六处观鸟地，七个场景
 
 大蜀山可切换四季和昼夜。图鉴中有 30 种常驻鸟和 330 种轮换来访的鸟。不同地点会遇到相同鸟种，图鉴按物种去重。下表中的季节、栖点与出没规律均为游戏设定。
 
@@ -112,6 +116,7 @@
 | --- | --- |
 | [大蜀山 · 日间](https://180.184.86.243:8443/?map=shushan) · 75 种 | 春夏沿环山路走，在林下的倒木旁寻找仙八色鸫。 |
 | [大蜀山 · 夜观](https://180.184.86.243:8443/?map=night) · 20 种 | 听林间的领角鸮低鸣，在月下栈道等夜鹭。 |
+| [巢湖姥山岛](docs/laoshan.md) · 72 种 | 在中庙码头上船，沿航道找白鹭和鸬鹚。靠岸后穿过渔村，沿石阶走到文峰塔。 |
 | [牛角大圩](https://180.184.86.243:8443/?map=niujiao) · 102 种 | 在木桥边看鸳鸯游过，沿芦苇荡找反嘴鹬。 |
 | [金秋湖畔](https://180.184.86.243:8443/?map=autumn) · 69 种 | 留意岸边低枝和长椅靠背，翠鸟常在这里停栖。 |
 | [林荫步道](https://180.184.86.243:8443/?map=woods) · 53 种 | 循着敲击声，寻找大斑啄木鸟。 |
@@ -120,6 +125,12 @@
 | [![金色的落叶、长椅和湖面](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![普通翠鸟的游戏内特写](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
 | --- | --- |
 | 金秋湖畔 | 普通翠鸟 |
+
+## 登录与存档
+
+游客可以直接拍照。服务器启用账号功能后，点「登录 → 注册账号」，注册后保存恢复码。登录后可改昵称、同步图鉴进度和最高分，在个人资料里合并本机游客档，或选择在鸟种榜公开联机种数。
+
+**原片留在拍照的浏览器里。** 换设备或清理网站数据前，请到「我的图鉴 → 备份与恢复」导出完整备份。详见[账号和存档说明](docs/guide.md#我的图鉴和存档)。
 
 ## 技术演进
 
@@ -130,11 +141,11 @@
 | 移动端渲染 | 在同一条步道上反复行走、举镜和连拍，分开测量点云排序、显存占用与首张照片的延迟。 |
 | Rust / WebAssembly | 如果测量表明高斯点筛选与排序占用大量 CPU 时间，先移植这两个计算步骤。把数据传输也计入耗时，再与现有 JavaScript 实现比较。 |
 | 微信小游戏 | 先用一张地图验证触控行走、举镜拍照、相册和图鉴存档，再评估其余地图与联机功能的适配成本。 |
-| 多人观鸟 | 尝试让队友看到同一只鸟的起飞与落点，测试弱网和断线重连时能否保持一致。 |
+| 多人观鸟 | 测试弱网和断线重连时常驻鸟的起飞与落点能否保持一致，再评估轮换来访鸟的同步。 |
 
 ## 离线游玩
 
-所有离线版都内置五张地图、野外录音和 AI 鸟赛。和朋友联机时，请打开[在线版](https://180.184.86.243:8443/)。各端独立保存进度，切换前请在「我的图鉴 → 备份与恢复」导出完整备份。
+已发布的 **v0.1.0-beta.1** 安装包和 ZIP 含五张地图、野外录音和 AI 鸟赛。要体验姥山岛、山顶载具和新版飞行动作，请用当前源码构建离线版。离线存档只保存在本机，登录同步和真人组队需联网。
 
 - **Windows 和 Mac**　用 WASD 行走，按住鼠标右键或 F 举镜，滚轮变焦，左键或空格拍照。缩小窗口也能保持键鼠操作。
 - **Android**　横握手机，左手推摇杆走动，右手滑动取景。轻点「举镜」，等对焦框变绿再点快门。当前 APK 使用临时测试签名。
@@ -156,7 +167,7 @@ npm start
 
 **真人房**需要 Go 1.22 或更新版本。在仓库根目录执行 `npm run room`，然后用两个浏览器窗口访问 [本机联机入口](http://127.0.0.1:18769/)，用不同的昵称加入。此命令同时提供游戏页面和房间服务。详见[组队、测试与部署说明](preview/README.md)。
 
-**账号与战术赛测试版**可用 `npm run room:accounts` 启动，打开[本机试玩](http://127.0.0.1:60778/)。SQLite 文件放在 `work/players.sqlite3`，只同步图鉴摘要和偏好，原片留在浏览器。详见[试玩方式、计分与存档](docs/fieldcraft.md)。
+**启用账号**需安装 C 编译器并开启 CGO。用 `npm run room:accounts` 启动，打开[本机试玩](http://127.0.0.1:60778/)。SQLite 文件放在 `work/players.sqlite3`，记录账号、图鉴摘要、偏好和联机成绩，原片留在浏览器。详见[试玩方式、计分与存档](docs/fieldcraft.md)。
 
 **Web 离线版**可用 `npm run offline` 生成单文件 `寻羽.html`，直接打开即可游玩。已安装 Python 3 时，运行 `npm run package:web` 可在 `dist/` 中生成含游戏和许可说明的 ZIP。
 
@@ -170,6 +181,7 @@ npm start
 npm ci
 npx playwright install chromium
 npm run build
+npm run test:flight
 npm run test:browser
 npm run test:room  # 需要 Go
 ```
