@@ -1,0 +1,72 @@
+// node tests/ai-motion.cjs — deterministic walking and scouting, without WebGL.
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const filename=__dirname+'/../web/aiflock.js';
+const angle=v=>Math.atan2(Math.sin(v),Math.cos(v));
+const race={running:false,seen:()=>false};
+const World={angle,scale:()=>540,wide:62};
+const AI=vm.runInNewContext(fs.readFileSync(filename,'utf8')+';AiFlock',
+  {World,Shushan:{floor:()=>0},BirdRace:race,window:{BirdRace:race}},{filename});
+function setup(count=1){
+  World.clear=()=>true;
+  const cam={x:0,z:0,yaw:0,w:1280,mm:62},people=[];
+  for(let id=0;id<count;id++)people.push(AI.spawn(id,Number(id>=3),'AI'+id,cam,people));
+  return {cam,people,p:people[0]};
+}
+for(const fps of [15,24,30,60,90,120]){
+  for(let radius=0;radius<=22;radius+=2){
+    const {cam,p,people}=setup(),dt=1/fps;
+    const x0=p.x,z0=p.z;
+    World.clear=(x,z)=>Math.hypot(x-x0,z-z0+4)>radius/10;
+    let speed=0;
+    for(let i=0;i<9*fps;i++){
+      const t=i*dt;
+      if(i<5*fps)cam.z-=2*dt;
+      const {x,z,step,yaw,forward,strafe}=p;
+      AI.step(people,cam,[],6,t,dt);
+      const travel=Math.hypot(p.x-x,p.z-z),v=travel/dt;
+      assert.ok(World.clear(p.x,p.z));
+      assert.ok(Math.abs(v-speed)<=6*dt+1e-7,'no sudden change of speed');
+      if(t>1&&t<5)assert.ok(v>.1,'does not stop at a trunk');
+      assert.ok(Math.abs(p.step-step-travel*4.6)<1e-8);
+      assert.ok(Math.abs(angle(p.yaw-yaw))<=4.6*dt+1e-8);
+      assert.ok(Math.abs(Math.hypot(p.forward,p.strafe)-1)<1e-8);
+      if(!travel)assert.deepEqual([p.forward,p.strafe],[forward,strafe]);
+      speed=v;
+    }
+    assert.ok(Math.hypot(p.x-x0,p.z-z0+10)<.15);
+    assert.ok(!p.speed&&p.gait<.01);
+  }
+}
+{
+  const {cam,p,people}=setup(),x0=p.x,z0=p.z;
+  World.clear=(x,z)=>Math.hypot(x-x0,z-z0+4)>1.2;
+  for(let i=0;i<480;i++){
+    if(i<120)cam.z-=2/60;
+    AI.step(people,cam,[],6,i/60,1/60);
+    if(i>300)assert.equal(p.speed,0,'settles near an occupied destination');
+  }
+  World.clear=()=>true;
+  for(let i=480;i<720;i++)AI.step(people,cam,[],6,i/60,1/60);
+  assert.ok(Math.hypot(p.x-x0,p.z-z0+4)<.15);
+  p.z+=30;
+  const z=p.z;
+  AI.step(people,cam,[],6,12,1/60);
+  assert.ok(Math.abs(p.z-z)<.1,'no teleport if left behind');
+  cam.x+=50;
+  AI.step(people,cam,[],6,12.1,.1);
+  assert.ok(Math.hypot(p.x-cam.x,p.z-cam.z)<12,'regroup after station change');
+}
+{
+  const {cam,p,people}=setup(7);
+  const birds=[{id:6,x:0,y:1.6,z:-18},{id:7,x:0,y:1.6,z:-8}];
+  race.running=true;
+  for(let i=0;i<240;i++)AI.step(people,cam,birds,6,i/60,1/60);
+  assert.equal(p.focus,6);
+  assert.ok(people.slice(1).some(q=>q.focus===7));
+  assert.ok(people.some(q=>q.team===1&&q.lift>.93&&q.activity==='跟拍'));
+  const pose=JSON.stringify(people);
+  AI.step(people,cam,birds,6,239/60,0);
+  assert.equal(JSON.stringify(people),pose,'photo redraw must not advance animation');
+}
+console.log('PASS AI walking, detours, parked poses, station changes and race tracking');

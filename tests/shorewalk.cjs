@@ -1,0 +1,44 @@
+// Verify each shore using the game's actual touch controls. No camera warps.
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const url=new URL(process.argv[2]||require('node:url').pathToFileURL(path.resolve('寻羽.html')));
+assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.set('map','laoshan');
+(async()=>{
+ const browser=await chromium.launch();
+ try{
+  const out=process.env.XY_CAPTURE;
+  if(out)fs.mkdirSync(out,{recursive:true});
+  const small=process.env.XY_PORTRAIT==='1';
+  const p=await browser.newPage({viewport:small?{width:320,height:568}:{width:844,height:390},isMobile:true,hasTouch:true,serviceWorkers:'block',offline:url.protocol==='file:'});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const shot=n=>out?p.screenshot({path:path.join(out,n+'.jpg'),quality:94}):null;
+  await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
+  await p.waitForFunction(()=>window.XY_ENTERED&&ready&&cam.place===6);
+  for(const port of [0,1]){
+   if(!port){
+    await p.tap('#captainTag');await p.tap('#guideShore');
+   }else await p.tap('#minimap');
+   const n=port?6:5;
+   assert.equal(await p.locator('[data-wharf]').count(),n);
+   await p.locator('[data-wharf="0"]').waitFor({state:'visible'});
+   if(out){await p.waitForTimeout(400);await shot('guide'+port)}
+   for(let i=1;i<=n;i++){
+    if(i!==1)await p.tap('#minimap');
+    await p.tap('[data-wharf="'+i%n+'"]');
+    await p.waitForFunction(()=>!dialog.open&&!cam.aboard);
+    await p.waitForTimeout(350);
+    const status=await p.evaluate(()=>({port:Ferry.port,pos:[cam.x,cam.z],clear:World.clear(cam.x,cam.z),
+      nearby:group.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<38).length}));
+    console.log(port,i,status);
+    assert.equal(status.port,port);assert.ok(status.clear);assert.ok(status.nearby>0,'birds near landing '+i%n);
+    if(out){await p.waitForFunction(()=>$('toast').hidden);await shot('area'+port+'-'+i%n)}
+   }
+   if(!port){
+    await p.tap('#ferryOpen');await p.tap('[data-sail="0"]');
+    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:63000});
+    await p.tap('#ferryPause');await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);
+   }
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS 5 mainland + 6 island landings');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

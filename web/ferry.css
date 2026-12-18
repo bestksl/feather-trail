@@ -60,3 +60,12 @@
  html:not(.turned) .ferryPanel{display:flex;flex-direction:column}
  html:not(.turned) #passage{width:min(65vw,240px)}
 }
+#dialog.ferryDialog .isleStops button{justify-content:space-between;padding:0 .65em;gap:.25em;white-space:nowrap}
+#dialog.ferryDialog .isleStops small{letter-spacing:0;color:#ffdf94;font-size:.82em}
+#dialog.ferryDialog :is(#guideShore,#askSkipper){justify-content:center;font-size:.88em;height:37px}
+@media(max-height:430px),(max-width:710px){
+ .ferryPanel .ferryText .isleStops{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #dialog.ferryDialog :is(#guideShore,#askSkipper){height:29px;margin-top:6px}
+ .ferryText:has(.isleStops) .ferryNote{display:none}
+ .ferryText:has(.isleStops) .fleetByline{display:none}
+}

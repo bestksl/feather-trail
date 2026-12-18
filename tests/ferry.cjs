@@ -60,11 +60,11 @@ if(direct)url.searchParams.set('map','laoshan');
    assert.equal(await p.evaluate(()=>turned),portrait);
    await tap('#captainTag');await shot('captain');
    await tap('#close');await p.waitForTimeout(360);
-   assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&cam.z>80));
+   assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&cam.z>195));
    if(mobile)await tap('#ferryOpen');else await p.keyboard.press('u');
    assert.equal(await p.locator('[data-sail]').count(),2);
    await tap('[data-sail="0"]');
-   await p.waitForFunction(()=>cam.aboard&&cam.z<76);
+   await p.waitForFunction(()=>cam.aboard&&cam.z<188);
    await tap('#ferryPause');
    await p.waitForFunction(()=>Ferry.voyage?.wait);
    const here=await p.evaluate(()=>[cam.x,cam.z]);
@@ -84,23 +84,23 @@ if(direct)url.searchParams.set('map','laoshan');
      await p.keyboard.down('f');await p.waitForFunction(z=>hold&&!travel&&cam.z<z-1,before);
      await p.keyboard.up('f');await p.waitForFunction(()=>!hold&&!travel);
    }
-   await p.waitForFunction(()=>cam.z<53);await shot('arrival');
+   await p.waitForFunction(()=>cam.z<110,null,{timeout:43000});await shot('arrival');
    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:36000});await shot('land');
    await tap('#ferryPause');
    await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);await shot('island');
    if(!mobile){
-     await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<30);await p.keyboard.up('w');
+     await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<85);await p.keyboard.up('w');
    }
    await tap('#minimap');await shot('walk');await tap('[data-wharf="2"]');
    await p.waitForFunction(()=>!dialog.open&&cam.z<6);
    await p.waitForTimeout(500);await shot('pagoda');
    if(mobile){await tap('#minimap');await tap('[data-wharf="0"]')}
    else await p.keyboard.press('r');
-   assert.ok(await p.evaluate(()=>Ferry.port===1&&cam.z===35&&!cam.aboard));
+   assert.ok(await p.evaluate(()=>Ferry.port===1&&cam.z===91&&!cam.aboard));
    await tap('#ferryOpen');
    await tap(long?'[data-sail="1"]':'[data-sail="0"]');
    if(long){
-     await p.waitForFunction(()=>cam.x>45,null,{timeout:34000});await shot('east');
+     await p.waitForFunction(()=>cam.x>110,null,{timeout:55000});await shot('east');
      if(!mobile){
        await p.keyboard.press('g');await p.waitForFunction(()=>Ferry.voyage.wait);
        await p.mouse.move(720,405);
@@ -110,10 +110,10 @@ if(direct)url.searchParams.set('map','laoshan');
        await shot('island-view');await tap('#ferryLook');
        await p.keyboard.press('g');await p.waitForFunction(()=>!Ferry.voyage.wait);
      }
-     await p.waitForFunction(()=>cam.z< -38,null,{timeout:38000});await shot('north');
-     await p.waitForFunction(()=>cam.x< -43,null,{timeout:38500});await shot('west');
+     await p.waitForFunction(()=>cam.z< -98,null,{timeout:61000});await shot('north');
+     await p.waitForFunction(()=>cam.x< -112,null,{timeout:61000});await shot('west');
    }
-   await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:50000});
+   await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:85000});
    await tap('#ferryPause');await p.waitForFunction(()=>!cam.aboard&&Ferry.port===0);
    await tap('#place');await tap('[data-scene="4"]');await tap('#enterSite');
    await p.waitForFunction(()=>cam.place===4&&ready);

@@ -8,19 +8,38 @@ const Ferry=(()=>{
   tag.id='captainTag';tag.type='button';tag.hidden=true;tag.setAttribute('aria-label','和周船长对话');
   tag.innerHTML='<svg viewBox="0 0 32 32"><path d="M27 14a11 10 0 0 1-14 10l-6 3 1-6C-2 8 18-3 26 10Z" fill="currentColor"/><path stroke="#18372f" stroke-linecap="round" stroke-width="2.8" d="M11 14h.1m4.5 0h.1m4.5 0h.1"/></svg><span>周船长</span>';
   root.append(tag);
-  const docks=[{name:'中庙码头',z:84},{name:'姥山岛码头',z:35}];
-  const stops=[['岛上码头',35,0,.13],['渔村小径',21,0,.26],['文峰塔下',5.4,-.53,.76],['岛北林缘',-22,PI,.24]];
+  const docks=[{name:'中庙码头',z:196},{name:'姥山岛码头',z:91}];
+  // Rows are [name, x, z, yaw, pitch, field note]. Navigation never takes
+  // a visitor across the water. Both piers require a chat with the skipper.
+  const stops=[
+    [
+      ['中庙码头',-.35,199.9,.13,-.04,'去船长身边，或回头逛中庙老街。'],
+      ['中庙老街',0,225,PI/2,.08,'沿街穿过屋檐和树荫，听听枝头的鸟声。'],
+      ['西岸浅滩',-88,Laoshan.coast(-88)+4.5,.15,-.12,'沿着水线慢慢走，找在浅滩觅食的水鸟。'],
+      ['东岸芦湾',88,Laoshan.coast(88)+4.5,0,-.14,'压低机位，在芦苇与木桩间寻找翠鸟。'],
+      ['后山远眺',0,264,0,-.14,'沿山路俯瞰巢湖，看看林缘的枝头。']
+    ],[
+      ['岛上码头',0,91,0,.14,'往前走到渔村，上山可到文峰塔。'],
+      ['渔村小径',0,69,0,.23,'沿着村边的石路上山，找树杈间的林鸟。'],
+      ['文峰塔下',0,5.4,-.53,.76,'抬头看塔，转身可沿着石阶下山。'],
+      ['岛北林缘',0,-72,0,-.12,'穿过林缘，在北面水湾等飞过的白鹭。'],
+      ['西山观景',-78,-4,-1.45,-.19,'沿环山步道向西，看看湖面上的水鸟。'],
+      ['东岸山径',78,-4,1.46,-.19,'沿山径走近湖岸，在迎光的树梢找鸟。']
+    ]
+  ];
   const paths=[
-    [[3.4,84],[3.4,77],[2.9,65],[3.4,49],[3.4,35]],
-    [[3.4,84],[3.4,70],[3.4,57],[-5,47],[-21,42],[-41,28],[-49,6],[-45,-17],[-27,-36],
-      [0,-43],[26,-37],[44,-20],[49,3],[43,25],[26,42],[12,46],[5,43],[3.4,39],[3.4,35]]
+    [[3.4,196],[3.4,183],[2.9,160],[3.4,124],[3.4,103],[3.4,91]],
+    [[3.4,196],[3.4,177],[2,152],[-8,130],[-34,111],[-78,91],[-115,56],
+      [-131,6],[-121,-45],[-85,-87],[-40,-106],[9,-111],[59,-100],
+      [99,-75],[126,-32],[129,19],[109,62],[74,93],[40,108],[13,112],
+      [5,106],[3.4,99],[3.4,91]]
   ];
   const routes=paths.map((path,i)=>{
     const curve=new T.CatmullRomCurve3(path.map(([x,z])=>new T.Vector3(x,0,z)));
     curve.arcLengthDivisions=800;
-    return {curve,length:curve.getLength(),speed:i?6.4:4.25};
+    return {curve,length:curve.getLength(),speed:i?10.5:6.5};
   });
-  let service=null,port=0,voyage=null,mapLayer,last='',marker=new T.Vector3();
+  let service=null,port=0,voyage=null,last='',marker=new T.Vector3();
   const near=()=>hypot(cam.x,cam.z-docks[port].z)<8.5;
   const heading=(x,z)=>atan2(x,-z);
   function hint(id){
@@ -73,15 +92,12 @@ const Ferry=(()=>{
     // Reset to the current shore. Only a conversation can start a crossing.
     voyage=null;status();
     service.boat.position.set(3.4,0,docks[port].z);service.boat.rotation.y=0;
-    if(port){
-      Object.assign(view,{x:0,z:35,y:Laoshan.floor(0,35)+1.62,yaw:0,pitch:.15});
-      return;
-    }
-    Object.assign(view,{x:-.35,z:87.9,y:2.72,yaw:.13,pitch:-.06});
+    const [,x,z,yaw,pitch]=stops[port][0];
+    Object.assign(view,{x,z,y:Laoshan.floor(x,z)+1.62,yaw,pitch});
   }
-  function settle(z,yaw,pitch){
+  function settle(x,z,yaw,pitch){
     releaseAll();stopScan();clearFocus();PanGyro.reset();hideTips();
-    Object.assign(cam,{x:0,z,yaw,pitch,y:Laoshan.floor(0,z)+1.62,blocked:false,
+    Object.assign(cam,{x,z,yaw,pitch,y:Laoshan.floor(x,z)+1.62,blocked:false,
       velocityX:0,velocityZ:0,sway:0,bob:0,crouched:false,stance:0,flushRadius:1.68});
     World.project();paint(true);
   }
@@ -99,8 +115,8 @@ const Ferry=(()=>{
     if(!voyage||dialog.open||hold||travel)return;
     if(voyage.done){
       port=1-port;voyage=null;status();
-      settle(port?35:86,0,port?.15:-.03);
-      toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔':'回到中庙 · 码头两旁还有水鸟',3100);
+      settle(...stops[port][0].slice(1,5));
+      toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔':'回到中庙 · 点小地图逛老街和芦湾',3100);
       return;
     }
     voyage.wait=!voyage.wait;voyage.speed=0;status();paint(true);
@@ -141,42 +157,56 @@ const Ferry=(()=>{
     return 0;
   }
   function move(i){
-    if(voyage)return;
-    dialog.close();
-    if(!port)settle(87.5,.12,-.055);
-    else settle(...stops[i].slice(1));
+    const point=stops[port][i];
+    if(voyage||!point)return;
+    dialog.close();settle(...point.slice(1,5));
+    toast(point[0]+' · '+point[5],3000);
   }
-  function open(){
+  function open(guide=false){
     if(!ready||dialog.open||hold||travel||cam.place!==6)return;
+    show(guide===true);
+  }
+  function show(guide){
     const onboard=!!voyage,from=docks[port].name,to=docks[1-port].name;
-    let intro,actions;
+    const area=port?'姥山岛':'中庙',local=!onboard&&(guide||!near());
+    let intro,actions,note;
     if(onboard){
       intro=voyage.done?'已经靠稳了。您先下船，想回来随时找我。':
         voyage.wait?'等您拍好了再走，慢慢来。':'我来掌舵。您看水面，白鹭常从船头飞过。';
       actions='<button id="voyageAction" class="sailPrime">'+pause.textContent+'</button>';
-    }else if(near()){
-      intro=port?'回中庙吗？赶时间走直线，想看水鸟就绕岛一圈。':'去姥山岛吧？我来掌舵。您想直达，还是绕岛看鸟？';
-      actions=routes.map((r,i)=>'<button class="routeChoice" data-sail="'+i+'"><span>'+(i?'绕岛观鸟':'直达'+(port?'中庙':'姥山岛'))+'</span><small>'+Math.round(r.length)+' 米　约 '+Math.ceil(r.length/r.speed+1)+' 秒</small><b>›</b></button>').join('');
+      note='可以转身拍鸟，点「看船头」回正视角。';
+    }else if(local){
+      intro=port?'穿过渔村登塔，或沿环山步道去北岸找鸟。':'从码头回头，穿过老街上后山。沿湖步道连接东西两处水湾。';
+      actions='<div class="isleStops">'+stops[port].map(([name,x,z],i)=>{
+        const d=Math.round(hypot(cam.x-x,cam.z-z));
+        return '<button data-wharf="'+i+'"><span>'+name+'</span><small>'+(d<4?'附近':d+' m')+'</small></button>';
+      }).join('')+'</div>'+(near()?'<button id="askSkipper" class="sailPrime">和周船长对话</button>':'');
+      note='点地点可在本岸移动。去对岸请在码头乘船。';
     }else{
-      intro='游船停在'+from+'。回到码头，和周船长说一声就能开船。';
-      actions='<button class="sailPrime" data-wharf="0">回到'+from+'</button>';
+      intro=port?'回中庙吗？赶时间走直线，想看水鸟就绕岛一圈。':'去姥山岛吧？我来掌舵。您想直达，还是绕岛看鸟？';
+      actions=routes.map((r,i)=>'<button class="routeChoice" data-sail="'+i+'"><span>'+(i?'绕岛观鸟':'直达'+(port?'中庙':'姥山岛'))+'</span><small>'+Math.round(r.length)+' 米　约 '+Math.round(r.length/r.speed+r.speed*.33)+' 秒</small><b>›</b></button>').join('')+
+        '<button id="guideShore">先逛逛'+area+'　·　'+stops[port].length+' 处鸟点</button>';
+      note='两条航线均由船长驾驶，途中可以请他停船。';
     }
-    const trail=port&&!onboard?'<div class="isleStops">'+stops.map(([name],i)=>'<button data-wharf="'+i+'">'+name+'</button>').join('')+'</div>':'';
-    panel(onboard?'游船航线':near()?'周船长':'姥山岛导览',from+'　→　'+to,
+    panel(local?area+'导览':onboard?'游船航线':'周船长',local?'步行探索　/　'+stops[port].length+' 处鸟点':from+'　→　'+to,
       '<div class="ferryPanel"><canvas id="passage" width="600" height="600" aria-label="湖上航线和当前位置"></canvas>'+
-      '<div class="ferryText"><div class="fleetByline">'+(onboard||near()?'寻羽 07　/　周船长':'岛上步道　/　自由拍摄')+'</div><p>'+intro+'</p>'+actions+trail+
-      '<div class="ferryNote">'+(onboard?'可以转身拍鸟，点「看船头」回正视角。':'两条航线均由船长驾驶，途中可以请他停船。')+'</div></div></div>','ferryDialog');
-    map(by('passage'),true);
+      '<div class="ferryText"><div class="fleetByline">'+(local?(port?'环山步道　/　岛岸':'中庙老街　/　湖岸'):'寻羽 07　/　周船长')+'</div><p>'+intro+'</p>'+actions+
+      '<div class="ferryNote">'+note+'</div></div></div>','ferryDialog');
+    map(by('passage'),true,local);
     for(const el of dialog.querySelectorAll('[data-sail]'))el.onclick=()=>depart(+el.dataset.sail);
     for(const el of dialog.querySelectorAll('[data-wharf]'))el.onclick=()=>move(+el.dataset.wharf);
+    if(by('guideShore'))by('guideShore').onclick=()=>show(true);
+    if(by('askSkipper'))by('askSkipper').onclick=()=>show(false);
     if(onboard)by('voyageAction').onclick=()=>{dialog.close();toggle()};
   }
   button.onclick=tag.onclick=open;
   pause.onclick=toggle;by('ferryLook').onclick=look;
   // Egrets stay airborne at both ends of the crossing. Follow the tangent
   // of a narrow oval, banking most where the bird turns back over the water.
-  const trips=[[-16,3,63,17,1.3,54],[-30,1.5,38,-5,3.3,44],[21,2.7,38,45,2,20],
-    [34,3,-29,7,1.4,-44],[-41,2,-23,-43,3,10]];
+  const trips=[[-16,3,175,17,1.3,166],[-42,1.5,135,4,3.3,147],[-15,2.8,106,24,2,116],
+    [72,3,76,105,1.4,50],[-104,2,38,-73,3,79],[119,2,-25,118,3,11],[-124,3,-14,-111,1.9,28],
+    [-78,2,-71,-47,4,-91],[-12,2,-102,24,1.6,-96],[96,2,-62,71,2.5,-81],
+    [-106,2,174,-68,1.7,190],[66,3.5,187,105,1.3,188]];
   function flock(group,t,pose,birds){
     for(let i=0;i<trips.length;i++){
       const [x,y,z,X,Y,Z]=trips[i];
@@ -196,70 +226,109 @@ const Ferry=(()=>{
       if(b.visible)group.push(b);
     }
   }
-  const px=x=>300+x*3.47,pz=z=>204+z*3.47;
-  for(const route of routes)route.line=route.curve.getPoints(140).map(p=>[p.x,p.z]);
-  function outline(g,points){
-    g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));g.stroke();
-  }
-  function baseMap(){
+  for(const route of routes)route.line=route.curve.getPoints(200).map(p=>[p.x,p.z]);
+  const charts=new Map();
+  // The route chart shows the whole crossing, the two walking charts
+  // enlarge the current bank, and the corner compass follows the player.
+  function chart(kind){
+    if(charts.has(kind))return charts.get(kind);
+    const [zc,scale]=kind===0?[239,1.89]:kind===1?[0,2.4]:[91,1.33];
+    const X=x=>300+x*scale,Z=z=>300+(z-zc)*scale;
     const page=document.createElement('canvas');page.width=page.height=600;
     const g=page.getContext('2d');
-    const sky=g.createLinearGradient(0,0,520,580);sky.addColorStop(0,'#36666b');sky.addColorStop(1,'#12343b');
+    const sky=g.createLinearGradient(0,0,520,580);sky.addColorStop(0,'#39717b');sky.addColorStop(1,'#15373e');
     g.fillStyle=sky;g.fillRect(0,0,600,600);
-    g.lineWidth=1.5;g.strokeStyle='#f5f1cb29';
-    for(let j=0;j<32;j++){
+    g.lineWidth=1.5;g.strokeStyle='#f5f1cb29';g.lineCap='round';g.lineJoin='round';
+    for(let j=0;j<65;j++){
       const x=(j*83)%591,y=34+(j*137)%550;
       g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+9,y-8,x+16,y+7,x+30,y);g.stroke();
     }
-    g.fillStyle='#5e794d';g.fillRect(0,pz(92),600,120);
-    for(let k=0;k<6;k++){
-      g.fillStyle=['#e8cd96','#87a466','#73925c','#66834e','#587a4e','#496e46'][k];
+    const series=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n));
+    function trace(pts){
       g.beginPath();
-      for(let a=0;a<2*PI;a+=.04){
-        const r=1-k*.15+.024*sin(a*7.2)+.021*cos(a*9);
-        g.lineTo(px(35*r*cos(a)),pz(28*r*sin(a)));
-      }
-      g.fill();
+      for(const [x,z] of pts)g.lineTo(X(x),Z(z));
     }
-    g.lineWidth=7;g.strokeStyle='#f2ecd2';
-    outline(g,[[0,36],[0,25],[1,17],[-1,10],[0,0],[0,-22]]);
-    outline(g,[[0,94],[0,82]]);
-    return page;
+    function line(pts,color,width){
+      trace(pts);g.strokeStyle=color;g.lineWidth=width;g.stroke();
+    }
+    const hill=(v)=>series(140,t=>Laoshan.islandPoint(t*PI*2).map(n=>n*v));
+    for(let k=0;k<6;k++){
+      g.fillStyle=['#efce8b','#a3b670','#769c61','#66844f','#537547','#42653f'][k];
+      if(kind!==0){trace(hill([1,.974,.86,.67,.44,.23][k]));g.fill()}
+      trace(series(150,t=>{const x=460*t-230;return [x,Laoshan.coast(x)+[0,2,16,41,65,82][k]+k*sin(x*.054)]}));
+      g.lineTo(X(230),Z(450));g.lineTo(X(-230),Z(450));g.fill();
+    }
+    const track='#eae1aaad';
+    if(kind!==0){
+      for(const k of [.754,.92])line(hill(k),track,2.8);
+      line([[-95,-4],[95,-4]],track,3);line([[-41,69],[41,69]],track,3);
+      line([[0,-79],[0,93]],'#fff4cf',4);
+    }
+    line([[0,193],[0,288]],'#fff4cf',4);
+    for(const x of [-88,88])line([[x,Laoshan.coast(x)+4.5],[x,289]],track,3);
+    for(const f of [x=>Laoshan.coast(x)+4.5,x=>225,x=>259+5*cos(x*.041)]){
+      line(series(100,t=>{const x=260*t-130;return [x,f(x)]}),track,3.4);
+    }
+    const result={page,X,Z,scale};charts.set(kind,result);return result;
   }
-  function map(canvas,big){
-    if(!mapLayer)mapLayer=baseMap();
+  function map(canvas,big,local=false){
+    const kind=local||(!big&&!voyage)?port:2;
+    const {page,X,Z,scale}=chart(kind);
     const g=canvas.getContext('2d'),s=canvas.width/600;
-    g.setTransform(s,0,0,s,0,0);g.drawImage(mapLayer,0,0);
-    for(const i of [1,0]){
-      if(!big&&voyage&&voyage.index!==i)continue;
-      g.strokeStyle=i?'#86e2d1':'#ffcf6f';g.lineWidth=big?6:10;
-      if(i===1)g.setLineDash([13,9]);
-      outline(g,routes[i].line);
-      g.setLineDash([]);
+    g.setTransform(s,0,0,s,0,0);
+    // Zoom into the walking map on the small compass without recaching
+    // the contour map at every metre.
+    const zoom=big||voyage?1:3.3;
+    const u=zoom>1?max(300/zoom,min(600-300/zoom,X(cam.x))):300;
+    const v=zoom>1?max(300/zoom,min(600-300/zoom,Z(cam.z))):300;
+    g.translate(300,300);g.scale(zoom,zoom);g.translate(-u,-v);g.drawImage(page,0,0);
+    if(kind===2)for(const i of [1,0]){
+      if(voyage&&voyage.index!==i)continue;
+      g.strokeStyle=i?'#86e2d1':'#ffcf6f';g.lineWidth=big?5:10;
+      if(i===1)g.setLineDash([11,8]);
+      g.beginPath();for(const [x,z] of routes[i].line)g.lineTo(X(x),Z(z));g.stroke();g.setLineDash([]);
+    }
+    function label(x,y,text,align='center',color='#fff4d5'){
+      g.textAlign=align;g.lineJoin='round';g.strokeStyle='#173532';g.lineWidth=7;
+      g.font='600 25px "PingFang SC",sans-serif';g.strokeText(text,x,y);g.fillStyle=color;g.fillText(text,x,y);
     }
     if(big){
-      const label=(x,y,text,align='left',color='#fff4d5')=>{
-        g.textAlign=align;g.lineJoin='round';g.strokeStyle='#163331';g.lineWidth=7;
-        g.font='600 25px "PingFang SC",sans-serif';g.strokeText(text,x,y);g.fillStyle=color;g.fillText(text,x,y);
-      };
-      label(35,55,'N ↑');label(310,58,'环岛航线','center','#b2ffeb');
-      label(318,205,'文峰塔');label(316,284,'渔村');label(265,343,'姥山岛码头','right');
-      label(339,426,'直达','left','#ffdc8a');label(267,504,'中庙码头','right');
-      label(300,577,'巢 湖','center');
+      label(30,48,'N ↑','left');
+      if(kind===2){
+        label(300,34,'环岛航线','center','#b2ffeb');
+        label(300,Z(0)+7,'文峰塔');label(300,Z(67)-6,'渔村');
+        label(274,Z(96)+9,'姥山岛码头','right');
+        label(329,Z(152)+6,'直达','left','#ffdc8a');
+        label(275,Z(198)+5,'中庙码头','right');label(300,Z(264)+6,'中庙后山');
+      }else{
+        label(300,52,port?'姥 山 岛':'巢   湖');
+        const length=scale*50;
+        g.fillStyle='#ffefc0';g.fillRect(564-length,560,length,4);
+        label(564,547,'50 m','right');
+      }
     }
-    g.save();g.translate(px(cam.x),pz(cam.z));g.rotate(cam.yaw);
-    const r=big?17:45;
+    if(kind!==2)for(const [i,[name,x,z]] of stops[port].entries()){
+      g.beginPath();g.arc(X(x),Z(z),big?8:6,0,PI*2);g.fillStyle='#ffe59e';g.fill();
+      g.lineWidth=2;g.strokeStyle='#172f24';g.stroke();
+      if(big){
+        const dy=port?[42,-21,-27,-30,-24,-24][i]:[-27,35,-24,-24,40][i];
+        label(X(x),Z(z)+dy,name);
+      }
+    }
+    g.save();g.translate(X(cam.x),Z(cam.z));g.rotate(cam.yaw);
+    const r=(big?15:45)/zoom;
     g.beginPath();g.moveTo(0,-r);g.lineTo(-.76*r,r);g.lineTo(0,.6*r);g.lineTo(.76*r,r);g.closePath();
-    g.lineWidth=big?5:11;g.strokeStyle='#0f322d';g.stroke();g.fillStyle='#fff3b4';g.fill();g.restore();
+    g.lineWidth=big?4:10/zoom;g.strokeStyle='#0f322d';g.stroke();g.fillStyle='#fff3b4';g.fill();g.restore();
   }
   function paint(force=false){
     const key=[Math.round(cam.x),Math.round(cam.z),Math.round(cam.yaw*28),port,!!voyage].join('/');
     if(!force&&last===key)return;
     last=key;
-    const name=voyage?'航线图':near()?'和船长对话':port?'岛上导览':'回码头';
+    const name=voyage?'航线图':near()?'和船长对话':port?'岛上导览':'中庙导览';
     button.querySelector('span').textContent=name;
     const mini=by('minimap');
-    mini.querySelector('span').textContent=voyage?'巢湖航线':near()?docks[port].name:port?'姥山岛':'中庙';
+    const nearby=stops[port].find(([,x,z])=>hypot(x-cam.x,z-cam.z)<24);
+    mini.querySelector('span').textContent=voyage?'巢湖航线':near()?docks[port].name:nearby?.[0]||(port?'姥山岛':'中庙');
     map(mini.querySelector('canvas'),false);
   }
   return {visit,create,home,step,paint,open,toggle,flock,hint,get voyage(){return voyage},get port(){return port}};

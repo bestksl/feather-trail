@@ -25,6 +25,7 @@ const AiFlock=(()=>{
       }
     }
     return {id,team,name,x:spot.x,z:spot.z,yaw:cam.yaw,pitch:0,lift:0,step:0,gait:0,
+      speed:0,course:cam.yaw,forward:1,strafe:0,detour:0,parked:null,
       white:id%3!==1,long:id%3!==2,focus:null,activity:'找鸟',
       anchorX:cam.x,anchorZ:cam.z,heading:cam.yaw,homeX:spot.x,homeZ:spot.z,dx:0,dz:0,
       lastX:cam.x,lastZ:cam.z,watch:null,cycle:0,since:null,turnedFor:0};
@@ -67,57 +68,106 @@ const AiFlock=(()=>{
       p.dx+=push*c;p.dz+=push*s;
     }
   }
-  function move(p,cam,people,dx,dz,dt){
+  // Probe beyond the next footfall. Keep a chosen side around a trunk instead
+  // of alternating between the left and right of it at each collision.
+  const turns=[.42,-.42,.85,-.85,1.27,-1.27,1.68,-1.68];
+  function closer(p,x,z,q,r){
+    const d=(x-q.x)**2+(z-q.z)**2;
+    return d<r*r&&d<(p.x-q.x)**2+(p.z-q.z)**2;
+  }
+  function clear(p,cam,people,x,z){
+    if(closer(p,x,z,cam,1.2))return false;
+    for(const q of people)if(q!==p&&closer(p,x,z,q,.82))return false;
+    return World.clear(x,z);
+  }
+  function move(p,cam,people,dx,dz,dt,following){
     const d=Math.hypot(dx,dz);
-    if(d<.18||!dt)return 0;
-    const speed=clamp(d*1.3,.48,d>3?3.35:1.23);
-    const stride=Math.min(d,speed*dt),yaw=Math.atan2(dx,-dz);
-    const sign=p.id%2?1:-1;
-    // Slide around obstacles. Short probes also keep neighbours separated.
-    for(const turn of [0,.62,-.62,1.21,-1.21]){
-      const a=yaw+turn*sign,x=p.x+Math.sin(a)*stride,z=p.z-Math.cos(a)*stride;
-      const next={x,z};
-      if(distance(next,cam)<1.2&&distance(next,cam)<distance(p,cam))continue;
-      if(people.some(q=>q!==p&&distance(next,q)<.82&&distance(next,q)<distance(p,q)))continue;
-      if(!World.clear(x,z))continue;
-      p.x=x;p.z=z;p.step+=stride*4.6;
-      p.yaw+=World.angle(a-p.yaw)*Math.min(1,dt*6);
-      return speed;
+    if(!dt)return p.speed;
+    if(p.parked){
+      p.parked.wait-=dt;
+      if(Math.hypot(p.x+dx-p.parked.x,p.z+dz-p.parked.z)>.5)p.parked=null;
+      else if(p.parked.wait<=0){
+        p.parked.wait=.7;
+        if(clear(p,cam,people,p.x+dx,p.z+dz))p.parked=null;
+      }
     }
-    return 0;
+    if(!p.speed&&(p.parked||d<.28))return 0;
+    const direct=Math.atan2(dx,-dz),probe=Math.min(d,.48+p.speed*.11);
+    const desired=p.parked||d<.1?0:Math.min(3.55,1.85*d);
+    p.speed+=clamp(desired-p.speed,-6*dt,4.2*dt);
+    const stride=Math.min(d,p.speed*dt);
+    if(!stride){p.speed=0;return 0}
+    function open(angle){
+      const x=Math.sin(angle),z=-Math.cos(angle);
+      return clear(p,cam,people,p.x+x*probe,p.z+z*probe)&&clear(p,cam,people,p.x+x*stride,p.z+z*stride);
+    }
+    let course=direct;
+    if(!p.parked&&!open(direct)){
+      const side=p.detour||(p.id%2?1:-1);
+      // The destination itself can be inside a tree or another photographer.
+      // Settle nearby and wait for a different vantage rather than orbiting it.
+      const blocked=!following&&d<3&&!clear(p,cam,people,p.x+dx,p.z+dz);
+      const turn=!blocked&&d>.82&&turns.find(a=>(!p.detour||a>0)&&open(direct+a*side));
+      if(!turn)p.parked={x:p.x+dx,z:p.z+dz,wait:.7};
+      else{p.detour=Math.sign(turn)*side;course+=turn*side}
+    }else p.detour=0;
+    const delta=World.angle(course-p.course);
+    let angle=course;
+    if(p.speed>.35&&Math.abs(delta)>8*dt){
+      const candidate=p.course+Math.sign(delta)*8*dt;
+      if(clear(p,cam,people,p.x+Math.sin(candidate)*stride,p.z-Math.cos(candidate)*stride))angle=candidate;
+    }
+    if(p.parked&&!clear(p,cam,people,p.x+Math.sin(angle)*stride,p.z-Math.cos(angle)*stride)){
+      p.speed=0;
+      return 0;
+    }
+    p.course=angle;
+    p.x+=Math.sin(angle)*stride;p.z-=Math.cos(angle)*stride;
+    p.step+=stride*4.6;
+    return stride/dt;
   }
   function step(people,cam,group,target,t,dt){
     dt=clamp(dt||0,0,.1);
     for(const p of people){
       const jump=Math.hypot(cam.x-p.lastX,cam.z-p.lastZ);
-      if(jump>6||distance(p,cam)>20)
+      // Only a station change or dismount resets formation. A lagging walker
+      // must catch up on foot, even when off screen.
+      if(jump>6)
         Object.assign(p,spawn(p.id,p.team,p.name,cam,people.filter(q=>q!==p)));
       p.lastX=cam.x;p.lastZ=cam.z;
       const walking=Math.hypot(cam.x-p.anchorX,cam.z-p.anchorZ);
       // Follow a sustained turn on foot. Short camera sweeps should not pull
       // everyone away from the bird, and rivals keep their own vantage points.
       p.turnedFor=!p.team&&Math.abs(World.angle(cam.yaw-p.heading))>1.05&&cam.mm<=World.wide+2?p.turnedFor+dt:0;
-      if(walking>(p.team?6:1.25)||p.turnedFor>1){
-        const q=slot(p.id,cam,cam.yaw);
+      if(walking>(p.team?6:.001)||p.turnedFor>1){
+        // Slide the goal along with the player. Avoid swinging the entire
+        // formation through a long arc on a quick pan or while using the EVF.
+        if(p.team||p.turnedFor>1)p.heading=cam.yaw;
+        else if(cam.mm<=World.wide+2)p.heading+=clamp(World.angle(cam.yaw-p.heading),-dt,dt);
+        const q=slot(p.id,cam,p.heading);
         p.turnedFor=0;
-        p.homeX=q.x;p.homeZ=q.z;p.anchorX=cam.x;p.anchorZ=cam.z;p.heading=cam.yaw;
+        p.homeX=q.x;p.homeZ=q.z;p.anchorX=cam.x;p.anchorZ=cam.z;
       }
       const period=5.8+(p.id*1.3)%2.7;
       const newTarget=follow(p,target)&&(target!==p.watch||p.focus!==target&&group.some(b=>b.id===target));
       if(p.since===null||t<p.since||t-p.since>period||newTarget||
         (p.focus===null?group.length:!group.some(b=>b.id===p.focus)))choose(p,group,target,t,cam);
       const bird=group.find(b=>b.id===p.focus),elapsed=t-p.since;
-      const speed=move(p,cam,people,p.homeX+p.dx-p.x,p.homeZ+p.dz-p.z,dt);
-      const k=Math.min(1,dt*7);
-      p.gait+=(Math.min(1,speed)-p.gait)*k;
+      const speed=move(p,cam,people,p.homeX+p.dx-p.x,p.homeZ+p.dz-p.z,dt,!p.team&&walking>.001);
+      const k=-Math.expm1(-dt*7);
       const tracking=bird&&!speed&&elapsed>.4+.17*(p.id%4)&&elapsed<period-.75;
       p.lift=clamp(p.lift+(tracking?1:-1)*dt*2.6,0,1);
-      if(!speed){
-        const yaw=bird?Math.atan2(bird.x-p.x,p.z-bird.z):cam.yaw+Math.sin(t+p.id)*.4;
-        const pitch=bird?Math.atan2(bird.y-Shushan.floor(p.x,p.z)-1.6,distance(p,bird)):0;
-        p.yaw+=World.angle(yaw-p.yaw)*k;
-        p.pitch+=(clamp(pitch,-.78,.78)-p.pitch)*k;
+      const yaw=speed?p.course:bird?Math.atan2(bird.x-p.x,p.z-bird.z):cam.yaw+Math.sin(t+p.id)*.4;
+      const pitch=!speed&&bird?Math.atan2(bird.y-Shushan.floor(p.x,p.z)-1.6,distance(p,bird)):0;
+      p.yaw+=clamp(World.angle(yaw-p.yaw)*k,-4.6*dt,4.6*dt);
+      p.pitch+=(clamp(pitch,-.78,.78)-p.pitch)*k;
+      if(speed){
+        const last=Math.atan2(p.strafe,p.forward);
+        const dir=p.course-p.yaw;
+        const local=p.gait<.025?dir:last+World.angle(dir-last)*(-Math.expm1(-dt*16));
+        p.forward=Math.cos(local);p.strafe=Math.sin(local);
       }
+      p.gait+=(Math.min(1,speed)-p.gait)*(-Math.expm1(-dt*14));
       p.activity=speed?(p.team?'换位':'跟队'):!bird?'找鸟':p.lift>.8?'跟拍':'观察';
     }
   }

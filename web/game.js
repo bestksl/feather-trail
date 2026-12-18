@@ -487,7 +487,7 @@ function advance(dt,now){
 function render(now){
   requestAnimationFrame(render);
   if (!ready || dialog.open || document.hidden){frameTime=now;Endurance.pause();return}
-  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||rig.dx||rig.dy||rig.edgeX||rig.edgeY||group.some(b=>b.flight);
+  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||rig.dx||rig.dy||rig.edgeX||rig.edgeY||window.PeerDemo?.moving||group.some(b=>b.flight);
   if(now-frameTime<1000/(moving?60:30)-1)return;
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   advance(dt,now);group=World.flock(clock);Pursuit.step(dt);track(dt);Pursuit.repeat();
@@ -1052,7 +1052,7 @@ function locations(){
 }
 function openFieldMap(){
   if(!ready||cam.place<4||dialog.open)return;
-  if(cam.place===6){Ferry.open();return}
+  if(cam.place===6){Ferry.open(true);return}
   FieldMap.open(cam,target,(i,clue)=>{
     if(cam.ride){dialog.close();toast('下车后可以快速前往站点');return}
     const station=Shushan.stations[i];
@@ -1197,7 +1197,7 @@ function help(){
   steps.splice(4,0,['wing','飞版',(phone?'点「飞版」':'点「飞版」或按 T')+'，举镜对准停鸟。起飞后自己转动镜头，把鸟眼留在中央框内，按住'+(phone?'白色快门':'左键或空格')+'最多连拍三张。失去目标时，先用短焦找回。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
   if(hasGyro)steps.splice(5,0,['gyro','摇拍','点「陀螺仪」并允许使用方向数据。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
-  if(cam.place===6)steps.push(['drag','湖上观鸟','和周船长对话或按 U 选航线。船长掌舵，途中可环顾、举镜拍鸟。点「请停船」或按 G 暂停和继续航行。靠岸后点「下船」。']);
+  if(cam.place===6)steps.push(['drag','湖上观鸟','点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place>=4)steps.push(['drag','载具','点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。电量降到一半后，点「换电」或按 E 使用备用电池。最后一块耗尽，可原地应急补电。']);
   panel('操作指南','寻羽 · 长焦观鸟手记',

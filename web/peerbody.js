@@ -534,10 +534,14 @@ const PeerBody=(()=>{
       const near=lod===2,mid=lod>0;
       const sides=style?12:near?8:mid?6:4,limb=style?8:near?6:4;
       const posed=style&&p.posed,k=p.pose&7;
-      const lift=posed?0:p.lift||0,walk=posed?0:p.gait||0,step=Math.sin(p.step||0)*walk;
+      const rider=p.rider,phase=p.step||0;
+      const lift=posed?0:p.lift||0,walk=posed||rider?0:p.gait||0,step=Math.sin(phase);
       const low=posed?0:(p.stance||0);
-      const rider=p.rider;
-      const b=rider?rider.height-.813:-.033*lift-.024*walk*Math.abs(step)-.56*low;
+      const b=rider?rider.height-.813:-.033*lift-.026*walk*step*step-.56*low;
+      // Step phase is measured in radians per metre. Approximate a planted
+      // foot's constant speed relative to the torso, rounding the reversals.
+      const stride=Math.asin(.965*step)/(.965*4.6)*walk;
+      const forward=stride*(p.forward??1),across=stride*(p.strafe||0)*.38;
       const team=style?(p.team?0xe95842:0x458fcb):(p.team?0xc5523c:0x4280a4);
       const jacket=kit?kit.coat:style?style[0]:p.team?0x756050:0x485e59;
       const light=kit?kit.sleeve:style?style[1]:p.team?0x987d60:0x63847b;
@@ -545,11 +549,12 @@ const PeerBody=(()=>{
       const skin=style?style[3]:0xb78361,ink=0x24262a;
       // The ankle follows the floor at each foot, not just the hip height.
       for(const s of [-1,1]){
-        const x=s*(posed ? .128+(k%4)*.011 : .15),z=s*(posed?style[6]*.32:.089+.265*step);
+        const x=s*(posed?.128+(k%4)*.011:.15-across),z=s*(posed?style[6]*.32:.089*(1-walk)+forward);
         const ground=(floor(X+C*x-S*z,Z+S*x+C*z)-Y)/H;
-        const rise=.104*Math.max(0,s*Math.cos(p.step||0))*walk;
+        const swing=Math.max(0,-s*Math.cos(phase));
+        const rise=.112*swing*swing*walk;
         const foot=v(x,.081+ground+rise,z);
-        const knee=v(s*(.122+.05*low),.476+b*.24+rise*.42,z*.55-.068-rise*.5-.30*low);
+        const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42,z*.55-.068-rise*.5-.30*low);
         const hip=v(s*.091,.90+b,.03);
         if(rider){
           const spread=rider.bike?(rider.pilot?.15:.225):.136;

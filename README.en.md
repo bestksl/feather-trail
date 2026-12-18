@@ -6,7 +6,7 @@
 
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to eight players.
 
-**[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md) or [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅). Ask Captain Zhou to stop for a photo or follow circling raptors through a telephoto lens.
+**[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md) or [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅). Explore 11 stops along the Zhongmiao waterfront and across the island. Ask Captain Zhou to stop for a photo or follow circling raptors above Mount Dashu through a telephoto lens.
 
 **[Offline downloads · five maps, excludes Laoshan Island · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 

@@ -303,31 +303,33 @@ const ChaohuBoat=(()=>{
     const hand=part('Pilot right arm');hand.position.set(.206,1.318,0);body.add(hand);
     return {vessel,body,captain,hand};
   }
-  // Small periodic wave texture. The blue channel holds bathymetry, sampled
-  // separately at world scale. Reuse the map across both lake and wake.
+  // Keep the wind ripples at their original scale. Four repeats occupy
+  // the red/green/alpha channels, while the blue channel stores one depth
+  // chart for both land masses. No extra texture or reflection pass.
+  const chart={xmin:-192,zmin:-140,width:384,length:492,depth:48};
   function lakeMap(){
-    const n=128,pix=new Uint8Array(n*n*4),fields=new Float32Array(n*n*3);
+    const tile=128,n=tile*2,pix=new Uint8Array(n*n*4),fields=new Float32Array(tile*tile*3);
     let seed=67482;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
     for(let tiles=4;tiles<=64;tiles*=2){
       const noise=Float32Array.from({length:tiles*tiles*3},rand);
-      for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-        const x=i*tiles/n,y=j*tiles/n;
+      for(let j=0;j<tile;j++)for(let i=0;i<tile;i++){
+        const x=i*tiles/tile,y=j*tiles/tile;
         for(let k=0;k<3;k++){
           let sum=0;
           for(let u=x|0;u<=(x|0)+1;u++)for(let v=y|0;v<=(y|0)+1;v++){
             const a=abs(x-u),b=abs(y-v);
             sum+=noise[((u%tiles)+(v%tiles)*tiles)*3+k]*(1-a*a*(3-2*a))*(1-b*b*(3-2*b));
           }
-          fields[(i+j*n)*3+k]+=sum*(k===2?1/Math.sqrt(tiles):.33);
+          fields[(i+j*tile)*3+k]+=sum*(k===2?1/Math.sqrt(tiles):.33);
         }
       }
     }
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      const p=(i+j*n)*4;
-      for(let k=0;k<3;k++)pix[p+(k===2?3:k)]=max(0,min(255,(.5+fields[(i+j*n)*3+k])*255));
-      const x=i+.5-64,z=(j+.5)*1.5-56,h=Laoshan.bed(x,z);
-      pix[p+2]=max(0,min(255,Math.round((h+4)*15)));
+      const p=(i+j*n)*4,q=3*((i%tile)+(j%tile)*tile);
+      for(let k=0;k<3;k++)pix[p+(k===2?3:k)]=max(0,min(255,(.5+fields[q+k])*255));
+      const x=chart.xmin+(i+.5)*chart.width/n,z=chart.zmin+(j+.5)*chart.length/n;
+      pix[p+2]=max(0,min(255,Math.round((Laoshan.bed(x,z)+4)*255/chart.depth)));
     }
     const tex=new T.DataTexture(pix,n,n);
     tex.wrapS=tex.wrapT=T.RepeatWrapping;
@@ -349,9 +351,12 @@ const ChaohuBoat=(()=>{
     uniform sampler2D lake;
     varying vec3 world;
     float bed(vec2 p){
-      vec2 uv=(p+vec2(64.,56.))/vec2(128.,192.);
-      float h=texture2D(lake,clamp(uv,.005,.995)).b*17.-4.;
-      return mix(h,-4.,smoothstep(59.,64.,abs(p.x)));
+      vec2 uv=(p-vec2(${chart.xmin}.,${chart.zmin}.))/vec2(${chart.width}.,${chart.length}.);
+      vec2 edge=min(uv,1.-uv);
+      // Only periodic wave samples may wrap. Fade terrain back to deep lake
+      // at the chart margins, even at telephoto focal lengths.
+      float h=texture2D(lake,clamp(uv,.006,.994),-2.).b*${chart.depth}.;
+      return h*smoothstep(.003,.041,min(edge.x,edge.y))-4.;
     }
     void main(){
       vec2 p=world.xz;
@@ -361,9 +366,9 @@ const ChaohuBoat=(()=>{
       vec3 sun=normalize(vec3(.47,.25,-.85));
       // Long wavelets crossed by two fields of shorter wind wrinkles.
       vec2 q=p*vec2(.086,.218);
-      vec3 a=texture2D(lake,q+vec2(.021,-.097)*time).rga;
-      vec3 b=texture2D(lake,mat2(2.28,.53,-.53,2.28)*q+vec2(-.057,.139)*time).rga;
-      vec3 c=texture2D(lake,mat2(6.7,-1.08,1.08,6.7)*q-vec2(.083,.262)*time).rga;
+      vec3 a=texture2D(lake,.5*(q+vec2(.021,-.097)*time)).rga;
+      vec3 b=texture2D(lake,.5*(mat2(2.28,.53,-.53,2.28)*q+vec2(-.057,.139)*time)).rga;
+      vec3 c=texture2D(lake,.5*(mat2(6.7,-1.08,1.08,6.7)*q-vec2(.083,.262)*time)).rga;
       vec3 noise=a+.69*b+.38*c-1.035;
       float shore=bed(p);
       float shallows=smoothstep(-3.65,.95,shore);
@@ -371,7 +376,7 @@ const ChaohuBoat=(()=>{
       vec3 normal=normalize(vec3(tilt.x,1.,tilt.y));
       vec3 reflected=reflect(-view,normal);
       vec2 dir=normalize(ray.xz+vec2(.00001));
-      float slope=max(.028,view.y/max(.001,length(view.xz))+tilt.y*1.19+tilt.x*.51);
+      float slope=max(.011,view.y/max(.001,length(view.xz))+tilt.y*1.19+tilt.x*.51);
       float fresnel=pow(1.-clamp(dot(normal,view),.0,1.),3.);
       vec3 sky=mix(vec3(.95,.766,.57),vec3(.242,.505,.73),smoothstep(.01,.36,reflected.y));
       float beam=max(0.,dot(reflected,sun));
@@ -380,12 +385,12 @@ const ChaohuBoat=(()=>{
       // Sampling reciprocal elevation also works from high up on the island.
       vec2 stepXZ=(dir+tilt*.72)/slope;
       float tree=bed(p+stepXZ*2.1);
-      float land=max(tree+.51,max(bed(p+stepXZ*6.)-2.8,bed(p+stepXZ*10.)-6.6));
+      float land=max(tree+.51,max(bed(p+stepXZ*10.5)-7.3,bed(p+stepXZ*22.)-18.6));
       float mirror=smoothstep(-1.28,1.8,land+noise.z*2.2);
       vec2 toTower=vec2(-3.,-5.)-p;
       float towerY=dot(toTower,dir)*slope;
       float towerX=abs(dot(toTower,vec2(-dir.y,dir.x))+tilt.x*25.);
-      float tower=(1.-smoothstep(1.28,2.32,towerX))*smoothstep(11.,15.,towerY)*(1.-smoothstep(26.,29.,towerY));
+      float tower=(1.-smoothstep(1.28,2.32,towerX))*smoothstep(27.,31.,towerY)*(1.-smoothstep(43.,45.7,towerY));
       vec3 trees=mix(vec3(.084,.139,.116),vec3(.235,.277,.188),clamp(.38+noise.z*.67-tree*.06,0.,1.));
       sky=mix(sky,trees,mirror*.85);
       sky=mix(sky,vec3(.53,.45,.38),tower*.82);
@@ -396,28 +401,33 @@ const ChaohuBoat=(()=>{
       // Warm, broken sun path, visible at glancing angles.
       col+=vec3(1.,.655,.276)*(pow(beam,80.)*.18+pow(beam,790.)*.70+pow(beam,2600.)*3.0)*(1.-.88*mirror);
       vec2 dock=p+stepXZ*1.05;
-      float d=max(abs(dock.x)-1.5,min(abs(dock.y-31.)-7.,abs(dock.y-87.)-6.));
+      float d=max(abs(dock.x)-1.5,min(abs(dock.y-86.5)-7.5,abs(dock.y-199.5)-6.5));
       col=mix(col,vec3(.064,.051,.032),.55*(1.-smoothstep(-.12,.24,d)));
       // A soft hull reflection and froth along the bow blend into a V wake.
       vec2 rel=p-course.xy;
-      vec2 local=vec2(dot(rel,course.zw),dot(rel,vec2(-course.w,course.z)));
-      float x=abs(local.x),z=local.y;
-      float hull=max(x-(1.39-1.18*smoothstep(1.5,4.3,-z)),abs(z)-4.);
-      vec2 drift=vec2(dot(stepXZ,course.zw),dot(stepXZ,vec2(-course.w,course.z)));
-      vec2 side=abs(local+.53*drift);
-      float mirrorHull=max(side.x-1.34+smoothstep(2.5,4.1,side.y),side.y-4.1);
-      vec2 shade=abs(local+2.94*drift-vec2(0.,1.8));
-      float awning=max(shade.x-1.48,shade.y-1.7);
-      col=mix(col,vec3(.039,.113,.113),.69*(1.-smoothstep(-.18,.21,awning)));
-      col=mix(col,vec3(.382,.333,.228),.63*(1.-smoothstep(-.09,.14,mirrorHull)));
-      col=mix(col,vec3(.015,.069,.064),.89*(1.-smoothstep(.13,.89,hull+noise.z*.46)));
-      float m=noise.z+.5;
-      float wake=abs(x-1.18-max(0.,z+.9)*.265+noise.x*.71);
-      float foam=(1.-smoothstep(.025,.32+max(0.,z)*.075,wake))*smoothstep(-2.,.3,z)*(1.-smoothstep(1.,19.,z));
-      foam+=.81*(1.-smoothstep(.68,1.5,x))*smoothstep(3.5,4.3,z)*(1.-smoothstep(4.,14.,z));
-      foam+=(1.-smoothstep(.0,.48,abs(hull)))*smoothstep(-4.3,-1.62,z)*(1.-smoothstep(1.35,4.,z));
-      col=mix(col,vec3(.74,.835,.78),clamp(foam*throttle*(.23+m),0.,.87));
-      col=mix(col,vec3(.78,.605,.482),.96*smoothstep(42.,155.,dist));
+      if(dot(rel,rel)<4096.){
+        vec2 local=vec2(dot(rel,course.zw),dot(rel,vec2(-course.w,course.z)));
+        float x=abs(local.x),z=local.y;
+        float hull=max(x-(1.39-1.18*smoothstep(1.5,4.3,-z)),abs(z)-4.);
+        vec2 drift=vec2(dot(stepXZ,course.zw),dot(stepXZ,vec2(-course.w,course.z)));
+        vec2 side=abs(local+.53*drift);
+        float mirrorHull=max(side.x-1.34+smoothstep(2.5,4.1,side.y),side.y-4.1);
+        vec2 shade=abs(local+2.94*drift-vec2(0.,1.8));
+        float awning=max(shade.x-1.48,shade.y-1.7);
+        col=mix(col,vec3(.039,.113,.113),.69*(1.-smoothstep(-.18,.21,awning)));
+        col=mix(col,vec3(.382,.333,.228),.63*(1.-smoothstep(-.09,.14,mirrorHull)));
+        col=mix(col,vec3(.015,.069,.064),.89*(1.-smoothstep(.13,.89,hull+noise.z*.46)));
+        float m=noise.z+.5;
+        float reach=mix(10.,32.,throttle);
+        float wake=abs(x-1.18-max(0.,z+.9)*(.31-.075*throttle)+noise.x*.71);
+        float foam=(1.-smoothstep(.025,.32+max(0.,z)*.052,wake))*smoothstep(-2.,.3,z)*(1.-smoothstep(1.,reach,z));
+        foam+=.81*(1.-smoothstep(.68,1.5,x))*smoothstep(3.5,4.3,z)*(1.-smoothstep(4.,reach*.65,z));
+        foam+=(1.-smoothstep(.0,.48,abs(hull)))*smoothstep(-4.3,-1.62,z)*(1.-smoothstep(1.35,4.,z));
+        col=mix(col,vec3(.74,.835,.78),clamp(foam*throttle*(.23+m),0.,.87));
+      }
+      // Match the adjacent terrain's exponential fog at long distances.
+      float haze=dist*.00345;
+      col=mix(vec3(.784,.604,.451),col,exp(-haze*haze));
       gl_FragColor=vec4(max(vec3(.001),col),1.);
       #include <colorspace_fragment>
     }`;
@@ -451,9 +461,10 @@ const ChaohuBoat=(()=>{
         uniform float time;
         uniform sampler2D lake;
         void main(){
-          vec2 a=texture2D(lake,vec2(.39,.97)*p+vec2(.081,-.31)*time).rg-.5;
+          vec2 a=texture2D(lake,.5*(vec2(.39,.97)*p+vec2(.081,-.31)*time)).rg-.5;
           float x=abs(q.x+a.x*(.32+1.89*q.y));
           float opacity=(1.-smoothstep(.19,.43,x))*(.67+a.y-.54*q.y);
+          opacity*=1.-smoothstep(35.,110.,length(cameraPosition.xz-p));
           gl_FragColor=vec4(.055,.068,.054,max(0.,opacity));
           #include <colorspace_fragment>
         }`
@@ -468,8 +479,8 @@ const ChaohuBoat=(()=>{
     boat.userData.captain=captain;
     boat.name='Chaohu ferry';vessel.name='Xunyu 07';boat.add(vessel);
     const uniforms={time:{value:0},throttle:{value:0},lake:{value:lake},course:{value:new T.Vector4()}};
-    const water=new T.Mesh(new T.PlaneGeometry(560,560),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
-    water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=30;
+    const water=new T.Mesh(new T.PlaneGeometry(4096,4096),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
+    water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=90;
     water.renderOrder=2;scene.add(water,boat,pilings(uniforms));
     function tick(t,camera,reduce,speed=0){
       const clock=reduce?0:t;
@@ -486,10 +497,10 @@ const ChaohuBoat=(()=>{
       greeting+=((nearby?1:0)-greeting)*factor;
       hand.rotation.set(greeting*(1.99+.05*sin(5*clock)),0,-greeting*(.37+.21*sin(6*clock)),'ZXY');
       uniforms.time.value=clock;
-      uniforms.throttle.value=min(1,abs(speed)/5);
+      uniforms.throttle.value+=(min(1,abs(speed)/10.5)-uniforms.throttle.value)*factor;
       uniforms.course.value.set(boat.position.x,boat.position.z,cos(boat.rotation.y),-sin(boat.rotation.y));
       vessel.position.y=.019*sin(clock*1.72);
-      vessel.rotation.set(.006*sin(clock*1.52)+.012*uniforms.throttle.value,0,.012*sin(clock*1.17));
+      vessel.rotation.set(.006*sin(clock*1.52)+.015*uniforms.throttle.value,0,.012*sin(clock*1.17));
     }
     function dispose(){map.dispose();lake.dispose()}
     return {boat,tick,dispose};

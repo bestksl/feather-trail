@@ -48,7 +48,8 @@
 - `node scripts/shushan.cjs` 转换封面和林地贴图。用 `node scripts/specimens30.cjs` 处理 18 至 29 号鸟的停栖图，并核对 `art/rest30-frames.json` 和 `web/world.js` 的坐标。
 - `node tests/shushan.cjs` 验证菜单、地图跳转、日夜长焦拍摄和相册。用 `python3 tests/loopback.py tests/seasons.cjs` 检查四季昼夜组合、换季提示和取消切换。
 
-- 姥山岛的地形和栖点由 `web/laoshan.js` 定义，`web/chaohuboat.js` 构建游船，`web/ferry.js` 控制航行、靠岸和岛上换站。见[乘船拍鸟与测试命令](laoshan.md)。
+- 大蜀山的真人房按服务器时钟插值播放队友动作。每秒最多发送约 10 次常规姿态，接收端预留 145 毫秒缓冲。仅队友显示使用这段延迟，本机视角和快门继续即时响应。AI 和真人均按实际位移更新步幅，人物随画面逐帧更新，静止姿态复用已有几何数据。可用 `node tests/live-motion.cjs`、`node tests/ai-motion.cjs` 和 `node tests/peer-cadence.cjs` 分别复测网络抖动、跟随和渲染更新频率。
+- 姥山岛的地形和栖点由 `web/laoshan.js` 定义，`web/chaohuboat.js` 构建游船，`web/ferry.js` 控制航行、靠岸和两岸共 11 处鸟点的步行导览。见[乘船拍鸟与测试命令](laoshan.md)。
 - `web/lake.js` 负责公园、湖面、光照和落叶，`web/laketrees.js` 和 `web/lakebench.js` 提供树木及长椅的几何、遮挡和栖点。用 `node scripts/autumn.cjs` 转换贴图。发布前依次运行 `node scripts/entry.mjs` 和 `node scripts/offline.mjs`。
 - `node tests/lake.cjs` 测试本地版。通过 `python3 tests/loopback.py tests/lake.cjs` 测试网页直达、菜单进入、椅背对焦、拍摄、相册、湖畔进度和返回林道。
 

@@ -11,9 +11,9 @@ window.PeerDemo=(()=>{
   const visible=[];
   let live=false,previousMode;
   let people=[],chosen,skin,quality='field',sceneRef,model,active=false;
-  let lastStep=-Infinity,lastRevision='',revision=0,geometry=0,draws=0;
+  let lastStep=-Infinity,lastMap=-Infinity,lastRevision='',revision=0,geometry=0,draws=0,lastPose='';
   function hide(){
-    LiveTags.hide();model?.hide();visible.length=0;geometry=draws=0;
+    LiveTags.hide();model?.hide();visible.length=0;geometry=draws=0;lastPose='';
   }
   function mode(key){
     if(!modes.some(([id])=>id===key))return;
@@ -94,22 +94,25 @@ window.PeerDemo=(()=>{
   }
   function update(scene,cam,t,flock){
     if(scene!==sceneRef)attach(scene);
-    if(live&&active)LiveRoom.step();
     if(!active)return;
+    // Movement runs at the view's cadence, including while the finder hides
+    // bodies. Extra exposure passes at the same game time reuse this pose.
+    const dt=t-lastStep;
+    if(dt!==0){
+      lastStep=t;
+      if(live)LiveRoom.step();
+      else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
+    }
     FieldDrive.update(scene,t,people,live,quality);
     if(!people.length)return;
-    const dt=t-lastStep,advance=dt<0||dt>=(quality==='field'?1/24:1/16)-.001;
-    // Tick even when the player's viewfinder hides people. Re-rendering a
-    // photograph at the same clock time must not move any of the photographers.
-    if(advance){
-      lastStep=t;
-      if(!live)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
+    // The map and AI race checks need fewer samples than a walking body.
+    if(!Number.isFinite(dt)||dt<0||t-lastMap>=.05-.001){
+      lastMap=t;
       if(!live&&BirdRace.running)BirdRace.observe(people.filter(p=>!p.kind),flock,t);
       const key=people.map(p=>[p.id,Math.round(p.x*4),Math.round(p.z*4),Math.round(p.yaw*10),p.lift>.8,p.stance>.5].join('/')).join(';');
       if(key!==lastRevision){revision++;lastRevision=key}
     }
     if(quality==='off'||raised>.06||hold){hide();return}
-    if(!advance&&draws&&!cam.ride)return;
     visible.length=0;
     for(const p of people){
       if(p.kind)continue;
@@ -122,6 +125,13 @@ window.PeerDemo=(()=>{
       if(cam.ride)LiveTags.hide();
       else LiveTags.frame(visible.concat(people.filter(p=>p.kind&&!p.seat)),cam,t);
     }
+    // Sub-millimetre residuals in a stopped pose do not need another
+    // geometry upload. Re-evaluate visibility and name tags on every frame.
+    const q=v=>Math.round((v||0)*1000);
+    const pose=visible.map(p=>[p.id,p.team,p.lod,p.skin,p.rig,p.long,p.white,q(p.x),q(p.z),q(p.yaw),
+      q(p.pitch),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
+    if(pose===lastPose)return;
+    lastPose=pose;
     if(!model&&visible.length)model=PeerBody.create(scene);
     geometry=model?model.update(visible,Shushan.floor):0;
     draws=geometry?2:0;
@@ -266,6 +276,7 @@ window.PeerDemo=(()=>{
   return {init,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
     poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})=>
       ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})),
+    get moving(){return visible.some(p=>p.gait>.025||p.lift>.01&&p.lift<.99||p.stance>.01&&p.stance<.99)},
     get revision(){return revision},stats:()=>({mode:quality,simulated:!live&&people.length>0,players:people.length,
       visible:visible.length,triangles:geometry,draws,lod:visible.map(p=>p.lod),room:live?1:null})};
 })();

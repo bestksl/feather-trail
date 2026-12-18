@@ -118,19 +118,71 @@ window.LiveRoom=(()=>{
     World.project();prevPose='';lastSent=0;
     toast('已加入'+colors[self.team]+' · 点左上角队名查看全房位置',2600);
   }
+  // The server batches poses at 10 Hz. Play back by server time, leaving a
+  // tick plus some jitter tolerance. Keep this history out of photos/rosters.
+  const tracks=new WeakMap(),playbackDelay=145;
+  function snap(p,q,t){
+    tracks.set(p,[{t,q}]);
+    Object.assign(p,q,{stance:q.crouched?1:0,step:0,gait:0,forward:1,strafe:0});
+  }
+  function queuePose(p,q,t){
+    const frames=tracks.get(p),last=frames?.[frames.length-1],prev=last?.q;
+    if(!prev||dialog.open||t<=last.t||prev.driver!==q.driver||prev.kind!==q.kind||prev.seat!==q.seat||
+       Math.hypot(prev.x-q.x,prev.z-q.z)>3.5)return snap(p,q,t);
+    // A broadcast caused by somebody else is not a new walking sample.
+    if(q.x===prev.x&&q.z===prev.z&&q.yaw===prev.yaw&&q.pitch===prev.pitch&&q.lift===prev.lift&&
+       q.crouched===prev.crouched){last.q=q;return}
+    // Idle clients are silent. Do not stretch the first stride over idle time.
+    if(t-last.t>250)last.t=t-100;
+    frames.push({t,q});
+    if(frames.length>6)frames.shift();
+  }
+  function movePeer(p,time,dt){
+    const frames=tracks.get(p);
+    if(dt>.4){
+      const last=frames[frames.length-1];
+      snap(p,last.q,last.t);
+      return;
+    }
+    while(frames.length>1&&frames[1].t<=time)frames.shift();
+    const a=frames[0],b=frames[1]||a,u=b===a?0:Math.max(0,(time-a.t)/(b.t-a.t));
+    const from=a.q,to=b.q;
+    // A short final damper covers missing frames without predicting past a
+    // stop. Walk phase is measured on screen, never from packet arrival rate.
+    const k=-Math.expm1(-dt*26);
+    let dx=(from.x+(to.x-from.x)*u-p.x)*k,dz=(from.z+(to.z-from.z)*u-p.z)*k;
+    // Bound catch-up after a burst of lost ticks. Vehicles have their own speeds.
+    let travel=p.kind?0:Math.hypot(dx,dz);
+    if(travel>5*dt){dx*=5*dt/travel;dz*=5*dt/travel;travel=5*dt}
+    p.x+=dx;p.z+=dz;
+    p.yaw=World.angle(p.yaw+World.angle(from.yaw+World.angle(to.yaw-from.yaw)*u-p.yaw)*k);
+    p.pitch+=(from.pitch+(to.pitch-from.pitch)*u-p.pitch)*k;
+    p.lift+=(from.lift+(to.lift-from.lift)*u-p.lift)*k;
+    const crouch=from.crouched?1:0;
+    p.stance+=(crouch+((to.crouched?1:0)-crouch)*u-p.stance)*k;
+    const speed=travel/dt;
+    if(speed>.035){
+      const dir=Math.atan2(dx,-dz)-p.yaw,old=Math.atan2(p.strafe,p.forward);
+      const heading=p.gait<.025?dir:old+World.angle(dir-old)*(-Math.expm1(-dt*16));
+      p.forward=Math.cos(heading);p.strafe=Math.sin(heading);
+    }
+    p.step+=travel*4.6;
+    p.gait+=(Math.min(1,speed)-p.gait)*(-Math.expm1(-dt*14));
+    p.activity=p.lift>.7?'举镜':p.stance>.5?'蹲姿':p.gait>.2?'行走':'观察';
+  }
   function state(m){
     syncClock(m.roomTicks);departures=m.departures||{};
     const prev=race;
     players=m.players;leader=m.leader;race=m.race||null;
     FieldDrive.receive(players,self);
-    const next=[];
+    const next=[],ticks=m.roomTicks??performance.now();
     for(const q of players){
       if(q.id===self.id)continue;
       let p=others.find(p=>p.id===q.id&&p.name===q.name);
-      if(!p)p={...q,live:true,stance:q.crouched?1:0,pose:q.id-1,step:0,gait:0,lod:0};
+      if(!p)p={live:true,pose:q.id-1,lod:0};
+      queuePose(p,q,ticks);
       p.kind=q.kind;p.driver=q.driver;p.seat=q.seat;
-      p.goal=q;p.white=q.white;p.long=q.long;p.rig=q.rig;p.skin=q.skin;p.team=q.team;
-      if(dialog.open||Math.hypot(q.x-p.x,q.z-p.z)>3.5)Object.assign(p,q);
+      p.white=q.white;p.long=q.long;p.rig=q.rig;p.skin=q.skin;p.team=q.team;
       next.push(p);
     }
     others=next;PeerDemo.realtime(others);
@@ -153,7 +205,7 @@ window.LiveRoom=(()=>{
   function step(force=false){
     if(!self||!ready||waiting)return;
     Scouting.step();
-    const now=performance.now(),dt=Math.min(.1,(now-lastAt)/1000);lastAt=now;
+    const now=performance.now();
     if(force||now-lastSent>=99){
       lastSent=now;
       const r=v=>Math.round(v*1000)/1000;
@@ -161,17 +213,10 @@ window.LiveRoom=(()=>{
       const json=JSON.stringify(payload);
       if((force||prevPose!==json)&&socket.readyState===1&&socket.bufferedAmount<4096){socket.send(json);prevPose=json}
     }
-    if(force)return;
-    const k=1-Math.exp(-dt*16);
-    for(const p of others){
-      const q=p.goal,dx=(q.x-p.x)*k,dz=(q.z-p.z)*k,travel=Math.hypot(dx,dz);
-      p.x+=dx;p.z+=dz;p.yaw+=World.angle(q.yaw-p.yaw)*k;
-      p.pitch+=(q.pitch-p.pitch)*k;p.lift+=(q.lift-p.lift)*k;
-      p.stance+=((q.crouched?1:0)-p.stance)*k;
-      p.step+=travel*4.6;
-      p.gait+=(Math.min(1,travel/Math.max(.001,dt))-p.gait)*k;
-      p.activity=p.lift>.7?'举镜':p.stance>.5?'蹲姿':p.gait>.2?'行走':'观察';
-    }
+    if(force||now<=lastAt)return;
+    const dt=(now-lastAt)/1000,time=now+(offset||0)*1000-playbackDelay;
+    lastAt=now;
+    for(const p of others)movePeer(p,time,dt);
   }
   function show(){
     if(self){room();return}

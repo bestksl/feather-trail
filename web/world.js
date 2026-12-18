@@ -160,6 +160,7 @@ const World = (() => {
   }
   function project(){
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
+    camera.far=cam.place===6?650:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
     camera.zoom=cam.mm/wide;
@@ -492,6 +493,7 @@ const World = (() => {
     // compiling still leaves lazy linking, buffer creation and the first
     // texture binds until the player's first lift on some drivers.
     const {screen,target,uniforms,ortho}=lensPass();
+    uniforms.limits.value.set(camera.near,camera.far);
     uniforms.pixel.value.set(1/canvas.width,1/canvas.height);
     const [sx,sy]=sight();
     let subject=group.find(o=>o.key===locked);

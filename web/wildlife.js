@@ -137,6 +137,76 @@ const Wildlife=(()=>{
     }
     return spots;
   }
+  // A large lake has several groups of the same species. Keep one actor per
+  // species for AF, field calls and the album, and reuse it for a local group
+  // only after its old territory is well behind the observer.
+  let lakeView=null,lastSurvey=0,lastArrival=0;
+  const lakeDistance=p=>Math.hypot(p[0]-lakeView.x,p[2]-lakeView.z);
+  function inView(p){
+    const v=lakeView,dx=p[0]-v.x,dz=p[2]-v.z;
+    const ahead=(dx*v.s-dz*v.c)*v.horizontal+(p[1]+.4-v.y)*v.vertical;
+    // Include the whole wide view plus a margin for camera sway and wings.
+    return ahead>-.75&&Math.abs(dx*v.c+dz*v.s)<ahead*v.span+1.5;
+  }
+  function localSpots(points,cut,actor){
+    const near=[],outer=[];
+    for(const p of points){
+      const d=lakeDistance(p);
+      if(d<5||d>38||(!cut&&inView(p))||(actor&&!available(actor,p)))continue;
+      (d<24?near:outer).push(p);
+    }
+    return near.length?near:outer;
+  }
+  // Let a bird enter from the side when walking directly along an exposed
+  // path. Its perch is visible but the start of its approach must not be.
+  function arrive(a,t){
+    const v=lakeView;
+    const forward=p=>(p[0]-v.x)*v.s-(p[2]-v.z)*v.c;
+    const choices=a.spots.filter(p=>{
+      return forward(p)>13&&lakeDistance(p)<36&&inView(p)&&available(a,p);
+    }).sort((p,q)=>forward(q)-forward(p));
+    for(const p of choices){
+      const side=(p[0]-v.x)*v.c+(p[2]-v.z)*v.s;
+      const lateral=(side<0?-1:1)*range(15,19);
+      const ahead=(Math.abs(lateral)-2)/v.span;
+      const x=v.x+lateral*v.c+ahead*v.s,z=v.z+lateral*v.s-ahead*v.c;
+      const from=[x,Math.max(p[1]+1.4,Laoshan.floor(x,z)+3.2),z];
+      if(inView(from)||dist(from,p)>30||dist(from,p)<5||!available(a,from))continue;
+      a.at=from;
+      start(a,p,t,'flight');
+      lastArrival=t;
+      return true;
+    }
+    return false;
+  }
+  function surveyLake(t,viewer){
+    const {x,z,y=1.62,yaw=0,pitch=0,w=16,h=9}=viewer;
+    const cut=!!lakeView&&Math.hypot(x-lakeView.x,z-lakeView.z)>10;
+    if(!lakeView)lakeView={};
+    const v=lakeView;
+    v.x=x;v.y=y;v.z=z;v.s=Math.sin(yaw);v.c=Math.cos(yaw);v.span=Math.max(1,w/h*.63);
+    v.vertical=Math.sin(pitch);v.horizontal=Math.cos(pitch);
+    // Waypoints change the entire view in one step. Walking and sailing
+    // instead require both the old and new perch to be outside the frame.
+    if(!cut&&(t<lastSurvey+1||viewer.mm>62||viewer.binocular))return;
+    lastSurvey=t;
+    const sparse=!cut&&t-lastArrival>(low?7:3)&&!actors.some(a=>{
+      const p=a.trip?.to||a.at;
+      return lakeDistance(p)<36&&inView(p)&&(p[0]-x)*v.s-(p[2]-z)*v.c>14;
+    });
+    let count=0;
+    for(const a of actors){
+      if(a.trip||a.guest||(!cut&&inView(a.at)))continue;
+      const d=lakeDistance(a.at);
+      if(sparse&&d>24&&arrive(a,t))break;
+      if(d<(cut?29:49))continue;
+      const free=localSpots(a.spots,cut,a);
+      if(!free.length)continue;
+      a.at=chooseSpot(a.id,free);a.prev=null;
+      rest(a,t,low?range(22,35):range(7,16));
+      if(!cut&&++count===2)break;
+    }
+  }
   function resident(id,first,extra){
     const choices=territory(id);
     const free=choices.filter(p=>available(null,p)&&(id<30||!room?.reserved.has(p)));
@@ -152,6 +222,14 @@ const Wildlife=(()=>{
     // Space the first waterbirds along the route from the pier to open water.
     const post=site===6&&({15:1,26:2,29:3})[id];
     if(post&&free.includes(choices[post]))preferred=[choices[post]];
+    else if(site===6&&extra&&lakeView){
+      const local=localSpots(free,false);
+      if(local.length)preferred=local;
+      else if(id>=30){
+        preferred=free.filter(p=>!inView(p));
+        if(!preferred.length)return false;
+      }
+    }
     const at=chooseSpot(id,preferred.length?preferred:free);
     const a={id,at,spots:choices,phase:range(0,6),face:Math.random()<.5?1:-1,size:range(.91,1.07)};
     rest(a,now,low||post?range(22,36):first?range(13,18):extra?range(5,15):range(3,9));
@@ -160,6 +238,7 @@ const Wildlife=(()=>{
   }
   function reset(id,reduce,season=-1){
     room=null;
+    lakeView=null;lastSurvey=lastArrival=0;
     period=id===6?-1:season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
     // Trail can also be used without loading the optional Gaussian renderer.
@@ -184,7 +263,7 @@ const Wildlife=(()=>{
     if(id<30||(site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
-      if(old<30||!actors.some(a=>a.id===old&&!a.trip))return false;
+      if(old<30||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
       actors=actors.filter(a=>a.id!==old);
     }
     if(resident(id,false,true))return true;
@@ -194,10 +273,10 @@ const Wildlife=(()=>{
   // Probe the crossing even when both endpoints happen to be open water.
   function islandPassage(a,b){
     const d=dist(a,b);
-    if(d>32)return false;
+    if(d>30)return false;
     for(let i=1;i<d;i++){
       const x=a[0]+(b[0]-a[0])*i/d,z=a[2]+(b[2]-a[2])*i/d;
-      if(Laoshan.floor(x,z)>.32||Laoshan.board(x,z))return false;
+      if(Laoshan.floor(x,z)>.02||Laoshan.board(x,z))return false;
     }
     return true;
   }
@@ -259,8 +338,15 @@ const Wildlife=(()=>{
   }
   function depart(a,t){
     if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
-    const free=a.spots.filter(p=>p!==a.prev&&dist(p,a.at)>2.65&&available(a,p)&&!room?.reserved.has(p)
-      &&(site!==6||(duck(a.id)?islandPassage(a.at,p):dist(a.at,p)<26)));
+    const free=a.spots.filter(p=>{
+      const d=dist(a.at,p);
+      return d>2.65&&(site!==6||d<=30)&&!room?.reserved.has(p)&&available(a,p)
+        &&(site!==6||!duck(a.id)||islandPassage(a.at,p));
+    });
+    if(site!==6||free.length>1){
+      const prev=free.indexOf(a.prev);
+      if(prev>=0)free.splice(prev,1);
+    }
     const near=free.filter(p=>dist(p,a.at)<14);
     const to=chooseSpot(a.id,near.length&&Math.random()<.80?near:free);
     if(!to){a.due=t+1;return}
@@ -293,6 +379,7 @@ const Wildlife=(()=>{
   }
   function step(t,emit,viewer,screened){
     now=t;
+    if(site===6&&viewer)surveyLake(t,viewer);
     if(t>=nextVisit&&visitors.length&&t-lastEvent>1.5)visit(t);
     for(const a of actors){
       if(room?.main.has(a.id))continue;
@@ -310,7 +397,7 @@ const Wildlife=(()=>{
       }
     }
     if(t>=nextCall){
-      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip));
+      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&(!lakeView||lakeDistance(a.at)<42)));
       if(a)emit?.('song',a.id,...a.at);
       nextCall=t+range(4.5,8);
     }
