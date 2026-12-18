@@ -2,7 +2,21 @@
 
 [项目首页](../../README.md)　·　[在线试玩](https://180.184.86.243:8443/)　·　[操作指南](../guide.md)　·　[扫码海报](../poster.jpg)
 
-这里收录了 36 张游戏内实拍截图和相机直出的照片。点击图片可查看大图。部分早期截图保留了当时的游戏名《寻羽》。
+这里收录了 44 张游戏内实拍截图和相机直出的照片。点击图片可查看大图。部分早期截图保留了当时的游戏名《寻羽》。
+
+## 从淠河到蜀山之巅
+
+在场内点小地图，打开站点列表就能到达下列机位。大蜀山的两张照片从同一座观景台向东拍摄，转身往西走就能进入西脊林道。
+
+| [![横排头 · 听瀑滩的白鹭](hengpaitou-dam.jpg)](hengpaitou-dam.jpg) | [![横排头 · 从淠河木桥看白鹭洲](hengpaitou-bridge.jpg)](hengpaitou-bridge.jpg) |
+| --- | --- |
+| 横排头 · 听瀑滩的白鹭 | 横排头 · 从淠河木桥看白鹭洲 |
+| [![牛角大圩 · 风车花田](niujiao-windmill.jpg)](niujiao-windmill.jpg) | [![牛角大圩 · 柳堤水车](niujiao-waterwheel.jpg)](niujiao-waterwheel.jpg) |
+| 牛角大圩 · 风车花田 | 牛角大圩 · 柳堤水车 |
+| [![金秋湖畔 · 银杏长廊](autumn-ginkgo.jpg)](autumn-ginkgo.jpg) | [![金秋湖畔 · 望湖亭](autumn-pavilion.jpg)](autumn-pavilion.jpg) |
+| 金秋湖畔 · 银杏长廊 | 金秋湖畔 · 望湖亭 |
+| [![大蜀山 · 从山顶东望湖城](shushan-skyline.jpg)](shushan-skyline.jpg) | [![大蜀山 · 山顶夜观](shushan-city-night.jpg)](shushan-city-night.jpg) |
+| 大蜀山 · 从山顶东望湖城 | 大蜀山 · 山顶夜观 |
 
 ## 双机双镜与微距拍虫
 
@@ -12,7 +26,7 @@
 | [![春樱花径的柑橘凤蝶，复眼已经合焦](macro-papilio.jpg)](macro-papilio.jpg) | [![牛角大圩的红蜻，四片翅膀在叶面上展开](macro-dragon.jpg)](macro-dragon.jpg) |
 | 春樱花径 · 柑橘凤蝶 | 牛角大圩 · 红蜻 |
 
-点「器材」或按 **K** 配好两套器材，再按 **Z** 切换。下排是另一套 100 mm 微距镜头的取景画面。点复眼合焦，按 **T** 开启飞版，按住快门可以连拍三张。[查看拍摄步骤](../guide.md#微距拍虫)
+点「器材」或按 **K** 配好两套器材，再按 **Z** 切换。下排是另一套 100 mm 微距镜头的取景画面。点复眼合焦，等昆虫起飞后滑动跟拍，按住快门最多连拍三张。[查看拍摄步骤](../guide.md#微距拍虫)
 
 ## 八人联机
 

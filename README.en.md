@@ -12,7 +12,7 @@
 
 > The published beta uses the original title, Feather Trail, and includes five maps. Build from source for Laoshan Island, dual camera kits and insect flight photography.
 
-[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [36 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
+[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [44 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
 ## From birds to butterflies
 
@@ -109,13 +109,21 @@ The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop
 
 Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 72 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
+| [![Hengpaitou · Egret below the dam](docs/screenshots/hengpaitou-dam.jpg)](docs/screenshots/hengpaitou-dam.jpg) | [![Niujiao Dawei · Waterwheel on the willow bank](docs/screenshots/niujiao-waterwheel.jpg)](docs/screenshots/niujiao-waterwheel.jpg) |
+| --- | --- |
+| Hengpaitou · Egret below the dam | Niujiao Dawei · Waterwheel on the willow bank |
+| [![Autumn Lake · Lakeside pavilion](docs/screenshots/autumn-pavilion.jpg)](docs/screenshots/autumn-pavilion.jpg) | [![Mount Dashu · City skyline from the summit](docs/screenshots/shushan-skyline.jpg)](docs/screenshots/shushan-skyline.jpg) |
+| Autumn Lake · Lakeside pavilion | Mount Dashu · City skyline from the summit |
+
+From the summit, look east for soaring raptors or follow the western ridge trail to find visitors in the canopy. [See all eight views, including the skyline at night](docs/screenshots/README.md#从淠河到蜀山之巅).
+
 | [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
 | --- | --- |
 | Autumn Lake | Common Kingfisher |
 
 ## Accounts and backups
 
-Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Save your recovery code when it appears. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences.
+Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Tap the dice to generate a login name, nickname or password. Save your recovery code separately. The optional account card shows your password in plain text. Keep it out of shared albums. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences.
 
 **Original photos stay in the browser that took them.** Before switching devices, replacing the offline file or clearing site data, export a full bird backup from **我的图鉴 → 备份与恢复**. Back up the insect album separately under **微距相册 → 备份**. Bird backups from Feather Trail still work.
 

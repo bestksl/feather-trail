@@ -12,7 +12,7 @@
 
 > 已发布的测试版有五张地图。姥山岛、双机双镜和昆虫飞版请用最新源码体验。
 
-[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [36 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
+[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [44 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
 ## 从鸟眼到复眼
 
@@ -108,13 +108,13 @@
 
 *蜀峰湾 · 八名摄影师在栈道会合。[Go 房间服务](room/)通过 WebSocket 同步位置、朝向、举镜动作和比分。同场玩家能看到常驻鸟一起起飞，轮换访客由各端生成。*
 
-### AI 摄影师 · 从单人练习到 4 对 4
+### AI 摄影师 · 从单人练习到 3 对 3
 
 在地图页点「进入游戏」。单人游戏默认有 1 名 AI 同行，也可以独自出发或带 2 名 AI。组队游戏默认 2 对 2，也可以选择 3 对 3，限时 3 分钟。平时，蓝队跟着你找鸟。开赛后，松风优先观察你的目标，其他队员各自寻找本队尚未记录的鸟种。
 
 | [![AI 组队面板中可单独选择蓝红两队成员](docs/screenshots/ai-squad.jpg)](docs/screenshots/ai-squad.jpg) | [![三位 AI 队友在夕阳下的环山路集合](docs/screenshots/ai-teammates.jpg)](docs/screenshots/ai-teammates.jpg) |
 | --- | --- |
-| **自选阵容** · 从 1 对 1 到 4 对 4，也可以只带队友。 | **集合队友** · 转身后召集蓝队，举镜可以拍下队友和载具。 |
+| **自选阵容** · 选择 2 对 2 或 3 对 3，也可以只带队友。 | **集合队友** · 转身后召集蓝队，举镜可以拍下队友和载具。 |
 | [![两队拍到的鸟种和首次记录者](docs/screenshots/bird-race-result.jpg)](docs/screenshots/bird-race-result.jpg) | [![八名摄影师在大蜀山环山路上排队合影](docs/screenshots/ai-portrait.jpg)](docs/screenshots/ai-portrait.jpg) |
 | **赛后回顾** · 查看每个鸟种是谁先拍到的。 | **留张合影** · 换上极地服、羽绒服或绣眼玩偶装，和队友在山顶合影。 |
 
@@ -124,9 +124,17 @@
 
 大蜀山可切换四季和昼夜。图鉴中有 30 种常驻鸟和 330 种轮换来访的鸟。不同地点会遇到相同鸟种，图鉴按物种去重。下表中的季节、栖点与出没规律均为游戏设定。
 
+| [![横排头 · 听瀑滩的白鹭](docs/screenshots/hengpaitou-dam.jpg)](docs/screenshots/hengpaitou-dam.jpg) | [![牛角大圩 · 柳堤水车](docs/screenshots/niujiao-waterwheel.jpg)](docs/screenshots/niujiao-waterwheel.jpg) |
+| --- | --- |
+| 横排头 · 听瀑滩的白鹭 | 牛角大圩 · 柳堤水车 |
+| [![金秋湖畔 · 望湖亭](docs/screenshots/autumn-pavilion.jpg)](docs/screenshots/autumn-pavilion.jpg) | [![大蜀山 · 从山顶东望湖城](docs/screenshots/shushan-skyline.jpg)](docs/screenshots/shushan-skyline.jpg) |
+| 金秋湖畔 · 望湖亭 | 大蜀山 · 从山顶东望湖城 |
+
+[查看全部八个机位和山顶夜景](docs/screenshots/README.md#从淠河到蜀山之巅)
+
 | 观鸟地 | 寻鸟线索 |
 | --- | --- |
-| [大蜀山 · 日间](https://180.184.86.243:8443/?map=shushan) · 75 种 | 春夏沿环山路走，在林下的倒木旁寻找仙八色鸫。 |
+| [大蜀山 · 日间](https://180.184.86.243:8443/?map=shushan) · 75 种 | 春夏在环山路的倒木旁找仙八色鸫。登顶向东跟拍猛禽，向西沿林道找树冠里的来访鸟。 |
 | [大蜀山 · 夜观](https://180.184.86.243:8443/?map=night) · 20 种 | 听林间的领角鸮低鸣，在月下栈道等夜鹭。 |
 | [巢湖姥山岛](docs/laoshan.md) · 72 种 | 从中庙老街走到芦湾，乘船穿过鸬鹚停落的水域。登岛后穿过渔村上文峰塔，沿环山步道找鸟。两岸共 11 处鸟点。 |
 | [横排头](https://180.184.86.243:8443/?map=hengpaitou) · 17 种 | 在淠河木桥看白鹭落上砾石洲。沿岸上坝，转身向北，跟拍黑鸢和鹗。 |
@@ -141,7 +149,7 @@
 
 ## 登录与存档
 
-游客可以直接拍照。服务器启用账号功能后，点「登录 → 注册账号」，注册后保存恢复码。登录后可改昵称、同步图鉴进度和最高分，在个人资料里合并本机游客档，或选择在鸟种榜公开联机种数。
+游客可以直接拍照。服务器启用账号功能后，点「登录 → 注册账号」，可以点骰子生成登录名、昵称和密码。注册后单独保存恢复码。可选的私人账号卡含明文密码，请勿转发或放进共享相册。登录后可改昵称、同步图鉴进度和最高分，在个人资料里合并本机游客档，或选择在鸟种榜公开联机种数。
 
 **原片保存在拍照的浏览器里。** 换设备、更换离线文件或清理网站数据前，先在「我的图鉴 → 备份与恢复」导出鸟类完整备份，再到「微距相册 → 备份」单独导出昆虫记录。新版可导入《寻羽》导出的鸟类备份。[查看存档说明](docs/guide.md#我的图鉴和存档)
 
