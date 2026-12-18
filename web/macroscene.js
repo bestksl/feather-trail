@@ -63,7 +63,7 @@ const MacroStage=(()=>{
     varying vec2 uv0;
     uniform sampler2D photo,depth;
     uniform float focus,diameter,aspect;
-    uniform vec2 clip;
+    uniform vec2 clip,streak;
     float distZ(vec2 p){
       float z=texture2D(depth,p).x;
       return clip.x*clip.y/(clip.y-z*(clip.y-clip.x));
@@ -71,13 +71,16 @@ const MacroStage=(()=>{
     void main(){
       float z=distZ(uv0);
       float radius=min(.027,diameter*abs(1.-focus/z));
+      // Keep the plane of focus sharp. The pan direction is measured from
+      // the camera between frames and expressed in exposure-length UV units.
+      vec2 motion=streak*smoothstep(.008,.085,abs(1.-focus/z));
       vec3 col=texture2D(photo,uv0).rgb;
-      if(radius>.00035){
+      if(radius>.00035||dot(motion,motion)>.000001){
         vec3 sum=col;float total=1.;
         vec2 d=vec2(1.,0.);
         for(int i=0;i<SAMPLES;i++){
           float r=sqrt((float(i)+.5)/float(SAMPLES));
-          vec2 p=uv0+d*r*vec2(radius,aspect*radius);
+          vec2 p=uv0+d*r*vec2(radius,aspect*radius)+motion*(fract(float(i)*.75487767)-.5);
           float z2=distZ(p);
           float w=z2<z?smoothstep(.0,.00065,diameter*abs(1.-focus/z2)-r*radius*.75):1.;
           vec3 c=texture2D(photo,p).rgb;
@@ -100,6 +103,7 @@ const MacroStage=(()=>{
     const target=new T.WebGLRenderTarget(1,1,{samples:renderer.capabilities.isWebGL2?Math.min(2,renderer.capabilities.maxSamples):0});
     target.depthTexture=new T.DepthTexture(1,1);
     const uniforms={photo:{value:target.texture},depth:{value:target.depthTexture},focus:{value:260},diameter:{value:.1},aspect:{value:1},clip:{value:new T.Vector2(1,3500)}};
+    uniforms.streak={value:new T.Vector2()};
     const material=new T.ShaderMaterial({uniforms,defines:{SAMPLES:touchDisplay.matches?14:23},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:fragment,depthTest:false,depthWrite:false});
     screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
@@ -146,21 +150,17 @@ const MacroStage=(()=>{
       camera.lookAt(at);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
       uniforms.clip.value.set(camera.near,camera.far);
     }
+    const rest={x:0,y:0,z:0,pitch:0,yaw:0,roll:0,beat:0,stage:'停栖'};
     function tick(t){
       for(const s of spots){
         const {bug,foot}=s;
-        if(s.start!=null&&t-s.start>3.4)s.start=null;
-        const u=s.start==null?0:clamp((t-s.start)/3.4,0,1);
-        const f=Math.sin(Math.PI*u),scale=clamp(Insects.sizes[s.id]*2.8,35,125);
-        s.flight=f;bug.root.position.copy(foot);
-        if(f>0){
-          bug.root.position.x+=scale*.59*Math.sin(Math.PI*2*u)*f;
-          bug.root.position.y+=scale*.77*f*(1+.10*Math.sin(Math.PI*6*u));
-          bug.root.position.z+=scale*.32*f*Math.cos(Math.PI*2*u);
-        }
-        bug.root.rotation.y=heading(s.id)+f*2*Math.PI;
-        bug.tick(t+s.id*.82,Math.min(1,f*4));
-        s.contact.material.opacity=Math.max(0,1-f*9);
+        let p=s.start==null?rest:MicroFlight.pose(s.id,t-s.start);
+        if(p.done){s.start=null;p=rest}
+        s.flight=p.beat;s.phase=p.stage;s.airborne=p.y>.035*Insects.sizes[s.id];
+        bug.root.position.set(foot.x+p.x,foot.y+p.y,foot.z+p.z);
+        bug.root.rotation.set(p.pitch,heading(s.id)+p.yaw,p.roll,'YXZ');
+        bug.tick(t+s.id*.82,p.beat);
+        s.contact.material.opacity=Math.max(0,1-p.y/(Insects.sizes[s.id]*.25));
         bug.root.updateMatrixWorld(true);
       }
     }
@@ -199,6 +199,8 @@ const MacroStage=(()=>{
       if(!hasDepth){renderer.render(scene,camera);return}
       target.setSize(width,height);
       uniforms.focus.value=focus;uniforms.aspect.value=aspect;
+      if(state.streak)uniforms.streak.value.copy(state.streak);
+      else uniforms.streak.value.set(0,0);
       uniforms.diameter.value=.32*mm*ratio/((state.sensor||36)*aperture);
       renderer.setRenderTarget(target);
       try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}

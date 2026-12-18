@@ -163,7 +163,8 @@ const MacroAlbum=(()=>{
       finally{image.removeAttribute('src')}
     }
     const body=typeof row.body==='string'&&row.body.length<=32?row.body:undefined;
-    return {id,insect,place,time,body,mm,aperture,ratio,distance,speed,iso,score,sharp,compose,size,note,thumb,src};
+    const flight=typeof row.flight==='string'&&row.flight.length<=12?row.flight:undefined;
+    return {id,insect,place,time,body,flight,mm,aperture,ratio,distance,speed,iso,score,sharp,compose,size,note,thumb,src};
   }
   async function importFile(file){
     const data=JSON.parse(await file.text());
@@ -227,7 +228,7 @@ const MacroAlbum=(()=>{
     const site=places[p?p.place:where>=0?where:b.sites[0]];
     return '<span class="maArt '+(p?'maFilled':'')+'">'+
       (p?'<img alt="" loading="lazy" src="'+p.thumb+'">':portrait(b))+
-      '<span class="maMark">'+(shot?places[p.place]:'NO. '+String(b.id+1).padStart(2,'0'))+'</span>'+
+      '<span class="maMark">'+(shot?places[p.place]+(p.flight?' · 飞版':''):'NO. '+String(b.id+1).padStart(2,'0'))+'</span>'+
       (p?'<b class="maPoints">'+(shot?'':'最佳 ')+p.score+' 分</b>':'')+'</span>'+
       '<span class="maCaption"><strong>'+escape(b.name)+'</strong><small>'+
       (shot?stamp(p.time):'<span>'+site+'</span><span>'+(p?'已拍':b.size+' mm')+'</span>')+'</small></span>';
@@ -289,7 +290,7 @@ const MacroAlbum=(()=>{
     replace('album','<div class="maSpread"><button class="maHero maPhoto" id="maInspect" title="放大查看">'+
       '<img alt="'+escape(b.name)+'" src="'+p.thumb+'"><b>'+icon('open')+'查看大图</b></button>'+
       '<div class="maSide"><div class="maScroll"><div class="maFilm">'+move(-1,'上一张','back')+'<span>'+(index+1)+' / '+shots.length+'</span>'+move(1,'下一张','next')+'</div>'+
-      '<h2>'+escape(b.name)+'</h2><small>'+places[p.place]+' · '+stamp(p.time)+'</small>'+
+      '<h2>'+escape(b.name)+(p.flight?' · 飞版':'')+'</h2><small>'+places[p.place]+' · '+(p.flight?escape(p.flight)+' · ':'')+stamp(p.time)+'</small>'+
       '<div class="maScore"><strong>'+p.score+' <small>分</small></strong><span>对焦 '+p.sharp+'<br>构图 '+p.compose+'　主体 '+p.size+'</span></div>'+
       '<p>'+escape(p.note)+'</p><div class="maData">'+(body?body.mark+' '+body.model+' · 微距<br>':'')+p.mm+' mm　F'+p.aperture+'　'+escape(p.speed)+' s　ISO '+p.iso+
       '<br>放大 '+Number(p.ratio.toFixed(2))+'×　距离 '+Number(p.distance.toFixed(1))+' cm</div></div>'+

@@ -150,7 +150,10 @@ const Insects=(()=>{
       geo.setIndex(indices);geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
       geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
       const mesh=new T.Mesh(geo,material);mesh.castShadow=true;part.add(mesh);
-      updates.push((t,f)=>{part.rotation.set(f*.8,-s*f*.89,-s*f*.18)});
+      updates.push((t,f)=>{
+        const open=T.MathUtils.smoothstep(f,0,.38);
+        part.rotation.set(open*.78,-s*open*.79,-s*open*.14);
+      });
     }
   }
   function wingBrush(c){
@@ -164,6 +167,37 @@ const Insects=(()=>{
       c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fillStyle=fill;c.fill();
     }
     return {path,oval};
+  }
+  // The rigid wing cases lift first and stay clear of the beating membrane.
+  // Build them only at takeoff, using the same cross sections as the back.
+  function liftCases(body,rows,seam,y,color,updates){
+    let covers;
+    updates.push((t,f)=>{
+      if(!f&&!covers)return;
+      if(!covers){
+        const n=14,geo=new T.PlaneGeometry(1,1,n,rows.length-1);
+        rows.forEach(([z,cy,w,h],i)=>{
+          for(let j=0;j<=n;j++){
+            const angle=j/n*PI*.5;
+            geo.attributes.position.setXYZ(i*(n+1)+j,w*sin(angle),cy+h*cos(angle)-y,z-seam);
+          }
+        });
+        geo.computeVertexNormals();
+        const shell=new T.MeshPhongMaterial({color,specular:0x766965,shininess:30,side:T.DoubleSide});
+        covers=sides.map(sign=>{
+          const part=new T.Mesh(geo,shell);
+          part.scale.x=sign;part.position.set(0,y,seam);
+          part.raycast=function(ray,hits){if(this.visible)T.Mesh.prototype.raycast.call(this,ray,hits)};
+          body.add(part);return part;
+        });
+      }
+      const open=T.MathUtils.smoothstep(f,0,.38);
+      for(const part of covers){
+        const side=part.scale.x;
+        part.visible=open>.005;
+        part.rotation.set(.85*open,-side*.64*open,-side*.12*open);
+      }
+    });
   }
   // The forewing overlaps the hindwing. A repeated scalloped rim, discal cell,
   // radial veins, eyespots and scale stippling remain visible in close-ups.
@@ -303,11 +337,34 @@ const Insects=(()=>{
       }
     };
   }
+  // Apparent cycles per second, slowed for continuous motion at 30 fps.
+  const beats=[9.7,12.6,3.2,2.35,3.45,7.8,8.45,5.6,6.8,7.2,7.6,5.5,6.4,9.1,13.3,2.65,9.5,8.9];
+  // Four successive poses of the curved wing share one draw per hinge.
+  // Instancing is local to each side so the left hinge can mirror the right.
+  function wingTrace(pivot,geo,map,count){
+    const shade=new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide,
+      depthWrite:false,forceSinglePass:true});
+    const trace=new T.InstancedMesh(geo,shade,count);
+    trace.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    trace.raycast=()=>{};
+    trace.renderOrder=1;
+    // The pose varies between frames. Bound all poses by the wing's radius.
+    const span=geo.boundingSphere;
+    trace.boundingSphere=new T.Sphere(new T.Vector3(),span.radius+span.center.length()+4);
+    pivot.add(trace);
+    return trace;
+  }
   // Bent membranes attach at the thorax. Local X runs across the span and
   // local -Z is aft. Rotating the leading edge folds the wing down the back.
   function addWings(body,id,y,z,span,width,sweep,rise,rnd,updates){
     const scale=[2,3,4,15].includes(id),dragon=id>=5&&id<=7,roof=id===8||id===13;
-    const hidden=[0,9,10,16,17].includes(id);
+    const hidden=[0,9,10,16,17].includes(id),fast=id===1||id===14;
+    const glider=scale||id===7||id===8||id===12;
+    const rate=tau*beats[id],lag=dragon?(id===7?1.19:1.68):.12;
+    const stroke=scale?.97:dragon?(id===7?.76:.56):hidden?.67:fast?.81:.71;
+    const bank=scale?.35:dragon?.14:.23;
+    const echoStrength=fast?.155:dragon?.135:roof||id===11||id===12?.058:.112;
+    const sample=new T.Object3D(),poses=4;
     const map=scale?butterfly(id,rnd):membrane(id,rnd);
     const focus=wingFocus(map);
     const mat=new T.MeshPhongMaterial({map,side:T.DoubleSide,transparent:!scale,
@@ -323,9 +380,23 @@ const Insects=(()=>{
     const geo=new T.BufferGeometry();
     geo.setIndex(ix);geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+    function pose(target,i,phase,amount,drive,idle){
+      const wave=drive&&sin(phase)*drive,speed=drive&&cos(phase)*drive;
+      const pitch=(roof?.47:!scale&&sweep>.9?-.49:0)*(1-amount);
+      const yaw=(sweep+i*(dragon?.28:.22))*(1-amount);
+      // Feather the leading edge on stroke reversal. Separate the two
+      // pairs on dragonflies while keeping a bee's coupled wings together.
+      const swept=dragon?-.11+i*.37:hidden?-.18:.12+i*.18;
+      target.rotation.set(
+        pitch+speed*(scale?.17:dragon?.27:.36),
+        yaw+swept*amount+speed*(scale?.1:.066),
+        (rise+idle)*(1-amount)+bank*amount+wave*stroke,'YZX');
+    }
     for(const sign of sides){
       const pivot=group(body,0,y,z);pivot.scale.x=sign;
       const wings=[];
+      let trace;
       for(let i=0;i<(dragon||id===1?2:1);i++){
         const mesh=new T.Mesh(geo,mat);mesh.raycast=focus;
         if(i){mesh.scale.x=dragon?.94:.69;mesh.position.set(0,-.56,-3)}
@@ -333,23 +404,43 @@ const Insects=(()=>{
         wings.push(mesh);pivot.add(mesh);
       }
       updates.push((t,f)=>{
-        pivot.visible=!hidden||f>.18;
+        // In a glide, reduce stroke depth while keeping the wing extended.
+        const spread=hidden?T.MathUtils.smoothstep(f,.16,.73):glider?T.MathUtils.smoothstep(f,0,.82):f;
+        const drive=glider?f**7:spread;
+        pivot.visible=!hidden||spread>0;
         // Box3 includes invisible children. Fold unused membranes into the
         // hinge so the guide frames the beetle and not the hidden wings.
-        if(hidden)pivot.scale.x=sign*(pivot.visible?Math.min(1,(f-.18)*2.4):.001);
+        if(hidden)pivot.scale.x=sign*Math.max(.001,spread);
         const idle=scale?.31*sin(1.8*t+id)+.1*sin(t*4):dragon?.029*sin(5*t):
           (id===1||id===14)?.14*Math.pow(.5+.5*sin(5.3*t),5)*sin(38*t):.015*sin(2.7*t);
+        const phase=t*rate+(scale?.56*sin(4*t+id):0);
+        const blur=!scale&&drive>.05;
+        if(blur&&!trace)trace=wingTrace(pivot,geo,map,poses*wings.length);
+        if(trace){
+          trace.visible=blur;
+          trace.scale.setScalar(blur?1:0);
+        }
         for(let i=0;i<wings.length;i++){
-          const wave=sin(t*(scale?23:65)-i*.65);
-          const pitch=(roof?.47:!scale&&sweep>.9?-.49:0)*(1-f);
-          const yaw=(sweep+i*(dragon?.28:.22))*(1-f)+(.12+i*.18)*f;
-          wings[i].rotation.set(pitch,yaw,(rise+idle)*(1-f)+(.22+wave*(scale?.98:.64))*f,'YZX');
+          const wing=wings[i],angle=phase-i*lag;
+          pose(wing,i,angle,spread,drive,idle);
+          if(!blur)continue;
+          // Sample a short exposure in wing time, independent of frame rate.
+          sample.position.copy(wing.position);sample.scale.copy(wing.scale);
+          for(let j=0;j<poses;j++){
+            pose(sample,i,angle-rate*(j+1)*.0024,spread,drive,idle);
+            sample.updateMatrix();
+            trace.setMatrixAt(i*poses+j,sample.matrix);
+          }
+        }
+        if(blur){
+          trace.material.opacity=echoStrength*drive*(.43+.57*Math.abs(cos(phase)));
+          trace.instanceMatrix.needsUpdate=true;
         }
       });
     }
   }
   // Segmented legs: coxa, femur, tibia, and a pair of hooked tarsal claws.
-  function legs(root,id,y,z,width,stride,girth,color,tip,updates,rnd){
+  function legs(root,body,id,y,z,width,stride,girth,color,tip,updates,rnd){
     const compact=id===0||id===8||id===16||id===17;
     const jumping=id===12,raptorial=id===11;
     const node=group(root,0,y,z),batchLeg=batch(node,rnd,.6);
@@ -382,7 +473,14 @@ const Insects=(()=>{
       }
     }
     batchLeg.finish();
-    updates.push((t,f)=>{node.scale.y=1-.39*f;node.rotation.x=.28*f});
+    // Follow thorax pitch when airborne, especially on the long prothorax
+    // of a mantis. At rest the feet stay planted through breathing motion.
+    updates.push((t,f)=>{
+      const a=body.rotation.x*f;
+      node.position.set(0,y*cos(a)-z*sin(a)+body.position.y*f,y*sin(a)+z*cos(a));
+      node.rotation.x=a;
+      node.scale.set(1-.21*f,1-(raptorial?.06:.4)*f,1);
+    });
   }
   function create(id){
     if(!Number.isInteger(id)||id<0||id>=sizes.length)throw new RangeError('Unknown insect');
@@ -435,7 +533,7 @@ const Insects=(()=>{
         otherEye.set(-ref.x,ref.y,ref.z).applyEuler(pivot.rotation).add(pivot.position);
       });
     }
-    const feet=(...args)=>legs(base,id,...args,updates,rnd);
+    const feet=(...args)=>legs(base,body,id,...args,updates,rnd);
     const wings=(...args)=>addWings(body,id,...args,rnd,updates);
     if(id===0){
       // Paired red elytra and the diagnostic white lateral pronotal patches.
@@ -513,6 +611,7 @@ const Insects=(()=>{
         if(v>.25&&Math.round(x*31)%7===0)return thorax;
         return c;
       });
+      if(!shield)liftCases(body,rows,seam,y+.74*height,elytra,updates);
       bug.loft([[seam-1,y,w*.8,height*.89],[seam+1,y,w*.94,height],
         [seam+7,y,w*(shield?1.2:1),height*1.1],[seam+18,y,w*.75,height*.88],
         [seam+23,y,w*.5,height*.56]],thorax,40);
@@ -580,10 +679,14 @@ const Insects=(()=>{
       otherEye.applyEuler(body.rotation).add(body.position).multiplyScalar(unit);
     }
     function dispose(){
-      const materials=new Set(),geometries=new Set();
-      root.traverse(m=>{if(m.isMesh){materials.add(m.material);geometries.add(m.geometry)}});
+      const materials=new Set(),geometries=new Set(),textures=new Set();
+      root.traverse(m=>{
+        if(m.isInstancedMesh)m.dispose();
+        if(m.isMesh){materials.add(m.material);geometries.add(m.geometry)}
+      });
       for(const geo of geometries)geo.dispose();
-      for(const m of materials){m.map?.dispose();m.dispose()}
+      for(const m of materials){if(m.map)textures.add(m.map);m.dispose()}
+      for(const tex of textures)tex.dispose();
       root.removeFromParent();
     }
     tick(0);

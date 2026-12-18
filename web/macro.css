@@ -170,3 +170,31 @@
  #microTele svg,#microPhotos span,#microGuide b{display:none}
  #microView #microExit,#microView #microKit,#microView #microGuide,#microView #microPhotos{padding:0}
 }
+
+#microView #microFlight{
+ position:absolute;left:var(--mi-l);top:calc(var(--mi-t) + 3.75em);padding:0 1.08em;
+ border:1px solid #ffe6a075;color:var(--mi-glow);background:var(--mi-ink);backdrop-filter:blur(10px)
+}
+#microView #microFlight[aria-pressed=true]{color:#16251f;background:linear-gradient(125deg,#ffefba,#f5ca6e)}
+#microPhase{padding-left:.65em;border-left:1px solid #1e3b3470;font-size:.91em;font-weight:600;color:inherit;letter-spacing:.02em}
+#microPhase:empty,#microShoot span,#microView.miWide #microFlight{display:none}
+.miFlying #microShoot{flex-direction:column;gap:0!important}
+.miFlying #microShoot span{display:block;font-weight:650}
+.miFlying #microShoot svg{width:1.68em;height:1.68em}
+.miFlying #microAf.locked{filter:drop-shadow(0 0 4px #0a482e)}
+#microView.miFlying #microReceipt{left:auto;right:var(--mi-r);transform:none;padding:.33em .85em .33em .33em}
+#microView.miFlying #microReceipt small{letter-spacing:0}
+@container micro (max-height:525px) or (max-width:940px){
+ #microView.miFlying #microReceipt small{display:none}
+ #microView.miFlying #microReceipt img{width:4em;height:2.4em}
+}
+@container micro (max-width:750px){
+ #microView #microFlight{padding:0 .73em;top:calc(var(--mi-t) + 3.48em)}
+ #microView.miFlying #microFlight svg{display:none}
+ #microView.miFlying #microReceipt img{display:none}
+ #microView.miFlying #microReceipt{padding:.55em 1em;max-width:48%;white-space:normal}
+}
+@container micro (max-width:545px){
+ #microView #microFlight{top:calc(var(--mi-t) + 7.75em)}
+ #microView.miFlying #microReceipt{max-width:92%}
+}

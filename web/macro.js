@@ -6,14 +6,15 @@ const Macro=(()=>{
   const apertures=[2.8,4,5.6,8,11,16];
   const view={mm:100,sensor:36,ratio:1,at:new THREE.Vector3(),tilt:0,az:0,aspect:1};
   const af={x:.5,y:.5,hit:null,eye:false,since:0,depth:0};
+  const track=new MicroTrack();
   const fingers=new Map(),blocked=[],approach=[];
   let root,stage,subject,site,wasInField=false,active=false,wide=false,angle=false,saving=false;
   let archiveReady,previousFocus,w,h,aperture=8,raf,t=0,prev=0,depart,reticleTime=0,dirty=false;
   let toastTimer,receiptTimer,latest,session=0;
   let raisedView,lastFrame;
   const distance=()=>view.mm*(1+1/view.ratio);
-  const speed=()=>site===5?'1/250':'1/500';
-  const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2/50)*50);
+  const speed=()=>track.enabled?'1/125':site===5?'1/250':'1/500';
+  const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2*(track.enabled?(site===5?.5:.25):1)/50)*50);
   const locked=()=>af.hit&&t-af.since>=.18;
   function mark(msg,ms=2600){
     clearTimeout(toastTimer);
@@ -41,6 +42,7 @@ const Macro=(()=>{
         <button id="microPhotos" title="微距相册 (P)" aria-label="微距相册">${icon('image')}<span>相册</span></button>
         <button id="microHelp" aria-label="微距操作指南">${icon('help')}</button>
       </div>
+      <button id="microFlight" aria-pressed="false" title="昆虫飞版 (T)">${icon('wing')}飞版<small id="microPhase"></small></button>
       <div class="miTrack">
         <button id="microPrev" aria-label="上一处 (Q)">${icon('back')}</button>
         <button id="microInfo" title="查看昆虫资料"><small id="microPatch"></small><strong id="microName"></strong></button>
@@ -58,7 +60,7 @@ const Macro=(()=>{
           <span id="microRatio"></span>
           <button id="microOut" aria-label="缩小">${icon('minus')}</button>
         </div>
-        <button id="microShoot" title="拍摄 (空格)" aria-label="拍摄">${icon('camera')}</button>
+        <button id="microShoot" title="拍摄 (空格)" aria-label="拍摄">${icon('camera')}<span>连拍</span></button>
       </div>
       <div class="miTools">
         <button id="microWide" title="切换全景 (F)"></button>
@@ -74,6 +76,7 @@ const Macro=(()=>{
         <p><b>找虫</b>　点左上角换地点，点「找虫」观察 5 处花叶。点编号靠近，左右箭头换目标。</p>
         <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指、滚轮或 ± 调倍率。靠得太快可能惊动昆虫，稍等它会回来。</p>
         <p><b>对焦</b>　点虫身，绿框亮起后按快门。对准复眼更清晰。点焦距切换镜头，点光圈调整景深，F 值越大清晰范围越宽。</p>
+        <p><b>飞版</b>　点「飞版」或按 T，倒计时后起飞。镜头辅助跟拍，拖动可微调构图。轻点拍一张，按住快门或空格等起飞，最多连拍三张。</p>
         <p><b>收集</b>　对焦 45 分，构图 30 分，主体大小 25 分。点虫名看资料和佳作。照片保存在本机，可在微距相册中备份。</p>
         <p class="miKeys">Q / E 换目标　W / S 调倍率　A / D 转角　R 复位　空格拍摄　Esc 返回</p>
         <button id="microGotIt">继续拍摄</button>
@@ -106,10 +109,44 @@ const Macro=(()=>{
       aperture=apertures[(apertures.indexOf(aperture)+1)%apertures.length];
       change();mark('F'+aperture+(aperture<6?' · 浅景深，突出复眼':' · 扩大清晰范围，保留更多细节'),1800);
     };
-    $('microShoot').onclick=shoot;
+    $('microFlight').onclick=toggleFlight;
+    const shutter=$('microShoot');
+    shutter.onpointerdown=e=>{
+      if(!track.enabled||e.button!==0)return;
+      e.preventDefault();shutter.setPointerCapture(e.pointerId);track.arm(e.pointerId);
+    };
+    shutter.onpointerup=shutter.onpointercancel=shutter.onlostpointercapture=e=>{
+      if(track.release(e.pointerId)&&e.type==='pointerup')shoot();
+    };
+    shutter.onclick=e=>{if(!track.enabled||(!e.detail&&!e.pointerType))shoot()};
     window.addEventListener('keydown',keyboard,true);
-    window.addEventListener('blur',()=>fingers.clear());
-    document.addEventListener('visibilitychange',()=>{prev=0;fingers.clear()});
+    window.addEventListener('keyup',e=>{
+      if(e.key===' '&&track.release('space')&&!dialog.open&&!root.inert)shoot();
+    },true);
+    const release=()=>{prev=0;fingers.clear();track.burst=null};
+    window.addEventListener('blur',release);
+    document.addEventListener('visibilitychange',release);
+  }
+  function toggleFlight(){
+    if(wide)return;
+    track.enabled=!track.enabled;
+    root.classList.toggle('miFlying',track.enabled);
+    $('microFlight').setAttribute('aria-pressed',String(track.enabled));
+    $('microShoot').setAttribute('aria-label',track.enabled?'按住快门最多连拍三张':'拍摄');
+    track.reset(t);af.hit=null;af.x=af.y=.5;change();
+    if(track.enabled){
+      // Leave room for a full wing stroke without losing the player's angle.
+      view.at.copy(subject.center);
+      view.ratio=Math.min(view.ratio,flightLimit());
+      change();mark('辅助跟拍 · 按住快门连拍 3 张',2500);
+    }else{
+      depart=t+25;mark('已切回单张拍摄',1300);
+    }
+  }
+  function flightLimit(){
+    const item=species[subject.id];
+    const span=item.unit==='翼展'?.41:[1,7,14].includes(item.id)?.26:.22;
+    return Math.max(.07,view.sensor*span/item.size*Math.min(1,1.8/view.aspect));
   }
   function readKit(){
     const {body,optic}=CameraKit.macro;
@@ -161,6 +198,9 @@ const Macro=(()=>{
   function close(){
     if(!active)return;
     active=false;root.hidden=true;fingers.clear();cancelAnimationFrame(raf);
+    track.enabled=false;track.reset(0);root.classList.remove('miFlying');
+    $('microFlight').setAttribute('aria-pressed','false');
+    $('microShoot').setAttribute('aria-label','拍摄');
     if(stage){stage.dispose();stage=null}
     subject=clue=null;af.hit=null;tips(false);mark('');clearTimeout(receiptTimer);
     $('microPins').replaceChildren();$('microReceipt').hidden=true;
@@ -198,7 +238,7 @@ const Macro=(()=>{
   }
   function archive(tab,id){
     if(!enter())return;
-    root.inert=true;fingers.clear();$('microReceipt').hidden=true;
+    root.inert=true;fingers.clear();track.burst=null;$('microReceipt').hidden=true;
     const from=session;
     archiveReady.then(()=>{if(active&&from===session)MacroAlbum.open(tab,id)});
   }
@@ -216,7 +256,7 @@ const Macro=(()=>{
     if(stage&&subject)label();
   }
   function tips(on){
-    $('microTips').hidden=!on;prev=0;fingers.clear();
+    $('microTips').hidden=!on;prev=0;fingers.clear();track.burst=null;
     if(active)(on?$('microGotIt'):root).focus({preventScroll:true});
   }
   function resize(){
@@ -240,12 +280,14 @@ const Macro=(()=>{
   }
   function frame(s){
     subject=s;wide=false;label();movement(false);
+    track.reset(t);
     approach.length=0;$('microClue').hidden=true;$('microReceipt').hidden=true;
     $('microWide').innerHTML=icon('open')+'找虫';
     root.classList.remove('miWide');$('microPins').replaceChildren();
     const item=species[s.id],spread=item.unit==='翼展';
     view.at.copy(s.center);view.az=0;view.tilt=MacroStage.elevation(s.id);
     view.ratio=clamp(view.sensor*(spread?.49:.344)/item.size*Math.min(1,1.86/view.aspect),.07,2);
+    if(track.enabled)view.ratio=Math.min(view.ratio,flightLimit());
     af.hit=null;af.eye=false;af.x=af.y=.5;af.depth=distance();
     depart=t+21+Math.random()*15;mark('');change();
     // Start over the thorax. On a raised body the centre may be empty.
@@ -267,7 +309,7 @@ const Macro=(()=>{
     $('microClue').innerHTML=icon('leaf')+'<span><b>'+(missing.length?'本地还差 '+missing.length+' 种':'本地已集齐')+
       '　·　'+species[clue.id].name+'</b>'+species[clue.id].hint+'</span>'+icon('next');
     $('microClue').hidden=false;
-    wide=true;root.classList.add('miWide');$('microAf').hidden=true;
+    wide=true;track.burst=null;root.classList.add('miWide');$('microAf').hidden=true;
     $('microWide').innerHTML=icon('shrink')+'取景';
     $('microReceipt').hidden=true;mark('点选花叶上的编号，靠近观察');
     showPerches();
@@ -309,7 +351,7 @@ const Macro=(()=>{
     const now=performance.now();
     while(approach.length&&now-approach[0].time>240)approach.shift();
     approach.push({time:now,ratio:before});
-    if(distance()<195&&view.ratio/approach[0].ratio>1.28)disturb();
+    if(!track.enabled&&distance()<195&&view.ratio/approach[0].ratio>1.28)disturb();
     change();
   }
   function orbit(dx,dy){
@@ -330,7 +372,7 @@ const Macro=(()=>{
     const offset=e=>Math.hypot((e.x-af.x)*w,(e.y-af.y)*h);
     return offset(a)<offset(b)?a:b;
   }
-  function focus(){
+  function pointFocus(){
     const e=nearestEye(subject);
     // Allow a fingertip to miss a tiny compound eye by a few pixels. A real
     // surface must still be visible at the eye for the higher focus score.
@@ -339,7 +381,11 @@ const Macro=(()=>{
     const snap=precise&&precise.spot===subject&&precise.eye;
     const hit=snap?precise:stage.locate(af.x,af.y);
     if(snap){af.x=e.x;af.y=e.y}
-    if(af.hit?.spot!==hit?.spot||af.eye!==!!hit?.eye)af.since=t;
+    return hit;
+  }
+  function focus(){
+    const hit=track.enabled?track.focus(stage,subject,af):pointFocus();
+    if(af.hit?.spot!==hit?.spot||(!track.enabled&&af.eye!==!!hit?.eye))af.since=t;
     af.hit=hit;af.eye=!!hit?.eye;
     af.depth=hit?.depth??distance();reticleTime=t;
     const box=$('microAf');
@@ -350,71 +396,81 @@ const Macro=(()=>{
     if(box.className!==color){
       box.className=color;if(locked())audio.focus();
     }
-    const label=locked()?(af.eye?'复眼合焦':'已合焦'):af.hit?'对焦中':'点昆虫对焦';
+    const label=track.enabled?(locked()?(af.eye?'复眼追焦':'主体追焦'):af.hit?'追焦中':'失焦 · 点复位'):
+      locked()?(af.eye?'复眼合焦':'已合焦'):af.hit?'对焦中':'点昆虫对焦';
+    const phase=track.label(subject,t);
+    if($('microPhase').textContent!==phase)$('microPhase').textContent=phase;
     if($('microStatus').textContent!==label)$('microStatus').textContent=label;
     $('microStatus').className=color;
   }
   function loop(time){
     if(!stage)return;
     raf=requestAnimationFrame(loop);
-    if(root.inert||dialog.open||!$('microTips').hidden||document.hidden){prev=0;return}
-    if(time-prev<(dirty||fingers.size?12:30))return;
-    if(prev)t+=Math.min(.1,(time-prev)/1000);
+    if(root.inert||dialog.open||!$('microTips').hidden||document.hidden){prev=0;track.burst=null;return}
+    if(time-prev<(dirty||fingers.size||track.enabled?12:30))return;
+    const dt=prev?Math.min(.1,(time-prev)/1000):0;
+    t+=dt;
     prev=time;
     if(w!==root.clientWidth||h!==root.clientHeight){
       resize();if(wide)showPerches();
     }
     // Only animals capable of sustained flight leave their perch unaided.
-    if(!wide&&t>=depart&&[1,2,3,4,5,6,7,14,15].includes(subject.id))disturb();
+    if(!wide&&!track.enabled&&t>=depart&&[1,2,3,4,5,6,7,14,15].includes(subject.id))disturb();
     stage.tick(t);
     if(!wide){
-      stage.setCamera(view);
-      if(dirty||t-reticleTime>.09||subject.flight)focus();
+      track.step(subject,t,dt);track.aim(stage,view,dt);
+      if(dirty||t-reticleTime>.09||subject.flight||track.enabled)focus();
       status();
     }
     const limit=touchDisplay.matches?1080:1500;
     const width=Math.round(Math.min(w*Math.min(devicePixelRatio,1.5),limit,limit*view.aspect));
     stage.draw(width,Math.round(width/view.aspect),wide?728:af.depth,wide?16:aperture);
     dirty=false;
+    if(!wide&&!saving&&locked()&&track.advance(subject,t))shoot();
   }
   function calculate(hit){
     const s=hit.spot,eye=nearestEye(s),center=stage.project(s.center.clone().sub(s.foot).add(s.bug.root.position));
     const radius=species[s.id].size*view.ratio/view.sensor;
     const miss=Math.hypot(af.x-eye.x,(af.y-eye.y)/view.aspect);
-    const sharp=af.eye?45:Math.round(41-17*clamp(miss/Math.max(radius*.52,.04),0,1));
+    const drift=s.airborne&&track.enabled?Math.round(12*clamp((track.slip-.24)/.85,0,1)):0;
+    const sharp=(af.eye?45:Math.round(41-17*clamp(miss/Math.max(radius*.52,.04),0,1)))-drift;
     const third=Math.min(...[1/3,.5,2/3].map(x=>Math.abs(x-center.x)));
     const offset=Math.hypot(third,Math.abs(.48-center.y)*.7);
     const cut=eye.x<.02||eye.x>.98||eye.y<.02||eye.y>.98;
     const compose=Math.round(clamp(31-65*offset-(cut?13:0),0,30));
     const fill=radius*(species[s.id].unit==='翼展'?1:1.22);
-    const size=Math.round(25*clamp(Math.min(fill/.51,1-(fill-.67)*1.45),0,1));
-    const note=cut?'把复眼留在画面内。':fill>.8?'稍微拉远，给触角和翅尖留白。':fill<.44?'再放大一点，表现更多纹理。':
-      !af.eye?'轻点复眼合焦，眼部锐度还能再提高。':compose<26?'试着把主体移到画面三分线附近。':'复眼清晰，主体突出。';
+    const ideal=s.airborne?(species[s.id].unit==='翼展'?.37:.26):.51;
+    const size=Math.round(25*clamp(Math.min(fill/ideal,1-(fill-.67)*1.45),0,1));
+    const note=cut?'把复眼留在画面内。':drift>3?'平稳跟住飞行方向，减少主体拖影。':
+      fill>.8?'稍微拉远，给触角和翅尖留白。':fill<ideal*.86?'再放大一点，表现更多纹理。':
+      s.airborne&&af.eye?'复眼清晰，展翅姿态突出。':!af.eye?'对准复眼，眼部锐度还能再提高。':
+      compose<26?'试着把主体移到画面三分线附近。':'复眼清晰，主体突出。';
     return {sharp,compose,size,score:sharp+compose+size,note};
   }
   async function shoot(){
-    if(!stage||wide||saving||root.inert)return;
-    stage.setCamera(view);focus();status();
+    if(!stage||wide||saving||root.inert||dialog.open||!$('microTips').hidden)return;
+    track.aim(stage,view);focus();status();
     if(!af.hit){mark('焦点没有落在昆虫上，轻点虫身重新对焦');return}
     if(!locked()){mark('等对焦框变绿再按快门',900);return}
     const from=session,hit=af.hit,time=Date.now();
     const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,body:CameraKit.macro.body.id,
       aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
+    if(hit.spot.airborne)photo.flight=hit.spot.phase;
     saving=true;
     try{
       audio.shutter();mark('');
-      $('microFlash').animate([{opacity:.72},{opacity:0}],{duration:210});
+      $('microFlash').animate([{opacity:track.enabled?.2:.72},{opacity:0}],{duration:track.enabled?95:210});
       const width=Math.round((touchDisplay.matches?1920:2400)*Math.min(1,view.aspect));
       Object.assign(photo,stage.snapshot(width,Math.round(width/view.aspect),af.depth,aperture));
       const result=await MacroAlbum.save(photo);
       if(!active||from!==session)return;
       progress();if(result.first||result.record)audio.success();
-      if(root.inert||photo.place!==site)return;
+      if(root.inert||photo.place!==site||!subject||wide||subject!==hit.spot)return;
       latest=photo.id;
       const r=$('microReceipt');
       r.querySelector('img').src=photo.thumb;
       const record=result.first?'新图鉴':result.record?'新纪录':'已保存';
-      r.querySelector('span').innerHTML='<b>'+species[photo.insect].name+'　'+photo.score+' 分</b><small>'+
+      r.querySelector('span').innerHTML='<b>'+species[photo.insect].name+(photo.flight?' · 飞版':'')+'　'+photo.score+' 分</b><small>'+
         (result.transient?'仅本次有效，请及时备份':record+' · '+photo.note)+'</small>';
       r.hidden=false;clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>r.hidden=true,5200);
     }catch(error){
@@ -478,7 +534,8 @@ const Macro=(()=>{
       if(k==='a'||k==='d')return orbit(k==='a'?-.1:.1,0);
     }
     if(e.repeat)return;
-    const action={escape:close,z:switchToTele,k:CameraKit.open,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
+    if(k===' '&&track.enabled&&!wide){track.arm('space');return}
+    const action={escape:close,z:switchToTele,k:CameraKit.open,t:toggleFlight,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
       r:()=>frame(subject),f:overview,' ':shoot,b:()=>archive('guide'),p:()=>archive('album'),
       i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
     if(action)action();
