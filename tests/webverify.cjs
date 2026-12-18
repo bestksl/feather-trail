@@ -91,7 +91,7 @@ async function verify(browser,mobile){
       return state;
     }
     result.start=await inspect();
-    assert.equal(result.start.quality,mobile?'low':'high');
+    assert.equal(result.start.quality,'high');
     if(process.env.XY_SAMPLE)await p.screenshot({path:'work/'+result.device+'-play.jpg',quality:94,scale:'css'});
     const initial=await p.evaluate(()=>cam.z);
     const moved=()=>p.waitForFunction(z=>cam.z<z-.13,initial,{timeout:5500});

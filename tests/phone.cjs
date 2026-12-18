@@ -50,7 +50,9 @@ url.searchParams.set('map','woods');
   await p.waitForTimeout(330);await touch('touchEnd');await p.waitForTimeout(230);
   const to=await p.evaluate(()=>[cam.z,cam.yaw,pad.id,hold]);
   assert.ok(to[0]<from[0]-.29&&to[1]>from[1]+.09&&to[2]===null&&!to[3]);
-  await p.tap('#help');await p.tap('#trees');assert.ok(await p.evaluate(()=>TrailGS.active&&TrailGS.quality==='high'));
+  assert.ok(await p.evaluate(()=>TrailGS.active&&TrailGS.quality==='high'));
+  await p.tap('#help');await p.tap('#trees');assert.equal(await p.evaluate(()=>TrailGS.quality),'low');
+  await p.tap('#trees');assert.equal(await p.evaluate(()=>TrailGS.quality),'high');
   await p.tap('#home');await p.waitForTimeout(180);
   // Follow the nearest visible perch with right thumb swipes only.
   const id=await p.evaluate(()=>group.find(b=>b.visible&&Math.abs(b.x)<1&&b.z>0).id);

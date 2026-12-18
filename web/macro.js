@@ -235,7 +235,7 @@ const Macro=(()=>{
     active=true;session++;fromHome=false;
     archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
     archiveReady.then(progress);
-    for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&!el.inert){
+    for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&el.id!=='frameRate'&&!el.inert){
       el.inert=true;blocked.push(el);
     }
     return true;
@@ -446,15 +446,19 @@ const Macro=(()=>{
     $('microStatus').className=color;
   }
   function paint(){
-    const limit=touchDisplay.matches?1080:1500;
-    const width=Math.round(Math.min(w*Math.min(devicePixelRatio,1.5),limit,limit*view.aspect));
+    const high=SceneQuality.level==='high';
+    const limit=touchDisplay.matches?(high?1440:1080):(high?1800:1350);
+    const width=Math.round(Math.min(w*Math.min(devicePixelRatio,high?1.75:1.25),limit,limit*view.aspect));
     stage.draw(width,Math.round(width/view.aspect),af.depth,aperture);
   }
   function loop(time){
     if(!stage)return;
     raf=requestAnimationFrame(loop);
-    if(root.inert||dialog.open||!$('microTips').hidden||document.hidden){prev=0;track.burst=null;return}
+    if(root.inert||(dialog.open&&!FieldSettings.active())||!$('microTips').hidden||document.hidden){
+      prev=0;track.burst=null;FieldSettings.pause();return;
+    }
     if(time-prev<(dirty||fingers.size||subject?.start!=null?12:30))return;
+    if(dialog.open){prev=time;track.burst=null;paint();FieldSettings.frame(time);return}
     const dt=prev?Math.min(.1,(time-prev)/1000):0;
     clock+=dt;t=clock;
     BirdRace.tick(clock);
@@ -470,7 +474,7 @@ const Macro=(()=>{
       if(dirty||t-reticleTime>.09||subject.start!=null||root.classList.contains('miFlying'))focus();
       status();
     }
-    paint();
+    paint();FieldSettings.frame(time);
     dirty=false;
     if(track.burst&&track.advance(t,af.hit?.spot===subject,!saving&&locked()))shoot();
   }
@@ -596,5 +600,5 @@ const Macro=(()=>{
       i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
     if(action)action();
   }
-  return {init,open:visit,switchToMacro,updateKit,get active(){return active}};
+  return {init,open:visit,switchToMacro,updateKit,close,get saving(){return saving},get active(){return active}};
 })();

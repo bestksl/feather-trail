@@ -29,7 +29,7 @@ async function run(browser,mobile){
   const viewport=mobile?{width:844,height:390}:{width:1200,height:680};
   const p=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,
     deviceScaleFactor:2,offline:true,reducedMotion:'reduce'});
-  const errors=[],initial=mobile?'low':'high',alternate=mobile?'high':'low';
+  const errors=[],initial='high',alternate='low';
   p.on('pageerror',e=>errors.push(e.message));
   const click=sel=>mobile?p.tap(sel):p.click(sel);
   const arrive=id=>p.waitForFunction(id=>window.XY_ENTERED&&ready&&cam.place===id&&

@@ -1540,3 +1540,58 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  html:not(.turned) .playModes button,html:not(.turned) #startGame{flex-basis:100%}
  html:not(.turned) #partySizes button{min-width:0;padding:0 9px}
 }
+
+/* Keep the live counter outside the sensor canvas and the thumb controls. */
+#frameRate{
+ position:absolute;z-index:131;bottom:calc(var(--safe-b) + 6px);left:calc(var(--safe-l) + 12px);
+ color:#d2ffcf;background:#071812bd;border:1px solid #e5ffeb36;border-radius:7px;
+ padding:4px 7px;pointer-events:none;font:600 12px/1 var(--mono);font-variant-numeric:tabular-nums
+}
+#camera:has(:is(#atlas,#loading):not([hidden])) #frameRate{display:none}
+#camera #finderSettings{
+ position:absolute;z-index:7;bottom:calc(var(--safe-b) + 6px);right:calc(var(--safe-r) + 12px);
+ width:42px;height:42px;color:white;background:#081c16a6;border:1px solid #fff4
+}
+#camera:not(.aiming) #finderSettings{display:none}
+#microView #microSettings{padding:0;width:3em;height:3em}
+#dialog.fieldPrefs{width:min(460px,calc(var(--field-w) - 30px));border-radius:21px}
+#dialog.fieldPrefs::backdrop{backdrop-filter:none;background:#03120e87}
+#dialog.fieldPrefs .modalHead{padding:10px 20px 10px 24px}
+#dialog.fieldPrefs #panel{padding:20px 24px 24px}
+.fieldPrefs .prefsRow,.fieldPrefs .prefsActions,.fieldPrefs [role=group],#fpsSwitch{
+ display:flex;align-items:center;gap:10px
+}
+.fieldPrefs .prefsRow{font-size:16px}
+.fieldPrefs .prefsRow strong{font-weight:550}
+#dialog.fieldPrefs p{font-size:13px;line-height:1.5;color:#c3d3c8;margin:8px 0 0}
+.fieldPrefs [role=group]{margin-left:auto;gap:3px;background:#0003;border-radius:15px;padding:3px}
+.fieldPrefs [role=group] button{height:37px;width:76px;border-radius:12px;font-size:15px;color:#e5f0e9}
+.fieldPrefs [role=group] button[aria-pressed=true],#resumeGame,#goHome{color:#14281a;background:#ffdb87;font-weight:650}
+.fieldPrefs .prefsRow+p+.prefsRow{margin-top:18px;border-top:1px solid #ffffff1c;padding-top:14px}
+.prefsMeter{color:#a7e3b6;font:600 13px var(--mono);white-space:nowrap}
+#fpsValue{font-size:19px;font-variant-numeric:tabular-nums}
+#fpsSwitch{margin-left:auto;height:42px;font-size:14px}
+#fpsSwitch i{display:block;border-radius:15px;width:43px;padding:3px;background:#ffffff38}
+#fpsSwitch i:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:#fff}
+#fpsSwitch[aria-checked=true] i{background:#ffdb87}
+#fpsSwitch[aria-checked=true] i:before{transform:translateX(18px);background:#153225}
+.fieldPrefs .prefsActions{margin-top:23px}
+.fieldPrefs .prefsActions button{height:45px;flex:1;background:#ffffff0d;border-radius:14px;border:1px solid #ffffff32;font-size:15px}
+#exitGame{color:#ffcebd}
+@media(pointer:coarse),(max-height:570px){
+ #dialog.fieldPrefs .modalHead{padding:3px 14px 3px 18px}
+ #dialog.fieldPrefs #panel{padding:10px 18px 14px}
+ #dialog.fieldPrefs p{font-size:12px;margin-top:4px}
+ .fieldPrefs .prefsRow+p+.prefsRow{margin-top:8px;padding-top:5px}
+ .fieldPrefs .prefsActions{margin-top:12px}
+ #frameRate{font-size:11px;bottom:calc(var(--safe-b) + 3px)}
+ #camera #finderSettings{width:40px;height:40px;bottom:calc(var(--safe-b) + 4px)}
+}
+
+@media(pointer:coarse){
+ #camera #frameRate{left:calc(var(--rim) + var(--joy)*.5);transform:translateX(-50%)}
+}
+@media(pointer:coarse) and (max-width:940px),(max-width:1050px){
+ #camera nav .split,#camera #book span{display:none}
+}
+#camera.focusingInsect > #frameRate{bottom:48%;left:calc(var(--safe-l) + 14px);transform:none}

@@ -10,7 +10,7 @@ const SceneQuality=(()=>{
   const controls=document.querySelectorAll('#qualityPicker [data-quality]');
   const hint=document.getElementById('qualityHint');
   const valid=q=>q==='low'||q==='high';
-  let level=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches?'low':'high';
+  let level='high';
   try{
     const saved=localStorage.getItem('xy:quality');
     if(valid(saved))level=saved;

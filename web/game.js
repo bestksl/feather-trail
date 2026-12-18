@@ -669,10 +669,18 @@ function advance(dt,now){
 
 function render(now){
   requestAnimationFrame(render);
-  if (!ready || dialog.open || document.hidden){frameTime=now;FramePace.pause();Endurance.pause();return}
+  if (!ready || document.hidden || (dialog.open&&!FieldSettings.active())){
+    if(!Macro.active)FieldSettings.pause();
+    frameTime=now;FramePace.pause();Endurance.pause();return;
+  }
   const moving=cam.jumpTime>0||KitSwap.busy||cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
   if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
+  // Settings preview keeps the renderer running, without moving the player,
+  // progressing a local race or firing the automatic shutter behind the menu.
+  if(dialog.open){
+    frameTime=now;Endurance.pause();drawField(now);return;
+  }
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
   advance(dt,now);group=World.flock(clock,approachHint);Pursuit.step(dt);track(dt);Pursuit.repeat();
@@ -683,8 +691,12 @@ function render(now){
   }
   AutoShot.update();
   Finder.update();
+  drawField(now);
+}
+function drawField(now){
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
   if(!cam.thermal&&!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised,KitSwap.dip);
+  FieldSettings.frame(now);
 }
 
 // Late arrivals belong to the visit that requested them.
@@ -1523,7 +1535,7 @@ async function init(){
   journal=await db.journal();photos=await db.list();
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
-  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();$('hostRace').disabled=$('enterSite').disabled=false;
+  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();$('hostRace').disabled=$('enterSite').disabled=false;
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   const start=await Atlas.first;
   if(window.XY_BOOT){
