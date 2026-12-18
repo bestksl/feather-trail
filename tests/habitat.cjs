@@ -18,7 +18,7 @@ async function run(browser,mobile){
     await tap('#enterSite');await tap('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4&&group.length>=3);
     assert.equal(await p.evaluate(()=>group.filter(b=>b.key!==b.id).length),0);
-    await tap('#minimap');await tap('[data-stop="3"]');
+    await tap('#minimap');await tap('#mapStops');await tap('[data-stop="3"]');
     await p.waitForFunction(()=>!dialog.open&&group.some(b=>b.key==='lake-1'));
     const flock=await p.evaluate(()=>{
       const members=group.filter(b=>b.key!==b.id);

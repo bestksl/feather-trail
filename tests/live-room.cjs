@@ -121,7 +121,7 @@ async function synced(sender,observer,who){
     await phone.tap('#af');
     await phone.waitForFunction(()=>!hold&&!travel);
     await pc.waitForFunction(()=>PeerDemo.poses()[0]?.lift<.15);
-    await phone.tap('#minimap');await phone.waitForSelector('#parkPlan');
+    await phone.tap('#minimap');await phone.tap('#mapStops');await phone.waitForSelector('#parkPlan');
     await photo(phone,'mobile-map');await phone.tap('#close');
     await phone.tap('#liveBadge');
     await phone.waitForFunction(names=>names.every(name=>document.querySelector('#liveRoster')?.textContent.includes(name)),

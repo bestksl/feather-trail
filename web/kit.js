@@ -1,12 +1,13 @@
 const CameraKit=(()=>{
   const {bodies,lenses,macroLenses}=Shelf;
-  let macro,initialMM=0,mounted=false,pendingPreset=null;
+  let macro,field=null,initialMM=0,mounted=false,pendingPreset=null;
   let body,optic,mode,zoom=new Map();
   const idPair=(b,l)=>b.id+'-'+l.id;
   const clampZoom=n=>clamp(Math.round(n),optic.near,optic.far);
-  const view=()=>mode==='dot'?Math.min(tele,World.wide*1.22):tele;
+  const view=()=>!field&&mode==='dot'?Math.min(tele,World.wide*1.22):tele;
   let iris=0;
   function widest(mm){
+    if(field)return field.optic.f;
     if(!optic)return 5.6;
     const fraction=clamp((mm-optic.near)/Math.max(1,optic.far-optic.near),0,1);
     return Math.round(10*(optic.f+(optic.endF-optic.f)*Math.pow(fraction,.72)))/10;
@@ -14,7 +15,7 @@ const CameraKit=(()=>{
   function aperture(mm){return Math.max(widest(mm),iris)}
   function cycleAperture(){
     if(!hold||travel||dialog.open)return;
-    const limit=body.fixed?(body.id==='rx10'?11:8):16;
+    const limit=!field&&body.fixed?(body.id==='rx10'?11:8):16;
     iris=[4,5.6,8,11,16].find(f=>f>aperture(tele)&&f<=limit)||0;
     lens();
     toast(iris?'F'+iris+' · 增加景深，保留更多生境':'最大光圈 · 突出主体',1350);
@@ -24,6 +25,25 @@ const CameraKit=(()=>{
     cam.focusThird=0;
     const key=idPair(body,optic);
     tele=optic.mm||clampZoom(initial||zoom.get(key)||defaultLens());
+    apply(body,optic,mode,install);
+  }
+  // Keep A's zoom, aperture and sight intact. MacroStage uses physical mm,
+  // while the walking camera and its recorded frame use 35 mm equivalents.
+  function fieldMacro(on){
+    if(!on&&!field)return;
+    if(on){
+      const b=macro.body,l=macro.optic,mm=Math.round(l.mm*b.crop);
+      const weight=l.mm===60?350:l.mm===100?650:1050;
+      field={saved:field?.saved??{tele,iris},body:b,optic:{...l,weight,near:mm,far:mm,mm,
+        factor:b.crop,endF:l.f,sway:.54+weight/4300}};
+      tele=mm;iris=0;cam.focusThird=0;
+      apply(b,field.optic,'evf',false);
+    }else{
+      ({tele,iris}=field.saved);field=null;cam.focusThird=0;
+      apply(body,optic,mode,false);
+    }
+  }
+  function apply(body,optic,mode,install){
     cam.tint=body.tint;cam.swayFactor=optic.sway;
     camera.classList.toggle('prime',!!optic.mm);
     const slider=$('zoomSlider');
@@ -153,7 +173,8 @@ const CameraKit=(()=>{
     dialog.querySelectorAll('[data-sight]').forEach(btn=>btn.onclick=()=>{m=btn.dataset.sight;preview()});
     $('kitSave').onclick=()=>{
       if(Endurance.locked){preview();return}
-      const a=drafts.tele;
+      const a=drafts.tele,wasField=!!field;
+      if(wasField)fieldMacro(false);
       if(a.b!==body||a.l.id!==optic.id||a.m!==mode||a.preset){
         const install=a.m!==mode||a.m==='dot'&&a.b!==body;
         if(mounted)zoom.set(idPair(body,optic),tele);
@@ -163,6 +184,7 @@ const CameraKit=(()=>{
         if(mounted)sync(a.preset?.mm,install,a.preset?.iris);
       }
       setMacro(drafts.macro.b,drafts.macro.l);
+      if(wasField)fieldMacro(true);
       dialog.close();resume();
       if(Macro.active)Macro.updateKit();
       else KitSwap.notify(FieldInsects.searching);
@@ -185,10 +207,12 @@ const CameraKit=(()=>{
     const b=bodies.find(item=>item.id===photo.body);
     if(!b)return '';
     const l=lenses(b).find(item=>item.id===photo.optic);
+    const prime=!l&&macroLenses(b).find(item=>item.id===photo.optic);
+    if(prime)return b.mark+' '+b.model+' · '+prime.name+'　'+(b.crop===1?'':'等效 ');
     if(!l||!photo.rigVersion)return b.name+' '+(photo.optic==='zoom'?'变焦':photo.optic||'')+'　';
     return b.mark+' '+b.model+' · '+l.name+(photo.sight==='dot'?' · 红点':'')+'　'+(l.factor===1?'':'等效 ');
   }
-  return {prepare,init,open,resume,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
+  return {prepare,init,open,resume,fieldMacro,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
     get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
-    get macro(){return macro},get mode(){return mode},get optic(){return optic},get body(){return body}};
+    get macro(){return macro},get mode(){return field?'evf':mode},get optic(){return field?.optic??optic},get body(){return field?.body??body}};
 })();

@@ -50,7 +50,7 @@ const screenshot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env
     await host.tap('#intelOpen');
     assert.match(await host.innerText('#intelList'),/青鸟 已接手/);
     await host.tap('#returnScout');
-    await blue.click('#returnScout');await blue.click('#minimap');await blue.click('[data-stop="0"]');
+    await blue.click('#returnScout');await blue.click('#minimap');await blue.click('#mapStops');await blue.click('[data-stop="0"]');
     await blue.waitForFunction(()=>!dialog.open&&cam.z===16);
     assert.ok(await require('./exposure.cjs').expose(blue,18,1,'assist'));
     await host.waitForFunction(()=>LiveRoom.players.find(p=>p.name==='探路')?.assists===1);

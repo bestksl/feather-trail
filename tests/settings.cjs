@@ -12,9 +12,11 @@ async function check(browser,width,height){
     path:path.join(process.env.XY_CAPTURE,'prefs-'+name+width+'.jpg')});
   const playing=()=>p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:90000});
   try{
+    await p.addInitScript(()=>sessionStorage.setItem('field.auto.remaining','197'));
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
     await playing();
     assert.equal(await p.evaluate(()=>SceneQuality.level),'high');
+    assert.equal(await p.textContent('#autoShot span'),'续拍 · 197');
     await photo('field');
     await hit('#settingsBtn');
     await hit('[data-level=high]');await hit('[data-level=low]');
@@ -39,12 +41,15 @@ async function check(browser,width,height){
     if(!touch)await p.keyboard.up('f');
     await hit('#exitGame');
     await hit('#cancelExit');
+    assert.equal(await p.textContent('#autoShot span'),'续拍 · 197');
     await hit('#exitGame');
     await hit('#goHome');
     await p.locator('#enterSite:visible').waitFor({timeout:4500});
     assert.ok(await p.evaluate(()=>!ready&&!dialog.open&&$('returnSite').hidden&&!AutoShot.active&&!hold&&$('frameRate').getClientRects().length===0));
     await hit('#enterSite');await hit('[data-play=solo]');await hit('#startGame');
     await playing();
+    assert.equal(await p.textContent('#autoShot span'),'自动拍摄');
+    assert.equal(await p.evaluate(()=>sessionStorage.getItem('field.auto.remaining')),'200');
     await hit('#settingsBtn');
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
     await hit('#resumeGame');

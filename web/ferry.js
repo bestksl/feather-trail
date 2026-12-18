@@ -349,5 +349,10 @@ const Ferry=(()=>{
     if(label.textContent!==title)label.textContent=title;
     map(compass,false);
   }
-  return {visit,create,home,step,paint,open,toggle,flock,hint,get voyage(){return voyage},get port(){return port}};
+  function overview(canvas){
+    map(canvas,true,!voyage);
+    const {X,Z}=chart(voyage?2:port);
+    return [X(cam.x)/600,Z(cam.z)/600];
+  }
+  return {visit,create,home,step,paint,open,toggle,flock,hint,overview,get voyage(){return voyage},get port(){return port}};
 })();

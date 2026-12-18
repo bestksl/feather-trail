@@ -5,8 +5,10 @@ const filename=__dirname+'/../web/aiflock.js';
 const angle=v=>Math.atan2(Math.sin(v),Math.cos(v));
 const race={running:false,seen:()=>false};
 const World={angle,scale:()=>540,wide:62};
+let roll=0;
+const math=Object.create(Math,{random:{value:()=>roll}});
 const AI=vm.runInNewContext(fs.readFileSync(filename,'utf8')+';AiFlock',
-  {World,Trail:{floor:()=>0},habitats:[[],[],[],[],['大蜀山'],['夜观']],BirdRace:race,window:{BirdRace:race}},{filename});
+  {World,Math:math,Trail:{floor:()=>0},habitats:[[],[],[],[],['大蜀山'],['夜观']],BirdRace:race,window:{BirdRace:race}},{filename});
 function setup(count=1){
   World.clear=()=>true;
   const cam={x:0,z:0,yaw:0,w:1280,mm:62},people=[];
@@ -68,5 +70,32 @@ for(const fps of [15,24,30,60,90,120]){
   const pose=JSON.stringify(people);
   AI.step(people,cam,birds,6,239/60,0);
   assert.equal(JSON.stringify(people),pose,'photo redraw must not advance animation');
+}
+{
+  race.running=false;
+  for(const blocked of [true,false]){
+    let probes=0;
+    World.peerSight=()=>{probes++;return !blocked};
+    const {cam,p,people}=setup();
+    const birds=[{id:6,key:'a',x:0,y:.72,z:-11},{id:7,key:'b',x:-3,y:1.7,z:-13}];
+    let crouched=false,peak=0;
+    for(let i=0;i<340;i++){
+      AI.step(people,cam,birds,6,i/60,1/60);
+      crouched ||= p.stance>.95&&p.lift>.93;
+      peak=Math.max(peak,p.hop);
+    }
+    assert.ok(crouched);assert.equal(probes,1);
+    assert.equal(p.hop,0);
+    if(blocked){assert.equal(p.discovery,null);assert.equal(peak,0)}
+    else{
+      assert.ok(peak>.25&&peak<=.26);
+      assert.equal(p.discovery.key,'a');
+    }
+    AI.step(people,cam,birds,6,6,1/60);
+    assert.equal(p.focus,7,'tries another subject instead of always mirroring player');
+    const rival=AI.spawn(3,1,'rival',cam,people);
+    AI.celebrate(rival,birds[0],7);assert.equal(rival.discovery,null);
+    p.discovery=null;roll=.9;AI.celebrate(p,birds[1],8);assert.equal(p.discovery,null);roll=0;
+  }
 }
 console.log('PASS AI walking, detours, parked poses, station changes and race tracking');

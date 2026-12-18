@@ -28,7 +28,8 @@ const AiFlock=(()=>{
       speed:0,course:cam.yaw,forward:1,strafe:0,detour:0,parked:null,
       white:id%3!==1,long:id%3!==2,focus:null,activity:'找鸟',
       anchorX:cam.x,anchorZ:cam.z,heading:cam.yaw,homeX:spot.x,homeZ:spot.z,dx:0,dz:0,
-      lastX:cam.x,lastZ:cam.z,watch:null,cycle:0,since:null,turnedFor:0};
+      lastX:cam.x,lastZ:cam.z,watch:null,cycle:0,since:null,turnedFor:0,stance:0,hop:0,cheer:null,
+      low:false,steady:0,exposed:false,discovery:null,scout:false};
   }
   // In a race one ally watches our selected bird until it is recorded.
   // The others look for species missing from their own team's list.
@@ -37,24 +38,26 @@ const AiFlock=(()=>{
   }
   function choose(p,group,target,t,cam){
     p.watch=target;p.since=t;p.cycle++;
-    // Teammates prioritise the player's subject; rivals prefer nearby birds
-    // and look for a fresh subject at the end of each observation.
+    // Meet the player at the first subject, then split up to scout.
+    p.scout=!window.BirdRace?.running&&(p.cycle+p.id)%3!==1;
+    p.exposed=false;p.steady=0;
     const previous=p.focus;
     p.focus=null;
     let best=Infinity;
     for(const bird of group){
       const d=distance(p,bird);
-      const score=d+(window.BirdRace?.seen(p.team,bird.id)?22:0)+(d<2?6:0)+(bird.id===previous?4:0)+
+      const score=d+(window.BirdRace?.seen(p.team,bird.id)?22:0)+(d<2?6:0)+(bird.id===previous?(p.scout?12:4):0)+
         3*Math.sin(bird.id*1.1+p.id*4+p.cycle)-(bird.flight?2:0);
-      if(follow(p,target)&&bird.id===target){p.focus=target;break}
+      if(!p.scout&&follow(p,target)&&bird.id===target){p.focus=target;break}
       if(score<best){p.focus=bird.id;best=score}
     }
     const bird=group.find(b=>b.id===p.focus);
     p.dx=p.dz=0;
     if(!bird)return;
     const x=bird.x-p.homeX,z=bird.z-p.homeZ,d=Math.hypot(x,z)||1;
-    const advance=p.team?clamp(d-6,-1,1.9):0;
-    const side=Math.sin(p.cycle*2.1+p.id*1.7)*(p.team?1.1:.74);
+    const advance=p.scout?clamp(d-5,-1,2.7):p.team?clamp(d-6,-1,1.9):0;
+    p.low=!bird.flight&&bird.y-Trail.floor(p.x,p.z,cam.place)<2.8&&Math.random()<.54;
+    const side=Math.sin(p.cycle*2.1+p.id*1.7)*(p.scout?1.85:p.team?1.1:.74);
     p.dx=(advance*x-side*z)/d;p.dz=(advance*z+side*x)/d;
     // Keep the shooting lane clear when choosing a new viewpoint.
     const c=Math.cos(p.heading),s=Math.sin(p.heading);
@@ -126,6 +129,14 @@ const AiFlock=(()=>{
     p.step+=stride*4.6;
     return stride/dt;
   }
+  // A successful exposure can trigger a small celebration. Only some
+  // discoveries are shared, and an ally never writes to the player's album.
+  function celebrate(p,bird,t){
+    const roll=Math.random();
+    const special=bird.guest||bird.flight||p.stance>.75||window.BirdRace?.running;
+    if(roll<(special?.42:.24))p.cheer=t;
+    if(!p.team&&roll<(special?.16:.08))p.discovery={id:bird.id,key:bird.key,t};
+  }
   function step(people,cam,group,target,t,dt){
     dt=clamp(dt||0,0,.1);
     for(const p of people){
@@ -139,7 +150,8 @@ const AiFlock=(()=>{
       // Follow a sustained turn on foot. Short camera sweeps should not pull
       // everyone away from the bird, and rivals keep their own vantage points.
       p.turnedFor=!p.team&&Math.abs(World.angle(cam.yaw-p.heading))>1.05&&cam.mm<=World.wide+2?p.turnedFor+dt:0;
-      if(walking>(p.team?6:.001)||p.turnedFor>1){
+      const linger=p.scout&&p.focus!=null&&!window.BirdRace?.running;
+      if(walking>(p.team?6:linger?2.6:.001)||p.turnedFor>1){
         // Slide the goal along with the player. Avoid swinging the entire
         // formation through a long arc on a quick pan or while using the EVF.
         if(p.team||p.turnedFor>1)p.heading=cam.yaw;
@@ -149,16 +161,24 @@ const AiFlock=(()=>{
         p.homeX=q.x;p.homeZ=q.z;p.anchorX=cam.x;p.anchorZ=cam.z;
       }
       const period=5.8+(p.id*1.3)%2.7;
-      const newTarget=follow(p,target)&&(target!==p.watch||p.focus!==target&&group.some(b=>b.id===target));
+      const newTarget=follow(p,target)&&(target!==p.watch||!p.scout&&p.focus!==target&&group.some(b=>b.id===target));
       if(p.since===null||t<p.since||t-p.since>period||newTarget||
         (p.focus===null?group.length:!group.some(b=>b.id===p.focus)))choose(p,group,target,t,cam);
       const bird=group.find(b=>b.id===p.focus),elapsed=t-p.since;
       const speed=move(p,cam,people,p.homeX+p.dx-p.x,p.homeZ+p.dz-p.z,dt,!p.team&&walking>.001);
       const k=-Math.expm1(-dt*7);
-      const tracking=bird&&!speed&&elapsed>.4+.17*(p.id%4)&&elapsed<period-.75;
+      const age=p.cheer==null?-1:t-p.cheer;
+      if(speed||age>=1.1||age<0)p.cheer=null;
+      const excited=p.cheer!=null;
+      const air=excited?clamp((age-.4)/.46,0,1):0;
+      p.hop=4*.26*air*(1-air);
+      const tracking=!excited&&bird&&!speed&&elapsed>.4+.17*(p.id%4)&&elapsed<period-.75;
       p.lift=clamp(p.lift+(tracking?1:-1)*dt*2.6,0,1);
+      const bend=excited?(age<.4?.34*Math.sin(Math.PI*age/.4):age>.86?.25*Math.sin(Math.PI*(age-.86)/.24):0)
+        :tracking&&p.low&&!bird.flight?1:0;
+      p.stance+=clamp(bend-p.stance,-dt*4,dt*3);
       const yaw=speed?p.course:bird?Math.atan2(bird.x-p.x,p.z-bird.z):cam.yaw+Math.sin(t+p.id)*.4;
-      const pitch=!speed&&bird?Math.atan2(bird.y-Trail.floor(p.x,p.z,cam.place)-1.6,distance(p,bird)):0;
+      const pitch=!speed&&bird?Math.atan2(bird.y-Trail.floor(p.x,p.z,cam.place)-1.6+.56*p.stance,distance(p,bird)):0;
       p.yaw+=clamp(World.angle(yaw-p.yaw)*k,-4.6*dt,4.6*dt);
       p.pitch+=(clamp(pitch,-.78,.78)-p.pitch)*k;
       if(speed){
@@ -168,8 +188,16 @@ const AiFlock=(()=>{
         p.forward=Math.cos(local);p.strafe=Math.sin(local);
       }
       p.gait+=(Math.min(1,speed)-p.gait)*(-Math.expm1(-dt*14));
-      p.activity=speed?(p.team?'换位':'跟队'):!bird?'找鸟':p.lift>.8?'跟拍':'观察';
+      p.activity=speed?(p.team||p.scout?'换位':'跟队'):excited?'欢呼':!bird?'找鸟':p.lift>.8?'跟拍':'观察';
+      if(!dt||p.exposed||window.BirdRace?.running)continue;
+      const stable=tracking&&p.lift>.95&&Math.abs(World.angle(yaw-p.yaw))<.065&&Math.abs(pitch-p.pitch)<.09;
+      p.steady=stable?p.steady+dt:0;
+      if(p.steady>=.95){
+        p.exposed=true;
+        const d=distance(p,bird);
+        if(d>1.45&&d<22&&World.peerSight(p,bird))celebrate(p,bird,t);
+      }
     }
   }
-  return {spawn,step};
+  return {spawn,step,celebrate};
 })();

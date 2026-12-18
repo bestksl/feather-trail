@@ -37,6 +37,7 @@
   </svg></div></div>
   <div id="finderGlass" aria-hidden="true"><div class="dial"></div><div class="optics"></div></div>
   <div id="centerDot" hidden></div>
+  <div id="peerFind" hidden role="status"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 2 28 28 16 22 4 28Z"/></svg><div><strong></strong><span></span></div></div>
   <div id="callHint" role="status" hidden><i data-icon="waves"></i><span></span></div>
   <button id="rideBike" hidden><i data-icon="next"></i>骑车</button>
   <div id="fieldSocial">
@@ -63,11 +64,10 @@
   <div id="touchPoint" aria-hidden="true"></div>
   <div id="stick" role="group" aria-label="步行摇杆"><b></b></div>
   <header>
-    <div class="brand">
+    <div class="brand" hidden>
       <svg viewBox="0 0 52 41" fill="none" aria-hidden="true"><path d="M2 7Q14 8 27 20L24 23Q13 20 2 7Z" fill="#e4b658"/><path d="M23 25C30 4 36 6 48 1Q40 8 36 18Q42 14 46 17L52 17L46 20Q38 32 23 32L4 40L17 29L10 29L23 25Z" fill="#ffdb78"/><path d="M28 24L46 4L37 17Z" fill="#fff0ae"/></svg>
       <h1>旷野之翼</h1>
     </div>
-    <i class="split"></i>
     <button id="place" title="地图 · 选择观鸟地 (M)" aria-haspopup="dialog"><i data-icon="pin"></i><span class="mapHint">地图</span><span id="placeName">林荫步道</span><i data-icon="down"></i></button>
     <button id="density" title="切换取景画质和林道细节 (G)" hidden></button>
     <div class="spacer"></div>
@@ -83,7 +83,7 @@
 
   <div class="fieldKit">
     <button id="gyro" aria-pressed="false" aria-label="陀螺仪摇拍" title="陀螺仪摇拍"><i data-icon="gyro"></i><span>陀螺仪</span></button>
-    <button id="autoShot" aria-pressed="false" title="自动拍摄，每次最多 200 张 (T)"><span>自动拍摄</span><kbd>T</kbd></button>
+    <button id="autoShot" aria-pressed="false" title="自动拍摄，每次出发最多 200 张 (T)"><span>自动拍摄</span><kbd>T</kbd></button>
     <button id="macroOpen" title="选择装备"><i data-icon="swap"></i><span>装备</span></button>
     <button id="kitBtn" aria-haspopup="dialog" title="选择器材 (K)"><i data-icon="camera"></i>器材<span id="kitLabel"></span><i data-icon="down"></i></button>
   </div>

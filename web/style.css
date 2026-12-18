@@ -1595,3 +1595,15 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #camera nav .split,#camera #book span{display:none}
 }
 #camera.focusingInsect > #frameRate{bottom:48%;left:calc(var(--safe-l) + 14px);transform:none}
+
+/* Download is optional and never blocks entry. The offline build embeds maps. */
+#qualityPicker #featureBird{right:0;bottom:calc(100% + .9em);white-space:nowrap}
+#mapFetch{margin-top:.55em;padding-top:.55em;border-top:1px solid #fff3}
+#qualityPicker #downloadMap{width:100%;padding:0 .65em;gap:.55em;color:#ffe5a3;border:1px solid #ffe5a342}
+#downloadMap b{margin-left:auto;font:500 .93em var(--mono)}
+#downloadMap:disabled{opacity:1;color:#c4efcd}
+#mapHint{margin:.45em 0 0 .32em;font-size:max(11px,.86em);line-height:1.4;color:#d6e2db}
+@media(max-height:430px),(orientation:portrait) and (max-width:470px){
+ #qualityPicker #featureBird{display:none}
+ #mapFetch{padding-top:.32em;margin-top:.35em}
+}

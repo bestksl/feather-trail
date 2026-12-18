@@ -186,7 +186,9 @@ async function check(browser,width,height,mobile){
       const photo=photos[0];
       return [photo.body,photo.optic,photo.mm,photo.fstop,photo.bird,photo.src.startsWith('data:image/jpeg;base64,')];
     }),['nikon','640',600,'F4',id,true]);
-    const [exposureMM,rendered,live]=await p.evaluate(()=>[...window.exposure,World.scale()*tele/cam.mm]);
+    // The EVF includes peripheral vision outside the saved frame. The dot
+    // sight also uses a shorter preview focal length. Account for both.
+    const [exposureMM,rendered,live]=await p.evaluate(()=>[...window.exposure,World.scale()*tele/(cam.mm*cam.frame)]);
     assert.equal(exposureMM,600,'saved the finder view instead of the telephoto frame');
     assert.ok(Math.abs(rendered/live-1)<.001,'JPEG projection does not match telephoto framing');
     await finder(mode);

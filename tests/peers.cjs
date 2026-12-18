@@ -55,7 +55,7 @@ url.search='?map=shushan&season=summer';
       await shot(mode);console.log(width,mode,await p.evaluate(()=>PeerDemo.stats().triangles));await click('#peerBadge');
     }
   }
-  await click('#minimap');await p.waitForTimeout(270);await shot('map');await click('#close');
+  await click('#minimap');await click('#mapStops');await p.waitForTimeout(270);await shot('map');await click('#close');
   await p.waitForFunction(()=>!dialog.open);
   await p.evaluate(()=>lift('button'));
   await p.waitForFunction(()=>hold&&!travel&&PeerDemo.stats().visible===0);

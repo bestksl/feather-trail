@@ -38,7 +38,7 @@ assert.equal(url.hostname,'127.0.0.1');
     });
     console.log('track',test);
     for(const i of [5,4,6]){
-      await tap('#minimap');await p.waitForSelector('#parkPlan');
+      await tap('#minimap');await tap('#mapStops');await p.waitForSelector('#parkPlan');
       if(i===5)await shot(id+'-map');
       await tap('[data-stop="'+i+'"]');
       await p.waitForFunction(i=>!dialog.open&&Shushan.zone(cam.x,cam.z)===i,i);

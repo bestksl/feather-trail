@@ -78,7 +78,7 @@ async function compare(pages,label){
     await second.waitForFunction(()=>!dialog.open&&!group.find(o=>o.key===18).flight&&Math.abs(Wildlife.roomTime-LiveRoom.clock)<.13);
     const landed=await compare(pages,'same landing after paused menu');
     assert.ok(landed.every(f=>f.birds.find(o=>o.key===18).x===-7.68));
-    await Promise.all(pages.map(async p=>{await p.click('#minimap');await p.click('[data-stop="3"]');
+    await Promise.all(pages.map(async p=>{await p.click('#minimap');await p.click('#mapStops');await p.click('[data-stop="3"]');
       await p.waitForFunction(()=>group.some(o=>o.key==='lake-1'&&o.shared))}));
     const lake=await compare(pages,'lake');
     assert.ok(lake.every(f=>f.birds.length>=18));

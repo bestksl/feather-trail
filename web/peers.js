@@ -2,7 +2,7 @@
 window.PeerDemo=(()=>{
   const button=document.getElementById('peerBadge');
   const names=['松风','小满','青禾','晚霞','丹枫','云雀','赤羽'];
-  const teams=[['蓝队','跟随你找鸟'],['红队','独立选鸟']];
+  const teams=[['蓝队','分头找鸟'],['红队','独立选鸟']];
   const presets=[
     ['solo','单人',0,0],['allies','带 2 名队友',2,0],
     ...[1,2,3].map(n=>[n+'v'+n,n+'v'+n,n-1,n])
@@ -12,8 +12,44 @@ window.PeerDemo=(()=>{
   let live=false,previousMode;
   let people=[],chosen,skin,quality='field',sceneRef,model,active=false;
   let lastStep=-Infinity,lastMap=-Infinity,lastRevision='',revision=0,geometry=0,draws=0,lastPose='';
+  const find=document.getElementById('peerFind');
+  let report=null,nextReport=0;
+  const reported=new Set();
+  function clearFind(){
+    report=null;find.hidden=true;
+  }
+  function discoveries(flock,t){
+    // No timers or offscreen targets. The arrow uses the same live bird
+    // instance the teammate photographed, even in a flock of one species.
+    if(!report&&!people.some(p=>p.discovery))return;
+    const quiet=quality==='off'||hold||raised>.06||cam.ride||!ready||dialog.open||
+      FieldInsects.searching||Macro.active||camera.classList.contains('readingMap');
+    for(const p of people){
+      const d=p.discovery;
+      if(!d)continue;
+      p.discovery=null;
+      if(quiet||p.team||t<nextReport||t-d.t>.5||reported.has(d.id))continue;
+      report={...d,from:p};
+      find.querySelector('strong').textContent=p.name+' · 我拍到了'+birds[d.id].name+'！';
+      nextReport=t+45;reported.add(d.id);
+    }
+    if(!report)return;
+    const b=flock.find(o=>o.id===report.id&&o.key===report.key);
+    if(quiet||!b||t<report.t||t-report.t>5||!people.includes(report.from)){clearFind();return}
+    const {az,range}=World.bearing(b.x,b.y,b.z);
+    const degree=Math.round(az*180/Math.PI);
+    if(report.degree!==degree){
+      find.querySelector('svg').style.transform='rotate('+degree+'deg)';
+      report.degree=degree;
+    }
+    const dir=Math.abs(degree)<12?'正前方':Math.abs(degree)>168?'正后方':
+      (degree>0?'右':'左')+(Math.abs(degree)<70?'前方':Math.abs(degree)>110?'后方':'侧');
+    const label=dir+' · 约 '+Math.round(range)+' 米';
+    if(report.label!==label){find.querySelector('span').textContent=label;report.label=label}
+    if(find.hidden)find.hidden=false;
+  }
   function hide(){
-    LiveTags.hide();model?.hide();visible.length=0;geometry=draws=0;lastPose='';
+    clearFind();LiveTags.hide();model?.hide();visible.length=0;geometry=draws=0;lastPose='';
   }
   function mode(key){
     if(!modes.some(([id])=>id===key))return;
@@ -76,6 +112,7 @@ window.PeerDemo=(()=>{
     people=next;
   }
   function attach(scene){
+    nextReport=0;reported.clear();
     sceneRef=scene;model=null;if(!live)people=[];hide();revision++;
     active=true;
     button.hidden=false;
@@ -123,6 +160,7 @@ window.PeerDemo=(()=>{
     if(!Number.isFinite(dt)||dt<0||t-lastMap>=.05-.001){
       lastMap=t;
       if(!live&&BirdRace.running)BirdRace.observe(people.filter(p=>!p.kind),flock,t);
+      if(!live)discoveries(flock,t);
       const key=people.map(p=>[p.id,Math.round(p.x*4),Math.round(p.z*4),Math.round(p.yaw*10),p.lift>.8,p.stance>.5].join('/')).join(';');
       if(key!==lastRevision){revision++;lastRevision=key}
     }
@@ -143,7 +181,7 @@ window.PeerDemo=(()=>{
     // geometry upload. Re-evaluate visibility and name tags on every frame.
     const q=v=>Math.round((v||0)*1000);
     const pose=visible.map(p=>[p.id,p.team,p.lod,p.skin,p.rig,p.long,p.white,q(p.x),q(p.z),q(p.yaw),
-      q(p.pitch),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
+      q(p.pitch),q(p.hop),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
     if(pose===lastPose)return;
     lastPose=pose;
     if(!model&&visible.length)model=PeerBody.create(scene);
@@ -351,9 +389,9 @@ window.PeerDemo=(()=>{
   }
   button.onclick=()=>open();
   return {init,chooseGame,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
-    poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})=>
-      ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,skin,white,long,rig})),
-    get moving(){return visible.some(p=>p.gait>.025||p.lift>.01&&p.lift<.99||p.stance>.01&&p.stance<.99)},
+    poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig})=>
+      ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig})),
+    get moving(){return visible.some(p=>p.hop>0||p.gait>.025||p.lift>.01&&p.lift<.99||p.stance>.01&&p.stance<.99)},
     get revision(){return revision},stats:()=>({mode:quality,simulated:!live&&people.length>0,players:people.length,
       visible:visible.length,triangles:geometry,draws,lod:visible.map(p=>p.lod),room:live?1:null})};
 })();

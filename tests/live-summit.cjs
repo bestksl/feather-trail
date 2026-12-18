@@ -21,7 +21,7 @@ const {client,equip,synchronized,players,errors,out,save}=require('./live-costum
     await other.click('#close');
     await driver.waitForTimeout(550);
     await snap(driver,'two-riders');
-    await other.click('#minimap');await other.click('[data-stop="5"]');
+    await other.click('#minimap');await other.click('#mapStops');await other.click('[data-stop="5"]');
     await driver.click('#summitRide');
     await driver.waitForFunction(()=>FieldDrive.cruise);
     await driver.waitForFunction(()=>cam.z>32||cam.z<-12,null,{timeout:30000});

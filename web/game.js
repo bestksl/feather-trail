@@ -134,7 +134,7 @@ function motionInput(dt){
 }
 function gripState(up){
   grip.setAttribute('aria-pressed',String(up));
-  const label=up?'收镜':FieldInsects.searching?'近摄':'举镜';
+  const label=up?'收镜':'举镜';
   grip.setAttribute('aria-label',label);grip.title=label;
   grip.querySelector('span').textContent=label;
   grip.querySelector('i').innerHTML=icon(up?'down':'camera');
@@ -474,7 +474,10 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
   if(FieldInsects.searching){
-    Macro.switchToMacro(false,false,rig.free||type==='key'?{x:cam.w/2,y:cam.h/2}:{x,y});return;
+    if(rig.free||type==='key'){x=cam.w/2;y=cam.h/2}
+    // The macro prime can focus to infinity. A missed insect still raises
+    // the actual camera, with the wide field of the selected B lens.
+    if(FieldInsects.target(x,y)){Macro.switchToMacro(false,false,{x,y});return}
   }
   endGlance();
   if(cam.thermal)KitSwap.viewHeat(false);
@@ -583,7 +586,7 @@ function track(dt){
   }
   if(meter.hidden===showMeter)meter.hidden=!showMeter;
   $('focusState').classList.toggle('locked',locked);
-  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':'寻找焦点';
+  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'微距 · 寻找焦点'):'寻找焦点';
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
@@ -695,7 +698,7 @@ function render(now){
 }
 function drawField(now){
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
-  if(!cam.thermal&&!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised,KitSwap.dip);
+  if(!cam.thermal&&!Scouting.active&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
   FieldSettings.frame(now);
 }
 
@@ -740,6 +743,10 @@ async function locationChange(id,goal){
   // Atlas.first already opened the first transition while the engine loaded.
   if(ticket>1)Atlas.loading(id);
   try{
+    if(ticket>1&&window.XY_BOOT){
+      await window.XY_BOOT.prepare(id);
+      if(ticket!==placeTicket)return;
+    }
     const first=Wildlife.starters(id,Atlas.season);
     const scenery=id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
     const basic=World.preload([...first,...scenery],'high');
@@ -876,6 +883,10 @@ async function shoot(){
   group=World.flock(clock);track(0);
   const b=group.find(b=>b.key===lock);
   if(!b){
+    if(FieldInsects.searching&&FieldInsects.target(...World.sight())){
+      const [x,y]=World.sight();
+      Macro.switchToMacro(false,false,{x,y});return;
+    }
     // Accept a slightly early tap for one specific, still-perched subject.
     // No timer can fire after lowering the camera or switching subjects.
     if(!Pursuit.flying&&acquire!=null&&(1-progress)*Handling.focusSeconds(tele)<=.12&&
@@ -883,7 +894,7 @@ async function shoot(){
       pendingShot={key:acquire,until:performance.now()+160};
       return;
     }
-    toast(acquire!=null?'还没合焦，等对焦框变绿再拍。':'没有合焦，把对焦框移到鸟身上。',1550);
+    toast(acquire!=null?'还没合焦，等对焦框变绿再拍。':FieldInsects.searching?'对准鸟合焦拍摄，或点昆虫拍特写。':'没有合焦，把对焦框移到鸟身上。',1550);
     return;
   }
   shooting=true;$('forget').disabled=true;
@@ -1235,7 +1246,7 @@ document.onkeydown=e=>{
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);
   if(e.key==='-')return setZoom(tele-30);
   if(e.repeat)return;
-  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:openFieldMap,k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
+  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>Pursuit.press('key'),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
   if(action){e.preventDefault();action()}
 };
 
@@ -1355,7 +1366,7 @@ function openFieldMap(){
     dialog.close();toast(station.name+'  ·  '+clue,4500);
   });
 }
-$('minimap').onclick=openFieldMap;
+FieldMap.connect(openFieldMap);
 function chooseBird(id,preferredSite){
   const b=birds[id];
   if(LiveRoom.self&&((preferredSite>=0&&preferredSite!==4)||!belongsHere(4,b)||!Wildlife.present(id,1))){
@@ -1471,7 +1482,7 @@ function help(){
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。摇杆左上跳跃，左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。按住「回头」看身后，松开恢复原视角，行走方向不变。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点鸟卡换目标。听到鸟鸣时，左上角会短暂显示鸟名和方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
-    ['camera','拍摄','绿框亮起后点白色快门。开启「自动拍摄」后，推右摇杆跟鸟，合焦自动连拍，每次开启限 200 张。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
+    ['camera','拍摄','绿框亮起后点白色快门。开启「自动拍摄」后，推右摇杆跟鸟，合焦自动连拍，每次出发共 200 张，开关保留余量。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按住 Q 看身后，松开恢复原视角。按 R 回到步道起点。'],
@@ -1484,7 +1495,7 @@ function help(){
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
-  steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图，点小地图换观鸟点。大蜀山可选日间或夜观。':'点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
+  steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图。点小地图边走边看，再点图面放大，点「站点」快速前往。':'点左上角地名或按 M 选地图。按 N 展开实时地图，走动时可放大、拖图或点「站点」快速前往。']);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'最多连拍三张。跟丢时拉远镜头再找。']);

@@ -209,7 +209,7 @@ const Atlas=(()=>{
     visited=true;
   }
   function select(i){
-    selected=i;
+    selected=i;window.XY_BOOT?.select(i);
     const [name,location]=data[i];
     el('destination').textContent=name;
     el('district').textContent=location;

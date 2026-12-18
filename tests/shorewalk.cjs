@@ -16,13 +16,13 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
   for(const port of [0,1]){
    if(!port){
     await p.tap('#captainTag');await p.tap('#guideShore');
-   }else await p.tap('#minimap');
+   }else {await p.tap('#minimap');await p.tap('#mapStops');}
    const n=port?6:5;
    assert.equal(await p.locator('[data-wharf]').count(),n);
    await p.locator('[data-wharf="0"]').waitFor({state:'visible'});
    if(out){await p.waitForTimeout(400);await shot('guide'+port)}
    for(let i=1;i<=n;i++){
-    if(i!==1)await p.tap('#minimap');
+    if(i!==1){await p.tap('#minimap');await p.tap('#mapStops');}
     await p.tap('[data-wharf="'+i%n+'"]');
     await p.waitForFunction(()=>!dialog.open&&!cam.aboard);
     await p.waitForTimeout(350);

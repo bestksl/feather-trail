@@ -53,7 +53,8 @@ if(direct)url.searchParams.set('map','laoshan');
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===6&&!dialog.open,null,{timeout:30000});
    await p.waitForTimeout(550);await shot('pier');
    if(out){await p.waitForFunction(()=>$('birdNote').hidden&&$('observe').hidden);await shot('pier-clear')}
-   assert.equal(await p.isVisible('#motor'),false);assert.equal(await p.isVisible('#peerBadge'),false);
+   assert.equal(await p.isVisible('#motor'),false);assert.equal(await p.isVisible('#peerBadge'),true);
+   assert.match(await p.textContent('#peerBadge'),/2\s*人/);
    assert.equal(await p.isVisible('#raceBadge'),false);
    if(!process.env.XY_SKIPPHOTO)await snap('wharf');
    await p.waitForFunction(()=>!$('captainTag').hidden);
@@ -75,7 +76,7 @@ if(direct)url.searchParams.set('map','laoshan');
    if(!process.env.XY_SKIPPHOTO)await snap('ferry');
    await tap('#ferryLook');
    if(direct){
-     await tap('#minimap');assert.equal(await p.locator('[data-sail]').count(),0);
+     await tap('#minimap');await tap('#mapStops');assert.equal(await p.locator('[data-sail]').count(),0);
      await tap('#voyageAction');
    }else await tap('#ferryPause');
    if(!mobile){
@@ -84,6 +85,11 @@ if(direct)url.searchParams.set('map','laoshan');
      await p.keyboard.down('f');await p.waitForFunction(z=>hold&&!travel&&cam.z<z-1,before);
      await p.keyboard.up('f');await p.waitForFunction(()=>!hold&&!travel);
    }
+   await tap('#minimap');
+   assert.equal(await p.textContent('#mapStops'),'航线');
+   const underway=await p.evaluate(()=>cam.z);
+   await p.waitForFunction(z=>!dialog.open&&cam.z<z-1,underway,{timeout:5000});
+   assert.ok(await p.isVisible('#walkMap'));await tap('#mapClose');
    await p.waitForFunction(()=>cam.z<110,null,{timeout:43000});await shot('arrival');
    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:36000});await shot('land');
    await tap('#ferryPause');
@@ -91,10 +97,10 @@ if(direct)url.searchParams.set('map','laoshan');
    if(!mobile){
      await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<85);await p.keyboard.up('w');
    }
-   await tap('#minimap');await shot('walk');await tap('[data-wharf="2"]');
+   await tap('#minimap');await tap('#mapStops');await shot('walk');await tap('[data-wharf="2"]');
    await p.waitForFunction(()=>!dialog.open&&cam.z<6);
    await p.waitForTimeout(500);await shot('pagoda');
-   if(mobile){await tap('#minimap');await tap('[data-wharf="0"]')}
+   if(mobile){await tap('#minimap');await tap('#mapStops');await tap('[data-wharf="0"]')}
    else await p.keyboard.press('r');
    assert.ok(await p.evaluate(()=>Ferry.port===1&&cam.z===91&&!cam.aboard));
    await tap('#ferryOpen');

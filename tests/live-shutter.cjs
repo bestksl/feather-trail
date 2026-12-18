@@ -99,7 +99,7 @@ async function verify(pages,captures){
     await image(red,'red-watching');
     await red.click('#liveContinue');
     // Use the same public observation stop, independently recording the same species.
-    await red.click('#minimap');await red.click('[data-stop="0"]');
+    await red.click('#minimap');await red.click('#mapStops');await red.click('[data-stop="0"]');
     await red.waitForFunction(()=>!dialog.open&&Math.abs(cam.z-16)<.01);
     assert.ok(await expose(red,18,1,'red-pitta'),'Red fairy pitta unavailable');
     captures[1].push(18);

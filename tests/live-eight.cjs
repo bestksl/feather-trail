@@ -55,7 +55,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   await host.waitForFunction(()=>LiveRoom.players.length===6&&PeerDemo.poses().length===5&&PeerDemo.stats().visible>=3);
   assert.equal((await status(host)).count,6);
   await host.waitForFunction(()=>$('toast').hidden&&$('observe').hidden);await capture(host,'field');
-  await host.tap('#minimap');await host.waitForSelector('#parkPlan');await capture(host,'map');await host.tap('#close');
+  await host.tap('#minimap');await host.tap('#mapStops');await host.waitForSelector('#parkPlan');await capture(host,'map');await host.tap('#close');
   await host.tap('#liveBadge');await host.waitForSelector('#liveRoster');await capture(host,'roster');
   assert.equal(await host.locator('#liveRoster [data-player]').count(),6);
   await host.tap('#livePhoto');await host.tap('#photoLineup');

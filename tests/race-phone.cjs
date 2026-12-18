@@ -42,7 +42,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   }
   await tap('#skinDone');await tap('#peerDone');
   await p.waitForFunction(()=>PeerDemo.stats().visible>=4&&$('toast').hidden);
-  await tap('#minimap');await p.waitForTimeout(330);await shot('map');await tap('#close');
+  await tap('#minimap');await tap('#mapStops');await p.waitForTimeout(330);await shot('map');await tap('#close');
   assert.equal(await p.isVisible('#raceBadge'),false);
   await tap('#place');await tap('#hostRace');await tap('[data-count="3"]');
   await p.selectOption('#partyTime','60');await shot('options');

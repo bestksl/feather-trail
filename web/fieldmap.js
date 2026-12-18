@@ -125,5 +125,119 @@ const FieldMap=(()=>{
     };
     document.querySelectorAll('[data-stop]').forEach(el=>el.onclick=()=>go(+el.dataset.stop));
   }
-  return {open,paint,hint,px,pz};
+  // A live map stays in the field input layer. Only the explicit station
+  // list uses the existing paused travel dialog.
+  let sheet;
+  const trigger=mini.parentElement;
+  function connect(details){
+    sheet=document.createElement('section');
+    sheet.id='walkMap';sheet.hidden=true;sheet.setAttribute('aria-label','实时地图');
+    sheet.innerHTML='<canvas id="walkChart" width="720" height="720" aria-label="地图，点击放大，拖动浏览"></canvas>'+
+      '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
+      '<button id="mapClose" aria-label="收起地图">'+icon('close')+'</button>'+
+      '<div class="mapTools"><button id="mapOut" aria-label="缩小">'+icon('minus')+'</button>'+
+      '<button id="mapFollow" title="回到我的位置" aria-label="回到我的位置">'+icon('focus')+'</button>'+
+      '<button id="mapIn" aria-label="放大">'+icon('plus')+'</button>'+
+      '<button id="mapStops">站点</button></div>';
+    camera.append(sheet);
+    trigger.setAttribute('aria-expanded','false');
+    trigger.setAttribute('aria-controls','walkMap');
+    trigger.onclick=toggle;
+    // A second thumb does not reliably generate a click while the joystick
+    // owns the primary touch. Activate on release and ignore a duplicate click.
+    for(const button of [trigger,...sheet.querySelectorAll('button')]){
+      let second=null;
+      button.addEventListener('pointerdown',e=>{
+        second=e.pointerType==='touch'&&!e.isPrimary?e.pointerId:null;
+      });
+      button.addEventListener('pointerup',e=>{
+        if(second!==e.pointerId)return;
+        if(button.contains(document.elementFromPoint(e.clientX,e.clientY)))button.click();
+      });
+      button.addEventListener('click',e=>{
+        if(second!==null&&e.isTrusted&&e.detail)e.stopImmediatePropagation();
+      },true);
+    }
+    const chart=$('walkChart'),g=chart.getContext('2d');
+    const source=document.createElement('canvas');
+    source.width=source.height=size;
+    const levels=[1,1.5,2.25,3.5];
+    let level=0,drag=null,centre=null,frame=0,then=0,view=null;
+    function drawLive(){
+      const island=cam.place===6;
+      let here;
+      if(island)here=Ferry.overview(source);
+      else{draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
+      const span=1/levels[level],bound=n=>clamp(n,span/2,1-span/2);
+      const [x,z]=(centre||here).map(bound);
+      view=[x,z];
+      g.drawImage(source,(x-span/2)*size,(z-span/2)*size,span*size,span*size,0,0,size,size);
+    }
+    function tick(now){
+      if(!ready||travel||hold||dialog.open||cam.place<4||Scouting.active||document.hidden){close();return}
+      if(now-then>=50){drawLive();then=now}
+      frame=requestAnimationFrame(tick);
+    }
+    function zoom(next){
+      level=clamp(next,0,levels.length-1);
+      if(!level)centre=null;
+      $('mapIn').disabled=level===levels.length-1;
+      $('mapOut').disabled=!level;
+      $('mapFollow').classList.toggle('following',!centre);
+      drawLive();
+    }
+    chart.onpointerdown=e=>{
+      if(e.button||drag)return;
+      e.preventDefault();chart.setPointerCapture(e.pointerId);
+      drag={...position(e),id:e.pointerId,view,moved:false};
+    };
+    chart.onpointermove=e=>{
+      if(drag?.id!==e.pointerId)return;
+      const p=position(e),dx=p.x-drag.x,dy=p.y-drag.y;
+      if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+      drag.moved=true;
+      if(!level)return;
+      const k=1/(chart.clientWidth*levels[level]);
+      centre=[drag.view[0]-dx*k,drag.view[1]-dy*k];
+      $('mapFollow').classList.remove('following');
+    };
+    chart.onpointerup=e=>{
+      if(drag?.id!==e.pointerId)return;
+      if(!drag.moved)zoom((level+1)%levels.length);
+      drag=null;
+    };
+    chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null};
+    $('mapIn').onclick=()=>zoom(level+1);
+    $('mapOut').onclick=()=>zoom(level-1);
+    $('mapFollow').onclick=()=>{centre=null;zoom(level||1)};
+    $('mapClose').onclick=close;
+    $('mapSize').onclick=()=>{
+      const big=sheet.classList.toggle('large');
+      const b=$('mapSize');
+      b.setAttribute('aria-pressed',String(big));
+      b.title=big?'恢复地图大小':'展开大地图';
+      b.setAttribute('aria-label',b.title);
+      b.innerHTML=icon(big?'shrink':'open');
+    };
+    $('mapStops').onclick=()=>{close();details()};
+    function close(){
+      cancelAnimationFrame(frame);drag=null;sheet.hidden=true;
+      trigger.setAttribute('aria-expanded','false');
+      camera.classList.remove('readingMap');
+    }
+    function toggle(){
+      if(!sheet.hidden){close();return}
+      if(!ready||travel||hold||dialog.open||cam.place<4||Scouting.active)return;
+      hideTips();sheet.hidden=false;camera.classList.add('readingMap');
+      trigger.setAttribute('aria-expanded','true');
+      $('mapStops').textContent=cam.aboard?'航线':'站点';
+      centre=null;zoom(0);then=performance.now();
+      frame=requestAnimationFrame(tick);
+    }
+    window.addEventListener('keydown',e=>{
+      if(!sheet.hidden&&e.key==='Escape'){e.stopImmediatePropagation();close()}
+    },true);
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)close()});
+  }
+  return {open,paint,hint,px,pz,connect};
 })();

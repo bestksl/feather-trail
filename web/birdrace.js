@@ -86,7 +86,7 @@ window.BirdRace=(()=>{
       if(!b||p.focus!==state.focus||p.lift<.93||p.activity!=='跟拍'||t<state.next){
         state.focus=p.focus;state.since=t;continue;
       }
-      const dx=b.x-p.x,dz=b.z-p.z,dy=b.y-Trail.floor(p.x,p.z,cam.place)-1.6;
+      const dx=b.x-p.x,dz=b.z-p.z,dy=b.y-Trail.floor(p.x,p.z,cam.place)-1.6+.56*(p.stance||0);
       const dist=Math.hypot(dx,dz);
       if(dist<1.45||dist>18||Math.abs(World.angle(Math.atan2(dx,-dz)-p.yaw))>.065||
           Math.abs(Math.atan2(dy,dist)-p.pitch)>.09){
@@ -95,7 +95,10 @@ window.BirdRace=(()=>{
       if(t-state.since<1.15||seen(p.team,b.id))continue;
       state.since=t;
       if(!World.peerSight(p,b))continue;
-      if(add(p.team,b.id,p.name,t))state.next=t+14+((p.id*7+3)%8);
+      if(add(p.team,b.id,p.name,t)){
+        state.next=t+14+((p.id*7+3)%8);
+        if(typeof AiFlock!=='undefined')AiFlock.celebrate(p,b,t);
+      }
     }
   }
   function setup(){

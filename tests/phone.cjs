@@ -100,6 +100,7 @@ url.searchParams.set('map','woods');
     await p.tap('#autoShot');
     assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
     assert.match(await shutterLabel(),/拍摄/);
+    assert.equal(await p.textContent('#autoShot span'),'续拍 · 197');
   }
   const total=auto?4:1;
   await p.tap('#shutter');await p.waitForFunction(n=>photos.length===n,total);
@@ -142,6 +143,11 @@ url.searchParams.set('map','woods');
   assert.notEqual(await p.textContent('#fstop'),fstop);
   await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
   await p.waitForFunction(()=>getComputedStyle($('finderHud')).visibility==='hidden');
+  if(auto){
+    await p.tap('#autoShot');
+    assert.equal(await p.textContent('#autoShot span'),'自动 · 197','resume after a manual shot');
+    await p.tap('#autoShot');
+  }
   await p.tap('#album');assert.equal(await p.locator('.gallery button').count(),total);await p.tap('#close');
   const aim=await p.evaluate(()=>{
     const b=group.find(b=>b.visible&&b.z>0&&Math.abs(b.x)<1);

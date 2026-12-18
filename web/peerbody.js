@@ -550,7 +550,7 @@ const PeerBody=(()=>{
       // The ankle follows the floor at each foot, not just the hip height.
       for(const s of [-1,1]){
         const x=s*(posed?.128+(k%4)*.011:.15-across),z=s*(posed?style[6]*.32:.089*(1-walk)+forward);
-        const ground=(floor(X+C*x-S*z,Z+S*x+C*z)-Y)/H;
+        const ground=(floor(X+C*x-S*z,Z+S*x+C*z)-Y+(p.hop||0))/H;
         const swing=Math.max(0,-s*Math.cos(phase));
         const rise=.112*swing*swing*walk;
         const foot=v(x,.081+ground+rise,z);
@@ -716,7 +716,10 @@ const PeerBody=(()=>{
           H=kit?.gear==='polar'||kit?.gear==='plush'?.74:.83;
           Y+=(1-H)*p.rider.height;
         }
+        const base=Y;
+        Y+=p.hop||0;
         body(p,style?2:p.lod,floor,style,kit);
+        Y=base;
         if(p.rider)continue;
         stamp.position.set(X,Y+.022,Z);
         stamp.rotation.set(Math.atan2(floor(X,Z+.15)-floor(X,Z-.15),.30)-Math.PI/2,0,

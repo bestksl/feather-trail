@@ -21,9 +21,9 @@ const PeerPhoto=(()=>{
         // Use the live aiming rig, including its actual hands and support point.
         const edge=count===1?1:2*Math.abs(i/(count-1)-.5);
         const yaw=ang+Math.PI+(i*2<count?1:-1)*(.54+(p.long?.47:.19)*edge);
-        return {...p,x,z,yaw,pitch:[.29,.19,.34,.21][i%4],lift:1,gait:0,stance:0,posed:false};
+        return {...p,x,z,yaw,pitch:[.29,.19,.34,.21][i%4],lift:1,gait:0,stance:0,hop:0,posed:false};
       }
-      return {...p,x,z,yaw:Math.atan2(rx-x,z-rz),pitch:0,lift:0,gait:0,posed:true};
+      return {...p,x,z,yaw:Math.atan2(rx-x,z-rz),pitch:0,lift:0,gait:0,hop:0,posed:true};
     });
   }
   function render(scene,camera,renderer,flock,list,mode,kind){

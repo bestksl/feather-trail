@@ -53,7 +53,7 @@ assert.equal(url.hostname,'127.0.0.1');
    await tap('#close');await tap('#tripWalk');await p.waitForFunction(()=>!cam.ride);
    await p.waitForTimeout(300);await snap('summit');
    assert.ok(await p.evaluate(()=>photos.length===0&&group.some(b=>b.key==='soar-164')));
-   await tap('#minimap');await snap('map');await tap('[data-stop="0"]');
+   await tap('#minimap');await tap('#mapStops');await snap('map');await tap('[data-stop="0"]');
    assert.equal(await p.evaluate(()=>cam.z),16);
    for(const kind of ['trike','jeep']){
      await tap('#motor');await tap('[data-car='+kind+']');await tap('#mountCar');

@@ -16,7 +16,7 @@ assert.equal(site.hostname,'127.0.0.1');
     await page.goto(site.href);
     await page.click('[data-season=summer]');await page.click('#enterSite');await page.click('#startGame');
     await page.waitForFunction(()=>ready&&!dialog.open&&cam.place===4);
-    await page.click('#minimap');
+    await page.click('#minimap');await page.click('#mapStops');
     await screen('map');
     await page.click('[data-stop="5"]');
     await page.waitForFunction(()=>!dialog.open&&group.some(b=>b.key==='soar-164'));

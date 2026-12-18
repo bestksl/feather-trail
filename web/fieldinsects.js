@@ -5,33 +5,65 @@ const FieldInsects=(()=>{
   let site,scene,sites=[],current=null,seeking=null,searching=false;
   const range=(p,cam)=>Math.hypot(p.x-cam.x,p.z-cam.z);
   const projected=new T.Vector3();
-  // Only the animal gets a little reflected light. No screen-space marker,
-  // no additive halo through vegetation, no light left on a resting leaf.
+  // The walking scene stays clean until the macro kit is selected.
+  let cue;
+  function guide(cam){
+    if(!searching)return;
+    const s=current;
+    if(!s?.root.visible||cam.ride||cam.aboard||cam.binocular||World.screened(s.point.x,s.point.z)){
+      cue.hidden=true;return;
+    }
+    s.bug.root.getWorldPosition(projected).project(World.field.camera);
+    const {x,y,z}=projected;
+    if(Math.abs(z)>=1||Math.abs(x)>.96||Math.abs(y)>.94){cue.hidden=true;return}
+    const d=range(s.point,cam),close=d<=near;
+    const u=Math.round(cam.w*(1+x)*.5),v=Math.round(cam.h*(1-y)*.5);
+    const text=close?'点按特写':'靠近 · '+d.toFixed(1)+' 米';
+    if(cue.dataset.tip!==text)cue.dataset.tip=text;
+    if(cue.hidden)cue.hidden=false;
+    if(cue.u!==u||cue.v!==v){
+      cue.u=u;cue.v=v;
+      cue.style.transform='translate('+u+'px,'+v+'px)';
+    }
+  }
   function fieldAppearance(s,d){
     const size=Insects.sizes[s.id];
     const moving=s.airborne||s.phase==='爬行';
-    const gain=moving?.14:0;
+    const gain=(moving?.14:0)+(searching?.22:0);
     const zoom=Math.max(1,World.cam.mm/World.wide);
-    const extra=Math.min(2.5,50/size)*Math.min(1,d/2.5)*(searching?1.28:1);
-    const k=1+extra/(zoom*zoom);
+    // Give small subjects a readable silhouette against litter. Keep this
+    // aid independent of zoom so the insect grows naturally on lifting.
+    const extra=searching?Math.min(6,185/size):Math.min(2.5,50/size)/(zoom*zoom);
+    const k=1+extra*Math.min(1,d/2.5);
+    const leaf=searching?Math.min(2.35,k):1;
+    s.plant.scale.set(leaf,1,leaf);
     s.bug.root.scale.setScalar(k);
     for(const [material,base] of s.reflectors)material.color.copy(base).multiplyScalar(1+gain);
   }
   function restore(s){
     s.bug.root.scale.setScalar(1);
+    s.plant.scale.setScalar(1);
     for(const [material,base] of s.reflectors)material.color.copy(base);
     s.bug.root.updateMatrixWorld(true);
   }
   function search(on){
+    if(on!==searching&&(hold||travel))releaseAll();
     searching=on;
+    CameraKit.fieldMacro(on);
+    AutoShot.suspend(on);
     if(!on)seeking=null;
     const hud=document.getElementById('camera'),swap=document.getElementById('macroOpen');
+    if(!cue){
+      cue=document.createElement('span');cue.id='macroCue';
+      cue.setAttribute('aria-hidden','true');hud.append(cue);
+    }
+    cue.hidden=true;
     hud.classList.toggle('searchingInsects',on);
     if(on&&World.cam.thermal)KitSwap.heat(false);
     if(on){
       Atlas.hideNote();hideTips();
       if(World.cam.pitch>-.34){World.cam.pitch=-.42;World.project()}
-      toast(touchDisplay.matches?'微距 · 走近后轻点虫子':'微距 · 点击虫子或对准后按 F',2400);
+      toast(touchDisplay.matches?'举镜取景 · 点昆虫拍特写':'右键或 F 举镜 · 点击昆虫拍特写',2400);
     }
     swap.title=on?'选择装备 · 当前为微距套装':'选择装备';
     gripState(false);
@@ -121,6 +153,7 @@ const FieldInsects=(()=>{
         fieldAppearance(current,range(current.point,cam));
       }
     }
+    guide(cam);
   }
   function remember(){
     const p=current.point;

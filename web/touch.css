@@ -199,3 +199,48 @@
   #camera #shutter.panMode span:after{font-size:11px}
   #camera #shutter.panMode svg{width:17px;height:17px}
 }
+
+/* The map is a sibling of the controls. Its hit area stops at the card. */
+#walkMap{
+  --chart:min(34vw,42vh,420px);
+  position:absolute;z-index:12;top:50%;left:var(--edge);transform:translateY(-50%);
+  width:var(--chart);border:1px solid #ffecbc87;border-radius:19px;
+  background:#10271fee;box-shadow:0 8px 32px #03151263;overflow:hidden;
+  pointer-events:auto;touch-action:none
+}
+#walkMap.large{--chart:min(58vw,76vh,720px)}
+#walkChart{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:zoom-in;opacity:.96}
+#walkChart:active{cursor:grabbing}
+#walkMap button{height:44px;min-width:40px;color:#fff6da;font-size:13px;font-weight:600;touch-action:manipulation}
+#walkMap button:disabled{opacity:.36}
+#walkMap button:hover:not(:disabled){color:#ffdc80}
+#walkMap svg{width:19px;height:19px}
+#walkMap :is(#mapSize,#mapClose){position:absolute;top:4px;border-radius:50%;width:40px;height:40px;background:#10261ed6}
+#mapSize{left:4px}
+#mapClose{right:4px}
+.mapTools{display:flex;align-items:center;justify-content:space-around;border-top:1px solid #ffecbc33}
+#walkMap #mapStops{padding:0 9px;color:#ffdc91}
+#walkMap #mapFollow.following{color:#a2f8c7}
+#camera.readingMap #minimap canvas{border-color:#ffe492}
+@media (pointer:coarse),(max-width:860px) and (orientation:landscape){
+  #walkMap{
+    --chart:clamp(178px,min(var(--field-h)*.56,var(--field-w)*.30),380px);
+    left:calc(var(--rim) + var(--joy) + 14px)
+  }
+  #walkMap.large{--chart:min(calc(var(--field-h) - var(--safe-t) - var(--safe-b) - 68px),calc(var(--field-w)*.49))}
+  #camera.readingMap #fieldSocial{visibility:hidden}
+  #camera.readingMap #callHint{visibility:hidden}
+}
+
+/* An ally's live bearing, kept out of the finder and thumb zones. */
+#peerFind{
+  position:absolute;z-index:7;left:50%;bottom:calc(var(--safe-b) + 18%);
+  transform:translateX(-50%);display:flex;gap:10px;align-items:center;
+  padding:8px 16px 8px 10px;border:1px solid #c0ffe045;border-radius:16px;
+  color:#fffdf2;background:#0a211deb;pointer-events:none;max-width:43%;
+  font-size:clamp(12px,1.7vh,15px);line-height:1.4;box-shadow:0 3px 14px #00180c38
+}
+#peerFind svg{width:30px;height:30px;color:#ffdc88;flex:none}
+#peerFind strong,#peerFind span{display:block}
+#peerFind span{color:#bcecd7;font-size:.92em;letter-spacing:.04em}
+#camera:is(.readingMap,.searchingInsects,.lifting,.aiming) #peerFind{display:none}

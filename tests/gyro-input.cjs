@@ -94,7 +94,7 @@ async function run(browser,width,height){
     await orient(0,-15);await settle();
     await near([u,v],'sensor round trip');
     console.log(width,'gyro aim, AF, shutter and album passed');
-    await tap('#minimap');await wait(()=>dialog.open);
+    await tap('#minimap');await tap('#mapStops');await wait(()=>dialog.open);
     await orient(10,-12);await page.waitForTimeout(70);
     await orient(24,-6);await page.waitForTimeout(70);
     await near([u,v],'pause');

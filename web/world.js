@@ -439,7 +439,7 @@ const World = (() => {
     return land.blockedRay?land.blockedRay(probe):land.occluders.some(o=>probe.intersectObject(o,false).length);
   }
   function peerSight(p,b){
-    const eye=new T.Vector3(p.x,Trail.floor(p.x,p.z,cam.place)+1.6,p.z);
+    const eye=new T.Vector3(p.x,Trail.floor(p.x,p.z,cam.place)+1.6-.56*(p.stance||0),p.z);
     const ray=new T.Vector3(b.x,b.y,b.z).sub(eye),limit=ray.length()-.06;
     const probe=new T.Raycaster(eye,ray.normalize(),.02,limit);
     return !blocked(probe);

@@ -104,7 +104,7 @@ async function check(browser,origin,offline){
   const teammate=await photograph(p,label+'-ai','solo',8);
   assert.ok(!me.equals(teammate),'Selecting another photographer must change the portrait');
   await p.tap('#back');await p.waitForSelector('#peerPhoto');await p.tap('#peerDone');
-  await p.tap('#minimap');await p.tap('[data-stop="5"]');
+  await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="5"]');
   await p.evaluate(()=>{cam.yaw=-.78;for(let i=0;i<17;i++)World.walk(0,1,.08,false)});
   await p.tap('#motor');await p.tap('#mountCar');
   await p.waitForFunction(()=>cam.ride?.kind==='bike'&&$('tripDetail').textContent.includes('2/2'));

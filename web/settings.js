@@ -80,7 +80,7 @@ const FieldSettings=(()=>{
     dialog.close();
     if(Macro.active)Macro.close();
     if(LiveRoom.self)LiveRoom.leave();
-    if(AutoShot.active)AutoShot.toggle();
+    AutoShot.endOuting();
     BirdRace.prepare(false);
     FieldDrive.reset();Ferry.visit(cam.place);
     FieldInsects.search(false);

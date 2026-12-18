@@ -45,7 +45,7 @@ const {createServer}=require('../preview/server.cjs');
     await p.click('[data-squad="3v3"]');
     await p.click('#peerDone');
     for(const stop of [1,2]){
-      await p.click('#minimap');await p.click('[data-stop="'+stop+'"]');
+      await p.click('#minimap');await p.click('#mapStops');await p.click('[data-stop="'+stop+'"]');
       await p.waitForFunction(s=>!dialog.open&&Math.hypot(cam.x-Shushan.stations[s].x,cam.z-Shushan.stations[s].z)<.01&&
         PeerDemo.poses().every(a=>Math.hypot(cam.x-a.x,cam.z-a.z)<14&&World.clear(a.x,a.z)),stop);
       assert.equal((await roster()).length,5);

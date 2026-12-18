@@ -398,7 +398,7 @@ window.FieldDrive=(()=>{
   }
   function key(code){
     if(code===' ')brake();
-    else if(code==='n')openFieldMap();
+    else if(code==='n')document.getElementById('minimap').click();
     else if(code==='p')portrait();
     else if(code==='g')toPeak();
   }
