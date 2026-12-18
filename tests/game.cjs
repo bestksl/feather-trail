@@ -95,6 +95,12 @@ const output=process.env.XY_CAPTURE;
    const p=await bird(0);
    await page.mouse.click(p.x,p.y);await page.keyboard.press('Space');
    await checkEmpty();
+   // A plain click may enter free look. Return to cursor-based targeting for
+   // the off-centre right-button and long-press checks below.
+   if(await page.evaluate(()=>rig.free||!!document.pointerLockElement)){
+     await page.keyboard.press('Escape');
+     await page.waitForFunction(()=>!rig.free&&!document.pointerLockElement);
+   }
    if(!mobile){
      await page.keyboard.down('f');await aimed();await locked(0);
      await page.keyboard.up('f');await wide();

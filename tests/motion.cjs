@@ -7,7 +7,7 @@ if(!process.argv[2])url.searchParams.set('classic','1');
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
   try{
-    const p=await browser.newPage({viewport:{width:1366,height:768},hasTouch:true});
+    const p=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'no-preference'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,360))});
@@ -35,14 +35,41 @@ if(!process.argv[2])url.searchParams.set('classic','1');
     await key('a');const left=await state();assert.ok(left.x<right.x-.7);
     assert.ok(Math.abs(left.yaw)<.001&&Math.abs(left.pitch-spawn.pitch)<.001);
     console.log('WASD, fixed lens, perspective growth',bird[3].toFixed(1),'->',approach[2].toFixed(1));
-    await p.mouse.move(1070,264,{steps:10});await p.waitForTimeout(350);
-    const turn=await state();assert.ok(range(left,turn)<.03&&turn.yaw>.085&&turn.pitch>spawn.pitch+.035);
-    await p.keyboard.press('v');await p.waitForTimeout(250);
+    const unlocked=()=>p.waitForFunction(()=>!rig.free&&!document.pointerLockElement);
+    const locked=()=>p.waitForFunction(()=>rig.free&&document.pointerLockElement===canvas);
+    async function hoverStill(){
+      const start=await state();
+      for(const [x,y] of [[1070,264],[1364,384],[683,384]]){
+        await p.mouse.move(x,y,{steps:10});await p.waitForTimeout(250);
+        const now=await state();
+        assert.ok(!now.free&&range(now,start)<.03);
+        assert.ok(Math.abs(now.yaw-start.yaw)<1e-6&&Math.abs(now.pitch-start.pitch)<1e-6,
+          'Hovering or resting at an edge must not turn an unlocked camera');
+      }
+    }
+    await hoverStill();
+    // Grab the view and pull it left and down to look right and up.
+    await p.mouse.down();await p.mouse.move(466,479,{steps:10});await p.mouse.up();
+    await p.waitForTimeout(250);
+    const turn=await state();assert.ok(!turn.free&&range(left,turn)<.03&&turn.yaw>.085&&turn.pitch>spawn.pitch+.035);
+    await p.mouse.move(683,384);await p.keyboard.press('v');
+    await p.waitForFunction(()=>rig.free||!wantLock);
     if((await state()).free){
-      await p.keyboard.down('w');await p.mouse.move(1290,330,{steps:9});await p.waitForTimeout(350);await p.keyboard.up('w');await p.waitForTimeout(240);
+      await p.keyboard.down('w');await p.mouse.move(903,330,{steps:9});await p.waitForTimeout(350);await p.keyboard.up('w');await p.waitForTimeout(240);
       const mid=await state();assert.ok(mid.yaw>turn.yaw+.11&&mid.x>turn.x+.17&&mid.z<turn.z-.15);
-      await p.keyboard.press('v');await p.waitForTimeout(250);
-      assert.ok(!(await state()).free);console.log('Pointer lock, walk while turning and release passed');
+      await p.keyboard.press('v');await unlocked();
+      await p.mouse.click(683,384);await locked();
+      await p.keyboard.down('w');await p.waitForTimeout(190);
+      await p.keyboard.press('Escape');await unlocked();
+      await hoverStill();await p.keyboard.up('w');
+      console.log('Idle cursor, drag, V and click lock, walk while turning, Esc release and edge hover passed');
+    }else{
+      // Chromium's headless shell may reject Lock with WrongDocumentError.
+      // The separate look-scale test requires actual browser support.
+      assert.match(await p.textContent('#toast'),/锁定鼠标/);
+      await p.mouse.click(683,384);await p.waitForFunction(()=>!wantLock);
+      await p.keyboard.press('Escape');await unlocked();await hoverStill();
+      console.log('Pointer lock unavailable. Drag and stationary cursor fallback passed');
     }
     await p.keyboard.press('r');await p.mouse.move(683,384);await p.waitForTimeout(330);await p.keyboard.press('r');
     const r={button:'right'};
@@ -66,8 +93,9 @@ if(!process.argv[2])url.searchParams.set('classic','1');
     });
     console.log('Limits',limits);
     assert.ok(limits.bank>1&&limits.bank<4&&limits.bridge[0]>limits.bridge[2]&&limits.north<-18&&limits.north>=-21&&limits.south>13);
-    await p.setViewportSize({width:844,height:390});await p.waitForTimeout(420);await p.keyboard.press('r');
     const cdp=await p.context().newCDPSession(p);
+    await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
+    await p.setViewportSize({width:844,height:390});await p.waitForTimeout(420);await p.keyboard.press('r');
     const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
     const box=await p.locator('#stick').boundingBox();
     const finger={x:box.x+box.width/2,y:box.y+box.height/2-34,id:1};

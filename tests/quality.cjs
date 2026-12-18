@@ -43,6 +43,11 @@ async function run(browser,mobile){
     await checkPicker(p,alternate);
     await click('#enterSite');await arrive(4);
     const dpr={[alternate]:await p.evaluate(()=>cam.dpr)};
+    // Chromium cannot emulate another device size while the window is fullscreen.
+    if(await p.evaluate(()=>!!document.fullscreenElement)){
+      assert.ok(mobile,'desktop entry should keep the window size');
+      await click('#fullscreen');await p.waitForFunction(()=>!document.fullscreenElement);
+    }
 
     await click('#place');
     for(const size of [...(mobile?[{width:568,height:320}]:[{width:800,height:500}]),{width:390,height:844},viewport]){
@@ -51,6 +56,7 @@ async function run(browser,mobile){
       await checkPicker(p,alternate);
     }
     await click(option(initial));await click('#returnSite');await arrive(4);
+    assert.ok(await p.evaluate(()=>!document.fullscreenElement),'manual exit survives map changes');
     dpr[initial]=await p.evaluate(()=>cam.dpr);
     assert.ok(dpr.low>0&&dpr.low<dpr.high,JSON.stringify(dpr));
 

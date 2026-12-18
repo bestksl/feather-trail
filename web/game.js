@@ -129,63 +129,73 @@ function gripState(up){
   grip.querySelector('i').innerHTML=icon(up?'down':'camera');
 }
 // The held camera is drawn in a separate foreground pass, after the sensor.
-const rig={dx:0,dy:0,edgeX:0,edgeY:0,vx:0,vy:0,free:false,duck:false};
+const rig={vx:0,vy:0,free:false,duck:false};
 const centerDot=$('centerDot'),roam=$('roam');
 const movementKeys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+const mouseRates={fine:.65,standard:1,fast:1.45};
+let mouseGain=store.get('mouseGain','standard'),wantLock=false;
+if(!Object.hasOwn(mouseRates,mouseGain))mouseGain='standard';
 function stopScan(){
-  rig.dx=rig.dy=rig.edgeX=rig.edgeY=rig.vx=rig.vy=0;
+  rig.vx=rig.vy=0;
   rig.duck=false;
 }
-function edge(v){return Math.sign(v)*Math.pow(clamp((Math.abs(v)-.81)/.19,0,1),2)}
-function scanMouse(x,y,dx,dy){
-  const nx=clamp(2*x/cam.w-1,-1,1),ny=clamp(2*y/cam.h-1,-1,1);
-  rig.duck=!rig.free&&Math.abs(nx)<.37&&ny>.21;
-  if(rig.free){
-    nudge(-dx*1.39,-dy*1.39);
-    return;
-  }
-  if(reduced.matches)return;
-  // Small, precise motions near a bird turn the camera much less than a sweep.
-  const k=.14+.49*clamp(Math.hypot(dx,dy)/24,0,1);
-  rig.dx+=clamp(dx,-110,110)*k;rig.dy+=clamp(dy,-110,110)*k;
-  rig.edgeX=edge(nx);rig.edgeY=edge(ny);
-}
 function updateRig(dt){
-  const k=1-Math.exp(-dt*14);
-  if(!hold&&!travel&&!pointers.size){
-    const dx=rig.dx*k,dy=rig.dy*k;
-    rig.dx-=dx;rig.dy-=dy;
-    if(Math.abs(rig.dx)<.04)rig.dx=0;
-    if(Math.abs(rig.dy)<.04)rig.dy=0;
-    if(dx||dy||rig.edgeX||rig.edgeY)nudge(-dx-rig.edgeX*cam.w*dt*.58,-dy-rig.edgeY*cam.h*dt*.65);
-  }
   const pace=cam.blocked?0:Math.min(1,Math.hypot(rig.vx,rig.vy))*(keys.has('slow')?.39:1)*(1-.44*cam.stance);
   Handheld.step(dt,pace,rig.duck);
-
+}
+// Locked input has no screen cursor. Keep angular travel independent of
+// window size, event frequency and DPR, then scale it by the view's zoom.
+// When a cursor is visible the unlocked finder instead tracks CSS pixels.
+function mouseLook(dx,dy){
+  if(!dx&&!dy)return;
+  const mm=travel?.mm??cam.mm;
+  const wideRate=.08*Math.PI/180;
+  const gain=rig.free?wideRate*World.scale()*World.wide/mm:.94*cam.mm/mm;
+  const flight=hold&&Pursuit.enabled?clamp(mm/300,1.1,2.7):1;
+  const rate=gain*mouseRates[mouseGain]*flight;
+  nudge(-dx*rate,-dy*rate);
 }
 function exitRoam(){
+  wantLock=false;
   if(document.pointerLockElement===canvas)document.exitPointerLock();
 }
+function lockUnavailable(){
+  if(!wantLock)return;
+  wantLock=false;
+  toast('浏览器未允许锁定鼠标，按住左键拖动画面也能观察');
+}
 async function toggleRoam(){
-  if(!ready||dialog.open||hold)return;
-  if(rig.free){exitRoam();return}
+  if(!ready||dialog.open)return;
+  if(rig.free||wantLock){exitRoam();return}
+  if(hold||travel||Scouting.active)return;
+  wantLock=true;
   try{await canvas.requestPointerLock()}
-  catch{toast('当前窗口不支持锁定鼠标，可直接移动鼠标或用 WASD 转向')}
+  catch{lockUnavailable()}
 }
 roam.hidden=!canvas.requestPointerLock;
 roam.onclick=toggleRoam;
+const lookPrompt=canvas.requestPointerLock?'单击环视 · Esc 释放':'左键拖动观察';
+$('lookLabel').textContent=lookPrompt;
 document.addEventListener('pointerlockchange',()=>{
-  releaseAll();
-  rig.free=document.pointerLockElement===canvas;
-  camera.classList.toggle('roaming',rig.free);
-  centerDot.hidden=!rig.free;
-  $('lookLabel').textContent=rig.free?'Esc 释放鼠标':'移动鼠标转向';
-  roam.setAttribute('aria-pressed',String(rig.free));
-  if(rig.free)toast('WASD 行走，鼠标环视，按 Esc 释放鼠标',2500);
+  const locked=document.pointerLockElement===canvas;
+  if(locked&&(!wantLock||!ready||dialog.open||document.hidden)){exitRoam();return}
+  if(locked===rig.free)return;
+  rig.free=locked;wantLock=locked;
+  camera.classList.toggle('roaming',locked);
+  centerDot.hidden=!locked;
+  $('lookLabel').textContent=locked?'Esc 释放鼠标':lookPrompt;
+  roam.setAttribute('aria-pressed',String(locked));
+  if(locked){
+    pointers.delete('mouse');lastMouse=null;rig.duck=false;
+    hideTips();toast('鼠标环视 · 右键举镜 · Esc 释放鼠标',2200);
+  }else{
+    releaseAll();
+    if(ready&&!dialog.open&&!document.hidden)toast('鼠标已释放 · 单击画面或按 V 继续环视',1750);
+  }
 });
-document.addEventListener('pointerlockerror',()=>toast('此窗口不允许锁定鼠标，仍可用 WASD 或拖动巡视'));
+document.addEventListener('pointerlockerror',lockUnavailable);
 canvas.addEventListener('mouseleave',()=>{
-  if(!hold&&!rig.free){rig.edgeX=rig.edgeY=0;rig.duck=false;lastMouse=null}
+  if(!hold&&!rig.free){rig.duck=false;lastMouse=null}
 });
 function environmentalSound(type,id,x,y,z){
   const {az,range}=World.bearing(x,y,z);
@@ -487,7 +497,7 @@ function advance(dt,now){
 function render(now){
   requestAnimationFrame(render);
   if (!ready || dialog.open || document.hidden){frameTime=now;Endurance.pause();return}
-  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||rig.dx||rig.dy||rig.edgeX||rig.edgeY||window.PeerDemo?.moving||group.some(b=>b.flight);
+  const moving=cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||window.PeerDemo?.moving||group.some(b=>b.flight);
   if(now-frameTime<1000/(moving?60:30)-1)return;
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   advance(dt,now);group=World.flock(clock);Pursuit.step(dt);track(dt);Pursuit.repeat();
@@ -731,34 +741,40 @@ canvas.onmousedown=e=>{
 };
 window.addEventListener('mousemove',e=>{
   if(!ready||dialog.open)return;
-  const {x,y}=position(e),prev=lastMouse;
-  lastMouse={x,y};
-  const delta=vector(e.movementX,e.movementY);
-  const dx=rig.free?delta.x:x-(prev?.x??cam.w/2);
-  const dy=rig.free?delta.y:y-(prev?.y??cam.h/2);
-  if(hold?.type==='right' && !(e.buttons&2)){lower();return}
-  if(hold){
-    if(hold.type!=='touch' && (hold.type!=='button'||e.target===canvas&&e.buttons===1)){
-      // Pan in sensor pixels. This automatically reduces angular speed at 800 mm.
-      const sensitivity=Pursuit.enabled?clamp(cam.mm/300,1.1,2.7):.94;
-      nudge(-dx*sensitivity,-dy*sensitivity);
+  if(hold?.type==='right'&&!(e.buttons&2)){lower();return}
+  if(rig.free){
+    if(wantLock&&document.pointerLockElement===canvas){
+      const delta=vector(e.movementX,e.movementY);
+      mouseLook(delta.x,delta.y);
     }
     return;
   }
+  const {x,y}=position(e),prev=lastMouse;
+  lastMouse={x,y};
+  if(hold){
+    if(prev&&hold.type!=='touch'&&(hold.type!=='button'||e.target===canvas&&e.buttons===1))
+      mouseLook(x-prev.x,y-prev.y);
+    return;
+  }
+  // With the cursor released, hovering a bird or a toolbar never pans.
+  // A left drag grabs the scene. Only a stationary click starts mouse look.
   const p=pointers.get('mouse');
-  if(p){
-    if(!(e.buttons&1)){pointers.delete('mouse');return}
-    if(!p.drag && Math.hypot(x-p.x,y-p.y)<4)return;
-    p.drag=true;nudge(x-p.x,y-p.y);
-    p.x=x;p.y=y;
-  }else if(!travel && (e.target===canvas||rig.free)){
-    if(!cam.ride||rig.free)scanMouse(x,y,dx,dy);
-  }else{rig.edgeX=rig.edgeY=0}
+  if(!p)return;
+  if(!(e.buttons&1)){pointers.delete('mouse');return}
+  if(!p.drag&&Math.hypot(x-p.x,y-p.y)<4)return;
+  p.drag=true;nudge(x-p.x,y-p.y);
+  p.x=x;p.y=y;
 });
-
 window.addEventListener('mouseup',e=>{
-  if(e.button===2 && hold?.type==='right')lower();
-  if(e.button===0){Pursuit.release('mouse');pointers.delete('mouse');rig.duck=false}
+  if(e.button===2&&hold?.type==='right')lower();
+  if(e.button===0){
+    const p=pointers.get('mouse');
+    Pursuit.release('mouse');pointers.delete('mouse');rig.duck=false;
+    if(p&&!p.drag&&!e.buttons&&e.target===canvas&&!cam.ride&&!rig.free&&canvas.requestPointerLock){
+      const {x,y}=position(e);
+      if(Math.hypot(x-p.x,y-p.y)<4)toggleRoam();
+    }
+  }
 });
 function gap(){
   const [a,b]=[...pointers.values()];
@@ -858,25 +874,14 @@ function setAudio(value){
   $('audio').title=value?'关闭声音':'开启声音';$('audio').setAttribute('aria-label',$('audio').title);
 }
 $('audio').onclick=()=>setAudio(!volume);
-if(!document.fullscreenEnabled)$('fullscreen').hidden=true;
-$('fullscreen').onclick=async()=>{
-  try{
-    if(document.fullscreenElement)await document.exitFullscreen();
-    else{
-      await document.documentElement.requestFullscreen();
-      if(touchDisplay.matches){
-        try{await screen.orientation?.lock?.('landscape')}catch{/* The rotated layout also works without an orientation lock. */}
-      }
-    }
-  }
-  catch{toast('当前浏览器不支持全屏')}
-};
-document.onfullscreenchange=()=>{
-  const active=document.fullscreenElement;
-  $('fullscreen').innerHTML=icon(active?'shrink':'open');
-  $('fullscreen').title=active?'退出全屏':'全屏';
-  $('fullscreen').setAttribute('aria-label',$('fullscreen').title);
-};
+$('fullscreen').hidden=!FieldScreen.supported;
+$('fullscreen').onclick=FieldScreen.toggle;
+FieldScreen.init(active=>{
+  const button=$('fullscreen');
+  button.innerHTML=icon(active?'shrink':'open');
+  button.title=active?'退出全屏':'全屏';
+  button.setAttribute('aria-label',button.title);
+});
 function fitView(){
   const changed=orient();
   if(!ready||(!changed&&cam.w===canvas.clientWidth&&cam.h===canvas.clientHeight))return;
@@ -906,8 +911,9 @@ window.addEventListener('pointerdown',()=>{
   audio.unlock();
   if(ready)Atlas.hideNote();
 },{capture:true});
-window.addEventListener('blur',releaseAll);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
+function leaveFieldInput(){exitRoam();releaseAll()}
+window.addEventListener('blur',leaveFieldInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveFieldInput()});
 document.onkeyup=e=>{
   if(e.key==='Control'){
     if(ctrlAlone)toggleCrouch();
@@ -924,7 +930,7 @@ document.onkeydown=e=>{
   if(!e.repeat)ctrlAlone=e.key==='Control'&&ready&&!dialog.open&&!e.metaKey&&!e.altKey;
   if(e.ctrlKey||e.metaKey||e.altKey||!ready||dialog.open)return;
   Atlas.hideNote();
-  if(e.key==='Escape'){exitRoam();releaseAll();return}
+  if(e.key==='Escape'){leaveFieldInput();return}
   if(e.key==='Shift'){keys.add('slow');return}
   if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();return}
   if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6)Ferry.open();else FieldDrive.menu()}return}
@@ -934,7 +940,7 @@ document.onkeydown=e=>{
   const direction=movementKeys[e.key]||movementKeys[e.key.toLowerCase()];
   if(direction){
     if(e.target===$('zoomSlider') && hold)return;
-    e.preventDefault();keys.add(direction);rig.edgeX=rig.edgeY=0;return;
+    e.preventDefault();keys.add(direction);return;
   }
   if(cam.ride){
     e.preventDefault();
@@ -1173,18 +1179,18 @@ function toggleTrees(){
   toast(World.splats?'远景树冠 · 高斯泼溅实验（'+count+' 点）':'远景树冠 · 三维模型');
 }
 function help(){
-  const phone=!desktopApp&&matchMedia('(pointer:coarse),(max-width:860px)').matches;
+  const phone=touchDisplay.matches;
   const steps=phone?[
-    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步，点「下蹲」降低视角、放轻脚步。点「回头」看向身后。锁定竖屏时，手机顶端朝左。'],
+    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步，点「下蹲」降低视角，点「回头」看向身后。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点左上方的鸟卡换目标，轻点「听声」判断方向。靠得太近会惊飞鸟儿。'],
     ['focus','举镜','用中央白点瞄准鸟，点金色按钮使用 EVF 或红点取景。举镜后仍可走动，滑动屏幕跟焦，使用变焦镜头时可横滑焦距条或双指变焦。'],
     ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。长按画面上的鸟也可以临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 Q 回头，R 回到步道起点。'],
-    ['pin','找鸟','移动鼠标转向，靠近画面边缘持续巡视。按 H 听目标的方向。树干挡住鸟时，试着侧移几步。'],
-    ['meter','漫游','按 V 锁定鼠标，边走边转身，转向时用中央白点取景。按 Esc 释放鼠标。'],
-    ['focus','举镜','鼠标指向鸟，按住右键或 F 进入长焦取景，松开回到观察。'],
+    ['pin','找鸟','单击画面或按 V 开始环视，用中央白点找鸟。按 H 听目标的方向。'],
+    ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
+    ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
     ['plus','跟焦','举镜时移动鼠标跟随鸟儿，变焦镜头可用滚轮调整焦距。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
     ['camera','快门','按左键或空格拍摄。鸟会自行换位置，跟上飞行中的鸟，还能记录飞行抓拍。'],
     ['meter','画质','在林荫步道按 G 或点左上角 3DGS 切换高清和流畅。花径和浅滩的 G 键控制远景树冠。'],
@@ -1202,6 +1208,7 @@ function help(){
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。电量降到一半后，点「换电」或按 E 使用备用电池。最后一块耗尽，可原地应急补电。']);
   panel('操作指南','寻羽 · 长焦观鸟手记',
     '<div class="fieldOptions"><button id="home" class="secondary">回到步道起点</button><button id="trees" class="secondary"></button></div>'+
+    (!phone?'<div id="mouseGain" role="group" aria-label="鼠标灵敏度"><strong>鼠标灵敏度</strong><button data-gain="fine">精细</button><button data-gain="standard">标准</button><button data-gain="fast">灵敏</button></div>':'')+
     (hasGyro?'<div id="gyroGain" role="group" aria-label="陀螺仪水平快转"><strong>陀螺仪快转</strong><button data-gain="off">关闭</button><button data-gain="standard">标准</button><button data-gain="sensitive">灵敏</button></div>':'')+
     '<div class="steps">'+steps.map(([ic,label,desc])=>'<div>'+icon(ic)+'<strong>'+label+'</strong><p>'+desc+'</p></div>').join('')+'</div><p class="muted">林荫步道长约 12 米。点左上角 3DGS 切换高清和流畅。近景由三维扫描生成高斯点，远景使用森林全景。大蜀山和牛角大圩按生境缩景创作，鸟点为游戏模拟，不能用于实地导航。鸟和相机使用生成图像，鸟声来自同种野外实录，缺录音时只提示方位。</p><button class="primary" id="resume">继续找鸟</button>','compact');
   const refresh=()=>{
@@ -1213,12 +1220,14 @@ function help(){
     $('trees').textContent='高斯树冠 · '+(World.splats?'已开':'已关');
     $('trees').setAttribute('aria-pressed',String(World.splats));
   };
-  if(hasGyro){
-    const options=$('gyroGain').querySelectorAll('button');
-    const update=()=>options.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gain===gyroGain)));
-    options.forEach(b=>b.onclick=()=>{gyroGain=b.dataset.gain;store.set('gyroGain',gyroGain);update()});
+  function gainOptions(id,current,select){
+    const options=$(id).querySelectorAll('button');
+    const update=()=>options.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gain===current)));
+    options.forEach(b=>b.onclick=()=>{current=b.dataset.gain;select(current);store.set(id,current);update()});
     update();
   }
+  if(!phone)gainOptions('mouseGain',mouseGain,value=>mouseGain=value);
+  if(hasGyro)gainOptions('gyroGain',gyroGain,value=>gyroGain=value);
   refresh();$('trees').onclick=()=>{toggleTrees();refresh()};
   if(cam.place===6)$('home').textContent=cam.aboard?'航行中':Ferry.port?'回到姥山岛码头':'回到中庙码头';
   $('home').disabled=!!cam.ride||!!cam.aboard;

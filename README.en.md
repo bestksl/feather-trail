@@ -57,7 +57,7 @@ The game simulates **13 cameras, 72 interchangeable lenses and 186 combinations*
 - **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
 - **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. Enable **飞版** and hold the shutter during the focus countdown for a burst of up to three shots. Swipe or rotate a phone with gyroscope support. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
 
-On a phone, play in landscape, walk with your left thumb and look around with your right. On a computer, use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
+On phones the game requests fullscreen on entry. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
 
 **Flight viewer** · [See a sample](docs/rendering/flight-preview.png) or run `npm run build:flight` and open `dist/flight-preview.html` in a browser. Pick any of the 360 species, rotate the view and slow playback to a quarter speed. Each mesh uses the perched bird’s own image. Underwing markings and rear views are approximations.
 

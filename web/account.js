@@ -5,7 +5,7 @@ window.FieldAccount=(()=>{
   let user=null,enabled=false,cloud=[],tasks=Promise.resolve(),error='',busy=false;
   const by=id=>document.getElementById(id);
   const prefix=()=>user?'xy:player:'+user.albumKey+':':'xy:';
-  const key=k=>['volume','quality','finderSeen','gyroGain'].includes(k)?'xy:'+k:prefix()+k;
+  const key=k=>['volume','quality','finderSeen','gyroGain','mouseGain'].includes(k)?'xy:'+k:prefix()+k;
   async function api(path,body,initial=false){
     const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),path==='me'?3500:12000);
     try{

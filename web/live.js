@@ -75,6 +75,8 @@ window.LiveRoom=(()=>{
     const name=el('liveName').value.trim();
     if(!VALID.test(name)){info('请用 1 至 10 个汉字、字母、数字、下划线或短横线。');return}
     el('liveName').blur();el('liveJoin').disabled=true;info('正在加入大蜀山…');
+    // The server's welcome arrives after the join tap has expired.
+    window.FieldScreen?.enter();
     cancelled=false;
     try{
       const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');

@@ -31,6 +31,59 @@ const SceneQuality=(()=>{
   return {get level(){return level},set};
 })();
 
+// The map picker can accept a tap before game.js or the first scene has
+// loaded. Request fullscreen in that gesture, never from the loading promise.
+window.FieldScreen=(()=>{
+  const root=document.documentElement;
+  const touch=()=>location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+  const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  const standalone=()=>navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const request=root.requestFullscreen||root.webkitRequestFullscreen;
+  const close=document.exitFullscreen||document.webkitExitFullscreen;
+  const supported=!!request&&!!close&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true);
+  let attempted=false,busy=false,landscape=false,paint;
+  function sync(){
+    const on=active();
+    paint?.(on);
+    if(on)attempted=true;
+    if(on&&touch()&&!landscape&&screen.orientation?.lock){
+      landscape=true;
+      try{
+        Promise.resolve(screen.orientation.lock('landscape')).catch(()=>{});
+      }catch{/* The portrait viewport still has a rotated game layout. */}
+    }else if(!on&&landscape){
+      landscape=false;
+      try{screen.orientation?.unlock?.()}catch{}
+    }
+  }
+  async function change(on,manual){
+    if(busy||!supported||on===active())return;
+    attempted=busy=true;
+    try{
+      if(on)await request.call(root,{navigationUI:'hide'});
+      else await close.call(document);
+    }catch{
+      if(manual)toast('浏览器未允许切换全屏，可以继续拍摄');
+    }finally{busy=false;sync()}
+  }
+  function enter(){
+    if(attempted||!supported||!touch()||active()||standalone()||navigator.userActivation?.isActive===false)return;
+    change(true,false);
+  }
+  function init(render){
+    paint=render;sync();
+    // A direct map URL has no entrance button. Use the first completed
+    // touch in the scene, preserving the gyro's own permission gesture.
+    document.getElementById('camera').addEventListener('pointerup',e=>{
+      if(!attempted&&e.pointerType==='touch'&&e.isPrimary&&window.XY_ENTERED&&
+        document.getElementById('atlas').hidden&&!e.target.closest('#fullscreen,#gyro,input,textarea,select'))enter();
+    },true);
+  }
+  document.addEventListener('fullscreenchange',sync);
+  document.addEventListener('webkitfullscreenchange',sync);
+  return {enter,init,supported,toggle:()=>change(!active(),true)};
+})();
+
 // The picker is usable while the engine downloads. Only commit to a scene's
 // large textures and point data once the visitor has chosen a destination.
 const Atlas=(()=>{
@@ -191,6 +244,7 @@ const Atlas=(()=>{
     select(place??4);
     function go(i){
       if(el('enterSite').disabled)return;
+      FieldScreen.enter();
       if(i===4||i===5){
         if(draft===-1&&visited)season=(season+1+draw(3))%4;
         else if(draft>=0)season=draft;

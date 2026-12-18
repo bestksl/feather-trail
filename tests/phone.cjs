@@ -32,10 +32,12 @@ url.searchParams.set('map','woods');
       const el=$('finderHud'),r=el.querySelector('.fvCup').getBoundingClientRect();
       return {width:r.width,height:r.height,x:r.x+r.width/2,y:r.y+r.height/2,
         vw:innerWidth,vh:innerHeight,opacity:getComputedStyle(el).opacity,shape:getComputedStyle(el.querySelector('.fvCup')).borderRadius,
-        dims:[cam.w,cam.h],free:getComputedStyle(el).pointerEvents==='none'};
+        dims:[cam.w,cam.h],free:getComputedStyle(el).pointerEvents==='none',
+        delay:getComputedStyle(el.querySelector('.fvCup')).transitionDelay};
     });
+    assert.equal(lens.delay,'0s','no delayed eyecup zoom after the lens has seated');
     assert.ok(Math.max(lens.width,lens.height)>Math.min(lens.width,lens.height)&&lens.shape!=='0px'&&lens.free);
-    assert.ok(Math.min(lens.width,lens.height)>=Math.min(lens.vw,lens.vh)*.76&&Math.max(lens.width,lens.height)<=Math.max(lens.vw,lens.vh));
+    assert.ok(Math.min(lens.width,lens.height)>=Math.min(lens.vw,lens.vh)*.76&&Math.max(lens.width,lens.height)<=Math.max(lens.vw,lens.vh),JSON.stringify(lens));
     assert.ok(Math.abs(lens.x-lens.vw/2)<1&&Math.abs(lens.y-lens.vh/2)<1&&Number(lens.opacity)>.99);
     assert.ok(lens.dims[0]>lens.dims[1]);
   };
@@ -115,6 +117,11 @@ url.searchParams.set('map','woods');
   await checkLens();await touch('touchCancel');
   await p.waitForFunction(()=>!hold&&!travel);
   await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
+  // Restore a resizable test window before emulating a physical rotation.
+  if(await p.evaluate(()=>!!document.fullscreenElement)){
+    await p.evaluate(()=>document.exitFullscreen());
+    await p.waitForFunction(()=>!document.fullscreenElement&&hold?.type==='button');
+  }
   await p.setViewportSize(rotated?{width:844,height:390}:{width:390,height:844});
   await p.waitForTimeout(460);
   assert.ok(await p.evaluate(()=>hold?.type==='button'&&cam.w===844&&cam.h===390&&pad.id===null));
