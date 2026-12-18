@@ -64,7 +64,8 @@ async function exercise(browser,touch){
     await tap('[data-scene="4"]');
     await tap('#enterSite:enabled');await tap('#startGame');
     await field();
-    await p.locator('#insectHint').waitFor({state:'visible'});
+    await p.waitForFunction(()=>clock>1.8);
+    assert.equal(await p.locator('#insectHint,#insectMark').count(),0);
     const ref=await p.evaluateHandle(()=>{
       const scene=World.field.scene,canvas=document.getElementById('scene');
       const insects=()=>{
@@ -91,17 +92,18 @@ async function exercise(browser,touch){
     };
     await sameField('near',true);
     await capture('near');
-    // Look down towards the flower. The marker must follow its projected
-    // position, not the centre of the HUD. Restore the view for the swap.
-    await ref.evaluate(r=>{
-      const a=FieldInsects.current.point;
-      cam.yaw=Math.atan2(a.x-cam.x,cam.z-a.z)-.2;
-      cam.pitch=-.6;World.project();
-    });
-    await p.locator('#insectMark').waitFor({state:'visible'});
+    await tap('#macroOpen');
+    await p.waitForFunction(()=>FieldInsects.searching&&!Macro.active);
+    await p.waitForFunction(()=>cam.pitch<-.34&&$('toast').offsetWidth>0);
+    const hint=await p.locator('#toast').boundingBox();
+    assert.ok(hint.x+hint.width<viewport.width*.35||hint.x>viewport.width*.65,'hint in central view');
     await capture('flower');
-    await ref.evaluate(r=>{[, , , cam.yaw,cam.pitch]=r.origin;World.project()});
-    await tap('#insectHint');
+    const pos=await p.evaluate(()=>{
+      const v=FieldInsects.current.bug.root.getWorldPosition(new THREE.Vector3()).project(World.field.camera);
+      return [cam.w*(1+v.x)/2,cam.h*(1-v.y)/2];
+    });
+    await ref.evaluate(r=>{r.origin=r.pose()});
+    if(touch)await p.touchscreen.tap(...pos);else await p.mouse.click(...pos);
     await p.waitForFunction(()=>Macro.active&&!KitSwap.busy&&document.querySelector('#microAf.locked')?.offsetWidth);
     await sameField('macro',false);
     // A separate frozen bird scene would also preserve identity. Check the live clock.
@@ -119,21 +121,24 @@ async function exercise(browser,touch){
     await sameField('tele',true);
 
     assert.ok(await p.locator('#insectHint').isHidden(),'repeat notification after shooting');
+    assert.ok(await p.evaluate(()=>{
+      const v=FieldInsects.current.bug.root.getWorldPosition(new THREE.Vector3()).project(World.field.camera);
+      return FieldInsects.focusDistance(cam.w*(1+v.x)/2,cam.h*(1-v.y)/2,8.6)<4&&
+        FieldInsects.focusDistance(cam.w,0,8.6)===8.6;
+    }),'lens should only resolve an insect under the focus point');
     await walkBack(p,touch);
     const far=await p.evaluate(()=>[cam.x,cam.z,cam.yaw,cam.pitch]);
     await tap('#macroOpen');
-    await p.waitForFunction(()=>['toast','insectHint'].some(id=>{
-      const el=document.getElementById(id);
-      return el?.offsetWidth&&/前方|后方|左侧|右侧|左边|右边|往前|向前/.test(el.textContent);
-    }));
-    await capture('direction');
+    await p.waitForFunction(()=>FieldInsects.searching&&!Macro.active);
+    assert.doesNotMatch(await p.textContent('#toast'),/前方|身后|左侧|右侧|[0-9] m/);
+    await capture('search');
     assert.ok(await ref.evaluate(r=>ready&&!Macro.active&&!KitSwap.busy&&cam.place===4&&
       World.field.scene===r.scene&&document.getElementById('scene')===r.canvas),'distant macro opened a separate scene');
     assert.deepEqual(await p.evaluate(()=>[cam.x,cam.z,cam.yaw,cam.pitch]),far);
-    await tap('#insectHint');
-    assert.ok(await p.locator('#insectHint').isHidden(),'cannot dismiss manual directions');
+    await tap('#macroOpen');
+    assert.ok(await p.evaluate(()=>!FieldInsects.searching),'cannot stow macro');
     assert.deepEqual(errors,[]);
-    console.log('PASS',url.protocol,touch?'touch':'desktop','shared field, one insect, moving clock, local photo, return and distance hint');
+    console.log('PASS',url.protocol,touch?'touch':'desktop','shared field, one insect, moving clock, local photo, return and manual search');
   }finally{await context.close()}
 }
 

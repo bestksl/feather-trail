@@ -241,7 +241,7 @@ const World = (() => {
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
-    cam.place=place;home();Wildlife.reset(place,reduce,cam.season);
+    cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark));
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
   }
@@ -376,6 +376,12 @@ const World = (() => {
         action:a.action,stage:a.action?.stage,shared:a.shared,wait:a.wait,
         maskKey:birds.length+id*3+wing,...frame};
     }
+    // Face the bark from either side of the trail, keeping both claws
+    // anchored. The same tilt feeds the texture, eye, and inverse AF mask.
+    if(a.trunk){
+      const side=(a.trunk[0]-x)*Math.cos(cam.yaw)+(a.trunk[1]-z)*Math.sin(cam.yaw);
+      a.flip=(side>=0)!==(Wildlife.facing(id)>0);
+    }
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
     let [ex,ey]=eyes[id];
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
@@ -391,7 +397,7 @@ const World = (() => {
     const left=cam.w/2+s*local.x-pivotX*sw,sy=cam.h/2-s*local.y-pivotY*sh;
     const visible=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     return {id,key,x,y,z,mode,air,visible,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
-      action:a.action,stage:a.action?.stage,tilt:a.tilt,shared:a.shared,wait:a.wait,
+      action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
   }
   function flock(t,notify){
@@ -557,6 +563,9 @@ const World = (() => {
     }
     const progress=locked===null?settling:1;
     uniforms.focus.value=subject?subject.depth*(.64+.36*progress):8.6;
+    if(!subject&&locked==null&&!capture&&!observe&&typeof FieldInsects!=='undefined'){
+      uniforms.focus.value=FieldInsects.focusDistance(sx,sy,uniforms.focus.value);
+    }
     uniforms.tint.value.fromArray(cam.tint);
     // Project the entrance pupil (metres) at the focused range. The
     // gradual cap keeps the sample budget constant even at 800 mm.
@@ -619,7 +628,7 @@ const World = (() => {
       }
       mesh.visible=true;mesh.material.map=texture(b);
       const shadow=mesh.children[0];
-      shadow.visible=!b.flight;
+      shadow.visible=!b.flight&&!b.clinging;
       if(shadow.visible){
         const duck=Wildlife.duck(b.id);
         shadow.scale.set(duck?1.02:.46,duck?.19:.08,1);

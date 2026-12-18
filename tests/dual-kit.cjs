@@ -78,6 +78,7 @@ async function check(browser,width,height,mobile){
     await p.reload({timeout:45000});await field();
     assert.deepEqual(await pair(),saved);
 
+    await require('./find-insect.cjs')(p);
     // Start at a non-default zoom with the telephoto viewfinder raised.
     if(mobile)await tap('#af');else await p.keyboard.down('f');
     await p.waitForFunction(()=>!!hold&&!travel);
@@ -108,6 +109,7 @@ async function check(browser,width,height,mobile){
     assert.deepEqual(await framing(),raised);
     await p.reload({timeout:45000});await field();
     assert.deepEqual(await pair(),changed);
+    await require('./find-insect.cjs')(p);
     await tap('#macroOpen');await macro(60);
     await p.waitForFunction(()=>MacroAlbum.count===1);
     assert.deepEqual(await insectPhoto(),['sony',180],'changing the kit must not relabel an existing shot');
@@ -132,6 +134,7 @@ async function check(browser,width,height,mobile){
     assert.equal(await p.evaluate(()=>cam.place),3,'use the location selected in the macro finder');
     assert.deepEqual(await pair(),['nikon','640','evf','om',100]);
     assert.equal(await p.evaluate(()=>tele),600);
+    await require('./find-insect.cjs')(p);
     await tap('#macroOpen');await macro(100);
     assert.equal(await p.inputValue('#microSite'),'3');
     assert.deepEqual(errors,[]);

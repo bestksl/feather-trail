@@ -31,6 +31,14 @@ window.PeerDemo=(()=>{
     if(ids.length!==chosen.length)store.set('aiSquad',chosen.join(','));
   }
   const ground=(x,z)=>Trail.floor(x,z,World.cam.place);
+  function outfit(){
+    // Sample once per new companion, without duplicating another coat.
+    const used=new Set([skin?.id,...people.map(p=>p.skin)]);
+    const options=Wardrobe.skins.filter(s=>!used.has(s.id));
+    const weight=s=>['polar','night','dune','lake','puffer'].includes(s.id)?5:1;
+    let roll=Math.random()*options.reduce((n,s)=>n+weight(s),0);
+    return options.find(s=>(roll-=weight(s))<0)?.id||Wardrobe.skins[0].id;
+  }
   function lineup(ids){
     const own=ids.filter(i=>i<3).slice(0,2),rivals=ids.filter(i=>i>=3).slice(0,3);
     chosen=ids=own.concat(rivals);
@@ -40,7 +48,10 @@ window.PeerDemo=(()=>{
     if(!active)return;
     people=people.filter(p=>ids.includes(p.id));
     for(const id of ids){
-      if(!people.some(p=>p.id===id))people.push(AiFlock.spawn(id,Number(id>=3),names[id],World.cam,people,id<3?easyToSee:null));
+      if(!people.some(p=>p.id===id)){
+        const companion=AiFlock.spawn(id,Number(id>=3),names[id],World.cam,people,id<3?easyToSee:null);
+        companion.skin=outfit();people.push(companion);
+      }
     }
     people.sort((a,b)=>a.id-b.id);
     revision++;lastStep=-Infinity;hide();

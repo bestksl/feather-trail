@@ -174,6 +174,7 @@ const LakeTrees=(()=>{
           tree===2?-1.09*t:bend*t+t*Math.sin(t*7)*.34;
         return new V(x+offset+jitter*r(-.23,.23),y,z+depth*t+jitter*r(-.24,.24));
       });
+      if(hero)obstacles[obstacles.length-1].bark=[trunk[7].x,trunk[7].y,trunk[7].z,radius*.89];
       limb(trunk,[1.57,1.34,1.14,1.05,1.05,1.04,.94,.89,.80,.69,.53,.37,.26,.12,.024].map(a=>a*radius),hero?16:10,true);
       for(let i=0;i<6;i++){
         const a=i*1.047+r(-.25,.25);

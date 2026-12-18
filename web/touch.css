@@ -105,3 +105,40 @@
    #microView #microReceipt{padding:4px 8px}
  }
 }
+
+/* Leave the middle of the live view for animals. Keep persistent controls
+   on their original rails. Short hints use the free space between them. */
+#camera:not(.aiming) #observe,
+#camera #loading[hidden]+#birdNote,
+#camera[data-finder]:is(.aiming,:not(.aiming)) #toast,
+#camera #toast,
+#camera #microView #microToast{
+  left:calc(var(--safe-l) + max(14px,var(--field-w)*.025));right:auto;
+  top:39%;bottom:auto;transform:none;margin:0;max-width:min(24%,264px);
+  width:max-content;white-space:normal;text-align:left;border-radius:12px;
+  padding:9px 13px;font-size:clamp(12px,1.65vh,14px);line-height:1.55;
+  pointer-events:none;box-sizing:border-box;z-index:9
+}
+#camera:not(.aiming) #observe{top:calc(var(--safe-t) + 126px);max-width:222px}
+#camera #observe .desktop{flex-wrap:wrap;justify-content:flex-start;row-gap:4px}
+#camera #observe .desktop span{display:none}
+#camera #loading[hidden]+#birdNote{top:auto;bottom:calc(var(--safe-b) + 116px);display:block}
+#camera #loading[hidden]+#birdNote strong{margin-bottom:3px}
+#camera #loading[hidden]+#birdNote #birdFact{border:0;padding:0;text-wrap:pretty}
+#camera:has(#toast:not([hidden])) :is(#observe,#birdNote),
+#camera.searchingInsects :is(#observe,#birdNote,#carried,#listen,#task),
+#camera #loading[hidden]+#birdNote[hidden]{display:none!important}
+#camera #microView #microToast{top:calc(var(--mi-t) + 58px);left:var(--mi-l);max-width:25%}
+#camera.searchingInsects #macroOpen{border-color:#a5eabb;color:#cdfecf}
+@media(pointer:coarse),(max-width:960px),(max-height:570px){
+ #camera:not(.aiming) #observe,#camera #loading[hidden]+#birdNote{display:none}
+ #camera #toast,#camera[data-finder]:is(.aiming,:not(.aiming)) #toast,
+ #camera #microView #microToast{
+   font-size:11px;line-height:1.45;max-width:24%;padding:6px 9px;
+   top:calc(var(--safe-t) + 32%);left:calc(var(--safe-l) + 14px)
+ }
+ #camera:not(.aiming) #toast,#camera[data-finder]:not(.aiming) #toast{
+   left:auto;right:calc(var(--safe-r) + 14px);top:calc(var(--safe-t) + 28%)
+ }
+ #camera #microView #microToast{top:calc(var(--mi-t) + 52px)}
+}

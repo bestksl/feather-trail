@@ -48,20 +48,21 @@ async function lock(p){
 async function approach(p,id,touch=false){
   // Selecting a clue returns to the field. Start on the path facing that
   // perch, then take the final step with the normal collision checks.
-  await p.waitForFunction(()=>ready&&!Macro.active&&FieldInsects.seeking,null,{timeout:45000});
-  const target=await p.evaluate(()=>{
-    const q=FieldInsects.seeking;
+  await p.waitForFunction(()=>ready&&!Macro.active&&FieldInsects.searching,null,{timeout:45000});
+  const target=await p.evaluate(id=>{
+    const q=FieldInsects.seeking||InsectSites.layout(cam.place).find(s=>s.id===id);
     const x=q.x+Math.sin(q.yaw)*1.2,z=q.z+Math.cos(q.yaw)*1.2;
     if(!World.clear(x,z))throw Error('No approach to '+q.id+' on map '+cam.place);
     Object.assign(cam,{x,z,yaw:-q.yaw,pitch:-.84});
     const moved=World.walk(0,1,.08,false);
     return {id:q.id,moved};
-  });
+  },id);
   assert.equal(target.id,id);
   assert.ok(target.moved>.1);
-  await p.waitForFunction(id=>FieldInsects.current?.id===id&&$('insectHint').offsetWidth&&$('insectHint').textContent.includes('微距'),id);
-  if(touch)await p.tap('#insectHint');
-  else await p.click('#insectHint');
+  await p.waitForFunction(id=>FieldInsects.current?.id===id&&FieldInsects.searching,id);
+  await require('./find-insect.cjs')(p);
+  if(touch)await p.tap('#af');
+  else await p.keyboard.press('f');
   await lock(p);
   assert.equal(await p.evaluate(()=>speciesId()),id);
 }
@@ -121,7 +122,7 @@ async function desktop(browser){
   await p.click('#microGuide');
   await p.waitForFunction(()=>document.querySelectorAll('#maList img').length===18&&[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
   await capture(p,'macro-insects');
-  await p.click('[data-insect="9"]');await p.click('#macroSeek');await lock(p);
+  await p.click('[data-insect="9"]');await p.click('#macroSeek');await approach(p,9);
   assert.equal(await p.inputValue('#microSite'),'5');
   assert.equal(await p.evaluate(()=>speciesId()),9);
   await capture(p,'macro-night');
@@ -169,6 +170,7 @@ async function desktop(browser){
   assert.deepEqual(await p.evaluate(()=>[MacroAlbum.count,MacroAlbum.best(3)?.score,photos.length]),[2,best.score,0]);
   await p.click('#macroClose');
   await p.click('#enterSite');await p.click('#startGame');await p.waitForFunction(()=>ready,null,{timeout:45000});
+  await require('./find-insect.cjs')(p);
   await p.click('#macroOpen');await lock(p);assert.equal(await p.evaluate(()=>ready),false);
   await p.keyboard.press('Escape');await p.waitForFunction(()=>ready&&!KitSwap.busy);
   await p.click('#album');await p.click('#microLink');

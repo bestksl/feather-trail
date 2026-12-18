@@ -272,6 +272,10 @@ const Habitat=(()=>{
       rod(foot,mid,rad,bark);rod(mid,head,rad*.68,bark);
       if(detail){
         solid(x,z,rad+.102);
+        if(perch){
+          const b=foot.clone().lerp(mid,.54);
+          obstacles[obstacles.length-1].bark=[b.x,b.y,b.z,rad];
+        }
         for(let k=0;k<5;k++){
           const a=k*1.26;
           rod(new V(x,y+.48,z),new V(x+cos(a)*rad*2.4,y-.04,z+sin(a)*rad*2.4),.48*rad,bark);

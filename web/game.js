@@ -134,7 +134,7 @@ function motionInput(dt){
 }
 function gripState(up){
   grip.setAttribute('aria-pressed',String(up));
-  const label=up?'收镜':'举镜';
+  const label=up?'收镜':FieldInsects.searching?'近摄':'举镜';
   grip.setAttribute('aria-label',label);grip.title=label;
   grip.querySelector('span').textContent=label;
   grip.querySelector('i').innerHTML=icon(up?'down':'camera');
@@ -455,6 +455,9 @@ function animateLift(now){
 function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
+  if(FieldInsects.searching){
+    Macro.switchToMacro(false,false,rig.free||type==='key'?{x:cam.w/2,y:cam.h/2}:{x,y});return;
+  }
   endGlance();
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
@@ -658,7 +661,7 @@ function render(now){
   }
   Finder.update();
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
-  if(!Scouting.active&&!cam.ride)World.foreground(clock,raised);
+  if(!Scouting.active&&!cam.ride&&!FieldInsects.searching)World.foreground(clock,raised);
 }
 
 // Late arrivals belong to the visit that requested them.
@@ -937,9 +940,13 @@ window.addEventListener('mouseup',e=>{
   if(e.button===0){
     const p=pointers.get('mouse');
     Pursuit.release('mouse');pointers.delete('mouse');rig.duck=false;
-    if(p&&!p.drag&&!e.buttons&&e.target===canvas&&!cam.ride&&!rig.free&&canvas.requestPointerLock){
+    if(p&&!p.drag&&!e.buttons&&e.target===canvas&&!cam.ride&&!rig.free){
       const {x,y}=position(e);
-      if(Math.hypot(x-p.x,y-p.y)<4)toggleRoam();
+      if(Math.hypot(x-p.x,y-p.y)<4){
+        if(FieldDrive.pickBike(x,y))return;
+        if(FieldInsects.searching)Macro.switchToMacro(false,false,{x,y});
+        else if(canvas.requestPointerLock)toggleRoam();
+      }
     }
   }
 });
@@ -985,7 +992,12 @@ canvas.onpointermove=e=>{
 function endPointer(e){
   if(desktopApp&&e.pointerType!=='mouse')return;
   if(e.pointerType!=='mouse'){clearTimeout(holdTimer);rig.duck=false}
+  const press=pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
+  if(e.type==='pointerup'&&press&&!press.drag&&e.timeStamp-press.time<250&&!pointers.size){
+    if(FieldDrive.pickBike(press.x,press.y))return;
+    if(FieldInsects.searching)Macro.switchToMacro(false,false,press);
+  }
   // Some browsers drop capture after releasing the left shutter button
   // even when the right button is still down. The chord is still active.
   if(hold?.type==='touch'&&hold.id===e.pointerId){
@@ -1112,7 +1124,7 @@ document.onkeydown=e=>{
   if(!e.repeat)ctrlAlone=e.key==='Control'&&ready&&!dialog.open&&!e.metaKey&&!e.altKey;
   if(e.ctrlKey||e.metaKey||e.altKey||!ready||dialog.open)return;
   Atlas.hideNote();
-  if(e.key==='Escape'){leaveFieldInput();return}
+  if(e.key==='Escape'){if(FieldInsects.searching)FieldInsects.search(false);leaveFieldInput();return}
   if(e.key.toLowerCase()==='f'&&hold?.type==='swap'&&!e.repeat){lower();return}
   if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
   if(e.key==='Shift'){keys.add('slow');return}
@@ -1386,7 +1398,7 @@ function help(){
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图，点小地图换观鸟点。大蜀山可选日间或夜观。':'点左上角地名或按 M 选地图。大蜀山可切换日间和夜观，点小地图或按 N 前往不同观鸟点。']);
-  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。看见花草间的提示，点它就能拍虫。也可以点「微距」找方向，走近再举镜。点「长焦」继续拍鸟。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
+  steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。留意花草间的动静，换上「微距」，走近后点虫子或对准它举镜。点「长焦」继续拍鸟。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'最多连拍三张。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;

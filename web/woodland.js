@@ -175,7 +175,22 @@ const Woodland=(()=>{
     const sky=new T.Mesh(new T.BoxGeometry(4,4,4),bg);
     sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
     const gs=TrailGS.attach(scene);
-    const obstacles=GROVE.obstacles.map(([x,z,r])=>({x,z,r})),occluders=trunks.slice();
+    // Sample the scanned bole, which leans away from the collision cylinder.
+    function barkSlice(tree,y){
+      tree.updateMatrixWorld();
+      const g=tree.geometry,xyz=g.attributes.position,I=g.index;
+      const a=new T.Vector3(),b=new T.Vector3(),box=new T.Box3();
+      for(let j=0;j<I.count;j++){
+        a.fromBufferAttribute(xyz,I.getX(j)).applyMatrix4(tree.matrixWorld);
+        b.fromBufferAttribute(xyz,I.getX(j%3===2?j-2:j+1)).applyMatrix4(tree.matrixWorld);
+        if((a.y<y)!==(b.y<y))box.expandByPoint(a.lerp(b,(y-a.y)/(b.y-a.y)));
+      }
+      if(box.isEmpty())return null;
+      const center=box.getCenter(a),size=box.getSize(b);
+      return [center.x,y,center.z,Math.min(size.x,size.z)*.48];
+    }
+    const obstacles=GROVE.obstacles.map(([x,z,r],i)=>({x,z,r,
+      bark:i<8&&trunks[i]?barkSlice(trunks[i],1.65+(i%3)*.26):null})),occluders=trunks.slice();
     const proxyMaterial=new T.MeshBasicMaterial({colorWrite:false,transparent:true,depthWrite:true});
     const unit=new T.SphereGeometry(1,12,8);
     for(const [x,y,z,sx,sy,sz] of GROVE.masks){

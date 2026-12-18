@@ -1,12 +1,43 @@
 // Keep a single nearby animal in the walking scene. A long trail has several
 // possible encounters, but they are never a line of pins across the view.
 const FieldInsects=(()=>{
-  const T=THREE,near=3.2,show=5.8;
-  let site,scene,sites=[],current=null,seeking=null;
-  let hint,marker,seen=null,until=0,lastHint=-Infinity,previous=null;
+  const T=THREE,near=3.2,show=9;
+  let site,scene,sites=[],current=null,seeking=null,searching=false;
   const range=(p,cam)=>Math.hypot(p.x-cam.x,p.z-cam.z);
   const projected=new T.Vector3();
-  const directions=['前方','右前方','右侧','右后方','身后','左后方','左侧','左前方'];
+  // Only the animal gets a little reflected light. No screen-space marker,
+  // no additive halo through vegetation, no light left on a resting leaf.
+  function fieldAppearance(s,d){
+    const size=Insects.sizes[s.id];
+    const moving=s.airborne||s.phase==='爬行';
+    const gain=moving?.14:0;
+    const zoom=Math.max(1,World.cam.mm/World.wide);
+    const extra=Math.min(2.5,50/size)*Math.min(1,d/2.5)*(searching?1.28:1);
+    const k=1+extra/(zoom*zoom);
+    s.bug.root.scale.setScalar(k);
+    for(const [material,base] of s.reflectors)material.color.copy(base).multiplyScalar(1+gain);
+  }
+  function restore(s){
+    s.bug.root.scale.setScalar(1);
+    for(const [material,base] of s.reflectors)material.color.copy(base);
+    s.bug.root.updateMatrixWorld(true);
+  }
+  function search(on){
+    searching=on;
+    if(!on)seeking=null;
+    const hud=document.getElementById('camera'),swap=document.getElementById('macroOpen');
+    hud.classList.toggle('searchingInsects',on);
+    const text=Array.from(swap.childNodes).find(n=>n.nodeType===3&&n.textContent.trim());
+    if(text)text.textContent=on?'长焦':'微距';
+    swap.setAttribute('aria-pressed',String(on));
+    if(on){
+      Atlas.hideNote();hideTips();
+      if(World.cam.pitch>-.34){World.cam.pitch=-.42;World.project()}
+      toast(touchDisplay.matches?'微距 · 走近后轻点虫子':'微距 · 点击虫子或对准后按 F',2400);
+    }
+    swap.title=on?'切回长焦 (Z)':'换上微距 (Z)';
+    gripState(false);
+  }
   function clear(){
     if(!current)return;
     current.root.removeFromParent();
@@ -16,98 +47,70 @@ const FieldInsects=(()=>{
     current=null;
   }
   function dispose(){
-    clear();scene=null;sites=[];seeking=seen=previous=null;
-    if(hint)hint.hidden=true;
+    if(searching)search(false);
+    clear();scene=null;sites=[];seeking=null;
   }
   function visit(place,map){
-    dispose();site=place;scene=map;lastHint=-Infinity;
+    dispose();site=place;scene=map;
     sites=InsectSites.layout(place);
-    if(!hint){
-      hint=document.createElement('button');
-      hint.id='insectHint';hint.type='button';hint.hidden=true;
-      hint.innerHTML=icon('butterfly')+'<span></span><small></small>';
-      hint.onclick=()=>{
-        if(seeking&&range(seeking,World.cam)>near){cancel();return}
-        Macro.switchToMacro();
-      };
-      marker=document.createElement('span');marker.id='insectMark';marker.hidden=true;
-      marker.setAttribute('aria-hidden','true');
-      document.getElementById('camera').append(hint,marker);
-    }
   }
   function place(p){
     clear();
     const root=new T.Group();
     // Stems are 280 mm long. Keep a section in the soil on sloping banks.
-    root.position.set(p.x,p.y+(MacroField.species[p.id].kind==='bark'?.105:.235),p.z);
+    root.position.set(p.x,p.y+p.height,p.z);
     root.scale.setScalar(.001);root.rotation.y=p.yaw;
     root.name='field-insect';root.userData.id=p.id;
     scene.add(root);
     const index=MacroField.routes[site].indexOf(p.id);
     current=MacroStage.makeSpot(root,site,p.id,new T.Vector3(),.23*Math.sin([2,1,3,0,4][index]*4.5+site));
     Object.assign(current,{root,point:p,start:p.start??null,depart:p.depart});
+    current.reflectors=new Map();
+    current.bug.root.traverse(o=>{
+      for(const m of [].concat(o.material||[]))if(m.color&&!current.reflectors.has(m))current.reflectors.set(m,m.color.clone());
+    });
     root.updateMatrixWorld(true);
   }
   function nearest(cam){
     let closest;
     for(const p of sites)if(!closest||range(p,cam)<range(closest,cam))closest=p;
     if(!closest)return;
-    if(seeking&&range(seeking,cam)<=near)return seeking;
     // A short hysteresis avoids swapping animals on every footstep at a boundary.
     const old=current?.point;
     if(!old)return closest;
     const limit=range(closest,cam)<=near?near:show;
     return range(old,cam)<range(closest,cam)+.55&&range(old,cam)<=limit?old:closest;
   }
-  function cancel(){
-    seeking=null;
-    if(hint)hint.hidden=true;
-  }
   function seek(id){
-    seeking=sites.find(s=>s.id===id)||nearest(World.cam);
-    if(seeking)indicate(seeking,World.cam,true);
+    seeking=sites.find(s=>s.id===id)||null;
+    search(true);
+    if(seeking)toast(MacroField.species[id].hint,3400);
   }
-  function indicate(p,cam,explicit){
-    const distance=range(p,cam),az=World.angle(Math.atan2(p.x-cam.x,cam.z-p.z)-cam.yaw);
-    const side=distance<.35?'脚边':directions[(Math.round(az*4/Math.PI)+8)%8];
-    const reachable=distance<=near;
-    const name=explicit?MacroField.species[p.id].name:
-      current?.airborne?'有虫低飞':({bark:'树皮上有动静',leaf:'叶间有动静',reed:'苇叶间有动静'}[MacroField.species[p.id].kind]||'花间有动静');
-    const text=name+' · '+side+' '+(distance<10?distance.toFixed(1):Math.round(distance))+' m';
-    const action=reachable?'微距':'取消';
-    const label=hint.querySelector('span'),key=hint.querySelector('small');
-    if(label.textContent!==text)label.textContent=text;
-    if(key.textContent!==action)key.textContent=action;
-    hint.hidden=false;
-    // One small ring when the actual animal is in view. Keep it out of
-    // the image buffer, and never pin off-screen subjects to an edge.
-    marker.hidden=true;
-    if(!reachable||current?.point!==p)return;
+  // Only used on an empty long-lens focus point. Feather the transition
+  // so a butterfly passing the edge cannot pull focus across the frame.
+  function focusDistance(x,y,fallback){
+    if(!current?.root.visible||World.cam.pitch>-.06)return fallback;
+    const {camera}=World.field,{w,h}=World.cam;
+    current.bug.root.getWorldPosition(projected).applyMatrix4(camera.matrixWorldInverse);
+    const depth=-projected.z;
+    if(depth<=0||depth>=fallback)return fallback;
+    projected.applyMatrix4(camera.projectionMatrix);
+    const d=Math.hypot((projected.x+1)*w/2-x,(1-projected.y)*h/2-y)/h;
+    if(d>=.16||World.screened(current.point.x,current.point.z))return fallback;
+    const u=Math.min(1,(.16-d)/.1);
+    return fallback+(depth-fallback)*u*u*(3-2*u);
+  }
+  function target(x=World.cam.w/2,y=World.cam.h/2){
+    if(!current?.root.visible||range(current.point,World.cam)>near)return false;
     current.bug.root.getWorldPosition(projected).project(World.field.camera);
-    if(Math.abs(projected.z)>1||Math.abs(projected.x)>.94||Math.abs(projected.y)>.9)return;
-    marker.style.left=(50+50*projected.x)+'%';
-    marker.style.top=(50-50*projected.y)+'%';
-    marker.hidden=false;
-  }
-  function updateHint(cam,t){
-    if(!hint)return;
-    const busy=!ready||hold||travel||cam.ride||cam.aboard||LiveRoom.self||dialog.open||
-      KitSwap.busy||glance||Scouting.active||!$('atlas').hidden;
-    if(busy){hint.hidden=true;return}
-    if(seeking){indicate(seeking,cam,true);return}
-    if(seen&&range(seen,cam)>show)seen=null;
-    const p=current?.point;
-    if(!p||range(p,cam)>near){hint.hidden=true;return}
-    const az=World.angle(Math.atan2(p.x-cam.x,cam.z-p.z)-cam.yaw);
-    if(Math.abs(az)>1.25||cam.pitch>.29){hint.hidden=true;return}
-    if(seen!==p&&t>1.2&&t-lastHint>18){
-      seen=p;lastHint=t;until=t+6;
-    }
-    if(p===seen&&t<until)indicate(p,cam,false);
-    else hint.hidden=true;
+    const {w,h}=World.cam;
+    return Math.abs(projected.z)<1&&Math.abs(projected.x)<1&&Math.abs(projected.y)<1&&
+      Math.hypot((projected.x+1)*w/2-x,(1-projected.y)*h/2-y)<h*.23&&
+      !World.screened(current.point.x,current.point.z);
   }
   function step(cam,t){
     if(!scene)return;
+    if(searching&&(cam.ride||cam.aboard||LiveRoom.self))search(false);
     const p=nearest(cam);
     if(p&&range(p,cam)<show&&current?.point!==p){
       if(current)remember();
@@ -115,28 +118,29 @@ const FieldInsects=(()=>{
     }
     if(current){
       current.root.visible=range(current.point,cam)<show;
-      if(current.root.visible)InsectMotion.tick(current,t,false);
+      if(current.root.visible){
+        InsectMotion.tick(current,t,false);
+        fieldAppearance(current,range(current.point,cam));
+      }
     }
-    updateHint(cam,t);
   }
   function remember(){
     const p=current.point;
     p.start=current.start;p.depart=current.depart;
   }
-  function nearby(){
-    const p=seeking||nearest(World.cam);
-    if(!p||range(p,World.cam)>near)return null;
-    if(current?.point!==p){
-      if(current)remember();
-      place(p);
-    }
-    seen=p;until=0;previous=p;cancel();
+  function nearby(quick,x,y){
+    // The explicit map shortcut can start at the first perch. In the field
+    // the photographer must find the subject before bringing up the lens.
+    if(quick&&!current)step(World.cam,clock);
+    if(!current||range(current.point,World.cam)>near||(!quick&&!target(x,y)))return null;
+    if(searching)search(false);
+    seeking=null;restore(current);
     return current;
   }
   function next(d){
     const route=MacroField.routes[site];
-    const i=route.indexOf((previous||current?.point)?.id);
-    return route[(i+d+route.length)%route.length];
+    return route[(route.indexOf(current.id)+d+route.length)%route.length];
   }
-  return {visit,dispose,step,seek,nearby,cancel,next,get current(){return current},get seeking(){return seeking}};
+  return {visit,dispose,step,seek,nearby,next,search,target,focusDistance,get searching(){return searching},
+    get current(){return current},get seeking(){return seeking}};
 })();

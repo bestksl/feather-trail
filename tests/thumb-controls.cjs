@@ -111,7 +111,7 @@ async function check(browser,width,height){
     await p.tap('#touchGain [data-gain="fine"]');
     await p.tap('#resume');await p.tap('#help');
     assert.equal(await p.getAttribute('#touchGain [data-gain="fine"]','aria-pressed'),'true');
-    await p.tap('#resume');await p.tap('#macroOpen');
+    await p.tap('#resume');await require('./find-insect.cjs')(p);await p.tap('#macroOpen');
     await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked');
     same(raise,await point('microShoot'));same(swap,await point('microTele'));
     const space=await p.evaluate(()=>{

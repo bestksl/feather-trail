@@ -555,7 +555,8 @@ const Shushan=(()=>{
       const deciduous=sin(x*1.67+z*3.9)>.08||!!seat;
       const flowering=spring&&deciduous&&(abs(x)>4&&x<0||cos(x*1.5+z)>.15);
       branch(base,mid,r);branch(mid,top,r*.63);
-      obstacles.push({x,z,r:r*1.14});
+      const bole=base.clone().lerp(mid,.49);
+      obstacles.push({x,z,r:r*1.14,bark:seat?[bole.x,bole.y,bole.z,r*.81]:null});
       for(let j=0;j<(deep?3:6);j++){
         const a=j*2.39+x+z,s=h*(.13+.16*rnd()),p=mid.clone().lerp(top,rnd()*.88);
         const q=p.clone().add(new V(cos(a)*s,h*(.1+.2*rnd()),sin(a)*s));
@@ -835,6 +836,10 @@ const Shushan=(()=>{
         const tip=crown.clone().add(new V(2.25*cos(i*2.4),.7+.29*i,2.25*sin(i*2.4)));
         branch(crown,tip,.087,.8);
         if(!winter)bush(tip.x,tip.y,tip.z,3.54,3,spring&&stop===6);
+      }
+      if(stop===5&&distance>9&&!night){
+        const p=base.clone().lerp(stem,.78);
+        return Object.assign([p.x+.13,p.y,p.z+.18],{trunk:[p.x,p.z]});
       }
       return [x,seat.y+.039,z];
     }

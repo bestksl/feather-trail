@@ -81,7 +81,7 @@ const Wildlife=(()=>{
     if(!room){
       const main=new Map();
       for(const [id,indices,interval,offset] of routes){
-        const path=indices.map(i=>Shushan.spots(id)[i]);
+        const path=indices.map(i=>driller(id)&&bark.length?bark[i%bark.length]:Shushan.spots(id)[i]);
         main.set(id,itinerary(id,path,interval,offset,id*1.724));
       }
       room={main,members:[],requests:new Map(),reserved:new Set([...main.values()].flatMap(a=>a.path))};
@@ -121,7 +121,10 @@ const Wildlife=(()=>{
     }
     return pick(points);
   }
+  let bark=[];
+  const driller=id=>id===11||(id>=30&&Catalog[id]?.name?.includes('啄木鸟'));
   function territory(id){
+    if(driller(id)&&bark.length)return bark;
     id=model(id);
     if(site===6)return Laoshan.spots(id);
     if(site>=4)return Shushan.spots(id);
@@ -236,7 +239,13 @@ const Wildlife=(()=>{
     actors.push(a);
     return true;
   }
-  function reset(id,reduce,season=-1){
+  function reset(id,reduce,season=-1,trunks=[]){
+    // Keep woodpeckers on the path-facing flank of an actual bole.
+    bark=trunks.map(([x,y,z,r])=>{
+      const dx=-x,dz=(id>=4?16:11.6)-z,d=Math.hypot(dx,dz)||1,side=x>0?1:-1;
+      const edge=(r*.9+.044)*side;
+      return Object.assign([x+(dx*r*.62+dz*edge)/d,y,z+(dz*r*.62-dx*edge)/d],{trunk:[x,z]});
+    });
     room=null;entry=null;
     lakeView=null;lastSurvey=lastArrival=0;
     period=id===6?-1:season;
@@ -599,8 +608,24 @@ const Wildlife=(()=>{
       poseX=1-.023*look-breath*.35;
       poseY=1+a.stretch*look+breath;
     }
+    const trunk=!tr&&driller(id)&&a.at.trunk;
+    let tilt=0;
+    if(trunk){
+      // A short wind-up, rapid strikes with recoil, then inspection. Sample
+      // the same phase for every exposure, including synchronised rooms.
+      const elapsed=Math.max(0,t-a.landed);
+      const cycle=Math.floor(elapsed/4.6);
+      const seed=Math.sin(a.phase*29.7+a.landed*1.7+cycle*37.1)*413.7;
+      const roll=seed-Math.floor(seed);
+      const u=elapsed%4.6-.84-roll*.7;
+      const strike=u>=0&&u<.225*(3+Math.floor(roll*5))&&!low&&roll<.78;
+      const f=u/.225%1;
+      const tap=strike?Math.exp(-(((f-.42)/.16)**2)):0;
+      tilt=restFace[id]*(.409+.019*Math.sin(t*2.7+a.phase)-.196*tap);
+      poseY=1-.035*tap;
+    }
     if(duck(id)&&!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
-    return {x,y,z,air,dx,dz,wing,mode,action,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}

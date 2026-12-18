@@ -703,10 +703,10 @@ const PeerBody=(()=>{
       if(list.length>cap)throw new RangeError('At most eight photographers per frame');
       // Expand only when a photo needs it. Every capped solid has 2V-4
       // triangles and all eight slots together fit a Uint16 index buffer.
-      if(pos.length<cap*portraitVerts*3&&list.some(p=>p.portrait||(p.mine&&p.skin)||(p.live&&p.lod===2)))
+      if(pos.length<cap*portraitVerts*3&&list.some(p=>p.portrait||(p.mine&&p.skin)||(p.skin&&p.lod===2)))
         mesh.geometry=buffers(portraitVerts,portraitVerts*2);
       for(const p of list){
-        const selected=(p.mine||p.live)&&p.skin&&typeof Wardrobe!=='undefined'?Wardrobe.skins.find(s=>s.id===p.skin):null;
+        const selected=p.skin&&typeof Wardrobe!=='undefined'?Wardrobe.skins.find(s=>s.id===p.skin):null;
         const style=(p.portrait||selected&&(p.mine||p.lod===2))?styles[p.pose&7]:null;
         const kit=style||selected?.signature?selected:null;
         const turn=p.yaw+(style&&p.posed?style[6]:0);

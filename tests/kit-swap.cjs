@@ -27,6 +27,7 @@ async function check(b){
   try{
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});
     await field();
+    await require('./find-insect.cjs')(p);
     const start=await p.evaluate(()=>[cam.yaw,cam.pitch,tele]);
     const back=await p.locator('#turnBack').boundingBox();
     const cdp=await p.context().newCDPSession(p);

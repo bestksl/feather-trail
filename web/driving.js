@@ -44,6 +44,33 @@ window.FieldDrive=(()=>{
     portraits=images;
     return portraits;
   }
+  // A personal e-bike stays in the mountain scene. Live rooms keep their
+  // authoritative driver/passenger state and never use the local parking slot.
+  let parked=null;
+  const bikeRange=()=>parked?Math.hypot(cam.x-parked.x,cam.z-parked.z):Infinity;
+  function parking(){
+    if(!parked){
+      let saved;
+      try{saved=JSON.parse(store.get('shushanBike','null'))}catch{}
+      const valid=saved&&[saved.x,saved.z,saved.yaw].every(Number.isFinite)&&safe(saved.x,saved.z,saved.yaw,'bike');
+      parked=valid?{x:saved.x,z:saved.z,yaw:saved.yaw}:{x:-4.05,z:11.9,yaw:.52};
+    }
+    return parked;
+  }
+  function rideBike(){
+    if(bikeRange()>2.6)return false;
+    Object.assign(cam,parked);
+    mount({kind:'bike',driver:0,seat:0});
+    return true;
+  }
+  function pickBike(x,y){
+    if(!ready||hold||cam.ride||LiveRoom.self||!container?.visible||bikeRange()>2.6)return false;
+    const bike=cars.get('park/bike/0');
+    if(!bike)return false;
+    const ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(x*2/cam.w-1,1-y*2/cam.h),World.field.camera);
+    return ray.intersectObject(bike,true).length>0&&rideBike();
+  }
   function menu(){
     if(!ready||cam.place<4||cam.place===6||hold||travel||dialog.open)return;
     if(cam.ride){walk();return}
@@ -55,16 +82,21 @@ window.FieldDrive=(()=>{
       '<p id="driveGuide">左摇杆或 WASD 驾驶，拖动画面环顾。靠近环线可沿路上山，下车后再拍鸟。</p>'+
       '<div class="garageBtns"><button class="secondary" id="groupCar">'+(atPeak()?'山顶合影':'车旁合影')+'</button><button class="primary" id="mountCar">上车</button></div>','garagePanel');
     const cards=dialog.querySelectorAll('[data-car]');
+    const info=by('driveGuide'),help=info.textContent;
     const imgs=World.garage();
     const pick=k=>{
       selected=k;
       for(const card of cards)card.setAttribute('aria-pressed',String(card.dataset.car===k));
-      by('mountCar').textContent=k==='bike'?'骑上电瓶车':'驾驶'+kinds[k].name;
+      const far=k==='bike'&&!self&&bikeRange()>2.6;
+      by('mountCar').disabled=far;
+      info.textContent=far?'电瓶车停在'+(parked?.x===-4.05?'环山路入口的树旁':'上次下车的地方')+'，离你约 '+Math.round(bikeRange())+' 米。走到车旁就能骑。':help;
+      by('mountCar').textContent=far?'请走到车旁':k==='bike'?'骑上电瓶车':'驾驶'+kinds[k].name;
     };
     cards.forEach(b=>{b.firstChild.src=imgs[b.dataset.car];b.onclick=()=>pick(b.dataset.car)});
     pick(selected);
     by('groupCar').onclick=portrait;
     by('mountCar').onclick=()=>{
+      if(selected==='bike'&&!self){rideBike();return}
       if(!safe(cam.x,cam.z,cam.yaw,selected)){
         by('driveGuide').textContent='这里空间不足，走到开阔的环山路上再上车。';return;
       }
@@ -99,6 +131,7 @@ window.FieldDrive=(()=>{
   function mount(p){
     if(dialog.open)dialog.close();
     releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
+    if(FieldInsects.searching)FieldInsects.search(false);
     selected=p.kind;
     speed=orbit=tilt=0;
     guide=null;
@@ -127,12 +160,24 @@ window.FieldDrive=(()=>{
       const d=LiveRoom.players.find(q=>q.id===LiveRoom.self.id);
       if(d)Object.assign(cam,{x:d.x,z:d.z,yaw:d.yaw});
     }
+    const stop=!LiveRoom.self&&rider.kind==='bike'&&!rider.seat;
+    if(stop){
+      parked={x:cam.x,z:cam.z,yaw:cam.yaw};
+      store.set('shushanBike',JSON.stringify(parked));
+    }
     reset();
+    if(stop){
+      for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0]){
+        const x=cam.x+1.18*Math.sin(cam.yaw+a),z=cam.z-1.18*Math.cos(cam.yaw+a);
+        if(!World.clear(x,z))continue;
+        Object.assign(cam,{x,z,y:1.62+Shushan.floor(x,z)});break;
+      }
+    }
     if(atPeak()){cam.yaw=Math.PI/2;cam.pitch=-.16}
     World.project();
     if(!silent)toast(atPeak()&&cam.place===4?'蜀山之巅 · 看向湖面上空，留意盘旋的猛禽':'已下车 · 可以举镜拍鸟了',2900);
   }
-  function visit(place){reset();button.hidden=place<4||place===6}
+  function visit(place){reset();parked=null;button.hidden=place<4||place===6}
   function reset(){
     if(!cam.ride)return;
     cam.ride=null;speed=tilt=orbit=0;guide=null;localSeats=0;
@@ -262,7 +307,9 @@ window.FieldDrive=(()=>{
     cars.clear();lastTick=-1;container=null;riders=null;
   }
   function update(scene,t,people,online,quality){
-    if(!cam.ride&&!cars.size&&!people.some(p=>p.kind))return;
+    const showBike=!online&&cam.ride?.kind!=='bike';
+    if(showBike)parking();
+    if(!showBike&&!cam.ride&&!cars.size&&!people.some(p=>p.kind))return;
     if(!online){
       localSeats=0;
       for(const p of people){
@@ -275,6 +322,7 @@ window.FieldDrive=(()=>{
     }
     const traveling=people.filter(p=>p.kind&&(quality!=='off'||!cam.ride));
     if(cam.ride)traveling.push({...cam.ride,x:cam.x,z:cam.z,yaw:cam.yaw,team:LiveRoom.self?.team??0,mine:true,pose:0,skin:PeerDemo.skin});
+    if(showBike&&bikeRange()<40)traveling.push({...parked,kind:'bike',team:0,driver:'park',parked:true});
     if(!container&&!traveling.length)return;
     if(!container){container=new T.Group();scene.add(container)}
     const live=new Set(),packed=[];
@@ -299,6 +347,7 @@ window.FieldDrive=(()=>{
       const base=surface(x,z);
       vehicle.position.set(x,base+.018,z);
       vehicle.rotation.set(slope(s,-c),-yaw,slope(c,s),'YXZ');
+      if(driver.parked)continue;
       for(const p of traveling){
         if(p.driver!==driver.driver)continue;
         const seat=specs[kind].seats[p.seat];if(!seat)continue;
@@ -349,6 +398,6 @@ window.FieldDrive=(()=>{
   button.onclick=menu;
   by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
   by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
-  return {menu,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+  return {menu,pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
     surface,get chosen(){return selected},get fleet(){return container},get cruise(){return !!guide}};
 })();

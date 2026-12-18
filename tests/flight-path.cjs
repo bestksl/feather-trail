@@ -12,6 +12,19 @@ function create(reduced){
   sim.reset(4,reduced,1);
   return sim;
 }
+// A woodpecker's claws stay on the same spot through a burst of taps.
+{
+  const birds=create(false);
+  const at=Object.assign([1,2,3],{trunk:[1.2,3]});
+  const actor={id:11,at,phase:.42,face:1,size:1,landed:0,look:100,span:1,stretch:0};
+  const frames=Array.from({length:1400},(_,i)=>birds.sample(11,i/100,actor));
+  assert(frames.every(p=>p.trunk===at.trunk&&p.x===1&&p.y===2&&p.z===3));
+  assert(frames.some(p=>Math.abs(p.tilt)>.39));
+  assert(frames.filter((p,i)=>i&&Math.abs(p.tilt)<.26&&Math.abs(frames[i-1].tilt)>=.26).length>=3);
+  assert.equal(birds.sample(18,2,actor).tilt,0);
+  const trip={type:'flight',from:at,to,start:0,duration:4,height:1.6,glide:true,rate:5,bend:.1};
+  assert.equal(birds.sample(11,2,{...actor,trip}).tilt,0);
+}
 const sim=create(true);
 const distance=(a,b)=>Math.hypot(b.x-a.x,b.z-a.z);
 function checkHeading(sample,t){

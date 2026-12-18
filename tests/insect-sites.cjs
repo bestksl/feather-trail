@@ -28,7 +28,7 @@ function check(place,season=1){
   const distance=p=>Math.hypot(p.x-spawnX,p.z-spawnZ);
   assert.equal(distance(sites[0]),Math.min(...sites.map(distance)));
   if(place===6)assert(distance(sites[0])<6.5); // Spawn is on the pier.
-  else assert(distance(sites[0])>=1.8&&distance(sites[0])<=2.7&&sites[0].z<spawnZ);
+  else assert(distance(sites[0])>=1.8&&distance(sites[0])<=3.15&&sites[0].z<spawnZ);
 
   for(const p of sites){
     const {x,y,z,yaw}=p;
@@ -47,7 +47,7 @@ function check(place,season=1){
       assert(land.obstacles.every(o=>Math.hypot(u-o.x,v-o.z)>o.r+.24),note+' blocked');
     }
     const eye=new T.Vector3(x+Math.sin(yaw)*.32,y+.48,z+Math.cos(yaw)*.32);
-    const ray=new T.Vector3(x,y+.16,z).sub(eye);
+    const ray=new T.Vector3(x,y+p.height,z).sub(eye);
     const cast=new T.Raycaster(eye,ray.clone().normalize(),0,ray.length());
     assert.equal(cast.intersectObjects(land.occluders,true).length,0,note+' sightline');
     if(TrailGS.active){
@@ -57,7 +57,7 @@ function check(place,season=1){
       const ferns=scene.children.filter(o=>o.isInstancedMesh&&o.material.alphaTest);
       assert.ok(ferns.length);
       const item=MacroField.species[p.id],tilt=MacroStage.elevation(p.id);
-      const height=(item.kind==='bark'?.105:.235)+item.size*.00018;
+      const height=p.height+item.size*.00018;
       const focus=new T.Vector3(x,y+height,z);
       const distance=.18*(1+item.size/(36*.344))+.15;
       for(const angle of [yaw,yaw-.07,yaw+.07]){

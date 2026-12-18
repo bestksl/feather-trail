@@ -63,7 +63,7 @@ const Macro=(()=>{
         <button id="microShoot" title="${shortcut('拍摄','空格')}" aria-label="拍摄，飞行中按住连拍">${icon('camera')}<span>连拍</span></button>
       </div>
       <div class="miTools">
-        <button id="microWide" title="${shortcut('切换全景','F')}"></button>
+        <button id="microWide" title="${shortcut('查看本地昆虫','F')}"></button>
         <button id="microMove" title="切换拖动方式" aria-pressed="false"></button>
         <button id="microReset" title="${shortcut('恢复构图','R')}" aria-label="恢复构图">${icon('focus')}</button>
       </div>
@@ -73,7 +73,7 @@ const Macro=(()=>{
       <div id="microTips" hidden><div>
         <h2>${icon('butterfly')}微距拍虫</h2>
         <p><b>换机</b>　点「器材」分别装备 A 长焦和 B 微距。点「长焦」<span class="miKeys">或按 Z</span>切回拍鸟。</p>
-        <p><b>找虫</b>　走近花草，留意低处的动静。点提示或「微距」靠近观察。点「找虫」选本地图的目标，按方向走近后再举镜。</p>
+        <p><b>找虫</b>　走近花草，留意低处的动静。换上微距后，点虫子或对准它举镜。点「找虫」可查阅本地昆虫的习性。</p>
         <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指捏合或点 ± 调倍率<span class="miKeys">，也可用滚轮</span>。靠得太快可能惊动昆虫，稍等它会回来。</p>
         <p><b>对焦</b>　点虫身，绿框亮起后按快门。对准复眼更清晰。点焦距切换镜头，点光圈调整景深，F 值越大清晰范围越宽。</p>
         <p><b>抓拍飞行</b>　等昆虫自行起飞。滑动跟住它，让虫身留在对焦框内。绿框亮起后轻点拍一张，按住快门最多连拍三张。跟丢了就缩小倍率。</p>
@@ -165,21 +165,25 @@ const Macro=(()=>{
   function arrived(){
     const request=pending;pending=null;
     if(!request||request.place!==cam.place)return;
-    if(request.id!=null)FieldInsects.seek(request.id);
+    if(request.id!=null){FieldInsects.seek(request.id);return}
     switchToMacro(false,request);
   }
-  function switchToMacro(home=false,requested=false){
+  function switchToMacro(home=false,requested=false,point=null){
     if(KitSwap.busy||active||dialog.open)return;
     if(home){visit(Atlas.selected);return}
     if(!ready||cam.ride||cam.aboard||LiveRoom.self||shooting){
       if(cam.ride||cam.aboard)toast('下车或上岸后，沿路边花草找虫');
       return;
     }
-    const spot=FieldInsects.nearby();
+    endGlance();
+    if(FieldInsects.searching&&!point&&!requested){
+      FieldInsects.search(false);hideTips();return;
+    }
+    const spot=FieldInsects.nearby(!!requested,point?.x,point?.y);
     if(!spot){
-      if(hold)releaseAll();
-      if(!FieldInsects.seeking)FieldInsects.seek();
-      else if(!requested)FieldInsects.cancel();
+      if(point){toast('走近一点，再对准虫子',1350);return}
+      if(hold||travel)releaseAll();
+      FieldInsects.search(true);
       return;
     }
     const saved=lastFrame?.point===spot.point&&!spot.airborne?lastFrame:null;
@@ -334,7 +338,7 @@ const Macro=(()=>{
     wide=true;track.burst=null;fingers.clear();root.classList.add('miWide');$('microAf').hidden=true;
     $('microWide').innerHTML=icon('shrink')+'取景';
     $('microReceipt').hidden=true;mark('');
-    $('microClue').textContent='选一处线索，按方向走近观察';
+    $('microClue').textContent='选一种昆虫，回到林间自己找';
     $('microClue').hidden=false;
     const pins=$('microPins');pins.replaceChildren();
     for(const id of routes[site]){

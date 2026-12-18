@@ -75,10 +75,14 @@ async function test(browser,width,height){
     await p.tap('#resume');
     await p.keyboard.down('q');await checkBack(origin);
     await p.keyboard.press('z');
-    await p.waitForFunction(()=>Macro.active&&!KitSwap.busy&&$('microAf').className==='locked');
-    await p.keyboard.up('q');await p.tap('#microTele');
-    await p.waitForFunction(()=>ready&&!Macro.active&&!travel&&!KitSwap.busy);
-    await checkFront(origin);
+    await p.waitForFunction(()=>FieldInsects.searching&&!Macro.active);
+    const searching=await bearing();
+    assert.ok(Math.abs(searching.yaw-origin.yaw)<1e-9,'search started facing backwards');
+    await p.keyboard.up('q');
+    await checkFront(searching);
+    await p.tap('#macroOpen');
+    await p.waitForFunction(()=>ready&&!FieldInsects.searching);
+    await checkFront(searching);
     assert.deepEqual(errors,[]);
     console.log('PASS',width,height,'tap, hold, slide out, cancel, walking, key repeat, blur, finder, menu, kit');
   }finally{await p.close()}

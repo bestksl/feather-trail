@@ -12,7 +12,7 @@ const InsectSites=(()=>{
     // 金秋湖畔
     [[1.27,11.8,0,13.9],[-6.86,7.55,-6.26,9.41],[8.1,8.22,8,9.75],[3.77,-.73,3.57,1.19],[-8.88,13.99,-6.83,13.88]],
     // 大蜀山 · 环山路、火山瀑、南坡花谷、蜀峰湾、湖畔疏林
-    [[-1.92,14.39,0,16],[-15.2,-7.19,-13,-7.33],[-17,52.58,-18,50],[9.28,10.37,11.75,11],[10,-19.72,10.5,-22]],
+    [[-1.24,13.15,0,16],[-15.2,-7.19,-13,-7.33],[-17,52.58,-18,50],[9.28,10.37,11.75,11],[10,-19.72,10.5,-22]],
     // 夜观 · 林间树皮和北山口
     [[2.02,14.51,0,16],[-15.2,-7.19,-13,-7.33],[9.27,10.48,11.75,11],[10,-19.72,10.5,-22],[-19.35,-52.57,-18,-50]],
     // 巢湖 · 出生点位于栈桥，首丛花在码头东侧的岸边
@@ -23,9 +23,12 @@ const InsectSites=(()=>{
 
   function layout(place){
     const points=place===0&&TrailGS.active?grove:patches[place];
-    return points.map(([x,z,u,v],i)=>({
-      id:MacroField.routes[place][i],x,y:Trail.floor(x,z,place),z,yaw:Math.atan2(u-x,v-z)
-    }));
+    return points.map(([x,z,u,v],i)=>{
+      const id=MacroField.routes[place][i];
+      // On the scanned trail, lift low leaves above the fern fronds.
+      const height=MacroField.species[id].kind==='bark'?.075:[0,16,17].includes(id)&&points!==grove?.095:.235;
+      return {id,x,y:Trail.floor(x,z,place),z,height,yaw:Math.atan2(u-x,v-z)};
+    });
   }
   return {layout};
 })();

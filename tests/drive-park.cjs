@@ -12,17 +12,24 @@ assert.equal(url.hostname,'127.0.0.1');
    await p.goto(url.href+'?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4,null,{timeout:30000});
    await snap('home');await tap('#motor');await snap('garage');
-   await tap('#mountCar');await p.waitForFunction(()=>cam.ride?.kind==='bike');
+   assert.ok(await p.isDisabled('#mountCar'));
+   await tap('#close');
+   await p.evaluate(()=>{
+     const p=JSON.parse(store.get('shushanBike','null'))||{x:-4.05,z:11.9};
+     cam.yaw=Math.atan2(p.x-cam.x,cam.z-p.z);
+     for(let i=0;i<18;i++)World.walk(0,1,.08,false);
+   });
+   await tap('#motor');await tap('#mountCar');await p.waitForFunction(()=>cam.ride?.kind==='bike');
    await p.waitForTimeout(300);await snap('drive');
    if(mobile){
      const cdp=await p.context().newCDPSession(p),box=await p.locator('#stick').boundingBox();
      const move=(type,offset)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:
        [{x:box.x+box.width*.5,y:box.y+box.height*offset,id:1}]});
      await move('touchStart',.5);await move('touchMove',.13);
-     try{await p.waitForFunction(()=>cam.z<14)}finally{await move('touchEnd',0);await cdp.detach()}
+     try{await p.waitForFunction(()=>cam.x>-.95)}finally{await move('touchEnd',0);await cdp.detach()}
      await tap('#tripBrake');
    }else{
-     await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<14);await p.keyboard.up('w');await p.keyboard.press('Space');
+     await p.keyboard.down('w');await p.waitForFunction(()=>cam.x>-.95);await p.keyboard.up('w');await p.keyboard.press('Space');
      await p.keyboard.press('f');assert.equal(await p.evaluate(()=>!!hold),false);
    }
    await tap('#summitRide');

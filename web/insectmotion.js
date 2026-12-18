@@ -54,7 +54,7 @@ const InsectMotion=(()=>{
 
   // Short advances along a vein or ridge, separated by long feeding pauses.
   // Distances in hundredths of body length keep the feet on the landing.
-  const reach=[24,0,0,0,0,0,0,0,10,8,9,6,8,6,0,0,14,17];
+  const reach=[126,0,0,0,0,0,0,0,35,19,23,24,29,20,0,0,52,64];
   function tick(s,t,close){
     const {id,bug,foot,contact}=s,size=Insects.sizes[id];
     // A site may unload a distant model. Keep its timing on the point,
@@ -73,7 +73,7 @@ const InsectMotion=(()=>{
     if(s.start==null&&t>=s.depart){
       s.start=s.depart;
       state.start=s.start;
-      state.range=close?1:min(11,190/size);
+      state.range=close?1:min(15,276/size);
     }
     let pose=rest;
     if(s.start!=null){
