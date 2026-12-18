@@ -83,12 +83,12 @@ const Macro=(()=>{
       </div></div>`;
     if(touchDisplay.matches)root.querySelectorAll('.miKeys,kbd').forEach(el=>el.remove());
     $('macroStart').disabled=false;
-    $('macroStart').onclick=()=>{FieldScreen.enter();open(Atlas.selected)};
-    $('macroOpen').onclick=switchToMacro;
+    $('macroStart').onclick=()=>{FieldScreen.enter();switchToMacro(true)};
+    $('macroOpen').onclick=()=>switchToMacro();
     $('microTele').onclick=switchToTele;
     $('microKit').onclick=CameraKit.open;
     $('microLink').onclick=()=>archive($('panelTitle').textContent==='我的相册'?'album':'guide');
-    $('microExit').onclick=close;
+    $('microExit').onclick=back;
     $('microSite').onchange=e=>{choose(+e.target.value);root.focus({preventScroll:true})};
     $('microPrev').onclick=()=>step(-1);$('microNext').onclick=()=>step(1);
     $('microInfo').onclick=()=>archive('guide',subject.id);
@@ -147,17 +147,36 @@ const Macro=(()=>{
     af.hit=null;approach.length=0;change();audio.zoom();
     mark('微距 · '+CameraKit.macro.body.model+' · '+view.mm+' mm');
   }
-  function switchToMacro(){
-    if(!ready||active||dialog.open)return;
-    const saved=lastFrame?.origin===cam.place?lastFrame:null;
-    open(saved?.site??cam.place,saved?.id,saved);
+  function switchToMacro(home=false){
+    if(KitSwap.busy||(!home&&!ready)||active||dialog.open)return;
+    const saved=!home&&lastFrame?.origin===cam.place?lastFrame:null;
+    const place=home?Atlas.selected:saved?.site??cam.place;
+    // Save the eye-level view before an F-up or a released touch can lower it.
+    if(!enter())return;
+    $('microAf').className='';
+    KitSwap.run(true,!!raisedView,home,()=>{
+      open(place,saved?.id,saved);
+      if(stage&&KitSwap.busy){
+        root.inert=true;
+        paint();
+      }
+    },()=>{
+      if(stage){root.inert=false;prev=0;root.focus({preventScroll:true})}
+    });
+  }
+  function back(){
+    if(wasInField&&stage)switchToTele();
+    else close();
   }
   function switchToTele(){
-    if(!stage||dialog.open)return;
+    if(KitSwap.busy||!stage||dialog.open)return;
     lastFrame={origin:wasInField?cam.place:site,site,id:subject.id,at:view.at.clone(),
       density:view.ratio/view.sensor,az:view.az,tilt:view.tilt,x:af.x,y:af.y};
-    close();
-    if(!wasInField)Atlas.startField(site);
+    track.burst=null;fingers.clear();root.inert=true;
+    KitSwap.run(false,!!raisedView,false,()=>{
+      close();
+      if(!wasInField)Atlas.startField(site);
+    });
   }
   function enter(){
     if(active)return true;
@@ -390,6 +409,11 @@ const Macro=(()=>{
     if($('microStatus').textContent!==label)$('microStatus').textContent=label;
     $('microStatus').className=color;
   }
+  function paint(){
+    const limit=touchDisplay.matches?1080:1500;
+    const width=Math.round(Math.min(w*Math.min(devicePixelRatio,1.5),limit,limit*view.aspect));
+    stage.draw(width,Math.round(width/view.aspect),wide?728:af.depth,wide?16:aperture);
+  }
   function loop(time){
     if(!stage)return;
     raf=requestAnimationFrame(loop);
@@ -412,9 +436,7 @@ const Macro=(()=>{
       if(dirty||t-reticleTime>.09||subject.start!=null||root.classList.contains('miFlying'))focus();
       status();
     }
-    const limit=touchDisplay.matches?1080:1500;
-    const width=Math.round(Math.min(w*Math.min(devicePixelRatio,1.5),limit,limit*view.aspect));
-    stage.draw(width,Math.round(width/view.aspect),wide?728:af.depth,wide?16:aperture);
+    paint();
     dirty=false;
     if(track.burst&&track.advance(t,af.hit?.spot===subject,!saving&&locked()))shoot();
   }
@@ -542,7 +564,7 @@ const Macro=(()=>{
     }
     if(e.repeat)return;
     if(k===' '&&!wide){press('space');return}
-    const action={escape:close,z:switchToTele,k:CameraKit.open,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
+    const action={escape:back,z:switchToTele,k:CameraKit.open,q:()=>step(-1),e:()=>step(1),arrowleft:()=>step(-1),arrowright:()=>step(1),
       r:()=>frame(subject),f:overview,b:()=>archive('guide'),p:()=>archive('album'),
       i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
     if(action)action();

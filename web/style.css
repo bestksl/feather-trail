@@ -1399,6 +1399,8 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  font-size:11px;font-weight:600;line-height:1.15;touch-action:none
 }
 .fieldMotion svg{width:19px;height:19px}
+#turnBack.pressing{border-color:#ffe095;box-shadow:0 0 0 4px #ffe09539;transform:scale(.96)}
+#turnBack[aria-pressed=true] svg{transform:scaleX(-1)}
 .fieldMotion[aria-pressed=true]{background:#ffe095;border-color:#fff2be;color:#19291f}
 #camera:is(.aiming,.lifting) #turnBack{display:none}
 @media(pointer:coarse),(max-width:860px){

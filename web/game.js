@@ -282,14 +282,47 @@ function approachHint(level,id){
     toast(birds[id].name+'受惊飞走了 · '+(cam.crouched?'停下等它落稳':'下次先'+tip),2000);
   }
 }
-function aboutFace(){
-  if(cam.ride)return;
-  if(!ready||dialog.open||hold||travel)return;
-  stopScan();clearFocus();hideTips();PanGyro.reset();
-  cam.yaw=World.angle(cam.yaw+Math.PI);World.project();
+// A glance belongs to one held pointer or key. A short tap should never
+// spin the camera, even if another thumb is already using the stick.
+let glance=null;
+const canGlance=()=>ready&&!dialog.open&&!document.hidden&&!hold&&!travel&&
+  !cam.ride&&!cam.aboard&&!Scouting.active;
+function beginGlance(source){
+  if(glance||!canGlance())return;
+  const press=glance={source};
+  turnBack.classList.add('pressing');
+  press.timer=setTimeout(()=>{
+    if(glance!==press)return;
+    if(!canGlance()){endGlance();return}
+    press.view={yaw:cam.yaw,pitch:cam.pitch};
+    hideTips();clearFocus();PanGyro.reset();
+    cam.yaw=World.angle(cam.yaw+Math.PI);
+    World.project();Handheld.reset();
+    turnBack.setAttribute('aria-pressed','true');
+    turnBack.querySelector('span').textContent='松开';
+  },150);
+}
+function endGlance(source){
+  if(!glance||(source!==undefined&&source!==glance.source))return;
+  const {timer,view}=glance;
+  glance=null;clearTimeout(timer);
+  turnBack.classList.remove('pressing');
+  if(!view)return;
+  cam.yaw=view.yaw;cam.pitch=view.pitch;
+  PanGyro.reset();World.project();Handheld.reset();
+  turnBack.setAttribute('aria-pressed','false');
+  turnBack.querySelector('span').textContent='回头';
 }
 crouch.onclick=toggleCrouch;
-turnBack.onclick=aboutFace;
+turnBack.title='按住回头，松开恢复原视角';
+turnBack.setAttribute('aria-label',turnBack.title);
+turnBack.setAttribute('aria-pressed','false');
+turnBack.oncontextmenu=e=>e.preventDefault();
+turnBack.onpointerdown=e=>{
+  if(e.button!==0||glance||!canGlance())return;
+  e.preventDefault();turnBack.setPointerCapture(e.pointerId);beginGlance(e.pointerId);
+};
+turnBack.onpointerup=turnBack.onpointercancel=turnBack.onlostpointercapture=e=>endGlance(e.pointerId);
 function resetStick(){
   pad.id=pad.box=null;pad.x=pad.y=0;stick.firstElementChild.style.transform='';
   stick.classList.remove('slow');
@@ -419,6 +452,7 @@ function animateLift(now){
 function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
+  endGlance();
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
   if(rig.free){x=cam.w/2;y=cam.h/2}
@@ -455,6 +489,7 @@ function lower(immediate=false){
   }else{travelTo(World.wide,x,y);audio.zoom()}
 }
 function releaseAll(){
+  endGlance();
   if(cam.ride)FieldDrive.brake();
   Scouting.close();
   lower(true);releaseRest();resetStick();pointers.clear();keys.clear();lastMouse=null;ctrlAlone=false;
@@ -566,7 +601,12 @@ function advance(dt,now){
     moved=cam.aboard?Ferry.step(dt):FieldDrive.step(rig.vx,-rig.vy,dt);
   }else{
     const [side,back]=Handling.walk(rig,dx,dy,dt,reduced.matches);
-    moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
+    // Looking over a shoulder must not reverse a held walking direction.
+    // Express the original movement in the current view's coordinate frame.
+    if(glance?.view){
+      const delta=glance.view.yaw-cam.yaw,c=Math.cos(delta),s=Math.sin(delta);
+      moved=World.walk(side*c-back*s,-side*s-back*c,dt,false,keys.has('slow'));
+    }else moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
   }
   Endurance.tick(dt,now,cam.ride?0:moved/Math.max(dt,.001));
   if(crouch.getAttribute('aria-pressed')!==String(cam.crouched))syncStance();
@@ -1050,6 +1090,7 @@ function leaveFieldInput(){exitRoam();releaseAll()}
 window.addEventListener('blur',leaveFieldInput);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveFieldInput()});
 document.onkeyup=e=>{
+  endGlance(e.key.toLowerCase());
   if(e.key==='Control'){
     if(ctrlAlone)toggleCrouch();
     ctrlAlone=false;
@@ -1072,7 +1113,9 @@ document.onkeydown=e=>{
   if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();return}
   if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&e.key.toLowerCase()==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
-  if(e.key.toLowerCase()==='q'&&!e.repeat){e.preventDefault();aboutFace();return}
+  if(e.key.toLowerCase()==='q'||(e.target===turnBack&&(e.key===' '||e.key==='Enter'))){
+    e.preventDefault();if(!e.repeat)beginGlance(e.key.toLowerCase());return;
+  }
   if(e.key.toLowerCase()==='e'&&!e.repeat&&Endurance.locked){e.preventDefault();Endurance.change();return}
   const direction=movementKeys[e.key]||movementKeys[e.key.toLowerCase()];
   if(direction){
@@ -1320,13 +1363,13 @@ function toggleTrees(){
 function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
-    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。点「回头」看向身后。竖屏锁定时，手机顶端朝左。'],
+    ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。按住「回头」看身后，松开恢复原视角，行走方向不变。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点鸟卡换目标，点「听声」听鸟鸣、看方位和距离。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
     ['camera','拍摄','等对焦框变绿，点白色快门拍摄。点「收镜」回到观察。长按画面上的鸟也可以临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
-    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 Q 回头，R 回到步道起点。'],
+    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按住 Q 看身后，松开恢复原视角。按 R 回到步道起点。'],
     ['pin','找鸟','单击画面或按 V 环视，按 H 听声。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],

@@ -29,7 +29,7 @@ async function check(browser,width,height,mobile){
     const best=MacroField.species.map(s=>MacroAlbum.best(s.id)).find(Boolean);
     return [best?.body,best?.mm];
   });
-  const field=()=>p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!Macro.active&&!dialog.open&&!travel,
+  const field=()=>p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!Macro.active&&!KitSwap.busy&&!dialog.open&&!travel,
     null,{timeout:45000});
   const macro=async mm=>{
     await p.waitForFunction(()=>Macro.active&&!ready&&!dialog.open&&$('microAf').className==='locked'&&$('microAf').offsetWidth>0);

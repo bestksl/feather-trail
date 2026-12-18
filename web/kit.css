@@ -110,3 +110,13 @@
 @media(max-width:540px) and (pointer:fine){
  #dialog.kit [data-slot] span{display:none}
 }
+
+/* This layer follows the rotated playfield, not the hardware viewport. */
+#camera > #kitMotion{
+  position:absolute;inset:0;z-index:160;visibility:visible!important;
+  display:grid;place-items:center;touch-action:none;pointer-events:auto;
+  background:radial-gradient(ellipse at 50% 44%,#11211935,#040904b5);
+  backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)
+}
+#kitMotion canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#camera.exchanging :is(#macroOpen,#microTele){pointer-events:none}

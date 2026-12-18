@@ -43,7 +43,7 @@ const CameraKit=(()=>{
     shortcut();
   }
   function shortcut(){
-    $('macroOpen').title='切换到微距 (Z) · '+macro.body.model+' · '+macro.optic.mm+' mm';
+    $('macroOpen').title='切换到微距'+(touchDisplay.matches?'':' (Z)')+' · '+macro.body.model+' · '+macro.optic.mm+' mm';
     $('macroOpen').setAttribute('aria-label',$('macroOpen').title);
   }
   function cycleMacro(){
@@ -188,5 +188,6 @@ const CameraKit=(()=>{
     return b.mark+' '+b.model+' · '+l.name+(photo.sight==='dot'?' · 红点':'')+'　'+(l.factor===1?'':'等效 ');
   }
   return {prepare,init,open,resume,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
+    get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
     get macro(){return macro},get mode(){return mode},get optic(){return optic},get body(){return body}};
 })();

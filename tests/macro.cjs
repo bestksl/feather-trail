@@ -140,12 +140,13 @@ async function desktop(browser){
   await p.click('#macroClose');
   await p.click('#enterSite');await p.waitForFunction(()=>ready,null,{timeout:45000});
   await p.click('#macroOpen');await lock(p);assert.equal(await p.evaluate(()=>ready),false);
-  await p.keyboard.press('Escape');await p.waitForFunction(()=>ready);
+  await p.keyboard.press('Escape');await p.waitForFunction(()=>ready&&!KitSwap.busy);
   await p.click('#album');await p.click('#microLink');
   await p.waitForSelector('[data-macro-photo="0"]');
   assert.equal(await p.locator('[data-macro-photo]').count(),3);
   await p.keyboard.press('Escape');await p.waitForFunction(()=>ready);
   await p.keyboard.press('z');await lock(p);await p.click('#microExit');
+  await p.waitForFunction(()=>!KitSwap.busy);
   assert.deepEqual(await p.evaluate(()=>[ready,photos.length,anyCount(),birds.length]),[true,0,0,360]);
   await p.close();
   console.log('PASS all 35 perches, 18 species, eye AF, score improvement, JPEG and backup, reload, return to birds');
@@ -173,6 +174,7 @@ async function phone(browser,width,height){
   await p.tap('#enterSite');await p.waitForFunction(()=>ready,null,{timeout:45000});
   await capture(p,'macro-birds-'+width);await fit(p,'.fieldKit button');
   await p.tap('#macroOpen');await lock(p);await p.tap('#microExit');
+  await p.waitForFunction(()=>!KitSwap.busy);
   assert.equal(await p.evaluate(()=>ready&&!Macro.active),true);
   await p.close();
   console.log('PASS phone '+width+' × '+height+' touch AF, capture, navigation, bird HUD');
