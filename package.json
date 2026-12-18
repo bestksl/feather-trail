@@ -17,7 +17,7 @@
     "build:app": "node scripts/package-game.mjs",
     "package:web": "python3 scripts/package-web.py",
     "offline": "node scripts/offline.mjs",
-    "test": "node tests/release.cjs && node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs && node tests/gyro.cjs && node tests/fieldcraft-motion.cjs && node tests/endurance.cjs && node tests/vehiclemodel.cjs && node tests/flight-path.cjs && node tests/soaring.cjs && node tests/island-wildlife.cjs && node tests/ai-motion.cjs && node tests/live-motion.cjs && node tests/peer-cadence.cjs && node tests/frame-pace.cjs && node tests/shushan-culling.cjs && node tests/sight-index.cjs",
+    "test": "node tests/release.cjs && node preview/test.cjs && node tests/encounters.cjs && node tests/race.cjs && node tests/handheld.cjs && node tests/gyro.cjs && node tests/fieldcraft-motion.cjs && node tests/endurance.cjs && node tests/vehiclemodel.cjs && node tests/flight-path.cjs && node tests/soaring.cjs && node tests/island-wildlife.cjs && node tests/ai-motion.cjs && node tests/live-motion.cjs && node tests/peer-cadence.cjs && node tests/frame-pace.cjs && node tests/shushan-culling.cjs && node tests/sight-index.cjs && node tests/woods-sight.cjs",
     "test:flight": "node tests/flight-path.cjs && node tests/soaring.cjs && node tests/flight-shapes.cjs",
     "test:browser": "node tests/isolated.cjs tests/backup.cjs && node tests/isolated.cjs tests/race-phone.cjs && node tests/isolated.cjs tests/peer-regroup.cjs && node tests/isolated.cjs tests/unified-save.cjs && node tests/isolated.cjs tests/quality.cjs"
   },
