@@ -2,7 +2,47 @@
 #accountOpen span{max-width:7em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* Keep the full game title, player name and return button on one row. */
 #memoryTools:has(#accountOpen:not([hidden])){font-size:min(1em,calc(var(--field-w)*.011));gap:.5em}
-#dialog.playerPanel{width:min(520px,calc(var(--field-w)*.93));max-height:calc(var(--field-h)*.91)}
+/* Keep native form controls aligned with the phone, even in a rotated game. */
+#dialog.playerPanel[open]{
+  --account-top:0px;--account-height:100dvh;
+  --account-gap:max(8px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+  position:fixed;inset:var(--account-top) 0 calc(100% - var(--account-height) - var(--account-top));
+  margin:auto;transform:none;animation:none;
+  width:min(520px,calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width:100vw;max-height:calc(var(--account-height) - 2 * var(--account-gap));
+}
+#dialog.playerPanel[open]::backdrop{background:#071812d9}
+#dialog.playerPanel .modalHead{flex:none}
+#dialog.playerPanel #panel{min-height:0;scroll-padding-block:8px}
+#dialog.playerPanel[data-short-account]{--account-gap:4px;border-radius:14px}
+#dialog.playerPanel[data-short-account] .modalHead{padding-block:2px}
+#dialog.playerPanel[data-short-account] #panel{padding-block:8px}
+.joinLine{display:grid;gap:5px;min-width:0}
+.joinControls{display:flex;align-items:stretch;gap:7px}
+.joinControls input{flex:1 1 0}
+.joinControls button,#copyPassword{
+  flex:none;border-radius:10px;background:#ffda7210;border:1px solid #ffda723d;color:#ffe197;
+  min-width:42px;min-height:42px;font-size:13px;font-weight:550
+}
+.joinControls button:hover,#copyPassword:hover{background:#ffda7224}
+.joinControls .roll svg{transform:rotate(-12deg)}
+.joinControls .roll:active svg{transform:rotate(12deg)}
+#generatedTip{display:flex;gap:6px;align-items:center;justify-content:space-between;font-size:13px;color:#ffdf89}
+#copyPassword{min-height:36px;padding:0 10px}
+@media(max-width:420px){
+  #dialog.playerPanel .modalHead{gap:7px;padding-inline:12px}
+  #dialog.playerPanel #panel{padding-inline:14px}
+  #dialog.playerPanel #panelMeta{font-size:11px}
+  .joinControls{gap:5px}
+}
+@media(max-width:360px){
+  #dialog.playerPanel #panelMeta{display:none}
+  .joinControls input::placeholder{font-size:12px}
+}
+@media(min-width:560px) and (max-height:540px){
+  .joinLine{grid-template-columns:4.4em minmax(0,1fr);align-items:center;gap:8px}
+  #dialog.playerPanel .playerForm{gap:7px}
+}
 .playerPanel .modalHead{padding:17px 23px}
 .playerPanel #panel{padding:19px 23px 23px;touch-action:pan-y}
 .profilePage,.playerForm{display:grid;gap:15px;grid-template-columns:minmax(0,1fr);font-size:14px}
@@ -12,6 +52,24 @@
 .playerForm input:not([type=checkbox]),#recoveryText{padding:10px 13px;border:1px solid #e1efd838;border-radius:10px;background:#04151087;min-width:0;width:100%;color:white;font:inherit;font-size:16px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 .playerForm input::placeholder{font-size:14px;color:#aabdb4}
 .playerForm input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#accountReceipt,#cardPreview{display:grid;gap:10px;min-width:0}
+.receiptIdentity{font-size:14px;line-height:1.8;color:#c4d6c9;overflow-wrap:anywhere}
+.receiptIdentity b{font-family:var(--mono);color:white;margin-left:8px}
+.recoverHeading,.cardActions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.recoverHeading{padding-top:9px;border-top:1px solid #fff2}
+#copyRecovery{padding:6px 9px;color:var(--accent);font-size:13px;border-radius:10px;background:#ffffff0d}
+.cardActions a{flex:1}
+#accountCard{
+  display:block;width:100%;border-radius:14px;background:#faf7e9;
+  -webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto;touch-action:pan-y
+}
+@media(min-width:560px) and (max-height:540px){
+  #dialog.playerPanel:has(#cardPreview:not([hidden])){width:min(740px,94vw)}
+  #cardPreview{grid-template-columns:minmax(0,1fr) 216px;grid-template-rows:auto 1fr;gap:12px;align-items:start}
+  #accountCard{grid-column:1;grid-row:1/3;max-height:calc(var(--account-height) - 120px);object-fit:contain;background:none}
+  .cardActions{align-items:stretch;flex-direction:column-reverse}
+  #accountReceipt{gap:7px}
+}
 #recoveryText{font-family:monospace;letter-spacing:.07em;text-align:center;color:var(--accent);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 .playerForm .playerShare{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:28px}
 .playerShare input{width:18px;height:18px;accent-color:var(--accent)}

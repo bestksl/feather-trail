@@ -162,8 +162,32 @@ window.FieldAccount=(()=>{
     by('accountOpen').title=user?'个人资料 · '+user.name:'游客 · 登录或注册';
     by('accountOpen').classList.toggle('signed',!!user);
   }
+  // The game can rotate a portrait canvas. Native keyboards and autofill
+  // follow the physical viewport, so the account dialog stays in its axes.
+  let fitFrame=0;
+  function fitAccount(){
+    if(!dialog.open||!dialog.classList.contains('playerPanel'))return;
+    const view=window.visualViewport;
+    const height=view?.height||innerHeight;
+    dialog.style.setProperty('--account-top',(view?.offsetTop||0)+'px');
+    dialog.style.setProperty('--account-height',height+'px');
+    dialog.toggleAttribute('data-short-account',height<260);
+    const field=document.activeElement;
+    if(!field?.matches('.playerForm input'))return;
+    const area=by('panel'),bounds=area.getBoundingClientRect(),box=field.getBoundingClientRect();
+    if(box.bottom>bounds.bottom-8)area.scrollTop+=box.bottom-bounds.bottom+8;
+    else if(box.top<bounds.top+8)area.scrollTop+=box.top-bounds.top-8;
+  }
+  function scheduleFit(){
+    if(fitFrame||!dialog.open||!dialog.classList.contains('playerPanel'))return;
+    fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitAccount()});
+  }
   function init(){
     if(!enabled)return;
+    dialog.addEventListener('focusin',scheduleFit);
+    window.addEventListener('resize',scheduleFit);
+    window.visualViewport?.addEventListener('resize',scheduleFit);
+    window.visualViewport?.addEventListener('scroll',scheduleFit);
     changed();identify();
     by('accountOpen').hidden=by('rankOpen').hidden=false;
     by('accountOpen').onclick=open;
@@ -185,6 +209,7 @@ window.FieldAccount=(()=>{
   }
   function ui(title,meta,html,back){
     panel(title,meta,'<section class="profilePage">'+html+'<div id="accountError" role="status"></div></section>','playerPanel',back);
+    fitAccount();
   }
   // Return to the map between identities. No live session, pending photo or
   // in-memory journal survives this boundary.
@@ -216,20 +241,183 @@ window.FieldAccount=(()=>{
     if(shooting||memoryBackup){toast('请稍候，正在保存本次图鉴变更。');return}
     if(user)profile();else auth('login');
   }
-  const input=(id,label,placeholder,auto,extra='')=>'<label>'+label+'<input id="'+id+'" name="'+id+'" required autocomplete="'+auto+'" placeholder="'+placeholder+'" '+extra+'></label>';
+  const die='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+
+    '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="2.8" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></svg>';
+  function input(id,label,placeholder,auto,extra='',random=false){
+    const field='<input id="'+id+'" name="'+id+'" required autocomplete="'+auto+'" placeholder="'+placeholder+'" '+extra+'>';
+    if(!random)return '<label>'+label+field+'</label>';
+    const show=id==='playerPassword'?'<button type="button" id="revealPassword" aria-controls="playerPassword">显示</button>':'';
+    return '<div class="joinLine"><label for="'+id+'">'+label+'</label><div class="joinControls">'+field+show+
+      '<button type="button" class="roll" data-roll="'+id+'" aria-label="随机生成'+label+'" title="随机生成'+label+'">'+die+'</button></div></div>';
+  }
+  function pick(pool){
+    // Avoid modulo bias, including for the password alphabet.
+    const byte=new Uint8Array(1);
+    do{crypto.getRandomValues(byte)}while(byte[0]>=256-256%pool.length);
+    return pool[byte[0]%pool.length];
+  }
+  function registration(){
+    const password=by('playerPassword'),show=by('revealPassword'),copy=by('copyPassword');
+    const make=(n,alphabet)=>Array.from({length:n},()=>pick(alphabet)).join('');
+    const generators={
+      playerLogin:()=>pick(['finch','egret','owl','swift','robin','kite'])+'_'+make(7,'abcdefghjkmnpqrstuvwxyz23456789'),
+      playerName:()=>pick(['松间','雾里','湖畔','追风','林间','晓月','听雨','踏雪','向阳','逆光','溪边','初晴','山野','晚霞','竹影','逐浪'])+
+        pick(['绣眼','翠鸟','小鸮','山雀','红隼','白鹭','银喉','戴胜','朱雀','鸬鹚','夜鹭','雨燕','蓝尾鸲','鹊鸲','红头','鸳鸯']),
+      playerPassword:()=>make(12,'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789')
+    };
+    function reveal(on){
+      password.type=on?'text':'password';
+      show.textContent=on?'隐藏':'显示';
+    }
+    show.onclick=()=>reveal(password.type==='password');
+    password.oninput=()=>{by('generatedTip').hidden=true;copy.textContent='复制密码'};
+    for(const button of by('authForm').querySelectorAll('[data-roll]')){
+      button.onclick=()=>{
+        const id=button.dataset.roll,field=by(id),generate=generators[id];
+        let next=generate();
+        while(next===field.value)next=generate();
+        field.value=next;
+        field.dispatchEvent(new Event('input',{bubbles:true}));
+        if(field===password){
+          reveal(false);
+          by('generatedTip').hidden=false;
+          by('generatedTip').scrollIntoView({block:'nearest'});
+        }
+      };
+    }
+    copy.onclick=async()=>{
+      const value=password.value;
+      try{
+        await navigator.clipboard.writeText(value);
+        if(password.value===value)copy.textContent='已复制';
+      }catch{
+        if(!password.isConnected||password.value!==value)return;
+        reveal(true);password.focus();password.select();
+        copy.textContent='请手动复制';
+      }
+    };
+  }
+  // Render locally from the successful signup or reset. The recovery code,
+  // session cookie and internal album key are never inputs to this image.
+  function accountPng(id,login,name,password){
+    const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
+    const sans='-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    const mono='ui-monospace,Menlo,Consolas,monospace';
+    const valueFont='600 48px '+mono;
+    g.font=valueFont;
+    const lines=[''];
+    const parts=typeof Intl.Segmenter==='function'
+      ?Array.from(new Intl.Segmenter().segment(password),p=>p.segment):Array.from(password);
+    for(const part of parts){
+      const i=lines.length-1;
+      if(lines[i]&&g.measureText(lines[i]+part).width>832)lines.push(part);
+      else lines[i]+=part;
+    }
+    const h=732+64*(lines.length-1);
+    canvas.width=960;canvas.height=h;
+    const ink='#133e33',muted='#48695c',cream='#faf7e9',gold='#ffdf8f';
+    function text(s,x,y,font,color,width=832){
+      g.font=font;g.fillStyle=color;g.fillText(s,x,y,width);
+    }
+    g.fillStyle=cream;g.fillRect(0,0,960,h);
+    const sky=g.createLinearGradient(0,0,960,165);
+    sky.addColorStop(0,'#092e29');sky.addColorStop(.58,'#1d5347');sky.addColorStop(1,'#709488');
+    g.fillStyle=sky;g.fillRect(0,0,960,210);
+    g.fillStyle=gold;g.beginPath();g.arc(816,95,45,0,Math.PI*2);g.fill();
+    for(const [color,path] of [
+      ['#386758','M400 210 Q510 180 590 130 T760 122 Q806 165 960 64V210Z'],
+      ['#214f40','M450 210 Q536 175 647 163 T830 122 Q894 98 960 144V210Z'],
+      ['#103b32','M500 210 Q640 149 732 176 T960 122V210Z']
+    ]){g.fillStyle=color;g.fill(new Path2D(path))}
+    g.save();g.translate(56,45);g.scale(1.45,1.45);
+    for(const path of document.querySelectorAll('header .brand svg path')){
+      g.fillStyle=path.getAttribute('fill');g.fill(new Path2D(path.getAttribute('d')));
+    }
+    g.restore();
+    text('旷野之翼',153,92,'bold 46px '+sans,cream);
+    text('私人账号卡   /   '+name,64,163,'500 32px '+sans,gold,550);
+    const label='500 30px '+sans;
+    for(const [index,[title,value]] of [['玩家 ID',String(id)],['登录名',login],['密码',lines[0]]].entries()){
+      const y=265+140*index;
+      text(title,64,y,label,muted);
+      text(value,64,y+63,valueFont,ink);
+      if(index<2){g.fillStyle='#d7ddcd';g.fillRect(64,y+91,832,2)}
+    }
+    lines.slice(1).forEach((line,i)=>text(line,64,672+i*64,valueFont,ink));
+    g.fillStyle=ink;g.fillRect(0,h-80,960,80);
+    text('用登录名和密码登录',64,h-29,'500 28px '+sans,cream);
+    text('含明文密码，请勿分享',608,h-29,'500 28px '+sans,gold,305);
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+      canvas.width=0;
+      if(blob)resolve(blob);else reject(Error('无法生成账号图'));
+    },'image/png'));
+  }
+  function receiptPage(account,code,password,join){
+    ui(join?'注册成功':'密码已重置','仅本次可保存',
+      '<div id="accountReceipt">'+
+        '<div class="receiptIdentity">玩家 ID <b id="receiptId"></b><br>登录名 <b id="receiptLogin"></b></div>'+
+        '<button id="showAccountCard" class="secondary" type="button">查看并保存账号图</button>'+
+        '<p>图片含明文密码，请勿分享。相册可能自动同步到云端，也可用密码管理器保存。</p>'+
+        '<div class="recoverHeading"><strong>单独保存恢复码</strong><button id="copyRecovery" type="button">复制恢复码</button></div>'+
+        '<code id="recoveryText"></code><p>忘记密码时，用登录名和恢复码重设密码。恢复码只显示这一次，请与账号图分开保管。</p>'+
+        '<button class="primary" id="recoveryDone">已保存，进入个人资料</button>'+
+      '</div>'+
+      '<div id="cardPreview" hidden><div class="cardActions"><button id="hideAccountCard" class="secondary">收起</button>'+
+        '<a id="downloadCard" class="primary" download="旷野之翼-私人账号卡.png">下载账号图</a></div>'+
+        '<p>也可以长按图片保存。请勿转发或放入共享相册。</p>'+
+        '<img id="accountCard" alt="私人账号卡，含玩家 ID、登录名和明文密码"></div>');
+    by('receiptId').textContent=account.id;
+    by('receiptLogin').textContent=account.login;
+    by('recoveryText').textContent=code;
+    by('copyRecovery').onclick=async e=>{
+      const button=e.currentTarget;
+      try{await navigator.clipboard.writeText(code);button.textContent='已复制'}
+      catch{
+        if(!button.isConnected)return;
+        const selection=getSelection();selection.removeAllRanges();selection.selectAllChildren(by('recoveryText'));
+        button.textContent='请手动复制';
+      }
+    };
+    const image=by('accountCard'),download=by('downloadCard'),show=by('showAccountCard');
+    let url;
+    function release(){
+      if(url)URL.revokeObjectURL(url);
+      url=null;image.removeAttribute('src');download.removeAttribute('href');
+    }
+    function preview(on){
+      by('accountReceipt').hidden=on;by('cardPreview').hidden=!on;
+      by('panel').scrollTop=0;
+      (on?by('hideAccountCard'):show).focus({preventScroll:true});
+    }
+    show.onclick=async()=>{
+      show.disabled=true;fail('');
+      try{
+        const blob=await accountPng(account.id,account.login,account.name,password);
+        if(!dialog.open||!image.isConnected)return;
+        url=URL.createObjectURL(blob);download.href=url;image.src=url;
+        preview(true);
+      }catch{fail('图片生成失败，请用密码管理器保存登录信息。')}
+      finally{show.disabled=false}
+    };
+    by('hideAccountCard').onclick=()=>{release();preview(false)};
+    by('recoveryDone').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>{release();changeIdentity(true)},{once:true});
+  }
   function auth(mode){
     const join=mode==='register',recover=mode==='recover';
     const title=join?'注册账号':recover?'找回账号':'登录旷野之翼';
-    ui(title,'游客也能直接拍摄',
+    ui(title,join?'点骰子随机生成':'游客也能直接拍摄',
       '<form id="authForm" class="playerForm">'+
-      input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"')+
-      (join?input('playerName','公开昵称','房间里显示的名字，最多 10 个字','nickname','maxlength="10"'):'')+
+      input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"',join)+
+      (join?input('playerName','公开昵称','最多 10 个字','nickname','maxlength="10"',true):'')+
       (recover?input('playerCode','恢复码','注册时保存的一次性恢复码','off','spellcheck="false"'):'')+
-      input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"')+
+      input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"',join)+
+      (join?'<div id="generatedTip" role="status" hidden><span>已生成 12 位密码，请先保存。</span><button type="button" id="copyPassword">复制密码</button></div>':'')+
       '<p>游客可直接玩，清除网站数据会丢失游客档。登录可同步鸟类图鉴、器材和皮肤，游客档需手动合并。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
       join||recover?()=>auth('login'):null);
+    if(join)registration();
     if(!join&&!recover){
       by('newPlayer').onclick=()=>auth('register');
       by('forgotPassword').onclick=()=>auth('recover');
@@ -243,12 +431,7 @@ window.FieldAccount=(()=>{
       action(async()=>{
         const data=await api(mode,body);
         if(!data.code)return changeIdentity(true);
-        ui('保存恢复码','仅显示这一次',
-          '<p>忘记密码时，用登录名和这串恢复码重设密码。请保存到安全位置，勿发给他人。</p>'+
-          '<code id="recoveryText"></code><button class="primary" id="recoveryDone">已保存，进入个人资料</button>');
-        by('recoveryText').textContent=data.code;
-        by('recoveryDone').onclick=()=>dialog.close();
-        dialog.addEventListener('close',()=>changeIdentity(true),{once:true});
+        receiptPage(data.user,data.code,body.password,join);
       });
     };
   }
