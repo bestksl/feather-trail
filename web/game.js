@@ -595,9 +595,10 @@ function track(dt){
 const callCue=$('callCue'),callCueText=$('callCueText');
 $('listen').onclick=clue;
 function drawCaller(){
-  const cue=CallTrail.cue(group),label=$('listen').lastElementChild;
-  if(label.textContent!==CallTrail.label)label.textContent=CallTrail.label;
-  $('listen').setAttribute('aria-pressed',String(CallTrail.label==='停止'));
+  const cue=CallTrail.cue(group),label=$('listen').lastElementChild,state=CallTrail.label;
+  if(label.textContent!==state)label.textContent=state;
+  const pressed=String(state==='停止');
+  if($('listen').getAttribute('aria-pressed')!==pressed)$('listen').setAttribute('aria-pressed',pressed);
   const hide=!cue||!!cam.ride||FieldInsects.searching||dialog.open;
   if(callCue.hidden!==hide)callCue.hidden=hide;
   if(hide)return;
