@@ -11,7 +11,7 @@ class MicroTrack{
   }
   aim(stage,view,s,dt){
     if(!s.airborne){
-      this.reset();stage.setCamera(view);return;
+      this.slip=0;this.lastPos=null;this.streak.set(0,0);stage.setCamera(view);return;
     }
     stage.setCamera({...view,streak:this.streak});
     if(dt===undefined)return;
@@ -34,7 +34,7 @@ class MicroTrack{
   }
   advance(t,onTarget,ready){
     const b=this.burst;
-    if(!b||b.n>=3)return false;
+    if(!b)return false;
     // A wing can obscure the focus point briefly. Never fire through a
     // miss. Stop after a sustained miss, even if the same thumb stays down.
     if(!onTarget){

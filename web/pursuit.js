@@ -13,7 +13,7 @@ const Pursuit=(()=>{
     flying=active;
     camera.classList.toggle('pursuit',active);
     $('driveMode').textContent=active?'飞行 · 连拍':'JPEG';
-    if(!active){clearMotion();burst=null}
+    if(!active)clearMotion();
     lens();
   }
   function reset(){
@@ -64,40 +64,32 @@ const Pursuit=(()=>{
     previous={key:b.key,yaw:cam.yaw,pitch:cam.pitch,x,y};
   }
   function status(b){
-    return burst?.n?'连拍 '+burst.n+' / 3':slip>.54?'跟住鸟眼':b.stage||'飞行合焦';
+    return burst?.n?'连拍 '+burst.n:slip>.54?'跟住鸟眼':b.stage||'飞行合焦';
   }
   function frame(){
     const [x,y]=World.sight();
     return {x,y,size:size()};
   }
-  // A held shutter is a short burst, not an unbounded album writer.
+  // A held shutter belongs to the input that fired the first exposure.
   function press(source){
-    if(!flying||lock==null||!hold||!ready||dialog.open)return shoot();
     if(burst)return;
-    const id=lock,b=group.find(o=>o.key===id);
-    if(!b?.flight)return shoot();
-    // Take the first exposure on contact. A blocked tap never queues a later
-    // shot, even if the same bird subsequently returns to the focus area.
     const before=lastCapture;
     shoot();
-    if(lastCapture!==before&&flying&&id===lock)
-      burst={source,n:1,id,wing:b.wing};
+    if(hold&&lastCapture!==before&&CameraPower.canShoot())
+      burst={source,n:1,next:lastCapture+340};
   }
   function release(source){
     if(burst?.source===source)burst=null;
   }
   function repeat(){
     if(!burst)return;
-    if(!hold||!ready||travel||dialog.open||lock!==burst.id){burst=null;return}
-    if(shooting||burst.n>=3)return;
-    const b=group.find(o=>o.key===lock);
-    if(!b?.flight){burst=null;return}
-    // Debounce a brief press. Wait a little longer for a fresh wing pose
-    // without starving a bird that is gliding.
-    if(performance.now()-lastCapture<(b.wing===burst.wing?275:220))return;
+    if(!hold||!ready||travel||dialog.open||!CameraPower.canShoot()){burst=null;return}
+    if(shooting||performance.now()<burst.next)return;
     const before=lastCapture;
     shoot();
-    if(burst&&before!==lastCapture){burst.n++;burst.wing=b.wing}
+    if(!burst)return;
+    if(before===lastCapture){burst=null;return}
+    burst.n++;burst.next=lastCapture+275;
   }
   return {observe,reset,choose,step,frame,status,press,release,repeat,
     get bursting(){return !!burst},get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};

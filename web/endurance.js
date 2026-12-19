@@ -5,7 +5,7 @@ const Endurance=(()=>{
   // Body mass (g), relative AF acquisition speed. Battery life is per shot.
   const bodies={
     nikon:[1340,1.09],z8:[910,1.06],z70:[525,.95],
-    canon:[745,1.05],r1:[1120,1.11],
+    canon:[745,1.05],r1:[1120,1.11],r7:[612,1.04],r10:[429,.99],r6ii:[670,1.06],r8:[461,1.02],
     sony:[745,1.09],a1:[740,1.04],a7v:[695,1.01],a9iii:[710,1.12],
     om:[600,1.03],rx10:[0,.96],p1000:[0,.89],p1100:[0,.91]
   };

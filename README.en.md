@@ -26,7 +26,7 @@ Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track
 | --- | --- |
 | Cherry Blossom Trail · Swallowtail | Niujiao Daxu · Red dragonfly |
 
-In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Tap **微距** or press **Z** to switch to macro and tap the butterfly’s eye. When it takes off, drag to keep it in frame. Once the focus box turns green, tap for one shot or hold for up to three. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
+In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Tap **微距** or press **Z** to switch to macro and tap the butterfly’s eye. When it takes off, drag to keep it in frame. Once the focus box turns green, tap for one shot or hold for continuous shooting. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
 
 ## 3D Gaussian Splatting through a telephoto lens
 
@@ -57,7 +57,7 @@ The same Fairy Pitta sits on a fallen log 11.3 metres from the camera in both sh
 | [![Fairy Pitta in its forest habitat](docs/screenshots/pitta-200mm.jpg)](docs/screenshots/pitta-200mm.jpg) | [![The same pitta at 600 mm](docs/screenshots/pitta-600mm.jpg)](docs/screenshots/pitta-600mm.jpg) |
 | **1/1250 s · f/6.3 · ISO 800**<br>The wider view shows the bird in its habitat. | **1/1250 s · f/4 · ISO 320**<br>The eye stripe and blue wing patch stand out against soft foliage. |
 
-The telephoto system simulates **13 cameras, 72 interchangeable lenses and 186 combinations**. Ten interchangeable-lens bodies account for 183 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **装备两套器材**. With a prime, move closer or farther away to reframe.
+The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 combinations**. Fourteen interchangeable-lens bodies account for 251 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **装备两套器材**. With a prime, move closer or farther away to reframe.
 
 | [![Camera selection and model preview](docs/screenshots/kit-tele.jpg)](docs/screenshots/kit-tele.jpg) | [![Red dot sight with a wider field of view](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
 | --- | --- |
@@ -71,7 +71,7 @@ The telephoto system simulates **13 cameras, 72 interchangeable lenses and 186 c
 
 - **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera.
 - **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
-- **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. When the bird takes off, swipe or rotate a phone with gyroscope support to keep its eye in focus. Hold the shutter for up to three shots. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
+- **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. When the bird takes off, swipe or rotate a phone with gyroscope support to keep its eye in focus. Hold the shutter for continuous shooting. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
 
 On phones the game requests fullscreen on entry. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
 

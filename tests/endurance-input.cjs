@@ -51,11 +51,11 @@ async function phone(browser,url,width,height){
     assert.ok(parseInt(await p.innerText('#strength'))<22,'still recovering from exhaustion');
     await tap('#af');assert.ok(await p.evaluate(()=>!hold));
     await tick(5);
-    assert.equal(await p.evaluate(()=>CameraPower.left),80,'time alone never drains the battery');
-    await p.evaluate(()=>{for(let i=0;i<80;i++)CameraPower.spend()});
+    assert.equal(await p.evaluate(()=>CameraPower.left),200,'time alone never drains the battery');
+    await p.evaluate(()=>{for(let i=0;i<200;i++)CameraPower.spend()});
     await tap('#swapBattery');await wait(()=>$('swapBattery').hidden);
     await shot('swap');
-    await wait(()=>CameraPower.left===80);
+    await wait(()=>CameraPower.left===200);
     await stop();await wait(()=>$('endurance').hidden);
     await start(180);
     assert.ok(await p.evaluate(()=>$('endurance').hidden&&!Endurance.locked&&Endurance.focus===1));

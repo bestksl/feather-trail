@@ -1,0 +1,66 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.join(__dirname,'../dist/online');
+const {build}=require(path.join(root,'version.json'));
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const prior='aaaaaaaaaaaaaaaa',host='https://wild.test/';
+const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp','.m4a':'audio/mp4'};
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
+  try{
+    const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
+    const errors=[];
+    await p.addInitScript(()=>{
+      const original=window.fetch;
+      window.fetch=(input,options)=>{
+        if(String(input).endsWith('/version.json'))window.versionCache=new Request(input,options).cache;
+        return original(input,options);
+      };
+    });
+    p.on('pageerror',e=>errors.push(e.message));
+    let release=prior,loads=0,checks=0;
+    await p.route('**/*',async route=>{
+      const req=route.request(),url=new URL(req.url());
+      if(url.origin!==new URL(host).origin)return route.abort();
+      const file=url.pathname.slice(1);
+      if(!file||file==='index.html'){
+        loads++;
+        return route.fulfill({contentType:'text/html',body:loads===1?html.replaceAll(build,prior):html});
+      }
+      if(file==='version.json'){
+        checks++;
+
+        return release?route.fulfill({json:{game:'feather-trail',build:release}}):route.fulfill({status:503});
+      }
+      if(file.startsWith('api/'))return route.fulfill({json:{enabled:false}});
+      if(file==='live/status')return route.fulfill({json:{capacity:6,count:0}});
+      if(/\.(js|css)$/.test(file))assert.equal(url.searchParams.get('v'),loads===1?prior:build);
+      return route.fulfill({path:path.join(root,file),contentType:mime[path.extname(file)]||'application/octet-stream'});
+    });
+    await p.goto(host+'?map=woods&v=138ef4d#trail');
+    await p.waitForFunction(()=>!!window.BirdAlbum&&document.getElementById('enterSite'));
+    assert.equal(await p.evaluate(()=>document.documentElement.dataset.build),prior);
+    await p.evaluate(()=>localStorage.setItem('save-test','present'));
+    const check=async()=>{
+      const reply=p.waitForResponse(r=>r.url().endsWith('/version.json'));
+      await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+      await reply;await p.waitForTimeout(150);
+    };
+    release=null;await check();
+    release='not-a-version';await check();
+    assert.equal(loads,1);assert.equal(await p.evaluate(()=>window.versionCache),'no-store');
+    release=build;await check();
+    await p.waitForFunction(()=>document.querySelector('#releaseStatus')?.textContent.includes('自动刷新'));
+    await p.waitForFunction(b=>document.documentElement.dataset.build===b,build,{timeout:15000});
+    await p.waitForLoadState('load');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('save-test')),'present');
+    assert.equal(new URL(p.url()).searchParams.get('v'),build);
+    assert.equal(new URL(p.url()).searchParams.get('map'),'woods');
+    assert.equal(new URL(p.url()).hash,'#trail');
+    assert(!p.url().includes('ft_refresh'));
+    await check();assert.equal(loads,2);
+    assert.deepEqual(errors,[]);
+    console.log('PASS online build',build,'version checks',checks,'navigations',loads,'UI, storage and deep links intact');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

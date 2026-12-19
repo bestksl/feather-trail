@@ -1,7 +1,7 @@
 // One photographer, two physical packs and one card shared by both bodies.
 // A real shutter release costs power. Focusing, reviewing and exporting do not.
 const CameraPower=(()=>{
-  const capacity=80,cardSize=200;
+  const capacity=200,cardSize=capacity*2;
   let slot,used=0,second=false,changing=false,timer,refresh;
   const left=()=>capacity*(second?2:1)-used;
   const remaining=()=>Math.min(cardSize-used,2*capacity-used);
@@ -42,6 +42,12 @@ const CameraPower=(()=>{
     }
     $('shutter').disabled=!hold||!!travel||!canShoot();
     $('microShoot').disabled=!canShoot();
+    const display=$('packReadout');
+    if(display){
+      const pct=Math.ceil(100*left()/capacity);
+      display.textContent='▰ '+(second?2:1)+'/2  '+pct+'% · 余 '+(cardSize-used)+' 张';
+      display.classList.toggle('low',pct<=15);
+    }
     const meter=$('kitInventory');
     if(meter)meter.dispatchEvent(new Event('powerchange'));
     refresh();
@@ -66,5 +72,5 @@ const CameraPower=(()=>{
     const first=second?0:left(),spare=second?left():capacity;
     return {first,spare,second,used,card:cardSize-used,total:remaining()};
   }
-  return {init,canShoot,spend,change,reset,summary,get left(){return left()},get bars(){return bars()}};
+  return {init,canShoot,spend,change,reset,summary,get left(){return left()},get capacity(){return capacity},get bars(){return bars()}};
 })();

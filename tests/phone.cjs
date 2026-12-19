@@ -24,7 +24,7 @@ url.searchParams.set('map','woods');
     await touch('touchEnd');await p.waitForTimeout(100);
   };
   const lastPackShot=process.argv.includes('--last-shot');
-  if(lastPackShot)await p.addInitScript(()=>sessionStorage.setItem('xy:field.pack',JSON.stringify({used:79,second:false})));
+  if(lastPackShot)await p.addInitScript(()=>sessionStorage.setItem('xy:field.pack',JSON.stringify({used:199,second:false})));
   await p.goto(url.href,{timeout:60000,waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:50000});
   p.setDefaultTimeout(8000);
@@ -44,6 +44,28 @@ url.searchParams.set('map','woods');
     assert.ok(lens.dims[0]>lens.dims[1]);
   };
   assert.deepEqual(await p.evaluate(()=>[cam.w,cam.h,turned]),[844,390,rotated]);
+  if(process.argv.includes('--burst')){
+    const counts=await p.evaluate(()=>Shelf.bodies.map(b=>[b.id,Shelf.lenses(b).length]));
+    assert.equal(counts.reduce((n,[,count])=>n+count,0),254);
+    for(const id of ['r7','r10','r6ii','r8'])assert.deepEqual(counts.find(([k])=>k===id),[id,17]);
+    assert.equal(await p.evaluate(()=>Shelf.choose('r7','zoom').optic.far),1280);
+    await p.tap('#listen');await p.waitForFunction(()=>CallTrail.label==='锁定');
+    await p.tap('#listen');await p.waitForFunction(()=>CallTrail.label==='取消');
+    await p.evaluate(()=>{cam.yaw+=Math.PI});
+    await p.waitForFunction(()=>!$('callerDot').hidden);
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'track.png'),scale:'css'});
+    await p.tap('#listen');await p.waitForFunction(()=>$('callerDot').hidden);
+    await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
+    await touch('touchStart',await point('#shutter'));
+    await p.waitForFunction(()=>photos.length>=5);
+    await touch('touchEnd');await p.waitForFunction(()=>!shooting);
+    const n=await p.evaluate(()=>photos.length);
+    await p.waitForTimeout(600);
+    assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left]),[n,200-n]);
+    assert.match(await p.innerText('#packReadout'),new RegExp('余 '+(400-n)+' 张'));
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'held.png'),scale:'css'});
+    assert.deepEqual(errors,[]);console.log('PASS sound lock, cancel, RF and held shutter',n);return;
+  }
   const from=await p.evaluate(()=>[cam.z,cam.yaw]);
   const left=await point('#stick'),right={x:541,y:181,id:2};
   await touch('touchStart',left);left.y-=36;await touch('touchMove',left);
@@ -88,31 +110,31 @@ url.searchParams.set('map','woods');
   if(lastPackShot){
     await p.waitForFunction(()=>!shooting&&photos.length===1&&!CameraPower.left);
     await p.waitForTimeout(800);
-    assert.ok(await p.evaluate(()=>!AutoShot.active&&photos.length===1&&CameraPower.summary().card===120));
+    assert.ok(await p.evaluate(()=>!AutoShot.active&&photos.length===1&&CameraPower.summary().card===200));
     assert.ok(await p.isDisabled('#shutter'));
     await p.keyboard.press('Space');await p.waitForTimeout(400);
     assert.equal(await p.evaluate(()=>photos.length),1);
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'change.jpg'),quality:94,scale:'css'});
     await p.tap('#swapBattery');
-    await p.waitForFunction(()=>CameraPower.left===80&&!$('shutter').disabled);
+    await p.waitForFunction(()=>CameraPower.left===200&&!$('shutter').disabled);
     await follow(.84);await p.waitForFunction(id=>lock===id,id);
     await p.tap('#shutter');await p.waitForFunction(()=>photos.length===2);
-    assert.equal(await p.evaluate(()=>CameraPower.left),79);
+    assert.equal(await p.evaluate(()=>CameraPower.left),199);
     await p.tap('#macroOpen');
-    assert.match(await p.innerText('#kitInventory'),/119 张/);
+    assert.match(await p.innerText('#kitInventory'),/199 张/);
     if(process.env.XY_CAPTURE){
       await p.waitForTimeout(450);
       await p.screenshot({path:path.join(process.env.XY_CAPTURE,'second.jpg'),quality:94,scale:'css'});
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS 80th photo stops burst, manual exchange and 81st photo');
+    console.log('PASS 200th photo stops burst, manual exchange and 201st photo');
     return;
   }
   if(auto){
     await p.waitForFunction(()=>photos.length===3);
     await p.waitForTimeout(650);
     assert.deepEqual(await p.evaluate(()=>photos.map(o=>o.bird)),[id,id,id]);
-    assert.equal(await p.textContent('#autoShot span'),'自动 · 77');
+    assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'auto.jpg'),quality:94,scale:'css'});
   }
   const shutterLabel=()=>p.evaluate(()=>getComputedStyle($('shutter').querySelector('span'),'::after').content);
@@ -121,7 +143,7 @@ url.searchParams.set('map','woods');
     assert.match(await p.getAttribute('#shutter','aria-label'),/移镜/);
     await p.tap('#shutter');await p.waitForTimeout(450);
     assert.equal(await p.evaluate(()=>photos.length),3,'move button tapped without firing');
-    assert.equal(await p.textContent('#autoShot span'),'自动 · 77');
+    assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
     await p.tap('#autoShot');
     assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
     assert.match(await shutterLabel(),/拍摄/);
@@ -170,7 +192,7 @@ url.searchParams.set('map','woods');
   await p.waitForFunction(()=>getComputedStyle($('finderHud')).visibility==='hidden');
   if(auto){
     await p.tap('#autoShot');
-    assert.equal(await p.textContent('#autoShot span'),'自动 · 76','resume after a manual shot');
+    assert.equal(await p.textContent('#autoShot span'),'自动 · 196','resume after a manual shot');
     await p.tap('#autoShot');
   }
   await p.tap('#album');assert.equal(await p.locator('.gallery button').count(),total);await p.tap('#close');

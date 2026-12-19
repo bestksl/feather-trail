@@ -13,6 +13,8 @@
     "room": "cd room && go run . -static ../web",
     "test:room": "cd room && go test ./...",
     "build": "node scripts/entry.mjs && node scripts/offline.mjs",
+    "build:online": "node scripts/online.mjs",
+    "test:online": "npm run build:online && node tests/isolated.cjs tests/online-update.cjs",
     "build:flight": "node scripts/flight-preview.mjs",
     "build:app": "node scripts/package-game.mjs",
     "package:web": "python3 scripts/package-web.py",

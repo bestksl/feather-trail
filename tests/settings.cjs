@@ -16,7 +16,7 @@ async function check(browser,width,height){
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
     await playing();
     assert.equal(await p.evaluate(()=>SceneQuality.level),'high');
-    assert.equal(await p.evaluate(()=>CameraPower.left),77);
+    assert.equal(await p.evaluate(()=>CameraPower.left),197);
     await photo('field');
     await hit('#settingsBtn');
     await hit('[data-level=high]');await hit('[data-level=low]');
@@ -43,7 +43,7 @@ async function check(browser,width,height){
     if(!touch)await p.keyboard.up('f');
     await hit('#exitGame');
     await hit('#cancelExit');
-    assert.equal(await p.evaluate(()=>CameraPower.left),77);
+    assert.equal(await p.evaluate(()=>CameraPower.left),197);
     await hit('#exitGame');
     await hit('#goHome');
     await p.locator('#enterSite:visible').waitFor({timeout:4500});
@@ -51,7 +51,7 @@ async function check(browser,width,height){
     await hit('#enterSite');await hit('[data-play=solo]');await hit('#startGame');
     await playing();
     assert.equal(await p.textContent('#autoShot span'),'自动拍摄');
-    assert.equal(await p.evaluate(()=>CameraPower.summary().card),200);
+    assert.equal(await p.evaluate(()=>CameraPower.summary().card),400);
     await hit('#settingsBtn');
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
     await hit('#resumeGame');

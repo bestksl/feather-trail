@@ -146,7 +146,7 @@
  #camera #microView #microToast{top:calc(var(--mi-t) + 52px)}
 }
 
-/* Transient, non-interactive sound captions. Never reflow the field HUD. */
+/* The caption allows pass-through except on the explicit lock button. Never reflow the field HUD. */
 #callHint{
   position:absolute;z-index:7;left:var(--edge);top:calc(var(--header) + var(--safe-t) + 50px);
   pointer-events:none;background:linear-gradient(90deg,#07191599,#07191548 80%,transparent);
@@ -256,3 +256,26 @@
 #camera:is(.readingMap,.searchingInsects,.lifting,.aiming) #peerFind{display:none}
 
 #camera #reticle.scenery:not(.locked){color:#b3ebee}
+
+#callerDot{
+  position:absolute;z-index:4;pointer-events:none;width:7px;height:7px;
+  transform:translate(-50%,-50%);border-radius:50%;background:#ffe6a3;
+  box-shadow:0 0 0 3px #ffdb752e,0 0 9px 2px #ffe59c66,0 1px 3px #17261e;
+}
+#camera.readingMap #callerDot,#camera:has(#atlas:not([hidden])) #callerDot{display:none}
+
+#packReadout{display:none}
+@media(pointer:coarse){
+  #camera:has(#rideBike:not([hidden])) footer .actions #listen{right:calc(var(--shoot-r) + var(--snap) + 112px)}
+  #camera.aiming .fieldKit #macroOpen,#microView:not(.miWide) #microTele{margin-top:-25px}
+  #camera.aiming #packReadout,#camera:has(#microView:not([hidden],.miWide)) #packReadout{
+    position:absolute;display:block;z-index:7;pointer-events:none;
+    right:calc(var(--safe-r) + 7px);bottom:calc(var(--shoot-b) + var(--snap) + 5px);
+    padding:5px 8px;border:1px solid #ffffff38;border-radius:12px;background:#0b201cce;
+    font-size:11px;font-weight:600;line-height:1.2;color:#c8f5d8;font-variant-numeric:tabular-nums;
+  }
+  #camera #packReadout.low{color:#ffb995}
+}
+
+#callHint #lockSong{pointer-events:auto;color:#ffe09a;background:#14271ee8;border:1px solid #ffe09a60;font-size:12px;border-radius:18px;padding:7px 12px}
+#camera:is(.aiming,.lifting,.riding,.searchingInsects) #lockSong{display:none}

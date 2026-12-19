@@ -59,7 +59,7 @@ const KitSwap=(()=>{
       const {first,spare,second,card,total}=CameraPower.summary();
       const rig=(label,{body,optic})=>'<div class="packRig"><b>'+label+'</b><span>'+body.mark+' '+body.model+'</span><span title="'+optic.name+'">'+optic.name.replace(/ (?:IS|VR|OSS|G OSS|DG|Di|USM)\b.*/,'')+'</span></div>';
       const cell=(n,charge,active)=>'<span class="packCell'+(active?' loaded':'')+'">'+n+
-        '<i class="fvCell" style="--pack-level:'+Math.ceil(charge/20)*25+'%"></i>'+charge+'</span>';
+        '<i class="fvCell" style="--pack-level:'+Math.ceil(charge*4/CameraPower.capacity)*25+'%"></i>'+charge+'</span>';
       inventory.innerHTML=rig('A 长焦',CameraKit.longKit)+rig('B 微距',CameraKit.macro)+
         '<div class="packInfo"><span>电池 ×2</span>'+cell(1,first,!second)+cell(2,spare,second)+
         '<span>存储卡余 '+card+' 张</span><strong>可拍 '+total+' 张</strong></div>';

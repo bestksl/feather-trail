@@ -99,7 +99,7 @@ const CameraKit=(()=>{
     const drafts={tele:{b:body,l:optic,m:mode,preset:null},macro:{b:macro.body,l:macro.optic,m:'evf',preset:null}};
     let b,l,m,choices,preset;
     const bodyList=bodies.map(a=>(a.id==='rx10'?'<div class="typeLabel">一体长焦</div>':'')+
-      '<button data-body="'+a.id+'"><small>'+a.mark+(a.tag?' · '+a.tag:a.crop===1.5?' · DX':'')+'</small>'+
+      '<button data-body="'+a.id+'"><small>'+a.mark+(a.tag?' · '+a.tag:a.crop===1.6?' · APS-C':a.crop===1.5?' · DX':'')+'</small>'+
       '<strong>'+a.model+'</strong></button>').join('');
     panel('摄影器材','',
       '<div class="shelf">'+
@@ -135,7 +135,7 @@ const CameraKit=(()=>{
         const detail=b.fixed?'固定镜头':l.length+' mm 长 · Ø '+l.diameter+' mm · '+l.weight+' g';
         const p=Endurance.profile(b,l,m);
         $('kitStats').innerHTML='<strong>'+l.name+'</strong><span>等效 '+l.spec+'　'+(l.mm?'定焦':'变焦')+'</span><small>'+detail+'</small>'+
-          '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒，每块电池 80 张</small>';
+          '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒，每块电池 '+CameraPower.capacity+' 张</small>';
       }
       const cv=$('kitModel');
       try{Showcase.show(cv,b,l,m)}catch{

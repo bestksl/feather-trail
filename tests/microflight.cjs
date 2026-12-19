@@ -92,7 +92,6 @@ async function check(browser,width,height,phone,site){
       await p.waitForTimeout(18);
     }
     assert.ok(held,JSON.stringify(trace.slice(-8)));
-    await p.waitForTimeout(400);
     if(phone)await fingers('touchEnd');else{await p.keyboard.up('Space');await p.mouse.up()}
     await p.waitForTimeout(250);await capture('burst');
     const result=await p.evaluate(()=>({
@@ -114,17 +113,19 @@ async function check(browser,width,height,phone,site){
     assert.match(await p.innerText('.maSide'),/飞版/);await capture('album');
     await tap('#macroClose');await p.waitForFunction(()=>FieldInsects.current.start==null);
     await tap('#microReset');await p.waitForFunction(()=>$('microAf').className==='locked');
-    // Holding the shutter on a stationary insect still takes exactly one picture.
+    // Keep shooting a resting subject while held. Release ends the burst.
     const resting=await p.evaluate(()=>read());
     if(phone){
       u=resting.w*.32;v=resting.h*.52;held=false;
       await fingers('touchStart');held=true;await fingers('touchStart');
     }
     else await p.keyboard.down('Space');
-    await p.waitForFunction(()=>shots.length===4);await p.waitForTimeout(660);
+    await p.waitForFunction(()=>shots.length>=8);
     if(phone)await fingers('touchEnd');else await p.keyboard.up('Space');
     const final=await p.evaluate(()=>read());
-    assert.equal(final.count,4);
+    assert.ok(final.count>=8);
+    await p.waitForTimeout(540);
+    assert.equal((await p.evaluate(()=>read())).count,final.count);
     assert.deepEqual([final.x,final.y],[resting.x,resting.y],'resting finger must not change focus');
     assert.ok(await p.evaluate(()=>!shots[3].flight&&photos.length===0));
     assert.deepEqual(errors,[]);

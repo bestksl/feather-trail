@@ -44,7 +44,7 @@ url.searchParams.set('map','shushan');url.searchParams.set('season','summer');
     if(touch)await click('#af');else await p.keyboard.up('f');await p.waitForFunction(()=>!hold&&!travel);
     console.log('PASS',width,name,'in live finder and saved exposure');
   }
-  assert.deepEqual(await p.evaluate(()=>[photos.length,anyCount(),CameraPower.left]),[2,0,78]);
+  assert.deepEqual(await p.evaluate(()=>[photos.length,anyCount(),CameraPower.left]),[2,0,198]);
   assert.deepEqual(errors,[]);await p.close();
  }
  }finally{await b.close()}

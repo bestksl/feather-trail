@@ -1,0 +1,41 @@
+// node scripts/online.mjs creates a self-contained static HTTP deployment.
+// Hash the actual inputs, including CSS, images and the watcher itself.
+import {createHash} from 'node:crypto';
+import {readFileSync,writeFileSync,mkdirSync,readdirSync,statSync,renameSync,existsSync,mkdtempSync,rmSync} from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const base=fileURLToPath(new URL('../',import.meta.url));
+const src=path.join(base,'web'),dest=path.join(base,'dist/online');
+const read=f=>readFileSync(path.join(src,f));
+const watch=readFileSync(new URL('web-update.js',import.meta.url),'utf8');
+const files=readdirSync(src,{recursive:true}).filter(f=>statSync(path.join(src,f)).isFile()).sort();
+const hash=data=>createHash('sha256').update(data).digest('hex');
+const sources=files.map(f=>[f,hash(read(f))]);
+const build=hash(JSON.stringify([sources,watch,hash(readFileSync(fileURLToPath(import.meta.url)))])).slice(0,16);
+mkdirSync(path.dirname(dest),{recursive:true});
+const temp=mkdtempSync(dest+'.stage-');
+try{
+  for(const [name,id] of sources){
+    let data=read(name);
+    if(hash(data)!==id)throw Error('Source changed while building '+name);
+    if(name==='index.html'){
+      const html=data.toString().replace(/((?:href|src)="[\w.-]+\.(?:js|css))"/g,'$1?v='+build+'"');
+      if(!html.includes('</body>')||!html.includes('src="game.js?v='))throw Error('Unexpected web entry');
+      data=html.replace('</body>',()=>'<script>\n'+watch.replace('__BUILD__',build)+'</script>\n</body>');
+    }
+    const out=path.join(temp,name);
+    mkdirSync(path.dirname(out),{recursive:true});
+    writeFileSync(out,data);
+  }
+  writeFileSync(path.join(temp,'version.json'),JSON.stringify({game:'feather-trail',build})+'\n');
+  if(existsSync(dest)){
+    if(JSON.parse(readFileSync(path.join(dest,'version.json'))).game!=='feather-trail')throw Error('Unexpected dist/online');
+    renameSync(dest,temp+'.previous');
+  }
+  try{renameSync(temp,dest)}catch(error){
+    if(existsSync(temp+'.previous'))renameSync(temp+'.previous',dest);
+    throw error;
+  }
+  rmSync(temp+'.previous',{recursive:true,force:true});
+  console.log('Web build',build,dest);
+}finally{rmSync(temp,{recursive:true,force:true})}

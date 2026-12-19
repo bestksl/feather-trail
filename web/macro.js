@@ -58,7 +58,7 @@ const Macro=(()=>{
           <span id="microRatio"></span>
           <button id="microOut" aria-label="缩小">${icon('minus')}</button>
         </div>
-        <button id="microShoot" title="${shortcut('拍摄','空格')}" aria-label="拍摄，飞行中按住连拍">${icon('camera')}<span>连拍</span></button>
+        <button id="microShoot" title="${shortcut('拍摄','空格')}" aria-label="拍摄，按住连拍">${icon('camera')}<span>连拍</span></button>
       </div>
       <div class="miTools">
         <button id="microWide" title="${shortcut('查看本地昆虫','F')}"></button>
@@ -75,7 +75,7 @@ const Macro=(()=>{
         <p><b>找虫</b>　走近花草，留意低处的动静。换上微距后，点虫子或对准它举镜。点「找虫」可查阅本地昆虫的习性。</p>
         <p><b>构图</b>　拖动画面平移，切到「转角」可绕虫观察。双指捏合或点 ± 调倍率<span class="miKeys">，也可用滚轮</span>。靠得太快可能惊动昆虫，稍等它会回来。</p>
         <p><b>对焦</b>　点虫身，绿框亮起后按快门。对准复眼更清晰。点焦距切换镜头，点光圈调整景深，F 值越大清晰范围越宽。</p>
-        <p><b>抓拍飞行</b>　等昆虫自行起飞。滑动跟住它，让虫身留在对焦框内。绿框亮起后轻点拍一张，按住快门最多连拍三张。跟丢了就缩小倍率。</p>
+        <p><b>抓拍飞行</b>　等昆虫自行起飞。滑动跟住它，让虫身留在对焦框内。绿框亮起后轻点拍一张，按住快门持续连拍，松开停止。跟丢了就缩小倍率。</p>
         <p><b>收集</b>　对焦 45 分，构图 30 分，主体大小 25 分。点虫名看资料和佳作。照片保存在本机，可在微距相册中备份。</p>
         <p class="miKeys">Q / E 换目标　W / S 调倍率　A / D 转角　R 复位　空格拍摄　Esc 返回</p>
         <button id="microGotIt">继续拍摄</button>
@@ -110,6 +110,11 @@ const Macro=(()=>{
     shutter.onpointerdown=e=>{
       if(e.button!==0||track.burst)return;
       e.preventDefault();shutter.setPointerCapture(e.pointerId);press(e.pointerId);
+    };
+    shutter.onpointermove=e=>{
+      if(track.burst?.source!==e.pointerId)return;
+      const r=shutter.getBoundingClientRect();
+      if(Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>r.width/2)track.release(e.pointerId);
     };
     shutter.onpointerup=shutter.onpointercancel=shutter.onlostpointercapture=e=>track.release(e.pointerId);
     shutter.onclick=e=>{if(!e.detail&&!e.pointerType)shoot()};
@@ -432,7 +437,7 @@ const Macro=(()=>{
     if(root.classList.contains('miFlying')!==flying){
       root.classList.toggle('miFlying',flying);change();
     }
-    const label=flying?(locked()?(track.burst?'连拍 '+track.burst.n+' / 3':'已合焦 · 按住连拍'):af.hit?'对焦中':'滑动跟拍 · 点虫身'):
+    const label=flying?(locked()?(track.burst?'连拍 '+track.burst.n:'已合焦 · 按住连拍'):af.hit?'对焦中':'滑动跟拍 · 点虫身'):
       locked()?(af.eye?'复眼合焦':'已合焦'):af.hit?'对焦中':'点昆虫对焦';
     if($('microStatus').textContent!==label)$('microStatus').textContent=label;
     $('microStatus').className=color;
@@ -497,12 +502,8 @@ const Macro=(()=>{
     const from=session,hit=af.hit,time=Date.now();
     const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,body:CameraKit.macro.body.id,
       aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
-    if(hit.spot.airborne){
-      photo.flight=hit.spot.phase;
-      // Commit the first exposure on press. Never queue a later flight when
-      // the user touched the shutter on a still or unfocused insect.
-      if(source!=null&&hit.spot===subject)track.arm(source,t);
-    }
+    if(hit.spot.airborne)photo.flight=hit.spot.phase;
+    if(source!=null&&hit.spot===subject)track.arm(source,t);
     saving=true;
     try{
       tripShutter();mark('');

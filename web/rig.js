@@ -10,6 +10,8 @@ const Shelf=(()=>{
   const bodies=[
     ['nikon','Z9','nikon'],['z8','Z8','nikon'],['z70','Z70','nikon',1.5],
     ['canon','EOS R5 Mark II','canon'],['r1','EOS R1','canon'],
+    ['r7','EOS R7','canon',1.6],['r10','EOS R10','canon',1.6],
+    ['r6ii','EOS R6 Mark II','canon'],['r8','EOS R8','canon'],
     ['sony','α1 II','sony'],['a1','α1','sony'],['a7v','α7 V','sony'],['a9iii','α9 III','sony'],
     ['om','OM-1 Mark II','om',2],
     ['rx10','RX10 V','sony',1,'胖卡 5'],['p1000','COOLPIX P1000','nikon',1,'125×'],['p1100','COOLPIX P1100','nikon',1,'125×']

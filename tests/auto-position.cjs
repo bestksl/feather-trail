@@ -31,7 +31,7 @@ url.search='?map=shushan&season=summer';
    const start=await check('af');await shot('walk');
    await p.tap('#macroOpen');await p.waitForSelector('#kitInventory');await shot('inventory');
    assert.equal(await p.locator('.packRig').count(),2);
-   assert.match(await p.innerText('.packInfo'),/160 张/);
+   assert.match(await p.innerText('.packInfo'),/400 张/);
    await p.tap('[data-loadout=tele]');
    await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
    assert.deepEqual(await check('shutter'),start);
@@ -41,14 +41,14 @@ url.search='?map=shushan&season=summer';
    await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
    if(!process.env.TEST_URL){
     for(let i=1;i<=4;i++){
-     const bars=await p.evaluate(()=>{for(let j=0;j<20;j++)CameraPower.spend();return CameraPower.bars});
+     const bars=await p.evaluate(()=>{for(let j=0;j<50;j++)CameraPower.spend();return CameraPower.bars});
      assert.equal(bars,4-i);
     }
     await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
     await shot('empty');await p.tap('#swapBattery');
-    await p.waitForFunction(()=>CameraPower.left===80);
-    assert.equal(await p.evaluate(()=>CameraPower.summary().card),120);
-    await p.evaluate(()=>{for(let j=0;j<80;j++)CameraPower.spend()});
+    await p.waitForFunction(()=>CameraPower.left===200);
+    assert.equal(await p.evaluate(()=>CameraPower.summary().card),200);
+    await p.evaluate(()=>{for(let j=0;j<200;j++)CameraPower.spend()});
     await shot('spent');
     assert.equal(await p.isVisible('#swapBattery'),false);
     assert.ok(await p.evaluate(()=>!CameraPower.spend()&&!CameraPower.canShoot()));

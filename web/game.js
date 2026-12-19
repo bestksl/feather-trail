@@ -81,8 +81,8 @@ const desktopApp=location.protocol==='feather:';
 camera.classList.toggle('desktopApp',desktopApp);
 const touchDisplay=matchMedia(desktopApp?'not all':'(pointer:coarse)');
 if(touchDisplay.matches){
-  $('scene').setAttribute('aria-label','左摇杆移动，右手滑动转向，点举镜对焦，轻点快门拍摄，飞行中长按连拍');
-  $('shutter').title='轻点拍摄，飞行时按住连拍';
+  $('scene').setAttribute('aria-label','左摇杆移动，右手滑动转向，点举镜对焦，轻点快门拍摄，长按连拍');
+  $('shutter').title='轻点拍摄，按住连拍，松开停止';
   $('af').title='轻点举镜或收镜';
 }
 const root=document.documentElement;
@@ -243,6 +243,13 @@ function showCall(id,x,y,z){
   const {az,range}=World.bearing(x,y,z),hint=$('callHint');
   const dir=sectors[(Math.round(az*4/Math.PI)+8)%8];
   hint.querySelector('span').textContent=birds[id].name+'鸣叫 · '+dir+'约 '+Math.round(range)+' 米';
+  const pin=$('lockSong');
+  pin.hidden=!!hold||CallTrail.label!=='听声';
+  pin.onclick=()=>{
+    hint.hidden=true;
+    const msg=CallTrail.fromSong(id,group);
+    if(msg)toast(msg,1500);
+  };
   hint.hidden=false;
   clearTimeout(callTimer);callTimer=setTimeout(()=>hint.hidden=true,3100);
 }
@@ -581,17 +588,33 @@ function track(dt){
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
+const callerDot=document.createElement('i');
+callerDot.id='callerDot';callerDot.hidden=true;camera.append(callerDot);
+$('listen').onclick=clue;
+function drawCaller(){
+  const cue=CallTrail.cue(group),label=$('listen').lastElementChild;
+  if(label.textContent!==CallTrail.label)label.textContent=CallTrail.label;
+  callerDot.hidden=!cue||!!cam.ride||FieldInsects.searching||dialog.open;
+  if(!callerDot.hidden){
+    const s=callerDot.style;
+    s.left=cue.x*100+'%';s.top=cue.y*100+'%';s.opacity=cue.opacity;
+  }
+}
 function clue(){
   if(!ready)return;
+  $('callHint').hidden=true;
+  const change=CallTrail.toggle();
+  if(change){drawCaller();toast(change,1500);return}
   const b=group.find(b=>b.key===target)??group.find(b=>b.id===target);
   if(!b){requestTarget(target);return}
   const {az,el,range}=World.bearing(b.x,b.y,b.z);
+  CallTrail.offer(b);
   const id=target;
   const valid=()=>ready&&!dialog.open&&target===id&&group.some(b=>b.id===id);
   const dir=sectors[(Math.round(az*4/Math.PI)+8)%8];
   const tip=b.flight?'正在飞行':el>.22?'往高处看':el<-.22?'往低处看':b.mode==='swim'?'留意水面':'留意附近的动静';
   const direction=birds[id].name+' · '+dir+'约 '+Math.round(range)+' 米，'+tip;
-  const message=direction+(!audio.record(id)?' · 暂无实录':!volume?' · 已静音':'');
+  const message=direction+' · 再点锁定'+(!audio.record(id)?' · 暂无实录':!volume?' · 已静音':'');
   toast(message,3000);
   audio.call(id,Math.sin(az),1,{valid}).then(status=>{
     if(status==='failed'&&valid()&&!$('toast').hidden&&$('toast').textContent===message)
@@ -672,7 +695,7 @@ function render(now){
   }
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now);group=World.flock(clock,approachHint);Pursuit.step(dt);track(dt);Pursuit.repeat();
+  advance(dt,now);group=World.flock(clock,approachHint);drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
   if(pendingShot){
     if(performance.now()>pendingShot.until||Pursuit.flying||acquire!==pendingShot.key||
        !group.some(b=>b.key===acquire&&b.mode==='rest'))pendingShot=null;
@@ -722,6 +745,7 @@ async function locationChange(id,goal){
   FieldDrive.visit(id);Ferry.visit(id);
   const ticket=++placeTicket;
   if(cam.heatKit)KitSwap.heat(false);
+  CallTrail.clear();callerDot.hidden=true;
   $('callHint').hidden=true;cam.jumpTime=0;ready=false;releaseAll();dismissReceipt();
   $('toast').hidden=true;
   if(id!==0&&TrailGS.active){
@@ -1112,7 +1136,12 @@ shutter.onpointerdown=e=>{
 };
 function steerLens(e){
   const s=shutterGrip;
-  if(!AutoShot.active||!hold||s?.id!==e.pointerId)return;
+  if(!hold||s?.id!==e.pointerId)return;
+  if(!AutoShot.active){
+    const r=shutter.getBoundingClientRect();
+    if(Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>r.width/2)cancelShutterGrip();
+    return;
+  }
   const {x,y}=position(e),dx=x-s.x,dy=y-s.y;
   const d=Math.hypot(dx,dy),fraction=Math.min(1,d/s.radius);
   const speed=Handling.stick(fraction)**1.45/Math.max(1,d);
@@ -1379,7 +1408,7 @@ function chooseBird(id,preferredSite){
   if(!$('atlas').hidden){queuedGoal=id;Atlas.go(place,id);return}
   if(place!==6)Atlas.follow(id);
   if(place!==cam.place||((place===4||place===5)&&cam.season!==Atlas.season))locationChange(place,id);
-  else{target=id;updateGoal();requestTarget(id)}
+  else{CallTrail.clear();target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
   const visitors=Wildlife.ids().filter(id=>id>=30).concat(i===7?Soaring.ids():[]).map(id=>birds[id]);
@@ -1482,11 +1511,11 @@ function help(){
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。向前推满是行走，再上推到「跳跃」就能边走边跳。回拉进圈可再跳。左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
     ['waves','找鸟','点鸟卡换目标。听到鸟鸣时，左上角会短暂显示鸟名和方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
-    ['camera','拍摄','随时可按快门，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
+    ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 回到步道起点。'],
-    ['pin','找鸟','单击画面或按 V 环视，按 H 听声。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
+    ['pin','找鸟','单击画面或按 V 环视，点听声或按 H，再点锁定。淡金色光点会提示方向，靠近画面中心时淡出。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
     ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。用滚轮变焦。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
@@ -1498,13 +1527,13 @@ function help(){
   steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图。点小地图边走边看，再点图面放大，点「站点」快速前往。':'点左上角地名或按 M 选地图。按 N 展开实时地图，走动时可放大、拖图或点「站点」快速前往。']);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
-  steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'最多连拍三张。跟丢时拉远镜头再找。']);
+  steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
   if(hasGyro)steps.splice(5,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place===7)steps.push(['drag','坝顶观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷。']);
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到电瓶车旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
-  steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每拍 20 张掉一格，80 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
+  steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每次出发可拍 400 张。每拍 50 张掉一格，200 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);
   panel('操作指南','旷野之翼 · 自然摄影手记',
     '<div class="fieldOptions"><button id="home" class="secondary">回到步道起点</button><button id="trees" class="secondary"></button></div>'+

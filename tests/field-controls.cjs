@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
 const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href;
 (async()=>{
- const b=await chromium.launch();
+ const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  try{
  for(const [width,height] of [[844,390],[320,568]]){
   const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true});
@@ -52,6 +52,8 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
    await snap('call');
    assert.match(await p.innerText('#callHint'),/鸣叫.*米/);
    assert.equal(await p.evaluate(()=>getComputedStyle($('callHint')).pointerEvents),'none');
+   await tap('#lockSong');await p.waitForFunction(()=>CallTrail.label==='取消');
+   await tap('#listen');await p.waitForFunction(()=>CallTrail.label==='听声');
   }
   await tap('#autoShot');
   await touch('touchStart',await point('#macroOpen'));

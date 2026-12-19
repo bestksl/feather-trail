@@ -4,7 +4,7 @@ const label={},button={querySelector:()=>label,setAttribute(k,v){this[k]=v}};
 let now=0,saved=0;
 const store=new Map();
 let finishSwap,power;
-const nodes={};
+const nodes={packReadout:{classList:{toggle(k,v){nodes.packReadout[k]=v}}}};
 const env={
   sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
   setAutoPan(active){env.pan=active},ready:true,dialog:{open:false},
@@ -44,52 +44,54 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   env.lock=null;await frame();env.lock=0;await frame(680);
   assert.equal(saved,4);
   env.hold=false;await frame();env.hold=true;
-  assert.equal(label.textContent,'自动 · 76');
+  assert.equal(label.textContent,'自动 · 196');
   auto.toggle();assert.equal(label.textContent,'自动拍摄');
-  auto.toggle();assert.equal(label.textContent,'自动 · 76');
+  auto.toggle();assert.equal(label.textContent,'自动 · 196');
   auto.suspend(true);await frame();assert.equal(env.pan,false);
-  auto.suspend(false);assert.equal(label.textContent,'自动 · 76');
+  auto.suspend(false);assert.equal(label.textContent,'自动 · 196');
   power.change();assert.equal(finishSwap,undefined,'no premature replacement');
   for(let i=1;i<=70;i++){
     env.lock=i;
     for(let j=0;j<3;j++)await frame();
   }
-  assert.equal(saved,80,'stop mid burst');
+  assert.equal(saved,200,'stop mid burst');
   assert.equal(button['aria-pressed'],'false');
   assert.equal(env.pan,false);
   auto.toggle();await frame();
   assert.equal(label.textContent,'电量耗尽');
-  assert.equal(saved,80);
+  assert.equal(saved,200);
   auto=load();auto.toggle();await frame();
   assert.equal(auto.active,false,'reloading cannot refill an exhausted pack');
   power.change();assert.equal(power.spend(),false);finishSwap();
-  assert.equal(power.left,80);
-  assert.equal(power.summary().card,120);
+  assert.equal(power.left,200);
+  assert.equal(power.summary().card,200);
   auto.toggle();
   for(let i=0;i<85;i++){
     env.lock=i;
     for(let j=0;j<3;j++)await frame();
   }
-  assert.equal(saved,160);
-  assert.equal(power.summary().card,40);
+  assert.equal(saved,400);
+  assert.equal(nodes.packReadout.low,true);
+  assert.match(nodes.packReadout.textContent,/2\/2  0% · 余 0 张/);
+  assert.equal(power.summary().card,0);
   assert.equal(power.summary().total,0);
   assert.equal(button['aria-pressed'],'false');
   finishSwap=null;power.change();assert.equal(finishSwap,null);
   auto=load();assert.equal(power.spend(),false);
   auto.endOuting();auto.toggle();
-  assert.equal(power.summary().total,160);assert.equal(power.summary().card,200);
+  assert.equal(power.summary().total,400);assert.equal(power.summary().card,400);
   let finish;
   env.shoot=()=>{power.spend();return new Promise(resolve=>{finish=resolve})};
   await frame();
   const original=finish;await frame();assert.equal(finish,original);
   auto.toggle();auto.toggle();await frame();assert.equal(finish,original);
   finish(true);await new Promise(setImmediate);
-  assert.equal(label.textContent,'自动 · 79','in-flight exposure consumes only one shot');
+  assert.equal(label.textContent,'自动 · 199','in-flight exposure consumes only one shot');
   await frame();auto.toggle();finish(true);await new Promise(setImmediate);
-  auto=load();auto.toggle();assert.equal(label.textContent,'自动 · 78');
+  auto=load();auto.toggle();assert.equal(label.textContent,'自动 · 198');
   await frame();auto.endOuting();auto.toggle();finish(true);await new Promise(setImmediate);
-  assert.equal(label.textContent,'自动 · 80','old outing must not charge new outing');
-  env.shoot=async()=>undefined;await frame();assert.equal(label.textContent,'自动 · 80');
+  assert.equal(label.textContent,'自动 · 200','old outing must not charge new outing');
+  env.shoot=async()=>undefined;await frame();assert.equal(label.textContent,'自动 · 200');
   env.shoot=async()=>false;await frame();
   assert.equal(button['aria-pressed'],'false','stop on storage error');
   assert.equal(env.pan,false);
