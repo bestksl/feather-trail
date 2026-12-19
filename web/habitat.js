@@ -13,7 +13,8 @@ const Habitat=(()=>{
   ];
   function create(scene,place,images){
     const p=palettes[place],cherry=place===1,marsh=place===2;
-    const bridges=Trail.bridgesAt(place),touch=matchMedia('(pointer:coarse)').matches;
+    const bridges=marsh?Trail.bridgesAt(place).concat(Trail.outerBridges):Trail.bridgesAt(place),
+      touch=matchMedia('(pointer:coarse)').matches;
     let seed=1237+place*3533;
     const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
     const r=(a,b)=>a+(b-a)*rand(),pick=v=>v[Math.floor(rand()*v.length)];
@@ -39,7 +40,7 @@ const Habitat=(()=>{
     };
     const block=(x,y,z,w,h,d,c)=>add('block',x,y,z,w,h,d,c);
     const solid=(x,z,r)=>obstacles.push({x,z,r});
-    scene.fog=new T.FogExp2(p.fog,marsh?.015:.032);
+    scene.fog=new T.FogExp2(p.fog,marsh?.0115:.032);
     const sunDir=new V(.49,marsh?.135:.47,-.8).normalize();
     // The polders have a low tree line. Reflect the same panorama in the
     // channels, with the moving waves kept in world rather than screen space.
@@ -87,6 +88,9 @@ const Habitat=(()=>{
         float edge=min(p.x-nearSide,nearSide+9.+.8*cos(p.y*.34)-p.x);
         edge=max(edge,10.-length((p-vec2(36.,-7.))*vec2(1.,.68)));
         float shelter=smoothstep(1.,2.3,cover+.13*f)*smoothstep(.18,1.57,edge+.06*f);
+        // 横城湖: the new closed lake reflects the same panorama as the river.
+        float lakeEdge=1.-length((p-vec2(0.,138.))/vec2(46.,26.));
+        shelter=max(shelter,smoothstep(.02,.18,lakeEdge+.07*f));
         c=mix(c*.32+vec3(.025,.026,.012),c,shelter);
         c+=vec3(1.,.83,.48)*shelter*exp(-sun*7.)*(.26+smoothstep(1.,2.3,f)*falloff);
         gl_FragColor=vec4(c,1.);
@@ -108,7 +112,10 @@ const Habitat=(()=>{
     const light=new T.DirectionalLight(p.light,marsh?4.29:2.1);
     if(marsh)light.position.set(18,15,-46);else light.position.set(18,28,-13);light.castShadow=true;
     Object.assign(light.shadow.camera,{left:-29,right:29,bottom:-28,top:28,near:.1,far:92});
-    if(marsh)Object.assign(light.shadow.camera,{left:-36,right:36,bottom:-19,top:24,far:107});
+    if(marsh){
+      light.position.set(18,15,1);light.target.position.set(0,0,47);scene.add(light.target);
+      Object.assign(light.shadow.camera,{left:-128,right:128,bottom:-132,top:132,near:.1,far:240});
+    }
     light.shadow.camera.updateProjectionMatrix();const mapSize=touch?1024:2048;
     light.shadow.mapSize.set(mapSize,mapSize);
     light.shadow.bias=-.00023;light.shadow.normalBias=.026;
@@ -133,19 +140,14 @@ const Habitat=(()=>{
       if(marsh)return Trail.dike(x,z);
       return min(abs(x-path(z)),abs(x-far(z)-2.45)*1.28,...bridges.map(b=>abs(b-z)*1.2+max(0,path(z)-x,x-far(z)-2.6)));
     }
-    const terrain=new T.PlaneGeometry(marsh?136:88,marsh?156:88,marsh?248:236,marsh?284:236).rotateX(-PI/2);
+    const terrain=new T.PlaneGeometry(marsh?264:88,marsh?330:88,marsh?330:412,marsh?236:236).rotateX(-PI/2);
+    if(marsh)terrain.translate(0,0,47);
     const pts=terrain.attributes.position,colors=[];
     for(let i=0;i<pts.count;i++){
       let x=pts.getX(i),z=pts.getZ(i);
-      if(marsh){
-        // Stretch only beyond the play area to keep the horizon filled.
-        x+=Math.sign(x)*max(0,abs(x)-58)*3;
-        z+=Math.sign(z)*max(0,abs(z)-69)*5;
-        pts.setX(i,x);pts.setZ(i,z);
-      }
       const height=ground(x,z);
       pts.setY(i,height);
-      const edge=min(max(bank(z)-x,x-far(z)),marsh?Trail.pond(x,z):Infinity);
+      const edge=min(max(bank(z)-x,x-far(z)),marsh?Math.min(Trail.pond(x,z),(Trail.lake2D(x,z)-.9)*40):Infinity);
       const road=trailDistance(x,z);
       const mix=min(1,max(0,(road-1.04+r(-.23,.23))/.45));
       let c=color(p.path).lerp(new C(p.grass),mix);
@@ -192,7 +194,9 @@ const Habitat=(()=>{
       `);
     };
     const floor=new T.Mesh(terrain,groundMaterial);floor.receiveShadow=true;scene.add(floor);
-    const water=new T.Mesh((marsh?new T.PlaneGeometry(176,168):new T.PlaneGeometry(78,84)).rotateX(-PI/2),new T.ShaderMaterial({
+    const waterGeo=(marsh?new T.PlaneGeometry(280,340):new T.PlaneGeometry(78,84)).rotateX(-PI/2);
+    if(marsh)waterGeo.translate(0,0,47);
+    const water=new T.Mesh(waterGeo,new T.ShaderMaterial({
       uniforms:{tick:{value:0},horizon:{value:panorama},deep:{value:new C(p.water)},mist:{value:new C(p.fog)},gold:{value:new C(p.haze)}},
       vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}',
       fragmentShader:panorama?waterFragment:`varying vec3 wp;uniform vec3 deep,mist,gold;uniform float tick;
@@ -346,11 +350,12 @@ const Habitat=(()=>{
       ball(x+.54,y+.05,z+.27,.38,.26,.29,color(c,.84));
       solid(x,z,.65);
     }
-    // A denser ring of distant trees encloses the playable trail on every side.
-    if(marsh)for(let i=0;i<116;i++){
-      const x=i%2?r(-64,64):pick([-1,1])*r(58,64);
-      const z=i%2?pick([-1,1])*r(69,73):r(-71,71);
+    // A denser ring of distant trees encloses the expanded polders.
+    if(marsh)for(let i=0;i<210;i++){
+      const x=i%2?r(-124,124):pick([-1,1])*r(120,128);
+      const z=i%2?pick([-1,1])*r(200,208):r(-112,208);
       if(x>bank(z)-2&&x<far(z)+2)continue;
+      if(Trail.lake2D(x,z)<1.16)continue;
       const h=r(1.2,2.5);
       crown(x,h*.3,z,h*.82,[0x805228,0x7a6826,0x947129,0xa8641b],false);
     }
@@ -437,11 +442,12 @@ const Habitat=(()=>{
         if(d>.45)reed(x,z,r(1.04,1.79)*d,false);
         else tuft(x,max(-.34,ground(x,z))-.036,z,r(.21,.58),5,0x977b33);
       }
-      // Dense bands of high reeds stand beyond the outer farm circuits.
-      for(let i=0;i<(touch?1250:2400);i++){
-        const x=i%2?r(-58,58):pick([-1,1])*r(55.1,58);
-        const z=i%2?pick([-1,1])*r(66.1,69):r(-69,69);
+      // Dense bands of high reeds stand beyond the outer polder circuits.
+      for(let i=0;i<(touch?1500:2800);i++){
+        const x=i%2?r(-120,120):pick([-1,1])*r(118.5,126);
+        const z=i%2?pick([-1,1])*r(198,207):r(-111,207);
         if(x>bank(z)&&x<far(z))continue;
+        if(Trail.lake2D(x,z)<1.08)continue;
         const h=.73+.36*sin(x*1.17+z*.56)+.4*rand();
         if(i%4===0)reed(x,z,h,false);
         else tuft(x,-.021,z,h*.87,5,pick([0x865528,0x907126,0x9f6c31]));
@@ -605,7 +611,7 @@ const Habitat=(()=>{
       for(const mesh of distant)mesh.visible=!enabled;
       return splats?.count||0;
     }
-    const expansion=marsh&&Lowlands.build(scene,place,obstacles,occluders);
+    const expansion=marsh&&Lowlands.build(scene,place,obstacles,occluders,images);
     const wakes=[];
     if(marsh)for(let i=0;i<6;i++){
       const ring=new T.Mesh(new T.RingGeometry(.968,1,52).rotateX(-PI/2),
@@ -613,7 +619,7 @@ const Habitat=(()=>{
       scene.add(ring);wakes.push(ring);
     }
     function tick(t,camera,low,birds){
-      if(expansion)expansion.tick(camera);
+      if(expansion)expansion.tick(camera,t,low);
       wakes.forEach((ring,i)=>{
         const bird=birds.find(b=>b.id===7+Math.floor(i/3));
         ring.visible=!!bird&&!bird.flight;
@@ -634,7 +640,8 @@ const Habitat=(()=>{
       }
       if(splats?.mesh.visible)splats.update(camera);
     }
-    return {tick,obstacles,occluders,setSplats,dispose(){if(expansion)expansion.dispose();panorama?.dispose();soil?.dispose()}};
+    return {tick,obstacles,occluders,lakeLife:expansion?.lakeLife,setSplats,
+      dispose(){if(expansion)expansion.dispose();panorama?.dispose();soil?.dispose()}};
   }
   return {create};
 })();

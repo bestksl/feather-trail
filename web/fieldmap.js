@@ -12,16 +12,20 @@ const FieldMap=(()=>{
   }
   const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22,28].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
   // Draw once per place. Use the same metre scale and axis convention
-  // as the mountain, with a different origin for each park.
+  // as the mountain, with a different origin for each park. Expanded
+  // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
   const shushanLeft=-510,shushanTop=-310,shushanScale=1.125;
-  const left=()=>Trail.parks[place]?-72:shushanLeft,top=()=>Trail.parks[place]?(Trail.parks[place].cz||0)-72:shushanTop;
-  const px=x=>Trail.parks[place]?(x-left())*5:(x-shushanLeft)*shushanScale;
-  const pz=z=>Trail.parks[place]?(z-top())*5:(z-shushanTop)*shushanScale;
+  const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
+  const lowScale=()=>{const b=bounds();return b?Math.min(size/(b.x1-b.x0),size/(b.z1-b.z0)):5};
+  const lowOff=()=>{const b=bounds(),s=lowScale();return [(size-(b.x1-b.x0)*s)/2,(size-(b.z1-b.z0)*s)/2]};
+  const left=()=>bounds()?bounds().x0:shushanLeft,top=()=>bounds()?bounds().z0:shushanTop;
+  const px=x=>bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
+  const pz=z=>bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
-    const g=layer.getContext('2d'),lake=place===3;
+    const g=layer.getContext('2d'),lake=place===3,marsh=place===2,sc=lowScale(),b=bounds();
     g.fillStyle=lake?'#61442e':'#344c32';g.fillRect(0,0,size,size);
     let seed=981;
     const rnd=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
@@ -29,53 +33,77 @@ const FieldMap=(()=>{
       g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));
       g.lineWidth=w;g.strokeStyle=color;g.stroke();
     };
-    const route=points=>{line(points,12,'#392917');line(points,7,'#e4c38b')};
-    const samples=(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i));
+    const route=points=>{line(points,place===7?12:sc*2.65,'#392917');line(points,place===7?7:sc*1.55,'#e4c38b')};
+    const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(a+i));
     const lakeBlue='#285968';
     if(place===7)Heng.chart({g,line,route,samples,px,pz});
     else if(lake){
-      for(let j=0;j<2350;j++){
-        const x=rnd()*144-72,z=rnd()*105;
+      for(let j=0;j<2800;j++){
+        const x=b.x0+rnd()*(b.x1-b.x0),z=-2+rnd()*(b.z1+2);
         g.fillStyle=Math.abs(x)<8?'#ffd04259':x<-21?'#d444164c':x>26?'#8eaa515e':'#ed942340';
-        g.beginPath();g.arc(px(x),pz(z),4+rnd()*15,0,Math.PI*2);g.fill();
+        g.beginPath();g.arc(px(x),pz(z),3+rnd()*11,0,Math.PI*2);g.fill();
       }
       g.fillStyle=lakeBlue;g.fillRect(0,0,size,pz(-2.5));
-      for(let i=0;i<88;i++){
-        g.fillStyle='#9bded637';g.fillRect(rnd()*size,rnd()*pz(-3),7+rnd()*42,2);
+      for(let i=0;i<96;i++){g.fillStyle='#9bded637';g.fillRect(rnd()*size,rnd()*pz(-3),7+rnd()*42,2);}
+      // 镜秋湖
+      g.beginPath();g.ellipse(px(Trail.lake3.x),pz(Trail.lake3.z),Trail.lake3.rx*sc,Trail.lake3.rz*sc,0,0,Math.PI*2);
+      g.fillStyle=lakeBlue;g.fill();
+      for(let i=0;i<36;i++){
+        const a=rnd()*6.283,k=.2+rnd()*.6;g.fillStyle='#9bded637';
+        g.fillRect(px(Trail.lake3.x+Math.cos(a)*Trail.lake3.rx*k),pz(Trail.lake3.z+Math.sin(a)*Trail.lake3.rz*k),6+rnd()*20,2);
       }
-      for(const f of [Trail.lakeRoad,Trail.parkRoad,Trail.inland])route(samples(-70,70,x=>[x,f(x)]));
+      for(const f of [Trail.lakeRoad,Trail.parkRoad,Trail.inland])route(samples(-128,128,x=>[x,f(x)]));
       for(const s of [-1,1]){
-        route(samples(10,68,z=>[s*Trail.avenue(z),z]));
-        route([[26*s,10],[26*s,68]]);
+        route(samples(10,192,z=>[s*Trail.avenue(z),z]));
+        route([[26*s,10],[26*s,104]]);
         route([[48*s,10],[48*s,-17]]);
         g.fillStyle='#e9a66b';g.fillRect(px(s*48)-18,pz(-18),36,30);
       }
-      route([[0,20],[0,68]]);
-    }else{
-      for(let i=0;i<440;i++){
-        const x=rnd()*106-53,z=rnd()*128-64;
-        g.fillStyle=x<-23?'#de916236':'#d6bc4933';
-        g.fillRect(px(x),pz(z),10+rnd()*40,12+rnd()*31);
+      route([[0,20],[0,116]]);route([[0,167.5],[0,192]]);
+      for(const pts of Trail.outerPaths3)route(pts);
+      route(samples(104,192,z=>[Trail.redTrail(z),z]));
+      // 镜秋湖环湖步道与荷风栈道
+      g.beginPath();g.ellipse(px(Trail.lake3.x),pz(Trail.lake3.z),Trail.lake3.rx*1.12*sc,Trail.lake3.rz*1.12*sc,0,0,Math.PI*2);
+      g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
+      g.lineWidth=sc*1.5;g.strokeStyle='#e4c38b';g.stroke();
+      route([[0,115.2],[0,132.6]]);
+      g.fillStyle='#e9a66b';g.fillRect(px(0)-7,pz(115.2),14,(132.6-115.2)*sc);
+    }else if(marsh){
+      for(let i=0;i<2500;i++){
+        const x=b.x0+rnd()*(b.x1-b.x0),z=b.z0+rnd()*(b.z1-b.z0);
+        g.fillStyle=x<-23?'#de916236':'#d6bc4933';g.fillRect(px(x),pz(z),6+rnd()*22,7+rnd()*18);
       }
       for(let x=-19;x<-6;x++)line([[x,-31],[x,31]],3,'#eabc5277');
-      const river=samples(-72,72,z=>[Trail.shore(z),z]).concat(samples(-72,72,z=>[Trail.far(z,2),z]).reverse());
+      const river=samples(-104,112,z=>[Trail.shore(z),z]).concat(samples(-104,112,z=>[Trail.far(z,2),z]).reverse());
       g.beginPath();for(const [x,z] of river)g.lineTo(px(x),pz(z));g.fillStyle=lakeBlue;g.fill();
-      g.beginPath();g.ellipse(px(36),pz(-7),50,50/.68,0,0,Math.PI*2);g.fill();
-      for(const x of [-49,-20.4,21.4,49])route([[x,-66],[x,66]]);
-      route(samples(-66,66,z=>[Trail.path(z),z]));
-      route(samples(-66,66,z=>[Trail.far(z,2)+2.45,z]));
+      g.beginPath();g.ellipse(px(36),pz(-7),10*sc,10/.68*sc,0,0,Math.PI*2);g.fill();
+      g.beginPath();g.ellipse(px(Trail.lake2.x),pz(Trail.lake2.z),Trail.lake2.rx*sc,Trail.lake2.rz*sc,0,0,Math.PI*2);g.fill();
+      for(let i=0;i<40;i++){
+        const a=rnd()*6.283,k=.15+rnd()*.6;g.fillStyle='#9bded637';
+        g.fillRect(px(Trail.lake2.x+Math.cos(a)*Trail.lake2.rx*k),pz(Trail.lake2.z+Math.sin(a)*Trail.lake2.rz*k),6+rnd()*26,2);
+      }
+      for(const x of [-20.4,21.4])route(samples(-98,100,z=>[x,z]));
+      route(samples(-98,100,z=>[Trail.path(z),z]));
+      route(samples(-98,100,z=>[Trail.far(z,2)+2.45,z]));
+      for(const pts of Trail.outerPaths2)route(pts);
+      // 横城湖环湖步道与横城湖栈桥
+      g.beginPath();g.ellipse(px(Trail.lake2.x),pz(Trail.lake2.z),Trail.lake2.rx*1.1*sc,Trail.lake2.rz*1.1*sc,0,0,Math.PI*2);
+      g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
+      g.lineWidth=sc*1.5;g.strokeStyle='#e4c38b';g.stroke();
+      route([[0,100.2],[0,114.6]]);
+      g.fillStyle='#e9a66b';g.fillRect(px(0)-7,pz(100.2),14,(114.6-100.2)*sc);
       for(const z of Trail.bridgesAt(2)){
         route([[-49,z],[z===-5?21.4:49,z]]);
-        line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],10,'#ff944d');
+        line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],Math.max(5,sc*2.1),'#ff944d');
       }
+      for(const z of Trail.outerBridges)line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],Math.max(5,sc*2.1),'#ff944d');
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
     if(place===7)g.strokeRect(px(-69),pz(-68),690,680);
-    else if(lake)g.strokeRect(px(-70),pz(-1.7),700,398.5);
-    else g.strokeRect(px(-55),pz(-66),550,660);
+    else g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
     g.setLineDash([]);
     for(const s of plan.stations){
-      g.beginPath();g.arc(px(s.x),pz(s.z),15,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
+      g.beginPath();g.arc(px(s.x),pz(s.z),12,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
   }
@@ -150,16 +178,22 @@ const FieldMap=(()=>{
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
       g.fillStyle='#183928';g.fillRect(0,0,size,size);
-      g.drawImage(layer,sx(left()),sz(top()),size*zoom,size*zoom);
+      g.drawImage(layer,360-px(cam.x)*zoom,360-pz(cam.z)*zoom,size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
-      g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
+      if(plan?.bounds){
+        const bar=Math.min(180,40*lowScale());
+        g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('40 m',688-bar/2,631);
+      }else{
+        g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
+      }
+      const label=plan?.bounds?22:29;
       stops(cam.place).forEach(({x,z,name,offset},i)=>{
         const shift=offset||offsets[i];
         const tx=px(x)+shift[0],ty=pz(z)+shift[1];
-        g.font='bold 29px sans-serif';g.lineJoin='round';g.lineWidth=9;
+        g.font='bold '+label+'px sans-serif';g.lineJoin='round';g.lineWidth=plan?.bounds?7:9;
         g.strokeStyle='#142c22';g.strokeText(name,tx,ty);
         g.fillStyle='#fff2be';g.fillText(name,tx,ty);
       });

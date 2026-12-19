@@ -135,7 +135,7 @@ const Wildlife=(()=>{
     if(site===6)return Laoshan.spots(id);
     if(site>=4)return Shushan.spots(id);
     if(duck(id))return Trail.pools(id-7,site);
-    if(site===3&&id===6)return LakePark.bankSpots().concat(Trail.lakePosts);
+    if(site===3&&id===6)return LakePark.bankSpots().concat(Trail.lakePosts,Trail.lake3Bank);
     if(site===2){
       // Stilts and avocets use the shallows. Keep the larger birds clear
       // of the cormorant's drying posts, even as the other birds move.
