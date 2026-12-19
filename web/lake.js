@@ -18,14 +18,14 @@ const LakePark=(()=>{
     floor.wrapS=floor.wrapT=T.MirroredRepeatWrapping;
     floor.anisotropy=touch?2:4;
     const sun=new T.DirectionalLight(0xffdb97,3.15);
-    sun.position.set(14,9,-12);
-    sun.target.position.set(0,0,6);
+    sun.position.set(14,9,82);
+    sun.target.position.set(0,0,100);
     sun.castShadow=true;
     sun.shadow.mapSize.setScalar(touch?1024:2048);
-    Object.assign(sun.shadow.camera,{left:-22,right:22,top:13,bottom:-13,near:.2,far:61});
+    Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:.2,far:360});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00023;sun.shadow.normalBias=.016;
     scene.add(sun,sun.target,new T.HemisphereLight(0xffefde,0x8c775f,2.05));
-    scene.fog=new T.FogExp2(0xe3c699,.019);
+    scene.fog=new T.FogExp2(0xe3c699,.0125);
     const uniforms={sky:{value:sky},time:{value:0}};
     const horizon=`
       uniform sampler2D sky;
@@ -81,7 +81,7 @@ const LakePark=(()=>{
         }`
     }));
     rays.frustumCulled=false;rays.renderOrder=10;scene.add(rays);
-    const water=new T.Mesh(new T.PlaneGeometry(240,146),new T.ShaderMaterial({
+    const water=new T.Mesh(new T.PlaneGeometry(340,170),new T.ShaderMaterial({
       uniforms,vertexShader:`varying vec3 ray;
         void main(){
           vec4 w=modelMatrix*vec4(position,1.);
@@ -107,22 +107,54 @@ const LakePark=(()=>{
           #include <colorspace_fragment>
         }`
     }));
-    water.rotation.x=-Math.PI/2;water.position.set(0,Trail.water,-75.38);scene.add(water);
+    water.rotation.x=-Math.PI/2;water.position.set(0,Trail.water,-87.38);scene.add(water);
+    // 镜秋湖: the new southern lake sits in a hollow cut from the same ground.
+    const lakeWater=new T.Mesh(new T.CircleGeometry(1,96).rotateX(-Math.PI/2),water.material);
+    lakeWater.scale.set(Trail.lake3.rx*1.006,1,Trail.lake3.rz*1.006);
+    lakeWater.position.set(Trail.lake3.x,Trail.water,Trail.lake3.z);scene.add(lakeWater);
+    // A ring of bank from the ground rim down below the waterline hides the seam.
+    {
+      const pos=[],ix=[],N=128,rows=[[1.004,0],[.95,-.12],[.855,-.42]];
+      for(let i=0;i<=N;i++){
+        const a=i/N*2*Math.PI,c=Math.cos(a),s=Math.sin(a);
+        for(const [k,y] of rows)pos.push(Trail.lake3.x+k*Trail.lake3.rx*c,y,Trail.lake3.z+k*Trail.lake3.rz*s);
+      }
+      for(let i=0;i<N;i++)for(let j=0;j<2;j++){
+        const a=i*3+j,b=(i+1)*3+j;ix.push(a,b,a+1,b,b+1,a+1);
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(ix);g.computeVertexNormals();
+      const bank=new T.Mesh(g,new T.MeshLambertMaterial({color:0x5e4a36,side:T.DoubleSide}));
+      bank.receiveShadow=true;scene.add(bank);
+    }
+    // Sample Trail.parkPath once into a mask so the expanded park's paths,
+    // ring and red-maple trail agree with collision and the minimap.
+    const maskW=768,maskH=560,maskX0=-150,maskZ0=-2.5,maskX1=150,maskZ1=222;
+    const maskData=new Uint8Array(maskW*maskH*4);
+    for(let j=0;j<maskH;j++){
+      const z=maskZ0+(j+.5)*(maskZ1-maskZ0)/maskH;
+      for(let i=0;i<maskW;i++){
+        const x=maskX0+(i+.5)*(maskX1-maskX0)/maskW,d=Math.min(2,Trail.parkPath(x,z));
+        const v=Math.round(d/2*255),k=(j*maskW+i)*4;
+        maskData[k]=v;maskData[k+1]=v;maskData[k+2]=v;maskData[k+3]=255;
+      }
+    }
+    const maskTex=new T.DataTexture(maskData,maskW,maskH,T.RGBAFormat);
+    maskTex.minFilter=maskTex.magFilter=T.LinearFilter;maskTex.needsUpdate=true;owned.push(maskTex);
     const groundMat=new T.MeshLambertMaterial({map:floor,color:0xf3dcba});
     groundMat.onBeforeCompile=shader=>{
+      shader.uniforms.pathMask={value:maskTex};
       shader.vertexShader='varying vec2 landXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nlandXZ=(modelMatrix*vec4(position,1.)).xz;');
-      shader.fragmentShader='varying vec2 landXZ;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.fragmentShader='varying vec2 landXZ;\nuniform sampler2D pathMask;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         vec2 p=landXZ;
         vec2 st=p/3.4+vec2(sin(p.y*1.37),sin(p.x*.93))*.024;
         vec3 albedo=texture2D(map,st).rgb;
         float m=.5+.24*sin(p.x*.83+p.y*.36)+.23*sin(p.y*1.6-p.x*.13);
         vec3 cover=texture2D(map,st.yx*.852+vec2(1.4,3.9)).rgb;
         vec3 base=mix(albedo,cover,smoothstep(.19,.87,m));
-        float path=min(abs(p.y-9.7-.36*sin(p.x*.37)),min(abs(p.y-40.-3.8*sin(p.x*.13)),abs(p.y-68.-2.*sin(p.x*.11))));
-        float limit=max(9.7-p.y,p.y-68.);
-        path=min(path,max(limit,min(abs(abs(p.x)-55.-3.*sin(p.y*.15)),abs(abs(p.x)-26.))));
-        path=min(path,min(max(max(limit,20.-p.y),abs(p.x)),max(p.y-10.,abs(abs(p.x)-48.))));
+        vec2 mp=clamp((p-vec2(${maskX0.toFixed(1)},${maskZ0.toFixed(1)}))/vec2(${(maskX1-maskX0).toFixed(1)},${(maskZ1-maskZ0).toFixed(1)}),0.,1.);
+        float path=texture2D(pathMask,mp).r*2.;
         float edge=smoothstep(.79,1.16,path+.088*sin(31.*p.x)+base.r*.54);
         vec3 gravel=vec3(.38,.295,.215)*(.89+.36*albedo.g);
         float sun=.98+.24*sin(1.43*p.x+.8*p.y+sin(p.y*1.46));
@@ -131,9 +163,14 @@ const LakePark=(()=>{
         diffuseColor.rgb*=mix(gravel,base*1.48,edge)*sun;
       `);
     };
-    const ground=new T.Mesh(new T.PlaneGeometry(180,92),groundMat);
-    ground.rotation.x=-Math.PI/2;ground.position.z=43.5;ground.receiveShadow=true;scene.add(ground);
-    const lip=new T.Mesh(new T.BoxGeometry(180,.36,.17),new T.MeshLambertMaterial({map:floor,color:0x68422c}));
+    const outline=new T.Shape();
+    outline.moveTo(-150,-222);outline.lineTo(150,-222);outline.lineTo(150,2.5);outline.lineTo(-150,2.5);outline.closePath();
+    const hollow=new T.Path();
+    hollow.absellipse(Trail.lake3.x,-Trail.lake3.z,Trail.lake3.rx,Trail.lake3.rz,0,Math.PI*2,true,0);
+    outline.holes.push(hollow);
+    const ground=new T.Mesh(new T.ShapeGeometry(outline),groundMat);
+    ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+    const lip=new T.Mesh(new T.BoxGeometry(300,.36,.17),new T.MeshLambertMaterial({map:floor,color:0x68422c}));
     lip.position.set(0,-.18,-2.48);scene.add(lip);
     const rockMat=new T.MeshLambertMaterial({color:0x917558,flatShading:true});
     const stone=new T.DodecahedronGeometry(1,1);
@@ -207,7 +244,7 @@ const LakePark=(()=>{
     shrub.castShadow=true;
     const drifting=instances(touch?42:92,shape,new T.MeshBasicMaterial({side:T.DoubleSide}),o=>o.scale.setScalar(.06));
     drifting.frustumCulled=false;
-    const expansion=Lowlands.build(scene,3,obstacles,occluders);
+    const expansion=Lowlands.build(scene,3,obstacles,occluders,images);
     const seeds=Array.from({length:drifting.count},()=>[rnd()*29-14.5,rnd()*8,rnd()*21-2,rnd()*7]);
     const ripples=[];
     const wave=new T.RingGeometry(.965,1,56);
@@ -216,7 +253,7 @@ const LakePark=(()=>{
       mesh.rotation.x=-Math.PI/2;mesh.visible=false;scene.add(mesh);ripples.push(mesh);
     }
     function tick(time,camera,reduce,group){
-      expansion.tick(camera);
+      expansion.tick(camera,time,reduce);
       uniforms.time.value=reduce?0:time;
       rays.material.uniforms.light.value=camera.zoom>1.1?.32:1;
       drifting.visible=!reduce;
@@ -239,7 +276,7 @@ const LakePark=(()=>{
       });
     }
     function dispose(){expansion.dispose();trees?.dispose?.();bench?.dispose?.();owned.forEach(tex=>tex.dispose())}
-    return {tick,obstacles,occluders,dispose,setSplats:()=>0};
+    return {tick,obstacles,occluders,lakeLife:expansion.lakeLife,dispose,setSplats:()=>0};
   }
   return {create,bankSpots};
 })();

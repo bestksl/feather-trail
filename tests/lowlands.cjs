@@ -15,23 +15,27 @@ async function run(browser,width,height,map){
     await p.waitForFunction(()=>window.XY_ENTERED&&ready&&group.length>=3,null,{timeout:90000});
     await photo('entry');
     const survey=await p.evaluate(()=>{
-      // Flood the real walkable surface at half-metre intervals.
-      const park=Trail.parks[cam.place],n=300,grid=new Uint8Array(n*n);
-      const index=(x,z)=>Math.round((z-park.cz)*2+150)*n+Math.round(x*2+150);
+      // Flood the real walkable surface at half-metre intervals over the
+      // park's declared bounds (expanded lowlands are no longer 144 m square).
+      const park=Trail.parks[cam.place];
+      const b=park.bounds||{x0:-75,z0:(park.cz||0)-75,x1:75,z1:(park.cz||0)+75};
+      const w=Math.ceil((b.x1-b.x0)*2)+4,h=Math.ceil((b.z1-b.z0)*2)+4,grid=new Uint8Array(w*h);
+      const index=(x,z)=>{const i=Math.round((x-b.x0)*2)+2,j=Math.round((z-b.z0)*2)+2;return i+j*w};
       const queue=[index(cam.x,cam.z)];grid[queue[0]]=1;
       for(let i=0;i<queue.length;i++){
         const a=queue[i];
-        for(const b of [a+1,a-1,a-n,a+n]){
-          if(grid[b])continue;
-          const x=(b%n-150)/2,z=park.cz+(Math.floor(b/n)-150)/2;
-          if(!World.clear(x,z)){grid[b]=2;continue}
-          grid[b]=1;queue.push(b);
+        for(const n of [a+1,a-1,a-w,a+w]){
+          if(n<0||n>=grid.length||grid[n])continue;
+          const x=b.x0+((n%w)-2)/2,z=b.z0+(Math.floor(n/w)-2)/2;
+          if(!Trail.walkable(x,z,cam.place)){grid[n]=2;continue}
+          grid[n]=1;queue.push(n);
         }
       }
       return {area:queue.length/4,stops:park.stations.map(s=>[s.name,World.clear(s.x,s.z),grid[index(s.x,s.z)]])};
     });
     console.log(map,width,JSON.stringify(survey));
     assert.ok(survey.area>10000);
+    if(map!=='hengpaitou')assert.ok(survey.area>50000,'expanded walkable area '+survey.area);
     assert.ok(survey.stops.every(s=>s[1]&&s[2]===1));
     await p.waitForTimeout(350);
     for(let i=0;i<survey.stops.length;i++){
