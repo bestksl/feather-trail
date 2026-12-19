@@ -15,15 +15,19 @@ async function run(browser,width,height,map){
     await p.waitForFunction(()=>window.XY_ENTERED&&ready&&group.length>=3,null,{timeout:90000});
     await photo('entry');
     const survey=await p.evaluate(()=>{
-      // Flood the real walkable surface at half-metre intervals.
-      const park=Trail.parks[cam.place],n=300,grid=new Uint8Array(n*n);
-      const index=(x,z)=>Math.round((z-park.cz)*2+150)*n+Math.round(x*2+150);
+      // Flood the real walkable surface at half-metre intervals. The grid covers
+      // ±150 m so the enlarged 横排头 (and any future lowland) fits.
+      const park=Trail.parks[cam.place],n=600,off=300,grid=new Uint8Array(n*n);
+      const index=(x,z)=>Math.round((z-park.cz)*2+off)*n+Math.round(x*2+off);
       const queue=[index(cam.x,cam.z)];grid[queue[0]]=1;
       for(let i=0;i<queue.length;i++){
-        const a=queue[i];
-        for(const b of [a+1,a-1,a-n,a+n]){
+        const a=queue[i],ix=a%n,iz=(a-ix)/n;
+        for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const jx=ix+dx,jz=iz+dz;
+          if(jx<0||jx>=n||jz<0||jz>=n)continue;
+          const b=jz*n+jx;
           if(grid[b])continue;
-          const x=(b%n-150)/2,z=park.cz+(Math.floor(b/n)-150)/2;
+          const x=(jx-off)/2,z=park.cz+(jz-off)/2;
           if(!World.clear(x,z)){grid[b]=2;continue}
           grid[b]=1;queue.push(b);
         }

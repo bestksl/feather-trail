@@ -15,9 +15,14 @@ const FieldMap=(()=>{
   // as the mountain, with a different origin for each park.
   let place=-1;
   const shushanLeft=-212,shushanTop=-146,shushanScale=2.5;
-  const left=()=>Trail.parks[place]?-72:shushanLeft,top=()=>Trail.parks[place]?(Trail.parks[place].cz||0)-72:shushanTop;
-  const px=x=>Trail.parks[place]?(x-left())*5:(x-shushanLeft)*shushanScale;
-  const pz=z=>Trail.parks[place]?(z-top())*5:(z-shushanTop)*shushanScale;
+  // 横排头 now spans -125..125 in x and -145..150 in z. Its enlarged map is
+  // drawn at 2.35 px/m on the same 720 px canvas instead of the old -72..72 square.
+  const hengLeft=-153.2,hengTop=-150.7,hengScale=2.35;
+  const heng=()=>place===7;
+  const left=()=>heng()?hengLeft:Trail.parks[place]?-72:shushanLeft,
+    top=()=>heng()?hengTop:Trail.parks[place]?(Trail.parks[place].cz||0)-72:shushanTop;
+  const px=x=>heng()?(x-hengLeft)*hengScale:Trail.parks[place]?(x-left())*5:(x-shushanLeft)*shushanScale;
+  const pz=z=>heng()?(z-hengTop)*hengScale:Trail.parks[place]?(z-top())*5:(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
@@ -70,11 +75,12 @@ const FieldMap=(()=>{
       }
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
-    if(place===7)g.strokeRect(px(-69),pz(-68),690,680);
+    if(place===7){const b=Heng.bounds;g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*hengScale,(b.z1-b.z0)*hengScale)}
     else if(lake)g.strokeRect(px(-70),pz(-1.7),700,398.5);
     else g.strokeRect(px(-55),pz(-66),550,660);
     g.setLineDash([]);
-    for(const s of plan.stations){
+    // 横排头's own chart draws its station dots (the map is 2.35 px/m, not 5).
+    if(place!==7)for(const s of plan.stations){
       g.beginPath();g.arc(px(s.x),pz(s.z),15,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
@@ -149,7 +155,7 @@ const FieldMap=(()=>{
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
-      g.fillStyle='#183928';g.fillRect(0,0,size,size);
+      g.fillStyle=place===7?'#344c32':'#183928';g.fillRect(0,0,size,size);
       g.drawImage(layer,sx(left()),sz(top()),size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';

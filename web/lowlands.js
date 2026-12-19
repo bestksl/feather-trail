@@ -72,7 +72,7 @@ const Lowlands=(()=>{
       const g=canvas.getContext('2d');
       g.fillStyle=lake?'#533120':'#214033';g.fillRect(0,0,512,144);
       g.strokeStyle='#d9ad66';g.lineWidth=4;g.strokeRect(7,7,498,130);
-      g.fillStyle='#fff3c6';g.font='bold 68px sans-serif';g.textAlign='center';g.fillText(text,256,96);
+      g.fillStyle='#fff3c6';g.font='bold '+Math.min(68,Math.floor(430/text.length))+'px sans-serif';g.textAlign='center';g.fillText(text,256,96);
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;assets.push(map);
       const mesh=new T.Mesh(new T.BoxGeometry(1.88,.53,.085),new T.MeshBasicMaterial({map}));
       mesh.position.set(x,1.51+base,z);mesh.rotation.y=angle;scene.add(mesh);occluders.push(mesh);
@@ -189,9 +189,10 @@ const Lowlands=(()=>{
       if(!touch)add('spray',v.x,v.y-.56,v.z,w,w,1,tint,a,-1.48);
     }
     for(let i=0;i<(touch?3100:6200);i++){
-      const x=rand(lake?-73:-58,lake?73:58),z=lake?rand(-1,80):rand(-68,68);
+      const x=rand(lake?-73:id===7?-120:-58,lake?73:id===7?120:58),z=lake?rand(-1,80):id===7?rand(-140,145):rand(-68,68);
       if(id===7){
-        if(abs(x)>Heng.bank(z)+.8&&Heng.road(x,z)>1.65)add('grass',x,Heng.floor(x,z)+.12,z,.075,rand(.23,.61),.064,0x8c983d,i,.3);
+        if(Heng.road(x,z)>1.65&&(z>68?Heng.lakeD(x,z)>1.02&&!Heng.deckAt(x,z)&&Heng.floor(x,z)>5.75:abs(x)>Heng.bank(z)+.8))
+          add('grass',x,Heng.floor(x,z)+.12,z,.075,rand(.23,.61),.064,0x8c983d,i,.3);
       }else if(lake){
         if(abs(x)<17&&z<20)continue;
         const flower=x>31&&x<55&&z>29&&z<49;
@@ -242,7 +243,7 @@ const Lowlands=(()=>{
       }
     }
     return {tick(camera){
-      const reach=id===7?114:touch?44:61;
+      const reach=id===7?touch?68:168:touch?44:61;
       for(const m of cells)m.visible=m.boundingSphere.center.distanceTo(camera.position)<reach+m.boundingSphere.radius;
     },dispose(){assets.forEach(t=>t.dispose())}};
   }
