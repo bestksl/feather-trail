@@ -19,6 +19,8 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
       };
     });
     p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>{if(/violates.*Content Security Policy/i.test(m.text()))errors.push(m.text())});
+    const headers={'Content-Security-Policy':"default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
     let release=prior,loads=0,checks=0;
     await p.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url());
@@ -26,7 +28,7 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
       const file=url.pathname.slice(1);
       if(!file||file==='index.html'){
         loads++;
-        return route.fulfill({contentType:'text/html',body:loads===1?html.replaceAll(build,prior):html});
+        return route.fulfill({contentType:'text/html',headers,body:loads===1?html.replaceAll(build,prior):html});
       }
       if(file==='version.json'){
         checks++;

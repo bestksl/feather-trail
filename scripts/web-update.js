@@ -80,4 +80,4 @@
   window.addEventListener('online',check);
   setInterval(check,60000);
   check();
-})('__BUILD__');
+})(new URL(document.currentScript.src).searchParams.get('v'));

@@ -21,7 +21,10 @@ try{
     if(name==='index.html'){
       const html=data.toString().replace(/((?:href|src)="[\w.-]+\.(?:js|css))"/g,'$1?v='+build+'"');
       if(!html.includes('</body>')||!html.includes('src="game.js?v='))throw Error('Unexpected web entry');
-      data=html.replace('</body>',()=>'<script>\n'+watch.replace('__BUILD__',build)+'</script>\n</body>');
+      if(!html.includes('<body>')||files.includes('web-update.js'))throw Error('Invalid update entry');
+      // Production allows same-origin scripts but blocks inline JavaScript.
+      data=html.replace('<body>','<body>\n<script src="web-update.js?v='+build+'"></script>');
+      writeFileSync(path.join(temp,'web-update.js'),watch);
     }
     const out=path.join(temp,name);
     mkdirSync(path.dirname(out),{recursive:true});
