@@ -152,7 +152,7 @@ async function hear(id,automatic=false,message='',volume=1){
     });
     audio.src=path;audio.play();
     if(automatic){
-      if(!hold&&mode==='field'&&CallTrail.label==='听声'){songHint={id,until:Date.now()+3100};dirty=true}
+      if(!hold&&mode==='field'){songHint={id,until:Date.now()+Math.max(3100,Math.round((Recordings[id]?.duration||0)*1000)+600)};dirty=true}
       return;
     }
     toast(message||birds[id].name+'  ·  '+Recordings[id].author+'  /  '+Recordings[id].license,3500);
@@ -210,7 +210,7 @@ function aim(x,y,press=false){
   const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,x,y)||
     (Math.hypot(o.cx-x,o.cy-y)<17&&World.eyeVisible(o,group)));
   if(!b&&!press)return;
-  if(b){target=b.id;[x,y]=eyeXY(b)}
+  if(b){CallTrail.clear();target=b.id;[x,y]=eyeXY(b)}
   setAim(true,...World.point(x,y));
 }
 function chooseSpot(index){

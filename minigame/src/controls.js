@@ -94,19 +94,28 @@ function cardMeter(x,y){
   for(let i=0;i<3;i++)box(x+14+2*i,y+24,1,3,light,0);
   label('余 '+card+' 张',x+33,y+28,11,paper,'left',true,51);
 }
+function drawCallCue(){
+  const cue=CallTrail.cue(group);
+  if(!cue)return;
+  const r=Math.max(58,Math.min(W,H)*.26);
+  const x=W/2+Math.cos(cue.theta)*r,y=H/2+Math.sin(cue.theta)*r;
+  g.save();g.globalAlpha=cue.opacity*Math.min(1,cue.remain/1200);
+  g.save();g.translate(x,y);g.rotate(cue.theta+Math.PI/2);
+  g.beginPath();g.moveTo(0,-7);g.lineTo(5.5,4);g.lineTo(0,1.7);g.lineTo(-5.5,4);g.closePath();
+  g.fillStyle=gold;g.fill();g.restore();
+  const text=sectors[(Math.round(cue.az*4/Math.PI)+8)%8]+' · '+Math.round(cue.range)+' 米';
+  g.font='11px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  const tw=g.measureText(text).width;
+  box(x-tw/2-7,y+5,tw+14,20,'rgba(7,24,18,.4)',8,'rgba(255,230,160,.2)');
+  label(text,x,y+15,11,'#ffe5a5','center');
+  g.restore();
+}
 function fieldDraw(){
   const micro=mode==='macro',search=FieldInsects.searching,macroKit=micro||search,aiming=hold||micro;
   const x=L+3,y=Math.max(4,A-5),row=Math.max(y+44,viewport.capsule/scale+6);
   const cx=R-84,cy=B-94;
   if(cam.binocular){binocular();return}
-  if(!micro&&!search&&!panel&&!cam.ride&&!FieldMap.visible){
-    const cue=CallTrail.cue(group);
-    if(cue){
-      g.save();g.globalAlpha=cue.opacity;
-      ring(cue.x*W,cue.y*H,6,'rgba(255,219,117,.23)');
-      ring(cue.x*W,cue.y*H,3,gold);g.restore();
-    }
-  }
+  if(!micro&&!search&&!panel&&!cam.ride&&!FieldMap.visible)drawCallCue();
   if(cam.ride){
     joy={x:L+92,y:B-77,r:51};
     ring(joy.x,joy.y,51,tint,rim);ring(joy.x+stick.x*32,joy.y+stick.y*32,21,paper);
@@ -157,9 +166,9 @@ function fieldDraw(){
       if(im?.width)g.drawImage(im,x+5,row+7,26,26);
       label(birds[target].name,x+38,row+20,12,paper,'left',true,74);glyph('next',x+115,row+20,15);
       zone('track',x,row,130,40,()=>openPanel('targets'));
-      if(songHint&&CallTrail.label==='听声'&&x+265<R-270){
+      if(songHint&&x+265<R-270){
         const id=songHint.id;
-        chip('lockSong','waves',birds[id].name+' · 锁定',x+136,row+2,129,()=>{
+        chip('lockSong','waves',birds[id].name+' · 追踪',x+136,row+2,129,()=>{
           songHint=null;const msg=CallTrail.fromSong(id,group);if(msg)toast(msg,1500);
         },false,36);
       }

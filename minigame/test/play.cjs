@@ -141,7 +141,7 @@ function source(){
     await tap('loadout');await tap('heat');await tap('loadout');await tap('long');
     await tap('peers');await tap('preset4');await tap('done');assert.equal((await state()).ai,5);await shot('peers');await tap('peers');await tap('preset0');await tap('done');
     await tap('track');await shot('targets');await tap('siteGuide');await shot('localGuide');await tap('close');await tap('listen');await wait(()=>globalThis.played);
-    await tap('listen');assert.equal((await state()).tracking,'取消');
+    assert.equal((await state()).tracking,'停止');
     await tap('listen');assert.equal((await state()).tracking,'听声');
     await tap('kit');await tap('body');await tap('item0');await tap('item0');
     await wait(()=>app.state().visible.length>0);

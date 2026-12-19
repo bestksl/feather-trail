@@ -3,7 +3,7 @@ let localGuide=false,filterCaught=0,queuedBird=null,guideQuery='',guideTier=-1;
 const atSite=(id,i)=>belongsHere(i,birds[id]);
 function chooseTarget(id){
   if(mode!=='field')return;
-  FieldInsects.search(false);openPanel('');target=id;
+  FieldInsects.search(false);openPanel('');CallTrail.clear();target=id;
   if(id>=30&&!Wildlife.ids().includes(id)&&!Soaring.ids().includes(id)){
     Encounters.wait(id);toast('守候'+birds[id].name+' · '+Guide.clue(birds[id],site),5000);
   }else toast(site===3&&id<30?lakeClue(id):Guide.clue(birds[id],site),4300);
@@ -50,15 +50,14 @@ function choices(x,y,w,h){
 }
 function listen(){
   songHint=null;
-  const change=CallTrail.toggle();
-  if(change)return toast(change,1500);
+  if(CallTrail.active()){CallTrail.clear();stopCall();dirty=true;return toast('已停止方向提示',1500)}
   const b=group.find(b=>b.key===target)??group.find(b=>b.id===target);
   if(!b)return chooseTarget(target);
   const {az,el,range}=World.bearing(b.x,b.y,b.z),id=target;
-  CallTrail.offer(b);
+  CallTrail.start(b);
   // Shared directional clue
-  if(ambient&&config.files['call'+id+'.m4a'])hear(id,false,direction+' · 再点锁定');
-  else toast(direction+' · 再点锁定',3000);
+  if(ambient&&config.files['call'+id+'.m4a'])hear(id,false,direction);
+  else toast(direction,3000);
 }
 const liveRace=()=>LiveRoom.self&&LiveRoom.race?.phase==='running';
 function closeScope(){
