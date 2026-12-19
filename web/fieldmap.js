@@ -16,12 +16,16 @@ const FieldMap=(()=>{
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
   const shushanLeft=-510,shushanTop=-310,shushanScale=1.125;
+  // 横排头 uses its own 2.35 px/m chart for the enlarged 250 m × 295 m map.
+  const hengLeft=-153.2,hengTop=-150.7,hengScale=2.35;
+  const heng=()=>place===7;
   const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
   const lowScale=()=>{const b=bounds();return b?Math.min(size/(b.x1-b.x0),size/(b.z1-b.z0)):5};
   const lowOff=()=>{const b=bounds(),s=lowScale();return [(size-(b.x1-b.x0)*s)/2,(size-(b.z1-b.z0)*s)/2]};
-  const left=()=>bounds()?bounds().x0:shushanLeft,top=()=>bounds()?bounds().z0:shushanTop;
-  const px=x=>bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
-  const pz=z=>bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
+  const left=()=>heng()?hengLeft:bounds()?bounds().x0:shushanLeft;
+  const top=()=>heng()?hengTop:bounds()?bounds().z0:shushanTop;
+  const px=x=>heng()?(x-hengLeft)*hengScale:bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
+  const pz=z=>heng()?(z-hengTop)*hengScale:bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
@@ -99,10 +103,10 @@ const FieldMap=(()=>{
       for(const z of Trail.outerBridges)line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],Math.max(5,sc*2.1),'#ff944d');
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
-    if(place===7)g.strokeRect(px(-69),pz(-68),690,680);
+    if(place===7){const hb=Heng.bounds;g.strokeRect(px(hb.x0),pz(hb.z0),(hb.x1-hb.x0)*hengScale,(hb.z1-hb.z0)*hengScale)}
     else g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
     g.setLineDash([]);
-    for(const s of plan.stations){
+    if(place!==7)for(const s of plan.stations){
       g.beginPath();g.arc(px(s.x),pz(s.z),12,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
@@ -177,13 +181,16 @@ const FieldMap=(()=>{
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
-      g.fillStyle='#183928';g.fillRect(0,0,size,size);
-      g.drawImage(layer,360-px(cam.x)*zoom,360-pz(cam.z)*zoom,size*zoom,size*zoom);
+      g.fillStyle=place===7?'#344c32':'#183928';g.fillRect(0,0,size,size);
+      g.drawImage(layer,sx(left()),sz(top()),size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
-      if(plan?.bounds){
+      if(place===7){
+        const bar=100*hengScale;
+        g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('100 m',688-bar/2,631);
+      }else if(plan?.bounds){
         const bar=Math.min(180,40*lowScale());
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('40 m',688-bar/2,631);
       }else{

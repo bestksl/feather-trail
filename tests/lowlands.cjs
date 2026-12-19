@@ -16,17 +16,20 @@ async function run(browser,width,height,map){
     await photo('entry');
     const survey=await p.evaluate(()=>{
       // Flood the real walkable surface at half-metre intervals over the
-      // park's declared bounds (expanded lowlands are no longer 144 m square).
+      // park's declared bounds (expanded parks are no longer 144 m square).
       const park=Trail.parks[cam.place];
-      const b=park.bounds||{x0:-75,z0:(park.cz||0)-75,x1:75,z1:(park.cz||0)+75};
+      const b=cam.place===7?Heng.bounds:park.bounds||{x0:-75,z0:(park.cz||0)-75,x1:75,z1:(park.cz||0)+75};
       const w=Math.ceil((b.x1-b.x0)*2)+4,h=Math.ceil((b.z1-b.z0)*2)+4,grid=new Uint8Array(w*h);
       const index=(x,z)=>{const i=Math.round((x-b.x0)*2)+2,j=Math.round((z-b.z0)*2)+2;return i+j*w};
       const queue=[index(cam.x,cam.z)];grid[queue[0]]=1;
       for(let i=0;i<queue.length;i++){
-        const a=queue[i];
-        for(const n of [a+1,a-1,a-w,a+w]){
-          if(n<0||n>=grid.length||grid[n])continue;
-          const x=b.x0+((n%w)-2)/2,z=b.z0+(Math.floor(n/w)-2)/2;
+        const a=queue[i],ix=a%w,iz=(a-ix)/w;
+        for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+          const jx=ix+dx,jz=iz+dz;
+          if(jx<0||jx>=w||jz<0||jz>=h)continue;
+          const n=jz*w+jx;
+          if(grid[n])continue;
+          const x=b.x0+(jx-2)/2,z=b.z0+(jz-2)/2;
           if(!Trail.walkable(x,z,cam.place)){grid[n]=2;continue}
           grid[n]=1;queue.push(n);
         }
@@ -35,7 +38,7 @@ async function run(browser,width,height,map){
     });
     console.log(map,width,JSON.stringify(survey));
     assert.ok(survey.area>10000);
-    if(map!=='hengpaitou')assert.ok(survey.area>50000,'expanded walkable area '+survey.area);
+    assert.ok(survey.area>50000,'expanded walkable area '+survey.area);
     assert.ok(survey.stops.every(s=>s[1]&&s[2]===1));
     await p.waitForTimeout(350);
     for(let i=0;i<survey.stops.length;i++){
