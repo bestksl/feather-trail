@@ -20,14 +20,19 @@ const Ferry=(()=>{
       ['中庙老街',0,225,PI/2,.08,'沿街穿过屋檐和树荫，听听枝头的鸟声。'],
       ['西岸浅滩',-88,Laoshan.coast(-88)+4.5,.15,-.12,'沿着水线慢慢走，找在浅滩觅食的水鸟。'],
       ['东岸芦湾',88,Laoshan.coast(88)+4.5,0,-.14,'压低机位，在芦苇与木桩间寻找翠鸟。'],
-      ['后山远眺',0,264,0,-.14,'沿山路俯瞰巢湖，看看林缘的枝头。']
+      ['后山远眺',0,264,0,-.14,'沿山路俯瞰巢湖，看看林缘的枝头。'],
+      ['昭忠祠',-170,261.8,0,-.26,'红石矶上，沿石阶走进淮军总祠，听松间鸟鸣。'],
+      ['红石矶',-200,Laoshan.coast(-200)+5.6,.5,-.08,'临湖栈道尽头听涛，看红石矶外的鱼群与水鸟。'],
+      ['望姥亭',0,309.6,0,-.06,'后山松岭的望姥亭，回望湖心姥山岛与文峰塔。']
     ],[
       ['岛上码头',0,91,0,.14,'往前走到渔村，上山可到文峰塔。'],
       ['渔村小径',0,69,0,.23,'沿着村边的石路上山，找树杈间的林鸟。'],
       ['文峰塔下',0,5.4,-.53,.76,'抬头看塔，转身可沿着石阶下山。'],
       ['岛北林缘',0,-72,0,-.12,'穿过林缘，在北面水湾等飞过的白鹭。'],
       ['西山观景',-78,-4,-1.45,-.19,'沿环山步道向西，看看湖面上的水鸟。'],
-      ['东岸山径',78,-4,1.46,-.19,'沿山径走近湖岸，在迎光的树梢找鸟。']
+      ['东岸山径',78,-4,1.46,-.19,'沿山径走近湖岸，在迎光的树梢找鸟。'],
+      ['圣妃庙',42.4,53.4,0,.34,'羊子峰腰的红墙小院，圣妃庙与古槐上挂着祈愿红绸。'],
+      ['南塘遗址',-62,61.2,0,-.15,'沿环岛步道走进古船塘，看芦苇、旧渔船与水面捕鱼的翠鸟。']
     ]
   ];
   const paths=[
@@ -127,7 +132,7 @@ const Ferry=(()=>{
     if(voyage.done){
       port=1-port;voyage=null;status();
       settle(...stops[port][0].slice(1,5));
-      toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔':'回到中庙 · 点小地图逛老街和芦湾',3100);
+      toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔、圣妃庙':'回到中庙 · 点小地图逛老街、昭忠祠和红石矶',3100);
       return;
     }
     voyage.wait=!voyage.wait;voyage.speed=0;status();paint(true);
@@ -191,7 +196,7 @@ const Ferry=(()=>{
       actions='<button id="voyageAction" class="sailPrime">'+pause.textContent+'</button>';
       note='可以转身拍鸟，点「看船头」回正视角。';
     }else if(local){
-      intro=port?'穿过渔村登塔，或沿环山步道去北岸找鸟。':'从码头回头，穿过老街上后山。沿湖步道连接东西两处水湾。';
+      intro=port?'穿过渔村登塔，或沿环岛步道去圣妃庙、南塘遗址与北岸找鸟。':'从码头回头，穿过老街去昭忠祠；沿湖步道通往红石矶与后山望姥亭。';
       actions='<div class="isleStops">'+stops[port].map(([name,x,z],i)=>{
         const d=Math.round(hypot(cam.x-x,cam.z-z));
         return '<button data-wharf="'+i+'"><span>'+name+'</span><small>'+(d<4?'附近':d+' m')+'</small></button>';
@@ -247,8 +252,8 @@ const Ferry=(()=>{
   // enlarge the current bank, and the corner compass follows the player.
   function chart(kind){
     if(charts.has(kind))return charts.get(kind);
-    const [zc,scale]=kind===0?[239,1.89]:kind===1?[0,2.4]:[91,1.33];
-    const X=x=>300+x*scale,Z=z=>300+(z-zc)*scale;
+    const [zc,scale,xc]=kind===0?[239,1.62,-42]:kind===1?[0,2.4,0]:[91,1.33,0];
+    const X=x=>300+(x-xc)*scale,Z=z=>300+(z-zc)*scale;
     const page=document.createElement('canvas');page.width=page.height=600;
     const g=page.getContext('2d');
     const sky=g.createLinearGradient(0,0,520,580);sky.addColorStop(0,'#39717b');sky.addColorStop(1,'#15373e');
@@ -278,11 +283,20 @@ const Ferry=(()=>{
       for(const k of [.754,.92])line(hill(k),track,2.8);
       line([[-95,-4],[95,-4]],track,3);line([[-41,69],[41,69]],track,3);
       line([[0,-79],[0,93]],'#fff4cf',4);
+      // 2.0: 南塘 loop and the path to 圣妃庙.
+      line(series(70,t=>[-62+16*cos(t*2*PI),50+11.5*sin(t*2*PI)]),track,3.2);
+      line([[42.4,53.4],[42.4,49.4]],track,3);
+    }else{
+      // 2.0: 红石矶 loop, 望姥亭 ridge loop and their spurs.
+      line(series(70,t=>[-178+34*cos(t*2*PI),246+28*sin(t*2*PI)]),track,3.2);
+      line(series(50,t=>[50*cos(t*2*PI),300+11*sin(t*2*PI)]),track,3.2);
+      line([[-170,262.9],[-170,248.6]],track,3);
+      line([[-207,Laoshan.coast(-207)+4.5],[-207,Laoshan.coast(-207)+10.8]],track,3);
     }
-    line([[0,193],[0,288]],'#fff4cf',4);
+    line([[0,193],[0,312]],'#fff4cf',4);
     for(const x of [-88,88])line([[x,Laoshan.coast(x)+4.5],[x,289]],track,3);
     for(const f of [x=>Laoshan.coast(x)+4.5,x=>225,x=>259+5*cos(x*.041)]){
-      line(series(100,t=>{const x=260*t-130;return [x,f(x)]}),track,3.4);
+      line(series(100,t=>{const x=-226+358*t;return [x,f(x)]}),track,3.4);
     }
     const result={page,X,Z,scale};charts.set(kind,result);return result;
   }
@@ -315,6 +329,11 @@ const Ferry=(()=>{
         label(274,Z(96)+9,'姥山岛码头','right');
         label(329,Z(152)+6,'直达','left','#ffdc8a');
         label(275,Z(198)+5,'中庙码头','right');label(300,Z(264)+6,'中庙后山');
+        label(X(-170),Z(246)+2,'昭忠祠');
+        label(12,Z(216)+2,'红石矶','left');
+        label(X(42.4)+10,Z(49.4)+6,'圣妃庙','left');
+        label(X(-62)-16,Z(61.2)+16,'南塘遗址','right');
+        label(300,Z(309.6)-4,'望姥亭');
       }else{
         label(300,52,port?'姥 山 岛':'巢   湖');
         const length=scale*50;
@@ -326,7 +345,7 @@ const Ferry=(()=>{
       g.beginPath();g.arc(X(x),Z(z),big?8:6,0,PI*2);g.fillStyle='#ffe59e';g.fill();
       g.lineWidth=2;g.strokeStyle='#172f24';g.stroke();
       if(big){
-        const dy=port?[42,-21,-27,-30,-24,-24][i]:[-27,35,-24,-24,40][i];
+        const dy=port?[42,-21,-27,-30,-24,-24,-24,-24][i]:[-27,35,-24,-24,40,-24,-26,44][i];
         label(X(x),Z(z)+dy,name);
       }
     }
@@ -354,5 +373,5 @@ const Ferry=(()=>{
     const {X,Z}=chart(voyage?2:port);
     return [X(cam.x)/600,Z(cam.z)/600];
   }
-  return {visit,create,home,step,paint,open,toggle,flock,hint,overview,get voyage(){return voyage},get port(){return port}};
+  return {visit,create,home,step,paint,open,toggle,flock,hint,overview,stops,get voyage(){return voyage},get port(){return port}};
 })();
