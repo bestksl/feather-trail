@@ -21,11 +21,7 @@ module.exports=async({p,tap,state,wait,shot,errors})=>{
   await tap('mapFollow');assert((await state()).following);
   await tap('mapOut');await tap('mapSize');await shot('walkExpanded');
   await tap('mapStops');await shot('stationMenu');
-  await p.evaluate(()=>{
-    const {zones,scale}=app.state(),z=zones.find(z=>z.id==='parkPlan');
-    const x=(z.x+z.w*355/720)*scale,y=(z.y+z.h*110/720)*scale;
-    touch('Start',x,y);touch('End',x,y);
-  });
+  await tap('item4');
   assert.equal((await state()).panel,'');assert((await state()).z<-35);
   await wait(()=>app.state().zones.some(z=>z.id==="kit"));
   await tap('kit');await tap('sight1');await tap('close');await tap('shutter');
