@@ -14,8 +14,10 @@ const FieldMap=(()=>{
   // Draw once per place. Use the same metre scale and axis convention
   // as the mountain, with a different origin for each park.
   let place=-1;
-  const left=()=>Trail.parks[place]?-72:-89,top=()=>(Trail.parks[place]?.cz||0)-72;
-  const px=x=>(x-left())*5,pz=z=>(z-top())*5;
+  const shushanLeft=-212,shushanTop=-146,shushanScale=2.5;
+  const left=()=>Trail.parks[place]?-72:shushanLeft,top=()=>Trail.parks[place]?(Trail.parks[place].cz||0)-72:shushanTop;
+  const px=x=>Trail.parks[place]?(x-left())*5:(x-shushanLeft)*shushanScale;
+  const pz=z=>Trail.parks[place]?(z-top())*5:(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
@@ -77,7 +79,7 @@ const FieldMap=(()=>{
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
   }
-  const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56]];
+  const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56],[-74,42],[0,50],[60,-32]];
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
@@ -101,9 +103,14 @@ const FieldMap=(()=>{
       g.beginPath();g.arc(random()*size,random()*size,2+random()*10,0,Math.PI*2);g.fill();
     }
     g.beginPath();
-    for(let z=-72;z<=72;z+=.25)g.lineTo(px(Shushan.bank(z)),pz(z));
+    for(let z=-150;z<=150;z+=.25)g.lineTo(px(Shushan.bank(z)),pz(z));
     g.lineTo(size,size);g.lineTo(size,0);g.closePath();g.fillStyle='#2b6271';g.fill();
     g.lineWidth=7;g.strokeStyle='#6f9988';g.stroke();
+    // The closed south lake and its ring footpath.
+    g.beginPath();g.ellipse(px(Shushan.lake.x),pz(Shushan.lake.z),Shushan.lake.rx*shushanScale,Shushan.lake.rz*shushanScale,0,0,Math.PI*2);
+    g.fillStyle='#2b6271';g.fill();g.lineWidth=7;g.strokeStyle='#6f9988';g.stroke();
+    g.beginPath();g.ellipse(px(Shushan.lake.x),pz(Shushan.lake.z),Shushan.lake.rx*1.14*shushanScale,Shushan.lake.rz*1.14*shushanScale,0,0,Math.PI*2);
+    g.lineWidth=4;g.strokeStyle='#eee2b2';g.stroke();
     for(let j=0;j<72;j++){
       const x=555+random()*169,y=random()*size;
       g.fillStyle='#b2eae13e';g.fillRect(x,y,6+random()*32,2);
@@ -118,10 +125,10 @@ const FieldMap=(()=>{
     g.strokeStyle='#fac681';g.lineWidth=14;g.beginPath();g.moveTo(px(12),pz(-5));g.lineTo(px(12),pz(13));g.stroke();
     g.strokeStyle='#edebc877';g.lineWidth=2;g.setLineDash([6,6]);
     const west=Shushan.westBound();
-    g.beginPath();g.moveTo(px(west),pz(-64));g.lineTo(px(west),pz(64));g.lineTo(px(Shushan.bank(64)),pz(64));
-    g.moveTo(px(west),pz(-64));g.lineTo(px(Shushan.bank(-64)),pz(-64));g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(px(west),pz(-140));g.lineTo(px(west),pz(140));g.lineTo(px(Shushan.bank(140)),pz(140));
+    g.moveTo(px(west),pz(-140));g.lineTo(px(Shushan.bank(-140)),pz(-140));g.stroke();g.setLineDash([]);
     g.beginPath();g.strokeStyle='#f6e2ad';g.lineWidth=4;
-    for(let x=-48;x>=Math.max(-76,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
+    for(let x=-48;x>=Math.max(-154,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
     g.stroke();
     Shushan.stations.forEach(({x,z},i)=>{
       g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),31,0,Math.PI*2);g.fill();
@@ -148,7 +155,7 @@ const FieldMap=(()=>{
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
-      g.fillRect(588,648,100,3);g.font='21px sans-serif';g.fillText('20 m',638,631);
+      g.fillRect(588,648,100,3);g.font='21px sans-serif';g.fillText('40 m',638,631);
       stops(cam.place).forEach(({x,z,name,offset},i)=>{
         const shift=offset||offsets[i];
         const tx=px(x)+shift[0],ty=pz(z)+shift[1];
@@ -196,7 +203,7 @@ const FieldMap=(()=>{
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
       '<p>目标 · '+birds[target].name+'　'+where+'</p>'+
       stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>'+(plan?.note||'金色为环山车道，约 293 米。')+'点站名或地图前往。</small></div></div>','parkMenu');
+      '<small>'+(plan?.note||'金色为环山车道，约 293 米；环湖步道约 180 米。')+'点站名或地图前往。</small></div></div>','parkMenu');
     const go=i=>move(i,clue(stations[i],i));
     const canvas=document.getElementById('parkPlan');
     draw(canvas,cam,true);

@@ -1,0 +1,15 @@
+{
+  "name": "feather-trail-wechat",
+  "version": "0.2.9",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "archive": "node sync.cjs && python3 archive.py",
+    "test": "node --test test/*.test.cjs",
+    "test:recovery": "node ../tests/isolated.cjs test/play.cjs --recovery",
+    "test:play": "node ../tests/isolated.cjs test/play.cjs",
+    "check:sync": "node sync.cjs",
+    "test:maps": "node ../tests/isolated.cjs test/play.cjs --maps",
+    "test:mobile": "node mobile.cjs"
+  }
+}

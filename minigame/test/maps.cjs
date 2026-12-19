@@ -1,0 +1,51 @@
+'use strict';
+const assert=require('node:assert/strict');
+module.exports=async({p,tap,state,wait,shot,errors})=>{
+  const start=async()=>{await tap('start');await tap('go');await wait(()=>app.state().mode==='field')};
+  await start();
+  await tap('stations');await tap('walkChart');assert.equal((await state()).mapLevel,1);
+  await tap('mapIn');assert.equal((await state()).mapLevel,2);
+  const before=await state();
+  await p.evaluate(()=>{
+    const {zones,scale}=app.state();
+    const finger=(id,key,type,dx=0,dy=0)=>{
+      const z=zones.find(z=>z.id===key);
+      touch(type,(z.x+z.w/2+dx)*scale,(z.y+z.h/2+dy)*scale,id);
+    };
+    finger(1,'stick','Start',0,-38);
+    finger(2,'walkChart','Start');finger(2,'walkChart','Move',52,19);finger(2,'walkChart','End',52,19);
+  });
+  await p.waitForTimeout(450);
+  const moved=await state();assert(!moved.following);assert(moved.clock>before.clock);assert(moved.z<before.z);
+  await p.evaluate(()=>touch('End',40,200,1));
+  await tap('mapFollow');assert((await state()).following);
+  await tap('mapOut');await tap('mapSize');await shot('walkExpanded');
+  await tap('mapStops');await shot('stationMenu');
+  await p.evaluate(()=>{
+    const {zones,scale}=app.state(),z=zones.find(z=>z.id==='parkPlan');
+    const x=(z.x+z.w*355/720)*scale,y=(z.y+z.h*110/720)*scale;
+    touch('Start',x,y);touch('End',x,y);
+  });
+  assert.equal((await state()).panel,'');assert((await state()).z<-35);
+  await wait(()=>app.state().zones.some(z=>z.id==="kit"));
+  await tap('kit');await tap('sight1');await tap('close');await tap('shutter');
+  await wait(()=>app.state().hold&&!app.state().travel);
+  assert.equal((await state()).sight,'dot');assert((await state()).scope<80);
+  await shot('dot');await tap('lower');await wait(()=>!app.state().travel);
+  await tap('kit');await tap('sight0');await tap('close');
+  await tap('track');await tap('siteGuide');await p.waitForTimeout(400);await shot('birdCards');
+  await tap('filterCaught');await tap('resetFilters');await tap('close');
+  await tap('home');await tap('site6');await start();
+  await tap('stations');await tap('mapStops');await shot('wharf');await tap('item2');
+  assert((await state()).x<-80);
+  await tap('boat');await tap('item0');await tap('boat');await tap('sail0');
+  assert.equal((await state()).route,0);await tap('boat');const z=(await state()).z;
+  await p.waitForTimeout(280);assert.equal((await state()).z,z);
+  await tap('look');await tap('boat');await tap('stations');await shot('voyage');await tap('mapClose');
+  await p.waitForFunction(()=>app.state().zones.find(z=>z.id==='boat')&&app.state().arrived,null,{timeout:60000});
+  await tap('boat');assert.equal((await state()).port,1);assert(!(await state()).boat);
+  await tap('stations');await tap('mapStops');await shot('island');await tap('item2');assert(Math.abs((await state()).z-5.4)<.1);
+  await tap('home');await start();assert.equal((await state()).port,0);
+  assert.equal(errors.length,0);
+  console.log('PASS live map, walk + drag, GPS-free follow, station hit, dot, field guide, captain, stop and land');
+};

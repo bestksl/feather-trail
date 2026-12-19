@@ -1,17 +1,23 @@
 // A walkable interpretation of the mountain, not a georeferenced hiking map.
 // Metres, +X east and -Z north. Routes, terrain, plants and map use one surface.
 const Shushan=(()=>{
-  const T=THREE,V=T.Vector3,{abs,min,max,sin,cos,hypot}=Math;
+  const T=THREE,V=T.Vector3,{abs,min,max,sin,cos,hypot,exp}=Math;
   const path=z=>1.72*sin((z-12)*.129);
   const bank=z=>15.5+1.12*sin(z*.21)+.67*cos(z*.34);
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
   const peak=34;
   // The room protocol still shares a 64 m boundary. The western footpath
   // extends beyond it only on local outings (including AI races).
-  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-80;
+  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-210;
   const ridgePath=x=>2.8*sin((x+48)*.23);
-  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-76-x),z-ridgePath(x));
-  function floor(x,z){
+  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-154-x),z-ridgePath(x));
+  // South lake, west of the old bay. It is a closed basin you can walk
+  // around, unlike the open 蜀峰湾 reach to the east.
+  const lake={x:-30,z:103,rx:35,rz:24};
+  const lakeD=(x,z)=>hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz);
+  // A timber jetty reaches from the north shore onto the water.
+  const pierAt=(x,z)=>x>=-21.3&&x<=-18.7&&z>=81.7&&z<=90.2;
+  function coreFloor(x,z){
     const a=abs(z),base=.095*max(0,8-x)*.72+.0228*min(42,max(0,8-x))*cos(.1*z)
       +.156*max(0,-z-5)*min(1,max(0,(11-x)/12))-.57*max(0,x-bank(z)+.49);
     const rim=blend((a-22)/26);
@@ -22,8 +28,35 @@ const Shushan=(()=>{
       +shoulder*(1.42*cos(.18*z+.15*x)+.63*sin(.32*x-.24*z))-.22*max(0,-x-75);
     return base+(crest-base)*rise;
   }
-  const limit=64;
-  const walkable=(x,z)=>x>westBound()&&x<bank(z)-.6&&abs(z)<limit;
+  // 5× the original playable area. The untouched core below keeps every old
+  // landmark, perch and measurement valid; west, north and south gain new land.
+  function floor(x,z){
+    if(pierAt(x,z))return 2.05;
+    let y=coreFloor(x,z);
+    if(x<-80){
+      const w=blend((-x-80)/24);
+      const tgt=28.5-.006*z*z+7*exp(-(((x+132)/34)**2+(z/44)**2))-.035*max(0,-x-80);
+      y=y*(1-w)+tgt*w;
+    }
+    if(z>64&&x<bank(z)){
+      const s=blend((z-64)/20);
+      let tgt=2.2+.85*sin((x+55)*.06)*cos((z-64)*.035)+.7*cos(x*.045+1.3);
+      const d=lakeD(x,z);
+      tgt-=(1-d)*18;
+      tgt*=blend((bank(z)-x)/5);
+      y=y*(1-s)+tgt*s;
+    }
+    if(z<-64&&x<bank(z)){
+      const s=blend((-z-64)/20);
+      let tgt=2.1+.7*cos(x*.05+.8)*cos((z+64)*.04)+17*exp(-(((x+52)/44)**2+((z+103)/28)**2));
+      tgt*=blend((bank(z)-x)/5);
+      y=y*(1-s)+tgt*s;
+    }
+    return y;
+  }
+  const limit=140;
+  const zBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?64:limit;
+  const walkable=(x,z)=>x>westBound()&&x<bank(z)-.6&&abs(z)<zBound()&&(lakeD(x,z)>=1||floor(x,z)>-.2||pierAt(x,z));
   // Two carriageways, four quarter bends and two level straights. Sample
   // the lane centre every metre for the map and the driver's guide.
   const taper=z=>min(1,max(0,(40-abs(z))/9));
@@ -55,7 +88,14 @@ const Shushan=(()=>{
   const board=(x,z)=>summitDeck(x,z)||(abs(x-12)<1.19&&abs(z-4)<9);
   const spur=x=>3+x*.92+1.65*sin(x*.35);
   const oldTrail=(x,z)=>min(abs(x-path(z)),x<12&&x>-20?abs(z-spur(x))*.95+.36:100);
-  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26);
+  function trailSegment(x,z,ax,az,bx,bz){
+    const dx=bx-ax,dz=bz-az,t=min(1,max(0,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+    return hypot(x-ax-dx*t,z-az-dz*t);
+  }
+  const lakeRing=(x,z)=>abs(lakeD(x,z)-.94)*27;
+  const northTrail=(x,z)=>min(trailSegment(x,z,-18,-56,-42,-89),trailSegment(x,z,-42,-89,-52,-103))*1.1;
+  const southSpur=(x,z)=>trailSegment(x,z,-18,54,-20,82)*1.1;
+  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z));
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'沿倒木找仙八色鸫，枝梢上有银喉长尾山雀。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
@@ -63,9 +103,12 @@ const Shushan=(()=>{
     {name:'湖畔疏林',x:10.5,z:-22,yaw:Math.PI/2,pitch:0,day:'用 70–200 mm 拍枝头的银喉长尾山雀群，拉近拍单只。',night:'山雀已歇息。沿湖往南走，到蜀峰湾找夜鹭。'},
     {name:'北山口',x:-18,z:-50,yaw:0,pitch:.18,day:'山口向北，找横枝上白脸的远东山雀。',night:'望向山口北侧的树杈，找领角鸮。'},
     {name:'蜀山之巅',x:-44.65,z:0,yaw:Math.PI/2,pitch:-.20,day:'东看湖城与盘旋的猛禽，背后小径通往西脊。',night:'俯看湖畔灯火，沿崖边树枝找斑头鸺鹠。'},
-    {name:'南坡花谷',x:-18,z:50,yaw:Math.PI,pitch:.08,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'}
+    {name:'南坡花谷',x:-18,z:50,yaw:Math.PI,pitch:.08,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'},
+    {name:'南湖栈桥',x:-20,z:82,yaw:Math.PI,pitch:-.10,day:'沿环湖步道走一圈，在浅水看鱼群和俯冲的翠鸟。',night:'月光下的湖面仍有涟漪，留意岸边夜鹭的剪影。'},
+    {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
+    {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'}
   ];
-  const zone=(x,z)=>z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
+  const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
   function spots(id){
     if(id===18)return anchors.low;
@@ -185,12 +228,12 @@ const Shushan=(()=>{
     const sky=texture('mountsky'),moss=texture('moss-small');
     sky.wrapS=sky.wrapT=T.ClampToEdgeWrapping;
     const sun=new T.DirectionalLight(night?0xbad8ff:[0xffeed6,0xffe6a8,0xffc276,0xfff3e6][season],night?1.22:winter?2.25:3.6);
-    sun.position.set(29,32,-28);sun.target.position.set(-6,0,0);
+    sun.position.set(-56,32,-28);sun.target.position.set(-90,0,0);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
-    Object.assign(sun.shadow.camera,{left:-42,right:42,top:34,bottom:-34,near:1,far:110});
+    Object.assign(sun.shadow.camera,{left:-115,right:115,top:115,bottom:-115,near:1,far:260});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.028;
     scene.add(sun,sun.target,new T.HemisphereLight(night?0x92b0e4:0xe2efff,night?0x384862:0x9d956d,night?1.16:winter?1.9:1.72));
-    scene.fog=new T.FogExp2(night?0x213b58:[0xa0b9b3,0x90aba7,0xd3ae88,0xb6cfe4][season],night?.023:winter?.020:.014);
+    scene.fog=new T.FogExp2(night?0x213b58:[0xa0b9b3,0x90aba7,0xd3ae88,0xb6cfe4][season],night?.018:winter?.016:.011);
     const uniforms={season:{value:season},sky:{value:sky},time:{value:0},night:{value:night},strength:{value:1}};
     const common=`
       varying vec3 ray;
@@ -286,7 +329,7 @@ const Shushan=(()=>{
         gl_FragColor=vec4(1.,.78,.36,min(.91,strength*(glare+shaft)));
         #include <colorspace_fragment>
       }`,10);
-    const water=new T.Mesh(new T.PlaneGeometry(128,192),new T.ShaderMaterial({
+    const water=new T.Mesh(new T.PlaneGeometry(128,420),new T.ShaderMaterial({
       uniforms,vertexShader:`varying vec3 ray;void main(){vec4 p=modelMatrix*vec4(position,1.);ray=p.xyz-cameraPosition;gl_Position=projectionMatrix*viewMatrix*p;}`,
       fragmentShader:common+`
         uniform sampler2D cityMap;
@@ -314,6 +357,11 @@ const Shushan=(()=>{
           #include <colorspace_fragment>
         }`}));
     water.rotation.x=-Math.PI/2;water.position.set(72,-.24,0);scene.add(water);
+    // The closed south lake shares the water shader, so its ripples and sky
+    // reflection stay in step with the older bay. The surrounding ground is
+    // above the waterline, leaving only the carved basin visible.
+    const lakeWater=new T.Mesh(new T.PlaneGeometry(74,52),water.material);
+    lakeWater.rotation.x=-Math.PI/2;lakeWater.position.set(lake.x,-.24,lake.z);scene.add(lakeWater);
 
     // A distant, layered skyline on the far bank. Its scale and horizon
     // are fixed in world space. Draw it once, without downloading a city
@@ -531,16 +579,38 @@ const Shushan=(()=>{
     // collision function, so the ground dips below water only outside the path.
     // Increase the sample spacing off the original trail to cover a larger
     // forest without doubling the mesh. Match the shore and route bends.
-    const g=new T.PlaneGeometry(108,168,162,252);g.rotateX(-Math.PI/2);g.translate(-34,0,0);
-    const pos=g.attributes.position,colors=[];
-    for(let i=0;i<pos.count;i++){
-      const x=pos.getX(i),z=pos.getZ(i);
-      pos.setY(i,floor(x,z));
-      colors.push(min(1,trail(x,z)/2.8),min(1,max(0,bank(z)-x)/2),rnd());
+    // Non-uniform grid: keep the original 0.67 m cells over the old core so
+    // every old measurement and insect anchor stays exact; the new outer
+    // slopes use 1.5 m cells to hold the triangle count down.
+    const xs=[],zs=[];
+    for(let x=-211;x<-88;x+=1.5)xs.push(x);
+    for(let i=0;i<=162;i++)xs.push(-88+108*i/162);
+    for(let x=21.5;x<=25;x+=1.5)xs.push(x);
+    for(let z=-143;z<-84;z+=1.5)zs.push(z);
+    for(let i=0;i<=252;i++)zs.push(-84+168*i/252);
+    for(let z=85.5;z<=143;z+=1.5)zs.push(z);
+    const gw=xs.length-1,gh=zs.length-1,gn=xs.length*zs.length;
+    const positions=new Float32Array(gn*3),colors=new Float32Array(gn*3);
+    const gridIndex=new Uint32Array(gw*gh*6);
+    for(let iz=0;iz<=gh;iz++)for(let ix=0;ix<=gw;ix++){
+      const x=xs[ix],z=zs[iz],k=(iz*(gw+1)+ix)*3;
+      positions[k]=x;positions[k+1]=floor(x,z);positions[k+2]=z;
+      colors[k]=min(1,trail(x,z)/2.8);colors[k+1]=min(1,max(0,bank(z)-x)/2);colors[k+2]=rnd();
     }
+    for(let iz=0,ii=0;iz<gh;iz++)for(let ix=0;ix<gw;ix++){
+      const a=iz*(gw+1)+ix,b=a+gw+1,c=b+1,d=a+1;
+      gridIndex[ii++]=a;gridIndex[ii++]=b;gridIndex[ii++]=d;
+      gridIndex[ii++]=b;gridIndex[ii++]=c;gridIndex[ii++]=d;
+    }
+    const g=new T.BufferGeometry();
+    g.parameters={width:236,height:286,widthSegments:gw,heightSegments:gh};
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    g.setIndex(new T.BufferAttribute(gridIndex,1));
     // Preserve the original trees and perches independent of grid resolution.
     seed=2351202774;
-    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+    g.computeVertexNormals();
+    const pos=g.attributes.position;
     const mat=new T.MeshLambertMaterial({map:soil,vertexColors:true});
     mat.onBeforeCompile=s=>{
       s.uniforms.moss={value:moss};s.uniforms.duff={value:litter};s.uniforms.season=uniforms.season;
@@ -584,13 +654,13 @@ const Shushan=(()=>{
     else{
       // Partition indices only. Normals and all five vertex attributes are
       // shared across patches to keep the slopes and contact shade seamless.
-      const {widthSegments:w,heightSegments:h}=g.parameters;
-      const side=winter?54:42,point=new V();
+      const w=gw,h=gh;
+      const side=winter?56:72,point=new V();
       for(let z=0;z<h;z+=side)for(let x=0;x<w;x+=side){
         const right=min(w,x+side),bottom=min(h,z+side);
         const cell=new T.BufferGeometry(),bounds=new T.Box3();
         for(const key in g.attributes)cell.setAttribute(key,g.attributes[key]);
-        const indices=new Uint16Array((right-x)*(bottom-z)*6);
+        const indices=new Uint32Array((right-x)*(bottom-z)*6);
         for(let row=z;row<=bottom;row++){
           for(let col=x;col<=right;col++)bounds.expandByPoint(point.fromBufferAttribute(pos,row*(w+1)+col));
           if(row===bottom)break;
@@ -870,11 +940,12 @@ const Shushan=(()=>{
 
     // Bake the soft contact from trees, the log, rocks and rail into the
     // terrain once. Evaluate only the tiny grid neighbourhood of each base.
+    const lower=(list,value)=>{let lo=0,hi=list.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(list[mid]<=value)lo=mid;else hi=mid}return lo};
     for(const {x,z,r} of obstacles){
-      const span=.39+r*2,ix=Math.round((x+88)*1.5),iz=Math.round((z+84)*1.5);
-      const k=Math.ceil(span*1.5);
-      for(let b=max(0,iz-k);b<=min(252,iz+k);b++)for(let a=max(0,ix-k);a<=min(162,ix+k);a++){
-        const u=b*163+a,dx=pos.getX(u)-x,dz=pos.getZ(u)-z;
+      const span=.39+r*2,ix=lower(xs,x),iz=lower(zs,z);
+      const k=Math.ceil(span/(108/162));
+      for(let b=max(0,iz-k);b<=min(gh,iz+k);b++)for(let a=max(0,ix-k);a<=min(gw,ix+k);a++){
+        const u=b*(gw+1)+a,dx=pos.getX(u)-x,dz=pos.getZ(u)-z;
         ambient[u]=min(ambient[u],.38+.62*min(1,(dx*dx+dz*dz)/(span*span)));
       }
     }
@@ -990,6 +1061,21 @@ const Shushan=(()=>{
         roostSeats.push({id:stop===5?11:stop===4?19:10,stop,home,refuge,size:.95,face:-1});
       }
     }
+    // 新站的常驻鸟：南湖翠鸟/夜鹭、西峰山雀/斑头鸺鹠、北岭远东山雀/领角鸮。
+    // Keep the shared detail stream where the old planting left it.
+    const savedDetail=detailSeed,savedSeed=seed;
+    for(const stop of [7,8,9]){
+      const id=night?[29,28,27][stop-7]:[0,10,11][stop-7];
+      const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95);
+      const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62);
+      roostSeats.push({id,stop,home,refuge,size:1,face:1});
+      if(!night){
+        const home=stop===7?stopPerch(7,7.4,11.5,1.8,2.55):stopPerch(stop,8.4,stop===8?-3.4:3.1,-1.84,2.55);
+        const refuge=stop===7?stopPerch(7,9.4,-11.5,-1.9,2.8):stopPerch(stop,10.4,stop===8?4.2:-1.7,1.9,3.0);
+        roostSeats.push({id:stop===7?1:stop===8?23:19,stop,home,refuge,size:.95,face:-1});
+      }
+    }
+    detailSeed=savedDetail;seed=savedSeed;
     // Separate, physical ridge perches for visiting forest birds. Keep
     // them out of the indexed routes used by the synchronized flock.
     anchors.upland=[
@@ -1048,19 +1134,19 @@ const Shushan=(()=>{
       const base=new T.Color(tint);
       for(let i=0;i<=160;i++){
         const angle=i*Math.PI/80,dx=cos(angle),dz=sin(angle);
-        const radius=1/max(abs(dx)/54,abs(dz)/84);
+        const radius=1/max(abs(dx)/116,abs(dz)/143);
         for(let j=0;j<7;j++){
           const d=radius-4+j*6;
-          const x=dx*d-34,z=dz*d;
-          const edge=floor(dx*radius-34,dz*radius);
+          const x=dx*d-97,z=dz*d;
+          const edge=floor(dx*radius-97,dz*radius);
           const ripple=sin(x*.38+cos(z*.21))*.81+.65*cos(z*.49+x*.13);
           const y=j===0?floor(x,z)-1.6:edge+3.2+ripple-.62*j*j;
           verts.push(x,min(y,edge+4),z);
           const l=.55+.25*rnd()+.085*ripple;
           rgb.push(base.r*l,base.g*l,base.b*l);
           const n=i*7+j;
-          if(i&&j&&x<9)ix.push(n-8,n-7,n,n,n-1,n-8);
-          if((j===1||j===2)&&x<8)
+          if(i&&j&&x<bank(z)-1)ix.push(n-8,n-7,n,n,n-1,n-8);
+          if((j===1||j===2)&&x<bank(z)-2)
             bush(x,y-1.15,z,3.7+1.9*rnd(),3);
         }
       }
@@ -1089,6 +1175,59 @@ const Shushan=(()=>{
       blade.setIndex([0,2,1,0,3,2,1,2,4,2,3,5,4,2,6,2,5,6]);
       blade.computeVertexNormals();
       batch(leaves,blade,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,color:autumn?0xd47d21:spring?0xa8bc54:0x799134,emissive:night?0:autumn?0x431800:0x192508}));
+    }
+    // ── 扩建区：西峰、北岭与南湖的植被 ─────────────────────────────
+    // Keep the original seed stream untouched until this point so every old
+    // perch, tree and clearing stays at exactly the same place.
+    {
+      const fresh=(x,z)=>x<-80||z>64||z<-64;
+      const atNewStop=(x,z,r=4.8)=>stations.slice(7).some(s=>hypot(x-s.x,z-s.z)<r);
+      const freshGround=(x,z,margin)=>fresh(x,z)&&x<bank(z)-margin&&x>-209&&abs(z)<138;
+      for(let j=0;j<900;j++){
+        const x=-208+rnd()*221,z=-137+rnd()*274;
+        if(!freshGround(x,z,1.5)||trail(x,z)<2.6||lakeD(x,z)<1.04||atNewStop(x,z))continue;
+        if(obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(1.8+o.r)**2))continue;
+        grow(x,z,6.6+rnd()*7.8,.17+rnd()*.26);
+      }
+      for(let j=0;j<(mobile?240:480);j++){
+        const z=-137+rnd()*274,x=j%2?-208+rnd()*5:bank(z)-1-rnd()*4;
+        if(abs(z)<65||x>bank(z)-1)continue;
+        bush(x,floor(x,z)-.24,z,4.6+rnd()*6,3);
+      }
+      for(let j=0;j<(mobile?720:1700);j++){
+        const x=-208+rnd()*221,z=-137+rnd()*274;
+        if(!freshGround(x,z,1.2)||trail(x,z)<2.4||lakeD(x,z)<1.04||atNewStop(x,z))continue;
+        if(j%4===1)bush(x,floor(x,z)-.2,z,1.2+rnd()*2.6,2);
+        else if(j%4===0){
+          const s=1.15+rnd()*1.4;
+          add(fronds,x,floor(x,z)-.03,z,s,s,s,0,rnd()*6.28,0,.7+rnd()*.5);
+        }
+      }
+      for(let j=0;j<(mobile?2600:6200);j++){
+        const x=-208+rnd()*221,z=-137+rnd()*274;
+        if(!freshGround(x,z,.3)||trail(x,z)<.8||lakeD(x,z)<1.015||atNewStop(x,z,2.2))continue;
+        const h=.13+.3*rnd(),y=floor(x,z);
+        add(reeds,x,y+h*.36,z,.023,h,.018,.23,rnd()*6.,rnd()-.5,.69+.53*rnd());
+        if(z>70&&j%2===0){
+          for(let i=0;i<3;i++)
+            add(flowers,x+.14*cos(i*2.1),y+h*.74+.05*sin(i*5),z+.16*sin(i*2.1),.043,.027,.043,0,rnd()*6,0,.78+.41*rnd());
+        }
+      }
+      // Reeds follow the closed lake's rim and sit below the ring footpath.
+      for(let j=0;j<220;j++){
+        const a=rnd()*6.283,k=.86+rnd()*.09;
+        const x=lake.x+cos(a)*lake.rx*k,z=lake.z+sin(a)*lake.rz*k;
+        if(trail(x,z)<.6)continue;
+        const h=.24+.6*rnd();
+        add(reeds,x,floor(x,z)+h*.34,z,.008+rnd()*.012,h,.012,rnd()*.8-.4,rnd()*6.,rnd()-.5,.68+rnd()*.7);
+      }
+      // Keep the 南湖栈桥 view open down to the water.
+      for(const list of [crowns,fronds,blooms,reeds,flowers]){
+        for(let i=list.length-1;i>=0;i--){
+          const e=list[i][0].elements;
+          if(e[12]>-30&&e[12]<-10&&e[14]>74&&e[14]<96)list.splice(i,1);
+        }
+      }
     }
     const leafy=new T.PlaneGeometry(1,1).translate(0,.5,0);
     const leafyMat=new T.MeshLambertMaterial({map:texture('bough'),alphaTest:.41,side:T.DoubleSide,color:0xd3e4ad});
@@ -1180,18 +1319,162 @@ const Shushan=(()=>{
           vec3 c=season==0?vec3(1.,.62,.69):season==2?vec3(.94,.38,.02):season==3?vec3(.87,.92,1.):night?vec3(.8,1.,.24):vec3(1.,.86,.49);
           gl_FragColor=vec4(c,season==1?k*exp(-d*8.):k*(night?.43:.71)*(1.-smoothstep(.07,.47,d)));}`
     }));scene.add(lights);
-    return {obstacles,occluders,roost:dayFlock(roostSeats),setSplats:()=>0,
+    // ── 湖中生态：鱼群、睡莲与捕鱼的鸟 ─────────────────────────────
+    const lakeLife=(()=>{
+      const W=-.24;
+      const fishShape=(()=>{
+        const s=new T.Shape();
+        s.moveTo(.5,0);s.lineTo(.22,.21);s.lineTo(-.12,.19);s.lineTo(-.3,.07);
+        s.lineTo(-.56,.32);s.lineTo(-.43,0);s.lineTo(-.56,-.32);s.lineTo(-.3,-.07);
+        s.lineTo(-.12,-.19);s.lineTo(.22,-.21);s.closePath();
+        const g=new T.ShapeGeometry(s);g.rotateX(-Math.PI/2);return g;
+      })();
+      let fishSeed=31977;
+      const fr=()=>((fishSeed=(Math.imul(fishSeed,1664525)+1013904223)>>>0)/4294967296);
+      const fish=[];
+      const schools=[
+        [-40,102,13,7,['#e88122','#f0c14b','#b74a19','#8e2f16'],.28,.48],
+        [-18,104,11,6,['#e88122','#f0c14b','#b74a19'],.24,.4],
+        [-44,116,9,5,['#c9d5d2','#8ea3a3','#5e7777'],.22,.36],
+        [-15,93,11,5,['#e88122','#f0c14b','#d97c2d'],.26,.42],
+        [21,10,7,3,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
+        [20,-15,6,3,['#e88122','#d97c2d','#5e7777'],.22,.36]
+      ];
+      for(const [cx,cz,n,spread,palette,s0,s1] of schools)for(let i=0;i<n;i++){
+        const a=fr()*6.283,r=1.1+fr()*spread;
+        fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
+          size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length]});
+      }
+      const fishMesh=new T.InstancedMesh(fishShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),fish.length);
+      fishMesh.frustumCulled=false;
+      const fishTint=new T.Color();
+      fish.forEach((f,i)=>{fishMesh.setColorAt(i,fishTint.set(f.color))});
+      fishMesh.instanceColor.needsUpdate=true;
+      scene.add(fishMesh);
+      // Lily pads gather in the shallows where the water edge is visible.
+      const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
+      const pads=[];
+      for(let i=0;i<54;i++){
+        const a=fr()*6.283,k=.5+fr()*.32;
+        pads.push({x:lake.x+cos(a)*lake.rx*k,z:lake.z+sin(a)*lake.rz*k,
+          s:.26+fr()*.43,rot:fr()*6.283,c:fr()<.14?'#e9c7ce':fr()<.3?'#7cab57':'#4c8748'});
+      }
+      const padMesh=new T.InstancedMesh(padShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),pads.length);
+      padMesh.frustumCulled=false;
+      const padDummy=new T.Object3D();
+      pads.forEach((p,i)=>{
+        padDummy.position.set(p.x,W+.012,p.z);padDummy.rotation.set(0,p.rot,0);
+        padDummy.scale.setScalar(p.s);padDummy.updateMatrix();padMesh.setMatrixAt(i,padDummy.matrix);
+        padMesh.setColorAt(i,fishTint.set(p.c));
+      });
+      padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
+      // A weathered stake out in the water for the kingfisher.
+      const postMat=new T.MeshLambertMaterial({color:0x6f5a44});
+      const post=new T.Mesh(new T.CylinderGeometry(.075,.11,2.6,7),postMat);
+      post.position.set(-16,1.5-1.3,91);post.castShadow=true;scene.add(post);
+      const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
+      postCap.position.set(-16,1.5,91);postCap.scale.y=.5;scene.add(postCap);
+
+      const fishers=[];
+      function addFisher(id,perch,dive,period,offset,fishOn){
+        const mat=new T.MeshBasicMaterial({transparent:true,alphaTest:.06,side:T.DoubleSide});
+        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat);mesh.visible=false;scene.add(mesh);
+        const ringMat=new T.MeshBasicMaterial({color:0xd4eee2,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide});
+        const ring=new T.Mesh(new T.RingGeometry(.2,.3,22),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+        fishers.push({id,perch,dive,period,offset,mesh,mat,ring,ringMat,fishOn,
+          beak:fishOn?new T.Mesh(fishShape,new T.MeshBasicMaterial({color:0xddaa55,side:T.DoubleSide})):null});
+        if(fishOn){fishers.at(-1).beak.visible=false;scene.add(fishers.at(-1).beak)}
+      }
+      // 翠鸟：停在湖中木桩上，俯冲到水面叼鱼。白鹭：在浅水里低头啄鱼。
+      addFisher(night?29:0,[-16,1.5,91],[-17.6,W,93.2],13,0,true);
+      addFisher(night?29:6,[-4,.08,100],[-5,W,101.4],17,5,false);
+      function update(t,camera){
+        const dummy=new T.Object3D();
+        for(let i=0;i<fish.length;i++){
+          const f=fish[i],a=f.a+t*f.w;
+          dummy.position.set(f.cx+cos(a)*f.r,W+.018+.005*sin(t*1.7+f.bob),f.cz+sin(a)*f.r*f.flat);
+          dummy.rotation.set(0,Math.atan2(-cos(a)*f.flat*f.w,-sin(a)*f.w),0);
+          dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
+        }
+        fishMesh.instanceMatrix.needsUpdate=true;
+        for(const f of fishers){
+          const img=images[f.id];
+          if(!img?.naturalWidth){f.mesh.visible=false;if(f.beak)f.beak.visible=false;f.ring.visible=false;continue}
+          if(!f.mat.map){
+            const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
+            f.mat.map=tex;f.mat.needsUpdate=true;owned.push(tex);
+          }
+          const aspect=img.height/img.width;
+          const ph=((t+f.offset)%f.period+f.period)%f.period,P=f.period;
+          const A=P*.55,B=A+P*.065,C=B+P*.035,D=C+P*.065,E=D+P*.25;
+          const smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)};
+          let x=f.perch[0],y=f.perch[1],z=f.perch[2],vis=true,dy=0;
+          if(ph<A||ph>=E){y+=.012*sin(t*2.1+f.offset)}
+          else if(ph<B){const u=smooth((ph-A)/(B-A));x+=(f.dive[0]-x)*u;z+=(f.dive[2]-z)*u;y+=(f.dive[1]-y)*u*u}
+          else if(ph<C){vis=false}
+          else if(ph<D){const u=smooth((ph-C)/(D-C));x=f.dive[0]+(x-f.dive[0])*u;z=f.dive[2]+(z-f.dive[2])*u;y=f.dive[1]+(f.perch[1]-f.dive[1])*u}
+          else{y+=.012*sin(t*2.5+f.offset)}
+          const w=f.id===6?.84:f.id===29?.625:f.id===0?.46:.5;
+          f.mesh.visible=vis;f.mesh.material.map&&(f.mesh.material.opacity=1);
+          f.mesh.scale.set(w,w*aspect,1);
+          f.mesh.position.set(x,y+(f.id===6?.46:.2*w),z);
+          f.mesh.quaternion.copy(camera.quaternion);
+          if(ph>B&&ph<D){const u=(ph-B)/(D-B);f.ring.visible=true;f.ring.position.set(f.dive[0],W+.015,f.dive[2]);f.ring.scale.setScalar(.5+u*2.4);f.ringMat.opacity=.62*(1-u)}
+          else f.ring.visible=false;
+          if(f.beak){const show=ph>D&&ph<E;f.beak.visible=show;
+            if(show){const eat=max(0,(ph-D-(E-D)*.68)/((E-D)*.32));f.beak.scale.setScalar(.1*(1-eat));
+              f.beak.position.set(x+.08,y+(f.id===0?.13:.25),z+.05)}}
+        }
+      }
+      return {update,fishers,fish,fishMesh};
+    })();
+    // ── 新景点的木构件：栈桥、观景台和长椅 ─────────────────────────
+    const plankMat=new T.MeshLambertMaterial({color:0x9a7a55});
+    const beamMat=new T.MeshLambertMaterial({color:0x604a34});
+    const slab=(x,y,z,w,h,d,material=plankMat)=>{
+      const m=new T.Mesh(new T.BoxGeometry(w,h,d),material);
+      m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m;
+    };
+    {
+      // 南湖栈桥：从北岸伸进水面的木栈桥。floorAt 与 walkable 共用 pierAt。
+      slab(-20,2.0,85.95,2.6,.1,8.5);
+      for(const side of [-1,1]){
+        slab(-20+side*1.24,2.56,85.95,.06,.07,8.5);
+        slab(-20+side*1.24,2.28,85.95,.06,.06,8.5,beamMat);
+        for(let i=0;i<5;i++)slab(-20+side*1.24,2.31,82.3+i*1.82,.08,.5,.08,beamMat);
+      }
+      for(let i=0;i<3;i++)for(const side of [-1,1])slab(-20+side*1.24,1.05,82.6+i*3.4,.14,2.05,.14,beamMat);
+    }
+    {
+      // 西峰云台：面向主峰的观景平台与护栏。
+      const y=32.09,x=-146.4,z=1.46;
+      slab(x,y-.05,z,7,.1,4.8);
+      for(const s of [-1,1])slab(x,y+.48,z+s*2.34,7,.78,.08,beamMat);
+      for(const s of [-1,0,1])slab(x+s*2.2,y+.4,z+1.3,1.8,.08,.5);
+      slab(x+2.2,y+.75,z+1.56,1.8,.42,.08,beamMat);
+      for(const s of [-1,1])slab(x+s*2.2,y+.18,z+1.3,.12,.36,.4,beamMat);
+    }
+    {
+      // 北岭松风：林下长椅，面向山口以北的松林。
+      const y=18.02,x=-51.8,z=-95;
+      slab(x,y+.42,z,1.9,.1,.55);
+      slab(x,y+.71,z-.3,1.9,.46,.09,beamMat);
+      for(const s of [-1,1])slab(x+s*.78,y+.21,z,.1,.42,.5,beamMat);
+    }
+    if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6,29]).catch(()=>{}),0);
+    return {obstacles,occluders,lakeLife,roost:dayFlock(roostSeats),setSplats:()=>0,
       tick(t,camera,reduce){
         city.material.opacity=blend((camera.position.y-8)/12);
         city.visible=city.material.opacity>.001;
         district.visible=city.visible;
         if(district.visible)for(const part of district.children)part.material.opacity=city.material.opacity;
         mist.visible=camera.position.y>10;
+        lakeLife.update(reduce?0:t,camera);
         uniforms.time.value=reduce?0:t;lights.visible=!reduce;
         uniforms.strength.value=camera.zoom>1.2?.26:1.;
       },
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources};
+  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt};
 })();
