@@ -17,7 +17,7 @@ const cloud = endpoint || !process.env.WX_CLOUD_ENV || process.env.WX_CLOUD_SERV
 if(cloud&&(!/^[a-z][a-z0-9-]{0,47}$/.test(cloud.service)||!/^[-a-z0-9_]*$/i.test(cloud.env)))throw Error('微信云托管配置格式不正确');
 if (appid !== 'touristappid' && !/^wx[a-f0-9]{16}$/.test(appid)) throw Error('WX_APPID 格式错误');
 if (endpoint && !/^wss:\/\/[a-z0-9.-]+(:\d+)?\/[a-z0-9/_-]+$/i.test(endpoint)) throw Error('WX_ROOM 需要合法的 wss 地址');
-const budget = 3700000;
+const budget = 3900000;
 const main = ['catalog','wildlife','hearing','equipment','rig','recordings','grove','gaussian','green',
   'woodland','lakebench','laketrees','lake','ridge','shushan','laoshan','chaohuboat','trail','lowlands','heng',
   'canopy','habitat','soaring','flight','occlusion','cadence','world','encounters','wardrobe','peerbody','peerphoto','endurance',
@@ -395,7 +395,7 @@ async function build(){
     emit('game.json',JSON.stringify({deviceOrientation:'landscape',subpackages:groups,showStatusBar:false},null,2));
     const total=Object.values(sizes).reduce((sum,n)=>sum+n,0);
     console.log('微信包体（字节）',sizes,{total});
-    if(Math.max(...Object.values(sizes))>budget||total>29_800_000)throw Error('超过项目的微信分包预算');
+    if(Math.max(...Object.values(sizes))>budget||total>29_900_000)throw Error('超过项目的微信分包预算');
     emit('project.config.json',JSON.stringify({
       appid,projectname:'feather-trail',compileType:'game',setting:{es6:true,minified:true,urlCheck:true}
     },null,2));

@@ -203,7 +203,7 @@ function source(){
         assert(s.stations>=6);
         if(id===7)assert.deepEqual(s.soaring,[174,160]);
         await tap('stations');await shot('walk'+id);await tap('mapStops');await shot('plan'+id);await tap('item'+(id===7?1:Math.min(s.stations-1,7)));
-        assert.notEqual((await state()).x,s.x);
+        assert((await state()).x!==s.x||(await state()).z!==s.z,'station did not move the camera');
         await shot('station'+id);
         await tap('peers');await tap('preset1');await tap('done');assert.equal((await state()).ai,2);await tap('peers');await tap('preset0');await tap('done');
       }

@@ -44,6 +44,18 @@
 - 鸟类参考[大蜀山仙八色鸫的观测报道](https://tidenews.com.cn/news.html?id=2478414)、[合肥灰翅鸫新记录](https://orientalhefei.zainanjing365.com/siteapp/gdmm/jsp?appscheme=&id=81536&method_name=shareJsp&service_name=gdmmArticle)、[合肥鸟种资料](https://www.queyueapp.com/regions/china/anhui/hefei)和[合肥小微湿地鸟类调查附表](https://www.biodiversity-science.net/fileup/1005-0094/SUPPL/supplFile_art_20220809104850.pdf)。灰翅鸫曾是当地新记录，游戏中提高了遇见它的机会。
 - 牛角大圩取景参考[巢湖观鸟报道](https://www.ctdsb.net/c1741_202407/2206453.html)、[包河田园秋色](https://www.cnr.cn/ah/tp/20221020/t20221020_526038835.shtml)和[牛角大圩介绍](https://m.hf.bendibao.com/jingdian/niujiaoda/content/)。
 - 巢湖姥山岛的地形、码头、文峰塔与游船均由程序建模，选图页的 `laoshan.webp` 和 `menulaoshan.webp` 取自游戏画面。实景参考与出处见[场景与图鉴](docs/laoshan.md#场景与图鉴)。
+
+
+### 地图扩建参考资料（2026-12-20）
+
+扩建牛角大圩、金秋湖畔、姥山岛与横排头时，真实照片与网页资料只用于核对地标、尺度感和景观气质；没有下载或打包网页照片，地物、步道、站点和鸟类活动位置均为游戏设计。
+
+- 牛角大圩：[百度百科 · 牛角大圩](https://wapbaike.baidu.com/item/%E7%89%9B%E8%A7%92%E5%A4%A7%E5%9C%A9/15905815)（四季花海、蓝莓采摘、横城湖垂钓、环形水系与“水中有岛”的圩田格局）、[牛角大圩秋日风光](https://weibo.com/2/detail/5346989547194321?utm_source=travel)（稻田、硫华菊、百日草、向日葵）、[包河田园秋色](https://www.cnr.cn/ah/tp/20221020/t20221020_526038835.shtml)、[牛角大圩介绍](https://m.hf.bendibao.com/jingdian/niujiaoda/content/)、[风车花海与葡萄园参考](https://zhongguowangshi.com.cn/doc-view-281989.html)。
+- 金秋湖畔（游戏设计场景）：秋景与林相参考合肥实景 [秋染翡翠湖](https://epaper.ahgrrb.cn/index/article/articleinfo?doc_id=38575)、[天鹅湖畔秋色浓](http://mp.weixin.qq.com/s?__biz=MzIyMzQwNzQ4Ng==&mid=2247612597&idx=3&sn=c01806fbf2d63aa356b6eb1f2b3e58d7)、[合肥滨湖国家森林公园](https://baike.baidu.com/item/%E5%90%88%E8%82%A5%E6%BB%A8%E6%B9%96%E5%9B%BD%E5%AE%B6%E6%A3%AE%E6%9E%97%E5%85%AC%E5%9B%AD/15390950)（银杏、枫林、芦苇与荷塘）。
+- 姥山岛：[巢湖市人民政府 · 中庙—姥山岛景区](https://www.chaohu.gov.cn/wzq/zfgbmwzdh/swlj/qyly/mlch/fjms/10076527.html)（昭忠祠、圣妃庙/华藏净寺、文峰塔）、[百度百科 · 姥山岛旅游度假区](https://baike.baidu.com/item/%E5%A7%A5%E5%B1%B1%E5%B2%9B%E6%97%85%E6%B8%B8%E5%BA%A6%E5%81%87%E5%8C%BA/5787246)、[安徽省风景园林行业协会 · 姥山岛](https://www.ahfjyl.cn/nzcms_show_news.asp?id=6742)、[南船塘/南塘遗址游记](https://www.meipian.cn/5cl3p6t3)、[临湖栈道与听涛台](https://www.meipian.cn/5iwr7zzp)、[环岛步道与圣妃庙路线](https://www.xiaohongshu.com/discovery/item/662f4f2e000000001e0225d6)。
+- 横排头：[裕安区人民政府 · 横排头风景区](https://www.yuan.gov.cn/zwzx/ztzl/zhwl/xcly/25343311.html)（淠史杭水利枢纽、千米长堤、丰源湖）、[横排头导游词](http://mp.weixin.qq.com/s?__biz=MjM5MTI1ODAxMQ==&mid=2650974283&idx=3&sn=aff3078cef4bc7991418deab78994ad2)、[苏家埠战役纪念园与淠史杭工程展览馆](http://wxrb.luaninfo.com/p/a.aspx?time=2019-05-06&id=14493&t=4)、[清源楼与丰源湖](https://www.xiaohongshu.com/discovery/item/69d7746a000000002101197a)。
+- 以上均为外部参考资料；部分页面可能需登录或已改版。游戏内对这些地标作了压缩、组合与艺术化处理，站位、路线与生态数据不代表真实情况。
+
 - 以上资料仅供参考。网上照片没有打包进游戏。地标、地形比例、日夜鸟点和季节划分均为游戏创作。无真实鸟巢位置、个人定位或群聊数据。
 - 内置 imagegen 生成的封面、天际线、树丛、樱花素材见 `art/{shushan,coolridge,night,mountsky,bough,blossom}.png` 和对应的 `*-prompt.json`。圩田远景见 `art/poldersky.png`、`art/polder-prompts.json`。新增鸟种见 `art/rest6.png` 至 `rest9.png`、`art/flight6.png` 至 `flight9.png` 和 `rest30-prompts.json`、`flight30-prompts.json`。游戏中使用压缩后的资源。
 

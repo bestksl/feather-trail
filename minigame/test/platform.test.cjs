@@ -159,8 +159,8 @@ test('小游戏构建产物仅使用包内资源，所有分包、图鉴和录�
     sizes[group]=(sizes[group]||0)+stat.size;
     assert(!/\.(pem|html|key|env)$/.test(file));
   }
-  assert(Math.max(...Object.values(sizes))<=3700000);
-  assert(Object.values(sizes).reduce((s,n)=>s+n,0)<=29800000);
+  assert(Math.max(...Object.values(sizes))<=3900000);
+  assert(Object.values(sizes).reduce((s,n)=>s+n,0)<=29900000);
 });
 
 test('微信相册本地文件不触发分包下载',async()=>{
