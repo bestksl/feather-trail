@@ -168,7 +168,7 @@ const Shushan=(()=>{
     {name:'南湖栈桥',x:-20,z:82,yaw:Math.PI,pitch:-.10,day:'沿环湖步道走一圈，在浅水看鱼群和俯冲的翠鸟。',night:'月光下的湖面仍有涟漪，留意岸边夜鹭的剪影。'},
     {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
     {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'},
-    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI/2,pitch:-.04,day:'半山亭里歇脚，回望主峰和松林，枝间常有山雀。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
+    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:-Math.PI/2,pitch:-.04,day:'半山亭里歇脚，回望主峰和松林，枝间常有山雀。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
     {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.38,pitch:.11,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
     {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:-.05,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'}
   ];
