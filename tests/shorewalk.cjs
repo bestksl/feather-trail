@@ -17,7 +17,7 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
    if(!port){
     await p.tap('#captainTag');await p.tap('#guideShore');
    }else {await p.tap('#minimap');await p.tap('#mapStops');}
-   const n=port?6:5;
+   const n=await p.evaluate(port=>Ferry.stops[port].length,port);
    assert.equal(await p.locator('[data-wharf]').count(),n);
    await p.locator('[data-wharf="0"]').waitFor({state:'visible'});
    if(out){await p.waitForTimeout(400);await shot('guide'+port)}
@@ -26,6 +26,11 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
     await p.tap('[data-wharf="'+i%n+'"]');
     await p.waitForFunction(()=>!dialog.open&&!cam.aboard);
     await p.waitForTimeout(350);
+    // Birds may be landing from their previous perch for a second or two after
+    // a waypoint hop; wait for the local flock to settle instead of sampling
+    // one frame at 350 ms (this was timing-sensitive at 文峰塔下).
+    await p.waitForFunction(()=>group.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<38).length>0,null,{timeout:6000}).catch(()=>{});
+    await p.waitForTimeout(120);
     const status=await p.evaluate(()=>({port:Ferry.port,pos:[cam.x,cam.z],clear:World.clear(cam.x,cam.z),
       nearby:group.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<38).length}));
     console.log(port,i,status);
@@ -39,6 +44,6 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
    }
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS 5 mainland + 6 island landings');
+  console.log('PASS '+await p.evaluate(()=>Ferry.stops.map(s=>s.length).join(' mainland + '))+' island landings');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

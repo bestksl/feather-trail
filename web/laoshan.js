@@ -12,6 +12,21 @@ const Laoshan=(()=>{
   function rim(a){
     return 1+(edge(a)-1)*fade((abs(cos(a))-.055)/.31);
   }
+  // 2.0 additions: 南塘 (the old boat harbour) is a shallow basin on the
+  // island's south slope; the 中庙 shore gains 红石矶 west of the old street
+  // and a pine ridge at 望姥亭 above the back hill.
+  const pond={x:-62,z:50,rx:10,rz:6.5};
+  const pondD=(x,z)=>hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
+  const pondLoop=(x,z)=>abs(hypot((x+62)/16,(z-50)/11.5)-1)*13;
+  const westLoop=(x,z)=>abs(hypot((x+178)/34,(z-246)/28)-1)*28;
+  const ridgeLoop=(x,z)=>abs(hypot(x/50,(z-300)/11)-1)*11;
+  const templeCourt=(x,z)=>x>32.6&&x<53.4&&z>30.2&&z<50.6;
+  const zhongCourt=(x,z)=>x>-187&&x<-153&&z>230&&z<254;
+  const ridgeCourt=(x,z)=>hypot(x,(z-304))<13;
+  function seg(x,z,ax,az,bx,bz){
+    const dx=bx-ax,dz=bz-az,t=min(1,max(0,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+    return hypot(x-ax-dx*t,z-az-dz*t);
+  }
   function islandPoint(a,offset=0){
     const r=rim(a);
     return [(radii[0]*r+offset)*cos(a),(radii[1]*r+offset)*sin(a)];
@@ -24,9 +39,12 @@ const Laoshan=(()=>{
     return 203.85+fade((abs(x)-22)/34)*(5.2*sin(.078*x)+2.5*cos(.142*x)-.84*sin(.28*x));
   }
   function path(x,z){
-    if(z>144)return min(abs(x),abs(abs(x)-88),abs(z-coast(x)-4.5),abs(z-225),abs(z-259-5*cos(x*.041)));
+    if(z>144)return min(abs(x),abs(abs(x)-88),abs(z-coast(x)-4.5),abs(z-225),abs(z-259-5*cos(x*.041)),
+      westLoop(x,z),ridgeLoop(x,z),seg(x,z,-170,259,-170,248.6),
+      seg(x,z,-207,coast(-207)+4.5,-207,coast(-207)+10.8),seg(x,z,-212,246,-207,246));
     const r=radius(x,z);
-    return min(abs(x),abs(z+4),abs(r-.754)*84,abs(r-.92)*84,abs(z-69)+max(0,abs(x)-41));
+    return min(abs(x),abs(z+4),abs(r-.754)*84,abs(r-.92)*84,abs(z-69)+max(0,abs(x)-41),
+      pondLoop(x,z),seg(x,z,42.4,53.4,42.4,49.4));
   }
   function bed(x,z){
     if(z>144){
@@ -35,8 +53,19 @@ const Laoshan=(()=>{
       const foot=fade((z-214)/12);
       const hills=fade((z-226)/44)*(17.5+2.7*sin(x*.092)+2.1*sin(.11*z-.057*x)+cos(.23*z+.154*x));
       const bluff=fade((z-274)/33)*(8+4*cos(x*.085))+fade((abs(x)-118)/40)*fade((d-4)/16)*11;
-      return bank+fade((d-6)/9)*(.92+.55*cos(.086*x)+.36*cos(.29*z))+
+      let y=bank+fade((d-6)/9)*(.92+.55*cos(.086*x)+.36*cos(.29*z))+
         foot*(.55*sin(.18*x+.08*z)+.66*cos(.118*x-.15*z))+hills+bluff;
+      // A graded shelf for 昭忠祠 on 红石矶, and the small level clearing on
+      // the back-hill ridge where 望姥亭 looks over the lake.
+      if(x<-140&&x>-200&&z>228&&z<256){
+        const k=fade((1.35-hypot((x+170)/13,(z-241)/9.5))/.45);
+        y=mix(y,16.4+.42*(z-238),k);
+      }
+      if(abs(x)<20&&z>290&&z<318){
+        const k=fade((1.4-hypot(x/14,(z-304)/7))/.5);
+        y=mix(y,33.0,k);
+      }
+      return y;
     }
     const r=radius(x,z);
     let y=25.9*fade((1-r)*1.1)+max(-5,min(1.1,(1-r)*22));
@@ -44,13 +73,16 @@ const Laoshan=(()=>{
       (1.82*sin(.082*x+.09*z)+1.61*cos(.104*z)+.74*cos(.155*x-.076*z));
     y=mix(y,27,fade((12-hypot(x+3,z+5))/6));
     if(z>68)y=mix(y,1.1,fade((z-69)/10)*(1-fade((z-81)/3))*(1-fade((abs(x)-2.85)/8)));
+    // 圣妃庙's hillside terrace and the shallow water basin of 南塘.
+    if(x>22&&x<64&&z>24&&z<58)y=mix(y,10.2,fade((1.42-hypot((x-43)/10.5,(z-40)/9))/.5));
+    if(x>-80&&x<-42&&z>36&&z<64)y=mix(y,-.95,fade((1.5-pondD(x,z))/.9));
     return y;
   }
   const board=(x,z)=>abs(x)<=1.5&&(z>=79&&z<=94||z>=193&&z<=206);
   const floor=(x,z)=>board(x,z)?1.1:bed(x,z);
   function walkable(x,z){
     if(board(x,z)&&abs(x)<1.37&&z<=205.99&&(z<93.85||z>193.15))return true;
-    return z>144?z>coast(x)+.45&&z<=294&&abs(x)<130:radius(x,z)<.985&&bed(x,z)>.16;
+    return z>144?z>coast(x)+.45&&z<=316&&x>-222&&x<130:radius(x,z)<.985&&bed(x,z)>.16;
   }
   // The first perches are framed by the departure pier. Further out there
   // are landing groups on both banks and along the route around the island.
@@ -78,6 +110,14 @@ const Laoshan=(()=>{
     ducks.push([x+4,0,coast(x+4)-6.9],[x-7,0,coast(x-7)-10.2]);
     flats.push([x+7,.03,coast(x+7)-3.1]);
   }
+  // 红石矶 west shore and the 南塘 boat pond.
+  for(const x of [-146,-168,-190,-212]){
+    posts.push([x,.96,coast(x)-8.3]);
+    low.push([x-5,1.22,coast(x-5)-2.9]);
+    ducks.push([x+4,0,coast(x+4)-6.9],[x-7,0,coast(x-7)-10.2]);
+    flats.push([x+7,.03,coast(x+7)-3.1]);
+  }
+  ducks.push([-63.5,0,48.6],[-58.8,0,52.4],[-66.4,0,51.8]);
   const branches=[[1.83,72,1.97],[-2.44,61,2.6],[2.02,48,1.96],[-2.2,33,2.5],
     [2.45,20,1.83],[-2.12,11,2.04],[2.5,-5,2.2],[-2.2,-21,2.4],[2.25,-34,2.15],
     [-2,-48,1.95],[2.4,-63,2.3],[-2,-74.2,2.32],
@@ -97,6 +137,15 @@ const Laoshan=(()=>{
     for(const d of [25,49,69,107])branches.push([d*s,281,2.2],[(d+6)*s,275,2.56]);
     for(const z of [-39,38])branches.push([28*s,z,2.45],[43*s,z+5,2.08],[54*s,z-12,2.4]);
   }
+  // Perches at the 2.0 landmarks: the old 槐荫 tree at 圣妃庙, willows round
+  // 南塘, the pines at 昭忠祠/听涛台 and the ridge trees at 望姥亭.
+  for(const b of [
+    [30.4,44.6,2.7],[56.6,43.2,2.8],[47.2,27.6,2.6],[36.4,28,2.5],[57,33,2.4],[29.2,36.2,2.5],[57.4,52.6,2.4],[34.6,52.8,2.4],[50.5,45.4,6.6],
+    [-69.2,44,2.6],[-55,44,2.5],[-45.2,40.2,2.5],[-45.4,59.8,2.4],[-50,65.2,2.4],[-68.4,56.4,2.5],[-57.2,57.2,2.4],
+    [-187.4,234.6,2.6],[-155.6,233.8,2.5],[-189.6,247.2,2.6],[-151.8,246.4,2.5],[-191,258,2.6],[-158,263,2.6],[-183,266.4,2.5],
+    [-193.6,212.6,2.5],[-212.8,214,2.6],[-206.2,224.4,2.5],[-189.6,221,2.4],[-215,229,2.5],
+    [-10,298,2.6],[14,298,2.5],[-16,309.2,2.7],[16,309.4,2.6],[-28,296.2,2.4],[28,296.2,2.4],[-36,305.2,2.5],[36,305.2,2.5],[-22,301.4,2.3],[23,303.4,2.3]
+  ])branches.push(b);
   const trees=branches.map(([x,z,h])=>[x,bed(x,z)+h,z]);
   const all=[...posts,...low,...trees];
   function spots(id){
@@ -251,7 +300,8 @@ const Laoshan=(()=>{
     // Only the region outside the navigable strip is lifted past bed(x,z).
     function relief(x,z){
       if(z<180)return bed(x,z);
-      const wall=max(fade((abs(x)-133)/39)*fade((z-coast(x))/34),fade((z-295)/24));
+      const wall=max(fade((x-133)/39)*fade((z-coast(x))/34),fade((z-317)/8),
+        fade((-x-224)/8)*fade((z-coast(x))/34));
       return bed(x,z)+wall*(26+6*cos(.105*x+.12*z)+5*sin(.193*z-.065*x));
     }
     function terrain(x0,z0,nx,nz,dx,dz){
@@ -282,6 +332,9 @@ const Laoshan=(()=>{
     }
     terrain(-118,-98,118,98,2,2);
     terrain(-182,185,182,70,2,2);
+    // The 红石矶 headland extends the shore west; only this narrow strip is
+    // added so the rest of the 中庙 terrain triangles stay untouched.
+    terrain(-244,185,31,70,2,2);
     // Trace the *actual* island margin including coves. Keep the pier
     // approaches exposed from both the lake and the long lens.
     const boulder=new T.IcosahedronGeometry(.5,0);
@@ -289,6 +342,10 @@ const Laoshan=(()=>{
       const [x,z]=i<444?islandPoint(2*PI*i/444):[i-561,coast(i-561)];
       if(abs(x)<4&&z>0)continue;
       const d=.86+random()**2*3.34;
+      put(stones,boulder,x,bed(x,z)-.25,z,d*1.31,d*.61,d,0xdfd5cc,random()*3,.77+random()*.43,.3*random());
+    }
+    for(let i=0;i<120;i++){
+      const x=-222+random()*100,z=coast(x)+.2+random()*1.7,d=.86+random()**2*3.34;
       put(stones,boulder,x,bed(x,z)-.25,z,d*1.31,d*.61,d,0xdfd5cc,random()*3,.77+random()*.43,.3*random());
     }
     // Path stones on the central climb follow the smooth collision height.
@@ -330,7 +387,7 @@ const Laoshan=(()=>{
       grain.fillStyle=i%2?'#f5e7c537':'#28171641';grain.fillRect(random()*512,random()*128,random()*18,random()*1.3);
     }
     const timber=batch(texture(grain.canvas),true);
-    function plaque(text,sub,x,y,z,angle,w,h){
+    function plaque(text,sub,x,y,z,angle,w,h,post=true){
       const g=canvas(768,288),c=cos(angle),s=sin(angle);
       g.drawImage(grain.canvas,0,0,768,288);
       g.fillStyle='#123b3beb';g.fillRect(0,0,768,288);
@@ -344,8 +401,10 @@ const Laoshan=(()=>{
       box(timber,x,y,z,w+.066,h+.06,.098,0x826557,angle);
       const label=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:0x979797}));
       label.rotation.y=angle;label.position.set(x+s*.051,y,z+c*.051);scene.add(label);
-      bar(wood,[x-s*.08,bed(x,z)<0?.04:bed(x,z)-.5,z-c*.08],[x-s*.08,y+h*.33,z-c*.08],.068,0xb49374);
-      obstacles.push({x,z,r:.094});
+      if(post){
+        bar(wood,[x-s*.08,bed(x,z)<0?.04:bed(x,z)-.5,z-c*.08],[x-s*.08,y+h*.33,z-c*.08],.068,0xb49374);
+        obstacles.push({x,z,r:.094});
+      }
     }
     function lantern(x,y,z){
       put(glow,boulder,x,y,z,.334,.438,.334,0xd33b1a);
@@ -615,6 +674,206 @@ const Laoshan=(()=>{
     pavilion(45,-38,3.25,1);
     plaque('望 湖 亭','环岛西径    /    ←',-83.1,bed(-83.1,1.6)+1.53,1.6,PI-.5,1.47,.56);
 
+    // ── 2.0 新景点：圣妃庙、南塘遗址、昭忠祠、听涛台、望姥亭 ─────────────
+    // 圣妃庙（华藏净寺）：羊子峰腰的红墙小院、山门、配殿与古槐。
+    {
+      const x=43,y=10.2,z=44.2;
+      box(stones,x,y+.075,z,15.6,.15,8.4,0xf1e4cd);
+      for(const s of [-1,1]){
+        const wx=x+s*8.95;
+        box(stones,wx,9.3,43.7,.58,2.3,9.2,0xdfd3bd);
+        box(plaster,wx,y+1.16,43.7,.27,2.24,9.0,0xb73f27);
+        box(trim,wx,y+2.34,43.7,.56,.18,9.4,0x3c4243);
+        box(stones,wx,y+.16,43.7,.5,.32,9.2,0xe2d5bd);
+        box(stones,x+s*4.5,9.3,48.2,5.6,2.3,.5,0xdfd3bd);
+        box(plaster,x+s*4.5,y+1.16,48.2,5.4,2.24,.27,0xb73f27);
+        box(trim,x+s*4.5,y+2.34,48.2,5.72,.18,.56,0x3c4243);
+      }
+      for(const s of [-1,1]){
+        box(plaster,x+s*3.3,y+1.92,48.2,.46,3.84,.46,0xa63822);
+        box(stones,x+s*3.3,y+.34,48.2,.86,.68,.86,0xe8dcc6);
+        box(trim,x+s*3.3,y+3.84,48.2,.62,.2,.62,0x3c4243);
+        lantern(x+s*3.3,y+2.6,49.0);
+      }
+      box(trim,x,y+3.86,48.2,7.7,.34,.55,0x8d3523);
+      box(trim,x,y+4.22,48.2,8.2,.16,.65,0x3c4243);
+      for(const s of [-1,1])box(solids,x,y+4.72,48.2+s*.68,8.9,.2,1.58,0x424647,0,1,s*.36);
+      box(trim,x,y+5.1,48.2,9.0,.14,.22,0x55575a);
+      house(x,36.7,9.6,5.6,4.5,true);
+      house(35.1,37.9,4.4,3.7,3.1,true);
+      house(50.9,37.9,4.4,3.7,3.1,true);
+      // 铜香炉与石灯
+      put(trim,cyl,x,y+.78,43.3,.62,.9,.62,0x665437);
+      put(trim,cyl,x,y+1.26,43.3,.74,.14,.74,0x8a7146);
+      put(trim,cyl,x,y+1.34,43.3,.5,.06,.5,0x9a8153);
+      put(glow,cyl,x,y+1.38,43.3,.28,.025,.28,0xe85b26);
+      for(let i=0;i<3;i++){
+        const a=i*2.09+.5;
+        put(trim,cyl,x+cos(a)*.44,y+.18,43.3+sin(a)*.44,.075,.56,.075,0x57472f);
+        bar(trim,[x+.1*cos(a),y+1.34,43.3+.1*sin(a)],[x+.16*cos(a),y+1.98+i*.04,43.3+.16*sin(a)],.013,0xa25e2e);
+      }
+      obstacles.push({x,z:43.3,r:.82});
+      for(const s of [-1,1]){
+        const lx=x+s*5.3,lz=46.2;
+        put(stones,cyl,lx,y+.64,lz,.26,.3,.26,0xe7dcc8);
+        put(stones,cyl,lx,y+1.02,lz,.19,.46,.19,0xddd0b8);
+        put(glow,cyl,lx,y+1.32,lz,.15,.24,.15,0xd85222);
+        put(trim,cyl,lx,y+1.47,lz,.25,.05,.25,0x9d8b6b);
+        obstacles.push({x:lx,z:lz,r:.2});
+      }
+      // 古槐上的祈愿红绸（古槐由枝头 50.5,45.4 的栖点长成）。
+      for(let i=0;i<18;i++){
+        const a=random()*6.283,r=.35+random()*1.25;
+        box(trim,50.5+cos(a)*r,16.5-random()*1.9,45.4+sin(a)*r*.85,.052,.4+random()*.45,.022,0xb63a28,i*.77);
+      }
+      plaque('华 藏 净 寺','圣 妃 庙    /    羊 子 峰',x,13.58,48.56,0,2.34,.86,false);
+      plaque('圣 妃 庙','始 建 于 西 晋    /    护 佑 渔 家',37.3,bed(37.3,48.72)+1.32,48.72,.01,1.46,.55);
+      plaque('槐 荫 树','百 年 古 槐    /    月 老 树',50.2,bed(50.2,46.9)+1.24,46.9,-1.3,1.18,.45);
+      // 从内环石径上到山门前的五级青石阶
+      for(let i=0;i<5;i++){
+        const sz=49.8+i*.8,sy=Math.max(bed(42.4,sz-.3),bed(42.4,sz+.3));
+        box(stones,42.4,sy-.09,sz,3.6,.22,.86,0xf1e4cd);
+      }
+      for(const s of [-1,1]){
+        for(const zz of [40.2,42.6,45,47.4])obstacles.push({x:s<0?34.05:51.95,z:zz,r:.24});
+        for(const xx of s<0?[35.2,36.8,38.4,39.3]:[46.7,47.6,49.2,50.8])obstacles.push({x:xx,z:48.2,r:.22});
+        obstacles.push({x:x+s*3.3,z:48.2,r:.34});
+      }
+    }
+    // 南塘遗址（古船塘）：岛南坡的浅水塘、泊在塘边的旧渔船、晾网架与芦苇。
+    {
+      // 塘岸青石
+      for(let i=0;i<54;i++){
+        const a=random()*6.283,k=.9+random()*.17;
+        const sx=-62+cos(a)*10*k,sz=50+sin(a)*6.5*k,gy=bed(sx,sz);
+        if(gy>.95||gy<-.34)continue;
+        put(stones,stone,sx,gy+.03,sz,.68+random()*.62,.32+random()*.38,.6+random()*.52,0xe9dcc4,random()*3);
+      }
+      // 半搁浅的旧渔船（泊在塘的西北岸）
+      const bx=-69.4,bz=47.2,ba=.8,by=.2;
+      box(wood,bx,by,bz,4.9,.22,1.28,0x6d5138,ba);
+      for(const s of [-1,1]){
+        box(wood,bx-sin(ba)*s*.66,by+.31,bz+cos(ba)*s*.66,4.9,.48,.11,0x8a6a49,ba);
+        box(trim,bx-sin(ba)*s*.66,by+.6,bz+cos(ba)*s*.66,4.94,.09,.16,0x4a3525,ba);
+      }
+      for(const u of [-1.8,-.9,0,.9,1.8])box(trim,bx+cos(ba)*u,by+.07,bz-sin(ba)*u,.12,.2,1.16,0x4a3525,ba);
+      box(wood,bx+cos(ba)*2.62,by+.4,bz-sin(ba)*2.62,.9,.3,.86,0x6d5138,ba,1,.22);
+      bar(wood,[bx-cos(ba)*1.4,by+.42,bz+sin(ba)*1.4],[bx+cos(ba)*1.8,by+.74,bz-sin(ba)*1.8],.06,0x7f6346,true);
+      obstacles.push({x:bx,z:bz,r:1.45});
+      // 晾网架：两对木桩、横杆和垂下的旧渔网
+      const rx=-55.8,rz=57.2,ry=bed(rx,rz);
+      for(const s of [-1,1])for(const t of [-1,1]){
+        const px=rx+s*1.85,py=rz+t*.62;
+        put(wood,cyl,px,ry+1.18,py,.062,2.5,.062,0x8a7054);
+        put(trim,cyl,px,ry+2.45,py,.078,.08,.078,0x5d4a37);
+        obstacles.push({x:px,z:py,r:.11});
+      }
+      for(const t of [-1,1]){
+        bar(trim,[rx-1.9,ry+2.34,rz+t*.62],[rx+1.9,ry+2.34,rz+t*.62],.045,0x6f5940);
+        for(let j=0;j<7;j++){
+          const nx=rx-1.5+j*.5,drop=.7+.42*sin(j*1.7+t);
+          box(trim,nx,ry+2.28-drop*.5,rz+t*.62,.44,drop,.025,0x4b5a4c,j*.11);
+        }
+      }
+      bar(trim,[rx,ry+2.3,rz-.66],[rx,ry+2.3,rz+.66],.035,0x6f5940);
+      // 南塘石碑
+      put(stones,cyl,-69.2,bed(-69.2,58.4)+.24,58.4,.62,.46,.42,0xe6dac3,.3);
+      plaque('南 塘 遗 址','古 船 塘    /    元 末 水 师 屯 寨',-69.2,bed(-69.2,58.4)+1.36,58.4,1.15,1.84,.7);
+      // 环岛步道指路牌
+      plaque('环 岛 步 道','5 km    /    南 塘 遗 址 ←',-47.2,bed(-47.2,59.6)+1.36,59.6,-1.15,1.72,.6);
+    }
+    // 昭忠祠：红石矶上的淮军总祠，石阶、山门、享堂与配殿。
+    {
+      const x=-170,by=21.19;
+      house(x,237.4,10.5,5.8,4.6,true);
+      house(-179.5,238.2,4.6,4.2,3.4,true);
+      house(-160.5,238.2,4.6,4.2,3.4,true);
+      // 三级青石月台
+      for(const [cz,cd] of [[242.4,2.4],[244.8,2.4],[247.2,2.4]])
+        box(stones,x,16.4+.42*(cz-238)+.06,cz,18.6,.14,cd,0xf1e4cd);
+      // 院墙：北低南高，下砌条石
+      for(const s of [-1,1]){
+        const wx=x+s*11.4;
+        for(const [cz,gy] of [[242.9,18.5],[247.3,20.3]]){
+          box(stones,wx,gy-.2,cz,.58,2.2,cz<245?4.2:4.4,0xdfd3bd);
+          box(plaster,wx,gy+1.05,cz,.27,2.1,cz<245?4.0:4.2,0xb73f27);
+          box(trim,wx,gy+2.18,cz,.56,.18,cz<245?4.4:4.6,0x3c4243);
+        }
+        box(stones,x+s*8,by-.84,249.4,6.9,2.1,.54,0xdfd3bd);
+        box(plaster,x+s*8,by+1.07,249.4,6.8,2.2,.27,0xb73f27);
+        box(trim,x+s*8,by+2.26,249.4,7.0,.18,.56,0x3c4243);
+        // 山门朱柱、石础与瓦顶
+        box(stones,x+s*4.6,by+.42,249.4,.98,.82,.98,0xe8dcc6);
+        box(plaster,x+s*4.6,by+2.12,249.4,.54,4.12,.54,0xa63822);
+        box(trim,x+s*4.6,by+4.16,249.4,.72,.2,.72,0x3c4243);
+        for(const lx of [s*4.6])lantern(x+lx,by+3.0,250.1);
+        obstacles.push({x:x+s*4.6,z:249.4,r:.38});
+        // 山门石狮
+        const lx=x+s*4.8,lz=250.9,ly=bed(lx,lz);
+        box(stones,lx,ly+.4,lz,.95,.8,.95,0xe8dcc6);
+        put(stones,stone,lx,ly+1.1,lz,.76,.96,.66,0xdfd3ba,.4);
+        box(trim,lx,ly+1.24,lz,.5,.26,.3,0xd8c8a7,.4);
+        obstacles.push({x:lx,z:lz,r:.44});
+      }
+      box(trim,x,by+4.16,249.4,9.9,.36,.58,0x8d3523);
+      box(trim,x,by+4.52,249.4,10.4,.16,.68,0x3c4243);
+      for(const s of [-1,1])box(solids,x,by+5.06,249.4+s*.72,11.2,.22,1.68,0x424647,0,1,s*.36);
+      box(trim,x,by+5.46,249.4,11.4,.14,.24,0x55575a);
+      plaque('昭 忠 祠','淮 军 总 祠    /    红 石 矶',x,by+3.86,249.76,0,2.56,.94,false);
+      // 香炉、旗杆与碑
+      const cy=19.34;
+      put(trim,cyl,x,cy+.8,245.2,.64,.92,.64,0x665437);
+      put(trim,cyl,x,cy+1.3,245.2,.76,.14,.76,0x8a7146);
+      put(trim,cyl,x,cy+1.38,245.2,.52,.06,.52,0x9a8153);
+      put(glow,cyl,x,cy+1.42,245.2,.28,.025,.28,0xe85b26);
+      for(let i=0;i<3;i++){
+        const a=i*2.09+.5;
+        put(trim,cyl,x+cos(a)*.46,cy+.18,245.2+sin(a)*.46,.075,.58,.075,0x57472f);
+        bar(trim,[x+.1*cos(a),cy+1.38,245.2+.1*sin(a)],[x+.16*cos(a),cy+2.04+i*.04,245.2+.16*sin(a)],.013,0xa25e2e);
+      }
+      obstacles.push({x,z:245.2,r:.84});
+      for(const s of [-1,1]){
+        const fx=x+s*7.2,fz=248.2,fy=bed(fx,fz);
+        put(wood,cyl,fx,fy+2.9,fz,.06,5.8,.06,0x8a7454);
+        put(trim,cyl,fx,fy+5.82,fz,.1,.1,.1,0x5d4a37);
+        box(trim,fx,fy+5.1,fz,.035,1.3,.72,0xc23a28,s*.06);
+        obstacles.push({x:fx,z:fz,r:.12});
+      }
+      plaque('淮 军 忠 魂','光 绪 十 八 年    /    一 八 九 二',-178.4,bed(-178.4,249.9)+1.34,249.9,.7,1.5,.55);
+      // 石阶从山门直至中庙后山林道
+      for(let i=0;i<12;i++){
+        const sz=250.2+i*.78,sy=Math.max(bed(x,sz-.32),bed(x,sz+.32));
+        box(stones,x,sy-.1,sz,3.8,.24,.86,0xf1e4cd);
+      }
+      for(const s of [-1,1])for(const zz of [241.6,243.4,245.2,247,248.8])obstacles.push({x:x+s*11.4,z:zz,r:.24});
+      for(const s of [-1,1])for(const xx of s<0?[-180.6,-179.2,-177.8,-176.4,-175.2]:[-164.8,-163.6,-162.2,-160.8,-159.4])obstacles.push({x:xx,z:249.4,r:.22});
+    }
+    // 听涛台：红石矶西端的临湖小亭，面向巢湖与姥山岛。
+    {
+      pavilion(-207,216.1,3.35,1);
+      plaque('听 涛 台','临 湖 栈 道    /    红 石 矶',-202.8,bed(-202.8,215.8)+1.36,215.8,PI+.34,1.46,.56);
+      const sy=bed(-211.2,218.6);
+      box(stones,-211.2,sy+.42,218.6,1.9,.17,.5,0xe6d8bf,2.6);
+      box(stones,-210.7,sy+.2,218.1,.22,.42,.46,0xd8c9ae,2.6);
+      box(stones,-211.7,sy+.2,219.1,.22,.42,.46,0xd8c9ae,2.6);
+      obstacles.push({x:-211.2,z:218.6,r:.66});
+    }
+    // 望姥亭：中庙后山松岭的小亭，回望湖心的姥山岛与文峰塔。
+    {
+      pavilion(9.4,304.4,3.6,2);
+      plaque('望 姥 亭','中 庙 后 山    /    回 望 姥 山',-4.4,bed(-4.4,306.2)+1.36,306.2,.55,1.5,.58);
+      for(const bx of [-6.8,6.8]){
+        const bz=bx<0?302.6:300.8,gy=bed(bx,bz);
+        box(stones,bx,gy+.42,bz,1.9,.17,.5,0xe6d8bf,.08);
+        box(stones,bx-.72,gy+.2,bz,.22,.42,.46,0xd8c9ae,.08);
+        box(stones,bx+.72,gy+.2,bz,.22,.42,.46,0xd8c9ae,.08);
+        obstacles.push({x:bx,z:bz,r:.66});
+      }
+      // 亭前指路石
+      put(stones,cyl,5.4,33.26,308.2,.5,.38,.5,0xe6dac3);
+      plaque('望 姥 亭','环 岛 步 道    /    后 山 松 岭',5.4,34.1,308.2,PI-.35,1.42,.52);
+    }
+
     // Three boughs arranged around a fork retain parallax as the player
     // walks under the crowns. Gaps on the central trail frame the tower.
     const crowns=batch(leaf,false,true),shrubs=batch(leaf,false,false);
@@ -672,8 +931,14 @@ const Laoshan=(()=>{
     }
     function clear(x,z,r){
       if(path(x,z)<r+1.23||hypot(x+3,z+5)<5.3)return false;
-      if(z<144&&(radius(x,z)>.962||z>61&&abs(x)<3))return false;
-      if(z>=144&&z<coast(x)+1.24)return false;
+      if(z<144){
+        if(radius(x,z)>.962||z>61&&abs(x)<3)return false;
+        if(templeCourt(x,z)||pondD(x,z)<1.34)return false;
+      }else{
+        if(z<coast(x)+1.24)return false;
+        if(zhongCourt(x,z)||(x>-180&&x<-160&&z>=254&&z<270)||ridgeCourt(x,z)||
+          hypot(x+207,z-216.1)<6.4)return false;
+      }
       if(z>206&&z<268&&abs(x)<3+(264-z)*.115)return false;
       if(z<81&&z>-5&&abs(x+2)<3.6)return false;
       return !blocked(built,x,z,r);
@@ -688,7 +953,7 @@ const Laoshan=(()=>{
         const x=x0+a+random()*spacing*.67,z=z0+b+random()*spacing*.67;
         if(!clear(x,z,1.65)||blocked(obstacles,x,z,.85))continue;
         const y=relief(x,z);
-        const edge=z>294||abs(x)>132;
+        const edge=z>316||x>132||x<-222;
         if(z<144&&radius(x,z)>.88&&random()<.52)continue;
         if(z>144&&z<coast(x)+21&&x>61)continue;
         let h=(edge?11:6.6)+5.65*random();
@@ -703,17 +968,17 @@ const Laoshan=(()=>{
       }
     }
     grove(-105,-82,210,165,6.5);
-    grove(-178,195,355,128,7.18);
+    grove(-238,195,415,128,7.18);
     // Cover the ridgelines with several rows of wind-bent trees. Leave
     // a broad gap in front of the lookout facing the island.
     for(let i=0;i<270;i++){
-      const x=i<180?random()*352-176:(i%2?1:-1)*(136+24*random());
-      const z=i<180?296+26*random():211+88*random();
+      const x=i<180?random()*352-176:(i%2?136+24*random():-226-14*random());
+      const z=i<180?318+18*random():211+88*random();
       const y=relief(x,z),h=10+random()*11;
       put(crowns,leafcard,x,y+h*.32,z,h*1.6,h,1,0x758862,i<180?0:PI/2,.86);
     }
-    for(let i=0;i<(mobile?3100:4700);i++){
-      const x=(random()-.5)*(i%2?213:284),z=i%2?random()*172-86:random()*98+202;
+    for(let i=0;i<(mobile?3500:5200);i++){
+      const x=(random()-.5)*(i%2?213:440),z=i%2?random()*172-86:random()*122+196;
       if(!clear(x,z,.19))continue;
       const d=2+random()*3.89;
       if(path(x,z)<d*.42+.74||z>144&&z<coast(x)+14&&x>61||z>217&&z<234&&abs(x)<63||
@@ -723,9 +988,10 @@ const Laoshan=(()=>{
     const grass=batch(null,false,false);
     const blade=new T.BufferGeometry();
     blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.17,1,.45],3));blade.computeVertexNormals();
-    for(let i=0;i<(mobile?4410:7380);i++){
-      const x=(random()-.5)*(i%2?211:274),z=i%2?random()*172-86:random()*96+202;
+    for(let i=0;i<(mobile?5200:8600);i++){
+      const x=(random()-.5)*(i%2?211:440),z=i%2?random()*172-86:random()*122+198;
       if(abs(x)<1.58||path(x,z)<1.06)continue;
+      if(templeCourt(x,z)||zhongCourt(x,z)||ridgeCourt(x,z)||pondD(x,z)<1.34||hypot(x+207,z-216.1)<5)continue;
       const y=bed(x,z);
       if(y<-.26)continue;
       const wet=y<.68,h=wet?.64+.75*random():.17+.53*random();
@@ -734,14 +1000,134 @@ const Laoshan=(()=>{
     }
     // Amber reed heads suggest an east-shore marsh. Leave several bays
     // open along the promenade so the birds can be framed on the lake.
-    for(let i=0;i<(mobile?1050:1530);i++){
-      const x=i<780?60+random()*65:random()*236-118;
+    for(let i=0;i<(mobile?1250:1830);i++){
+      const x=i<780?60+random()*65:random()*350-220;
       if(abs(x)<6||abs(x-88)<3.7||cos(x*.51)<-.69)continue;
       const z=coast(x)+random()*2.4-.6,y=bed(x,z),h=.72+random()*1.57;
       for(let j=0;j<5;j++)
         put(grass,blade,x+random()*.16,y-.2,z+.11*random(),.061,h*(.79+.42*random()),.51,0xbdad5c,random()*PI*2,.55+random()*.81);
       if(i%3===0)put(grass,bud,x,y+h-.15,z,.145,.49,.132,0xe4b968);
     }
+    // 南塘的芦苇与香蒲贴着塘岸长，给翠鸟和白鹭留出开阔的水面。
+    for(let i=0;i<(mobile?170:260);i++){
+      const a=random()*6.283,k=.84+random()*.3,sx=-62+cos(a)*10*k,sz=50+sin(a)*6.5*k,sy=bed(sx,sz);
+      if(sy>.72||sy<-.5)continue;
+      const h=.6+random()*1.35;
+      for(let j=0;j<5;j++)
+        put(grass,blade,sx+random()*.16,sy-.14,sz+.11*random(),.061,h*(.79+.42*random()),.51,i%3?0x9a9c5c:0xbdad5c,random()*PI*2,.55+random()*.81);
+      if(i%3===0)put(grass,bud,sx,sy+h-.15,sz,.145,.49,.132,0xe4b968);
+    }
+    // ── 湖中生态：鱼群、睡莲与捕鱼的翠鸟、白鹭 ─────────────────────────
+    const lakeLife=(()=>{
+      const W=0;
+      const fishShape=(()=>{
+        const s=new T.Shape();
+        s.moveTo(.5,0);s.lineTo(.22,.21);s.lineTo(-.12,.19);s.lineTo(-.3,.07);
+        s.lineTo(-.56,.32);s.lineTo(-.43,0);s.lineTo(-.56,-.32);s.lineTo(-.3,-.07);
+        s.lineTo(-.12,-.19);s.lineTo(.22,-.21);s.closePath();
+        const g=new T.ShapeGeometry(s);g.rotateX(-Math.PI/2);return g;
+      })();
+      let fishSeed=48197;
+      const fr=()=>((fishSeed=(Math.imul(fishSeed,1664525)+1013904223)>>>0)/4294967296);
+      const fish=[];
+      // [cx, cz, count, spread, palette, minSize, maxSize, flatZ]
+      const schools=[
+        [-62,50,10,4.6,['#e88122','#f0c14b','#b74a19'],.22,.36,.55],
+        [-4,-92,12,5.6,['#e88122','#f0c14b','#d97c2d'],.26,.44,1],
+        [86,199,12,6,['#c9d5d2','#8ea3a3','#e88122'],.24,.4,1],
+        [10,106,12,6.5,['#e88122','#f0c14b','#b74a19'],.26,.44,1],
+        [-203,193,11,6,['#e88122','#f0c14b','#5e7777'],.24,.4,1],
+        [3,185,10,5.2,['#c9d5d2','#8ea3a3','#e88122'],.23,.4,1]
+      ];
+      for(const [cx,cz,n,spread,palette,s0,s1,fz] of schools)for(let i=0;i<n;i++){
+        const a=fr()*6.283,r=1.1+fr()*spread;
+        fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
+          size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length],fz});
+      }
+      const fishMesh=new T.InstancedMesh(fishShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),fish.length);
+      fishMesh.frustumCulled=false;
+      const fishTint=new T.Color();
+      fish.forEach((f,i)=>fishMesh.setColorAt(i,fishTint.set(f.color)));
+      fishMesh.instanceColor.needsUpdate=true;
+      scene.add(fishMesh);
+      // 睡莲：南塘水面为主，芦湾和岛北的浅水湾各有一小片。
+      const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
+      const pads=[];
+      for(const [cx,cz,rx,rz,count] of [[-62,50,8.2,5.1,34],[88,200,7,5,12],[0,-92,6,4,10],[12,105,6,4,8]]){
+        for(let i=0;i<count;i++){
+          const a=fr()*6.283,k=.22+fr()*.68;
+          pads.push({x:cx+cos(a)*rx*k,z:cz+sin(a)*rz*k,s:.24+fr()*.42,rot:fr()*6.283,
+            c:fr()<.14?'#e9c7ce':fr()<.3?'#7cab57':'#4c8748'});
+        }
+      }
+      const padMesh=new T.InstancedMesh(padShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),pads.length);
+      padMesh.frustumCulled=false;
+      const padDummy=new T.Object3D();
+      pads.forEach((p,i)=>{
+        padDummy.position.set(p.x,W+.014,p.z);padDummy.rotation.set(0,p.rot,0);
+        padDummy.scale.setScalar(p.s);padDummy.updateMatrix();padMesh.setMatrixAt(i,padDummy.matrix);
+        padMesh.setColorAt(i,fishTint.set(p.c));
+      });
+      padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
+      // 翠鸟停在塘中旧木桩上，俯冲到水面叼鱼；白鹭在浅水里低头啄鱼。
+      const postMat=new T.MeshLambertMaterial({color:0x6f5a44});
+      const postX=-66.8,postZ=54.4,postTop=1.76;
+      const post=new T.Mesh(new T.CylinderGeometry(.075,.11,2.3,7),postMat);
+      post.position.set(postX,postTop-1.15,postZ);post.castShadow=true;scene.add(post);
+      const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
+      postCap.position.set(postX,postTop,postZ);postCap.scale.y=.5;scene.add(postCap);
+      const fishers=[];
+      function addFisher(id,perch,dive,period,offset,fishOn){
+        const mat=new T.MeshBasicMaterial({transparent:true,alphaTest:.06,side:T.DoubleSide});
+        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat);mesh.visible=false;scene.add(mesh);
+        const ringMat=new T.MeshBasicMaterial({color:0xd4eee2,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide});
+        const ring=new T.Mesh(new T.RingGeometry(.2,.3,22),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
+        fishers.push({id,perch,dive,period,offset,mesh,mat,ring,ringMat,fishOn,
+          beak:fishOn?new T.Mesh(fishShape,new T.MeshBasicMaterial({color:0xddaa55,side:T.DoubleSide})):null});
+        if(fishOn){fishers.at(-1).beak.visible=false;scene.add(fishers.at(-1).beak)}
+      }
+      addFisher(0,[postX,postTop,postZ],[-65.2,0,52.2],13,0,true);
+      addFisher(6,[-55.8,.07,52.6],[-57.2,0,51.3],17,5,false);
+      function update(t,camera){
+        const dummy=new T.Object3D();
+        for(let i=0;i<fish.length;i++){
+          const f=fish[i],a=f.a+t*f.w;
+          dummy.position.set(f.cx+cos(a)*f.r,W+.018+.005*sin(t*1.7+f.bob),f.cz+sin(a)*f.r*f.flat*f.fz);
+          dummy.rotation.set(0,Math.atan2(-cos(a)*f.flat*f.fz*f.w,-sin(a)*f.w),0);
+          dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
+        }
+        fishMesh.instanceMatrix.needsUpdate=true;
+        for(const f of fishers){
+          const img=images[f.id];
+          if(!img?.naturalWidth){f.mesh.visible=false;if(f.beak)f.beak.visible=false;f.ring.visible=false;continue}
+          if(!f.mat.map){
+            const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
+            f.mat.map=tex;f.mat.needsUpdate=true;maps.push(tex);
+          }
+          const aspect=img.height/img.width;
+          const ph=((t+f.offset)%f.period+f.period)%f.period,P=f.period;
+          const A=P*.55,B=A+P*.065,C=B+P*.035,D=C+P*.065,E=D+P*.25;
+          const smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)};
+          let x=f.perch[0],y=f.perch[1],z=f.perch[2],vis=true;
+          if(ph<A||ph>=E){y+=.012*sin(t*2.1+f.offset)}
+          else if(ph<B){const u=smooth((ph-A)/(B-A));x+=(f.dive[0]-x)*u;z+=(f.dive[2]-z)*u;y+=(f.dive[1]-y)*u*u}
+          else if(ph<C){vis=false}
+          else if(ph<D){const u=smooth((ph-C)/(D-C));x=f.dive[0]+(x-f.dive[0])*u;z=f.dive[2]+(z-f.dive[2])*u;y=f.dive[1]+(f.perch[1]-f.dive[1])*u}
+          else{y+=.012*sin(t*2.5+f.offset)}
+          const w=f.id===6?.84:f.id===0?.46:.5;
+          f.mesh.visible=vis;
+          f.mesh.scale.set(w,w*aspect,1);
+          f.mesh.position.set(x,y+(f.id===6?.46:.2*w),z);
+          if(camera)f.mesh.quaternion.copy(camera.quaternion);
+          if(ph>B&&ph<D){const u=(ph-B)/(D-B);f.ring.visible=true;f.ring.position.set(f.dive[0],W+.015,f.dive[2]);f.ring.scale.setScalar(.5+u*2.4);f.ringMat.opacity=.62*(1-u)}
+          else f.ring.visible=false;
+          if(f.beak){const show=ph>D&&ph<E;f.beak.visible=show;
+            if(show){const eat=max(0,(ph-D-(E-D)*.68)/((E-D)*.32));f.beak.scale.setScalar(.1*(1-eat));
+              f.beak.position.set(x+.08,y+(f.id===0?.13:.25),z+.05)}}
+        }
+      }
+      return {update,fishers,fish,fishMesh,pads,padMesh,schools};
+    })();
     for(const b of batches){
       if(!b.i.length)continue;
       const foliage=b.map===leaf;
@@ -752,7 +1138,10 @@ const Laoshan=(()=>{
       install(geometry(b),material,b.cast,b.block);
     }
     for(const g of [cube,cone,cyl,tube,leafcard,stone,boulder,oct,ring,blade,bud,smallTrunk])g.dispose();
-    return {obstacles,occluders,setSplats:()=>0,tick(){},dispose(){for(const t of maps)t.dispose()}};
+    if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
+    return {obstacles,occluders,lakeLife,setSplats:()=>0,
+      tick(t,camera,reduce){lakeLife.update(reduce?0:t,camera)},
+      dispose(){for(const t of maps)t.dispose()}};
   }
-  return {create,bed,floor,board,walkable,spots,coast,islandPoint,radius,path,perches:()=>all,resources};
+  return {create,bed,floor,board,walkable,spots,coast,islandPoint,radius,path,perches:()=>all,resources,pond,pondD};
 })();

@@ -8,8 +8,14 @@
 
 | 区域 | 步行路线 |
 | --- | --- |
-| 中庙 | 从码头穿过中庙老街登上后山眺望巢湖。沿湖岸步道往西到浅滩，往东到芦湾。 |
-| 姥山岛 | 从岛上码头沿渔村小径走到文峰塔下，向北下坡到岛北林缘。环山步道串起西山观景点和东岸山径。 |
+| 中庙 | 从码头穿过中庙老街登上后山眺望巢湖。沿湖岸步道往西到浅滩、红石矶与昭忠祠，往东到芦湾；后山松岭的环道通往望姥亭。 |
+| 姥山岛 | 从岛上码头沿渔村小径走到文峰塔下，向北下坡到岛北林缘。环山步道串起西山观景点和东岸山径；往东南可到圣妃庙，沿环岛步道可绕南塘遗址一圈。 |
+
+## 2.0 扩建
+
+中庙岸线向西延伸到红石矶：昭忠祠前有石阶与山门，红石矶临湖栈道尽头是听涛台，后山松岭另有一条通往望姥亭的环道。姥山岛东南坡新增圣妃庙的台地院落（山门、配殿与系着红绸的槐荫树），并沿环岛步道围出南塘遗址的浅水塘、旧渔船、晾网架与芦苇。可步行面积由约 50,100 m² 增至约 65,900 m²，步行导览由 11 处增至 16 处（中庙 8 处、姥山岛 8 处），新旧站点都可用小地图或渡船地图直达。
+
+南塘水面与岛北、东岸芦湾、岛上码头、红石矶和中庙码头外的水湾里有六群鱼、睡莲，以及会在木桩上俯冲叼鱼的普通翠鸟和在浅水里啄鱼的小白鹭；翠鸟入水时留下涟漪和叼鱼的小剪影。它们与原有 14 种常驻鸟、58 种轮换访客共用同一套鸟类图鉴，不新增鸟种。
 
 ## 坐船去哪里
 
@@ -21,7 +27,7 @@
 
 ## 场景与图鉴
 
-地图以[中庙和姥山岛](https://commons.wikimedia.org/wiki/File:中庙和姥山岛.jpg)、[姥山岛实景](https://commons.wikimedia.org/wiki/File:姥山岛.jpg)、[游船码头照片](https://www.imsilkroad.com/news/p/465175.html)和[文峰塔资料](https://cul.anhuinews.com/wentwj/dongtai/202503/t20250310_8308926.html)为参考。游戏用三维模型重建岛岸、码头和塔，航线、距离、耗时按玩法设置。选图封面取自游戏画面。
+地图以[中庙和姥山岛](https://commons.wikimedia.org/wiki/File:中庙和姥山岛.jpg)、[姥山岛实景](https://commons.wikimedia.org/wiki/File:姥山岛.jpg)、[游船码头照片](https://www.imsilkroad.com/news/p/465175.html)和[文峰塔资料](https://cul.anhuinews.com/wentwj/dongtai/202503/t20250310_8308926.html)为参考。2.0 新景点的依据：[中庙—姥山岛景区介绍](https://www.chaohu.gov.cn/wzq/zfgbmwzdh/swlj/qyly/mlch/fjms/10076527.html)（圣妃庙 / 华藏净寺在羊子峰、始建于西晋；南塘为天然避风港，渔村在南北船塘之间；昭忠祠 1892 年为淮军总祠）、[姥山岛介绍](https://www.ahfjyl.cn/nzcms_show_news.asp?id=6742)（南麓旧称南塘，元末水师屯寨；山腰圣妃庙）、[姥山岛](https://zh.wikipedia.org/wiki/姥山岛)与[姥山岛旅游度假区](https://baike.baidu.com/item/姥山岛旅游度假区/5787246)（环岛步道、望姑亭、望姥亭等）。游戏用三维模型重建岛岸、码头和塔，航线、距离、耗时按玩法设置。选图封面取自游戏画面。
 
 本地图从游戏的 360 种鸟中选出 14 种常驻鸟和 58 种轮换访客。不同地点拍到同种鸟时，全局图鉴记一次，保留最高分。姥山岛进度单独保留。这里的鸟种和分布用于玩法，不代表野外监测结果。
 
@@ -31,6 +37,7 @@
 
 ```sh
 node tests/isolated.cjs tests/chaohuboat.cjs
+node tests/laoshan-big.cjs
 node tests/isolated.cjs tests/shorewalk.cjs
 XY_PORTRAIT=1 node tests/isolated.cjs tests/shorewalk.cjs
 XY_ROUND=1 node tests/isolated.cjs tests/ferry.cjs http://127.0.0.1:60778/
