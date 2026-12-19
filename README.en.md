@@ -69,7 +69,7 @@ The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 c
 | --- | --- |
 | **Perched** · Focus on the eye and stop down to bring more branches into focus. | **In flight** · Pan with the bird to keep the eye steady in the frame. |
 
-- **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera.
+- **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera, while a quiet arrow around the reticle points to the bird and shows its distance for 20 seconds. Tap **停止** to dismiss it.
 - **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
 - **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. When the bird takes off, swipe or rotate a phone with gyroscope support to keep its eye in focus. Hold the shutter for continuous shooting. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
 

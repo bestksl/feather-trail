@@ -65,6 +65,7 @@ function hideTips(){
   $('toast').hidden=true;
 }
 function updateGoal(){
+  CallTrail.clear();
   $('goalImage').src=file(target);
   $('goalName').textContent=birds[target].name;
   $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
@@ -244,14 +245,17 @@ function showCall(id,x,y,z){
   const dir=sectors[(Math.round(az*4/Math.PI)+8)%8];
   hint.querySelector('span').textContent=birds[id].name+'鸣叫 · '+dir+'约 '+Math.round(range)+' 米';
   const pin=$('lockSong');
-  pin.hidden=!!hold||CallTrail.label!=='听声';
+  pin.hidden=false;
   pin.onclick=()=>{
     hint.hidden=true;
     const msg=CallTrail.fromSong(id,group);
-    if(msg)toast(msg,1500);
+    if(msg){drawCaller();toast(msg,1700)}
   };
   hint.hidden=false;
-  clearTimeout(callTimer);callTimer=setTimeout(()=>hint.hidden=true,3100);
+  clearTimeout(callTimer);
+  // Stay while the recording is still calling. Most clips run beyond three
+  // seconds, and the lock entry vanished with the hint before the song ended.
+  callTimer=setTimeout(()=>hint.hidden=true,Math.max(3100,Math.round((audio.record(id)?.duration||0)*1000)+600));
 }
 function environmentalSound(type,id,x,y,z){
   const {az,range}=World.bearing(x,y,z);
@@ -588,33 +592,38 @@ function track(dt){
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
-const callerDot=document.createElement('i');
-callerDot.id='callerDot';callerDot.hidden=true;camera.append(callerDot);
+const callCue=$('callCue'),callCueText=$('callCueText');
 $('listen').onclick=clue;
 function drawCaller(){
   const cue=CallTrail.cue(group),label=$('listen').lastElementChild;
   if(label.textContent!==CallTrail.label)label.textContent=CallTrail.label;
-  callerDot.hidden=!cue||!!cam.ride||FieldInsects.searching||dialog.open;
-  if(!callerDot.hidden){
-    const s=callerDot.style;
-    s.left=cue.x*100+'%';s.top=cue.y*100+'%';s.opacity=cue.opacity;
-  }
+  $('listen').setAttribute('aria-pressed',String(CallTrail.label==='停止'));
+  const hide=!cue||!!cam.ride||FieldInsects.searching||dialog.open;
+  if(callCue.hidden!==hide)callCue.hidden=hide;
+  if(hide)return;
+  const s=callCue.style;
+  const r=Math.max(96,Math.min(cam.w,cam.h)*.26);
+  s.left=(cam.w/2+Math.cos(cue.theta)*r)+'px';
+  s.top=(cam.h/2+Math.sin(cue.theta)*r)+'px';
+  s.opacity=cue.opacity*Math.min(1,cue.remain/1200);
+  s.setProperty('--cue-angle',(cue.theta*180/Math.PI+90).toFixed(1)+'deg');
+  const text=sectors[(Math.round(cue.az*4/Math.PI)+8)%8]+' · '+Math.round(cue.range)+' 米';
+  if(callCueText.textContent!==text)callCueText.textContent=text;
 }
 function clue(){
   if(!ready)return;
   $('callHint').hidden=true;
-  const change=CallTrail.toggle();
-  if(change){drawCaller();toast(change,1500);return}
+  if(CallTrail.active()){CallTrail.clear();audio.stop();drawCaller();toast('已停止方向提示',1500);return}
   const b=group.find(b=>b.key===target)??group.find(b=>b.id===target);
   if(!b){requestTarget(target);return}
   const {az,el,range}=World.bearing(b.x,b.y,b.z);
-  CallTrail.offer(b);
   const id=target;
   const valid=()=>ready&&!dialog.open&&target===id&&group.some(b=>b.id===id);
   const dir=sectors[(Math.round(az*4/Math.PI)+8)%8];
   const tip=b.flight?'正在飞行':el>.22?'往高处看':el<-.22?'往低处看':b.mode==='swim'?'留意水面':'留意附近的动静';
   const direction=birds[id].name+' · '+dir+'约 '+Math.round(range)+' 米，'+tip;
-  const message=direction+' · 再点锁定'+(!audio.record(id)?' · 暂无实录':!volume?' · 已静音':'');
+  const message=direction+(!audio.record(id)?' · 暂无实录':!volume?' · 已静音':'');
+  CallTrail.start(b);drawCaller();
   toast(message,3000);
   audio.call(id,Math.sin(az),1,{valid}).then(status=>{
     if(status==='failed'&&valid()&&!$('toast').hidden&&$('toast').textContent===message)
@@ -745,7 +754,7 @@ async function locationChange(id,goal){
   FieldDrive.visit(id);Ferry.visit(id);
   const ticket=++placeTicket;
   if(cam.heatKit)KitSwap.heat(false);
-  CallTrail.clear();callerDot.hidden=true;
+  CallTrail.clear();callCue.hidden=true;
   $('callHint').hidden=true;cam.jumpTime=0;ready=false;releaseAll();dismissReceipt();
   $('toast').hidden=true;
   if(id!==0&&TrailGS.active){
@@ -1509,13 +1518,13 @@ function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。向前推满是行走，再上推到「跳跃」就能边走边跳。回拉进圈可再跳。左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
-    ['waves','找鸟','点鸟卡换目标。听到鸟鸣时，左上角会短暂显示鸟名和方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
+    ['waves','找鸟','点鸟卡换目标。点「听声」或按 H 会播放鸟鸣，中央的淡金色箭头指方向并显示距离，再点「停止」收起。听到鸟鸣时，左上角也会短暂显示鸟名和方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
     ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 回到步道起点。'],
-    ['pin','找鸟','单击画面或按 V 环视，点听声或按 H，再点锁定。淡金色光点会提示方向，靠近画面中心时淡出。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
+    ['pin','找鸟','单击画面或按 V 环视，点听声或按 H 会播放鸟鸣，中央的淡金色箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
     ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。用滚轮变焦。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],

@@ -52,7 +52,7 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
    await snap('call');
    assert.match(await p.innerText('#callHint'),/鸣叫.*米/);
    assert.equal(await p.evaluate(()=>getComputedStyle($('callHint')).pointerEvents),'none');
-   await tap('#lockSong');await p.waitForFunction(()=>CallTrail.label==='取消');
+   await tap('#lockSong');await p.waitForFunction(()=>CallTrail.label==='停止');
    await tap('#listen');await p.waitForFunction(()=>CallTrail.label==='听声');
   }
   await tap('#autoShot');
