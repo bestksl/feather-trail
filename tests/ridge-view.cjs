@@ -19,7 +19,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     await p.waitForTimeout(490);
     const state=await p.evaluate(()=>[cam.place,cam.season,cam.y,group.filter(b=>b.flight&&b.visible).length]);
     assert.equal(state[0],map==='night'?5:4);
-    if(name==='summit')assert.equal(state[2],35.62);
+    if(name==='summit')assert.equal(state[2],57.62);
     console.log(map,season,name,state);
     await p.screenshot({path:path.join(root,map+'-'+season+'-'+name+'.jpg'),quality:92});
   };

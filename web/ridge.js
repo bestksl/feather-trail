@@ -341,23 +341,57 @@ const Ridge=(()=>{
       stone(basalt,x,z,r,null,r*.19);
     }
 
-    // Along the higher ring the trail opens onto a timber lookout. Flush
-    // central planks use the same level grade as the walkable summit.
-    const deck=Shushan.peak;
-    for(let i=0;i<25;i++){
-      const x=-45.79+.15*i;
-      box(boards,[x,deck+.003,0],.144,.073,8.5,i%3?0xb7a18d:0xd1bdab);
+    // ── 山顶观景台 ── A broad oval plaza replaces the old sliver deck.
+    // Planks, rails, lamps and tree pits all sit on the same level as floor().
+    const deck=Shushan.peak,cx=-45.5,rz=10.5,rx=7.4;
+    const pits=Shushan.summitPits;
+    const inPit=(x,z)=>pits.some(([px,pz])=>(x-px)**2+(z-pz)**2<1.1);
+    for(let z=-10.18;z<=10.18;z+=.19){
+      const half=rx*Math.sqrt(max(0,1-(z/rz)**2))-.16;
+      if(half<.22)continue;
+      for(let x=cx-half;x<cx+half;){
+        const len=min(1.45,cx+half-x);
+        if(len<.06)break;
+        if(!inPit(x+len/2,z))
+          box(boards,[x+len/2,deck+.004,z],len-.009,.065,.178,
+            (Math.round(z/.19)%3)?0xb7a18d:0xd1bdab,0,.005);
+        x+=len+.003;
+      }
     }
-    for(let i=0;i<=6;i++){
-      const x=-42.25,z=(i-3)*1.4;
-      box(boards,[x,deck+.48,z],.124,1.06,.124,0x967359,0,.009);
-      box(iron,[x,deck+1.031,z],.148,.062,.148,0x514336);
-      if(i%2===0)box(lights,[x-.07,deck+.77,z],.012,.095,.086,night?0xffb466:0xc3b582);
-      if(i<6)for(const h of [.37,.9])box(boards,[x,deck+h,z+.7],.08,.09,1.34,0xdac0a1);
+    for(const [x,z] of pits){
+      for(const k of [-1,1]){
+        box(boards,[x,deck+.075,z+k*1.09],2.23,.15,.09,0x846649,0,.01);
+        box(boards,[x+k*1.09,deck+.075,z],.09,.15,2.23,0x846649,0,.01);
+      }
     }
-    for(let k=-12;k<=12;k++)obstacles.push({x:-42.25,z:k*.35,r:.084});
-    // Small enamel trail marker on the actual observation rail, visible on
-    // approach as well as from the portrait camera. Leave the eastern sky clear.
+    const gate=a=>(a>1.02&&a<1.93)||(a>3.18&&a<4.22);
+    let last=null;
+    for(let i=0;i<96;i++){
+      const a=i/96*2*PI;
+      if(gate(a)){last=null;continue}
+      const x=cx+rx*cos(a),z=rz*sin(a);
+      box(boards,[x,deck+.56,z],.115,1.12,.115,0xa08a72,0,.008);
+      box(iron,[x,deck+1.145,z],.145,.038,.145,0x4d463c);
+      obstacles.push({x,z,r:.07});
+      if(last){
+        const dx=x-last.x,dz=z-last.z,len=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx);
+        for(const h of [.5,.93])
+          box(boards,[(x+last.x)/2,deck+h,(z+last.z)/2],len-.045,.052,.072,0xc6ae8d,ang,.004);
+      }
+      if(i%10===0){
+        bar(iron,[x,deck+.56,z],[x,deck+2.15,z],.045,0x433f36,.04,7);
+        append(lights,new T.SphereGeometry(.14,8,6).translate(x,deck+2.28,z),night?0xffb057:0xd7c59c);
+        box(iron,[x,deck+2.43,z],.2,.035,.2,0x3d3b33);
+      }
+      last={x,z};
+    }
+    for(const z of [-4.4,4.4]){
+      const x=-50.0;
+      box(boards,[x,deck+.44,z],.55,.075,1.8,0xb99e7c,0,.006);
+      box(boards,[x-.31,deck+.77,z],.07,.42,1.8,0xb39770,0,.005);
+      for(const k of [-1,1])box(iron,[x,deck+.21,z+k*.68],.075,.42,.08,0x474035);
+    }
+    // Small enamel trail marker on the eastern rail, clear of the skyline.
     {
       const g=canvas(768,196),z=-1.68;
       g.drawImage(grain,0,0,768,196);
@@ -406,34 +440,159 @@ const Ridge=(()=>{
       const q=x+1.41,v=53.95+.27*sin((i+1)*.62);
       for(const h of [.36,.73])bar(boards,[x,y+h,z],[q,floor(q,v)+h,v],.047,0xae946f);
     }
-    // The relay mast is distant, so use four tapered lattice legs and a few
-    // carefully placed platforms rather than a full set of antenna hardware.
-    const red=0xbc3528,white=0xe4e0cb,tx=-62,tz=-9;
-    const footing=floor(tx,tz)-3.75;
-    function corner(i,y){
-      const half=.162+.078*(19.5-y);
-      return [tx+(i===0||i===3?1:-1)*half,y+footing,tz+(i<2?1:-1)*half];
-    }
-    for(let i=0;i<4;i++){
-      const [x,y,z]=corner(i,3.75);
-      const foot=floor(x,z);
-      bar(truss,[x,foot-.18,z],[x,y+.24,z],.18,0x55585b,.14,8);
-      obstacles.push({x,z,r:.23});
-    }
-    for(let j=-5;j<10;j++){
-      const y=9+1.05*j,tint=(j+8)%4<2?white:red;
-      for(let i=0;i<4;i++){
-        const a=corner(i,y),b=corner(i,y+1.05),c=corner((i+1)%4,y+1.05);
-        bar(truss,a,b,.054,tint,.05,5);
-        bar(truss,b,c,.032,tint,.032,4);
-        bar(truss,a,c,.023,tint,.023,4);
-        bar(truss,b,corner((i+1)%4,y),.023,tint,.023,4);
+    // ── 大蜀山电视发射塔 ── It stands in its own clearing west of the summit
+    // plaza. The outer ring is a walkable spiral stair (see Shushan.floor),
+    // the inner ring is the top gallery, and the mast carries the antennas.
+    {
+      const T0=Shushan.tower,tx=T0.x,tz=T0.z,base=T0.base,top=T0.top;
+      const red=0xbc3528,white=0xe2dfd0;
+      const girth=y=>.18+.062*max(0,top-y);
+      const corner=(i,y)=>{const h=girth(y);return [tx+(i===0||i===3?1:-1)*h,y,tz+(i<2?1:-1)*h]};
+      const ys=[];
+      for(let y=base-.65;y<top-.25;y+=1.12)ys.push(y);
+      ys.push(top);
+      for(let k=0;k<ys.length-1;k++){
+        const ya=ys[k],yb=ys[k+1],tint=k%2?white:0xd6d5ca;
+        for(let i=0;i<4;i++){
+          const a=corner(i,ya),b=corner(i,yb),c=corner((i+1)%4,yb),d=corner((i+1)%4,ya);
+          bar(truss,a,b,.055,tint,.05,5);
+          bar(truss,b,c,.042,tint,.036,4);
+          bar(truss,a,c,.024,tint,.022,4);
+          bar(truss,b,d,.022,tint,.02,4);
+        }
+        if(k%2===0)bar(truss,[tx,ya+.07,tz],[tx,ya+.15,tz],.77,0x8a887a,.77,10);
       }
-      if([4,7,9].includes(j))bar(truss,[tx,footing+y,tz],[tx,footing+y+.12,tz],j===4?1.17:.76,white,j===4?1.17:.76,12);
+      // Upper mast: square lattice below, red/white dipoles above.
+      for(let k=0;k<10;k++){
+        const y0=top+.92*k,y1=y0+.92,h=.43-.028*k,tint=k<4?white:red;
+        for(let i=0;i<4;i++){
+          const sx=i===0||i===3?1:-1,sz=i<2?1:-1;
+          bar(truss,[tx+sx*h,y0,tz+sz*h],[tx+sx*h,y1,tz+sz*h],.036,tint,.03,5);
+          bar(truss,[tx+sx*h,y0,tz+sz*h],[tx-sx*h,y0,tz-sz*h],.02,tint,.016,4);
+        }
+      }
+      for(let k=0;k<5;k++)
+        bar(truss,[tx,top+9.2+k*.54,tz],[tx,top+9.2+(k+1)*.54,tz],.07-.011*k,k%2?white:red,.06-.01*k,8);
+      box(iron,[tx,top+11.8,tz],1.3,.11,.34,0xd9d5c6,0,.004);
+      if(night)append(lights,new T.SphereGeometry(.15,7,5).translate(tx,top+12.06,tz),0xff3923);
+      // Three white microwave dishes, like the real mast, below the top deck.
+      for(const [a,h] of [[.35,top+1.5],[2.25,top+2.5],[4.05,top+1.9]]){
+        const geo=new T.CylinderGeometry(.7,.7,.075,24);
+        geo.rotateX(PI/2);geo.rotateY(PI/2-a);
+        geo.translate(tx+cos(a)*1.28,h,tz+sin(a)*1.28);
+        append(truss,geo,0xd8d5c8);
+      }
+      // Top viewing gallery: an annular floor with a rail around both edges.
+      for(const [r0,r1,color,dy] of [[T0.deckIn,T0.deckOut,0x7d7a6a,.012],[T0.deckOut-.11,T0.deckOut,0x4c493f,.016]]){
+        const ring=new T.Mesh(new T.RingGeometry(r0,r1,64,1),new T.MeshLambertMaterial({color}));
+        ring.rotation.x=-PI/2;ring.position.set(tx,top+dy,tz);scene.add(ring);
+      }
+      const full=PI*2,endA=(T0.start+T0.turn)%full;
+      const door=a=>abs(((a-endA+PI)%full+full)%full-PI)<.19;
+      let prev=null;
+      for(let i=0;i<48;i++){
+        const a=i/48*full;
+        if(door(a)){prev=null;continue}
+        const x=tx+cos(a)*4.64,z=tz+sin(a)*4.64;
+        box(boards,[x,top+.55,z],.105,1.1,.105,0x9b8770,0,.006);
+        box(iron,[x,top+1.13,z],.13,.035,.13,0x4d463b);
+        if(prev)for(const h of [.45,.92])bar(iron,[prev.x,top+h,prev.z],[x,top+h,z],.024,0x5a5244,.024,5);
+        prev={x,z};
+      }
+      // Inner rail around the mast opening.
+      for(let i=0;i<32;i++){
+        const a=i/32*full,x=tx+cos(a)*T0.deckIn,z=tz+sin(a)*T0.deckIn;
+        box(iron,[x,top+.5,z],.06,1.0,.06,0x4d463b);
+        box(iron,[x,top+1.0,z],.075,.03,.075,0x3e3a30);
+      }
+      // Spiral stair: 112 treads on the outer ring, with a matching handrail.
+      const N=112,da=T0.turn/N,dy=T0.rise/N;
+      for(let i=0;i<N;i++){
+        const a=T0.start+(i+.5)*da,fy=T0.base+dy*(i+.5);
+        box(iron,[tx+cos(a)*5.72,fy-.028,tz+sin(a)*5.72],1.26,.055,.28,i%2?0x85837a:0x939086,-a,.003);
+      }
+      let pp=null;
+      for(let i=0;i<N;i+=4){
+        const a=T0.start+i*da,fy=T0.base+dy*i;
+        const x=tx+cos(a)*6.27,z=tz+sin(a)*6.27;
+        bar(iron,[x,fy-.04,z],[x,fy+.96,z],.028,0x4b453a,.026,5);
+        if(pp){
+          bar(iron,[pp.x,pp.y+.94,pp.z],[x,fy+.94,z],.026,0x8a7658,.026,5);
+          bar(iron,[pp.x,pp.y+.47,pp.z],[x,fy+.47,z],.018,0x55503f,.018,4);
+        }
+        pp={x,z,y:fy};
+      }
     }
-    for(let i=0;i<7;i++)bar(truss,[tx,footing+19.5+i*.5,tz],[tx,footing+20+i*.5,tz],.138-i*.012,i%2?white:red,.13-i*.012);
-    if(night)append(lights,new T.SphereGeometry(.124,6,4).translate(tx,footing+23,tz),0xff3923);
-
+    // ── 蜀峰亭 ── A timber rest pavilion on the flat shoulder of the ridge:
+    // four posts, two green roof tiers, a finial, a lamp and benches.
+    {
+      const pv=Shushan.pavilion,px=pv.x,pz=pv.z,y=floor(px,pz);
+      box(boards,[px,y+.045,pz],5.2,.11,5.2,0x8e7b62,0,.01);
+      for(const sx of [-1,1])for(const sz of [-1,1]){
+        const x=px+sx*2.05,z=pz+sz*2.05;
+        bar(boards,[x,y+.08,z],[x,y+2.62,z],.13,0x9c7952,.115,9);
+        box(iron,[x,y+.2,z],.21,.24,.21,0x4a4338);
+        obstacles.push({x,z,r:.18});
+      }
+      for(const s of [-1,1]){
+        box(boards,[px,y+2.6,pz+s*2.05],4.6,.17,.21,0x816444,0,.01);
+        box(boards,[px+s*2.05,y+2.6,pz],.21,.17,4.6,0x816444,0,.01);
+      }
+      // Cross beams and brackets under the eaves.
+      for(const s of [-1,1])for(const t of [-1,1]){
+        bar(boards,[px+s*1.35,y+2.77,pz+t*1.35],[px+s*2.45,y+2.95,pz+t*2.45],.07,0xa88c66,.06,5);
+      }
+      const roof1=new T.ConeGeometry(4.35,1.45,4,1);
+      roof1.rotateY(PI/4);roof1.translate(px,y+3.42,pz);append(iron,roof1,0x31564a);
+      const roof2=new T.ConeGeometry(2.45,1.1,4,1);
+      roof2.rotateY(PI/4);roof2.translate(px,y+4.52,pz);append(iron,roof2,0x3b6354);
+      bar(iron,[px,y+5.0,pz],[px,y+5.86,pz],.09,0x3e3a30,.07,7);
+      append(lights,new T.SphereGeometry(.13,7,5).translate(px,y+5.96,pz),night?0xffc267:0xb9a486);
+      // Hanging lantern under the first roof.
+      bar(iron,[px,y+3.0,pz],[px,y+2.5,pz],.034,0x3b352b,.03,5);
+      append(lights,new T.SphereGeometry(.15,8,5).translate(px,y+2.35,pz),night?0xffb051:0xdcc59b);
+      // A low rail around the three outer edges, open towards the ridge path.
+      for(const s of [-1,1])for(let t=-2.55;t<=2.551;t+=.68){
+        if(abs(t)<.52)continue;
+        const x=px+s*2.55,z=pz+t;
+        box(boards,[x,y+.52,z],.09,.98,.09,0x8a6e4f,0,.006);
+        box(iron,[x,y+1.03,z],.11,.03,.11,0x463e32);
+        obstacles.push({x,z,r:.075});
+        const z2=z+.68;
+        if(z2<=2.56&&abs(t+.68)>=.52){
+          for(const h of [.42,.86])bar(iron,[x,y+h,z],[x,y+h,z2],.022,0x5e5441,.022,5);
+        }
+      }
+      // Benches facing the view from the summit.
+      for(const s of [-1,1]){
+        const x=px+s*1.5,z=pz-1.6;
+        box(boards,[x,y+.44,z],1.5,.075,.48,0xb59a75,0,.006);
+        box(boards,[x,y+.78,z+.3],1.5,.4,.07,0xb39872,0,.006);
+        for(const k of [-1,1])box(iron,[x+k*.52,y+.21,z],.07,.42,.4,0x443e33);
+      }
+    }
+    // ── 西岭远眺 ── a small timber lookout at the far western shoulder.
+    {
+      const x=-380,z=Shushan.ridgePath(-380),y=floor(x,z);
+      box(boards,[x,y+.02,z],6.2,.11,4.6,0x8f7c62,0,.01);
+      for(const s of [-1,1]){
+        for(let t=-3.05;t<=3.05;t+=.68){
+          const u=x+t,v=z+s*2.25;
+          box(boards,[u,y+.55,v],.1,1.08,.1,0x887055,0,.005);
+          box(iron,[u,y+1.11,v],.125,.03,.125,0x484035);
+          obstacles.push({x:u,z:v,r:.06});
+          const u2=u+.68;
+          if(u2<=x+3.06)for(const h of [.45,.92])bar(iron,[u,y+h,v],[u2,y+h,v],.024,0x5c5341,.024,5);
+        }
+      }
+      // End rails.
+      for(const s of [-1,1])for(const h of [.45,.92]){
+        bar(iron,[x+s*3.05,y+h,z-2.25],[x+s*3.05,y+h,z+2.25],.024,0x5c5341,.024,5);
+        obstacles.push({x:x+s*3.05,z,r:.065});
+      }
+      box(boards,[x,y+.45,z],1.7,.075,.5,0xb19873,0,.006);
+      box(boards,[x,y+.79,z-.29],1.7,.42,.07,0xb09773,0,.006);
+    }
     // Basalt ribs and a rest bench sit just off the higher woodland trail.
     for(let i=0;i<34;i++){
       const x=-51-random()*27,z=Shushan.ridgePath(x)+(i%2?1:-1)*(1.95+random()*2.3);

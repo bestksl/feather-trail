@@ -5,24 +5,32 @@ const Shushan=(()=>{
   const path=z=>1.72*sin((z-12)*.129);
   const bank=z=>15.5+1.12*sin(z*.21)+.67*cos(z*.34);
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
-  const peak=34;
+  const peak=56;
   // The room protocol still shares a 64 m boundary. The western footpath
   // extends beyond it only on local outings (including AI races).
-  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-210;
+  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-500;
   const ridgePath=x=>2.8*sin((x+48)*.23);
-  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-154-x),z-ridgePath(x));
+  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-430-x),z-ridgePath(x));
   // South lake, west of the old bay. It is a closed basin you can walk
   // around, unlike the open 蜀峰湾 reach to the east.
   const lake={x:-30,z:103,rx:35,rz:24};
   const lakeD=(x,z)=>hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz);
   // A timber jetty reaches from the north shore onto the water.
   const pierAt=(x,z)=>x>=-21.3&&x<=-18.7&&z>=81.7&&z<=90.2;
+  // The summit broadcast tower. floor() maps its outer stair ring to a
+  // continuous helical walk, the inner ring to the top viewing gallery.
+  const tower={x:-62,z:-9,deckIn:2.55,deckOut:4.74,stairIn:5.05,stairOut:6.42,
+    start:.52,turn:Math.PI*1.5,rise:18,base:0,top:0};
+  const towerTurn=(x,z)=>{
+    const a=Math.atan2(z-tower.z,x-tower.x)-tower.start;
+    return (a%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+  };
   function coreFloor(x,z){
     const a=abs(z),base=.095*max(0,8-x)*.72+.0228*min(42,max(0,8-x))*cos(.1*z)
       +.156*max(0,-z-5)*min(1,max(0,(11-x)/12))-.57*max(0,x-bank(z)+.49);
     const rim=blend((a-22)/26);
     const rise=blend((-x-24+rim*21)/(18+rim*20));
-    const crown=blend((63-a)/53);
+    const crown=blend((63-a)/63);
     const shoulder=blend((-x-52)/31);
     const crest=26+(peak-26)*crown-.32*max(0,a-6)-.19*max(0,-x-52)
       +shoulder*(1.42*cos(.18*z+.15*x)+.63*sin(.32*x-.24*z))-.22*max(0,-x-75);
@@ -30,8 +38,9 @@ const Shushan=(()=>{
   }
   // 5× the original playable area. The untouched core below keeps every old
   // landmark, perch and measurement valid; west, north and south gain new land.
-  function floor(x,z){
+  function landFloor(x,z){
     if(pierAt(x,z))return 2.05;
+    if(summitDeck(x,z))return peak;
     let y=coreFloor(x,z);
     if(x<-80){
       const w=blend((-x-80)/24);
@@ -42,7 +51,7 @@ const Shushan=(()=>{
       const s=blend((z-64)/20);
       let tgt=2.2+.85*sin((x+55)*.06)*cos((z-64)*.035)+.7*cos(x*.045+1.3);
       const d=lakeD(x,z);
-      tgt-=(1-d)*18;
+      tgt-=max(0,1-d)*18;
       tgt*=blend((bank(z)-x)/5);
       y=y*(1-s)+tgt*s;
     }
@@ -52,11 +61,55 @@ const Shushan=(()=>{
       tgt*=blend((bank(z)-x)/5);
       y=y*(1-s)+tgt*s;
     }
+    y=outerFloor(x,z,y);
+    // The large-scale slopes were only defined near the old rim; lift the
+    // low dry folds west of the ridge so they read as wooded hollows.
+    if(lakeD(x,z)>=1)y=max(y,.6);
     return y;
   }
-  const limit=140;
+  // Beyond the old 5× park: a broad western shoulder, a northern draw and a
+  // southern spur. Each rises from the old boundary so the enlarged massif
+  // stays one walkable surface, and all stay below the main summit.
+  function outerFloor(x,z,y){
+    const dx=max(0,-x-210),dz=max(0,abs(z)-140);
+    if(!dx&&!dz)return y;
+    const w=blend(hypot(dx,dz)/80);
+    const t=7
+      +30*exp(-(((x+345)/105)**2+(z/150)**2))
+      +10*exp(-(((x+470)/80)**2+((z-40)/120)**2))
+      +12*exp(-(((x+240)/70)**2+((z+230)/80)**2))
+      +18*exp(-(((x+150)/85)**2+((z-235)/85)**2))
+      +2.2*sin(x*.031+1.6)*cos(z*.026-.7);
+    return y*(1-w)+t*w;
+  }
+  function towerFloor(x,z){
+    const dx=x-tower.x,dz=z-tower.z,r=hypot(dx,dz);
+    if(r<tower.deckIn||r>tower.stairOut)return undefined;
+    if(r<=tower.deckOut)return tower.top;
+    const t=towerTurn(x,z);
+    if(r<tower.stairIn)return t>=tower.turn-.14?tower.top:undefined;
+    if(t<=tower.turn)return tower.base+tower.rise*t/tower.turn;
+    if(t<tower.turn+.14)return tower.top;
+    return undefined;
+  }
+  function floor(x,z){
+    const top=towerFloor(x,z);
+    return top===undefined?landFloor(x,z):top;
+  }
+  const limit=300;
   const zBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?64:limit;
-  const walkable=(x,z)=>x>westBound()&&x<bank(z)-.6&&abs(z)<zBound()&&(lakeD(x,z)>=1||floor(x,z)>-.2||pierAt(x,z));
+  const inTower=(x,z)=>hypot(x-tower.x,z-tower.z)<tower.stairOut+.82;
+  const walkable=(x,z)=>{
+    if(!(x>westBound()&&x<bank(z)-.6&&abs(z)<zBound()))return false;
+    if(inTower(x,z)){
+      if(towerFloor(x,z)!==undefined)return true;
+      // Only the east gate opens onto the stair; the rest of the rim is a rail.
+      const r=hypot(x-tower.x,z-tower.z);
+      if(r>tower.stairOut){const t=towerTurn(x,z);return t<.22||t>Math.PI*2-.22;}
+      return false;
+    }
+    return lakeD(x,z)>=1||floor(x,z)>-.2||pierAt(x,z);
+  };
   // Two carriageways, four quarter bends and two level straights. Sample
   // the lane centre every metre for the map and the driver's guide.
   const taper=z=>min(1,max(0,(40-abs(z))/9));
@@ -84,7 +137,13 @@ const Shushan=(()=>{
   for(let x=-38;x<-10;x++)route.push([x,50]);
   bend(-10,40,3);
   for(let z=40;z>16;z--)route.push([east(z),z]);
-  const summitDeck=(x,z,margin=0)=>x>=-45.86-margin&&x<=-42.12+margin&&abs(z)<4.25+margin;
+  // The rebuilt summit terrace: a broad oval instead of the old sliver.
+  const summitDeck=(x,z,margin=0)=>((x+45.5)/(7.4+margin))**2+(z/(10.5+margin))**2<1;
+  // Tree pits cut into the summit planks. Shared with the deck geometry.
+  const summitPits=[[-50.1,5.7],[-49.8,-6],[-44.8,8],[-41.5,5],[-44.5,-7.8]];
+  tower.base=landFloor(tower.x+cos(tower.start)*5.75,tower.z+sin(tower.start)*5.75);
+  tower.top=tower.base+tower.rise;
+  tower.perch=tower.top+11.855;
   const board=(x,z)=>summitDeck(x,z)||(abs(x-12)<1.19&&abs(z-4)<9);
   const spur=x=>3+x*.92+1.65*sin(x*.35);
   const oldTrail=(x,z)=>min(abs(x-path(z)),x<12&&x>-20?abs(z-spur(x))*.95+.36:100);
@@ -95,7 +154,9 @@ const Shushan=(()=>{
   const lakeRing=(x,z)=>abs(lakeD(x,z)-.94)*27;
   const northTrail=(x,z)=>min(trailSegment(x,z,-18,-56,-42,-89),trailSegment(x,z,-42,-89,-52,-103))*1.1;
   const southSpur=(x,z)=>trailSegment(x,z,-18,54,-20,82)*1.1;
-  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z));
+  const towerPath=(x,z)=>trailSegment(x,z,-51.8,-5.5,-57.0,-6.14)*1.1;
+  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z),towerPath(x,z));
+  const pavilion={x:-128,z:ridgePath(-128)};
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'沿倒木找仙八色鸫，枝梢上有银喉长尾山雀。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
@@ -106,7 +167,10 @@ const Shushan=(()=>{
     {name:'南坡花谷',x:-18,z:50,yaw:Math.PI,pitch:.08,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'},
     {name:'南湖栈桥',x:-20,z:82,yaw:Math.PI,pitch:-.10,day:'沿环湖步道走一圈，在浅水看鱼群和俯冲的翠鸟。',night:'月光下的湖面仍有涟漪，留意岸边夜鹭的剪影。'},
     {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
-    {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'}
+    {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'},
+    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI/2,pitch:-.04,day:'半山亭里歇脚，回望主峰和松林，枝间常有山雀。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
+    {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.38,pitch:.11,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
+    {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:-.05,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'}
   ];
   const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
@@ -342,11 +406,11 @@ const Shushan=(()=>{
           vec2 wave=vec2(.001*b,.004*(a+b+c))*(1.-smoothstep(8.,39.,length(ray)));
           vec3 color=sampleSky(d,wave);
           color=mix(color,night?vec3(.01,.046,.068):vec3(.065,.21,.17),smoothstep(.05,.54,-d.y)*.71);
-          if(cameraPosition.y>8.&&d.x>.05&&p.x<62.){
+          if(cameraPosition.y>8.&&d.x>.05&&p.x<120.){
             // Trace the reflected ray to the same skyline as the direct
             // view. Break up the reflected windows with capillary waves.
-            float s=(62.-p.x)/d.x;
-            vec2 uv=vec2(.5+(p.y+s*d.z)/239.,(.06-s*d.y)/74.);
+            float s=(120.-p.x)/d.x;
+            vec2 uv=vec2(.5+(p.y+s*d.z)/440.,(.06-s*d.y-30.)/120.);
             uv+=wave*vec2(2.,1.25);
             vec4 towers=texture2D(cityMap,uv);
             color=mix(color,towers.rgb,step(0.,uv.x)*step(uv.x,1.)*towers.a*
@@ -397,11 +461,11 @@ const Shushan=(()=>{
       function building(x,base,w,h,layer,type=0){
         const top=base-h,side=w*.28,d=side*.5;
         const glass=type>0,step=layer===0?2:layer===1?3:4;
-        const bright=night?['#283d58','#1a3249','#23354a']:['#c2c5c5','#91a8b4','#e3cfb8'];
-        const shade=night?['#1a2e49','#11243f','#101e2d']:['#97a4b0','#597990','#6c7886'];
+        const bright=night?['#283d58','#1a3249','#23354a']:['#b8b4a6','#a9aeaa','#cfc5b1'];
+        const shade=night?['#1a2e49','#11243f','#101e2d']:['#7b8582','#65777c','#766c60'];
         const facade=c.createLinearGradient(0,top,0,base);
-        facade.addColorStop(0,glass?(night?'#315174':'#b6d0d6'):bright[layer]);
-        facade.addColorStop(.48,glass?(night?'#152941':'#7198ab'):bright[layer]);
+        facade.addColorStop(0,glass?(night?'#315174':'#8faab2'):bright[layer]);
+        facade.addColorStop(.48,glass?(night?'#152941':'#5e7f8c'):bright[layer]);
         facade.addColorStop(1,shade[layer]);
         paint(facade,x,top,w-side,h);
         face(shade[layer],x+w-side,top,x+w,top-d,x+w,base-d,x+w-side,base);
@@ -437,18 +501,18 @@ const Shushan=(()=>{
       }
       for(let layer=0;layer<2;layer++){
         for(let x=0;x<2450;){
-          const w=layer?12+noise()*21:6+noise()*10;
-          const h=(layer?51:39)+noise()*52+density(x)*(22+noise()*92);
-          building(x,layer?563:531,w,h,layer,layer&&noise()>.48?1:0);
+          const w=layer?(noise()>.7?24+noise()*22:12+noise()*18):6+noise()*10;
+          const h=(layer?14:8)+noise()*(layer?24:15)+density(x)*(6+noise()*24);
+          building(x,layer?563:531,w,h,layer,layer&&noise()>.82?1:0);
           x+=w*(.62+noise()*.94);
         }
         c.globalCompositeOperation='source-atop';
         paint(night?'#27446544':layer?'#e3c8b32a':'#f3dbbf5e',0,390,2460,185);
         c.globalCompositeOperation='source-over';
       }
-      for(const [x,w,h,k] of [[287,38,216,2],[748,36,181,3],[1035,32,142,1],
-        [1084,33,178,2],[1118,28,170,1],[1320,35,172,1],[1376,46,251,3],
-        [1434,35,198,2],[1482,27,157,1],[1733,30,155,3],[2092,42,221,2]])
+      for(const [x,w,h,k] of [[287,34,90,2],[748,32,84,3],[1035,28,73,1],
+        [1084,29,89,2],[1118,25,78,1],[1320,31,83,1],[1376,40,118,3],
+        [1434,31,96,2],[1482,24,74,1],[1733,27,78,3],[2092,37,100,2]])
         building(x,561,w,h,1,k);
       hills(534,night?'#112d39':'#637c76',2.5,7);
       for(let x=0;x<2450;){
@@ -486,9 +550,9 @@ const Shushan=(()=>{
         c.fillStyle=i%4?'#ffc778':'#81d4ed';c.fillRect(noise()*2460,591+noise()*9,2.7,1.5);
       }
       const map=texture(sheet);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
-      const mesh=new T.Mesh(new T.PlaneGeometry(239,74),
+      const mesh=new T.Mesh(new T.PlaneGeometry(440,120),
         new T.MeshBasicMaterial({map,fog:false,transparent:true,depthWrite:false}));
-      mesh.rotation.y=-Math.PI/2;mesh.position.set(62,36.7,0);
+      mesh.rotation.y=-Math.PI/2;mesh.position.set(120,90,0);
       mesh.renderOrder=-1;scene.add(mesh);
       return mesh;
     }
@@ -497,18 +561,18 @@ const Shushan=(()=>{
     // One instanced draw shares a facade strip across the waterfront.
     function waterfront(){
       const sheet=document.createElement('canvas');
-      sheet.width=160;sheet.height=320;
+      sheet.width=256;sheet.height=512;
       const c=sheet.getContext('2d');
       let state=35747;
       const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-      c.fillStyle=night?'#283346':'#ede8df';c.fillRect(0,0,160,320);
-      for(let i=0;i<24;i++){
-        const y=3+i*13;
-        c.fillStyle=night?'#192939':'#b9baba';c.fillRect(0,y,160,2);
-        for(let j=0;j<9;j++){
-          const x=4+j*17;
-          c.fillStyle=night?(rand()<.58?'#152339':rand()<.62?'#ffd387':'#c6e1f7'):'#7a8995';
-          c.fillRect(x,y+3,j%3===1?14:11,7);
+      c.fillStyle=night?'#233449':'#ddd8cb';c.fillRect(0,0,256,512);
+      for(let i=0;i<32;i++){
+        const y=4+i*15.7;
+        c.fillStyle=night?'#16273a':'#b8bab2';c.fillRect(0,y,256,2);
+        for(let j=0;j<14;j++){
+          const x=4+j*18;
+          c.fillStyle=night?(rand()<.58?'#152339':rand()<.62?'#ffd387':'#c6e1f7'):(rand()<.22?'#f2e7d2':'#62717b');
+          c.fillRect(x,y+4,j%3===1?12:10,7.5);
         }
       }
       const map=texture(sheet);
@@ -523,36 +587,48 @@ const Shushan=(()=>{
       }
       solid.setAttribute('color',new T.Float32BufferAttribute(shading,3));
       const matrix=new T.Matrix4(),buildings=[];
-      for(let z=-86;z<86;){
-        const length=2.8+rand()*2.7,count=2+Math.floor(rand()*3);
-        const height=4+rand()*8.8;
-        const tint=night?0xffe6c1:[0xbfcbd4,0xb8c1c1,0xc0b9b1,0xa5bbc9][Math.floor(rand()*4)];
-        for(let j=0;j<count;j++){
-          const y=height+rand()*.84,x=53+rand()*5;
-          matrix.makeRotationY(-.23).scale(new V(2.6,y,length)).setPosition(x,y/2-.32,z);
-          buildings.push([matrix.clone(),tint]);
-          matrix.makeScale(1.45,.35,length*.42).setPosition(x,y-.21,z);
-          buildings.push([matrix.clone(),tint]);
-          z+=length+1.4;
+      const tint=night?0xffe6c1:0xffffff;
+      const block=(x,y,z,w,h,d,color)=>{
+        matrix.makeRotationY(-.23).scale(new V(w,h,d)).setPosition(x,h/2-.24,z);
+        buildings.push([matrix.clone(),color]);
+      };
+      for(let z=-151;z<151;){
+        const length=4+rand()*7,n=2+Math.floor(rand()*4);
+        for(let j=0;j<n;j++){
+          const w=4.8+rand()*7.5,hh=4.5+rand()*10+(rand()<.07?9:0);
+          const x=73+rand()*36;
+          const c0=night?0xffe6c1:[0xc4c3b5,0xb7bdb9,0xc8bfae,0xaab3b7][Math.floor(rand()*4)];
+          block(x,0,z,w,hh,length,c0);
+          if(rand()<.6)block(x+(rand()-.5)*w*.12,hh-.3,z+(rand()-.5)*length*.3,w*.42,.55+rand()*1.2,length*.35,night?0xd9c7af:0xa7a79c);
+          z+=length+1.2+rand()*1.8;
         }
-        z+=3+rand()*7;
+        z+=3+rand()*6;
       }
-      const block=new T.InstancedMesh(solid,new T.MeshBasicMaterial({map,vertexColors:true,fog:false,transparent:true}),buildings.length);
-      buildings.forEach(([pose,tint],i)=>{block.setMatrixAt(i,pose);block.setColorAt(i,new T.Color(tint))});
-      block.name='Shufeng Bay waterfront';
-      const shore=new T.Group();shore.add(block);
-      // A tree belt and the shore hide the foundations, not the lake.
+      const material=new T.MeshBasicMaterial({map,vertexColors:true,fog:false,transparent:true});
+      const blockMesh=new T.InstancedMesh(solid,material,buildings.length);
+      buildings.forEach(([pose,col],i)=>{blockMesh.setMatrixAt(i,pose);blockMesh.setColorAt(i,new T.Color(col))});
+      blockMesh.name='Shufeng Bay waterfront';
+      const shore=new T.Group();shore.add(blockMesh);
+      // A tree belt and the far bank hide the foundations, not the water.
       const green=night?0x112933:[0x627d64,0x476852,0x846047,0x637175][season];
-      const land=new T.Mesh(new T.BoxGeometry(15,.81,185),new T.MeshBasicMaterial({color:green,fog:false,transparent:true}));
-      land.position.set(55,.02,0);shore.add(land);
+      const land=new T.Mesh(new T.BoxGeometry(58,.8,332),new T.MeshBasicMaterial({color:green,fog:false,transparent:true}));
+      land.position.set(99,-.4,0);shore.add(land);
       const trees=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
-        new T.MeshBasicMaterial({color:green,transparent:true,fog:false}),324);
+        new T.MeshBasicMaterial({color:green,transparent:true,fog:false}),640);
       for(let i=0;i<trees.count;i++){
         const r=.61+rand()*.86;
-        matrix.makeScale(r,r*(.66+rand()),r).setPosition(48+rand()*3,.49,(rand()-.5)*183);
+        matrix.makeScale(r,r*(.66+rand()),r).setPosition(49+rand()*5,.49,(rand()-.5)*300);
         trees.setMatrixAt(i,matrix);trees.setColorAt(i,new T.Color().setScalar(.64+rand()*.83));
       }
-      shore.add(trees);scene.add(shore);
+      shore.add(trees);
+      const rows=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
+        new T.MeshBasicMaterial({color:green,transparent:true,fog:false}),420);
+      for(let i=0;i<rows.count;i++){
+        const r=.56+rand()*.95;
+        matrix.makeScale(r,r*.8,r).setPosition(68+rand()*8,.2+(rand()-.5)*.6,(rand()-.5)*302);
+        rows.setMatrixAt(i,matrix);rows.setColorAt(i,new T.Color().setScalar(.6+rand()*.8));
+      }
+      shore.add(rows);scene.add(shore);
       return shore;
     }
     const district=waterfront();
@@ -583,18 +659,21 @@ const Shushan=(()=>{
     // every old measurement and insect anchor stays exact; the new outer
     // slopes use 1.5 m cells to hold the triangle count down.
     const xs=[],zs=[];
+    for(let x=-500;x<-211;x+=4)xs.push(x);
     for(let x=-211;x<-88;x+=1.5)xs.push(x);
     for(let i=0;i<=162;i++)xs.push(-88+108*i/162);
     for(let x=21.5;x<=25;x+=1.5)xs.push(x);
+    for(let z=-300;z<-143;z+=4)zs.push(z);
     for(let z=-143;z<-84;z+=1.5)zs.push(z);
     for(let i=0;i<=252;i++)zs.push(-84+168*i/252);
     for(let z=85.5;z<=143;z+=1.5)zs.push(z);
+    for(let z=144;z<=300;z+=4)zs.push(z);
     const gw=xs.length-1,gh=zs.length-1,gn=xs.length*zs.length;
     const positions=new Float32Array(gn*3),colors=new Float32Array(gn*3);
     const gridIndex=new Uint32Array(gw*gh*6);
     for(let iz=0;iz<=gh;iz++)for(let ix=0;ix<=gw;ix++){
       const x=xs[ix],z=zs[iz],k=(iz*(gw+1)+ix)*3;
-      positions[k]=x;positions[k+1]=floor(x,z);positions[k+2]=z;
+      positions[k]=x;positions[k+1]=landFloor(x,z);positions[k+2]=z;
       colors[k]=min(1,trail(x,z)/2.8);colors[k+1]=min(1,max(0,bank(z)-x)/2);colors[k+2]=rnd();
     }
     for(let iz=0,ii=0;iz<gh;iz++)for(let ix=0;ix<gw;ix++){
@@ -603,7 +682,7 @@ const Shushan=(()=>{
       gridIndex[ii++]=b;gridIndex[ii++]=c;gridIndex[ii++]=d;
     }
     const g=new T.BufferGeometry();
-    g.parameters={width:236,height:286,widthSegments:gw,heightSegments:gh};
+    g.parameters={width:525,height:600,widthSegments:gw,heightSegments:gh};
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.setIndex(new T.BufferAttribute(gridIndex,1));
@@ -810,8 +889,9 @@ const Shushan=(()=>{
     ])grow(x,z,8+rnd()*4,.22+.21*rnd(),[px,pz,h,m]);
     // Leave shoulders and the view from each pull-off open.
     function turnout(x,z){
-      return (x>-25&&x<-11&&abs(z)>46&&abs(z)<61)||(x>-58&&x<-26&&abs(z)<11||ridgeDistance(x,z)<2.4||hypot(x+62,z+9)<3);
+      return (x>-25&&x<-11&&abs(z)>46&&abs(z)<61)||(x>-58&&x<-26&&abs(z)<11||ridgeDistance(x,z)<2.4||hypot(x+62,z+9)<8.5||summitDeck(x,z,.45));
     }
+    const noPlant=(x,z)=>summitDeck(x,z,.2)||hypot(x+62,z+9)<8.5;
     for(let j=0;j<435;j++){
       const x=rnd()*56-44,z=rnd()*88-44;
       if(oldTrail(x,z)<2.38||road(x,z)<2.31||turnout(x,z)||x>9||abs(x-1)<4.8&&z<18||abs(x)<7&&abs(z-10)<7||
@@ -849,7 +929,7 @@ const Shushan=(()=>{
     }
     for(let j=0;j<(mobile?900:1530);j++){
       const x=rnd()*52-38,z=rnd()*78-39;
-      if(x>10||trail(x,z)<1.51||abs(x-3)<1.4&&abs(z-10)<1.6||
+      if(x>10||trail(x,z)<1.51||noPlant(x,z)||abs(x-3)<1.4&&abs(z-10)<1.6||
           abs(x+2.6)<2.28&&abs(z-8)<1.8||abs(x+20)<4&&abs(z+19)<9)continue;
       const size=.64+rnd()**2*1.5;
       if(size>1.65&&abs(x)>5)bush(x,floor(x,z),z,size,3);
@@ -857,7 +937,7 @@ const Shushan=(()=>{
     }
     for(let j=0;j<(mobile?182:320);j++){
       const z=-36+rnd()*72,x=path(z)+(j%2?-1:1)*(1.8+rnd()*2.8);
-      if(trail(x,z)<1.49||abs(z-8)<1.1&&x<0||abs(z-10)<.9&&x>0)continue;
+      if(trail(x,z)<1.49||noPlant(x,z)||abs(z-8)<1.1&&x<0||abs(z-10)<.9&&x>0)continue;
       const sz=1.09+rnd()*1.35;
       add(ferns,x,floor(x,z)-.02,z,sz,sz,sz,0,rnd()*6.28,0,.8+rnd()*.45);
     }
@@ -873,7 +953,7 @@ const Shushan=(()=>{
     for(let j=0;j<(mobile?5600:13900);j++){
       const z=rnd()*80-40,shore=j%3===0;
       const x=shore?bank(z)+rnd()*.85-.59:rnd()*46-36;
-      if(!shore&&trail(x,z)<1.24+rnd()*.53)continue;
+      if(!shore&&(trail(x,z)<1.24+rnd()*.53||noPlant(x,z)))continue;
       const h=shore?.22+(.53+.38*cos(z*1.45))*rnd():.06+.26*rnd();
       add(reeds,x,floor(x,z)+h*.37,z,.008+rnd()*.013,h,.012,rnd()*.86-.43,rnd()*6.,rnd()-.5,.64+rnd()*.72);
       if(!shore&&rnd()<.052)add(flowers,x,floor(x,z)+h*.84,z,.018,.013,.018,0,rnd()*6,0);
@@ -882,7 +962,7 @@ const Shushan=(()=>{
     // The sparse edge tufts are sufficient even on coarse-pointer devices.
     for(let j=0;j<(mobile?2400:5700);j++){
       const x=rnd()*80-65,z=rnd()*130-65;
-      if(ridgeDistance(x,z)<1.65||(abs(z)<38&&x>-35)||road(x,z)<2.47||x>bank(z)-.2)continue;
+      if(ridgeDistance(x,z)<1.65||(abs(z)<38&&x>-35)||road(x,z)<2.47||x>bank(z)-.2||noPlant(x,z))continue;
       const h=.13+.28*rnd(),y=floor(x,z);
       add(reeds,x,y+h*.36,z,.023,h,.018,.23,rnd()*6.,rnd()-.5,.69+.53*rnd());
       if(z>42&&x>-36&&j%3===0){
@@ -906,7 +986,7 @@ const Shushan=(()=>{
     }
     for(let i=0;i<(mobile?225:366);i++){
       const x=detail()*48-38,z=detail()*82-41;
-      if(trail(x,z)<3||abs(x-1)<6&&z>-25&&z<18||abs(x+20)<5&&abs(z+19)<11)continue;
+      if(trail(x,z)<3||noPlant(x,z)||abs(x-1)<6&&z>-25&&z<18||abs(x+20)<5&&abs(z+19)<11)continue;
       if(protectedSeats.some(([a,,b])=>(a-x)**2+(b-z)**2<6.25))continue;
       const size=(.85+detail()**2*3.3)*(winter?.66:1);
       if(!clearSight(x,z,size*.92+.55))continue;
@@ -1084,6 +1164,9 @@ const Shushan=(()=>{
     ];
     if(westBound()<-64)anchors.upland.push(
       stopPerch(5,-19.9,6.1,1.8,1.85),stopPerch(5,-25.2,-1.8,-1.93,2.28));
+    // The top of the broadcast tower is a real landing place for visitors.
+    anchors.upland.push([tower.x,tower.perch,tower.z]);
+    anchors.tree.push([tower.x,tower.perch,tower.z]);
     // Two low forks beyond the summit. Reuse the roost animation so these
     // birds really land on the branch and can retreat when approached.
     if(westBound()<-64){
@@ -1096,17 +1179,17 @@ const Shushan=(()=>{
     {
       const saved=seed;seed=18477;
       const clearPath=(x,z,r)=>road(x,z)>2.18+r&&ridgeDistance(x,z)>1.06+r&&
-        !summitDeck(x,z,.38+r)&&hypot(x+62,z+9)>2.34+r&&hypot(x+74,z+1.51)>1.34+r;
+        !summitDeck(x,z,.38+r)&&hypot(x+62,z+9)>8.5+r&&hypot(x+74,z+1.51)>1.34+r;
       const safe=(x,z)=>!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+2.15)**2);
-      for(let j=0;j<315;j++){
-        const x=-50.3-rnd()*34,z=(rnd()-.5)*(j<144?33:145);
+      for(let j=0;j<760;j++){
+        const x=-50.3-rnd()*34,z=(rnd()-.5)*(j<350?33:145);
         if(!clearPath(x,z,1.03)||!safe(x,z))continue;
         grow(x,z,5.9+rnd()*5.8,.14+rnd()*.16);
       }
       // Camphor and oak saplings, azaleas, short verdant shoots, then
       // tufts of grass and flowers. Leave a sight line below the thermals.
-      for(let j=0;j<930;j++){
-        const x=-33-rnd()*51,z=(rnd()-.5)*(j<570?24:97);
+      for(let j=0;j<1400;j++){
+        const x=-33-rnd()*51,z=(rnd()-.5)*(j<860?24:97);
         if(!clearPath(x,z,.3))continue;
         const y=floor(x,z),slope=x>-42&&abs(z)<8;
         const scale=.52+rnd()**2*(slope?.72:x<-52?2.05:1.41);
@@ -1127,6 +1210,12 @@ const Shushan=(()=>{
           if(i<3&&j%8===0)add(flowers,px,y+h*.82,pz,.036,.023,.037,0,a,0);
         }
       }
+      // Pines rise out of the tree pits on the summit plaza.
+      {
+        const savedPine=seed;seed=91731;
+        for(const [px,pz] of summitPits)grow(px,pz,4.8+rnd()*2.3,.14+rnd()*.05);
+        seed=savedPine;
+      }
       // Extend the outer canopy below the edge of the playable terrain.
       // A single indexed surface closes the gaps looking down the slopes.
       const verts=[],rgb=[],ix=[];
@@ -1134,11 +1223,11 @@ const Shushan=(()=>{
       const base=new T.Color(tint);
       for(let i=0;i<=160;i++){
         const angle=i*Math.PI/80,dx=cos(angle),dz=sin(angle);
-        const radius=1/max(abs(dx)/116,abs(dz)/143);
+        const radius=1/max(abs(dx)/256,abs(dz)/297);
         for(let j=0;j<7;j++){
           const d=radius-4+j*6;
-          const x=dx*d-97,z=dz*d;
-          const edge=floor(dx*radius-97,dz*radius);
+          const x=dx*d-243,z=dz*d;
+          const edge=floor(dx*radius-243,dz*radius);
           const ripple=sin(x*.38+cos(z*.21))*.81+.65*cos(z*.49+x*.13);
           const y=j===0?floor(x,z)-1.6:edge+3.2+ripple-.62*j*j;
           verts.push(x,min(y,edge+4),z);
@@ -1212,6 +1301,34 @@ const Shushan=(()=>{
           for(let i=0;i<3;i++)
             add(flowers,x+.14*cos(i*2.1),y+h*.74+.05*sin(i*5),z+.16*sin(i*2.1),.043,.027,.043,0,rnd()*6,0,.78+.41*rnd());
         }
+      }
+      // The newest outer ring: keep the same woodland density as the 5× park.
+      const outerGround=(x,z,margin)=>(x<-210||abs(z)>140)&&x<bank(z)-margin&&x>-498&&abs(z)<297;
+      for(let j=0;j<(mobile?1300:3600);j++){
+        const x=-497+rnd()*500,z=-297+rnd()*594;
+        if(x>-211&&abs(z)<141)continue;
+        if(!outerGround(x,z,1.5)||trail(x,z)<2.6||lakeD(x,z)<1.04||atNewStop(x,z))continue;
+        if(obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(1.8+o.r)**2))continue;
+        grow(x,z,6.6+rnd()*7.8,.17+rnd()*.26);
+      }
+      for(let j=0;j<(mobile?1900:5600);j++){
+        const x=-497+rnd()*500,z=-297+rnd()*594;
+        if(x>-211&&abs(z)<141)continue;
+        if(!outerGround(x,z,1.2)||trail(x,z)<2.4||lakeD(x,z)<1.04||atNewStop(x,z))continue;
+        if(j%4===1)bush(x,floor(x,z)-.2,z,1.2+rnd()*2.6,2);
+        else if(j%4===0){
+          const s=1.15+rnd()*1.4;
+          add(fronds,x,floor(x,z)-.03,z,s,s,s,0,rnd()*6.28,0,.7+rnd()*.5);
+        }
+      }
+      for(let j=0;j<(mobile?6000:17000);j++){
+        const x=-497+rnd()*500,z=-297+rnd()*594;
+        if(x>-211&&abs(z)<141)continue;
+        if(!outerGround(x,z,.3)||trail(x,z)<.8||lakeD(x,z)<1.015||atNewStop(x,z,2.2))continue;
+        const h=.13+.3*rnd(),y=floor(x,z);
+        add(reeds,x,y+h*.36,z,.023,h,.018,.23,rnd()*6.,rnd()-.5,.69+.53*rnd());
+        if(j%2===0)for(let i=0;i<3;i++)
+          add(flowers,x+.14*cos(i*2.1),y+h*.74+.05*sin(i*5),z+.16*sin(i*2.1),.043,.027,.043,0,rnd()*6,0,.78+.41*rnd());
       }
       // Reeds follow the closed lake's rim and sit below the ring footpath.
       for(let j=0;j<220;j++){
@@ -1476,5 +1593,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt};
+  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion};
 })();

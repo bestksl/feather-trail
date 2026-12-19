@@ -14,7 +14,7 @@ const FieldMap=(()=>{
   // Draw once per place. Use the same metre scale and axis convention
   // as the mountain, with a different origin for each park.
   let place=-1;
-  const shushanLeft=-212,shushanTop=-146,shushanScale=2.5;
+  const shushanLeft=-510,shushanTop=-310,shushanScale=1.125;
   const left=()=>Trail.parks[place]?-72:shushanLeft,top=()=>Trail.parks[place]?(Trail.parks[place].cz||0)-72:shushanTop;
   const px=x=>Trail.parks[place]?(x-left())*5:(x-shushanLeft)*shushanScale;
   const pz=z=>Trail.parks[place]?(z-top())*5:(z-shushanTop)*shushanScale;
@@ -79,12 +79,12 @@ const FieldMap=(()=>{
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
   }
-  const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56],[-74,42],[0,50],[60,-32]];
+  const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56],[-74,42],[0,50],[60,-32],[-72,-28],[-114,24],[0,-30]];
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
     g.fillStyle='#234535';g.fillRect(0,0,size,size);
-    const gradient=g.createRadialGradient(138,-12,10,145,-20,690);
+    const gradient=g.createRadialGradient(518,348,10,518,348,690);
     gradient.addColorStop(0,'#828855');gradient.addColorStop(.5,'#436749');gradient.addColorStop(1,'#173d32');
     g.fillStyle=gradient;g.fillRect(0,0,size,size);
     g.strokeStyle='#c1df8c4f';g.lineWidth=1.8;
@@ -92,7 +92,7 @@ const FieldMap=(()=>{
       g.beginPath();
       for(let a=0;a<=6.3;a+=.017){
         let r=i*27+13*Math.sin(4*a+i*.19)+7*Math.sin(9*a)+4*Math.cos(a*13+i*.45);
-        g.lineTo(156+.45*r*Math.cos(a),351+r*1.1*Math.sin(a));
+        g.lineTo(523+.43*r*Math.cos(a),348+.64*r*Math.sin(a));
       }
       g.stroke();
     }
@@ -103,7 +103,7 @@ const FieldMap=(()=>{
       g.beginPath();g.arc(random()*size,random()*size,2+random()*10,0,Math.PI*2);g.fill();
     }
     g.beginPath();
-    for(let z=-150;z<=150;z+=.25)g.lineTo(px(Shushan.bank(z)),pz(z));
+    for(let z=-300;z<=300;z+=.25)g.lineTo(px(Shushan.bank(z)),pz(z));
     g.lineTo(size,size);g.lineTo(size,0);g.closePath();g.fillStyle='#2b6271';g.fill();
     g.lineWidth=7;g.strokeStyle='#6f9988';g.stroke();
     // The closed south lake and its ring footpath.
@@ -125,13 +125,13 @@ const FieldMap=(()=>{
     g.strokeStyle='#fac681';g.lineWidth=14;g.beginPath();g.moveTo(px(12),pz(-5));g.lineTo(px(12),pz(13));g.stroke();
     g.strokeStyle='#edebc877';g.lineWidth=2;g.setLineDash([6,6]);
     const west=Shushan.westBound();
-    g.beginPath();g.moveTo(px(west),pz(-140));g.lineTo(px(west),pz(140));g.lineTo(px(Shushan.bank(140)),pz(140));
-    g.moveTo(px(west),pz(-140));g.lineTo(px(Shushan.bank(-140)),pz(-140));g.stroke();g.setLineDash([]);
+    g.beginPath();g.moveTo(px(west),pz(Shushan.limit));g.lineTo(px(west),pz(-Shushan.limit));g.lineTo(px(Shushan.bank(-Shushan.limit)),pz(-Shushan.limit));
+    g.moveTo(px(west),pz(Shushan.limit));g.lineTo(px(Shushan.bank(Shushan.limit)),pz(Shushan.limit));g.stroke();g.setLineDash([]);
     g.beginPath();g.strokeStyle='#f6e2ad';g.lineWidth=4;
-    for(let x=-48;x>=Math.max(-154,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
+    for(let x=-48;x>=Math.max(-430,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
     g.stroke();
     Shushan.stations.forEach(({x,z},i)=>{
-      g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),31,0,Math.PI*2);g.fill();
+      g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),24,0,Math.PI*2);g.fill();
       g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
     });
   }
@@ -155,7 +155,7 @@ const FieldMap=(()=>{
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
-      g.fillRect(588,648,100,3);g.font='21px sans-serif';g.fillText('40 m',638,631);
+      g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
       stops(cam.place).forEach(({x,z,name,offset},i)=>{
         const shift=offset||offsets[i];
         const tx=px(x)+shift[0],ty=pz(z)+shift[1];
