@@ -97,17 +97,15 @@ function cardMeter(x,y){
 function drawCallCue(){
   const cue=CallTrail.cue(group);
   if(!cue)return;
-  const r=Math.max(58,Math.min(W,H)*.26);
+  const r=Math.max(66,Math.min(W,H)*.33);
   const x=W/2+Math.cos(cue.theta)*r,y=H/2+Math.sin(cue.theta)*r;
-  g.save();g.globalAlpha=cue.opacity*Math.min(1,cue.remain/1200);
+  g.save();g.globalAlpha=cue.opacity*Math.min(1,cue.remain/1200)*.66;
   g.save();g.translate(x,y);g.rotate(cue.theta+Math.PI/2);
-  g.beginPath();g.moveTo(0,-7);g.lineTo(5.5,4);g.lineTo(0,1.7);g.lineTo(-5.5,4);g.closePath();
+  g.beginPath();g.moveTo(0,-5);g.lineTo(4,3);g.lineTo(0,1.4);g.lineTo(-4,3);g.closePath();
   g.fillStyle=gold;g.fill();g.restore();
   const text=sectors[(Math.round(cue.az*4/Math.PI)+8)%8]+' · '+Math.round(cue.range)+' 米';
-  g.font='11px sans-serif';g.textAlign='center';g.textBaseline='middle';
-  const tw=g.measureText(text).width;
-  box(x-tw/2-7,y+5,tw+14,20,'rgba(7,24,18,.4)',8,'rgba(255,230,160,.2)');
-  label(text,x,y+15,11,'#ffe5a5','center');
+  g.font='10px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#ffe5a5';
+  g.fillText(text,x,y+14);
   g.restore();
 }
 function fieldDraw(){

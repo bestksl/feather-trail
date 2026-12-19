@@ -32,7 +32,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
       return {left:parseFloat(s.left),top:parseFloat(s.top),
         angle:parseFloat(s.getPropertyValue('--cue-angle')),theta,w:cam.w,h:cam.h};
     });
-    const radius=Math.max(96,Math.min(geo.w,geo.h)*.26);
+    const radius=Math.max(110,Math.min(geo.w,geo.h)*.33);
     assert.ok(Math.abs(Math.hypot(geo.left-geo.w/2,geo.top-geo.h/2)-radius)<1.5,'cue orbits the reticle');
     assert.ok(Math.abs(geo.angle-(geo.theta*180/Math.PI+90))<1,'arrow points at the bird');
 

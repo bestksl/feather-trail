@@ -263,21 +263,20 @@
 
 #callCue{
   position:absolute;z-index:4;pointer-events:none;display:flex;flex-direction:column;
-  align-items:center;gap:3px;transform:translate(-50%,-50%);
-  color:#ffe5a5;text-shadow:0 1px 4px #05140f;
-  font-size:clamp(10px,1.45vh,12px);line-height:1.3;letter-spacing:.03em;
+  align-items:center;gap:2px;transform:translate(-50%,-50%);
+  color:#ffe5a5;text-shadow:0 1px 3px #05140f;
+  font-size:clamp(9px,1.2vh,10.5px);line-height:1.3;letter-spacing:.02em;
   font-variant-numeric:tabular-nums;
 }
 #callCue[hidden]{display:none}
 #callCueArrow{
-  width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;
-  border-bottom:11px solid #ffe2a4;opacity:.82;
+  width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;
+  border-bottom:8px solid #ffe2a4;opacity:.72;
   transform:rotate(var(--cue-angle,0deg));
   filter:drop-shadow(0 1px 2px #04120dcc);
 }
 #callCueText{
-  padding:2px 7px;border-radius:8px;background:#07181266;border:1px solid #ffe6a030;
-  white-space:nowrap;
+  padding:0;border:0;background:none;white-space:nowrap;opacity:.82;
 }
 #camera.readingMap #callCue,#camera:has(#atlas:not([hidden])) #callCue{display:none}
 

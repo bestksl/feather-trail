@@ -113,6 +113,7 @@ const Wildlife=(()=>{
     return actors.every(b=>b===a||(dist(b.at,p)>1.52&&(!b.trip||dist(b.trip.to,p)>1.52)));
   }
   function rest(a,t,delay){
+    if(!low&&lively(a.id))delay=Math.min(delay,range(1.2,3.2));
     a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8);
     a.span=range(.75,1.55);a.stretch=range(-.032,.024);
   }
@@ -317,7 +318,7 @@ const Wildlife=(()=>{
   }
   function start(a,to,t,type){
     const from=a.at,d=dist(from,to),swim=type==='swim';
-    const duration=swim?d/range(.6,1.14):.94+d/range(3.15,4.28);
+    const duration=(swim?d/range(.6,1.14):.94+d/range(3.15,4.28))*(lively(a.id)?.8:1);
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
       bend:swim||!d?0:range(-1,1)*Math.min(.135,1.55/d),
       rate:frequency(a.id)*range(.90,1.10),glide:Math.random()<.66};
@@ -413,7 +414,7 @@ const Wildlife=(()=>{
       if(prev>=0)free.splice(prev,1);
     }
     const near=free.filter(p=>dist(p,a.at)<14);
-    const to=chooseSpot(a.id,near.length&&Math.random()<.80?near:free);
+    const to=chooseSpot(a.id,near.length&&Math.random()<(lively(a.id)?.45:.80)?near:free);
     if(!to){a.due=t+1;return}
     // Swim only when both endpoints lie on the same side of each bridge.
     const crossesPier=site===7?(a.at[2]+48)*(to[2]+48)<0:site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
@@ -433,6 +434,14 @@ const Wildlife=(()=>{
   // The alarm is horizontal. Reconstruct standing eye height so crouching
   // never changes which low branches or waterbirds are within earshot.
   const wary=new Set([15,16,18,24,25,29]);
+  // Small songbirds flit between twigs much more often than the large/soaring birds.
+  // Reduced-motion keeps the calm resting timings.
+  const lively=id=>{
+    if(low)return false;
+    const b=typeof World!=='undefined'&&World.birds?World.birds[id]:null;
+    const length=b?.length??(typeof Catalog!=='undefined'?Catalog[id]?.length:undefined);
+    return length!=null&&length<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');
+  };
   function alarm(id,x,y,z,viewer,screened){
     if(!viewer)return 0;
     const stance=viewer.stance??(viewer.crouched?1:0),scale=1-.5*stance;
@@ -518,7 +527,10 @@ const Wildlife=(()=>{
       }
       if(level===1)notify?.(1,a.id);
       if(a.trip)continue;
-      if(t>=a.due&&t-lastEvent>(low?2.5:1.45)){
+      // A small bird stays put while the photographer has it in focus, so
+      // the shutter click is not racing a twitch. Real alarm still flushes it.
+      const inFocus=viewer?.aiming&&((typeof lock!=='undefined'&&lock===a.id)||(typeof acquire!=='undefined'&&acquire===a.id));
+      if(t>=a.due&&!inFocus&&t-lastEvent>(low?2.5:1.45)){
         depart(a,t);
         if(a.trip?.type==='flight')emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){

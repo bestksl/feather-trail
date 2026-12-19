@@ -329,7 +329,7 @@ const World = (() => {
   const lengths=[.46,.47,.39,.36,.41,.77,.84,.68,.73, .56,.38,.48,.48,.46,.39,1.06,.71,.94,
     .37,.39,.49,.52,.49,.79,.94,.57,.69,.42,.39,.69];
   if(typeof Catalog!=='undefined')Catalog.forEach((entry,id)=>{
-    if(id<30){Object.assign(birds[id],entry);return}
+    if(id<30){Object.assign(birds[id],entry);birds[id].length=lengths[id];return}
     const [fx,fy]=entry.foot;
     birds.push({...entry,id,fx,fy});
     eyes.push(entry.eye);lengths.push(entry.length);

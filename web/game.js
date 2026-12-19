@@ -485,6 +485,17 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
   if(rig.free){x=cam.w/2;y=cam.h/2}
+  // Match the WeChat build: a pointer aimed at a bird snaps to its eye
+  // before the finder rises, so focus locks on the eye instead of the body.
+  if(!restore&&(type==='right'||type==='touch')){
+    const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,x,y)||
+      (Math.hypot(o.cx-x,o.cy-y)<17&&World.eyeVisible(o,group)));
+    if(b){
+      if(target!==b.id){target=b.id;updateGoal()}
+      CallTrail.clear();
+      x=b.left+b.sw*b.eye[0];y=b.sy+b.sh*b.eye[1];
+    }
+  }
   const [u,v]=restore?[restore.yaw,restore.pitch]:World.point(x,y);
   hold={type,id,offsetYaw:World.angle(u-cam.yaw),offsetPitch:v-cam.pitch};
   clearFocus();moveRate=panDistance=0;
@@ -603,10 +614,10 @@ function drawCaller(){
   if(callCue.hidden!==hide)callCue.hidden=hide;
   if(hide)return;
   const s=callCue.style;
-  const r=Math.max(96,Math.min(cam.w,cam.h)*.26);
+  const r=Math.max(110,Math.min(cam.w,cam.h)*.33);
   s.left=(cam.w/2+Math.cos(cue.theta)*r)+'px';
   s.top=(cam.h/2+Math.sin(cue.theta)*r)+'px';
-  s.opacity=cue.opacity*Math.min(1,cue.remain/1200);
+  s.opacity=cue.opacity*Math.min(1,cue.remain/1200)*.66;
   s.setProperty('--cue-angle',(cue.theta*180/Math.PI+90).toFixed(1)+'deg');
   const text=sectors[(Math.round(cue.az*4/Math.PI)+8)%8]+' · '+Math.round(cue.range)+' 米';
   if(callCueText.textContent!==text)callCueText.textContent=text;
@@ -684,6 +695,7 @@ function advance(dt,now){
   // Freeze one room instant for observation, AF, EVF and every pass of the
   // same shutter. A subsequent frame catches up after a menu or a tab switch.
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
+  cam.aiming=!!hold;
   Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch);
   if(!travel)Encounters.step();
   moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
@@ -1085,6 +1097,17 @@ function endPointer(e){
   if(e.type==='pointerup'&&press&&!press.drag&&e.timeStamp-press.time<250&&!pointers.size){
     if(FieldDrive.pickBike(press.x,press.y))return;
     if(FieldInsects.searching)Macro.switchToMacro(press);
+    // Match the WeChat build: one tap on a bird raises the finder aimed at
+    // its eye. Tapping elsewhere still uses the long-press gesture.
+    else if(e.pointerType!=='mouse'&&!hold&&!cam.ride&&!Scouting.active&&!rig.free&&!FieldMap.visible){
+      const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,press.x,press.y)||
+        (Math.hypot(o.cx-press.x,o.cy-press.y)<17&&World.eyeVisible(o,group)));
+      if(b){
+        if(target!==b.id){target=b.id;updateGoal()}
+        CallTrail.clear();
+        lift('button',b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]);
+      }
+    }
   }
   // Some browsers drop capture after releasing the left shutter button
   // even when the right button is still down. The chord is still active.

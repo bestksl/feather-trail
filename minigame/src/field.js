@@ -271,6 +271,7 @@ function birdsDraw(dt,capture){
   moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
   if(LiveRoom.self)LiveRoom.step(cam,hold,gear(),dt);
   Wildlife.syncRoom(LiveRoom.clock,LiveRoom.departures,idle);
+  cam.aiming=!!hold;
   Wildlife.step(clock,environmentalSound,cam,World.screened,idle,LiveRoom.launch);
   group=World.flock(clock,idle);
   if(ai.length&&!cam.ride)AiFlock.step(ai,cam,group,target,clock,dt);
