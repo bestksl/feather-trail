@@ -69,6 +69,13 @@ async function check(browser,width,height,phone,site){
     assert.deepEqual(lost.at,before.at);assert.deepEqual([lost.x,lost.y],[before.x,before.y]);
     assert.equal(lost.lock,'idle');assert.ok(await p.evaluate(()=>motion<1e-6));
     const shutter=await p.locator('#microShoot').boundingBox();
+    if(phone){
+      assert.ok(await p.isVisible('#packReadout'));
+      const gear=await p.locator('#microTele').boundingBox();
+      assert.ok(shutter.width>=87&&Math.abs(shutter.width-shutter.height)<1,JSON.stringify(shutter));
+      assert.ok(width>height?gear.x+gear.width>=width-10&&gear.y+gear.height<shutter.y:
+        gear.y+gear.height>=height-10&&gear.x>shutter.x+shutter.width,JSON.stringify({shutter,gear}));
+    }
     const cdp=phone?await p.context().newCDPSession(p):null;
     const point={id:2,x:shutter.x+shutter.width*.5,y:shutter.y+shutter.height*.5};
     let u=before.w*.36,v=before.h*.58,held=false;

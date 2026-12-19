@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url');
 const url=new URL(process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之翼.html')));
 url.searchParams.set('map','woods');
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  try{
   for(const [width,height] of [[844,390],[320,568],[1280,800]]){
    const touch=width!==1280;

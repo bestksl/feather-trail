@@ -2,9 +2,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
 const url=new URL(process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
 url.search='?map=shushan&season=summer';
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  try{
-  for(const [width,height] of [[844,390],[320,568]]){
+  for(const [width,height] of [[844,390],[320,568],[667,375],[390,844]]){
    const p=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
    const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
    const shot=async key=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,key+width+'.jpg'),quality:94})};
@@ -24,7 +24,11 @@ url.search='?map=shushan&season=summer';
       return turned?[rect.top,innerWidth-rect.right,rect.height,rect.width]:[rect.left,rect.top,rect.width,rect.height];
      }
      const [x,y,w,h]=box('autoShot'),[u,v,a,b]=box(id),[gx,,gw]=box('finderSettings');
-     return [x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw];
+     const [rx,ry,rw,rh]=box('macroOpen'),[mx,my,mw,mh]=box('packReadout');
+     const [lx,ly,lw,lh]=box('af');
+     const lowerClear=!mw||ly>=my+mh+3||lx+lw<=mx||my>=ly+lh+3;
+     const clear=lowerClear&&(!mw||mx+mw+4<=rx||my>=ry+rh+4)&&(ry+rh+8<=v);
+     return [a>=87&&a===b&&rw<=48&&rw>=44&&rh>=48&&rx+rw>=cam.w-10&&clear&&x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw,rx,ry,rw,rh,mx,my,mw,mh];
     },id);
     assert.ok(r[0],JSON.stringify(r));return r.slice(1,5);
    };

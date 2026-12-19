@@ -8,10 +8,13 @@ const base=fileURLToPath(new URL('../',import.meta.url));
 const src=path.join(base,'web'),dest=path.join(base,'dist/online');
 const read=f=>readFileSync(path.join(src,f));
 const watch=readFileSync(new URL('web-update.js',import.meta.url),'utf8');
+const reload=readFileSync(new URL('web-reload.js',import.meta.url),'utf8');
+const http=readFileSync(path.join(base,'deploy/version-http.conf'),'utf8');
+const routes=readFileSync(path.join(base,'deploy/version-server.conf'),'utf8');
 const files=readdirSync(src,{recursive:true}).filter(f=>statSync(path.join(src,f)).isFile()).sort();
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const sources=files.map(f=>[f,hash(read(f))]);
-const build=hash(JSON.stringify([sources,watch,hash(readFileSync(fileURLToPath(import.meta.url)))])).slice(0,16);
+const build=hash(JSON.stringify([sources,watch,reload,http,routes,hash(readFileSync(fileURLToPath(import.meta.url)))])).slice(0,16);
 mkdirSync(path.dirname(dest),{recursive:true});
 const temp=mkdtempSync(dest+'.stage-');
 try{
@@ -25,6 +28,7 @@ try{
       // Production allows same-origin scripts but blocks inline JavaScript.
       data=html.replace('<body>','<body>\n<script src="web-update.js?v='+build+'"></script>');
       writeFileSync(path.join(temp,'web-update.js'),watch);
+      writeFileSync(path.join(temp,'web-reload.js'),reload.replace('__BUILD__',build));
     }
     const out=path.join(temp,name);
     mkdirSync(path.dirname(out),{recursive:true});
@@ -40,5 +44,8 @@ try{
     throw error;
   }
   rmSync(temp+'.previous',{recursive:true,force:true});
+  // Private server includes live beside the document root.
+  writeFileSync(dest+'-version.conf',http.replaceAll('__BUILD__',build));
+  writeFileSync(dest+'-routes.conf',routes);
   console.log('Web build',build,dest);
 }finally{rmSync(temp,{recursive:true,force:true})}

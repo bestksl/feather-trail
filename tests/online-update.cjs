@@ -4,6 +4,9 @@ const {chromium}=require('playwright');
 const root=path.join(__dirname,'../dist/online');
 const {build}=require(path.join(root,'version.json'));
 const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const nginx=fs.readFileSync(root+'-version.conf','utf8');
+assert(nginx.includes(build)&&!nginx.includes('__BUILD__'));
+assert(fs.readFileSync(root+'-routes.conf','utf8').includes('web-reload.js'));
 const prior='aaaaaaaaaaaaaaaa',host='https://wild.test/';
 const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp','.m4a':'audio/mp4'};
 (async()=>{
@@ -21,15 +24,20 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(/violates.*Content Security Policy/i.test(m.text()))errors.push(m.text())});
     const headers={'Content-Security-Policy':"default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
-    let release=prior,loads=0,checks=0;
+    let release=prior,loads=0,checks=0,legacy=false;
     await p.route('**/*',async route=>{
       const req=route.request(),url=new URL(req.url());
       if(url.origin!==new URL(host).origin)return route.abort();
       const file=url.pathname.slice(1);
       if(!file||file==='index.html'){
         loads++;
+        if(legacy){
+          legacy=false;
+          return route.fulfill({contentType:'text/html',headers,body:'<body><script src="files.js"></script></body>'});
+        }
         return route.fulfill({contentType:'text/html',headers,body:loads===1?html.replaceAll(build,prior):html});
       }
+      if(file==='files.js'&&!url.search)return route.fulfill({path:path.join(root,'web-reload.js'),contentType:mime['.js']});
       if(file==='version.json'){
         checks++;
 
@@ -62,6 +70,13 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     assert.equal(new URL(p.url()).hash,'#trail');
     assert(!p.url().includes('ft_refresh'));
     await check();assert.equal(loads,2);
+    legacy=true;
+    await p.goto(host+'?v=abc1234&map=woods#field',{waitUntil:'commit'});
+    await p.waitForURL(u=>u.searchParams.get('v')===build&&u.hash==='#field');
+    await p.waitForFunction(b=>document.documentElement.dataset.build===b,build);
+    assert.equal(new URL(p.url()).searchParams.get('map'),'woods');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('save-test')),'present');
+    assert.equal(loads,4);
     assert.deepEqual(errors,[]);
     console.log('PASS online build',build,'version checks',checks,'navigations',loads,'UI, storage and deep links intact');
   }finally{await browser.close()}

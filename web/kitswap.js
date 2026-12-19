@@ -78,8 +78,11 @@ const KitSwap=(()=>{
       const {x,y}=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
       const gap=(turned?r.width:r.height)/2+8;
       const w=menu.offsetWidth,h=menu.offsetHeight;
-      menu.style.left=clamp(x+(turned?r.height:r.width)/2-w,8,camera.clientWidth-w-8)+'px';
-      menu.style.top=clamp(touchDisplay.matches||y+gap+h>camera.clientHeight-6?y-gap-h:y+gap,5,camera.clientHeight-h-5)+'px';
+      // Never place a choice under the thumb that opened the menu.
+      const half=(turned?r.height:r.width)/2,side=touchDisplay.matches&&x-half-w>=16;
+      menu.style.left=clamp(side?x-half-w-8:x+half-w,8,camera.clientWidth-w-8)+'px';
+      const top=side?y-h+27:y+gap+h>camera.clientHeight-6?y-gap-h:y+gap;
+      menu.style.top=clamp(top,5,camera.clientHeight-h-5)+'px';
       el.setAttribute('aria-expanded','true');camera.classList.add('pickingKit');
       menu.querySelector('[aria-pressed=true]').focus({preventScroll:true});
     }

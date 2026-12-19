@@ -185,7 +185,7 @@
 #autoShot kbd{font:inherit;font-size:11px;border:1px solid currentColor;border-radius:4px;padding:1px 4px;opacity:.8}
 @media (pointer:coarse){
   #camera{
-    --auto-right:max(calc(var(--safe-r) + 10px),calc(var(--switch-r) - 24px));
+    --auto-right:calc(var(--safe-r) + 14px);
     --auto-bottom:calc(var(--shoot-b) - 45px)
   }
   #camera .fieldKit button#autoShot{
