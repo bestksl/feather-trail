@@ -93,7 +93,7 @@ Choose **进入游戏 → 组队游戏 → 真人房**, pick a unique nickname a
 | --- | --- |
 | **Roster** · See who's nearby and who's raising a camera. | **Map** · Split up to cover more ground, then meet by the lake. |
 
-With at least one player on each side, the host can start a **1, 3 or 10 minute race**. Four teammates photographing the same pitta earn one species for their team. The opposing team can still record it. The team with more distinct species at the finish wins. Equal counts mean a draw. Use binoculars to send a sighting to your team. In ten-minute races, choose your kit before the start and watch your stamina and battery.
+With at least one player on each side, the host can start a **1, 3 or 10 minute race**. Teammates photographing the same pitta earn one species for their team. The opposing team can still record it. The team with more distinct species at the finish wins. Equal counts mean a draw. Use binoculars to send a sighting to your team. In ten-minute races, choose your kit before the start and watch your stamina and battery.
 
 [![A full live room on the lakeside boardwalk at sunset](docs/screenshots/live-lake.png)](docs/screenshots/live-lake.png)
 
@@ -131,7 +131,7 @@ From the summit, look east for soaring raptors or follow the western ridge trail
 
 Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Tap the dice to generate a login name, nickname or password. Save your recovery code separately. The optional account card shows your password in plain text. Keep it out of shared albums. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences.
 
-**Original photos stay in the browser that took them.** Before switching devices, replacing the offline file or clearing site data, export a full bird backup from **我的图鉴 → 备份与恢复**. Back up the insect album separately under **微距相册 → 备份**. Bird backups from Feather Trail still work.
+The initial WeChat release saves the latest 36 photos locally. Clearing WeChat game data or changing devices cannot automatically restore the local archive. WeChat and Web have separate local archives. **Original photos stay on the device that took them.** Before switching devices, replacing the offline file or clearing site data, export a full bird backup from **我的图鉴 → 备份与恢复**. Back up the insect album separately under **微距相册 → 备份**. Bird backups from Feather Trail still work.
 
 ## Technical roadmap
 
