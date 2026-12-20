@@ -35,7 +35,6 @@
    background:#14291de8;border-color:#ffe3a591;box-shadow:0 2px 8px #06191336
  }
  #camera .fieldKit #macroOpen svg,#microView:not(.miWide) #microTele svg{width:18px;height:18px}
- #camera:not(.aiming) .fieldKit #macroOpen{top:calc(var(--safe-t) + var(--header) + 52px)}
  #microView:not(.miWide) #microTele{
    position:absolute;top:calc(var(--switch-y) - var(--mi-t));right:calc(var(--switch-r) - var(--mi-r))
  }

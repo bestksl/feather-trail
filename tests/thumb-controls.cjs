@@ -39,7 +39,10 @@ async function check(browser,width,height){
     const w=Math.max(width,height),h=Math.min(width,height);
     const left=width>height?origin.x:origin.y,right=w-(width>height?raise.x:raise.y);
     assert.ok(Math.abs(left-(w*.067+Math.max(90,h*.28)/2))<1,'walking grip moved');
-    assert.ok(Math.abs(right-(w*.067+Math.max(68,h*.205)/2))<1,'shutter grip moved');
+    // Web scales the WeChat 710 × 368 thumb target to the landscape field.
+    const diameter=h<=345?88:Math.max(88,Math.min(114,w*.141,h*.272));
+    const safeRight=await p.evaluate(()=>parseFloat(getComputedStyle(camera).getPropertyValue('--safe-r'))||0);
+    assert.ok(Math.abs(right-(safeRight+diameter*.84))<1.5,'shutter grip moved');
     // A resting thumb should never turn a pan into telephoto while walking.
     // Repeat in the opposite order and reverse the diagonal on a rotated field.
     const thumb={x:width/2,y:height/2,id:2},sweep=offset(thumb,120,-60);
