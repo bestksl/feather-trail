@@ -15,7 +15,7 @@ data = (project / 'data.js').read_text(encoding='utf-8').strip()
 assets = json.loads(data.split('module.exports=', 1)[1].rstrip(';'))['files']
 groups = json.loads((project / 'game.json').read_text(encoding='utf-8'))['subpackages']
 paths = {'game.js', 'game.json', 'project.config.json', 'field.js', 'data.js',
-         'three.js', 'assets.js', 'base64.js', 'room.js', 'storage.js'}
+         'three.js', 'assets.js', 'base64.js', 'room.js', 'storage.js', 'cloud.js', 'cloudsave.js'}
 paths.update(group['root']+'game.js' for group in groups)
 paths.update(assets.values())
 temp = output.with_suffix('.zip.tmp')
