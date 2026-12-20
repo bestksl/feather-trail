@@ -41,7 +41,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
     }
     await p.tap('#setupLive');await p.fill('#liveName',name);await p.tap('#liveJoin');
     if(i===6){
-      await p.waitForFunction(()=>!LiveRoom.self&&!$('liveJoin')?.disabled&&$('liveStatus')?.textContent.includes('满'));
+      await p.waitForFunction(()=>!LiveRoom.self&&!$('liveJoin')?.disabled&&$('liveStatus')?.textContent.includes('房间已满 6 人'));
       await capture(p,'full');break;
     }
     await p.waitForFunction(n=>LiveRoom.self?.name===n&&ready&&cam.place===4&&LiveRoom.players.length>0,name);
