@@ -9,6 +9,15 @@ const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['green','woodland','ridge','shushan'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Shushan=vm.runInNewContext(sources+'\nShushan',{THREE:T,document,atob,matchMedia:()=>({matches:false})});
 const scene=new T.Scene(),land=Shushan.create(scene,images,false,1);scene.updateMatrixWorld(true);
+// The outer woodland must never span the open east shore. Inspect referenced
+// vertices only: the perimeter grid also has unused samples along the bay.
+const rim=scene.getObjectByName('Shushan outer ridge').geometry;
+for(const i of rim.index.array){
+  const p=rim.attributes.position;
+  assert.ok(p.getX(i)<0||Math.abs(p.getZ(i))>280,'woodland triangle across the bay');
+}
+assert.equal(Shushan.floor(11.75,11),.045);
+assert.ok(Shushan.floor(Shushan.bank(11)+1,11)<-.24);
 const oldArea=60404;
 let area=0;
 for(let x=-500;x<=20;x+=4)for(let z=-300;z<=300;z+=4)if(Shushan.walkable(x,z))area+=16;

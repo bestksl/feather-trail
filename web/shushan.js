@@ -1315,9 +1315,13 @@ const Shushan=(()=>{
       const verts=[],rgb=[],ix=[];
       const tint=night?0x122637:[0x719255,0x527747,0x926137,0x91a19e][season];
       const base=new T.Color(tint);
+      let previousEast=false;
       for(let i=0;i<=160;i++){
         const angle=i*Math.PI/80,dx=cos(angle),dz=sin(angle);
         const radius=1/max(abs(dx)/256,abs(dz)/297);
+        // The east edge of this rectangle runs through 蜀峰湾. Omit that
+        // whole side, including quads joining it to the two corner spokes.
+        const east=dx/256>=abs(dz)/297;
         for(let j=0;j<7;j++){
           const d=radius-4+j*6;
           const x=dx*d-243,z=dz*d;
@@ -1328,10 +1332,11 @@ const Shushan=(()=>{
           const l=.55+.25*rnd()+.085*ripple;
           rgb.push(base.r*l,base.g*l,base.b*l);
           const n=i*7+j;
-          if(i&&j&&x<bank(z)-1)ix.push(n-8,n-7,n,n,n-1,n-8);
-          if((j===1||j===2)&&x<bank(z)-2)
+          if(i&&j&&!east&&!previousEast)ix.push(n-8,n-7,n,n,n-1,n-8);
+          if(!east&&(j===1||j===2)&&x<bank(z)-2)
             bush(x,y-1.15,z,3.7+1.9*rnd(),3);
         }
+        previousEast=east;
       }
       const forest=new T.BufferGeometry();
       forest.setAttribute('position',new T.Float32BufferAttribute(verts,3));
