@@ -818,6 +818,10 @@ async function locationChange(id,goal){
     if(ticket!==placeTicket)return;
   }
   clock=0;World.resize();World.center(id);
+  if(ticket===1&&mountain&&!LiveRoom.self){
+    const spot=new URLSearchParams(location.search).get('spot');
+    if(spot==='kaifu'||spot==='kaifu-gate')visitStop(spot==='kaifu'?Kaifu.lookout:Kaifu.gate);
+  }
   if(mountain){
     await loadingFrame();
     if(ticket!==placeTicket)return;
@@ -1443,14 +1447,17 @@ function locations(){
   });
   showProgress();
 }
+function visitStop(station){
+  Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+Trail.floor(station.x,station.z,cam.place),
+    yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
+}
 function openFieldMap(){
   if(!ready||cam.place<2||dialog.open)return;
   if(cam.place===6){Ferry.open(true);return}
   FieldMap.open(cam,target,(i,clue)=>{
     if(cam.ride){dialog.close();toast('下车后可以快速前往站点');return}
     const station=(Trail.parks[cam.place]||Shushan).stations[i];
-    Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+Trail.floor(station.x,station.z,cam.place),
-      yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
+    visitStop(station);
     group=World.flock(clock);FieldMap.paint(cam,true);
     dialog.close();toast(station.name+'  ·  '+clue,4500);
   });

@@ -30,7 +30,8 @@ const FieldMap=(()=>{
   const top=()=>heng()?hengTop:bounds()?bounds().z0:shushanTop;
   const px=x=>heng()?(x-hengLeft)*hengScale:bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
   const pz=z=>heng()?(z-hengTop)*hengScale:bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
-  const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
+  const stops=id=>Trail.parks[id]?.stations||
+    (Shushan.westBound()===-64?Shushan.stations.filter(s=>s!==Kaifu.lookout&&s!==Kaifu.gate):Shushan.stations);
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d'),lake=place===3,marsh=place===2,sc=lowScale(),b=bounds();
@@ -115,8 +116,8 @@ const FieldMap=(()=>{
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
   }
-  // The map got much larger and now has 20 stops; labels are packed by hand at 22 px.
-  const offsets=[[-62,42],[-84,8],[86,36],[78,-42],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[66,-16],[0,-28],[-84,-26],[0,-30],[90,36],[-52,50],[26,-36],[0,38],[-10,48]];
+  // The first 20 labels are packed by hand at 22 px. Later stations supply an offset.
+  const offsets=[[-62,42],[-84,8],[49,45],[44,-53],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[66,-16],[0,-28],[-84,-26],[0,-30],[-86,23],[-52,50],[26,-36],[0,38],[-10,48]];
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
@@ -169,10 +170,20 @@ const FieldMap=(()=>{
     g.stroke();
     // New mid-slope loop and outer ring trails.
     g.strokeStyle='#f6e2ad';g.lineWidth=3;
-    for(const path of [...Shushan.mapTrails,[[-18,-50],[-42,-89],[-52,-103]],[[-18,50],[-20,82],[-20,90]],[[-48,0],[-50,-6.5],[-57,-6.14]]]){
+    for(const path of [...(west===-64?Shushan.mapTrails.slice(0,4):Shushan.mapTrails),[[-18,-50],[-42,-89],[-52,-103]],[[-18,50],[-20,82],[-20,90]],[[-48,0],[-50,-6.5],[-57,-6.14]]]){
       g.beginPath();for(const [x,z] of path)g.lineTo(px(x),pz(z));g.stroke();
     }
-    Shushan.stations.forEach(({x,z},i)=>{
+    if(west!==-64){
+      g.fillStyle='#417483';g.beginPath();g.ellipse(px(-48),pz(218),11,10,0,0,Math.PI*2);g.fill();
+      g.save();g.translate(px(Kaifu.cx),pz(Kaifu.cz));g.rotate(Kaifu.gate.yaw);
+      g.scale(Kaifu.scale*shushanScale,Kaifu.depth*shushanScale);
+      g.fillStyle='#883834';g.strokeStyle='#f4d398';g.lineWidth=2;
+      g.fillRect(-27,-39,54,76);g.strokeRect(-27,-39,54,76);
+      g.fillStyle='#ffca8e';
+      for(const z of [-30,-6,21,37])g.fillRect(-11,z-2.5,22,5);
+      g.restore();
+    }
+    stops(place).forEach(({x,z},i)=>{
       g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),24,0,Math.PI*2);g.fill();
       g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
     });

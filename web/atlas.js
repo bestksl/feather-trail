@@ -98,7 +98,7 @@ const Atlas=(()=>{
     ['春樱花径','花林  /  午后','穿过花树和木桥，在粉白花簇间找暗绿绣眼鸟的白色眼圈。','menuorchard','orchard'],
     ['牛角大圩','合肥 · 包河区  /  湿地','六座木桥连起旧圩田，往南是横城湖的环湖堤、四季花海和葡萄长廊。沿柳堤走到水车旁，等鸬鹚飞上木桩。','menumarsh','marsh'],
     ['金秋湖畔','湖岸  /  落日','穿过银杏长廊，沿湖走到望湖亭；再往南过红枫岗、芦苇湾和荷风栈道，绕镜秋湖走一整圈。','autumn','autumn'],
-    ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','shushan','shushan'],
+    ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','kaifusnow','shushan'],
     ['大蜀山','合肥 · 蜀山区  /  夜观','入夜后，听领角鸮在林间应答。去火山瀑附近寻找斑头鸺鹠，或在蜀峰湾等夜鹭落脚。','night','night'],
     ['姥山岛','合肥 · 巢湖  /  湖岛','沿中庙老街走到芦湾，再坐船去姥山岛。途中停船看鸬鹚晾翅，上岸穿过渔村，沿山径去文峰塔听鸟。','menulaoshan','laoshan'],
     ['横排头','六安 · 裕安区  /  淠河','沿宽阔的淠河登上溢流坝，穿过白色闸楼下的桥，去窄渠外岸等白鹭。也能沿两条水道间的树荫堤路回到听瀑滩。北边可去纪念园与展览馆，南边是丰源湖环湖步道。','hengpaitou','hengpaitou']
@@ -189,7 +189,13 @@ const Atlas=(()=>{
   buttons.forEach((b,i)=>b.onclick=()=>pickSeason(i-1));
   let selected=4,current,resolveFirst,enterGoal,enterLive,enterSelected;
   const first=new Promise(resolve=>{resolveFirst=resolve});
-  const cover=(i,season)=>i===4&&season>=2?'coolridge':data[i][4];
+  function cover(i,season){
+    if(i===4){
+      if(season===3||season<0)return 'kaifusnow';
+      if(season===2)return 'coolridge';
+    }
+    return data[i][4];
+  }
   function description(i){
     const image=cover(i,draft);
     if(el('atlasView').dataset.cover!==image){
@@ -197,6 +203,10 @@ const Atlas=(()=>{
       el('atlasView').src=path(image);
     }
     el('featureBird').textContent=i===4?(draft>=2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'文峰塔 · 巢湖':i===7?'黑鸢 · 白鹭洲':'';
+    if(i===4&&draft===3){
+      el('aboutSite').textContent='在环山路听银喉长尾山雀。打开地图，去「开福寺远眺」拍雪山红瓦，或从山门进院。';
+      return;
+    }
     if(i===4&&draft<0){
       el('aboutSite').textContent='沿环山路走进古火山的阔叶林。春夏在倒木旁寻觅仙八色鸫，秋冬去火山瀑的苔石间找灰翅鸫。';
       return;

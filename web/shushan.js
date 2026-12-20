@@ -7,6 +7,7 @@ const Shushan=(()=>{
   const bayRail={x:13.06,north:-7,south:15};
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
   const peak=56;
+  const temple=typeof Kaifu==='undefined'?null:Kaifu;
   // The room protocol still shares a 64 m boundary. The western footpath
   // extends beyond it only on local outings (including AI races).
   const westEdge=-532;
@@ -149,6 +150,7 @@ const Shushan=(()=>{
     return undefined;
   }
   function floor(x,z){
+    if(temple?.yard(x,z)&&!compact)return temple.base+temple.heightScale*temple.localY(x,z);
     if(pierAt(x,z))return 2.05;
     // Roll the final centimetres onto both open ends of the timber deck.
     if(x< -375&&abs(z-westStop(x)[1])<=2.3&&abs(x-westStop(x)[0])<4.2)
@@ -163,6 +165,7 @@ const Shushan=(()=>{
   const inTower=(x,z)=>hypot(x-tower.x,z-tower.z)<tower.stairOut+.32;
   const walkable=(x,z)=>{
     if(!(x>westBound()&&x<bank(z)-.6&&abs(z)<zBound()))return false;
+    if(temple?.near(x,z)&&temple.blocked(x,z))return false;
     if(inTower(x,z)){
       if(towerFloor(x,z)!==undefined)return true;
       // Only the east gate opens onto the stair; the rest of the rim is a rail.
@@ -330,7 +333,9 @@ const Shushan=(()=>{
       const weight=blend((width-across)/(width-2))*blend((-x-68)/12)*blend((road(x,z)-2.4)/6);
       y+=(ridgeHeight(x)-y)*weight;
     }
-    return !compact&&x< -20&&x> -261?trailBed(x,z,y):y;
+    if(!compact&&x< -20&&x> -261)y=trailBed(x,z,y);
+    if(!compact&&temple?.near(x,z))y=temple.grade(x,z,y);
+    return y;
   }
   function hillside(x,z){
     if(x<=-260||x>=6||abs(z)>=152||lakeD(x,z)<=1.1)return originalFloor(x,z);
@@ -444,7 +449,13 @@ const Shushan=(()=>{
   const northOuter=(x,z)=>polyDistance(x,z,northOuterPath)*1.12;
   const southOuter=(x,z)=>polyDistance(x,z,southOuterPath)*1.12;
   const oldPaths=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z),towerPath(x,z),midTrail(x,z),northOuter(x,z),southOuter(x,z));
-  const trail=(x,z)=>min(oldPaths(x,z),westTrail(x,z));
+  function templeTrail(x,z){
+    if(!temple||compact||z<=81||x<=-148||x>=-53)return 100;
+    let d=100;
+    for(const route of temple.paths)d=min(d,polyDistance(x,z,route));
+    return d;
+  }
+  const trail=(x,z)=>min(oldPaths(x,z),westTrail(x,z),templeTrail(x,z));
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'路边找低头觅食的乌鸫，蹲下慢慢靠近。抬头看看枝杈间的鸟巢。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
@@ -467,6 +478,7 @@ const Shushan=(()=>{
     {name:'林海尽头',x:-455,z:1.67,yaw:Math.PI/2,pitch:.22,day:'向西走林荫环道，向东沿西脊林道到半山云径，再上主峰看电视塔。',night:'林海尽头只剩风声，偶尔有夜行的鸺鹠掠过。'},
     {name:'西谷驿站',x:-200,z:95,yaw:-.01,pitch:.05,day:'西谷驿站歇脚，看山谷两侧的树冠和飞过的山雀。',night:'山谷入夜后万籁俱寂，仔细听，有领角鸮在远处。'}
   ];
+  if(temple)stations.push(temple.lookout,temple.gate);
   const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
   function spots(id){
@@ -641,13 +653,13 @@ const Shushan=(()=>{
     scene.add(sun,sun.target,new T.HemisphereLight(night?0x92b0e4:0xe2efff,night?0x384862:0x9d956d,night?1.16:winter?1.9:1.72));
     scene.fog=new T.FogExp2(night?0x213b58:[0xa0b9b3,0x90aba7,0xd3ae88,0xb6cfe4][season],night?.018:winter?.016:.011);
     const groundHaze=scene.fog.density;
-    const uniforms={season:{value:season},sky:{value:sky},time:{value:0},night:{value:night},strength:{value:1}};
+    const uniforms={season:{value:season},sky:{value:sky},time:{value:0},south:{value:0},night:{value:night},strength:{value:1}};
     const common=`
       varying vec3 ray;
       uniform int season;
       uniform sampler2D sky;
       uniform bool night;
-      uniform float time;
+      uniform float time,south;
       // The sunset and cool ends of this landscape do not tile. Overlap
       // just the southern sector, with continuous coordinates across +/-pi
       // so the texture filter never treats a pixel as a whole panorama.
@@ -710,6 +722,10 @@ const Shushan=(()=>{
           vec2 p=floor(vec2(a,h)*360.);
           float s=fract(sin(dot(p,vec2(12.98,78.23)))*43758.54);
           c+=smoothstep(.996,1.,s)*smoothstep(.14,.5,h)*.55;
+        }
+        if(!night && season==3 && south>0.){
+          vec3 clearSky=mix(vec3(.236,.424,.72),vec3(.019,.243,.747),smoothstep(-.063,.154,d.y));
+          c=mix(c,clearSky,south);
         }
         return c;
       }`;
@@ -1849,9 +1865,10 @@ const Shushan=(()=>{
           // The west loop reaches this rim at eye level. Let the foreground
           // fall away below the shrubs instead of putting a wall across it.
           const y=j===0?floor(x,z)-1.6:edge+3.2*blend((x+524)/17)+ripple-.62*j*j;
+          const frost=winter&&z>285&&x> -140;
           verts.push(x,min(y,edge+4),z);
           const l=.55+.25*rnd()+.085*ripple;
-          rgb.push(base.r*l,base.g*l,base.b*l);
+          rgb.push(...(frost?[1.92*l,2.16*l,3.3*l]:[base.r*l,base.g*l,base.b*l]));
           const n=i*7+j;
           if(i&&j&&!east&&!previousEast)ix.push(n-8,n-7,n,n,n-1,n-8);
           if(!east&&(j===1||j===2)&&x<bank(z)-2)
@@ -1927,7 +1944,8 @@ const Shushan=(()=>{
         }
       }
       // The newest outer ring: keep the same woodland density as the 5× park.
-      const outerGround=(x,z,margin)=>(x<-210||abs(z)>140)&&x<bank(z)-margin&&x>-498&&abs(z)<297;
+      const outerGround=(x,z,margin)=>!(temple?.near(x,z)&&(temple.clear(x,z)||templeTrail(x,z)<2.5))&&
+        (x<-210||abs(z)>140)&&x<bank(z)-margin&&x>-498&&abs(z)<297;
       for(let j=0;j<(mobile?1300:3600);j++){
         const x=-497+rnd()*500,z=-297+rnd()*594;
         if(x>-211&&abs(z)<141)continue;
@@ -2347,6 +2365,7 @@ const Shushan=(()=>{
       ground(1,3.24,-16.8,7,3);
     }
 
+    const south=!compact&&temple?.create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile);
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload(localBirds).catch(()=>{}),0);
     return {obstacles,occluders,compact,localBirds,lakeLife,nests,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
       vault:(x,z,heading)=>bayVault(x,z,heading,obstacles),
@@ -2354,17 +2373,21 @@ const Shushan=(()=>{
         strike?.(group);
         const elevated=blend((camera.position.y-20)/36);
         scene.fog.density=groundHaze+((night?.0115:winter?.010:.009)-groundHaze)*elevated;
-        city.material.opacity=blend((camera.position.y-8)/12);
+        const sight=south?temple.range(camera.position.x,camera.position.z):0;
+        uniforms.south.value=sight;
+        if(south)south.update(camera,sight,reduce?0:t);
+        scene.fog.density+=((night?.008:.0031)-scene.fog.density)*sight;
+        city.material.opacity=blend((camera.position.y-8)/12)*(1-sight);
         city.visible=city.material.opacity>.001;
         district.visible=city.visible;
         if(district.visible)for(const part of district.children)part.material.opacity=city.material.opacity;
-        mist.visible=camera.position.y>10;
+        mist.visible=camera.position.y>10&&sight<.3;
         lakeLife.update(reduce?0:t,camera);
         uniforms.time.value=reduce?0:t;lights.visible=!reduce;
-        uniforms.strength.value=camera.zoom>1.2?.26:1.;
+        uniforms.strength.value=(camera.zoom>1.2?.26:1.)*(1-(south?blend((camera.position.z-150)/23)*blend((148-abs(camera.position.x+65))/84):0));
       },
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop]};
+  return {create,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[])]};
 })();

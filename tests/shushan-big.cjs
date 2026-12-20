@@ -6,7 +6,7 @@ const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['green','woodland','ridge','shushan'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushan'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Shushan=vm.runInNewContext(sources+'\nShushan',{THREE:T,document,atob,matchMedia:()=>({matches:false})});
 const scene=new T.Scene(),land=Shushan.create(scene,images,false,1);scene.updateMatrixWorld(true);
 // The outer woodland must never span the open east shore. Inspect referenced
@@ -31,8 +31,8 @@ assert.ok(Shushan.board(-455,1.67)&&Shushan.mapTrails[3].some(([x])=>x< -500));
 for(const [x,z] of [Shushan.mapTrails[3][0],Shushan.mapTrails[3].at(-1)]){
   assert.equal(z,Shushan.ridgePath(x),'west entrance does not meet the ridge');
 }
-assert.equal(Shushan.stations.length,20);
-assert.equal(Shushan.stations.slice(7).map(s=>s.name).join(','),'南湖栈桥,西峰云台,北岭松风,蜀峰亭,大蜀山电视塔,西岭远眺,半山云径,北麓杉谷,南麓花坡,西岭茶亭,杉岭古道,林海尽头,西谷驿站');
+assert.equal(Shushan.stations.length,22);
+assert.equal(Shushan.stations.slice(7).map(s=>s.name).join(','),'南湖栈桥,西峰云台,北岭松风,蜀峰亭,大蜀山电视塔,西岭远眺,半山云径,北麓杉谷,南麓花坡,西岭茶亭,杉岭古道,林海尽头,西谷驿站,开福寺远眺,开福寺山门');
 // The mid-slope loop and both outer ring trails are continuous walkable trails.
 for(const path of Shushan.mapTrails){
   for(let i=1;i<path.length;i++){
