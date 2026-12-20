@@ -6,7 +6,8 @@ window.FieldDrive=(()=>{
   const specs=VehicleModel.specs;
   let selected='bike',speed=0,orbit=0,tilt=0,resetAt=0,guide=null;
   let cars=new Map(),container,riders,lastTick=-1,localSeats=0,portraits=null;
-  const atPeak=()=>Math.hypot(cam.x+48,cam.z)<6.2;
+  // The eastern railing is on the same viewing deck as the road terminus.
+  const atPeak=()=>Shushan.summitDeck(cam.x,cam.z);
   function surface(x,z){
     return Shushan.floor(x,z)+(Shushan.summitDeck(x,z) ? .04 : 0);
   }

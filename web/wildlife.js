@@ -33,7 +33,13 @@ const Wildlife=(()=>{
   for(const bird of added){
     restFace.push(bird.right?1:-1);
   }
-  const duck=id=>model(id)===7||model(id)===8;
+  // A shared animation model does not confer a habitat. Several hawks and
+  // swifts use the cormorant model, and rails may use a ground bird model.
+  const duck=id=>id<30?id===7||id===8:Catalog[id].family==='游禽';
+  const wetFamilies=new Set(['游禽','鹤鹭鹈鹕','鸻鹬','秧鸡','鸥类']);
+  // Kingfishers use raised fishing posts. Only swimmers get a water lane.
+  const waterside=id=>id<30?[0,6,7,8,15,16,17,24,25,26,29].includes(id):
+    wetFamilies.has(Catalog[id].family)||Catalog[id].family==='翠鸟佛法僧'&&model(id)===0;
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const range=(a,b)=>a+(b-a)*Math.random();
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
@@ -128,23 +134,26 @@ const Wildlife=(()=>{
   }
   let bark=[];
   const driller=id=>id===11||(id>=30&&Catalog[id]?.name?.includes('啄木鸟'));
-  function territory(id){
-    if(driller(id)&&bark.length)return bark;
-    id=model(id);
-    if(site===7)return Heng.birds(id);
-    if(site===6)return Laoshan.spots(id);
+  function territory(species){
+    if(driller(species)&&bark.length)return bark;
+    const id=model(species),wet=waterside(species);
+    if(site===7)return Heng.birds(id,wet);
+    if(site===6)return Laoshan.spots(id,wet);
     if(site>=4)return Shushan.spots(id);
-    if(duck(id))return Trail.pools(id-7,site);
+    if(duck(species))return Trail.pools(id-7,site);
+    // Keep this list species-specific. Spawning, visitors, local replacement,
+    // flight practice, escape and ordinary moves all draw from it.
+    const candidates=wet?spots:spots.filter(p=>Trail.dryPerch(p,site));
     if(site===3&&id===6)return LakePark.bankSpots().concat(Trail.lakePosts,Trail.lake3Bank);
     if(site===2){
       // Stilts and avocets use the shallows. Keep the larger birds clear
       // of the cormorant's drying posts, even as the other birds move.
-      if(id===25||id===16)return spots.filter(p=>p[1]<0);
-      if(id===26||id<3)return spots.filter(p=>p[1]>.65);
-      if(id===6||id===15)return spots.filter(p=>p[1]>=0&&p[1]<=.65);
-      return spots.filter(p=>p[1]<=.65);
+      if(id===25||id===16)return candidates.filter(p=>p[1]<0);
+      if(id===26||id<3)return candidates.filter(p=>p[1]>.65);
+      if(id===6||id===15)return candidates.filter(p=>p[1]>=0&&p[1]<=.65);
+      return candidates.filter(p=>p[1]<=.65);
     }
-    return spots;
+    return candidates;
   }
   // A large lake has several groups of the same species. Keep one actor per
   // species for AF, field calls and the album, and reuse it for a local group
@@ -316,6 +325,18 @@ const Wildlife=(()=>{
     }
     return true;
   }
+  // Nearby water anchors can belong to different channels. Fly over the
+  // strip of land or jetty instead of interpolating a swimmer through it.
+  function openPassage(a,b){
+    if(site!==3&&site!==7)return true;
+    const n=Math.ceil(dist(a,b)*2);
+    for(let i=1;i<n;i++){
+      const x=a[0]+(b[0]-a[0])*i/n,z=a[2]+(b[2]-a[2])*i/n;
+      if(site===7?Heng.waterDist(x,z)>=0||Heng.deckAt(x,z)||Heng.floor(x,z)>a[1]+.05:
+        Trail.board(x,z,site)||z>=-2.5&&Trail.lake3D(x,z)>=1)return false;
+    }
+    return true;
+  }
   function start(a,to,t,type){
     const from=a.at,d=dist(from,to),swim=type==='swim';
     const duration=(swim?d/range(.6,1.14):.94+d/range(3.15,4.28))*(lively(a.id)?.8:1);
@@ -419,7 +440,7 @@ const Wildlife=(()=>{
     // Swim only when both endpoints lie on the same side of each bridge.
     const crossesPier=site===7?(a.at[2]+48)*(to[2]+48)<0:site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
     const swimming=!crossesPier&&duck(a.id)&&(site===3||site>=6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
-      &&(a.face*(to[0]-a.at[0])>-.35*dist(a.at,to))&&Math.random()<.88;
+      &&(a.face*(to[0]-a.at[0])>-.35*dist(a.at,to))&&Math.random()<.88&&openPassage(a.at,to);
     start(a,to,t,swimming?'swim':'flight');
   }
   function visit(t){
@@ -491,7 +512,7 @@ const Wildlife=(()=>{
     now=t;
     // Some side perches are already close to the starting point. Let the
     // player look around while the rest of the local flock loads.
-    if(viewer&&!entry)entry={x:viewer.x,z:viewer.z};
+    if(viewer&&!entry)entry={x:viewer.x,z:viewer.z,exit:Math.max(4,(viewer.flushRadius??2.6)+1.4)};
     const entering=viewer?.walked===0&&!viewer.velocityX&&!viewer.velocityZ&&!viewer.ride&&!viewer.aboard&&
       viewer.x===entry.x&&viewer.z===entry.z;
     if(widePark()&&viewer)surveyLake(t,viewer);
@@ -514,8 +535,10 @@ const Wildlife=(()=>{
       // isn't a new approach. Arm it after a real approach or a clear exit.
       if(viewer&&(entering||a.entryGap!=null)){
         const gap=Math.hypot(at[0]-viewer.x,at[2]-viewer.z);
-        if(entering)a.entryGap=gap<4?gap:null;
-        else if(gap>=4||gap<a.entryGap-.08||viewer.ride||viewer.aboard)a.entryGap=null;
+        // Release the arrival grace beyond the full walking alarm range.
+        // Turning away from a nearby bird should never count as an approach.
+        if(entering)a.entryGap=gap<entry.exit?gap:null;
+        else if(gap>=entry.exit||gap<a.entryGap-.08||viewer.ride||viewer.aboard)a.entryGap=null;
       }
       const level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
       if(level===2){

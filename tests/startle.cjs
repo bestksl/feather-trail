@@ -53,6 +53,16 @@ for(const exit of [false,true]){
   w.step(.4,null,{...viewer(exit?-3:-1.8),walked:3});
   assert.equal(w.sample(18,.4).mode,'flight');
 }
+// Expanded mountain and river sight lines. Still protected while walking
+// away past 4 m, then flight once the photographer actually closes the gap.
+{
+  const w=setup([[0,1,0],[9,1,0]]);
+  w.step(0,null,{...viewer(-4.25,0,0),flushRadius:3.8,walked:0});
+  w.step(.1,null,{...viewer(-4.35,0,-1),flushRadius:4.6,walked:.1});
+  assert.equal(w.sample(18,.1).mode,'rest');
+  w.step(.2,null,{...viewer(-4,0,1),flushRadius:4.6,walked:.45});
+  assert.equal(w.sample(18,.2).mode,'flight');
+}
 sim.step(.1,emit,viewer(-5),null,notify);
 assert.deepEqual(notices,[[1,18]]);
 sim.step(.2,emit,viewer(-2,1),null,notify);

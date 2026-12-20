@@ -8,7 +8,7 @@ assert.equal(url.hostname,'127.0.0.1');
 function checkPaths(){
   const S=Shushan,t=S.tower,eye=1.62;
   const station=i=>[S.stations[i].x,S.stations[i].z];
-  const polar=(turn,r=5.72)=>[t.x+Math.cos(t.start+turn)*r,t.z+Math.sin(t.start+turn)*r];
+  const polar=(turn,r=t.mid)=>[t.x+Math.cos(t.start+turn)*r,t.z+Math.sin(t.start+turn)*r];
   const results={};
   function check(ok,reason){
     if(!ok)throw Error(reason+' at '+[cam.x,cam.z,cam.y].map(n=>n.toFixed(3)));
@@ -36,7 +36,7 @@ function checkPaths(){
     results[name]=[+distance.toFixed(2),+maxStep.toFixed(3)];
   }
 
-  const approach=[station(11),[-57,-6.14]];
+  const approach=[station(11),polar(-.09,t.stairOut+.5)];
   const steps=Array.from({length:57},(_,i)=>polar(i*t.turn/56));
   const ascent=[...approach,...steps,polar(t.turn+.02,3.65)];
   start(approach[0]);
@@ -78,7 +78,7 @@ function checkPaths(){
     both('lane'+side,[...lane,lane[0]]);
   }
   for(const side of [-1,1]){
-    const path=Array.from({length:97},(_,i)=>polar(t.turn*i/96,5.72+side*.29));
+    const path=Array.from({length:97},(_,i)=>polar(t.turn*i/96,t.mid+side*(t.stairOut-t.mid-.25)));
     both('stairs'+side,[...approach,...path,polar(t.turn+.02,3.65)]);
   }
   both('bay-to-grove',[station(2),[11.75,-4],station(3)]);

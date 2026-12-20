@@ -148,7 +148,10 @@ const Laoshan=(()=>{
   ])branches.push(b);
   const trees=branches.map(([x,z,h])=>[x,bed(x,z)+h,z]);
   const all=[...posts,...low,...trees];
-  function spots(id){
+  function spots(id,wet=[0,6,7,8,15,16,17,24,25,26,29].includes(id)){
+    // Both the low group and the drying posts are rooted in open water.
+    // Visitors can share those birds' models while requiring a dry branch.
+    if(!wet)return trees;
     if(id===7||id===8)return ducks;
     if(id===6||id===15||id===26||id===29)return posts;
     if([16,17,24,25].includes(id))return flats;

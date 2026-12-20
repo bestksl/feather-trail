@@ -3,7 +3,7 @@ const src=fs.readFileSync(path.join(__dirname,'../web/trail.js'),'utf8')+'\n'+fs
 let seed=761234;
 const math=Object.create(Math);
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-const sim=vm.runInNewContext(src+'\nWildlife',{Math:math});
+const {sim,bounds}=vm.runInNewContext(src+'\n({sim:Wildlife,bounds:Trail.bounds2})',{Math:math});
 for(let place=0;place<3;place++){
   const starts=new Set(),landings=[new Set(),new Set(),new Set()];
   let calls=0,flaps=0,swims=0;
@@ -18,7 +18,9 @@ for(let place=0;place<3;place++){
       const now=ids.map(i=>sim.sample(i,t));
       for(let n=0;n<3;n++){
         const b=now[n],old=prev[n];
-        assert.ok(Math.abs(b.x)<19&&Math.abs(b.z)<(place===2?34:21)&&b.y>-.32&&b.y<10);
+        const inside=place===2?b.x>bounds.x0&&b.x<bounds.x1&&b.z>bounds.z0&&b.z<bounds.z1:
+          Math.abs(b.x)<19&&Math.abs(b.z)<21;
+        assert.ok(inside&&b.y>-.32&&b.y<10);
         assert.ok(Math.hypot(b.x-old.x,b.z-old.z,b.y-old.y)<.85,'no jumps');
         if(b.mode==='rest')landings[n].add(b.x);
         if(b.mode==='swim')swims++;

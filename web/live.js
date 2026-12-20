@@ -28,6 +28,15 @@ window.LiveRoom=(()=>{
     badge.onclick=show;
     score.onclick=board;
     dialog.addEventListener('close',()=>{if(!self&&socket&&!dialog.open)leave()});
+    // On mobile the fullscreen root can cover the already-open dialog in
+    // the browser's top layer. Re-promote the same form without replacing
+    // its fields or starting a second join. A welcome may have closed it.
+    function raiseJoin(){
+      if(!dialog.open||!el('liveJoin')||!(document.fullscreenElement||document.webkitFullscreenElement))return;
+      dialog.close();dialog.showModal();dialog.focus({preventScroll:true});
+    }
+    document.addEventListener('fullscreenchange',raiseJoin);
+    document.addEventListener('webkitfullscreenchange',raiseJoin);
     window.addEventListener('pagehide',()=>{if(socket)leave()});
   }
   function info(message){
@@ -74,7 +83,7 @@ window.LiveRoom=(()=>{
     const name=el('liveName').value.trim();
     if(!VALID.test(name)){info('请用 1 至 10 个汉字、字母、数字、下划线或短横线。');return}
     el('liveName').blur();el('liveJoin').disabled=true;info('正在加入大蜀山…');
-    // The server's welcome arrives after the join tap has expired.
+    // Request while the tap is still trusted, before the server reply.
     window.FieldScreen?.enter();
     cancelled=false;
     try{

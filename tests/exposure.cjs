@@ -6,7 +6,33 @@ const image=(p,name)=>out?p.screenshot({path:path.join(out,'shutter-'+name+'.png
 // mode. Wait for the actual render before using the resulting pixel coordinates.
 async function nextFrame(p){
   const previous=await p.evaluate(()=>clock);
-  await p.waitForFunction(t=>clock>t,previous,{timeout:4000});
+  await p.waitForFunction(t=>clock>t,previous,{timeout:10000});
+}
+async function resident(p,id){
+  // Shared Shushan roosts reuse a species id on several perches with string
+  // keys. Exposures target the resident's own keyed bird, not a roost copy.
+  return p.evaluate(id=>{
+    const b=group.find(b=>b.key===id)||group.find(b=>b.id===id);
+    if(!b)return {ok:false,running:LiveRoom.race?.phase==='running',remaining:LiveRoom.race?.remaining??0};
+    return {ok:!b.flight,running:LiveRoom.race?.phase==='running',remaining:LiveRoom.race?.remaining??0,
+      key:b.key};
+  },id);
+}
+async function waitPerched(p,id){
+  // A flying or departing bird is a transient schedule state, not a failed
+  // exposure. Wait for the real rest state while the race clock allows it.
+  const deadline=Date.now()+8500;
+  while(Date.now()<deadline){
+    const state=await resident(p,id);
+    if(!state.running||state.remaining<=5||state.ok)return state;
+    try{
+      await p.waitForFunction(id=>{
+        const b=group.find(b=>b.key===id)||group.find(b=>b.id===id);
+        return LiveRoom.race?.phase!=='running'||(LiveRoom.race?.remaining??0)<=5||!!b&&!b.flight;
+      },id,{timeout:Math.max(50,Math.min(1000,deadline-Date.now()))});
+    }catch{}
+  }
+  return resident(p,id);
 }
 async function locateEye(p,id){
   // A visible bird can be targeted anywhere in frame. For off-screen birds,
@@ -15,8 +41,8 @@ async function locateEye(p,id){
   for(let attempt=0;attempt<6;attempt++){
     await nextFrame(p);
     const target=await p.evaluate(id=>{
-      const b=group.find(b=>b.id===id&&!b.flight);
-      if(!b||LiveRoom.race?.phase!=='running')return null;
+      const b=group.find(b=>b.key===id)||group.find(b=>b.id===id);
+      if(!b||b.flight||LiveRoom.race?.phase!=='running')return null;
       const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*(b.eye[1]+.035);
       const {az,el}=World.bearing(b.x,b.y,b.z);
       return {x,y,inside:b.visible&&x>45&&x<cam.w-45&&y>90&&y<cam.h-75,
@@ -33,10 +59,15 @@ async function locateEye(p,id){
   return null;
 }
 async function expose(p,id,n,label){
-  for(let attempt=0;attempt<3;attempt++){
+  for(let attempt=0;attempt<4;attempt++){
+    const state=await waitPerched(p,id);
+    if(!state.running||state.remaining<=5)return false;
+    if(!state.ok)continue;
     const saved=await tryExposure(p,id,n,label);
     if(saved)return true;
-    if(!await p.evaluate(id=>LiveRoom.race?.remaining>5&&group.some(b=>b.id===id&&!b.flight),id))break;
+    if(!await p.evaluate(id=>LiveRoom.race?.phase==='running'&&(LiveRoom.race?.remaining??0)>5&&
+      (group.some(b=>b.key===id&&!b.flight)||group.some(b=>b.id===id&&!b.flight)),id))break;
+    await p.waitForTimeout(100);
   }
   return false;
 }
@@ -46,13 +77,13 @@ async function tryExposure(p,id,n,label){
   await p.mouse.move(...eye);
   await p.keyboard.down('f');
   try{
-    await p.waitForFunction(()=>!!hold&&!travel&&raised===1,null,{timeout:4500});
+    await p.waitForFunction(()=>!!hold&&!travel&&raised===1,null,{timeout:10000});
     let [x,y]=eye;
-    for(let i=0;i<5;i++){
+    for(let i=0;i<8;i++){
       await nextFrame(p);
       const offset=await p.evaluate(id=>{
-        const b=group.find(b=>b.id===id&&b.visible&&!b.flight);
-        if(!b)return null;
+        const b=group.find(b=>b.key===id)||group.find(b=>b.id===id);
+        if(!b||!b.visible||b.flight)return null;
         const [cx,cy]=World.sight();
         return [(b.left+b.sw*b.eye[0]-cx)/.94,(b.sy+b.sh*(b.eye[1]+.035)-cy)/.94];
       },id);
@@ -63,14 +94,16 @@ async function tryExposure(p,id,n,label){
       await p.mouse.move(x,y);
     }
     try{
-      await p.waitForFunction(id=>(lock===id&&moveRate<.15&&performance.now()-lastCapture>460)||
-        !group.some(b=>b.id===id&&!b.flight),id,{timeout:2600});
+      await p.waitForFunction(id=>{
+        const b=group.find(b=>b.key===id)||group.find(b=>b.id===id);
+        return (lock===id&&moveRate<.15&&performance.now()-lastCapture>460)||!b||!!b.flight;
+      },id,{timeout:8000});
     }catch(e){if(e.name==='TimeoutError')return false;throw e}
     const focused=()=>p.evaluate(id=>lock===id&&LiveRoom.race?.phase==='running',id);
     if(!await focused())return false;
     if(out){await image(p,label);if(!await focused())return false}
     await p.keyboard.press('Space');
-    await p.waitForFunction(n=>!shooting&&(photos.length>=n||lock===null),n,{timeout:6500});
+    await p.waitForFunction(n=>!shooting&&(photos.length>=n||lock===null),n,{timeout:15000});
     if(await p.evaluate(n=>photos.length<n,n))return false;
     const item=await p.evaluate(async()=>{
       const [p]=await BirdAlbum.list();
@@ -82,7 +115,7 @@ async function tryExposure(p,id,n,label){
     return true;
   }finally{
     await p.keyboard.up('f');
-    await p.waitForFunction(()=>!hold&&!travel);
+    await p.waitForFunction(()=>!hold&&!travel,null,{timeout:10000});
   }
 }
 module.exports={expose};

@@ -42,7 +42,13 @@ if(out)fs.mkdirSync(out,{recursive:true});
     await p.tap('#setupLive');await p.fill('#liveName',name);await p.tap('#liveJoin');
     if(i===6){
       await p.waitForFunction(()=>!LiveRoom.self&&!$('liveJoin')?.disabled&&$('liveStatus')?.textContent.includes('房间已满 6 人'));
-      await capture(p,'full');break;
+      await capture(p,'full');
+      await p.locator('#liveJoin').scrollIntoViewIfNeeded();
+      assert.ok(await p.evaluate(()=>{
+        const button=$('liveJoin'),r=button.getBoundingClientRect();
+        return dialog.open&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===button;
+      }),'the retry button must be reachable above the map');
+      break;
     }
     await p.waitForFunction(n=>LiveRoom.self?.name===n&&ready&&cam.place===4&&LiveRoom.players.length>0,name);
     console.log(i+1,name,await p.evaluate(()=>[cam.x,cam.z,World.clear(cam.x,cam.z)]));
@@ -67,9 +73,14 @@ if(out)fs.mkdirSync(out,{recursive:true});
   assert.equal(await host.getAttribute('#photoCount','data-count'),'6');
   await capture(host,'group-action');await host.tap('#close');
   await pages[5].tap('#liveBadge');await pages[5].tap('#liveLeave');await host.waitForFunction(()=>LiveRoom.players.length===5);
+  await pages[5].waitForFunction(()=>!LiveRoom.self);
+  assert.equal((await status(host)).count,5);
+  // This player has already left. Release its WebGL context before loading
+  // the replacement, keeping six active game scenes throughout the match.
+  await pages[5].close();
   await last.tap('#liveJoin');await host.waitForFunction(()=>LiveRoom.players.some(p=>p.name==='远山')&&LiveRoom.players.length===6);
   assert.equal((await status(host)).count,6);
-  await last.waitForFunction(()=>ready&&!!LiveRoom.self);
+  await last.waitForFunction(()=>ready&&cam.place===4&&LiveRoom.self?.name==='远山');
   await host.tap('#liveBadge');await host.tap('[data-live-time="60"]');await host.tap('#liveStart');
   await Promise.all(pages.filter((p,i)=>i!==5).map(p=>p.waitForFunction(()=>LiveRoom.race?.phase==='running')));
   await capture(host,'match');assert.deepEqual(errors,[]);
@@ -80,7 +91,7 @@ if(out)fs.mkdirSync(out,{recursive:true});
   await capture(pages[0],'error-host').catch(()=>{});
   throw e;
  }finally{
-  for(const p of pages.reverse())await p.close().catch(()=>{});
+  for(const p of pages.reverse())if(!p.isClosed())await p.close().catch(()=>{});
   await browser.close();
  }
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -12,8 +12,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await p.addInitScript(()=>{localStorage.setItem('xy:aiSquad','');localStorage.setItem('xy:gyroEnabled','off')});
   await p.goto(process.argv[2]+'?map='+map+'&season='+season,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place>=4);
+  const baseHaze=await p.evaluate(()=>World.field.scene.fog.density);
   await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="5"]');
-  await p.waitForFunction(()=>!dialog.open&&cam.x<-42);
+  await p.waitForFunction(()=>!dialog.open&&cam.x===Shushan.stations[5].x&&cam.z===Shushan.stations[5].z);
   const shot=async(name,yaw,pitch)=>{
     if(yaw!=null)await p.evaluate(([yaw,pitch])=>{cam.yaw=yaw;cam.pitch=pitch;World.project()},[yaw,pitch]);
     await p.waitForTimeout(490);
@@ -24,6 +25,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     await p.screenshot({path:path.join(root,map+'-'+season+'-'+name+'.jpg'),quality:92});
   };
   await shot('summit');
+  assert.ok(await p.evaluate(()=>{
+    // A downward ray to the opposite shore must clear the observation rail.
+    const edge=-45.5+7.4*Math.sqrt(1-(cam.z/10.5)**2);
+    const sight=cam.y-(cam.y+.24)*(edge-cam.x)/(48-cam.x);
+    return World.clear(cam.x,cam.z)&&cam.x<edge&&sight>Shushan.peak+1.16;
+  }),'summit stop should overlook the bay rather than the deck');
   if(season==='summer'&&map==='shushan'){
     await shot('west',-Math.PI/2,-.13);await shot('back',3.8,-.08);await shot('side',.2,-.21);await shot('below',1.58,-.64);
     const end=await p.evaluate(()=>{
@@ -38,6 +45,27 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     await shot('return',1.63,.07);
     await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="4"]');await shot('north');
   }
+  const clear=await p.evaluate(()=>{
+    const {x,z,deckOut}=Shushan.tower,r=deckOut-.38;
+    cam.x=x+r*Math.cos(.32);cam.z=z+r*Math.sin(.32);
+    cam.y=Shushan.floor(cam.x,cam.z)+1.62;
+    return World.clear(cam.x,cam.z)&&Math.abs(cam.y-Shushan.tower.top-1.62)<.01;
+  });
+  assert.ok(clear,'gallery lookout must be walkable');
+  await shot('gallery',Math.PI/2,-.49);
+  const bay=await p.evaluate(()=>{
+    const {scene,camera}=World.field;
+    const objects=['',' park',' waterfront',' skyline'].map(s=>scene.getObjectByName('Shufeng Bay'+s));
+    // The skyline and bay exceed the vegetation budget even when looking
+    // straight east. Both must reach the renderer from the upper gallery.
+    const seen=objects.map(()=>false);
+    objects.forEach((part,i)=>part.onAfterRender=()=>{seen[i]=true});
+    return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      resolve({seen,haze:scene.fog.density,far:camera.far});
+    })));
+  });
+  assert.ok(bay.haze<baseHaze&&bay.far===165&&bay.seen.every(Boolean),JSON.stringify(bay));
+  await shot('gallery-north',.64,-.47);
   assert.deepEqual(errors,[]);await p.close();
   if(process.env.SHORT&&map==='night')break;
  }

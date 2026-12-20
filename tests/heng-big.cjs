@@ -9,7 +9,8 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
-const Heng=vm.runInNewContext(sources+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
+const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
+  'return {paths:[EAST_CANAL,EAST_LOW,WEST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
 // The 2.0 shoreline formula (before the river was widened) for before/after checks.
 const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
@@ -51,6 +52,59 @@ assert.ok(Heng.atWood(30,-48)&&Heng.atWood(-30,-48),'木桥 deck band');
 assert.ok(Heng.northBridgeAt(0,-164)&&Heng.walkable(0,-164)&&Math.abs(Heng.floor(0,-164)-.42)<.01,'北湾栈桥 missing');
 assert.ok(Heng.walkable(33,-164)&&Heng.walkable(-33,-164),'北湾栈桥 does not meet the banks');
 
+// Both toe walls stop the camera at the visible lip and leave the bank open.
+for(const s of [-1,1]){
+  assert.ok(Heng.floor(37*s,-15)>=1&&Heng.walkable(34.36*s,-15)&&!Heng.walkable(34.34*s,-15));
+  for(let z=-23;z<=-7;z+=.1){
+    assert.ok(Heng.walkable(37*s,z));
+    assert.ok(!land.obstacles.some(o=>Math.hypot(o.x-37*s,o.z-z)<o.r+.24),'towpath '+z);
+  }
+  assert.ok(!Heng.walkable(35.6*s,11)&&Heng.walkable(36.2*s,11),'wing footprint');
+  assert.ok(!Heng.walkable(s*33.7,-46.3),'do not pass through rails');
+}
+const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
+const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
+const down=new T.Vector3(0,-1,0);
+// The lamp bases are on the rails, outside the collision band. The old
+// floor lookup put the lights partly under the boards or in the river.
+const poles=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='CylinderGeometry');
+for(const [x,z,deck,h] of [[-32.4,-46.28,-48,2.4],[32.4,-49.72,-48,2.4],[-22.5,18.38,20,2.6],[28,21.62,20,2.6]]){
+  const y=Heng.floor(x,deck)+h;
+  const pole=new T.Raycaster(new T.Vector3(x,y+.1,z),down,0,.2).intersectObjects(poles)[0];
+  assert.ok(pole&&Math.abs(pole.point.y-y)<.002,'lamp off deck '+[x,z]);
+}
+for(const [x,z] of [[0,-48],[-32.5,-48],[32.5,-48],[-12,89.13],[-12,82.72],[-20,81.2],[60,50],[60,72],[60,104],[0,-164]]){
+  const top=Heng.floor(x,z),ray=new T.Raycaster(new T.Vector3(x,top+.25,z),down);
+  const ground=ray.intersectObject(soil)[0],deck=ray.intersectObjects(timber)[0];
+  assert.ok(ground&&ground.point.y<top-.045,'terrain at deck height '+[x,z]);
+  assert.ok(deck&&Math.abs(deck.point.y-top)<.002,'misaligned boards '+[x,z]);
+}
+for(const [x0,x1,z] of [[-36,36,-48],[43,67,33.5],[48,71,50],[48,71,72],[48,71,104],[-29,5,81.2]]){
+  for(let x=x0;x<x1;x+=.08)assert.ok(Math.abs(Heng.floor(x,z)-Heng.floor(x+.08,z))<.06,'lip '+[x,z]);
+}
+assert.ok(Heng.walkable(-12,82.67)&&!Heng.walkable(-14,82.67),'T-junction');
+for(const x of [-27.5,4.5]){
+  const y=Heng.floor(x,138.4);
+  const seat=new T.Raycaster(new T.Vector3(x,y+1,138.4),down,0,1).intersectObjects(timber)[0];
+  assert.ok(seat&&Math.abs(seat.point.y-y-.505)<.01,'detached bench '+x);
+}
+
+// Longitudinal walking lines must cross the dry ends of all three
+// bridges. Water-side guardrails and gate pillars remain solid.
+for(const path of Heng.paths)for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],[u,v]=path[i],n=Math.ceil(Math.hypot(x-u,z-v)/.1);
+  let y=Heng.floor(x,z);
+  for(let j=0;j<=n;j++){
+    const a=x+(u-x)*j/n,b=z+(v-z)*j/n,h=Heng.floor(a,b);
+    assert.ok(Heng.walkable(a,b)&&!land.obstacles.some(o=>(o.x-a)**2+(o.z-b)**2<(o.r+.24)**2),'blocked path '+[a,b]);
+    assert.ok(Math.abs(h-y)<.12,'abrupt approach '+[a,b]);
+    y=h;
+  }
+}
+for(const z of [50,72,104])for(const side of [-1,1]){
+  assert.ok(!Heng.walkable(60,z+side*1.36)&&!Heng.walkable(66,z+side*1.36),'unprotected canal crossing');
+}
+assert.ok(!Heng.walkable(55,32.42)&&!Heng.walkable(55,34.58));
 // 3. 16 stations: old names kept; 4 old stops moved only where the wider water took their bank.
 const oldNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','淠河木桥','东岸村口'];
 const keepPos={2:[28,20],4:[-54,-21],6:[0,-48],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-52,-92.8],12:[58,-111.5]};

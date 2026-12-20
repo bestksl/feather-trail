@@ -37,6 +37,9 @@ const Trail=(()=>{
   // z0 reaches into the old lake so the two existing piers stay on the chart.
   const bounds3={x0:-140,z0:-20,x1:140,z1:212};
   const lake3={x:0,z:142,rx:40,rz:23};
+  // The water plane overlaps the ground lip slightly. Exclude its full
+  // footprint for land birds, even when a raised bank stone spans both.
+  const lakeWaterEdge=-2.38,lakeWaterScale=1.006;
   const lake3D=(x,z)=>hypot((x-lake3.x)/lake3.rx,(z-lake3.z)/lake3.rz);
   const ring3=(x,z)=>abs(lake3D(x,z)-1.12)*32;
   const pier3At=(x,z)=>abs(x)<=1.75&&z>=115.2&&z<=132.6;
@@ -258,6 +261,14 @@ const Trail=(()=>{
     [14.69,8.7,13.52,1.71,7.73],[14.42,-.08,13.26,2.1,-.68],
     [15.46,-11.77,13.71,1.33,-11.38],[-12,-8.7,-10.24,1.39,-7.55]
   ];
+  // Heights alone do not distinguish a field stake from a mooring post.
+  // Use the same shoreline as the terrain, including both southern lakes.
+  function dryPerch([x,y,z],place){
+    if(place===3)return z>lakeWaterEdge&&lake3D(x,z)>lakeWaterScale;
+    if(place===2)return y>=0&&pond(x,z)>0&&lake2D(x,z)>1&&
+      (z>=163.5||x<shore(z)||x>far(z,2));
+    return place===0&&typeof TrailGS!=='undefined'&&TrailGS.active||x<shore(z)||x>far(z,place);
+  }
   function perches(place){
     if(place===7)return Heng.spots;
     if(place===6)return Laoshan.perches();
@@ -295,6 +306,6 @@ const Trail=(()=>{
       [shore(z)+(lane?5.8:2.2)+sin(1.74*i)*.88,water+.019,z]);
   }
   return {parks,dike,pond,pier,lakeRoad,parkRoad,avenue,inland,parkPath,lakeBranches,lakePosts,lake3Branches,lake3Posts,lake3Bank,
-    redTrail,outerPaths2,outerPaths3,outerBridges,shore,far,path,water,board,walkable,elevation,floor,limbs,perches,pools,
-    bridges,bridgesAt,halfBridge,bounds2,bounds3,lake2,lake2D,ring2,pier2At,lake3,lake3D,ring3,pier3At};
+    redTrail,outerPaths2,outerPaths3,outerBridges,shore,far,path,water,board,walkable,elevation,floor,limbs,perches,dryPerch,pools,
+    bridges,bridgesAt,halfBridge,bounds2,bounds3,lake2,lake2D,ring2,pier2At,lake3,lake3D,ring3,pier3At,lakeWaterEdge,lakeWaterScale};
 })();

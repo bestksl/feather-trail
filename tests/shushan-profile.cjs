@@ -64,7 +64,7 @@ for(let x=-210;x<5;x++)for(let z=-135;z<135;z++){
        !field.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2)&&S.walkable(x,z))clear++;
   }
 }
-const tower={base:S.tower.base,rise:S.tower.rise,arc:5.72*S.tower.turn};
+const tower={base:S.tower.base,rise:S.tower.rise,arc:S.tower.mid*S.tower.turn};
 console.log(JSON.stringify({north,south,tower,foot,high,waist,clear},null,2));
 if(!process.argv[2]){
   assert.ok(foot>=46000&&high>=22000&&clear>=11000);

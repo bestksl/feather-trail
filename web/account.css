@@ -140,6 +140,26 @@
  #scopeMask #scopeExit{bottom:calc(22% + 49px)}
  #scopeInfo{bottom:18%;font-size:12px}
 }
-#accountUnavailable{width:min(448px,calc(var(--field-w) - 24px));padding:23px;overflow:auto}
+#accountUnavailable[open]{
+  position:fixed;inset:0;margin:auto;transform:none;animation:none;
+  width:min(448px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+  padding:clamp(14px,4vh,23px);overflow:auto;touch-action:pan-y;
+}
+#accountUnavailable #retryAccount:disabled{opacity:.65}
 #accountUnavailable p{line-height:1.7;color:#dce8df}
 #accountUnavailable h2{font-size:20px}
+.accountChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:9px}
+#accountUnavailable[open]{max-width:calc(100vw - 24px)}
+#accountUnavailable #sessionStatus{outline:none}
+@media(max-height:460px){
+  #accountUnavailable{padding:12px 18px}
+  #accountUnavailable .profilePage,#accountUnavailable .playerForm{gap:7px}
+  #accountUnavailable p{font-size:13px;line-height:1.4}
+  #accountUnavailable .playerForm label{gap:3px}
+  #accountUnavailable .secondary{min-height:36px}
+  .guideFoot #guideLogin{min-height:32px}
+}
+@media(min-width:560px) and (max-height:540px){
+  #authForm>label{grid-template-columns:4.4em minmax(0,1fr);align-items:center;gap:8px}
+  #accountUnavailable .playerForm input{padding:6px 10px}
+}

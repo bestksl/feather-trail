@@ -107,10 +107,10 @@ const LakePark=(()=>{
           #include <colorspace_fragment>
         }`
     }));
-    water.rotation.x=-Math.PI/2;water.position.set(0,Trail.water,-87.38);scene.add(water);
+    water.rotation.x=-Math.PI/2;water.position.set(0,Trail.water,Trail.lakeWaterEdge-85);scene.add(water);
     // 镜秋湖: the new southern lake sits in a hollow cut from the same ground.
     const lakeWater=new T.Mesh(new T.CircleGeometry(1,96).rotateX(-Math.PI/2),water.material);
-    lakeWater.scale.set(Trail.lake3.rx*1.006,1,Trail.lake3.rz*1.006);
+    lakeWater.scale.set(Trail.lake3.rx*Trail.lakeWaterScale,1,Trail.lake3.rz*Trail.lakeWaterScale);
     lakeWater.position.set(Trail.lake3.x,Trail.water,Trail.lake3.z);scene.add(lakeWater);
     // A ring of bank from the ground rim down below the waterline hides the seam.
     {

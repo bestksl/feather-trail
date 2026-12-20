@@ -13,10 +13,15 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{
     const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
-    const errors=[];
+    const errors=[],reads=[];
+    await p.context().addCookies([{name:'sessionProbe',value:'test',url:host,httpOnly:true,secure:true}]);
     await p.addInitScript(()=>{
       const original=window.fetch;
       window.fetch=(input,options)=>{
+        if(input==='/api/me'){
+          const request=new Request(input,options);
+          window.sessionFetch=[request.credentials,request.cache,request.redirect];
+        }
         if(String(input).endsWith('/version.json'))window.versionCache=new Request(input,options).cache;
         return original(input,options);
       };
@@ -43,6 +48,10 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
 
         return release?route.fulfill({json:{game:'feather-trail',build:release}}):route.fulfill({status:503});
       }
+      if(file==='api/me'){
+        reads.push([loads,req.method(),(await req.headerValue('cookie'))?.includes('sessionProbe=test')]);
+        return route.fulfill({json:{enabled:false},headers:{'Cache-Control':'no-store'}});
+      }
       if(file.startsWith('api/'))return route.fulfill({json:{enabled:false}});
       if(file==='live/status')return route.fulfill({json:{capacity:6,count:0}});
       if(/\.(js|css)$/.test(file))assert.equal(url.searchParams.get('v'),loads===1?prior:build);
@@ -50,6 +59,8 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     });
     await p.goto(host+'?map=woods&v=138ef4d#trail');
     await p.waitForFunction(()=>!!window.BirdAlbum&&document.getElementById('enterSite'));
+    assert.deepEqual(await p.evaluate(()=>window.sessionFetch),['same-origin','no-store','error']);
+    assert.deepEqual(reads,[[1,'GET',true]]);
     assert.equal(await p.evaluate(()=>document.documentElement.dataset.build),prior);
     await p.evaluate(()=>localStorage.setItem('save-test','present'));
     const check=async()=>{
@@ -77,6 +88,8 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     assert.equal(new URL(p.url()).searchParams.get('map'),'woods');
     assert.equal(await p.evaluate(()=>localStorage.getItem('save-test')),'present');
     assert.equal(loads,4);
+    await p.waitForFunction(()=>window.FieldAccount&&FieldAccount.ready);
+    assert.deepEqual(reads,[[1,'GET',true],[2,'GET',true],[4,'GET',true]]);
     assert.deepEqual(errors,[]);
     console.log('PASS online build',build,'version checks',checks,'navigations',loads,'UI, storage and deep links intact');
   }finally{await browser.close()}

@@ -31,10 +31,27 @@ const Guide=(()=>{
       '<img alt="" decoding="async" src="'+file(b.id)+'"><div><strong>'+b.name+'</strong><span>'+status+'</span></div>'+
       (done?'<i>'+icon('check')+'</i>':'')+'</button>';
   }
-  function open(site){
-    filter={q:'',state:'all',site:site??-1,rank:-1,page:0};
-    show();
+  const signIn='<button id="guideLogin" class="primary">登录</button>';
+  // Carry only catalog searches and navigation across an explicit sign-in.
+  // Photo records and all display data are read again from the current album.
+  function navigation({site,q,state,rank,page,bird}){
+    const index=(n,max)=>Number.isInteger(n)&&n>=0&&n<max?n:-1;
+    site=index(site,habitats.length);
+    const term=typeof q==='string'&&q.length<=70?q.trim().toLowerCase().replace(/^#/,''):'';
+    const known=term&&birds.some(b=>b.name.includes(term)||b.latin.toLowerCase().includes(term)||
+      b.family?.includes(term)||(/^\d{1,3}$/.test(term)&&Number(term)===b.id+1));
+    const result={site,q:known?q:'',state:['lit','unseen'].includes(state)?state:'all',
+      rank:index(rank,rarity.length+1),page:Math.max(0,index(page,birds.length))};
+    if(index(bird,birds.length)>=0&&(site<0||belongsHere(site,birds[bird])))result.bird=bird;
+    return result;
   }
+  function resume(target){
+    const {bird,...rest}=navigation(target);
+    filter=rest;
+    if(bird!==undefined)detail(bird,rest.site,true);
+    else show();
+  }
+  function open(site){resume({site})}
   function show(){
     if(!filter)return open();
     panel('我的图鉴',anyCount()+' / '+birds.length+' 种已拍',
@@ -45,7 +62,8 @@ const Guide=(()=>{
       '<button class="exportBtn" id="manageSave">'+icon('download')+'备份与恢复</button></div>'+
       '<div id="guideScroll"><div class="birdGrid" id="guideGrid"></div></div><div class="guideFoot"><span id="resultCount" aria-live="polite"></span><div class="pager">'+
       '<button id="guidePrev" aria-label="上一页">'+icon('back')+'</button><select id="pageJump" aria-label="跳到指定页"></select><button id="guideNext" aria-label="下一页">'+icon('next')+'</button></div>'+
-      '<span class="guideHint">灰色为未拍，拍到后点亮</span></div>','guide');
+      (FieldAccount.canLogin?signIn:'<span class="guideHint">灰色为未拍，拍到后点亮</span>')+'</div>','guide');
+    if($('guideLogin'))$('guideLogin').onclick=()=>FieldAccount.loginGuide(navigation(filter));
     $('findBird').value=filter.q;$('guideSite').value=filter.site;$('guideRank').value=filter.rank;
     $('manageSave').onclick=backup;
     const set=(k,v)=>{filter[k]=v;filter.page=0;render()};
@@ -70,14 +88,14 @@ const Guide=(()=>{
     $('guideGrid').innerHTML=list.slice(page*size,(page+1)*size).map(b=>card(b,site,true)).join('')||
       '<div class="noMatch">'+icon('book')+(state==='lit'?'这里还没有拍摄记录':'没有找到匹配的鸟种')+'<button id="clearFilter">查看全部鸟种</button></div>';
     if(!list.length)$('clearFilter').onclick=()=>open();
-    $('guideGrid').querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>detail(+el.dataset.id,site));
+    $('guideGrid').querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>detail(+el.dataset.id,site,true));
     $('resultCount').textContent='共 '+list.length+' 种';
     $('guideScroll').scrollTop=0;
     $('guidePrev').disabled=!page;$('guideNext').disabled=page===pages-1;
     $('pageJump').innerHTML=options(Array.from({length:pages},(_,i)=>(i+1)+' / '+pages));
     $('pageJump').value=page;
   }
-  function detail(id,selection=-1){
+  function detail(id,selection=-1,fromGuide=false){
     const b=birds[id],site=selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:b.place;
     const p=(selection<0||recorded(site,b))?journal[id]:null,shot=p&&photos.find(x=>x.id===p.id);
     const preview=p&&validImage(shot?.src||p.thumb);
@@ -95,9 +113,12 @@ const Guide=(()=>{
       (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
       (site===7&&(id===174||id===160)?'<div class="captionLine">坝顶朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
       '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
+      (FieldAccount.canLogin?signIn:'')+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
       '<div class="voiceCredit" id="voiceCredit">'+(clip?'':'暂无可用的同种实录 · 野外仅提示方位和距离')+'</div>'+
       '<span class="sourceNote">游戏示意图由 AI 生成，稀有度仅用于游戏</span></div></div>','species',show);
+    if($('guideLogin'))$('guideLogin').onclick=()=>FieldAccount.loginGuide(
+      navigation({...(fromGuide?filter:{site:selection}),bird:id}));
     $('follow').onclick=()=>chooseBird(id,selection>=0?selection:undefined);
     if(!clip)return;
     const link=(href,text)=>{
@@ -106,8 +127,9 @@ const Guide=(()=>{
       return a;
     };
     const origin=clip.url.includes('xeno-canto.org')?'Xeno-canto':'iNaturalist';
-    $('voiceCredit').append('实录节选 · ',link(clip.url,clip.author+' / '+origin),' · ',
-      link(clip.licenseUrl,clip.license),' · 已调音');
+    const seconds=Number(clip.duration||0).toFixed(2);
+    $('voiceCredit').append('实录节选 '+seconds+' 秒 · ',link(clip.url,clip.author+' / '+origin),' · 原许可声明 ',
+      link(clip.licenseUrl,clip.license),' · 已调音（截取、低频降噪、音量调整、首尾淡化，沿用原许可）');
     const button=$('hear'),caption=button.querySelector('span');
     const set=(text,playing)=>{
       caption.textContent=text;
@@ -182,5 +204,5 @@ const Guide=(()=>{
       });
     };
   }
-  return {open,card,detail,clue};
+  return {open,resume,card,detail,clue};
 })();

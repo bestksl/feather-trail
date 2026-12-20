@@ -96,20 +96,43 @@ assert.ok(fishMesh&&padMesh,'lake life meshes are not in the scene');
 assert.ok(Shushan.route.some(([x,z])=>x===-48&&z===0));
 // A spiral stair climbs the broadcast tower: continuous height, top gallery at the deck.
 {
-  const T=Shushan.tower,pt=(r,a)=>[T.x+Math.cos(a)*r,T.z+Math.sin(a)*r];
-  assert.equal(T.top-T.base,18);
-  assert.ok(!Shushan.walkable(T.x,T.z));
-  let prev=-Infinity;
-  for(const f of [.05,.25,.5,.75,.95]){
-    const h=Shushan.floor(...pt(5.7,T.start+T.turn*f));
-    assert.ok(h>prev,'tower stair rises '+f),prev=h;
+  const tower=Shushan.tower,pt=(r,a)=>[tower.x+Math.cos(a)*r,tower.z+Math.sin(a)*r];
+  assert.equal(tower.top-tower.base,18);
+  assert.ok(!Shushan.walkable(tower.x,tower.z));
+  const depth=tower.run*tower.mid/tower.steps,rise=tower.rise/(tower.steps*tower.flights);
+  assert.ok(depth>=.25&&rise<=.18&&tower.stairOut-tower.stairIn>=2,'usable walking dimensions');
+  // Cast onto the rendered metalwork. A collision-only bridge or missing
+  // wedge can pass the route walk and still look like a floating staircase.
+  const down=new T.Vector3(0,-1,0);
+  const ray=new T.Raycaster(undefined,down,0,.45);
+  function hit(r,t,meshes){
+    const [x,z]=pt(r,tower.start+t),y=Shushan.floor(x,z);
+    assert.ok(Shushan.walkable(x,z),'closed step at '+[r,t]);
+    ray.ray.origin.set(x,y+.25,z);
+    const h=ray.intersectObjects(meshes,false)[0];
+    assert.ok(h&&Math.abs(h.point.y-y)<.06,'unsupported step at '+[r,t]);
+    return h.object;
   }
-  const top=Shushan.floor(...pt(4,T.start+T.turn-.2));
-  assert.equal(top,T.top);assert.ok(Shushan.walkable(...pt(4,T.start+T.turn-.2)));
-  assert.ok(T.top-Shushan.floor(...pt(5.7,T.start+T.turn-.01))<.1);
-  assert.ok(!Shushan.walkable(...pt(5.7,T.start+T.turn+.5)),'rail closes above the top landing');
+  const stairs=[hit(tower.mid,-tower.entry/2,land.occluders)];
+  hit((tower.deckOut+tower.stairIn)/2,tower.turn+.015,stairs);
+  for(let k=0;k<tower.flights;k++){
+    const start=tower.landing+k*(tower.run+tower.rest),end=start+tower.run;
+    const height=tower.base+(k+1)*tower.rise/tower.flights;
+    assert.ok(Math.abs(tower.stairY(end)-height)<.001,'wrong flight height');
+    assert.ok(Math.abs(tower.stairY(end+tower.rest*.96)-height)<.001,'sloping landing');
+    hit(tower.mid,end+tower.rest/2,stairs);
+    for(let j=0;j<tower.steps;j++){
+      const middle=start+(j+.5)*tower.run/tower.steps;
+      hit(tower.mid,middle,stairs);
+      hit(j%2?tower.stairIn+.15:tower.stairOut-.15,middle,stairs);
+    }
+  }
+  const top=Shushan.floor(...pt(4,tower.start+tower.turn-.2));
+  assert.equal(top,tower.top);assert.ok(Shushan.walkable(...pt(4,tower.start+tower.turn-.2)));
+  assert.ok(tower.top-Shushan.floor(...pt(tower.mid,tower.start+tower.turn-.01))<.1);
+  assert.ok(!Shushan.walkable(...pt(tower.mid,tower.start+tower.turn+tower.landing+.05)),'rail closes above the top landing');
   assert.ok(Shushan.walkable(...pt(4,0)),'top gallery is walkable all round');
-  assert.ok(Shushan.upland().some(p=>Math.abs(p[1]-T.perch)<.01),'no tower-top perch');
+  assert.ok(Shushan.upland().some(p=>Math.abs(p[1]-tower.perch)<.01),'no tower-top perch');
   for(const [i,extra] of [[10,'蜀峰亭'],[11,'大蜀山电视塔'],[12,'西岭远眺']])assert.equal(Shushan.stations[i].name,extra);
   assert.ok(Shushan.summitPits.length===5,'summit tree pits');
 }

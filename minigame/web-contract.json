@@ -1,5 +1,6 @@
 {
   "scripts": [
+    "session.js",
     "files.js",
     "catalog.js",
     "wildlife.js",
@@ -135,16 +136,16 @@
     "undoForget"
   ],
   "review": {
-    "files.js": "7df24a8af64d7fa5d7e6ca83ae1f030e12048581fbd8f01f22a4cbdcb77a29ac",
+    "files.js": "9bfee1d0e4573c8a74db318e7fc42769f8cad1205d0331e9d4b9e39e51ef5bc6",
     "atlas.js": "e39bfb6d30efbad7abe3c02737c6a5034aef90c18ca75f6a6f070661c84cb0f9",
-    "account.js": "6423f6414f0350fce54ce3f0fcf8c13e502435df0f97a3803d21b3173af879d6",
-    "start.js": "3b8aae128b66f49a7704c36f8dd2537a8bae960bf0fbe8397a190546b63392b5",
+    "account.js": "b44772249cb6af86dce04589cc4f42c8ada6df9f601614dedae8da68503d8a71",
+    "start.js": "cddb4c2861491ec60ac1339746ba157f612f3a656539d9a89fc083e8d804f0ff",
     "sound.js": "8cca0d96991e79bc157c4efbe144bf3f10510c4f174dc96d2d6ce57593a3b226",
     "album.js": "bc3fc0cf4264281026fc3b70aa45b7a9ded54ea7c009777678f64b739019ce91",
     "icons.js": "3452326252452c2b33bcb5bd8cf3888fc8108d900cc60ecd11bff457672150b7",
     "three.js": "4e8a35d3ea95495db0e382d832e1822fd8225aea355ca92878afd6451dfe7fa2",
     "ferry.js": "631b09fc1330d36df0b40aac25f00fb7fe29d5a83eab61e4d163f6e3ed12562a",
-    "fieldmap.js": "d186a6e9d050a0cd129ba2ab2c7f6de309ae9ee292a294915ef042cf8173c2ec",
+    "fieldmap.js": "cf5fc635694a38123d91a5b19383d28b28d55cd048ebe45f0588116fbcd1e6c9",
     "showcase.js": "25c15a9e2173a25058e3b959674b9e730bce76cb09021afa60c098533f46108c",
     "finder.js": "3d816c699fb99bd3afb4d1faf3dda681c94344aeab9ee91d363923634c489360",
     "kit.js": "3ed18245b2eeabe5497a41328e82d0e06adfc5862da1b74fec15fa8f5e7c7a58",
@@ -152,10 +153,10 @@
     "pursuit.js": "5f12185c0b8b91e7176c6f587e916c5955a6de2c0287661c01b3fbd3df046ac5",
     "autoshot.js": "bf6b4aa50d7a6d7373e5740f9ab8aa500e0a400212eb52f347b10dfed9ffeaf8",
     "backup.js": "e5631837d8795a9fc0513d91c28bc36d66fde7a33026338276a95240f849c64d",
-    "guide.js": "92e0f113f1e6d8cf0ac76e8f990a0d1392569bd28a3cc10da36427d803a3402f",
-    "driving.js": "9721bc8e68866bf595cbaecb64b28a50d9a5bd3d2cedca9f4ca3f17849a6726a",
+    "guide.js": "7e0e12126e542ee64e80a867dd7f0a285cfdfe12891487619ae4b8e165cd6e45",
+    "driving.js": "88bf259f189893e7bd32a0837aa336f9c74660308eff22ad42aa6e3fd3dba1f4",
     "nametags.js": "300c12314f732e6ef4da5709cf0b55d965276323a5911f56fe3e0f05ff6a62c9",
-    "live.js": "08d64f1461dc59f5ac45f54457312a0e0dbcc2447b1ab9726c1d897ebae03ad8",
+    "live.js": "615899087debb2e4fe56b0c9ad1331cf477d691d0bf4fd3c277381517a373d6e",
     "scouting.js": "cb62a052dc1355787e2df905245cb804eb689e13052e1699ed2f511886ecf918",
     "peers.js": "c93afbe70a6ce1f4f5ab817ecb2681f8725a2a38f07d460a75985e0b9724203d",
     "birdrace.js": "0cf5175f008593bcce96418fd124051bc187af4bf0450acebd5a02e2e55263b7",
@@ -163,15 +164,16 @@
     "macro.js": "c00c8f4b5dfc4011e410ea539a5a099328e3198bb0f896cd6f455df2d5e68d7c",
     "settings.js": "bb14e0e0dfaff23899b96432ce49898b941683d124118b8356d4a38531657576",
     "game.js": "5d6c20c20872f667f7a3714aa0e1de252554109a7ffeb442433553305f16f10e",
-    "account.css": "a37c8f95749f9dd780d09ce760975bd8a947d186ca497d6b8c080f622123ff64",
+    "account.css": "520f24e4dbc4c84c18b992504b3234ee65ac0394181c762e310e7e01d7a558df",
     "driving.css": "3624e84a8c57f334376180845bdb3fba89a2d019c4816d6ba1a0628423c467a3",
     "ferry.css": "5b2089db29f19fe2037343d58a68ffdbab4510b64102a36025074ea0bdc5b42b",
     "finder.css": "fe9f5a352c20a224522b2e51deac0f4c22ee7e6d1a3d6470218b2557edbc1bb8",
     "kit.css": "0c4df6447632a59a87df402318aa7a539a6f3547e33caad088c004c88fe03143",
     "macro.css": "40a95bbdebda1940ed135bdf553a91ac2070606b29c53782bcb4f0cf6c94203c",
     "macroalbum.css": "405ef766d4aa1c65707c68dce45973bfe92e46093f8a6f5929f20c0dcf0b34d5",
-    "style.css": "f21cbecf5c5f5436b37e71ef33c4ac6b315f84750f3eb9d0fb0e11e5531583a9",
+    "style.css": "1e44b033a5e9cd4dc93d96c104949dcdbe399c804d5070e844130cac3f5efb2f",
     "touch.css": "95e847587c48969dd849b2bf1e388b62256152b964b5599655279ba270b07646",
-    "index.html": "5178e94c9eb4fc06414923a8a43c6b42a222b04f0aa416739bedd381b20ba2da"
+    "index.html": "ba44ae31efe933b52a0eb4c5bacb0e659c8659e8e7eb1fca1fe08fa981e1c3cc",
+    "session.js": "f3ac927e5204a342a3c33b07e1faf0a09a27da70ccda7c2e1866ecf0f6c3b172"
   }
 }

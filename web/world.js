@@ -198,9 +198,12 @@ const World = (() => {
   function pan(dx,dy){
     cam.yaw-=dx/scale();cam.pitch+=dy/scale();project();
   }
+  // Longer sightlines on the mountain and riverbanks. Keep the walking
+  // speed bonus and crouch multiplier identical for both input methods.
+  const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?3.8:2.6;
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
-      frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0});
+      frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7){
       const {x,z,yaw,pitch}=Heng.plan.stations[0];
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+Heng.floor(x,z)});
@@ -322,7 +325,7 @@ const World = (() => {
     // Compare equivalent stick positions. Crouching already slows the
     // stride, so remove that factor before halving the alarm distance.
     const effortRate=Math.min(1,moved/Math.max(dt,.001)/(strideSpeed*stanceSpeed));
-    cam.flushRadius=(2.6+.8*effortRate)*(1-.5*cam.stance);
+    cam.flushRadius=(flushBase()+.8*effortRate)*(1-.5*cam.stance);
     const w=reduce?0:pace*(1-.35*cam.stance)*(aim?.21*cam.swayFactor*Math.min(1,380/cam.mm):1);
     const k=1-Math.exp(-dt*18);
     cam.sway+=(Math.sin(cam.stride)*.036*w-cam.sway)*k;

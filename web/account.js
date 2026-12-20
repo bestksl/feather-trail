@@ -7,16 +7,18 @@ window.FieldAccount=(()=>{
   const by=id=>document.getElementById(id);
   const prefix=()=>user?'xy:player:'+user.albumKey+':':'xy:';
   const key=k=>['volume','quality','finderSeen','gyroGain','gyroEnabled','mouseGain'].includes(k)?'xy:'+k:prefix()+k;
-  async function api(path,body,initial=false,signal){
+  async function api(path,body,initial=false,session){
+    const signal=session?.controller.signal;
     const abort=signal?null:new AbortController();
-    const timer=abort&&setTimeout(()=>abort.abort(),path==='me'?3500:12000);
+    const timer=abort&&setTimeout(()=>abort.abort(),12000);
     try{
       const opts={signal:signal||abort.signal,credentials:'same-origin',cache:'no-store',redirect:'error'};
+      if(path==='me'||path==='login')opts.priority='high';
       if(body)Object.assign(opts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      const r=await fetch('/api/'+path,opts);
+      const r=await (session?.response||fetch('/api/'+path,opts));
       if(initial&&r.status===404)return {enabled:false};
       if(signal&&!r.ok)
-        throw Object.assign(Error('账号服务暂时不可用'),{transient:[408,500,502,503,504].includes(r.status)});
+        throw Object.assign(Error('账号服务暂时不可用'),{status:r.status,transient:[408,500,502,503,504].includes(r.status)});
       if(!r.headers.get('content-type')?.includes('application/json'))throw Error('当前站点未开启账号服务');
       const data=await r.json();
       if(signal&&typeof data?.enabled!=='boolean')throw Error('无法确认登录状态');
@@ -29,19 +31,30 @@ window.FieldAccount=(()=>{
       throw e;
     }finally{clearTimeout(timer)}
   }
-  // Only the initial read is retried. Each attempt owns a deadline, including
-  // body decoding. An abandoned response can never select an album.
-  async function checkSession(){
-    const controller=new AbortController();
+  // Race the whole response, including slow bodies and transports that ignore
+  // abort. Only the initial read may be retried automatically, never a POST.
+  async function checkSession(ms=12000,session={controller:new AbortController(),at:Date.now()}){
+    const {controller,at}=session;
+    const timeout=()=>Object.assign(Error('确认登录超时'),{transient:true});
+    // A suspended tab can wake with a completed but stale response before
+    // timers resume. Check at handoff and again after the body is decoded.
+    function stale(){
+      const now=Date.now();
+      if(controller.signal.aborted||now<at||now-at>=12000)return true;
+      try{return Number(localStorage.getItem('xy:account-change'))>at}catch{return false}
+    }
+    if(stale()){controller.abort();throw timeout()}
     let timer;
     const deadline=new Promise((_,reject)=>{
-      timer=setTimeout(()=>{
-        controller.abort();
-        reject(Object.assign(Error('确认登录超时'),{transient:true}));
-      },3500);
+      controller.signal.addEventListener('abort',()=>reject(timeout()),{once:true});
+      timer=setTimeout(()=>controller.abort(),Math.min(ms,12000-(Date.now()-at)));
     });
-    try{return await Promise.race([api('me',null,true,controller.signal),deadline])}
-    finally{clearTimeout(timer)}
+    try{
+      const data=await Promise.race([api('me',null,true,session),deadline]);
+      if(stale()){controller.abort();throw timeout()}
+      if(data.enabled&&data.user!==null&&!validAccount(data.user))throw Error('无法确认登录状态');
+      return data;
+    }finally{clearTimeout(timer)}
   }
   let phase='',previousStage;
   function accountStage(text){
@@ -52,35 +65,118 @@ window.FieldAccount=(()=>{
     by('loading').classList.toggle('entering',!!text);
     by('loadStage').textContent=text||previousStage;
   }
+  const validAccount=u=>Number.isSafeInteger(u?.id)&&u.id>0&&/^[0-9a-f]{32}$/.test(u.albumKey);
+  let guestAfterFailure=false,guideReturn=null;
+  // Never reopen an album across an identity change until /me confirms
+  // the account selected by the explicit login on the previous page.
+  try{
+    const raw=sessionStorage.getItem('xy:guide-login');
+    sessionStorage.removeItem('xy:guide-login');
+    if(raw)sessionStorage.removeItem('xy:after-login');
+    const next=JSON.parse(raw),age=Date.now()-next?.at;
+    if(Number.isSafeInteger(next?.id)&&next.id>0&&Number.isInteger(next.site)&&age>=0&&age<120000)guideReturn=next;
+  }catch{}
+  function clearReturn(){
+    guideReturn=null;
+    try{sessionStorage.removeItem('xy:guide-login')}catch{}
+  }
+  function sessionIssue(data){
+    let wasSigned=false;
+    try{wasSigned=localStorage.getItem('xy:signed')==='yes'}catch{}
+    if(!data.enabled)return wasSigned||guideReturn?{status:404}:null;
+    if(!data.user&&(wasSigned||guideReturn))return {status:401};
+    if(guideReturn&&guideReturn.id!==data.user.id)return 'changed';
+    return null;
+  }
   async function initialSession(){
     accountStage('正在确认登录状态…');
     Atlas.first.then(()=>{if(phase)accountStage(phase)});
-    try{return await checkSession()}
-    catch(e){
-      if(!e.transient)throw e;
-      accountStage('连接暂时中断，正在重试一次…');
-      return checkSession();
-    }
+    try{
+      const first=window.XY_SESSION;
+      delete window.XY_SESSION;
+      const data=await checkSession(3500,first);
+      const issue=sessionIssue(data);
+      if(issue)return chooseLocal(issue);
+      return data.enabled?data:undefined;
+    }catch(e){return chooseLocal(e)}
   }
-  function chooseLocal(){
-    accountStage('请选择重新连接或使用本机游客档');
+  // Keep the album closed during recovery. Reconnecting here must not reload
+  // the game and put the session request back behind all its assets.
+  function chooseLocal(reason){
     return new Promise(resolve=>{
       const prompt=document.createElement('dialog');
       prompt.className='playerPanel';
       prompt.id='accountUnavailable';
-      prompt.innerHTML='<section class="profilePage"><h2>暂时无法确认登录状态</h2><p>重新连接以打开账号图鉴，或只使用本机游客档。游客记录单独保存，不会自动合并。</p><button class="primary" id="retryAccount">重新连接</button><button class="secondary" id="continueGuest">使用本机游客档</button></section>';
+      prompt.innerHTML='<section class="profilePage"><h2 id="sessionStatus" role="status" tabindex="-1" autofocus></h2>'+
+        '<p>连接后可打开账号图鉴。游客记录单独保存，不会自动合并，稍后仍可在首页登录。</p>'+
+        '<button class="primary" id="loginAccount">登录</button>'+
+        '<form id="authForm" class="playerForm" hidden>'+identityFields(false,false)+
+        '<div id="accountError" role="alert"></div><button class="primary" type="submit" id="authSubmit">登录并打开图鉴</button></form>'+
+        '<div class="accountChoices"><button class="secondary" id="retryAccount">重新连接</button>'+
+        '<button class="secondary" id="continueGuest">使用本机游客档</button></div></section>';
       document.body.append(prompt);
       prompt.oncancel=e=>e.preventDefault();
-      by('retryAccount').onclick=()=>location.reload();
-      by('continueGuest').onclick=()=>{prompt.close();prompt.remove();resolve()};
+      const form=by('authForm');
+      by('loginAccount').onclick=()=>{
+        by('loginAccount').hidden=true;form.hidden=false;by('playerLogin').focus();
+      };
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(prompt.inert)return;
+        prompt.inert=true;
+        by('accountError').textContent='正在登录…';
+        try{
+          const data=await api('login',credentials());
+          finishLogin(data,{site:-1});
+        }catch(err){
+          prompt.inert=false;
+          by('accountError').textContent=err.message;
+          by('playerPassword').value='';
+        }
+      };
+      const retry=by('retryAccount'),status=by('sessionStatus');
+      let pending;
+      function finish(data){
+        pending?.abort();
+        prompt.close();prompt.remove();resolve(data);
+      }
+      function failed(reason){
+        pending=null;
+        const expired=reason?.status===401||reason?.status===403;
+        if(expired||reason==='changed')clearReturn();
+        by('loginAccount').hidden=false;
+        accountStage('请选择重新连接或使用本机游客档');
+        status.textContent=expired?'登录已失效':reason==='changed'?'登录账号已变化':'暂时无法确认登录状态';
+        retry.disabled=false;retry.textContent='重新连接';
+      }
+      async function reconnect(){
+        if(prompt.inert||pending||guestAfterFailure)return;
+        form.reset();form.hidden=true;
+        by('loginAccount').hidden=true;
+        by('accountError').textContent='';
+        pending=new AbortController();
+        accountStage('连接暂时中断，正在重试…');
+        status.textContent='正在重新连接账号…';
+        retry.disabled=true;retry.textContent='连接中…';
+        try{
+          const data=await checkSession(12000,{controller:pending,at:Date.now()});
+          if(guestAfterFailure)return;
+          const issue=sessionIssue(data);
+          if(issue||!data.enabled)return failed(issue);
+          pending=null;finish(data);
+        }catch(e){if(!guestAfterFailure)failed(e)}
+      }
+      retry.onclick=reconnect;
+      by('continueGuest').onclick=()=>{
+        if(prompt.inert)return;
+        guestAfterFailure=true;clearReturn();finish();
+      };
+      if(reason?.transient)reconnect();else failed(reason);
       prompt.showModal();
     });
   }
   const ready=online?initialSession().then(data=>{
-    let wasSigned=false;
-    try{wasSigned=localStorage.getItem('xy:signed')==='yes'}catch{}
-    if(!data.enabled)return wasSigned?chooseLocal():undefined;
-    if(data.user&&!/^[0-9a-f]{32}$/.test(data.user.albumKey))return chooseLocal();
+    if(!data)return;
     try{localStorage.setItem('xy:signed',data.user?'yes':'no')}catch{}
     enabled=true;user=data.user;cloud=data.birds||[];if(typeof data.cloudSave==='boolean')cloudSave=data.cloudSave;
     if(!user)return;
@@ -91,7 +187,7 @@ window.FieldAccount=(()=>{
       }catch{}
     }
     cachePrefs(user.preferences);
-  }).catch(chooseLocal).finally(()=>accountStage('')):Promise.resolve();
+  }).finally(()=>accountStage('')):Promise.resolve();
   function cachePrefs(prefs){
     prefs=Object.assign({},prefs,...pendingPrefs.values());
     try{
@@ -222,13 +318,14 @@ window.FieldAccount=(()=>{
     fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitAccount()});
   }
   function init(){
-    if(!enabled)return;
+    if(!enabled&&!guestAfterFailure)return;
     dialog.addEventListener('focusin',scheduleFit);
     window.addEventListener('resize',scheduleFit);
     window.visualViewport?.addEventListener('resize',scheduleFit);
     window.visualViewport?.addEventListener('scroll',scheduleFit);
     changed();identify();
-    by('accountOpen').hidden=by('rankOpen').hidden=false;
+    by('accountOpen').hidden=false;
+    by('rankOpen').hidden=!enabled;
     by('accountOpen').onclick=open;
     by('rankOpen').onclick=()=>rank();
     if(user)by('forget').title='重开账号图鉴，保留原片与联机榜成绩';
@@ -238,7 +335,10 @@ window.FieldAccount=(()=>{
     try{
       const next=sessionStorage.getItem('xy:after-login');
       sessionStorage.removeItem('xy:after-login');
-      if(user&&next&&!by('atlas').hidden)open();
+      if(user&&guideReturn){
+        const target=guideReturn;clearReturn();
+        Guide.resume(target);
+      }else if(user&&next&&!by('atlas').hidden)open();
     }catch{}
   }
   function fail(message){
@@ -275,10 +375,10 @@ window.FieldAccount=(()=>{
       dialog.removeEventListener('cancel',cancel);
     }
   }
-  function open(){
+  function open(target){
     if(LiveRoom.self||BirdRace.running){toast('先退出真人房或结束鸟赛，再切换账号。');return}
     if(shooting||memoryBackup){toast('请稍候，正在保存本次图鉴变更。');return}
-    if(user)profile();else auth('login');
+    if(user)profile();else auth('login',Number.isInteger(target?.site)?target:undefined);
   }
   const die='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+
     '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="2.8" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></svg>';
@@ -442,34 +542,66 @@ window.FieldAccount=(()=>{
     by('recoveryDone').onclick=()=>dialog.close();
     dialog.addEventListener('close',()=>{release();changeIdentity(true)},{once:true});
   }
-  function auth(mode){
+  function credentials(){
+    return {login:by('playerLogin').value.trim(),password:by('playerPassword').value};
+  }
+  function finishLogin(data,target){
+    if(!validAccount(data.user))throw Error('登录未确认，请重新连接。');
+    clearReturn();
+    if(target){
+      const {site,q,state,rank,page,bird}=target;
+      try{sessionStorage.setItem('xy:guide-login',JSON.stringify({site,q,state,rank,page,bird,id:data.user.id,at:Date.now()}))}catch{}
+    }
+    changeIdentity(true);
+  }
+  function identityFields(join,recover){
+    return input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"',join)+
+      (join?input('playerName','公开昵称','最多 10 个字','nickname','maxlength="10"',true):'')+
+      (recover?input('playerCode','恢复码','注册时保存的一次性恢复码','off','spellcheck="false"'):'')+
+      input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"',join);
+  }
+  function auth(mode,target){
     const join=mode==='register',recover=mode==='recover';
     const title=join?'注册账号':recover?'找回账号':'登录旷野之翼';
     ui(title,join?'点骰子随机生成':'游客也能直接拍摄',
+      (mode==='login'?'<button class="secondary" id="restoreLogin"'+(enabled?' hidden':'')+'>重新连接已有账号</button>':'')+
       '<form id="authForm" class="playerForm">'+
-      input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"',join)+
-      (join?input('playerName','公开昵称','最多 10 个字','nickname','maxlength="10"',true):'')+
-      (recover?input('playerCode','恢复码','注册时保存的一次性恢复码','off','spellcheck="false"'):'')+
-      input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"',join)+
+      identityFields(join,recover)+
       (join?'<div id="generatedTip" role="status" hidden><span>已生成 12 位密码，请先保存。</span><button type="button" id="copyPassword">复制密码</button></div>':'')+
       '<p>游客可直接玩，清除网站数据会丢失游客档。登录可同步鸟类图鉴、器材和皮肤，游客档需手动合并。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
-      join||recover?()=>auth('login'):null);
+      join||recover?()=>auth('login',target):target?()=>Guide.resume(target):null);
     if(join)registration();
     if(!join&&!recover){
-      by('newPlayer').onclick=()=>auth('register');
-      by('forgotPassword').onclick=()=>auth('recover');
+      // The guest album is already open. Switch identities on a fresh page
+      // only after the server has confirmed a session, never in place.
+      by('restoreLogin').onclick=()=>action(async()=>{
+        fail('正在确认登录状态…');
+        const data=await checkSession();
+        if(!data.enabled)throw Error('账号服务暂时不可用');
+        if(data.user)return location.reload();
+        enabled=true;by('rankOpen').hidden=false;
+        by('restoreLogin').hidden=true;
+        fail('没有可恢复的登录，请输入登录名和密码。');
+      });
+      by('newPlayer').onclick=()=>auth('register',target);
+      by('forgotPassword').onclick=()=>auth('recover',target);
       by('seeRanks').onclick=()=>rank(open);
     }
     by('authForm').onsubmit=e=>{
       e.preventDefault();
-      const body={login:by('playerLogin').value.trim(),password:by('playerPassword').value};
+      const body=credentials();
       if(join)body.name=by('playerName').value.trim();
       if(recover)body.code=by('playerCode').value.trim();
       action(async()=>{
-        const data=await api(mode,body);
-        if(!data.code)return changeIdentity(true);
+        let data;
+        try{data=await api(mode,body)}
+        catch(e){
+          if(mode==='login'&&(e.transient||e.status===409))by('restoreLogin').hidden=false;
+          throw e;
+        }
+        if(!data.code)return finishLogin(data,target);
         receiptPage(data.user,data.code,body.password,join);
       });
     };
@@ -660,5 +792,5 @@ window.FieldAccount=(()=>{
       for(const player of rows||[])row('#'+player.rank,player.name+(player.me?' · 我':''),player.count,player.me);
     }).catch(e=>{if(root.isConnected)root.textContent=e.message});
   }
-  return {ready,init,key,changed,reset,undo,preferences,syncSave,refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
+  return {ready,init,key,changed,reset,undo,preferences,syncSave,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
 })();

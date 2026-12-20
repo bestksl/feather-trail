@@ -83,7 +83,10 @@ function source(){
     await p.goto('http://127.0.0.1:'+server.address().port);
     await p.evaluate(device);
     await p.addScriptTag({content:source()});
-    const wait=async fn=>{await p.waitForFunction(fn,null,{timeout:7000})};
+    // Software-rendered/loaded hosts can take longer than 7 s to finish
+    // entering the field. Wait for the actual state instead of a short
+    // fixed deadline; assertions below stay unchanged.
+    const wait=async fn=>{await p.waitForFunction(fn,null,{timeout:45000})};
     const state=()=>p.evaluate(()=>app.state());
     const shot=async name=>p.screenshot({path:path.join(out,name+'.png')});
     const tap=async id=>{

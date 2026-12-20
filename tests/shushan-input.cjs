@@ -208,7 +208,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const pts=old?[0,52,102,125,road.length-1]:[0,Math.round(road.length*.205),Math.round(road.length*.48),Math.round(road.length*.72),road.length-1];
       await look(-1.65,.49);await shot('foot');
       for(let k=1;k<pts.length;k++)await walk('up'+k,road.slice(pts[k-1],pts[k]+1),old?.16:0);
-      const polar=(a,r=5.72)=>[t.x+Math.cos(t.start+a)*r,t.z+Math.sin(t.start+a)*r];
+      const polar=(a,r=t.mid)=>[t.x+Math.cos(t.start+a)*r,t.z+Math.sin(t.start+a)*r];
       const approach=[road.at(-1),[-48,-5],[-50,-6.5],[-55,-6.24],polar(-.045)];
       const steps=Array.from({length:70},(_,i)=>polar(t.turn*i/69));
       const gallery=[steps.at(-1),polar(t.turn+.015,3.65)];

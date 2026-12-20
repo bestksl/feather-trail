@@ -26,7 +26,13 @@ try{
       if(!html.includes('</body>')||!html.includes('src="game.js?v='))throw Error('Unexpected web entry');
       if(!html.includes('<body>')||files.includes('web-update.js'))throw Error('Invalid update entry');
       // Production allows same-origin scripts but blocks inline JavaScript.
-      data=html.replace('<body>','<body>\n<script src="web-update.js?v='+build+'"></script>');
+      // The speculative HTML scanner can queue every game script before the
+      // first script executes on HTTP/1.1. Declare the same-origin GET first.
+      // Only the online build may prefetch an account response.
+      const session='<script src="session.js?v='+build+'"></script>';
+      if(html.split(session).length!==2)throw Error('Expected one session script');
+      data=html.replace(session,'<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n'+session)
+        .replace('<body>','<body>\n<script src="web-update.js?v='+build+'"></script>');
       writeFileSync(path.join(temp,'web-update.js'),watch);
       writeFileSync(path.join(temp,'web-reload.js'),reload.replace('__BUILD__',build));
     }
