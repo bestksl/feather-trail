@@ -43,7 +43,7 @@
 
 ## 摇拍与景深回归
 
-- 运行 `python3 tests/loopback.py tests/first-lift.cjs` 对比首次和第二次触屏举镜，检查举镜中是否创建了 WebGL 程序、帧缓冲或临时读取鸟图像素。帧间隔取自本地浏览器，不能代表手机真机帧率。
+- 运行 `python3 tests/loopback.py tests/first-lift.cjs` 对比首次和第二次触屏举镜，并复测全屏、旋转或浏览器栏伸缩改变视口后的首次举镜，检查举镜中是否创建了 WebGL 程序、帧缓冲或临时读取鸟图像素。帧间隔取自本地浏览器，不能代表手机真机帧率。
 - 运行 `python3 tests/loopback.py tests/pov.cjs` 复测第一人称手持位置、目镜与红点安装、举镜、中途收镜与失焦复位。运行 `node tests/handheld.cjs` 可单独验证所有搭配的镜筒直线度、原图比例、握持方向、惯性和回稳，无需浏览器。手持外观按机身和镜筒外形分为 28 组，部分器材共用图像。器材菜单里的型号、光圈和焦段比手持图里的细小铭文更准确。
 
 - 在本机运行 `python3 tests/loopback.py tests/manual-pan.cjs` 验证不操作时视角保持、失焦和重新跟拍。用 `python3 tests/loopback.py tests/prints.cjs` 从相册下载 JPEG 并检查像素尺寸，样张默认写入 `work/`。

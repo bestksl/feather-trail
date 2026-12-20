@@ -64,6 +64,23 @@ url.search='?map=shushan&season=summer';
     await p.tap('#af');
     await p.waitForFunction(()=>!hold&&!travel);
   }
+  // Viewport changes after the warm pass (fullscreen, rotation, a mobile
+  // browser bar or adaptive preview resolution) must re-warm the lens target
+  // right away. Otherwise its texture/framebuffer is recreated on next lift.
+  await p.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen().catch(()=>{})});
+  await p.waitForFunction(()=>!document.fullscreenElement);
+  await p.setViewportSize({width:844,height:340});
+  await p.waitForFunction(()=>cam.w===844&&cam.h===340);
+  await p.waitForTimeout(700);
+  await p.evaluate(()=>{window.logLift=false;window.cost.linkProgram=window.cost.createFramebuffer=window.cost.getImageData=0;window.armed=true;window.samples=[]});
+  await p.tap('#af');
+  await p.waitForFunction(()=>hold&&!travel);
+  const afterResize=await p.evaluate(()=>({calls:{...window.cost},rows:samples.length}));
+  assert.deepEqual(afterResize.calls,{linkProgram:0,createFramebuffer:0,getImageData:0},'first lift after resize allocates');
+  assert.ok(afterResize.rows>=2);
+  console.log('first lift after resize: no allocation',afterResize.calls);
+  await p.tap('#af');
+  await p.waitForFunction(()=>!hold&&!travel);
   const mid=await p.evaluate(()=>{
     const before=lastCapture;
     lift('button');animateLift(travel.start+.45*travel.duration);

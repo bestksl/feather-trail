@@ -160,6 +160,11 @@ const World = (() => {
     cam.dpr=dpr;
     // Set size and pixel ratio together, avoiding two backing store resets.
     renderer.setDrawingBufferSize(cam.w,cam.h,dpr);
+    // The lens render target is sized on its next pass. Any viewport resize,
+    // fullscreen transition or adaptive preview change therefore used to
+    // recreate its textures during the player's next lift. Re-warm behind the
+    // normal observing draw instead, so lifting the camera stays allocation-free.
+    warmed=false;
   }
   function resize(){
     if(!renderer)init();
