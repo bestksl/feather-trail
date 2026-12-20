@@ -30,7 +30,11 @@ const Soaring=(()=>{
     const swell=t*.25+(high?1.5:0);
     const y=(river?(high?24:17):Shushan.peak+(high?.95:-3.45))+1.13*s+.66*sin(swell);
     const climb=1.13*omega*c+.165*cos(swell);
-    return glide(t,high,shared,a,x,y,z,dx,dz,climb);
+    const bird=glide(t,high,shared,a,x,y,z,dx,dz,climb);
+    // The near eagle crosses directly over the lower lookout. Keep the
+    // extended primaries in a handheld frame throughout this route.
+    if(!river&&!high)bird.size=.886;
+    return bird;
   }
 
   // The original routes are for photographs looking into the valley. Two
@@ -89,17 +93,20 @@ const Soaring=(()=>{
     const age=s-17,caught=lap%3!==1&&age>=0;
     const p=glide(t,true,shared,s,x,v(2)-.24,z,bay?dc:da,bay?da:dc,d(2));
     const ramp=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
-    const tuck=ramp((s-15)/.62)*ramp((16.98-s)/.45);
-    const flare=ramp((s-16.48)/.4)*ramp((17.6-s)/.62);
+    const tuck=ramp((s-15)/.62)*ramp((16.94-s)/.52);
+    const flare=ramp((s-16.56)/.41)*ramp((17.59-s)/.53);
     const beat=turn*(s-17)*2.55+.4;
     const power=ramp((s-12)/1.4)*ramp((15.35-s)/.4)+ramp(age/.24)*ramp((23-s)/2);
     const m=p.action;
-    m.bank=.12*cos(s*.32)*(1-flare);
-    m.pitch=Math.atan2(d(2),hypot(da,dc))*.93*(1-flare)+.22*flare;
-    m.shoulder=.84*power*cos(beat)+flare*.54;
-    m.tip=.96*power*cos(beat-.55)+flare*.76;
+    const reach=ramp((s-16.47)/.35)*ramp((17.46-s)/.49);
+    m.reach=reach;
+    m.bank=.12*cos(s*.32)*(1-flare)-.29*tuck+.115*flare;
+    m.sweep=.25*tuck+.29*reach;
+    m.pitch=Math.atan2(d(2),hypot(da,dc))*.93*(1-flare)+.14*flare;
+    m.shoulder=.83*power*cos(beat)+flare*.69+.35*reach;
+    m.tip=.99*power*cos(beat-.55)+flare*.66+.075*reach;
     m.tuck=tuck;m.brake=flare;m.glide=1-power;m.pull=.4*tuck+power*Math.max(0,-sin(beat));
-    m.grip=Math.max(flare,caught?.86:0);m.catchFish=caught;m.impact=age;
+    m.grip=Math.max(reach,flare,caught?.91:0);m.catchFish=caught;m.impact=age;
     m.hitX=bay?24+1.6*sin(lap*4.13):-27;m.hitZ=bay?2:103+1.6*sin(lap*4.13);
     m.stage=age>=0?(caught?'携鱼爬升':'拉起'):s>15?'俯冲':s>13?'悬停':'巡水';
     p.y=v(2)-.24+.024*power*sin(beat);p.size=1.1;

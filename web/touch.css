@@ -20,14 +20,7 @@
    right:calc(var(--shoot-r) + var(--snap) + 10px);width:50px;height:50px
  }
  #camera:not(.riding) #stick{left:var(--rim)}
- #camera :is(#crouch,#gyroRest),#camera.aiming :is(#crouch,#gyroRest){
-   left:calc(var(--rim) + var(--joy) + 10px)
- }
- #camera #crouch,#camera.aiming #crouch{bottom:calc(var(--lift) + var(--joy)*.57)}
- #camera #gyroRest,#camera.aiming #gyroRest{bottom:var(--lift)}
- #camera #crouch{transition:box-shadow .12s}
- #camera #crouch.nearStick{outline:2px solid var(--accent);outline-offset:3px}
- #camera #crouch.stickHit{box-shadow:0 0 0 5px #ffdf8959,0 0 0 7px #fff6}
+ #camera #gyroRest,#camera.aiming #gyroRest{left:calc(var(--rim) + var(--joy) + 10px);bottom:var(--lift)}
  #camera .fieldKit #macroOpen,#microView:not(.miWide) #microTele{
    position:fixed;top:var(--switch-y);right:var(--switch-r);
    width:46px;min-width:46px;height:50px;min-height:50px;flex-direction:column;justify-content:center;
@@ -149,15 +142,31 @@
  #camera #microView #microToast{top:calc(var(--mi-t) + 52px)}
 }
 
-/* The caption allows pass-through except on the explicit lock button. Never reflow the field HUD. */
-#callHint{
-  position:absolute;z-index:7;left:var(--edge);top:calc(var(--header) + var(--safe-t) + 50px);
-  pointer-events:none;background:linear-gradient(90deg,#07191599,#07191548 80%,transparent);
-  color:#fffae9;display:flex;align-items:center;gap:6px;padding:4px 16px 4px 8px;
-  font-size:13px;line-height:1.4;border-radius:7px;opacity:.87;text-shadow:0 1px 3px #000
+/* A short, edge-mounted pair of calls. Only the names take touches. */
+#soundDock,#callHint{display:flex;gap:5px;pointer-events:none}
+#soundDock{
+  position:absolute;z-index:5;top:calc(var(--header) + var(--safe-t) + 56px);left:var(--edge);
+  font-size:12px;line-height:1.18;color:#fff;
 }
-#callHint svg{width:16px;height:16px;color:#ffdc88}
-#camera.aiming #callHint{top:calc(var(--safe-t) + 75px)}
+#soundDock [hidden],#camera:is(.readingMap,.riding,.searchingInsects,.aiming,.lifting) #soundDock,
+#camera:has(#atlas:not([hidden])) #soundDock{display:none}
+#callHint button,#callCue{
+  font:inherit;display:flex;gap:2px;align-items:flex-start;flex-direction:column;justify-content:center;
+  background:#0b211dd6;border:1px solid #fff3;border-radius:12px;min-height:38px;padding:4px 9px;
+  color:#fff;white-space:nowrap;text-align:left
+}
+#callHint button{pointer-events:auto;touch-action:manipulation}
+#callHint button:active{background:#27483e}
+#soundDock strong{font-weight:600}
+#soundDock strong,#soundDock small{letter-spacing:0}
+#soundDock strong{max-width:7em;text-overflow:ellipsis;overflow:hidden}
+#soundDock small{display:block;color:#ffde96;font-size:.91em;font-variant-numeric:tabular-nums}
+#callCue{flex-direction:row;align-items:center;gap:8px;border-color:#ffdc918c}
+#callCueArrow{
+  width:11px;height:13px;background:#ffde96;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);
+  transform:rotate(var(--cue-angle,0deg))
+}
+#callCue.centered #callCueArrow{clip-path:circle(32%);background:#aaffbd}
 #rideBike{
   position:absolute;right:var(--edge);bottom:25%;z-index:6;gap:4px;padding:0 16px;
   border:1px solid #fff1bb;border-radius:30px;height:46px;color:#182c1e;
@@ -181,22 +190,62 @@
 @media(pointer:coarse),(max-width:960px){
   #hostRace{height:3.1em;padding:0 .85em}
   #camera .atlasSelect{gap:.55em}
-  #camera:not(.aiming) #callHint{left:calc(var(--edge) + clamp(46px,var(--field-h)*.156,92px) + 7px);top:calc(var(--header) + var(--safe-t) + 86px);font-size:11px}
-  #camera:has(#raceBadge:not([hidden])):not(.aiming) #callHint{top:calc(var(--header) + var(--safe-t) + 114px)}
+  #camera #soundDock{left:calc(var(--edge) + clamp(46px,var(--field-h)*.156,92px) + 7px);top:calc(var(--header) + var(--safe-t) + 86px);font-size:11px}
+  #camera:has(#raceBadge:not([hidden])) #soundDock{top:calc(var(--header) + var(--safe-t) + 114px)}
+  #callHint button,#callCue{padding:4px 7px;min-height:36px}
 }
+@media (pointer:coarse) and (max-height:374px),(pointer:coarse) and (max-width:374px),
+       (pointer:coarse) and (max-width:685px) and (orientation:landscape),
+       (pointer:coarse) and (max-height:685px) and (orientation:portrait){
+  #camera #soundDock{left:calc(var(--rim) + var(--joy) + 3px);font-size:10.5px}
+  #soundDock,#callHint{flex-direction:column;align-items:stretch;gap:3px}
+  #callHint button,#callCue{min-height:34px}
+}
+#camera #reticle:is(.waiting,.locked){--size:7px}
+#camera #reticle:is(.waiting,.locked) div{display:none}
+/* Keep the action targets in the same positions when the finder opens.
+   A pushed stick stops just short of the jump button, even at 320px. */
+@media (pointer:coarse),(max-width:860px) and (orientation:landscape){
+  #camera{--motion-d:clamp(44px,calc(var(--field-h)*.124),52px)}
+  #camera:not(.riding) :is(#jump,#crouch,#gyroRest){
+    width:var(--motion-d);height:var(--motion-d);gap:0;
+    border-radius:50%;border:1px solid #f7f5d878;
+    background:linear-gradient(155deg,#294039e8,#0a1b17e6 76%);
+    box-shadow:inset 0 1px #fff2,0 2px 6px #06150f42;
+    color:#fffcf1;font-weight:600;line-height:1;font-size:clamp(10px,calc(var(--field-h)*.027),11px);
+    transition:color .12s,box-shadow .12s,border-color .12s
+  }
+  #camera .fieldMotion span{margin:1px 0 2px;letter-spacing:.04em}
+  #camera .fieldMotion svg:first-child{width:50%;height:50%}
+  #camera #gyroRest svg:first-child{width:43%;height:43%}
+  #camera:not(.riding) #jump{
+    bottom:calc(var(--lift) + var(--joy) + max(7px,var(--joy)*.07));
+    left:calc(var(--rim) + (var(--joy) - var(--motion-d))*.5)
+  }
+  #camera:not(.riding) #crouch{
+    bottom:max(calc(var(--safe-b) + 7px),calc(var(--lift) - var(--motion-d)*.43));
+    left:max(calc(var(--safe-l) + 7px),calc(var(--rim) - var(--motion-d)))
+  }
+  #camera:not(.riding) .fieldMotion:active{transform:none}
+  #camera:not(.riding) :is(#jump,#crouch):is(.primed,.nearStick){color:#ffe39a;border-color:#ffdc8280}
+  #camera:not(.riding) :is(#jump,#crouch,#gyroRest):is(:active,.airborne,[aria-pressed=true],.stickHit){
+    color:#19291f;background:linear-gradient(145deg,#fff2bd,#f5cb72 90%);border-color:#ffefb2;
+    box-shadow:inset 0 0 0 2px #44381238,0 2px 7px #08140855
+  }
+  #camera #jump .jumpMeter{
+    position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);
+    pointer-events:none;fill:none;stroke:#ffdc80;stroke-width:2.5;stroke-linecap:round;
+    stroke-dashoffset:var(--jump-left,100);opacity:0
+  }
+  #camera #jump.primed .jumpMeter{opacity:1}
+  #camera #jump.primed svg:first-child{transform:translateY(-1px)}
+  #camera #jump.airborne svg:first-child{animation:fieldHop .46s ease-out}
+  #camera #crouch[aria-pressed=true] svg:first-child{animation:fieldSettle .2s ease-out}
+}
+@keyframes fieldHop{0%,100%{transform:none}35%{transform:translateY(-2px)}}
+@keyframes fieldSettle{from{transform:translateY(-2px)}to{transform:none}}
+
 @media(pointer:coarse){
-  #camera:not(.riding) :is(#crouch,#jump),#camera.aiming :is(#crouch,#jump){
-    left:max(calc(var(--safe-l) + 5px),calc(var(--rim) - 44px));width:44px;height:44px
-  }
-  #camera:not(.riding) #crouch,#camera.aiming #crouch{bottom:max(calc(var(--safe-b) + 6px),calc(var(--lift) - 21px))}
-  #camera:not(.riding) #jump,#camera.aiming #jump{
-    bottom:calc(var(--lift) + var(--joy)*1.23 - 22px);left:calc(var(--rim) + var(--joy)*.5 - 22px);
-    background:#0c251c99;border-color:#fffc;transition:background .12s,color .12s
-  }
-  #camera #jump.primed{color:#ffdc80;border-color:currentColor;background:#122a20da}
-  #camera #jump.primed span{font-size:0}
-  #camera #jump.primed span:after{content:'上推跳';font-size:11px}
-  #camera #jump.launched{background:#ffda84;color:#1a301c}
   #camera #gyro[aria-pressed=true]:after{content:'开';font-weight:700}
   #camera #gyro[aria-pressed=false][aria-busy=false]:after{content:'关'}
   #camera #gyro{gap:4px}
@@ -245,7 +294,6 @@
   }
   #walkMap.large{--chart:min(calc(var(--field-h) - var(--safe-t) - var(--safe-b) - 68px),calc(var(--field-w)*.49))}
   #camera.readingMap #fieldSocial{visibility:hidden}
-  #camera.readingMap #callHint{visibility:hidden}
 }
 
 /* An ally's live bearing, kept out of the finder and thumb zones. */
@@ -263,24 +311,7 @@
 
 #camera #reticle.scenery:not(.locked){color:#b3ebee}
 
-#callCue{
-  position:absolute;z-index:4;pointer-events:none;display:flex;flex-direction:column;
-  align-items:center;gap:2px;transform:translate(-50%,-50%);
-  color:#ffe5a5;text-shadow:0 1px 3px #05140f;
-  font-size:clamp(9px,1.2vh,10.5px);line-height:1.3;letter-spacing:.02em;
-  font-variant-numeric:tabular-nums;
-}
-#callCue[hidden]{display:none}
-#callCueArrow{
-  width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;
-  border-bottom:8px solid #ffe2a4;opacity:.72;
-  transform:rotate(var(--cue-angle,0deg));
-  filter:drop-shadow(0 1px 2px #04120dcc);
-}
-#callCueText{
-  padding:0;border:0;background:none;white-space:nowrap;opacity:.82;
-}
-#camera.readingMap #callCue,#camera:has(#atlas:not([hidden])) #callCue{display:none}
+
 
 #packReadout{display:none}
 @media(pointer:coarse){
@@ -297,9 +328,6 @@
   #camera:has(#microView:not([hidden],.miWide)) .microCell{display:none}
   #camera #packReadout.low{color:#ffb995}
 }
-
-#callHint #lockSong{pointer-events:auto;color:#ffe09a;background:#14271ee8;border:1px solid #ffe09a60;font-size:12px;border-radius:18px;padding:7px 12px}
-#camera:is(.aiming,.lifting,.riding,.searchingInsects) #lockSong{display:none}
 
 /* Reserve a separate column for the meter when the zoom dial, gear and shutter
    cannot stack vertically. Portrait phones have a rotated landscape field. */

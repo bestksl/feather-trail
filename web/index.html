@@ -39,8 +39,13 @@
   <div id="finderGlass" aria-hidden="true"><div class="dial"></div><div class="optics"></div></div>
   <div id="centerDot" hidden></div>
   <div id="peerFind" hidden role="status"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 2 28 28 16 22 4 28Z"/></svg><div><strong></strong><span></span></div></div>
-  <div id="callHint" role="status" hidden><i data-icon="waves"></i><span></span><button id="lockSong" hidden>追踪</button></div>
-  <div id="callCue" hidden aria-hidden="true"><i id="callCueArrow"></i><span id="callCueText"></span></div>
+  <aside id="soundDock" aria-label="听声追踪">
+    <div id="callCue" hidden><i id="callCueArrow"></i><div><strong id="callerName"></strong><small id="callCueText"></small></div></div>
+    <div id="callHint" role="group" aria-label="最近听到的鸟鸣" hidden>
+      <button id="lockSong" type="button" hidden><strong></strong><small></small></button>
+      <button id="otherSong" type="button" hidden><strong></strong><small></small></button>
+    </div>
+  </aside>
   <button id="rideBike" hidden><i data-icon="next"></i>骑车</button>
   <div id="fieldSocial">
   <button id="ferryOpen" hidden type="button" aria-haspopup="dialog" title="巢湖游船 (U)"><svg viewBox="0 0 26 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V5h16v6M11 5V2h4v3M6 17l-4-5 11-4 11 4-4 5M13 8v8M2 21q3-4 7 0 4-4 8 0 4-4 7 0"/></svg><span>乘船</span></button>

@@ -272,13 +272,15 @@ func bounded(n *float64, max float64) bool { return n != nil && math.Abs(*n) <= 
 
 // The practice board only covers the Shushan summer roster. These checks
 // reject stale and impossible reports, but the client still simulates its birds.
-func resident(b int) bool { return b >= 0 && b < 30 && summerBird(b) }
+// The canopy flock follows the room clock independently. Never send
+// its white-eye through the shared branch departure table.
+func resident(b int) bool { return b >= 0 && b < 30 && b != 3 && summerBird(b) }
 
 func summerBird(b int) bool {
 	switch b {
-	case 0, 1, 10, 11, 18, 19, 21, 22, 23,
-		139, 142, 144, 147, 164, 165, 166, 168, 178, 183, 190, 194, 197, 204, 210, 227,
-		238, 243, 246, 249, 252, 264, 282, 283, 292, 293, 295, 301, 343, 345, 350, 352:
+	case 0, 1, 3, 10, 11, 18, 19, 21, 22, 23,
+		139, 142, 144, 147, 164, 165, 166, 168, 178, 183, 190, 194, 197, 204, 210, 224, 227,
+		238, 243, 245, 246, 249, 252, 264, 282, 283, 292, 293, 295, 301, 343, 345, 350, 352:
 		return true
 	}
 	return false

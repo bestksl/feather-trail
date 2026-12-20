@@ -29,7 +29,19 @@ const Wildlife=(()=>{
   rates.push(2.32,5.4,4.9);
   const flightModel=id=>id<30?id:(Catalog[id].flight??Catalog[id].base);
   const falcon=id=>id>=30&&Catalog[id].latin.startsWith('Falco ');
-  const frequency=id=>falcon(id)?3.7:rates[flightModel(id)];
+  // Gameplay tempos before the manual-panning slow-down. Small passerines
+  // accelerate in short bursts, whereas larger wings sustain a longer beat.
+  const tempo={0:8.3,1:5.6,3:9.1,6:2.45,9:4,10:7.7,11:5.4,15:1.93,19:8.2,22:4.45,
+    178:7.2,179:6.8,222:6.4,224:9.8,245:7.6,247:8.7};
+  function frequency(id){
+    if(tempo[id])return tempo[id];
+    const m=flightModel(id),b=id>=30?Catalog[id]:null;
+    const base=falcon(id)?3.7:rates[m];
+    if(!b?.length)return base;
+    const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.length)));
+    return base*ratio;
+  }
+  function grove(id){return id===224||id===3||id===245}
   for(const bird of added){
     restFace.push(bird.right?1:-1);
   }
@@ -120,11 +132,12 @@ const Wildlife=(()=>{
     // departing bird's branch, or a destination already being approached.
     return actors.every(b=>b===a||(dist(b.at,p)>1.52&&(!b.trip||dist(b.trip.to,p)>1.52)));
   }
+  const cadence=id=>Math.max(.7,Math.min(1.65,frequency(id)/5));
   function rest(a,t,delay){
     if(!low&&duck(a.id))delay=Math.min(delay,3.8+.95*Math.sin(a.phase+t));
     else if(!low&&lively(a.id))delay=Math.min(delay,range(1.2,3.2));
-    a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8);
-    a.span=range(.75,1.55);a.stretch=range(-.032,.024);
+    a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8)/cadence(a.id);
+    a.span=range(.75,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
   }
   function chooseSpot(id,points){
     id=model(id);
@@ -343,7 +356,8 @@ const Wildlife=(()=>{
   }
   function start(a,to,t,type){
     const from=a.at,d=dist(from,to),swim=type==='swim';
-    const duration=(swim?d/range(.6,1.14):.94+d/range(3.15,4.28))*(lively(a.id)?.8:1);
+    const pace=lively(a.id)?.8:Math.pow(cadence(a.id),-.44);
+    const duration=swim?d/range(.6,1.14):(.94+d/range(3.15,4.28))*pace;
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
       bend:swim||!d?0:range(-1,1)*Math.min(.135,1.55/d),
       rate:frequency(a.id)*range(.90,1.10),glide:Math.random()<.66};
@@ -634,7 +648,7 @@ const Wildlife=(()=>{
         depart(a,t);
         if(a.trip?.type==='flight')emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
-        a.look=t+range(1.5,4.5);a.span=range(.72,1.55);a.stretch=range(-.032,.024);
+        a.look=t+range(1.5,4.5)/cadence(a.id);a.span=range(.72,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
       }
     }
     if(t>=nextCall){
@@ -664,9 +678,9 @@ const Wildlife=(()=>{
     const flap=(1-glide)*(1-brake*.88);
     // Faster power stroke, then a folded, slower recovery. Large wings
     // flex longer at the tip. Flare into a high V before the feet touch.
-    const angle=theta-.19*Math.cos(theta);
+    const angle=theta-(broad?.27:light?.14:.19)*Math.cos(theta);
     const shoulder=flap*Math.cos(angle)+.82*brake;
-    const tip=flap*Math.cos(angle-(broad?.62:swift?.33:.49))+.88*brake;
+    const tip=flap*Math.cos(angle-(broad?.62:swift?.33:tr.rate>7?.28:.49))+.88*brake;
     const reach=.42*shoulder+.58*tip;
     const wing=reach>.24?0:reach<-.35?2:1;
     const stroke=Math.min(1,Math.abs(reach));
@@ -686,7 +700,9 @@ const Wildlife=(()=>{
     const m=flightModel(a.id),{from=a.at,to,duration,pass}=tr;
     // Hermite progress. Depart with a push, slow before touching down.
     // Practising a pan gets a gentler start for manual focus acquisition.
-    const push=pass?.13:duck(a.id)?.46:.86,land=.16;
+    // Owls push away from the branch before settling into a glide.
+    // Keep a gentler lead-in for waterbirds and quick short-winged fliers.
+    const push=pass?(m===27||m===28?.56:duck(a.id)?.16:tr.rate>6?.26:.2):duck(a.id)?.46:.86,land=.16;
     const k=u*u*(3-2*u)+u*(1-u)*(push*(1-u)-land*u);
     const speed=(6*u*(1-u)+push*(1-u)*(1-3*u)+land*u*(3*u-2))/duration;
     const q=4*k*(1-k),s=1-2*k;
@@ -777,6 +793,6 @@ const Wildlife=(()=>{
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
-  return {riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {grove,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

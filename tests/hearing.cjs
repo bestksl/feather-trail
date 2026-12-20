@@ -1,4 +1,4 @@
-// One listen should point at the bird at once: an arrow around the reticle,
+// One listen should point at the bird at once with an edge-mounted arrow,
 // the direction and the range. A second press or the timeout clears it.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
@@ -29,11 +29,10 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     assert.match(seen.text,/^左侧 · \d+ 米$/);
     const geo=await p.evaluate(()=>{
       const c=$('callCue'),s=c.style,theta=CallTrail.cue(group).theta;
-      return {left:parseFloat(s.left),top:parseFloat(s.top),
-        angle:parseFloat(s.getPropertyValue('--cue-angle')),theta,w:cam.w,h:cam.h};
+      const box=c.getBoundingClientRect();
+      return {right:box.right,angle:parseFloat(s.getPropertyValue('--cue-angle')),theta,w:cam.w};
     });
-    const radius=Math.max(110,Math.min(geo.w,geo.h)*.33);
-    assert.ok(Math.abs(Math.hypot(geo.left-geo.w/2,geo.top-geo.h/2)-radius)<1.5,'cue orbits the reticle');
+    assert.ok(geo.right<geo.w*.4,'cue stays out of the central view');
     assert.ok(Math.abs(geo.angle-(geo.theta*180/Math.PI+90))<1,'arrow points at the bird');
 
     await p.keyboard.press('h');
@@ -71,7 +70,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     assert.ok(song.id!=null&&song.duration>4);
     await p.waitForSelector('#callHint:not([hidden])',{timeout:10000});
     assert.equal(await p.isVisible('#lockSong'),true);
-    assert.match(await p.innerText('#lockSong'),/追踪/);
+    assert.match(await p.getAttribute('#lockSong','aria-label'),/追踪.*鸣叫/);
     await p.waitForTimeout(3300);
     assert.equal(await p.isVisible('#callHint'),true,'hint must outlast a 4.3 s call');
     await p.click('#lockSong');

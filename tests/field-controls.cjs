@@ -26,14 +26,24 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   const origin=await point('#stick'),jump=await point('#jump'),crouch=await point('#crouch');
   assert.ok(width>height?Math.abs(jump.x-origin.x)<2&&jump.y<origin.y&&crouch.x<origin.x&&crouch.y>origin.y:
     Math.abs(jump.y-origin.y)<2&&jump.x>origin.x&&crouch.y<origin.y&&crouch.x<origin.x);
+  const stickWidth=(await p.locator('#stick').boundingBox()).width;
+  const keyWidth=(await p.locator('#jump').boundingBox()).width;
+  assert.ok(keyWidth>=44&&keyWidth<=52);
+  assert.equal((await p.locator('#crouch').boundingBox()).width,keyWidth);
+  assert.ok(Math.hypot(jump.x-origin.x,jump.y-origin.y)-stickWidth*.55-keyWidth/2>1);
   const base=await p.evaluate(()=>cam.y);
   await tap('#jump');await p.waitForFunction(y=>cam.y>y+.18,base);
+  assert.ok(await p.isVisible('#jump.airborne'));
   await p.waitForFunction(()=>cam.jumpTime===0);
-  const stickWidth=(await p.locator('#stick').boundingBox()).width;
+  assert.equal(await p.isVisible('#jump.airborne'),false);
   const forward=t=>({...origin,x:origin.x+(width<height?t:0),y:origin.y-(width>height?t:0)});
   await touch('touchStart',origin);await touch('touchMove',forward(stickWidth*.49));
   await p.waitForTimeout(160);
   const z=await p.evaluate(()=>{if(cam.jumpTime)throw Error('walk triggered jump');return cam.z});
+  await touch('touchMove',forward(stickWidth*.59));
+  await p.waitForFunction(()=>$('jump').classList.contains('primed'));
+  const remaining=await p.locator('.jumpMeter').evaluate(el=>parseFloat(getComputedStyle(el).strokeDashoffset));
+  assert.ok(remaining>0&&remaining<100);
   await touch('touchMove',forward(stickWidth*.78));
   await p.waitForFunction(z=>cam.jumpTime>0&&cam.z<z-.04,z,{timeout:3000});
   await snap('jump');await p.waitForFunction(()=>!cam.jumpTime);
@@ -41,7 +51,12 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   await touch('touchMove',forward(stickWidth*.32));await touch('touchMove',forward(stickWidth*.8));
   await p.waitForFunction(()=>cam.jumpTime>0);await touch('touchEnd');await p.waitForFunction(()=>!cam.jumpTime);
   await p.keyboard.press('r');
-  await tap('#crouch');await p.waitForFunction(()=>cam.crouched);await tap('#crouch');
+  await tap('#crouch');await p.waitForFunction(()=>cam.crouched);
+  assert.equal(await p.innerText('#crouch[aria-pressed=true]'),'起身');
+  assert.notEqual(await p.locator('#crouch').evaluate(el=>getComputedStyle(el).backgroundImage),
+    await p.locator('#jump').evaluate(el=>getComputedStyle(el).backgroundImage));
+  await tap('#crouch');
+  assert.equal(await p.innerText('#crouch[aria-pressed=false]'),'下蹲');
   if(!process.env.TEST_URL){
    await p.evaluate(()=>{
      audio.stop();$('callHint').hidden=true;
@@ -50,7 +65,7 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
    });
    await p.waitForSelector('#callHint');
    await snap('call');
-   assert.match(await p.innerText('#callHint'),/鸣叫.*米/);
+   assert.match(await p.getAttribute('#lockSong','aria-label'),/鸣叫.*米/);
    assert.equal(await p.evaluate(()=>getComputedStyle($('callHint')).pointerEvents),'none');
    await tap('#lockSong');await p.waitForFunction(()=>CallTrail.label==='停止');
    await tap('#listen');await p.waitForFunction(()=>CallTrail.label==='听声');

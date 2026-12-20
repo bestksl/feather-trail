@@ -20,32 +20,34 @@ const Pursuit=(()=>{
     observe(false);
     clearMotion();burst=null;lostUntil=0;
   }
-  const size=()=>Math.max(16,Math.min(cam.w,cam.h)*.42*Math.min(1,cam.mm/tele));
-  function inFrame(b){
-    if(!b?.visible)return false;
-    const [x,y]=eye(b);
-    const [cx,cy]=World.sight();
-    return Math.max(Math.abs(x-cx),Math.abs(y-cy)/.78)<=size()*.5&&World.eyeVisible(b,group);
+  // A single AF point, with a catchment around it for handheld framing.
+  // The red dot shows scenery beyond the sensor, which cannot be focused.
+  function candidate(b,cx,cy){
+    if(!b?.visible)return Infinity;
+    const [x,y]=eye(b),crop=Math.min(1,cam.mm*cam.frame/tele);
+    if(Math.abs(x-cam.w/2)>=cam.w*crop*.5||Math.abs(y-cam.h/2)>=cam.h*crop*.5)return Infinity;
+    const d=Math.hypot(x-cx,y-cy);
+    const reach=Math.max(12,Math.min(cam.w,cam.h)*.29*Math.min(1,cam.mm/tele));
+    if(d>reach&&!World.onBird(b,cx,cy))return Infinity;
+    return d;
   }
-  function choose(center){
-    const keep=group.find(b=>b.key===acquire);
-    if(keep?.flight&&inFrame(keep))return keep;
-    if(center&&!center.flight)return center;
+  function choose(){
     const [cx,cy]=World.sight();
-    let found,nearest=Infinity;
+    let nearest=Infinity,subject;
     for(const b of group){
-      if(!b.flight||!inFrame(b))continue;
-      const [x,y]=eye(b),d=Math.hypot(x-cx,y-cy);
-      if(d<nearest){nearest=d;found=b}
+      const d=candidate(b,cx,cy);
+      if(d===Infinity||d>nearest||d===nearest&&b.key!==acquire)continue;
+      if(!World.eyeVisible(b,group))continue;
+      nearest=d;subject=b;
     }
-    return found;
+    return subject;
   }
   function step(dt){
     if(!hold||travel||!dt)return;
     const b=group.find(b=>b.key===lock);
     if(previous&&previous.key!==lock)clearMotion();
     if(!b?.flight)return;
-    if(!inFrame(b)){
+    if(!Number.isFinite(candidate(b,...World.sight()))||!World.eyeVisible(b,group)){
       clearMotion();
       lostUntil=clock+1.7;
       return;
@@ -66,9 +68,10 @@ const Pursuit=(()=>{
   function status(b){
     return burst?.n?'连拍 '+burst.n:slip>.54?'跟住鸟眼':b.stage||'飞行合焦';
   }
-  function frame(){
-    const [x,y]=World.sight();
-    return {x,y,size:size()};
+  function frame(b){
+    const [x,y]=b?eye(b):World.sight();
+    const size=b?Math.max(22,Math.min(39,Math.max(b.sw,b.sh)*.44)):Math.min(45,cam.h*.095);
+    return {x,y,size};
   }
   // A held shutter belongs to the input that fired the first exposure.
   function press(source){

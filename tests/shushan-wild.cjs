@@ -41,6 +41,13 @@ const {chromium}=require('playwright');
       const food=World.flock(.01).find(a=>String(a.key).startsWith('feed-')&&a.id===22);
       if(!food)throw Error('no bird on forest floor');
       capture('forage',.86,food.x,food.y+.18,food.z,380,food.key);
+      const peck=World.flock(.86).find(b=>b.key===food.key);
+      if(peck.stage!=='啄食'||Math.abs(peck.rig.bill.y-peck.y)>.018||
+        Math.abs(peck.y-food.y)>.001||!World.eyeVisible(peck,[peck]))
+        throw Error('bill missed ground or foot contact drifted');
+      const hop=World.flock(1.92).find(b=>b.key===food.key);
+      if(!hop||hop.stage!=='跳跃'||hop.y<food.y+.04||hop.x<=food.x||!World.eyeVisible(hop,[hop]))
+        throw Error('missing forward hop or AF');
       move(-1,13.5);
       const flee=World.flock(1.4).find(b=>b.key===food.key);
       if(!flee?.flight)throw Error('feeding bird failed to flush');
@@ -63,6 +70,19 @@ const {chromium}=require('playwright');
         cam.mm=290;cam.pitch=Math.atan2(nest.y+.08-cam.y,Math.hypot(nest.x,2));cam.yaw=Math.atan2(nest.x,2);
         World.project();World.draw(15,World.flock(15),null,1,true);
         rows.push({name:'nest',seen:true,depth:Math.hypot(nest.x,2),image:World.field.renderer.domElement.toDataURL('image/jpeg',.95)});
+      }
+      const brood=Shushan.nests()[1];
+      if(nest?.brood!=='eggs'||brood?.brood!=='young')throw Error('missing summer broods');
+      move(brood.x+.22,brood.z+2.62);
+      cam.y=brood.y+.72;cam.mm=144;
+      cam.pitch=Math.atan2(brood.y+.2-cam.y,2.62);
+      cam.yaw=Math.atan2(brood.x-.09-cam.x,cam.z-brood.z);
+      for(const [t,stage] of [[2.22,'归巢'],[3,'守巢'],[4.07,'喂雏'],[7.72,'离巢'],[12,undefined],[28.07,'喂雏']]){
+        const g=World.flock(t),parent=g.find(b=>b.key==='brood-1');
+        if(parent?.stage!==stage)throw Error('brood clock '+t+' '+parent?.stage);
+        if(stage==='喂雏'&&(!World.eyeVisible(parent,[parent])||
+           Math.abs(parent.rig.bill.y-brood.y-.21)>.03))throw Error('feeding missed gape or AF');
+        World.draw(t,g,parent?.key??null,1,true);
       }
       return rows;
     });
