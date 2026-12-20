@@ -8,7 +8,7 @@
 
 [![Watch 30 seconds of gameplay at Mount Dashu, Hengpaitou and Lake Chaohu](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
 
-**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
+**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [Mount Dashu to Hengpaitou · 15 in-game screenshots (preview)](docs/media/field-notes-2026-12-20.jpg) · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
 
 Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track a black kite over Hengpaitou Dam, then take the ferry across Lake Chaohu to find a great cormorant on a wooden post.
 
