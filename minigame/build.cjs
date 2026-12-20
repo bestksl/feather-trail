@@ -315,6 +315,7 @@ ${movement}
   code=code.replace(/\b(g|ctx|rings|c)\.ellipse\(/g,'canvasEllipse($1,');
   return '\n// web/'+name+'.js\n'+code;
 }
+const smallCovers=new Set(['marsh.webp','shushan.webp','orchard.webp','night.webp','hengpaitou.webp']);
 async function encode(name) {
   const file=path.join(web,'assets',name);
   if(!name.endsWith('.webp')){
@@ -327,7 +328,8 @@ async function encode(name) {
   const bird=/^\d+\./.test(name);
   const foliage=/^(blossom|bough|leaves-small)\./.test(name);
   const edge=bird?(parseInt(name,10)<30?448:248):!hasAlpha?1600:foliage?740:400;
-  image.resize({width:edge,height:edge,fit:'inside',withoutEnlargement:true});
+  const limit=smallCovers.has(name)?1280:edge;
+  image.resize({width:limit,height:limit,fit:'inside',withoutEnlargement:true});
   const data=await (hasAlpha
     ?image.png({palette:true,colours:128,dither:.1,effort:4,compressionLevel:9})
     :image.jpeg({quality:78,mozjpeg:true})).toBuffer();
