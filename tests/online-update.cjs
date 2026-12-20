@@ -71,8 +71,19 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     release=null;await check();
     release='not-a-version';await check();
     assert.equal(loads,1);assert.equal(await p.evaluate(()=>window.versionCache),'no-store');
-    release=build;await check();
+    // A room warning also reaches clients that don't poll in the background.
+    // Simulate an exposure in progress, then a match starting in the countdown.
+    await p.waitForFunction(()=>typeof window.webRefreshBlocker==='function'&&ready);
+    await p.evaluate(()=>{shooting=true});
+    release=build;
+    await p.evaluate(()=>window.dispatchEvent(new Event('game-update')));
+    await p.waitForFunction(()=>document.querySelector('#releaseStatus')?.textContent.includes('保存后'));
+    await p.evaluate(()=>{shooting=false});
     await p.waitForFunction(()=>document.querySelector('#releaseStatus')?.textContent.includes('自动刷新'));
+    assert.ok(await p.evaluate(()=>{BirdRace.prepare(true,60);BirdRace.arrive();return BirdRace.running}));
+    await p.waitForFunction(()=>document.querySelector('#releaseStatus')?.textContent.includes('本局结束'));
+    assert.equal(loads,1);
+    await p.evaluate(()=>BirdRace.tick(clock+61));
     await p.waitForFunction(b=>document.documentElement.dataset.build===b,build,{timeout:15000});
     await p.waitForLoadState('load');
     assert.equal(await p.evaluate(()=>localStorage.getItem('save-test')),'present');

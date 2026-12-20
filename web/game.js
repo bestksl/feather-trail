@@ -1697,6 +1697,16 @@ async function init(){
   await locationChange(start,queuedGoal);queuedGoal=undefined;
 
 }
+// The network watcher can load before the game. Sample again just before
+// navigation: a shutter press or a match can start during the countdown.
+window.webRefreshBlocker=()=>{
+  if(BirdRace.running||LiveRoom.race?.phase==='running')return '本局结束后更新';
+  if(shooting||Macro.saving||Pursuit.bursting)return '拍摄保存后更新';
+  if(MacroAlbum.temporary)return '有临时照片，请先下载后手动刷新';
+  if(hold||travel||Macro.active)return '收镜后更新';
+  if(document.querySelector('dialog[open]')||MacroAlbum.opened)return '关闭面板后更新';
+  return '';
+};
 init().catch(error=>{
   Atlas.hideNote();
   $('loading').textContent='无法打开 3D 场景。'+error.message;
