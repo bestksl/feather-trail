@@ -62,6 +62,19 @@ function checkPaths(){
     follow('shoulder-in'+side,shoulder);
     follow('shoulder-out'+side,shoulder.reverse());
   }
+  function both(name,path){
+    start(path[0]);
+    follow(name,path);
+    follow(name+'-back',[...path].reverse());
+  }
+  both('tower-path',[station(5),station(11)]);
+  both('falls',[station(0),...Array.from({length:53},(_,i)=>[-i/4,S.spur(-i/4)])]);
+  both('mid',S.mapTrails[0]);
+  both('lake-path',[station(6),[-18,54],station(7)]);
+  both('lake',Array.from({length:145},(_,i)=>{
+    const a=i*Math.PI/72;
+    return [S.lake.x+S.lake.rx*.94*Math.cos(a),S.lake.z+S.lake.rz*.94*Math.sin(a)];
+  }));
   return results;
 }
 

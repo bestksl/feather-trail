@@ -68,6 +68,12 @@ const Shushan=(()=>{
       tgt-=18*blend((1-d)/.3);
       tgt*=blend((bank(z)-x)/5);
       y=y*(1-s)+tgt*s;
+      // The lake circuit crosses the head of the jetty. Grade its landward
+      // approach without filling the water beneath the rest of the pier.
+      if(z>79&&z<84&&abs(x+20)<4){
+        const d=hypot(max(0,abs(x+20)-1.3),max(0,81.7-z,z-82));
+        y+=(2.05-y)*blend(1-d/2);
+      }
     }
     if(z<-64&&x<bank(z)){
       const s=blend((-z-64)/20);
@@ -182,7 +188,8 @@ const Shushan=(()=>{
   const polyDistance=(x,z,pts)=>{let d=100;for(let i=1;i<pts.length;i++)d=min(d,trailSegment(x,z,pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]));return d};
   // Mid-slope loop around the upper massif: connects 北山口 with 南坡花谷,
   // passes the pavilion and meets the western ridge at (-107,-4).
-  const midPath=[[-18,-50],[-34,-52],[-52,-58],[-72,-58],[-88,-50],[-100,-38],[-106,-22],[-107,-6],[-104,10],[-96,26],[-82,42],[-64,52],[-44,56],[-28,54],[-18,50]];
+  // Use the open north/south faces of the pavilion, clear of the corner posts.
+  const midPath=[[-18,-50],[-34,-52],[-52,-58],[-72,-58],[-88,-50],[-100,-38],[-106,-22],[-107,-6],[-104,10],[-96,21],[-96,26],[-96,30],[-82,42],[-64,52],[-44,56],[-28,54],[-18,50]];
   // Outer loop: 北岭松风 → 北麓杉谷 → 西岭茶亭 → 西谷驿站 → 南麓花坡 → 南湖.
   const northOuterPath=[[-50,-96],[-85,-125],[-120,-150],[-150,-175],[-180,-150],[-210,-130],[-240,-90],[-250,-50],[-240,-20],[-230,2.38]];
   const southOuterPath=[[-30,128],[-60,135],[-100,155],[-140,170],[-170,180],[-210,170],[-230,150],[-210,130],[-210,100],[-200,95],[-200,70],[-200,40],[-230,2.38]];
@@ -966,7 +973,7 @@ const Shushan=(()=>{
     // while the sunny south meadow is open enough for a long approach.
     for(let j=0;j<370;j++){
       const x=rnd()*78-66,z=rnd()*134-67;
-      if(x>-42&&abs(z)<43||x>10||road(x,z)<3.46||turnout(x,z))continue;
+      if(x>-42&&abs(z)<43||x>10||road(x,z)<3.46||turnout(x,z)||midTrail(x,z)<1.5)continue;
       if(z>42&&x>-34&&z<60||obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<15))continue;
       grow(x,z,6.6+rnd()*7.7,.19+rnd()*.24);
     }
@@ -1192,7 +1199,7 @@ const Shushan=(()=>{
       roostSeats.push({id,stop,home,refuge,size:1,face:1});
       if(!night){
         const home=stopPerch(stop,9.3,stop===5?6:-4.1,stop===5?1.8:-1.82,2.65);
-        const refuge=stopPerch(stop,10.5,stop===5?-6:-.88,stop===5?-1.85:1.85,3.44);
+        const refuge=stopPerch(stop,10.5,stop===5?-6:stop===6?.4:-.88,stop===5?-1.85:1.85,3.44);
         roostSeats.push({id:stop===5?11:stop===4?19:10,stop,home,refuge,size:.95,face:-1});
       }
     }
@@ -1247,7 +1254,7 @@ const Shushan=(()=>{
     // Use a separate stream so changing the density never moves a bird perch.
     {
       const saved=seed;seed=18477;
-      const clearPath=(x,z,r)=>road(x,z)>2.18+r&&ridgeDistance(x,z)>1.06+r&&
+      const clearPath=(x,z,r)=>road(x,z)>2.18+r&&ridgeDistance(x,z)>1.06+r&&midTrail(x,z)>1+r&&
         !summitDeck(x,z,.38+r)&&hypot(x+62,z+9)>8.5+r&&hypot(x+74,z+1.51)>1.34+r;
       const safe=(x,z)=>!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+2.15)**2);
       for(let j=0;j<760;j++){

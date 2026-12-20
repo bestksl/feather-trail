@@ -327,7 +327,8 @@ const Ridge=(()=>{
       if(r>.29)obstacles.push({x,z,r:r*.91});
       if(anchor)anchor.push([x,y+crown*height,z]);
     }
-    for(const [x,z,r] of [[-4.9,-3.4,.53],[-9.76,-5.82,.62],[-7.1,17,.43],[-16,4,.47],[-20,9,.4]])
+    // Put the two low perches on the shoulders of the 火山瀑 footpath.
+    for(const [x,z,r] of [[-5.7,-1.72,.53],[-9.5,-7.15,.62],[-7.1,17,.43],[-16,4,.47],[-20,9,.4]])
       stone(litter,x,z,r,low);
     for(const z of [-16.8,-10,17,22,29])stone(litter,edge(z)-.75,z,.56,bank);
     for(const [x,z,r] of [[-19.9,-9.4,.76],[-17.8,-13.8,.81],[-23.1,-15.6,1.17],
@@ -430,14 +431,14 @@ const Ridge=(()=>{
     for(let j=-8;j<=8;j++)box(boards,[ax,ay-.13,az+.174*j],3.83,.099,.167,0xc4b5a7);
     bar(iron,[ax,ay+3.3,az],[ax,ay+2.52,az],.022,0x24211c);
     bar(lights,[ax,ay+2.23,az],[ax,ay+2.53,az],.128,night?0xffb94d:0xd5b38c,.14,8);
-    // A low split-rail fence follows the meadows at the southern bend.
+    // Stay south of the mid-slope loop, with a gate on the jetty trail.
     for(let i=0;i<17;i++){
-      const x=-35+i*1.41,z=53.95+.27*sin(i*.62),y=floor(x,z);
-      if(i===9||i===10||i===11)continue;
+      const x=-35+i*1.41,z=56.5+.27*sin(i*.62),y=floor(x,z);
+      if(i>=11&&i<=13)continue;
       bar(boards,[x,y-.08,z],[x,y+.89,z],.072,0xccaa88,.061);
       obstacles.push({x,z,r:.08});
-      if(i===8||i===16)continue;
-      const q=x+1.41,v=53.95+.27*sin((i+1)*.62);
+      if(i===10||i===16)continue;
+      const q=x+1.41,v=56.5+.27*sin((i+1)*.62);
       for(const h of [.36,.73])bar(boards,[x,y+h,z],[q,floor(q,v)+h,v],.047,0xae946f);
     }
     // ── 大蜀山电视发射塔 ── It stands in its own clearing west of the summit
