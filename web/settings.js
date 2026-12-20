@@ -26,9 +26,11 @@ const FieldSettings=(()=>{
   function refreshLabel(){
     const el=$('refreshHint');
     if(!el)return;
-    const {hz,peak,scale}=FramePace;
-    const rate=peak?'本次浏览器回调峰值 '+peak+' Hz':hz?'浏览器回调约 '+hz+' Hz':'跟随屏幕刷新率';
-    el.textContent=rate+(scale<1?' · 预览 '+Math.round(scale*100)+'%':'');
+    const {rate,hz,peak,scale}=FramePace;
+    const current=rate||hz;
+    const label=current?'浏览器近期约 '+current+' Hz':'正在测量浏览器刷新率';
+    const best=peak&&peak>current+6?' · 峰值 '+peak+' Hz':'';
+    el.textContent='自动高刷 · '+label+best+(scale<1?' · 预览 '+Math.round(scale*100)+'%':'');
   }
   function frame(now){
     FramePace.measure(now);

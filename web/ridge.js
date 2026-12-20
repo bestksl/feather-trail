@@ -119,7 +119,7 @@ const Ridge=(()=>{
     return g.canvas;
   }
 
-  function build(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season}){
+  function build(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season,patch}){
     let seed=92861;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const {floor,bank:edge}=Shushan,low=[],bank=[],rock=[],maps=[];
@@ -169,6 +169,7 @@ const Ridge=(()=>{
       g.setIndex(b.ix);
       const mesh=new T.Mesh(g,mat);
       mesh.castShadow=mesh.receiveShadow=shadow;
+      if(patch){g.computeBoundingBox();patch(mesh,g.boundingBox)}
       scene.add(mesh);
       if(block)occluders.push(mesh);
     }

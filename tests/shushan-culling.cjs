@@ -90,16 +90,37 @@ function checkIdle({scene,land},{x,z,yaw,pitch,name}){
   land.tick(0,camera,false);scene.onBeforeRender(null,scene,camera);
   const frustum=new T.Frustum().setFromProjectionMatrix(
     new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const patches=scene.children.filter(m=>m.isMesh&&!m.matrixWorldAutoUpdate);
+  const bounds=m=>m.isInstancedMesh?m.boundingBox:m.geometry.boundingBox;
+  assert.ok(patches.length>100);
+  const checkView=()=>{
+    frustum.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    for(const m of patches){
+      assert.ok(m.matrixWorld.equals(new T.Matrix4()),'static bounds must be in world space');
+      assert.equal(m.visible,frustum.intersectsBox(bounds(m)),'view must include every intersecting patch');
+    }
+  };
+  checkView();
+  assert.ok(patches.some(m=>!m.visible&&m.castShadow));
+  scene.onBeforeRender({shadowMap:{needsUpdate:true}},scene,camera);
+  assert.ok(patches.every(m=>!m.castShadow||m.visible),'rebuild shadows with offscreen trees');
+  scene.onBeforeRender(null,scene,camera);
+  checkView();
+  const opposite=camera.clone();
+  opposite.rotateY(Math.PI);opposite.updateMatrixWorld(true);
+  scene.onBeforeRender(null,scene,opposite);
+  scene.onBeforeRender(null,scene,camera);
+  checkView();
   let calls=0,triangles=0,flowers=0,planks=0;
   for(const mesh of scene.children){
-    if(!mesh.isMesh||!mesh.visible)continue;
+    if(!mesh.isMesh)continue;
     const g=mesh.geometry,n=(g.index||g.attributes.position).count/3*(mesh.count??1);
     if(g.type==='IcosahedronGeometry'&&mesh.material.color?.getHex()===0xffe89d)flowers+=n;
     if(mesh.material.shininess===13){
       assert.ok(mesh.castShadow&&mesh.receiveShadow&&land.occluders.includes(mesh));
       planks+=n;
     }
-    if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))continue;
+    if(!mesh.visible||mesh.frustumCulled&&!frustum.intersectsObject(mesh))continue;
     calls++;triangles+=n;
   }
   // Full summer geometry on the expanded 70 m ridge, before frustum culling.

@@ -763,8 +763,7 @@ function render(now){
     if(!Macro.active)FieldSettings.pause();
     frameTime=now;FramePace.pause();Endurance.pause();return;
   }
-  const moving=cam.jumpTime>0||Waypoint.walking||KitSwap.busy||cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
-  if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
+  if(!FramePace.frame(now,!travel&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
   // Settings preview keeps the renderer running, without moving the player,
   // progressing a local race or firing the automatic shutter behind the menu.
@@ -1693,6 +1692,7 @@ function help(){
   $('resume').onclick=()=>dialog.close();
 }
 async function init(){
+  const stopSampling=FramePace.sampleMenu();
   setAudio(volume);
   $('shutter').disabled=true;
   try{await Backup.mergePrevious()}
@@ -1712,6 +1712,7 @@ async function init(){
     window.XY_BOOT.done();
   }
   CameraKit.init();
+  stopSampling();
   requestAnimationFrame(render);
   await locationChange(start,queuedGoal);queuedGoal=undefined;
 

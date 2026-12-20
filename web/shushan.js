@@ -1258,9 +1258,20 @@ const Shushan=(()=>{
     };
     const ambient=new Float32Array(pos.count).fill(1);
     g.setAttribute('shade',new T.BufferAttribute(ambient,1));
+    // Static batches are authored directly in world coordinates. A long
+    // footbridge or a flat patch of terrain fits its box much more tightly
+    // than its sphere. Cache the result for unchanged views, including the
+    // settings panel, and always use the actual render camera for portraits.
+    const patches=[];
+    function patch(mesh,bounds){
+      if(!mobile)return;
+      mesh.matrixAutoUpdate=false;
+      mesh.matrixWorldAutoUpdate=false;
+      patches.push({mesh,bounds});
+    }
     function ground(geometry){
       const mesh=new T.Mesh(geometry,mat);
-      mesh.receiveShadow=true;scene.add(mesh);
+      mesh.receiveShadow=true;scene.add(mesh);patch(mesh,geometry.boundingBox);
     }
     if(!mobile)ground(g);
     else{
@@ -1280,11 +1291,11 @@ const Shushan=(()=>{
           indices.set(g.index.array.subarray(start,start+length),(row-z)*length);
         }
         cell.setIndex(new T.BufferAttribute(indices,1));
-        cell.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
+        cell.boundingBox=bounds;cell.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
         ground(cell);
       }
     }
-    const ridge=Ridge.build(scene,images,night,obstacles,occluders,{basalt,bark,season});
+    const ridge=Ridge.build(scene,images,night,obstacles,occluders,{basalt,bark,season,patch:mobile?patch:null});
     const tree=[],hill=[];
     anchors={...ridge,tree,hill};
     const trunks=[],crowns=[],blooms=[],ferns=[],reeds=[],flowers=[];
@@ -1754,6 +1765,7 @@ const Shushan=(()=>{
         mesh.matrixAutoUpdate=false;
         mesh.computeBoundingBox();
         mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
+        patch(mesh,mesh.boundingBox);
         return mesh;
       });
     }
@@ -2259,6 +2271,7 @@ const Shushan=(()=>{
       blossom.emissiveMap=blossom.map;
       tiles(blooms,plantSpan,new T.PlaneGeometry(1.25,.81).translate(0,.405,0),blossom,true);
     }
+    let cullFerns;
     if(!winter){
       const fern=Woodland.shape(2);
       const foliage=new T.MeshLambertMaterial({map:texture('leaves-small'),side:T.DoubleSide,alphaTest:.46,color:autumn?0xffad50:0xd5e7ad});
@@ -2276,13 +2289,7 @@ const Shushan=(()=>{
       geometry.computeBoundingSphere();
       const bounds=data.map(([matrix])=>geometry.boundingSphere.clone().applyMatrix4(matrix));
       const ids=new Int32Array(data.length).fill(-1);
-      const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum();
-      // This also runs for a separate group-photo camera, before Three
-      // uploads instance data. Skip the second pass of a stationary view.
-      scene.onBeforeRender=(renderer,scene,camera)=>{
-        view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
-        if(view.equals(previous))return;
-        previous.copy(view);frustum.setFromProjectionMatrix(view);
+      cullFerns=frustum=>{
         let n=0,start=data.length;
         for(let i=0;i<data.length;i++){
           if(!frustum.intersectsSphere(bounds[i]))continue;
@@ -2296,6 +2303,22 @@ const Shushan=(()=>{
         if(start<n)for(const a of [plants.instanceMatrix,plants.instanceColor]){
           a.clearUpdateRanges();a.addUpdateRange(start*a.itemSize,(n-start)*a.itemSize);a.needsUpdate=true;
         }
+      };
+    }
+    if(mobile){
+      const view=new T.Matrix4(),previous=new T.Matrix4(),frustum=new T.Frustum();
+      let shadowPass=false;
+      scene.onBeforeRender=(renderer,scene,camera)=>{
+        const shadow=!!(renderer?.shadowMap?.needsUpdate||renderer?.shadowMap?.autoUpdate);
+        view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+        if(shadow===shadowPass&&view.equals(previous))return;
+        shadowPass=shadow;
+        previous.copy(view);frustum.setFromProjectionMatrix(view);
+        for(const {mesh,bounds} of patches){
+          // Offscreen trunks can cast shadows into the camera's view.
+          mesh.visible=(shadow&&mesh.castShadow)||frustum.intersectsBox(bounds);
+        }
+        cullFerns?.(frustum);
       };
     }
     // Tapered grass tufts instead of single floating spikes. Shape follows
