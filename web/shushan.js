@@ -6,7 +6,7 @@ const Shushan=(()=>{
   const bank=z=>15.5+1.12*sin(z*.21)+.67*cos(z*.34);
   const bayRail={x:13.06,north:-7,south:15};
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
-  const peak=56;
+  const peak=70;
   const temple=typeof Kaifu==='undefined'?null:Kaifu;
   // The room protocol still shares a 64 m boundary. The western footpath
   // extends beyond it only on local outings (including AI races).
@@ -29,7 +29,7 @@ const Shushan=(()=>{
   const lake={x:-30,z:103,rx:35,rz:24};
   // 蜀峰亭 is now a real mid-slope rest stop, clear of 西峰云台 and the summit.
   const pavilion={x:-96,z:26};
-  const pavilionY=48;
+  const pavilionY=59.4;
   const lakeD=(x,z)=>hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz);
   // A timber jetty reaches from the north shore onto the water.
   const pierAt=(x,z)=>x>=-21.3&&x<=-18.7&&z>=81.7&&z<=90.2;
@@ -198,6 +198,7 @@ const Shushan=(()=>{
   // A room still has a 64 m authority boundary. Keep a compact alignment
   // inside that boundary for the lifetime of that scene.
   const route=[],cells=new Map();
+  let roadMetres=0;
   const cell=(x,z)=>(x>>3)*1024+(z>>3);
   function alignment(compact){
     const north=[[0,16],[0,7],[-1.5,-4],[.3,-14],[1.7,-25],[0,-38],[-6,-47],[-18,-50]];
@@ -206,14 +207,16 @@ const Shushan=(()=>{
       [...north,[-37,-50],[-48,-39],[-48,-19],[-48,-10],[-48,0]],
       [...south,[-37,50],[-48,39],[-48,19],[-48,10],[-48,0]]
     ]:[
-      [...north,[-31,-61],[-55,-86],[-89,-101],[-124,-97],[-155,-80],
-        [-170,-55],[-166,-31],[-145,-18],[-122,-20],[-106,-22],[-91,-31],
-        [-77,-44],[-59,-46],[-44,-39],[-43,-29],[-48,-17],[-48,-10],[-48,0]],
-      [...south,[-38,63],[-68,71],[-94,89],[-129,104],[-161,95],
-        [-178,73],[-173,46],[-154,25],[-129,17],[-115,25],[-103,35],
-        [-85,38],[-65,35],[-51,28],[-48,17],[-48,10],[-48,0]]
+      [...north,[-31,-65],[-55,-90],[-89,-112],[-125,-125],[-166,-119],
+        [-196,-98],[-210,-67],[-198,-37],[-171,-23],[-134,-30],[-106,-22],
+        [-90,-40],[-83,-59],[-70,-69],[-56,-61],[-49,-36],
+        [-48,-17],[-48,-10],[-48,0]],
+      [...south,[-38,63],[-67,76],[-94,89],[-120,114],[-150,124],
+        [-181,119],[-191,98],[-171,76],[-188,48],[-166,24],[-145,18],
+        [-119,35],[-95,37],[-83,49],[-67,54],[-55,45],[-49,34],
+        [-48,17],[-48,10],[-48,0]]
     ];
-    cells.clear();route.length=0;
+    cells.clear();route.length=0;roadMetres=0;
     for(const [side,points] of arms.entries()){
       const line=[points[0]],run=[0];
       for(let i=1;i<points.length;i++){
@@ -228,7 +231,10 @@ const Shushan=(()=>{
           const r=line.at(-2)||q;
           const turn=abs((q[0]-r[0])*(p[1]-q[1])-(q[1]-r[1])*(p[0]-q[0]))/(l*l);
           const weight=blend(hypot(p[0],p[1]-16)/20)*blend((hypot(p[0]+48,p[1])-11)/14);
-          run.push(run.at(-1)+l*weight*(1-min(.36,turn*2.2)));
+          // Ease the final northern hairpins so the earlier crossing lines
+          // up with the ridge trail. The lower climb spreads out the rise.
+          const ease=!compact&&!side?1-.205*blend((p[0]+132)/36):1;
+          run.push(run.at(-1)+l*weight*ease*(1-min(.36,turn*2.2)));
           line.push(p);
         }
       }
@@ -245,6 +251,7 @@ const Shushan=(()=>{
           cells.get(id).push(seg);
         }
       }
+      roadMetres+=metres;
       route.push(...(side?line.slice(1,-1).reverse():line));
     }
   }
@@ -287,7 +294,7 @@ const Shushan=(()=>{
       else if(x===-20&&z>=50&&z<=74)soil[id]=2.02+.112*(81-z);
       else if(x>=-6&&x<=-2&&z>=6&&z<=18)soil[id]=.77;
       else{
-        soil[id]=2+51*exp(-(((x+70)/100)**2+(z/84)**2));
+        soil[id]=2+(peak-5)*exp(-(((x+79)/119)**2+(z/102)**2));
         free.push(id);
       }
     }
@@ -312,9 +319,9 @@ const Shushan=(()=>{
   }
   function ridgeHeight(x){
     const d=-x;
-    if(d<151)return peak-16*grade(d-68,74,6);
-    if(d<234)return 40-14.6*grade(d-151,76,6);
-    if(d<384)return 25.4+12.5*grade(d-234,140,18);
+    if(d<151)return peak-18.7*grade(d-68,74,6);
+    if(d<234)return 51.3-18.9*grade(d-151,76,6);
+    if(d<384)return 32.4+5.5*grade(d-234,140,18);
     if(d<459)return 37.9-12*grade(d-384,67,8);
     return 25.9-12.8*grade(d-459,63,5);
   }
@@ -334,7 +341,7 @@ const Shushan=(()=>{
       y+=(ridgeHeight(x)-y)*weight;
     }
     if(!compact&&x< -20&&x> -261)y=trailBed(x,z,y);
-    if(!compact&&temple?.near(x,z))y=temple.grade(x,z,y);
+    if(!compact&&temple?.near(x,z))y=temple.grade(x,z,y,lakeJunction);
     return y;
   }
   function hillside(x,z){
@@ -371,6 +378,8 @@ const Shushan=(()=>{
   const summitPits=[[-50.9,4.6],[-45,-4.35],[-42,-6.3],[-41.5,5],[-44.5,-7.8]];
   let compact=false;
   alignment(false);
+  // The temple approach only exists in the full, local alignment.
+  const lakeJunction=section(-94,89).y;
   let surface=relief();
   tower.base=peak;
   tower.top=tower.base+tower.rise;
@@ -393,7 +402,7 @@ const Shushan=(()=>{
   const southOuterPath=[[-30,128],[-60,135],[-100,155],[-140,170],[-170,180],[-210,170],[-230,150],[-210,130],[-210,100],[-200,95],[-200,70],[-200,40],[-230,5.6],[-230,2.38]];
   // Elevations by horizontal distance along the three side trails. Keep
   // level stops at the shelters, with both outer paths meeting the ridge
-  // at 25.4 m. A coarse spatial index keeps this out of unrelated terrain.
+  // at 32.4 m. A coarse spatial index keeps this out of unrelated terrain.
   const beds=new Map();
   function shapePath(path,levels){
     let s=0;
@@ -418,9 +427,10 @@ const Shushan=(()=>{
       s+=len;
     }
   }
-  shapePath(midPath,[[0,44.45],[3,44.45],[19,47.7],[46,48],[55,48],[62,48.3]]);
-  shapePath(northOuterPath,[[0,12.68],[24,14],[92,2.6],[127.8,4.63],[167,2.8],[247,13.1],[270,13.6],[346,25.4]]);
-  shapePath(southOuterPath,[[0,2.38],[75,3.03],[150,10.55],[216,4.7],[285,17.6],[292,17.6],[341,27.5],[387,25.4]]);
+  const northCross=section(...midPath[0]).y;
+  shapePath(midPath,[[0,northCross],[3,northCross],[19,60.27],[46,pavilionY],[62,pavilionY]]);
+  shapePath(northOuterPath,[[0,12.68],[24,14],[92,2.6],[127.8,4.63],[167,2.8],[247,13.1],[270,14.6],[346,32.4]]);
+  shapePath(southOuterPath,[[0,2.38],[75,3.03],[150,10.55],[216,4.7],[285,17.6],[292,17.6],[341,27.5],[387,32.4]]);
   function trailBed(x,z,y){
     const strips=beds.get(Math.floor(x/16)*64+Math.floor(z/16));
     if(!strips)return y;
@@ -1182,7 +1192,7 @@ const Shushan=(()=>{
         vec2 slab=way.xy+vec2(.011*grain,.014*mossy.g);
         float verge=abs(slab.y);
         float footprint=max(fwidth(slab.x),fwidth(slab.y));
-        if(way.z>.99 && verge<1.76 && worldY>1.4 && worldY<55.99){
+        if(way.z>.99 && verge<1.76 && worldY>1.4 && worldY<${(peak-.01).toFixed(2)}){
           float row=floor(slab.x/.53);
           float border=smoothstep(1.45,1.48,verge);
           vec2 tile=mix(vec2(slab.x/.53,slab.y/.97+.5*mod(row,2.)+.5),
@@ -1193,19 +1203,19 @@ const Shushan=(()=>{
           float variation=fract(dot(floor(tile),vec2(.382,.728)));
           vec3 stone=vec3(.149,.137,.109)*(.78+.36*variation)+soil*vec3(.34,.43,.54)+.064*mossy.g;
           stone*=1.-.64*grout+.19*border;
-          float blendIn=smoothstep(1.4,2.3,worldY)*(1.-smoothstep(55.6,55.99,worldY));
+          float blendIn=smoothstep(1.4,2.3,worldY)*(1.-smoothstep(${(peak-.4).toFixed(2)},${(peak-.01).toFixed(2)},worldY));
           floorColor=mix(floorColor,stone,blendIn*(1.-smoothstep(1.69,1.76,verge)));
         }
         float light=(.61+sun*.66)*contact;
         light=mix(light,(.72+.13*mossy.g)*contact,sm);
         if(season==2){
           vec3 fallen=leaf*vec3(1.34,.87,.31)+vec3(.031,.009,.001);
-          floorColor=mix(floorColor,fallen,edge*.89);
+          floorColor=mix(floorColor,fallen,edge*(.89-.68*sm));
         }
         if(season==3){
           vec3 snow=vec3(.61,.74,.88)*(.74+.18*vColor.b+.31*mossy.g+.17*leaf.r);
           float snowLine=vColor.r+.16*vColor.b+.12*sin(1.3*p.y+.4*p.x)+.22*leaf.r+.1*grain;
-          float amount=smoothstep(.244,.75,snowLine);
+          float amount=smoothstep(.244,.75,snowLine)*(1.-.27*sm);
           floorColor=mix(floorColor*vec3(.92,.96,1.14),snow,amount);
           light=(.78+.23*shaftLight)*(.66+.34*contact);
         }
@@ -1405,6 +1415,12 @@ const Shushan=(()=>{
         h*=.27+.73*blend((d-2.3)/4);
       }
       const y=floor(x,z),base=new V(x,y-.22,z);
+      // A lower belt of trees on the exposed south bend keeps isolated
+      // crowns from rising through the distant canopy above the temple.
+      if(!seat&&z>108&&z<150&&x< -90&&x> -187){
+        const k=blend((z-108)/10)*blend((150-z)/12)*blend((-x-90)/20)*blend((187+x)/16);
+        h+=k*(min(h,max(3.5,25-y))-h);
+      }
       const mid=new V(x+(rnd()-.5)*.48,y+h*.45,z+(rnd()-.5)*.5);
       const top=new V(mid.x+rnd()-.5,y+h*.87,mid.z+rnd()-.5);
       const deep=hypot(x,z)>38;
@@ -2021,6 +2037,29 @@ const Shushan=(()=>{
         }
       }
     }
+    // Sun-facing banks above the falls and lake. Low woody growth fills
+    // steep cuts without new trunk obstacles, textures or per-frame work.
+    // Reuse the forest batches, leaving the tower and bird sightlines clear.
+    if(!compact){
+      const saved=seed;
+      seed=231567;
+      for(let j=0;j<2020;j++){
+        const southBank=j>=1690;
+        const x=southBank?-195+rnd()*95:-100+rnd()*87,z=southBank?112+rnd()*35:-96+rnd()*178;
+        if(x< -51&&abs(z)<43||x> -22&&abs(z)<31||trail(x,z)<2.65||
+          noPlant(x,z)||x< -34&&abs(z)<10||lakeD(x,z)<1.07)continue;
+        const y=soilY(x,z);
+        if(y<6||y>peak-2||!clearSight(x,z,3.4))continue;
+        const dx=soilY(x+1,z)-soilY(x-1,z),dz=soilY(x,z+1)-soilY(x,z-1);
+        const grade=hypot(dx,dz);
+        if(grade<1.65)continue;
+        const size=4.2+3.1*rnd(),face=Math.atan2(dx,dz);
+        for(let a=0;a<3;a++)
+          add(crowns,x,y-.16*size,z,size*(1.05+rnd()*.44),size,1,
+            -.26-.45*rnd(),face+(a-1)*1.15,.36*rnd()-.18,.62+rnd()*.46);
+      }
+      seed=saved;
+    }
     // The expansion above also calls grow(). Submit its trunks alongside
     // the new crowns so their collisions and autofocus silhouettes coincide.
     occluders.push(...tiles(trunks,32,cylinder,wood,true));
@@ -2389,5 +2428,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[])]};
+  return {create,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[])]};
 })();

@@ -42,7 +42,8 @@ assert.equal(url.hostname,'127.0.0.1');
    }
    await p.waitForFunction(()=>Math.abs(cam.z)>34||!FieldDrive.cruise,null,{timeout:23000});
    await snap('road');
-   await p.waitForFunction(()=>!FieldDrive.cruise,null,{timeout:60000});
+   // The 597 m north arm takes over a minute at the bike’s 9 m/s.
+   await p.waitForFunction(()=>!FieldDrive.cruise,null,{timeout:105000});
    console.log('Stop',await p.evaluate(()=>[cam.x,cam.z,cam.y,cam.walked,document.querySelector('#toast').textContent]));
    await snap('stop');assert.ok(await p.evaluate(()=>FieldDrive.atPeak()));
    await tap('#tripPortrait');await p.waitForSelector('#photoFrame[data-mode=vehicle]');

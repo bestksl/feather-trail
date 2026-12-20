@@ -46,13 +46,13 @@ for(const path of Shushan.mapTrails){
 }
 // The summit now has broad shoulders rather than a sharp cone: the east
 // foot starts near the ring road and the north/south crest is much longer.
-assert.ok(Shushan.floor(-30,0)>28&&Shushan.floor(-30,0)<42,'east face too steep: '+Shushan.floor(-30,0));
+assert.ok(Shushan.floor(-30,0)>35&&Shushan.floor(-30,0)<52.5,'east face too steep: '+Shushan.floor(-30,0));
 assert.ok(Shushan.floor(-45,50)>20&&Shushan.floor(-45,-50)>20,'crest too narrow');
 assert.equal(Shushan.pavilion.x,-96);assert.equal(Shushan.pavilion.z,26);
 assert.ok(Math.hypot(Shushan.pavilion.x-Shushan.stations[8].x,Shushan.pavilion.z-Shushan.stations[8].z)>40,'pavilion still crowded next to 西峰云台');
-assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),48);
+assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),59.4);
 for(const dx of [-2.6,0,2.6])for(const dz of [-2.6,0,2.6])
-  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),48,'slope inside pavilion');
+  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),59.4,'slope inside pavilion');
 // Expanded forest crowns and collision footprints used to be created after
 // the last trunk submission, leaving invisible obstacles under floating leaves.
 const tree=land.obstacles.find(o=>o.x< -110&&o.r>.25&&'bark' in o);
@@ -61,7 +61,7 @@ const ray=new T.Raycaster(new T.Vector3(tree.x-.7,Shushan.floor(tree.x,tree.z)+.
 assert.ok(ray.intersectObjects(land.occluders,false).length,'no trunk at outer tree footprint');
 for(const [i,s] of Shushan.stations.entries())assert.ok(Shushan.walkable(s.x,s.z)&&Number.isFinite(Shushan.floor(s.x,s.z)),s.name+' is not reachable');
 for(const i of [7,8,9])assert.equal(Shushan.zone(Shushan.stations[i].x,Shushan.stations[i].z),i);
-assert.equal(Shushan.floor(Shushan.stations[5].x,Shushan.stations[5].z),56);
+assert.equal(Shushan.floor(Shushan.stations[5].x,Shushan.stations[5].z),70);
 // The lake is actually water at its centre and the whole ring trail is dry.
 const lake=Shushan.lake;
 assert.ok(Shushan.lakeD(lake.x,lake.z)<.01&&Shushan.floor(lake.x,lake.z)<-2&&!Shushan.walkable(lake.x,lake.z),'lake centre is water');

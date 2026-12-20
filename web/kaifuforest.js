@@ -58,10 +58,19 @@ const KaifuForest=(()=>{
       m.renderOrder=leaf?92:91;group.add(m);
     }
     const peak=Shushan.tower;
+    // Follow the hikeable summit and its half-height contour. Sample
+    // once per build, outside the tree loop. The south panorama uses
+    // compressed vertical relief to keep the entire mast above the roofs.
+    function shoulder(sign){
+      for(let d=20;d<140;d+=2)
+        if(Shushan.floor(peak.x,d*sign)<peak.base*.5)return d;
+      return 140;
+    }
+    const width=shoulder(-1)+shoulder(1),rise=peak.base*.5;
     function relief(x,z){
       const dx=x-peak.x,dz=z-peak.z;
-      const r=hypot((dx-.19*dz)/(dx<0?51:62),dz/80);
-      const y=8+30.3*exp(-r*r)+1.6*cos(x*.075+.07*z)*sin(z*.064-.06*x)+
+      const r=hypot((dx-.19*dz)/(width*(dx<0?.39:.48)),dz/(width*.61));
+      const y=8+rise*exp(-r*r)+1.6*cos(x*.075+.07*z)*sin(z*.064-.06*x)+
         1.8*sin(.044*x)*sin(.048*z)+5*exp(-(((dx+70)/43)**2+(dz/67)**2));
       // Let the east shoulder run out into the bay, below its waterline,
       // rather than ending the near bank with a straight cut of treetops.
@@ -79,12 +88,12 @@ const KaifuForest=(()=>{
     }
     // Tapered truss and aerial. Its apparent height is reduced like the
     // hiking routes, while the close, climbable tower is left untouched.
-    const tx=peak.x,tz=peak.z;
+    const tx=peak.x,tz=peak.z,foot=relief(tx,tz);
     function rod(x,y,z,x2,y2,z2,r,r2,col){
       const n=p.length/3,rgb=new T.Color(col);
       for(let i=0;i<=5;i++){
         const a=i*2*Math.PI/5,ca=cos(a),sa=sin(a);
-        p.push(x+r*ca,y,z+r*sa,x2+r2*ca,y2,z2+r2*sa);
+        p.push(x+r*ca,foot+y,z+r*sa,x2+r2*ca,foot+y2,z2+r2*sa);
         uv.push(-1,0,-1,0);
         const v=.82-.38*ca;
         for(let j=0;j<2;j++)c.push(rgb.r*v,rgb.g*v,rgb.b*v);
@@ -93,18 +102,18 @@ const KaifuForest=(()=>{
     }
     for(let i=0;i<4;i++){
       let x=i%2?1:-1,z=i<2?1:-1;
-      rod(tx+x*1.14,40,tz+z*1.14,tx+x*.19,55,tz+z*.19,.15,.066,0x384c5b);
+      rod(tx+x*1.14,0,tz+z*1.14,tx+x*.19,15,tz+z*.19,.15,.066,0x384c5b);
     }
-    rod(tx,40,tz,tx,56,tz,.49,.18,0x243145);
+    rod(tx,0,tz,tx,16,tz,.49,.18,0x243145);
     for(let j=0;j<7;j++){
-      const wide=1.03-.11*j,h=42.6+1.72*j;
+      const wide=1.03-.11*j,h=2.6+1.72*j;
       for(const sign of [-1,1])rod(tx+wide*sign,h,tz+wide,tx-(wide-.11)*sign,h+1.72,tz+wide-.11,.064,.067,0x314052);
     }
-    for(const h of [45,45.7,47.3,51.5,54.8])rod(tx,h,tz,tx,h+.32,tz,(57-h)*.117,(57-h)*.117,0xdfecfc);
-    for(let i=0;i<5;i++)rod(tx,56+i*.63,tz,tx,56.63+i*.63,tz,.136,.116,i%2?0xf9fbff:0x9b474c);
+    for(const h of [5,5.7,7.3,11.5,14.8])rod(tx,h,tz,tx,h+.32,tz,(17-h)*.117,(17-h)*.117,0xdfecfc);
+    for(let i=0;i<5;i++)rod(tx,16+i*.63,tz,tx,16.63+i*.63,tz,.136,.116,i%2?0xf9fbff:0x9b474c);
     // The low aerial frame east of the summit barely clears the canopy.
-    for(const x of [-52.64,-52.06])rod(x,38,-12.2,x,44.3,-12.2,.11,.063,0x637286);
-    rod(-52.35,43.8,-12.2,-52.35,45.8,-12.2,.086,.056,0xbdc6ca);
+    for(const x of [-52.64,-52.06])rod(x,-2,-12.2,x,4.3,-12.2,.11,.063,0x637286);
+    rod(-52.35,3.8,-12.2,-52.35,5.8,-12.2,.086,.056,0xbdc6ca);
     mesh(p,c,uv,ix);
     function tuft(x,y,z,r,h,brightness){
       const a=(random()-.5)*2.33,w=cos(a)*r,d=sin(a)*r,n=trees.length/3;

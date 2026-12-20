@@ -33,7 +33,7 @@ const Kaifu=(()=>{
   // trees there and keep a clear sightline down the spur.
   const clear=(x,z)=>z>145&&z<263&&x> -108&&x< -23||
     z>245&&abs(x-lookout.x)<6+.68*(292-z)||hypot(x-lookout.x,z-lookout.z)<7;
-  function grade(x,z,y){
+  function grade(x,z,y,junctionY){
     if(z<156){
       if(z<=89||z>=130||x< -101||x> -74)return y;
       // The last bend meets the level carriageway. Keep its existing
@@ -42,7 +42,7 @@ const Kaifu=(()=>{
       const lateral=blend((7-abs(x-center))/5);
       if(!lateral)return y;
       const join=z<100?blend((Shushan.road(x,z)-2.35)/1.2):1;
-      const slope=17.47-.334*(z-91);
+      const slope=junctionY-(junctionY-7.8)*max(0,z-92)/29;
       return y+(slope-y)*lateral*join*blend((130-z)/11);
     }
     const apron=max(abs(x-cx)-23,abs(z-cz)-35);
