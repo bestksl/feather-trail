@@ -106,8 +106,9 @@ const Guide=(()=>{
       return a;
     };
     const origin=clip.url.includes('xeno-canto.org')?'Xeno-canto':'iNaturalist';
-    $('voiceCredit').append('实录节选 · ',link(clip.url,clip.author+' / '+origin),' · ',
-      link(clip.licenseUrl,clip.license),' · 已调音');
+    const seconds=Number(clip.duration||0).toFixed(2);
+    $('voiceCredit').append('实录节选 '+seconds+' 秒 · ',link(clip.url,clip.author+' / '+origin),' · 原许可声明 ',
+      link(clip.licenseUrl,clip.license),' · 已调音（截取、低频降噪、音量调整、首尾淡化，沿用原许可）');
     const button=$('hear'),caption=button.querySelector('span');
     const set=(text,playing)=>{
       caption.textContent=text;

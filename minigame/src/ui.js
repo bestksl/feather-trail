@@ -187,10 +187,12 @@ function menuDraw(){
     label(micro?o.hint:Guide.clue(o,sites.includes(site)?site:sites[0]),left,top+111,15,paper,'left',false,w-45);
     if(micro)label(o.fact,left,top+144,14,light,'left',false,w-45);
     else if(rec){
-      label('鸟鸣录音    '+rec.author+'   ·   '+rec.license,left,top+146,13,light,'left',false,w-45);
+      const seconds=Number(rec.duration||0).toFixed(2);
+      label('鸟鸣录音    '+rec.author+'   ·   原许可 '+rec.license,left,top+146,13,light,'left',false,w-45);
+      label('实录节选 '+seconds+' 秒   ·   已调音（截取、低频降噪、音量调整、首尾淡化，沿用原许可）',left,top+166,12,light,'left',false,w-45);
       button('sound','听声',left,y+h-59,81,()=>hear(id));
       button('credits','复制录音出处',left+90,y+h-59,128,()=>wx.setClipboardData({
-        data:[o.latin,rec.author,rec.url,rec.license,rec.licenseUrl,'游戏使用录音节选'].join('\n')
+        data:[o.latin,rec.author,rec.url,rec.license,rec.licenseUrl,'游戏使用录音节选 '+seconds+' 秒；已调音（截取、低频降噪、音量调整、首尾淡化，沿用原许可）'].join('\n')
       }));
     }else label('暂无同种录音',left,top+146,14,light);
     const present=!micro&&(Wildlife.ids().includes(id)||Soaring.ids().includes(id)||(id>=30&&sites.includes(site)&&Wildlife.present(id,cam.season)));

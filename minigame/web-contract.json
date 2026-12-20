@@ -135,7 +135,7 @@
     "undoForget"
   ],
   "review": {
-    "files.js": "51198d6e94aa6ea5e10f2a0bc74a7720f86c03a4d2b7ddeda5cf1bc45d6e3e00",
+    "files.js": "9942f29c471f9ba26e717579cec6c818e99e8c2c47c8c67a0ab39a7018143008",
     "atlas.js": "e39bfb6d30efbad7abe3c02737c6a5034aef90c18ca75f6a6f070661c84cb0f9",
     "account.js": "ffe08b34697a7d91879923289945024d96d457fcb7eda78de0eaadfdbf8ed197",
     "start.js": "3b8aae128b66f49a7704c36f8dd2537a8bae960bf0fbe8397a190546b63392b5",
@@ -152,7 +152,7 @@
     "pursuit.js": "5f12185c0b8b91e7176c6f587e916c5955a6de2c0287661c01b3fbd3df046ac5",
     "autoshot.js": "bf6b4aa50d7a6d7373e5740f9ab8aa500e0a400212eb52f347b10dfed9ffeaf8",
     "backup.js": "e5631837d8795a9fc0513d91c28bc36d66fde7a33026338276a95240f849c64d",
-    "guide.js": "92e0f113f1e6d8cf0ac76e8f990a0d1392569bd28a3cc10da36427d803a3402f",
+    "guide.js": "87fd6bbeebcb0759d605cb138c6a4ac11f3c502b924be89e448e64e0664c372c",
     "driving.js": "9721bc8e68866bf595cbaecb64b28a50d9a5bd3d2cedca9f4ca3f17849a6726a",
     "nametags.js": "300c12314f732e6ef4da5709cf0b55d965276323a5911f56fe3e0f05ff6a62c9",
     "live.js": "08d64f1461dc59f5ac45f54457312a0e0dbcc2447b1ab9726c1d897ebae03ad8",
