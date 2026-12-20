@@ -175,9 +175,8 @@ func (a *accounts) safeStaticFile(root, path string) bool {
 	return info.Mode().IsRegular() && (a.file == nil || !os.SameFile(info, a.file))
 }
 
-// SQLite cannot widen CHECK constraints in place. Upgrade both the active
-// journal and the undo snapshot in one transaction, including the version
-// marker. Earlier databases may have a journal but no undo feature.
+// Upgrade the journal and add cloud storage in one transaction, including
+// the version marker. Earlier databases may have a journal but no undo feature.
 func prepareAccountDB(db *sql.DB) error {
 	tx, err := db.Begin()
 	if err != nil {
@@ -188,7 +187,7 @@ func prepareAccountDB(db *sql.DB) error {
 	if err = tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version > 1 {
+	if version > 2 {
 		return fmt.Errorf("unsupported account schema version %d", version)
 	}
 	var prior []string
@@ -218,8 +217,11 @@ func prepareAccountDB(db *sql.DB) error {
 			return err
 		}
 	}
-	if version == 0 {
-		if _, err = tx.Exec("PRAGMA user_version = 1"); err != nil {
+	if version < 2 {
+		if _, err = tx.Exec(cloudSchema); err != nil {
+			return err
+		}
+		if _, err = tx.Exec("PRAGMA user_version = 2"); err != nil {
 			return err
 		}
 	}
@@ -279,20 +281,26 @@ func (a *accounts) Close() error { return a.db.Close() }
 
 type fetchSingle interface{ QueryRow(string, ...any) *sql.Row }
 
+const accountUserColumns = `a.uid,a.nickname,a.login,a.listed,a.generation,
+   EXISTS(SELECT 1 FROM journal_resets j WHERE j.uid=a.uid AND j.generation=a.generation),
+   p.album_key,p.body,p.optic,p.sight,p.skin,
+   (SELECT count(*) FROM room_species r WHERE r.uid=a.uid)`
+
 func accountFor(q fetchSingle, token []byte) (*accountUser, error) {
 	if len(token) == 0 {
 		return nil, nil
 	}
+	row := q.QueryRow(`SELECT `+accountUserColumns+`
+   FROM sessions s JOIN accounts a USING(uid) JOIN account_preferences p USING(uid)
+   WHERE s.token=? AND s.expires>?`, token, time.Now().Unix())
+	return scanAccountUser(row, token)
+}
+
+func scanAccountUser(row *sql.Row, token []byte) (*accountUser, error) {
 	u := &accountUser{digest: token}
 	p := &u.Preferences
-	err := q.QueryRow(`SELECT a.uid,a.nickname,a.login,a.listed,a.generation,
-   EXISTS(SELECT 1 FROM journal_resets j WHERE j.uid=a.uid AND j.generation=a.generation),
-   p.album_key,p.body,p.optic,p.sight,p.skin,
-   (SELECT count(*) FROM room_species r WHERE r.uid=a.uid)
-   FROM sessions s JOIN accounts a USING(uid) JOIN account_preferences p USING(uid)
-   WHERE s.token=? AND s.expires>?`, token, time.Now().Unix()).
-		Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.Generation, &u.CanUndo,
-			&u.AlbumKey, &p.Body, &p.Optic, &p.Sight, &p.Skin, &u.Count)
+	err := row.Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.Generation, &u.CanUndo,
+		&u.AlbumKey, &p.Body, &p.Optic, &p.Sight, &p.Skin, &u.Count)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -510,6 +518,9 @@ func newSession(tx *sql.Tx, op string, in accountInput, c credential) (string, e
 			return "", err
 		}
 		if _, err = tx.Exec("INSERT INTO account_preferences(uid) VALUES(?)", c.uid); err != nil {
+			return "", err
+		}
+		if _, err = tx.Exec("INSERT INTO cloud_revisions(uid) VALUES(?)", c.uid); err != nil {
 			return "", err
 		}
 	case "recover":
