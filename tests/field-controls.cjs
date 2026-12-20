@@ -70,8 +70,13 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   await snap('joystick');await p.waitForTimeout(220);
   const c=await view();
   assert.ok(a[0]>prev[0]&&a[1]>prev[1]&&c[0]>a[0]&&c[1]>a[1],JSON.stringify([prev,a,c]));
-  await touch('touchEnd');await p.waitForTimeout(100);const still=await view();
-  await p.waitForTimeout(190);assert.deepEqual(await view(),still);
+  await touch('touchEnd');await p.waitForFunction(()=>shutterGrip===null);
+  await p.waitForTimeout(100);const still=await view();
+  await p.waitForTimeout(190);
+  const released=await view();
+  // Ignore floating-point roundoff while requiring the camera to stay still.
+  assert.ok(released.every((angle,i)=>Math.abs(angle-still[i])<=4*Number.EPSILON),
+    'camera drift after releasing the joystick: '+JSON.stringify([still,released]));
   await tap('#af');await p.waitForFunction(()=>!hold&&!travel&&cam.thermal);
   await snap('restored');await tap('#macroOpen');await tap('[data-loadout=tele]');
   await p.waitForFunction(()=>!cam.thermal&&!KitSwap.busy);
