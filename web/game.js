@@ -279,6 +279,13 @@ function fieldButton(id,label,shape){
 const crouch=fieldButton('crouch','下蹲','<circle cx="15" cy="4.5" r="2.2"/><path d="m13 8-6 5 8 1 2 7m-4-13 2 3h5M7 13l4 4-5 4H3"/>');
 const crouchShape=crouch.firstElementChild.innerHTML;
 const jump=fieldButton('jump','跳跃','<circle cx="13" cy="4" r="2"/><path d="m4 6 7 4 9-6m-9 6-2 5-6 1m6-1 6 1 3 5"/>');
+// A second thumb on the jump button gets no compatibility click while
+// the first touch is captured by the movement stick.
+jump.onpointerdown=e=>{
+  if((cam.place===4||cam.place===5)&&e.pointerType==='touch'&&!e.isPrimary&&pad.id!==null){
+    e.preventDefault();jump.click();
+  }
+};
 jump.onclick=()=>{
   if(!ready||dialog.open||cam.ride||cam.aboard||travel||cam.jumpTime>0)return;
   if(cam.crouched){cam.crouched=false;syncStance()}

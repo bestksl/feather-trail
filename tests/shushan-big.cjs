@@ -9,6 +9,15 @@ const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['green','woodland','ridge','shushan'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Shushan=vm.runInNewContext(sources+'\nShushan',{THREE:T,document,atob,matchMedia:()=>({matches:false})});
 const scene=new T.Scene(),land=Shushan.create(scene,images,false,1);scene.updateMatrixWorld(true);
+// The outer woodland must never span the open east shore. Inspect referenced
+// vertices only: the perimeter grid also has unused samples along the bay.
+const rim=scene.getObjectByName('Shushan outer ridge').geometry;
+for(const i of rim.index.array){
+  const p=rim.attributes.position;
+  assert.ok(p.getX(i)<0||Math.abs(p.getZ(i))>280,'woodland triangle across the bay');
+}
+assert.equal(Shushan.floor(11.75,11),.045);
+assert.ok(Shushan.floor(Shushan.bank(11)+1,11)<-.24);
 const oldArea=60404;
 let area=0;
 for(let x=-500;x<=20;x+=4)for(let z=-300;z<=300;z+=4)if(Shushan.walkable(x,z))area+=16;
@@ -37,6 +46,14 @@ assert.ok(Shushan.floor(-45,50)>20&&Shushan.floor(-45,-50)>20,'crest too narrow'
 assert.equal(Shushan.pavilion.x,-96);assert.equal(Shushan.pavilion.z,26);
 assert.ok(Math.hypot(Shushan.pavilion.x-Shushan.stations[8].x,Shushan.pavilion.z-Shushan.stations[8].z)>40,'pavilion still crowded next to 西峰云台');
 assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),27.1);
+for(const dx of [-2.6,0,2.6])for(const dz of [-2.6,0,2.6])
+  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),27.1,'slope inside pavilion');
+// Expanded forest crowns and collision footprints used to be created after
+// the last trunk submission, leaving invisible obstacles under floating leaves.
+const tree=land.obstacles.find(o=>o.x< -110&&o.r>.25&&'bark' in o);
+const ray=new T.Raycaster(new T.Vector3(tree.x-.7,Shushan.floor(tree.x,tree.z)+.5,tree.z),
+  new T.Vector3(1,0,0),0,1.4);
+assert.ok(ray.intersectObjects(land.occluders,false).length,'no trunk at outer tree footprint');
 for(const [i,s] of Shushan.stations.entries())assert.ok(Shushan.walkable(s.x,s.z)&&Number.isFinite(Shushan.floor(s.x,s.z)),s.name+' is not reachable');
 for(const i of [7,8,9])assert.equal(Shushan.zone(Shushan.stations[i].x,Shushan.stations[i].z),i);
 assert.equal(Shushan.floor(Shushan.stations[5].x,Shushan.stations[5].z),56);
@@ -57,6 +74,10 @@ assert.ok(Shushan.walkable(-20,89)&&!Shushan.walkable(-20,91),'jetty extends ont
 // The roost now has new residents at the lake and the two new summits.
 for(const stop of [7,8,9])assert.ok(land.roost.members.some(m=>m.stop===stop),'no roost at stop '+stop);
 assert.ok(land.roost.members.some(m=>m.stop===7&&m.id===0),'no kingfisher perch at the south lake');
+for(const m of land.roost.members.filter(m=>m.stop===7)){
+  for(const [x,y,z] of [m.home,m.refuge])
+    assert.ok(Shushan.lakeD(x,z)>1&&y>0,'submerged lake perch');
+}
 // Lake life: several schools of fish, lily pads, a diving kingfisher and a wading egret.
 assert.ok(land.lakeLife.fish.length>=50,'fish schools missing');
 assert.equal(land.lakeLife.fishers.length,2);

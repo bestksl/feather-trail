@@ -220,7 +220,7 @@ const Ridge=(()=>{
 
     // The deck runs parallel to the shoreline. Only the outside rail blocks
     // movement; the forest side remains open for approaching the water.
-    const rail=13.06;
+    const {x:rail,north,south}=Shushan.bayRail;
     for(let i=0;i<120;i++){
       const z=-4.925+.15*i;
       box(boards,[12,.007,z],2.37,.076,.144,[0xe1d0be,0xbcb3a7,0xe8dcd0,0xd5c2a4][i%4]);
@@ -242,7 +242,22 @@ const Ridge=(()=>{
       box(boards,[rail,.332,z+1],.061,.069,1.88,0xbda998);
       for(const h of [.872,.332])bar(iron,[rail-.08,h,z],[rail-.071,h,z],.018,0xa48b68);
     }
-    for(let i=0;i<=54;i++)obstacles.push({x:rail,z:-5+i/3,r:.079});
+    // Extend the two end bays, then turn the rails into the shore. Leave
+    // the ten original post tops in the same order for the resting birds.
+    for(let i=0;i<=(south-north)*3;i++)obstacles.push({x:rail,z:north+i/3,r:.079,bayRail:true});
+    for(const z of [north,south]){
+      const end=edge(z)-.54,back=z===north?-5:13;
+      for(const x of [rail,end]){
+        bar(boards,[x,-.08,z],[x,1.06,z],.093,0xb5a093,.093,8);
+        bar(iron,[x,1.06,z],[x,1.09,z],.1,0x695642,.1,8);
+      }
+      for(const h of [.332,.872]){
+        bar(boards,[rail,h,back],[rail,h,z],.053,0xe5c6a5);
+        bar(boards,[rail,h,z],[end,h,z],.053,0xe5c6a5);
+      }
+      const count=Math.ceil((end-rail)*3);
+      for(let i=0;i<=count;i++)obstacles.push({x:rail+(end-rail)*i/count,z,r:.079});
+    }
 
     // An old fallen oak. Keep the end rings aligned with the irregular rim.
     function snag(a,c,r,end){
@@ -327,16 +342,20 @@ const Ridge=(()=>{
       if(r>.29)obstacles.push({x,z,r:r*.91});
       if(anchor)anchor.push([x,y+crown*height,z]);
     }
-    for(const [x,z,r] of [[-4.9,-3.4,.53],[-9.76,-5.82,.62],[-7.1,17,.43],[-16,4,.47],[-20,9,.4]])
+    // Put the two low perches on the shoulders of the 火山瀑 footpath.
+    for(const [x,z,r] of [[-5.7,-1.72,.53],[-9.5,-7.15,.62],[-7.1,17,.43],[-16,4,.47],[-20,9,.4]])
       stone(litter,x,z,r,low);
     for(const z of [-16.8,-10,17,22,29])stone(litter,edge(z)-.75,z,.56,bank);
-    for(const [x,z,r] of [[-19.9,-9.4,.76],[-17.8,-13.8,.81],[-23.1,-15.6,1.17],
+    for(const [x,z,r] of [[-19.9,-9.4,.76],[-17.8,-16.1,.81],[-23.1,-15.6,1.17],
       [-17.1,-18.5,1.11],[-20.3,-22.4,1.19],[-24,-24.6,1.05],[-19.9,-28.2,.91]])
       stone(basalt,x,z,r,rock,r*.26);
     for(let i=0;i<295;i++){
       const z=-8.8-random()*21.7,m=sin((z+13.2)*.36);
       const dx=(random()-.5)*(7.6+1.53*m),x=-20+dx+1.45*m;
       const r=(i<80?.48+.59*random():.075+.32*random())*(.59+.45*min(1,-(z+8)*.17));
+      // The final bend of the mapped spur reaches into the basalt field.
+      // Its maximum grade in XZ is 1.5, so allow for the diagonal crossing.
+      if(x>-20-r-.5&&abs(z-Shushan.spur(max(-20,x)))<1.81*(r+.48))continue;
       if(rock.some(([a,,b])=>(x-a)**2+(z-b)**2<(r+.61)**2))continue;
       stone(basalt,x,z,r,null,r*.19);
     }
@@ -430,14 +449,14 @@ const Ridge=(()=>{
     for(let j=-8;j<=8;j++)box(boards,[ax,ay-.13,az+.174*j],3.83,.099,.167,0xc4b5a7);
     bar(iron,[ax,ay+3.3,az],[ax,ay+2.52,az],.022,0x24211c);
     bar(lights,[ax,ay+2.23,az],[ax,ay+2.53,az],.128,night?0xffb94d:0xd5b38c,.14,8);
-    // A low split-rail fence follows the meadows at the southern bend.
+    // Stay south of the mid-slope loop, with a gate on the jetty trail.
     for(let i=0;i<17;i++){
-      const x=-35+i*1.41,z=53.95+.27*sin(i*.62),y=floor(x,z);
-      if(i===9||i===10||i===11)continue;
+      const x=-35+i*1.41,z=56.5+.27*sin(i*.62),y=floor(x,z);
+      if(i>=11&&i<=13)continue;
       bar(boards,[x,y-.08,z],[x,y+.89,z],.072,0xccaa88,.061);
       obstacles.push({x,z,r:.08});
-      if(i===8||i===16)continue;
-      const q=x+1.41,v=53.95+.27*sin((i+1)*.62);
+      if(i===10||i===16)continue;
+      const q=x+1.41,v=56.5+.27*sin((i+1)*.62);
       for(const h of [.36,.73])bar(boards,[x,y+h,z],[q,floor(q,v)+h,v],.047,0xae946f);
     }
     // ── 大蜀山电视发射塔 ── It stands in its own clearing west of the summit
@@ -482,9 +501,17 @@ const Ridge=(()=>{
         geo.translate(tx+cos(a)*1.28,h,tz+sin(a)*1.28);
         append(truss,geo,0xd8d5c8);
       }
+      // The landing spans the entire gallery door and the end of the stair.
+      // RingGeometry turns clockwise in XZ after the rotation onto the deck.
+      const landing=(r0,r1,t0,t1)=>{
+        const arc=new T.RingGeometry(r0,r1,6,1,-T0.start-t1,t1-t0);
+        append(iron,arc.rotateX(-PI/2).translate(tx,top+.012,tz),0x85837a);
+      };
+      landing(T0.deckOut-.03,T0.stairIn,T0.turn-T0.landing,T0.turn+T0.landing);
+      landing(T0.stairIn,T0.stairOut,T0.turn,T0.turn+T0.landing);
       // Top viewing gallery: an annular floor with a rail around both edges.
       for(const [r0,r1,color,dy] of [[T0.deckIn,T0.deckOut,0x7d7a6a,.012],[T0.deckOut-.11,T0.deckOut,0x4c493f,.016]]){
-        const ring=new T.Mesh(new T.RingGeometry(r0,r1,64,1),new T.MeshLambertMaterial({color}));
+        const ring=new T.Mesh(new T.RingGeometry(r0,r1,64,1),new T.MeshLambertMaterial({color,side:T.DoubleSide}));
         ring.rotation.x=-PI/2;ring.position.set(tx,top+dy,tz);scene.add(ring);
       }
       const full=PI*2,endA=(T0.start+T0.turn)%full;
@@ -512,7 +539,7 @@ const Ridge=(()=>{
         box(iron,[tx+cos(a)*5.72,fy-.028,tz+sin(a)*5.72],1.26,.055,.28,i%2?0x85837a:0x939086,-a,.003);
       }
       let pp=null;
-      for(let i=0;i<N;i+=4){
+      for(let i=4;i<=N;i+=4){
         const a=T0.start+i*da,fy=T0.base+dy*i;
         const x=tx+cos(a)*6.27,z=tz+sin(a)*6.27;
         bar(iron,[x,fy-.04,z],[x,fy+.96,z],.028,0x4b453a,.026,5);
@@ -597,7 +624,12 @@ const Ridge=(()=>{
     for(let i=0;i<34;i++){
       const x=-51-random()*27,z=Shushan.ridgePath(x)+(i%2?1:-1)*(1.95+random()*2.3);
       if(abs(x+64)<2||abs(x+71)<2)continue;
-      stone(basalt,x,z,.26+.69*random(),null,-.06);
+      const r=.26+.69*random();
+      // The southern stair and its approach overlap the old basalt band.
+      // Keep the rocks and their collision footprints on the trail shoulder.
+      if(Math.hypot(x-Shushan.tower.x,z-Shushan.tower.z)<Shushan.tower.stairOut+r+.5||
+        Shushan.trail(x,z)<r+.85||Shushan.summitDeck(x,z,r))continue;
+      stone(basalt,x,z,r,null,-.06);
     }
     {
       const x=-74,z=Shushan.ridgePath(x)-2.1,y=floor(x,z);
@@ -666,7 +698,7 @@ const Ridge=(()=>{
       // 西岭茶亭: an open tea pavilion on the long ridge path.
       restStop(-230,2.38,3.7,3.4,0x34584a);seat(-230,1.03,Math.PI);
       // 北麓杉谷: a small forest shelter where the north outer trail turns.
-      restStop(-150,-175,3.4,3.0);seat(-150,-174.2,0);
+      restStop(-150,-177.85,3.4,3.0);seat(-150,-177.05,0);
       // 西谷驿站: rest shelter in the low valley between ridge and lake.
       restStop(-200,95,3.4,3.0,0x3a5a4d);seat(-200,96.2,Math.PI);
       // 杉岭古道: a weathered stone gate across the old ridge trail.
