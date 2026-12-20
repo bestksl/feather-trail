@@ -90,6 +90,7 @@ const World = (() => {
       const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
+    if(b.glance)[u,v]=b.glance.source(u,v);
     if(b.water?.feet&&!BirdFlight.egretBody(u,v))return false;
     const pixels=masks[b.id];
     if(!pixels)return Math.hypot(u-.5,v-.5)<.4;
@@ -204,6 +205,7 @@ const World = (() => {
   // speed bonus and crouch multiplier identical for both input methods.
   const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?6.2:5.2;
   function home(){
+    attention?.clear();
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7){
@@ -377,6 +379,7 @@ const World = (() => {
     for(const key of Object.keys(images)){
       const id=Number(key);
       if(!(id>=30)||live.has(id)||images[id].cancel)continue;
+      attention?.forget(id);
       const mesh=flockMeshes.get(id);
       if(mesh){
         mesh.traverse(o=>{o.geometry.dispose();o.material.dispose()});
@@ -392,13 +395,14 @@ const World = (() => {
       delete masks[id];delete images[id];
     }
   }
-  let flightCenter;
+  let flightCenter,attention;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
     const {x,z,wing,air,mode}=a,flight=wing>=0;
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
+    if(flight||a.gait)attention?.forget(key);
     if(a.gait){
       const rigKey='ground:'+key;
       let rig=rigs.get(rigKey);
@@ -458,7 +462,15 @@ const World = (() => {
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
     }
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
-    let [ex,ey]=eyes[id];
+    let glance=null;
+    if(!reduce&&!water&&(x-cam.x)**2+(z-cam.z)**2<169){
+      const owl=Wildlife.owlStop(id)!=null;
+      if(owl||b.length<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
+        attention??=BirdFlight.attention();
+        glance=attention.look(key,id,a,t,cam,eyes[id],restH/base,Wildlife.facing(id),owl,screened,(b.fy-eyes[id][1])*restH);
+      }
+    }else attention?.forget(key);
+    let [ex,ey]=glance?.eye||eyes[id];
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
     // A bird leans about its feet. Use the same transform for the texture,
     // the eye and the inverse AF mask so it never slides off the perch.
@@ -475,7 +487,7 @@ const World = (() => {
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
-    return {id,key,x,y,z,mode,air,visible,water,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
+    return {id,key,x,y,z,mode,air,visible,water,glance,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
   }
@@ -864,6 +876,7 @@ const World = (() => {
         flockMeshes.set(b.key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
+      if(b.glance||mesh.geometry.userData.head)BirdFlight.poseHead(mesh,b.glance);
       const shadow=mesh.children[0];
       // A small silvery fish follows the actual bill pivot in the same
       // local frame as the eye, including the mirrored pose and exposure.

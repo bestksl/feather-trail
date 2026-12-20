@@ -773,7 +773,7 @@ const Wildlife=(()=>{
     }else if(!low||a.path){
       // Foreshorten briefly when looking around. Scale about the foot pivot,
       // never translate the perch or flip the whole silhouette between poses.
-      const f=(t-a.look)/a.span,look=f>0&&f<1?Math.sin(Math.PI*f)**2:0;
+      const f=(t-a.look)/a.span,look=owlStop(id)==null&&f>0&&f<1?Math.sin(Math.PI*f)**2:0;
       const breath=.004*Math.sin(t*(2.1+a.phase*.16)+a.phase)*Math.min(1,(t-a.landed)*2);
       poseX=1-.023*look-breath*.35;
       poseY=1+a.stretch*look+breath;
@@ -804,7 +804,7 @@ const Wildlife=(()=>{
       }
       if(!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
     }
-    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}

@@ -505,5 +505,136 @@ const BirdFlight=(()=>{
       legs.instanceMatrix.needsUpdate=true;
     };
   }
-  return {make,project,hit,thrush,egretBody,waderBody,waderLegs};
+  // Resting birds use the same plumage as flight. The turned skull is
+  // projected back onto the focal plane, so a twig between the bird and
+  // camera still occludes the face. Coordinates are in image widths.
+  function headRig(id,eye,aspect,face){
+    const [ex,ey]=eye,disc=id===27||id===28;
+    const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
+    const cx=disc?.708:ex-face*radius*.29;
+    // Skull cross sections (u, depth). The two three-quarter views have
+    // a visible far eye. Rotate the cheek, bill and far brow together.
+    const section=disc?[[0,0],[.44,0],[.53,.101],[.623,.174],[ex,.199],
+      [.792,.207],[.822,.205],[.855,.178],[.875,.15],[.897,.108],[.936,.041],[1,0]]:
+      [0,ex-radius*2,ex-radius,ex,ex+radius,ex+radius*2,1]
+        .filter((x,i)=>i===0||i===6||x>0&&x<1)
+        .map(x=>[x,radius*max(0,1-((x-cx)/(1.8*radius))**2)]);
+    const n=section.length,throat=disc?ey+.264:min(.65,ey+1.52*radius/aspect);
+    const rows=[0,ey*.58,ey,...[.2,.4,.6,.8,1].map(f=>blend(ey,throat,f)),1];
+    const pos=new Float32Array(n*rows.length*3),uv=[],indices=[];
+    const anchor=2*n+section.findIndex(([x])=>x===ex);
+    for(let j=0;j<rows.length;j++)for(let i=0;i<n;i++){
+      uv.push(section[i][0],1-rows[j]);
+      const k=j*n+i;
+      if(i&&j)indices.push(k-n-1,k-1,k-n,k-n,k-1,k);
+    }
+    const eyeOut=[ex,ey];
+    function project(yaw,pitch,roll,lift){
+      const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch),cr=cos(roll),sr=sin(roll);
+      let k=0;
+      for(const v of rows){
+        const f=ease((throat-v)/(throat-ey)*(disc?2.15:1.23));
+        for(const [u,depth] of section){
+          const x=u-cx,y=(v-ey)*aspect;
+          // Ear tufts sit above the curved face. The short bill projects
+          // in front of it and rotates as a unit down to the tip.
+          const bill=disc?ease((v-ey-.02)/.075)*ease((u-.78)/.045)*ease((.936-u)/.058):0;
+          const cheek=disc?blend(.116,depth,ease(v/ey)):depth;
+          const z=blend(cheek,.187,bill);
+          const w=f*(disc?1:ease(2.25-abs(x)/radius));
+          const side=x*cy-sy*z,down=y*cp+sp*(x*sy+z*cy);
+          pos[k++]=u-.5+w*(side*cr-down*sr-x);
+          pos[k++]=.5-v-w*(side*sr+down*cr-y-lift)/aspect;
+          k++;
+        }
+      }
+      eyeOut[0]=pos[anchor*3]+.5;eyeOut[1]=.5-pos[anchor*3+1];
+    }
+    // Recover texture coordinates from exactly the triangle hit in the
+    // viewfinder. No readback, extra draw or second silhouette at the bill.
+    function source(u,v){
+      if(v>throat)return [u,v];
+      for(let i=0;i<indices.length;i+=3){
+        const a=indices[i],b=indices[i+1],c=indices[i+2],x=pos[a*3],y=pos[a*3+1];
+        const bx=pos[b*3]-x,by=pos[b*3+1]-y,cx=pos[c*3]-x,cy=pos[c*3+1]-y;
+        const dx=u-.5-x,dy=.5-v-y,det=bx*cy-by*cx;
+        const s=(dx*cy-dy*cx)/det,t=(dy*bx-dx*by)/det;
+        if(s>=-1e-6&&t>=-1e-6&&s+t<=1.000001){
+          const interp=k=>(1-s-t)*uv[a*2+k]+s*uv[b*2+k]+t*uv[c*2+k];
+          return [interp(0),1-interp(1)];
+        }
+      }
+      return [-1,-1];
+    }
+    return {project,source,eye:eyeOut,pos,uv,indices,radius,edge:n-1};
+  }
+
+  // One decision per encounter or quiet interval, independent of FPS,
+  // autofocus retries and the second pass used for full-size photos.
+  function attention(random=Math.random){
+    const nearby=new Map();
+    function look(key,id,a,t,cam,eye,aspect,face,owl,screened,eyeHeight){
+      const dx=cam.x-a.x,dz=cam.z-a.z,dy=a.y+eyeHeight-cam.y;
+      const distance=hypot(dx,dy,dz),limit=owl?12:8.8;
+      if(distance>=limit||a.mode!=='rest'||a.feeding||a.tilt||a.trunk||a.water||a.gait||a.action){
+        nearby.delete(key);return null;
+      }
+      let s=nearby.get(key);
+      if(!s||s.id!==id||s.landed!==a.landed||t<s.last||t-s.last>.75){
+        s={id,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
+        nearby.set(key,s);
+      }
+      s.last=t;
+      if(t>=s.next){
+        const chance=(owl?.76:.49)*ease((limit-distance)/3);
+        s.next=t+(distance>limit-2?.85+random():(owl?4.8:3.2)+random()*4);
+        if(random()>=chance||screened(a.x,a.z))return null;
+        s.start=t;s.turn=(owl?.21:.12)+random()*.11;
+        s.hold=(owl?.66:.28)+random()*(owl?1.02:.52);
+        s.release=s.start+s.turn+s.hold;
+        s.end=s.release+s.turn*1.54;
+        s.next=max(s.next,s.end+1.4);
+        const peek=random()<.26;
+        s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
+        s.roll=face*(random()-.5)*(owl?.105:.24);
+        s.pitch=clamp(Math.atan2(dy,hypot(dx,dz)),-.24,.24)*(owl?.48:.44);
+        s.lift=peek?.16:random()*.065;
+        s.rig??=headRig(id,eye,aspect,face);
+      }
+      if(!(t>s.start&&t<s.end))return null;
+      const amount=ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5);
+      const settle=ease((t-s.start-s.turn-.1)/.24);
+      s.rig.project(s.yaw*amount,s.pitch*amount,s.roll*amount*(1-.49*settle),
+        s.lift*s.rig.radius*amount*(1-.33*settle));
+      return s.rig;
+    }
+    return {look,clear:()=>nearby.clear(),forget:key=>nearby.delete(key)};
+  }
+  // Allocate only on a real glance. Once still, restore the original
+  // four corners with a six-index draw, reusing the same GPU buffers.
+  function poseHead(mesh,rig){
+    const g=mesh.geometry;
+    if(!rig&&!g.userData.head)return;
+    if(!g.userData.head||rig&&g.userData.head!==rig){
+      const next=new T.BufferGeometry(),last=rig.pos.length/3-1;
+      const edge=rig.edge;
+      next.setAttribute('position',new T.BufferAttribute(rig.pos.slice(),3).setUsage(T.DynamicDrawUsage));
+      next.setAttribute('uv',new T.Float32BufferAttribute(rig.uv,2));
+      next.setIndex([0,last-edge,edge,edge,last-edge,last,...rig.indices]);
+      next.userData.head=rig;
+      next.boundingSphere=new T.Sphere(new T.Vector3(),1);
+      mesh.geometry=next;g.dispose();
+    }
+    const geo=mesh.geometry,p=geo.attributes.position;
+    if(rig){
+      p.array.set(rig.pos);geo.setDrawRange(6,rig.indices.length);
+    }else{
+      if(geo.drawRange.count===6)return;
+      const uv=geo.attributes.uv;
+      for(let i=0;i<p.count;i++)p.setXYZ(i,uv.getX(i)-.5,uv.getY(i)-.5,0);
+      geo.setDrawRange(0,6);
+    }
+    p.needsUpdate=true;
+  }
+  return {attention,poseHead,make,project,hit,thrush,egretBody,waderBody,waderLegs};
 })();
