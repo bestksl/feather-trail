@@ -20,11 +20,11 @@ const {chromium}=require('playwright');
     await p.evaluate(()=>{
       // Freeze the field tick, leaving real DOM touch events and WebGL active.
       FramePace.frame=()=>false;
-      window.sampleAt=(t,key)=>{
+      window.sampleAt=t=>{
         clock=t;group=World.flock(t);
         for(let i=0;i<24;i++)track(1/30);
         Finder.update();drawField(performance.now());
-        return {lock,yaw:cam.yaw,pitch:cam.pitch,options:[...document.querySelectorAll('#afChoice button')].filter(o=>o.offsetWidth).map(o=>o.textContent),
+        return {lock,yaw:cam.yaw,pitch:cam.pitch,
           seen:group.filter(b=>b.grove&&b.visible).map(b=>[b.key,b.id,World.eyeVisible(b,group),Math.round(b.cx),Math.round(b.cy),Math.round(b.sw)])};
       };
       window.viewPair=reed=>{
@@ -39,32 +39,48 @@ const {chromium}=require('playwright');
       };
     });
     for(const reed of [false,true]){
+      const keys=reed?['reed-a','reed-b']:['crown-red','crown-eye'];
+      const initial=await p.evaluate(keys=>{
+        lower(true);CallTrail.reset();hideTips();setAudio(true);
+        group=World.flock(1);
+        // Simulate the audio-start callbacks, including two conspecifics.
+        for(const key of keys){
+          const b=group.find(o=>o.key===key);
+          if(!audio.record(b.id))throw Error('no recording '+b.id);
+          showCall(b.id,b.x,b.y,b.z,b.key);
+        }
+        drawCaller();
+        const dock=$('soundDock').getBoundingClientRect();
+        return {target,yaw:cam.yaw,pitch:cam.pitch,edge:dock.right/cam.w};
+      },keys);
+      assert.ok(initial.edge<.4);
+      assert.equal(await p.locator('#callHint button:visible').count(),2);
+      await p.tap('#otherSong',{timeout:3000});
+      assert.equal(await p.evaluate(()=>CallTrail.active()?.key),keys[0]);
+      await p.tap('#lockSong',{timeout:3000});
+      const switched=await p.evaluate(()=>[CallTrail.active()?.key,target,cam.yaw,cam.pitch]);
+      assert.deepEqual(switched,[keys[1],initial.target,initial.yaw,initial.pitch]);
       const state=await p.evaluate(r=>viewPair(r),reed);
-      console.log(JSON.stringify(state));
-      assert.equal(state.options.length,2);
-      assert.deepEqual(state.options,reed?['1棕头鸦雀','2棕头鸦雀']:['1红头长尾山雀','2暗绿绣眼鸟']);
-      {
-        await p.locator('#afChoice button').first().tap({timeout:2500});
-        const a=await p.evaluate(t=>sampleAt(t),reed?2:1);
-        console.log('touch',a.lock);
-        await p.keyboard.press('2');
-        const b=await p.evaluate(t=>sampleAt(t),reed?2:1);
-        console.log('keyboard',b.lock);
-        assert.ok(a.lock&&b.lock&&a.lock!==b.lock);
-        assert.equal(a.yaw,b.yaw);assert.equal(a.pitch,b.pitch);
-        assert.equal(b.lock,reed?'reed-b':'crown-eye');
-        const kept=await p.evaluate(r=>{
-          const t=r?2.06:1.05;
-          group.reverse();track(0);
-          const selected=lock;
+      assert.ok(state.seen.length===2&&state.seen.every(row=>row[2]));
+      assert.equal(await p.locator('#afChoice').count(),0);
+      assert.equal(await p.isVisible('#soundDock'),false);
+      const resultKeys=await p.evaluate(({keys,reed})=>{
+        const t=reed?2:1;
+        const results=[];
+        for(const key of keys){
+          const b=group.find(o=>o.key===key),x=b.left+b.eye[0]*b.sw,y=b.sy+b.eye[1]*b.sh;
+          [cam.yaw,cam.pitch]=World.point(x+10,y-4);
+          World.project(); // normalise the yaw before checking for lens steering
+          const before=[cam.yaw,cam.pitch];
           const s=sampleAt(t);
-          const b=group.find(o=>o.key===selected);
-          if(!audio.record(b.id)||!CallTrail.fromSong(b.id,group,b.key)||CallTrail.active()?.key!==selected)throw Error('wrong caller');
-          CallTrail.clear();
-          return s;
-        },reed);
-        assert.equal(kept.lock,b.lock);
-      }
+          if(Math.hypot(cam.yaw-before[0],cam.pitch-before[1])>1e-10)throw Error('auto pan '+JSON.stringify([before,cam.yaw,cam.pitch]));
+          if(CallTrail.active()?.key!==keys[1])throw Error('AF changed caller');
+          results.push(s.lock);
+        }
+        return results;
+      },{keys,reed});
+      assert.deepEqual(resultKeys,keys);
+      console.log('PASS independent sound selection and nearest eye',keys);
       if(out)await p.screenshot({path:path.join(out,reed?'reed.jpg':'canopy.jpg'),quality:94});
       const capture=await p.evaluate(async()=>{
         const shot=World.expose(clock,lock,tele,false,(subject,all)=>({
@@ -84,11 +100,11 @@ const {chromium}=require('playwright');
         const state=sampleAt(r?5.95:5.88);
         const flight=group.find(o=>o.key===before)?.flight;
         cam.yaw=turn+Math.PI;sampleAt(r?6:6.01);
-        const lost=!Pursuit.focusBox({id:r?245:3,key:before});
+        const lost=lock!==before;
         lower(true);
-        return [!!flight,state.lock===before,state.yaw===turn,lost,$('afChoice').hidden];
+        return [!!flight,Math.abs(state.yaw-turn)<1e-10,lost];
       },reed);
-      assert.deepEqual(result,[true,true,true,true,true]);
+      assert.deepEqual(result,[true,true,true]);
     }
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
