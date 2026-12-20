@@ -10,6 +10,13 @@ url.search='?map=woods';
     const p=await browser.newPage({viewport:{width:1120,height:630},offline:url.protocol==='file:',reducedMotion:'reduce'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
+    await p.addInitScript(()=>{
+      const requestFrame=window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame=cb=>requestFrame(now=>{
+        if(now<(window.testResumeFramesAt||0))requestAnimationFrame(cb);
+        else cb(now);
+      });
+    });
     await p.goto(url.href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&TrailGS.active&&group.length>=6);
     const reset=()=>p.evaluate(()=>{
@@ -79,9 +86,18 @@ url.search='?map=woods';
       lower(true);
       const cancelled=pendingShot===null;
       lift('button');if(travel)animateLift(travel.start+travel.duration+1);
-      aim();await shoot();return {scenic,early,cancelled,fine};
+      aim();await shoot();
+      cam.pitch=1;group=World.flock(clock);track(0);
+      const lost=pendingShot===null;
+      aim();await shoot();window.dispatchEvent(new Event('blur'));
+      const background=pendingShot===null&&!hold;
+      lift('button');if(travel)animateLift(travel.start+travel.duration+1);
+      aim();await shoot();
+      const queued=pendingShot?.key===0;
+      window.testResumeFramesAt=performance.now()+2100;
+      return {scenic,early,cancelled,lost,background,queued,fine};
     });
-    assert.ok(result.scenic&&result.early&&result.cancelled&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
+    assert.ok(result.scenic&&result.early&&result.cancelled&&result.lost&&result.background&&result.queued&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
     await p.waitForFunction(()=>photos.length===2&&!shooting,null,{timeout:6000});
     await p.waitForTimeout(350);
     assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].bird,photos[0].src.startsWith('data:image/jpeg;base64,')]),[2,0,true]);

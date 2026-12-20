@@ -720,9 +720,10 @@ function render(now){
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
   advance(dt,now);group=World.flock(clock,approachHint);drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
   if(pendingShot){
-    if(performance.now()>pendingShot.until||Pursuit.flying||acquire!==pendingShot.key||
-       !group.some(b=>b.key===acquire&&b.mode==='rest'))pendingShot=null;
-    else if(lock===pendingShot.key){pendingShot=null;shoot()}
+    const {key,lensHold,until}=pendingShot;
+    if(clock>until||hold!==lensHold||travel||Pursuit.flying||acquire!==key||
+       !group.some(b=>b.key===key&&b.mode==='rest'))pendingShot=null;
+    else if(lock===key){pendingShot=null;shoot(false,key)}
   }
   AutoShot.update();
   Finder.update();
@@ -926,14 +927,15 @@ async function scenePhoto(){
   }catch{toast('没有保存成功，请检查设备空间。');return false}
   finally{shooting=false;$('forget').disabled=false}
 }
-async function shoot(auto=false){
-  if(!ready || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.flying?180:260))return;
+async function shoot(auto=false,expected=null){
+  if(!ready || document.hidden || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.flying?180:260))return;
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!CameraPower.canShoot()||!Endurance.canAim())return;
   hideTips();pendingShot=null;
   // Recheck after the latest input, even if the next animation frame has not run.
   group=World.flock(clock);track(0);
   const b=group.find(b=>b.key===lock);
+  if(expected!=null&&(b?.key!==expected||b.mode!=='rest'))return;
   if(!b){
     if(auto===true)return;
     if(FieldInsects.searching&&FieldInsects.target(...World.sight())){
@@ -944,7 +946,9 @@ async function shoot(auto=false){
     // No timer can fire after lowering the camera or switching subjects.
     if(!Pursuit.flying&&acquire!=null&&(1-progress)*Handling.focusSeconds(tele)<=.12&&
        group.some(o=>o.key===acquire&&o.mode==='rest')){
-      pendingShot={key:acquire,until:performance.now()+160};
+      // Use the same active frame clock as focus, including after a stalled
+      // frame. Menu, focus and lens resets still discard the pending shutter.
+      pendingShot={key:acquire,lensHold:hold,until:clock+.16};
       return;
     }
     return scenePhoto();
