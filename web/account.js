@@ -2,7 +2,7 @@
 window.FieldAccount=(()=>{
   'use strict';
   const online=!document.documentElement.hasAttribute('data-offline')&&/^https?:$/.test(location.protocol);
-  let user=null,enabled=false,cloud=[],tasks=Promise.resolve(),error='',busy=false;
+  let user=null,enabled=false,cloud=[],cloudSave=false,tasks=Promise.resolve(),error='',busy=false;
   const pendingPrefs=new Map();
   const by=id=>document.getElementById(id);
   const prefix=()=>user?'xy:player:'+user.albumKey+':':'xy:';
@@ -82,7 +82,7 @@ window.FieldAccount=(()=>{
     if(!data.enabled)return wasSigned?chooseLocal():undefined;
     if(data.user&&!/^[0-9a-f]{32}$/.test(data.user.albumKey))return chooseLocal();
     try{localStorage.setItem('xy:signed',data.user?'yes':'no')}catch{}
-    enabled=true;user=data.user;cloud=data.birds||[];
+    enabled=true;user=data.user;cloud=data.birds||[];if(typeof data.cloudSave==='boolean')cloudSave=data.cloudSave;
     if(!user)return;
     for(const part of ['skin','camera']){
       try{
@@ -107,7 +107,7 @@ window.FieldAccount=(()=>{
   function absorb(data,reset=false){
     if(!data.user||data.user.id!==user.id||data.user.albumKey!==user.albumKey||(!reset&&data.user.generation!==user.generation))
       throw Error('登录账号或图鉴轮次已改变，请刷新。');
-    user=data.user;cloud=data.birds||[];error='';
+    user=data.user;cloud=data.birds||[];if(typeof data.cloudSave==='boolean')cloudSave=data.cloudSave;error='';
   }
   // Only overlay summaries for display. A summary cannot masquerade as a
   // downloadable JPEG or as a local shot in a backup.
@@ -553,7 +553,10 @@ window.FieldAccount=(()=>{
     by('publicRank').checked=user.public;
     fail(message||error);
     by('seeRanks').onclick=()=>rank(()=>profile());
-    if(user&&online){
+    // Cloud album/link UI stays off unless the account service explicitly
+    // advertises the opt-in capability. The default release backend has no
+    // cloudSave field, so no /api/cloud request or entry is made.
+    if(user&&online&&cloudSave){
       const current=user;
       api('cloud/v1/web/album',null,true).then(data=>{
         if(data.enabled&&data.user.id===current.id&&user?.id===current.id&&by('syncNow')){
