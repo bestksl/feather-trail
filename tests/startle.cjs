@@ -19,7 +19,16 @@ function viewer(x,stance=0,pace=1,z=0){
     velocityX:3.05*pace*(1-.44*stance)};
 }
 const sim=setup([[0,1,0],[9,1,0],[-7,1,0]]);
-// Full-speed approach, timing of the hint, cover and changing posture.
+// The live radius comes from actual ground speed. Include the longer
+// approach distances for open mountain and river sites here as well.
+for(const base of [5.2,6.2])for(const stance of [0,1]){
+  const scale=1-.5*stance,r=(base+1)*scale;
+  const at=d=>sim.alarm(7,0,-.27,0,{...viewer(-d,stance),flushRadius:(base+.8)*scale});
+  assert.equal(at(r+2.41),0);
+  assert.equal(at(r+.01),1);
+  assert.equal(at(r-.01),2);
+}
+// Also test callers that supply their own shorter radius.
 for(const stance of [0,1]){
   const scale=1-.5*stance;
   for(const [id,y] of [[0,1.5],[7,-.251],[11,3.5],[18,.25]]){

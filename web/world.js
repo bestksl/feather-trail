@@ -82,6 +82,7 @@ const World = (() => {
   }
   function insideMask(b,x,y){
     if(b.rig)return BirdFlight.hit(b,x,y);
+    if(b.water&&y>b.water.cut)return false;
     const fx=(x-b.left)/b.sw;
     let v=(y-b.sy)/b.sh,u=b.flip?1-fx:fx;
     if(b.tilt){
@@ -135,7 +136,7 @@ const World = (() => {
   // projection includes the extra field on all four sides.
   const finderFrame=.60;
   const cam={frame:1,x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
-    crouched:false,stance:0,flushRadius:2.6,velocityX:0,velocityZ:0,
+    crouched:false,stance:0,flushRadius:5.2,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};
   let renderer,scene,land,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
@@ -200,7 +201,7 @@ const World = (() => {
   }
   // Longer sightlines on the mountain and riverbanks. Keep the walking
   // speed bonus and crouch multiplier identical for both input methods.
-  const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?3.8:2.6;
+  const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?6.2:5.2;
   function home(){
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
@@ -232,7 +233,7 @@ const World = (() => {
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
     for(const copy of warmBirds.children)copy.material.dispose();
     warmBirds.clear();
-    rigs.clear();flockMeshes.clear();scene.clear();
+    rigs.clear();flockMeshes.clear();wakes.length=0;scene.clear();
   }
   function center(place){
     if(!scene||place!==cam.place||((place===4||place===5)&&(cam.season!==Atlas.season||land.compact!==(Shushan.westBound()===-64)))){
@@ -380,7 +381,7 @@ const World = (() => {
     const id=b.id,model=Wildlife.flightModel(id);
     const {x,z,wing,air,mode}=a,flight=wing>=0;
     // Each perch already describes its contact surface, including GS branches.
-    const y=a.y;
+    let y=a.y;
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
     if(flight){
       // Secondary birds only join the visible flock. Avoid skinning wings
@@ -417,6 +418,20 @@ const World = (() => {
       const side=(a.trunk[0]-x)*Math.cos(cam.yaw)+(a.trunk[1]-z)*Math.sin(cam.yaw);
       a.flip=(side>=0)!==(Wildlife.facing(id)>0);
     }
+    const water=a.water;
+    if(water){
+      // Project the local path tangent, not the end-to-end chord. Including
+      // the depth derivative keeps the sign correct at the edges of the FOV.
+      const p=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+      const m=camera.matrixWorldInverse.elements;
+      const side=(a.dx*m[0]+a.dz*m[8])*(-p.z)+p.x*(a.dx*m[2]+a.dz*m[10]);
+      const speed=Math.hypot(a.dx,a.dz);
+      if(speed>0){
+        a.flip=(side>=0)!==(Wildlife.facing(id)>0);
+        a.poseX*=.64+.36*Math.min(1,Math.abs(side)/(speed*Math.max(.01,-p.z)*.54));
+      }
+      y-=water.feed*(water.dive?restH+base*.58:base*.125);
+    }
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
     let [ex,ey]=eyes[id];
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
@@ -430,8 +445,12 @@ const World = (() => {
     const depth=-local.z,s=scale()/Math.max(.01,depth);
     const sw=s*w,sh=s*h;
     const left=cam.w/2+s*local.x-pivotX*sw,sy=cam.h/2-s*local.y-pivotY*sh;
-    const visible=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
-    return {id,key,x,y,z,mode,air,visible,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
+    // The billboard's up vector is the lens up axis. Intersect it with
+    // the actual water plane, so AF and the rendered silhouette agree.
+    if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
+    const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
+    const visible=inFrame&&!(water?.dive&&water.feed>=.99);
+    return {id,key,x,y,z,mode,air,visible,water,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
   }
@@ -449,7 +468,7 @@ const World = (() => {
         // or rechecking focus must never trigger another shared flight.
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t,cam),a.key);
-        if(b.visible)group.push(b);
+        if(b.visible||b.water&&b.inFrame)group.push(b);
       }
     }
     if(cam.place===6)Ferry.flock(group,t,pose,birds);
@@ -606,21 +625,25 @@ const World = (() => {
       let copy=warmBirds.children[count++];
       if(!copy){
         const material=new T.ShaderMaterial({
-          uniforms:{plumage:{value:null},depth:{value:target.depthTexture},size:{value:new T.Vector2()}},
+          uniforms:{line:{value:-1000},plumage:{value:null},depth:{value:target.depthTexture},size:{value:new T.Vector2()}},
           side:T.DoubleSide,depthTest:false,depthWrite:false,
           vertexShader:`
             varying vec2 tex;
+            varying float altitude;
             void main(){
+              altitude=(modelMatrix*vec4(position,1.)).y;
               tex=uv;
               gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
             }`,
           fragmentShader:`
             varying vec2 tex;
+            varying float altitude;
+            uniform float line;
             uniform sampler2D plumage,depth;
             uniform vec2 size;
             void main(){
               vec4 bird=texture2D(plumage,tex);
-              if(bird.a<.105 || gl_FragCoord.z>texture2D(depth,gl_FragCoord.xy/size).r+.000001)discard;
+              if(altitude<line || bird.a<.105 || gl_FragCoord.z>texture2D(depth,gl_FragCoord.xy/size).r+.000001)discard;
               float heat=clamp(.22+sqrt(dot(bird.rgb,vec3(.3,.55,.15)))*1.32,0.,1.);
               vec3 colour=mix(vec3(1.,.065,.006),vec3(1.,.69,.055),smoothstep(.1,.75,heat));
               gl_FragColor=vec4(mix(colour,vec3(1.,.97,.69),smoothstep(.65,1.,heat)),1.);
@@ -634,6 +657,7 @@ const World = (() => {
       copy.visible=true;copy.geometry=mesh.geometry;copy.matrix.copy(mesh.matrixWorld);
       copy.matrixWorldNeedsUpdate=true;
       const u=copy.material.uniforms;
+      u.line.value=mesh.userData.line?.value??-1000;
       u.plumage.value=mesh.material.map;u.size.value.set(target.width,target.height);
     }
     for(let i=count;i<warmBirds.children.length;i++)warmBirds.children[i].visible=false;
@@ -708,7 +732,36 @@ const World = (() => {
     return shadow;
   }
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5];
+  // Pool water rings across species and sites. A dive leaves a faint
+  // expanding disturbance even while the subject is entirely out of sight.
+  const wakes=[];
+  function surface(t,group){
+    let used=0;
+    for(const b of group){
+      if(!b.water||!b.inFrame||b.depth>50)continue;
+      const {line,feed,landed}=b.water;
+      const d=Math.hypot(b.dx,b.dz)||1;
+      const splash=reduce?0:Math.max(0,1-(t-landed)/1.3);
+      for(let j=0;j<3;j++){
+        let ring=wakes[used++];
+        if(!ring){
+          ring=new T.Mesh(new T.RingGeometry(.955,1,40).rotateX(-Math.PI/2),
+            new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
+          wakes.push(ring);scene.add(ring);
+        }
+        const f=((reduce?0:t*.57)+j/3+b.id*.371)%1;
+        const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
+        ring.visible=true;
+        ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
+        ring.rotation.y=Math.atan2(-b.dz,b.dx);
+        ring.scale.set(r,1,r*.8);
+        ring.material.opacity=(.34+.28*feed+.38*splash)*(1-f);
+      }
+    }
+    for(;used<wakes.length;used++)wakes[used].visible=false;
+  }
   function prepare(t,group,lens=camera){
+    surface(t,group);
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
@@ -731,12 +784,23 @@ const World = (() => {
       if(!mesh){
         mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
           color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
+        if(Wildlife.duck(b.id)){
+          const line=mesh.userData.line={value:-1000};
+          mesh.material.onBeforeCompile=shader=>{
+            shader.uniforms.waterLine=line;
+            shader.vertexShader='varying float altitude;\n'+shader.vertexShader.replace('#include <project_vertex>',
+              'altitude=(modelMatrix*vec4(position,1.)).y;\n#include <project_vertex>');
+            shader.fragmentShader='varying float altitude; uniform float waterLine;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+              'if(altitude<waterLine)discard;\n#include <map_fragment>');
+          };
+        }
         mesh.add(footShadow());
         flockMeshes.set(b.key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
       const shadow=mesh.children[0];
-      shadow.visible=!b.flight&&!b.clinging;
+      if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
+      shadow.visible=!b.flight&&!b.clinging&&!b.water;
       if(shadow.visible){
         const duck=Wildlife.duck(b.id);
         shadow.scale.set(duck?1.02:.46,duck?.19:.08,1);

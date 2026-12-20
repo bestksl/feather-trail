@@ -189,7 +189,7 @@ window.FieldDrive=(()=>{
     cam.ride=null;speed=tilt=orbit=0;guide=null;localSeats=0;
     releaseAll();stopScan();PanGyro.reset();
     cam.y=Shushan.floor(cam.x,cam.z)+1.62;
-    Object.assign(cam,{pitch:-.025,blocked:false,flushRadius:1.68,velocityX:0,velocityZ:0});
+    Object.assign(cam,{pitch:-.025,blocked:false,flushRadius:5.2,velocityX:0,velocityZ:0});
     camera.classList.remove('riding','passenger');
     by('stick').setAttribute('aria-label','步行摇杆');
     hud.hidden=true;button.hidden=cam.place<4;
@@ -299,7 +299,7 @@ window.FieldDrive=(()=>{
     }
     cam.y=Shushan.floor(cam.x,cam.z)+1.62;cam.walked+=distance;
     cam.velocityX=(cam.x-x)/dt;cam.velocityZ=(cam.z-z)/dt;
-    cam.flushRadius=1.7+Math.min(4,Math.abs(speed)*.45);
+    cam.flushRadius=5.2+Math.min(4,Math.abs(speed)*.45);
     const count=LiveRoom.self?LiveRoom.players.filter(p=>p.driver===driver).length:1+localSeats;
     const put=(id,t)=>{if(by(id).textContent!==t)by(id).textContent=t};
     put('tripSpeed',String(Math.round(Math.abs(speed)*3.6)));

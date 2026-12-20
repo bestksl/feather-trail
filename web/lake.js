@@ -246,12 +246,6 @@ const LakePark=(()=>{
     drifting.frustumCulled=false;
     const expansion=Lowlands.build(scene,3,obstacles,occluders,images);
     const seeds=Array.from({length:drifting.count},()=>[rnd()*29-14.5,rnd()*8,rnd()*21-2,rnd()*7]);
-    const ripples=[];
-    const wave=new T.RingGeometry(.965,1,56);
-    for(let n=0;n<6;n++){
-      const mesh=new T.Mesh(wave,new T.MeshBasicMaterial({color:0xffdda0,transparent:true,depthWrite:false,side:T.DoubleSide}));
-      mesh.rotation.x=-Math.PI/2;mesh.visible=false;scene.add(mesh);ripples.push(mesh);
-    }
     function tick(time,camera,reduce,group){
       expansion.tick(camera,time,reduce);
       uniforms.time.value=reduce?0:time;
@@ -266,14 +260,7 @@ const LakePark=(()=>{
         }
         drifting.instanceMatrix.needsUpdate=true;
       }
-      ripples.forEach((ring,i)=>{
-        const duck=group.find(b=>b.id===7+Math.floor(i/3)&&!b.flight);
-        ring.visible=!!duck;
-        if(!duck)return;
-        const k=((reduce?0:time*.32)+i/3)%1,s=.24+k*.75;
-        ring.position.set(duck.x,Trail.water+.009,duck.z);
-        ring.scale.set(s,s*.66,1);ring.material.opacity=.24*(1-k);
-      });
+
     }
     function dispose(){expansion.dispose();trees?.dispose?.();bench?.dispose?.();owned.forEach(tex=>tex.dispose())}
     return {tick,obstacles,occluders,lakeLife:expansion.lakeLife,dispose,setSplats:()=>0};

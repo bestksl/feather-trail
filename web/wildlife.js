@@ -36,6 +36,8 @@ const Wildlife=(()=>{
   // A shared animation model does not confer a habitat. Several hawks and
   // swifts use the cormorant model, and rails may use a ground bird model.
   const duck=id=>id<30?id===7||id===8:Catalog[id].family==='游禽';
+  const diver=id=>id>=43&&id<=50||id>=60&&id<=63||id===330;
+  const dabble=id=>id===7||id===8||id===30||id===41||id===42||id>=51&&id<=59||id===331;
   const wetFamilies=new Set(['游禽','鹤鹭鹈鹕','鸻鹬','秧鸡','鸥类']);
   // Kingfishers use raised fishing posts. Only swimmers get a water lane.
   const waterside=id=>id<30?[0,6,7,8,15,16,17,24,25,26,29].includes(id):
@@ -119,7 +121,8 @@ const Wildlife=(()=>{
     return actors.every(b=>b===a||(dist(b.at,p)>1.52&&(!b.trip||dist(b.trip.to,p)>1.52)));
   }
   function rest(a,t,delay){
-    if(!low&&lively(a.id))delay=Math.min(delay,range(1.2,3.2));
+    if(!low&&duck(a.id))delay=Math.min(delay,3.8+.95*Math.sin(a.phase+t));
+    else if(!low&&lively(a.id))delay=Math.min(delay,range(1.2,3.2));
     a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8);
     a.span=range(.75,1.55);a.stretch=range(-.032,.024);
   }
@@ -222,7 +225,7 @@ const Wildlife=(()=>{
       if(d<(cut?29:49))continue;
       const free=localSpots(a.spots,cut,a);
       if(!free.length)continue;
-      a.at=chooseSpot(a.id,free);a.prev=null;
+      a.at=chooseSpot(a.id,free);a.prev=a.heading=null;
       rest(a,t,low?range(22,35):range(7,16));
       if(!cut&&++count===2)break;
     }
@@ -328,12 +331,13 @@ const Wildlife=(()=>{
   // Nearby water anchors can belong to different channels. Fly over the
   // strip of land or jetty instead of interpolating a swimmer through it.
   function openPassage(a,b){
-    if(site!==3&&site!==7)return true;
+    if(site===2&&a[2]<100&&b[2]<100)return true;
+    if(site!==2&&site!==3&&site!==7)return true;
     const n=Math.ceil(dist(a,b)*2);
     for(let i=1;i<n;i++){
       const x=a[0]+(b[0]-a[0])*i/n,z=a[2]+(b[2]-a[2])*i/n;
       if(site===7?Heng.waterDist(x,z)>=0||Heng.deckAt(x,z)||Heng.floor(x,z)>a[1]+.05:
-        Trail.board(x,z,site)||z>=-2.5&&Trail.lake3D(x,z)>=1)return false;
+        Trail.board(x,z,site)||(site===2?Trail.lake2D(x,z)>=1:z>=-2.5&&Trail.lake3D(x,z)>=1))return false;
     }
     return true;
   }
@@ -343,10 +347,14 @@ const Wildlife=(()=>{
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
       bend:swim||!d?0:range(-1,1)*Math.min(.135,1.55/d),
       rate:frequency(a.id)*range(.90,1.10),glide:Math.random()<.66};
-    // Choose the next resting side only while airborne. A resting bird
-    // never flips in place, and a floating duck keeps its current profile.
+    // Retain the arrival tangent while floating. The camera projects it
+    // onto the screen for each view, including the saved photograph.
+    if(duck(a.id)){
+      a.heading=swim?swimTangent(a.trip,1):[to[0]-from[0],to[2]-from[2]];
+      a.swims=swim?(a.swims||0)+1:0;
+    }
     if(!swim){a.trip.departFace=a.face;a.face=to[0]>from[0]?1:-1}
-    lastEvent=t;
+    if(!swim)lastEvent=t;
   }
   // A flight practice request only changes a resting bird's next trip. Score
   // actual free landing points in camera space; a straight line in the world
@@ -407,10 +415,10 @@ const Wildlife=(()=>{
     for(const p of a.spots){
       const d=dist(a.at,p);
       if(d<.5||(widePark()&&d>30)||room?.reserved.has(p)||!available(a,p))continue;
-      if(site===6&&duck(a.id)&&!islandPassage(a.at,p))continue;
+      if(site===6&&duck(a.id)&&!a.at.bank&&!islandPassage(a.at,p))continue;
       const range=Math.hypot(p[0]-viewer.x,p[2]-viewer.z);
       const away=((p[0]-x)*ux+(p[2]-z)*uz)/d;
-      const score=(range>r?6:0)+(range>(viewer.flushRadius??2.6)+.4?3:0)+
+      const score=(range>r?6:0)+(range>(viewer.flushRadius??5.2)+.4?3:0)+
         2*away+Math.min(1,d/5)-Math.abs(d-9)*.04;
       if(score>best){best=score;refuge=p}
     }
@@ -423,12 +431,37 @@ const Wildlife=(()=>{
     a.trip.pass={cx:x+radius*ux,cz:z+radius*uz,yaw:Math.atan2(-ux,uz),
       r:radius,end:radius,sweep:2*Math.PI,bow:0};
   }
+  // Only shallow-feeding ducks come ashore to rest. Find the first dry
+  // patch on a short open approach, away from piers, dams and steep banks.
+  function bankSeat(a){
+    const [x,y,z]=a.at,map=site===6?Laoshan:site===7?Heng:Trail;
+    for(let n=0;n<12;n++){
+      const angle=a.phase+n*2.4;
+      for(let d=.5;d<14;d+=.5){
+        const u=x+d*Math.cos(angle),v=z+d*Math.sin(angle);
+        if(site===7?Heng.deckAt(u,v)||(z-20)*(v-20)<0:site===6?Laoshan.board(u,v):Trail.board(u,v,site))break;
+        if(!map.walkable(u,v,site))continue;
+        const h=map.floor(u,v,site),p=[u,h,v];
+        if(d>2&&h>=y+.075&&h<y+.9&&available(a,p)&&
+          (typeof World==='undefined'||!World.clear||World.clear(u,v,.4))){
+          p.bank=true;
+          return p;
+        }
+        break;
+      }
+    }
+  }
   function depart(a,t){
     if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
+    const water=duck(a.id);
+    if(water&&!a.at.bank&&dabble(a.id)&&a.swims>=2&&Math.random()<.4){
+      const shore=bankSeat(a);
+      if(shore){start(a,shore,t,'flight');return}
+    }
     const free=a.spots.filter(p=>{
       const d=dist(a.at,p);
       return d>2.65&&(!widePark()||d<=30)&&!room?.reserved.has(p)&&available(a,p)
-        &&(site!==6||!duck(a.id)||islandPassage(a.at,p));
+        &&(site!==6||!water||a.at.bank||islandPassage(a.at,p));
     });
     if(free.length>1){
       const prev=free.indexOf(a.prev);
@@ -436,11 +469,27 @@ const Wildlife=(()=>{
     }
     const near=free.filter(p=>dist(p,a.at)<14);
     const to=chooseSpot(a.id,near.length&&Math.random()<(lively(a.id)?.45:.80)?near:free);
-    if(!to){a.due=t+1;return}
+    if(!to){
+      // A lone cove may have only one reserved anchor. A short local
+      // glide beats waiting forever for a neighbour to vacate a perch.
+      if(water&&!a.at.bank&&widePark()){
+        for(let i=0;i<8;i++){
+          const angle=a.phase+i*Math.PI/4,[x,y,z]=a.at;
+          const p=[x+2.2*Math.sin(angle),y,z+2.2*Math.cos(angle)];
+          const [u,,v]=p;
+          const wet=site===7?Heng.waterDist(u,v)<-.6&&!Heng.deckAt(u,v)&&Heng.floor(u,v)<y:
+            site===6?Laoshan.floor(u,v)<0&&!Laoshan.board(u,v)&&islandPassage(a.at,p):
+            site===3?(v<-3||Trail.lake3D(u,v)<.96)&&!Trail.board(u,v,site):
+            Trail.lake2D(u,v)<.96&&!Trail.board(u,v,site);
+          if(wet&&available(a,p)&&openPassage(a.at,p)){start(a,p,t,'swim');return}
+        }
+      }
+      a.due=t+1;return
+    }
     // Swim only when both endpoints lie on the same side of each bridge.
     const crossesPier=site===7?(a.at[2]+48)*(to[2]+48)<0:site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
-    const swimming=!crossesPier&&duck(a.id)&&(site===3||site>=6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
-      &&(a.face*(to[0]-a.at[0])>-.35*dist(a.at,to))&&Math.random()<.88&&openPassage(a.at,to);
+    const swimming=water&&!a.at.bank&&!crossesPier&&(site===3||site>=6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
+      &&(!a.swims||a.swims<3&&Math.random()<.86)&&openPassage(a.at,to);
     start(a,to,t,swimming?'swim':'flight');
   }
   function visit(t){
@@ -467,7 +516,7 @@ const Wildlife=(()=>{
     if(!viewer)return 0;
     const stance=viewer.stance??(viewer.crouched?1:0),scale=1-.5*stance;
     const dx=x-viewer.x,dz=z-viewer.z,d=Math.hypot(dx,dz);
-    const base=viewer.flushRadius??2.6*scale;
+    const base=viewer.flushRadius??5.2*scale;
     if(d>base+2.4+.14+.2)return 0;
     const height=Math.abs((viewer.y??y)+.62*stance-y);
     if(height>=5)return 0;
@@ -501,18 +550,44 @@ const Wildlife=(()=>{
       room.requests.set(id,{time:room.time,actor:sent===false?null:a,previous:command});
     }
   }
-  function swimmer(tr,t){
-    const k=ease((t-tr.start)/tr.duration),[x,y,z]=tr.from;
+  function swimPoint(tr,k){
+    const [x,y,z]=tr.from;
     const px=x+(tr.to[0]-x)*k,pz=z+(tr.to[2]-z)*k;
     // Keep a swimmer's lateral distance from the changing shoreline.
-    const curve=site===3||site>=6?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
+    const curve=site!==2||z>100?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
     return [px+curve,y+(tr.to[1]-y)*k,pz];
+  }
+  const swimmer=(tr,t)=>swimPoint(tr,ease((t-tr.start)/tr.duration));
+  function swimTangent(tr,k){
+    const a=swimPoint(tr,Math.max(0,k-.002)),b=swimPoint(tr,Math.min(1,k+.002));
+    return [b[0]-a[0],b[2]-a[2]];
+  }
+  // Sampled in seconds, never accumulated per render. Diving ducks travel
+  // below the surface during the middle of a swim. Dabblers rock forward
+  // at a stop, leaving their backs and tails above the water.
+  function forage(a,t){
+    if(low||a.at.bank||a.trip?.type==='flight')return 0;
+    const dive=diver(a.id),tr=a.trip;
+    if(!dive&&!dabble(a.id)||tr&&!dive)return 0;
+    const elapsed=t-(tr?tr.start:a.landed),offset=.55+.42*(1+Math.sin(a.phase));
+    let u=elapsed-offset,span=dive?2.9:1.48;
+    if(a.pond||a.path){
+      u=elapsed%(dive?10.4:8.6)-offset;
+    }else if(tr){
+      if(tr.duration<3.4)return 0;
+      span=Math.min(4.2,tr.duration-1.3);
+      u=elapsed-(tr.duration-span)*.5;
+    }else{
+      if(dive||Math.cos(a.phase+a.landed)<-.45)return 0;
+      span=Math.min(span,a.due-a.landed-offset-.1);
+    }
+    return u>0&&u<span?ease(Math.min(u,span-u)/(dive?.72:.5)):0;
   }
   function step(t,emit,viewer,screened,notify,launch){
     now=t;
     // Some side perches are already close to the starting point. Let the
     // player look around while the rest of the local flock loads.
-    if(viewer&&!entry)entry={x:viewer.x,z:viewer.z,exit:Math.max(4,(viewer.flushRadius??2.6)+1.4)};
+    if(viewer&&!entry)entry={x:viewer.x,z:viewer.z,exit:Math.max(4,(viewer.flushRadius??5.2)+1.4)};
     const entering=viewer?.walked===0&&!viewer.velocityX&&!viewer.velocityZ&&!viewer.ride&&!viewer.aboard&&
       viewer.x===entry.x&&viewer.z===entry.z;
     if(widePark()&&viewer)surveyLake(t,viewer);
@@ -540,6 +615,8 @@ const Wildlife=(()=>{
         if(entering)a.entryGap=gap<entry.exit?gap:null;
         else if(gap>=entry.exit||gap<a.entryGap-.08||viewer.ride||viewer.aboard)a.entryGap=null;
       }
+      // An underwater bird has to surface before it can take off.
+      if(diver(a.id)&&forage(a,t)>.12)continue;
       const level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
       if(level===2){
         a.at=at;
@@ -553,7 +630,7 @@ const Wildlife=(()=>{
       // A small bird stays put while the photographer has it in focus, so
       // the shutter click is not racing a twitch. Real alarm still flushes it.
       const inFocus=viewer?.aiming&&((typeof lock!=='undefined'&&lock===a.id)||(typeof acquire!=='undefined'&&acquire===a.id));
-      if(t>=a.due&&!inFocus&&t-lastEvent>(low?2.5:1.45)){
+      if(t>=a.due&&(!low&&duck(a.id)||!inFocus&&t-lastEvent>(low?2.5:1.45))){
         depart(a,t);
         if(a.trip?.type==='flight')emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
@@ -659,7 +736,7 @@ const Wildlife=(()=>{
       if(mode==='flight'){
         ({x,y,z,air,dx,dz,wing,action}=flightPath(a,tr,u));
       }else{
-        dx=tr.to[0]-x;dz=tr.to[2]-z;
+        [dx,dz]=swimTangent(tr,ease(u));
         [x,y,z]=swimmer(tr,t);
       }
     }else if(!low||a.path){
@@ -686,8 +763,17 @@ const Wildlife=(()=>{
       tilt=restFace[id]*(.409+.019*Math.sin(t*2.7+a.phase)-.196*tap);
       poseY=1-.035*tap;
     }
-    if(duck(id)&&!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
-    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+    let water;
+    if(duck(id)&&!a.at.bank){
+      if(!tr&&a.heading)[dx,dz]=a.heading;
+      if(mode!=='flight'){
+        const feed=forage(a,t),dive=diver(id);
+        water={line:y,feed,dive,landed:a.landed};
+        tilt=restFace[id]*feed*(dive?-.68:id===7?-.93:-1.16);
+      }
+      if(!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
+    }
+    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}

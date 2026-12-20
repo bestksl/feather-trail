@@ -87,7 +87,12 @@ for(const [site,[place]] of habitats.entries()){
         if(y<water-.055||habitat==='游禽'&&Math.abs(y-water)>.055)bad.push(stage+' water height '+point(p));
       }
       if(habitat==='陆栖'&&inWater)bad.push(stage+' '+point(p));
-      if(habitat==='游禽'&&!inWater)bad.push(stage+' off-water '+point(p));
+      if(habitat==='游禽'&&!inWater){
+        const [x,y,z]=p,bridge=site===7?Heng.deckAt(x,z):site===6?Laoshan.board(x,z):Trail.board(x,z,site);
+        const shore=(stage==='flight target'||stage==='landing')&&p.bank&&!bridge&&
+          Trail.walkable(x,z,site)&&Math.abs(Trail.floor(x,z,site)-y)<.001;
+        if(!shore)bad.push(stage+' off-water '+point(p));
+      }
       if(stage==='swim'&&(site===7?Heng.deckAt(p[0],p[2])||Heng.floor(p[0],p[2])>p[1]+.05:
          site===6?Laoshan.board(p[0],p[2]):Trail.board(p[0],p[2],site)))bad.push('bridge '+point(p));
     }
@@ -114,7 +119,7 @@ for(const [site,[place]] of habitats.entries()){
           for(let k=0;k<=10;k++)check(asPoint(sim.sample(id,tr.start+tr.duration*k/10)),'swim');
         }else flights++;
         sim.step(tr.start+tr.duration+.001);
-        check(asPoint(sim.sample(id,tr.start+tr.duration+.001)),'landing');
+        check(Object.assign(asPoint(sim.sample(id,tr.start+tr.duration+.001)),{bank:a.at.bank}),'landing');
       }
       spawned++;
       if(guest){finish();return}

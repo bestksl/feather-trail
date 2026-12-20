@@ -547,7 +547,7 @@ const Lowlands=(()=>{
       fishers:[[0,[8.57,1.5,119.93],[9.9,W,121.7],13,0,true],[6,[-16,.08,120],[-17.2,W,121.4],17,5,false]]
     }):null;
     return {tick(camera,time,reduce){
-      const reach=id===7?touch?68:168:touch?44:61;
+      const reach=id===7?touch?93:168:touch?44:61;
       for(const m of cells)m.visible=m.boundingSphere.center.distanceTo(camera.position)<reach+m.boundingSphere.radius;
       if(lakeLife)lakeLife.update(reduce?0:time||0,camera);
     },dispose(){assets.forEach(t=>t.dispose())},lakeLife};
