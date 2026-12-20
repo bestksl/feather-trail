@@ -208,6 +208,12 @@ async function check(browser,map,width,height){
         assert.ok(Math.hypot(pin.x-point.x,pin.z-point.z)<2);
         assert.deepEqual(await coords(),arrived);
         await require('./finish-walk.cjs')(p,pin);
+        // Travel through the new districts, including both ends of the
+        // wetland boardwalk, using live collision and steering throughout.
+        for(const i of [11,12,14,15,16,13]){
+          await p.evaluate(i=>Waypoint.mark(Trail.parks[2].stations[i]),i);
+          await require('./finish-walk.cjs')(p,i);
+        }
       }
     }
     assert.deepEqual(errors,[]);

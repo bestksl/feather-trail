@@ -345,10 +345,15 @@ const Wildlife=(()=>{
   // strip of land or jetty instead of interpolating a swimmer through it.
   function openPassage(a,b){
     if(site===2&&a[2]<100&&b[2]<100)return true;
+    const wetland=site===2&&a[2]>210&&b[2]>210;
     if(site!==2&&site!==3&&site!==7)return true;
     const n=Math.ceil(dist(a,b)*2);
     for(let i=1;i<n;i++){
       const x=a[0]+(b[0]-a[0])*i/n,z=a[2]+(b[2]-a[2])*i/n;
+      if(wetland){
+        if(Trail.board(x,z,site)||Trail.islets.some(([u,v,w,d])=>Math.hypot((x-u)/w,(z-v)/d)<1.05))return false;
+        continue;
+      }
       if(site===7?Heng.waterDist(x,z)>=0||Heng.deckAt(x,z)||Heng.floor(x,z)>a[1]+.05:
         Trail.board(x,z,site)||(site===2?Trail.lake2D(x,z)>=1:z>=-2.5&&Trail.lake3D(x,z)>=1))return false;
     }

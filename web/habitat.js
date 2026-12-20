@@ -91,6 +91,9 @@ const Habitat=(()=>{
         // 横城湖: the new closed lake reflects the same panorama as the river.
         float lakeEdge=1.-length((p-vec2(0.,138.))/vec2(46.,26.));
         shelter=max(shelter,smoothstep(.02,.18,lakeEdge+.07*f));
+        // The Pai reach is open sky. End the canal's false bank shadow
+        // south of the dike, keeping a narrow contact band at the edge.
+        shelter=max(shelter,smoothstep(210.4,213.5,p.y+.12*f));
         c=mix(c*.32+vec3(.025,.026,.012),c,shelter);
         c+=vec3(1.,.83,.48)*shelter*exp(-sun*7.)*(.26+smoothstep(1.,2.3,f)*falloff);
         gl_FragColor=vec4(c,1.);
@@ -140,14 +143,14 @@ const Habitat=(()=>{
       if(marsh)return Trail.dike(x,z);
       return min(abs(x-path(z)),abs(x-far(z)-2.45)*1.28,...bridges.map(b=>abs(b-z)*1.2+max(0,path(z)-x,x-far(z)-2.6)));
     }
-    const terrain=new T.PlaneGeometry(marsh?264:88,marsh?330:88,marsh?330:412,marsh?236:236).rotateX(-PI/2);
-    if(marsh)terrain.translate(0,0,47);
+    const terrain=new T.PlaneGeometry(marsh?264:88,marsh?330*292/236:88,marsh?330:412,marsh?292:236).rotateX(-PI/2);
+    if(marsh)terrain.translate(0,0,47+330*28/236);
     const pts=terrain.attributes.position,colors=[];
     for(let i=0;i<pts.count;i++){
       let x=pts.getX(i),z=pts.getZ(i);
       const height=ground(x,z);
       pts.setY(i,height);
-      const edge=min(max(bank(z)-x,x-far(z)),marsh?Math.min(Trail.pond(x,z),(Trail.lake2D(x,z)-.9)*40):Infinity);
+      const edge=marsh&&z>164?210-z:min(max(bank(z)-x,x-far(z)),marsh?Math.min(Trail.pond(x,z),(Trail.lake2D(x,z)-.9)*40):Infinity);
       const road=trailDistance(x,z);
       const mix=min(1,max(0,(road-1.04+r(-.23,.23))/.45));
       let c=color(p.path).lerp(new C(p.grass),mix);
@@ -195,8 +198,8 @@ const Habitat=(()=>{
     };
     if(marsh)Lowlands.ground(scene,terrain,groundMaterial);
     else{const floor=new T.Mesh(terrain,groundMaterial);floor.receiveShadow=true;scene.add(floor)}
-    const waterGeo=(marsh?new T.PlaneGeometry(280,340):new T.PlaneGeometry(78,84)).rotateX(-PI/2);
-    if(marsh)waterGeo.translate(0,0,47);
+    const waterGeo=(marsh?new T.PlaneGeometry(340,474):new T.PlaneGeometry(78,84)).rotateX(-PI/2);
+    if(marsh)waterGeo.translate(0,0,114);
     const water=new T.Mesh(waterGeo,new T.ShaderMaterial({
       uniforms:{tick:{value:0},horizon:{value:panorama},deep:{value:new C(p.water)},mist:{value:new C(p.fog)},gold:{value:new C(p.haze)}},
       vertexShader:'varying vec3 wp;void main(){wp=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}',
@@ -220,6 +223,7 @@ const Habitat=(()=>{
     }));water.position.y=Trail.water;scene.add(water);
     // Narrow boardwalks and ropes. Plank edges show motion even when looking straight ahead.
     for(const z of bridges){
+      if(marsh&&Trail.archAt(z))continue;
       const a=bank(z)-1.56,b=far(z)+1.55;
       for(let x=a;x<b;x+=.26){
         block(x,.053,z,.251,.12,2.48,color(0x9c704a,r(.75,1.18)));
@@ -354,7 +358,8 @@ const Habitat=(()=>{
     // A denser ring of distant trees encloses the expanded polders.
     if(marsh)for(let i=0;i<210;i++){
       const x=i%2?r(-124,124):pick([-1,1])*r(120,128);
-      const z=i%2?pick([-1,1])*r(200,208):r(-112,208);
+      const z=i%2?(pick([-1,1])>0?r(194,196):r(-114,-109)):r(-112,208);
+      if(z>190&&(abs(x+49)<4||abs(x-80)<4))continue;
       if(x>bank(z)-2&&x<far(z)+2)continue;
       if(Trail.lake2D(x,z)<1.16)continue;
       const h=r(1.2,2.5);
@@ -500,13 +505,6 @@ const Habitat=(()=>{
       }
       const hub=new V(x,5.76,z+2.38);
       rod(new V(x,5.76,z),hub,.23,wood,'log');
-      for(let k=0;k<4;k++){
-        const a=k*PI/2+.64;
-        const q=(d,s=0)=>new V(hub.x+cos(a)*d-sin(a)*s,hub.y+sin(a)*d+cos(a)*s,hub.z);
-        rod(hub,q(4.33),.093,wood,'log');
-        for(let i=0;i<=3;i++)rod(q(.99,i*.21),q(4.26,i*.21),.034,paint,'log');
-        for(let i=0;i<13;i++)rod(q(1+.27*i),q(1+.27*i,.67),.028,paint,'log');
-      }
       ball(hub.x,hub.y,hub.z,.32,.32,.3,wood);
       // Willows frame long sight lines instead of enclosing the fields.
       for(const [x,z,h] of [[-4.6,9.3,5.7],[-4.4,-23.2,5.8],[-4.9,21,5.7],

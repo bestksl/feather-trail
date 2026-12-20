@@ -362,16 +362,18 @@ const Heng=(()=>{
   }
   // A clear run through the shoal. Keep the route out of the boulder beds.
   const shallows=x=>-6.48+.47*sin(x*.69)+.17*cos(x*1.68);
-  function apronVisit(rng=Math.random){
-    const a={id:6,key:'apron-egret',phase:rng()*6.28,size:1.04,face:-1,look:0,span:1,stretch:-.03,landed:0,trip:null};
-    const left=sill.left+.82+rng()*1.2,right=sill.right-5+rng()*1.5;
+  function apronVisit(rng=Math.random,reach=null){
+    const ox=reach?.x??24,oz=reach?.z??-4;
+    const bank=reach?x=>oz+6.48+shallows(x):shallows;
+    const a={id:6,key:reach?.key??'apron-egret',phase:rng()*6.28,size:1.04,face:-1,look:0,span:1,stretch:-.03,landed:0,trip:null};
+    const left=reach?ox-4:sill.left+.82+rng()*1.2,right=reach?ox+4:sill.right-5+rng()*1.5;
     // Ease over one step at either end. Absolute foot stations along the
     // curved shoal work in both directions, even through the fishing pause.
     const steps=36,pace=(right-left)/steps,hz=3.6,walk=(steps+1)/hz,legTime=walk+2.1;
     let start=null,last=-1,rest=0,run=0,strike=0,away=0,dx=-1,travel=steps;
     function foot(wildlife,i,reduce){
       const {at,lift}=wildlife.stride(travel,i),x=left+pace*at;
-      return {x,z:shallows(x)+(i?-.042:.042),y:lowerWater-.04+lift*(reduce?.068:.137),lift};
+      return {x,z:bank(x)+(i?-.042:.042),y:lowerWater-.04+lift*(reduce?.068:.137),lift};
     }
     function launch(t,emit){
       if(!a.at||a.trip||t<away)return false;
@@ -389,10 +391,10 @@ const Heng=(()=>{
         if(start!==null){start=null;away=t+15+rng()*19;return}
       }
       if(start===null){
-        if(t<away||hypot(cam.x-24,cam.z+4)>56)return;
+        if(t<away||hypot(cam.x-ox,cam.z-oz)>56)return;
         if(away){
           away=0;
-          a.trip={from:a.at,to:[right,lowerWater-.04,shallows(right)],type:'flight',start:t,
+          a.trip={from:a.at,to:[right,lowerWater-.04,bank(right)],type:'flight',start:t,
             duration:5.8,rate:2.7,height:4.3,bend:-.035,glide:true,departFace:-1};
           a.face=1;return;
         }
@@ -407,7 +409,7 @@ const Heng=(()=>{
       const x=left+pace*travel;
       run=min(1,elapsed,end);rest=half-walk;
       strike=blend((rest-.16)/.28)*(1-blend((rest-.53)/.4));
-      a.at=[x,lowerWater-.04,shallows(x)];
+      a.at=[x,lowerWater-.04,bank(x)];
       a.face=dx;
       if(hypot(cam.x-x,cam.z-a.at[2],cam.y-a.at[1])<6.2)launch(t);
     }

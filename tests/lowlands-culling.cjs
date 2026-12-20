@@ -35,7 +35,7 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,10348,1929],[2,2022,486],[3,2650,403]]){
+for(const [id,instances,obstacles] of [[7,10348,1929],[2,5549,707],[3,2650,403]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);

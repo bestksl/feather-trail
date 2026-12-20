@@ -427,8 +427,8 @@ for(const z of [-89,-73,-57])for(const x of [-36,-16,0,16,34]){
   // through a strike, and can flush and come back without respawning.
   // Exercise the actual world-space foot stations, including the return
   // trip. A moving ankle must never drag the planted foot across the water.
-  for(const fps of [30,120]){
-    const bird=Heng.apronVisit(()=>.2),eye={x:37,y:2,z:-15,yaw:-2.48};
+  for(const fps of [30,120])for(const reach of [null,{x:-11,z:247,key:'pai-egret'},{x:39,z:245,key:'reed-egret'}]){
+    const bird=Heng.apronVisit(()=>.2,reach),eye=reach?{x:reach.x,y:1.8,z:reach.z-9,yaw:Math.PI}:{x:37,y:2,z:-15,yaw:-2.48};
     const lifted=new Set(),ahead=new Set();
     let previous;
     for(let frame=0;frame<24*fps;frame++){

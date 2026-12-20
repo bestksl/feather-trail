@@ -84,6 +84,17 @@ const FieldMap=(()=>{
         const x=b.x0+rnd()*(b.x1-b.x0),z=b.z0+rnd()*(b.z1-b.z0);
         g.fillStyle=x<-23?'#de916236':'#d6bc4933';g.fillRect(px(x),pz(z),6+rnd()*22,7+rnd()*18);
       }
+      for(let i=0;i<24;i++){
+        const z=-25+i*4;
+        line(samples(-105,-55,x=>[x,z-4*Math.sin((x+97)*.19+z*.074)]),4,['#e8694b','#ffbc49','#ffe491','#f794bc','#bb91da'][i%5]);
+      }
+      g.fillStyle=lakeBlue;g.fillRect(px(b.x0),pz(210),240*sc,51*sc);
+      for(const [x,z,w,d] of Trail.islets){
+        g.fillStyle='#a29b48';g.beginPath();g.ellipse(px(x),pz(z),w*sc,d*sc,0,0,Math.PI*2);g.fill();
+      }
+      for(const x of [88,97]){
+        g.fillStyle='#bddcc3';g.fillRect(px(x-3.6),pz(53),7.2*sc,18*sc);
+      }
       for(let x=-19;x<-6;x++)line([[x,-31],[x,31]],3,'#eabc5277');
       const river=samples(-104,112,z=>[Trail.shore(z),z]).concat(samples(-104,112,z=>[Trail.far(z,2),z]).reverse());
       g.beginPath();for(const [x,z] of river)g.lineTo(px(x),pz(z));g.fillStyle=lakeBlue;g.fill();
@@ -97,6 +108,7 @@ const FieldMap=(()=>{
       route(samples(-98,100,z=>[Trail.path(z),z]));
       route(samples(-98,100,z=>[Trail.far(z,2)+2.45,z]));
       for(const pts of Trail.outerPaths2)route(pts);
+      route(Trail.paiWalk);line(Trail.paiWalk,3,'#fdb377');
       // 横城湖环湖步道与横城湖栈桥
       g.beginPath();g.ellipse(px(Trail.lake2.x),pz(Trail.lake2.z),Trail.lake2.rx*1.1*sc,Trail.lake2.rz*1.1*sc,0,0,Math.PI*2);
       g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
@@ -285,7 +297,9 @@ const FieldMap=(()=>{
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
       g.fillStyle=place===7?'#344c32':'#183928';g.fillRect(0,0,size,size);
-      g.drawImage(layer,sx(left()),sz(top()),size*zoom,size*zoom);
+      // Scale the whole cached square, including any letterboxing, about
+      // the player. Its world-space west edge is not necessarily pixel 0.
+      g.drawImage(layer,360-px(cam.x)*zoom,360-pz(cam.z)*zoom,size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
     // Project the remaining route on both the live chart and minimap.
     const trip=!plan&&window.FieldDrive?.trip;

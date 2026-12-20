@@ -263,13 +263,17 @@ const World = (() => {
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
       scene.updateMatrixWorld(true);
-      // Only the mountain and island maps have large static meshes along
-      // the autofocus ray. Build once behind the map cover.
-      if(place>=4)land.blockedRay=SightIndex.build(land.occluders);
+      // Index the dense polder, mountain, island and dam during loading.
+      if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
     cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark));
+    if(place===2){
+      land.fishers=[Heng.apronVisit(Math.random,{key:'pai-egret',x:-11,z:247}),
+        Heng.apronVisit(Math.random,{key:'reed-egret',x:39,z:245})];
+      preload([6],'low').catch(()=>{});
+    }
     if(place===7){
       const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors());
       land.roost=Shushan.dayFlock(seats,Heng.feedingY);

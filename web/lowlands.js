@@ -32,6 +32,287 @@ const Lowlands=(()=>{
       if(occluders)occluders.push(mesh);
     }
   }
+  // Both windmills share one instanced rotor each. The solid tower and
+  // railings go into the ordinary static spatial batches below.
+  function polder({scene,box,add,stick,post,sign,tree,shelter,obstacles,touch,level,assets}){
+    const cream=0xffefd5,iron=0x373637,stone=0xb8afa0;
+    let seed=7216;
+    const rnd=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+    const rotors=[];
+    function rotor(x,y,z,size){
+      const pieces=[],obj=new T.Object3D();
+      for(let k=0;k<4;k++){
+        const a=k*PI/2;
+        function plank(u,v,w,h,d,c,depth=0){
+          obj.position.set(u*cos(a)-v*sin(a),u*sin(a)+v*cos(a),depth);
+          obj.scale.set(w,h,d);obj.rotation.z=a;obj.updateMatrix();
+          pieces.push([obj.matrix.clone(),new T.Color(c)]);
+        }
+        plank(2.5,0,5.2,.17,.2,0x52281a);
+        plank(3.52,.48,3.1,.84,.044,0xe8be84,-.07);
+        for(let j=0;j<4;j++)plank(3.19,j*.29,3.91,.059,.07,cream,.08);
+        for(let j=0;j<14;j++)plank(1.24+j*.296,.44,.052,.96,.05,cream,.11);
+      }
+      const blades=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),pieces.length);
+      pieces.forEach(([m,c],i)=>{blades.setMatrixAt(i,m);blades.setColorAt(i,c)});
+      blades.position.set(x,y,z);blades.scale.setScalar(size); // moving parts stay out of the cached shadow map
+      scene.add(blades);rotors.push(blades);
+    }
+    rotor(-8.8,5.76,-17.7+2.38,.77);
+    const x=-91,z=7;
+    obstacles.push({x,z,r:2.56});
+    const drum=(y,r,h,c,kind='pad')=>add(kind,x,y,z,r,h,r,c);
+    drum(.28,2.68,.62,stone);
+    drum(2.22,2.57,3.43,0x9c4229,'pole');
+    drum(5.63,2.12,3.42,0xa34b33,'pole');
+    drum(7.56,1.86,.56,iron);drum(8.75,2.25,2.1,tile,'grass');
+    drum(9.83,.12,.42,cream);
+    for(const y of [.62,3.38,3.88,6.94,7.32])drum(y,2.69-y*.114,.14,cream);
+    drum(3.64,3.05,.21,wood);
+    for(let i=0;i<24;i++){
+      const a=i*PI/12,C=cos(a),S=sin(a);
+      box(x+S*2.93,4.13,z+C*2.93,.082,.98,.082,cream,a);
+      for(const h of [3.97,4.62])box(x+sin(a+PI/24)*2.91,h,z+cos(a+PI/24)*2.91,.79,.076,.09,cream,a+PI/24);
+      if(i%2===0)stick(new V(x+S*2.08,2.37,z+C*2.08),new V(x+S*2.98,3.55,z+C*2.98),.071,wood);
+      if(i%3)continue;
+      for(const y of [1.76,5.43]){
+        const door=i===0&&y<2,r=2.61-y*.137,w=door?1.22:.72,h=door?2.66:1.34;
+        const pane=(v,b,d,c)=>box(x+S*v,door?1.34:y,z+C*v,b,d,.16,c,a);
+        pane(r,w+.22,h+.25,cream);pane(r+.055,w,h,door?wood:0x2e393c);
+        pane(r+.085,.052,h,cream);pane(r+.09,w,.06,cream);
+      }
+    }
+    add('pad',x,7.57,z+1.69,.31,3.3,.31,wood,0,PI/2);
+    add('petal',x,7.57,z+3.32,.4,.4,.34,0xa45b26);
+    rotor(x,7.57,z+3.17,1.06);
+
+    // Cut stone voussoirs over a single clear span. The top of each
+    // deck segment follows the very same arch as the player's feet.
+    for(const z of Trail.bridgesAt(2)){
+      if(!Trail.archAt(z))continue;
+      const l=Trail.shore(z)-1.55,r=Trail.far(z,2)+1.55,n=32,dx=(r-l)/n;
+      const cap=z===16?0x88502f:z===51?0x47535a:0xcfc5b3;
+      for(let j=0;j<n;j++){
+        const x=l+j*dx,y=Trail.archY(x,z),v=Trail.archY(x+dx,z),a=Math.atan2(v-y,dx),w=hypot(dx,v-y);
+        box(x+dx/2,(y+v)/2-.16,z,w+.008,.32,2.78,j%3?stone:0xc9bdad,0,0,a);
+        for(const s of [-1,1]){
+          const b=z+1.22*s;
+          if(j%4===0||j===n-1){
+            const u=j===n-1?r:x,h=Trail.archY(u,z);
+            box(u,h+.47,b,.19,1,.19,cap);
+            box(u,h+.99,b,.25,.09,.25,stone);
+            add('petal',u,h+1.13,b,.13,.16,.13,cap);
+          }
+          for(const h of [.12,.82])box(x+dx/2,(y+v)/2+h,b,w+.013,.11,.13,cap,0,0,a);
+          if(j%4)box(x,y+.47,b,.07,.68,.075,cap);
+        }
+      }
+      for(const u of [l+.95,r-.95])box(u,-.23,z,1.82,.75,2.75,stone);
+    }
+    sign(-1.1,-27.4,'丙子河',-PI/2);
+    // Golden rain avenue and vineyard market.
+    for(let i=0;i<10;i++)for(const s of [-1,1]){
+      const x=-80+s*3.45,z=-90+i*6.7,h=5.2+rnd()*1.7;
+      tree(x,z,h,0xb1b446);
+      for(let j=0;j<22;j++){
+        const a=rnd()*6.28,d=h*(.11+rnd()*.22);
+        add('petal',x+d*sin(a),h*(.79+rnd()*.24),z+d*cos(a),.22,.19,.23,j%4?0xe7ad39:0xda6537,a);
+      }
+    }
+    sign(-82.8,-54,'栾树大道',PI);
+    sign(83.6,46,'果蔬采摘园',-PI/2);
+    for(const x of [88,97]){
+      // Arched crop houses with open central aisles and narrow planting beds.
+      for(let i=0;i<12;i++){
+        const a=(i+.5)*PI/12,u=x+3.6*cos(a),y=1.1+3.6*sin(a);
+        if(i>1&&i<10)box(u,y,62,.955,.034,18,0xabc6b4,0,0,a+PI/2);
+        for(let j=0;j<=6;j++)box(u,y+.03,53+3*j,.973,.083,.09,cream,0,0,a+PI/2);
+      }
+      for(const s of [-1,1]){
+        for(let j=0;j<=6;j++)post(x+s*3.59,53+3*j,1.15,.069,iron);
+        for(const d of [1.34,2.74]){
+          const u=x+s*d;
+          box(u,.18,62,1.03,.35,17.6,wood);
+          for(let k=0;k<24;k++){
+            const z=53.6+k*.728;
+            add('petal',u,.53,z,.56,.29,.49,k%2?0x7d9834:0x528040,k);
+            for(let j=0;j<3;j++)add('petal',u+rnd()*.7-.35,.78,z+rnd()*.44,.1,.111,.1,j?0xd33b1a:0xff9926);
+          }
+        }
+      }
+    }
+    for(const x of [87,93]){
+      for(const d of [-1,1])post(x+d*1.81,48,2.72,.08);
+      for(let i=0;i<12;i++){
+        const u=x+(i-5.5)*.37,c=i%2?cream:0xb94931;
+        box(u,2.58,48,.372,.065,2.35,c,0,-.18);
+        box(u,2.21,49.15,.372,.34,.055,c);
+      }
+      box(x,.43,48.4,3.82,.86,1.08,wood);
+      for(let i=-1;i<=1;i++){
+        const u=x+i*1.22;
+        obstacles.push({x:u,z:48.4,r:.62});
+        for(let j=0;j<4;j++)box(u,.93,48+j*.29,1.17,.14,.05,trim);
+        for(let j=0;j<12;j++)add('petal',u+(j%4-1.5)*.27,1.06,48.16+Math.floor(j/4)*.29,.146,.14,.14,[0xe77713,0x87a039,0xce372b][i+1],j);
+      }
+    }
+    // Blueberry rows and pick-your-own baskets south of the glasshouses.
+    sign(83,78,'蓝莓园',-PI/2);
+    for(let x=85;x<=103;x+=3.6){
+      for(let j=0;j<=12;j++){
+        const z=80+j*1.26,y=.54+.12*sin(x*j);
+        add('petal',x,y,z,.82,y+.17,.79,j%2?0x506423:0x63792e,j);
+        for(let i=0;i<13;i++){
+          const a=rnd()*6.28,u=x+.56*cos(a),v=z+.56*sin(a);
+          for(let k=0;k<3;k++)add('petal',u+.072*k,y*1.83-k*.052,v,.061,.065,.061,k?0x2b2541:0x51517d,a);
+        }
+      }
+    }
+    // The boardwalk uses the same centreline for planking, HUD and movement.
+    // Fill each turn with a low, round landing so no gaps show at the mitres.
+    const route=Trail.paiWalk;
+    for(let i=1;i<route.length;i++){
+      const [x,z]=route[i-1],[u,v]=route[i],len=hypot(u-x,v-z),a=Math.atan2(u-x,v-z);
+      const S=sin(a),C=cos(a),n=Math.ceil(len/.29),bays=Math.ceil(len/2.45);
+      if(i>1)add('pad',x,.076,z,1.65,.18,1.65,wood);
+      for(let j=0;j<n;j++){
+        const k=len*(j+.5)/n;
+        box(x+k*S,.115+i*.0004,z+k*C,3,.13,len/n-.008,j%3?0x926042:0xa7724c,a);
+      }
+      for(const s of [-1,1]){
+        const X=x+1.42*C*s,Z=z-1.42*S*s;
+        box(X+len*S*.5,-.074,Z+len*C*.5,.16,.32,len,wood,a);
+        for(let j=0;j<bays;j++){
+          const k=len*(j+.5)/bays;
+          box(X+k*S,.045,Z+k*C,.13,2.12,.13,wood,a);
+          box(X+k*S,1.13,Z+k*C,.16,.1,.16,trim,a);
+        }
+        for(const h of [.52,1.02])box(X+len*S*.5,h,Z+len*C*.5,.09,.09,len-1.55,h>1?trim:wood,a);
+      }
+    }
+    level(.18);
+    shelter(37,254,4.04,3.94);
+    shelter(-11,238,6.74,3.94);
+    for(let j=0;j<25;j++){
+      const x=-13.4+j*.2;
+      for(const [y,h] of [[.46,.92],[2.34,1.03]])box(x,y,239.32,.189,h,.075,j%4?wood:trim);
+    }
+    box(-11,.94,239.25,5.1,.09,.25,trim);
+    level(1.65);
+    sign(-52.2,201.4,'派河湿地',PI);sign(83,201.4,'湿地栈道',PI);
+    level(0);
+    for(let x=-116;x<=116;x+=6.2){
+      if(abs(x+49)>3&&abs(x-80)>3)tree(x,193,4.4+rnd()*3,0x9a993e);
+    }
+    // The old map ended at bare soil beside the flower field. A belt of
+    // poplars screens that boundary from both the gallery and the dike.
+    for(const side of [-1,1])for(let i=0;i<48;i++){
+      const z=-97+i*6.25;
+      tree(side*(116+rnd()*3),z,5+rnd()*6,i%3?0x697632:0xaf852c);
+    }
+    const beds=[];
+    // A single locally drawn plant atlas keeps petal edges, stems and
+    // different bloom angles even at eye level. Two triangles per clump.
+    const cards=document.createElement('canvas');cards.width=1024;cards.height=512;
+    const g=cards.getContext('2d');
+    function oval(x,y,w,h,a,c){
+      g.fillStyle=c;g.beginPath();g.ellipse(x,y,w,h,a,0,2*PI);g.fill();
+    }
+    const colors=['#ff5631','#ffad1e','#ffde49','#fff6dc','#fd6194','#bb80f1'];
+    for(let k=0;k<8;k++){
+      g.save();g.translate(k*128,0);
+      for(let j=0;j<8;j++){
+        const x=19+rnd()*90,y=24+rnd()*127,leaf=j%2?'#677025':'#465924';
+        g.strokeStyle=leaf;g.lineWidth=2.2;
+        g.beginPath();g.moveTo(x,258);g.quadraticCurveTo(x+12,188,x,y);g.stroke();
+        for(let l=0;l<4;l++){
+          const s=l%2?1:-1;
+          oval(x+s*9+5,y+37+l*28,18,5,s*.68,leaf);
+        }
+        if(k>=6)continue;
+        const c=colors[k],r=5+rnd()*3.5;
+        for(let i=0;i<9;i++){
+          const a=i*.698;
+          oval(x+r*cos(a),y+r*sin(a)*.76,r,.52*r,a,c);
+        }
+        oval(x,y,r*.62,r*.51,0,k===2?'#874015':'#f6c12b');
+        oval(x-1,y-1,2,1,0,'#fff291');
+      }
+      // Slender seed heads for the reed banks.
+      if(k>=6)for(let i=0;i<9;i++){
+        const x=20+rnd()*88,y=15+rnd()*90;
+        g.strokeStyle='#9a8434';g.lineWidth=1.1;g.beginPath();g.moveTo(x-11,258);g.lineTo(x,y);g.stroke();
+        for(let n=0;n<15;n++)oval(x-4+rnd()*7,y+n*2,1,6,.43-rnd(),n%2?'#e8cb94':'#dfbd73');
+      }
+      g.restore();
+    }
+    // One tall sunflower per card, facing roughly east along the lane.
+    g.save();g.translate(0,256);
+    oval(64,154,3.1,116,0,'#67711e');
+    for(let i=0;i<5;i++)oval(64+(i%2?20:-20),121+i*27,26,11,i%2?-.5:.5,i%2?'#697822':'#45541b');
+    for(let i=0;i<36;i++){
+      const a=i*PI/18;
+      oval(64+34*cos(a),59+34*sin(a),21,6,a,i%2?'#ffd338':'#ffa916');
+    }
+    oval(64,59,24,24,0,'#693415');
+    for(let i=0;i<100;i++){
+      const a=i*2.4,r=2.24*Math.sqrt(i);
+      oval(64+r*cos(a),59+r*sin(a),1.65,1.65,a,i%3?'#472916':'#96642c');
+    }
+    g.restore();
+    const atlas=new T.CanvasTexture(cards);atlas.colorSpace=T.SRGBColorSpace;assets.push(atlas);
+    const blooms=new T.MeshBasicMaterial({map:atlas,alphaTest:.33,side:T.DoubleSide,vertexColors:true});
+    function bed(count,plant){
+      const xyz=[],uv=[],rgb=[],indices=[];
+      function clump(x,z,y,h,w,k,brightness){
+        const a=k===8?1.07+rnd()*.63:rnd()*PI,u=cos(a)*w,v=sin(a)*w,b=.29*h,idx=xyz.length/3;
+        xyz.push(x-u,y,z-v,x+u,y,z+v,x+u-b*sin(a),y+h,z+v+b*cos(a),x-u-b*sin(a),y+h,z-v+b*cos(a));
+        const l=k%8/8+.001,r=l+.123,v0=k===8?0:.5;
+        uv.push(l,v0,r,v0,r,v0+.5,l,v0+.5);
+        for(const t of [.54,.54,1,1])rgb.push(brightness*t,brightness*t,brightness*t);
+        indices.push(idx,idx+1,idx+2,idx,idx+2,idx+3);
+      }
+      for(let i=0;i<count;i++)plant(clump,i);
+      const geo=new T.BufferGeometry();
+      geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+      geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.setIndex(indices);
+      geo.computeBoundingSphere();
+      const m=new T.Mesh(geo,blooms);scene.add(m);beds.push(m);
+    }
+    for(let j=0;j<6;j++)bed(touch?3300:5000,clump=>{
+      const x=-105+50*rnd(),z=-28+j*19+rnd()*19;
+      if(abs(x+80)<1.55||abs(z-40)<1.6||abs(z+24)<1.65||hypot(x+91,z-7)<3.3)return;
+      const f=(z+30+4*sin((x+97)*.19+z*.074))/3.9;
+      clump(x,z,-.026,.44+rnd()*.27+.075*sin(x+z),.25+rnd()*.13,Math.floor(f+12+(rnd()-.5)*.5)%6,.6+rnd()*.55);
+    });
+    for(const start of [-19,24,44]){
+      bed(176,(clump,i)=>{
+        const z=start+Math.floor(i/4)*.31+rnd()*.21;
+        clump(-82.3-i%4*.53+rnd()*.2,z,-.02,.84+rnd()*.5,.27,8,.68+rnd()*.44);
+      });
+    }
+    for(const [x,z,w,d] of Trail.islets){
+      add('petal',x,-.67,z,w,.63,d,0x766641);
+      bed(touch?540:780,(clump,i)=>{
+        const a=rnd()*6.28,r=Math.sqrt(rnd()),u=x+w*r*sin(a),v=z+d*r*cos(a);
+        clump(u,v,-.32,.4+(1-r*.82)*(.74+rnd()*1.43),.28+rnd()*.35,6+i%2,.58+rnd()*.59);
+      });
+    }
+    // Keep sightlines open at both ramps and at the egret windows.
+    for(let j=0;j<6;j++)bed(460,(clump,i)=>{
+      const x=-120+j*40+rnd()*40;
+      if(abs(x+49)<4||abs(x-80)<4||sin(.25*x)<-.55)return;
+      clump(x,211+rnd()*3,-.36,.73+rnd()*.98,.41,6+i%2,.7+rnd()*.44);
+    });
+    return (camera,t,reduce)=>{
+      for(let i=0;i<rotors.length;i++)rotors[i].rotation.z=.48+(reduce?0:t*(i?.127:.183));
+      for(const b of beds){
+        const s=b.geometry.boundingSphere;
+        b.visible=s.center.distanceTo(camera.position)<s.radius+(touch?53:78);
+      }
+    };
+  }
   function build(scene,id,obstacles,occluders,images,season=1){
     const lake=id===3,touch=matchMedia('(pointer:coarse)').matches;
     let seed=39247+id;
@@ -390,42 +671,6 @@ const Lowlands=(()=>{
       shelter(-88,152,5.6,4.6);
       for(const [sx,sz,i] of [[-4,97.6,7],[-76.2,22.8,8],[83.8,22.6,9],[-76.4,151.2,10]])
         sign(sx,sz,Trail.parks[id].stations[i].name,0);
-      // 四季花海：西堤外侧的五色花带。
-      {
-        const pal=[[0xffd34d,0xffb63d],[0xff9d5c,0xff7d6e],[0xff7a9c,0xffb0c4],[0xc68ee8,0xd9b5f2],[0xfff4d8,0xffe7a8]];
-        for(let i=0;i<(touch?2600:5200);i++){
-          const x=rand(-103,-57),z=rand(-84,92);
-          if(Trail.dike(x,z)<1.7||Trail.elevation(x,z,2)<-.03||hypot(x+80,z-20)<3.4||hypot(x+91,z-7)<4.6)continue;
-          const band=Math.floor((Math.sin(x*.11+z*.07)+1)*2.49)%5,c=pal[band][i%2],h=.2+random()*.5;
-          add('grass',x,h*.33,z,.085,h,.058,0x8a8d3b,i*.7,.36);
-          add('petal',x-.055,h*.82,z,.105,.062,.095,c,i,.2);
-          add('petal',x+.055,h*.86,z+.02,.09,.052,.082,pal[band][1],i+.7);
-          if(i%3===0)add('petal',x+.06,h*.62,z+.12,.075,.05,.07,c,i);
-        }
-      }
-      // 花海风车：一座四面木帆的大风车。
-      {
-        const wx=-91,wz=7;
-        obstacles.push({x:wx,z:wz,r:2.1});
-        for(let i=0;i<25;i++){
-          const y=.2+i*.27,w=2.3-y*.105;
-          box(wx,y,wz,w,.038,w,i%3?0x643525:0x583524);
-        }
-        box(wx,3.3,wz,1.15,5.6,.2,0x593a24);
-        box(wx,5.7,wz,1.5,1.3,1.5,0x423537);
-        box(wx,6.45,wz,1.1,.6,1.1,0x35343a);
-        box(wx,1.25,wz+1.17,1.05,2.3,.2,0x4e3121);
-        const hubY=5.95,hz=wz+1.38;
-        for(let k=0;k<4;k++){
-          const a=k*PI/2+.62;
-          box(wx+cos(a)*2.15,hubY+sin(a)*2.15,hz,4.5,.3,.1,0xffefd3,0,0,a);
-          for(let j=1;j<=3;j++){
-            const d=.95+j*.98;
-            box(wx+cos(a)*d-sin(a)*.32,hubY+sin(a)*d+cos(a)*.32,hz,1.02,.07,.08,0x8a6a45,0,0,a);
-          }
-        }
-        add('pole',wx,hubY,hz,.26,.5,.26,0x583524,0,PI/2,0);
-      }
       // 葡萄长廊：沿东堤葡萄架的一列藤荫。
       {
         for(let z=8;z<=34;z+=4.33){
@@ -465,7 +710,7 @@ const Lowlands=(()=>{
       for(let n=0;n<(touch?90:165);n++){
         const x=rand(-113,113),z=rand(-100,192);
         if(abs(x)<57&&abs(z)<68)continue;
-        if(x<-58&&z>-88&&z<96||x>58&&z>-80&&z<2||x>54&&z>104||x<-58&&z>104||z>188||z<-84)continue;
+        if(x<-58&&z>-88&&z<96||x>58&&z>-80&&z<98||x>54&&z>104||x<-58&&z>104||z>188||z<-84)continue;
         if(Trail.dike(x,z)<2.8||Trail.elevation(x,z,2)<-.04||nearStop(x,z,5)||
            obstacles.some(o=>hypot(o.x-x,o.z-z)<3.8))continue;
         tree(x,z,rand(4.7,8.4),n%5===0?0xc99b3d:color(x));
@@ -501,6 +746,7 @@ const Lowlands=(()=>{
     ctx.fillStyle=fade;ctx.fillRect(0,0,128,128);
     const shadow=new T.CanvasTexture(shade);assets.push(shadow);
     for(const o of obstacles)if(o.bark)add('shade',o.x-1,(id===7?Heng.floor(o.x,o.z):0)+.013,o.z+1,6.6,8,1,0xffffff,0,-PI/2);
+    const fields=id===2&&polder({scene,box,add,stick,post,sign,tree,shelter,obstacles,touch,level:y=>base=y,assets});
     for(const [v,tint,w,a] of crowns){
       add('spray',v.x,v.y,v.z,w,w*.81,1,tint,a,-.42);
       add('spray',v.x,v.y-.37,v.z,w,w*.77,1,tint,a+1.6,.69);
@@ -601,6 +847,7 @@ const Lowlands=(()=>{
     return {tick(camera,time,reduce){
       const reach=id===7?touch?93:168:touch?44:61;
       for(const m of cells)m.visible=m.boundingSphere.center.distanceTo(camera.position)<reach+m.boundingSphere.radius;
+      if(fields)fields(camera,time||0,reduce);
       if(lakeLife)lakeLife.update(reduce?0:time||0,camera);
     },dispose(){assets.forEach(t=>t.dispose())},lakeLife};
   }

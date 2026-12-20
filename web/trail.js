@@ -15,7 +15,17 @@ const Trail=(()=>{
   // The old six-bridge core keeps its coordinates. South of it the river
   // opens into 横城湖; four new stations and three outer bridges extend the
   // dike network around the lake. Every distance below is in game metres.
-  const bounds2={x0:-120,z0:-106,x1:120,z1:200};
+  const bounds2={x0:-120,z0:-106,x1:120,z1:261};
+  // The two ramps meet a continuous deck at the foot of the Pai River dike.
+  const paiWalk=[[-49,208],[-49,225],[-26,238],[2,238],[22,254],[52,254],[68,231],[80,223],[80,208]];
+  const paiDistance=(x,z)=>z<208?Infinity:polyDist(x,z,[paiWalk]);
+  const islets=[[-69,229,15,6],[-38,242,8,3],[-18,226,14,4],[8,230,9,4],
+    [7,255,11,3],[-21,256,10,5],[37,236,12,6],[62,259,8,4],[90,237,14,6],[105,218,9,3]];
+  const archAt=z=>z===-24?1.18:z===16?.72:z===51?.94:0;
+  function archY(x,z){
+    const a=shore(z)-1.55,b=far(z,2)+1.55;
+    return archAt(z)*max(0,1-((2*x-a-b)/(b-a))**2);
+  }
   const lake2={x:0,z:138,rx:46,rz:26};
   const lake2D=(x,z)=>hypot((x-lake2.x)/lake2.rx,(z-lake2.z)/lake2.rz);
   const ring2=(x,z)=>abs(lake2D(x,z)-1.1)*36;
@@ -29,6 +39,7 @@ const Trail=(()=>{
     [[-80,-98],[-80,192]],[[80,-98],[80,192]],
     [[-49,-98],[-49,192]],[[49,-98],[49,192]],
     [[-108,100],[108,100]],
+    [[-108,200],[108,200]],[[-49,192],[-49,208]],[[80,192],[80,208]],
     [[0,62],[0,100]],[[0,166],[0,192]],
     [[-108,-24],[-49,-24]],[[49,-24],[108,-24]],
     [[-108,40],[-49,40]],[[49,40],[108,40]]
@@ -95,7 +106,7 @@ const Trail=(()=>{
   const station=(name,x,z,yaw,pitch,day,dx,dy)=>({name,x,z,yaw,pitch,day,offset:[dx,dy]});
   const parks={
     get 7(){return Heng.plan},
-    2:{title:'牛角大圩',note:'六座木桥连通旧圩田；沿稻田和莲塘向南，跨过横城桥与湖口木桥，就能绕横城湖走一整圈。四季花海、葡萄长廊和稻浪亭分列新堤两侧。',cz:46,bounds:bounds2,stations:[
+    2:{title:'牛角大圩',note:'沿丙子河穿过九座桥，西看风车花海，东逛果园。越过横城湖南侧的派河大堤，沿芦苇间的木栈道寻找白鹭。',cz:77.5,bounds:bounds2,stations:[
       station('水湾入口',0,11.6,.27,-.13,'从近岸的石头开始，沿水面找游动的野鸭。',-79,33),
       station('风车花田',-13.9,-9,.5,.12,'花丛里有昆虫，风车旁的木桩常有鸟停脚。',-20,-26),
       station('稻香村',-38,-51,-.13,.06,'绕过白墙黛瓦的农舍，留意田埂和晾架。',-18,-24),
@@ -104,9 +115,15 @@ const Trail=(()=>{
       station('柳堤水车',21.4,43,-.63,.035,'沿堤向北看水车，留心对岸的系船桩。',72,45),
       station('芦花渡',-17,51,1.37,-.08,'顺着芦苇间的路走到南桥，等水鸟穿过河湾。',-55,46),
       station('横城湖栈桥',0,101.4,Math.PI,-.08,'走上栈桥看鱼群在荷叶下穿行，等翠鸟从湖中木桩俯冲。',-64,38),
-      station('四季花海',-80,20,Math.PI/2,.02,'站在花海的小径上，留意花间的昆虫和稻茬旁的小鸟。',0,46),
-      station('葡萄长廊',80,20,-Math.PI/2,.03,'穿过葡萄架往西望，听藤叶间的小鸟和远处的水车。',54,0),
-      station('稻浪亭',-80,152,-Math.PI/2,-.02,'在亭边看金色稻浪，留意田埂木桩和芦苇边的水鸟。',-46,42)
+      station('四季花海',-80,20,-.72,.18,'站在花海的小径上，留意花间的昆虫和稻茬旁的小鸟。',0,46),
+      station('葡萄长廊',80,20,0,.04,'穿过葡萄架往北望，听藤叶间的小鸟和远处的水车。',54,0),
+      station('稻浪亭',-80,152,-Math.PI/2,-.02,'在亭边看金色稻浪，留意田埂木桩和芦苇边的水鸟。',-46,42),
+      station('丙子河拱桥',-4,-24,1.57,.045,'顺着石栏上桥，看看桥下的河汊。',-80,-43),
+      station('栾树大道',-80,-58,Math.PI,.12,'沿花海路向南走，望向金黄色的树冠。',-50,-32),
+      station('采摘园',80,52,1.22,.04,'穿过果蔬摊和拱棚，留意葡萄架上的小鸟。',54,20),
+      station('派河大堤',-49,200,Math.PI,-.09,'从堤顶俯瞰芦洲，沿坡道走到木栈道。',-54,-28),
+      station('芦洲观鸟廊',-11,238,Math.PI,-.12,'透过木窗向南看，白鹭会沿浅滩涉水捕鱼。',-74,12),
+      station('湿地水榭',37,254,0,-.06,'在水榭看芦花和倒影，沿东侧栈道返回堤顶。',68,-23)
     ]},
     3:{title:'金秋湖畔',note:'滨水步道串联东西两座栈桥。沿银杏林道向南，红枫岗、芦苇湾和镜秋湖环湖步道绕秋林整整一圈。',cz:104,bounds:bounds3,stations:[
       station('湖畔长椅',0,13.9,0,.145,'寻找长椅靠背和斜伸到湖边的细枝。',0,50),
@@ -179,7 +196,13 @@ const Trail=(()=>{
     [75.2,.4,162.4],[86,.46,168.8],[78.2,.36,172.4],[84,1.1,160.6],[75.4,1.3,170.2],
     [-86.2,.42,108.4],[-74.4,.5,105.8],[-88.6,1.1,111.8],[-72.8,.96,110.2],
     [-40,.42,-72.6],[-22,.36,-69.4],[24,.46,-72.2],[40,.4,-69.8],
-    [-34,1.1,-70.2],[30,1.2,-69.6],[18,.95,-78.6],[-52,1.3,-74.4]
+    [-34,1.1,-70.2],[30,1.2,-69.6],[18,.95,-78.6],[-52,1.3,-74.4],
+    // Append new sightings after the existing perches to preserve indices.
+    [-85,.39,-48],[-75,.33,-52],[-86,.47,-58],[-74,.52,-64],[-85,.38,-68],[-73,.46,-44],
+    [75,.46,46],[83,.47,56],[74,.42,61],[76,.37,65],[97,.42,42],[89,.32,44],
+    [-58,.41,208],[-46,.32,209],[-43,.39,209],[-56,-.15,215],[-42,-.17,217],[-55,1.31,221],
+    [-19,-.15,243],[-3,-.16,251],[-7,1.18,232],[-23,1.07,248],[-25,-.17,230],[-18,1.33,235],
+    [29,-.16,245],[49,1.14,248],[40,-.15,241],[34,1.24,260],[28,1.03,259],[49,-.17,262]
   ].map(([x,h,z])=>[x,h,z]);
   const marshOuter=[];
   for(const z of [-63,-58,-45,-39,37,42,48,56,62]){
@@ -195,7 +218,7 @@ const Trail=(()=>{
   }
   const board=(x,z,p)=>{
     if(p===3)return pier(x,z)||pier3At(x,z);
-    if(p===2)return pier2At(x,z)||
+    if(p===2)return pier2At(x,z)||paiDistance(x,z)<=1.5||
       (x>shore(z)-1.55&&x<far(z,2)+1.55&&(bridgesAt(2).some(b=>abs(b-z)<halfBridge)||outerBridges.some(b=>abs(b-z)<halfBridge)));
     if(p<3&&!(p===0&&TrailGS.active))return bridgesAt(p).some(b=>abs(b-z)<halfBridge)&&x>shore(z)-1.55&&x<far(z,p)+1.55;
     return false;
@@ -213,6 +236,11 @@ const Trail=(()=>{
         return true;
       }
       if(x<=bounds2.x0||x>=bounds2.x1||z<=bounds2.z0||z>=bounds2.z1)return false;
+      if(z>210)return paiDistance(x,z)<=1.2;
+      if(z>53&&z<71){
+        const row=min(abs(x-88),abs(x-97));
+        if(row>.68&&row<3.49)return false;
+      }
       if(pier2At(x,z))return true;
       if(lake2D(x,z)<1.005)return false;
       if(z<163.5&&x>shore(z)-.59&&x<far(z,2)+.59)
@@ -228,6 +256,11 @@ const Trail=(()=>{
     const d=max(shore(z)-x,x-far(z,p));
     const bank=min(0,max(-1,d-.49))*.55;
     if(p===2){
+      if(z>=192){
+        if(z>210)return -min(.87,(z-210)*.57);
+        const rise=min(1,max(0,(8-abs(z-200))/6));
+        return 1.65*rise*rise*(3-2*rise);
+      }
       const old=min(bank,.55*max(-1,min(0,pond(x,z)-.49)));
       const t=min(1,max(0,(1-lake2D(x,z))/.3));
       let y=old-.95*t*t*(3-2*t);
@@ -242,7 +275,11 @@ const Trail=(()=>{
     if(p>=4)return Shushan.floor(x,z);
     if(p===3)return (pier(x,z)||pier3At(x,z))?.13:0;
     if(p===0&&TrailGS.active)return 0;
-    if(p===2&&pier2At(x,z))return .13;
+    if(p===2){
+      if(pier2At(x,z))return .13;
+      if(paiDistance(x,z)<=1.5)return .18*min(1,max(0,z-208));
+      if(z>-26&&z<53)for(const b of wetlandBridges)if(archAt(b)&&abs(z-b)<halfBridge)return archY(x,b);
+    }
     if(p===3&&(pier(x,z)||pier3At(x,z)))return .13;
     if(board(x,z,p)){
       const ramp=min(x-shore(z)+1.55,far(z,p)+1.55-x);
@@ -265,7 +302,7 @@ const Trail=(()=>{
   // Use the same shoreline as the terrain, including both southern lakes.
   function dryPerch([x,y,z],place){
     if(place===3)return z>lakeWaterEdge&&lake3D(x,z)>lakeWaterScale;
-    if(place===2)return y>=0&&pond(x,z)>0&&lake2D(x,z)>1&&
+    if(place===2)return z<=210&&y>=0&&pond(x,z)>0&&lake2D(x,z)>1&&
       (z>=163.5||x<shore(z)||x>far(z,2));
     return place===0&&typeof TrailGS!=='undefined'&&TrailGS.active||x<shore(z)||x>far(z,place);
   }
@@ -300,12 +337,14 @@ const Trail=(()=>{
       ...[-64,-60,-56,-48,-44,-39,-34,-32,-29,-26,-21,-18,-14,-10,-7,-2,1,4,7,10,13,19,22,25,30,33,38,43,48,54,59,64].map((z,i)=>
         [shore(z)+(lane?5.85:2.6)+sin(1.74*i)*.52,water+.019,z]),
       ...[[9.4,123.3],[19.5,127],[25.9,132.7],[27.2,140.7],[21.1,148],[9.4,152.7],[-17.7,150],[-25.9,143.3],
-        [-27.2,135.3],[-21.1,128],[-9.4,123.3],[13.6,130.1],[-13.6,130.1],[17.5,142],[-17.5,142],[11.5,147.7],[-11.5,147.7]]
+        [-27.2,135.3],[-21.1,128],[-9.4,123.3],[13.6,130.1],[-13.6,130.1],[17.5,142],[-17.5,142],[11.5,147.7],[-11.5,147.7],
+          [-40,220],[-34,224],[-25,217],[-16,219],[-5,222],[8,220],
+          [-26,244],[-16,251],[-9,253],[-3,255],[27,247],[33,249],[42,248],[47,245]]
         .map(([x,z])=>[x+lane*.65,water+.019,z])];
     return [-16,-12,-8,-2,1,4,7,10,13,19].map((z,i)=>
       [shore(z)+(lane?5.8:2.2)+sin(1.74*i)*.88,water+.019,z]);
   }
   return {parks,dike,pond,pier,lakeRoad,parkRoad,avenue,inland,parkPath,lakeBranches,lakePosts,lake3Branches,lake3Posts,lake3Bank,
     redTrail,outerPaths2,outerPaths3,outerBridges,shore,far,path,water,board,walkable,elevation,floor,limbs,perches,dryPerch,pools,
-    bridges,bridgesAt,halfBridge,bounds2,bounds3,lake2,lake2D,ring2,pier2At,lake3,lake3D,ring3,pier3At,lakeWaterEdge,lakeWaterScale};
+    bridges,bridgesAt,halfBridge,paiWalk,paiDistance,islets,archAt,archY,bounds2,bounds3,lake2,lake2D,ring2,pier2At,lake3,lake3D,ring3,pier3At,lakeWaterEdge,lakeWaterScale};
 })();

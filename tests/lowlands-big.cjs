@@ -39,7 +39,7 @@ for(const id of [2,3]){
   }
   const newNames=plan.stations.slice(7).map(s=>s.name);
   assert.ok(newNames.length>=3);
-  assert.equal(newNames.join(','),id===2?'横城湖栈桥,四季花海,葡萄长廊,稻浪亭':'银杏林道,红枫岗,芦苇湾,荷风栈道');
+  assert.equal(newNames.join(','),id===2?'横城湖栈桥,四季花海,葡萄长廊,稻浪亭,丙子河拱桥,栾树大道,采摘园,派河大堤,芦洲观鸟廊,湿地水榭':'银杏林道,红枫岗,芦苇湾,荷风栈道');
   // Every stop is on walkable dry ground and clear of obstacles.
   const scene=new T.Scene();
   const land=lake?LakePark.create(scene,images):Habitat.create(scene,2,images);
@@ -135,6 +135,34 @@ for(const id of [2,3]){
     for(let z=106;z<=194;z+=3){const x=Trail.redTrail(z);assert.ok(Trail.walkable(x,z,3)&&clear(land,x,z),'红枫小径 blocked at '+z)}
     assert.equal(land.lakeLife.fish.filter(f=>f.cx===0||Math.abs(f.cx)<2).length>0,true);
   }else{
+    // Both ramps, every turn, and the centre of each arch must be
+    // traversable at stride resolution, without teleporting across gaps.
+    function follow(route,deck){
+      for(let i=1;i<route.length;i++){
+        const [x,z]=route[i-1],[u,v]=route[i],n=Math.ceil(Math.hypot(u-x,v-z)*10);
+        let last=Trail.floor(x,z,2);
+        for(let j=0;j<=n;j++){
+          const a=x+(u-x)*j/n,b=z+(v-z)*j/n,y=Trail.floor(a,b,2);
+          assert.ok(Trail.walkable(a,b,2)&&clear(land,a,b),'route blocked at '+[a,b]);
+          assert.ok(Math.abs(y-last)<.05,'step at '+[a,b]);
+          if(deck&&b>210)assert.ok(Trail.board(a,b,2)&&Math.abs(y-.18)<.01);
+          last=y;
+        }
+      }
+    }
+    follow([[-49,192],...Trail.paiWalk,[80,192]],true);
+    assert.equal(Trail.floor(-49,200,2),1.65);
+    assert.ok(!Trail.walkable(0,225,2)&&Trail.elevation(0,225,2)<Trail.water);
+    assert.equal(Trail.bridgesAt(2).filter(Trail.archAt).length,3);
+    for(const z of Trail.bridgesAt(2).filter(Trail.archAt)){
+      const l=Trail.shore(z)-1.55,r=Trail.far(z,2)+1.55;
+      follow([[l,z],[r,z]],false);
+      assert.ok(Math.abs(Trail.floor((l+r)/2,z,2)-Trail.archAt(z))<1e-6);
+    }
+    for(const x of [88,97]){
+      follow([[x,51],[x,73]],false);
+      assert.ok(!Trail.walkable(x+1.34,62,2)&&!Trail.walkable(x-2.74,62,2));
+    }
     for(let x=-100;x<=100;x+=3){assert.ok(Trail.walkable(x,100,2)&&clear(land,x,100),'横城湖北堤 blocked at '+x)}
     for(let x=-100;x<=100;x+=3){assert.ok(Trail.walkable(x,186,2)&&clear(land,x,186),'南堤 blocked at '+x)}
     for(let z=70;z<=184;z+=3){assert.ok(Trail.walkable(-80,z,2)&&clear(land,-80,z),'西堤 blocked at '+z)}
@@ -145,4 +173,4 @@ for(const id of [2,3]){
 }
 assert.ok(result[2].area>60000&&result[2].area<73000,'牛角大圩 area '+result[2].area);
 assert.ok(result[3].area>50000&&result[3].area<61000,'金秋湖畔 area '+result[3].area);
-console.log('PASS big lowlands: 牛角大圩 '+result[2].area+' m² ('+result[2].ratio.toFixed(2)+'×), 金秋湖畔 '+result[3].area+' m² ('+result[3].ratio.toFixed(2)+'×); ring lakes, piers, 11 stations each, fish/fishers and new districts');
+console.log('PASS big lowlands: 牛角大圩 '+result[2].area+' m² ('+result[2].ratio.toFixed(2)+'×), 金秋湖畔 '+result[3].area+' m² ('+result[3].ratio.toFixed(2)+'×); ring lakes, piers, 17 and 11 stations, fish/fishers and new districts');
