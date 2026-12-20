@@ -202,7 +202,7 @@ const BirdFlight=(()=>{
     const q=new T.Quaternion(),origin=new T.Vector3();
     function move(action){
       const {enter=1,leave=1,pull=0,tip=0,shoulder=tip,glide=0}=action;
-      const spread=enter*leave;
+      const spread=enter*leave*(1-.76*(action.tuck||0));
       const arm=shoulder*.94+.096*glide+.13*pull;
       const wrist=clamp(tip*1.32-.23*shoulder-.46*pull+.045*glide,-1.35,1.35);
       const c1=cos(arm),s1=sin(arm),c2=cos(wrist),s2=sin(wrist);
@@ -254,7 +254,7 @@ const BirdFlight=(()=>{
     const near=clamp(point.copy(camera.position).sub(r.origin).normalize().dot(across)/.24,-1,1);
     const eye=point.set(0,r.eyeY,near*r.eyeZ);
     r.origin.addScaledVector(axis,(.5-r.head)*length);
-    r.origin.y+=baseHeight*.37+.09*length;
+    r.origin.y+=motion.impact==null?baseHeight*.37+.09*length:.22*length;
     if(mix<1){
       const rest=new T.Vector3(footX,footY,0).applyQuaternion(camera.quaternion);
       rest.add(new T.Vector3(a.x,a.y,a.z)).sub(eye.clone().applyQuaternion(r.q).multiplyScalar(length));

@@ -6,6 +6,10 @@ const FieldMap=(()=>{
   const last={x:null,z:null,yaw:null,revision:null,nearby:null,time:-Infinity};
   let layer=null,lastZone=-1,westEdge=null;
   function hint(code){
+    if(code===160)return '蜀峰湾 · 南湖栈桥';
+    if(code===22)return '环山路 · 林下地面';
+    if(code===23)return '环山路 · 电视塔栏杆';
+    if(typeof Soaring!=='undefined'&&Soaring.ids().includes(code))return '蜀山之巅 · 电视塔东面';
     if(code>=30&&typeof group!=='undefined'&&group.some(b=>b.key===code&&b.x<-35&&Math.abs(b.z)<25))
       return '蜀山之巅 · 西脊林道';
     return zoneHint(Wildlife.model(code));

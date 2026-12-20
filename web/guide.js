@@ -16,7 +16,8 @@ const Guide=(()=>{
     178:'从船上望向水边，黑白斑驳的大头上竖着蓬松羽冠。',
     301:'望向湖边，灰背下露出一片亮黄，尾羽格外修长。'
   };
-  const clue=(b,site)=>site===7?Heng.hint(b.id):site===6?(islandClues[b.id]??b.clue):b.clue;
+  const clue=(b,site)=>site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
+    site===4&&Soaring.ids().includes(b.id)&&cam.place===4?'从电视塔观景台向东抬头，留意山脊上方滑翔和快速过境的身影。':site===7?Heng.hint(b.id):site===6?(islandClues[b.id]??b.clue):b.clue;
   const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
   const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});
   const options=(items)=>items.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('');
@@ -101,7 +102,7 @@ const Guide=(()=>{
     const preview=p&&validImage(shot?.src||p.thumb);
     const season=mountain(site)&&Wildlife.periods(id);
     const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
-    const present=ready&&cam.place===site&&Wildlife.ids().includes(id);
+    const present=ready&&cam.place===site&&(Wildlife.ids().includes(id)||site===4&&Soaring.ids().includes(id));
     const hint=localHint(id,site);
     const clip=audio.record(id);
     const label=clip?.behavior==='bill rattling'?'试听击嘴声':clip?.behavior==='begging call'?'试听乞食声':
@@ -111,7 +112,7 @@ const Guide=(()=>{
       '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
       '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+clue(b,site)+'</p>'+
       (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
-      (site===7&&(id===174||id===160)?'<div class="captionLine">坝顶朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
+      (site===4&&id===160?'<div class="captionLine">日间 · 水面上空</div>':site===7&&(id===174||id===160)?'<div class="captionLine">坝顶朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
       '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
       (FieldAccount.canLogin?signIn:'')+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+

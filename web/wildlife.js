@@ -104,7 +104,7 @@ const Wildlife=(()=>{
     if(!room)return a;
     if(!room.members[i]){
       const route=itinerary(a.id,[a.home,a.refuge],26,1.5+i*.83,a.phase);
-      Object.assign(route,{key:a.key,home:a.home,refuge:a.refuge,size:a.size});
+      Object.assign(route,{key:a.key,home:a.home,refuge:a.refuge,size:a.size,feeding:a.feeding,towerSeat:a.towerSeat});
       room.members[i]=route;
     }
     const command=room.commands[a.id];
@@ -463,11 +463,11 @@ const Wildlife=(()=>{
     const length=b?.length??(typeof Catalog!=='undefined'?Catalog[id]?.length:undefined);
     return length!=null&&length<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');
   };
-  function alarm(id,x,y,z,viewer,screened){
+  function alarm(id,x,y,z,viewer,screened,feeding=false){
     if(!viewer)return 0;
     const stance=viewer.stance??(viewer.crouched?1:0),scale=1-.5*stance;
     const dx=x-viewer.x,dz=z-viewer.z,d=Math.hypot(dx,dz);
-    const base=viewer.flushRadius??2.6*scale;
+    const base=(viewer.flushRadius??2.6*scale)+(feeding?3.6*scale:0);
     if(d>base+2.4+.14+.2)return 0;
     const height=Math.abs((viewer.y??y)+.62*stance-y);
     if(height>=5)return 0;
@@ -494,7 +494,7 @@ const Wildlife=(()=>{
       return;
     }
     if(a.wait||room.time-Math.max(request?.time??-Infinity,command??-Infinity)<5)return;
-    const level=alarm(id,...a.at,viewer,screened);
+    const level=alarm(id,...a.at,viewer,screened,a.feeding&&a.at===a.home);
     if(level===1)notify?.(1,id);
     if(level===2&&launch){
       const sent=launch(id);

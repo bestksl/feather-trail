@@ -32,7 +32,7 @@ function persistSites(){
   }
 }
 const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
-const belongsHere=(i,b)=>b.id<30?Wildlife.residents[i].includes(b.id):i===7?Wildlife.riverVisitor(b.id)||b.id===174||b.id===160:i===6?Wildlife.islandVisitor(b.id):b.place===i;
+const belongsHere=(i,b)=>b.id<30?Wildlife.residents[i].includes(b.id):i===7?Wildlife.riverVisitor(b.id)||b.id===174||b.id===160:i===6?Wildlife.islandVisitor(b.id):i===4&&b.id===160||b.place===i;
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
@@ -750,6 +750,7 @@ async function addResident(bird,ticket){
   if(Wildlife.populate([bird.id]).length)group=World.flock(clock);
 }
 async function requestTarget(id){
+  if(cam.place===4&&Soaring.ids().includes(id)){toast(Guide.clue(birds[id],4),4800);return}
   if(cam.place===7&&Soaring.ids().includes(id)){toast(Heng.hint(id));return}
   const ticket=placeTicket;
   if(!Wildlife.ids().includes(id)){
@@ -1469,7 +1470,7 @@ function chooseBird(id,preferredSite){
   else{CallTrail.clear();target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
-  const visitors=Wildlife.ids().filter(id=>id>=30).concat(i===7?Soaring.ids():[]).map(id=>birds[id]);
+  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">选择现场的鸟，听到鸟鸣时留意左上角提示。来访鸟会定时轮换。<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
