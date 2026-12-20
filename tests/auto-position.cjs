@@ -41,6 +41,14 @@ url.search='?map=shushan&season=summer';
    assert.match(await p.innerText('.packInfo'),/400 张/);
    await p.tap('[data-loadout=tele]');
    await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
+   // The touch tap that raises the lens can leave :active/scale transition
+   // on the newly revealed shutter under slow synthetic events. Wait for the
+   // button to settle before measuring its layout bounds.
+   await p.waitForFunction(()=>{
+     const el=$('shutter');
+     return !el.matches(':active')&&getComputedStyle(el).transform==='none'&&
+       !el.getAnimations().some(a=>a.playState==='running');
+   });
    const shutter=await check('shutter');
    assert.ok(shutter.every((value,index)=>Math.abs(value-start[index])<=.05),
      'auto shot button moved: '+JSON.stringify([start,shutter]));
