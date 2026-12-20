@@ -6,6 +6,15 @@ const Wildlife=(()=>{
   // without duplicating their permanent guide IDs or textures.
   const residents=[[0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],
     [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],[6,15,26,7,8,16,0,1,4,13,29,25]];
+  // Guide IDs, not mesh IDs. Short-eared owl uses the ground-bird body,
+  // and several daytime raptors share an owl mesh.
+  const owlSites=new Map([[27,13],[157,13],[158,13],[28,8],[155,8],[156,8],[159,8]]);
+  const owlStop=id=>owlSites.get(id);
+  function nearby(id,viewer){
+    if(site!==5||!viewer||!owlSites.has(id))return true;
+    const centre=Shushan.stations[owlStop(id)];
+    return Math.hypot(viewer.x-centre.x,viewer.z-centre.z)<=38;
+  }
   const riverVisitor=id=>[42,74,77,273].includes(id);
   // This island has its own roster. Keep the original home map for every
   // bird so pre-existing guides, saved photos and race eligibility are stable.
@@ -20,7 +29,12 @@ const Wildlife=(()=>{
   const seasons={all:null,warm:[0,1],cold:[2,3],pass:[0,2]};
   const periods=id=>id>=30?seasons[Catalog[id].season]:id===18||id===21?[0,1]:id===20?[2,3]:null;
   const present=(id,season)=>!(season>=0)||!periods(id)||periods(id).includes(season);
-  const lineup=(site,season)=>residents[site].filter(id=>present(id,season));
+  // The first suggested night subject lives on the shore below the climb.
+  function lineup(site,season){
+    const ids=residents[site].filter(id=>present(id,season));
+    if(site===5)ids.sort((a,b)=>Number(owlSites.has(a))-Number(owlSites.has(b)));
+    return ids;
+  }
   const starters=(site,season)=>residents[site].slice(0,3).filter(id=>present(id,season));
   // Direction in each source image: -1 looks left, +1 looks right.
   const restFace=[-1,1,-1,1,-1,1,-1,1,-1, 1,1,1,1,1,1,1,1,1, ...Array(12).fill(1)];
@@ -155,7 +169,7 @@ const Wildlife=(()=>{
     const id=model(species),wet=waterside(species);
     if(site===7)return Heng.birds(id,wet);
     if(site===6)return Laoshan.spots(id,wet);
-    if(site>=4)return Shushan.spots(id);
+    if(site>=4)return Shushan.spots(id,owlStop(species));
     if(duck(species))return Trail.pools(id-7,site);
     // Keep this list species-specific. Spawning, visitors, local replacement,
     // flight practice, escape and ordinary moves all draw from it.
@@ -246,7 +260,7 @@ const Wildlife=(()=>{
   function resident(id,first,extra,viewer){
     const mountain=viewer&&id>=30&&(site===4||site===5);
     let choices=territory(id);
-    if(mountain&&viewer.x<-35&&Math.abs(viewer.z)<25&&!driller(id)&&
+    if(mountain&&!owlSites.has(id)&&viewer.x<-35&&Math.abs(viewer.z)<25&&!driller(id)&&
        [5,10,12,13,14,21,23,27,28].includes(model(id))){
       const ridge=Shushan.upland();
       if(ridge.some(p=>available(null,p)))choices=ridge;
@@ -321,6 +335,7 @@ const Wildlife=(()=>{
   // Only retire an earlier encounter when its replacement has a legal perch.
   // Snapshot the old list so a failed draw cannot remove a bird.
   function exchange(id,old,viewer){
+    if(!nearby(id,viewer))return false;
     if(id<30||(site===7?!riverVisitor(id):site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
@@ -375,7 +390,7 @@ const Wildlife=(()=>{
   // can otherwise take a bird through the camera or straight down the lens.
   function launch(id,t,cam,emit){
     const a=actors.find(b=>b.id===id);
-    if(!a||a.trip||!cam||!Number.isFinite(t)||t<now)return false;
+    if(!a||a.trip||!cam||!nearby(id,cam)||!Number.isFinite(t)||t<now)return false;
     const [x,y,z]=a.at,rx=x-cam.x,rz=z-cam.z,r=Math.hypot(rx,rz);
     if(!(r>1))return false;
     const yaw=Math.atan2(rx,-rz);
@@ -646,13 +661,13 @@ const Wildlife=(()=>{
       const inFocus=viewer?.aiming&&((typeof lock!=='undefined'&&lock===a.id)||(typeof acquire!=='undefined'&&acquire===a.id));
       if(t>=a.due&&(!low&&duck(a.id)||!inFocus&&t-lastEvent>(low?2.5:1.45))){
         depart(a,t);
-        if(a.trip?.type==='flight')emit?.('wings',a.id,...a.at);
+        if(a.trip?.type==='flight'&&nearby(a.id,viewer))emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
         a.look=t+range(1.5,4.5)/cadence(a.id);a.span=range(.72,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
       }
     }
     if(t>=nextCall){
-      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&(!lakeView||lakeDistance(a.at)<42)));
+      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&nearby(a.id,viewer)&&(!lakeView||lakeDistance(a.at)<42)));
       if(a)emit?.('song',a.id,...a.at);
       nextCall=t+range(4.5,8);
     }
@@ -801,6 +816,6 @@ const Wildlife=(()=>{
     const f=Math.max(0,Math.min(1,(u-.055)/.89));
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
-  return {stride,grove,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {stride,grove,owlStop,nearby,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

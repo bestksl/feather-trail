@@ -38,8 +38,8 @@ const World = (() => {
     ["东方白鹳","沿浅水找高大的白色身影，留意黑色长嘴与红腿。",0.4586,0.9669],
     ["反嘴鹬","在浅水里找黑白相间的小鸟，细长的嘴尖向上翘。",0.3696,0.9574],
     ["普通鸬鹚","沿水道察看突出的木桩，暗色羽毛衬出嘴基的一抹黄。",0.599,0.9712],
-    ["领角鸮","沿环山路听低沉的短鸣。在横枝上找一对竖起的耳羽。",0.5954,0.9216],
-    ["斑头鸺鹠","火山瀑的斜坡旁有几根横枝，仔细找圆头和浅色横斑。",0.5855,0.9224],
+    ["领角鸮","走到半山云径，听林子里的低鸣。留意斜坡横枝上竖起的耳羽。",0.5954,0.9216],
+    ["斑头鸺鹠","从西峰云台沿山脊慢走，在林间横枝上找圆头和浅色横斑。",0.5855,0.9224],
     ["夜鹭","去蜀峰湾栈道，沿木栏和岸边的石头寻找黑冠与白颊。",0.4448,0.9367]
   ].map(([name,clue,fx,fy],id)=>{
     return {id,name,clue,fx,fy,place:Wildlife.residents.findIndex(ids=>ids.includes(id))};
@@ -481,7 +481,9 @@ const World = (() => {
   }
   function flock(t,notify){
     project();
-    const group=Wildlife.ids().map(i=>pose(birds[i],t));
+    // Exclude remote owls from the finder, thermal view, AI and call picker.
+    const group=[];
+    for(const id of Wildlife.ids())if(Wildlife.nearby(id,cam))group.push(pose(birds[id],t));
     const roost=land?.roost;
     if(roost){
       if(!Wildlife.shared)roost.step(t,cam,screened,notify);

@@ -21,8 +21,10 @@ async function run(browser,width,height,touch,site,season,bird){
   const shot=async label=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'pursuit-'+label+width+'.jpg'),quality:95,scale:'css'})};
   url.searchParams.set('map',site);url.searchParams.set('season',season);
   url.searchParams.set('spot','ring');
-  await p.goto(url.href);await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length>=3);
+  await p.goto(url.href);await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length>0);
   const tap=s=>touch?p.tap(s):p.click(s);
+  if(site==='night')await require('./finish-ride.cjs').visit(p,13,tap);
+  else await p.waitForFunction(()=>group.length>=3);
   if(touch){
    await tap('#gyro');
    await p.evaluate(()=>orientSample(0,90));

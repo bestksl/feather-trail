@@ -27,7 +27,7 @@ async function run(browser,width,height,mobile){
     const enter=async id=>{
       if(id>=4)await tap('[data-season="'+seasons[id===5?3:rotated?2:mobile?0:1]+'"]');
       await tap('#enterSite');await tap('#startGame');
-      await p.waitForFunction(id=>typeof ready!=='undefined'&&ready&&cam.place===id&&group.length>=3&&
+      await p.waitForFunction(id=>typeof ready!=='undefined'&&ready&&cam.place===id&&group.length>=(id===5?1:3)&&
         $('loading').hidden&&$('atlas').hidden,id);
       if(id>=4)assert.equal(await p.evaluate(()=>cam.season),id===5?3:rotated?2:mobile?0:1);
       assert.equal(await p.evaluate(()=>turned),rotated);
@@ -116,7 +116,9 @@ async function run(browser,width,height,mobile){
     assert.equal(await p.getAttribute('#moonlight','aria-pressed'),'true');
     await enter(5);
     assert.equal(await p.textContent('#minimap span'),'北门');
-    await require('./finish-ride.cjs').visit(p,0,tap);
+    assert(await p.evaluate(()=>!group.some(b=>Wildlife.owlStop(b.id)!=null)));
+    await tap('#task');await tap('[data-id="27"]');
+    await require('./finish-ride.cjs').visit(p,13,tap);
     await shot('night');
     await photograph(27,5,2);
     await tap('#album');

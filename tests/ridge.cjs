@@ -31,9 +31,13 @@ for(const season of [0,1,2,3])for(const night of [false,true]){
   const place=night?5:4;
   W.reset(place,false,season);
   const id=Catalog.findIndex((b,id)=>b.place===place&&W.present(id,season)&&[10,23,27,28].includes(b.base));
-  assert.ok(W.exchange(id,null,{place,x:-55,z:1,yaw:-Math.PI/2}));
+  const summit={place,x:-55,z:1,yaw:-Math.PI/2};
+  const stop=W.owlStop(id);
+  if(night)assert.equal(W.exchange(id,null,summit),false);
+  assert.ok(W.exchange(id,null,night?S.stations[stop]:summit));
   const a=W.sample(id,0);
-  assert.ok(S.upland().some(p=>Math.hypot(a.x-p[0],a.z-p[2])<.01));
+  const habitat=night?S.spots(Catalog[id].base,stop):S.upland();
+  assert.ok(habitat.some(p=>Math.hypot(a.x-p[0],a.z-p[2])<.01));
   console.log('Clear western path, ridge visitor and feet',season,night,margin.toFixed(2));
   land.dispose();
 }

@@ -135,7 +135,7 @@ const WestPark=(()=>{
       [28,11,[7.1,2.56,1.78,2.1],[11.6,-2.4,-1.9,2.42]]
     ]){
       const home=stopPerch(stop,...first),refuge=stopPerch(stop,...second);
-      roostSeats.push({stop,id:night?(stop===26?29:stop%2?27:28):id,home,refuge,size:1,face:1});
+      if(!night||stop===26)roostSeats.push({stop,id:night?29:id,home,refuge,size:1,face:1});
     }
   }
 
