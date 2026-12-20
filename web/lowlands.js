@@ -468,9 +468,10 @@ const Lowlands=(()=>{
       if(!touch)add('spray',v.x,v.y-.56,v.z,w,w,1,tint,a,-1.48);
     }
     for(let i=0;i<(touch?3100:6200);i++){
-      const x=rand(lake?-73:id===7?-120:-58,lake?73:id===7?120:58),z=lake?rand(-1,80):id===7?rand(-140,145):rand(-68,68);
+      const x=rand(lake?-73:id===7?-127:-58,lake?73:id===7?127:58),z=lake?rand(-1,80):id===7?rand(-177,147):rand(-68,68);
       if(id===7){
-        if(Heng.road(x,z)>1.65&&(z>68?Heng.lakeD(x,z)>1.02&&!Heng.deckAt(x,z)&&Heng.floor(x,z)>5.75:abs(x)>Heng.bank(z)+.8))
+        // The widened river, the 总干渠 and the lake are excluded by dry().
+        if(Heng.road(x,z)>1.65&&Heng.dry(x,z,.85))
           add('grass',x,Heng.floor(x,z)+.12,z,.075,rand(.23,.61),.064,0x8c983d,i,.3);
       }else if(lake){
         if(abs(x)<17&&z<20)continue;
