@@ -188,7 +188,7 @@ const Shushan=(()=>{
   // The rebuilt summit terrace: a broad oval instead of the old sliver.
   const summitDeck=(x,z,margin=0)=>((x+45.5)/(7.4+margin))**2+(z/(10.5+margin))**2<1;
   // Tree pits cut into the summit planks. Shared with the deck geometry.
-  const summitPits=[[-50.1,5.7],[-46.9,-7.4],[-42.9,7.8],[-41.5,5],[-44.5,-7.8]];
+  const summitPits=[[-50.1,5.7],[-46.9,-7.4],[-42,-6.3],[-41.5,5],[-44.5,-7.8]];
   tower.base=landFloor(tower.x+cos(tower.start)*5.75,tower.z+sin(tower.start)*5.75);
   tower.top=tower.base+tower.rise;
   tower.perch=tower.top+11.855;

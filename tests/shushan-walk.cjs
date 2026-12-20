@@ -68,6 +68,8 @@ function checkPaths(){
     follow(name+'-back',[...path].reverse());
   }
   both('tower-path',[station(5),station(11)]);
+  both('east-planks',[[-42.931,5.998],[-42.931,9.3]]);
+  both('east-planks-return',[[-42.998,9.3],[-42.998,6]]);
   both('falls',[station(0),...Array.from({length:81},(_,i)=>[-i/4,S.spur(-i/4)])]);
   both('mid',S.mapTrails[0]);
   both('north-outer',S.mapTrails[1]);
