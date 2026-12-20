@@ -1,0 +1,83 @@
+// /usr/bin/python3 tests/loopback.py tests/shushan-walk.cjs
+// Move through the production scene with the normal player radius and substeps.
+// Coordinates only seed each independent walk. All waypoints use World.walk.
+const {chromium}=require('playwright'),assert=require('node:assert/strict');
+const url=new URL(process.argv[2]);
+assert.equal(url.hostname,'127.0.0.1');
+
+function checkPaths(){
+  const S=Shushan,t=S.tower,eye=1.62;
+  const station=i=>[S.stations[i].x,S.stations[i].z];
+  const polar=(turn,r=5.72)=>[t.x+Math.cos(t.start+turn)*r,t.z+Math.sin(t.start+turn)*r];
+  const results={};
+  function check(ok,reason){
+    if(!ok)throw Error(reason+' at '+[cam.x,cam.z,cam.y].map(n=>n.toFixed(3)));
+  }
+  function start([x,z]){
+    check(World.clear(x,z),'invalid start '+[x,z]);
+    Object.assign(cam,{x,z});
+    World.walk(0,0,1/60,false);
+  }
+  function follow(name,points){
+    let distance=0,maxStep=0;
+    for(const [x,z] of points){
+      const remaining=()=>Math.hypot(x-cam.x,z-cam.z);
+      for(let i=0;remaining()>.001;i++){
+        const y=cam.y;
+        cam.yaw=Math.atan2(x-cam.x,cam.z-z);
+        const moved=World.walk(0,1,Math.min(1/30,remaining()/3.05),false);
+        check(moved>1e-6&&i<1000,name+' blocked towards '+[x,z]);
+        check(World.clear(cam.x,cam.z),name+' inside obstacle');
+        distance+=moved;
+        maxStep=Math.max(maxStep,Math.abs(cam.y-y));
+      }
+    }
+    check(maxStep<.2,name+' abrupt change of '+maxStep+' m');
+    results[name]=[+distance.toFixed(2),+maxStep.toFixed(3)];
+  }
+
+  const approach=[station(11),[-57,-6.14]];
+  const steps=Array.from({length:57},(_,i)=>polar(i*t.turn/56));
+  const ascent=[...approach,...steps,polar(t.turn+.02,3.65)];
+  start(approach[0]);
+  for(let i=1;i<=2;i++){
+    follow('up'+i,ascent);
+    check(Math.abs(cam.y-eye-t.top)<.001,'missed gallery');
+    follow('gallery'+i,Array.from({length:97},(_,j)=>polar(t.turn+.02+j*Math.PI/48,3.65)));
+    follow('down'+i,[...ascent].reverse());
+    check(Math.abs(cam.y-eye-S.floor(...approach[0]))<.001,'missed tower exit');
+  }
+  check(!World.clear(t.x,t.z)&&!World.clear(...polar(1,t.stairOut+.2))&&
+    !World.clear(...polar(0,(t.stairIn+t.deckOut)/2)),'tower rail or mast open');
+
+  start(S.route[0]);
+  follow('loop',[...S.route,S.route[0]]);
+  const gates=S.route.filter(([x,z])=>x< -38&&Math.abs(z)<=17);
+  start(gates[0]);
+  follow('southbound',gates);
+  follow('northbound',gates.reverse());
+  for(const side of [-1,1]){
+    const shoulder=gates.filter(([,z])=>z>=6).map(([x,z])=>[x+side*1.15,z]);
+    start(shoulder[0]);
+    follow('shoulder-in'+side,shoulder);
+    follow('shoulder-out'+side,shoulder.reverse());
+  }
+  return results;
+}
+
+(async()=>{
+  const browser=await chromium.launch();
+  try{
+    for(const [width,height,mobile] of [[1366,768,false],[865,907,false],[844,390,true]]){
+      const p=await browser.newPage({viewport:{width,height},hasTouch:mobile,isMobile:mobile,
+        reducedMotion:'reduce',serviceWorkers:'block'});
+      const errors=[];
+      p.on('pageerror',e=>errors.push(e.message));
+      await p.goto(url+'?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4);
+      console.log(width,await p.evaluate(checkPaths));
+      assert.deepEqual(errors,[]);
+      await p.close();
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

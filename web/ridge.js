@@ -482,9 +482,17 @@ const Ridge=(()=>{
         geo.translate(tx+cos(a)*1.28,h,tz+sin(a)*1.28);
         append(truss,geo,0xd8d5c8);
       }
+      // The landing spans the entire gallery door and the end of the stair.
+      // RingGeometry turns clockwise in XZ after the rotation onto the deck.
+      const landing=(r0,r1,t0,t1)=>{
+        const arc=new T.RingGeometry(r0,r1,6,1,-T0.start-t1,t1-t0);
+        append(iron,arc.rotateX(-PI/2).translate(tx,top+.012,tz),0x85837a);
+      };
+      landing(T0.deckOut-.03,T0.stairIn,T0.turn-T0.landing,T0.turn+T0.landing);
+      landing(T0.stairIn,T0.stairOut,T0.turn,T0.turn+T0.landing);
       // Top viewing gallery: an annular floor with a rail around both edges.
       for(const [r0,r1,color,dy] of [[T0.deckIn,T0.deckOut,0x7d7a6a,.012],[T0.deckOut-.11,T0.deckOut,0x4c493f,.016]]){
-        const ring=new T.Mesh(new T.RingGeometry(r0,r1,64,1),new T.MeshLambertMaterial({color}));
+        const ring=new T.Mesh(new T.RingGeometry(r0,r1,64,1),new T.MeshLambertMaterial({color,side:T.DoubleSide}));
         ring.rotation.x=-PI/2;ring.position.set(tx,top+dy,tz);scene.add(ring);
       }
       const full=PI*2,endA=(T0.start+T0.turn)%full;
@@ -512,7 +520,7 @@ const Ridge=(()=>{
         box(iron,[tx+cos(a)*5.72,fy-.028,tz+sin(a)*5.72],1.26,.055,.28,i%2?0x85837a:0x939086,-a,.003);
       }
       let pp=null;
-      for(let i=0;i<N;i+=4){
+      for(let i=4;i<=N;i+=4){
         const a=T0.start+i*da,fy=T0.base+dy*i;
         const x=tx+cos(a)*6.27,z=tz+sin(a)*6.27;
         bar(iron,[x,fy-.04,z],[x,fy+.96,z],.028,0x4b453a,.026,5);
@@ -597,7 +605,12 @@ const Ridge=(()=>{
     for(let i=0;i<34;i++){
       const x=-51-random()*27,z=Shushan.ridgePath(x)+(i%2?1:-1)*(1.95+random()*2.3);
       if(abs(x+64)<2||abs(x+71)<2)continue;
-      stone(basalt,x,z,.26+.69*random(),null,-.06);
+      const r=.26+.69*random();
+      // The southern stair and its approach overlap the old basalt band.
+      // Keep the rocks and their collision footprints on the trail shoulder.
+      if(Math.hypot(x-Shushan.tower.x,z-Shushan.tower.z)<Shushan.tower.stairOut+r+.5||
+        Shushan.trail(x,z)<r+.85||Shushan.summitDeck(x,z,r))continue;
+      stone(basalt,x,z,r,null,-.06);
     }
     {
       const x=-74,z=Shushan.ridgePath(x)-2.1,y=floor(x,z);

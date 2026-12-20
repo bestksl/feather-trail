@@ -23,7 +23,7 @@ const Shushan=(()=>{
   // The summit broadcast tower. floor() maps its outer stair ring to a
   // continuous helical walk, the inner ring to the top viewing gallery.
   const tower={x:-62,z:-9,deckIn:2.55,deckOut:4.74,stairIn:5.05,stairOut:6.42,
-    start:.52,turn:Math.PI*1.5,rise:18,base:0,top:0};
+    start:.52,turn:Math.PI*1.5,rise:18,entry:.22,landing:.14,base:0,top:0};
   const towerTurn=(x,z)=>{
     const a=Math.atan2(z-tower.z,x-tower.x)-tower.start;
     return (a%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
@@ -50,6 +50,12 @@ const Shushan=(()=>{
     if(pierAt(x,z))return 2.05;
     if(summitDeck(x,z))return peak;
     let y=coreFloor(x,z);
+    // Blend the two road approaches into the level deck. The former hard
+    // ellipse cut left a vertical lip of almost 3 m across the south gate.
+    if(abs(x+45.5)<14&&abs(z)<18){
+      const edge=hypot((x+45.5)/7.4,z/10.5)-1;
+      y+=(peak-y)*blend(1-edge/.55);
+    }
     if(x<-80){
       const w=blend((-x-80)/24);
       const tgt=28.5-.006*z*z+7*exp(-(((x+132)/34)**2+(z/44)**2))-.035*max(0,-x-80);
@@ -99,9 +105,12 @@ const Shushan=(()=>{
     if(r<tower.deckIn||r>tower.stairOut)return undefined;
     if(r<=tower.deckOut)return tower.top;
     const t=towerTurn(x,z);
-    if(r<tower.stairIn)return t>=tower.turn-.14?tower.top:undefined;
+    // The gap between rings is bridged only at the gallery door. Angles
+    // just before the first tread wrap to 2π, on the ground side of the gate.
+    if(r<tower.stairIn)return abs(t-tower.turn)<tower.landing?tower.top:undefined;
     if(t<=tower.turn)return tower.base+tower.rise*t/tower.turn;
-    if(t<tower.turn+.14)return tower.top;
+    if(t<tower.turn+tower.landing)return tower.top;
+    if(t>2*Math.PI-tower.entry)return tower.base;
     return undefined;
   }
   function floor(x,z){
@@ -117,7 +126,10 @@ const Shushan=(()=>{
       if(towerFloor(x,z)!==undefined)return true;
       // Only the east gate opens onto the stair; the rest of the rim is a rail.
       const r=hypot(x-tower.x,z-tower.z);
-      if(r>tower.stairOut){const t=towerTurn(x,z);return t<.22||t>Math.PI*2-.22;}
+      if(r>tower.stairOut){
+        const t=towerTurn(x,z);
+        return t<tower.landing||t>Math.PI*2-tower.entry;
+      }
       return false;
     }
     return lakeD(x,z)>=1||floor(x,z)>-.2||pierAt(x,z);
@@ -152,7 +164,7 @@ const Shushan=(()=>{
   // The rebuilt summit terrace: a broad oval instead of the old sliver.
   const summitDeck=(x,z,margin=0)=>((x+45.5)/(7.4+margin))**2+(z/(10.5+margin))**2<1;
   // Tree pits cut into the summit planks. Shared with the deck geometry.
-  const summitPits=[[-50.1,5.7],[-49.8,-6],[-44.8,8],[-41.5,5],[-44.5,-7.8]];
+  const summitPits=[[-50.1,5.7],[-46.9,-7.4],[-42.9,7.8],[-41.5,5],[-44.5,-7.8]];
   tower.base=landFloor(tower.x+cos(tower.start)*5.75,tower.z+sin(tower.start)*5.75);
   tower.top=tower.base+tower.rise;
   tower.perch=tower.top+11.855;
@@ -166,7 +178,7 @@ const Shushan=(()=>{
   const lakeRing=(x,z)=>abs(lakeD(x,z)-.94)*27;
   const northTrail=(x,z)=>min(trailSegment(x,z,-18,-56,-42,-89),trailSegment(x,z,-42,-89,-52,-103))*1.1;
   const southSpur=(x,z)=>trailSegment(x,z,-18,54,-20,82)*1.1;
-  const towerPath=(x,z)=>trailSegment(x,z,-51.8,-5.5,-57.0,-6.14)*1.1;
+  const towerPath=(x,z)=>trailSegment(x,z,-50,-6.5,-57,-6.14)*1.1;
   const polyDistance=(x,z,pts)=>{let d=100;for(let i=1;i<pts.length;i++)d=min(d,trailSegment(x,z,pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]));return d};
   // Mid-slope loop around the upper massif: connects 北山口 with 南坡花谷,
   // passes the pavilion and meets the western ridge at (-107,-4).
@@ -1216,8 +1228,8 @@ const Shushan=(()=>{
     // Separate, physical ridge perches for visiting forest birds. Keep
     // them out of the indexed routes used by the synchronized flock.
     anchors.upland=[
-      stopPerch(5,-5.8,1.55,2.18,2.65),stopPerch(5,-8.9,-4.9,-1.54,2.12),
-      stopPerch(5,-11.7,3.84,1.87,2.34),stopPerch(5,-14.5,-2.12,-1.94,2.81)
+      stopPerch(5,-5.8,1.55,2.18,2.65),stopPerch(5,-6.7,-8.9,-1.54,2.12),
+      stopPerch(5,-11.7,3.84,1.87,2.34),stopPerch(5,-17.8,5.3,1.94,2.81)
     ];
     if(westBound()<-64)anchors.upland.push(
       stopPerch(5,-19.9,6.1,1.8,1.85),stopPerch(5,-25.2,-1.8,-1.93,2.28));
