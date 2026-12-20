@@ -259,6 +259,12 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		if err != nil {
 			return nil, err
 		}
+		switch op {
+		case "journal", "preferences", "reset", "undo":
+			if _, err = BumpCloudRevision(tx, u.ID, time.Now().Unix()); err != nil {
+				return nil, err
+			}
+		}
 	}
 	out, err := snapshot(tx, old)
 	if err != nil {
