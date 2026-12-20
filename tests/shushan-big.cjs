@@ -46,6 +46,14 @@ assert.ok(Shushan.floor(-45,50)>20&&Shushan.floor(-45,-50)>20,'crest too narrow'
 assert.equal(Shushan.pavilion.x,-96);assert.equal(Shushan.pavilion.z,26);
 assert.ok(Math.hypot(Shushan.pavilion.x-Shushan.stations[8].x,Shushan.pavilion.z-Shushan.stations[8].z)>40,'pavilion still crowded next to 西峰云台');
 assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),27.1);
+for(const dx of [-2.6,0,2.6])for(const dz of [-2.6,0,2.6])
+  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),27.1,'slope inside pavilion');
+// Expanded forest crowns and collision footprints used to be created after
+// the last trunk submission, leaving invisible obstacles under floating leaves.
+const tree=land.obstacles.find(o=>o.x< -110&&o.r>.25&&'bark' in o);
+const ray=new T.Raycaster(new T.Vector3(tree.x-.7,Shushan.floor(tree.x,tree.z)+.5,tree.z),
+  new T.Vector3(1,0,0),0,1.4);
+assert.ok(ray.intersectObjects(land.occluders,false).length,'no trunk at outer tree footprint');
 for(const [i,s] of Shushan.stations.entries())assert.ok(Shushan.walkable(s.x,s.z)&&Number.isFinite(Shushan.floor(s.x,s.z)),s.name+' is not reachable');
 for(const i of [7,8,9])assert.equal(Shushan.zone(Shushan.stations[i].x,Shushan.stations[i].z),i);
 assert.equal(Shushan.floor(Shushan.stations[5].x,Shushan.stations[5].z),56);

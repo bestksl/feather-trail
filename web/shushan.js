@@ -83,10 +83,10 @@ const Shushan=(()=>{
       y=y*(1-s)+tgt*s;
     }
     y=outerFloor(x,z,y);
-    // Level a small terrace for the mid-slope pavilion so its 5.2 m deck
-    // does not hover over or sink into the slope.
-    const pd=hypot(x-pavilion.x,z-pavilion.z);
-    if(pd<6.2){const w=blend((6.2-pd)/5.2);y=y*(1-w)+pavilionY*w;}
+    // Cover the full square deck, then ease back to the hillside outside
+    // the posts. The old 1 m flat radius left the slope inside the shelter.
+    const pd=max(abs(x-pavilion.x),abs(z-pavilion.z));
+    if(pd<10)y=pavilionY+(y-pavilionY)*blend((pd-3.3)/6.7);
     // The large-scale slopes were only defined near the old rim; lift the
     // low dry folds west of the ridge so they read as wooded hollows.
     if(lakeD(x,z)>=1){
@@ -226,7 +226,7 @@ const Shushan=(()=>{
     {name:'南湖栈桥',x:-20,z:82,yaw:Math.PI,pitch:-.10,day:'沿环湖步道走一圈，在浅水看鱼群和俯冲的翠鸟。',night:'月光下的湖面仍有涟漪，留意岸边夜鹭的剪影。'},
     {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
     {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'},
-    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:.01,pitch:.28,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
+    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI,pitch:-.14,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
     {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.38,pitch:.11,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
     {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'},
     {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'沿半山云径绕主峰半圈，两侧松枝上常有远东山雀和银喉长尾山雀。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
@@ -475,7 +475,7 @@ const Shushan=(()=>{
             // Trace the reflected ray to the same skyline as the direct
             // view. Break up the reflected windows with capillary waves.
             float s=(120.-p.x)/d.x;
-            vec2 uv=vec2(.5+(p.y+s*d.z)/440.,(.06-s*d.y-30.)/120.);
+            vec2 uv=vec2(.5+(p.y+s*d.z)/440.,(.06-s*d.y)/160.);
             uv+=wave*vec2(2.,1.25);
             vec4 towers=texture2D(cityMap,uv);
             color=mix(color,towers.rgb,step(0.,uv.x)*step(uv.x,1.)*towers.a*
@@ -615,9 +615,11 @@ const Shushan=(()=>{
         c.fillStyle=i%4?'#ffc778':'#81d4ed';c.fillRect(noise()*2460,591+noise()*9,2.7,1.5);
       }
       const map=texture(sheet);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
-      const mesh=new T.Mesh(new T.PlaneGeometry(440,120),
+      // Meet the waterfront at y=0. The old 30 m gap below the tree belt
+      // showed through as a straight band of sky when looking down from above.
+      const mesh=new T.Mesh(new T.PlaneGeometry(440,160),
         new T.MeshBasicMaterial({map,fog:false,transparent:true,depthWrite:false}));
-      mesh.rotation.y=-Math.PI/2;mesh.position.set(120,90,0);
+      mesh.rotation.y=-Math.PI/2;mesh.position.set(120,80,0);
       mesh.renderOrder=-1;scene.add(mesh);
       return mesh;
     }
@@ -697,6 +699,22 @@ const Shushan=(()=>{
       return shore;
     }
     const district=waterfront();
+    // The gallery is over 180 m from the skyline, beyond the 165 m forest
+    // draw distance. Fit the distant district into the last 45 m of the
+    // depth buffer. Preserve perspective and depth order between buildings.
+    for(const part of [city,...district.children]){
+      part.frustumCulled=false;
+      part.material.onBeforeCompile=shader=>{
+        shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+          #include <project_vertex>
+          float d=gl_Position.w;
+          if(d>120.){
+            float depth=120.+45.*(d-120.)/(d-120.+45.);
+            gl_Position.z=(-projectionMatrix[2].z+projectionMatrix[3].z/depth)*d;
+          }
+        `);
+      };
+    }
 
     uniforms.cityMap={value:city.material.map};
     // A soft bank of mist follows the valley bottom below the lookout.
@@ -782,7 +800,7 @@ const Shushan=(()=>{
         vec3 cutMoss=texture2D(moss,p.yx*.21+vec2(worldY*.12,worldY*.29)).rgb;
         vec3 cut=soil*vec3(.55,.67,.55)*(.46+.42*cutMoss.g)+cutMoss*vec3(.25,.32,.2);
         float sm=smoothstep(.22,.68,steep);
-        floorColor=mix(floorColor,cut,sm);
+        floorColor=mix(floorColor,cut,sm*edge);
         float light=(.61+sun*.66)*contact;
         light=mix(light,(.72+.13*mossy.g)*contact,sm);
         if(season==2){
@@ -1185,7 +1203,10 @@ const Shushan=(()=>{
     // meshes have a level grip at the feet and a separate branch farther
     // along the edge of the clearing for manual flight practice.
     function stopPerch(stop,distance,side,delta,height){
-      const st=stations[stop],dx=Math.round(sin(st.yaw)),dz=-Math.round(cos(st.yaw));
+      // The pavilion opens downhill. Its established perches remain on
+      // the uphill side, independent of the initial view through the posts.
+      const st=stations[stop],yaw=stop===10?0:st.yaw;
+      const dx=Math.round(sin(yaw)),dz=-Math.round(cos(yaw));
       const x=(stop===5?-48:st.x)+distance*dx-side*dz,z=st.z+distance*dz+side*dx;
       const base=new V(x-dz*delta+dx*.3,0,z+dx*delta+dz*.3);
       // Keep the bird's landing point, moving only trunks that overlap the
@@ -1209,6 +1230,20 @@ const Shushan=(()=>{
         const tip=crown.clone().add(new V(2.25*cos(i*2.4),.7+.29*i,2.25*sin(i*2.4)));
         branch(crown,tip,.087,.8);
         if(!winter)bush(tip.x,tip.y,tip.z,3.54,3,spring&&stop===6);
+      }
+      // Stagger smaller boughs below the crown of the mid-slope pines.
+      // Keep the horizontal perch and the rest of the planting stream fixed.
+      if(stop===10||stop===13){
+        const saved=seed;
+        for(let i=0;i<8;i++){
+          const a=x+z+i*2.4,r=1.85-.085*i;
+          const fork=stem.clone().lerp(crown,.37+.071*i);
+          const tip=fork.clone().add(new V(r*cos(a),.32+.18*sin(a),r*sin(a)));
+          if(tip.y-floor(tip.x,tip.z)<2.7)continue;
+          branch(fork,tip,.069,.75);
+          bush(tip.x,tip.y,tip.z,r*1.65,3);
+        }
+        seed=saved;
       }
       if(stop===5&&distance>9&&!night){
         const p=base.clone().lerp(stem,.78);
@@ -1353,6 +1388,7 @@ const Shushan=(()=>{
       seed=saved;
     }
     const trees=tiles(trunks,18,cylinder,wood,true);
+    trunks.length=0;
     const branches=new T.BufferGeometry();
     branches.setAttribute('position',new T.Float32BufferAttribute(limbs.p,3));
     branches.setAttribute('uv',new T.Float32BufferAttribute(limbs.uv,2));
@@ -1459,6 +1495,9 @@ const Shushan=(()=>{
         }
       }
     }
+    // The expansion above also calls grow(). Submit its trunks alongside
+    // the new crowns so their collisions and autofocus silhouettes coincide.
+    occluders.push(...tiles(trunks,32,cylinder,wood,true));
     const leafy=new T.PlaneGeometry(1,1).translate(0,.5,0);
     const leafyMat=new T.MeshLambertMaterial({map:texture('bough'),alphaTest:.41,side:T.DoubleSide,color:0xd3e4ad});
     if(autumn||winter){
