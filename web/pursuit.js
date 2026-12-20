@@ -35,9 +35,10 @@ const Pursuit=(()=>{
     const [cx,cy]=World.sight();
     let nearest=Infinity,subject;
     for(const b of group){
+      if(b.pair&&(!b.visible||!World.eyeVisible(b,group,Math.min(1,cam.mm*cam.frame/tele))))continue;
       const d=candidate(b,cx,cy);
       if(d===Infinity||d>nearest||d===nearest&&b.key!==acquire)continue;
-      if(!World.eyeVisible(b,group))continue;
+      if(!b.pair&&!World.eyeVisible(b,group))continue;
       nearest=d;subject=b;
     }
     return subject;
@@ -70,6 +71,12 @@ const Pursuit=(()=>{
   }
   function frame(b){
     const [x,y]=b?eye(b):World.sight();
+    // Keep a second pupil outside the green brackets on a close portrait.
+    if(b?.bodyFocus)return {x:b.cx,y:b.cy,size:Math.max(25,b.sw+8),height:Math.max(30,b.sh+8)};
+    if(b?.pair){
+      const gap=b.pair.length>1?(b.pair[1][0]-b.pair[0][0])*b.sw:b.sh*.13;
+      return {x,y,size:Math.max(13,Math.min(28,gap*.76))};
+    }
     const size=b?Math.max(22,Math.min(39,Math.max(b.sw,b.sh)*.44)):Math.min(45,cam.h*.095);
     return {x,y,size};
   }

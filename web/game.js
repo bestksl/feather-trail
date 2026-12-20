@@ -611,17 +611,18 @@ function track(dt){
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
-  const {x:fx,y:fy,size}=Pursuit.frame(subject);
-  const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size;
+  const {x:fx,y:fy,size,height=size*.78}=Pursuit.frame(subject);
+  const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size||reticleBox.height!==height;
   if(changed){
-    reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;
-    el.style.cssText='left:'+fx+'px;top:'+fy+'px;width:'+size+'px;height:'+size*.78+'px';
+    reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;reticleBox.height=height;
+    el.style.cssText='left:'+fx+'px;top:'+fy+'px;width:'+size+'px;height:'+height+'px';
   }
+  el.classList.toggle('owlAF',!!subject?.pair);
   el.classList.toggle('locked',locked);el.classList.toggle('waiting',acquire!=null&&!locked);
   const showMeter=acquire!=null&&!locked;
   if(showMeter){
     if(changed||meter.hidden){
-      meter.style.left=fx+'px';meter.style.top=(fy+size*.39+12)+'px';
+      meter.style.left=fx+'px';meter.style.top=(fy+height*.5+12)+'px';
     }
     meter.firstElementChild.style.transform='scaleX('+progress+')';
   }
@@ -629,7 +630,7 @@ function track(dt){
   const scenery=!subject&&!travel&&stable&&!FieldInsects.searching&&!Pursuit.lost;
   el.classList.toggle('scenery',scenery);
   $('focusState').classList.toggle('locked',locked||scenery);
-  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'微距 · 寻找焦点'):scenery?'景物合焦':'寻找焦点';
+  const status=locked?(subject.flight?Pursuit.status(subject):subject.bodyFocus?'主体合焦':subject.pair?'鸟眼合焦':'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'微距 · 寻找焦点'):scenery?'景物合焦':'寻找焦点';
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }

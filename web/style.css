@@ -56,6 +56,7 @@ s:nth-child(4){right:0;bottom:0;transform:rotate(180deg)}
 #focusState.locked i{background:var(--green);box-shadow:0 0 8px #9af994a0}
 #reticle{position:absolute;left:50%;top:50%;width:88px;height:76px;color:white;--size:18px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #0006);pointer-events:none;display:grid;place-items:center;transition:color .22s,width .14s,height .14s}
 #reticle.locked{color:var(--green);--size:14px}
+#reticle.owlAF{transition:color .12s}
 #reticle div:before,#reticle div:after{position:absolute;content:'';height:1.5px;width:14px;background:currentColor;top:50%;left:50%;transform:translate(-50%,-50%)}
 #reticle div:after{transform:translate(-50%,-50%) rotate(90deg)}
 #reticle.locked div{display:none}

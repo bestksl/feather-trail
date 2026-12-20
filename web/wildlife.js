@@ -804,7 +804,9 @@ const Wildlife=(()=>{
       }
       if(!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
     }
-    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+    // Stable throughout a landing, including repeated EVF and sensor reads.
+    const rear=(id===27||id===28)&&!tr&&!low&&Math.sin(a.phase*5.7+a.landed*2.19)>.48;
+    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}

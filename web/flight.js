@@ -505,17 +505,138 @@ const BirdFlight=(()=>{
       legs.instanceMatrix.needsUpdate=true;
     };
   }
+  // Rear perch. The body stays in world space for this landing. The face,
+  // ear tufts and pupil landmarks share one neck joint and a single draw.
+  function rearOwl(id){
+    const tuft=id===27,vertices=[],uv=[],colour=[],indices=[];
+    const crown=tuft?.902:.887,radius=tuft?.238:.244;
+    const onset=tuft?.2231:.1593,faceU=tuft?.854:.865;
+    const eyeX=tuft?.7173:.7484,eyeV=tuft?.175:.149;
+    const quad=(k,n)=>indices.push(k,k+1,k+n+1,k+n+1,k+1,k+n+2);
+    function vertex(x,y,z,u,v,shade){
+      vertices.push(x,y,z);uv.push(u,1-v);colour.push(shade,shade,shade);
+    }
+    function shell(n,m,fn){
+      const first=vertices.length/3;
+      for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+        const a=PI*j/m,h=2*PI*i/n;
+        fn(sin(h)*sin(a),cos(a),cos(h)*sin(a));
+        if(j<m&&i<n)quad(first+j*(n+1)+i,n);
+      }
+    }
+    const wing=(x,y)=>[.47+.157*y+.139*x,.51-.168*y+.059*x];
+    const mantle=(x,y)=>[.525+.137*x+.104*y,.496-.136*y+.044*x];
+    // The tail hangs behind the perch. Keep both sets of claws wrapped
+    // over the branch while the bird looks behind its shoulder.
+    for(const sign of [-1,1]){
+      for(let j=-1;j<=1;j++){
+        shell(8,6,(x,y,z)=>vertex(sign*.081+.023*j+.012*x,.012+.018*y,.039+.069*z,.62+.026*x,.887-.02*y,.56));
+      }
+      shell(10,7,(x,y,z)=>vertex(sign*.081+.033*x,.102+.106*y,.031+.03*z,.61+.023*x,.762-.042*y,.55));
+    }
+    for(let i=-2;i<=2;i++){
+      shell(10,8,(x,y,z)=>vertex(i*(.032-.009*y)+.047*x,.158+.231*y,
+        -.195+.128*y+.018*z+.006*i*i,...wing(x*.28,y*.8),.62+.1*y));
+    }
+    shell(24,16,(x,y,z)=>vertex(x*(.226+.024*y),.463+.36*y,.209*z+.065*y,
+      ...mantle(x,y),.99+.18*y));
+    for(const sign of [-1,1]){
+      shell(20,14,(x,y,z)=>vertex(sign*(.148+.044*y+.088*x),.435+.325*y,.146*z+.127*y-.059,
+        ...wing(z*.89+.22*x,y),.87+.12*y+.18*x));
+    }
+    const neck=vertices.length/3,pupils=[];
+    // Symmetric facial disc sampled from the unobscured cheek. Duplicate
+    // the rim so the mantle texture never interpolates across the pupils.
+    const n=32,m=20;
+    for(const front of [false,true]){
+      const first=vertices.length/3;
+      for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
+        const h=PI*(i/n-.5),a=PI*j/m,x=sin(h)*sin(a),y=cos(a),z=cos(h)*sin(a);
+        const d=front?.194*z**.69+.02*max(0,1-abs(x)*7)*max(0,1-abs(y+.29)*3):-.214*z;
+        const U=faceU-abs(x)*.245,V=onset-eyeV*y;
+        // Arc-length sampling at the temples avoids stretching the last
+        // column of plumage into a stripe when seen in profile.
+        const arc=h;
+        const grain=sin(17*i+7*j)*sin(23*j-5*i);
+        const nape=[(tuft?.55:.58)+.087*arc+.064*y+.009*grain,
+          (tuft?.495:.436)-.097*y+.031*arc+.011*sin(5*j+i)];
+        const mix=front?ease(z/.46):0;
+        const plumage=[blend(nape[0],U,mix),blend(nape[1],V,mix)];
+        vertex(x*radius,y*(tuft?.204:.189),d,...plumage,.91+.18*y+.14*z+.17*grain*(1-mix));
+        if(j<m&&i<n)quad(first+j*(n+1)+i,n);
+      }
+    }
+    if(tuft)for(const sign of [-1,1]){
+      shell(10,8,(x,y,z)=>vertex(sign*(.163+.047*y+.052*x*(1-.74*y)),.165+.114*y,.018+.035*z*(1-.5*y),
+        .572+.026*x-.044*y,.113-.056*y,.96+.18*z));
+    }
+    // Hooked tip ahead of the disc. Keep the source iris outside its UVs.
+    shell(12,8,(x,y,z)=>vertex(.024*x*(1+.59*y),-.065+.064*y,.202+.021*z-.014*y,
+      (tuft?.844:.868)+.011*x,onset+.065-.032*y,.95+.14*y));
+    const ux=(faceU-eyeX)/.245;
+    for(const s of [-1,1])pupils.push(new T.Vector3(s*ux*radius,0,.194*(1-ux*ux)**.345));
+    const geometry=new T.BufferGeometry(),p=new T.Float32BufferAttribute(vertices,3);
+    p.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',p);
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colour,3));
+    geometry.setIndex(indices);geometry.userData.species=id;
+    const rig={geometry,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2)};
+    const rotation=new T.Quaternion(),angles=new T.Euler(),v=new T.Vector3(),neckBase=new T.Vector3();
+    const toward=new T.Vector3(),axisY=new T.Vector3(0,1,0);
+    let facing,landed;
+    rig.project=(a,camera,cam,focal,length,look)=>{
+      rig.origin.set(a.x,a.y,a.z);
+      if(facing==null||a.landed!==landed){
+        facing=Math.atan2(cam.x-a.x,cam.z-a.z)+PI-.36;
+        landed=a.landed;
+        rig.q.setFromAxisAngle(axisY,facing);
+      }
+      const f=look?.amount||0;
+      if(look&&look.aim==null){
+        const angle=Math.atan2(cam.x-a.x,cam.z-a.z)-facing;
+        look.aim=clamp(Math.atan2(sin(angle),cos(angle)),-2.71,2.71);
+      }
+      rotation.setFromEuler(angles.set((look?.pitch||0)*f,(look?.aim||0)*f,(look?.roll||0)*f,'YXZ'));
+      neckBase.set(0,crown+f*(look?.lift||0)*.21,.065-.039*f);
+      for(let i=neck;i<p.count;i++){
+        v.fromArray(vertices,i*3).applyQuaternion(rotation).add(neckBase);
+        p.setXYZ(i,v.x,v.y,v.z);
+      }
+      p.needsUpdate=true;
+      const frame=projectMesh(rig,camera,cam,focal,length,0,.49,0);
+      frame.body=frame.eye;
+      // Reject eyes behind the tangent to the skull, even with no branch
+      // in front of them. Projection uses the same matrix as the mesh.
+      toward.copy(camera.position).sub(rig.origin).applyAxisAngle(axisY,-facing)
+        .multiplyScalar(1/length).sub(neckBase).normalize();
+      const visible=[];
+      for(const pupil of pupils){
+        v.copy(pupil).applyQuaternion(rotation);
+        if(v.dot(toward)<.32*v.length())continue;
+        v.add(neckBase).applyMatrix4(view);
+        const s=focal/max(.015,-v.z);
+        visible.push([(cam.w/2+s*v.x-frame.left)/frame.sw,(cam.h/2-s*v.y-frame.sy)/frame.sh]);
+      }
+      frame.pair=visible.sort((a,b)=>a[0]-b[0]);
+      frame.eye=visible[0]||frame.body;frame.bodyFocus=!visible.length;
+      return frame;
+    };
+    return rig;
+  }
   // Resting birds use the same plumage as flight. The turned skull is
   // projected back onto the focal plane, so a twig between the bird and
   // camera still occludes the face. Coordinates are in image widths.
+  // Measured pupil centres on the two owl portraits that show both eyes.
+  // Never synthesize a second AF point for a one-eyed side profile.
+  const otherPupil=id=>id===27?[512/566,165/753]:id===28?[565/620,115/722]:null;
   function headRig(id,eye,aspect,face){
-    const [ex,ey]=eye,disc=id===27||id===28;
+    const [ex,ey]=eye,other=otherPupil(id),disc=!!other;
     const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
     const cx=disc?.708:ex-face*radius*.29;
     // Skull cross sections (u, depth). The two three-quarter views have
     // a visible far eye. Rotate the cheek, bill and far brow together.
     const section=disc?[[0,0],[.44,0],[.53,.101],[.623,.174],[ex,.199],
-      [.792,.207],[.822,.205],[.855,.178],[.875,.15],[.897,.108],[.936,.041],[1,0]]:
+      [.792,.207],[.822,.205],[.855,.178],[.875,.15],[other[0],id===27?.094:.083],[.936,.041],[1,0]]:
       [0,ex-radius*2,ex-radius,ex,ex+radius,ex+radius*2,1]
         .filter((x,i)=>i===0||i===6||x>0&&x<1)
         .map(x=>[x,radius*max(0,1-((x-cx)/(1.8*radius))**2)]);
@@ -528,7 +649,8 @@ const BirdFlight=(()=>{
       const k=j*n+i;
       if(i&&j)indices.push(k-n-1,k-1,k-n,k-n,k-1,k);
     }
-    const eyeOut=[ex,ey];
+    const eyeOut=[ex,ey],far=other?.slice();
+    const farAnchor=disc?2*n+section.findIndex(([x])=>x===other[0]):0;
     function project(yaw,pitch,roll,lift){
       const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch),cr=cos(roll),sr=sin(roll);
       let k=0;
@@ -549,6 +671,13 @@ const BirdFlight=(()=>{
         }
       }
       eyeOut[0]=pos[anchor*3]+.5;eyeOut[1]=.5-pos[anchor*3+1];
+      if(far){
+        // Interpolate on the same meridian as the second pupil, just
+        // above the main eye row. Its parallax differs from the near eye.
+        const k=farAnchor*3,f=(ey-other[1])/(ey-rows[1]);
+        far[0]=.5+blend(pos[k],pos[k-3*n],f);
+        far[1]=.5-blend(pos[k+1],pos[k-3*n+1],f);
+      }
     }
     // Recover texture coordinates from exactly the triangle hit in the
     // viewfinder. No readback, extra draw or second silhouette at the bill.
@@ -566,7 +695,7 @@ const BirdFlight=(()=>{
       }
       return [-1,-1];
     }
-    return {project,source,eye:eyeOut,pos,uv,indices,radius,edge:n-1};
+    return {project,source,eye:eyeOut,far,pos,uv,indices,radius,edge:n-1};
   }
 
   // One decision per encounter or quiet interval, independent of FPS,
@@ -580,16 +709,16 @@ const BirdFlight=(()=>{
         nearby.delete(key);return null;
       }
       let s=nearby.get(key);
-      if(!s||s.id!==id||s.landed!==a.landed||t<s.last||t-s.last>.75){
-        s={id,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
+      if(!s||s.id!==id||s.rear!==a.rear||s.landed!==a.landed||t<s.last||t-s.last>.75){
+        s={id,rear:a.rear,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
         nearby.set(key,s);
       }
       s.last=t;
       if(t>=s.next){
         const chance=(owl?.76:.49)*ease((limit-distance)/3);
-        s.next=t+(distance>limit-2?.85+random():(owl?4.8:3.2)+random()*4);
+        s.next=t+(distance>limit-2 ? .85+random() : (owl?4.8:3.2)+random()*4);
         if(random()>=chance||screened(a.x,a.z))return null;
-        s.start=t;s.turn=(owl?.21:.12)+random()*.11;
+        s.start=t;s.turn=(a.rear?.49:owl?.21:.12)+random()*.11;
         s.hold=(owl?.66:.28)+random()*(owl?1.02:.52);
         s.release=s.start+s.turn+s.hold;
         s.end=s.release+s.turn*1.54;
@@ -599,11 +728,16 @@ const BirdFlight=(()=>{
         s.roll=face*(random()-.5)*(owl?.105:.24);
         s.pitch=clamp(Math.atan2(dy,hypot(dx,dz)),-.24,.24)*(owl?.48:.44);
         s.lift=peek?.16:random()*.065;
-        s.rig??=headRig(id,eye,aspect,face);
+        if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
+        else s.rig??=headRig(id,eye,aspect,face);
       }
       if(!(t>s.start&&t<s.end))return null;
       const amount=ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5);
       const settle=ease((t-s.start-s.turn-.1)/.24);
+      if(a.rear){
+        s.neck.amount=amount;
+        return s.neck;
+      }
       s.rig.project(s.yaw*amount,s.pitch*amount,s.roll*amount*(1-.49*settle),
         s.lift*s.rig.radius*amount*(1-.33*settle));
       return s.rig;
@@ -636,5 +770,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {attention,poseHead,make,project,hit,thrush,egretBody,waderBody,waderLegs};
+  return {rearOwl,otherPupil,attention,poseHead,make,project,hit,thrush,egretBody,waderBody,waderLegs};
 })();

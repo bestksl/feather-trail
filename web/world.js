@@ -470,6 +470,14 @@ const World = (() => {
         glance=attention.look(key,id,a,t,cam,eyes[id],restH/base,Wildlife.facing(id),owl,screened,(b.fy-eyes[id][1])*restH);
       }
     }else attention?.forget(key);
+    if(a.rear&&!reduce){
+      const rigKey='owl:'+key;
+      let rig=rigs.get(rigKey);
+      if(!rig){rig=BirdFlight.rearOwl(id);rigs.set(rigKey,rig)}
+      const frame=rig.project(a,camera,cam,scale(),base,glance);
+      return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
+        rig,rigKey,length:base,maskKey:id,glance,...frame};
+    }
     let [ex,ey]=glance?.eye||eyes[id];
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
     // A bird leans about its feet. Use the same transform for the texture,
@@ -478,6 +486,10 @@ const World = (() => {
       const c=Math.cos(a.tilt),s=Math.sin(a.tilt),dx=ex-b.fx,dy=(b.fy-ey)*h/w;
       ex=b.fx+dx*c-dy*s;ey=b.fy-(dx*s+dy*c)*w/h;
     }
+    const primary=[flip?1-ex:ex,ey];
+    const other=glance?.far||BirdFlight.otherPupil(id);
+    // Mirroring swaps the physical eyes. Order them in finder space.
+    const pair=other?(flip?[[1-other[0],other[1]],primary]:[primary,[...other]]):null;
     const local=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
     const depth=-local.z,s=scale()/Math.max(.01,depth);
     const sw=s*w,sh=s*h;
@@ -489,7 +501,7 @@ const World = (() => {
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     return {id,key,x,y,z,mode,air,visible,water,glance,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
-      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
+      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
   }
   function flock(t,notify){
     project();
@@ -559,9 +571,22 @@ const World = (() => {
     // focus through a photographer or a vehicle, including in a saved JPEG.
     return !blocked(occlusion)&&!window.PeerDemo?.blocks(occlusion)&&!window.FieldDrive?.blocks(occlusion);
   }
-  function eyeVisible(b,frame){
-    const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*b.eye[1];
-    if(x<0||x>cam.w||y<0||y>cam.h||!onBird(b,x,y))return false;
+  function eyeVisible(b,frame,crop=1){
+    if(!b.pair)return clearEye(b,b.eye,frame,crop);
+    for(const point of b.pair){
+      if(!clearEye(b,point,frame,crop))continue;
+      b.eye=point;b.bodyFocus=false;
+      return true;
+    }
+    if(b.body&&clearEye(b,b.body,frame,crop)){
+      b.eye=b.body;b.bodyFocus=true;
+      return true;
+    }
+    return false;
+  }
+  function clearEye(b,point,frame,crop){
+    const x=b.left+b.sw*point[0],y=b.sy+b.sh*point[1];
+    if(Math.abs(x-cam.w/2)>=cam.w*crop*.5||Math.abs(y-cam.h/2)>=cam.h*crop*.5||!onBird(b,x,y))return false;
     return !frame.some(o=>o.visible&&o.depth<b.depth&&insideMask(o,x,y));
   }
   function texture(b){
@@ -932,7 +957,7 @@ const World = (() => {
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;
-      if(id!=null&&mm!==previous.mm&&!eyeVisible(subject,birds))return null;
+      if(id!=null&&(subject.pair||mm!==previous.mm)&&!eyeVisible(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
       return {...(id==null?{}:grade(subject,birds)),image:World.snapshot()};

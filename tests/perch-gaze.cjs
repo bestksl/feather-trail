@@ -29,6 +29,29 @@ function timeline(hz){
   assert.equal(near(w,3.01,{...rest,mode:'flight'}),null);
   return frames;
 }
+// Turn the neck through a continuous arc in the real perspective camera.
+// Body vertices and both sets of claws must stay still throughout.
+for(const id of [27,28]){
+  const rig=BirdFlight.rearOwl(id);
+  const camera=new THREE.PerspectiveCamera(18,16/9,.05,150);
+  camera.position.set(0,2,6);camera.updateMatrixWorld();
+  const viewer={x:0,y:2,z:6,w:960,h:540},look={pitch:.05,roll:.02,lift:.08};
+  const p=rig.geometry.attributes.position.array;
+  const restBody=p.slice(0,2000);
+  const stages=[];
+  for(let i=0;i<=100;i++){
+    look.amount=Math.sin(i*Math.PI/100)**2;
+    const b=rig.project(rest,camera,viewer,1700,.42,look);
+    assert.ok(b.visible&&b.sw>0&&b.sh>0);
+    if(stages.at(-1)!==b.pair.length)stages.push(b.pair.length);
+    assert.deepEqual(p.slice(0,restBody.length),restBody);
+    assert.equal(b.bodyFocus,b.pair.length===0);
+    assert.equal(b.eye,b.bodyFocus?b.body:b.pair[0]);
+    if(b.pair.length===2)assert.ok(b.eye[0]<b.pair[1][0]);
+  }
+  assert.deepEqual(stages,[0,1,2,1,0]);
+  rig.geometry.dispose();
+}
 const slow=timeline(30),fast=timeline(120);
 for(let i=0;i<slow.length;i++)assert.ok(Math.abs((slow[i]?.[0]??.7173)-(fast[i]?.[0]??.7173))<.023);
 (async()=>{
@@ -48,6 +71,12 @@ for(let i=0;i<slow.length;i++)assert.ok(Math.abs((slow[i]?.[0]??.7173)-(fast[i]?
    assert.ok(rig,b.name);
    BirdFlight.poseHead(mesh,rig);
    const {pos,indices,uv}=rig;
+   if(id===27||id===28){
+    const other=BirdFlight.otherPupil(id);
+    assert.ok(rig.far[0]>rig.eye[0]&&rig.far[0]<other[0],'second eye must rotate too');
+    const [u,v]=rig.source(...rig.far);
+    assert.ok(Math.hypot(u-other[0],v-other[1])<1e-5,b.name+' second eye drift');
+   }else assert.ok(!rig.far);
    const back=rig.source(...rig.eye);
    assert.ok(Math.hypot(back[0]-eye[0],back[1]-eye[1])<1e-5,b.name+' AF drift');
    assert.ok((eye[0]-rig.eye[0])*face>0,b.name+' yaw');
