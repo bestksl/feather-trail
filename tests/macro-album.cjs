@@ -8,8 +8,8 @@ const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="
   '<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="macroalbum.css">'+
   '<main id="camera"><div id="atlas"></div></main>'+scripts.map(n=>'<script src="'+n+'.js"></script>').join('');
 const errors=[];
-async function setup(browser){
-  const page=await browser.newPage({viewport:{width:1240,height:790},hasTouch:true});
+async function setup(browser,options={}){
+  const page=await browser.newPage({viewport:{width:1240,height:790},hasTouch:true,...options});
   page.on('pageerror',err=>errors.push(err.message));
   page.setDefaultTimeout(6000);
   await page.route('**/*',r=>{
@@ -61,16 +61,26 @@ async function capture(p,name){
   if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'journal-'+name+'.png')});
 }
 async function swipeList(p){
+  const list=p.locator('#maList');
+  const {x,y,width,height}=await list.boundingBox();
+  const {initial,remaining,turned}=await list.evaluate(el=>({
+    initial:el.scrollTop,remaining:el.scrollHeight-el.clientHeight-el.scrollTop,
+    turned:document.documentElement.classList.contains('turned')
+  }));
+  assert.ok(remaining>40,'Touch gesture needs room to scroll');
   const cdp=await p.context().newCDPSession(p);
-  const {x,y,width,height}=await p.locator('#maList').boundingBox();
-  const turned=width<height;
   const move=(type,step)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:step===null?[]:[
-    {x:x+width*(turned?.17+step:.5),y:y+height*(turned?.5:.83-step)}]});
-  await move('touchStart',0);
-  for(let i=1;i<=9;i++)await move('touchMove',i*.065);
-  await move('touchEnd',null);
-  await p.waitForFunction(()=>document.getElementById('maList').scrollTop>40);
-  await cdp.detach();
+    {id:1,x:x+width*(turned?.17+step:.5),y:y+height*(turned?.5:.83-step)}]});
+  try{
+    await move('touchStart',0);
+    for(let i=1;i<=12;i++){
+      await move('touchMove',i*.052);
+      // Allow Chromium to consume each native movement before sending the next one.
+      await p.waitForTimeout(17);
+    }
+    await move('touchEnd',null);
+    await p.waitForFunction(initial=>document.getElementById('maList').scrollTop>initial+40,initial);
+  }finally{await cdp.detach()}
 }
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
@@ -129,22 +139,29 @@ async function swipeList(p){
     await load(p,'two');
     assert.equal(await p.evaluate(()=>MacroAlbum.best(0).score),92);
 
+    const storageState=await p.context().storageState({indexedDB:true});
     for(const [width,height] of [[844,390],[320,568]]){
-      await p.setViewportSize({width,height});
-      await p.evaluate(turned=>{document.documentElement.classList.toggle('turned',turned);MacroAlbum.open()},height>width);
-      await p.waitForFunction(()=>[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
-      await capture(p,'guide-'+width);
-      await swipeList(p);
-      await p.tap('[data-tab="guide"]');
-      await p.tap('[data-insect="1"]');
-      await capture(p,'species-'+width);
-      await p.tap('#maBack');await p.tap('[data-tab="album"]');await p.tap('[data-macro-photo="0"]');
-      await capture(p,'photo-'+width);
-      await p.tap('#macroClose');
-      await p.evaluate(()=>MacroAlbum.open('photo','2'));
-      await p.tap('#maAgain');
-      assert.deepEqual(await p.evaluate(()=>[MacroAlbum.opened,calls.slice(-2)]),[false,['close',0]]);
+      // Set the mobile viewport before navigation so Chrome's native hit testing
+      // uses the same geometry as the document. Carry the restored album over.
+      const phone=await setup(browser,{viewport:{width,height},isMobile:true,storageState});
+      try{
+        await load(phone,'two');
+        await phone.evaluate(turned=>{document.documentElement.classList.toggle('turned',turned);MacroAlbum.open()},height>width);
+        await phone.waitForFunction(()=>[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
+        await capture(phone,'guide-'+width);
+        await swipeList(phone);
+        await phone.tap('[data-tab="guide"]');
+        await phone.tap('[data-insect="1"]');
+        await capture(phone,'species-'+width);
+        await phone.tap('#maBack');await phone.tap('[data-tab="album"]');await phone.tap('[data-macro-photo="0"]');
+        await capture(phone,'photo-'+width);
+        await phone.tap('#macroClose');
+        await phone.evaluate(()=>MacroAlbum.open('photo','2'));
+        await phone.tap('#maAgain');
+        assert.deepEqual(await phone.evaluate(()=>[MacroAlbum.opened,calls.slice(-2)]),[false,['close',0]]);
+      }finally{await phone.context().close()}
     }
+    await p.setViewportSize({width:320,height:568});
     await load(p,'three','local');
     assert.equal(await p.evaluate(async()=>(await shot(1,87)).fallback),true);
     await load(p,'three','local');
