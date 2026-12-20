@@ -1,5 +1,7 @@
 'use strict';
 
+// Run via python3 deploy/cloud-save-sim.py --verify-client. The simulator
+// owns both servers and destroys its synthetic credentials and DB on exit.
 const assert = require('node:assert/strict');
 const {execFileSync} = require('node:child_process');
 const {readFileSync} = require('node:fs');
@@ -18,6 +20,8 @@ const success = message => console.log(`PASS ${message}`);
 
 function moduleAt(path, loadDependency) {
   const source = execFileSync('git', ['show', `${revision}:${path}`], {cwd: root, encoding: 'utf8'});
+  assert.ok(source === readFileSync(join(root, path), 'utf8'),
+    `${path} differs from the frozen client revision ${revision}`);
   const module = {exports: {}};
   new Function('module', 'require', source)(module, loadDependency);
   return module.exports;

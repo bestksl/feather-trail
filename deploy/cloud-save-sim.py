@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HTTP = build_opener(ProxyHandler({}))
 APP_ID = "fixture-local"
 ORIGIN = re.compile(r"http://127\.0\.0\.1:\d+")
+CLIENT_REVISION = "2e012d4adb03684c60e0fa5c33aea5dc22724ed7"
 
 
 def request(base, path, payload=None, headers=None, discard=False):
@@ -98,8 +99,10 @@ def seed(room, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--health-only", action="store_true", help="check both services and relay logs, then stop")
-    parser.add_argument("--verify", action="store_true", help="run the HTTP scenario against the integrated room")
+    scenario_mode = parser.add_mutually_exclusive_group()
+    scenario_mode.add_argument("--health-only", action="store_true", help="check both services and relay logs, then stop")
+    scenario_mode.add_argument("--verify", action="store_true", help="run the HTTP scenario against the integrated room")
+    scenario_mode.add_argument("--verify-client", action="store_true", help="run the frozen Web and WeChat clients against a fresh fixture pair")
     parser.add_argument("--web-dir", type=Path, help="optionally serve a local Web build")
     args = parser.parse_args()
     os.umask(0o077)
@@ -130,7 +133,15 @@ def main():
                 print("WeChat relay {}".format(relay), flush=True)
                 print("Private fixtures {} and relay log {}".format(root / "fixtures.json", root / "relay.log"), flush=True)
                 print("PASS health 200, relay Web route 404, redacted status log", flush=True)
-                if args.verify:
+                if args.verify_client:
+                    # The HTTP and client scenarios must not share a linked identity.
+                    # Supply only the loopback endpoints and private synthetic fixture.
+                    subprocess.run(["node", "tests/cloud-save-local.cjs", CLIENT_REVISION,
+                                    room, relay, str(root / "fixtures.json")],
+                                   cwd=str(ROOT), check=True, timeout=90,
+                                   env={"PATH": os.environ.get("PATH", os.defpath),
+                                        "GIT_NO_LAZY_FETCH": "1", "GIT_TERMINAL_PROMPT": "0"})
+                elif args.verify:
                     restart = scenario(relay, room, profiles)
                     logs = (root / "room.log").read_text() + (root / "relay.log").read_text()
                     secrets_to_check = [env["CLOUD_LINK_PEPPER"], env["CLOUD_RELAY_SECRET"],

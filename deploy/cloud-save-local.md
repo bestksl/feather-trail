@@ -22,11 +22,19 @@ curl --fail -H 'X-WX-APPID: fixture-local' -H 'X-Cloud-Fixture: a' "$relay_url/a
 
 ```sh
 python3 deploy/cloud-save-sim.py --verify
+python3 deploy/cloud-save-sim.py --verify-client
+node --test minigame/test/cloud.test.cjs
 (cd room && go test -race -count=1 ./...)
 (cd minigame/cloudrun && go test -race -count=1 ./...)
 ```
 
 完整场景通过真实 room handler、回环 relay 和 SQLite 执行绑定、旧档导入、跨设备读写、相册墓碑、响应丢失后重试、版本冲突和重启恢复。模拟响应丢失时，客户端收到状态头后放弃响应体，再通过另一会话重试同一请求。两个样本来自 0.2.11 存档结构，包含合成鸟片、微距、肖像元数据。relay 日志记录路由名、HTTP 状态或固定错误代码，场景检查合成身份、口令、短码、会话和 relay 密钥未进入日志。
+
+`--verify` 当前输出 22 条不同的 PASS 记录，包含健康检查、日志脱敏和重启恢复。以命令退出码判断是否通过。
+
+`--verify-client` 使用独立临时库自动运行 `tests/cloud-save-local.cjs`，无需手工传递端口和账号。需要 Node.js 22 或更高版本，且本地 Git 对象库中已有冻结提交 `2e012d4adb03684c60e0fa5c33aea5dc22724ed7`。脚本会逐一比对当前 `web/cloudsave.js` 和 `minigame/src/cloud.js` 与该提交中各自的源码，遇到版本差异即停止。此场景重复一次健康检查，再单独报告三组客户端结果，覆盖账号绑定与旧会话撤销、导入丢包重试与跨端读取、版本冲突重试与删除同步。小游戏单元测试另行报告。
+
+两个场景各自启动回环服务，退出时清理测试账号和 SQLite 文件。模拟进程仅在本地启用测试用云存档，发布环境保持默认关闭。
 
 ## 隔离入口约定
 
