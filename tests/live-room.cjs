@@ -145,7 +145,7 @@ async function synced(sender,observer,who){
     await pc.click('#peerBadge');await pc.click('[data-squad="1v1"]');await pc.click('#peerDone');
     await pc.waitForFunction(()=>!LiveRoom.self&&PeerDemo.stats().simulated&&PeerDemo.poses().length===1);
     await pc.click('#peerBadge');await pc.click('[data-squad="solo"]');await pc.click('#peerDone');
-    await pc.waitForFunction(()=>!LiveRoom.self&&PeerDemo.poses().length===1);
+    await pc.waitForFunction(()=>!LiveRoom.self&&!PeerDemo.poses().length&&!PeerDemo.stats().simulated);
     await pc.goto(base.href,{waitUntil:'domcontentloaded'});await pc.click('#enterSite');await pc.click('[data-play=team]');await pc.click('#setupLive');
     assert.equal(await pc.inputValue('#liveName'),guest.name);
     assert.deepEqual(errors,[]);

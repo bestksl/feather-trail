@@ -16,7 +16,7 @@ async function count(p){
   const response=await p.request.get(base+'live/status',{maxRedirects:0});
   assert.equal(response.status(),200);
   const status=await response.json();
-  assert.equal(status.capacity,8);
+  assert.equal(status.capacity,6);
   return status.count;
 }
 async function client(browser,i){
@@ -37,12 +37,12 @@ async function client(browser,i){
   assert.equal(await count(p),i,'Room must contain only our test clients');
   await p.goto(base,{waitUntil:'domcontentloaded'});
   const {name,skin}=players[i];
-  await p.click('#setupTeam');await p.click('#skinPick');
+  await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#skinPick');
   const choice=p.locator('[data-skin="'+skin+'"]');
   await choice.click();
   assert.equal(await choice.getAttribute('aria-pressed'),'true');
   assert.ok(await p.isHidden('#skinFallback'));
-  await p.click('#skinDone');await p.click('#peerDone');
+  await p.click('#skinDone');
   await p.click('#setupLive');await p.fill('#liveName',name);await p.click('[data-side="0"]');
   await p.click('#liveJoin');
   await p.waitForFunction(name=>ready&&cam.place===4&&LiveRoom.self?.name===name&&!dialog.open,name);

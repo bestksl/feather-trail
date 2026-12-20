@@ -52,7 +52,9 @@ const screenshot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env
     await host.tap('#returnScout');
     await blue.click('#returnScout');await blue.click('#minimap');await blue.click('#mapStops');await blue.click('[data-stop="0"]');
     await blue.waitForFunction(()=>!dialog.open&&cam.z===16);
-    assert.ok(await require('./exposure.cjs').expose(blue,18,1,'assist'));
+    await blue.waitForFunction(()=>LiveRoom.race?.phase==='running'&&
+      group.some(o=>o.key===18&&o.mode==='rest'),null,{timeout:5300});
+    assert.ok(await require('./exposure.cjs').expose(blue,18,1,'assist'),'Claimed fairy pitta exposure unavailable');
     await host.waitForFunction(()=>LiveRoom.players.find(p=>p.name==='探路')?.assists===1);
     assert.equal(await host.evaluate(()=>LiveRoom.race.teams[0].length),1);
     assert.deepEqual(errors,[]);

@@ -78,10 +78,36 @@ async function compare(pages,label){
     await second.waitForFunction(()=>!dialog.open&&!group.find(o=>o.key===18).flight&&Math.abs(Wildlife.roomTime-LiveRoom.clock)<.13);
     const landed=await compare(pages,'same landing after paused menu');
     assert.ok(landed.every(f=>f.birds.find(o=>o.key===18).x===-7.68));
-    await Promise.all(pages.map(async p=>{await p.click('#minimap');await p.click('#mapStops');await p.click('[data-stop="3"]');
-      await p.waitForFunction(()=>group.some(o=>o.key==='lake-1'&&o.shared))}));
-    const lake=await compare(pages,'lake');
-    assert.ok(lake.every(f=>f.birds.length>=18));
+    // Check secondary itineraries before projection, which has a different
+    // frustum on each device and may omit every bird on a refuge perch.
+    await Promise.all(pages.map(async p=>{
+      await p.evaluate(()=>{
+        const member=Wildlife.roomMember;
+        window.lakeSamples=new Map();
+        Wildlife.roomMember=(bird,index)=>{
+          const route=member(bird,index);
+          if(bird.key.startsWith('lake-')){
+            const t=Wildlife.roomTime,sample=Wildlife.sample(bird.id,t,route);
+            lakeSamples.set(bird.key,{t,x:sample.x,y:sample.y,z:sample.z});
+          }
+          return route;
+        };
+      });
+      await p.click('#minimap');await p.click('#mapStops');await p.click('[data-stop="3"]');
+      await p.waitForFunction(()=>cam.x===Shushan.stations[3].x&&cam.z===Shushan.stations[3].z&&
+        [...lakeSamples.values()].some(o=>o.t===Wildlife.roomTime));
+    }));
+    const [a,b]=await Promise.all(pages.map(p=>p.evaluate(()=>({
+      t:Wildlife.roomTime, samples:Object.fromEntries([...lakeSamples].filter(([,o])=>o.t===Wildlife.roomTime))
+    }))));
+    const skew=Math.abs(a.t-b.t);
+    assert.ok(skew<.48,'Lake room time skew '+skew);
+    assert.ok(a.samples['lake-1']&&b.samples['lake-1'],'Lake route missing before projection');
+    assert.deepEqual(Object.keys(a.samples),Object.keys(b.samples));
+    for(const [key,bird] of Object.entries(a.samples)){
+      const other=b.samples[key];
+      assert.ok(Math.hypot(bird.x-other.x,bird.y-other.y,bird.z-other.z)<.07+skew*5.9,key);
+    }
     for(const p of pages){
       await p.click('#liveBadge');await p.click('#liveLeave');
       await p.waitForFunction(()=>!LiveRoom.self&&!Wildlife.shared&&!group.some(o=>o.shared));

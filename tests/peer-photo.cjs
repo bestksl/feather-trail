@@ -70,11 +70,18 @@ async function check(browser,origin,offline){
   await p.goto((single?pathToFileURL(path.resolve(single)).href:origin+'/')+'?map=shushan&season=summer',
     {waitUntil:'domcontentloaded',timeout:45000});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&cam.season===1);
-  assert.equal(await p.evaluate(()=>PeerDemo.stats().players),0);
+  assert.equal(await p.evaluate(()=>PeerDemo.stats().players),1);
   const records=()=>p.evaluate(async()=>({saved:await BirdAlbum.snapshot(),journal,photos}));
   const before=await records();
+  await p.tap('#peerBadge');await p.tap('[data-squad="solo"]');
+  assert.equal(await p.evaluate(()=>PeerDemo.stats().players),0);
+  await p.tap('#peerPhoto');
+  await p.tap('#photoSolo');
+  assert.equal(await p.locator('#photoPerson option').count(),1);
+  await photograph(p,label+'-alone','solo',1);
+  await p.tap('#back');await p.tap('#peerDone');
   if(offline&&!single){await p.waitForLoadState('networkidle');await p.context().setOffline(true)}
-  await squad(p,4,label);
+  await squad(p,3,label);
   const positions=await p.evaluate(()=>PeerDemo.poses());
   // Frame one actual teammate. Patrols can move the others outside the shot.
   await p.evaluate(()=>{
@@ -84,24 +91,24 @@ async function check(browser,origin,offline){
     World.project();
   });
   await p.tap('#peerPhoto');
-  const view=await photograph(p,label,'view',8);
-  const lineup=await photograph(p,label,'lineup',8);
+  const view=await photograph(p,label,'view',6);
+  const lineup=await photograph(p,label,'lineup',6);
   assert.ok(!view.equals(lineup),'Lineup must export a new photograph');
-  const action=await photograph(p,label,'action',8);
+  const action=await photograph(p,label,'action',6);
   assert.ok(!action.equals(lineup),'Raised cameras must change the group shot');
   assert.deepEqual(await p.evaluate(()=>PeerDemo.poses()),positions,'Lineup must leave AI positions intact');
   await p.tap('#close');
-  await p.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===7);
+  await p.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===5);
   await p.tap('#af');
   await p.waitForFunction(()=>hold&&!travel&&raised===1);
   await p.tap('#af');
-  await p.waitForFunction(()=>!hold&&!travel&&PeerDemo.stats().players===7);
+  await p.waitForFunction(()=>!hold&&!travel&&PeerDemo.stats().players===5);
   await p.tap('#peerBadge');await p.tap('#peerPhoto');await p.tap('#photoSolo');
-  assert.equal(await p.locator('#photoPerson option').count(),8);
+  assert.equal(await p.locator('#photoPerson option').count(),6);
   await p.selectOption('#photoPerson',{index:0});
-  const me=await photograph(p,label+'-me','solo',8);
+  const me=await photograph(p,label+'-me','solo',6);
   await p.selectOption('#photoPerson',{index:1});
-  const teammate=await photograph(p,label+'-ai','solo',8);
+  const teammate=await photograph(p,label+'-ai','solo',6);
   assert.ok(!me.equals(teammate),'Selecting another photographer must change the portrait');
   await p.tap('#back');await p.waitForSelector('#peerPhoto');await p.tap('#peerDone');
   await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="5"]');
@@ -109,11 +116,11 @@ async function check(browser,origin,offline){
   await p.tap('#motor');await p.tap('#mountCar');
   await p.waitForFunction(()=>cam.ride?.kind==='bike'&&$('tripDetail').textContent.includes('2/2'));
   await p.tap('#tripPortrait');
-  await photograph(p,label+'-peak','vehicle',8);
+  await photograph(p,label+'-peak','vehicle',6);
   await p.selectOption('#portraitVehicle','jeep');
-  await photograph(p,label+'-peak-jeep','vehicle',8);
+  await photograph(p,label+'-peak-jeep','vehicle',6);
   await p.tap('#close');await p.tap('#tripWalk');
-  await p.waitForFunction(()=>!cam.ride&&PeerDemo.stats().players===7);
+  await p.waitForFunction(()=>!cam.ride&&PeerDemo.stats().players===5);
   await squad(p,2,label);
   await p.tap('#peerPhoto');
   await photograph(p,label+'-pairs','lineup',4);
