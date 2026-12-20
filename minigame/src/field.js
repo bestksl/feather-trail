@@ -49,6 +49,12 @@ const dialog={get open(){return !!panel||mode!=='field'}};
 const $=id=>({hidden:id!=='toast'||expires<Date.now()});
 function toast(text,time=2300){notice=text;expires=Date.now()+time;dirty=true}
 function updateGoal(){dirty=true}
+function refreshCloudKit(){
+  const {body,lens:optic,sight}=getSettings();
+  kit=Shelf.choose(body,optic);
+  tele=clamp(tele,kit.optic.near,kit.optic.far);
+  sightMode=sight==='dot'?'dot':'evf';
+}
 function save(settings){
   try{album.settings(settings)}catch{toast('存储空间不足，本次设置未能保存')}
 }

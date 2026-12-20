@@ -391,8 +391,10 @@ async function build(){
       ...main.map(shared),ferry(),src('field'),src('update'),sound(),segment(read('peers'),'  function inFrame(', '  // Only test occlusion'),driving(),liftLogic(),atlas(),race(),photography(),fieldMap(),observation(),src('ui'),optics(),src('controls'),src('atlas'),src('menus'),src('sensors'),src('input'),src('loop'),'};'].join('\n');
     if(/\bPath2D\b/.test(field))throw Error('微信小游戏不能依赖 Path2D');
     new Script(field,{filename:'field.js'});
+    emit('cloudsave.js',read('cloudsave'));
+    emit('cloud.js',src('cloud'));
     emit('field.js',field);
-    emit('data.js','module.exports='+JSON.stringify({files,af,endpoint,cloud,glyphs,version:require('./package.json').version})+';');
+    emit('data.js','module.exports='+JSON.stringify({files,af,endpoint,cloud,cloudSave:process.env.WX_CLOUD_SAVE==='1'?cloud:null,glyphs,version:require('./package.json').version})+';');
     emit('game.js',src('game'));
     emit('game.json',JSON.stringify({deviceOrientation:'landscape',subpackages:groups,showStatusBar:false},null,2));
     const total=Object.values(sizes).reduce((sum,n)=>sum+n,0);

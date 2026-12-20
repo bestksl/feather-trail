@@ -7,6 +7,7 @@
     "atlas.js",
     "equipment.js",
     "rig.js",
+    "cloudsave.js",
     "account.js",
     "start.js",
     "recordings.js",
@@ -136,7 +137,7 @@
   "review": {
     "files.js": "a6a3b2890884497848ebfd92ba87e18d99de16e8dc1b0d4299b0f8c6829a9d0b",
     "atlas.js": "e39bfb6d30efbad7abe3c02737c6a5034aef90c18ca75f6a6f070661c84cb0f9",
-    "account.js": "e1f1e2ceacb1471b05dcf8f222a99c1f9d993dc39d675ae34f64500a14c5072f",
+    "account.js": "3b6d8f4e37f97277451a296a8a33616b15ca8c35f58efaa60acbbef8e88fd961",
     "start.js": "3b8aae128b66f49a7704c36f8dd2537a8bae960bf0fbe8397a190546b63392b5",
     "sound.js": "8cca0d96991e79bc157c4efbe144bf3f10510c4f174dc96d2d6ce57593a3b226",
     "album.js": "bc3fc0cf4264281026fc3b70aa45b7a9ded54ea7c009777678f64b739019ce91",
@@ -161,7 +162,7 @@
     "macroalbum.js": "fd8fcb80f7d2d6087ac13d686073c371beb9a06effd9471fae4c68d659aafde6",
     "macro.js": "c00c8f4b5dfc4011e410ea539a5a099328e3198bb0f896cd6f455df2d5e68d7c",
     "settings.js": "bb14e0e0dfaff23899b96432ce49898b941683d124118b8356d4a38531657576",
-    "game.js": "3414dff737b63bae2219fd5b2259c42ff1fc57ef3de8532796527a1d3456cd67",
+    "game.js": "0d725cd72bdd2978027958903273304cea790adfa32055de2c7812de46e1abc0",
     "account.css": "a37c8f95749f9dd780d09ce760975bd8a947d186ca497d6b8c080f622123ff64",
     "driving.css": "3624e84a8c57f334376180845bdb3fba89a2d019c4816d6ba1a0628423c467a3",
     "ferry.css": "5b2089db29f19fe2037343d58a68ffdbab4510b64102a36025074ea0bdc5b42b",
@@ -169,8 +170,8 @@
     "kit.css": "0c4df6447632a59a87df402318aa7a539a6f3547e33caad088c004c88fe03143",
     "macro.css": "40a95bbdebda1940ed135bdf553a91ac2070606b29c53782bcb4f0cf6c94203c",
     "macroalbum.css": "405ef766d4aa1c65707c68dce45973bfe92e46093f8a6f5929f20c0dcf0b34d5",
-    "style.css": "a0014d4d200bb5713153a872ee24f048335381c7b17d0b8df2a746e3069bb4bb",
-    "touch.css": "ac2c123089927e9ee93f31db8baf2e73cbd628bfe7d657fb8a38497f09ce58ae",
-    "index.html": "3296ecaf7f892108f2dc84e50d3728eead7c2a60232ae8d499a7602bd778ba51"
+    "style.css": "f21cbecf5c5f5436b37e71ef33c4ac6b315f84750f3eb9d0fb0e11e5531583a9",
+    "touch.css": "f03740dd5f8ddcb443f309b258dff02033775bba45f7bf662b307e7e4deda3de",
+    "index.html": "5178e94c9eb4fc06414923a8a43c6b42a222b04f0aa416739bedd381b20ba2da"
   }
 }

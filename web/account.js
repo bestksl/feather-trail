@@ -17,7 +17,7 @@ window.FieldAccount=(()=>{
       if(!r.headers.get('content-type')?.includes('application/json'))throw Error('当前站点未开启账号服务');
       const data=await r.json();
       if(initial&&r.ok&&data.enabled===false)return data;
-      if(!r.ok||!data.enabled)throw Error(data.error||'暂时无法连接账号服务');
+      if(!r.ok||!data.enabled)throw Object.assign(Error(data.error||'暂时无法连接账号服务'),{code:data.code,status:r.status});
       return data;
     }catch(e){
       if(e instanceof TypeError||e.name==='AbortError')throw Error('网络暂时不可用，请稍后重试。');
@@ -435,6 +435,70 @@ window.FieldAccount=(()=>{
       });
     };
   }
+  async function cloudAlbumRead(){
+    const data=await api('cloud/v1/web/album');
+    if(!user||data.user.id!==user.id)throw Error('账号已切换，请刷新页面。');
+    return data;
+  }
+  async function cloudAlbumWrite(album){
+    const state=await cloudAlbumRead(),route='cloud/v1/web/album',pendingKey=key('cloud-album-pending');
+    const saved=JSON.parse(localStorage.getItem(pendingKey)||'null');
+    if(saved&&saved.generation!==state.generation){
+      localStorage.removeItem(pendingKey);
+      throw Error('图鉴轮次已变更，请检查云相册后重试。');
+    }
+    const send=async payload=>{
+      const request=async(path,body)=>{
+        localStorage.setItem(pendingKey,JSON.stringify(body));
+        return api(path,body);
+      };
+      await CloudSave.save(request,route,cloudAlbumRead,state,payload);
+      localStorage.removeItem(pendingKey);
+    };
+    if(saved)await send(saved);
+    if(!saved||JSON.stringify(saved.album)!==JSON.stringify(album))await send({uid:state.user.id,album});
+  }
+  function cloudAlbumPanel(){
+    action(async()=>{
+      const snapshot=await cloudAlbumRead();
+      const items=snapshot.album.photos||[];
+      ui('微信绑定与云相册','照片记录',
+        '<form id="wechatLink" class="playerForm">'+input('wechatCode','微信绑定码','输入微信显示的绑定码','off','maxlength="16"')+
+        '<button class="secondary" type="submit">核对绑定</button></form>'+
+        '<button class="secondary" id="publishCloudAlbum">同步最近本机照片的记录</button>'+
+        '<p>原片保存在拍摄设备。删除云相册记录会同步到已绑定的设备。</p><div id="cloudAlbumRows" class="playerLinks"></div>',profile);
+      for(const item of items){
+        const row=document.createElement('div'),name=document.createElement('span'),remove=document.createElement('button');
+        name.textContent=item.name||'照片记录';
+        remove.textContent='删除云记录';
+        remove.onclick=()=>{if(confirm('删除这张照片的云记录？原片仍留在拍摄设备。'))
+          action(async()=>{await cloudAlbumWrite({deletedPhotos:[item.id]});refreshCloudAlbumPanel()})};
+        row.append(name,remove);
+        by('cloudAlbumRows').append(row);
+      }
+      by('publishCloudAlbum').onclick=()=>action(async()=>{
+        const metadata=photos.slice(0,36).map(item=>CloudSave.photo(item)).filter(Boolean);
+        if(!metadata.length){fail('本机还没有照片记录。');return}
+        await cloudAlbumWrite({photos:metadata});
+        refreshCloudAlbumPanel();
+      });
+      by('wechatLink').onsubmit=e=>{
+        e.preventDefault();
+        const code=by('wechatCode').value;
+        action(async()=>{
+          const payload={schemaVersion:CloudSave.schemaVersion,code};
+          const preview=await api('cloud/v1/link/preview',payload);
+          if(!preview.canLink||preview.target.id!==user?.id)throw Error('当前微信身份无法与此网页账号绑定。');
+          if(!confirm('将 '+preview.wechat.openidHint+' 与网页账号 '+preview.target.name+' 绑定？'))return;
+          await api('cloud/v1/link/confirm',payload);
+          fail('网页已确认，请回微信完成绑定。');
+        });
+      };
+    });
+  }
+  function refreshCloudAlbumPanel(){
+    setTimeout(cloudAlbumPanel,0);
+  }
   function profile(message=''){
     identify();
     ui('个人资料','玩家编号 '+user.id,
@@ -450,6 +514,18 @@ window.FieldAccount=(()=>{
     by('publicRank').checked=user.public;
     fail(message||error);
     by('seeRanks').onclick=()=>rank(()=>profile());
+    if(user&&online){
+      const current=user;
+      api('cloud/v1/web/album',null,true).then(data=>{
+        if(data.enabled&&data.user.id===current.id&&user?.id===current.id&&by('syncNow')){
+          const button=document.createElement('button');
+          button.id='cloudAlbum';
+          button.textContent='微信绑定与云相册';
+          button.onclick=()=>cloudAlbumPanel();
+          by('syncNow').parentElement.append(button);
+        }
+      }).catch(()=>{});
+    }
     by('recentRaces').onclick=recent;
     if(user.canUndo)by('undoCloud').onclick=()=>action(async()=>{
       await undo();await sync(true);profile('已恢复上一次图鉴，保留新拍的鸟种。');

@@ -1,8 +1,8 @@
 'use strict';
 // One atomic index write per shot. A failed copy or write must not destroy a previous photo.
-module.exports=function createAlbum(wx,limit=36){
-  const key='feather-trail:wx:1', fs=wx.getFileSystemManager();
-  const root=wx.env.USER_DATA_PATH+'/wild-';
+module.exports=function createAlbum(wx,limit=36,scope=''){
+  const key='feather-trail:wx:1'+(scope?':'+scope:''), fs=wx.getFileSystemManager();
+  const root=wx.env.USER_DATA_PATH+'/wild-'+(scope?scope+'-':'');
   let saved;
   try{saved=wx.getStorageSync(key)}catch{throw Error('无法读取微信存档，已停止写入，请重新打开')}
   if(!saved||typeof saved!=='object') saved={};
@@ -24,8 +24,9 @@ module.exports=function createAlbum(wx,limit=36){
     Object.assign(state,next);
   }
   function settings(patch){commit({...state,settings:{...state.settings,...patch}})}
-  function record(meta,temp){
+  function record(meta,temp,priorGuide={}){
     const guide={...state.guide};
+    if(meta.key)guide[meta.key]=Math.max(guide[meta.key]||0,priorGuide[meta.key]||0);
     if(meta.key)guide[meta.key]=(guide[meta.key]||0)+1;
     const id=Date.now()+'-'+Math.floor(Math.random()*1e6);
     const k=which(meta.site);

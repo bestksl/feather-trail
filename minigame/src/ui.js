@@ -94,14 +94,14 @@ function drawRecent(now){
 function showPhoto(item,quick=false){
   fromFinder=quick;receipt=null;
   openPanel('photo');photo=item;
-  assets.image(album.file(item.id)).then(im=>{if(photo===item){preview=im;dirty=true}}).catch(()=>toast('未找到这张照片'));
+  if(album.hasFile(item.id))assets.image(album.file(item.id)).then(im=>{if(photo===item){preview=im;dirty=true}}).catch(()=>toast('未找到这张照片'));
 }
 function menuDraw(){
   g.fillStyle='rgba(3,19,14,.64)';g.fillRect(0,0,W,H);
   zones.length=0;
   const w=Math.min(620,R-L-16),h=Math.min(390,B-A-8),x=(W-w)/2,y=(H-h)/2;
   box(x,y,w,h,'rgba(15,43,36,.98)',21,'rgba(195,220,176,.42)');
-  const titles={targets:'拍摄目标',motor:'大蜀山 · 选择载具',team:'同行队伍 · AI 队友',stations:habitats[site][0]+' · 选择站点',entry:'物种档案',kit:'更换器材',bodies:'选择机身',more:'野外设置',guide:'自然图鉴',album:'本机相册',photo:'照片',help:'野外手册'};
+  const titles={targets:'拍摄目标',motor:'大蜀山 · 选择载具',team:'同行队伍 · AI 队友',stations:habitats[site][0]+' · 选择站点',entry:'物种档案',kit:'更换器材',bodies:'选择机身',more:'野外设置',guide:'自然图鉴',album:cloudSave.current()?'相册':'本机相册',cloudSave:'云存档',photo:'照片',help:'野外手册'};
   label(titles[panel],x+22,y+29,19,gold,'left',true);
   button('close','返回',x+w-90,y+12,72,()=>{
     if(panel==='help'&&mode==='home'){openPanel('play');return}
@@ -200,6 +200,28 @@ function menuDraw(){
     else if(mode==='field'&&micro&&sites.includes(site)&&!cam.aboard&&!LiveRoom.active)button('seek','寻找昆虫',x+w-161,y+h-59,137,()=>{openPanel('');FieldInsects.seek(id)},true);
     else if(!micro&&!LiveRoom.active&&!BirdRace.running)button('seek','选择观鸟地',x+w-161,y+h-59,137,()=>goBird(id),true);
     else if(mode==='home')button('seek','选择观鸟地',x+w-161,y+h-59,137,()=>{site=sites[0];openPanel('')},true);
+  }else if(panel==='cloudSave'){
+    const status=cloudSave.problem||(cloudSave.busy?'正在连接…':cloudSave.snapshot?.user?.name||'本机档可离线游玩');
+    label(status,left,top+17,14,light,'left',false,w-44);
+    if(!cloudSave.busy){
+      const run=fn=>()=>cloudSave.run(fn);
+      if(!cloudSave.current())button('cloudLogin','微信登录',left,top+44,110,run(cloudSave.login),true);
+      else{
+        button('cloudPull','同步存档',left,top+44,110,run(cloudSave.flush),true);
+        button('cloudLogout','使用本机档',left+118,top+44,126,run(cloudSave.logout));
+        button('cloudImport','合并本机旧档',left+252,top+44,144,()=>wx.showModal({
+          title:'合并本机旧档',content:'将本机图鉴和照片记录合并到当前账号，原片留在本机。',success:r=>{
+            if(r.confirm)cloudSave.run(()=>cloudSave.importLegacy(guestAlbum.state));
+          }
+        }));
+        if(!cloudSave.challenge)button('cloudLink','绑定网页账号',left,top+94,142,run(cloudSave.startLink));
+        else{
+          label('请在网页版个人资料输入 '+cloudSave.challenge.code,left,top+112,14,paper);
+          button('cloudState','检查绑定',left,top+140,110,run(cloudSave.linkState));
+          if(cloudSave.challenge.state==='web_confirmed')button('cloudFinal','确认绑定网页账号',left+120,top+140,158,run(cloudSave.finishLink),true);
+        }
+      }
+    }
   }else if(panel==='album'){
     const items=album.state.photos;
     if(!items.length)label('拍下第一张照片，留住这次相遇。',W/2,H/2,16,light,'center');
@@ -216,9 +238,10 @@ function menuDraw(){
       const pw=factor*preview.width,ph=factor*preview.height;
       g.drawImage(preview,(W-pw)/2,top-9,pw,ph);
     }
-    label(p.name+'  /  '+habitats[p.site][0]+'   '+p.body+'   '+p.mm+' mm',left,y+h-54,14,paper,'left',true,w-247);
+    label((p.name||'照片记录')+'  /  '+(habitats[p.site]?.[0]||'')+'   '+(p.body||'')+'   '+(p.mm?p.mm+' mm':''),left,y+h-54,14,paper,'left',true,w-247);
     label(p.lens+(graded?'   '+p.speed+'s   F'+p.fstop+'   ISO '+p.iso:''),left,y+h-29,12,light,'left',false,w-247);
-    button('export','保存到手机',x+w-210,y+h-58,106,()=>wx.saveImageToPhotosAlbum({
+    if(!album.hasFile(p.id))label('原片保存在拍摄设备',W/2,top+52,14,light,'center');
+    if(album.hasFile(p.id))button('export','保存到手机',x+w-210,y+h-58,106,()=>wx.saveImageToPhotosAlbum({
       filePath:album.file(p.id),success:()=>toast('已保存到手机'),fail:e=>{
         if(/auth deny|auth denied|authorize|permission/i.test(e.errMsg||'')&&wx.openSetting)
           wx.showModal({title:'允许保存照片',content:'请在微信设置中允许写入相册，再点「保存到手机」。',confirmText:'去设置',success:r=>{if(r.confirm)wx.openSetting({})}});

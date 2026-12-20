@@ -121,6 +121,6 @@ wx.onHide(()=>{
   if(swap)dipAt(Infinity);
   document.hidden=true;syncSound();FieldMap.close();stopFrames();cancelInput();autoFocusOff();resetFps();stopGyro();LiveRoom.leave();stopCall();FramePace.pause();
 });
-wx.onShow(()=>{document.hidden=false;updates.foreground();syncSound();defaultGyro();resumeFrames()});
+wx.onShow(()=>{if(cloudSave.current())cloudSave.run(cloudSave.flush);document.hidden=false;updates.foreground();syncSound();defaultGyro();resumeFrames()});
 wx.onWindowResize?.(()=>{cancelInput();measure();layout()});
 wx.onMemoryWarning?.(()=>{FieldMap.reset();releasePaused();dirty=true;World.trim();if(SceneQuality.level==='high')quality()});

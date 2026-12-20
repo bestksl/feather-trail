@@ -63,8 +63,9 @@ function homeDraw(){
   crest(x,top+3);label('旷 野 之 翼',x+37,top+16,18,paper,'left',true,85);
   box(x+128,top+6,65,21,tint,11,rim);label('微信 '+config.version,x+160,top+17,10,gold,'center',true,59);
   const end=Math.max(x+381,Math.min(right,viewport.menuLeft/scale-9,W*.65));
-  pill('guide','我的图鉴   '+total('b')+' / '+birds.length,end-186,top,118,()=>guideOpen());
+  pill('guide','我的图鉴   '+total('b')+' / '+birds.length,end-(cloudSave.enabled?262:186),top,118,()=>guideOpen());
   pill('album','相册 '+album.state.photos.length,end-62,top,62,()=>openPanel('album'));
+  if(cloudSave.enabled)pill('cloud','云存档',end-137,top,69,()=>openPanel('cloudSave'));
   const y=top+(controls-top)*.36;
   pin(x+6,y-1);label(district,x+17,y,12,gold,'left',true,125);
   if(mountain){

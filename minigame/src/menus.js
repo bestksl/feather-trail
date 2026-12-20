@@ -325,6 +325,7 @@ function albumGrid(items,l,t,w,h){
     (async()=>{
       for(const [i,p] of slice.entries()){
         if(thumbPage!==batch)return;
+        if(!album.hasFile(p.id))continue;
         const file=album.file(p.id);
         try{
           const im=await assets.image(file);
