@@ -72,6 +72,13 @@ func (a *accounts) allow(key string, limit int) bool {
 	return true
 }
 
+func (a *accounts) rateLimitReached(key string, limit int) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	w := a.attempts[key]
+	return time.Since(w.start) < time.Minute && w.requests >= limit
+}
+
 const (
 	publicSession = "__Host-xunyu-session"
 	localSession  = "xunyu-local-session"
@@ -138,10 +145,7 @@ func (a *accounts) routes(mux *http.ServeMux, local bool) {
 		})
 	}
 }
-func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local bool, op string) (any, error) {
-	if !apiOrigin(r, local) {
-		return nil, accountError{403, "请从游戏首页操作。"}
-	}
+func accountRequestIP(r *http.Request, local bool) string {
 	ip, _, _ := net.SplitHostPort(r.RemoteAddr)
 	// The server listens on loopback. Production proxies must *replace*
 	// X-Real-IP with their peer address rather than trusting forwarded input.
@@ -150,6 +154,14 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 			ip = forwarded.String()
 		}
 	}
+	return ip
+}
+
+func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local bool, op string) (any, error) {
+	if !apiOrigin(r, local) {
+		return nil, accountError{403, "请从游戏首页操作。"}
+	}
+	ip := accountRequestIP(r, local)
 	var in accountInput
 	var preferenceFields map[string]json.RawMessage
 	if r.Method == "POST" {
