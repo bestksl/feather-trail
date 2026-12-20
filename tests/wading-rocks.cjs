@@ -12,7 +12,7 @@ const math=Object.create(Math);
 math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return force??seed/4294967296};
 const code=['trail','lowlands','lakebench','laketrees','lake','heng','catalog','wildlife'].map(src).join('\n')
   .replace('const pick=a=>a[Math.floor(Math.random()*a.length)];','const pick=a=>select(a,Math.random());')
-  .replace('return {riverVisitor,','return {actors:()=>actors,depart,riverVisitor,');
+  .replace('ids:()=>actors.map', 'actors:()=>actors,depart,ids:()=>actors.map');
 const {Heng:H,Wildlife:w,Trail,LakePark}=vm.runInNewContext(code+'\n({Wildlife,Heng,Trail,LakePark})',
   {THREE,Math:math,document,atob,matchMedia:()=>({matches:false}),setTimeout,
    select(a,r){return (Array.isArray(a[0])&&steer&&a.find(steer))||a[Math.floor(r*a.length)]}});

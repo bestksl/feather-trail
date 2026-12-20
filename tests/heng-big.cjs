@@ -54,9 +54,12 @@ for(const z of [70,74,77])assert.ok(Heng.floor(Heng.mouthC(z),z)<5.75&&!Heng.wal
 assert.ok(Heng.floor(-20,83)<5.7&&!Heng.walkable(-20,83),"mouth does not reach 丰源湖");
 assert.ok(Heng.floor(-12,108)<5.5&&!Heng.walkable(-12,108),'lake centre is water');
 // The 淠河木桥 spans the widened river, deck at 1.36.
-assert.equal(Heng.floor(0,-48),1.36);
-assert.ok(Heng.walkable(-34,-48)&&Heng.walkable(0,-48)&&Heng.walkable(34,-48),'木桥 does not span the widened river');
-assert.ok(Heng.atWood(30,-48)&&Heng.atWood(-30,-48),'木桥 deck band');
+const wz=Heng.woodZ;
+assert.ok(20-wz>120&&wz> -145,'keep the crossing downstream, before the north bay');
+assert.ok(!Heng.walkable(0,-48)&&!Heng.atWood(0,-48),'former bridge must be open water');
+assert.equal(Heng.floor(0,wz),1.36);
+assert.ok(Heng.walkable(-34,wz)&&Heng.walkable(0,wz)&&Heng.walkable(34,wz),'木桥 does not span the widened river');
+assert.ok(Heng.atWood(30,wz)&&Heng.atWood(-30,wz),'木桥 deck band');
 // The northern bay: an extra footbridge so both banks loop.
 assert.ok(Heng.northBridgeAt(0,-164)&&Heng.walkable(0,-164)&&Math.abs(Heng.floor(0,-164)-.42)<.01,'北湾栈桥 missing');
 assert.ok(Heng.walkable(33,-164)&&Heng.walkable(-33,-164),'北湾栈桥 does not meet the banks');
@@ -70,7 +73,7 @@ for(const s of [-1,1]){
     assert.ok(!land.obstacles.some(o=>Math.hypot(o.x-bankX(37,z),o.z-z)<o.r+.24),'towpath '+z);
   }
   assert.ok(!Heng.walkable(bankX(41,11),11)&&Heng.walkable(bankX(41.6,11),11),'wing footprint');
-  assert.ok(!Heng.walkable(s*33.7,-46.3),'do not pass through rails');
+  assert.ok(!Heng.walkable(s*33.7,wz+1.7),'do not pass through rails');
 }
 const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
 const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
@@ -78,18 +81,18 @@ const down=new T.Vector3(0,-1,0);
 // The lamp bases are on the rails, outside the collision band. The old
 // floor lookup put the lights partly under the boards or in the river.
 const poles=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='CylinderGeometry');
-for(const [x,z,deck,h] of [[-32.4,-46.28,-48,2.4],[32.4,-49.72,-48,2.4],[-74,16.2,20,2.6],[-20,16.2,20,2.6],[16,23.8,20,2.6]]){
+for(const [x,z,deck,h] of [[-32.4,wz+1.72,wz,2.4],[32.4,wz-1.72,wz,2.4],[-74,16.2,20,2.6],[-20,16.2,20,2.6],[16,23.8,20,2.6]]){
   const y=Heng.floor(x,deck)+h;
   const pole=new T.Raycaster(new T.Vector3(x,y+.1,z),down,0,.2).intersectObjects(poles)[0];
   assert.ok(pole&&Math.abs(pole.point.y-y)<.002,'lamp off deck '+[x,z]);
 }
-for(const [x,z] of [[0,-48],[-32.5,-48],[32.5,-48],[-12,89.13],[-12,82.72],[-20,81.2],[60,50],[60,72],[60,104],[0,-164]]){
+for(const [x,z] of [[0,wz],[-32.5,wz],[32.5,wz],[-12,89.13],[-12,82.72],[-20,81.2],[60,50],[60,72],[60,104],[0,-164]]){
   const top=Heng.floor(x,z),ray=new T.Raycaster(new T.Vector3(x,top+.25,z),down);
   const ground=ray.intersectObject(soil)[0],deck=ray.intersectObjects(timber)[0];
   assert.ok(ground&&ground.point.y<top-.045,'terrain at deck height '+[x,z]);
   assert.ok(deck&&Math.abs(deck.point.y-top)<.002,'misaligned boards '+[x,z]);
 }
-for(const [x0,x1,z] of [[-36,36,-48],[43,67,33.5],[48,71,50],[48,71,72],[48,71,104],[-29,5,81.2]]){
+for(const [x0,x1,z] of [[-36,36,wz],[43,67,33.5],[48,71,50],[48,71,72],[48,71,104],[-29,5,81.2]]){
   for(let x=x0;x<x1;x+=.08)assert.ok(Math.abs(Heng.floor(x,z)-Heng.floor(x+.08,z))<.06,'lip '+[x,z]);
 }
 assert.ok(Heng.walkable(-12,82.67)&&!Heng.walkable(-14,82.67),'T-junction');
@@ -117,7 +120,7 @@ for(const z of [50,72,104])for(const side of [-1,1]){
 assert.ok(!Heng.walkable(55,32.42)&&!Heng.walkable(55,34.58));
 // 3. 19 stations: old names kept; 4 old stops moved only where the wider water took their bank.
 const oldNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','淠河木桥','东岸村口'];
-const keepPos={2:[28,20],4:[-94,-21],6:[0,-48],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-52,-92.8],12:[58,-111.5]};
+const keepPos={2:[28,20],4:[-94,-21],6:[0,wz],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-52,-92.8],12:[58,-111.5]};
 assert.equal(Heng.plan.stations.length,19);
 assert.equal(Heng.plan.stations.slice(0,8).map(s=>s.name).join(','),oldNames.join(','));
 assert.equal(Heng.plan.stations.slice(13,18).map(s=>s.name).join(','),'总干渠进水闸,思源桥,九公寨,东侧牌坊,景区入口');
@@ -448,6 +451,19 @@ for(const z of [-89,-73,-57])for(const x of [-36,-16,0,16,34]){
   land.apron.tick(34,false);assert.equal(flow.value,1);
   land.apron.reset();
 
+  const gravel=scene.getObjectByName('淠河 · 低草浅滩');
+  for(let run=0;run<20;run++){
+    const visitors=Heng.barVisitors(rng);
+    assert.ok(visitors.length>=3&&visitors.length<=6);
+    for(const seat of visitors){
+      for(const [x,y,z] of [seat.home,seat.refuge,seat.roam.land()]){
+        assert.ok(Heng.waterDist(x,z)>=0&&!Heng.walkable(x,z),'gravel is neither a swimming lane nor a path');
+        assert.ok(Math.abs(Heng.feedingY(x+.28,z)+.013-y)<.001);
+        const hit=new T.Raycaster(new T.Vector3(x,y+.2,z),down,0,.35).intersectObject(gravel)[0];
+        assert.ok(hit&&Math.abs(hit.point.y-y)<.018,'bar birds touch the gravel');
+      }
+    }
+  }
   let empty=0,group=0,robin=0,contact=0;
   const zones=new Set();
   for(let n=0;n<500;n++){

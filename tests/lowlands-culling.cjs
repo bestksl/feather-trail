@@ -35,7 +35,7 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,10349,1929],[2,2022,486],[3,2650,403]]){
+for(const [id,instances,obstacles] of [[7,10348,1929],[2,2022,486],[3,2650,403]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
@@ -85,10 +85,11 @@ for(const [id,instances,obstacles] of [[7,10349,1929],[2,2022,486],[3,2650,403]]
     // Include the new hand-built tower, outside the instanced solid cells.
     const tower=scene.getObjectByName('清源楼');
     const bank=scene.getObjectByName('小坝 · 分水堤与乱石滩'),water=scene.getObjectByName('小坝 · 溢流与回水');
-    const added=(bank.geometry.index.count+water.geometry.index.count)/3;
+    const gravel=scene.getObjectByName('淠河 · 低草浅滩');
+    const added=(bank.geometry.index.count+water.geometry.index.count+gravel.geometry.index.count)/3;
     console.log('dam budget',average(1),tower.geometry.attributes.position.count/3,added,average(0));
     assert.ok(average(1)+tower.geometry.attributes.position.count/3+added<135000,'dam geometry budget');
-    assert.ok(average(0)+3<=34,'dam draw budget including tower');
+    assert.ok(average(0)+4<=34,'dam draw budget including tower');
   }
   console.log('PASS lowland',id,{views:stats.length,full,averageTriangles:average(1),averageCells:average(0)});
   land.dispose();

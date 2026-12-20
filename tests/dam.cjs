@@ -50,7 +50,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    return advance(()=>cam.x<=-79);
   });
   assert.ok(trip,'walk to the white gate, climb the upstream pavilion and cross the spillway');
-  for(const id of [0,18,17,1]){
+  for(const id of [0,18,6,17,1]){
    await tap('#minimap');await tap('#mapStops');
    if(id===0){assert.equal(await p.locator('#openSill').count(),0);await snap('dam-stations')}
    await tap('[data-stop="'+id+'"]');

@@ -270,8 +270,8 @@ const World = (() => {
     }
     cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark));
     if(place===7){
-      const seats=Heng.foragers(land.obstacles);
-      land.roost=Shushan.dayFlock(seats,Heng.floor);
+      const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors());
+      land.roost=Shushan.dayFlock(seats,Heng.feedingY);
       land.apron.reset();
       land.fishers=[Heng.sluiceVisit(),Heng.apronVisit()].filter(Boolean);
       land.localBirds=[...new Set(seats.map(a=>a.id))];
