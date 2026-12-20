@@ -25,7 +25,7 @@ function check(place,season=1){
   const sites=InsectSites.layout(place);
   const ids=MacroField.routes[place];
   assert.deepEqual(sites.map(p=>p.id),place===2||place===3?ids.concat(ids):ids);
-  const [spawnX,spawnZ]=place===7?[24,-15]:place===6?[-.35,199.9]:[0,place>=4?16:place===3?13.9:11.6];
+  const [spawnX,spawnZ]=place===7?[37,-15]:place===6?[-.35,199.9]:[0,place>=4?16:place===3?13.9:11.6];
   const distance=p=>Math.hypot(p.x-spawnX,p.z-spawnZ);
   assert.equal(distance(sites[0]),Math.min(...sites.map(distance)));
   if(place===6)assert(distance(sites[0])<6.5); // Spawn is on the pier.

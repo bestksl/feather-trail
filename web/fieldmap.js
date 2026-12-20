@@ -16,8 +16,8 @@ const FieldMap=(()=>{
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
   const shushanLeft=-510,shushanTop=-310,shushanScale=1.125;
-  // 横排头 uses its own 2.35 px/m chart for the enlarged 250 m × 295 m map.
-  const hengLeft=-153.2,hengTop=-150.7,hengScale=2.35;
+  // 横排头 uses its own 2.18 px/m chart for the river-widened 260 m × 330 m map.
+  const hengLeft=-164.9,hengTop=-180,hengScale=2.18;
   const heng=()=>place===7;
   const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
   const lowScale=()=>{const b=bounds();return b?Math.min(size/(b.x1-b.x0),size/(b.z1-b.z0)):5};

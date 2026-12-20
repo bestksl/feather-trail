@@ -1,7 +1,8 @@
-// The expanded 横排头: five times the walkable area, the 丰源湖 ring lake with
-// its inlet bridge and pier, the 千米长堤 / 苏家埠战役纪念园 / 淠史杭工程展览馆
-// to the north, five new stations and lakeside fish, lily pads and fishers.
-// Uses the real terrain, collision and scene geometry without WebGL.
+// The enlarged 横排头 2.1: the 淠河 is ~1.5× wider and runs from the northern bay
+// (z=-180) through a wide mouth into 丰源湖; the 淠河总干渠 leaves a five-bay
+// 进水闸 on the east bank and is crossed by 思源桥 / 清渠桥 / 湖东桥; 九公寨 is a
+// walkable hill with a trail and 翠微亭; the dam is a five-bay 泄洪闸楼 with
+// spillway wings. Real terrain, collision and scene geometry without WebGL.
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
@@ -10,41 +11,104 @@ const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Heng=vm.runInNewContext(sources+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
+// The 2.0 shoreline formula (before the river was widened) for before/after checks.
+const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
 
-// 1. Area: 2 m grid sample over the whole enlarged bounds.
-const oldArea=12432;
+// 1. Area: 2 m grid sample over the enlarged bounds (260 m × 330 m).
+const oldArea=59940;
 let area=0;
-for(let x=-124;x<=124;x+=2)for(let z=-144;z<=150;z+=2)if(Heng.walkable(x,z))area+=4;
+for(let x=-128;x<=128;x+=2)for(let z=-178;z<=148;z+=2)if(Heng.walkable(x,z))area+=4;
 const ratio=area/oldArea;
-assert.ok(ratio>4.6&&ratio<5.6,'walkable area ratio '+ratio.toFixed(2));
-assert.deepEqual([Heng.bounds.x0,Heng.bounds.x1,Heng.bounds.z0,Heng.bounds.z1],[-125,125,-145,150]);
-assert.ok(Heng.walkable(118,0)&&Heng.walkable(-118,0)&&Heng.walkable(-110,-140)&&Heng.walkable(-100,140)&&!Heng.walkable(0,-140),'outer land is walkable');
+assert.ok(area>=61000&&area<=68000,'walkable area '+area+' (was '+oldArea+')');
+assert.ok(ratio>1.0,'area must not shrink vs 2.0: '+ratio.toFixed(2));
+assert.deepEqual([Heng.bounds.x0,Heng.bounds.x1,Heng.bounds.z0,Heng.bounds.z1],[-130,130,-180,150]);
+assert.ok(Heng.walkable(124,0)&&Heng.walkable(-124,0)&&Heng.walkable(-120,-170)&&Heng.walkable(120,-170)&&Heng.walkable(-100,140)&&Heng.walkable(120,140),'outer land is walkable');
+assert.ok(!Heng.walkable(0,-170)&&!Heng.walkable(0,-100)&&!Heng.walkable(0,60),'river centre stays water');
 
-// 2. The old 8 stations, dam, sluice and bridge are preserved exactly.
-const oldNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','淠河木桥','东岸村口'];
-const oldPos=[[24,-15],[-6,20],[28,20],[-35,49],[-54,-21],[-23,-34],[0,-48],[51,-44]];
-assert.equal(Heng.plan.stations.slice(0,8).map(s=>s.name).join(','),oldNames.join(','));
-for(const [i,s] of Heng.plan.stations.slice(0,8).entries())assert.deepEqual([s.x,s.z],oldPos[i],s.name+' moved');
-let oldCore=0;
-for(let x=-68;x<=68;x+=1)for(let z=-67;z<=67;z+=1){
-  if(Math.abs(x)>Heng.bank(z)+.55||Math.abs(z-20)<1.53||Math.abs(z+48)<1.53){oldCore+=1;assert.ok(Heng.walkable(x,z),'old core lost '+[x,z]);}
+// 2. The main 淠河: noticeably wider and longer.
+const width=z=>2*Heng.bank(z);
+for(const z of [-60,-48,-34,-15,0,20,40,60,68]){
+  assert.ok(Heng.bank(z)>=oldBank(z)*1.28,'river not widened at z='+z+' ('+Heng.bank(z).toFixed(1)+' vs '+oldBank(z).toFixed(1)+')');
 }
-assert.ok(oldCore>12000,'old core sample '+oldCore);
-assert.equal(Heng.floor(-6,20),6);
+let wsum=0,wn=0;for(let z=-60;z<=66;z+=2){wsum+=Heng.bank(z)/oldBank(z);wn++}
+const widen=wsum/wn;
+assert.ok(widen>1.45&&widen<1.85,'mean widening ratio '+widen.toFixed(2));
+assert.ok(width(-48)>=62&&width(0)>=66&&width(20)>=66&&width(60)>=80,'key river widths '+[-48,0,20,60].map(z=>width(z).toFixed(0)).join('/'));
+assert.ok(width(60)>width(20),'upstream pool should open wider than the dam');
+assert.ok(Heng.bounds.z0<=-180&&Heng.bounds.z1>=150,'bounds do not cover the longer reach');
+// The old shoreline near the old stations is now river bed, not land.
+for(const [x,z] of [[24,-15],[-35,49],[-23,-34],[0,60],[0,-140]])assert.ok(!Heng.walkable(x,z)&&Heng.floor(x,z)<5.7,'old shoreline still land at '+x+','+z);
+// Continuous water from the north edge to the dam, and through the mouth into the lake.
+for(const z of [-176,-150,-120,-90,-70,-50,-30,-10,5,16,40,55,64,67])assert.ok(!Heng.walkable(0,z)&&Heng.floor(0,z)<5.75,'river broken at z='+z);
+for(const z of [70,74,77])assert.ok(Heng.floor(Heng.mouthC(z),z)<5.75&&!Heng.walkable(Heng.mouthC(z),z),'mouth is not water at z='+z);
+assert.ok(Heng.floor(-20,83)<5.7&&!Heng.walkable(-20,83),"mouth does not reach 丰源湖");
+assert.ok(Heng.floor(-12,108)<5.5&&!Heng.walkable(-12,108),'lake centre is water');
+// The 淠河木桥 spans the widened river, deck at 1.36.
 assert.equal(Heng.floor(0,-48),1.36);
-assert.ok(Heng.walkable(0,-48)&&Heng.walkable(-30,20)&&Heng.walkable(30,20),'bridge and dam top');
+assert.ok(Heng.walkable(-34,-48)&&Heng.walkable(0,-48)&&Heng.walkable(34,-48),'木桥 does not span the widened river');
+assert.ok(Heng.atWood(30,-48)&&Heng.atWood(-30,-48),'木桥 deck band');
+// The northern bay: an extra footbridge so both banks loop.
+assert.ok(Heng.northBridgeAt(0,-164)&&Heng.walkable(0,-164)&&Math.abs(Heng.floor(0,-164)-.42)<.01,'北湾栈桥 missing');
+assert.ok(Heng.walkable(33,-164)&&Heng.walkable(-33,-164),'北湾栈桥 does not meet the banks');
 
-// 3. 13 stations, 5 new, every one walkable and clear of solid obstacles.
-assert.equal(Heng.plan.stations.length,13);
-assert.equal(Heng.plan.stations.slice(8).map(s=>s.name).join(','),'丰源湖栈桥,丰源湖南堤,千米长堤,苏家埠纪念园,淠史杭展览馆');
+// 3. 16 stations: old names kept; 4 old stops moved only where the wider water took their bank.
+const oldNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','淠河木桥','东岸村口'];
+const keepPos={2:[28,20],4:[-54,-21],6:[0,-48],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-52,-92.8],12:[58,-111.5]};
+assert.equal(Heng.plan.stations.length,16);
+assert.equal(Heng.plan.stations.slice(0,8).map(s=>s.name).join(','),oldNames.join(','));
+assert.equal(Heng.plan.stations.slice(13).map(s=>s.name).join(','),'总干渠进水闸,思源桥,九公寨');
+for(const [i,[x,z]] of Object.entries(keepPos))assert.deepEqual([Heng.plan.stations[i].x,Heng.plan.stations[i].z],[x,z],Heng.plan.stations[i].name+' moved unexpectedly');
+assert.deepEqual([Heng.plan.stations[0].x,Heng.plan.stations[0].z],[37,-15]);
+assert.deepEqual([Heng.plan.stations[1].x,Heng.plan.stations[1].z],[-21.5,20]);
+assert.deepEqual([Heng.plan.stations[3].x,Heng.plan.stations[3].z],[-51,49]);
+assert.deepEqual([Heng.plan.stations[5].x,Heng.plan.stations[5].z],[-40,-34]);
 for(const [i,s] of Heng.plan.stations.entries()){
   assert.ok(Heng.walkable(s.x,s.z)&&Number.isFinite(Heng.floor(s.x,s.z)),s.name+' is not reachable');
   assert.ok(typeof s.yaw==='number'&&typeof s.pitch==='number'&&s.day.length>6,s.name+' needs yaw/pitch/help');
   assert.ok(Array.isArray(s.offset)&&s.offset.length===2,s.name+' needs a map label offset');
   assert.ok(!land.obstacles.some(o=>Math.hypot(o.x-s.x,o.z-s.z)<o.r+.24),s.name+' blocked by an obstacle');
 }
+assert.equal(Heng.floor(-21.5,20),6);assert.ok(Heng.walkable(-21.5,20)&&Heng.walkable(30,20)&&Heng.walkable(-34,20)&&Heng.walkable(34,20),'dam promenade');
 
-// 4. 丰源湖: deep water at the centre, a continuous dry ring and the inlet bridge.
+// 4. 总干渠: own water, 5-bay 进水闸 deck and three small bridges across.
+for(const z of [38,46,60,66,80,96,110,120,136,146]){
+  const c=Heng.canalC(z);
+  assert.ok(!Heng.walkable(c,z)&&!Heng.walkable(c+Heng.canalW(z)-1,z)&&!Heng.walkable(c-Heng.canalW(z)+1,z),'canal is not water at z='+z);
+  assert.ok(Heng.floor(c,z)<5.0,'canal is not carved at z='+z);
+  assert.ok(Heng.walkable(c+Heng.canalW(z)+.6,z)&&Heng.walkable(c-Heng.canalW(z)-.6,z),'canal bank missing at z='+z);
+}
+// 进水闸 deck (five bays, x 44.8..66.2) is walkable across the channel.
+assert.ok(Heng.atGate(55,33.5)&&Heng.walkable(55,33.5)&&Math.abs(Heng.floor(55,33.5)-6.6)<.01,'进水闸 deck');
+for(let x=44.9;x<=66.1;x+=.5)assert.ok(Heng.walkable(x,33.5),'进水闸 deck broken at '+x);
+assert.ok(Heng.walkable(43,33.5)&&Heng.walkable(67,33.5),'进水闸 does not meet both banks');
+// The three canal bridges: dry on both sides and walkable all the way across.
+const bridges=[[50,Heng.cuiBridgeAt],[72,Heng.qingBridgeAt],[104,Heng.huBridgeAt]];
+for(const [z,fn] of bridges){
+  assert.ok(fn(59.5,z),'bridge deck missing at z='+z);
+  for(let x=48.2;x<=71;x+=.4){assert.ok(Heng.walkable(x,z),'bridge '+z+' broken at '+x);}
+  assert.equal(Heng.floor(59.5,z),6.45,'bridge deck height '+z);
+  assert.ok(Heng.walkable(Heng.canalC(z)-Heng.canalW(z)-1.6,z)&&Heng.walkable(Heng.canalC(z)+Heng.canalW(z)+1.6,z),'bridge '+z+' banks');
+}
+// Every other point of the canal (away from the deck / bridges) is unwalkable.
+for(const z of [44,55,60,66,80,88,96,115,130])assert.ok(!Heng.walkable(Heng.canalC(z),z),"canal centre walkable at "+z);
+
+// 5. 九公寨: a real hill with a trail, a lookout and a pavilion at the top.
+assert.ok(Heng.hillH(97,47)>8.4,'hill summit height');
+assert.ok(Heng.floor(97,47)>14.4&&Heng.walkable(97,47),'hill top floor');
+assert.ok(Heng.hillH(97,47)>Heng.hillH(84,58)&&Heng.hillH(84,58)>Heng.hillH(70,50),'hill rises smoothly');
+for(const z of [23,71])assert.ok(Heng.hillH(97,z)<.05,"hill leaks to z="+z);
+assert.ok(Heng.hillH(97,30)>1&&Heng.hillH(97,64)>1,"hill footprint too small");
+for(const [x,z] of [[76,53.5],[84,58],[94,61],[104,58],[109,50],[107,41],[100,35],[90,34],[82,39],[80,46],[91,52],[95,49]]){
+  assert.ok(Heng.walkable(x,z)&&Heng.road(x,z)<2.2,'hill trail missing at '+x+','+z);
+}
+for(const [x,z] of [[86,58],[98,34],[105,52],[82,41]])assert.ok(Heng.hillH(x,z)>.8,'hill interior');
+const hillTrees=land.obstacles.filter(o=>o.bark&&Heng.hillH(o.x,o.z)>.2).length;
+assert.ok(hillTrees>=14,'hill is not forested: '+hillTrees+' trees');
+// summit pavilion (4 posts around 97,47) and its floor are there.
+assert.ok(land.obstacles.filter(o=>Math.hypot(o.x-97,o.z-47)<3.6&&o.r>=.12).length>=4,'翠微亭 pavilion posts missing');
+assert.ok(land.obstacles.some(o=>Math.hypot(o.x-72.4,o.z-49.4)<1.5),'九公寨 stele is missing');
+
+// 6. 丰源湖: deep centre, a continuous dry ring, the longer inlet bridge and pier.
 const lake=Heng.lake;
 assert.ok(Heng.lakeD(lake.x,lake.z)<.01&&Heng.floor(lake.x,lake.z)<5.5&&!Heng.walkable(lake.x,lake.z),'lake centre is water');
 let ringBad=0,ringTrail=0;
@@ -55,13 +119,16 @@ for(let i=0;i<120;i++){
 }
 assert.equal(ringBad,0,'ring footpath blocked');
 assert.equal(ringTrail,120,'ring is not a footpath');
-// The inlet bridge carries the north point of the ring; the pier runs south into the lake.
-assert.ok(Heng.walkable(-12,80.7)&&Heng.inletBridgeAt(-12,80.7),'inlet bridge missing');
-assert.ok(Heng.walkable(6,82.2),'north-east shore of the ring');
-for(const z of [82.5,86.5,90,91.5])assert.equal(Heng.floor(-12,z),6.45,'pier deck height');
-assert.ok(Heng.pierAt(-12,86.5)&&Heng.walkable(-12,91.5)&&!Heng.walkable(-12,92.6)&&!Heng.pierAt(-12,92.6),'pier ends in the lake');
+// inlet bridge carries the ring across the wider river mouth (x -27.5..3.5 at z=81.2)
+assert.ok(Heng.walkable(-12,81.2)&&Heng.inletBridgeAt(-20,81.2)&&Heng.inletBridgeAt(0,81.2),'inlet bridge missing');
+for(let x=-27;x<=3;x+=.5)assert.ok(Heng.walkable(x,81.2),'inlet bridge broken at '+x);
+assert.ok(Heng.walkable(-29,81.2)&&Heng.walkable(5,81.2),'inlet bridge does not meet the ring');
+for(const z of [84,86.5,90,93.5])assert.equal(Heng.floor(-12,z),6.45,'pier deck height');
+assert.ok(Heng.pierAt(-12,86.5)&&Heng.walkable(-12,93.5)&&!Heng.walkable(-12,94.6)&&!Heng.pierAt(-12,94.6),'pier ends in the lake');
+// East shore link + 湖东桥 connect the ring to the canal promenade.
+for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105]])assert.ok(Heng.walkable(x,z),'湖东 link missing at '+x+','+z);
 
-// 5. Walkable connectivity with the same obstacle clearance as World.clear.
+// 7. Walkable connectivity with the same obstacle clearance as World.clear.
 {
   const bump=land.obstacles,cell=4,buckets=new Map();
   const key=(x,z)=>Math.floor(x/cell)+','+Math.floor(z/cell);
@@ -73,33 +140,39 @@ assert.ok(Heng.pierAt(-12,86.5)&&Heng.walkable(-12,91.5)&&!Heng.walkable(-12,92.
       }
   }
   const clear=(x,z)=>{for(const o of buckets.get(key(x,z))||[])if((o.x-x)**2+(o.z-z)**2<(o.r+.24)**2)return false;return Heng.walkable(x,z)};
-  const nx=500,nz=590,seen=new Uint8Array(nx*nz);
-  const at=(x,z)=>Math.round((z+145)*2)*nx+Math.round((x+125)*2);
-  const q=[at(24,-15)];seen[q[0]]=1;
+  const nx=524,nz=664,seen=new Uint8Array(nx*nz);
+  const at=(x,z)=>Math.round((z+180)*2+2)*nx+Math.round((x+130)*2+2);
+  const q=[at(37,-15)];seen[q[0]]=1;
   for(let h=0;h<q.length;h++){
     const a=q[h],i=a%nx,j=(a-i)/nx;
     for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){
       const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=nx||jj>=nz)continue;
       const b=jj*nx+ii;if(seen[b])continue;
-      if(!clear(-125+ii/2,-145+jj/2))continue;seen[b]=1;q.push(b);
+      if(!clear(-130+(ii-2)/2,-180+(jj-2)/2))continue;seen[b]=1;q.push(b);
     }
   }
-  assert.ok(q.length/4>50000,'walkable clear area '+q.length/4);
-  for(const [i,s] of Heng.plan.stations.entries())assert.ok(seen[at(s.x,s.z)],s.name+' unreachable on foot');
+  assert.ok(q.length/4>60000,'walkable clear area '+q.length/4);
+  for(const s of Heng.plan.stations)assert.ok(seen[at(s.x,s.z)],s.name+' unreachable on foot');
+  // west & east banks, canal promenade, hilltop, the north bay, both banks of the canal
+  for(const [x,z] of [[40.5,50],[44.5,50],[59.5,50],[69.5,50],[59.5,72],[59.5,104],[72,60],[76,53.5],[96,47.5],
+    [36,-170],[-36,-170],[-70,-170],[34,120],[-62,120],[75.5,120],[-54,-21],[51,-44],[-51,49],[37,-15],[-12,86.5],[38,-104]]){
+    assert.ok(seen[at(x,z)],'unreachable on foot: '+x+','+z);
+  }
+  // Walk across each canal bridge from the river strip to the east bank inside the flood fill.
+  for(const [z] of bridges)assert.ok(seen[at(46,z)]&&seen[at(69,z)],'bridge '+z+' does not connect both sides');
   let ringSeen=0,ringTotal=0;
   for(let i=0;i<120;i++){
-    const a=i*Math.PI/60,x=lake.x+Math.cos(a)*lake.rx*.975,z=lake.z+Math.sin(a)*lake.rz*.975;
-    // sample the centre line and both trail edges (the 2.4 m wide ring footpath)
+    const a=i*Math.PI/60;
     for(const k of [.965,.975,.985]){
       const xx=lake.x+Math.cos(a)*lake.rx*k,zz=lake.z+Math.sin(a)*lake.rz*k;
       ringTotal++;if(seen[at(xx,zz)])ringSeen++;
     }
   }
   assert.ok(ringSeen>=ringTotal*.95,'ring is not continuously reachable: '+ringSeen+'/'+ringTotal);
-  assert.ok(seen[at(-12,91.5)],'pier end unreachable on foot');
+  assert.ok(seen[at(-12,93.5)],'pier end unreachable on foot');
 }
 
-// 6. Lake life: fish schools, lily pads, a diving kingfisher and a wading egret.
+// 8. Lake life: fish schools, lily pads, a diving kingfisher and a wading egret.
 assert.ok(land.lakeLife.fish.length>=50,'fish schools missing');
 assert.equal(land.lakeLife.pads.length,58);
 assert.equal(land.lakeLife.fishers.length,2);
@@ -117,31 +190,34 @@ scene.traverse(o=>{
   if(o.isInstancedMesh){if(o.count===land.lakeLife.fish.length)fishMesh=o;if(o.count===land.lakeLife.pads.length)padMesh=o}
 });
 assert.ok(fishMesh&&padMesh,'lake life meshes are not in the scene');
-// Stakes for the kingfisher/cormorants and pier planks are real geometry.
 let stakes=0;
 scene.traverse(o=>{if(o.isMesh&&o.geometry?.type==='CylinderGeometry'&&o.geometry.parameters.height===2.4)stakes++});
 assert.ok(stakes>=6,'lake stakes missing');
 assert.ok(land.obstacles.some(o=>o.x<-90)&&land.obstacles.some(o=>o.z>120),'new outer areas have no vegetation blockers');
+assert.ok(land.obstacles.length>=1500,'scene lost its vegetation blockers');
 
-// 7. Wildlife anchors reach the new areas (fish-eating birds can use the lake).
+// 9. Wildlife anchors reach the new water: lake, canal, the wider banks and 九公寨.
 const birdSpots={
   kingfisher:Heng.birds(0),egret:Heng.birds(6),heron:Heng.birds(15),cormorant:Heng.birds(26),duck:Heng.birds(7)
 };
 assert.ok(birdSpots.kingfisher.some(p=>p[2]>85&&p[2]<135&&p[0]>-60&&p[0]<35),'no kingfisher perch at the lake');
 assert.ok(birdSpots.cormorant.some(p=>p[2]>85&&p[2]<135),'no cormorant stake at the lake');
+assert.ok(birdSpots.cormorant.some(p=>p[2]>38&&p[2]<130&&p[0]>50&&p[0]<70),'no cormorant stake along the 总干渠');
 assert.ok(birdSpots.duck.some(p=>p[2]>85&&p[2]<135&&p[1]===5.73),'no duck pool at the lake');
+assert.ok(birdSpots.duck.some(p=>p[2]>38&&p[2]<140&&p[0]>52&&p[0]<68),'no duck pool in the 总干渠');
 assert.ok(birdSpots.egret.some(p=>p[2]>70&&p[1]>5.5),'no lake shore perch for egrets/herons');
-assert.ok(Heng.spots.length>100&&Heng.spots.every(p=>p.every(Number.isFinite)),'spots list is broken');
-// The old station anchors still exist too.
+assert.ok(birdSpots.egret.some(p=>p[0]>72&&p[0]<112&&p[2]>34&&p[2]<70),'no rock perch at 九公寨');
 assert.ok(birdSpots.kingfisher.some(p=>p[2]<-10&&p[2]>-70),'old river posts lost');
+assert.ok(Heng.spots.length>130&&Heng.spots.every(p=>p.every(Number.isFinite)),'spots list is broken');
 
-// 8. Chart draws all 13 station dots and the enlarged lake without throwing.
+// 10. Chart draws all 16 station dots, the lake, the 九公寨 contours and the canal.
 {
-  let arcs=0,ellipses=0;
-  const g={beginPath(){},lineTo(){},fill(){},stroke(){},ellipse(){ellipses++},fillRect(){},strokeRect(){},setLineDash(){},arc(){arcs++}};
-  Heng.chart({g,line(){},route(){},samples:(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i)),px:x=>(x+153.2)*2.35,pz:z=>(z+150.7)*2.35});
-  assert.equal(arcs,13,'chart station dots');
-  assert.equal(ellipses,1,'chart lake');
+  let arcs=0,ellipses=0,strokeCalls=0;
+  const g={beginPath(){},lineTo(){},fill(){},stroke(){strokeCalls++},ellipse(){ellipses++},fillRect(){},strokeRect(){},setLineDash(){},arc(){arcs++}};
+  Heng.chart({g,line(){},route(){},samples:(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i)),px:x=>(x+164.9)*2.18,pz:z=>(z+180)*2.18});
+  assert.equal(arcs,16,'chart station dots');
+  assert.equal(ellipses,4,'chart lake + 3 hill contours');
 }
 land.dispose();
-console.log('PASS big Heng: '+area.toFixed(0)+' m² ('+ratio.toFixed(2)+'×), 13 stations, ring lake, pier, fish/fishers');
+console.log('PASS big Heng 2.1: '+area.toFixed(0)+' m² ('+ratio.toFixed(2)+'× 2.0), 16 stations, river '+
+  width(-48).toFixed(0)+'–'+width(60).toFixed(0)+' m wide (+'+((widen-1)*100).toFixed(0)+'%), canal + 3 bridges, 九公寨 hill');
