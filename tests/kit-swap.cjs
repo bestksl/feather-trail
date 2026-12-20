@@ -6,8 +6,8 @@ const {pathToFileURL}=require('node:url');
 const path=require('node:path');
 const url=new URL(process.argv[2]||pathToFileURL(path.join(__dirname,'../旷野之翼.html')));
 url.searchParams.set('map','orchard');
-async function check(b){
-  const p=await b.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,
+async function check(b,width,height){
+  const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,
     reducedMotion:'no-preference',offline:url.protocol==='file:'});
   const errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -84,10 +84,10 @@ async function check(b){
     assert.ok(await p.evaluate(()=>!cam.thermal));
     await p.tap('#microTele');await p.tap('[data-loadout=tele]');await field();
     assert.deepEqual(errors,[]);
-    console.log('PASS',url.protocol,'touch hold and release, two-way camera animation, input guard, same button bounds, reduced motion',pos);
+    console.log('PASS',url.protocol,width,height,'touch hold and release, two-way camera animation, input guard, same button bounds, reduced motion',pos);
   }finally{await p.close()}
 }
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
-  try{await check(browser)}finally{await browser.close()}
+  try{for(const [w,h] of [[844,390],[320,568]])await check(browser,w,h)}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
