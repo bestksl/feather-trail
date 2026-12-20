@@ -155,7 +155,7 @@ async function desktop(browser){
       });
     }
   }
-  assert.equal(all.length,35);
+  assert.equal(all.length,40,'all eight habitats have five insect routes');
   assert.equal(new Set(all.map(x=>x[1])).size,18);
   assert.deepEqual(all.filter(([,,,,x,y])=>!(x>=0&&x<=1&&y>=0&&y<=1)),[]);
   assert.deepEqual(blocked,[true,true]);
@@ -180,7 +180,7 @@ async function desktop(browser){
   await p.waitForFunction(()=>!KitSwap.busy);
   assert.deepEqual(await p.evaluate(()=>[ready,photos.length,anyCount(),birds.length]),[true,0,0,360]);
   await p.close();
-  console.log('PASS all 35 perches, 18 species, eye AF, score improvement, JPEG and backup, reload, return to birds');
+  console.log('PASS all 40 perches, 18 species, eye AF, score improvement, JPEG and backup, reload, return to birds');
 }
 async function phone(browser,width,height){
   const p=await setup(browser,width,height,true);

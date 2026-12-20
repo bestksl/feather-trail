@@ -111,10 +111,21 @@ async function check(browser,origin,offline){
   const teammate=await photograph(p,label+'-ai','solo',6);
   assert.ok(!me.equals(teammate),'Selecting another photographer must change the portrait');
   await p.tap('#back');await p.waitForSelector('#peerPhoto');await p.tap('#peerDone');
-  await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="5"]');
-  await p.evaluate(()=>{cam.yaw=-.78;for(let i=0;i<17;i++)World.walk(0,1,.08,false)});
-  await p.tap('#motor');await p.tap('#mountCar');
+  // The local e-bike stays where it was parked, even after travel on the map.
+  await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="0"]');
+  await p.evaluate(()=>{
+    const parked=JSON.parse(store.get('shushanBike','null'))||{x:-4.05,z:11.9};
+    cam.yaw=Math.atan2(parked.x-cam.x,cam.z-parked.z);
+    for(let i=0;i<18;i++)World.walk(0,1,.08,false);
+  });
+  await p.tap('#rideBike');
   await p.waitForFunction(()=>cam.ride?.kind==='bike'&&$('tripDetail').textContent.includes('2/2'));
+  await p.keyboard.down('w');
+  try{await p.waitForFunction(()=>cam.x>-.95)}finally{await p.keyboard.up('w')}
+  await p.tap('#tripBrake');
+  await p.tap('#summitRide');
+  await p.waitForFunction(()=>FieldDrive.cruise);
+  await p.waitForFunction(()=>FieldDrive.atPeak()&&!FieldDrive.cruise,null,{timeout:60000});
   await p.tap('#tripPortrait');
   await photograph(p,label+'-peak','vehicle',6);
   await p.selectOption('#portraitVehicle','jeep');

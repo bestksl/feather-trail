@@ -93,9 +93,13 @@ async function check(browser,width,height){
     await p.keyboard.press('h');
     await p.waitForFunction(()=>!$('toast').hidden&&/米/.test($('toast').textContent));
     console.log('clue',await p.innerText('#toast'));
+    await p.keyboard.press('h');
+    await p.waitForFunction(()=>$('listen').getAttribute('aria-pressed')==='false');
+    assert.equal(await p.innerText('#toast'),'已停止方向提示');
     await p.tap('#audio');await p.keyboard.press('h');
-    assert.match(await p.innerText('#toast'),/米.*已静音/);
+    await p.waitForFunction(()=>!$('toast').hidden&&/米.*已静音/.test($('toast').textContent));
     assert.equal(await p.isVisible('#observe'),false);
+    await p.keyboard.press('h');
     await p.tap('#audio');
     await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
     same(origin,await point('stick'));same(target,await point('crouch'));
@@ -104,7 +108,12 @@ async function check(browser,width,height){
     assert.deepEqual(await state(),[true,false,0,0]);
     await p.tap('#crouch');await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
     // With a temporary long press, either finger can leave the pinch first.
-    const a={id:2,x:width/2,y:height/2},b={...offset(a,65,0),id:3};
+    const points=[thumb,offset(thumb,0,-64),offset(thumb,-72,0),offset(thumb,0,64)];
+    const a=await p.evaluate(({points,wide})=>points.find(({x,y})=>
+      [0,65,90].every(d=>document.elementFromPoint(x+(wide?d:0),y+(wide?0:d))===$('scene'))),
+      {points,wide:width>height});
+    assert.ok(a,'long-press and pinch require unobstructed canvas targets');
+    const b={...offset(a,65,0),id:3};
     await input('touchStart',a);await p.waitForFunction(()=>hold?.type==='touch'&&!travel);
     await input('touchStart',a,b);await input('touchMove',a,offset(b,25,0));
     await input('touchEnd',b);
@@ -114,7 +123,11 @@ async function check(browser,width,height){
     await p.tap('#touchGain [data-gain="fine"]');
     await p.tap('#resume');await p.tap('#help');
     assert.equal(await p.getAttribute('#touchGain [data-gain="fine"]','aria-pressed'),'true');
-    await p.tap('#resume');await require('./find-insect.cjs')(p);await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');
+    await p.tap('#resume');
+    // The prior walking gestures can leave the initial perch outside macro range.
+    await p.evaluate(()=>locationChange(cam.place));
+    await require('./find-insect.cjs')(p);
+    await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');
     await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked');
     same(raise,await point('microShoot'));same(swap,await point('microTele'));
     const space=await p.evaluate(()=>{
