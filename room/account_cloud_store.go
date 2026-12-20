@@ -868,6 +868,10 @@ func ValidateCloudAlbum(upd CloudAlbum) error {
 		if !validCloudPhoto(p) {
 			return invalid
 		}
+		raw, err := json.Marshal(p)
+		if err != nil || len(raw) > 1<<10 {
+			return badInput("单张照片的元数据不能超过 1 KiB。")
+		}
 	}
 	for _, id := range upd.DeletedPhotos {
 		if !cloudPhotoID.MatchString(id) {

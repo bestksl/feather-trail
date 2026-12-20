@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import secrets
+import signal
 import subprocess
 import tempfile
 import time
@@ -300,4 +301,11 @@ def verify_restart(relay, room, profiles, state):
 
 
 if __name__ == "__main__":
-    main()
+    def stop(_signal, _frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
