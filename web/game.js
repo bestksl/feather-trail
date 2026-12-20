@@ -801,7 +801,20 @@ async function locationChange(id,goal){
   }
   if(ticket!==placeTicket)return;
   lastWarning=lastFlush=-Infinity;
-  clock=0;World.resize();World.center(id);LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
+  const mountain=id===4||id===5;
+  const loadingFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  if(mountain){
+    // Let the loading screen paint before geometry creation and again before
+    // the first WebGL draw. Neither stage marks the field playable.
+    await loadingFrame();
+    if(ticket!==placeTicket)return;
+  }
+  clock=0;World.resize();World.center(id);
+  if(mountain){
+    await loadingFrame();
+    if(ticket!==placeTicket)return;
+  }
+  LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
   if(!id&&!TrailGS.active){
     habitats[0].splice(0,3,'翡翠溪谷','清晨','stream');
     toast('当前使用原版溪谷场景');
