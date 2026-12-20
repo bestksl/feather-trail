@@ -895,6 +895,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .stationList{flex:1 0 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .stationList button{width:100%;min-height:44px;padding:4px 10px;font-size:14px;justify-content:space-between;border-bottom:1px solid #eeffda1f}
 .stationList button:is(:hover,:focus){background:#dcffdd19;color:var(--accent)}
+.stationList #openSill{color:var(--accent);background:#ffdd7510;border-radius:10px}
 .stationList small{color:#c2cfc4;font:12px var(--mono)}
 #noStops{font-size:14px;color:#c2cfc4}
 @media(pointer:coarse),(max-width:860px) and (orientation:landscape){
