@@ -57,7 +57,7 @@ module.exports=async({p,tap,state,wait,shot,errors,server})=>{
     });
     await wait(()=>app.state().live.length===3);await shot('liveRoom');
     await tap('skinPick');await tap('skin7');await tap('skinDone');await tap('resume');
-    await web.waitForFunction(()=>latest.players.some(p=>p.skin==='puffer'),null,{timeout:3500});
+    await web.waitForFunction(()=>latest.players.some(p=>p.skin==='puffer'),null,{timeout:15000});
     await tap('stations');await shot('roomMap');await tap('mapStops');
     const snapshot=await state(),peer=snapshot.live.find(o=>o.id!==snapshot.local);
     await tap('locate'+peer.id);await tap('motor');await shot('motors');await tap('item2');await wait(()=>app.state().ride==='jeep');

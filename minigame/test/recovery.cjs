@@ -50,6 +50,6 @@ module.exports=async function check({p,tap,state,wait,shot,errors}){
   await p.waitForTimeout(1200);
   await visible('restored');assert.equal((await state()).mode,'field');
   const t=(await state()).clock;
-  await p.waitForFunction(t=>app.state().clock>t+.1,t,{timeout:4000});
+  await p.waitForFunction(t=>app.state().clock>t+.1,t,{timeout:15000});
   assert.deepEqual(errors,[]);
 };

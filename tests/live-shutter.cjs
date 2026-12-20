@@ -48,7 +48,7 @@ async function join(p,team){
   await p.click('#liveJoin');
   await p.waitForFunction(({team,name})=>typeof ready!=='undefined'&&ready&&!dialog.open&&
     cam.place===4&&cam.season===1&&LiveRoom.self?.name===name&&LiveRoom.self.team===team&&
-    group.some(b=>b.id===18&&!b.flight),{team,name:names[team]});
+    group.some(b=>b.key===18&&!b.flight),{team,name:names[team]});
 }
 const {expose}=require('./exposure.cjs');
 async function verify(pages,captures){

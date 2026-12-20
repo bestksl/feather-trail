@@ -28,7 +28,10 @@ url.search='?map=shushan&season=summer';
      const [lx,ly,lw,lh]=box('af');
      const lowerClear=!mw||ly>=my+mh+3||lx+lw<=mx||my>=ly+lh+3;
      const clear=lowerClear&&(!mw||mx+mw+4<=rx||my>=ry+rh+4)&&(ry+rh+8<=v);
-     return [a>=87&&a===b&&rw<=48&&rw>=44&&rh>=48&&rx+rw>=cam.w-10&&clear&&x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw,rx,ry,rw,rh,mx,my,mw,mh];
+     // Chrome may round a square button's width and height by a few
+     // thousandths of a CSS pixel on different layers. Keep the real size
+     // bounds while tolerating subpixel layout rounding.
+     return [a>=87&&Math.abs(a-b)<=.05&&rw<=48&&rw>=44&&rh>=48&&rx+rw>=cam.w-10&&clear&&x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw,rx,ry,rw,rh,mx,my,mw,mh];
     },id);
     assert.ok(r[0],JSON.stringify(r));return r.slice(1,5);
    };
@@ -38,7 +41,9 @@ url.search='?map=shushan&season=summer';
    assert.match(await p.innerText('.packInfo'),/400 张/);
    await p.tap('[data-loadout=tele]');
    await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
-   assert.deepEqual(await check('shutter'),start);
+   const shutter=await check('shutter');
+   assert.ok(shutter.every((value,index)=>Math.abs(value-start[index])<=.05),
+     'auto shot button moved: '+JSON.stringify([start,shutter]));
    await p.tap('#autoShot');await p.waitForFunction(()=>AutoShot.active);
    await shot('finder');await p.tap('#autoShot');
    assert.ok(await p.evaluate(()=>!AutoShot.active));

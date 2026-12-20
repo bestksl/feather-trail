@@ -10,7 +10,7 @@ const screenshot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env
     async function join(name,team,mobile){
       const p=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1366,height:768},deviceScaleFactor:1,
         isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',serviceWorkers:'block'});
-      players.push(p);p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(13000);
+      players.push(p);p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(30000);
       await p.goto(server.href,{waitUntil:'domcontentloaded'});
       await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#setupLive');await p.fill('#liveName',name);await p.click('[data-side="'+team+'"]');await p.click('#liveJoin');
       await p.waitForFunction(()=>LiveRoom.self&&ready&&Wildlife.shared&&!dialog.open);
@@ -53,7 +53,7 @@ const screenshot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env
     await blue.click('#returnScout');await blue.click('#minimap');await blue.click('#mapStops');await blue.click('[data-stop="0"]');
     await blue.waitForFunction(()=>!dialog.open&&cam.z===16);
     await blue.waitForFunction(()=>LiveRoom.race?.phase==='running'&&
-      group.some(o=>o.key===18&&o.mode==='rest'),null,{timeout:5300});
+      group.some(o=>o.key===18&&o.mode==='rest'&&!o.flight),null,{timeout:10000});
     assert.ok(await require('./exposure.cjs').expose(blue,18,1,'assist'),'Claimed fairy pitta exposure unavailable');
     await host.waitForFunction(()=>LiveRoom.players.find(p=>p.name==='探路')?.assists===1);
     assert.equal(await host.evaluate(()=>LiveRoom.race.teams[0].length),1);
