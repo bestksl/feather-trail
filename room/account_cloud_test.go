@@ -204,11 +204,13 @@ func TestCloudRoutesAndInput(t *testing.T) {
 	f.wx("/session", `{"schemaVersion":1}`, "", 503, "cloud_disabled")
 	room := newRoom()
 	room.cloud = cloudTestConfig()
-	handler := room.handler("")
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, f.request("/status", "", "", nil))
-	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enabled":false`) {
-		t.Fatal("production mux did not mount disabled cloud status")
+	for _, static := range []string{"", t.TempDir()} {
+		handler := room.handler(static)
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, f.request("/status", "", "", nil))
+		if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enabled":false`) {
+			t.Fatal("room mux did not mount disabled cloud status")
+		}
 	}
 	f.api.config.Enabled = true
 	if f.wx("/status", "", "", 200, "").Authenticated {

@@ -677,9 +677,6 @@ func (r *room) serve(w http.ResponseWriter, req *http.Request, u *websocket.Upgr
 
 func (r *room) handler(static string) http.Handler {
 	mux := http.NewServeMux()
-	cloud := newCloudAPI(r.accounts, r.cloud, static != "")
-	mux.Handle(cloudPrefix, cloud)
-	mux.Handle(cloudPrefix+"/", cloud)
 	if r.accounts != nil {
 		r.accounts.routes(mux, static != "")
 	} else {
@@ -707,7 +704,14 @@ func (r *room) handler(static string) http.Handler {
 			files.ServeHTTP(w, q)
 		})
 	}
-	return mux
+	cloud := newCloudAPI(r.accounts, r.cloud, static != "")
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == cloudPrefix || strings.HasPrefix(req.URL.Path, cloudPrefix+"/") {
+			cloud.ServeHTTP(w, req)
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})
 }
 
 func main() {
