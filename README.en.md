@@ -8,7 +8,7 @@
 
 [![Watch 30 seconds of gameplay at Mount Dashu, Hengpaitou and Lake Chaohu](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
 
-**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [Mount Dashu to Hengpaitou · 15 in-game screenshots (preview)](docs/media/field-notes-2026-12-20.jpg) · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
+**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [Mount Dashu to Hengpaitou · 18 in-game views (preview)](docs/media/field-notes-2026-12-20.jpg) · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
 
 Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track a black kite over Hengpaitou Dam, then take the ferry across Lake Chaohu to find a great cormorant on a wooden post.
 
@@ -112,6 +112,12 @@ Select **进入游戏**. Solo play starts with one AI companion. You can also ex
 The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop, raise its camera and hold its aim for at least **1.15 seconds**. The game checks for obstructions before [awarding credit](web/birdrace.js). Its records last only for the race. Your field guide and album contain your own work.
 
 ## Seven maps, eight scenes
+
+| [![Hefei skyline from the east side of the TV tower gallery](docs/media/shushan-gallery-east.jpg)](docs/media/shushan-gallery-east.jpg) | [![Kaifu Temple after snowfall, seen from the south side of the gallery](docs/media/shushan-gallery-south.jpg)](docs/media/shushan-gallery-south.jpg) |
+| --- | --- |
+| **Looking east** · Hefei beyond the railing | **Looking south** · Kaifu Temple in the snow |
+
+Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [map of Mount Dashu and its three entrances](docs/media/shushan-overview.jpg), [western wetlands and Peach Blossom Island](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera. The two maps use a longer draw distance and lighter fog to show the terrain.
 
 Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 72 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 

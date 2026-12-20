@@ -8,7 +8,7 @@
 
 [![点击观看 30 秒游戏实录。大蜀山、横排头、巢湖各十秒](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
 
-**[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[从大蜀山到横排头 · 15 张游戏实拍预览](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
+**[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[从大蜀山到横排头 · 18 张游戏实拍预览](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
 
 跟 AI 队友登上蜀山之巅，等灰喜鹊落在枝头。到横排头，把镜头抬向坝顶盘旋的黑鸢。最后搭船去姥山岛，拍下巢湖木桩上的鸬鹚。
 
@@ -128,11 +128,17 @@
 
 ## 七处观鸟地，八个场景
 
-[![大蜀山南麓雪景，远处是山顶电视塔，近处是开福禅寺](web/assets/kaifusnow.webp)](web/assets/kaifusnow.webp)
+| [![从大蜀山电视塔观景廊向东看合肥](docs/media/shushan-gallery-east.jpg)](docs/media/shushan-gallery-east.jpg) | [![从大蜀山电视塔观景廊向南看雪后的开福寺](docs/media/shushan-gallery-south.jpg)](docs/media/shushan-gallery-south.jpg) |
+| --- | --- |
+| **观景廊东侧** · 栏杆外是合肥的天际线。 | **观景廊南侧** · 冬天举起长焦，能在雪林里找到开福寺。 |
 
 **大蜀山 · 入园与观鸟**　单人和 AI 模式默认从北门进山，也可选南门或西入口。点小地图 → 叫车，从 29 个站点里选一个。小电驴自动接入附近道路，沿路可随时下车。也可走近路边的黄色共享单车，点「骑单车」。到西扩公园可走过滨水林和桃花岛的栈桥。
 
-**大蜀山 · 开福寺**　下图保留原来的高机位宣传构图。现在从园内的「开福寺观景台」可以用生境预设拍山寺同框。到「开福寺山门」可步行进殿。登上山顶观景廊，向南找林间的红瓦，向东看城市天际线。
+**大蜀山 · 开福寺**　沿电视塔外侧的螺旋梯登上观景廊，就能找到上面两个机位。想把山和寺院一起拍进画面，可以去「开福寺观景台」。从「开福寺山门」还能步行进殿。
+
+**地图航拍**　[大蜀山全景与三个入口](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛](docs/media/shushan-wetland.jpg)
+
+这两幅总览和海报中标有「航拍」的画面用开发相机拍摄。为看清远处地形，总览图拉长了视距、减淡了远雾。
 
 主峰地面升到 70 米，南北山肩向外延伸。单人和 AI 模式下，两条登顶车道在地图上合计约 1.13 公里。小地图每条等高线相差 5 米。高度和里程均为游戏内尺度。
 
