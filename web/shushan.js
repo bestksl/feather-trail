@@ -2332,7 +2332,7 @@ const Shushan=(()=>{
         return [tower.x+(tower.deckOut+.12)*cos(a),tower.top+1.064,tower.z+(tower.deckOut+.12)*sin(a)];
       };
       const service=i=>[tower.x+2.14*cos(i*Math.PI/8),tower.base+30.818,tower.z+2.14*sin(i*Math.PI/8)];
-      roostSeats.push({id:23,stop:11,towerSeat:true,home:rimSeat(23),refuge:rimSeat(18),size:1,face:1},
+      roostSeats.push({id:23,stop:11,towerSeat:true,home:rimSeat(20),refuge:rimSeat(15),size:1,face:1},
         {id:10,stop:11,towerSeat:true,home:service(1),refuge:service(4),size:1,face:-1});
       // The dry verge is a feeding patch. The escape contact is on a
       // branch beyond it, outside the forest path and clear of the water.

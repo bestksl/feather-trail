@@ -50,7 +50,7 @@ const {chromium}=require('playwright');
       aim('hunt-160',7.76,315,'lake');
       const tower=Shushan.tower;
       move(tower.x+4,tower.z);
-      const angle=tower.start+tower.turn+tower.landing+23*(2*Math.PI-2*tower.landing)/27;
+      const angle=tower.start+tower.turn+tower.landing+20*(2*Math.PI-2*tower.landing)/27;
       const x=tower.x+(tower.deckOut+.12)*Math.cos(angle),z=tower.z+(tower.deckOut+.12)*Math.sin(angle);
       cam.yaw=Math.atan2(x-cam.x,cam.z-z);cam.pitch=-.07;cam.mm=World.wide;
       const cap=World.flock(12).find(b=>b.id===23&&String(b.key).startsWith('rail-'));

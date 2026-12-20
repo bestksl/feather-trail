@@ -20,7 +20,7 @@ const FieldMap=(()=>{
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
   const shushanLeft=Shushan.westEdge-10,shushanTop=-310,shushanScale=1.125;
-  // 横排头 uses its own 2.18 px/m chart for the river-widened 260 m × 330 m map.
+  // 横排头 uses its own 2.18 px/m chart for the river-widened 272 m × 330 m map.
   const hengLeft=-164.9,hengTop=-180,hengScale=2.18;
   const heng=()=>place===7;
   const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};

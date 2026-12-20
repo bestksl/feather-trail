@@ -78,7 +78,7 @@ function field(reduce){
     return {distance:cam.walked,loudest:Math.max(...footsteps),radius:cam.flushRadius};
   };
   const ordinary=walk(1);
-  near(ordinary.distance,6.10,.001);near(ordinary.radius,3.4,.001);
+  near(ordinary.distance,6.10,.001);near(ordinary.radius,6,.001);
   w.home();const slow=walk(1,true);
   w.home();const thumb=walk(.39);
   near(slow.distance,thumb.distance,.001);
@@ -100,10 +100,10 @@ function field(reduce){
   assert.ok(!w.screened(cam.x+1,cam.z+1));
   const approach=(d,flushRadius,velocityX=0,covered=false)=>
     sim.step(.1,null,{x:bird.x+d,y:bird.y,z:bird.z,flushRadius,velocityX},()=>covered);
-  approach(3.3,slow.radius);assert.equal(sim.sample(id,.12).mode,'rest');
-  approach(3.3,ordinary.radius,3);assert.equal(sim.sample(id,.12).mode,'rest');
-  approach(3.3,ordinary.radius,-3,true);assert.equal(sim.sample(id,.12).mode,'rest');
-  approach(3.3,ordinary.radius);assert.equal(sim.sample(id,.12).mode,'flight');
+  approach(5.9,slow.radius);assert.equal(sim.sample(id,.12).mode,'rest');
+  approach(5.9,ordinary.radius,3);assert.equal(sim.sample(id,.12).mode,'rest');
+  approach(5.9,ordinary.radius,-3,true);assert.equal(sim.sample(id,.12).mode,'rest');
+  approach(5.9,ordinary.radius);assert.equal(sim.sample(id,.12).mode,'flight');
   sim.reset(1,reduce);
   const next=sim.ids()[0],other=sim.sample(next,0);
   sim.step(.1,null,{x:other.x+.6,z:other.z,y:other.y,flushRadius:crouching.radius},()=>true);

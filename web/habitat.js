@@ -612,22 +612,9 @@ const Habitat=(()=>{
       return splats?.count||0;
     }
     const expansion=marsh&&Lowlands.build(scene,place,obstacles,occluders,images);
-    const wakes=[];
-    if(marsh)for(let i=0;i<6;i++){
-      const ring=new T.Mesh(new T.RingGeometry(.968,1,52).rotateX(-PI/2),
-        new T.MeshBasicMaterial({transparent:true,depthWrite:false,color:0xfff1c9,side:T.DoubleSide}));
-      scene.add(ring);wakes.push(ring);
-    }
     function tick(t,camera,low,birds){
       if(expansion)expansion.tick(camera,t,low);
-      wakes.forEach((ring,i)=>{
-        const bird=birds.find(b=>b.id===7+Math.floor(i/3));
-        ring.visible=!!bird&&!bird.flight;
-        if(!ring.visible)return;
-        const phase=((low?0:t*.61)+i/3)%1,s=.21+.6*phase;
-        ring.position.set(bird.x,Trail.water+.008,bird.z);
-        ring.scale.set(s,1,s*.76);ring.material.opacity=.55*(1-phase);
-      });
+
       water.material.uniforms.tick.value=wind.value=low?0:t;
       sky.position.copy(camera.position);dust.visible=!low;
       if(!low){

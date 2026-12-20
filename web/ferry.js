@@ -114,7 +114,7 @@ const Ferry=(()=>{
   function settle(x,z,yaw,pitch){
     releaseAll();stopScan();clearFocus();PanGyro.reset();hideTips();
     Object.assign(cam,{x,z,yaw,pitch,y:Laoshan.floor(x,z)+1.62,blocked:false,
-      velocityX:0,velocityZ:0,sway:0,bob:0,crouched:false,stance:0,flushRadius:1.68});
+      velocityX:0,velocityZ:0,sway:0,bob:0,crouched:false,stance:0,flushRadius:5.2});
     World.project();paint(true);
   }
   function depart(index){
@@ -123,7 +123,7 @@ const Ferry=(()=>{
     const route=routes[index],yaw=port?PI:0;
     voyage={...route,index,done:false,wait:false,speed:0,distance:0,yaw};
     Object.assign(cam,{pitch:-.098,yaw,blocked:false,sway:0,bob:0,velocityX:0,velocityZ:0,
-      crouched:false,stance:0,y:2.4,flushRadius:1.8});
+      crouched:false,stance:0,y:2.4,flushRadius:5.2});
     status();step(0);paint(true);
     toast('周船长 · 开船喽！想拍水鸟就叫我停船。',2650);
   }
@@ -165,7 +165,7 @@ const Ferry=(()=>{
     const bowSeat=1.74;
     cam.x=p.x+bowSeat*sin(yaw);cam.z=p.z-bowSeat*cos(yaw);cam.y=2.4;
     cam.velocityX=dt?(cam.x-oldX)/dt:0;cam.velocityZ=dt?(cam.z-oldZ)/dt:0;
-    cam.flushRadius=1.75+v.speed*.19;
+    cam.flushRadius=5.2+v.speed*.19;
     const left=v.done?docks[1-port].name:v.wait?'已停船':Math.ceil(v.length-v.distance)+' m';
     if(remaining.textContent!==left)remaining.textContent=left;
     const fraction=Math.round(f*1000);

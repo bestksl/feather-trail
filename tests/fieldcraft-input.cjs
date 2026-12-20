@@ -93,7 +93,7 @@ async function phone(browser,width,height){
     await touch('touchStart',stick);
     await touch('touchMove',{...stick,x:stick.x+(rotated?11:0),y:stick.y-(rotated?0:11)});
     await wait(()=>$('stick').classList.contains('slow')&&cam.walked>.03);
-    assert.ok(await page.evaluate(()=>cam.flushRadius>=2.6&&cam.flushRadius<3.0));
+    assert.ok(await page.evaluate(()=>cam.flushRadius>=6.2&&cam.flushRadius<6.6));
     await touch('touchEnd');await wait(()=>pad.id===null);
     await page.keyboard.press('Control');await wait(()=>cam.stance===1);
     await page.keyboard.press('Control');await wait(()=>cam.stance===0);

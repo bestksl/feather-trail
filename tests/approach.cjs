@@ -25,13 +25,15 @@ url.search='?map=woods';
       for(let i=0;i<150;i++){
         Wildlife.reset(0,true);
         const b=Wildlife.sample(0,0);
-        if(b.x!==GROVE.perches[0][0])continue;
+        if(b.x!==GROVE.perches[1][0])continue;
         cam.yaw=Math.atan2(b.x-cam.x,cam.z-b.z);
         group=World.flock(clock);return;
       }
       throw Error('Failed to find near perch');
     });
     const shot=name=>process.env.XY_CAPTURE&&p.screenshot({path:path.join(process.env.XY_CAPTURE,name+'.jpg'),quality:93});
+    // The closest perch starts inside the new full-stride radius.
+    // Use the next perch to observe both the warning and the departure.
     const distances=[];
     for(const low of [false,true]){
       await reset();
@@ -52,7 +54,7 @@ url.search='?map=woods';
       }
       const d=await p.waitForFunction(()=>{
         if(Wildlife.sample(0,clock).mode!=='flight')return false;
-        const [x,,z]=GROVE.perches[0];
+        const [x,,z]=GROVE.perches[1];
         return Math.hypot(cam.x-x,cam.z-z);
       },null,{timeout:9000});
       await p.keyboard.up('w');
@@ -60,7 +62,7 @@ url.search='?map=woods';
       await shot(low?'low-flight':'flight');
     }
     console.log('Woodland approach, standing and crouched (m)',distances);
-    assert.ok(Math.abs(distances[0]-3.53)<.21&&Math.abs(distances[1]-1.765)<.14);
+    assert.ok(Math.abs(distances[0]-6.13)<.21&&Math.abs(distances[1]-3.065)<.14);
     await reset();
     const result=await p.evaluate(async()=>{
       lift('button');if(travel)animateLift(travel.start+travel.duration+1);
