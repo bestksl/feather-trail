@@ -67,6 +67,22 @@ function checkPaths(){
     follow(name,path);
     follow(name+'-back',[...path].reverse());
   }
+  // Exercise each continuous side of both climbs, including the curves,
+  // terrace seams and forks. Use a centred tangent at every road sample.
+  for(const side of [-1,1]){
+    const lane=S.route.map(([x,z],i,line)=>{
+      const [a,b]=line[(i+line.length-1)%line.length],[c,d]=line[(i+1)%line.length];
+      const scale=1.15*side/Math.hypot(c-a,d-b);
+      return [x+(d-b)*scale,z-(c-a)*scale];
+    });
+    both('lane'+side,[...lane,lane[0]]);
+  }
+  for(const side of [-1,1]){
+    const path=Array.from({length:97},(_,i)=>polar(t.turn*i/96,5.72+side*.29));
+    both('stairs'+side,[...approach,...path,polar(t.turn+.02,3.65)]);
+  }
+  both('bay-to-grove',[station(2),[11.75,-4],station(3)]);
+  both('cedar-stop',[[-120,-150],station(14),[-180,-150]]);
   both('tower-path',[station(5),station(11)]);
   both('east-planks',[[-42.931,5.998],[-42.931,9.3]]);
   both('east-planks-return',[[-42.998,9.3],[-42.998,6]]);
