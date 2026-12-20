@@ -503,7 +503,7 @@ const Shushan=(()=>{
       const p=sample(a,t);
       a.at=[p.x,p.y,p.z];
       a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
-        rate:6.25+.47*sin(a.phase),height:practice?.78:1.09+.26*cos(a.phase),
+        rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
       a.depart=null;
@@ -568,7 +568,8 @@ const Shushan=(()=>{
       const p=Wildlife.sample(a.id,t,a);
       if(a.feeding&&!a.trip&&a.at===a.home){
         // Two pecks with a pause to scan, then one hop, anchored at the feet.
-        const span=3.9+.54*cos(a.phase),elapsed=t-a.landed;
+        const span=3.9+.54*cos(a.phase);
+        const elapsed=(t-a.landed)*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
         const cycle=Math.floor(elapsed/span),u=elapsed%span;
         const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
         const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
@@ -607,8 +608,9 @@ const Shushan=(()=>{
         p.tilt-=.25*sin(Math.PI*nod)**2*abs(aspect);
         // Short hops between two contacts on the same landing. Only turn
         // while airborne, with a separate clock for every bird.
-        const span=8.3+2*cos(a.phase),phase=(t-a.landed)/span+(a.landed?0:a.phase);
-        const hop=max(0,1-(1-phase%1)*span/.32);
+        const tempo=min(1.63,max(.77,Wildlife.frequency(a.id)/5));
+        const span=(8.3+2*cos(a.phase))/tempo,phase=(t-a.landed)/span+(a.landed?0:a.phase);
+        const hop=max(0,1-(1-phase%1)*span*tempo/.32);
         const side=Math.floor(phase)%2?1-hop:hop;
         p.z+=.094*side*a.face;
         p.y+=.092*4*hop*(1-hop);
@@ -1400,6 +1402,7 @@ const Shushan=(()=>{
         fork=next;
       }
     }
+    let crownRoot;
     function grow(x,z,h,r,seat){
       // A dip in the canopy opens a long, descending sightline to the bay.
       if(!seat&&x>-32&&x<10)h*=.65+.35*blend((abs(z)-3)/15);
@@ -1414,6 +1417,7 @@ const Shushan=(()=>{
       const y=floor(x,z),base=new V(x,y-.22,z);
       const mid=new V(x+(rnd()-.5)*.48,y+h*.45,z+(rnd()-.5)*.5);
       const top=new V(mid.x+rnd()-.5,y+h*.87,mid.z+rnd()-.5);
+      if(x===-5.9&&z===3)crownRoot=mid.clone().lerp(top,.12);
       const deep=hypot(x,z)>38;
       const deciduous=sin(x*1.67+z*3.9)>.08||!!seat;
       const flowering=spring&&deciduous&&(abs(x)>4&&x<0||cos(x*1.5+z)>.15);
@@ -1521,6 +1525,95 @@ const Shushan=(()=>{
       const sz=1.09+rnd()*1.35;
       add(ferns,x,floor(x,z)-.02,z,sz,sz,sz,0,rnd()*6.28,0,.8+rnd()*.45);
     }
+    // Feet and vegetation share anchors. Keep this stream independent of
+    // the seeded trail, room actors and season-dependent foliage density.
+    const small=[],plumes=[];
+    function pair(id,key,points,phase,stay,beat,duration,size){
+      small.push({id,key,points,phase,stay,beat,duration,size,advance:0});
+    }
+    if(!night){
+      const y=floor(-5.9,3)+5.87;
+      const joint=new V(-3.48,y-.22,3.23);
+      branch(crownRoot,joint,.073,.83);
+      const seats=[];
+      for(let j=0;j<2;j++){
+        const a=new V(-2.96,y+j*.36,3.36-j*.37),end=new V(-1.12,y+j*.36,3.36-j*.37);
+        branch(joint,a,.04,.94);
+        branch(a,end,.017,1.18);
+        for(const k of [0,.49,1]){
+          const p=a.clone().lerp(end,k),tip=p.clone().add(new V(.17,.16+.09*j,-.17));
+          branch(p,tip,.008,1.3);
+          if(!winter)for(let i=0;i<11;i++){
+            const l=.1+.054*cos(i*1.7+k),v=tip.clone().lerp(p,i*.073);
+            add(leaves,v.x,v.y,v.z,l*.51,l*1.41,l,1.2+i*.22,i*2.39+k,i-3,.95+.58*sin(i*4.8));
+          }
+        }
+        seats.push([.27,.69,1.18,1.56].map(d=>[a.x+d,a.y+.015,a.z]));
+      }
+      pair(224,'crown-red',[...seats[0].slice(0,2),...seats[1].slice(0,2).reverse()],0,4.9,.143,.65,.56);
+      pair(3,'crown-eye',[...seats[0].slice(2),...seats[1].slice(2).reverse()],.74,6.4,.189,.8,.54);
+      const stalks=[];
+      for(let j=0;j<12;j++){
+        const z=16.85+.212*j+.042*sin(j*3.8),x=bank(z)-.22+.15*sin(j*2);
+        const foot=new V(x,soilY(x,z)-.08,z-.12*cos(j*2));
+        const fork=new V(x-.19,1.48+.19*sin(j*4.6)+.13*cos(j*2),z+.038);
+        const plume=fork.clone().add(new V(-.137,.24+.096*cos(j*4),.104*sin(j*2)));
+        branch(foot,fork,.009,2.4);branch(fork,plume,.006,3.1);
+        for(let k=0;k<6;k++){
+          const p=foot.clone().lerp(fork,.24+.135*k),sign=k%2?1:-1;
+          add(leaves,p.x,p.y,p.z,.034,.32+.17*sin(k+j*1.6),.22,sign*(.91+.3*cos(j*2+k)),.28*cos(j),-.16,1.13);
+        }
+        for(let k=0;k<15;k++){
+          const lean=.38*sin(j*2.8)+.31*cos(k*2.4);
+          const p=plume.clone().lerp(fork,.02*k);
+          add(plumes,p.x,p.y,p.z,.021,.21-.005*k+.034*cos(j+k),.044,lean,k*2.39,.36+.3*sin(k),1.38+.31*sin(k*5));
+        }
+        const end=fork.clone().add(new V(-.11,.012,.068));
+        branch(fork,end,.008,2.8);
+        add(leaves,end.x,end.y,end.z,.031,.23,.24,1.88,.3,-.36,1.24);
+        stalks.push([fork.x-.078,fork.y+.009,fork.z+.048]);
+      }
+      pair(245,'reed-a',stalks.slice(2,6),0,5.3,.21,.85,.58);
+      pair(245,'reed-b',stalks.slice(7,11),1.6,7.3,.23,.87,.56);
+    }
+    const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function thicket(t,viewer,emit){
+      for(const a of small){
+        const {id,key,points,phase,stay,beat,duration,size}=a;
+        const time=t+phase+a.advance,cycle=stay+duration,n=Math.floor(time/cycle),u=time-n*cycle;
+        const start=n%2?2:0,dir=n%2?-1:1;
+        // Two quick hops with a scanning pause, then a short flight.
+        const quiet=calm&&!Wildlife.shared;
+        const first=quiet?0:blend((u-.51)/beat),back=quiet?0:blend((u-stay*.65)/beat);
+        const lift=4*(first*(1-first)+back*(1-back));
+        const step=first-back,from=points[start],next=points[start+1],to=points[2-start];
+        const face=(first>.5&&back<.5?1:-1)*dir;
+        let p;
+        if(u>=stay){
+          const trip={from,to,start:t-(u-stay),duration,type:'flight',rate:Wildlife.frequency(id),
+            height:.36,bend:.17,departFace:-dir};
+          p=Wildlife.sample(id,t,{id,at:from,phase,trip,size,face:dir});
+        }else{
+          const [x,y,z]=from.map((v,i)=>v+(next[i]-v)*step);
+          const tilt=quiet?0:sin(u*4+phase)*.035+.11*Math.pow(max(0,sin(u*6.7+phase)),6);
+          p={x,y:y+.097*lift,z,mode:'rest',wing:-1,air:0,size,face,flip:face!==Wildlife.facing(id),
+            poseX:1-.04*lift,poseY:1+.024*lift,tilt:-face*tilt,action:{stage:lift>.02?'跳枝':'停栖'}};
+        }
+        emit(id,p,key);
+      }
+    }
+    function flushSmall(key,t,emit){
+      const a=small.find(b=>b.key===key);
+      if(!a||Wildlife.shared)return false;
+      const cycle=a.stay+a.duration,time=t+a.phase+a.advance,n=Math.floor(time/cycle),u=time-n*cycle;
+      if(u>=a.stay)return false;
+      // Finish any current hop before pushing off.
+      if(u>.51&&u<.51+a.beat||u>a.stay*.65&&u<a.stay*.65+a.beat)return false;
+      a.advance+=u>.51&&u<a.stay*.65?a.stay*.65-u:a.stay-u;
+      emit?.('wings',a.id,...a.points[n%2?2:0]);
+      return true;
+    }
+
     // Narrow riparian bands follow the bends of the bay. Keep a break
     // around the pier so reeds never cover a bird on the rail.
     for(let j=0;j<130;j++){
@@ -1910,6 +2003,7 @@ const Shushan=(()=>{
       blade.setAttribute('color',new T.Float32BufferAttribute(vein.flatMap(f=>[f,f,f*.78]),3));
       blade.setIndex([0,2,1,0,3,2,1,2,4,2,3,5,4,2,6,2,5,6]);
       blade.computeVertexNormals();
+      if(plumes.length)batch(plumes,blade,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,color:0xe7bf8a,emissive:0x39220b}));
       batch(leaves,blade,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,color:autumn?0xd47d21:spring?0xa8bc54:0x799134,emissive:night?0:autumn?0x431800:0x192508}));
     }
     // ── 扩建区：西峰、北岭与南湖的植被 ─────────────────────────────
@@ -2565,7 +2659,7 @@ const Shushan=(()=>{
     }
     const strike=night?null:fishingDetails();
 
-    const localBirds=night?[29]:[0,6,22];
+    const localBirds=night?[29]:[0,6,22,3,224,245];
     if(!night&&!compact){
       localBirds.push(57,60);
       for(const [stop,id,x,z,rx,rz,speed,farX,farZ] of [
@@ -2600,7 +2694,7 @@ const Shushan=(()=>{
     }
 
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload(localBirds).catch(()=>{}),0);
-    return {obstacles,occluders,compact,localBirds,lakeLife,nests,parents,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
+    return {obstacles,occluders,compact,localBirds,lakeLife,nests,parents,thicket,flushSmall,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
       vault:(x,z,heading)=>bayVault(x,z,heading,obstacles),
       tick(t,camera,reduce,group){
         strike?.(group);

@@ -279,3 +279,12 @@
  opacity:var(--iris);transition:none;
 }
 #camera.lifting .fvCup:before,#camera.lifting .fvCup:after{opacity:var(--iris)}
+
+/* Tap a label or an eye, or use 1 / 2 with the pointer locked. */
+#camera:not(.aiming) #afChoice,#afChoice[hidden],#afChoice [hidden]{display:none}
+#afChoice{position:absolute;inset:0;pointer-events:none;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding-bottom:calc(var(--field-h)*.06);z-index:4}
+#afChoice button{display:flex;align-items:center;gap:6px;pointer-events:auto;min-height:36px;padding:4px 11px 4px 7px;border:1px solid #fff6;border-radius:24px;background:#0b181ee8;color:white;font:600 clamp(12px,1.5vw,15px)/1.2 system-ui}
+#afChoice button[aria-pressed=true]{background:#ffe199;color:#17251d;border-color:#ffedc4}
+#afChoice b,#afChoice i{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font:700 12px/1 system-ui;background:#fff;color:#11231e}
+#afChoice i{position:absolute;top:0;left:0;box-shadow:0 1px 5px #0009}
+#afChoice .chosen,#afChoice [aria-pressed=true] b{background:#17372e;color:#ffe199;outline:1px solid #ffe199}

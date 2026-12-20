@@ -32,7 +32,7 @@ function persistSites(){
   }
 }
 const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
-const belongsHere=(i,b)=>b.id<30?Wildlife.residents[i].includes(b.id):i===7?Wildlife.riverVisitor(b.id)||b.id===174||b.id===160:i===6?Wildlife.islandVisitor(b.id):i===4&&b.id===160||b.place===i;
+const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id):i===7?Wildlife.riverVisitor(b.id)||b.id===174||b.id===160:i===6?Wildlife.islandVisitor(b.id):i===4&&b.id===160||b.place===i;
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
@@ -68,7 +68,7 @@ function updateGoal(){
   CallTrail.clear();
   $('goalImage').src=file(target);
   $('goalName').textContent=birds[target].name;
-  $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
+  $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)&&!(cam.place===4&&Wildlife.grove(target))?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
   $('count').textContent=anyCount()+' / '+birds.length;
   $('placeName').textContent=habitats[cam.place][0]+((cam.place===4||cam.place===5)&&!touchDisplay.matches?' · '+Atlas.caption[cam.season]:'');
   $('total').textContent=photos.length;
@@ -239,7 +239,7 @@ canvas.addEventListener('mouseleave',()=>{
 });
 let callTimer;
 const sectors=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
-function showCall(id,x,y,z){
+function showCall(id,x,y,z,key){
   if(!volume||!ready||dialog.open||document.hidden)return;
   const {az,range}=World.bearing(x,y,z),hint=$('callHint');
   const dir=sectors[(Math.round(az*4/Math.PI)+8)%8];
@@ -248,7 +248,7 @@ function showCall(id,x,y,z){
   pin.hidden=false;
   pin.onclick=()=>{
     hint.hidden=true;
-    const msg=CallTrail.fromSong(id,group);
+    const msg=CallTrail.fromSong(id,group,key);
     if(msg){drawCaller();toast(msg,1700)}
   };
   hint.hidden=false;
@@ -257,14 +257,27 @@ function showCall(id,x,y,z){
   // seconds, and the lock entry vanished with the hint before the song ended.
   callTimer=setTimeout(()=>hint.hidden=true,Math.max(3100,Math.round((audio.record(id)?.duration||0)*1000)+600));
 }
-function environmentalSound(type,id,x,y,z){
+let nextChirp=0,lastSinger=-1;
+function chirp(){
+  if(cam.place!==4||!volume||!ready||dialog.open||clock<nextChirp)return;
+  nextChirp=clock+1.6;
+  const near=group.filter(b=>b.grove&&!b.flight&&audio.record(b.id)&&Math.hypot(cam.x-b.x,cam.z-b.z)<17);
+  const fresh=near.filter(o=>o.id!==lastSinger);
+  const pool=fresh.length?fresh:near;
+  const b=pool[Math.floor(Math.random()*pool.length)];
+  if(!b)return;
+  nextChirp=clock+6.8+Math.random()*5;
+  lastSinger=b.id;
+  environmentalSound('song',b.id,b.x,b.y,b.z,b.key);
+}
+function environmentalSound(type,id,x,y,z,key=null){
   const {az,range}=World.bearing(x,y,z);
   const loudness=clamp(8/(range+5),.08,.91)*(.83+.17*Math.cos(az));
   if(type==='wings')audio.takeoff(Wildlife.flightModel(id),Math.sin(az),loudness);
   else if(ready&&!dialog.open){
     const ticket=placeTicket;
-    audio.call(id,Math.sin(az),loudness*.35,{ambient:true,started:()=>showCall(id,x,y,z),
-      valid:()=>ready&&!dialog.open&&ticket===placeTicket&&Wildlife.ids().includes(id)});
+    audio.call(id,Math.sin(az),loudness*.35,{ambient:true,started:()=>showCall(id,x,y,z,key),
+      valid:()=>ready&&!dialog.open&&ticket===placeTicket&&(key==null?Wildlife.ids().includes(id):group.some(b=>b.key===key&&b.id===id))});
   }
 }
 const stick=$('stick'),pad={id:null,x:0,y:0,box:null,aiming:false,stanceBox:null,latched:false,trail:[]};
@@ -568,11 +581,15 @@ function subjectAt(x,y){
   }
   return null;
 }
+$('afChoice').querySelectorAll('button').forEach((button,index)=>{
+  button.onpointerdown=e=>e.stopPropagation();
+  button.onclick=()=>{Pursuit.select(index);button.blur()};
+});
 const reticleBox={x:null,y:null,size:null};
 function track(dt){
   if(!hold)return;
   const [x,y]=World.sight();
-  const subject=!travel&&Pursuit.choose(subjectAt(x,y));
+  const subject=Pursuit.identify()||(!travel&&Pursuit.choose(subjectAt(x,y)));
   const chasing=!!subject?.flight;
   Pursuit.observe(chasing);
   const motion=(chasing?Pursuit.slip*28:moveRate+panDistance)+Endurance.blur*10;
@@ -588,7 +605,7 @@ function track(dt){
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
-  const {x:fx,y:fy,size}=chasing?Pursuit.frame():{x,y,size:clamp(Math.min(cam.w,cam.h)*.11,45,95)*(locked?.82:1)};
+  const {x:fx,y:fy,size}=Pursuit.focusBox(subject)||(chasing?Pursuit.frame():{x,y,size:clamp(Math.min(cam.w,cam.h)*.11,45,95)*(locked?.82:1)});
   const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size;
   if(changed){
     reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;
@@ -725,7 +742,7 @@ function render(now){
   }
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now);group=World.flock(clock,approachHint);drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
+  advance(dt,now);group=World.flock(clock,approachHint);chirp();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
   if(pendingShot){
     const {key,lensHold,until}=pendingShot;
     if(clock>until||hold!==lensHold||travel||Pursuit.flying||acquire!==key||
@@ -750,6 +767,10 @@ async function addResident(bird,ticket){
   if(Wildlife.populate([bird.id]).length)group=World.flock(clock);
 }
 async function requestTarget(id){
+  if(cam.place===4&&Wildlife.grove(id)){
+    toast(id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
+    return;
+  }
   if(cam.place===4&&Soaring.ids().includes(id)){toast(Guide.clue(birds[id],4),4800);return}
   if(cam.place===7&&Soaring.ids().includes(id)){toast(Heng.hint(id));return}
   const ticket=placeTicket;
@@ -817,7 +838,7 @@ async function locationChange(id,goal){
     await loadingFrame();
     if(ticket!==placeTicket)return;
   }
-  clock=0;World.resize();World.center(id);
+  clock=0;nextChirp=3;World.resize();World.center(id);
   if(mountain){
     await loadingFrame();
     if(ticket!==placeTicket)return;
@@ -835,7 +856,7 @@ async function locationChange(id,goal){
   // Load the visiting flock in the background so it never blocks the first frame.
   const visitors=Wildlife.guestLists[id];
   const invite=()=>visitors.length&&World.preload(visitors).then(()=>{
-    if(ticket===placeTicket)Wildlife.invite(visitors);
+    if(ticket===placeTicket)Wildlife.invite(id===4?visitors.filter(n=>!Wildlife.grove(n)):visitors);
   }).catch(()=>{});
   if((TrailGS.active||id>=3)&&!window.XUNYU_ASSETS)setTimeout(()=>{if(placeTicket===ticket)invite()},2800);
   else invite();
@@ -1121,6 +1142,7 @@ function endPointer(e){
   const press=pointers.get(e.pointerId);
   pointers.delete(e.pointerId);
   if(e.type==='pointerup'&&press&&!press.drag&&e.timeStamp-press.time<250&&!pointers.size){
+    if(hold&&hold.type!=='touch'&&Pursuit.tap(press.x,press.y))return;
     if(FieldDrive.pickBike(press.x,press.y))return;
     if(FieldInsects.searching)Macro.switchToMacro(press);
     // Match the WeChat build: one tap on a bird raises the finder aimed at
@@ -1314,6 +1336,7 @@ document.onkeydown=e=>{
   if(!e.repeat)ctrlAlone=e.key==='Control'&&ready&&!dialog.open&&!e.metaKey&&!e.altKey;
   if(e.ctrlKey||e.metaKey||e.altKey||!ready||dialog.open)return;
   Atlas.hideNote();
+  if(hold&&!e.repeat&&(e.key==='1'||e.key==='2')&&Pursuit.select(+e.key-1)){e.preventDefault();return}
   if(e.key==='Escape'){if(FieldInsects.searching)FieldInsects.search(false);leaveFieldInput();return}
   if(e.key.toLowerCase()==='f'&&hold?.type==='swap'&&!e.repeat){lower();return}
   if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
@@ -1470,7 +1493,7 @@ function chooseBird(id,preferredSite){
   else{CallTrail.clear();target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
-  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[]))].map(id=>birds[id]);
+  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,245]:[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">选择现场的鸟，听到鸟鸣时留意左上角提示。来访鸟会定时轮换。<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
@@ -1588,7 +1611,8 @@ function help(){
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
-  if(hasGyro)steps.splice(5,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
+  steps.splice(5,0,['focus','双鸟追焦','两只鸟同框时，'+(phone?'点鸟眼或下方鸟名':'按数字键 1、2 或点鸟名')+'选择追焦对象。再选一次取消。自己移动镜头跟拍，出画后自动解除。']);
+  if(hasGyro)steps.splice(6,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place===7)steps.push(['drag','坝顶观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到电瓶车旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);

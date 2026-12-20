@@ -29,7 +29,7 @@
       list.push('grove2.gs',mobile?'woods2.webp':'woods.webp','moss.webp','soil.webp','trunk.webp','leaves.webp');
       if(SceneQuality.level==='high')list.push('grove3.gs');
     }
-    return [...new Set([...list,...Wildlife.residents[site].concat(Wildlife.guestLists[site],site===7?[174,160]:site===4?[6,57,60]:[]).map(id=>id+'.webp')])];
+    return [...new Set([...list,...Wildlife.residents[site].concat(Wildlife.guestLists[site],site===7?[174,160]:site===4?[3,6,57,60,224,245]:[]).map(id=>id+'.webp')])];
   }
   const picker=el('qualityPicker');
   picker.append(el('featureBird'));

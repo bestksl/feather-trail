@@ -33,6 +33,7 @@ const BirdFlight=(()=>{
       const t=(i-front)/(i<front?front:rings-front);
       const x=t<0?ex-t*(.993-ex):ex-t*back;
       const y=t<0?ey:ey+t*drop;
+      const px=blend(head,t<0?0:1,abs(t));
       const a=angle*ease(t/.32),nx=sin(a),ny=cos(a);
       let low=-.07,high=.095,score=-Infinity;
       // Use narrow scan intervals to retain fine bills and tail streamers.
@@ -43,7 +44,7 @@ const BirdFlight=(()=>{
           if(j<145&&opaque(x+nx*d,y+ny*d)){start??=d;continue}
           if(start==null)continue;
           const end=d-1/240;
-          const value=end-start-.97*abs(end+start)*.5;
+          const value=end-start-(t<0?2.6:.97)*abs(end+start)*.5;
           if(value>score){low=start;high=end;score=value}
           start=undefined;
         }
@@ -54,22 +55,25 @@ const BirdFlight=(()=>{
           low=-radius;high=radius;
         }else{
           const p=sections[i-1];
-          sections.push(p?{...p}:null);continue;
+          sections.push(p?{...p,px}:null);continue;
         }
       }
-      const px=blend(head, t<0?0:1,abs(t));
       // A column through the eye can also contain the entire upright
       // breast. Cut it at the throat before bringing the spine horizontal.
-      const throat=clamp(ey*1.12,.08,.16);
-      if(t<.4){
-        high=min(high,max(low+.008,throat*(1+.45*ease(t/.1))+.35*ease((t-.08)/.25)));
+      const throat=clamp(ey*.94,.068,.137);
+      // A short, deep bill starts inside the cheek. Clipping that
+      // junction to the eye line can detach a parrotbill's mandible.
+      const jaw=clamp((.29-head)/.14);
+      const chin=t<0?throat*(1-(.94-.49*jaw)*ease((-t-.06)/.61)):throat;
+      if(t<.4&&(t>=0||high-low>.071)){
+        high=min(high,max(low+.008,chin*(1+.45*ease(t/.1))+.35*ease((t-.08)/.25)));
       }
       const mid=.5*(low+high),radius=max(.004,(high-low)*.5);
       sections.push({x,y,nx,ny,mid,radius,px});
     }
     const first=sections.find(Boolean);
     if(!first)return profile(image,null,eye,right,neck,longTail);
-    for(let i=0;!sections[i];i++)sections[i]={...first};
+    for(let i=0;!sections[i];i++)sections[i]={...first,px:head*i/front,radius:first.radius*(.18+.82*i/front)};
     // Long-tailed birds transition from rump to rectrices much earlier.
     for(let i=0;i<=rings;i++){
       const p=sections[i],t=(i-front)/(rings-front);
@@ -98,8 +102,9 @@ const BirdFlight=(()=>{
     const falcon=bird.latin?.startsWith('Falco ');
     const raptor=model===30&&!falcon,swift=model===31||model===32||/燕鸥$/.test(bird.name);
     const wader=/(鹭|鹳|鹤|鳽|彩鹮|长脚鹬|反嘴鹬|塍鹬|脚鹬|泽鹬|杓鹬)$/.test(bird.name);
-    const neck=model===17||model===24||bird.latin?.startsWith('Anser ')?1:wader?.46:0;
-    const longTail=[5,19,23].includes(model)||bird.latin?.startsWith('Motacilla ');
+    const heron=/(鹭|鳽)$/.test(bird.name);
+    const neck=heron?.4:model===17||model===24||bird.latin?.startsWith('Anser ')?1:wader?.61:0;
+    const longTail=[1,5,19,23].includes(model)||bird.latin?.startsWith('Motacilla ');
     const {sections:body,front,h,head,eyeY,eyeZ}=profile(image,mask,eye,right,neck,longTail);
     const osprey=bird.latin==='Pandion haliaetus';
     const hawk=bird.latin?.startsWith('Lophospiza ');
@@ -111,10 +116,36 @@ const BirdFlight=(()=>{
       p.rz*=1-w*.25;
       p.cy+=w*.028;
     }
-    const broad=raptor||wader||model===27||model===28||model===17;
-    const pointed=swift||falcon;
-    const span=swift?1.12:raptor?(osprey?1.48:hawk?1.17:1.34):(falcon||wader||model===17)?.9:longTail?.56:.76;
-    const chord=raptor?(osprey?.356:hawk?.392:.43):broad?.42:swift?.245:falcon?.31:longTail?.26:.36;
+    const swallow=model===31,scythe=model===32,king=model===0;
+    const owl=model===27||model===28,duck=model===7||model===8;
+    const broad=raptor||wader||owl||model===17||model===9;
+    const pointed=swift||falcon||king||duck;
+    // Preserve the visible eye while rounding the throat below the bill.
+    // Tuck herons' necks behind the jaw, leave storks extended.
+    for(let j=0;j<=rings;j++){
+      const p=body[j],t=(j-front)/(rings-front);
+      if(heron){
+        p.cx+=.087*ease(t/.34);
+        p.cy-=.047*sin(PI*clamp(t/.35));
+      }
+      if(!raptor){
+        const breast=ease(t/.17)*(1-p.tail);
+        p.ry*=1-breast*(swift?.34:king?.22:.13);
+        p.cy+=breast*.018;
+      }
+      if(j<front&&bird.id!==245){
+        const bill=ease(1-j/front);
+        p.ry*=1-.16*bill;
+        p.rz*=1-.21*bill;
+      }
+    }
+    // Measure proportions in the individual source, not the category icon.
+    const compact=clamp((head-.14)*.56+(.86-h)*.075,-.09,.09);
+    const span=(scythe?1.26:swift?1.06:raptor?(osprey?1.48:hawk?1.17:1.34):
+      owl?1.02:king?.64:duck?.79:(falcon||wader||model===17)?.9:longTail?.56:.76)*(raptor?1:1+compact);
+    const chord=(raptor?(osprey?.356:hawk?.392:.43):owl?.47:broad?.42:scythe?.19:swift?.23:
+      king?.28:falcon||duck?.31:longTail?.24:.34)*(raptor?1:1-compact);
+    const fork=bird.id===222?.23:swallow?.145:scythe?.064:swift?.103:0;
     const pos=[],uv=[],rgb=[],indices=[];
     function vertex(x,y,z,p,v,shade){
       const d=p.mid+p.radius*v;
@@ -132,7 +163,7 @@ const BirdFlight=(()=>{
       const p=body[i];
       for(let j=0;j<=sides;j++){
         const a=2*PI*j/sides;
-        const tip=swift?.12*(1-abs(sin(a))):-.023*cos(a)**2;
+        const tip=fork?fork*(.62-abs(sin(a))):-(longTail?.052:.023)*cos(a)**2;
         vertex(p.cx+tip*p.tail,p.cy+p.ry*cos(a),p.rz*sin(a),p,-cos(a)*.965,.93+.12*cos(a));
       }
     }
@@ -151,19 +182,21 @@ const BirdFlight=(()=>{
           // The span runs from the scapulars toward the tip of this bird's
           // folded wing. Use wider, separated primaries on soaring birds.
           const f=j/cols,edge=j%(broad?4:2)===0?1:0;
-          const distance=(longTail?.19:.27)+(longTail?.29:.48)*t+.09*f;
+          const distance=(longTail?.18:.26)+(longTail?.285:.43)*t+.072*f;
           const index=front+(rings-front)*distance,k=Math.floor(index);
           const p={};
           for(const key of ['x','y','nx','ny','mid','radius'])p[key]=blend(body[k][key],body[k+1][key],index-k);
           const shade=(1.02-.14*f-.07*t)*(1-edge*(.04+.3*ease((t-.26)/.6)))*
             (raptor?1-.08*ease((t-.2)/.45)*cos(PI*j):1);
-          vertex(0,0,0,p,-.87+.97*f,shade);
           const hand=ease((t-.42)/.58);
-          const notch=broad?(edge?.11:j%2?.018:0):.024*edge;
-          const taper=pointed?.45:.22;
-          const reach=span*t*(1-hand*(taper*f*f+.076*(1-f)**4+notch*hand+(raptor?.055*cos(PI*f*2):0)));
-          const sweep=osprey?.17*t*t-.14*sin(PI*t)**2:(pointed?.37:longTail?.16:raptor?.14:.22)*t*t-.08*sin(PI*t);
-          const width=chord*(.76+.32*sin(PI*t))*(1-hand*(pointed?.82:broad?.07:.35));
+          vertex(0,0,0,p,-.84+(.93-.27*hand)*f,shade*(1-.13*hand*f));
+          const notch=broad?(edge?(raptor?.11:.061):j%2?.015:0):.021*edge;
+          const taper=pointed?.39:owl?.18:.235;
+          const round=(broad?.14:pointed?.035:.097)*(1-f)**4;
+          const reach=span*t*(1-hand*(taper*f*f+round+notch*hand+(raptor?.055*cos(PI*f*2):0)));
+          const sweep=osprey?.17*t*t-.14*sin(PI*t)**2:
+            (scythe?.4:swallow?.26:pointed?.19:longTail?.12:raptor?.14:.15)*t*t-.075*sin(PI*t);
+          const width=chord*(.78+.32*sin(PI*t))*(1-hand*(scythe?.85:pointed?.54:broad?.13:.39));
           // Round the wrist over several rows so even a fully flexed wing
           // has a continuous leading edge. These distances are pose invariant.
           const d=reach-.43*span,joint=.135*span;
@@ -349,8 +382,8 @@ const BirdFlight=(()=>{
     const tail=joint();
     for(const s of [-1,0,1])oval(-.205,0,s*.032,.225,.021,.048,(u,v)=>[.462+.082*u,.553-.078*u-.02*v,.89],.016*s,12,6);
     const neck=joint();
-    oval(.5,0,0,.66,.106,.098,(u,v)=>[.732+.052*u,.29-.051*v,1.12]);
-    const skull=joint();
+    oval(.5,0,0,.66,.088,.083,(u,v)=>[.732+.052*u,.29-.051*v,1.12]);
+    const skull=joint();skull.scale.setScalar(.84);
     oval(0,0,0,.125,.109,.105,(u,v)=>[.749+.045*u,.157-.068*v,1.18],0,30,22);
     // Taper two mandibles separately. UVs stay inside the orange bill.
     for(const s of [-1,1]){
@@ -388,6 +421,9 @@ const BirdFlight=(()=>{
       tail.rotation.z=angle+.07-.21*dip-.17*hop;
       skull.position.set(.157+.193*dip+.036*sin(PI*dip),.607-(nurse?.281:.401)*dip+.018*hop,0);
       skull.rotation.z=.03-(nurse?.827:1.126)*dip;
+      // Keep the mandible on the food at full extension.
+      v.set(.231,-.003,0).multiplyScalar(.16*dip).applyQuaternion(skull.quaternion);
+      skull.position.add(v);
       neck.position.set(.112,.026,0).applyQuaternion(torso.quaternion).add(torso.position);
       v.copy(skull.position).sub(neck.position);
       neck.rotation.z=Math.atan2(v.y,v.x);neck.scale.x=v.length();

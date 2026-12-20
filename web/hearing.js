@@ -7,8 +7,8 @@ const CallTrail=(()=>{
   function expire(){if(trail&&Date.now()>=until)clear()}
   function active(){expire();return trail}
   function start(b){trail={id:b.id,key:b.key};until=Date.now()+SPAN}
-  function fromSong(id,group){
-    const b=group.find(o=>o.id===id&&o.key===id);
+  function fromSong(id,group,key=null){
+    const b=group.find(o=>o.id===id&&o.key===(key??id));
     if(!b)return '';
     start(b);
     return '正在追踪'+birds[b.id].name+' · 淡金色箭头指方向';

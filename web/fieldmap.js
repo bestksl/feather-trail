@@ -6,6 +6,8 @@ const FieldMap=(()=>{
   const last={x:null,z:null,yaw:null,revision:null,nearby:null,time:-Infinity};
   let layer=null,lastZone=-1,westEdge=null;
   function hint(code){
+    if(code===245)return '湖岸南侧 · 芦苇丛';
+    if(code===3||code===224)return '环山路入口 · 左侧树梢';
     if(code===160)return '蜀峰湾 · 南湖栈桥';
     if(code===22)return '环山路 · 林下地面';
     if(code===23)return '环山路 · 电视塔栏杆';

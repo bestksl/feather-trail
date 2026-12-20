@@ -403,7 +403,7 @@ const World = (() => {
         if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
           return {visible:false};
       }
-      const rigKey='flight:'+key;
+      const rigKey='flight:'+id+':'+key;
       let rig=rigs.get(rigKey);
       const right=Wildlife.facing(id)>0;
       if(!rig){
@@ -484,11 +484,20 @@ const World = (() => {
       const b=pose(birds[22],t,a,key);
       if(b.visible)group.push(b);
     });
+    land?.thicket?.(Wildlife.roomTime??t,cam,(id,a,key)=>{
+      if(!images[id]?.naturalWidth)return;
+      const b=pose(birds[id],t,a,key);
+      // Keep a bearing for listening even outside the flight frustum.
+      if(b.id==null)Object.assign(b,{id,key,x:a.x,y:a.y,z:a.z,flight:true,depth:-1});
+      b.grove=true;
+      group.push(b);
+    });
     if(cam.place===6)Ferry.flock(group,t,pose,birds);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     return group.sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
+    if(b.grove)return land?.flushSmall?.(b.key,t,emit);
     if(b.shared)return !b.wait&&LiveRoom.launch(b.id);
     return b.key===b.id?Wildlife.launch(b.id,t,cam,emit):land.roost?.launch(b.key,t,emit);
   }

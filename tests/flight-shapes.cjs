@@ -14,14 +14,18 @@ const originals=[...require('../art/rest-frames.json'),...require('../art/rest30
 
 async function main(){
   assert.equal(World.birds.length,360);
-  const seen=new WeakSet(),signatures=new Map();
+  const seen=new WeakSet(),signatures=new Map(),sources=new Set();
   const cam={w:900,h:540},camera=new THREE.PerspectiveCamera(45,cam.w/cam.h,.05,100);
   camera.position.z=5;camera.updateMatrixWorld();
   const focal=cam.h*camera.projectionMatrix.elements[5]/2;
   for(const [id,bird] of World.birds.entries()){
     const label=id+' '+bird.name;
     assert.equal(bird.id,id,label);
-    const image=sharp(path.join(web,'assets',id+'.webp'));
+    const original=fs.readFileSync(path.join(web,'assets',id+'.webp'));
+    const hash=createHash('sha256').update(original).digest('hex');
+    assert.ok(!sources.has(hash),label+' duplicates another species texture');
+    sources.add(hash);
+    const image=sharp(original);
     const {width,height}=await image.metadata();
     const mask=await image.ensureAlpha().resize(96,96,{fit:'fill'}).extractChannel('alpha').raw().toBuffer();
     assert.equal(mask.length,96*96,label);
@@ -66,6 +70,8 @@ async function main(){
     geometry.dispose();
   }
 
+  assert.equal(new Set(signatures.values()).size,360,'duplicate geometry and UV map');
+  assert.ok(Wildlife.frequency(224)>Wildlife.frequency(245)&&Wildlife.frequency(245)>Wildlife.frequency(22)&&Wildlife.frequency(22)>Wildlife.frequency(15));
   // A distinct ID on a copy of a generic mesh would still let a peregrine
   // turn into a buzzard. Compare actual vertices and source coordinates.
   for(const ids of [[0,99,178,179],[7,30,49],[17,31,32],[164,166,189,340]]){
