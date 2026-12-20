@@ -57,6 +57,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     // An ambient call hint lasts past its longest recording and its button
     // starts the same cue directly.
     await p.mouse.click(640,360);
+    await p.keyboard.press('Escape');
+    await p.waitForFunction(()=>!document.pointerLockElement);
     await p.evaluate(()=>BirdSound.unlock());
     await p.waitForTimeout(300);
     const song=await p.evaluate(()=>{
