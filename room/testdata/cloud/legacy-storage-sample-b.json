@@ -1,0 +1,12 @@
+{
+  "settings": {"skin":"pine","body":"canon","lens":"428","sight":"dot","prime":true},
+  "guide": {"b42":3,"b61":1,"i8":1},
+  "photos": [
+    {"id":"1734657000000-375123","key":"b42","name":"合成水鸟","site":3,"body":"R5","lens":"RF 400mm","mm":400,"score":86,"sharp":37,"compose":27,"size":22,"fstop":5.6,"iso":500,"speed":"1/1000","sight":"dot","gyro":false,"flying":true,"guest":false,"time":1734657000000},
+    {"id":"1734657100000-975321","key":"i8","name":"合成微距","site":2,"note":"合成微距笔记","pan":false,"habitat":true,"flight":true,"time":1734657100000},
+    {"id":"1734657200000-819230","key":"","name":"合成肖像 · 访客","site":1,"guest":true,"time":1734657200000}
+  ],
+  "lakeRecords": [42],
+  "islandRecords": [61],
+  "mountainRecords": []
+}

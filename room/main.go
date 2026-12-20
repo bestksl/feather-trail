@@ -139,6 +139,7 @@ type room struct {
 	departures map[int]float64
 	origin     time.Time
 	accounts   *accounts
+	cloud      CloudConfig
 	mu         sync.Mutex
 	members    [capacity]*member
 	serial     uint64
@@ -703,7 +704,14 @@ func (r *room) handler(static string) http.Handler {
 			files.ServeHTTP(w, q)
 		})
 	}
-	return mux
+	cloud := newCloudAPI(r.accounts, r.cloud, static != "")
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == cloudPrefix || strings.HasPrefix(req.URL.Path, cloudPrefix+"/") {
+			cloud.ServeHTTP(w, req)
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})
 }
 
 func main() {
@@ -728,6 +736,11 @@ func main() {
 			log.Fatal(err)
 		}
 		defer r.accounts.Close()
+		r.cloud, err = LoadCloudConfigFromEnv()
+		if err != nil {
+			log.Print("invalid cloud save configuration; cloud save disabled")
+			r.cloud = CloudConfig{}
+		}
 	}
 	stop := make(chan struct{})
 	defer close(stop)

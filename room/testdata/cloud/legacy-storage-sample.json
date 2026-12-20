@@ -1,0 +1,12 @@
+{
+  "settings": {"skin":"night","body":"nikon","lens":"640","sight":"evf","macroBody":"nikon"},
+  "guide": {"b18":2,"b19":1,"i2":1},
+  "photos": [
+    {"id":"1734656000000-123456","key":"b18","name":"合成翠鸟","site":4,"body":"Z9","lens":"NIKKOR Z 600mm","mm":600,"score":92,"sharp":40,"compose":28,"size":24,"fstop":6.3,"iso":800,"speed":"1/1250","sight":"evf","gyro":true,"flying":false,"guest":false,"time":1734656000000},
+    {"id":"1734656100000-654321","key":"i2","name":"合成菜粉蝶","site":2,"note":"合成观察记录","pan":true,"habitat":true,"flight":false,"time":1734656100000},
+    {"id":"1734656200000-111222","key":"","name":"合成肖像 · 合影","site":1,"guest":true,"time":1734656200000}
+  ],
+  "lakeRecords": [19],
+  "islandRecords": [],
+  "mountainRecords": [18,19]
+}
