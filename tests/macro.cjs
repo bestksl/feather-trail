@@ -131,11 +131,19 @@ async function desktop(browser){
   let blocked;
   for(const [i,route] of routes.entries()){
     await p.keyboard.press('Escape');await p.waitForFunction(()=>ready&&!KitSwap.busy);
-    await p.evaluate(async i=>{await locationChange(i);FieldInsects.seek(MacroField.routes[i][0])},i);
-    await approach(p,route[0]);
-    for(const [n,id] of route.entries()){
-      if(n){await p.click('#microNext');await approach(p,id)}
-      const result=await p.evaluate(()=>{
+      await p.evaluate(async i=>{await locationChange(i);FieldInsects.seek(MacroField.routes[i][0])},i);
+      await approach(p,route[0]);
+      for(const [n,id] of route.entries()){
+        if(n){await p.click('#microNext');await approach(p,id)}
+        // Wait for the focus box overlay to reflect the current insect after
+        // the approach/next-step frame instead of sampling a stale style.
+        await p.waitForFunction(id=>{
+          const s=FieldInsects.current,box=$('microAf');
+          if(!s||s.id!==id)return false;
+          const at=patch.locate(parseFloat(box.style.left)/100,parseFloat(box.style.top)/100);
+          return at?.spot===s;
+        },id,{timeout:15000});
+        const result=await p.evaluate(()=>{
         const s=FieldInsects.current,eye=patch.eye(s);
         const hit=patch.locate(eye.x,eye.y);
         const box=$('microAf'),at=patch.locate(parseFloat(box.style.left)/100,parseFloat(box.style.top)/100);

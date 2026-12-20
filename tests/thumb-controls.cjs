@@ -34,6 +34,11 @@ async function check(browser,width,height){
   try{
     await p.goto(url.href,{timeout:60000});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!travel&&!dialog.open,null,{timeout:60000});
+    const settle=async()=>{
+      await p.evaluate(()=>{document.activeElement?.blur?.();const cam=$('camera');cam.scrollTop=0;cam.scrollLeft=0});
+      await p.waitForTimeout(220);
+    };
+    await settle();
     const origin=await point('stick'),target=await point('crouch'),raise=await point('af'),swap=await point('macroOpen');
     const forward=offset(origin,0,-27);
     const w=Math.max(width,height),h=Math.min(width,height);
@@ -102,6 +107,9 @@ async function check(browser,width,height){
     await p.keyboard.press('h');
     await p.tap('#audio');
     await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
+    // Browser focus can scroll the overflow-hidden camera by a few pixels;
+    // clear it and let button transitions settle before comparing reach.
+    await settle();
     same(origin,await point('stick'));same(target,await point('crouch'));
     same(raise,await point('shutter'));same(swap,await point('macroOpen'));
     await input('touchStart',origin);await input('touchMove',target);await input('touchEnd');
@@ -129,6 +137,7 @@ async function check(browser,width,height){
     await require('./find-insect.cjs')(p);
     await p.tap('#macroOpen');await p.tap('[data-loadout=macro]');
     await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked');
+    await settle();
     same(raise,await point('microShoot'));same(swap,await point('microTele'));
     const space=await p.evaluate(()=>{
       const shutter=$('microShoot').getBoundingClientRect();
