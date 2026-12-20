@@ -17,7 +17,7 @@ async function capture(browser,name,map,id,mm,side,steps){
    let seed=10871;
    Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   });
-  url.search='?map='+map+'&season=summer';
+  url.search='?map='+map+'&season=summer&spot=ring';
   await p.goto(url.href,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(id=>typeof ready!=='undefined'&&ready&&group.some(b=>b.id===id),id);
   await p.keyboard.down('f');

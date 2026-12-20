@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&!url.username&&!url.password);
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&season=summer&spot=ring';
 async function run(browser,width,height){
   const rotated=width<height,errors=[];
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:2,isMobile:true,

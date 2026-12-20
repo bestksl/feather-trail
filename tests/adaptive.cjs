@@ -21,7 +21,7 @@ async function check(browser,quality){
         last=now;fn(now);
       });
     },quality);
-    await p.goto(new URL('?map=shushan&season=summer',url).href,{waitUntil:'domcontentloaded'});
+    await p.goto(new URL('?map=shushan&season=summer&spot=ring',url).href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&ready&&group.length>=3,null,{timeout:60000});
     assert.equal(await p.evaluate(()=>cam.dpr),initial);
     const dev=await p.context().newCDPSession(p);

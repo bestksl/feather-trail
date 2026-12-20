@@ -211,8 +211,9 @@ const World = (() => {
     }else if(cam.place===6){
       Ferry.home(cam);
     }else if(cam.place>=4){
-      cam.z=16;cam.y=1.62+Shushan.floor(0,16);
-      cam.pitch=cam.place===5?.079:-.012;
+      const entry=cam.entrance&&Shushan.stations[cam.entrance];
+      const {x,z,pitch,yaw}=entry||{x:0,z:16,pitch:cam.place===5?.079:-.012,yaw:0};
+      Object.assign(cam,{x,z,yaw,pitch,y:1.62+Shushan.floor(x,z)});
     }
     project();
   }
@@ -220,6 +221,7 @@ const World = (() => {
     if(!scene)return;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
     window.FieldDrive?.dispose();
+    if(typeof ParkRoute!=='undefined')ParkRoute.reset();
     land?.dispose?.();
     const materials=new Set(),geometries=new Set();
     scene.traverse(o=>{
@@ -251,6 +253,7 @@ const World = (() => {
       }else if(place>=4){
         cam.season=Atlas.season;
         land=Shushan.create(scene,images,place===5,cam.season);
+        if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles);
       }
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);

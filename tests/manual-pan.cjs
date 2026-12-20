@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.equal(url.hostname,'127.0.0.1');
-url.search='?map=shushan&season=summer';
+url.search='?map=shushan&season=summer&spot=ring';
 async function run(browser,touch){
   const width=touch?844:1366,height=touch?390:768;
   const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,reducedMotion:'reduce'});
@@ -25,7 +25,9 @@ async function run(browser,touch){
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length>=3);
     assert.equal(await p.locator('#flyMode').count(),0);
     await p.keyboard.press('t');
-    assert.equal(await p.evaluate(()=>Pursuit.flying),false);
+    assert.deepEqual(await p.evaluate(()=>[Pursuit.flying,AutoShot.active]),[false,true]);
+    await p.keyboard.press('t');
+    assert.equal(await p.evaluate(()=>AutoShot.active),false);
     const start=await read();
     let x=start.x,y=start.y;
     const cdp=await ctx.newCDPSession(p);

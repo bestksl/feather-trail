@@ -236,6 +236,7 @@ window.PeerDemo=(()=>{
         '<div class="playActions"><button id="skinPick"><i></i>我的皮肤</button>'+
         '<button id="setupLive">真人房</button>'+
         '<button id="startGame" class="primary"></button></div>','playPanel');
+      Atlas.mountGates();
       const skinButton=$('skinPick');
       skinButton.firstElementChild.style.backgroundColor=skin.color;
       skinButton.title='当前皮肤 · '+skin.name;

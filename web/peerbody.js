@@ -556,7 +556,15 @@ const PeerBody=(()=>{
         const foot=v(x,.081+ground+rise,z);
         const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42,z*.55-.068-rise*.5-.30*low);
         const hip=v(s*.091,.90+b,.03);
-        if(rider){
+        if(rider?.pedalPhase!=null){
+          // The ankle tracks the crank. Bend the knee forwards in the
+          // sagittal plane so both legs keep their length on each stroke.
+          const phase=rider.pedalPhase;
+          foot.set(s*.15,.41-s*.165*Math.sin(phase),-.10-s*.165*Math.cos(phase));
+          const dy=foot.y-hip.y,dz=foot.z-hip.z,d=Math.hypot(dy,dz);
+          const bend=Math.sqrt(Math.max(0,.39**2-d*d/4))/d;
+          knee.set(s*.15,hip.y+dy*.5-dz*bend,hip.z+dz*.5+dy*bend);
+        }else if(rider){
           const spread=rider.bike?(rider.pilot?.15:.225):.136;
           knee.set(s*spread,.847+b,-.335);
           foot.set(s*spread,rider.bike?(rider.pilot?.325:.419):.469+b,rider.bike?(rider.pilot?-.23:-.12):-.288);

@@ -98,4 +98,12 @@ for(const fps of [15,24,30,60,90,120]){
     p.discovery=null;roll=.9;AI.celebrate(p,birds[1],8);assert.equal(p.discovery,null);roll=0;
   }
 }
+{
+  race.running=true;
+  const {cam,p,people}=setup();
+  const birds=[{id:19,key:19,x:0,y:2,z:-193},{id:19,key:'north',x:-3,y:2,z:-16}];
+  for(let i=0;i<200;i++)AI.step(people,cam,birds,19,i/60,1/60);
+  assert.equal(p.focusKey,'north','follow the nearby individual even with a distant namesake');
+  assert.equal(p.activity,'跟拍');
+}
 console.log('PASS AI walking, detours, parked poses, station changes and race tracking');

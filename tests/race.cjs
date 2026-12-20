@@ -135,8 +135,19 @@ $('raceContinue').click();
 // The opponent scores alone. A final tick with no human shutter must still end the race.
 game.clock=300;
 const last=start(600);
-see(last+20,red);see(last+22,red);
+// A distant bird appears first in the renderer's depth order. Re-aiming
+// at a different individual restarts the hold, but still scores one species.
+flock.unshift({id:21,key:'ring',x:0,y:1.6,z:-190});
+flock.push({id:21,key:'gate-a',x:0,y:1.6,z:0},{id:21,key:'gate-b',x:0,y:1.6,z:-1});
+red.focusKey='gate-a';
+see(last+20,red);
+red.focusKey='gate-b';
+see(last+21,red);see(last+21.5,red);
+counts();
+see(last+23,red);
 counts([],[21]);
+delete red.focusKey;
+flock.shift();flock.splice(-2);
 game.clock=last+600;race.tick(game.clock);
 finished(1);
 $('raceContinue').click();

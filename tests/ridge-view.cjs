@@ -14,6 +14,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place>=4);
   const baseHaze=await p.evaluate(()=>World.field.scene.fog.density);
   await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="5"]');
+  await require('./finish-ride.cjs')(p,5);
   await p.waitForFunction(()=>!dialog.open&&cam.x===Shushan.stations[5].x&&cam.z===Shushan.stations[5].z);
   const shot=async(name,yaw,pitch)=>{
     if(yaw!=null)await p.evaluate(([yaw,pitch])=>{cam.yaw=yaw;cam.pitch=pitch;World.project()},[yaw,pitch]);
@@ -43,7 +44,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     });
     assert.ok(end<-75.5,'west path blocked at '+end);
     await shot('return',1.63,.07);
-    await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="4"]');await shot('north');
+    await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="4"]');
+    await require('./finish-ride.cjs')(p,4);await shot('north');
   }
   const clear=await p.evaluate(()=>{
     const {x,z,deckOut}=Shushan.tower,r=deckOut-.38;

@@ -1,0 +1,88 @@
+// CHROME_CHANNEL=chrome TEST_URL=http://127.0.0.1:18854/ node tests/isolated.cjs tests/entrygates.cjs
+'use strict';
+const assert=require('node:assert/strict'),path=require('node:path');
+const {chromium}=require('playwright');
+
+async function check(browser,width,height,play){
+  const mobile=width<1000,errors=[];
+  const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,
+    reducedMotion:'reduce',serviceWorkers:'block',ignoreHTTPSErrors:true});
+  const url=new URL(process.env.TEST_URL||'https://gates.test/');
+  url.search='?season=winter';
+  const tap=q=>mobile?page.tap(q):page.click(q);
+  const selected=async id=>{
+    const selection=page.locator('#entryGates [aria-pressed=true]');
+    assert.equal(await selection.count(),1);
+    assert.equal(await selection.getAttribute('data-gate'),String(id));
+    assert.equal(await page.evaluate(()=>Atlas.hasGate()),false,'selection committed before launch');
+  };
+  const layout=async()=>{
+    const valid=await page.evaluate(()=>{
+      const panel=document.getElementById('panel');
+      return panel.scrollHeight<=panel.clientHeight+1&&panel.scrollWidth<=panel.clientWidth+1&&
+        [...panel.querySelectorAll('[data-gate]')].every(b=>b.offsetHeight>=44&&b.offsetWidth>=44);
+    });
+    assert.ok(valid,'gate picker must fit '+width+'×'+height);
+  };
+  const cancel=async()=>{
+    await tap('#close');
+    await page.locator('#startGame').waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>Atlas.hasGate()),false);
+  };
+  const arrived=async(place,id,peers,race)=>{
+    await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:90000});
+    const state=await page.evaluate(id=>{
+      const s=Shushan.stations[id];
+      return [cam.place,cam.entrance,cam.season,!!s&&Math.hypot(cam.x-s.x,cam.z-s.z)<.04,
+        World.clear(cam.x,cam.z),PeerDemo.poses().length,BirdRace.running,Atlas.hasGate(),Atlas.takeGate()];
+    },id);
+    assert.deepEqual(state,[place,id,3,true,true,peers,race,false,null]);
+  };
+  try{
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('websocket',ws=>errors.push(ws.url()));
+    if(!process.env.TEST_URL)await page.route('https://gates.test/**',route=>{
+      const file=new URL(route.request().url()).pathname;
+      return file==='/api/me'?route.fulfill({json:{enabled:false}}):
+        route.fulfill({path:path.join(__dirname,'../web',file==='/'?'index.html':file)});
+    });
+    await page.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
+    await page.waitForSelector('#enterSite:enabled',{timeout:90000});
+    await tap('#enterSite');
+    assert.deepEqual(await page.locator('#entryGates button').allTextContents(),
+      ['北门半边街','南门望江西路','西入口蜀山西']);
+    await selected(22);await layout();
+    await tap('[data-gate="23"]');await tap('[data-play="team"]');
+    await page.selectOption('#partyTime','600');
+    await selected(23);await layout();
+    await tap('#skinPick');await tap('#skinDone');
+    await selected(23);await cancel();
+    await tap('[data-scene="1"]');await tap('#enterSite');
+    assert.equal(await page.locator('#entryGates').count(),0);
+    await cancel();
+    await tap('[data-scene="4"]');await tap('#moonlight');await tap('#hostRace');
+    await selected(22);await tap('[data-gate="24"]');await selected(24);await cancel();
+    if(play){
+      await tap('#sunrise');await tap('#enterSite');await selected(22);
+      await tap('[data-count="0"]');await tap('#startGame');await arrived(4,22,0,false);
+      // Re-enter the very same scene and season with a new gate and an ally.
+      await tap('#place');await tap('#enterSite');await tap('[data-gate="23"]');
+      await tap('[data-count="1"]');await tap('#startGame');await arrived(4,23,1,false);
+      await tap('#place');await tap('#enterSite');await tap('[data-gate="24"]');
+      await cancel();await tap('#returnSite');await arrived(4,23,1,false);
+      await tap('#place');await tap('#moonlight');await tap('#enterSite');
+      await tap('[data-play="team"]');await tap('[data-gate="24"]');
+      await tap('#startGame');await arrived(5,24,3,true);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and three real starts':'');
+  }finally{await page.close()}
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
+  try{
+    await check(browser,1280,720,false);
+    await check(browser,320,568,false);
+    await check(browser,844,390,true);
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

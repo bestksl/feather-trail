@@ -26,7 +26,7 @@ const AiFlock=(()=>{
     }
     return {id,team,name,x:spot.x,z:spot.z,yaw:cam.yaw,pitch:0,lift:0,step:0,gait:0,
       speed:0,course:cam.yaw,forward:1,strafe:0,detour:0,parked:null,
-      white:id%3!==1,long:id%3!==2,focus:null,activity:'找鸟',
+      white:id%3!==1,long:id%3!==2,focus:null,focusKey:null,activity:'找鸟',
       anchorX:cam.x,anchorZ:cam.z,heading:cam.yaw,homeX:spot.x,homeZ:spot.z,dx:0,dz:0,
       lastX:cam.x,lastZ:cam.z,watch:null,cycle:0,since:null,turnedFor:0,stance:0,hop:0,cheer:null,
       low:false,steady:0,exposed:false,discovery:null,scout:false};
@@ -42,16 +42,18 @@ const AiFlock=(()=>{
     p.scout=!window.BirdRace?.running&&(p.cycle+p.id)%3!==1;
     p.exposed=false;p.steady=0;
     const previous=p.focus;
-    p.focus=null;
+    p.focus=p.focusKey=null;
     let best=Infinity;
+    const mirror=!p.scout&&follow(p,target);
     for(const bird of group){
       const d=distance(p,bird);
-      const score=d+(window.BirdRace?.seen(p.team,bird.id)?22:0)+(d<2?6:0)+(bird.id===previous?(p.scout?12:4):0)+
+      // Multiple individuals of the same species can be hundreds of
+      // metres apart. Keep the selected individual through exposure.
+      const score=mirror&&bird.id===target&&d<=24?d-100:d+(window.BirdRace?.seen(p.team,bird.id)?22:0)+(d<2?6:0)+(bird.id===previous?(p.scout?12:4):0)+
         3*Math.sin(bird.id*1.1+p.id*4+p.cycle)-(bird.flight?2:0);
-      if(!p.scout&&follow(p,target)&&bird.id===target){p.focus=target;break}
-      if(score<best){p.focus=bird.id;best=score}
+      if(score<best){p.focus=bird.id;p.focusKey=bird.key;best=score}
     }
-    const bird=group.find(b=>b.id===p.focus);
+    const bird=group.find(b=>b.id===p.focus&&b.key===p.focusKey);
     p.dx=p.dz=0;
     if(!bird)return;
     const x=bird.x-p.homeX,z=bird.z-p.homeZ,d=Math.hypot(x,z)||1;
@@ -161,10 +163,11 @@ const AiFlock=(()=>{
         p.homeX=q.x;p.homeZ=q.z;p.anchorX=cam.x;p.anchorZ=cam.z;
       }
       const period=5.8+(p.id*1.3)%2.7;
-      const newTarget=follow(p,target)&&(target!==p.watch||!p.scout&&p.focus!==target&&group.some(b=>b.id===target));
+      const newTarget=follow(p,target)&&(target!==p.watch||!p.scout&&p.focus!==target&&group.some(b=>b.id===target&&distance(p,b)<=24));
+      const focused=b=>b.id===p.focus&&b.key===p.focusKey;
       if(p.since===null||t<p.since||t-p.since>period||newTarget||
-        (p.focus===null?group.length:!group.some(b=>b.id===p.focus)))choose(p,group,target,t,cam);
-      const bird=group.find(b=>b.id===p.focus),elapsed=t-p.since;
+        (p.focus===null?group.length:!group.some(focused)))choose(p,group,target,t,cam);
+      const bird=group.find(focused),elapsed=t-p.since;
       const speed=move(p,cam,people,p.homeX+p.dx-p.x,p.homeZ+p.dz-p.z,dt,!p.team&&walking>.001);
       const k=-Math.expm1(-dt*7);
       const age=p.cheer==null?-1:t-p.cheer;

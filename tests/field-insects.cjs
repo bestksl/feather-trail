@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 
 const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
 assert.ok(['file:','https:','http:'].includes(url.protocol));
-url.search='?season=summer'; // Use the map picker, not the direct-entry route.
+url.search='?season=summer&spot=ring'; // Select the map in the picker, then start beside the butterfly.
 
 async function walkBack(p,touch){
   const start=await p.evaluate(()=>cam.z);

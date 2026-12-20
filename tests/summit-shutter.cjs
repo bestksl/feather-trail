@@ -19,10 +19,14 @@ assert.equal(site.hostname,'127.0.0.1');
     await page.click('#minimap');await page.click('#mapStops');
     await screen('map');
     await page.click('[data-stop="5"]');
+    await require('./finish-ride.cjs')(page,5);
     await page.waitForFunction(()=>!dialog.open&&group.some(b=>b.key==='soar-164'));
     assert.equal(await page.locator('#flyMode').count(),0);
     await page.waitForFunction(()=>$('toast').hidden);
     await screen('summit');
+    // Set the long lens before the first tracking pass. Repeated zoom key
+    // events mid-pan let the bird leave the view on a slow device.
+    for(let i=0;i<14;i++)await page.keyboard.press('=');
     for(const id of [164,166]){
       const key='soar-'+id;
       const top=await page.evaluate(()=>({cam:[cam.x,cam.y,cam.z,cam.yaw,cam.pitch],ready:group.filter(b=>String(b.key).startsWith('soar-')).map(b=>[b.key,b.sw,b.sh,World.eyeVisible(b,group)])}));
@@ -41,7 +45,7 @@ assert.equal(site.hostname,'127.0.0.1');
         try{
           await page.waitForFunction(()=>!!hold&&!travel,null,{timeout:2200});
           if(await page.evaluate(()=>tele!==800))for(let i=0;i<14;i++)await page.keyboard.press("=");
-          let n=0, aimed=false;
+          let n=0,aimed=false,lastEye;
           for(let i=0;i<16;i++){
             const status=await page.evaluate(key=>{
               const b=group.find(o=>o.key===key);
@@ -53,7 +57,12 @@ assert.equal(site.hostname,'127.0.0.1');
             n=status.frames;
             if(status.locked&&Math.hypot(status.dx,status.dy)<10){aimed=true;break}
             if(Math.hypot(status.dx,status.dy)>2){
-              x+=status.dx;y+=status.dy;
+              // Lead by one mouse sample. At 800 mm, aiming at the previous
+              // eye position leaves a persistent error even with AF locked.
+              const eye=[x+status.dx,y+status.dy];
+              x=eye[0]+(lastEye?eye[0]-lastEye[0]:0);
+              y=eye[1]+(lastEye?eye[1]-lastEye[1]:0);
+              lastEye=eye;
               if(x<0||x>1440||y<0||y>810)break;
               await page.mouse.move(x,y);
             }

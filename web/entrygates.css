@@ -1,0 +1,57 @@
+/* Keep all three starts in the mode dialog, in reach without another page. */
+#entryGates {
+  display:grid;
+  grid-template-columns:66px repeat(3,minmax(0,1fr));
+  align-items:center;
+  gap:8px;
+}
+#gateTitle {font-size:14px;font-weight:550}
+#entryGates button {
+  position:relative;
+  flex-direction:column;
+  gap:3px;
+  min-height:54px;
+  padding:4px;
+  border-radius:13px;
+  border:1px solid #ffffff20;
+  background:#0d221b85;
+  font-size:15px;
+  font-weight:600;
+  line-height:1.2;
+  color:#f1f7f2;
+}
+#entryGates small {font-size:12px;font-weight:400;color:#bfcec7}
+#entryGates button[aria-pressed=true] {
+  border-color:#ffdc85;
+  color:var(--accent);
+  background:#ffdc8515;
+}
+#entryGates button[aria-pressed=true] small {color:#ffedc0}
+#entryGates button[aria-pressed=true]::after {
+  content:"";
+  position:absolute;
+  right:10px;top:9px;
+  width:4px;height:8px;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+@media(max-width:500px) {
+  html:not(.turned) #entryGates {grid-template-columns:42px repeat(3,minmax(0,1fr));gap:5px}
+  html:not(.turned) #entryGates button {font-size:14px}
+  html:not(.turned) #entryGates button[aria-pressed=true]::after {right:5px;top:5px;width:3px;height:6px}
+}
+/* The virtual landscape of a rotated phone still has a portrait viewport. */
+@media(max-height:440px),(max-width:440px) and (pointer:coarse) {
+  #dialog.playPanel #panel:has(#entryGates) {padding-block:8px;gap:7px}
+  #entryGates button {min-height:46px;font-size:14px;gap:1px}
+  #dialog.playPanel:has(#entryGates) #partyNote {line-height:1.4}
+}
+@media(max-height:355px),(max-width:355px) and (pointer:coarse) {
+  #dialog.playPanel:has(#entryGates) {max-height:calc(var(--field-h) - 10px)}
+  #dialog.playPanel:has(#entryGates) .modalHead {padding-block:4px}
+  #dialog.playPanel #panel:has(#entryGates) {padding-block:5px;gap:5px}
+  #panel:has(#entryGates) .playModes button {min-height:48px;padding-block:4px}
+  #panel:has(#entryGates) .playActions {padding-top:4px}
+  #panel:has(#entryGates) #partySizes button {height:38px}
+}

@@ -29,7 +29,7 @@ const {chromium}=require('playwright');
     const initial=await state();
     assert.deepEqual([initial.place,initial.season,initial.clear],[4,3,true]);
     const stops=await page.evaluate(()=>Shushan.stations.slice(20,22));
-    assert.deepEqual(stops.map(s=>s.name),['开福寺远眺','开福寺山门']);
+    assert.deepEqual(stops.map(s=>s.name),['开福寺观景台','开福寺山门']);
     const at=(here,stop)=>assert.ok(Math.hypot(here.x-stop.x,here.z-stop.z)<.1&&here.clear,
       'not at '+stop.name+' '+JSON.stringify(here));
     at(initial,stops[0]);
@@ -42,6 +42,7 @@ const {chromium}=require('playwright');
       // The async dialog close handler releases held keys, then removes the
       // controls. Wait for that cleanup before pressing W.
       await station.waitFor({state:'detached'});
+      await require('./finish-ride.cjs')(page,index);
       const here=await state();
       at(here,stops[index-20]);
       return here;

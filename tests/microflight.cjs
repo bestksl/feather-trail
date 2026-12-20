@@ -14,7 +14,9 @@ async function check(browser,width,height,phone,site){
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'flight-'+label+'-'+width+'.jpg'),quality:95});
   };
   try{
-    await p.goto(url,{timeout:45000});
+    const entry=new URL(url);
+    if(site===4)entry.searchParams.set('spot','ring');
+    await p.goto(entry.href,{timeout:45000});
     await p.waitForSelector('#enterSite:enabled');
     await p.evaluate(()=>{
       const create=MacroStage.create,save=MacroAlbum.save;

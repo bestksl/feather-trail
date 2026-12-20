@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
 const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve('旷野之翼.html')));
-url.searchParams.set('map','shushan');url.searchParams.set('season','summer');
+url.searchParams.set('map','shushan');url.searchParams.set('season','summer');url.searchParams.set('spot','ring');
 (async()=>{
  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,args:['--no-proxy-server']});
  try{

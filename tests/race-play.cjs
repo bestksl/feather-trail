@@ -119,14 +119,19 @@ function unique(teams){
     await click('#peerDone');
     await page.waitForFunction(()=>!dialog.open&&PeerDemo.stats().players===5&&PeerDemo.stats().visible>0);
     const peers=await page.evaluate(()=>PeerDemo.poses());
-    assert.equal(peers.filter(p=>p.team===0).length,3);
-    assert.equal(peers.filter(p=>p.team===1).length,4);
-    await click('#place');await click('#hostRace');await click('[data-count="3"]');
+    assert.equal(peers.filter(p=>p.team===0).length,2);
+    assert.equal(peers.filter(p=>p.team===1).length,3);
+    await click('#place');
+    // A photo deep link controls only the first outing. Start this timed
+    // round on the original trail so the pitta is still on its first perch.
+    await page.goto(new URL('?season=summer&spot=ring',url).href,{waitUntil:'domcontentloaded',timeout:45000});
+    await click('#hostRace');await click('[data-count="3"]');
     await page.selectOption('#partyTime','60');await shot('setup');
     const started=Date.now();
     await click('#startGame');
     await field('start');
     assert.equal((await race()).seconds,60);
+    assert.ok(await page.evaluate(()=>Math.hypot(cam.x,cam.z-16)<.01));
     const home=await page.evaluate(()=>[cam.yaw,cam.pitch]);
     // The starting log and nearby tit are reliable even before visitors arrive.
     assert.ok(await photograph(18,.405,false),'Starting fairy pitta unavailable');

@@ -17,12 +17,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   p.on('pageerror',e=>errors.push(e.message));
   const shot=name=>p.screenshot({path:dir+'/'+name+'.jpg',quality:90});
   try{
-    await p.goto(url+'?season=summer',{waitUntil:'domcontentloaded'});
+    await p.goto(url+'?season=summer'+(only?'':'&spot=ring'),{waitUntil:'domcontentloaded'});
     for(const id of ['[data-scene="4"]','#enterSite',...(args.includes('solo')?['[data-count="0"]']:[]),'#startGame'])await p[touch?'tap':'click'](id);
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:60000});
     if(only){
       const index=only==='bay'?2:7;
       for(const id of ['#minimap','#mapStops','[data-stop="'+index+'"]'])await p[touch?'tap':'click'](id);
+      await require('./finish-ride.cjs')(p,index);
       await p.waitForFunction(i=>!dialog.open&&Math.abs(cam.x-Shushan.stations[i].x)<.1&&Math.abs(cam.z-Shushan.stations[i].z)<.1,index);
       await wait(250);
     }

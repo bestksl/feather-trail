@@ -17,11 +17,22 @@ async function run(browser,mobile){
     await tap(mobile?'[data-season=summer]':'[data-season=autumn]');
     await tap('#enterSite');await tap('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4&&group.length>=3);
-    assert.equal(await p.evaluate(()=>group.filter(b=>b.key!==b.id).length),0);
+    assert.equal(await p.evaluate(()=>group.filter(b=>String(b.key).startsWith('lake-')).length),0);
     await tap('#minimap');await tap('#mapStops');await tap('[data-stop="3"]');
-    await p.waitForFunction(()=>!dialog.open&&group.some(b=>b.key==='lake-1'));
+    await require('./finish-ride.cjs')(p,3);
+    // Riding up to the grove can flush the flock. Back up half a metre,
+    // crouch and let the birds settle at their original perches.
+    if(mobile)await tap('#crouch');else await p.keyboard.press('Control');
+    await p.waitForFunction(()=>cam.stance===1);
+    await p.evaluate(()=>{for(let i=0;i<10;i++)World.walk(0,-1,.03,false)});
+    const settled=await p.evaluate(()=>clock+1.2);
+    await p.waitForFunction(after=>{
+      const flock=group.filter(b=>String(b.key).startsWith('lake-'));
+      return clock>after&&!dialog.open&&flock.length>=10&&flock.every(b=>!b.flight)&&
+        flock.some(b=>b.key==='lake-1'&&Math.abs(b.z-Shushan.stations[3].z)<1);
+    },settled,{timeout:45000});
     const flock=await p.evaluate(()=>{
-      const members=group.filter(b=>b.key!==b.id);
+      const members=group.filter(b=>String(b.key).startsWith('lake-'));
       return {species:[...new Set(members.map(b=>b.id))],individuals:new Set(members.map(b=>b.key)).size,
         depths:new Set(members.map(b=>Math.floor(b.depth))).size,clear:World.clear(cam.x,cam.z)};
     });
@@ -30,6 +41,11 @@ async function run(browser,mobile){
     async function photograph(lens,mm,mode,n){
       await tap('#kitBtn');await tap('[data-optic="'+lens+'"]');
       await tap('[data-sight='+mode+']');await tap('#kitSave');
+      await p.evaluate(()=>{
+        const b=group.find(b=>b.key==='lake-1');
+        [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
+        World.project();
+      });
       if(mobile)await tap('#af');else await p.keyboard.down('f');
       await p.waitForFunction(()=>hold&&!travel);
       await p.locator('#zoomSlider').evaluate((el,mm)=>{
@@ -46,7 +62,7 @@ async function run(browser,mobile){
         const {sharp,compose,size,score,habitat,note,bird,sight}=shot;
         return {sharp,compose,size,score,habitat,note,bird,sight,guide:Object.keys(journal),width:image.naturalWidth};
       },mm);
-      assert.equal(photo.habitat,mm===140);
+      assert.equal(photo.habitat,mm===140,JSON.stringify(photo));
       assert.equal(photo.bird,19);assert.equal(photo.sight,mode);
       assert.deepEqual(photo.guide,['19']);
       assert.ok(photo.score>90&&photo.score<=100&&photo.width>=(mobile?2047:2559));
@@ -70,14 +86,15 @@ async function run(browser,mobile){
     // beginning, middle and end of the alarm rather than relying on FPS.
     const result=await p.evaluate(()=>{
       const t=clock,here=group.find(o=>o.key==='lake-1');
-      const at=dt=>World.flock(t+dt).filter(b=>b.key!==b.id);
+      const at=dt=>World.flock(t+dt).filter(b=>String(b.key).startsWith('lake-'));
       const members=at(0);
       const grade=evaluateShot(here,members);
       const blocked=evaluateShot(here,[...members,{...here,key:'foreground',depth:here.depth/2}]);
       const target=members.find(o=>o.key==='lake-5');
       const launched=World.launch(target,t);
       const flight=at(.44).filter(o=>o.flight).map(o=>o.key);
-      cam.x+=2.1;cam.flushRadius=1.68;
+      // Close the gap using real crouched steps and the current alarm radius.
+      for(let i=0;i<7;i++)World.walk(0,1,.08,false);
       at(.5);
       const first=at(.8).filter(o=>o.flight).length,second=at(1.6).filter(o=>o.flight).length;
       return {grade:grade.score,blocked:blocked.score,launched,flight,first,second};

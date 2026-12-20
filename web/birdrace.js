@@ -82,9 +82,9 @@ window.BirdRace=(()=>{
     for(const p of people){
       const state=aim.get(p.id);
       if(!state)continue;
-      const b=flock.find(o=>o.id===p.focus);
-      if(!b||p.focus!==state.focus||p.lift<.93||p.activity!=='跟拍'||t<state.next){
-        state.focus=p.focus;state.since=t;continue;
+      const b=flock.find(o=>o.id===p.focus&&(p.focusKey==null||p.focusKey===o.key));
+      if(!b||p.focus!==state.focus||p.focusKey!==state.focusKey||p.lift<.93||p.activity!=='跟拍'||t<state.next){
+        state.focus=p.focus;state.focusKey=p.focusKey;state.since=t;continue;
       }
       const dx=b.x-p.x,dz=b.z-p.z,dy=b.y-Trail.floor(p.x,p.z,cam.place)-1.6+.56*(p.stance||0);
       const dist=Math.hypot(dx,dz);

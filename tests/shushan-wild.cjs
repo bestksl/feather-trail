@@ -37,7 +37,8 @@ const {chromium}=require('playwright');
         const b=candidates.find(a=>a.key===key);
         capture(name,t,b.x,b.y+.24,b.z,mm,key);
       };
-      move(0,16);
+      // This feeding patch faces north. The new default gate faces south.
+      move(0,16);cam.yaw=Shushan.stations[0].yaw;cam.pitch=Shushan.stations[0].pitch;
       const food=World.flock(.01).find(a=>String(a.key).startsWith('feed-')&&a.id===22);
       if(!food)throw Error('no bird on forest floor');
       capture('forage',.86,food.x,food.y+.18,food.z,380,food.key);
