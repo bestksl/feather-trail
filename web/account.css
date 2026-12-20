@@ -143,3 +143,13 @@
 #accountUnavailable{width:min(448px,calc(var(--field-w) - 24px));padding:23px;overflow:auto}
 #accountUnavailable p{line-height:1.7;color:#dce8df}
 #accountUnavailable h2{font-size:20px}
+.accountChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:9px}
+#accountUnavailable{max-height:calc(100dvh - 20px);max-width:calc(100vw - 24px);touch-action:pan-y}
+@media(max-height:460px){
+  #accountUnavailable{padding:12px 18px}
+  #accountUnavailable .profilePage,#accountUnavailable .playerForm{gap:7px}
+  #accountUnavailable p{font-size:13px;line-height:1.4}
+  #accountUnavailable .playerForm label{gap:3px}
+  #accountUnavailable .secondary{min-height:36px}
+  .guideFoot #guideLogin{min-height:32px}
+}
