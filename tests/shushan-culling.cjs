@@ -14,8 +14,11 @@ function build(night,season){
   const scene=new T.Scene(),land=map.create(scene,images,night,season);
   scene.updateMatrixWorld(true);
   const ground=scene.children.filter(m=>m.geometry?.attributes.shade);
-  assert.equal(scene.children.some(m=>m.geometry?.type==='BoxGeometry'&&m.renderOrder>0&&
-    !m.material.transparent&&m.material.depthTest&&!m.material.depthWrite),mobile);
+  const skies=scene.children.filter(m=>m.geometry?.type==='BoxGeometry'&&m.material.uniforms?.sky);
+  assert.equal(skies.length,1,'panorama and sunlight must share one depth-tested pass');
+  const sky=skies[0];
+  assert.ok(sky.renderOrder>0&&!sky.material.transparent&&sky.material.depthTest&&!sky.material.depthWrite);
+  assert.match(sky.material.vertexShader,/gl_Position.z=gl_Position.w/);
   return {scene,ground,land};
 }
 const desktop=build(false,1);

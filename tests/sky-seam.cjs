@@ -40,7 +40,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
       const px=new Uint8Array(w*h*4);
       const values=[];
       let largest=0;
-      const height=cam.y;cam.y=80; // Exclude nearby branches and trunks from the full rotation.
+      const height=cam.y;cam.y=180; // Clear the TV mast as well as tree crowns during the sky-only scan.
       // Scan every column of overlapping views all the way around. A
       // texture derivative discontinuity can move to a blend boundary.
       for(let i=0;i<8;i++){
@@ -80,6 +80,32 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
     });
     console.log(name,'360 max',measurements[0],'south water/sky',measurements.slice(1).join(','));
     results.push(...measurements);
+  }
+  // Test a real foreground silhouette against the centre of each sun.
+  // An additive or transparent post-pass would make the black card glow.
+  for(const [map,x,y,z] of [['shushan',.45,.45,-1],['autumn',.601,.308,-.799],['hengpaitou',-.8,.86,-.48]]){
+    await p.goto(pathToFileURL(path.resolve('旷野之翼.html')).href+'?map='+map+'&season=summer',{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready);
+    const [open,covered]=await p.evaluate(([x,y,z])=>{
+      ready=false;
+      const {scene,camera,renderer}=World.field,gl=renderer.getContext();
+      Object.assign(cam,{x:0,y:180,z:0,yaw:Math.atan2(x,-z),pitch:Math.atan2(y,Math.hypot(x,z)),mm:62});
+      World.project();
+      const read=()=>{
+        World.draw(2,[],null);
+        const px=new Uint8Array(4);
+        gl.readPixels(gl.drawingBufferWidth>>1,gl.drawingBufferHeight>>1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+        return Math.max(px[0],px[1],px[2]);
+      };
+      const open=read();
+      const card=new THREE.Mesh(new THREE.PlaneGeometry(.8,.8),new THREE.MeshBasicMaterial({color:0,fog:false}));
+      card.quaternion.copy(camera.quaternion);
+      card.position.set(0,0,-1).applyQuaternion(card.quaternion).add(camera.position);scene.add(card);
+      const covered=read();scene.remove(card);card.material.dispose();card.geometry.dispose();
+      return [open,covered];
+    },[x,y,z]);
+    console.log(map,'sky / occluded',open,covered);
+    assert.ok(open>125&&covered<6,'sun must stay behind foreground at '+map);
   }
   assert.deepEqual(errors,[]);
   assert.ok(Math.max(...results)<13,'Abrupt colour change in panorama: '+Math.max(...results));

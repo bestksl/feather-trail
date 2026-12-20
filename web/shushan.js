@@ -718,35 +718,30 @@ const Shushan=(()=>{
         }
         return c;
       }`;
-    const box=new T.BoxGeometry(4,4,4);
-    function shell(shader,order){
-      // On phones, let opaque surfaces reject the panorama before its
-      // trigonometry and texture lookups. The transparent sun stays on top.
-      const behind=mobile&&order<0;
-      const vertexShader='varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);'+
-        (behind?'gl_Position.z=gl_Position.w;':'')+'}';
-      const mesh=new T.Mesh(box,new T.ShaderMaterial({side:T.BackSide,uniforms,vertexShader,
-        transparent:order>0,depthWrite:false,depthTest:behind,fragmentShader:common+shader}));
-      mesh.renderOrder=behind?99:order;mesh.frustumCulled=false;scene.add(mesh);
-    }
-    shell(`void main(){gl_FragColor=vec4(sampleSky(normalize(ray),vec2(0.),false),1.);
-       #include <colorspace_fragment>
-    }`,-99);
-    if(!night)shell(`
-      uniform float strength;
-      void main(){
-        vec3 d=normalize(ray);
-        vec3 axis=normalize(vec3(.45,.411,-1.));
-        vec2 p=vec2(dot(d,vec3(.912,0.,.41)),d.y-axis.y);
-        float r=distance(d,axis);
-        if(r>.81)discard;
-        float a=atan(p.y,p.x);
-        float bands=pow(.5+.5*sin(a*17.+sin(a*9.)*1.7),4.)+.36*pow(.5+.5*sin(a*56.),5.);
-        float glare=.38*exp(-r*5.5)+.46*exp(-r*24.)+.65*exp(-r*66.);
-        float shaft=bands*.116*(1.-smoothstep(.0,.77,r))*(1.-smoothstep(-.24,.08,p.y));
-        gl_FragColor=vec4(1.,.78,.36,min(.91,strength*(glare+shaft)));
-        #include <colorspace_fragment>
-      }`,10);
+    // Scatter light in the sky pass, never as an overlay on the forest,
+    // lens or a bird. The panorama includes the far hills: mask those
+    // by luminance and elevation before tinting the clear air above them.
+    const skyMesh=new T.Mesh(new T.BoxGeometry(4,4,4),new T.ShaderMaterial({
+      side:T.BackSide,depthWrite:false,uniforms,
+      vertexShader:`varying vec3 ray;
+        void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
+          gl_Position.z=gl_Position.w;}`,
+      fragmentShader:common+`
+        uniform float strength;
+        void main(){
+          vec3 d=normalize(ray),c=sampleSky(d,vec2(0.),false);
+          if(!night){
+            vec3 axis=normalize(vec3(.45,season==3?.37:.45,-1.));
+            float r=distance(d,axis);
+            float air=smoothstep(.13,.31,d.y)*smoothstep(.13,.54,dot(c,vec3(.3,.6,.1)));
+            float glow=.24*exp(-r*5.)+.43*exp(-r*21.)+.66*exp(-r*64.);
+            c=mix(c,vec3(1.,.86,.59),min(.94,air*strength*glow));
+          }
+          gl_FragColor=vec4(c,1.);
+          #include <colorspace_fragment>
+        }`
+    }));
+    skyMesh.renderOrder=99;skyMesh.frustumCulled=false;scene.add(skyMesh);
     // Keep forest and fern culling at 165 m. Only the bay and its backdrop
     // share this depth curve. Subdivide the large surfaces so interpolation
     // follows the curve and a distant roof cannot sink behind the water.

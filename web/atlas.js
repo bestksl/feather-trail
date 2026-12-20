@@ -104,6 +104,7 @@ const Atlas=(()=>{
     ['横排头','六安 · 裕安区  /  淠河','从跨渠桥头穿过横排头牌坊，沿林荫堤路走向白色闸楼。左边是总干渠，右边的淠河滩上常有白鹭落脚。走上坝顶，再抬头找盘旋的黑鸢。','hengpaitou','hengpaitou']
   ];
   const ids=[4,7,6,2,3,0,1];
+  const seasonal=i=>i===4||i===5||i===7;
   const seasons=['spring','summer','autumn','winter'];
   const caption=['春日','盛夏','金秋','冬雪'];
   const draw=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
@@ -214,7 +215,8 @@ const Atlas=(()=>{
     el('destination').textContent=name;
     el('district').textContent=location;
     description(i);
-    el('period').hidden=el('seasons').hidden=i<4||i>=6;
+    el('period').hidden=i!==4&&i!==5;
+    el('seasons').hidden=!seasonal(i);
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
     el('featureBird').hidden=i<4;
@@ -237,7 +239,7 @@ const Atlas=(()=>{
     function go(i){
       if(el('enterSite').disabled)return;
       FieldScreen.enter();
-      if(i===4||i===5){
+      if(seasonal(i)){
         if(draft===-1&&visited)season=(season+1+draw(3))%4;
         else if(draft>=0)season=draft;
         visited=true;
@@ -274,12 +276,12 @@ const Atlas=(()=>{
     el('loading').hidden=false;
   }
   first.then(i=>{
-    if(i===4||i===5)visited=true;
+    if(seasonal(i))visited=true;
     loading(i,true);
   });
   function startField(place){
     select(place);
     enterSelected();
   }
-  return {first,open,startField,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
+  return {seasonal,first,open,startField,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();

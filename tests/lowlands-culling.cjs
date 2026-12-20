@@ -35,7 +35,7 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,10522,1886],[2,2022,486],[3,2650,403]]){
+for(const [id,instances,obstacles] of [[7,10372,1924],[2,2022,486],[3,2650,403]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
@@ -80,6 +80,13 @@ for(const [id,instances,obstacles] of [[7,10522,1886],[2,2022,486],[3,2650,403]]
   const average=i=>Math.round(stats.reduce((n,s)=>n+s[i],0)/stats.length);
   assert.ok(average(0)<=34,'too many draw calls for solid and ground patches');
   assert.ok(average(1)<full*.5,'insufficient off-screen culling');
+  if(id===7){
+    // An expanded dam must stay below the old 143,725 triangle average.
+    // Include the new hand-built tower, outside the instanced solid cells.
+    const tower=scene.getObjectByName('清源楼');
+    assert.ok(average(1)+tower.geometry.attributes.position.count/3<135000,'dam geometry budget');
+    assert.ok(average(0)+1<=34,'dam draw budget including tower');
+  }
   console.log('PASS lowland',id,{views:stats.length,full,averageTriangles:average(1),averageCells:average(0)});
   land.dispose();
 }

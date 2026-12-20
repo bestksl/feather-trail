@@ -236,7 +236,11 @@ const World = (() => {
     rigs.clear();flockMeshes.clear();wakes.length=0;scene.clear();
   }
   function center(place){
-    if(!scene||place!==cam.place||((place===4||place===5)&&(cam.season!==Atlas.season||land.compact!==(Shushan.westBound()===-64)))){
+    // Some hosts supply only Atlas.season and use -1 for an unset choice.
+    const seasonal=place===4||place===5||place===7;
+    const season=seasonal&&Atlas.season>=0&&Atlas.season<=3?Atlas.season:1;
+    if(!scene||place!==cam.place||(seasonal&&cam.season!==season)||
+      ((place===4||place===5)&&land.compact!==(Shushan.westBound()===-64))){
       dispose();warmed=false;scene=new T.Scene();if(place===0&&World.useGrove&&renderer.capabilities.isWebGL2){
         try{land=Woodland.create(scene,images,canvas)}
         catch(error){
@@ -244,7 +248,7 @@ const World = (() => {
           scene=new T.Scene();land=Habitat.create(scene,place,images);
         }
       }else if(place===7){
-        cam.season=-1;land=Heng.create(scene,images);
+        cam.season=season;land=Heng.create(scene,images,cam.season);
       }else if(place===6){
         cam.season=-1;
         land=Ferry.create(scene,images);
@@ -265,6 +269,7 @@ const World = (() => {
     if(place===7){
       const seats=Heng.foragers(land.obstacles);
       land.roost=Shushan.dayFlock(seats,Heng.floor);
+      land.fisher=Heng.sluiceVisit();
       land.localBirds=[...new Set(seats.map(a=>a.id))];
       preload(land.localBirds,'low').catch(()=>{});
     }
@@ -425,7 +430,7 @@ const World = (() => {
       a.flip=(side>=0)!==(Wildlife.facing(id)>0);
     }
     const water=a.water;
-    if(water){
+    if(water&&!water.wading){
       // Project the local path tangent, not the end-to-end chord. Including
       // the depth derivative keeps the sign correct at the edges of the FOV.
       const p=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
@@ -456,7 +461,7 @@ const World = (() => {
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
-    return {id,key,x,y,z,mode,air,visible,water,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
+    return {id,key,x,y,z,mode,air,visible,water,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
   }
@@ -478,11 +483,21 @@ const World = (() => {
         if(b.visible||b.water&&b.inFrame)group.push(b);
       }
     }
+    const fisher=land?.fisher;
+    if(fisher&&images[6]?.naturalWidth){
+      fisher.step(t,cam);
+      const sample=fisher.sample(t,cam,Wildlife,reduce);
+      if(sample){
+        const b=pose(birds[6],t,sample,fisher.key);
+        if(b.visible)group.push(b);
+      }
+    }
     if(cam.place===6)Ferry.flock(group,t,pose,birds);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     return group.sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
+    if(land.fisher&&b.key===land.fisher.key)return land.fisher.launch(t,emit);
     if(b.shared)return !b.wait&&LiveRoom.launch(b.id);
     return b.key===b.id?Wildlife.launch(b.id,t,cam,emit):land.roost?.launch(b.key,t,emit);
   }
@@ -738,7 +753,7 @@ const World = (() => {
     shadow.renderOrder=-1;
     return shadow;
   }
-  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5];
+  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
   const wakes=[];
@@ -749,20 +764,24 @@ const World = (() => {
       const {line,feed,landed}=b.water;
       const d=Math.hypot(b.dx,b.dz)||1;
       const splash=reduce?0:Math.max(0,1-(t-landed)/1.3);
-      for(let j=0;j<3;j++){
+      // A stationary egret leaves no permanent halo. A strike or touchdown
+      // sends out a single short-lived ripple on the upstream side.
+      const wading=b.water.wading;
+      if(wading&&(reduce||!splash))continue;
+      for(let j=0;j<(wading?1:3);j++){
         let ring=wakes[used++];
         if(!ring){
           ring=new T.Mesh(new T.RingGeometry(.955,1,40).rotateX(-Math.PI/2),
             new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
           wakes.push(ring);scene.add(ring);
         }
-        const f=((reduce?0:t*.57)+j/3+b.id*.371)%1;
+        const f=wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1;
         const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
         ring.visible=true;
-        ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
+        ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d+(wading?.47:0));
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
         ring.scale.set(r,1,r*.8);
-        ring.material.opacity=(.34+.28*feed+.38*splash)*(1-f);
+        ring.material.opacity=(wading?.37:.34+.28*feed+.38*splash)*(1-f);
       }
     }
     for(;used<wakes.length;used++)wakes[used].visible=false;
@@ -806,6 +825,28 @@ const World = (() => {
       }
       mesh.visible=true;mesh.material.map=texture(b);
       const shadow=mesh.children[0];
+      // A small silvery fish follows the actual bill pivot in the same
+      // local frame as the eye, including the mirrored pose and exposure.
+      if(b.fish&&!mesh.userData.prey){
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute([
+          -.027,0,0, 0,-.081,0, .025,0,0, 0,.057,0, -.032,-.103,0, .032,-.103,0
+        ],3));
+        geo.setIndex([0,1,2,0,2,3,1,4,5]);
+        geo.setAttribute('color',new T.Float32BufferAttribute([
+          .032,.067,.08, .09,.14,.16, .94,.81,.52, .22,.27,.25, .14,.12,.065, .5,.37,.16
+        ],3));
+        const prey=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+        prey.position.set(-.443,.366,.004);
+        mesh.userData.prey=prey;mesh.add(prey);
+      }
+      if(mesh.userData.prey){
+        mesh.userData.prey.visible=!!b.fish;
+        if(b.fish){
+          mesh.userData.prey.scale.setScalar(b.fish);
+          mesh.userData.prey.rotation.z=.46*Math.sin(t*19);
+        }
+      }
       if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
       shadow.visible=!b.flight&&!b.clinging&&!b.water;
       if(shadow.visible){

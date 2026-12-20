@@ -13,9 +13,12 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   await p.waitForSelector('#enterSite:enabled',{timeout:120000});
   await tap('[data-scene="7"]');
   await p.waitForFunction(()=>$('atlasView').complete&&$('atlasView').naturalWidth>0);
+  assert.ok(await p.isVisible('#seasons')&&!await p.isVisible('#period'));
+  await tap('[data-season="summer"]');
   await snap('dam-menu');
   await tap('#enterSite');await tap('#startGame');
   await p.waitForFunction(()=>ready&&cam.place===7&&!dialog.open);
+  assert.equal(await p.evaluate(()=>cam.season),1);
   const atEntry=()=>p.evaluate(()=>{
    const s=Heng.plan.spawn;
    return s.name==='景区入口'&&cam.z<Heng.crossZ&&Math.hypot(cam.x-s.x,cam.z-s.z)<.05&&
@@ -26,7 +29,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   // Follow the curved road through the trees, then turn right onto the dam.
   const trip=await p.evaluate(()=>{
    const advance=done=>{
-    for(let i=0;i<2400&&!done();i++){
+    for(let i=0;i<2700&&!done();i++){
      if(cam.z>=-73&&cam.z<20){
       cam.yaw=Math.atan2(Heng.spine(cam.z+.25)-cam.x,-.25);
      }
@@ -37,7 +40,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    };
    if(!advance(()=>cam.z>=20)||Math.abs(cam.x-47)>1)return false;
    cam.yaw=-Math.PI/2;
-   return advance(()=>cam.x<=-21.5);
+   return advance(()=>cam.x<=-79);
   });
   assert.ok(trip,'walk to the white gate and cross the spillway');
   for(const id of [0,17,1]){

@@ -32,7 +32,7 @@ const Lowlands=(()=>{
       if(occluders)occluders.push(mesh);
     }
   }
-  function build(scene,id,obstacles,occluders,images){
+  function build(scene,id,obstacles,occluders,images,season=1){
     const lake=id===3,touch=matchMedia('(pointer:coarse)').matches;
     let seed=39247+id;
     const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
@@ -226,6 +226,14 @@ const Lowlands=(()=>{
     const leaves=new T.CanvasTexture(canvas);leaves.colorSpace=T.SRGBColorSpace;assets.push(leaves);
     const crowns=[];
     function tree(x,z,h,tint){
+      // Bake seasonal colour into the existing leaf instances. Keep some
+      // evergreens on the slopes and preserve the layout across seasons.
+      if(id===7&&season!==1){
+        const n=Math.floor(abs(sin(x*4.1+z*2.7))*13)%5;
+        tint=[[0x789b51,0x95ac5e,0x7f9c49,0x639355,0x517448],null,
+          [0xb37c3e,0xd9a348,0xae5e35,0x9f9544,0x537045],
+          [0x8f8872,0x96917c,0x878068,0x738273,0x456350]][season][n];
+      }
       const r=.023*h+.037;
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
       stick(foot,fork,r,0x5a3927);obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
@@ -532,7 +540,7 @@ const Lowlands=(()=>{
     }
     const basic=new T.MeshLambertMaterial(),leaf=new T.MeshLambertMaterial({map:leaves,alphaTest:.39,side:T.DoubleSide}),
       shadowMat=new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false});
-    const kinds={beam:new T.BoxGeometry(),pole:new T.CylinderGeometry(.82,1,1,9),
+    const kinds={beam:new T.BoxGeometry(),pole:new T.CylinderGeometry(.82,1,1,id===7&&touch?6:9),
       spray:new T.PlaneGeometry(),shade:new T.PlaneGeometry(),pad:new T.CylinderGeometry(1,1,1,9),
       petal:new T.IcosahedronGeometry(1),grass:new T.ConeGeometry(1,1,4)};
     const cells=[];
@@ -561,7 +569,8 @@ const Lowlands=(()=>{
           mesh.computeBoundingBox();mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
           mesh.castShadow=true;occluders.push(mesh);
         }
-        else if(!canopy){mesh.computeBoundingSphere();cells.push(mesh)}
+        else if(canopy)mesh.castShadow=true; // cached once on map entry
+        else{mesh.computeBoundingSphere();cells.push(mesh)}
         scene.add(mesh);
       }
     }

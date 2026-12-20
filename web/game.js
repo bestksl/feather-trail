@@ -70,7 +70,7 @@ function updateGoal(){
   $('goalName').textContent=birds[target].name;
   $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
   $('count').textContent=anyCount()+' / '+birds.length;
-  $('placeName').textContent=habitats[cam.place][0]+((cam.place===4||cam.place===5)&&!touchDisplay.matches?' · '+Atlas.caption[cam.season]:'');
+  $('placeName').textContent=habitats[cam.place][0]+(Atlas.seasonal(cam.place)&&!touchDisplay.matches?' · '+Atlas.caption[cam.season]:'');
   $('total').textContent=photos.length;
   document.querySelector('.stack').innerHTML=photos.length?'<img alt="" src="'+validImage(photos[0].thumb)+'">':icon('image');
 }
@@ -939,7 +939,7 @@ async function scenePhoto(){
   shooting=true;$('forget').disabled=true;
   try{
     const {image}=World.expose(clock,null,tele,false,null);
-    const time=Date.now(),p={id:String(time),time,bird:null,place:cam.place,season:cam.place===4||cam.place===5?Atlas.season:null,
+    const time=Date.now(),p={id:String(time),time,bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
     lastCapture=performance.now();CameraPower.spend();shutterEffect();
@@ -987,7 +987,7 @@ async function shoot(auto=false,expected=null){
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
     const time=Date.now();
-    const p={...shot,id:String(time),bird:b.id,place:cam.place,time,season:cam.place===4||cam.place===5?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
+    const p={...shot,id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
     Object.assign(p,await image);
     await db.put(p);
     journal=await db.journal();photos=await db.list();
@@ -1438,7 +1438,7 @@ function locations(){
   ready=false;
   Atlas.open(cam.place,i=>{
     const goal=queuedGoal;queuedGoal=undefined;
-    if(LiveRoom.waiting||i!==cam.place||((i===4||i===5)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
+    if(LiveRoom.waiting||i!==cam.place||(Atlas.seasonal(i)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
     World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
     if(goal!=null){target=goal;updateGoal();requestTarget(goal)}
   });
@@ -1467,7 +1467,7 @@ function chooseBird(id,preferredSite){
     window.XY_ENTERED&&belongsHere(cam.place,b)?cam.place:b.place;
   if(!$('atlas').hidden){queuedGoal=id;Atlas.go(place,id);return}
   if(place!==6)Atlas.follow(id);
-  if(place!==cam.place||((place===4||place===5)&&cam.season!==Atlas.season))locationChange(place,id);
+  if(place!==cam.place||(Atlas.seasonal(place)&&cam.season!==Atlas.season))locationChange(place,id);
   else{CallTrail.clear();target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
@@ -1502,7 +1502,7 @@ function showPhoto(p,status='',transient=false){
   const other=habitats.slice(1).map((_,n)=>(p.place+n+1)%habitats.length).find(i=>residentGoal(i)!=null);
   const nextPlace=done && other!=null && !!status;
   const when=new Date(Number(p.time)).toLocaleDateString('zh-CN');
-  const meta=habitats[p.place][0]+((p.place===4||p.place===5)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
+  const meta=habitats[p.place][0]+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
   const scores=[['对焦',+p.sharp,45],['构图',+p.compose,30],[p.habitat?'生境':'占比',+p.size,25]];
   panel(b.name,meta,
     '<div class="resultGrid"><div class="photo"><img src="'+validImage(p.src)+'" alt="'+b.name+'的照片"><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+

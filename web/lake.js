@@ -26,7 +26,7 @@ const LakePark=(()=>{
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00023;sun.shadow.normalBias=.016;
     scene.add(sun,sun.target,new T.HemisphereLight(0xffefde,0x8c775f,2.05));
     scene.fog=new T.FogExp2(0xe3c699,.0125);
-    const uniforms={sky:{value:sky},time:{value:0}};
+    const uniforms={light:{value:1},sky:{value:sky},time:{value:0}};
     const horizon=`
       uniform sampler2D sky;
       varying vec3 ray;
@@ -40,9 +40,10 @@ const LakePark=(()=>{
       vertexShader:`varying vec3 ray;
         void main(){
           ray=position;
-          gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
+          gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);gl_Position.z=gl_Position.w;
         }`,
       fragmentShader:horizon+`
+        uniform float light;
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=angleUV(d);
@@ -52,35 +53,16 @@ const LakePark=(()=>{
           dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
           vec3 col=textureGrad(sky,uv,dx,dy).rgb;
           col=mix(col,vec3(.185,.383,.558),smoothstep(.79,1.21,uv.y));
+          // Keep scattering on clear sky pixels behind all scene geometry.
+          float r=distance(d,normalize(vec3(.601,.308,-.799)));
+          float air=smoothstep(.095,.24,d.y)*smoothstep(.13,.48,dot(col,vec3(.3,.6,.1)));
+          col+=vec3(1.,.65,.29)*light*air*(.23*exp(-r*6.)+.52*exp(-r*28.));
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
         }`
     }));
-    background.frustumCulled=false;background.renderOrder=-99;scene.add(background);
-    // Forward scattering around the sun in the panorama. Use a world-space
-    // direction so it leaves the frame when the player turns away.
-    const rays=new T.Mesh(background.geometry,new T.ShaderMaterial({
-      side:T.BackSide,transparent:true,depthWrite:false,depthTest:false,
-      uniforms:{light:{value:1}},
-      vertexShader:background.material.vertexShader,
-      fragmentShader:`varying vec3 ray;
-        uniform float light;
-        void main(){
-          vec3 d=normalize(ray);
-          vec3 axis=normalize(vec3(.601,.308,-.799));
-          float r=distance(d,axis);
-          if(r>.63)discard;
-          vec2 delta=vec2(dot(d,vec3(.799,0.,.601)),d.y-axis.y);
-          float haze=.24*exp(-r*5.5)+.52*exp(-r*24.)+.50*exp(-r*86.);
-          float a=atan(delta.y,delta.x);
-          float shaft=pow(.5+.5*sin(a*33.+sin(a*17.)*2.1),4.)+.56*pow(.5+.5*sin(a*57.),7.);
-          haze+=.085*shaft*(1.-smoothstep(.02,.55,r))*(1.-smoothstep(-.25,.03,delta.y));
-          float amount=haze*(1.-smoothstep(.41,.63,r))*light;
-          gl_FragColor=vec4(vec3(1.,.61,.225)+vec3(0.,.31,.61)*exp(-r*15.),min(1.,amount));
-          #include <colorspace_fragment>
-        }`
-    }));
-    rays.frustumCulled=false;rays.renderOrder=10;scene.add(rays);
+    background.frustumCulled=false;background.renderOrder=99;scene.add(background);
+
     const water=new T.Mesh(new T.PlaneGeometry(340,170),new T.ShaderMaterial({
       uniforms,vertexShader:`varying vec3 ray;
         void main(){
@@ -249,7 +231,7 @@ const LakePark=(()=>{
     function tick(time,camera,reduce,group){
       expansion.tick(camera,time,reduce);
       uniforms.time.value=reduce?0:time;
-      rays.material.uniforms.light.value=camera.zoom>1.1?.32:1;
+      uniforms.light.value=camera.zoom>1.1?.32:1;
       drifting.visible=!reduce;
       if(!reduce){
         for(let i=0;i<seeds.length;i++){
