@@ -10,13 +10,6 @@ url.search='?map=woods';
     const p=await browser.newPage({viewport:{width:1120,height:630},offline:url.protocol==='file:',reducedMotion:'reduce'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.addInitScript(()=>{
-      const requestFrame=window.requestAnimationFrame.bind(window);
-      window.requestAnimationFrame=cb=>requestFrame(now=>{
-        if(now<(window.testResumeFramesAt||0))requestAnimationFrame(cb);
-        else cb(now);
-      });
-    });
     await p.goto(url.href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&TrailGS.active&&group.length>=6);
     const reset=()=>p.evaluate(()=>{
@@ -69,7 +62,7 @@ url.search='?map=woods';
       cam.pitch=1;group=World.flock(clock);
       const before=lastCapture;
       await shoot();
-      const scenic=lastCapture>before&&photos[0]?.bird===null&&!pendingShot&&anyCount()===0;
+      const scenic=lastCapture>before&&photos[0]?.bird===null&&anyCount()===0;
       await new Promise(r=>setTimeout(r,330));
       const aim=()=>{
         cam.pitch=0;
@@ -84,26 +77,23 @@ url.search='?map=woods';
       mouseLook(10,0);const normal=cam.yaw-oldYaw;cam.yaw=oldYaw;
       keys.add('slow');mouseLook(10,0);keys.delete('slow');
       const fine=(cam.yaw-oldYaw)/normal;panDistance=0;
-      aim();await shoot();const early=pendingShot?.key===0;
-      lower(true);
-      const cancelled=pendingShot===null;
-      lift('button');if(travel)animateLift(travel.start+travel.duration+1);
-      aim();await shoot();
+      aim();
+      const early=acquire===0&&lock===null;
+      const left=CameraPower.left;
+      Pursuit.press('key');
+      const immediate=CameraPower.left===left-1&&Pursuit.bursting;
+      // Even if the camera moves before the JPEG finishes, the recorded
+      // exposure must be the bird that was in front of it on keydown.
       cam.pitch=1;group=World.flock(clock);track(0);
-      const lost=pendingShot===null;
-      aim();await shoot();window.dispatchEvent(new Event('blur'));
-      const background=pendingShot===null&&!hold;
-      lift('button');if(travel)animateLift(travel.start+travel.duration+1);
-      aim();await shoot();
-      const queued=pendingShot?.key===0;
-      window.testResumeFramesAt=performance.now()+2100;
-      return {scenic,early,cancelled,lost,background,queued,fine};
+      window.dispatchEvent(new Event('blur'));
+      const background=!Pursuit.bursting&&!hold;
+      return {scenic,early,immediate,background,fine};
     });
-    assert.ok(result.scenic&&result.early&&result.cancelled&&result.lost&&result.background&&result.queued&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
+    assert.ok(result.scenic&&result.early&&result.immediate&&result.background&&Math.abs(result.fine-.45)<1e-5,JSON.stringify(result));
     await p.waitForFunction(()=>photos.length===2&&!shooting,null,{timeout:6000});
     await p.waitForTimeout(350);
     assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].bird,photos[0].src.startsWith('data:image/jpeg;base64,')]),[2,0,true]);
     assert.deepEqual(errors,[]);
-    console.log('PASS approach warning, Ctrl, fine aim, early tap, cancel, scenic exposure and bird JPEG');
+    console.log('PASS approach warning, Ctrl, fine aim, immediate near-lock shot, blur cancellation, scenic exposure and bird JPEG');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

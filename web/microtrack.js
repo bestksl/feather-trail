@@ -27,7 +27,7 @@ class MicroTrack{
     this.lastPos=pos;this.previous.copy(view.at);
   }
   arm(source,t){
-    this.burst={source,n:1,next:t+.31,seen:t};
+    this.burst={source,n:1,next:t+.235,seen:t};
   }
   release(source){
     if(this.burst?.source===source)this.burst=null;

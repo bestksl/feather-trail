@@ -56,8 +56,24 @@ url.searchParams.set('map','woods');
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'track.png'),scale:'css'});
     await p.tap('#listen');await p.waitForFunction(()=>$('callCue').hidden&&CallTrail.label==='听声');
     await p.tap('#af');await p.waitForFunction(()=>hold&&!travel);
+    // Observe the same input dispatch, before any timer, frame or pointerup.
+    await p.evaluate(()=>{
+      window.pressChecks=[];
+      const el=$('shutter');
+      el.addEventListener('pointerdown',()=>{
+        const left=CameraPower.left;
+        document.addEventListener('pointerdown',()=>{
+          pressChecks.push([left-CameraPower.left,Pursuit.bursting]);
+        },{once:true});
+      },true);
+    });
+    await p.tap('#shutter');
+    await p.waitForFunction(()=>photos.length===1&&!shooting);
+    await p.waitForTimeout(380);
+    assert.deepEqual(await p.evaluate(()=>[pressChecks,photos.length,Pursuit.bursting]),[[[1,true]],1,false]);
     await touch('touchStart',await point('#shutter'));
-    await p.waitForFunction(()=>photos.length>=5);
+    assert.deepEqual(await p.evaluate(()=>pressChecks[1]),[1,true]);
+    await p.waitForFunction(()=>photos.length>=6);
     await touch('touchEnd');await p.waitForFunction(()=>!shooting);
     const n=await p.evaluate(()=>photos.length);
     await p.waitForTimeout(600);

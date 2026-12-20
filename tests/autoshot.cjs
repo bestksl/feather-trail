@@ -9,10 +9,10 @@ const env={
   sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
   setAutoPan(active){env.pan=active},ready:true,dialog:{open:false},
   document:{getElementById:()=>button,createElement:()=>({setAttribute(){}})},
-  camera:{classList:{contains:()=>false},dataset:{},style:{setProperty(){}},append(){}},
+  camera:{classList:{contains:()=>false,toggle(){}},dataset:{},style:{setProperty(){}},append(){}},
   FieldAccount:{key:k=>k},$:id=>id==='kitInventory'?null:nodes[id]??={append(){},parentNode:{firstElementChild:{}}},
   setTimeout:f=>finishSwap=f,clearTimeout:()=>{finishSwap=null},
-  performance:{now:()=>now},lock:0,hold:true,travel:null,shooting:false,pendingShot:null,
+  performance:{now:()=>now},lock:0,hold:true,travel:null,shooting:false,
   lastCapture:-Infinity,Pursuit:{bursting:false},toast(){},
   async shoot(){assert.ok(power.spend());env.lastCapture=now;saved++;return true}
 };
@@ -22,6 +22,32 @@ function load(){
   power=result.CameraPower;power.init(result.AutoShot.paint);
   return result.AutoShot;
 }
+// Simulate a fast camera to distinguish the drive interval from save time.
+function checkDrive(flight,interval){
+  let time=0;
+  const exposures=[];
+  const drive={
+    ...env,lens(){},CameraPower:{canShoot:()=>true},performance:{now:()=>time},
+    shoot(){exposures.push(time);drive.lastCapture=time}
+  };
+  const pursuit=vm.runInNewContext(fs.readFileSync(require.resolve('../web/pursuit.js'),'utf8')+'\nPursuit',drive);
+  pursuit.observe(flight);
+  pursuit.press(5);
+  assert.deepEqual(exposures,[0]);
+  time=interval-1;pursuit.repeat();assert.equal(exposures.length,1);
+  time++;pursuit.repeat();
+  pursuit.release(6); // lifting the steering thumb must not cancel the shutter
+  time+=interval;pursuit.repeat();
+  assert.deepEqual(exposures,[0,interval,2*interval]);
+  pursuit.release(5);
+  time+=interval;pursuit.repeat();assert.equal(exposures.length,3);
+  drive.shooting=true;pursuit.press(7);pursuit.release(7);
+  drive.shooting=false;pursuit.repeat();assert.equal(exposures.length,3);
+  pursuit.press(8);pursuit.release(8);
+  assert.equal(exposures.length,4);
+}
+checkDrive(false,260);checkDrive(true,180);
+console.log('PASS immediate manual shutter, even drive cadence and release');
 let auto=load();
 async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediate)}
 (async()=>{
@@ -29,7 +55,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   assert.equal(saved,0);
   auto.toggle();
   assert.equal(env.pan,true);
-  for(const field of ['travel','shooting','pendingShot']){
+  for(const field of ['travel','shooting']){
     env[field]=true;await frame();env[field]=null;
   }
   env.Pursuit.bursting=true;await frame();env.Pursuit.bursting=false;

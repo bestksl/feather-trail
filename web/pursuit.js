@@ -73,26 +73,25 @@ const Pursuit=(()=>{
     const size=b?Math.max(22,Math.min(39,Math.max(b.sw,b.sh)*.44)):Math.min(45,cam.h*.095);
     return {x,y,size};
   }
-  // A held shutter belongs to the input that fired the first exposure.
+  // Start on the down event. The only interval is between actual frames,
+  // measured from exposure start so encoding time does not add a second delay.
   function press(source){
-    if(burst)return;
-    const before=lastCapture;
-    shoot();
-    if(hold&&lastCapture!==before&&CameraPower.canShoot())
-      burst={source,n:1,next:lastCapture+340};
+    if(burst||!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot())return;
+    burst={source,n:0};
+    repeat();
   }
   function release(source){
     if(burst?.source===source)burst=null;
   }
   function repeat(){
     if(!burst)return;
-    if(!hold||!ready||travel||dialog.open||!CameraPower.canShoot()){burst=null;return}
-    if(shooting||performance.now()<burst.next)return;
-    const before=lastCapture;
+    if(!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot()){burst=null;return}
+    if(shooting||(burst.n>0&&performance.now()-lastCapture<(flying?180:260)))return;
+    const before=lastCapture,owner=burst;
     shoot();
-    if(!burst)return;
-    if(before===lastCapture){burst=null;return}
-    burst.n++;burst.next=lastCapture+275;
+    if(burst!==owner)return;
+    if(before===lastCapture||!CameraPower.canShoot()){burst=null;return}
+    burst.n++;
   }
   return {observe,reset,choose,step,frame,status,press,release,repeat,
     get bursting(){return !!burst},get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};
