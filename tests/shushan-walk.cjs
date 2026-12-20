@@ -75,6 +75,13 @@ function checkPaths(){
   both('north-outer',S.mapTrails[1]);
   both('south-outer',S.mapTrails[2]);
   both('ridge',Array.from({length:855},(_,i)=>[-48-i/2,S.ridgePath(-48-i/2)]));
+  // No intermediate resets from the new west entrance, across the
+  // mid-slope junction and tower approach, up to the viewing gallery.
+  const west=S.mapTrails[3],ridgeFrom=x=>Array.from({length:1+(-48-x)*2},(_,i)=>[x+i/2,S.ridgePath(x+i/2)]);
+  const toGallery=[...west,...ridgeFrom(west.at(-1)[0]),...approach,...steps,polar(t.turn+.02,3.65)];
+  both('west-gallery',toGallery);
+  both('west-lookout',[station(18),...ridgeFrom(-475).filter(([x])=>x< -455).reverse()]);
+  both('tree-bases',[station(13),[-103.61,-22],[-101,-22]]);
   for(let i=0;i<16;i++){
     const [x,z]=station(11),a=i*Math.PI/8;
     check(World.clear(x+Math.cos(a)*1.5,z+Math.sin(a)*1.5),'tree next to tower stop');

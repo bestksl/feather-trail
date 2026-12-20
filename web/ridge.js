@@ -705,10 +705,13 @@ const Ridge=(()=>{
       stoneGate(-300,-2.76);seat(-297.4,-2.7,Math.PI/2);signpost(-302.5,-4.4,.2);
       // 南麓花坡: bench and sign at the flower slope above the south lake.
       seat(-167.9,181.4,Math.PI*.8);signpost(-172.4,177.6,-.15);
-      // 林海尽头: a timber lookout at the far western end of the ridge.
+      // Waymarks stay beside the walking line through the west entrance.
+      signpost(-522.4,3.4,.34);signpost(-480,3.3,-.2);
+      // 林海尽头 is a through lookout. Open both end rails and place
+      // the bench against the north side, away from the station spawn.
       {
         const x=-455,z=1.67,y=floor(x,z);
-        box(boards,[x,y+.04,z],6.2,.11,4.6,0x8f7c62,0,.01);
+        box(boards,[x,y-.055,z],6.2,.11,4.6,0x8f7c62,0,.01);
         for(const s of [-1,1]){
           for(let t=-3.05;t<=3.05;t+=.68){
             const u=x+t,v=z+s*2.25;
@@ -719,12 +722,17 @@ const Ridge=(()=>{
             if(u2<=x+3.06)for(const h of [.45,.92])bar(iron,[u,y+h,v],[u2,y+h,v],.024,0x5c5341,.024,5);
           }
         }
-        for(const s of [-1,1])for(const h of [.45,.92]){
-          bar(iron,[x+s*3.05,y+h,z-2.25],[x+s*3.05,y+h,z+2.25],.024,0x5c5341,.024,5);
-          obstacles.push({x:x+s*3.05,z,r:.065});
+        for(const s of [-1,1]){
+          const u=x+s*3.05;
+          for(const side of [-1,1]){
+            const v=z+side*1.32;
+            box(boards,[u,y+.54,v],.1,1.08,.1,0x887055,0,.005);
+            for(const h of [.45,.92])bar(iron,[u,y+h,v],[u,y+h,z+side*2.25],.024,0x5c5341,.024,5);
+            for(const d of [1.32,1.79])obstacles.push({x:u,z:z+side*d,r:.065});
+          }
         }
-        box(boards,[x,y+.45,z],1.7,.075,.5,0xb19873,0,.006);
-        box(boards,[x,y+.79,z-.29],1.7,.42,.07,0xb09773,0,.006);
+        seat(x,z-1.68,Math.PI);
+        for(const dx of [-.61,0,.61])obstacles.push({x:x+dx,z:z-1.68,r:.27});
       }
     }
     const matte=opts=>new T.MeshLambertMaterial({vertexColors:true,...opts});

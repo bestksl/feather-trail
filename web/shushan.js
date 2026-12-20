@@ -9,8 +9,11 @@ const Shushan=(()=>{
   const peak=56;
   // The room protocol still shares a 64 m boundary. The western footpath
   // extends beyond it only on local outings (including AI races).
-  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-500;
-  const ridgePath=x=>2.8*sin((x+48)*.23);
+  const westEdge=-532;
+  const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:westEdge;
+  // Pass through the two open ends of 林海尽头 along the centre of its deck.
+  const ridgePath=x=>1.67+(2.8*sin((x+48)*.23)-1.67)*blend((abs(x+455)-3.1)/4);
+  const westDeck=(x,z)=>abs(x+455)<=3.1&&abs(z-1.67)<=2.3;
   const ridgeDistance=(x,z)=>hypot(max(0,x+48,-475-x),z-ridgePath(x));
   // South lake, west of the old bay. It is a closed basin you can walk
   // around, unlike the open 蜀峰湾 reach to the east.
@@ -82,6 +85,10 @@ const Shushan=(()=>{
       y=y*(1-s)+tgt*s;
     }
     y=outerFloor(x,z,y);
+    if(abs(x+455)<8&&abs(z-1.67)<7){
+      const d=max(0,abs(x+455)-3.1,abs(z-1.67)-2.3);
+      y+=(outerFloor(-455,1.67,0)-y)*blend(1-d/4);
+    }
     // Cover the full square deck, then ease back to the hillside outside
     // the posts. The old 1 m flat radius left the slope inside the shelter.
     const pd=max(abs(x-pavilion.x),abs(z-pavilion.z));
@@ -126,6 +133,7 @@ const Shushan=(()=>{
   }
   function floor(x,z){
     if(pierAt(x,z))return 2.05;
+    if(westDeck(x,z))return landFloor(x,z)+.095;
     if(abs(x-12)<1.19&&abs(z-4)<9)return .045;
     const top=towerFloor(x,z);
     return top===undefined?landFloor(x,z):top;
@@ -192,7 +200,7 @@ const Shushan=(()=>{
   tower.base=landFloor(tower.x+cos(tower.start)*5.75,tower.z+sin(tower.start)*5.75);
   tower.top=tower.base+tower.rise;
   tower.perch=tower.top+11.855;
-  const board=(x,z)=>summitDeck(x,z)||(abs(x-12)<1.19&&abs(z-4)<9);
+  const board=(x,z)=>westDeck(x,z)||summitDeck(x,z)||(abs(x-12)<1.19&&abs(z-4)<9);
   const spur=x=>3+x*.92+1.65*sin(x*.35);
   const oldTrail=(x,z)=>min(abs(x-path(z)),x<12&&x>-20?abs(z-spur(x))*.95+.36:100);
   function trailSegment(x,z,ax,az,bx,bz){
@@ -211,10 +219,16 @@ const Shushan=(()=>{
   // Outer loop: 北岭松风 → 北麓杉谷 → 西岭茶亭 → 西谷驿站 → 南麓花坡 → 南湖.
   const northOuterPath=[[-50,-96],[-85,-125],[-120,-150],[-150,-175],[-180,-150],[-210,-130],[-240,-90],[-250,-50],[-240,-20],[-230,2.38]];
   const southOuterPath=[[-30,128],[-60,135],[-100,155],[-140,170],[-170,180],[-210,170],[-230,150],[-210,130],[-210,100],[-200,95],[-200,70],[-200,40],[-230,5.6],[-230,2.38]];
+  // A short shaded circuit extends the west entrance. Both ends join
+  // the existing ridge, which crosses 半山云径 and reaches the tower road.
+  const westLoop=[[-475,ridgePath(-475)],[-481,1],[-488,-4],[-497,-8],[-508,-10],
+    [-516,-7],[-522,0],[-518,6],[-509,11],[-498,12],[-486,10],[-477,7],[-470,3],[-466,ridgePath(-466)]];
+  const westTrail=(x,z)=>x< -463&&abs(z)<16?polyDistance(x,z,westLoop):100;
   const midTrail=(x,z)=>polyDistance(x,z,midPath)*1.12;
   const northOuter=(x,z)=>polyDistance(x,z,northOuterPath)*1.12;
   const southOuter=(x,z)=>polyDistance(x,z,southOuterPath)*1.12;
-  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z),towerPath(x,z),midTrail(x,z),northOuter(x,z),southOuter(x,z));
+  const oldPaths=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z),towerPath(x,z),midTrail(x,z),northOuter(x,z),southOuter(x,z));
+  const trail=(x,z)=>min(oldPaths(x,z),westTrail(x,z));
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'沿倒木找仙八色鸫，枝梢上有银喉长尾山雀。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
@@ -229,12 +243,12 @@ const Shushan=(()=>{
     {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI,pitch:-.14,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
     {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.38,pitch:.11,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
     {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'},
-    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'沿半山云径绕主峰半圈，两侧松枝上常有远东山雀和银喉长尾山雀。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
+    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'向南到西脊林道与半边街方向的步道交会处，向东上主峰，可接电视塔楼梯和观景台。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
     {name:'北麓杉谷',x:-150,z:-175,yaw:2.37,pitch:-.06,day:'穿过北麓杉谷，白头鹎和灰喜鹊在杉枝间来回。',night:'杉谷入夜很安静，留意低枝上的领角鸮。'},
     {name:'南麓花坡',x:-170,z:180,yaw:.78,pitch:-.13,day:'南坡花丛开到脚下，花间有蝴蝶，也有成群的山雀。',night:'月光照着花坡，领角鸮在坡边树影里低鸣。'},
     {name:'西岭茶亭',x:-230,z:2.38,yaw:Math.PI/2,pitch:.12,day:'半山茶亭歇脚，回望主峰与层叠林海。',night:'茶亭灯火之外是黑黝黝的山脊，等一声鸺鹠。'},
     {name:'杉岭古道',x:-300,z:-2.76,yaw:Math.PI/2,pitch:-.10,day:'沿杉岭古道走上山脊，看两侧林海一直铺到湖边。',night:'夜色中的古道通向山脊，林间传来领角鸮的回应。'},
-    {name:'林海尽头',x:-455,z:1.67,yaw:Math.PI/2,pitch:.22,day:'西岭尽头，脚下是连片林海，远处城市与湖光隐约可见。',night:'林海尽头只剩风声，偶尔有夜行的鸺鹠掠过。'},
+    {name:'林海尽头',x:-455,z:1.67,yaw:Math.PI/2,pitch:.22,day:'向西走林荫环道，向东沿西脊林道到半山云径，再上主峰看电视塔。',night:'林海尽头只剩风声，偶尔有夜行的鸺鹠掠过。'},
     {name:'西谷驿站',x:-200,z:95,yaw:-.01,pitch:.05,day:'西谷驿站歇脚，看山谷两侧的树冠和飞过的山雀。',night:'山谷入夜后万籁俱寂，仔细听，有领角鸮在远处。'}
   ];
   const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
@@ -742,7 +756,12 @@ const Shushan=(()=>{
     // every old measurement and insect anchor stays exact; the new outer
     // slopes use 1.5 m cells to hold the triangle count down.
     const xs=[],zs=[];
-    for(let x=-500;x<-211;x+=4)xs.push(x);
+    // Preserve all previous vertices. Refine only the shaded west trail
+    // and lookout, where the original 4 m cells swallowed the path colour.
+    for(let x=westEdge;x<-211;x+=4){
+      xs.push(x);
+      if(x<=-448)xs.push(x+1,x+2,x+3);
+    }
     for(let x=-211;x<-88;x+=1.5)xs.push(x);
     for(let i=0;i<=162;i++)xs.push(-88+108*i/162);
     for(let x=21.5;x<=25;x+=1.5)xs.push(x);
@@ -768,7 +787,7 @@ const Shushan=(()=>{
       gridIndex[ii++]=b;gridIndex[ii++]=c;gridIndex[ii++]=d;
     }
     const g=new T.BufferGeometry();
-    g.parameters={width:525,height:600,widthSegments:gw,heightSegments:gh};
+    g.parameters={width:25-westEdge,height:600,widthSegments:gw,heightSegments:gh};
     g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.setIndex(new T.BufferAttribute(gridIndex,1));
@@ -859,6 +878,33 @@ const Shushan=(()=>{
       dummy.position.set(x,y,z);dummy.rotation.set(pitch,yaw,roll,'YXZ');dummy.scale.set(w,h,d);
       dummy.updateMatrix();list.push([dummy.matrix.clone(),tone]);
     }
+    // Match the two triangles in each rendered terrain cell. On steep
+    // slopes the analytic height at a trunk can differ from the drawn soil.
+    const lower=(list,value)=>{let lo=0,hi=list.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(list[mid]<=value)lo=mid;else hi=mid}return lo};
+    const soilY=(x,z)=>{
+      const i=lower(xs,x),j=lower(zs,z),u=(x-xs[i])/(xs[i+1]-xs[i]),v=(z-zs[j])/(zs[j+1]-zs[j]);
+      const a=j*(gw+1)+i,b=a+gw+1;
+      return pos.getY(b)*v+pos.getY(a+1)*u+(u+v<=1?pos.getY(a)*(1-u-v):
+        (pos.getY(b+1)-pos.getY(b)-pos.getY(a+1))*(u+v-1));
+    };
+    function rootFlare(x,z,r){
+      if(x< -119||x> -86||z< -38||z> -5)return;
+      const y=soilY(x,z),stem=new V(x,y+2.15*r,z);
+      // Sink the downhill side below the mesh. Taper exposed lateral roots
+      // into the slope without shifting the trunk, crown or perch anchors.
+      let low=y;
+      for(let k=0;k<6;k++){
+        const a=x+z+k*Math.PI/3,dx=cos(a)*r,dz=sin(a)*r;
+        const reach=2.9+.55*sin(k*7+x);
+        const contact=(d,h)=>new V(x+dx*d,soilY(x+dx*d,z+dz*d)+h*r,z+dz*d);
+        const knee=contact(1.24,.26),tip=contact(reach,-.26);
+        low=min(low,knee.y-r*.45);
+        branch(stem,knee,.41*r,.68);
+        branch(knee,tip,.28*r,.61);
+      }
+      branch(new V(x,low-r,z),stem,1.4*r,.78);
+      shadeBase(x,z,r+.23);
+    }
     function branch(a,b,r,tone=.65+rnd()*.48,target=trunks){
       dummy.position.copy(a).lerp(b,.5);
       dummy.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize());
@@ -932,7 +978,7 @@ const Shushan=(()=>{
       const deep=hypot(x,z)>38;
       const deciduous=sin(x*1.67+z*3.9)>.08||!!seat;
       const flowering=spring&&deciduous&&(abs(x)>4&&x<0||cos(x*1.5+z)>.15);
-      branch(base,mid,r);branch(mid,top,r*.63);
+      branch(base,mid,r);branch(mid,top,r*.63);rootFlare(x,z,r);
       const bole=base.clone().lerp(mid,.49);
       obstacles.push({x,z,r:r*1.14,bark:seat?[bole.x,bole.y,bole.z,r*.81]:null});
       for(let j=0;j<(deep?3:6);j++){
@@ -1114,8 +1160,7 @@ const Shushan=(()=>{
 
     // Bake the soft contact from trees, the log, rocks and rail into the
     // terrain once. Evaluate only the tiny grid neighbourhood of each base.
-    const lower=(list,value)=>{let lo=0,hi=list.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(list[mid]<=value)lo=mid;else hi=mid}return lo};
-    for(const {x,z,r} of obstacles){
+    function shadeBase(x,z,r){
       const span=.39+r*2;
       // The grid is non-uniform (0.67 m core, 1–4 m outer). Search by real
       // metres so every cell the contact covers gets the same soft shade,
@@ -1127,6 +1172,7 @@ const Shushan=(()=>{
         ambient[u]=min(ambient[u],.38+.62*min(1,(dx*dx+dz*dz)/(span*span)));
       }
     }
+    for(const {x,z,r} of obstacles)shadeBase(x,z,r);
     const cylinder=new T.CylinderGeometry(.62,1,1,8,1,true);
     cylinder.attributes.uv.array.forEach((v,i,a)=>{if(i%2)a[i]*=2.75});
     const wood=new T.MeshLambertMaterial({map:bark,color:0xd1c8b6});
@@ -1192,7 +1238,9 @@ const Shushan=(()=>{
         limb(nodes,radii,detail,8);
         twig(stem,side);
       }
-      shrub(15.7,-1.6,[[16.06,-.57,.87,.84],[16.4,-.047,1.556,.91],[16.43,.64,2.06,-.82],[16.57,1.4,2.72,.86]],1);
+      // Shift the whole fork inland, including the actual grips used by the
+      // long-tailed tits. Two were just beyond the visible waterline.
+      shrub(15.3,-1.6,[[15.66,-.57,.87,.84],[16,-.047,1.556,.91],[16.03,.64,2.06,-.82],[16.17,1.4,2.72,.86]],1);
       shrub(15.95,1.04,[[15.82,.10,.83,-.79],[15.31,-.69,1.29,-.91],[15.26,-1.19,1.91,.81],[15.09,-2.27,2.65,-.92]],-1);
       shrub(14.86,.04,[[14.92,.49,1.12,.91],[14.89,.96,1.59,-.83],[15.12,1.85,2.16,.88]],1);
       shrub(13.34,-2.05,[[13.44,-1.18,1.22,-.85],[13.65,-.90,1.59,.89]],1);
@@ -1226,7 +1274,7 @@ const Shushan=(()=>{
       const seat=new V(x,floor(x,z)+height-.039,z);
       const stem=new V(base.x,seat.y-.34,base.z);
       const crown=stem.clone().add(new V(dx*.55,4+detail()*2.3,dz*.55));
-      branch(base,stem,.20,.76);branch(stem,crown,.155,.87);
+      branch(base,stem,.20,.76);branch(stem,crown,.155,.87);rootFlare(base.x,base.z,.2);
       obstacles.push({x:base.x,z:base.z,r:.25});
       const knot=stem.clone().lerp(seat,.43);
       const axis=seat.clone().sub(knot).normalize();
@@ -1363,17 +1411,18 @@ const Shushan=(()=>{
       const verts=[],rgb=[],ix=[];
       const tint=night?0x122637:[0x719255,0x527747,0x926137,0x91a19e][season];
       const base=new T.Color(tint);
+      const halfWidth=(13-westEdge-1)/2,centre=13-halfWidth;
       let previousEast=false;
       for(let i=0;i<=160;i++){
         const angle=i*Math.PI/80,dx=cos(angle),dz=sin(angle);
-        const radius=1/max(abs(dx)/256,abs(dz)/297);
+        const radius=1/max(abs(dx)/halfWidth,abs(dz)/297);
         // The east edge of this rectangle runs through 蜀峰湾. Omit that
         // whole side, including quads joining it to the two corner spokes.
-        const east=dx/256>=abs(dz)/297;
+        const east=dx/halfWidth>=abs(dz)/297;
         for(let j=0;j<7;j++){
           const d=radius-4+j*6;
-          const x=dx*d-243,z=dz*d;
-          const edge=floor(dx*radius-243,dz*radius);
+          const x=centre+dx*d,z=dz*d;
+          const edge=floor(centre+dx*radius,dz*radius);
           const ripple=sin(x*.38+cos(z*.21))*.81+.65*cos(z*.49+x*.13);
           const y=j===0?floor(x,z)-1.6:edge+3.2+ripple-.62*j*j;
           verts.push(x,min(y,edge+4),z);
@@ -1455,9 +1504,16 @@ const Shushan=(()=>{
       for(let j=0;j<(mobile?1300:3600);j++){
         const x=-497+rnd()*500,z=-297+rnd()*594;
         if(x>-211&&abs(z)<141)continue;
-        if(!outerGround(x,z,1.5)||trail(x,z)<2.6||lakeD(x,z)<1.04||atNewStop(x,z))continue;
+        if(!outerGround(x,z,1.5)||oldPaths(x,z)<2.6||lakeD(x,z)<1.04||atNewStop(x,z))continue;
         if(obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(1.8+o.r)**2))continue;
-        grow(x,z,6.6+rnd()*7.8,.17+rnd()*.26);
+        // Keep the old random stream for trees outside the new strip.
+        // A displaced trunk stays on the same side of the connector.
+        let p=z;
+        if(westTrail(x,p)<2.6){
+          const s=westTrail(x,p+1)>westTrail(x,p-1)?1:-1;
+          for(let i=0;i<12&&trail(x,p)<2.6;i++)p+=s;
+        }
+        grow(x,p,6.6+rnd()*7.8,.17+rnd()*.26);
       }
       for(let j=0;j<(mobile?1900:5600);j++){
         const x=-497+rnd()*500,z=-297+rnd()*594;
@@ -1494,6 +1550,17 @@ const Shushan=(()=>{
         const h=.24+.6*rnd();
         add(reeds,x,floor(x,z)+h*.34,z,.008+rnd()*.012,h,.012,rnd()*.8-.4,rnd()*6.,rnd()-.5,.68+rnd()*.7);
       }
+      // Add the outer strip on a separate seed. Trees along both banks
+      // of the footpath provide shade without growing into the corridor.
+      const prior=seed;seed=160807;
+      for(let i=0;i<420;i++){
+        const x=westEdge+3+rnd()*(i<190?29:64),z=(rnd()-.5)*(i<190?590:43);
+        if(trail(x,z)<2.75||obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(3.4+o.r)**2))continue;
+        grow(x,z,6.2+4.6*rnd(),.16+.13*rnd());
+        shadeBase(x,z,.28);
+        if(!winter)bush(x,floor(x,z)-.15,z,1.15+1.1*rnd(),3);
+      }
+      seed=prior;
       // Keep the 南湖栈桥 view open down to the water.
       for(const list of [crowns,fronds,blooms,reeds,flowers]){
         for(let i=list.length-1;i>=0;i--){
@@ -1753,5 +1820,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,mapTrails:[midPath,northOuterPath,southOuterPath]};
+  return {create,path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop]};
 })();

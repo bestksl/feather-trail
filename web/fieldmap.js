@@ -15,7 +15,7 @@ const FieldMap=(()=>{
   // as the mountain, with a different origin for each park. Expanded
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
-  const shushanLeft=-510,shushanTop=-310,shushanScale=1.125;
+  const shushanLeft=Shushan.westEdge-10,shushanTop=-310,shushanScale=1.125;
   // 横排头 uses its own 2.18 px/m chart for the river-widened 260 m × 330 m map.
   const hengLeft=-164.9,hengTop=-180,hengScale=2.18;
   const heng=()=>place===7;

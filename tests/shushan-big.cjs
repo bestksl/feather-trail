@@ -20,12 +20,17 @@ assert.equal(Shushan.floor(11.75,11),.045);
 assert.ok(Shushan.floor(Shushan.bank(11)+1,11)<-.24);
 const oldArea=60404;
 let area=0;
-for(let x=-500;x<=20;x+=4)for(let z=-300;z<=300;z+=4)if(Shushan.walkable(x,z))area+=16;
+for(let x=Shushan.westBound();x<=20;x+=4)for(let z=-300;z<=300;z+=4)if(Shushan.walkable(x,z))area+=16;
 const ratio=area/oldArea;
 assert.ok(ratio>4.7&&ratio<5.4,'walkable area ratio '+ratio.toFixed(2));
 assert.ok(Shushan.walkable(-209,0)&&Shushan.walkable(0,-138)&&Shushan.walkable(-20,76),'outer land is walkable');
 assert.ok(Shushan.walkable(-400,0)&&Shushan.walkable(-380,Shushan.ridgePath(-380))&&Shushan.walkable(-60,-240),'new outer ring is walkable');
 assert.ok(Shushan.walkable(-76,3),'old ridge stays walkable');
+assert.ok(Shushan.walkable(-522,0)&&!Shushan.walkable(-533,0));
+assert.ok(Shushan.board(-455,1.67)&&Shushan.mapTrails[3].some(([x])=>x< -500));
+for(const [x,z] of [Shushan.mapTrails[3][0],Shushan.mapTrails[3].at(-1)]){
+  assert.equal(z,Shushan.ridgePath(x),'west entrance does not meet the ridge');
+}
 assert.equal(Shushan.stations.length,20);
 assert.equal(Shushan.stations.slice(7).map(s=>s.name).join(','),'南湖栈桥,西峰云台,北岭松风,蜀峰亭,大蜀山电视塔,西岭远眺,半山云径,北麓杉谷,南麓花坡,西岭茶亭,杉岭古道,林海尽头,西谷驿站');
 // The mid-slope loop and both outer ring trails are continuous walkable trails.
