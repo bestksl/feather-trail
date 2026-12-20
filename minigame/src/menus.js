@@ -222,7 +222,7 @@ function fieldMenu(){
     });
     if(!LiveRoom.peers.length)label('等待其他玩家加入',r-125,t+90,14,light,'center');
   }else if(panel==='join'){
-    meta('大蜀山 · 夏日   /   最多 6 人');
+    meta('联机体验赛 · 大蜀山夏日 · 6 人，每队 3 人');
     label('房间昵称',l,t+21,14,paper,'left',true);
     pill('nickname',liveName+'   ›',l+119,t,222,()=>wx.showModal({title:'房间昵称',editable:true,placeholderText:liveName,
       success:v=>{if(v.confirm&&v.content?.trim()){liveName=Array.from(v.content.trim()).slice(0,10).join('');dirty=true}}}),false,40);
@@ -253,7 +253,7 @@ function fieldMenu(){
       note(scoreLabel()||(me.id===LiveRoom.leader?'你是房主。两队各到一人即可开赛。点名字转向队友。':'点名字转向对方。小地图可查看全员位置。'),t+176);
       skinButton(l+94,b,'live');
       pill('peerPhoto','合影',l+216,b,72,()=>startPortrait('live'),false,38);
-      pill('score','鸟种赛',r-193,b,83,()=>openPanel('score'),false,38);
+      pill('score','体验赛',r-193,b,83,()=>openPanel('score'),false,38);
       pill('resume','继续游戏',r-104,b,104,back,true,38);
     }
     pill('leave',me?'离开房间':'取消连接',l,b,88,()=>{LiveRoom.leave();openPanel('')},false,38);

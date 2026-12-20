@@ -191,7 +191,7 @@ window.LiveRoom=(()=>{
     controls();
     if(race?.phase==='running'&&prev?.phase!=='running'){
       if(shown()&&leader===self.id)dialog.close();
-      if(!dialog.open)toast('真人鸟赛开始 · '+race.seconds/60+' 分钟',2000);
+      if(!dialog.open)toast('联机体验赛开始 · '+race.seconds/60+' 分钟',2000);
     }else if(prev?.phase==='running'&&race?.phase==='finished')toast('比赛结束 · '+score.innerText.replace(/\s+/g,' '),3700);
     if(shown())roster();
     if(dialog.open&&el('liveResult'))drawBoard();
@@ -228,7 +228,7 @@ window.LiveRoom=(()=>{
       '<form class="liveJoinForm" autocomplete="off"><div class="liveLine"><strong>全服同一间房</strong><b id="liveCount">最多 6 人</b></div>'+
       '<label for="liveName">你的 ID</label><input id="liveName" maxlength="10" placeholder="取一个名字，最多 10 个字" spellcheck="false" enterkeyhint="go">'+
       '<div class="liveSides" role="group" aria-label="选择队伍">'+[-1,0,1].map(i=>'<button type="button" data-side="'+i+'">'+(i<0?'自动分队':colors[i])+'</button>').join('')+'</div>'+
-      '<p>蓝红各 3 席。进房后，其他玩家能看到你的 ID、游戏内位置和举镜动作。退出即停止共享。</p>'+
+      '<p>联机体验赛，蓝红各 3 席。进房后，其他玩家能看到你的 ID、游戏内位置和举镜动作。退出即停止共享。</p>'+
       '<small id="liveStatus" role="status"></small><button id="liveJoin" class="primary" type="submit">加入真人房</button></form>','livePanel');
     el('liveName').value=FieldAccount.user?.name||store.get('liveID','');
     el('liveName').readOnly=!!FieldAccount.user;
