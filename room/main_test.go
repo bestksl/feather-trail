@@ -164,6 +164,11 @@ func TestRace(t *testing.T) {
 	shoot := func(p *member, bird int, delta time.Duration) {
 		r.update(p, message{Type: "shot", Bird: ptr(bird)}, now.Add(delta))
 	}
+	for _, id := range []int{3, 224, 245} {
+		if !summerBird(id) || resident(id) {
+			t.Fatalf("wrong canopy flock race or departure eligibility for %d", id)
+		}
+	}
 	shoot(blue, 0, 0)
 	shoot(blue, 352, time.Millisecond)
 	shoot(blue, 0, time.Second)
@@ -172,7 +177,7 @@ func TestRace(t *testing.T) {
 	shoot(red, -1, 2*time.Second)
 	shoot(red, 360, 2*time.Second)
 	shoot(red, 359, 3*time.Second)
-	shoot(blue, 3, 3*time.Second) // visiting bird, not in the summer race
+	shoot(blue, 4, 3*time.Second) // visiting bird, not in the summer race
 	shoot(red, 352, 4*time.Second)
 	shoot(p, 1, 60*time.Second)
 	r.broadcast(now.Add(60 * time.Second))

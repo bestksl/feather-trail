@@ -58,26 +58,28 @@ type player struct {
 }
 
 type message struct {
-	Kind     string `json:"kind"`
-	Driver   int    `json:"driver"`
-	Crouched bool   `json:"crouched"`
-	Match    string `json:"match"`
-	UID      int64  `json:"uid"`
-	who      *accountUser
-	Type     string   `json:"type"`
-	Name     string   `json:"name"`
-	Team     *int     `json:"team"`
-	Skin     string   `json:"skin"`
-	X        *float64 `json:"x"`
-	Z        *float64 `json:"z"`
-	Yaw      *float64 `json:"yaw"`
-	Pitch    *float64 `json:"pitch"`
-	Lift     *float64 `json:"lift"`
-	White    bool     `json:"white"`
-	Long     bool     `json:"long"`
-	Rig      uint16   `json:"rig,omitempty"`
-	Seconds  int      `json:"seconds"`
-	Bird     *int     `json:"bird"`
+	Build      string `json:"build"`
+	webVersion string
+	Kind       string `json:"kind"`
+	Driver     int    `json:"driver"`
+	Crouched   bool   `json:"crouched"`
+	Match      string `json:"match"`
+	UID        int64  `json:"uid"`
+	who        *accountUser
+	Type       string   `json:"type"`
+	Name       string   `json:"name"`
+	Team       *int     `json:"team"`
+	Skin       string   `json:"skin"`
+	X          *float64 `json:"x"`
+	Z          *float64 `json:"z"`
+	Yaw        *float64 `json:"yaw"`
+	Pitch      *float64 `json:"pitch"`
+	Lift       *float64 `json:"lift"`
+	White      bool     `json:"white"`
+	Long       bool     `json:"long"`
+	Rig        uint16   `json:"rig,omitempty"`
+	Seconds    int      `json:"seconds"`
+	Bird       *int     `json:"bird"`
 }
 
 type entry struct {
@@ -122,6 +124,7 @@ type state struct {
 }
 
 type member struct {
+	webVersion  string
 	lastDrive   time.Time
 	driveCredit float64
 	identity    uint64
@@ -136,6 +139,7 @@ type member struct {
 }
 
 type room struct {
+	web        webRelease
 	departures map[int]float64
 	origin     time.Time
 	accounts   *accounts
@@ -168,6 +172,7 @@ func (r *room) sides() (counts [2]int, leader int) {
 }
 
 var reasons = map[string]string{
+	"update":    refreshMessage,
 	"name":      "ID 限 1 至 10 个字，可用汉字、英文字母、数字、下划线和短横线。",
 	"taken":     "这个 ID 已有人在用，请换一个。",
 	"team":      "这支队伍已满，请换队或自动分队。",
@@ -235,7 +240,7 @@ func (r *room) join(m message) (*member, string) {
 		p := &member{
 			player: player{ID: i + 1, Name: m.Name, Team: side, X: spawns[i][0], Z: spawns[i][1], Pitch: -.012,
 				Skin: m.Skin, White: m.White, Long: m.Long, Rig: m.Rig},
-			who: m.who, joined: r.serial, frames: make(chan []byte, 1), notices: make(chan string, 2),
+			who: m.who, webVersion: m.webVersion, joined: r.serial, frames: make(chan []byte, 1), notices: make(chan string, 2),
 		}
 		p.identity = p.joined
 		if saved.identity != 0 {
@@ -271,13 +276,15 @@ func bounded(n *float64, max float64) bool { return n != nil && math.Abs(*n) <= 
 
 // The practice board only covers the Shushan summer roster. These checks
 // reject stale and impossible reports, but the client still simulates its birds.
-func resident(b int) bool { return b >= 0 && b < 30 && summerBird(b) }
+// The canopy flock follows the room clock independently. Never send
+// its white-eye through the shared branch departure table.
+func resident(b int) bool { return b >= 0 && b < 30 && b != 3 && summerBird(b) }
 
 func summerBird(b int) bool {
 	switch b {
-	case 0, 1, 10, 11, 18, 19, 21, 22, 23,
-		139, 142, 144, 147, 164, 165, 166, 168, 178, 183, 190, 194, 197, 204, 210, 227,
-		238, 243, 246, 249, 252, 264, 282, 283, 292, 293, 295, 301, 343, 345, 350, 352:
+	case 0, 1, 3, 10, 11, 18, 19, 21, 22, 23,
+		139, 142, 144, 147, 164, 165, 166, 168, 178, 183, 190, 194, 197, 204, 210, 224, 227,
+		238, 243, 245, 246, 249, 252, 264, 282, 283, 292, 293, 295, 301, 343, 345, 350, 352:
 		return true
 	}
 	return false
@@ -351,6 +358,9 @@ func (r *room) update(p *member, m message, now time.Time) string {
 			r.dirty = true
 		}
 	case "start":
+		if r.web.outdated(p.webVersion) {
+			return refreshMessage
+		}
 		counts, leader := r.sides()
 		if leader != p.ID {
 			return "请等房主开赛。"
@@ -547,7 +557,9 @@ func reject(ws *websocket.Conn, code string) {
 	ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4000, code), time.Now().Add(writeWait))
 }
 
-func pump(ws *websocket.Conn, p *member, stop <-chan struct{}) {
+func (r *room) pump(ws *websocket.Conn, p *member, stop <-chan struct{}) {
+	notified := ""
+	idleBeats := 0
 	ping := time.NewTicker(beat)
 	defer ping.Stop()
 	defer ws.Close()
@@ -565,6 +577,34 @@ func pump(ws *websocket.Conn, p *member, stop <-chan struct{}) {
 				return
 			}
 		case <-ping.C:
+			current := r.web.build()
+			if current == "" || p.webVersion == "" || current == p.webVersion {
+				notified = ""
+			} else {
+				r.mu.Lock()
+				running := r.race != nil && r.race.Phase == "running"
+				r.mu.Unlock()
+				if current != notified {
+					text := "游戏已更新，请刷新页面继续。"
+					if running {
+						text = "游戏已更新，赛后请刷新页面。"
+					}
+					if writeJSON(ws, map[string]string{"type": "notice", "code": "update", "message": text}) != nil {
+						return
+					}
+					notified = current
+					idleBeats = 0
+				} else if running {
+					idleBeats = 0
+				} else if p.webVersion == "legacy" {
+					// Two idle heartbeats after warning. Leave matches and saves alone.
+					idleBeats++
+					if idleBeats >= 2 && r.web.build() == current {
+						reject(ws, "update")
+						return
+					}
+				}
+			}
 			if ws.WriteControl(websocket.PingMessage, nil, time.Now().Add(writeWait)) != nil {
 				return
 			}
@@ -625,6 +665,13 @@ func (r *room) serve(w http.ResponseWriter, req *http.Request, u *websocket.Upgr
 		reject(ws, "invalid")
 		return
 	}
+	m.webVersion = roomVersion(req, m.Build)
+	// Pre-watcher phones can hide a rejected join dialog behind fullscreen.
+	// Let those clients see the in-world notice before asking them to leave.
+	if m.Build != "" && r.web.outdated(m.webVersion) {
+		reject(ws, "update")
+		return
+	}
 	if r.accounts != nil {
 		m.who = r.accounts.user(req)
 		if m.who != nil {
@@ -649,7 +696,7 @@ func (r *room) serve(w http.ResponseWriter, req *http.Request, u *websocket.Upgr
 	}
 	stop := make(chan struct{})
 	defer close(stop)
-	go pump(ws, p, stop)
+	go r.pump(ws, p, stop)
 	ws.SetPongHandler(func(string) error {
 		if err := charge(); err != nil {
 			return err
@@ -703,13 +750,19 @@ func (r *room) handler(static string) http.Handler {
 			files.ServeHTTP(w, q)
 		})
 	}
-	return mux
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if r.web.requireRefresh(w, req) {
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})
 }
 
 func main() {
 	address := flag.String("listen", "127.0.0.1:18769", "IPv4 loopback host:port")
 	static := flag.String("static", "", "web directory for local tests only")
 	database := flag.String("db", "", "path to a private SQLite file for optional player accounts")
+	manifest := flag.String("web-version", os.Getenv("FEATHER_TRAIL_WEB_VERSION"), "published Web version.json via the active release symlink")
 	flag.Parse()
 	if host, _, err := net.SplitHostPort(*address); err != nil || host != "127.0.0.1" {
 		log.Fatal("only 127.0.0.1 allowed")
@@ -731,6 +784,13 @@ func main() {
 	}
 	stop := make(chan struct{})
 	defer close(stop)
+	if *manifest != "" {
+		r.web.load(*manifest)
+		if r.web.build() == "" {
+			log.Print("web version manifest invalid, checks paused until available")
+		}
+		go r.web.watch(*manifest, stop)
+	}
 	go r.run(stop)
 	server := &http.Server{Handler: r.handler(*static), ReadHeaderTimeout: 4 * time.Second, IdleTimeout: 25 * time.Second, MaxHeaderBytes: 8192}
 	fmt.Printf("http://%s\n", ln.Addr())
