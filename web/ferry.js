@@ -185,12 +185,14 @@ const Ferry=(()=>{
   function pick(u,v,tolerance){
     if(voyage)return false;
     const {X,Z,scale}=chart(port);
-    let nearest=-1,best=tolerance*600/720;
-    stops[port].forEach(([,x,z],i)=>{
+    let nearest=-1,named=-1,best=tolerance*600/720;
+    stops[port].forEach(([name,x,z],i)=>{
       const dx=X(x)-u*600,dz=Z(z)-v*600;
-      const d=Math.min(Math.hypot(dx,dz),Math.hypot(dx*.65,dz+labelOffset(i)));
+      const d=Math.hypot(dx,dz);
+      if(tolerance&&Math.abs(dx)<=name.length*12.5&&Math.abs(dz+labelOffset(i)-9)<=14)named=i;
       if(d<best){nearest=i;best=d}
     });
+    if(named>=0&&(nearest<0||best>8))nearest=named;
     if(nearest>=0)return Waypoint.mark(station(nearest));
     return Waypoint.pin((u*600-X(0))/scale,(v*600-Z(0))/scale);
   }
@@ -227,10 +229,10 @@ const Ferry=(()=>{
     const passage=by('passage');
     map(passage,true,local);
     if(local)passage.onclick=e=>{
-      if(pick(e.offsetX/passage.clientWidth,e.offsetY/passage.clientHeight,32))dialog.close();
+      if(pick(e.offsetX/passage.clientWidth,e.offsetY/passage.clientHeight,23))FieldMap.confirmSelection();
     };
     for(const el of dialog.querySelectorAll('[data-sail]'))el.onclick=()=>depart(+el.dataset.sail);
-    for(const el of dialog.querySelectorAll('[data-wharf]'))el.onclick=()=>{dialog.close();Waypoint.mark(station(+el.dataset.wharf))};
+    for(const el of dialog.querySelectorAll('[data-wharf]'))el.onclick=()=>{if(Waypoint.mark(station(+el.dataset.wharf)))FieldMap.confirmSelection()};
     if(by('guideShore'))by('guideShore').onclick=()=>show(true);
     if(by('askSkipper'))by('askSkipper').onclick=()=>show(false);
     if(onboard)by('voyageAction').onclick=()=>{dialog.close();toggle()};

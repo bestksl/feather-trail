@@ -119,7 +119,7 @@ const FieldMap=(()=>{
     }
   }
   // The first 20 labels are packed by hand at 22 px. Later stations supply an offset.
-  const offsets=[[-62,42],[-84,8],[49,45],[44,-53],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[66,-16],[0,-28],[-84,-26],[0,-30],[-86,23],[-52,50],[26,-36],[0,38],[-10,48]];
+  const offsets=[[-62,42],[-84,8],[49,45],[44,-53],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[-76,-148],[0,-28],[-84,-26],[0,-30],[-86,23],[-52,50],[26,-36],[0,38],[-10,48]];
   // March an 8 m grid into the cached map. Keep just two rows and reuse
   // the four edge crossings. Drawing the live marker never resamples the hill.
   function contours(g){
@@ -228,17 +228,54 @@ const FieldMap=(()=>{
       for(const z of [-30,-6,21,37])g.fillRect(-11,z-2.5,22,5);
       g.restore();
     }
-    stops(place).forEach(({x,z},i)=>{
-      g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),24,0,Math.PI*2);g.fill();
-      g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
-    });
+    for(const {x,z} of stops(place)){
+      g.beginPath();g.arc(px(x),pz(z),7,0,Math.PI*2);
+      g.fillStyle='#ffdc84';g.fill();g.strokeStyle='#122e22';g.lineWidth=3;g.stroke();
+    }
+  }
+  // Align touch targets with the actual lettering, including labels moved
+  // away from a dense cluster. Layout and text rasterisation run once per map.
+  let labels=null;
+  function makeLabels(){
+    const overlay=document.createElement('canvas');
+    overlay.width=overlay.height=size;
+    const g=overlay.getContext('2d');
+    g.font='bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    const dots=stops(place).map((s,i)=>({s,x:px(s.x),y:pz(s.z),shift:s.offset||offsets[i]}));
+    const boxes=[];
+    for(const {s,x,y,shift:[dx,dy]} of dots){
+      const w=g.measureText(s.name).width/2;
+      let best=Infinity,box;
+      // Keep each hand-placed label as close as possible to its dot.
+      for(let r=0;r<=160&&r<best;r+=16)for(let i=0;i<(r?12:1);i++){
+        const tx=clamp(x+dx+r*Math.cos(i*Math.PI/6),w+10,size-w-10);
+        const ty=clamp(y+dy-8+r*Math.sin(i*Math.PI/6),22,size-22);
+        let cost=r+Math.hypot(tx-x,ty-y)*.55;
+        if(cost>=best)continue;
+        if(boxes.some(b=>Math.abs(b.tx-tx)<b.w+w+10&&Math.abs(b.ty-ty)<32))cost+=1000;
+        if(dots.some(d=>Math.abs(d.x-tx)<w+9&&Math.abs(d.y-ty)<22))cost+=250;
+        if(cost<best){best=cost;box={s,x,y,tx,ty,w}}
+      }
+      boxes.push(box);
+    }
+    g.beginPath();
+    for(const {x,y,tx,ty,w} of boxes){
+      g.moveTo(x,y);g.lineTo(clamp(x,tx-w+5,tx+w-5),ty);
+    }
+    g.lineWidth=5;g.strokeStyle='#0e271ed9';g.stroke();
+    g.lineWidth=2;g.strokeStyle='#ffe6a7';g.stroke();
+    g.lineJoin='round';g.lineWidth=7;g.strokeStyle='#112c22';g.fillStyle='#fff2c4';
+    for(const {s,tx,ty} of boxes){
+      g.strokeText(s.name,tx,ty);g.fillText(s.name,tx,ty);
+    }
+    return {overlay,boxes};
   }
   function draw(canvas,cam,big){
     const plan=Trail.parks[cam.place];
     const edge=plan?null:Shushan.westBound();
     if(place!==cam.place||!layer||edge!==westEdge){
       westEdge=edge;
-      place=cam.place;
+      place=cam.place;labels=null;
       if(plan)lowland(plan);else relief();
     }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
@@ -275,16 +312,9 @@ const FieldMap=(()=>{
       }else{
         g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
       }
-      const label=22;
-      stops(cam.place).forEach(({x,z,name,offset},i)=>{
-        const shift=offset||offsets[i];
-        const tx=px(x)+shift[0],ty=pz(z)+shift[1];
-        g.font='bold '+label+'px sans-serif';g.lineJoin='round';g.lineWidth=7;
-        g.strokeStyle='#142c22';g.strokeText(name,tx,ty);
-        g.fillStyle='#fff2be';g.fillText(name,tx,ty);
-      });
+      labels??=makeLabels();
     }
-    Waypoint.draw(g,sx,sz,big);
+    Waypoint.draw(g,sx,sz,big,1,big?labels.overlay:null);
     window.PeerDemo?.map(g,sx,sz,big);
     const r=big?1:2.45;
     g.save();g.translate(sx(cam.x),sz(cam.z));g.rotate(cam.yaw);g.scale(r,r);
@@ -320,62 +350,87 @@ const FieldMap=(()=>{
   function pick(u,v,tolerance){
     if(cam.place===6)return Ferry.pick(u,v,tolerance);
     const x=u*size,z=v*size;
-    let nearest=null,best=tolerance;
-    stops(cam.place).forEach((s,i)=>{
-      const [ox,oz]=s.offset||offsets[i];
-      const dx=px(s.x)-x,dz=pz(s.z)-z;
-      const d=Math.min(Math.hypot(dx,dz),Math.hypot((dx+ox)*.7,(dz+oz)*1.5));
-      if(d<best){nearest=s;best=d}
-    });
+    let nearest=null,named=null,best=tolerance;
+    if(tolerance)for(const b of labels.boxes){
+      const d=Math.hypot(b.x-x,b.y-z);
+      if(d<best){nearest=b.s;best=d}
+      if(Math.abs(b.tx-x)<=b.w+3&&Math.abs(b.ty-z)<=15)named=b.s;
+    }
+    // A dot always wins over the edge of another station's label.
+    if(named&&(!nearest||best>10))return Waypoint.mark(named);
     if(nearest)return Waypoint.mark(nearest);
     return Waypoint.pin((x-px(0))/(px(1)-px(0)),(z-pz(0))/(pz(1)-pz(0)));
   }
-  function open(cam,target){
-    const night=cam.place===5,plan=Trail.parks[cam.place],stations=stops(cam.place);
-    const shuttle=!plan&&Shushan.westBound()!==-64;
-    const title=(plan?.title||'大蜀山')+' · 选择目的地';
-    const model=Wildlife.model(target);
-    const where=cam.place===7?Heng.hint(target):!plan?hint(target):model===7||model===8?(cam.place===2?'木桥两侧的水道':'栈桥外的湖面'):
-      cam.place===2?(model===26||model<3?'河岸的木桩':'北汊与莲塘的浅滩'):
-      model===6?'长椅前的岸石':'长椅和林间低枝';
-    const clue=(s,i)=>plan?s.day:night?s.night:i===0&&cam.season>=2?'留意路边树杈，找银喉长尾山雀的长尾羽。':
-      i===1&&cam.season<2?'在苔石上找乌鸫，听坡边的啄木声。':s.day;
-    panel(title,plan?'实时位置 · 北朝上':Atlas.caption[cam.season]+' · '+(night?'夜观':'日间'),
-      '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
-      '<p>点站名或地图标记目的地，跟随箭头走。'+(shuttle?'点「自动导航」沿路骑行。':'目标 · '+birds[target].name+'　'+where)+'</p>'+
-      stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>'+(plan?.note||'金色环山车道全长约 '+Math.round(Shushan.roadMetres)+' 米，环湖步道约 180 米。等高线间隔 5 米。')+(shuttle?'青色显示骑行路线。':'箭头始终指向目的地。')+'</small></div></div>','parkMenu');
-    const go=i=>{dialog.close();Waypoint.mark(stations[i])};
-    const canvas=document.getElementById('parkPlan');
-    draw(canvas,cam,true);
-    canvas.addEventListener('presence',()=>draw(canvas,cam,true));
-    // Make the circles themselves usable on landscape and rotated handsets.
+  function open(cam){
+    const plan=Trail.parks[cam.place],stations=stops(cam.place);
+    const title=(plan?.title||'大蜀山')+' · 选站';
+    panel(title,'点地名或地图选位置',
+      '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
+      '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
+      '<div class="stationList">'+stations.map((s,i)=>{
+        const d=Math.round(Math.hypot(s.x-cam.x,s.z-cam.z));
+        return '<button data-stop="'+i+'" title="'+(cam.place===5?s.night:s.day)+'"><strong>'+s.name+'</strong><small>'+d+' m</small></button>';
+      }).join('')+'</div><p id="noStops" hidden>没找到这个站点</p></div></div>','parkMenu');
+    const canvas=$('parkPlan'),buttons=[...dialog.querySelectorAll('[data-stop]')];
+    let highlighted;
+    function preview(station){
+      highlighted=station;
+      draw(canvas,cam,true);
+      if(!station)return;
+      const g=canvas.getContext('2d');
+      g.beginPath();g.arc(px(station.x),pz(station.z),21,0,Math.PI*2);
+      g.lineWidth=11;g.strokeStyle='#11271d';g.stroke();
+      g.lineWidth=6;g.strokeStyle='#ffe47c';g.stroke();
+    }
+    preview();
+    canvas.addEventListener('presence',()=>preview(highlighted));
     canvas.onclick=e=>{
-      if(pick(e.offsetX/canvas.clientWidth,e.offsetY/canvas.clientHeight,31))dialog.close();
+      if(pick(e.offsetX/canvas.clientWidth,e.offsetY/canvas.clientHeight,23))confirmSelection();
     };
-    document.querySelectorAll('[data-stop]').forEach(el=>el.onclick=()=>go(+el.dataset.stop));
+    buttons.forEach((el,i)=>{
+      el.onclick=()=>{if(Waypoint.mark(stations[i]))confirmSelection()};
+      el.onpointerenter=el.onfocus=()=>preview(stations[i]);
+    });
+    $('findStop').oninput=e=>{
+      const q=e.target.value.trim();
+      buttons.forEach((el,i)=>el.hidden=!stations[i].name.includes(q));
+      const matches=buttons.filter(el=>!el.hidden);
+      $('noStops').hidden=!!matches.length;
+      preview(matches.length===1?stations[matches[0].dataset.stop]:null);
+    };
   }
-  // A live map stays in the field input layer. Only the explicit station
-  // list uses the existing paused travel dialog.
-  let sheet;
+  // The chart and the field share one waypoint. Choosing a place only marks
+  // it. The two travel controls stay beside the map until a choice is made.
+  let sheet,showMap,closeMap;
   const trigger=mini.parentElement;
+  function confirmSelection(){
+    dialog.close();
+    if(Waypoint.goal&&!LiveRoom.self)showMap();
+  }
   function connect(details){
     sheet=document.createElement('section');
     sheet.id='walkMap';sheet.hidden=true;sheet.setAttribute('aria-label','实时地图');
-    sheet.innerHTML='<span class="pinHint">点图导航</span><canvas id="walkChart" width="720" height="720" aria-label="地图，点选目的地，拖动浏览"></canvas>'+
+    sheet.innerHTML='<div class="mapSurface">'+
+      '<canvas id="walkChart" width="720" height="720" aria-label="点选目的地，长按放大微调，放大地图后拖动浏览"></canvas>'+
+      '<canvas id="mapLoupe" width="256" height="256" hidden aria-hidden="true"></canvas></div>'+
+      '<div class="mapRail"><div class="mapTools">'+
       '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
-      '<button id="mapClose" aria-label="收起地图">'+icon('close')+'</button>'+
+      '<button id="mapStops" aria-haspopup="dialog">选站</button>'+
+      '<button id="mapClose" aria-label="收起地图">'+icon('close')+'</button></div>'+
+      '<div id="mapChoice"><div class="pinHint">'+icon('pin')+'<strong>点地图选目的地</strong>'+
+      '<span>长按放大，拖动微调</span><small></small></div></div>'+
       '<div class="mapTools"><button id="mapOut" aria-label="缩小">'+icon('minus')+'</button>'+
       '<button id="mapFollow" title="回到我的位置" aria-label="回到我的位置">'+icon('focus')+'</button>'+
-      '<button id="mapIn" aria-label="放大">'+icon('plus')+'</button>'+
-      '<button id="mapStops">站点</button></div>';
+      '<button id="mapIn" aria-label="放大">'+icon('plus')+'</button></div></div>';
     camera.append(sheet);
     trigger.setAttribute('aria-expanded','false');
     trigger.setAttribute('aria-controls','walkMap');
-    trigger.onclick=toggle;
+    trigger.onclick=()=>sheet.hidden?show():close();
+    showMap=show;closeMap=close;
+    const hud=$('waypoint'),anchor=hud.nextElementSibling,choice=$('mapChoice');
     // A second thumb does not reliably generate a click while the joystick
     // owns the primary touch. Activate on release and ignore a duplicate click.
-    for(const button of [trigger,...sheet.querySelectorAll('button')]){
+    for(const button of [trigger,...sheet.querySelectorAll('button'),...hud.querySelectorAll('button')]){
       let second=null;
       button.addEventListener('pointerdown',e=>{
         second=e.pointerType==='touch'&&!e.isPrimary?e.pointerId:null;
@@ -388,7 +443,7 @@ const FieldMap=(()=>{
         if(second!==null&&e.isTrusted&&e.detail)e.stopImmediatePropagation();
       },true);
     }
-    const chart=$('walkChart'),g=chart.getContext('2d');
+    const chart=$('walkChart'),g=chart.getContext('2d'),lens=$('mapLoupe');
     const source=document.createElement('canvas');
     source.width=source.height=size;
     const levels=[1,1.5,2.25,3.5];
@@ -399,7 +454,8 @@ const FieldMap=(()=>{
       if(island)here=Ferry.overview(source);
       else{draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
       const span=1/levels[level],bound=n=>clamp(n,span/2,1-span/2);
-      const [x,z]=(centre||here).map(bound);
+      // Do not let follow mode move a point out from under a held finger.
+      const [x,z]=drag&&!drag.pan?drag.view:(centre||here).map(bound);
       view=[x,z];
       g.drawImage(source,(x-span/2)*size,(z-span/2)*size,span*size,span*size,0,0,size,size);
     }
@@ -408,7 +464,12 @@ const FieldMap=(()=>{
       if(now-then>=50){drawLive();then=now}
       frame=requestAnimationFrame(tick);
     }
+    function cancel(){
+      if(drag)clearTimeout(drag.timer);
+      drag=null;lens.hidden=true;
+    }
     function zoom(next){
+      cancel();
       level=clamp(next,0,levels.length-1);
       if(!level)centre=null;
       $('mapIn').disabled=level===levels.length-1;
@@ -416,40 +477,69 @@ const FieldMap=(()=>{
       $('mapFollow').classList.toggle('following',!centre);
       drawLive();
     }
+    // Input, magnification and release all use the same north-up coordinates,
+    // including when CSS rotates the entire playfield on a portrait phone.
+    function locate(p){
+      const {origin,width,view}=drag;
+      const x=p.x-origin.x,y=p.y-origin.y,k=1/(width*levels[level]);
+      return {x,y,k,u:view[0]+(x-width/2)*k,v:view[1]+(y-width/2)*k};
+    }
+    function magnify(){
+      const {width,point}=drag,{x,y,k,u,v}=locate(point);
+      lens.hidden=false;
+      const d=lens.offsetWidth,w=lens.width,span=d*k*size/2.6;
+      lens.style.left=clamp(x-d/2,3,width-d-3)+'px';
+      lens.style.top=clamp(y>d+20?y-d-20:y+22,3,width-d-3)+'px';
+      const c=lens.getContext('2d');
+      c.fillStyle='#112c23';c.fillRect(0,0,w,w);
+      // Read the original chart, not the scaled screen. No new scene render.
+      c.drawImage(cam.place===6?source:layer,u*size-span/2,v*size-span/2,span,span,0,0,w,w);
+      c.beginPath();c.arc(w/2,w/2,15,0,Math.PI*2);
+      c.lineWidth=10;c.strokeStyle='#11251e';c.stroke();
+      c.lineWidth=5;c.strokeStyle='#ffdf78';c.stroke();
+      c.fillStyle='#fff';c.fillRect(w/2-3,w/2-3,6,6);
+    }
+    chart.oncontextmenu=e=>e.preventDefault();
     chart.onpointerdown=e=>{
       if(e.button||drag)return;
       e.preventDefault();chart.setPointerCapture(e.pointerId);
-      drag={...position(e),id:e.pointerId,view,moved:false};
+      const r=chart.getBoundingClientRect(),point=position(e),width=chart.clientWidth;
+      const mid=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
+      drag={start:point,point,id:e.pointerId,view,width,origin:{x:mid.x-width/2,y:mid.y-width/2}};
+      if(!cam.aboard)drag.timer=setTimeout(magnify,250);
     };
     chart.onpointermove=e=>{
       if(drag?.id!==e.pointerId)return;
-      const p=position(e),dx=p.x-drag.x,dy=p.y-drag.y;
-      if(!drag.moved&&Math.hypot(dx,dy)<5)return;
-      drag.moved=true;
-      if(!level)return;
-      const k=1/(chart.clientWidth*levels[level]);
+      const p=drag.point=position(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+      if(!lens.hidden){magnify();return}
+      if(!drag.pan&&Math.hypot(dx,dy)<8)return;
+      clearTimeout(drag.timer);
+      if(!level&&!cam.aboard){magnify();return}
+      drag.pan=true;
+      const k=1/(drag.width*levels[level]);
       centre=[drag.view[0]-dx*k,drag.view[1]-dy*k];
       $('mapFollow').classList.remove('following');
     };
     chart.onpointerup=e=>{
       if(drag?.id!==e.pointerId)return;
-      if(!drag.moved){
-        if(cam.aboard)zoom((level+1)%levels.length);
-        else{
-          const r=chart.getBoundingClientRect(),p=position(e);
-          const center=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
-          const k=1/(chart.clientWidth*levels[level]);
-          if(pick(view[0]+(p.x-center.x)*k,view[1]+(p.y-center.y)*k,Math.min(32,10*size*k)))close();
-        }
+      const {width,pan}=drag,{x,y,k,u,v}=locate(position(e)),precise=!lens.hidden;
+      cancel();
+      if(pan||x<0||y<0||x>width||y>width)return;
+      if(cam.aboard)zoom((level+1)%levels.length);
+      else{
+        hideTips();
+        if(pick(u,v,precise?0:Math.min(23,9*size*k)))drawLive();
       }
-      drag=null;
     };
-    chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null};
+    chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId)cancel()};
+    window.addEventListener('resize',cancel);
+    window.addEventListener('blur',cancel);
     $('mapIn').onclick=()=>zoom(level+1);
     $('mapOut').onclick=()=>zoom(level-1);
     $('mapFollow').onclick=()=>{centre=null;zoom(level||1)};
     $('mapClose').onclick=close;
     $('mapSize').onclick=()=>{
+      cancel();
       const big=sheet.classList.toggle('large');
       const b=$('mapSize');
       b.setAttribute('aria-pressed',String(big));
@@ -459,16 +549,22 @@ const FieldMap=(()=>{
     };
     $('mapStops').onclick=()=>{close();details()};
     function close(){
-      cancelAnimationFrame(frame);drag=null;sheet.hidden=true;
+      if(sheet.hidden)return;
+      cancelAnimationFrame(frame);cancel();sheet.hidden=true;
+      camera.insertBefore(hud,anchor);
       trigger.setAttribute('aria-expanded','false');
       camera.classList.remove('readingMap');
     }
-    function toggle(){
-      if(!sheet.hidden){close();return}
+    function show(){
+      if(!sheet.hidden)return;
       if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active)return;
-      hideTips();sheet.hidden=false;camera.classList.add('readingMap');
+      exitRoam();hideTips();sheet.hidden=false;camera.classList.add('readingMap');
       trigger.setAttribute('aria-expanded','true');
-      sheet.querySelector('.pinHint').hidden=cam.aboard;
+      choice.prepend(hud);
+      const hint=choice.querySelector('.pinHint');
+      hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
+      hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'长按放大，拖动微调';
+      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':cam.ride?'可自动导航或自己骑':'可自动导航或自己走';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);
@@ -478,5 +574,7 @@ const FieldMap=(()=>{
     },true);
     document.addEventListener('visibilitychange',()=>{if(document.hidden)close()});
   }
-  return {open,paint,hint,px,pz,connect};
+  return {open,paint,hint,px,pz,connect,confirmSelection,
+    close(){closeMap?.()},
+    get visible(){return !!sheet&&!sheet.hidden}};
 })();

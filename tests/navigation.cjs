@@ -15,6 +15,57 @@ async function check(browser,map,width,height){
     await (touch?p.touchscreen:p.mouse)[touch?'tap':'click'](
       r.x+r.width*(width<height?1-v:u),r.y+r.height*(width<height?u:v));
   };
+  async function checkMapDots(){
+    const dots=await p.evaluate(()=>(Trail.parks[cam.place]?.stations||Shushan.stations)
+      .filter(s=>Math.hypot(cam.x-s.x,cam.z-s.z)>1.8)
+      .map(s=>({name:s.name,u:FieldMap.px(s.x)/720,v:FieldMap.pz(s.z)/720})));
+    const start=await coords();
+    for(const {name,u,v} of dots){
+      await clickAt(u,v);
+      assert.equal(await p.evaluate(()=>Waypoint.goal?.name),name,'tap the dot for '+name);
+    }
+    assert.deepEqual(await coords(),start);
+    await tap('#navClear');
+  }
+  // Exercise the native touch stream including the rotated CSS playfield.
+  async function placePrecisely(zoom){
+    const end=await p.evaluate(zoom=>{
+      const X=x=>FieldMap.px(x)/720,Z=z=>FieldMap.pz(z)/720;
+      const centre=f=>Math.max(.5/zoom,Math.min(1-.5/zoom,f));
+      // Just outside a station dot. A normal tap here would snap to the stop.
+      for(const s of [Shushan.stations[27],...Shushan.stations]){
+        for(const [dx,dz] of [[8,0],[0,8],[-8,0],[0,-8]]){
+          const x=s.x+dx,z=s.z+dz;
+          const u=.5+(X(x)-centre(X(cam.x)))*zoom,v=.5+(Z(z)-centre(Z(cam.z)))*zoom;
+          if(Math.max(Math.abs(u-.5),Math.abs(v-.5))<.39&&World.clear(x,z,2))return {x,z,u,v};
+        }
+      }
+    },zoom);
+    assert.ok(end);
+    const r=await p.locator('#walkChart').boundingBox();
+    const x=r.x+r.width*(width<height?1-end.v:end.u),y=r.y+r.height*(width<height?end.u:end.v);
+    const cdp=await p.context().newCDPSession(p);
+    const send=(type,delta=0)=>cdp.send('Input.dispatchTouchEvent',{type,
+      touchPoints:['touchEnd','touchCancel'].includes(type)?[]:[{id:4,x:x+delta,y}]});
+    await send('touchStart',18);
+    await p.waitForSelector('#mapLoupe',{timeout:3000});
+    await send('touchMove');
+    await shot('loupe'+zoom+'x');
+    assert.ok(await p.evaluate(()=>!Waypoint.goal));
+    await send('touchEnd');
+    await p.waitForSelector('#navManual',{timeout:3000});
+    const pin=await p.evaluate(()=>Waypoint.goal);
+    assert.equal(pin.name,'标记点');
+    assert.ok(Math.hypot(pin.x-end.x,pin.z-end.z)<2,'magnifier and pin agree');
+    assert.ok(await p.isHidden('#mapLoupe'));
+    await send('touchStart',-16);
+    await p.waitForSelector('#mapLoupe',{timeout:3000});
+    await send('touchCancel');
+    await p.waitForSelector('#mapLoupe',{state:'hidden',timeout:3000});
+    assert.deepEqual(await p.evaluate(()=>Waypoint.goal),pin,'cancel leaves the original pin alone');
+    await tap('#navClear');
+    await cdp.detach();
+  }
   p.on('pageerror',e=>errors.push(e.message));
   try{
     const url=new URL(base);url.search='?map='+map+'&season=summer';
@@ -26,10 +77,24 @@ async function check(browser,map,width,height){
         const {x,z,name}=Shushan.stations[27];
         return {x,z,name,u:FieldMap.px(x)/720,v:FieldMap.pz(z)/720};
       });
-      await tap('#minimap');await tap('#mapSize');
+      await tap('#minimap');
+      if(touch){
+        await placePrecisely(1);
+        await tap('#mapIn');await placePrecisely(1.5);await tap('#mapOut');
+      }
+      await checkMapDots();
+      await tap('#mapSize');
       await clickAt(dest.u,dest.v);
       await p.waitForSelector('#navClear',{timeout:4000});
       assert.equal(await p.innerText('#navName'),dest.name);
+      assert.ok(await p.isVisible('#walkMap'));
+      for(const id of ['#navAuto','#navManual']){
+        const rect=await p.locator(id).boundingBox();
+        assert.ok(Math.min(rect.width,rect.height)>=44&&Math.max(rect.width,rect.height)>=120);
+      }
+      await shot('destination');
+      await tap('#navManual');
+      assert.ok(await p.isHidden('#walkMap'));
       assert.deepEqual(await coords(),start);
       assert.ok(await p.evaluate(()=>!cam.ride&&!FieldDrive.cruise&&!Waypoint.walking));
       assert.deepEqual(await p.evaluate(()=>{
@@ -50,7 +115,12 @@ async function check(browser,map,width,height){
       await tap('#mapClose');await tap('#navClear');
       assert.ok(await p.evaluate(()=>!Waypoint.goal&&$('waypoint').hidden));
       assert.deepEqual(await coords(),start);
-      await tap('#minimap');await tap('#mapStops');await tap('[data-stop="5"]');
+      await tap('#minimap');await tap('#mapStops');
+      await shot('stations');
+      await p.fill('#findStop','蜀山之巅');
+      assert.equal(await p.locator('[data-stop]:visible').count(),1);
+      await tap('[data-stop="5"]');
+      assert.ok(await p.isVisible('#navManual'));
       assert.deepEqual(await coords(),start);
       await tap('#navAuto');
       await p.waitForFunction(([x,z])=>FieldDrive.trip&&Math.hypot(cam.x-x,cam.z-z)>5,start);
@@ -95,7 +165,9 @@ async function check(browser,map,width,height){
         });
       }
     }else{
-      await tap('#minimap');await tap('#mapStops');
+      await tap('#minimap');
+      if(map!=='laoshan')await checkMapDots();
+      await tap('#mapStops');
       await tap(map==='laoshan'?'[data-wharf="1"]':'[data-stop="1"]');
       assert.deepEqual(await coords(),start);
       const before=await p.innerText('#navDistance');
