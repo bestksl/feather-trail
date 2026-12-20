@@ -457,7 +457,7 @@ const Shushan=(()=>{
     {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
     {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'},
     {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI,pitch:-.14,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
-    {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.37,pitch:.55,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
+    {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.37,pitch:.55,day:'沿外梯登上观景台。向东俯瞰湖城，抬头找盘旋的猛禽。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
     {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'},
     {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'向南接西脊、蜀峰亭，沿宽路向东北绕行到塔下。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
     {name:'北麓杉谷',x:-150,z:-175,yaw:2.37,pitch:-.06,day:'穿过北麓杉谷，白头鹎和灰喜鹊在杉枝间来回。',night:'杉谷入夜很安静，留意低枝上的领角鸮。'},
@@ -642,14 +642,20 @@ const Shushan=(()=>{
         vec3 haze=texture2D(sky,vec2(east,uv.y)).rgb;
         return mix(dusk,haze,smoothstep(-width,width,s));
       }
-      vec3 sampleSky(vec3 d,vec2 wave){
+      vec3 sampleSky(vec3 d,vec2 wave,bool onWater){
         float a=atan(d.x,-d.z);
         vec2 uv=vec2(.5+.159154943*a,.36+.79*asin(clamp(d.y,-1.,1.)))+wave;
-        uv.y+=.17*smoothstep(5.,25.,cameraPosition.y);
+        float elevation=smoothstep(5.,40.,cameraPosition.y);
+        // From high above the bay the horizon drops below eye level.
+        // Compress distant woods into the mist instead of showing the
+        // reflection in the panorama as a second lake above the valley.
+        uv.y=mix(uv.y,.63+.69*asin(clamp(d.y,-1.,1.))+wave.y,elevation);
         vec3 c=panorama(vec2(uv.x,clamp(uv.y,.03,.998)));
-        float elevation=smoothstep(5.,25.,cameraPosition.y);
-        float valley=(1.-smoothstep(-.13,.0,d.y))*elevation;
-        c=mix(c,mix(vec3(.45,.54,.65),vec3(.96,.63,.4),.5+.5*sin(a*1.3)),valley*.86);
+        float valley=(1.-smoothstep(-.39,.015,d.y))*elevation;
+        // Use a continuous 3D lighting direction. A non-periodic multiple
+        // of the azimuth produced a sharp blue/orange cut at due south.
+        vec3 horizon=mix(vec3(.28,.37,.46),vec3(.78,.6,.47),.5+dot(d,vec3(.39,0.,.31)));
+        c=mix(c,horizon,valley*.97);
         c=mix(c,vec3(.125,.34,.57),smoothstep(.78,1.19,uv.y));
         if(season>=2){
           float y=dot(c,vec3(.28,.58,.14));
@@ -671,9 +677,9 @@ const Shushan=(()=>{
           vec3 axis=normalize(vec3(.44,.31,-1.));
           float m=distance(d,axis);
           // A moon path on the water, broken up by capillary waves.
-          if(d.y<0.){
+          if(onWater&&d.y<0.){
             vec2 q=vec2(d.x-axis.x+wave.y*2.,d.y+axis.y);
-            c+=vec3(.17,.25,.34)*exp(-abs(q.x)*63.-abs(q.y)*9.);
+            c+=vec3(.17,.25,.34)*exp(-abs(q.x)*63.-abs(q.y)*9.)*smoothstep(0.,.6,-d.z);
           }
           c+=vec3(.18,.29,.41)*exp(-m*14.)+vec3(1.,.96,.8)*(1.-smoothstep(.029,.031,m));
           vec2 p=floor(vec2(a,h)*360.);
@@ -693,7 +699,7 @@ const Shushan=(()=>{
         transparent:order>0,depthWrite:false,depthTest:behind,fragmentShader:common+shader}));
       mesh.renderOrder=behind?99:order;mesh.frustumCulled=false;scene.add(mesh);
     }
-    shell(`void main(){gl_FragColor=vec4(sampleSky(normalize(ray),vec2(0.)),1.);
+    shell(`void main(){gl_FragColor=vec4(sampleSky(normalize(ray),vec2(0.),false),1.);
        #include <colorspace_fragment>
     }`,-99);
     if(!night)shell(`
@@ -733,22 +739,31 @@ const Shushan=(()=>{
           float c=sin(p.x*23.+b*1.31+p.y*.34+time*1.56);
           vec3 d=normalize(ray);
           vec2 wave=vec2(.001*b,.004*(a+b+c))*(1.-smoothstep(8.,39.,length(ray)));
-          vec3 skyColor=sampleSky(d,wave);
+          vec3 skyColor=sampleSky(d,wave,true);
           vec3 color=skyColor;
           color=mix(color,night?vec3(.01,.046,.068):vec3(.065,.21,.17),smoothstep(.05,.54,-d.y)*.71);
           if(cameraPosition.y>8.&&d.x>.05&&p.x<120.){
             // Trace the reflected ray to the same skyline as the direct
             // view. Break up the reflected windows with capillary waves.
-            float s=(120.-p.x)/d.x;
-            vec2 uv=vec2(.5+(p.y+s*d.z)/440.,(.06-s*d.y)/160.);
+            float s=(236.-p.x)/d.x;
+            vec2 uv=vec2(.5+(p.y+s*d.z)/530.,(3.76-s*d.y)/139.);
             uv+=wave*vec2(2.,1.25);
             vec4 towers=texture2D(cityMap,uv);
             color=mix(color,towers.rgb,step(0.,uv.x)*step(uv.x,1.)*towers.a*
               smoothstep(8.,20.,cameraPosition.y)*(night?.77:.59));
           }
+          // Reflect the opposite park and the wind lanes without an
+          // extra water render or a sharply cut straight shoreline.
+          float shore=47.+4.*sin(.078*p.y)+1.7*cos(.142*p.y)+6.*sin(.029*p.y);
+          float trees=1.-smoothstep(.5,5.8,shore-p.x+.6*a+.4*b);
+          float above=smoothstep(10.,40.,cameraPosition.y);
+          float band=.5+.1*sin(.83*p.x+.19*p.y+a*.4)+.07*cos(.18*p.y+.5*a);
+          vec3 deep=night?vec3(.018,.042,.07):mix(vec3(.066,.131,.126),vec3(.12,.214,.221),band);
+          color=mix(color,deep*(1.-.53*trees),above*(.33+.53*smoothstep(.06,.53,-d.y)));
           color+=smoothstep(1.98,2.87,a+b+c)*(night?.026:.068)*vec3(1.,.9,.67);
           // Fade into the surrounding panorama beyond both ends of the bay.
           float distant=max(smoothstep(136.,276.,abs(p.y)),smoothstep(116.,135.,p.x));
+          distant=max(distant,(1.-smoothstep(8.,19.,p.x))*smoothstep(94.,140.,abs(p.y)));
           gl_FragColor=vec4(mix(color,skyColor,distant),1.);
           #include <colorspace_fragment>
         }`}));
@@ -760,277 +775,264 @@ const Shushan=(()=>{
     const lakeWater=new T.Mesh(new T.PlaneGeometry(74,52),water.material);
     lakeWater.rotation.x=-Math.PI/2;lakeWater.position.set(lake.x,-.24,lake.z);scene.add(lakeWater);
 
-    // A distant, layered skyline on the far bank. Its scale and horizon
-    // are fixed in world space. Draw it once, without downloading a city
-    // model or submitting a draw call for each facade and window.
+    // A single texture covers the far suburbs. They sit behind real street
+    // blocks, so that walking around the gallery changes the overlap.
     function skyline(){
       const sheet=document.createElement('canvas');
-      sheet.width=mobile?3072:4096;sheet.height=sheet.width/4;
+      sheet.width=mobile?2048:3072;sheet.height=sheet.width/4;
       const c=sheet.getContext('2d');
-      c.scale(sheet.width/2460,sheet.height/615);
+      c.scale(sheet.width/3072,sheet.height/768);
       let state=78256;
       const noise=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-      function hills(y,color,phase,w){
-        c.fillStyle=color;c.beginPath();c.moveTo(0,615);
-        for(let x=0;x<=2460;x+=2){
-          const h=cos(x*.013+phase)+sin(.041*x-phase)*.22+cos(x*.096+phase)*.11+noise()*.18;
-          c.lineTo(x,y+w*h);
-        }
-        c.lineTo(2460,615);c.fill();
-      }
-      hills(457,night?'#203655':'#bbaea2',1.3,26);
-      hills(476,night?'#1c324a':'#a5a4a0',4.3,29);
-      hills(513,night?'#1a2b41':'#88989c',.45,18);
-      // Distant suburbs, two office clusters, then the lower courtyard
-      // blocks along the water. Depth is baked into the same reflection map.
-      const paint=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
-      function face(color,...pts){
-        c.fillStyle=color;c.beginPath();c.moveTo(pts[0],pts[1]);
-        for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
-        c.closePath();c.fill();
-      }
-      const zones=[[310,112,1],[784,96,.73],[1110,140,.58],[1418,102,1.2],[1738,78,.72],[2094,155,1]];
-      const density=x=>zones.reduce((n,[at,width,k])=>n+k*Math.exp(-(((x-at)/width)**2)),0);
-      function building(x,base,w,h,layer,type=0){
-        const top=base-h,side=w*.28,d=side*.5;
-        const glass=type>0,step=layer===0?2:layer===1?3:4;
-        const bright=night?['#283d58','#1a3249','#23354a']:['#b8b4a6','#a9aeaa','#cfc5b1'];
-        const shade=night?['#1a2e49','#11243f','#101e2d']:['#7b8582','#65777c','#766c60'];
-        const facade=c.createLinearGradient(0,top,0,base);
-        facade.addColorStop(0,glass?(night?'#315174':'#8faab2'):bright[layer]);
-        facade.addColorStop(.48,glass?(night?'#152941':'#5e7f8c'):bright[layer]);
-        facade.addColorStop(1,shade[layer]);
-        paint(facade,x,top,w-side,h);
-        face(shade[layer],x+w-side,top,x+w,top-d,x+w,base-d,x+w-side,base);
-        face(night?'#405069':'#e9d8c8',x,top,x+side,top-d,x+w,top-d,x+w-side,top);
-        const front=w-side,light=noise();
-        if(glass){
-          for(let u=0;u<front;u+=3.2)paint(u<front*.38?'#ffead842':'#16334842',x+u,top,.92,h);
-          paint(night?'#6995b9':'#ffebd0',x,top,1.3,h);
-        }
-        for(let y=top+step;y<base-1;y+=step){
-          if(!night){
-            paint(glass?'#25466440':'#45576f73',x+1,y,front-1.3,glass?.85:1.48);
-            if(!glass&&layer>0)for(let u=3;u<front-1;u+=4)paint('#ffe3cb74',x+u,y,1,1.5);
-          }else{
-            const row=noise();
-            for(let u=1;u<front-1;u+=step)if(noise()<.08+row*.49)
-              paint(noise()<.68?light>.32?'#ffd78f':'#d6ecfc':'#7398c2',x+u,y,step*.6,step*.46);
-            if(row>.84)paint('#ffe1a345',x+w-side,y-1,side,1);
+      const rect=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+      for(let row=0;row<4;row++){
+        const base=621+row*49;
+        const shadow=night?'#102338':'#657681';
+        for(let x=0;x<3072;){
+          const w=8+row*4+noise()*11,h=13+noise()*32+
+            (21+noise()*32)*(.5+.5*sin(x*.013+row*1.7));
+          const y=base-h;
+          rect(shadow,x,y,w,768-y);
+          rect(night?'#172b44':noise()<.44?'#a6b6b8':'#c2beb2',x,y,w*.65,768-y);
+          rect(night?'#2a4057':'#eedcc9',x,y,w,2);
+          if(noise()>.4)rect(shadow,x+w*.33,y-3,w*.38,3);
+          for(let j=y+4;j<base;j+=3+row*.46){
+            if(night){
+              if(noise()<.74)rect(noise()<.65?'#ffce87':'#87c0dd',x+noise()*w,j,1+noise()*3,1.3);
+            }else rect('#46545c72',x+.7,j,w*.62,1.65);
           }
-        }
-        if(type===2){
-          // Set-back crowns with lit parapets and a maintenance mast.
-          paint(shade[1],x+3,top-13,w-6,12);
-          paint(night?'#ffd683':'#efd8ba',x+3,top-13,w-6,2);
-          paint(shade[1],x+w*.52,top-32,1.15,20);
-          if(night)paint('#ff6942',x+w*.52-.6,top-33,2.3,2.2);
-        }else if(type===3){
-          face(night?'#304868':'#849faf',x,top,x+front,top-23,x+w,top-d,x+front,top+2);
-          paint(night?'#a1deff':'#ffe6cd',x+front-1,top-23,1.5,h+23);
-        }else if(noise()>.36){
-          paint(shade[layer],x+side,top-4,w*.42,3.6);
-        }
-      }
-      for(let layer=0;layer<2;layer++){
-        for(let x=0;x<2450;){
-          const w=layer?(noise()>.7?24+noise()*22:12+noise()*18):6+noise()*10;
-          const h=(layer?14:8)+noise()*(layer?24:15)+density(x)*(6+noise()*24);
-          building(x,layer?563:531,w,h,layer,layer&&noise()>.82?1:0);
-          x+=w*(.62+noise()*.94);
+          x+=w*(.48+noise()*.53);
         }
         c.globalCompositeOperation='source-atop';
-        paint(night?'#27446544':layer?'#e3c8b32a':'#f3dbbf5e',0,390,2460,185);
+        rect(night?'#21385568':'#dcd2c358',0,360,3072,408);
         c.globalCompositeOperation='source-over';
       }
-      for(const [x,w,h,k] of [[287,34,90,2],[748,32,84,3],[1035,28,73,1],
-        [1084,29,89,2],[1118,25,78,1],[1320,31,83,1],[1376,40,118,3],
-        [1434,31,96,2],[1482,24,74,1],[1733,27,78,3],[2092,37,100,2]])
-        building(x,561,w,h,1,k);
-      hills(534,night?'#112d39':'#637c76',2.5,7);
-      for(let x=0;x<2450;){
-        const count=2+Math.floor(noise()*4),w=16+noise()*14,h=22+noise()**2*76;
-        for(let j=0;j<count;j++){
-          building(x,576+sin(x*.043)*6,w,h+(j%2)*4,2);
-          x+=w+4+noise()*8;
-        }
-        x+=12+noise()*62;
-      }
-      hills(568,night?'#132934':'#566f60',5.9,7);
-      // The curved shoreline road tracks the park belt. Vary tree tops,
-      // streetlamps, lanes and reflected headlights independently.
-      for(let x=0;x<2460;x+=2){
-        const y=582+5*sin(x*.016)+2*cos(x*.031);
-        paint(night?'#142236':'#9a968b',x,y,2.2,10);
-        paint(night?'#b68952':'#dccdb4',x,y+5,2,.9);
-        if(night&&noise()<.28)paint(noise()<.5?'#ffb74d':'#f4eacf',x,y+noise()*7,2.6,1.5);
-      }
-      // Broken clusters and small highlights in the distant tree line.
-      const canopy=night?['#0c2130','#102635','#132d39']:
-        autumn?['#705c46','#8d7856','#a68a58']:winter?['#697570','#7f8783','#abb0ad']:
-          ['#485f53','#586e5b','#6f835f'];
-      for(let x=0;x<2460;x+=3+noise()*7){
-        const y=581+5*sin(x*.016)+2*cos(x*.031),r=2+noise()**2*8+3*(1+sin(x*.093));
-        const base=y-r*(.4+noise()*.6);
-        c.fillStyle=canopy[Math.floor(noise()*2)];
-        c.beginPath();c.arc(x,base,r,0,Math.PI*2);c.fill();
-        for(let i=0;i<5;i++){
-          c.fillStyle=canopy[Math.floor(noise()*3)];
-          c.beginPath();c.arc(x+(noise()-.5)*r*2,base-r*noise(),1+noise()*.41*r,0,Math.PI*2);c.fill();
-        }
-      }
-      hills(594,night?'#0b1e2a':'#3b584c',.1,3);
-      const haze=c.createLinearGradient(0,360,0,612);
-      haze.addColorStop(0,night?'#19375818':'#fff6de1e');
-      haze.addColorStop(.65,night?'#25466717':'#e9ddc72a');
-      haze.addColorStop(1,night?'#25466437':'#839b963c');
-      c.globalCompositeOperation='source-atop';c.fillStyle=haze;c.fillRect(0,360,2460,255);
-      c.globalCompositeOperation='source-over';
-      // Feather the distant ridges into the atmospheric gradient.
-      const veil=c.createLinearGradient(0,206,0,345);
-      veil.addColorStop(0,'rgba(255,255,255,0)');veil.addColorStop(1,'white');
-      c.globalCompositeOperation='destination-in';c.fillStyle=veil;c.fillRect(0,0,2460,615);
-      c.globalCompositeOperation='source-over';
-      if(night)for(let i=0;i<285;i++){
-        c.fillStyle=i%4?'#ffc778':'#81d4ed';c.fillRect(noise()*2460,591+noise()*9,2.7,1.5);
-      }
-      // Blend the north/south ends into the panorama instead of leaving a
-      // visible vertical cut through the last buildings in an oblique view.
-      const ends=c.createLinearGradient(0,0,2460,0);
-      ends.addColorStop(0,'transparent');ends.addColorStop(.14,'white');
-      ends.addColorStop(.86,'white');ends.addColorStop(1,'transparent');
-      c.globalCompositeOperation='destination-in';c.fillStyle=ends;c.fillRect(0,0,2460,615);
+      // Fade the high silhouettes into the same air as the panorama.
+      const veil=c.createLinearGradient(0,440,0,767);
+      veil.addColorStop(0,'transparent');veil.addColorStop(.77,'#ffffffd0');
+      veil.addColorStop(.94,'#ffffffeb');veil.addColorStop(1,'transparent');
+      const edges=c.createLinearGradient(0,0,3072,0);
+      edges.addColorStop(.08,'transparent');edges.addColorStop(.22,'white');
+      edges.addColorStop(.78,'white');edges.addColorStop(.92,'transparent');
+      c.globalCompositeOperation='destination-in';
+      for(const fade of [veil,edges]){c.fillStyle=fade;c.fillRect(0,0,3072,768)}
       const map=texture(sheet);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
-      // Meet the waterfront at y=0. The old 30 m gap below the tree belt
-      // showed through as a straight band of sky when looking down from above.
-      const mesh=new T.Mesh(new T.PlaneGeometry(440,160,40,12),
+      const mesh=new T.Mesh(new T.PlaneGeometry(530,139,48,12),
         new T.MeshBasicMaterial({map,fog:false,transparent:true,depthWrite:false}));
       mesh.name='Shufeng Bay skyline';
-      mesh.rotation.y=-Math.PI/2;mesh.position.set(120,80,0);
+      mesh.rotation.y=-Math.PI/2;mesh.position.set(236,65.5,0);
       mesh.renderOrder=-1;scene.add(mesh);
       return mesh;
     }
     const city=skyline();
-    // Nearer districts need parallax as the player moves along the ridge.
-    // One instanced draw shares a facade strip across the waterfront.
     function waterfront(){
-      const sheet=document.createElement('canvas');
-      sheet.width=256;sheet.height=512;
-      const c=sheet.getContext('2d');
       let state=35747;
       const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
-      c.fillStyle=night?'#233449':'#ddddcf';c.fillRect(0,0,256,512);
-      for(let i=0;i<16;i++){
-        const y=6+i*31;
-        c.fillStyle=night?'#16273a':'#b0b6b1';c.fillRect(0,y,256,4);
-        for(let j=0;j<8;j++){
-          const x=8+j*30;
-          c.fillStyle=night?(rand()<.76?'#152339':rand()<.62?'#ffd387':'#c6e1f7'):(rand()<.22?'#e9ded0':'#688188');
-          c.fillRect(x,y+6,j%3===1?23:18,16);
+      const shore=new T.Group();
+      const coast=z=>47+4*sin(.078*z)+1.7*cos(.142*z)+6*sin(.029*z)+.7*sin(.53*z);
+      const green=night?0x102335:[0x738451,0x536f48,0x996133,0x85928e][season];
+      const turf=new T.Color(green),stone=new T.Color(night?0x435667:0xbaaf96);
+
+      // Three facade strips and a roof strip. Windows keep their scale on
+      // each elevation instead of stretching the same grid onto every roof.
+      const sheet=document.createElement('canvas');
+      sheet.width=512;sheet.height=512;
+      const c=sheet.getContext('2d');
+      const paint=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+      for(let style=0;style<3;style++){
+        const u=128*style,office=style===2;
+        paint(night?'#25334a':office?'#d8e6eb':'#ede8dd',u,0,128,512);
+        for(let row=0;row<48;row++){
+          const y=row*10.66;
+          const lit=rand();
+          paint(night?'#142334':'#4c535c82',u,y,128,1.3);
+          for(let i=0;i<12;i++){
+            const x=u+10.66*i;
+            const light=night?(rand()<lit*.48?(rand()<.8?'#ffdc93':'#c8f2ff'):'#101e31'):
+              office?(rand()<.7?'#799caf':'#92adbb'):rand()<.16?'#a7b8bc':'#566875';
+            paint(light,x+1,y+2,office?10.3:6.5,office?8.2:5.8);
+            if(!office&&i%3===style){
+              paint(night?'#314357':'#f8f0e7',x+.5,y+6.5,9.7,2.2);
+              paint('#16253c9c',x+.5,y+8.7,9.7,2);
+            }
+          }
+        }
+        if(office){
+          const shine=c.createLinearGradient(u,0,u+128,0);
+          shine.addColorStop(0,'#e0f7ff02');shine.addColorStop(.3,'#c8e4ff47');
+          shine.addColorStop(.33,'#132e402a');shine.addColorStop(.8,'#163b511c');
+          c.fillStyle=shine;c.fillRect(u,0,128,512);
         }
       }
-      const map=texture(sheet);
-      map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
-      const solid=new T.BoxGeometry(),uv=solid.attributes.uv;
-      const shading=[];
-      for(let i=0;i<uv.count;i++){
-        const face=Math.floor(i/4);
-        if(face===2||face===3)uv.setXY(i,.002,.002);
-        const tone=face===2?1.10:(face===1?.79:.48)*(.74+.26*solid.attributes.position.getY(i));
-        shading.push(tone,tone,tone);
-      }
-      solid.setAttribute('color',new T.Float32BufferAttribute(shading,3));
-      const matrix=new T.Matrix4(),buildings=[];
-      // Paint streets and contact shadows onto a small shared ground map.
-      // Coordinates cover x=30..158 and z=-180..180 on the opposite bank.
+      paint(night?'#354456':'#eedfcd',384,0,128,512);
+      paint(night?'#253043':'#b4b5ad',389,18,118,476);
+      for(let i=0;i<7;i++)paint('#4e576347',391,26+i*58,113,4);
+      const map=texture(sheet);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+
+      // Bake the street network, gardens and cast shadows in plan view.
       const roads=document.createElement('canvas');
-      roads.width=256;roads.height=768;
+      roads.width=512;roads.height=1024;
       const grid=roads.getContext('2d');
-      grid.fillStyle='white';grid.fillRect(0,0,roads.width,roads.height);
-      grid.scale(2,roads.height/360);grid.translate(-30,180);
-      grid.fillStyle=night?'#70899a':'#96978c';
-      for(const x of [83,100,116])grid.fillRect(x,-162,2.3,324);
-      for(let z=-160;z<=160;z+=32)grid.fillRect(65,z,53,1.4);
-      const block=(x,y,z,w,h,d,color)=>{
-        matrix.makeScale(w,h,d).setPosition(x,y+h/2,z);
-        buildings.push([matrix.clone(),color]);
-      };
-      for(let z=-154;z<156;z+=8){
-        for(const lane of [77,93,109]){
-          if(rand()<.21)continue;
-          const length=3.8+rand()*2.5,w=3.8+rand()*5.2,x=lane+rand()*4-2;
-          const hh=3.8+rand()*6+(rand()<.15?6:0);
-          const tint=night?0xffe6c1:[0xd7c6ab,0xb0c1c0,0xcac9bd,0xa4b3ac][Math.floor(rand()*4)];
-          block(x,0,z,w,hh,length,tint);
-          if(rand()<.76)block(x,hh-.3,z,w*.42,.8+rand()*.95,length*.56,night?0xd9c7af:0x9eaaa6);
-          // Light on the roof, cool shade towards the lake.
-          grid.fillStyle='#0b231d82';
-          grid.fillRect(x-w/2-hh*.42,z-length/2+hh*.12,w+hh*.42,length+hh*.19);
-          if(night){
-            grid.fillStyle='#ffd892';grid.fillRect(lane+5,z,.91,.68);
+      grid.scale(2,2);grid.translate(-24,256);
+      grid.fillStyle='#dad7ce';grid.fillRect(24,-256,256,512);
+      grid.fillStyle=night?'#1b2939':winter?'#a9b2af':'#52614f';grid.fillRect(68,-256,212,512);
+      for(let i=0;i<1550;i++){
+        grid.fillStyle=rand()<.55?'#162d302f':'#fff49e18';
+        grid.fillRect(54+rand()*202,rand()*488-244,3+rand()*14,3+rand()*17);
+      }
+      function avenue(x,z,w,h){
+        grid.fillStyle=night?'#354457':'#b8b5a7';grid.fillRect(x-.36,z-.36,w+.72,h+.72);
+        grid.fillStyle=night?'#223042':'#616966';grid.fillRect(x,z,w,h);
+        for(let i=0;i<max(w,h);i+=4){
+          grid.fillStyle=night?(rand()<.52?'#ffce7b':'#e1ecf6'):(rand()<.4?'#c5c1b9':'#333e40');
+          grid.fillRect(x+(w>h?i:rand()*w),z+(w>h?rand()*h:i),.65,.57);
+        }
+      }
+      const lanes=[71,93,116,143,169,194,219,241];
+      for(const x of lanes)avenue(x,-220,x===116?4:2,440);
+      for(let z=-210;z<=210;z+=35)avenue(70,z,163,z===0?3.1:1.6);
+
+      // Static boxes merged into one draw. Facades get separate UV ranges
+      // for apartments and glass offices. Upper setbacks leave visible roofs.
+      const vertices=[],colors=[],uvs=[],indices=[];
+      const box=new T.BoxGeometry(),p=box.attributes.position,uv=box.attributes.uv;
+      function block(x,y,z,w,h,d,tint,style){
+        const base=vertices.length/3,shade=new T.Color(tint);
+        for(let i=0;i<p.count;i++){
+          const face=Math.floor(i/4),roof=face===2||face===3;
+          const height=p.getY(i)+.5;
+          vertices.push(x+w*p.getX(i),y+h*height,z+d*p.getZ(i));
+          const sun=night?(roof?.83:.9):[1,.58,1.14,.4,.34,1.15][face];
+          const light=sun*(y>1||roof?1:.46+.54*height);
+          colors.push(shade.r*light,shade.g*light,shade.b*light);
+          const span=roof?120:min(120,Math.round((face<2?d:w)*13));
+          uvs.push(((roof?3:style)*128+4+uv.getX(i)*span)/512,
+            .01+uv.getY(i)*(roof?.98:min(.98,h*(style===2?.017:.024))));
+        }
+        for(const id of box.index.array)indices.push(base+id);
+      }
+      // Match the same addresses at night regardless of how many windows are lit.
+      state=37095;
+      for(let lane=0;lane<7;lane++){
+        const centre=(lanes[lane]+lanes[lane+1])/2+1;
+        for(let j=-6;j<6;j++){
+          const groupZ=j*35+18+1.8*sin(7*j+lane*2.2);
+          const downtown=lane>=3&&abs(groupZ)<176;
+          const cluster=.5+.33*cos((groupZ-17)*.051)+.17*cos(groupZ*.029+lane*.88);
+          const office=downtown&&rand()<.06+.58*cluster;
+          const high=office?8+rand()*15+cluster*19:2.2+lane*.68+rand()*(5+lane);
+          const style=office?2:rand()<.45?1:0;
+          const tint=Math.floor(rand()*4);
+          const tone=night?0xffefd4:office?[0xe1f0fd,0xbad3dc,0xf5f0ef,0xdadbf9][tint]:
+            [0xf7e8cf,0xbcd3d6,0xf7f4e8,0xb9ac9a][tint];
+          const count=office?2:3;
+          for(let i=0;i<count;i++){
+            if(rand()<.13)continue;
+            const x=centre+(rand()-.5)*(office?6:10),z=groupZ+(i-(count-1)*.5)*(office?14:10);
+            const w=office?5+rand()*5:3+rand()*3,d=office?5+rand()*5:4+rand()*4;
+            const h=high*(office?.43+rand()*.88:.55+rand()*.64);
+            block(x,.35,z,w,h,d,tone,style);
+            const design=(i*5+lane*2+j+36)%4;
+            if(office){
+              const head=design===1?.64:h*(.06+design*.03);
+              block(x-.48,.4,z,w+2.4,h*.15,d+2.25,tone,1);
+              // Recessed curtain wall or an off-centre core and mast.
+              if(design===2||design===3){
+                block(x-w*.45,.4,z+d*.38,w*.32,h*(design===3?1.24:.8),d*.32,0xeff2f1,2);
+                block(x+w*.15,.37,z-d*.5,w*.38,h*.72,d*.29,0xeddcbc,1);
+              }
+              block(x,h+.28,z,w*.78,head,d*.82,tone,2);
+              block(x,h+head+.26,z,w*.49,.82,d*.46,tone,0);
+              if(h>31&&rand()>.4)block(x,h+head+.9,z,.19,3.4,.19,0xbbbbbb,0);
+            }else{
+              block(x-.3,h+.28,z-d*.16,w*.42,.52,d*.31,tone,style);
+              const wing=design%2?1:-1;
+              block(x+w*.5*wing,.36,z+d*.25,w*.32,h*.89,d*.39,tone,style);
+              if(design!==2)block(x-w*.5*wing,.34,z-d*.21,w*.68,h*(.35+.12*design),d*.55,tone,style);
+              if(design===2||design===1){
+                const side=x>centre?-1:1;
+                block(x+side*(w*.5+3.8),.4,z,4.5,1.48,d*1.09,0xc0c9d3,1);
+              }
+            }
+            const dx=x-w*.5,dz=z-d*.5;
+            grid.fillStyle='#0c21269c';grid.beginPath();grid.moveTo(dx,dz);
+            grid.lineTo(dx-h*.56,dz+h*.32);grid.lineTo(dx-h*.56,dz+d+h*.32);
+            grid.lineTo(dx+w-h*.56,dz+d+h*.32);grid.lineTo(dx+w,dz+d);grid.fill();
           }
         }
       }
+      const blocks=new T.BufferGeometry();
+      blocks.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      blocks.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      blocks.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));blocks.setIndex(indices);
       const material=new T.MeshBasicMaterial({map,vertexColors:true,fog:false,transparent:true});
-      const blockMesh=new T.InstancedMesh(solid,material,buildings.length);
-      buildings.forEach(([pose,col],i)=>{blockMesh.setMatrixAt(i,pose);blockMesh.setColorAt(i,new T.Color(col))});
-      blockMesh.name='Shufeng Bay waterfront';
-      const shore=new T.Group();shore.add(blockMesh);
-      // A tree belt and the far bank hide the foundations, not the water.
-      const green=night?0x112933:[0x627d64,0x476852,0x846047,0x637175][season];
-      const coast=z=>48+4*sin(.078*z)+1.7*cos(.142*z)+6*sin(.029*z);
-      // A curved beach, wooded park and promenade lead into the blocks.
-      // The strips share vertices, including the fade at the two headlands.
-      const lanes=[0,.8,1.1,5,8,8.2,8.4,10,10.2,10.4,14,24,42,65,88];
-      const park=new T.PlaneGeometry(1,1,lanes.length-1,112),shade=[];
-      const turf=new T.Color(green),stone=new T.Color(night?0x415469:0xb9ab91);
-      const avenue=texture(roads);avenue.wrapS=avenue.wrapT=T.ClampToEdgeWrapping;
-      for(let j=0;j<=112;j++){
-        const z=4.5*j-252,x=coast(z);
-        for(let i=0;i<lanes.length;i++){
-          const lane=lanes[i],road=i>=5&&i<=8;
-          const color=(i<=1||road?stone:turf).clone().multiplyScalar(
-            road?(i===6||i===7?.52:1):.91+.26*rand());
-          shade.push(color.r,color.g,color.b,1-blend((abs(z)-152)/96));
-          const at=j*lanes.length+i;
-          park.attributes.position.setXYZ(at,x+lane,i===0?-.25:i<=2?.24:.5,z);
-          park.attributes.uv.setXY(at,(x+lane-30)/128,.5-z/360);
+      const blockMesh=new T.Mesh(blocks,material);
+      blockMesh.name='Shufeng Bay waterfront';shore.add(blockMesh);
+
+      // The first ten metres follow the shoreline. Inland grid lines
+      // remain straight so that buildings sit squarely on the streets.
+      const lanesX=[0,.8,1.1,4,5,5.2,5.5,6.9,7.1,7.4,9];
+      const park=new T.PlaneGeometry(1,1,lanesX.length+19,124),shade=[];
+      const ground=texture(roads);ground.wrapS=ground.wrapT=T.ClampToEdgeWrapping;
+      for(let j=0;j<=124;j++){
+        const z=4*j-248,offset=coast(z);
+        for(let i=0;i<lanesX.length+20;i++){
+          const x=i<lanesX.length?offset+lanesX[i]:i===lanesX.length?67:70+9*(i-lanesX.length-1);
+          const edge=i<=1||i===5||i===8,path=i===6||i===7;
+          const color=edge||path?stone.clone().multiplyScalar(path?.68:.92):
+            i<=lanesX.length?turf.clone().multiplyScalar(.77+.34*rand()):new T.Color(0xffffff);
+          shade.push(color.r,color.g,color.b,1-blend((abs(z)-189)/59));
+          const at=j*(lanesX.length+20)+i;
+          park.attributes.position.setXYZ(at,x,i===0?-.32:i<=2?.24:.48,z);
+          park.attributes.uv.setXY(at,(x-24)/256,.5-z/512);
         }
       }
       park.setAttribute('color',new T.Float32BufferAttribute(shade,4));
-      const land=new T.Mesh(park,new T.MeshBasicMaterial({map:avenue,vertexColors:true,fog:false,transparent:true}));
+      const land=new T.Mesh(park,new T.MeshBasicMaterial({map:ground,vertexColors:true,fog:false,transparent:true}));
       land.name='Shufeng Bay park';shore.add(land);
-      const trees=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
-        new T.MeshBasicMaterial({color:green,transparent:true,fog:false}),640);
+
+      // Bake one small crown sprite. Clustered lobes and a shaded base
+      // replace polygonal balls across the lake at two triangles per tree.
+      const leaf=document.createElement('canvas');leaf.width=leaf.height=128;
+      const brush=leaf.getContext('2d');
+      for(let i=0;i<420;i++){
+        const a=rand()*Math.PI*2,r=Math.sqrt(rand())*49;
+        const x=64+cos(a)*r,y=64+sin(a)*r;
+        const l=Math.round((.66+rand()*.38)*(.65+.56*(1-y/128))*255);
+        brush.fillStyle='rgb('+l+','+l+','+l+')';brush.beginPath();
+        brush.arc(x,y,2+rand()*10,0,Math.PI*2);brush.fill();
+      }
+      const foliage=texture(leaf);
+      const trees=new T.InstancedMesh(new T.PlaneGeometry(1,1),
+        new T.MeshBasicMaterial({map:foliage,transparent:true,fog:false,alphaTest:.44}),2650);
+      const matrix=new T.Matrix4();
       for(let i=0;i<trees.count;i++){
-        const z=(rand()-.5)*320,r=.46+rand()*1.38;
-        matrix.makeScale(r,r*(.66+rand()),r).setPosition(coast(z)+2+rand()*5,.8,z);
-        trees.setMatrixAt(i,matrix);trees.setColorAt(i,new T.Color().setScalar(.64+rand()*.83));
+        const z=(rand()-.5)*399,r=i<585?.6+rand()*.98:.86+rand()*1.66;
+        const x=i<585?coast(z)+1.4+rand()*3:i<1430?coast(z)+8+rand()*12:
+          lanes[Math.floor(rand()*7)]+3+rand()*3.6;
+        matrix.makeRotationY(-Math.PI/2-Math.atan2(z,x+57)*.7);
+        matrix.scale(new V(2*r,r*(1.83+rand()),1)).setPosition(x,.5+r,z);
+        trees.setMatrixAt(i,matrix);trees.setColorAt(i,turf.clone().multiplyScalar(.62+rand()*1.39));
+        grid.fillStyle='#07211c52';grid.fillRect(x-1.55*r,z-r*.7,r*1.92,1.72*r);
       }
-      shore.add(trees);
-      const rows=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),
-        new T.MeshBasicMaterial({color:green,transparent:true,fog:false}),420);
-      for(let i=0;i<rows.count;i++){
-        const z=(rand()-.5)*312,r=1.05+rand()*1.77;
-        const x=i%3===0?68+rand()*42:coast(z)+12+rand()*12;
-        matrix.makeScale(r,r*(.78+rand()),r).setPosition(x,.76+rand()*.58,z);
-        rows.setMatrixAt(i,matrix);rows.setColorAt(i,new T.Color().setScalar(.6+rand()*.8));
-      }
-      shore.add(rows);scene.add(shore);
+      shore.add(trees);scene.add(shore);
       return shore;
     }
     const district=waterfront();
     for(const part of [city,...district.children]){
       part.frustumCulled=false;
       part.material.onBeforeCompile=shader=>{
-        shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',
-          '#include <project_vertex>\n'+bayDepth);
-        // The scene fog stops with the forest at 165 m. Give the skyline a
-        // gentler distance falloff based on the original camera-space depth.
-        shader.uniforms.bayHaze={value:new T.Color(night?0x344865:0xa0aeac)};
-        shader.fragmentShader='uniform vec3 bayHaze;\n'+shader.fragmentShader.replace(
+        shader.vertexShader='varying vec3 bayPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',
+          '#include <project_vertex>\n bayPoint=(vec4(mvPosition.xyz,0.)*viewMatrix).xyz;\n'+bayDepth);
+        // Radial atmospheric perspective, independent of which way the
+        // camera is facing. More haze in the low streets than on the crowns.
+        shader.uniforms.bayHaze={value:new T.Color(night?0x233855:winter?0xcad4df:0xc2bfb6)};
+        shader.fragmentShader='uniform vec3 bayHaze; varying vec3 bayPoint;\n'+shader.fragmentShader.replace(
           '#include <opaque_fragment>',`
-            outgoingLight=mix(outgoingLight,bayHaze,.18*smoothstep(52.,210.,1./gl_FragCoord.w));
+            float distanceHaze=smoothstep(90.,395.,length(bayPoint));
+            float street=1.-smoothstep(1.,32.,cameraPosition.y+bayPoint.y);
+            outgoingLight=mix(outgoingLight,bayHaze,
+              .038+.44*distanceHaze+.134*street*distanceHaze);
             #include <opaque_fragment>
           `);
       };

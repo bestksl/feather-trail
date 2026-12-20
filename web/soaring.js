@@ -1,5 +1,5 @@
-// Two thermals over the eastern slope of Shushan. Flight keys are deliberately
-// separate from the same species resting in the random encounter system.
+// Flight keys identify individuals, while album species and shared textures
+// stay the same across the lower ridge, tower and random encounters.
 const Soaring=(()=>{
   const {sin,cos,PI,hypot}=Math,turn=2*PI;
   const seasonal=[175,166,162,170]; // spring and autumn passage, summer, winter
@@ -29,6 +29,30 @@ const Soaring=(()=>{
     const swell=t*.25+(high?1.5:0);
     const y=(river?(high?24:17):Shushan.peak+(high?.95:-3.45))+1.13*s+.66*sin(swell);
     const climb=1.13*omega*c+.165*cos(swell);
+    return glide(t,high,shared,a,x,y,z,dx,dz,climb);
+  }
+
+  // The original routes are for photographs looking into the valley. Two
+  // independent updrafts put a second pair in the sky east of the gallery.
+  // Ground-relative heights and room time keep the same flight visible
+  // throughout the climb. A change of camera height never displaces a bird.
+  function towerPass(t,mast,shared,tower){
+    const omega=turn/(mast?-44:32),a=t*omega+(mast?.65:2.63);
+    const rx=mast?10:7.8,rz=mast?12:5.8;
+    const c=cos(a),s=sin(a);
+    const x=tower.x+(mast?51:31)-rx*c,z=tower.z+(mast?7:-9)+rz*s;
+    const dx=omega*rx*s,dz=omega*rz*c;
+    // Combine a gentle climb on the windward arc with a slower swell.
+    const rate=mast?.082:.106,slow=t*rate+(mast?0:2),rise=mast?2.1:1.35;
+    const y=(mast?tower.perch+7:tower.top+15)+rise*s+1.68*sin(slow);
+    const climb=rise*omega*c+1.68*rate*cos(slow);
+    const bird=glide(t+(mast?9:17),mast,shared,a,x,y,z,dx,dz,climb);
+    bird.action.aboveHaze=true;
+    return bird;
+  }
+
+  function glide(t,high,shared,a,x,y,z,dx,dz,climb){
+    const c=cos(a),s=sin(a);
     // A short bout of flapping between long glides, with the wingtips lagging
     // the shoulders.
     const lift=cos(t*(high?.93:.78)+(high?2.1:.24));
@@ -48,13 +72,23 @@ const Soaring=(()=>{
 
   function append(group,t,cam,pose,birds){
     const river=cam.place===7;
-    if(!routes.length||(!river&&(cam.place!==4||hypot(cam.x+48,cam.z)>24)))return;
-    const clock=Wildlife.roomTime;
+    if(!routes.length||(!river&&cam.place!==4))return;
+    const ridge=river||hypot(cam.x+48,cam.z)<=24;
+    const tower=river?null:Shushan.tower;
+    const nearTower=tower&&hypot(cam.x-tower.x,cam.z-tower.z)<=34;
+    if(!ridge&&!nearTower)return;
+    const clock=Wildlife.roomTime,now=clock??t,shared=clock!=null;
     for(let i=0;i<routes.length;i++){
       const {ready,id,key}=routes[i];
       if(!ready)continue;
-      const b=pose(birds[id],t,sample(clock??t,i===1,clock!=null,river),key);
-      if(b.visible)group.push(b);
+      if(ridge){
+        const b=pose(birds[id],t,sample(now,i===1,shared,river),key);
+        if(b.visible)group.push(b);
+      }
+      if(nearTower){
+        const b=pose(birds[id],t,towerPass(now,i===0,shared,tower),'tower-'+key);
+        if(b.visible)group.push(b);
+      }
     }
   }
   return {visit,append,ids:()=>routes.map(b=>b.id)};

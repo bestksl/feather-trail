@@ -189,7 +189,6 @@ const Atlas=(()=>{
   buttons.forEach((b,i)=>b.onclick=()=>pickSeason(i-1));
   let selected=4,current,resolveFirst,enterGoal,enterLive,enterSelected;
   const first=new Promise(resolve=>{resolveFirst=resolve});
-  if(matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth)document.documentElement.classList.add('turned');
   const cover=(i,season)=>i===4&&season>=2?'coolridge':data[i][4];
   function description(i){
     const image=cover(i,draft);
@@ -255,7 +254,7 @@ const Atlas=(()=>{
     if(place!=null)el('enterSite').focus({preventScroll:true});
   }
   document.addEventListener('keydown',e=>{
-    if(!root.hidden&&!el('dialog').open&&e.key==='Escape'&&current!=null)el('returnSite').click();
+    if(!root.hidden&&!el('dialog').open&&!el('lesson').open&&e.key==='Escape'&&current!=null)el('returnSite').click();
   });
   const direct=url.has('classic')||url.has('splat')?0:routes.indexOf(url.get('map'));
   if(direct>=0){resolveFirst(direct)}

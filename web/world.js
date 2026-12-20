@@ -715,8 +715,10 @@ const World = (() => {
       if(b.rig){
         let mesh=flockMeshes.get(b.rigKey);
         if(!mesh){
+          // A thermal permanently above the ridge stays out of the valley
+          // fog, including in the telephoto view and the exported photo.
           mesh=new T.Mesh(b.rig.geometry,new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
-            color:light[cam.place],vertexColors:true,alphaTest:.08}));
+            color:light[cam.place],fog:!b.action?.aboveHaze,vertexColors:true,alphaTest:.08}));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
           flockMeshes.set(b.rigKey,mesh);scene.add(mesh);

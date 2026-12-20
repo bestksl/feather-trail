@@ -142,6 +142,9 @@
     <img id="atlasView" alt="" fetchpriority="high">
     <div class="atlasTop">
       <div id="atlasBrand" class="brand"></div>
+      <button id="lessonOpen" type="button" aria-haspopup="dialog" disabled>
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><path d="M10 7.6 17 12l-7 4.4z" fill="currentColor"/></svg>新手教程
+      </button>
       <div id="memoryTools">
         <button id="accountOpen" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg><span>登录</span></button>
         <button id="rankOpen" aria-haspopup="dialog" hidden>鸟种榜</button>
@@ -209,6 +212,30 @@
   <div class="modalHead"><button class="tool" id="back" title="返回" aria-label="返回" hidden><i data-icon="back"></i></button><h2 id="panelTitle"></h2><span id="panelMeta"></span><button id="microLink" hidden>昆虫图鉴</button><button id="close" class="tool" aria-label="关闭" title="关闭 (Esc)"><i data-icon="close"></i></button></div>
   <div id="panel"></div>
 </dialog>
+<dialog id="lesson" aria-labelledby="lessonTitle" aria-describedby="lessonText">
+  <div id="lessonField" tabindex="0" role="group" aria-label="练习取景区，可拖动或使用方向键调整视角">
+    <img id="lessonPhoto" alt="大蜀山林间的仙八色鸫" draggable="false">
+    <div class="lessonShade"></div>
+    <button id="lessonRetry" type="button" hidden>画面加载失败，点此重试</button>
+    <span id="lessonTag">大蜀山　/　试拍</span>
+    <div id="lessonSight"><i id="lessonArrow"></i></div>
+    <div id="lessonSignal" aria-hidden="true"></div>
+  </div>
+  <div class="lessonSide">
+    <div class="lessonHead"><strong>新手教程</strong><button id="lessonExit" type="button">退出练习</button></div>
+    <div class="lessonProgress" aria-hidden="true"><b></b><b></b><b></b></div>
+    <div class="lessonLabel" role="status" aria-atomic="true">
+      <span id="lessonCount"></span><h2 id="lessonTitle"></h2><p id="lessonText"></p>
+    </div>
+    <div class="lessonActions">
+      <button id="lessonListen" autofocus><i data-icon="waves"></i>听声</button>
+      <button id="lessonRaise" hidden><i data-icon="camera"></i>举镜</button>
+      <button id="lessonShoot" hidden aria-label="快门"><i data-icon="camera"></i>快门</button>
+      <button id="lessonAgain" hidden>再练一次</button>
+      <button id="lessonGo" hidden><span>进入游戏</span><i data-icon="next"></i></button>
+    </div>
+  </div>
+</dialog>
 <script src="files.js"></script>
 <script src="catalog.js"></script>
 <script src="wildlife.js"></script>
@@ -223,6 +250,7 @@
 <script src="sound.js"></script>
 <script src="album.js"></script>
 <script src="icons.js"></script>
+<script src="lesson.js"></script>
 <script src="three.js"></script>
 <script src="grove.js"></script>
 <script src="gaussian.js"></script>

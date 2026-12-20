@@ -106,12 +106,12 @@
  .playerFigures>*{padding:7px 2px;gap:2px}
  .profilePage .primary{min-height:37px}
 }
-@media(max-width:760px){
+@media(max-width:760px) and (orientation:landscape),(max-width:760px) and (pointer:fine),(max-height:760px) and (orientation:portrait) and (pointer:coarse){
  #memoryTools:has(#accountOpen:not([hidden])) #homeCount{display:none}
  #memoryTools:has(#returnSite:not([hidden])) #rankOpen{display:none}
  #atlas .atlasTop:has(#accountOpen:not([hidden])){gap:.6em}
 }
-@media(max-width:700px){
+@media(max-width:700px) and (orientation:landscape),(max-width:700px) and (pointer:fine),(max-height:700px) and (orientation:portrait) and (pointer:coarse){
  #memoryTools #rankOpen{display:none}
 }
 #scopeOpen,#intelOpen,#scopeMask button{border:1px solid #c6e2ce8a;background:#102720de;color:#f7f3df;border-radius:24px;white-space:nowrap}

@@ -1603,3 +1603,114 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #qualityPicker #featureBird{display:none}
  #mapFetch{padding-top:.32em;margin-top:.35em}
 }
+
+/* Optional, self-contained practice from the map picker. */
+#lessonOpen{
+  flex:none;gap:.5em;padding:.43em 1em;min-height:34px;border-radius:2em;
+  background:#13271cdb;border:1px solid #ffdc8599;color:#ffe299;letter-spacing:.06em;
+  font-weight:600;white-space:nowrap;backdrop-filter:blur(8px)
+}
+#lessonOpen svg{width:1.3em;height:1.3em}
+#lessonOpen:hover{background:#274831}
+#lesson[open]{
+  position:fixed;inset:0;margin:auto;display:grid;grid-template-columns:1.9fr 1fr;
+  width:min(1100px,calc(var(--field-w) - max(36px,2 * var(--safe-l),2 * var(--safe-r))));
+  height:min(585px,calc(var(--field-h) - max(32px,2 * var(--safe-t),2 * var(--safe-b))),calc(var(--field-w)*.56));
+  max-width:none;max-height:none;overflow:hidden;isolation:isolate;
+  font-size:clamp(13px,min(calc(var(--field-h)*.035),calc(var(--field-w)*.017)),18px);
+  border:1px solid #ede2a245;border-radius:1.35em;color:#fffdf2;
+  background:linear-gradient(140deg,#244333,#0c211c);user-select:none;-webkit-user-select:none;animation:none
+}
+.turned #lesson[open]{inset:50% auto auto 50%;margin:0;transform:translate(-50%,-50%) rotate(90deg)}
+#lesson::backdrop{background:#03120ed6;backdrop-filter:blur(6px)}
+#lessonField{position:relative;isolation:isolate;overflow:hidden;touch-action:none;background:#20352b;cursor:grab}
+#lessonField:focus-visible{outline-offset:-4px}
+#lessonField:active{cursor:grabbing}
+#lessonField>*{position:absolute;pointer-events:none}
+#lessonRetry{inset:0;pointer-events:auto;background:#0b211df2;color:var(--accent);z-index:1}
+#lessonPhoto{top:0;left:0;max-width:none;height:auto;z-index:-2}
+.lessonShade{inset:0;background:linear-gradient(#0006,transparent 23%,transparent 72%,#0007)}
+#lessonTag,#lessonSignal{font-size:.86em;letter-spacing:.1em;text-shadow:0 1px 4px #000c}
+#lessonTag{top:1.45em;left:1.65em}
+#lessonSignal{bottom:7%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0b211bd9;border-radius:2em;padding:.38em 1em;border:1px solid #fdf4cf40}
+#lessonSight{
+  top:50%;left:50%;transform:translate(-50%,-50%);width:2.8em;aspect-ratio:1;
+  display:grid;place-items:center;border:1px solid #fff9;border-radius:50%;box-shadow:0 1px 7px #0005;color:white
+}
+#lessonSight:before{content:"";width:.54em;height:.54em;background:currentColor;border-radius:50%;box-shadow:0 0 4px #000}
+#lessonArrow{position:absolute;inset:0;filter:drop-shadow(0 1px 3px #0009)}
+#lessonArrow:before{
+  content:"";position:absolute;left:134%;width:1.1em;height:1.36em;align-self:center;
+  background:#ffdb68;clip-path:polygon(0 0,100% 50%,0 100%,23% 50%)
+}
+#lesson[data-step="2"].aligned #lessonSight{border:2px solid var(--accent)}
+#lesson[data-step="3"] .lessonShade{
+  inset:50% auto auto 50%;transform:translate(-50%,-50%);height:94%;aspect-ratio:1;
+  background:radial-gradient(circle closest-side,transparent 70%,#0008);
+  border-radius:50%;border:2px solid #eeeeea8c;box-shadow:0 0 0 100vmax #020907ed
+}
+#lesson[data-step="3"] #lessonSight{border:2px solid #fff;border-radius:.35em}
+#lesson[data-step="3"] #lessonSight:before,#lesson[data-step="4"] #lessonSight{display:none}
+#lesson[data-step="3"].focused #lessonSight{border-color:#78ff79;box-shadow:0 0 6px #0008,inset 0 0 5px #0004}
+#lesson.focused #lessonSignal{color:#aeffa1}
+#lesson[data-step="4"] .lessonProgress b{background:#a7dda3}
+#lesson[data-step="4"] #lessonField:after{content:"";position:absolute;inset:0;border:.45em solid #fff6df;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+  #lesson[data-step="3"] #lessonPhoto{animation:lessonLift .26s ease-out}
+  #lesson[data-step="4"] #lessonField:after{animation:lessonFlash .3s ease-out}
+  @keyframes lessonLift{from{filter:blur(6px);opacity:.48}}
+  @keyframes lessonFlash{from{background:#fff8}}
+}
+.lessonSide{display:flex;flex-direction:column;min-width:0;padding:1.6em 1.8em 1.85em;gap:1.2em;overflow-y:auto;touch-action:pan-y}
+.lessonHead,.lessonActions,#lessonGo{display:flex;align-items:center;gap:.7em}
+.lessonHead{justify-content:space-between;letter-spacing:.1em;font-size:.92em}
+#lessonExit{font-size:.9em;min-height:34px;color:#d2dbd4;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#d2dbd466}
+.lessonProgress{display:flex;gap:.35em}
+.lessonProgress b{flex:1;height:3px;border-radius:2px;background:#ffffff29}
+.lessonProgress .lit{background:var(--accent)}
+.lessonLabel{margin:auto 0}
+#lessonCount{font:600 .88em var(--mono);letter-spacing:.12em;color:#ffdd8e}
+#lessonTitle{margin:.3em 0;font:600 1.85em/1.25 'Songti SC',STSong,serif;letter-spacing:.06em}
+#lessonText{color:#dae6d9;line-height:1.75;text-wrap:pretty}
+.lessonActions{flex:none;justify-content:center}
+.lessonActions button{font-weight:600;border-radius:3em;padding:.65em;min-height:40px;min-width:0;gap:.5em;white-space:nowrap}
+.lessonActions :is(#lessonListen,#lessonRaise,#lessonShoot){
+  flex-direction:column;width:4.7em;height:4.7em;gap:.18em;border-radius:50%;box-shadow:0 0 0 3px #17251c,0 0 0 5px #ffdf9cc9
+}
+.lessonActions svg{width:1.65em;height:1.65em}
+#lessonListen,#lessonAgain{background:#ffffff0f;border:1px solid #ffffff54}
+#lessonRaise,#lessonGo{background:#ffdb80;color:#16291e}
+#lessonGo{flex:1;gap:.1em}
+#lessonGo svg{width:1.1em;height:1.1em}
+#lessonShoot{background:#fff;color:#16291e;box-shadow:0 0 0 3px #17251c,0 0 0 5px #fff}
+#lessonExit:hover,#lessonAgain:hover,#lessonListen:hover{color:var(--accent)}
+@media(max-height:485px),(pointer:coarse) and (max-width:485px){
+  #lesson[open]{grid-template-columns:1.75fr 1fr}
+  .lessonSide{gap:.75em;padding:.75em 1.3em 1.3em}
+  #lessonTitle{font-size:1.64em}
+  #lessonText{line-height:1.55}
+  #atlas #qualityHint,#atlas #mapHint:not(.mapNotice){
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+  }
+  #qualityPicker #mapFetch{border:0}
+  #atlas #qualityPicker{width:min(17em,36%)}
+  #atlas .region small{font-size:9px;word-spacing:-.1em;white-space:nowrap;letter-spacing:0}
+}
+@media(max-height:360px),(pointer:coarse) and (max-width:360px),(max-width:680px) and (orientation:landscape),(max-height:680px) and (pointer:coarse) and (orientation:portrait){
+  #lesson[open]{grid-template-columns:1.5fr 1fr}
+  .lessonSide{padding:.55em 1em .95em;gap:.5em}
+  .lessonActions{gap:.45em}
+  .lessonActions button{padding:.5em}
+  #lessonTitle{font-size:1.42em}
+  #lessonOpen{padding:.35em .66em;min-height:30px;font-size:11px}
+  #atlas .atlasTop{gap:.6em}
+  #atlas .region small{padding:.12em .37em;right:.2em}
+}
+@media(max-width:620px) and (orientation:landscape),(max-height:620px) and (pointer:coarse) and (orientation:portrait){
+  #atlas .atlasTop:has(#returnSite:not([hidden])) h1{display:none}
+  #lessonOpen svg{display:none}
+}
+@media(pointer:fine) and (orientation:portrait) and (max-width:680px){
+  #lesson[open]{grid-template-columns:1fr;grid-template-rows:45% 55%;height:min(720px,94dvh)}
+  .lessonSide{padding:1em 1.4em;gap:.55em}
+}

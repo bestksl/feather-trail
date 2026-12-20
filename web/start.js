@@ -5,7 +5,6 @@
   const info=window.XY_FILES;
   const el=id=>document.getElementById(id);
   const mobile=matchMedia('(pointer:coarse)').matches;
-  if(mobile&&innerHeight>innerWidth)document.documentElement.classList.add('turned');
   const urls={};
   // Browsing covers never fetches the playable maps. Optional downloads
   // contain only the chosen scenery and its local birds, not the catalogue.
@@ -44,6 +43,7 @@
     button.disabled=done;
     button.querySelector('span').textContent=done?'地图已缓存':task?'暂停下载':todo.length<list.length?'补齐地图':'预下载地图';
     button.querySelector('b').textContent=done?'✓':task?Math.floor(100*(1-size(todo)/total))+'%':fmt(size(todo));
+    hint.classList.toggle('mapNotice',!!message||done||!!task);
     hint.textContent=message||(done?(cache?'同一浏览器可复用。更新或清理缓存后需重新下载。':'当前页面可复用，浏览器未允许持久缓存。'):
       task?'正在下载本地图场景和常驻鸟类。':'可跳过，进入时按需加载。缓存有效时无需重复下载。');
   }

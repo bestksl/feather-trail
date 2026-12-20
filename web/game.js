@@ -1388,7 +1388,7 @@ async function changeMemory(undo){
     $('memoryStatus').textContent='还没有记录鸟种';
     memoryTimer=setTimeout(endMemoryNotice,2400);return;
   }
-  const buttons=['forget','undoForget','enterSite','hostRace','returnSite','homeGuide','accountOpen','rankOpen'].map($);
+  const buttons=['forget','undoForget','enterSite','lessonOpen','hostRace','returnSite','homeGuide','accountOpen','rankOpen'].map($);
   buttons.forEach(b=>b.disabled=true);
   try{
     if(undo){

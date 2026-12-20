@@ -20,12 +20,15 @@ const {Soaring,Sky,World,Pursuit,cam}=vm.runInContext(
   Wildlife.reset=()=>{};
   Object.defineProperty(Wildlife,'roomTime',{get(){return roomSeconds}});
   ({Soaring,Sky:Wildlife,World,Pursuit,cam})`,sim);
+// Use the shipped tower dimensions. Its viewing deck is below the mast.
+const tower=sim.Shushan.tower=vm.runInNewContext(source('shushan')+';Shushan.tower',{THREE:sim.THREE});
 const summit={place:4,x:-44.65,y:57.62,z:0,pitch:-.20,yaw:Math.PI/2,mm:62,w:844,h:390};
-const frames=t=>{
+const frames=(t,view=summit)=>{
   const group=[];
-  Soaring.append(group,t,summit,({id},_,s,key)=>({id,key,...s,visible:true}),World.birds);
+  Soaring.append(group,t,view,({id},_,s,key)=>({id,key,...s,visible:true}),World.birds);
   return group;
 };
+const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
 (async()=>{
   for(const p of [0,1,2,3,5]){
     let loads=0;
@@ -49,7 +52,7 @@ const frames=t=>{
   Soaring.visit(5,1,noop);release();await pending;
   assert.equal(frames(5).length,0,'stale loads after scene change');
   await Soaring.visit(4,1,([id])=>{if(id===164)throw Error('missing bird')});
-  assert.deepEqual(frames(4).map(b=>b.id),[166]);
+  assert.deepEqual(frames(4).map(b=>b.id),[166,166]);
   await Soaring.visit(4,1,()=>Promise.reject(Error('missing bodies')));
   assert.equal(frames(4).length,0);
   await Soaring.visit(4,1,noop);
@@ -58,9 +61,9 @@ const frames=t=>{
   assert.ok(frames(5).every(b=>b.shared));
   sim.roomSeconds=undefined;
   const phases=new Set(),wings=new Set();
-  let prev=frames(0);
+  let prev=lower(0);
   for(let i=1;i<=3600;i++){
-    const now=frames(i/30);
+    const now=lower(i/30);
     for(const [j,b] of now.entries()){
       const last=prev[j];
       assert.equal(b.key,'soar-'+b.id);
@@ -102,5 +105,51 @@ const frames=t=>{
   World.trim();
   Object.assign(cam,summit);
   assert.equal(World.flock(3).length,2,'encounters evicted flight plumage');
+
+  const gallery={...summit,x:tower.x+tower.deckOut-.45,z:tower.z,y:tower.top+1.62,pitch:.60};
+  const above=(t,view=gallery)=>frames(t,view).filter(b=>b.key.startsWith('tower-soar-'));
+  sim.roomSeconds=11;
+  assert.deepEqual(above(10),above(100,{...gallery,x:tower.x-tower.stairOut,y:tower.base+4}),
+    'same sky from the far stairs and the gallery, even for a late join');
+  sim.roomSeconds=undefined;
+  const last=above(0);
+  for(let i=1;i<=3600;i++){
+    const pair=above(i/30);
+    assert.equal(pair.length,2);
+    assert.equal(new Set(frames(i/30,gallery).map(b=>b.key)).size,4);
+    for(const [j,b] of pair.entries()){
+      assert.ok(b.action.aboveHaze&&b.y>(j?tower.top+11:tower.perch+3));
+      assert.ok(Math.hypot(b.x-tower.x,b.z-tower.z)>tower.stairOut+12);
+      const prev=last[j];
+      assert.ok(Math.hypot(b.x-prev.x,b.y-prev.y,b.z-prev.z)<2.1/30,'smooth tower pass');
+      assert.ok((prev.dx*b.dz-prev.dz*b.dx)*b.action.bank>0);
+      last[j]=b;
+    }
+  }
+  for(const season of [0,1,2,3]){
+    await Soaring.visit(4,season,World.preload);
+    for(let t=0;t<88;t+=.5){
+      Object.assign(cam,gallery);
+      const wide=World.flock(t);
+      assert.equal(wide.length,2,'both tower birds visible facing east and up');
+      for(const b of wide){
+        assert.ok(b.key.startsWith('tower-soar-')&&Sky.present(b.id,season));
+        Object.assign(cam,gallery);
+        World.project();
+        const [yaw,pitch]=World.point(b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]);
+        assert.ok(pitch>.16&&pitch<1.23,'within a handheld upward tilt');
+        Object.assign(cam,{yaw,pitch,mm:600,frame:.6});
+        sim.group=World.flock(t);
+        const subject=sim.group.find(o=>o.key===b.key);
+        assert.ok(World.eyeVisible(subject,sim.group));
+        assert.equal(Pursuit.choose(null)?.key,b.key);
+        assert.ok(Math.max(subject.sw,subject.sh)>cam.h*.07);
+        cam.frame=1;
+      }
+    }
+  }
+  await Soaring.visit(5,1,noop);
+  assert.equal(frames(0,{...gallery,place:5}).length,0,'no daytime raptors at night');
+  console.log('PASS both tower altitudes, 120 s continuous orbits and 1408 seasonal 600 mm flight AF checks');
   console.log('PASS summit seasons, failed/late loads, shared clock, 120 s orbits and 288 projected 380 mm flight AF checks');
 })().catch(e=>{console.error(e);process.exitCode=1});
