@@ -128,4 +128,16 @@ test('两组测试身份经 v2 绑定，照片记录与墓碑跨端，同一迁�
   await assert.rejects(()=>shared.save(web,route,load,state,{uid:1,album:{deletedPhotos:['legacy-photo-a']}}),{code:'account_changed'});
   await b.load();
   assert.deepEqual(b.snapshot.album.deletedPhotos,[]);
+
+  a.enqueue({journal:[{bird:71,score:100,site:1}],preferences:{skin:'polar'}});
+  user(1).generation=2;
+  user(1).journal=[];
+  await a.load();
+  a.enqueue({journal:[{bird:72,score:91,site:2}]});
+  await assert.rejects(()=>a.flush(),/旧轮次待同步记录已保存在本机/);
+  assert.deepEqual(a.pendingPreferences(),{});
+  assert.deepEqual(a.snapshot.journal,[{bird:72,score:91,site:2}]);
+  await a.flush();
+  assert.equal(a.snapshot.generation,2);
+  assert.ok(!a.snapshot.journal.some(row=>row.bird===71));
 });

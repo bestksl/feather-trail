@@ -73,10 +73,18 @@ module.exports=function createCloud(wx,config,changed){
     if(!account)return;
     await load();
     const key=scoped(account)+':queue';
+    let retired=false;
     while(current()===account){
       const item=read(key,[])[0];
       if(!item)break;
-      if(item.generation!==snapshot.generation)throw new Error('图鉴轮次已变更，待同步记录仍保存在本机');
+      if(item.generation!==snapshot.generation){
+        // A reset supersedes old writes. Preserve them once per operation so
+        // they cannot re-create the old journal or block this generation.
+        wx.setStorageSync(scoped(account)+':retired:'+item.opId,item);
+        wx.setStorageSync(key,read(key,[]).slice(1));
+        retired=true;
+        continue;
+      }
       const persistRevision=baseRevision=>{
         const queued=read(key,[]);
         if(queued[0]?.opId!==item.opId)throw new Error('待同步记录已变化');
@@ -85,12 +93,20 @@ module.exports=function createCloud(wx,config,changed){
         wx.setStorageSync(key,queued);
       };
       if(item.baseRevision==null)persistRevision(snapshot.revision);
-      await shared.save(request,'save',load,snapshot,item,persistRevision);
+      try{await shared.save(request,'save',load,snapshot,item,persistRevision)}
+      catch(error){
+        if(error.code!=='generation_stale')throw error;
+        await load();
+        // An unchanged generation means the response was not a reset we can reconcile.
+        if(snapshot.generation===item.generation)throw error;
+        continue;
+      }
       const remaining=read(key,[]);
       if(remaining[0]?.opId===item.opId)wx.setStorageSync(key,remaining.slice(1));
       if(item.migrationId)wx.setStorageSync(prefix+'legacyOwner:'+config.env,account);
       await load();
     }
+    if(retired)throw new Error('图鉴轮次已变更，旧轮次待同步记录已保存在本机');
   }
   function importLegacy(state){
     const owner=read(prefix+'legacyOwner:'+config.env,'');
@@ -117,7 +133,9 @@ module.exports=function createCloud(wx,config,changed){
   }
   function pendingPreferences(){
     if(!current())return {};
-    return Object.assign({},...read(scoped(current())+':queue',[]).map(item=>item.preferences).filter(Boolean));
+    const generation=snapshot?.generation??session.generation;
+    return Object.assign({},...read(scoped(current())+':queue',[])
+      .filter(item=>item.generation===generation&&item.preferences).map(item=>item.preferences));
   }
   return {enabled,current,pendingPreferences,ownsLegacy:()=>!!current()&&read(prefix+'legacyOwner:'+config.env,'')===current(),run,login,startLink,linkState,finishLink,logout,load,enqueue,flush,importLegacy,
     get snapshot(){return snapshot},get challenge(){return challenge},get busy(){return busy},get problem(){return problem}};
