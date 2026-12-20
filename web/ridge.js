@@ -608,6 +608,93 @@ const Ridge=(()=>{
       }
       for(let i=-1;i<=1;i++)box(boards,[x,y+.47,z+i*.16],2.1,.085,.146,0xb98c62);
     }
+    // ── 半山与外环新站的小景 ──
+    // The extra stops spread the walk across the enlarged massif: a tea
+    // pavilion, two rest shelters, a stone gate, a forest-side lookout and
+    // simple benches/signposts beside the new mid-slope and outer trails.
+    {
+      const seat=(x,z,yaw=0)=>{
+        const y=floor(x,z);
+        box(boards,[x,y+.44,z],1.72,.075,.46,0xb59a75,yaw,.006);
+        box(boards,[x,y+.78,z+.28],1.72,.42,.07,0xb39872,yaw,.006);
+        for(const k of [-1,1])box(iron,[x+cos(yaw)*k*.58,y+.21,z-sin(yaw)*k*.58],.07,.42,.4,0x443e33,yaw);
+      };
+      const signpost=(x,z,yaw=0)=>{
+        const y=floor(x,z);
+        box(boards,[x,y+1.18,z],.135,2.24,.135,0xb69c6d,yaw,.008);
+        box(boards,[x,y+1.95,z],1.05,.42,.085,0xcdb58e,yaw,.012);
+        box(boards,[x,y+1.98,z],.9,.06,.11,0x5a4a36,yaw);
+        obstacles.push({x,z,r:.12});
+      };
+      const restStop=(x,z,w=3.4,d=3.0,roof=0x365547)=>{
+        const y=floor(x,z);
+        for(const sx of [-1,1])for(const sz of [-1,1]){
+          const u=x+sx*(w/2-.28),v=z+sz*(d/2-.28);
+          bar(boards,[u,floor(u,v)-.05,v],[u,y+2.34,v],.105,0x94764f,.09,8);
+          box(iron,[u,floor(u,v)+.06,v],.21,.22,.21,0x4a4338);
+          obstacles.push({x:u,z:v,r:.17});
+        }
+        for(const s of [-1,1]){
+          box(boards,[x,y+2.37,z+s*(d/2-.28)],w-.14,.16,.18,0x826644,0,.01);
+          box(boards,[x+s*(w/2-.28),y+2.37,z],.18,.16,d-.14,0x826644,0,.01);
+        }
+        for(const sx of [-1,1])for(const sz of [-1,1])
+          bar(boards,[x+sx*(w/2-.75),y+2.45,z+sz*(d/2-.65)],[x+sx*(w/2-.06),y+2.76,z+sz*(d/2-.06)],.05,0xa88c66,.045,5);
+        const cone=new T.ConeGeometry(Math.max(w,d)*.7,1.28,4,1);cone.rotateY(PI/4);cone.translate(x,y+2.93,z);append(iron,cone,roof);
+        bar(iron,[x,y+3.58,z],[x,y+4.02,z],.055,0x3e3a30,.038,6);
+        // Low side rails leave the trail side open.
+        for(const sx of [-1,1])for(const h of [.46,.93]){
+          bar(iron,[x+sx*(w/2-.3),y+h,z-d/2+.34],[x+sx*(w/2-.3),y+h,z+d/2-.34],.023,0x554c3d,.023,5);
+        }
+        obstacles.push({x:x+w/2-.3,z,r:.07},{x:x-w/2+.3,z,r:.07});
+      };
+      const stoneGate=(x,z)=>{
+        const y=floor(x,z),h=2.72;
+        for(const s of [-1,1]){
+          const u=x,v=z+s*1.86;
+          box(iron,[u,y+.22,v],.62,.44,.62,0x817d6c);
+          box(iron,[u,y+.45,v],.46,h-.42,.46,0x9b9683);
+          box(iron,[u,y+h+.03,v],.62,.2,.62,0x7a7565);
+          obstacles.push({x:u,z:v,r:.34});
+        }
+        box(iron,[x,y+h+.18,z],.42,.3,4.28,0xa49d86);
+        box(iron,[x,y+h+.4,z],.62,.16,4.9,0x7f7a69);
+        box(boards,[x,y+h+.4,z],.46,.06,2.4,0xb59b6c);
+      };
+      // 半山云径: a signpost and bench at the junction of the new mid loop.
+      signpost(-104.7,-20.6,.5);seat(-102.9,-23.3,1.9);
+      // 西岭茶亭: an open tea pavilion on the long ridge path.
+      restStop(-230,2.38,3.7,3.4,0x34584a);seat(-230,1.03,Math.PI);
+      // 北麓杉谷: a small forest shelter where the north outer trail turns.
+      restStop(-150,-175,3.4,3.0);seat(-150,-174.2,0);
+      // 西谷驿站: rest shelter in the low valley between ridge and lake.
+      restStop(-200,95,3.4,3.0,0x3a5a4d);seat(-200,96.2,Math.PI);
+      // 杉岭古道: a weathered stone gate across the old ridge trail.
+      stoneGate(-300,-2.76);seat(-297.4,-2.7,Math.PI/2);signpost(-302.5,-4.4,.2);
+      // 南麓花坡: bench and sign at the flower slope above the south lake.
+      seat(-167.9,181.4,Math.PI*.8);signpost(-172.4,177.6,-.15);
+      // 林海尽头: a timber lookout at the far western end of the ridge.
+      {
+        const x=-455,z=1.67,y=floor(x,z);
+        box(boards,[x,y+.04,z],6.2,.11,4.6,0x8f7c62,0,.01);
+        for(const s of [-1,1]){
+          for(let t=-3.05;t<=3.05;t+=.68){
+            const u=x+t,v=z+s*2.25;
+            box(boards,[u,y+.55,v],.1,1.08,.1,0x887055,0,.005);
+            box(iron,[u,y+1.11,v],.125,.03,.125,0x484035);
+            obstacles.push({x:u,z:v,r:.06});
+            const u2=u+.68;
+            if(u2<=x+3.06)for(const h of [.45,.92])bar(iron,[u,y+h,v],[u2,y+h,v],.024,0x5c5341,.024,5);
+          }
+        }
+        for(const s of [-1,1])for(const h of [.45,.92]){
+          bar(iron,[x+s*3.05,y+h,z-2.25],[x+s*3.05,y+h,z+2.25],.024,0x5c5341,.024,5);
+          obstacles.push({x:x+s*3.05,z,r:.065});
+        }
+        box(boards,[x,y+.45,z],1.7,.075,.5,0xb19873,0,.006);
+        box(boards,[x,y+.79,z-.29],1.7,.42,.07,0xb09773,0,.006);
+      }
+    }
     const matte=opts=>new T.MeshLambertMaterial({vertexColors:true,...opts});
     finish(sign,matte({map:labels,emissiveMap:labels,emissive:night?0x9cacc2:0x616161}),false);
     finish(boards,new T.MeshPhongMaterial({vertexColors:true,map:woodMap,shininess:13,specular:0x392f22}));

@@ -17,8 +17,26 @@ assert.ok(ratio>4.7&&ratio<5.4,'walkable area ratio '+ratio.toFixed(2));
 assert.ok(Shushan.walkable(-209,0)&&Shushan.walkable(0,-138)&&Shushan.walkable(-20,76),'outer land is walkable');
 assert.ok(Shushan.walkable(-400,0)&&Shushan.walkable(-380,Shushan.ridgePath(-380))&&Shushan.walkable(-60,-240),'new outer ring is walkable');
 assert.ok(Shushan.walkable(-76,3),'old ridge stays walkable');
-assert.equal(Shushan.stations.length,13);
-assert.equal(Shushan.stations.slice(7).map(s=>s.name).join(','),'南湖栈桥,西峰云台,北岭松风,蜀峰亭,大蜀山电视塔,西岭远眺');
+assert.equal(Shushan.stations.length,20);
+assert.equal(Shushan.stations.slice(7).map(s=>s.name).join(','),'南湖栈桥,西峰云台,北岭松风,蜀峰亭,大蜀山电视塔,西岭远眺,半山云径,北麓杉谷,南麓花坡,西岭茶亭,杉岭古道,林海尽头,西谷驿站');
+// The mid-slope loop and both outer ring trails are continuous walkable trails.
+for(const path of Shushan.mapTrails){
+  for(let i=1;i<path.length;i++){
+    const [ax,az]=path[i-1],[bx,bz]=path[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)/.5);
+    for(let j=0;j<=n;j++){
+      const x=ax+(bx-ax)*j/n,z=az+(bz-az)*j/n;
+      assert.ok(Shushan.walkable(x,z),'new trail blocked '+[x.toFixed(1),z.toFixed(1)]);
+      assert.ok(Shushan.trail(x,z)<1.8,'new trail not painted '+[x.toFixed(1),z.toFixed(1)]);
+    }
+  }
+}
+// The summit now has broad shoulders rather than a sharp cone: the east
+// foot starts near the ring road and the north/south crest is much longer.
+assert.ok(Shushan.floor(-30,0)>28&&Shushan.floor(-30,0)<42,'east face too steep: '+Shushan.floor(-30,0));
+assert.ok(Shushan.floor(-45,50)>20&&Shushan.floor(-45,-50)>20,'crest too narrow');
+assert.equal(Shushan.pavilion.x,-96);assert.equal(Shushan.pavilion.z,26);
+assert.ok(Math.hypot(Shushan.pavilion.x-Shushan.stations[8].x,Shushan.pavilion.z-Shushan.stations[8].z)>40,'pavilion still crowded next to 西峰云台');
+assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),27.1);
 for(const [i,s] of Shushan.stations.entries())assert.ok(Shushan.walkable(s.x,s.z)&&Number.isFinite(Shushan.floor(s.x,s.z)),s.name+' is not reachable');
 for(const i of [7,8,9])assert.equal(Shushan.zone(Shushan.stations[i].x,Shushan.stations[i].z),i);
 assert.equal(Shushan.floor(Shushan.stations[5].x,Shushan.stations[5].z),56);

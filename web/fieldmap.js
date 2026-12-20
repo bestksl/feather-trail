@@ -111,7 +111,8 @@ const FieldMap=(()=>{
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
   }
-  const offsets=[[-61,44],[-66,-37],[84,35],[78,-40],[0,-53],[0,-54],[0,56],[-74,42],[0,50],[60,-32],[-72,-28],[-114,24],[0,-30]];
+  // The map got much larger and now has 20 stops; labels are packed by hand at 22 px.
+  const offsets=[[-62,42],[-84,8],[86,36],[78,-42],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[66,-16],[0,-28],[-84,-26],[0,-30],[90,36],[-52,50],[26,-36],[0,38],[-10,48]];
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
@@ -160,8 +161,13 @@ const FieldMap=(()=>{
     g.beginPath();g.moveTo(px(west),pz(Shushan.limit));g.lineTo(px(west),pz(-Shushan.limit));g.lineTo(px(Shushan.bank(-Shushan.limit)),pz(-Shushan.limit));
     g.moveTo(px(west),pz(Shushan.limit));g.lineTo(px(Shushan.bank(Shushan.limit)),pz(Shushan.limit));g.stroke();g.setLineDash([]);
     g.beginPath();g.strokeStyle='#f6e2ad';g.lineWidth=4;
-    for(let x=-48;x>=Math.max(-430,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
+    for(let x=-48;x>=Math.max(-475,west);x-=.25)g.lineTo(px(x),pz(Shushan.ridgePath(x)));
     g.stroke();
+    // New mid-slope loop and outer ring trails.
+    g.strokeStyle='#f6e2ad';g.lineWidth=3;
+    for(const path of Shushan.mapTrails||[]){
+      g.beginPath();for(const [x,z] of path)g.lineTo(px(x),pz(z));g.stroke();
+    }
     Shushan.stations.forEach(({x,z},i)=>{
       g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),24,0,Math.PI*2);g.fill();
       g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
@@ -196,11 +202,11 @@ const FieldMap=(()=>{
       }else{
         g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
       }
-      const label=plan?.bounds?22:29;
+      const label=22;
       stops(cam.place).forEach(({x,z,name,offset},i)=>{
         const shift=offset||offsets[i];
         const tx=px(x)+shift[0],ty=pz(z)+shift[1];
-        g.font='bold '+label+'px sans-serif';g.lineJoin='round';g.lineWidth=plan?.bounds?7:9;
+        g.font='bold '+label+'px sans-serif';g.lineJoin='round';g.lineWidth=7;
         g.strokeStyle='#142c22';g.strokeText(name,tx,ty);
         g.fillStyle='#fff2be';g.fillText(name,tx,ty);
       });
@@ -225,9 +231,12 @@ const FieldMap=(()=>{
     draw(mini,cam,false);
     const stations=stops(cam.place);
     const dist=s=>Math.hypot(cam.x-s.x,cam.z-s.z);
-    const zone=Trail.parks[cam.place]?stations.reduce((best,s,i)=>dist(s)<dist(stations[best])?i:best,0):Shushan.zone(cam.x,cam.z);
+    const nearest=stations.reduce((best,s,i)=>dist(s)<dist(stations[best])?i:best,0);
+    // Show the nearest stop for every map (new far-flung Shushan stops included);
+    // keep the old 西脊林道 label on the first stretch of the western ridge.
+    const zone=Shushan.zone(cam.x,cam.z);
     const ridge=!Trail.parks[cam.place]&&zone===5&&cam.x<-52&&Math.abs(cam.z)<10;
-    const name=ridge?'西脊林道':stations[zone].name;
+    const name=ridge?'西脊林道':stations[nearest].name;
     if(force||lastZone!==name)mini.nextElementSibling.textContent=name;
     lastZone=name;
   }

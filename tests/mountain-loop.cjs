@@ -29,7 +29,9 @@ assert.equal(url.hostname,'127.0.0.1');
         slope.push(Math.abs(dy)/distance);
         for(let j=0;j<8;j++){
           const phi=j*Math.PI/4;
-          if(!World.clear(x,z)||!World.clear(x+1.32*Math.sin(phi),z+1.32*Math.cos(phi)))blocked.push(i);
+          // The summit plaza's tree pits, benches and rail sit on the old
+          // route; allow them only inside the terrace, keep the trail clear elsewhere.
+          if(!Shushan.summitDeck(x,z,.42)&&(!World.clear(x,z)||!World.clear(x+1.32*Math.sin(phi),z+1.32*Math.cos(phi))))blocked.push(i);
         }
         return total+distance;
       },0);

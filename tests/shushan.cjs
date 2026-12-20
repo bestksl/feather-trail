@@ -91,7 +91,7 @@ async function run(browser,width,height,mobile){
     for(const stop of [1,2]){
       await tap('#minimap');await tap('#mapStops');
       await p.locator('#parkPlan').waitFor();
-      assert.equal(await p.locator('[data-stop]').count(),13);
+      assert.equal(await p.locator('[data-stop]').count(),20);
       if(stop===1){
         await shot('map');
         const point=await p.evaluate(()=>{

@@ -10,10 +10,13 @@ const Shushan=(()=>{
   // extends beyond it only on local outings (including AI races).
   const westBound=()=>typeof LiveRoom!=='undefined'&&LiveRoom.self?-64:-500;
   const ridgePath=x=>2.8*sin((x+48)*.23);
-  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-430-x),z-ridgePath(x));
+  const ridgeDistance=(x,z)=>hypot(max(0,x+48,-475-x),z-ridgePath(x));
   // South lake, west of the old bay. It is a closed basin you can walk
   // around, unlike the open 蜀峰湾 reach to the east.
   const lake={x:-30,z:103,rx:35,rz:24};
+  // 蜀峰亭 is now a real mid-slope rest stop, clear of 西峰云台 and the summit.
+  const pavilion={x:-96,z:26};
+  const pavilionY=27.1;
   const lakeD=(x,z)=>hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz);
   // A timber jetty reaches from the north shore onto the water.
   const pierAt=(x,z)=>x>=-21.3&&x<=-18.7&&z>=81.7&&z<=90.2;
@@ -28,12 +31,17 @@ const Shushan=(()=>{
   function coreFloor(x,z){
     const a=abs(z),base=.095*max(0,8-x)*.72+.0228*min(42,max(0,8-x))*cos(.1*z)
       +.156*max(0,-z-5)*min(1,max(0,(11-x)/12))-.57*max(0,x-bank(z)+.49);
-    const rim=blend((a-22)/26);
-    const rise=blend((-x-24+rim*21)/(18+rim*20));
-    const crown=blend((63-a)/63);
+    // A broad volcanic shoulder rather than a cone: the east foot starts
+    // near the old ring road, the crest runs much farther north and south,
+    // and two lower spurs (SW / NW) break the silhouette.
+    const rim=blend((a-22)/28);
+    const rise=blend((-x-10+rim*24)/(36+rim*14));
+    const crown=blend((84-a)/84);
     const shoulder=blend((-x-52)/31);
     const crest=26+(peak-26)*crown-.32*max(0,a-6)-.19*max(0,-x-52)
-      +shoulder*(1.42*cos(.18*z+.15*x)+.63*sin(.32*x-.24*z))-.22*max(0,-x-75);
+      +shoulder*(1.42*cos(.18*z+.15*x)+.63*sin(.32*x-.24*z))-.22*max(0,-x-75)
+      +5.3*exp(-(((x+79)/24)**2+((z-38)/29)**2))
+      +4.7*exp(-(((x+86)/26)**2+((z+43)/31)**2));
     return base+(crest-base)*rise;
   }
   // 5× the original playable area. The untouched core below keeps every old
@@ -51,7 +59,7 @@ const Shushan=(()=>{
       const s=blend((z-64)/20);
       let tgt=2.2+.85*sin((x+55)*.06)*cos((z-64)*.035)+.7*cos(x*.045+1.3);
       const d=lakeD(x,z);
-      tgt-=max(0,1-d)*18;
+      tgt-=18*blend((1-d)/.3);
       tgt*=blend((bank(z)-x)/5);
       y=y*(1-s)+tgt*s;
     }
@@ -62,6 +70,10 @@ const Shushan=(()=>{
       y=y*(1-s)+tgt*s;
     }
     y=outerFloor(x,z,y);
+    // Level a small terrace for the mid-slope pavilion so its 5.2 m deck
+    // does not hover over or sink into the slope.
+    const pd=hypot(x-pavilion.x,z-pavilion.z);
+    if(pd<6.2){const w=blend((6.2-pd)/5.2);y=y*(1-w)+pavilionY*w;}
     // The large-scale slopes were only defined near the old rim; lift the
     // low dry folds west of the ridge so they read as wooded hollows.
     if(lakeD(x,z)>=1)y=max(y,.6);
@@ -155,22 +167,38 @@ const Shushan=(()=>{
   const northTrail=(x,z)=>min(trailSegment(x,z,-18,-56,-42,-89),trailSegment(x,z,-42,-89,-52,-103))*1.1;
   const southSpur=(x,z)=>trailSegment(x,z,-18,54,-20,82)*1.1;
   const towerPath=(x,z)=>trailSegment(x,z,-51.8,-5.5,-57.0,-6.14)*1.1;
-  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z),towerPath(x,z));
-  const pavilion={x:-128,z:ridgePath(-128)};
+  const polyDistance=(x,z,pts)=>{let d=100;for(let i=1;i<pts.length;i++)d=min(d,trailSegment(x,z,pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]));return d};
+  // Mid-slope loop around the upper massif: connects 北山口 with 南坡花谷,
+  // passes the pavilion and meets the western ridge at (-107,-4).
+  const midPath=[[-18,-50],[-34,-52],[-52,-58],[-72,-58],[-88,-50],[-100,-38],[-106,-22],[-107,-6],[-104,10],[-96,26],[-82,42],[-64,52],[-44,56],[-28,54],[-18,50]];
+  // Outer loop: 北岭松风 → 北麓杉谷 → 西岭茶亭 → 西谷驿站 → 南麓花坡 → 南湖.
+  const northOuterPath=[[-50,-96],[-85,-125],[-120,-150],[-150,-175],[-180,-150],[-210,-130],[-240,-90],[-250,-50],[-240,-20],[-230,2.38]];
+  const southOuterPath=[[-30,128],[-60,135],[-100,155],[-140,170],[-170,180],[-210,170],[-230,150],[-210,130],[-210,100],[-200,95],[-200,70],[-200,40],[-230,2.38]];
+  const midTrail=(x,z)=>polyDistance(x,z,midPath)*1.12;
+  const northOuter=(x,z)=>polyDistance(x,z,northOuterPath)*1.12;
+  const southOuter=(x,z)=>polyDistance(x,z,southOuterPath)*1.12;
+  const trail=(x,z)=>min(.57*road(x,z),abs(z)<33?oldTrail(x,z):100,ridgeDistance(x,z)*1.26,lakeRing(x,z),northTrail(x,z),southSpur(x,z),towerPath(x,z),midTrail(x,z),northOuter(x,z),southOuter(x,z));
   const stations=[
     {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'沿倒木找仙八色鸫，枝梢上有银喉长尾山雀。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
     {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
     {name:'蜀峰湾',x:11.75,z:11,yaw:.43,pitch:-.09,day:'沿栈道看水边的木桩，找亮蓝色的普通翠鸟。',night:'从木栏望向浅水区，留意夜鹭的白色脸颊。'},
     {name:'湖畔疏林',x:10.5,z:-22,yaw:Math.PI/2,pitch:0,day:'用 70–200 mm 拍枝头的银喉长尾山雀群，拉近拍单只。',night:'山雀已歇息。沿湖往南走，到蜀峰湾找夜鹭。'},
-    {name:'北山口',x:-18,z:-50,yaw:0,pitch:.18,day:'山口向北，找横枝上白脸的远东山雀。',night:'望向山口北侧的树杈，找领角鸮。'},
+    {name:'北山口',x:-18,z:-50,yaw:0,pitch:-.18,day:'山口向北，找横枝上白脸的远东山雀。',night:'望向山口北侧的树杈，找领角鸮。'},
     {name:'蜀山之巅',x:-44.65,z:0,yaw:Math.PI/2,pitch:-.20,day:'东看湖城与盘旋的猛禽，背后小径通往西脊。',night:'俯看湖畔灯火，沿崖边树枝找斑头鸺鹠。'},
-    {name:'南坡花谷',x:-18,z:50,yaw:Math.PI,pitch:.08,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'},
+    {name:'南坡花谷',x:-18,z:50,yaw:3.09,pitch:-.40,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'},
     {name:'南湖栈桥',x:-20,z:82,yaw:Math.PI,pitch:-.10,day:'沿环湖步道走一圈，在浅水看鱼群和俯冲的翠鸟。',night:'月光下的湖面仍有涟漪，留意岸边夜鹭的剪影。'},
     {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
     {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'},
-    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:-Math.PI/2,pitch:-.04,day:'半山亭里歇脚，回望主峰和松林，枝间常有山雀。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
+    {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:.01,pitch:.28,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
     {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.38,pitch:.11,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
-    {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:-.05,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'}
+    {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'},
+    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'沿半山云径绕主峰半圈，两侧松枝上常有远东山雀和银喉长尾山雀。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
+    {name:'北麓杉谷',x:-150,z:-175,yaw:2.37,pitch:-.06,day:'穿过北麓杉谷，白头鹎和灰喜鹊在杉枝间来回。',night:'杉谷入夜很安静，留意低枝上的领角鸮。'},
+    {name:'南麓花坡',x:-170,z:180,yaw:.78,pitch:-.13,day:'南坡花丛开到脚下，花间有蝴蝶，也有成群的山雀。',night:'月光照着花坡，领角鸮在坡边树影里低鸣。'},
+    {name:'西岭茶亭',x:-230,z:2.38,yaw:Math.PI/2,pitch:.12,day:'半山茶亭歇脚，回望主峰与层叠林海。',night:'茶亭灯火之外是黑黝黝的山脊，等一声鸺鹠。'},
+    {name:'杉岭古道',x:-300,z:-2.76,yaw:Math.PI/2,pitch:-.10,day:'沿杉岭古道走上山脊，看两侧林海一直铺到湖边。',night:'夜色中的古道通向山脊，林间传来领角鸮的回应。'},
+    {name:'林海尽头',x:-455,z:1.67,yaw:Math.PI/2,pitch:.22,day:'西岭尽头，脚下是连片林海，远处城市与湖光隐约可见。',night:'林海尽头只剩风声，偶尔有夜行的鸺鹠掠过。'},
+    {name:'西谷驿站',x:-200,z:95,yaw:-.01,pitch:.05,day:'西谷驿站歇脚，看山谷两侧的树冠和飞过的山雀。',night:'山谷入夜后万籁俱寂，仔细听，有领角鸮在远处。'}
   ];
   const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
@@ -666,15 +694,18 @@ const Shushan=(()=>{
     for(let z=-300;z<-143;z+=4)zs.push(z);
     for(let z=-143;z<-84;z+=1.5)zs.push(z);
     for(let i=0;i<=252;i++)zs.push(-84+168*i/252);
-    for(let z=85.5;z<=143;z+=1.5)zs.push(z);
-    for(let z=144;z<=300;z+=4)zs.push(z);
+    for(let i=1;i<=66;i++)zs.push(84+66*i/66);
+    for(let z=152;z<=300;z+=2)zs.push(z);
     const gw=xs.length-1,gh=zs.length-1,gn=xs.length*zs.length;
     const positions=new Float32Array(gn*3),colors=new Float32Array(gn*3);
     const gridIndex=new Uint32Array(gw*gh*6);
     for(let iz=0;iz<=gh;iz++)for(let ix=0;ix<=gw;ix++){
       const x=xs[ix],z=zs[iz],k=(iz*(gw+1)+ix)*3;
       positions[k]=x;positions[k+1]=landFloor(x,z);positions[k+2]=z;
-      colors[k]=min(1,trail(x,z)/2.8);colors[k+1]=min(1,max(0,bank(z)-x)/2);colors[k+2]=rnd();
+      colors[k]=min(1,trail(x,z)/2.8);colors[k+1]=min(1,max(0,bank(z)-x)/2);
+      // Smooth low-frequency variation: per-vertex white noise made the
+      // coarse outer grid read as triangular patches.
+      colors[k+2]=.5+.22*sin(x*.31+z*.47)+.15*sin(x*.83-z*.37)+.1*cos(z*.91+x*.43);
     }
     for(let iz=0,ii=0;iz<gh;iz++)for(let ix=0;ix<gw;ix++){
       const a=iz*(gw+1)+ix,b=a+gw+1,c=b+1,d=a+1;
@@ -693,8 +724,8 @@ const Shushan=(()=>{
     const mat=new T.MeshLambertMaterial({map:soil,vertexColors:true});
     mat.onBeforeCompile=s=>{
       s.uniforms.moss={value:moss};s.uniforms.duff={value:litter};s.uniforms.season=uniforms.season;
-      s.vertexShader='varying vec2 coord;attribute float shade;varying float contact;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoord=position.xz;contact=shade;');
-      s.fragmentShader='varying vec2 coord;varying float contact;uniform sampler2D moss,duff;uniform int season;\n'+s.fragmentShader.replace('#include <color_fragment>','').replace('#include <map_fragment>',`
+      s.vertexShader='varying vec2 coord;attribute float shade;varying float contact;varying float steep;varying float worldY;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoord=position.xz;contact=shade;steep=1.-smoothstep(.70,1.,normal.y);worldY=position.y;');
+      s.fragmentShader='varying vec2 coord;varying float contact;varying float steep;varying float worldY;uniform sampler2D moss,duff;uniform int season;\n'+s.fragmentShader.replace('#include <color_fragment>','').replace('#include <map_fragment>',`
         vec2 p=coord;
         vec2 uv=p*.46+.034*vec2(sin(p.y*1.6),cos(p.x*1.7));
         vec3 soil=texture2D(map,uv).rgb;
@@ -708,7 +739,15 @@ const Shushan=(()=>{
         float sun=smoothstep(.34,.81,shaftLight+.14*grain+.55*(mossy.g-.17));
         vec3 earth=soil*vec3(.64,.74,.80)*(.58+.45*shore);
         vec3 floorColor=mix(earth,mix(leaf*vec3(.82,.99,.82),mossy*vec3(.48,.9,.42),green*.88),edge);
+        // A flat xz texture stretches into vertical streaks on a cut bank.
+        // Steep faces get a height-mixed moss/earth sample and read as a
+        // soft cut slope instead of a striped wall.
+        vec3 cutMoss=texture2D(moss,p.yx*.21+vec2(worldY*.12,worldY*.29)).rgb;
+        vec3 cut=soil*vec3(.55,.67,.55)*(.46+.42*cutMoss.g)+cutMoss*vec3(.25,.32,.2);
+        float sm=smoothstep(.22,.68,steep);
+        floorColor=mix(floorColor,cut,sm);
         float light=(.61+sun*.66)*contact;
+        light=mix(light,(.72+.13*mossy.g)*contact,sm);
         if(season==2){
           vec3 fallen=leaf*vec3(1.34,.87,.31)+vec3(.031,.009,.001);
           floorColor=mix(floorColor,fallen,edge*.89);
@@ -1022,9 +1061,13 @@ const Shushan=(()=>{
     // terrain once. Evaluate only the tiny grid neighbourhood of each base.
     const lower=(list,value)=>{let lo=0,hi=list.length-1;while(hi-lo>1){const mid=(lo+hi)>>1;if(list[mid]<=value)lo=mid;else hi=mid}return lo};
     for(const {x,z,r} of obstacles){
-      const span=.39+r*2,ix=lower(xs,x),iz=lower(zs,z);
-      const k=Math.ceil(span/(108/162));
-      for(let b=max(0,iz-k);b<=min(gh,iz+k);b++)for(let a=max(0,ix-k);a<=min(gw,ix+k);a++){
+      const span=.39+r*2;
+      // The grid is non-uniform (0.67 m core, 1–4 m outer). Search by real
+      // metres so every cell the contact covers gets the same soft shade,
+      // instead of leaving single dark vertices and triangle-shaped stripes.
+      const ax0=max(0,lower(xs,x-span)),ax1=min(gw,lower(xs,x+span)+1);
+      const az0=max(0,lower(zs,z-span)),az1=min(gh,lower(zs,z+span)+1);
+      for(let b=az0;b<=az1;b++)for(let a=ax0;a<=ax1;a++){
         const u=b*(gw+1)+a,dx=pos.getX(u)-x,dz=pos.getZ(u)-z;
         ambient[u]=min(ambient[u],.38+.62*min(1,(dx*dx+dz*dz)/(span*span)));
       }
@@ -1153,6 +1196,20 @@ const Shushan=(()=>{
         const home=stop===7?stopPerch(7,7.4,11.5,1.8,2.55):stopPerch(stop,8.4,stop===8?-3.4:3.1,-1.84,2.55);
         const refuge=stop===7?stopPerch(7,9.4,-11.5,-1.9,2.8):stopPerch(stop,10.4,stop===8?4.2:-1.7,1.9,3.0);
         roostSeats.push({id:stop===7?1:stop===8?23:19,stop,home,refuge,size:.95,face:-1});
+      }
+    }
+    // The new mid-slope / outer stops also get a resident pair each, so the
+    // spread-out viewpoints are alive instead of empty scenery.
+    for(const stop of [10,12,13,14,15,16,17,18,19]){
+      const ids=night?[28,27,28,27,28,27,28,27,28]:[10,19,23,10,19,23,10,19,10];
+      const id=ids[stop===10?0:stop===12?1:stop-11];
+      const home=stopPerch(stop,7.0,stop%2?2.4:-2.2,-1.9,2.05);
+      const refuge=stopPerch(stop,9.2,stop%2?-2.8:2.9,2.0,2.55);
+      roostSeats.push({id,stop,home,refuge,size:.96,face:1});
+      if(!night){
+        const second=stopPerch(stop,8.2,stop%2?-3.8:3.7,1.86,2.4);
+        const secondRef=stopPerch(stop,10.6,stop%2?3.9:-3.9,-1.8,2.7);
+        roostSeats.push({id:stop%2?19:10,stop,home:second,refuge:secondRef,size:.92,face:-1});
       }
     }
     detailSeed=savedDetail;seed=savedSeed;
@@ -1329,6 +1386,14 @@ const Shushan=(()=>{
         add(reeds,x,y+h*.36,z,.023,h,.018,.23,rnd()*6.,rnd()-.5,.69+.53*rnd());
         if(j%2===0)for(let i=0;i<3;i++)
           add(flowers,x+.14*cos(i*2.1),y+h*.74+.05*sin(i*5),z+.16*sin(i*2.1),.043,.027,.043,0,rnd()*6,0,.78+.41*rnd());
+      }
+      // 南麓花坡: a dense wildflower drift on the outer south-facing meadow.
+      for(let j=0;j<(mobile?260:620);j++){
+        const a=rnd()*6.283,r=1.2+rnd()*20,x=-170+cos(a)*r*1.3,z=180+sin(a)*r*.72;
+        if(!outerGround(x,z,.5)||trail(x,z)<1.1)continue;
+        const h=.18+.42*rnd(),y=floor(x,z);
+        for(let i=0;i<5;i++)
+          add(flowers,x+.1*cos(i*1.26),y+h*(.72+.2*rnd()),z+.1*sin(i*1.26),.052,.03,.048,0,rnd()*6,0,.8+rnd()*.55);
       }
       // Reeds follow the closed lake's rim and sit below the ring footpath.
       for(let j=0;j<220;j++){
@@ -1564,7 +1629,7 @@ const Shushan=(()=>{
     }
     {
       // 西峰云台：面向主峰的观景平台与护栏。
-      const y=32.09,x=-146.4,z=1.46;
+      const x=-146.4,z=1.46,y=floor(x,z);
       slab(x,y-.05,z,7,.1,4.8);
       for(const s of [-1,1])slab(x,y+.48,z+s*2.34,7,.78,.08,beamMat);
       for(const s of [-1,0,1])slab(x+s*2.2,y+.4,z+1.3,1.8,.08,.5);
@@ -1573,7 +1638,7 @@ const Shushan=(()=>{
     }
     {
       // 北岭松风：林下长椅，面向山口以北的松林。
-      const y=18.02,x=-51.8,z=-95;
+      const x=-51.8,z=-95,y=floor(x,z);
       slab(x,y+.42,z,1.9,.1,.55);
       slab(x,y+.71,z-.3,1.9,.46,.09,beamMat);
       for(const s of [-1,1])slab(x+s*.78,y+.21,z,.1,.42,.5,beamMat);
@@ -1593,5 +1658,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion};
+  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,mapTrails:[midPath,northOuterPath,southOuterPath]};
 })();
