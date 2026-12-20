@@ -272,7 +272,8 @@ const World = (() => {
     if(place===7){
       const seats=Heng.foragers(land.obstacles);
       land.roost=Shushan.dayFlock(seats,Heng.floor);
-      land.fisher=Heng.sluiceVisit();
+      land.apron.reset();
+      land.fishers=[Heng.sluiceVisit(),Heng.apronVisit()].filter(Boolean);
       land.localBirds=[...new Set(seats.map(a=>a.id))];
       preload(land.localBirds,'low').catch(()=>{});
     }
@@ -495,8 +496,7 @@ const World = (() => {
         if(b.visible||b.water&&b.inFrame)group.push(b);
       }
     }
-    const fisher=land?.fisher;
-    if(fisher&&images[6]?.naturalWidth){
+    if(land?.fishers&&images[6]?.naturalWidth)for(const fisher of land.fishers){
       fisher.step(t,cam);
       const sample=fisher.sample(t,cam,Wildlife,reduce);
       if(sample){
@@ -521,7 +521,7 @@ const World = (() => {
     return group.sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
-    if(land.fisher&&b.key===land.fisher.key)return land.fisher.launch(t,emit);
+    if(land.fishers)for(const visitor of land.fishers)if(b.key===visitor.key)return visitor.launch(t,emit);
     if(b.grove)return land?.flushSmall?.(b.key,t,emit);
     if(b.shared)return !b.wait&&LiveRoom.launch(b.id);
     return b.key===b.id?Wildlife.launch(b.id,t,cam,emit):land.roost?.launch(b.key,t,emit);
@@ -948,6 +948,7 @@ const World = (() => {
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
   return {get field(){return {scene,renderer,camera,prepare}},
+    releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

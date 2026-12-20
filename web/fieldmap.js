@@ -367,11 +367,19 @@ const FieldMap=(()=>{
     panel(title,'点地名或地图选位置',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
       '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
-      '<div class="stationList">'+stations.map((s,i)=>{
+      '<div class="stationList">'+
+      (cam.place===7&&Math.hypot(cam.x-24,cam.z+4)<55?
+        '<button id="openSill"><strong>小坝放水</strong><small>约 10 秒</small></button>':'')+
+      stations.map((s,i)=>{
         const d=Math.round(Math.hypot(s.x-cam.x,s.z-cam.z));
         return '<button data-stop="'+i+'" title="'+(cam.place===5?s.night:s.day)+'"><strong>'+s.name+'</strong><small>'+d+' m</small></button>';
       }).join('')+'</div><p id="noStops" hidden>没找到这个站点</p></div></div>','parkMenu');
     const canvas=$('parkPlan'),buttons=[...dialog.querySelectorAll('[data-stop]')];
+    const release=dialog.querySelector('#openSill');
+    if(release)release.onclick=()=>{
+      dialog.close();World.releaseWater(clock);
+      toast('小坝正在放水 · 看坝脚的乱石浅滩',2000);
+    };
     let highlighted;
     function preview(station){
       highlighted=station;
@@ -393,6 +401,7 @@ const FieldMap=(()=>{
     });
     $('findStop').oninput=e=>{
       const q=e.target.value.trim();
+      if(release)release.hidden=!!q;
       buttons.forEach((el,i)=>el.hidden=!stations[i].name.includes(q));
       const matches=buttons.filter(el=>!el.hidden);
       $('noStops').hidden=!!matches.length;

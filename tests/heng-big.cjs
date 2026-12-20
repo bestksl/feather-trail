@@ -115,12 +115,12 @@ for(const z of [50,72,104])for(const side of [-1,1]){
   assert.ok(!Heng.walkable(60,z+side*1.36)&&!Heng.walkable(66,z+side*1.36),'unprotected canal crossing');
 }
 assert.ok(!Heng.walkable(55,32.42)&&!Heng.walkable(55,34.58));
-// 3. 18 stations: old names kept; 4 old stops moved only where the wider water took their bank.
+// 3. 19 stations: old names kept; 4 old stops moved only where the wider water took their bank.
 const oldNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','淠河木桥','东岸村口'];
 const keepPos={2:[28,20],4:[-94,-21],6:[0,-48],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-52,-92.8],12:[58,-111.5]};
-assert.equal(Heng.plan.stations.length,18);
+assert.equal(Heng.plan.stations.length,19);
 assert.equal(Heng.plan.stations.slice(0,8).map(s=>s.name).join(','),oldNames.join(','));
-assert.equal(Heng.plan.stations.slice(13).map(s=>s.name).join(','),'总干渠进水闸,思源桥,九公寨,东侧牌坊,景区入口');
+assert.equal(Heng.plan.stations.slice(13,18).map(s=>s.name).join(','),'总干渠进水闸,思源桥,九公寨,东侧牌坊,景区入口');
 for(const [i,[x,z]] of Object.entries(keepPos))assert.deepEqual([Heng.plan.stations[i].x,Heng.plan.stations[i].z],[x,z],Heng.plan.stations[i].name+' moved unexpectedly');
 assert.deepEqual([Heng.plan.stations[0].x,Heng.plan.stations[0].z],[37,-15]);
 assert.deepEqual([Heng.plan.stations[1].x,Heng.plan.stations[1].z],[-21.5,20]);
@@ -133,6 +133,25 @@ for(const [i,s] of Heng.plan.stations.entries()){
   assert.ok(!land.obstacles.some(o=>Math.hypot(o.x-s.x,o.z-s.z)<o.r+.24),s.name+' blocked by an obstacle');
 }
 assert.equal(Heng.floor(-21.5,20),Heng.crest);assert.ok(Heng.walkable(-21.5,20)&&Heng.walkable(30,20)&&Heng.walkable(-34,20)&&Heng.walkable(34,20),'dam promenade');
+
+// From west to east: main spillway, divider, flushing channel and canal.
+// The inner sill spans the outlet only. Keep a continuous ridge on the
+// reservoir side, including a walkable gap between the road railings.
+assert.equal(Heng.mainFace.x+Heng.mainFace.width/2,Heng.island.at(-1)[1]);
+assert.equal(Heng.island.at(-1)[2],24);
+assert.equal(Heng.island[0][2],Heng.sill.left);
+assert.ok(Heng.waterAt(25,13)>Heng.waterAt(25,4)&&Heng.waterAt(25,4)>Heng.waterAt(25,-6));
+assert.equal(Heng.waterAt(-14,4),Heng.waterAt(-14,-6));
+assert.equal(Heng.plan.stations[18].name,'分流堤凉亭');
+const apronMesh=scene.getObjectByName('小坝 · 分水堤与乱石滩');
+for(let z=23.5;z<=38;z+=.1){
+  assert.ok(Heng.walkable(14,z)&&Math.abs(Heng.floor(14,z)-Heng.floor(14,z-.1))<.022);
+  if(z<24.05)continue;
+  const y=Heng.floor(14,z);
+  const hit=new T.Raycaster(new T.Vector3(14,y+.23,z),down,0,.4).intersectObject(apronMesh)[0];
+  assert.ok(hit&&Math.abs(hit.point.y-y)<.028,'ramp contact at '+z);
+}
+assert.ok(!Heng.walkable(12.5,23.8)&&!Heng.walkable(15.64,37)&&!Heng.walkable(14,40));
 
 // 4. 总干渠: own water, 5-bay 进水闸 deck and three small bridges across.
 for(const z of [38,46,60,66,80,96,110,120,136,146]){
@@ -385,6 +404,34 @@ for(const z of [-89,-73,-57])for(const x of [-36,-16,0,16,34]){
   }
   assert.ok(absent>48&&absent<112&&flew>15&&rail>0&&success>30&&attempts>success&&coords.size>85);
   console.log('220 watches',{absent,flew,success});
+  // The second egret follows the shallow lane, stays photographable
+  // through a strike, and can flush and come back without respawning.
+  const wader=Heng.apronVisit(()=>.2),shore={x:37,y:2,z:-15,yaw:-2.48};
+  wader.step(0,Heng.plan.spawn);
+  assert.equal(wader.sample(0,shore,Wildlife),null);
+  let minX=Infinity,maxX=-Infinity,dipped=false,prey=false;
+  for(let i=10;i<=160;i++){
+    const t=i/10;
+    wader.step(t,shore);
+    const p=wader.sample(t,shore,Wildlife);
+    assert.ok(p.water.wading&&Math.abs(p.y-p.water.line)<.05);
+    assert.equal(p.x,wader.sample(t,shore,Wildlife).x);
+    minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);
+    dipped||=p.tilt>.8;prey||=!!p.fish;
+  }
+  assert.ok(maxX-minX>10&&dipped&&prey);
+  assert.ok(wader.launch(16));
+  wader.step(17,shore);assert.ok(wader.sample(17,shore,Wildlife).wing>=0);
+  wader.step(22,shore);assert.equal(wader.sample(22,shore,Wildlife),null);
+  wader.step(50,shore);wader.step(56,shore);
+  assert.ok(wader.sample(56,shore,Wildlife).water.wading);
+  const flow=scene.getObjectByName('小坝 · 溢流与回水').material.uniforms.flow;
+  land.apron.reset();land.apron.tick(20,false);assert.equal(flow.value,0);
+  land.apron.open(20);land.apron.tick(22,true);assert.ok(flow.value>1);
+  land.apron.tick(34,true);assert.equal(flow.value,0);
+  land.apron.tick(34,false);assert.equal(flow.value,1);
+  land.apron.reset();
+
   let empty=0,group=0,robin=0,contact=0;
   const zones=new Set();
   for(let n=0;n<500;n++){
@@ -428,14 +475,14 @@ for(const z of [-89,-73,-57])for(const x of [-36,-16,0,16,34]){
   console.log('500 visits', {empty,group,robin});
 }
 
-// 10. Chart draws all 18 station dots, the lake, the 九公寨 contours and the canal.
+// 10. Chart draws all 19 station dots, the lake, the 九公寨 contours and the canal.
 {
   let arcs=0,ellipses=0,strokeCalls=0;
   const g={beginPath(){},lineTo(){},fill(){},stroke(){strokeCalls++},ellipse(){ellipses++},fillRect(){},strokeRect(){},setLineDash(){},arc(){arcs++}};
   Heng.chart({g,line(){},route(){},samples:(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i)),px:x=>(x+164.9)*2.18,pz:z=>(z+180)*2.18});
-  assert.equal(arcs,18,'chart station dots');
+  assert.equal(arcs,Heng.plan.stations.length,'chart station dots');
   assert.equal(ellipses,4,'chart lake + 3 hill contours');
 }
 land.dispose();
-console.log('PASS big Heng: '+area.toFixed(0)+' m² ('+ratio.toFixed(2)+'× 2.0), 18 stations, river '+
+console.log('PASS big Heng: '+area.toFixed(0)+' m² ('+ratio.toFixed(2)+'× 2.0), 19 stations, river '+
   width(-48).toFixed(0)+'–'+width(20).toFixed(0)+' m wide (+'+((widen-1)*100).toFixed(0)+'%), canal + 3 bridges, 九公寨 hill');

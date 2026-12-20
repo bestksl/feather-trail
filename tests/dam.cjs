@@ -40,18 +40,31 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    };
    if(!advance(()=>cam.z>=20)||Math.abs(cam.x-47)>1)return false;
    cam.yaw=-Math.PI/2;
+   if(!advance(()=>cam.x<=14))return false;
+   cam.yaw=Math.PI;
+   for(let i=0;i<340;i++){World.walk(0,1,1/60,false);if(cam.blocked)return false}
+   if(cam.z<37||Math.abs(cam.y-10.9)>.06)return false;
+   cam.yaw=0;
+   for(let i=0;i<340;i++){World.walk(0,1,1/60,false);if(cam.blocked)return false}
+   cam.yaw=-Math.PI/2;
    return advance(()=>cam.x<=-79);
   });
-  assert.ok(trip,'walk to the white gate and cross the spillway');
-  for(const id of [0,17,1]){
+  assert.ok(trip,'walk to the white gate, climb the upstream pavilion and cross the spillway');
+  for(const id of [0,18,17,1]){
    await tap('#minimap');await tap('#mapStops');
-   if(id===0)await snap('dam-stations');
+   if(id===0){assert.equal(await p.locator('#openSill').count(),0);await snap('dam-stations')}
    await tap('[data-stop="'+id+'"]');
    await require('./finish-walk.cjs')(p,id);
    await p.waitForFunction(i=>{
     const s=Heng.plan.stations[i];
     return !dialog.open&&Math.hypot(cam.x-s.x,cam.z-s.z)<.14;
    },id);
+   if(id===0){
+    await tap('#minimap');await tap('#mapStops');await tap('#openSill');
+    await p.waitForFunction(()=>!dialog.open&&World.field.scene.getObjectByName('小坝 · 溢流与回水').material.uniforms.flow.value>1);
+    await snap('dam-release');
+    console.log('PASS local overflow at 听瀑滩');
+   }
    if(id===17)assert.ok(await p.evaluate(()=>cam.z<Heng.crossZ),'walk back to the bridge entrance');
   }
   console.log('PASS bridgehead, crest walk and station round trip');
