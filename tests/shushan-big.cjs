@@ -74,6 +74,10 @@ assert.ok(Shushan.walkable(-20,89)&&!Shushan.walkable(-20,91),'jetty extends ont
 // The roost now has new residents at the lake and the two new summits.
 for(const stop of [7,8,9])assert.ok(land.roost.members.some(m=>m.stop===stop),'no roost at stop '+stop);
 assert.ok(land.roost.members.some(m=>m.stop===7&&m.id===0),'no kingfisher perch at the south lake');
+for(const m of land.roost.members.filter(m=>m.stop===7)){
+  for(const [x,y,z] of [m.home,m.refuge])
+    assert.ok(Shushan.lakeD(x,z)>1&&y>0,'submerged lake perch');
+}
 // Lake life: several schools of fish, lily pads, a diving kingfisher and a wading egret.
 assert.ok(land.lakeLife.fish.length>=50,'fish schools missing');
 assert.equal(land.lakeLife.fishers.length,2);

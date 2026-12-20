@@ -48,7 +48,6 @@ const Shushan=(()=>{
   // 5× the original playable area. The untouched core below keeps every old
   // landmark, perch and measurement valid; west, north and south gain new land.
   function landFloor(x,z){
-    if(pierAt(x,z))return 2.05;
     if(summitDeck(x,z))return peak;
     let y=coreFloor(x,z);
     // Blend the two road approaches into the level deck. The former hard
@@ -73,7 +72,7 @@ const Shushan=(()=>{
       // approach without filling the water beneath the rest of the pier.
       if(z>79&&z<84&&abs(x+20)<4){
         const d=hypot(max(0,abs(x+20)-1.3),max(0,81.7-z,z-82));
-        y+=(2.05-y)*blend(1-d/2);
+        y+=(2-y)*blend(1-d/2);
       }
     }
     if(z<-64&&x<bank(z)){
@@ -126,6 +125,7 @@ const Shushan=(()=>{
     return undefined;
   }
   function floor(x,z){
+    if(pierAt(x,z))return 2.05;
     if(abs(x-12)<1.19&&abs(z-4)<9)return .045;
     const top=towerFloor(x,z);
     return top===undefined?landFloor(x,z):top;
@@ -1207,7 +1207,14 @@ const Shushan=(()=>{
       // the uphill side, independent of the initial view through the posts.
       const st=stations[stop],yaw=stop===10?0:st.yaw;
       const dx=Math.round(sin(yaw)),dz=-Math.round(cos(yaw));
-      const x=(stop===5?-48:st.x)+distance*dx-side*dz,z=st.z+distance*dz+side*dx;
+      const x=(stop===5?-48:st.x)+distance*dx-side*dz;
+      let z=st.z+distance*dz+side*dx;
+      if(stop===7){
+        // The pier faces open water. Root both ends of each perch on the
+        // north bank instead of placing the branch and bird on the lake bed.
+        const shore=u=>lake.z-lake.rz*Math.sqrt(1-((u-lake.x)/lake.rx)**2);
+        z=min(shore(x),shore(x-dz*delta))-1.35;
+      }
       const base=new V(x-dz*delta+dx*.3,0,z+dx*delta+dz*.3);
       // Keep the bird's landing point, moving only trunks that overlap the
       // winding western footpath outside the original summit clearing.
