@@ -60,7 +60,8 @@ async function run(browser,width,height,map){
       await tap('#minimap');await tap('#mapStops');await tap('[data-stop="1"]');
       await require('./finish-walk.cjs')(p,1);
       await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'),null,{timeout:18000});
-      assert.equal(await p.evaluate(()=>localBirds(cam.place).length),17);
+      // 12 residents, 4 visiting river birds and 2 raptors.
+      assert.equal(await p.evaluate(()=>localBirds(cam.place).length),18);
       await tap('#task');await tap('[data-id="174"]');
       await p.waitForFunction(()=>target===174&&!dialog.open);
       await photo('raptors');

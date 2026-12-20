@@ -265,37 +265,53 @@
   #camera #shutter.panMode svg{width:17px;height:17px}
 }
 
-/* The map is a sibling of the controls. Its hit area stops at the card. */
+/* The live chart leaves the movement thumb free. No controls cover the terrain. */
 #walkMap{
-  --chart:min(34vw,42vh,420px);
-  position:absolute;z-index:12;top:50%;left:var(--edge);transform:translateY(-50%);
-  width:var(--chart);border:1px solid #ffecbc87;border-radius:19px;
-  background:#10271fee;box-shadow:0 8px 32px #03151263;overflow:hidden;
-  pointer-events:auto;touch-action:none
+  --rail:clamp(154px,calc(var(--field-h)*.47),224px);
+  --free:calc(var(--field-w) - var(--safe-r) - var(--rail) - var(--lane,0px) - 14px);
+  --height:calc(var(--field-h) - var(--safe-t) - var(--safe-b));
+  --chart:min(calc(var(--height)*.87),calc(var(--free)*.94),680px);
+  position:absolute;z-index:12;top:calc(var(--safe-t) + var(--height)*.5);
+  left:max(var(--lane,0px),calc((var(--field-w) - var(--rail) - var(--chart))*.5));
+  transform:translateY(-50%);display:grid;grid-template-columns:var(--chart) var(--rail);
+  border:1px solid #ffecbc70;border-radius:20px;background:#0d251efa;
+  box-shadow:0 10px 44px #0315127a,0 0 0 110vmax #061b155e;
+  overflow:hidden;pointer-events:auto;touch-action:none;text-shadow:none
 }
-#walkMap.large{--chart:min(58vw,76vh,720px)}
-#walkChart{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;opacity:.96}
-#walkChart:active{cursor:grabbing}
-#walkMap button{height:44px;min-width:40px;color:#fff6da;font-size:13px;font-weight:600;touch-action:manipulation}
-#walkMap button:disabled{opacity:.36}
-#walkMap button:hover:not(:disabled){color:#ffdc80}
-#walkMap svg{width:19px;height:19px}
-#walkMap :is(#mapSize,#mapClose){position:absolute;top:4px;border-radius:50%;width:40px;height:40px;background:#10261ed6}
-#walkMap .pinHint{position:absolute;z-index:1;top:11px;left:50%;transform:translateX(-50%);pointer-events:none;
-  white-space:nowrap;font-size:12px;color:#ffe7a3;background:#0b251ed9;border-radius:18px;padding:4px 9px}
-#mapSize{left:4px}
-#mapClose{right:4px}
-.mapTools{display:flex;align-items:center;justify-content:space-around;border-top:1px solid #ffecbc33}
-#walkMap #mapStops{padding:0 9px;color:#ffdc91}
-#walkMap #mapFollow.following{color:#a2f8c7}
+#walkMap.large{--chart:min(calc(var(--height) - 10px),var(--free),820px)}
+.mapSurface{position:relative}
+#walkChart{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
+#mapLoupe{
+  position:absolute;width:clamp(92px,calc(var(--chart)*.34),148px);aspect-ratio:1;pointer-events:none;
+  border-radius:50%;border:3px solid #ffedb4;box-shadow:0 0 0 2px #183e34,0 6px 22px #00170f94
+}
+.mapRail{display:grid;grid-template-rows:46px 1fr 46px;align-items:center;min-width:0;padding:0 7px}
+.mapTools{display:flex;align-items:center;justify-content:space-between}
+.mapTools:first-child{border-bottom:1px solid #e4ffde24}
+.mapTools:last-child{border-top:1px solid #e4ffde24}
+.mapTools button{height:44px;min-width:44px;color:#e6eee3;font-size:14px;font-weight:600;touch-action:manipulation}
+.mapTools button:disabled{opacity:.34}
+.mapTools button:hover:not(:disabled){color:#ffdc80}
+.mapTools svg{width:20px;height:20px}
+#mapStops{flex:1;color:#ffdf95}
+#mapFollow.following{color:#a2f8c7}
+#mapChoice{min-width:0}
+#walkMap .pinHint{display:grid;justify-items:center;gap:6px;color:#cad9ce;text-align:center;font-size:13px}
+#walkMap .pinHint svg{width:34px;height:34px;margin-bottom:5px;color:#ffda78}
+#walkMap .pinHint strong{font-size:clamp(16px,calc(var(--rail)*.095),20px);color:#fff9e8}
+#walkMap .pinHint small{font-size:inherit;color:#ffdc87}
+#waypoint:not([hidden])+.pinHint{display:none}
 #camera.readingMap #minimap canvas{border-color:#ffe492}
-@media (pointer:coarse),(max-width:860px) and (orientation:landscape){
-  #walkMap{
-    --chart:clamp(178px,min(var(--field-h)*.56,var(--field-w)*.30),380px);
-    left:calc(var(--rim) + var(--joy) + 14px)
+@media(pointer:coarse),(max-width:860px) and (orientation:landscape){
+  #camera:not(.onFerry,.readingMap) #minimap:after{
+    content:"导航";position:absolute;bottom:-7px;font-size:11px;letter-spacing:.1em;
+    line-height:17px;padding:0 7px;border-radius:10px;color:#ffdf8c;background:#102a21ed;border:1px solid #ffdf8c80
   }
-  #walkMap.large{--chart:min(calc(var(--field-h) - var(--safe-t) - var(--safe-b) - 68px),calc(var(--field-w)*.49))}
-  #camera.readingMap #fieldSocial{visibility:hidden}
+}
+#camera.readingMap :is(#fieldSocial,.fieldKit,footer,header,#compass,#rideBike,#centerDot,#receipt){visibility:hidden}
+#camera.readingMap #toast{z-index:14;top:auto;bottom:9px;pointer-events:none}
+@media (pointer:coarse),(max-width:860px) and (orientation:landscape){
+  #walkMap{--lane:calc(var(--rim) + var(--joy) + 10px)}
 }
 
 /* An ally's live bearing, kept out of the finder and thumb zones. */
@@ -340,27 +356,46 @@
   #camera{--dial-y:calc(var(--safe-t) + 42px);--snap:88px}
 }
 
-/* Bearing stays separate from the photograph and leaves the centre free. */
+/* The same destination moves between the chart and a compact field bearing. */
 #waypoint{
   position:absolute;z-index:8;left:50%;top:calc(var(--safe-t,0px) + var(--header) - 6px);
-  transform:translateX(-50%);display:flex;align-items:center;gap:0;padding:0 1px 0 10px;
-  background:#0b251ed9;box-shadow:0 2px 8px #07160e21;border:1px solid #fbf4c548;
-  border-radius:26px;white-space:nowrap;pointer-events:none;line-height:1.2
+  transform:translateX(-50%);display:flex;align-items:center;gap:0;padding:3px 1px 3px 10px;
+  background:#0b251eed;box-shadow:0 2px 8px #07160e21;border:1px solid #fbf4c548;
+  border-radius:28px;white-space:nowrap;pointer-events:none;line-height:1.2
 }
-#navArrow{color:#ffdb7a;height:26px;width:26px}
-#waypoint span{display:grid;gap:2px;margin:0 12px 0 8px;font-size:13px}
-#navDistance{font:600 12px/1 var(--mono);color:#ffda7b}
+#navArrow{color:#ffdb7a;height:29px;width:29px}
+#waypoint span{display:grid;gap:2px;margin:0 12px 0 8px;font-size:14px;min-width:0}
+#navDistance{font:600 13px/1 var(--mono);color:#ffda7b}
 #waypoint button{min-height:44px;min-width:40px;pointer-events:auto;touch-action:manipulation}
-#navAuto{color:#ffdc81;font-size:13px;font-weight:600;padding:0 9px;position:relative}
-#navAuto:before{content:"";position:absolute;inset:7px 0;background:#ebbc5726;border-radius:16px}
-#navAuto[aria-pressed=true]{color:#98f0d1}
+#navAuto,#navManual{border-radius:22px;font-size:15px;font-weight:700;padding:0 12px;gap:6px}
+#navAuto{color:#192f22;background:linear-gradient(#ffea9c,#ffce67)}
+#navAuto:before{content:"";width:16px;height:16px;background:currentColor;clip-path:polygon(0 42%,100% 0,59% 100%,46% 55%)}
+#navAuto[aria-pressed=true]{color:#122d21;background:#98f0d1}
+#navAuto[aria-pressed=true]:before{clip-path:inset(8% round 3px)}
+#navManual{display:none;color:#fff9e8;background:#ffffff0d;border:1px solid #fff2bd75}
+#navAuto:hover{background:#ffedac}
+#navManual:hover{background:#ffffff20}
 #navClear svg{width:18px;height:18px}
-#camera:is(.aiming,.lifting,.readingMap,.onFerry,.binocular) #waypoint{display:none}
+#camera>#waypoint #navClear i:last-child,#mapChoice #navClear i:first-child{display:none}
+#camera:is(.aiming,.lifting,.onFerry,.binocular) #waypoint{display:none}
 @media(pointer:coarse),(max-width:990px){
-  #waypoint{top:calc(var(--safe-t) + var(--header) + 1px)}
-  #waypoint span{font-size:12px;margin:0 7px}
-  #navAuto{font-size:12px;padding:0 7px}
+  #waypoint{top:calc(var(--safe-t) + var(--header) + 1px);left:calc(50% - 62px);padding-block:0}
+  #waypoint span{font-size:13px;margin:0 7px}
+  #camera>#waypoint span{margin:0 5px}
+  #camera>#waypoint #navAuto{padding:0 9px}
 }
-@media(max-width:735px) and (orientation:landscape),(max-height:735px) and (orientation:portrait){
-  #waypoint{top:calc(var(--safe-t) + var(--header) + 49px);left:max(52%,calc(var(--edge) + 332px))}
+@media(max-width:809px) and (orientation:landscape),(max-height:809px) and (orientation:portrait){
+  #waypoint{top:calc(var(--safe-t) + var(--header) + 49px);left:min(calc(100% - 202px),max(52%,calc(var(--edge) + 383px)))}
 }
+#mapChoice #waypoint{
+  position:static;transform:none;display:grid;grid-template-columns:30px minmax(0,1fr) 40px;
+  background:none;border:0;box-shadow:none;row-gap:clamp(6px,calc(var(--chart)*.03),16px);padding:0 3px
+}
+#mapChoice #waypoint span{white-space:normal;font-size:15px;margin:0 0 0 3px}
+#mapChoice #navClear{grid-area:1/3;color:#d2e1d7}
+#mapChoice :is(#navAuto,#navManual){
+  grid-column:1/-1;font-size:clamp(16px,calc(var(--rail)*.1),20px);
+  height:clamp(44px,calc(var(--chart)*.16),62px);border-radius:15px
+}
+#mapChoice #navAuto:before{width:20px;height:20px}
+#mapChoice #navAuto[aria-pressed=false]+#navManual{display:flex}

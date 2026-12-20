@@ -1,7 +1,7 @@
 // A pin is just a bearing. Only the explicit Auto button can start movement.
 const Waypoint=(()=>{
   const by=id=>document.getElementById(id),hud=by('waypoint'),arrow=by('navArrow');
-  const label=by('navName'),range=by('navDistance'),auto=by('navAuto');
+  const label=by('navName'),range=by('navDistance'),auto=by('navAuto'),manual=by('navManual');
   let goal=null,walk=null,revision=0,angle,metres;
   const mountain=()=>cam.place===4||cam.place===5;
   const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z);
@@ -54,21 +54,28 @@ const Waypoint=(()=>{
       clear();toast('已到达 · '+name,2200);return;
     }
     if(hud.hidden)hud.hidden=false;
+    const action=cam.ride?'自己骑':'自己走';
+    if(manual.textContent!==action)manual.textContent=action;
     const bearing=Math.round((Math.atan2(goal.x-cam.x,cam.z-goal.z)-FieldDrive.viewYaw)*180/Math.PI);
     if(angle!==bearing){angle=bearing;arrow.style.transform='rotate('+angle+'deg)'}
     const m=Math.max(1,Math.round(d));
     if(metres!==m){metres=m;range.textContent=m+' m'}
   }
-  function draw(g,X,Z,big,zoom=1){
-    if(!goal||FieldDrive.trip)return;
+  function draw(g,X,Z,big,zoom=1,labels=null){
+    if(!goal||FieldDrive.trip){
+      if(labels)g.drawImage(labels,0,0);
+      return;
+    }
     const x=X(cam.x),z=Z(cam.z),dx=X(goal.x)-x,dz=Z(goal.z)-z;
     const f=big?1:Math.min(1,255/(zoom*Math.hypot(dx,dz)));
-    const u=x+f*dx,v=z+f*dz,r=(big?15:32)/zoom;
+    const u=x+f*dx,v=z+f*dz,r=(big?19:32)/zoom;
     g.save();g.lineCap='round';
     g.beginPath();g.moveTo(x,z);g.lineTo(u,v);
     g.setLineDash([r*.78,r*.94]);
     g.lineWidth=r*.65;g.strokeStyle='#1b2c27aa';g.stroke();
     g.lineWidth=r*.34;g.strokeStyle='#ffda73';g.stroke();
+    // Keep place names above the dashed bearing, but below the pin.
+    if(labels)g.drawImage(labels,0,0);
     g.setLineDash([]);g.translate(u,v);g.scale(r,r);
     g.beginPath();g.moveTo(0,.13);g.bezierCurveTo(-.3,-.34,-1,-.88,-1,-1.55);
     g.arc(0,-1.55,1,Math.PI,Math.PI*2);
@@ -148,6 +155,7 @@ const Waypoint=(()=>{
   }
   auto.onclick=()=>{
     if(!goal||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
+    FieldMap.close();
     if(walk){pause();return}
     releaseAll();stopScan();rig.vx=rig.vy=0;
     if(mountain()){
@@ -156,6 +164,10 @@ const Waypoint=(()=>{
     }
     walk={search:pathTo(goal),index:0,best:Infinity,stuck:0};
     auto.textContent='寻路中…';auto.setAttribute('aria-pressed','true');
+  };
+  manual.onclick=()=>{
+    pause();
+    FieldMap.close();
   };
   by('navClear').onclick=()=>clear();
   return {mark,pin,home,clear,pause,draw,steer,tick,pathTo,get goal(){return goal},get revision(){return revision},get walking(){return !!walk}};

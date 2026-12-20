@@ -887,27 +887,21 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #minimap:hover canvas{border-color:var(--accent)}
 .aiming #minimap{display:none}
 .atNight #gear{filter:brightness(.69) saturate(.72) hue-rotate(11deg)}
-.trailPlan{display:flex;align-items:center;gap:4%}
-#parkPlan{width:min(48%,calc(var(--field-h)*.64));border-radius:18px;border:1px solid #fffffe33}
-.stationList{flex:1;display:grid;gap:10px}
-.stationList p{font-size:14px;color:var(--accent)}
-.stationList button{border:1px solid #d6efdb2b;background:#dcffdd0b;padding:12px 16px;text-align:left;justify-content:space-between;border-radius:14px;gap:10px}
-.stationList button:hover{background:#dcffdd19}
-.stationList small{line-height:1.55;color:#bfcfc4;display:block;margin-top:3px}
+.trailPlan{display:flex;align-items:center;gap:3%}
+#parkPlan{width:min(55%,calc(var(--field-h) - 104px));border-radius:16px;cursor:crosshair}
+.stopPicker{flex:1;align-self:stretch;display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0}
+#findStop{border-radius:12px;border:1px solid #fff3;background:#071d1680;color:#fffcf1;padding:0 12px;font:inherit;font-size:16px;height:42px}
+#findStop::placeholder{color:#b4c6bd}
+.stationList{flex:1 0 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.stationList button{width:100%;min-height:44px;padding:4px 10px;font-size:14px;justify-content:space-between;border-bottom:1px solid #eeffda1f}
+.stationList button:is(:hover,:focus){background:#dcffdd19;color:var(--accent)}
+.stationList small{color:#c2cfc4;font:12px var(--mono)}
+#noStops{font-size:14px;color:#c2cfc4}
 @media(pointer:coarse),(max-width:860px) and (orientation:landscape){
  #camera #minimap{left:var(--edge);right:auto;top:calc(var(--header) + var(--safe-t) + 47px);bottom:auto;font-size:10px;gap:1px}
  #minimap canvas{width:clamp(46px,calc(var(--field-h)*.156),92px)}
  #minimap span{display:none}
 }
-@media(max-height:540px),(pointer:coarse) and (max-width:540px){
- .trailPlan{gap:2.5%}
- .stationList{gap:5px}
- .stationList p,.stationList button{font-size:12px}
- .stationList button{padding:4px 9px;border-radius:10px}
- .stationList small{font-size:11px;line-height:1.32;margin-top:0}
- .stationList button svg{width:14px}
-}
-
 .region small{position:absolute;top:.75em;right:.8em;letter-spacing:.04em;font-size:.72em;background:#0c1914a1;color:#f7f5e6;padding:.24em .68em;border-radius:2em;backdrop-filter:blur(10px)}
 @media(max-height:540px),(pointer:coarse) and (max-width:540px){
  .region small{top:.36em;right:.4em;font-size:9px}
@@ -915,21 +909,6 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 @media(max-height:352px),(pointer:coarse) and (max-width:352px){
  #dialog.parkMenu .modalHead{padding:1px 11px}
  #dialog.parkMenu #panel{padding:7px 11px 10px}
- #parkPlan{width:min(42%,calc(var(--field-h)*.63))}
- .stationList button{padding:3px 7px;gap:3px}
- .stationList small{font-size:10px}
- .stationList{gap:4px}
-}
-
-#parkPlan{cursor:pointer}
-#dialog.parkMenu .stationList{overflow-y:auto;max-height:min(68vh,calc(var(--field-h) - 96px));padding-right:4px;overscroll-behavior:contain;scrollbar-width:thin}
-#dialog.parkMenu .stationList button{min-height:40px}
-@media(max-height:540px),(pointer:coarse){
- #dialog.parkMenu .stationList{max-height:calc(var(--field-h) - 93px);grid-template-columns:repeat(2,minmax(0,1fr))}
- #dialog.parkMenu .stationList>p,#dialog.parkMenu .stationList>small{grid-column:1/-1}
- #dialog.parkMenu .stationList button{padding:4px 6px;min-height:38px;gap:3px}
- #dialog.parkMenu .stationList button small{font-size:10px;line-height:1.28}
- #dialog.parkMenu .stationList button svg{width:10px;flex-shrink:0}
 }
 #camera:has(#atlas:not([hidden])) > :not(#atlas){visibility:hidden}
 .atNight:not(.aiming) #gear{filter:brightness(.56) saturate(.76)}
