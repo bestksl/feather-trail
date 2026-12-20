@@ -68,8 +68,15 @@ function checkPaths(){
     follow(name+'-back',[...path].reverse());
   }
   both('tower-path',[station(5),station(11)]);
-  both('falls',[station(0),...Array.from({length:53},(_,i)=>[-i/4,S.spur(-i/4)])]);
+  both('falls',[station(0),...Array.from({length:81},(_,i)=>[-i/4,S.spur(-i/4)])]);
   both('mid',S.mapTrails[0]);
+  both('north-outer',S.mapTrails[1]);
+  both('south-outer',S.mapTrails[2]);
+  both('ridge',Array.from({length:855},(_,i)=>[-48-i/2,S.ridgePath(-48-i/2)]));
+  for(let i=0;i<16;i++){
+    const [x,z]=station(11),a=i*Math.PI/8;
+    check(World.clear(x+Math.cos(a)*1.5,z+Math.sin(a)*1.5),'tree next to tower stop');
+  }
   both('lake-path',[station(6),[-18,54],station(7)]);
   both('lake',Array.from({length:145},(_,i)=>{
     const a=i*Math.PI/72;

@@ -346,13 +346,16 @@ const Ridge=(()=>{
     for(const [x,z,r] of [[-5.7,-1.72,.53],[-9.5,-7.15,.62],[-7.1,17,.43],[-16,4,.47],[-20,9,.4]])
       stone(litter,x,z,r,low);
     for(const z of [-16.8,-10,17,22,29])stone(litter,edge(z)-.75,z,.56,bank);
-    for(const [x,z,r] of [[-19.9,-9.4,.76],[-17.8,-13.8,.81],[-23.1,-15.6,1.17],
+    for(const [x,z,r] of [[-19.9,-9.4,.76],[-17.8,-16.1,.81],[-23.1,-15.6,1.17],
       [-17.1,-18.5,1.11],[-20.3,-22.4,1.19],[-24,-24.6,1.05],[-19.9,-28.2,.91]])
       stone(basalt,x,z,r,rock,r*.26);
     for(let i=0;i<295;i++){
       const z=-8.8-random()*21.7,m=sin((z+13.2)*.36);
       const dx=(random()-.5)*(7.6+1.53*m),x=-20+dx+1.45*m;
       const r=(i<80?.48+.59*random():.075+.32*random())*(.59+.45*min(1,-(z+8)*.17));
+      // The final bend of the mapped spur reaches into the basalt field.
+      // Its maximum grade in XZ is 1.5, so allow for the diagonal crossing.
+      if(x>-20-r-.5&&abs(z-Shushan.spur(max(-20,x)))<1.81*(r+.48))continue;
       if(rock.some(([a,,b])=>(x-a)**2+(z-b)**2<(r+.61)**2))continue;
       stone(basalt,x,z,r,null,r*.19);
     }
@@ -695,7 +698,7 @@ const Ridge=(()=>{
       // 西岭茶亭: an open tea pavilion on the long ridge path.
       restStop(-230,2.38,3.7,3.4,0x34584a);seat(-230,1.03,Math.PI);
       // 北麓杉谷: a small forest shelter where the north outer trail turns.
-      restStop(-150,-175,3.4,3.0);seat(-150,-174.2,0);
+      restStop(-150,-177.85,3.4,3.0);seat(-150,-177.05,0);
       // 西谷驿站: rest shelter in the low valley between ridge and lake.
       restStop(-200,95,3.4,3.0,0x3a5a4d);seat(-200,96.2,Math.PI);
       // 杉岭古道: a weathered stone gate across the old ridge trail.

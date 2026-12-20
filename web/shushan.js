@@ -210,7 +210,7 @@ const Shushan=(()=>{
   const midPath=[[-18,-50],[-34,-52],[-52,-58],[-72,-58],[-88,-50],[-100,-38],[-106,-22],[-107,-6],[-104,10],[-96,21],[-96,26],[-96,30],[-82,42],[-64,52],[-44,56],[-28,54],[-18,50]];
   // Outer loop: 北岭松风 → 北麓杉谷 → 西岭茶亭 → 西谷驿站 → 南麓花坡 → 南湖.
   const northOuterPath=[[-50,-96],[-85,-125],[-120,-150],[-150,-175],[-180,-150],[-210,-130],[-240,-90],[-250,-50],[-240,-20],[-230,2.38]];
-  const southOuterPath=[[-30,128],[-60,135],[-100,155],[-140,170],[-170,180],[-210,170],[-230,150],[-210,130],[-210,100],[-200,95],[-200,70],[-200,40],[-230,2.38]];
+  const southOuterPath=[[-30,128],[-60,135],[-100,155],[-140,170],[-170,180],[-210,170],[-230,150],[-210,130],[-210,100],[-200,95],[-200,70],[-200,40],[-230,5.6],[-230,2.38]];
   const midTrail=(x,z)=>polyDistance(x,z,midPath)*1.12;
   const northOuter=(x,z)=>polyDistance(x,z,northOuterPath)*1.12;
   const southOuter=(x,z)=>polyDistance(x,z,southOuterPath)*1.12;
@@ -1188,6 +1188,12 @@ const Shushan=(()=>{
       const st=stations[stop],dx=Math.round(sin(st.yaw)),dz=-Math.round(cos(st.yaw));
       const x=(stop===5?-48:st.x)+distance*dx-side*dz,z=st.z+distance*dz+side*dx;
       const base=new V(x-dz*delta+dx*.3,0,z+dx*delta+dz*.3);
+      // Keep the bird's landing point, moving only trunks that overlap the
+      // winding western footpath outside the original summit clearing.
+      if(stop===8||stop===12||stop===16){
+        const centre=ridgePath(base.x);
+        if(abs(base.z-centre)<1.2)base.z=centre+(base.z<centre?-1.2:1.2);
+      }
       base.y=floor(base.x,base.z)-.2;
       const seat=new V(x,floor(x,z)+height-.039,z);
       const stem=new V(base.x,seat.y-.34,base.z);
