@@ -45,7 +45,8 @@ const Guide=(()=>{
       '<button class="exportBtn" id="manageSave">'+icon('download')+'备份与恢复</button></div>'+
       '<div id="guideScroll"><div class="birdGrid" id="guideGrid"></div></div><div class="guideFoot"><span id="resultCount" aria-live="polite"></span><div class="pager">'+
       '<button id="guidePrev" aria-label="上一页">'+icon('back')+'</button><select id="pageJump" aria-label="跳到指定页"></select><button id="guideNext" aria-label="下一页">'+icon('next')+'</button></div>'+
-      '<span class="guideHint">灰色为未拍，拍到后点亮</span></div>','guide');
+      (FieldAccount.canLogin?'<button id="guideLogin" class="primary">登录</button>':'<span class="guideHint">灰色为未拍，拍到后点亮</span>')+'</div>','guide');
+    if($('guideLogin'))$('guideLogin').onclick=()=>FieldAccount.loginGuide(filter.site);
     $('findBird').value=filter.q;$('guideSite').value=filter.site;$('guideRank').value=filter.rank;
     $('manageSave').onclick=backup;
     const set=(k,v)=>{filter[k]=v;filter.page=0;render()};

@@ -7,7 +7,7 @@ const signed=id=>({enabled:true,user:{id,albumKey:String(id).padStart(32,'0')}})
 function start(){
   const calls=[],writes=[],timers=new Set(),elements={
     loadStage:{textContent:'正在准备观鸟地'},loading:{hidden:false,classList:{toggle(k,on){elements.wait=on}}},
-    continueGuest:{},retryAccount:{}
+    continueGuest:{},retryAccount:{},loginAccount:{},authForm:{}
   };
   const document={
     documentElement:{hasAttribute:()=>false},getElementById:id=>elements[id],

@@ -16,7 +16,7 @@ window.FieldAccount=(()=>{
       const r=await fetch('/api/'+path,opts);
       if(initial&&r.status===404)return {enabled:false};
       if(signal&&!r.ok)
-        throw Object.assign(Error('账号服务暂时不可用'),{transient:[408,500,502,503,504].includes(r.status)});
+        throw Object.assign(Error('账号服务暂时不可用'),{status:r.status,transient:[408,500,502,503,504].includes(r.status)});
       if(!r.headers.get('content-type')?.includes('application/json'))throw Error('当前站点未开启账号服务');
       const data=await r.json();
       if(signal&&typeof data?.enabled!=='boolean')throw Error('无法确认登录状态');
@@ -62,25 +62,70 @@ window.FieldAccount=(()=>{
       return checkSession();
     }
   }
-  function chooseLocal(){
-    accountStage('请选择重新连接或使用本机游客档');
+  const validAccount=u=>Number.isSafeInteger(u?.id)&&u.id>0&&/^[0-9a-f]{32}$/.test(u.albumKey);
+  let loginAvailable=false,guideReturn=null;
+  // Never reopen an album across an identity change until /me confirms
+  // the account selected by the explicit login on the previous page.
+  try{
+    const next=JSON.parse(sessionStorage.getItem('xy:guide-login'));
+    if(Number.isSafeInteger(next?.id)&&Number.isInteger(next.site))guideReturn=next;
+  }catch{}
+  function clearReturn(){
+    guideReturn=null;
+    try{sessionStorage.removeItem('xy:guide-login')}catch{}
+  }
+  function chooseLocal(reason){
+    loginAvailable=true;
+    const expired=reason?.status===401||reason?.status===403;
+    const title=expired?'登录已失效':reason==='changed'?'登录账号已变化':'暂时无法确认登录状态';
+    accountStage('请选择登录、重新连接或使用本机游客档');
     return new Promise(resolve=>{
       const prompt=document.createElement('dialog');
       prompt.className='playerPanel';
       prompt.id='accountUnavailable';
-      prompt.innerHTML='<section class="profilePage"><h2>暂时无法确认登录状态</h2><p>重新连接以打开账号图鉴，或只使用本机游客档。游客记录单独保存，不会自动合并。</p><button class="primary" id="retryAccount">重新连接</button><button class="secondary" id="continueGuest">使用本机游客档</button></section>';
+      prompt.innerHTML='<section class="profilePage"><h2>'+title+'</h2>'+
+        '<p>'+(expired?'请重新登录以打开账号图鉴。':'可直接登录或重新连接。')+'本机游客记录单独保存，不会自动合并。</p>'+
+        '<button class="primary" id="loginAccount">登录</button>'+
+        '<form id="authForm" class="playerForm" hidden>'+identityFields(false,false)+
+        '<div id="accountError" role="alert"></div><button class="primary" type="submit" id="authSubmit">登录并打开图鉴</button></form>'+
+        '<div class="accountChoices"><button class="secondary" id="retryAccount">重新连接</button>'+
+        '<button class="secondary" id="continueGuest">使用本机游客档</button></div></section>';
       document.body.append(prompt);
       prompt.oncancel=e=>e.preventDefault();
-      by('retryAccount').onclick=()=>location.reload();
-      by('continueGuest').onclick=()=>{prompt.close();prompt.remove();resolve()};
+      const form=by('authForm');
+      by('loginAccount').onclick=()=>{
+        by('loginAccount').hidden=true;form.hidden=false;by('playerLogin').focus();
+      };
+      form.onsubmit=async e=>{
+        e.preventDefault();
+        if(prompt.inert)return;
+        prompt.inert=true;
+        by('accountError').textContent='正在登录…';
+        try{
+          const data=await api('login',credentials());
+          finishLogin(data,guideReturn?.site??-1);
+        }catch(err){
+          prompt.inert=false;
+          by('accountError').textContent=err.message;
+          by('playerPassword').value='';
+        }
+      };
+      by('retryAccount').onclick=()=>{if(!prompt.inert)location.reload()};
+      by('continueGuest').onclick=()=>{
+        if(prompt.inert)return;
+        clearReturn();prompt.close();prompt.remove();resolve();
+      };
       prompt.showModal();
     });
   }
   const ready=online?initialSession().then(data=>{
     let wasSigned=false;
     try{wasSigned=localStorage.getItem('xy:signed')==='yes'}catch{}
-    if(!data.enabled)return wasSigned?chooseLocal():undefined;
-    if(data.user&&!/^[0-9a-f]{32}$/.test(data.user.albumKey))return chooseLocal();
+    if(!data.enabled)return wasSigned||guideReturn?chooseLocal():undefined;
+    if(data.user&&!validAccount(data.user))return chooseLocal();
+    if(!data.user&&(wasSigned||guideReturn))return chooseLocal({status:401});
+    if(guideReturn&&guideReturn.id!==data.user.id)return chooseLocal('changed');
+    loginAvailable=true;
     try{localStorage.setItem('xy:signed',data.user?'yes':'no')}catch{}
     enabled=true;user=data.user;cloud=data.birds||[];if(typeof data.cloudSave==='boolean')cloudSave=data.cloudSave;
     if(!user)return;
@@ -238,7 +283,10 @@ window.FieldAccount=(()=>{
     try{
       const next=sessionStorage.getItem('xy:after-login');
       sessionStorage.removeItem('xy:after-login');
-      if(user&&next&&!by('atlas').hidden)open();
+      if(user&&guideReturn){
+        const site=guideReturn.site;clearReturn();
+        Guide.open(site>=0&&site<habitats.length?site:undefined);
+      }else if(user&&next&&!by('atlas').hidden)open();
     }catch{}
   }
   function fail(message){
@@ -275,10 +323,10 @@ window.FieldAccount=(()=>{
       dialog.removeEventListener('cancel',cancel);
     }
   }
-  function open(){
+  function open(guideSite){
     if(LiveRoom.self||BirdRace.running){toast('先退出真人房或结束鸟赛，再切换账号。');return}
     if(shooting||memoryBackup){toast('请稍候，正在保存本次图鉴变更。');return}
-    if(user)profile();else auth('login');
+    if(user)profile();else auth('login',Number.isInteger(guideSite)?guideSite:undefined);
   }
   const die='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">'+
     '<rect x="3" y="3" width="18" height="18" rx="4"/><path stroke-linecap="round" stroke-width="2.8" d="M8 8h0m8 0h0m-4 4h0m-4 4h0m8 0h0"/></svg>';
@@ -442,20 +490,33 @@ window.FieldAccount=(()=>{
     by('recoveryDone').onclick=()=>dialog.close();
     dialog.addEventListener('close',()=>{release();changeIdentity(true)},{once:true});
   }
-  function auth(mode){
+  function credentials(){
+    return {login:by('playerLogin').value.trim(),password:by('playerPassword').value};
+  }
+  function finishLogin(data,site){
+    if(!validAccount(data.user))throw Error('登录未确认，请重新连接。');
+    if(Number.isInteger(site)){
+      try{sessionStorage.setItem('xy:guide-login',JSON.stringify({site,id:data.user.id}))}catch{}
+    }
+    changeIdentity(true);
+  }
+  function identityFields(join,recover){
+    return input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"',join)+
+      (join?input('playerName','公开昵称','最多 10 个字','nickname','maxlength="10"',true):'')+
+      (recover?input('playerCode','恢复码','注册时保存的一次性恢复码','off','spellcheck="false"'):'')+
+      input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"',join);
+  }
+  function auth(mode,site){
     const join=mode==='register',recover=mode==='recover';
     const title=join?'注册账号':recover?'找回账号':'登录旷野之翼';
     ui(title,join?'点骰子随机生成':'游客也能直接拍摄',
       '<form id="authForm" class="playerForm">'+
-      input('playerLogin','登录名','3–24 位字母、数字、_ 或 -','username','maxlength="24" autocapitalize="none" spellcheck="false"',join)+
-      (join?input('playerName','公开昵称','最多 10 个字','nickname','maxlength="10"',true):'')+
-      (recover?input('playerCode','恢复码','注册时保存的一次性恢复码','off','spellcheck="false"'):'')+
-      input('playerPassword',recover?'新密码':'密码','至少 8 个字符',join||recover?'new-password':'current-password','minlength="8" maxlength="128" type="password"',join)+
+      identityFields(join,recover)+
       (join?'<div id="generatedTip" role="status" hidden><span>已生成 12 位密码，请先保存。</span><button type="button" id="copyPassword">复制密码</button></div>':'')+
       '<p>游客可直接玩，清除网站数据会丢失游客档。登录可同步鸟类图鉴、器材和皮肤，游客档需手动合并。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
-      join||recover?()=>auth('login'):null);
+      join||recover?()=>auth('login',site):Number.isInteger(site)?()=>Guide.open(site):null);
     if(join)registration();
     if(!join&&!recover){
       by('newPlayer').onclick=()=>auth('register');
@@ -464,12 +525,12 @@ window.FieldAccount=(()=>{
     }
     by('authForm').onsubmit=e=>{
       e.preventDefault();
-      const body={login:by('playerLogin').value.trim(),password:by('playerPassword').value};
+      const body=credentials();
       if(join)body.name=by('playerName').value.trim();
       if(recover)body.code=by('playerCode').value.trim();
       action(async()=>{
         const data=await api(mode,body);
-        if(!data.code)return changeIdentity(true);
+        if(!data.code)return finishLogin(data,site);
         receiptPage(data.user,data.code,body.password,join);
       });
     };
@@ -660,5 +721,5 @@ window.FieldAccount=(()=>{
       for(const player of rows||[])row('#'+player.rank,player.name+(player.me?' · 我':''),player.count,player.me);
     }).catch(e=>{if(root.isConnected)root.textContent=e.message});
   }
-  return {ready,init,key,changed,reset,undo,preferences,syncSave,refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
+  return {ready,init,key,changed,reset,undo,preferences,syncSave,loginGuide:open,get canLogin(){return loginAvailable&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
 })();
