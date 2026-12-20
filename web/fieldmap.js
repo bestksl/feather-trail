@@ -142,7 +142,7 @@ const FieldMap=(()=>{
     // The closed south lake and its ring footpath.
     g.beginPath();g.ellipse(px(Shushan.lake.x),pz(Shushan.lake.z),Shushan.lake.rx*shushanScale,Shushan.lake.rz*shushanScale,0,0,Math.PI*2);
     g.fillStyle='#2b6271';g.fill();g.lineWidth=7;g.strokeStyle='#6f9988';g.stroke();
-    g.beginPath();g.ellipse(px(Shushan.lake.x),pz(Shushan.lake.z),Shushan.lake.rx*1.14*shushanScale,Shushan.lake.rz*1.14*shushanScale,0,0,Math.PI*2);
+    g.beginPath();g.ellipse(px(Shushan.lake.x),pz(Shushan.lake.z),Shushan.lake.rx*.94*shushanScale,Shushan.lake.rz*.94*shushanScale,0,0,Math.PI*2);
     g.lineWidth=4;g.strokeStyle='#eee2b2';g.stroke();
     for(let j=0;j<72;j++){
       const x=555+random()*169,y=random()*size;
@@ -151,8 +151,8 @@ const FieldMap=(()=>{
     g.strokeStyle='#eee2b2';g.lineWidth=6;g.lineCap='round';
     g.beginPath();
     for(const [x,z] of Shushan.route)g.lineTo(px(x),pz(z));
-    g.closePath();g.strokeStyle='#503b22';g.lineWidth=15;g.stroke();
-    g.strokeStyle='#ffcd74';g.lineWidth=9;g.stroke();
+    g.closePath();g.strokeStyle='#503b22';g.lineWidth=8;g.stroke();
+    g.strokeStyle='#ffcd74';g.lineWidth=4;g.stroke();
     g.strokeStyle='#eee2b2';g.lineWidth=4;
     g.beginPath();for(let x=-20;x<=12;x+=.1)g.lineTo(px(x),pz(Shushan.spur(x)));g.stroke();
     g.strokeStyle='#fac681';g.lineWidth=14;g.beginPath();g.moveTo(px(12),pz(-5));g.lineTo(px(12),pz(13));g.stroke();
@@ -165,7 +165,7 @@ const FieldMap=(()=>{
     g.stroke();
     // New mid-slope loop and outer ring trails.
     g.strokeStyle='#f6e2ad';g.lineWidth=3;
-    for(const path of Shushan.mapTrails||[]){
+    for(const path of [...Shushan.mapTrails,[[-18,-50],[-42,-89],[-52,-103]],[[-18,50],[-20,82],[-20,90]],[[-48,0],[-50,-6.5],[-57,-6.14]]]){
       g.beginPath();for(const [x,z] of path)g.lineTo(px(x),pz(z));g.stroke();
     }
     Shushan.stations.forEach(({x,z},i)=>{

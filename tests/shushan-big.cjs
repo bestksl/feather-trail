@@ -50,9 +50,9 @@ assert.ok(Shushan.floor(-30,0)>28&&Shushan.floor(-30,0)<42,'east face too steep:
 assert.ok(Shushan.floor(-45,50)>20&&Shushan.floor(-45,-50)>20,'crest too narrow');
 assert.equal(Shushan.pavilion.x,-96);assert.equal(Shushan.pavilion.z,26);
 assert.ok(Math.hypot(Shushan.pavilion.x-Shushan.stations[8].x,Shushan.pavilion.z-Shushan.stations[8].z)>40,'pavilion still crowded next to 西峰云台');
-assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),27.1);
+assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),48);
 for(const dx of [-2.6,0,2.6])for(const dz of [-2.6,0,2.6])
-  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),27.1,'slope inside pavilion');
+  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),48,'slope inside pavilion');
 // Expanded forest crowns and collision footprints used to be created after
 // the last trunk submission, leaving invisible obstacles under floating leaves.
 const tree=land.obstacles.find(o=>o.x< -110&&o.r>.25&&'bark' in o);
@@ -79,7 +79,7 @@ assert.ok(Shushan.walkable(-20,89)&&!Shushan.walkable(-20,91),'jetty extends ont
 // The roost now has new residents at the lake and the two new summits.
 for(const stop of [7,8,9])assert.ok(land.roost.members.some(m=>m.stop===stop),'no roost at stop '+stop);
 assert.ok(land.roost.members.some(m=>m.stop===7&&m.id===0),'no kingfisher perch at the south lake');
-for(const m of land.roost.members.filter(m=>m.stop===7)){
+for(const m of land.roost.members.filter(m=>m.stop===7&&!m.pond)){
   for(const [x,y,z] of [m.home,m.refuge])
     assert.ok(Shushan.lakeD(x,z)>1&&y>0,'submerged lake perch');
 }
@@ -100,7 +100,7 @@ assert.ok(Shushan.route.some(([x,z])=>x===-48&&z===0));
   assert.equal(T.top-T.base,18);
   assert.ok(!Shushan.walkable(T.x,T.z));
   let prev=-Infinity;
-  for(const f of [.01,.25,.5,.75,.98]){
+  for(const f of [.05,.25,.5,.75,.95]){
     const h=Shushan.floor(...pt(5.7,T.start+T.turn*f));
     assert.ok(h>prev,'tower stair rises '+f),prev=h;
   }

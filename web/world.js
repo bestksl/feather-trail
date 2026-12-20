@@ -232,7 +232,7 @@ const World = (() => {
     rigs.clear();flockMeshes.clear();scene.clear();
   }
   function center(place){
-    if(!scene||place!==cam.place||((place===4||place===5)&&cam.season!==Atlas.season)){
+    if(!scene||place!==cam.place||((place===4||place===5)&&(cam.season!==Atlas.season||land.compact!==(Shushan.westBound()===-64)))){
       dispose();warmed=false;scene=new T.Scene();if(place===0&&World.useGrove&&renderer.capabilities.isWebGL2){
         try{land=Woodland.create(scene,images,canvas)}
         catch(error){
@@ -352,6 +352,7 @@ const World = (() => {
   // Drop inactive visitor textures and alpha masks, even on long outings.
   function trim(){
     const live=new Set(Wildlife.ids());
+    for(const id of land?.localBirds||[])live.add(id);
     if(typeof Soaring!=='undefined')for(const id of Soaring.ids())live.add(id);
     for(const key of Object.keys(images)){
       const id=Number(key);
@@ -444,7 +445,7 @@ const World = (() => {
         // Only the simulation tick can send a request. Rendering a photo
         // or rechecking focus must never trigger another shared flight.
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
-        const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t),a.key);
+        const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t,cam),a.key);
         if(b.visible)group.push(b);
       }
     }

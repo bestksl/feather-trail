@@ -52,7 +52,7 @@ function checkPaths(){
 
   start(S.route[0]);
   follow('loop',[...S.route,S.route[0]]);
-  const gates=S.route.filter(([x,z])=>x< -38&&Math.abs(z)<=17);
+  const gates=S.route.filter(([x,z])=>x< -38&&x> -58&&Math.abs(z)<=17);
   start(gates[0]);
   follow('southbound',gates);
   follow('northbound',gates.reverse());

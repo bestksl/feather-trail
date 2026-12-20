@@ -383,7 +383,7 @@ const Ridge=(()=>{
         box(boards,[x+k*1.09,deck+.075,z],.09,.15,2.23,0x846649,0,.01);
       }
     }
-    const gate=a=>(a>1.02&&a<1.93)||(a>3.18&&a<4.22);
+    const gate=a=>(a>1.02&&a<2.29)||(a>3.18&&a<4.69);
     let last=null;
     for(let i=0;i<96;i++){
       const a=i/96*2*PI;
@@ -404,8 +404,8 @@ const Ridge=(()=>{
       }
       last={x,z};
     }
-    for(const z of [-4.4,4.4]){
-      const x=-50.0;
+    for(const z of [-3.4,1.9]){
+      const x=-50.95;
       box(boards,[x,deck+.44,z],.55,.075,1.8,0xb99e7c,0,.006);
       box(boards,[x-.31,deck+.77,z],.07,.42,1.8,0xb39770,0,.005);
       for(const k of [-1,1])box(iron,[x,deck+.21,z+k*.68],.075,.42,.08,0x474035);
@@ -452,7 +452,7 @@ const Ridge=(()=>{
     // Stay south of the mid-slope loop, with a gate on the jetty trail.
     for(let i=0;i<17;i++){
       const x=-35+i*1.41,z=56.5+.27*sin(i*.62),y=floor(x,z);
-      if(i>=11&&i<=13)continue;
+      if(i<9||i>=11&&i<=13)continue;
       bar(boards,[x,y-.08,z],[x,y+.89,z],.072,0xccaa88,.061);
       obstacles.push({x,z,r:.08});
       if(i===10||i===16)continue;
@@ -464,42 +464,71 @@ const Ridge=(()=>{
     // the inner ring is the top gallery, and the mast carries the antennas.
     {
       const T0=Shushan.tower,tx=T0.x,tz=T0.z,base=T0.base,top=T0.top;
-      const red=0xbc3528,white=0xe2dfd0;
-      const girth=y=>.18+.062*max(0,top-y);
-      const corner=(i,y)=>{const h=girth(y);return [tx+(i===0||i===3?1:-1)*h,y,tz+(i<2?1:-1)*h]};
-      const ys=[];
-      for(let y=base-.65;y<top-.25;y+=1.12)ys.push(y);
-      ys.push(top);
-      for(let k=0;k<ys.length-1;k++){
-        const ya=ys[k],yb=ys[k+1],tint=k%2?white:0xd6d5ca;
-        for(let i=0;i<4;i++){
-          const a=corner(i,ya),b=corner(i,yb),c=corner((i+1)%4,yb),d=corner((i+1)%4,ya);
-          bar(truss,a,b,.055,tint,.05,5);
-          bar(truss,b,c,.042,tint,.036,4);
-          bar(truss,a,c,.024,tint,.022,4);
-          bar(truss,b,d,.022,tint,.02,4);
-        }
-        if(k%2===0)bar(truss,[tx,ya+.07,tz],[tx,ya+.15,tz],.77,0x8a887a,.77,10);
+      // The reference silhouette is a broad white drum, dark four-leg
+      // lattice with two setbacks, then a thin striped antenna. The outer
+      // pedestrian stair is a game adaptation, clear of the service frame.
+      const red=0xb6412b,white=0xede7d8,steel=0x454c50,zinc=0x858b85,ochre=0xe7ae4e;
+      const at=(a,r,y)=>[tx+r*cos(a),y,tz+r*sin(a)];
+      const drum=(y,h,r,color,segments=32)=>{
+        append(truss,new T.CylinderGeometry(r,r,h,segments).translate(tx,y,tz),color);
+      };
+      for(const [h,d,r,c] of [[.36,.88,4.54,0x797875],[1.72,1.9,4.35,white],
+        [1.84,1.04,4.4,0x334753],[2.67,.24,4.61,white],[2.91,.25,4.47,steel],[3.09,.14,4.63,white]])
+        drum(base+h,d,r,c);
+      for(let i=0;i<32;i++){
+        const a=i*PI/16;
+        box(truss,at(a,4.4,base+1.83),.11,1.14,.085,white,-a);
       }
-      // Upper mast: square lattice below, red/white dipoles above.
-      for(let k=0;k<10;k++){
-        const y0=top+.92*k,y1=y0+.92,h=.43-.028*k,tint=k<4?white:red;
+      const levels=[[3.13,2.72],[7,2.42],[11,2.05],[14.5,1.75],[18,1.46],
+        [21,1.38],[24,1.31],[27,1.23],[30,1.16],[33,1.09],[36,1.02],[39,.95],
+        [42,.87],[44.5,.61],[47,.56],[49.5,.51],[52,.46],[54,.39]];
+      const corner=(i,[y,w])=>at(PI*.25+i*PI*.5,w*1.4142,base+y);
+      for(let k=1;k<levels.length;k++){
+        const lo=levels[k-1],hi=levels[k],r=.049+lo[1]*.046;
         for(let i=0;i<4;i++){
-          const sx=i===0||i===3?1:-1,sz=i<2?1:-1;
-          bar(truss,[tx+sx*h,y0,tz+sz*h],[tx+sx*h,y1,tz+sz*h],.036,tint,.03,5);
-          bar(truss,[tx+sx*h,y0,tz+sz*h],[tx-sx*h,y0,tz-sz*h],.02,tint,.016,4);
+          const a=corner(i,lo),b=corner(i,hi),c=corner(i+1,hi),d=corner(i+1,lo);
+          bar(truss,a,b,r,steel,r*.93,6);
+          bar(truss,b,c,.064,zinc,.064,4);
+          bar(truss,a,c,r*.47,k%3?0x6c6a61:0x844734,r*.47,4);
+          bar(truss,b,d,r*.42,steel,r*.42,4);
+          if(k<5)box(truss,a,.42,.23,.42,zinc);
         }
       }
-      for(let k=0;k<5;k++)
-        bar(truss,[tx,top+9.2+k*.54,tz],[tx,top+9.2+(k+1)*.54,tz],.07-.011*k,k%2?white:red,.06-.01*k,8);
-      box(iron,[tx,top+11.8,tz],1.3,.11,.34,0xd9d5c6,0,.004);
-      if(night)append(lights,new T.SphereGeometry(.15,7,5).translate(tx,top+12.06,tz),0xff3923);
-      // Three white microwave dishes, like the real mast, below the top deck.
-      for(const [a,h] of [[.35,top+1.5],[2.25,top+2.5],[4.05,top+1.9]]){
-        const geo=new T.CylinderGeometry(.7,.7,.075,24);
-        geo.rotateX(PI/2);geo.rotateY(PI/2-a);
-        geo.translate(tx+cos(a)*1.28,h,tz+sin(a)*1.28);
-        append(truss,geo,0xd8d5c8);
+      // Feed lines, inspection cages, service balconies and directional dishes.
+      for(const off of [-.27,0,.27])bar(truss,[tx+off,base+3,tz],[tx+off,base+54,tz],.075,0x4d4840,.057,5);
+      for(const [h,r] of [[11,3.18],[30,2.14],[42,1.74],[54,1.13]]){
+        drum(base+h,.21,r,steel,16);
+        for(let i=0;i<16;i++){
+          const a=i*PI/8;
+          bar(truss,at(a,r,base+h),at(a,r,base+h+.78),.034,zinc,.034,4);
+          bar(truss,at(a,r,base+h+.78),at(a+PI/8,r,base+h+.78),.038,white,.038,4);
+        }
+      }
+      for(const [a,h,r,w] of [[.2,4.4,3.86,.94],[1.16,4.1,3.71,.76],[3.1,4.6,3.9,1.04],
+        [4.2,4.1,3.82,.73],[.62,12.1,3,.61],[2.9,14,2.63,.69],[5.4,26.3,2,.64],[1.5,31,1.9,.52]]){
+        const y=base+h;
+        bar(truss,at(a,r-1.8,y-.47),at(a,r,y),.076,steel);
+        const dish=new T.CylinderGeometry(w,w*.81,.31,16);
+        dish.rotateZ(-1.45).rotateY(-a).translate(...at(a,r,y));append(truss,dish,white);
+        bar(truss,at(a,r,y),at(a,r+.54,y+.06),.045,zinc,.068,5);
+      }
+      for(let i=0;i<7;i++){
+        const y=base+54+i*1.7;
+        bar(truss,[tx,y,tz],[tx,y+1.7,tz],.33-.036*i,i%2?white:red,.294-.036*i,8);
+        if(i<4)for(let j=0;j<4;j++){
+          const a=j*PI/2;
+          bar(truss,[tx,y+.77,tz],at(a,.53,y+.77),.037,steel,.037,4);
+          box(truss,at(a,.53,y+.77),.12,1.27,.24,white,-a);
+        }
+      }
+      box(iron,[tx,T0.perch-.055,tz],1.04,.11,.35,zinc);
+      append(lights,new T.SphereGeometry(.155,8,6).translate(tx,T0.perch-.22,tz),night?0xff3823:red);
+      // Diagonal outriggers carry the gallery and the stair stringers.
+      drum(top-.28,.44,T0.deckOut,steel,48);
+      drum(top-.052,.09,T0.deckOut,white,48);
+      for(let i=0;i<16;i++){
+        const a=i*PI/8;
+        bar(truss,at(a,2,top-3.5),at(a,4.45,top-.45),.105,zinc,.087,6);
       }
       // The landing spans the entire gallery door and the end of the stair.
       // RingGeometry turns clockwise in XZ after the rotation onto the deck.
@@ -507,48 +536,56 @@ const Ridge=(()=>{
         const arc=new T.RingGeometry(r0,r1,6,1,-T0.start-t1,t1-t0);
         append(iron,arc.rotateX(-PI/2).translate(tx,top+.012,tz),0x85837a);
       };
-      landing(T0.deckOut-.03,T0.stairIn,T0.turn-T0.landing,T0.turn+T0.landing);
+      landing(T0.deckOut,T0.stairIn,T0.turn-T0.landing,T0.turn+T0.landing);
       landing(T0.stairIn,T0.stairOut,T0.turn,T0.turn+T0.landing);
       // Top viewing gallery: an annular floor with a rail around both edges.
       for(const [r0,r1,color,dy] of [[T0.deckIn,T0.deckOut,0x7d7a6a,.012],[T0.deckOut-.11,T0.deckOut,0x4c493f,.016]]){
         const ring=new T.Mesh(new T.RingGeometry(r0,r1,64,1),new T.MeshLambertMaterial({color,side:T.DoubleSide}));
         ring.rotation.x=-PI/2;ring.position.set(tx,top+dy,tz);scene.add(ring);
       }
-      const full=PI*2,endA=(T0.start+T0.turn)%full;
-      const door=a=>abs(((a-endA+PI)%full+full)%full-PI)<.19;
-      let prev=null;
-      for(let i=0;i<48;i++){
-        const a=i/48*full;
-        if(door(a)){prev=null;continue}
-        const x=tx+cos(a)*4.64,z=tz+sin(a)*4.64;
-        box(boards,[x,top+.55,z],.105,1.1,.105,0x9b8770,0,.006);
-        box(iron,[x,top+1.13,z],.13,.035,.13,0x4d463b);
-        if(prev)for(const h of [.45,.92])bar(iron,[prev.x,top+h,prev.z],[x,top+h,z],.024,0x5a5244,.024,5);
-        prev={x,z};
-      }
-      // Inner rail around the mast opening.
-      for(let i=0;i<32;i++){
-        const a=i/32*full,x=tx+cos(a)*T0.deckIn,z=tz+sin(a)*T0.deckIn;
-        box(iron,[x,top+.5,z],.06,1.0,.06,0x4d463b);
-        box(iron,[x,top+1.0,z],.075,.03,.075,0x3e3a30);
-      }
-      // Spiral stair: 112 treads on the outer ring, with a matching handrail.
-      const N=112,da=T0.turn/N,dy=T0.rise/N;
-      for(let i=0;i<N;i++){
-        const a=T0.start+(i+.5)*da,fy=T0.base+dy*(i+.5);
-        box(iron,[tx+cos(a)*5.72,fy-.028,tz+sin(a)*5.72],1.26,.055,.28,i%2?0x85837a:0x939086,-a,.003);
-      }
-      let pp=null;
-      for(let i=4;i<=N;i+=4){
-        const a=T0.start+i*da,fy=T0.base+dy*i;
-        const x=tx+cos(a)*6.27,z=tz+sin(a)*6.27;
-        bar(iron,[x,fy-.04,z],[x,fy+.96,z],.028,0x4b453a,.026,5);
-        if(pp){
-          bar(iron,[pp.x,pp.y+.94,pp.z],[x,fy+.94,z],.026,0x8a7658,.026,5);
-          bar(iron,[pp.x,pp.y+.47,pp.z],[x,fy+.47,z],.018,0x55503f,.018,4);
+      const full=2*PI;
+      // Gallery rails, including the last span across zero. Only the
+      // staircase door interrupts the outer rail.
+      for(const r of [T0.deckIn,T0.deckOut-.065]){
+        const gap=r===T0.deckIn?0:T0.landing;
+        for(let i=0;i<=40;i++){
+          const a=T0.start+T0.turn+gap+i*(full-2*gap)/40;
+          bar(iron,at(a,r,top),at(a,r,top+1.1),.037,steel,.037,5);
+          if(i<40)for(const h of [.49,1.1])
+            bar(iron,at(a,r,top+h),at(a+(full-2*gap)/40,r,top+h),.031,h>1?ochre:zinc,.031,5);
         }
-        pp={x,z,y:fy};
       }
+      const N=112,da=T0.turn/N;
+      for(let i=0;i<N;i++){
+        const a=T0.start+(i+.5)*da,y=T0.stairY((i+.5)*da);
+        box(iron,at(a,5.735,y-.04),1.38,.075,.273,i%2?0x928e80:0xaba89e,-a);
+        if(i%4===0)box(iron,at(a-.018,5.735,y),1.29,.018,.036,ochre,-a);
+      }
+      for(const r of [T0.stairIn+.04,T0.stairOut-.04]){
+        const inner=r<5.5;
+        for(let i=0;i<=N;i+=4){
+          const a=T0.start+i*da,y=T0.stairY(i*da),prev=T0.stairY((i-4)*da);
+          if(i){
+            bar(iron,at(a-4*da,r,prev-.15),at(a,r,y-.15),.112,steel,.112,5);
+            if(!inner||i<N)for(const h of [.5,1.07])
+              bar(iron,at(a-4*da,r,prev+h),at(a,r,y+h),.035,h>1?ochre:zinc,.035,5);
+          }
+          if(!inner||i<N)bar(iron,at(a,r,y-.18),at(a,r,y+1.07),.037,steel,.037,5);
+          if(i%12===0&&inner){
+            bar(iron,at(a,r,y-.2),at(a,r+1.28,y-.2),.098,steel);
+            bar(iron,at(a,r+1.17,y-.2),at(a,r,max(base,y-1.44)),.068,zinc);
+            bar(iron,at(a,r,base-.15),at(a,r,y-.14),.087,steel);
+          }
+        }
+      }
+      const end=T0.start+T0.turn;
+      for(const h of [.48,1.07]){
+        const color=h>1?ochre:zinc;
+        bar(iron,at(end,6.38,top+h),at(end+T0.landing,6.38,top+h),.035,color);
+        bar(iron,at(end+T0.landing,6.38,top+h),at(end+T0.landing,4.67,top+h),.035,color);
+        bar(iron,at(end-T0.landing,4.67,top+h),at(end-4*da,5.09,top+h),.035,color);
+      }
+      bar(iron,at(end+T0.landing,6.38,top),at(end+T0.landing,6.38,top+1.07),.045,steel);
     }
     // ── 蜀峰亭 ── A timber rest pavilion on the flat shoulder of the ridge:
     // four posts, two green roof tiers, a finial, a lamp and benches.
@@ -694,7 +731,7 @@ const Ridge=(()=>{
         box(boards,[x,y+h+.4,z],.46,.06,2.4,0xb59b6c);
       };
       // 半山云径: a signpost and bench at the junction of the new mid loop.
-      signpost(-104.7,-20.6,.5);seat(-102.9,-23.3,1.9);
+      signpost(-108.8,-25,.5);seat(-107.6,-26.2,1.9);
       // 西岭茶亭: an open tea pavilion on the long ridge path.
       restStop(-230,2.38,3.7,3.4,0x34584a);seat(-230,1.03,Math.PI);
       // 北麓杉谷: a small forest shelter where the north outer trail turns.
@@ -745,7 +782,7 @@ const Ridge=(()=>{
       s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',
         '#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.43);\n#endif');
     };
-    finish(truss,mast,false,false);
+    finish(truss,mast,true,false);
     finish(lights,new T.MeshBasicMaterial({vertexColors:true,fog:false}),false,false);
     const rings=canvas(256,256);
     rings.fillStyle='#392418';rings.fillRect(0,0,256,256);
