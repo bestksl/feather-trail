@@ -115,6 +115,28 @@ async function check(browser,width,height,phone,site){
     assert.ok(result.phases.every(v=>v&&v!=='停栖'));
     assert.ok(result.speed.every(v=>v==='1/125'));
     assert.deepEqual([result.ids,result.progress,result.birds],[1,1,0]);assert.ok(result.motion>.001);
+    const stored=await p.evaluate(async()=>{
+      const databases=(await indexedDB.databases()).filter(row=>row.name==='xunyu-insects-v1-guest');
+      const out={shots:0,originals:0,jpeg:0};
+      for(const {name} of databases){
+        const db=await new Promise((resolve,reject)=>{const r=indexedDB.open(name);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+        const tx=db.transaction(['shots','originals'],'readonly');
+        const get=store=>new Promise((resolve,reject)=>{const r=tx.objectStore(store).getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+        const [shots,originals]=await Promise.all([get('shots'),get('originals')]);
+        out.shots+=shots.length;out.originals+=originals.length;
+        out.jpeg+=originals.filter(src=>typeof src==='string'&&src.startsWith('data:image/jpeg;base64,')).length;
+        db.close();
+      }
+      return out;
+    });
+    assert.deepEqual(stored,{shots:3,originals:3,jpeg:3},'three flight captures must persist with three JPEG originals');
+    const missed=await p.evaluate(()=>{
+      const track=new MicroTrack();track.arm('space',1);
+      const early=track.advance(1.1,false,true);
+      track.advance(1.3,false,true);
+      return {early,cleared:track.burst===null};
+    });
+    assert.deepEqual(missed,{early:false,cleared:true},'sustained focus loss must stop the flight burst');
     if(process.env.XY_CAPTURE){
       const jpeg=await p.evaluate(()=>shots[1].src);
       fs.writeFileSync(path.join(process.env.XY_CAPTURE,'flight-original-'+width+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
