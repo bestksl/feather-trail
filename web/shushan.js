@@ -481,8 +481,8 @@ const Shushan=(()=>{
   // shrub. A photo samples the same trip as the preview, including the wings.
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat},i)=>({
-      id,stop,west,pond,feeding,towerSeat,key:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam},i)=>({
+      id,stop,west,pond,feeding,towerSeat,roam,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     // Waterfowl follow independent closed circuits. At landing the clock
@@ -502,8 +502,8 @@ const Shushan=(()=>{
       // trip at its current feet, not the original landing coordinate.
       const p=sample(a,t);
       a.at=[p.x,p.y,p.z];
-      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
-        rate:6.25+.47*sin(a.phase),height:practice?.78:1.09+.26*cos(a.phase),
+      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
+        rate:6.25+.47*sin(a.phase),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
       a.depart=null;
@@ -526,6 +526,10 @@ const Shushan=(()=>{
         if(a.trip){
           if(t<a.trip.start+a.trip.duration)continue;
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;
+          if(a.roam){
+            if(a.away)a.home=a.roam.land();
+            a.stay=a.roam.stay(a.away);
+          }
         }
         if(t>a.look+a.span){
           a.look=t+2.8+1.2*sin(t+a.phase);
@@ -537,8 +541,9 @@ const Shushan=(()=>{
         if(a.feeding||a.towerSeat){
           const to=a.away?a.home:a.refuge;
           const safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
-          const due=a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase);
+          const due=a.stay??(a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
           if(alarm===1)notify?.(1,a.id);
+          if(a.roam&&a.away&&!safe)continue;
           if(alarm===2||safe&&t-a.landed>due){
             if(alarm===2)notify?.(2,a.id);
             depart(a,t,false);
@@ -568,7 +573,7 @@ const Shushan=(()=>{
       const p=Wildlife.sample(a.id,t,a);
       if(a.feeding&&!a.trip&&a.at===a.home){
         // Two pecks with a pause to scan, then one hop, anchored at the feet.
-        const span=3.9+.54*cos(a.phase),elapsed=t-a.landed;
+        const span=3.9+.54*cos(a.phase),elapsed=t-a.landed+(a.roam?a.phase*.38:0);
         const cycle=Math.floor(elapsed/span),u=elapsed%span;
         const hop=blend((u-span+.35)/.35),side=cycle%2?1-hop:hop;
         const peck=c=>abs(u-c)<.235?cos((u-c)*6.684)**2:0;
@@ -2377,5 +2382,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop]};
+  return {create,dayFlock,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop]};
 })();

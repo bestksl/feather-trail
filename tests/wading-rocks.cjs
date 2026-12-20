@@ -20,7 +20,7 @@ const scene=new THREE.Scene(),land=H.create(scene,images);
 scene.updateMatrixWorld(true);
 const rockMeshes=scene.children.filter(o=>o.isInstancedMesh&&o.geometry.type==='IcosahedronGeometry');
 const down=new THREE.Vector3(0,-1,0);
-const riverY=(x,z)=>z<19.5?-.27:H.inCanal(x,z)&&z>=34.9?5.744:5.73;
+const riverY=H.waterAt;
 const rock=([x,,z])=>z<=-74&&z>=-138&&(z+74)%8===0&&Math.abs(H.waterDist(x,z)+1.9)<1e-5||
   [-152,-166,-158].includes(z)&&H.waterDist(x,z)<0||z>=34.9&&H.inCanal(x,z);
 const data=[],errors=[];

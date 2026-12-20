@@ -206,7 +206,7 @@ const World = (() => {
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7){
-      const {x,z,yaw,pitch}=Heng.plan.stations[0];
+      const {x,z,yaw,pitch}=Heng.plan.spawn;
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+Heng.floor(x,z)});
     }else if(cam.place===6){
       Ferry.home(cam);
@@ -262,6 +262,12 @@ const World = (() => {
       splatCount=land.setSplats(enabled);
     }
     cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark));
+    if(place===7){
+      const seats=Heng.foragers(land.obstacles);
+      land.roost=Shushan.dayFlock(seats,Heng.floor);
+      land.localBirds=[...new Set(seats.map(a=>a.id))];
+      preload(land.localBirds,'low').catch(()=>{});
+    }
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
   }
@@ -462,7 +468,8 @@ const World = (() => {
       if(!Wildlife.shared)roost.step(t,cam,screened,notify);
       for(let i=0;i<roost.members.length;i++){
         const perch=roost.members[i],stop=Shushan.stations[perch.stop];
-        if(Math.hypot(cam.x-(perch.west?perch.home[0]:stop.x),cam.z-(perch.west?perch.home[2]:stop.z))>26||!images[perch.id]?.naturalWidth)continue;
+        const local=perch.west||perch.roam;
+        if(Math.hypot(cam.x-(local?perch.home[0]:stop.x),cam.z-(local?perch.home[2]:stop.z))>(perch.roam?54:26)||!images[perch.id]?.naturalWidth)continue;
         const a=Wildlife.roomMember(perch,i);
         // Only the simulation tick can send a request. Rendering a photo
         // or rechecking focus must never trigger another shared flight.
@@ -866,6 +873,7 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {get field(){return {scene,renderer,camera,prepare}},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+  return {get field(){return {scene,renderer,camera,prepare}},
+    get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

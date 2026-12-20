@@ -68,7 +68,7 @@ function updateGoal(){
   CallTrail.clear();
   $('goalImage').src=file(target);
   $('goalName').textContent=birds[target].name;
-  $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
+  $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
   $('count').textContent=anyCount()+' / '+birds.length;
   $('placeName').textContent=habitats[cam.place][0]+((cam.place===4||cam.place===5)&&!touchDisplay.matches?' · '+Atlas.caption[cam.season]:'');
   $('total').textContent=photos.length;
@@ -752,7 +752,7 @@ async function addResident(bird,ticket){
 }
 async function requestTarget(id){
   if(cam.place===4&&Soaring.ids().includes(id)){toast(Guide.clue(birds[id],4),4800);return}
-  if(cam.place===7&&Soaring.ids().includes(id)){toast(Heng.hint(id));return}
+  if(cam.place===7&&(Soaring.ids().includes(id)||World.foragingVisitors.includes(id))){toast(Heng.hint(id));return}
   const ticket=placeTicket;
   if(!Wildlife.ids().includes(id)){
     if(id>=30){
@@ -1471,7 +1471,7 @@ function chooseBird(id,preferredSite){
   else{CallTrail.clear();target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
-  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[]))].map(id=>birds[id]);
+  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">选择现场的鸟，听到鸟鸣时留意左上角提示。来访鸟会定时轮换。<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+

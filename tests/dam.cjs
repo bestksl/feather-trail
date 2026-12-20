@@ -15,8 +15,42 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   await p.waitForFunction(()=>$('atlasView').complete&&$('atlasView').naturalWidth>0);
   await snap('dam-menu');
   await tap('#enterSite');await tap('#startGame');
-  await p.waitForFunction(()=>ready&&cam.place===7);
-  await tap('#minimap');await tap('#mapStops');await tap('[data-stop="1"]');
+  await p.waitForFunction(()=>ready&&cam.place===7&&!dialog.open);
+  const atEntry=()=>p.evaluate(()=>{
+   const s=Heng.plan.spawn;
+   return s.name==='景区入口'&&cam.z<Heng.crossZ&&Math.hypot(cam.x-s.x,cam.z-s.z)<.05&&
+     Math.abs(cam.y-Heng.crest-1.62)<.05&&Math.abs(cam.yaw-s.yaw)<.01;
+  });
+  assert.ok(await atEntry(),'start before the canal bridge, facing the gate');
+  await snap('dam-entry');
+  // Follow the curved road through the trees, then turn right onto the dam.
+  const trip=await p.evaluate(()=>{
+   const advance=done=>{
+    for(let i=0;i<2400&&!done();i++){
+     if(cam.z>=-73&&cam.z<20){
+      cam.yaw=Math.atan2(Heng.spine(cam.z+.25)-cam.x,-.25);
+     }
+     World.walk(0,1,1/60,false);
+     if(cam.blocked||Math.abs(cam.y-Heng.crest-1.62)>.06)return false;
+    }
+    return done();
+   };
+   if(!advance(()=>cam.z>=20)||Math.abs(cam.x-47)>1)return false;
+   cam.yaw=-Math.PI/2;
+   return advance(()=>cam.x<=-21.5);
+  });
+  assert.ok(trip,'walk to the white gate and cross the spillway');
+  for(const id of [0,17,1]){
+   await tap('#minimap');await tap('#mapStops');
+   if(id===0)await snap('dam-stations');
+   await tap('[data-stop="'+id+'"]');
+   await p.waitForFunction(i=>{
+    const s=Heng.plan.stations[i];
+    return !dialog.open&&Math.hypot(cam.x-s.x,cam.z-s.z)<.1;
+   },id);
+   if(id===17)assert.ok(await atEntry(),'return to the same entrance via the map');
+  }
+  console.log('PASS bridgehead, crest walk and station round trip');
   await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'));
   for(const id of [174,160]){
    await tap('#af');await p.waitForFunction(()=>hold&&!travel);

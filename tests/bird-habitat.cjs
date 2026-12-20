@@ -83,7 +83,7 @@ for(const [site,[place]] of habitats.entries()){
       if(!p||p.length<3||!p.every(Number.isFinite))throw Error(label+' '+stage+' invalid point');
       const inWater=wet(site,p);
       if(inWater){
-        const [x,y,z]=p,water=site===7?(z<19.5?-.27:Heng.inCanal(x,z)&&z>=34.9?5.744:5.73):site===6?0:Trail.water;
+        const [x,y,z]=p,water=site===7?Heng.waterAt(x,z):site===6?0:Trail.water;
         if(y<water-.055||habitat==='游禽'&&Math.abs(y-water)>.055)bad.push(stage+' water height '+point(p));
       }
       if(habitat==='陆栖'&&inWater)bad.push(stage+' '+point(p));

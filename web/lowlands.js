@@ -40,11 +40,13 @@ const Lowlands=(()=>{
     const obj=new T.Object3D(),up=new V(0,1,0);
     const batches={},assets=[];
     let base=0;
-    function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0){
+    function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0,dx=0){
       obj.position.set(x,y+base,z);obj.scale.set(w,h,d);
       if(ry?.isQuaternion)obj.quaternion.copy(ry);
       else obj.rotation.set(rx,ry,rz,'YXZ');
       obj.updateMatrix();
+      // Offset the two Z ends of a unit box by ±dx/2 for joined road bends.
+      if(dx)obj.matrix.elements[8]+=dx;
       (batches[kind]??=[]).push([obj.matrix.clone(),new T.Color(c)]);
     }
     const box=(...a)=>add('beam',...a);
@@ -536,12 +538,15 @@ const Lowlands=(()=>{
     const cells=[];
     for(const [kind,list] of Object.entries(batches)){
       const solid=kind==='beam'||kind==='pole',groups=new Map();
+      // At the canal bridge entire trees are seen in silhouette. Batch
+      // their leaves like the trunks and let the same frustum cull both.
+      const canopy=id===7&&kind==='spray';
       // Poles cost three times as many triangles as beams. Use coarser
       // cells for beams to limit draw calls, even across the entire dam.
       const span=kind==='beam'?92:46;
       for(const item of list){
         const m=item[0].elements;
-        const k=solid?Math.round(m[12]/span)+65536*Math.round(m[14]/span):
+        const k=solid||canopy?Math.round(m[12]/span)+65536*Math.round(m[14]/span):
           Math.floor(m[12]/32)+10*Math.floor(m[14]/32);
         if(!groups.has(k))groups.set(k,[]);
         groups.get(k).push(item);
@@ -556,7 +561,7 @@ const Lowlands=(()=>{
           mesh.computeBoundingBox();mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
           mesh.castShadow=true;occluders.push(mesh);
         }
-        else{mesh.computeBoundingSphere();cells.push(mesh)}
+        else if(!canopy){mesh.computeBoundingSphere();cells.push(mesh)}
         scene.add(mesh);
       }
     }

@@ -6,7 +6,7 @@ const Wildlife=(()=>{
   // without duplicating their permanent guide IDs or textures.
   const residents=[[0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],
     [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],[6,15,26,7,8,16,0,1,4,13,29,25]];
-  const riverVisitor=id=>[42,74,77].includes(id);
+  const riverVisitor=id=>[42,74,77,273].includes(id);
   // This island has its own roster. Keep the original home map for every
   // bird so pre-existing guides, saved photos and race eligibility are stable.
   const islandIDs=new Set([32,35,36,41,42,48,49,52,53,54,55,56,57,58,59,60,62,63,69,73,74,75,76,77,

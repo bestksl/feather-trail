@@ -54,7 +54,11 @@ const Encounters=(()=>{
     });
     let old=v.order.length<3?null:resting.find(id=>!group.find(b=>b.id===id).visible)??resting[0];
     if(old===undefined){v.due=clock+1;return}
-    let pool=v.pool.filter(b=>!v.order.includes(b.id));
+    // Keep a quiet walk quiet. A three-place rotation would otherwise
+    // put the robin back on a post within seconds of an empty bank.
+    // Explicitly watching a missing visitor still uses the usual guide.
+    let pool=v.pool.filter(b=>!v.order.includes(b.id)&&
+      (cam.place!==7||b.id!==273||v.watch===b.id));
     const fresh=pool.filter(b=>!v.recent.includes(b.id)||b.id===v.watch);
     if(fresh.length)pool=fresh;
     const bird=draw(pool,journal,v.watch,v.misses,v.dry,Math.random,habitat(cam));
