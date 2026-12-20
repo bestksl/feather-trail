@@ -362,17 +362,19 @@ const BirdFlight=(()=>{
       }
     }
     const skin=()=>[.594,.907,.32],black=()=>[.784,.174,.73];
-    const feet=joint();
+    const legs=[];
     for(const s of [-1,1]){
+      const foot=joint();
       for(let j=-1;j<=1;j++){
         const tip=.105-.018*abs(j);
         oval(tip*.45,.014,s*.059+j*.015,tip*.57,.008,.006,skin,-.065,9,5);
         oval(tip,.007,s*.059+j*.015,.014,.004,.004,black,-.25,8,4);
       }
       oval(-.028,.009,s*.059,.04,.006,.006,skin,0,9,5);
+      const shin=joint();
+      oval(0,.111,s*.059,.013,.123,.013,skin,0,10,6);
+      legs.push({foot,shin});
     }
-    const legs=joint();
-    for(const s of [-1,1])oval(0,.111,s*.059,.013,.123,.013,skin,0,10,6);
     const torso=joint();
     oval(0,0,0,.277,.161,.144,(_,v,dx,dy)=>[.619+dx*.676-dy*.18,.437-dy*.90-dx*.52,1.16]);
     for(const side of [-1,1]){
@@ -411,15 +413,24 @@ const BirdFlight=(()=>{
       const {dip,hop,heading,nurse}=a.gait;
       rig.origin.set(a.x,a.y,a.z);rig.q.setFromAxisAngle(vertical,-heading);
       const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
-      const angle=.62-.715*dip+.13*hop;
-      torso.position.set(-.019+.04*dip,.343-.104*dip-.032*hop,0);
+      const bob=(a.gait.feet?.reduce((v,f)=>v+f.y,0)||0)/length;
+      const angle=.62-.715*dip+.13*hop-.33*bob;
+      torso.position.set(-.019+.04*dip,.343-.104*dip-.032*hop+.19*bob,0);
       torso.rotation.z=angle;
-      feet.position.set(-.04*hop,.064*hop,0);feet.rotation.z=-.5*hop;
-      legs.position.copy(feet.position);legs.rotation.z=.36-.26*dip+.12*hop;
-      legs.scale.y=1-.36*dip-.41*hop;
+      for(let i=0;i<legs.length;i++){
+        const {foot,shin}=legs[i],step=a.gait.feet?.[i];
+        foot.position.set((step?.x||0)/length-.04*hop,(step?.y||0)/length+.064*hop,0);
+        foot.rotation.z=-.5*hop-.29*(step?.lift||0);
+        shin.position.copy(foot.position);
+        // Solve from the toes up to the compressed hip, not a shared
+        // pivot: the support foot stays put while the other passes it.
+        const x=-.077+.064*dip-foot.position.x,y=.211-.071*dip-.04*hop-foot.position.y;
+        shin.rotation.z=Math.atan2(-x,y);
+        shin.scale.y=hypot(x,y)/.222;
+      }
       tail.position.set(-.198,.008,0).applyQuaternion(torso.quaternion).add(torso.position);
       tail.rotation.z=angle+.07-.21*dip-.17*hop;
-      skull.position.set(.157+.193*dip+.036*sin(PI*dip),.607-(nurse?.281:.401)*dip+.018*hop,0);
+      skull.position.set(.157+.193*dip+.036*sin(PI*dip),.607-(nurse?.281:.401)*dip+.018*hop+.13*bob,0);
       skull.rotation.z=.03-(nurse?.827:1.126)*dip;
       // Keep the mandible on the food at full extension.
       v.set(.231,-.003,0).multiplyScalar(.16*dip).applyQuaternion(skull.quaternion);
@@ -441,5 +452,58 @@ const BirdFlight=(()=>{
     };
     return rig;
   }
-  return {make,project,hit,thrush};
+  // The resting egret image includes both feet. Keep the trailing wing
+  // and replace only the portion below the feathered thighs on the shoal.
+  const wingEdge=v=>.661+(v-.575)*.68;
+  function egretBody(u,v){return v<.575||u>wingEdge(v)&&v<.71}
+  function waderBody(){
+    const g=new T.BufferGeometry(),uv=[0,0,1,0,0,.575,wingEdge(.575),.575,1,.575,wingEdge(.71),.71,1,.71];
+    g.setAttribute('position',new T.Float32BufferAttribute(
+      uv.flatMap((u,i)=>i%2?[.5-u,0]:[u-.5]),3));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv.map((u,i)=>i%2?1-u:u),2));
+    g.setIndex([0,2,3,0,3,1,1,3,4,3,5,4,4,5,6]);
+    return g;
+  }
+  function waderLegs(parent){
+    // One batch, including the bent hocks and splayed yellow toes. Solve
+    // in metres so the legs don't mirror or rotate with the fishing pose.
+    const legs=new T.InstancedMesh(new T.CylinderGeometry(.81,1,1,8),
+      new T.MeshBasicMaterial(),12);
+    legs.frustumCulled=false;legs.matrixAutoUpdate=false;
+    legs.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    const joint=new T.Object3D(),up=new T.Vector3(0,1,0),delta=new T.Vector3();
+    const hip=new T.Vector3(),heel=new T.Vector3(),foot=new T.Vector3(),toe=new T.Vector3();
+    const color=new T.Color();
+    for(let i=0;i<12;i++)legs.setColorAt(i,color.setHex([0x35322e,0x232423,0xb89137,0xdbaf48,0xcaa342,0xa48138][i%6]));
+    let k;
+    function segment(from,to,r){
+      delta.subVectors(to,from);
+      joint.position.lerpVectors(from,to,.5);
+      joint.scale.set(r,delta.length()+r,r);
+      joint.quaternion.setFromUnitVectors(up,delta.normalize());
+      joint.updateMatrix();legs.setMatrixAt(k++,joint.matrix);
+    }
+    parent.add(legs);
+    return b=>{
+      k=0;
+      parent.updateMatrix();legs.matrix.copy(parent.matrix).invert();
+      const d=hypot(b.dx,b.dz)||1,dx=b.dx/d,dz=b.dz/d;
+      for(let i=0;i<2;i++){
+        const f=b.water.feet[i];
+        hip.set((i?.626:.556)-.5,.5-.55,0).applyMatrix4(parent.matrix);
+        foot.set(f.x,f.y,f.z);
+        const bend=.045+.11*f.lift+.07*max(0,b.tilt-.1);
+        heel.lerpVectors(hip,foot,.36);
+        heel.x-=dx*bend;heel.z-=dz*bend;
+        segment(hip,heel,.014);segment(heel,foot,.011);
+        for(let j=-1;j<=2;j++){
+          const reach=j===2?-.065:j?.122:.153,spread=j===2?0:j*.045;
+          toe.set(foot.x+dx*reach-dz*spread,foot.y-.008-.046*f.lift,foot.z+dz*reach+dx*spread);
+          segment(foot,toe,.006);
+        }
+      }
+      legs.instanceMatrix.needsUpdate=true;
+    };
+  }
+  return {make,project,hit,thrush,egretBody,waderBody,waderLegs};
 })();

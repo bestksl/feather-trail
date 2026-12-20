@@ -793,6 +793,14 @@ const Wildlife=(()=>{
       shared:!!a.path,wait:a.wait||0};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
-  return {grove,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  // Travel is measured in steps, independent of frame rate. At each
+  // half-cycle one foot passes the other while the support stays in place.
+  function stride(travel,leg){
+    const n=Math.floor(travel),u=travel-n;
+    if((n&1)!==leg)return {at:n+.5,lift:0};
+    const f=Math.max(0,Math.min(1,(u-.055)/.89));
+    return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
+  }
+  return {stride,grove,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

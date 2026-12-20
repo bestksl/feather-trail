@@ -608,7 +608,7 @@ const Shushan=(()=>{
     function sample(a,t,viewer){
       const p=Wildlife.sample(a.id,t,a);
       if(a.feeding&&!a.trip&&a.at===a.home){
-        // Two pecks with a pause to scan, then one hop, anchored at the feet.
+        // Thrushes take two short steps before probing, then hop and turn.
         const span=3.9+.54*cos(a.phase);
         const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
         const cycle=Math.floor(elapsed/span),u=elapsed%span;
@@ -617,15 +617,23 @@ const Shushan=(()=>{
         // Compress, push off, then settle. Change direction only on the
         // short turning hop, never while probing the soil.
         const one=blend((u-1.76)/.32),two=blend((u-span+.47)/.36);
-        const stride=.16*one+.115*two;
+        const walk=a.id===22?2*blend(u/.62):0;
+        const stride=a.id===22?.065*walk+.09*one+.055*two:.16*one+.115*two;
         const side=cycle%2?.275-stride:stride;
         const lift=reduce?0:4*(one*(1-one)+two*(1-two));
-        p.x+=side;p.z+=.044*sin(side*11.43);
-        p.y=soilY(p.x,p.z)+.013+.084*lift;
+        p.x+=side;if(a.id!==22)p.z+=.044*sin(side*11.43);
+        const ground=soilY(p.x,p.z);
+        p.y=ground+.013+.084*lift;
         p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
         if(a.id===22){
-          p.gait={dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)+.13*sin(elapsed*3.6)};
-          p.action={stage:lift>.04?'跳跃':lean>.22?'啄食':'警戒'};
+          const feet=[0,1].map(i=>{
+            const f=Wildlife.stride(walk,i);
+            const x=.065*(f.at-walk)*(1-lift);
+            const dy=soilY(p.x+(cycle%2?-x:x),p.z)-ground;
+            return {x,y:dy+(reduce?.01:.027)*f.lift,lift:f.lift};
+          });
+          p.gait={feet,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
+          p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
         }else{
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;

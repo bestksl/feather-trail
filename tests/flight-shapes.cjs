@@ -12,7 +12,28 @@ const {World,Wildlife,BirdFlight}=vm.runInNewContext(
 );
 const originals=[...require('../art/rest-frames.json'),...require('../art/rest30-frames.json')];
 
+function checkWader(){
+  const body=new THREE.Mesh(BirdFlight.waderBody()),step=BirdFlight.waderLegs(body);
+  assert.ok(!BirdFlight.egretBody(.668,.671)&&BirdFlight.egretBody(.857,.669),'crop the baked leg, keep wing tip');
+  const feet=[{x:21,y:-.31,z:-6,lift:0},{x:21.2,y:-.173,z:-6.08,lift:1}];
+  const segments=body.children[0],matrix=new THREE.Matrix4(),tip=new THREE.Vector3();
+  for(const sign of [-1,1])for(const tilt of [0,.095,.88]){
+    body.scale.set(sign*.84,1.1,1);
+    body.rotation.set(.25,2.7,sign*tilt);
+    body.position.set(21,.25,-6);
+    step({dx:sign,dz:.03,tilt,water:{feet}});
+    body.updateMatrixWorld(true);
+    for(const [i,f] of feet.entries()){
+      // Second cylinder per leg ends at the ankle with a half-radius overlap.
+      segments.getMatrixAt(i*6+1,matrix);
+      tip.set(0,.5,0).applyMatrix4(matrix).applyMatrix4(segments.matrixWorld);
+      assert.ok(tip.distanceTo(new THREE.Vector3(f.x,f.y,f.z))<.006,'foot drift on turn or strike');
+    }
+  }
+}
+
 async function main(){
+  checkWader();
   assert.equal(World.birds.length,360);
   const seen=new WeakSet(),signatures=new Map(),sources=new Set();
   const cam={w:900,h:540},camera=new THREE.PerspectiveCamera(45,cam.w/cam.h,.05,100);

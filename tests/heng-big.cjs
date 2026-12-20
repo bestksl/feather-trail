@@ -425,6 +425,36 @@ for(const z of [-89,-73,-57])for(const x of [-36,-16,0,16,34]){
   console.log('220 watches',{absent,flew,success});
   // The second egret follows the shallow lane, stays photographable
   // through a strike, and can flush and come back without respawning.
+  // Exercise the actual world-space foot stations, including the return
+  // trip. A moving ankle must never drag the planted foot across the water.
+  for(const fps of [30,120]){
+    const bird=Heng.apronVisit(()=>.2),eye={x:37,y:2,z:-15,yaw:-2.48};
+    const lifted=new Set(),ahead=new Set();
+    let previous;
+    for(let frame=0;frame<24*fps;frame++){
+      const t=frame/fps;
+      bird.step(t,eye);
+      const p=bird.sample(t,eye,Wildlife),{feet,line}=p.water;
+      assert.ok(feet.some(f=>!f.lift&&f.y<=line),'no skating or floating between steps');
+      if(p.tilt>.7)assert.ok(feet.every(f=>!f.lift),'feet stay down during a strike');
+      for(const [i,f] of feet.entries()){
+        if(f.y>line+.035)lifted.add(p.dx+':'+i);
+        if(!f.lift&&previous&&!previous[i].lift)assert.deepEqual(f,previous[i]);
+      }
+      ahead.add(Math.sign(feet[0].x-feet[1].x));
+      previous=feet;
+    }
+    assert.equal(lifted.size,4,'both feet clear the water in both directions');
+    assert.ok(ahead.has(-1)&&ahead.has(1),'feet pass each other');
+  }
+  const ground=Shushan.dayFlock([{id:22,feeding:true,home:[0,.013,0],size:1,face:1}],()=>0);
+  const walk=t=>ground.sample(ground.members[0],t,{yaw:0});
+  for(const [t0,t1,i] of [[.09,.21,1],[.4,.53,0]]){
+    const a=walk(t0),b=walk(t1);
+    assert.equal(a.action.stage,'行走');
+    assert.ok(b.x>a.x&&b.gait.feet[1-i].y>0);
+    assert.ok(Math.abs(a.x+a.gait.feet[i].x-b.x-b.gait.feet[i].x)<1e-8);
+  }
   const wader=Heng.apronVisit(()=>.2),shore={x:37,y:2,z:-15,yaw:-2.48};
   wader.step(0,Heng.plan.spawn);
   assert.equal(wader.sample(0,shore,Wildlife),null);

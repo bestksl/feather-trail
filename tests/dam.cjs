@@ -15,6 +15,8 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   await p.waitForFunction(()=>$('atlasView').complete&&$('atlasView').naturalWidth>0);
   assert.ok(await p.isVisible('#seasons')&&!await p.isVisible('#period'));
   await tap('[data-season="summer"]');
+  await p.waitForFunction(()=>$('atlasView').currentSrc===document.querySelector('[data-scene="7"] img').src&&$('atlasView').naturalWidth>0);
+  assert.match(await p.textContent('#aboutSite'),/小坝放水/);
   await snap('dam-menu');
   await tap('#enterSite');await tap('#startGame');
   await p.waitForFunction(()=>ready&&cam.place===7&&!dialog.open);

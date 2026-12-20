@@ -41,6 +41,12 @@ const {chromium}=require('playwright');
       move(0,16);cam.yaw=Shushan.stations[0].yaw;cam.pitch=Shushan.stations[0].pitch;
       const food=World.flock(.01).find(a=>String(a.key).startsWith('feed-')&&a.id===22);
       if(!food)throw Error('no bird on forest floor');
+      for(const [i,t] of [.155,.465].entries()){
+        capture('walk'+i,t,food.x+.065,food.y+.18,food.z,380,food.key);
+        const step=World.flock(t).find(b=>b.key===food.key);
+        if(step.stage!=='行走'||step.gait.feet[i].lift<.5||step.gait.feet[1-i].lift)
+          throw Error('missing alternating steps');
+      }
       capture('forage',.86,food.x,food.y+.18,food.z,380,food.key);
       const peck=World.flock(.86).find(b=>b.key===food.key);
       if(peck.stage!=='啄食'||Math.abs(peck.rig.bill.y-peck.y)>.018||

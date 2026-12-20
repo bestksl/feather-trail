@@ -365,7 +365,14 @@ const Heng=(()=>{
   function apronVisit(rng=Math.random){
     const a={id:6,key:'apron-egret',phase:rng()*6.28,size:1.04,face:-1,look:0,span:1,stretch:-.03,landed:0,trip:null};
     const left=sill.left+.82+rng()*1.2,right=sill.right-5+rng()*1.5;
-    let start=null,last=-1,rest=0,run=0,strike=0,away=0,dx=-1;
+    // Ease over one step at either end. Absolute foot stations along the
+    // curved shoal work in both directions, even through the fishing pause.
+    const steps=36,pace=(right-left)/steps,hz=3.6,walk=(steps+1)/hz,legTime=walk+2.1;
+    let start=null,last=-1,rest=0,run=0,strike=0,away=0,dx=-1,travel=steps;
+    function foot(wildlife,i,reduce){
+      const {at,lift}=wildlife.stride(travel,i),x=left+pace*at;
+      return {x,z:shallows(x)+(i?-.042:.042),y:lowerWater-.04+lift*(reduce?.068:.137),lift};
+    }
     function launch(t,emit){
       if(!a.at||a.trip||t<away)return false;
       const [x,,z]=a.at;
@@ -392,11 +399,14 @@ const Heng=(()=>{
         start=t;
       }
       // Short bursts of pursuit followed by a still watch and a bill strike.
-      const u=(t-start)%13.5,half=u%6.75;
-      dx=u<6.75?-1:1;
-      const s=blend(half/4.65),x=left+(right-left)*(dx<0?1-s:s);
-      run=4*s*(1-s);rest=half;
-      strike=blend((half-4.81)/.28)*(1-blend((half-5.18)/.4));
+      const u=(t-start)%(2*legTime),half=u%legTime;
+      dx=u<legTime?-1:1;
+      const elapsed=min(steps+1,hz*half),end=steps+1-elapsed;
+      const distance=elapsed<1?.5*elapsed*elapsed:end<1?steps-.5*end*end:elapsed-.5;
+      travel=dx<0?steps-distance:distance;
+      const x=left+pace*travel;
+      run=min(1,elapsed,end);rest=half-walk;
+      strike=blend((rest-.16)/.28)*(1-blend((rest-.53)/.4));
       a.at=[x,lowerWater-.04,shallows(x)];
       a.face=dx;
       if(hypot(cam.x-x,cam.z-a.at[2],cam.y-a.at[1])<6.2)launch(t);
@@ -405,15 +415,19 @@ const Heng=(()=>{
       if(!a.at||(!a.trip&&start===null))return null;
       const p=wildlife.sample(6,t,a);
       if(a.trip)return p;
-      const stride=rest*4.35,bob=reduce?0:run*Math.abs(sin(stride*PI));
+      const feet=[foot(wildlife,0,reduce),foot(wildlife,1,reduce)];
+      const bob=reduce?0:feet[0].lift+feet[1].lift;
       const dip=reduce?0:strike;
       p.dx=dx;p.dz=dx*(.3243*cos(p.x*.69)-.2856*sin(p.x*1.68));
       p.flip=cos(cam.yaw)*dx+sin(cam.yaw)*p.dz>0;
-      p.y+=bob*.067;p.poseY*=1-.24*dip-.055*run+.04*bob;
-      p.tilt=.14*run+.88*dip;
-      p.water={wading:true,line:lowerWater,feed:0,dive:false,
-        landed:rest<4.65?t-(stride%1)/4.35:rest>5.08?t-rest+5.08:t-rest+4.55};
-      p.fish=rest>5.18&&sin(a.phase+Math.floor((t-start)/6.75)*2.4)>.04?1-blend((rest-6.12)/.41):0;
+      p.poseY*=1-.24*dip-.035*run+.026*bob;
+      p.tilt=.095*run+.88*dip;
+      const done=Math.floor(dx<0?steps-travel:travel);
+      const lastStep=done===steps?walk:done?(done+.5)/hz:0;
+      const contact=feet[dx<0?done%2:1-done%2];
+      p.water={wading:true,line:lowerWater,feet,feed:0,dive:false,
+        impact:rest>.43?null:contact,landed:rest>.43?t-rest+.43:t-rest-walk+lastStep};
+      p.fish=rest>.53&&sin(a.phase+Math.floor((t-start)/legTime)*2.4)>.04?1-blend((rest-1.47)/.41):0;
       return p;
     }
     return {key:a.key,step,sample,launch};
@@ -961,12 +975,32 @@ const Heng=(()=>{
     rect(tower.x-6,tower.x+6,tower.z-6,tower.z+6,'#925f48');
     route(HILL_LOOP);route(HILL_SPUR);route(WANGHE);
     for(const pts of NORTH_CONN)route(pts);
-    for(const [x,z,w,d,k] of bars)
-      line([[x-k*d*.62,z-d*.62],[x+k*d*.62,z+d*.62]],w*sx*1.38,'#969158');
+    // The overview and minimap use the same skewed footprints as the
+    // channel, grassy cores and exposed shoals in the scene.
+    for(const [x,z,w,d,k] of bars)for(const r of [1,.62]){
+      g.beginPath();
+      for(let i=0;i<24;i++){
+        const a=i*PI/12,v=r*d*sin(a);
+        g.lineTo(px(x+r*w*cos(a)+k*v),pz(z+v));
+      }
+      g.fillStyle=r===1?'#b6a484':'#879452';g.fill();
+    }
+    const start=mainFace.x-mainFace.width/2,end=start+mainFace.width;
+    rect(start,end,9.35,16.06,'#68abb5');
+    rect(start,end,9.1,9.9,'#d5eeeb');
+    for(let x=start+2;x<end;x+=4.2)line([[x,10],[x,16]],1,'#b0cfcd');
+    g.beginPath();
+    for(let z=sill.toe;z<=sill.head;z++)g.lineTo(px(channelL(z)),pz(z));
+    for(let z=sill.head;z>=sill.toe;z--)g.lineTo(px(channelR(z)),pz(z));
+    g.fillStyle='#357e86';g.fill();
+    line(samples(-15,16,z=>[channelR(z),z]),2,'#dbd1b6');
     // Dam, 进水闸, the bridges and the long dike.
     rect(-82,73.4,16.06,23.94,'#c3bca3');
     for(const z of [17,23])route([[-84,z],[73,z]]);
-    rect(24,70,18.7,21.3,'#fcf9ed');
+    const wings=[[24,21.9],[40,18.4],[70,21.9]];
+    line(wings,4*sz,'#fff8de');
+    line(wings,1.6*sz,'#7e9ba1');
+    for(const [x,z] of wings)rect(x-1.62,x+1.62,z-2,z+2,'#fcf9ed');
     for(const bank of [island,spur]){
       g.beginPath();
       for(const [z,l] of bank)g.lineTo(px(l),pz(z));

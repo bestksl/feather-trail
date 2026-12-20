@@ -90,6 +90,7 @@ const World = (() => {
       const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
+    if(b.water?.feet&&!BirdFlight.egretBody(u,v))return false;
     const pixels=masks[b.id];
     if(!pixels)return Math.hypot(u-.5,v-.5)<.4;
     const channels=pixels.length===96*96?1:4;
@@ -803,9 +804,12 @@ const World = (() => {
         const f=wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1;
         const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
         ring.visible=true;
-        ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d+(wading?.47:0));
+        const foot=b.water.impact;
+        if(foot)ring.position.set(foot.x,line+.019,foot.z);
+        else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d+(wading?.47:0));
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
-        ring.scale.set(r,1,r*.8);
+        const radius=foot?r*.44:r;
+        ring.scale.set(radius,1,radius*.8);
         ring.material.opacity=(wading?.37:.34+.28*feed+.38*splash)*(1-f);
       }
     }
@@ -841,7 +845,7 @@ const World = (() => {
       }
       let mesh=flockMeshes.get(b.key);
       if(!mesh){
-        mesh=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
+        mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody():new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
           color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
         if(Wildlife.duck(b.id)){
           const line=mesh.userData.line={value:-1000};
@@ -854,6 +858,7 @@ const World = (() => {
           };
         }
         mesh.add(footShadow());
+        if(b.water?.feet)mesh.userData.stepLegs=BirdFlight.waderLegs(mesh);
         flockMeshes.set(b.key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
@@ -892,6 +897,7 @@ const World = (() => {
       mesh.position.set((.5-b.pivotX)*b.width,(b.pivotY-.5)*b.height,0).applyQuaternion(mesh.quaternion);
       mesh.position.add(new T.Vector3(b.x,b.y,b.z));
       mesh.scale.set(b.flip?-b.width:b.width,b.height,1);
+      mesh.userData.stepLegs?.(b);
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,lens,reduce,group);
