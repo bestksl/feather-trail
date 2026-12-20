@@ -44,7 +44,7 @@ const AutoShot=(()=>{
       subject=lock;count=0;
     }
     lostAt=null;
-    if(count>=3||outing.saving||pendingShot||shooting||Pursuit.bursting||now<next||
+    if(count>=3||outing.saving||shooting||Pursuit.bursting||now<next||
        now-lastCapture<300||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit'))return;
     next=now+300;
     const before=lastCapture;

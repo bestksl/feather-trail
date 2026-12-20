@@ -15,7 +15,8 @@
       toast.style.cssText='position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:2147483647;background:#0a211df5;color:#ffdf8a;padding:12px 18px;font:600 14px/1.5 system-ui;box-shadow:0 4px 16px #0016;border:1px solid #ffe3a555;border-radius:16px;pointer-events:none;max-width:75vw';
     }
     toast.textContent=text;
-    (document.querySelector('dialog[open]')||document.body).append(toast);
+    const parent=document.querySelector('dialog[open]')||document.querySelector('#camera')||document.body;
+    if(toast.parentNode!==parent)parent.append(toast);
   }
   const here=new URL(location.href);
   const target=here.searchParams.get('v');
@@ -49,6 +50,33 @@
     }catch{/* Offline play and transient failures must not trigger refresh. */}
     finally{clearTimeout(timer)}
   }
+  // Wait for a safe boundary. A slow write is never permission to reload.
+  async function readyToRefresh(){
+    while(!document.hidden){
+      const reason=window.webRefreshBlocker?.();
+      if(reason){
+        notify('发现新版 · '+reason);
+        await pause(1500);
+        continue;
+      }
+      notify('发现新版本，5 秒后自动刷新');
+      await pause(5000);
+      if(document.hidden)return false;
+      if(window.webRefreshBlocker?.())continue;
+      const saved=await Promise.race([
+        Promise.all([window.BirdAlbum?.mode(),window.FieldAccount?.whenSaved?.()]).catch(()=>null),
+        pause(4000).then(()=>null)
+      ]);
+      if(!saved)continue;
+      if(saved[0]==='memory'&&(await window.BirdAlbum.list()).length){
+        notify('有临时照片，请先下载后手动刷新');
+        await pause(8000);
+        return false;
+      }
+      if(!window.webRefreshBlocker?.())return true;
+    }
+    return false;
+  }
   async function check(){
     if(checking||changing||document.hidden||navigator.onLine===false)return;
     checking=true;lastCheck=Date.now();
@@ -61,11 +89,7 @@
         return;
       }
       changing=true;
-      notify('发现新版本，5 秒后自动刷新');
-      await pause(5000);
-      // BirdAlbum.mode is queued behind pending IndexedDB writes.
-      await Promise.race([Promise.resolve().then(()=>window.BirdAlbum?.mode()).catch(()=>{}),pause(4000)]);
-      if(document.hidden||await readVersion()!==next||document.hidden){
+      if(!await readyToRefresh()||document.hidden||await readVersion()!==next||document.hidden||window.webRefreshBlocker?.()){
         toast.remove();changing=false;return;
       }
       const url=new URL(location.href);
@@ -78,6 +102,7 @@
   document.addEventListener('visibilitychange',check);
   window.addEventListener('pageshow',e=>{if(e.persisted||Date.now()-lastCheck>5000)check()});
   window.addEventListener('online',check);
+  window.addEventListener('game-update',check);
   setInterval(check,60000);
   check();
 })(new URL(document.currentScript.src).searchParams.get('v'));

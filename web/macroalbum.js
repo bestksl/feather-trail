@@ -387,5 +387,5 @@ const MacroAlbum=(()=>{
     return ready;
   }
   return {init,save,open,close:()=>leave(),has:id=>champions.has(id),best:id=>champions.get(id),
-    get count(){return champions.size},get opened(){return !!root&&!root.hidden}};
+    get temporary(){return temporary.size>0},get count(){return champions.size},get opened(){return !!root&&!root.hidden}};
 })();

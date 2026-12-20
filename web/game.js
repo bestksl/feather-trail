@@ -106,7 +106,7 @@ function position(e){
 function vector(x,y){return turned?{x:y,y:-x}:{x,y}}
 const defaultLens=()=>clamp(Math.round(375*Math.min(1,canvas.clientWidth/canvas.clientHeight)/10)*10,220,480);
 let tele=defaultLens(),hold=null,travel=null,focusTime=0,lastCapture=-Infinity;
-let lastMouse=null,receiptTimeout,moveRate=0,holdTimer,panDistance=0,pendingShot=null;
+let lastMouse=null,receiptTimeout,moveRate=0,holdTimer,panDistance=0;
 const grip=$('af');
 let gyroGain=store.get('gyroGain','standard');
 if(!['off','standard','sensitive'].includes(gyroGain))gyroGain='standard';
@@ -570,7 +570,6 @@ function setZoom(n){
   if(!ready||!hold||CameraKit.optic.mm)return;
   const next=CameraKit.clampZoom(n);
   if(next===tele)return;
-  pendingShot=null;
   if(Math.abs(next-tele)>Math.max(45,tele*.18))clearFocus();
   tele=next;
   if(travel)travel.mm=CameraKit.view();
@@ -578,7 +577,7 @@ function setZoom(n){
   lens();audio.zoom();hideTips();
 }
 function clearFocus(){
-  pendingShot=null;lock=null;acquire=null;progress=0;focusTime=0;
+  lock=null;acquire=null;progress=0;focusTime=0;
   $('reticle').classList.remove('locked','waiting');
   $('focusState').classList.remove('locked');
   $('focusMeter').hidden=true;
@@ -775,12 +774,6 @@ function render(now){
   const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
   advance(dt,now);group=World.flock(clock,approachHint);chirp();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
-  if(pendingShot){
-    const {key,lensHold,until}=pendingShot;
-    if(clock>until||hold!==lensHold||travel||Pursuit.flying||acquire!==key||
-       !group.some(b=>b.key===key&&b.mode==='rest'))pendingShot=null;
-    else if(lock===key){pendingShot=null;shoot(false,key)}
-  }
   AutoShot.update();
   Finder.update();
   drawField(now);
@@ -998,54 +991,51 @@ function receipt(p,status,transient,raceNew){
   el.hidden=false;
   receiptTimeout=setTimeout(dismissReceipt,transient?10000:4400);
 }
-async function scenePhoto(){
+async function scenePhoto(pressedAt){
   shooting=true;$('forget').disabled=true;
   try{
     const {image}=World.expose(clock,null,tele,false,null);
     const time=Date.now(),p={id:String(time),time,bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
-    lastCapture=performance.now();CameraPower.spend();shutterEffect();
+    lastCapture=pressedAt;CameraPower.spend();shutterEffect();
     Object.assign(p,await image);await db.put(p);photos=await db.list();updateGoal();
     if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',await db.mode()==='memory');
     return true;
   }catch{toast('没有保存成功，请检查设备空间。');return false}
   finally{shooting=false;$('forget').disabled=false}
 }
-async function shoot(auto=false,expected=null){
-  if(!ready || document.hidden || dialog.open || travel || shooting || performance.now()-lastCapture<(Pursuit.flying?180:260))return;
+async function shoot(auto=false){
+  if(!ready || document.hidden || dialog.open || travel || shooting)return;
+  const pressedAt=performance.now();
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!CameraPower.canShoot()||!Endurance.canAim())return;
-  hideTips();pendingShot=null;
+  hideTips();
   // Recheck after the latest input, even if the next animation frame has not run.
   group=World.flock(clock);track(0);
-  const b=group.find(b=>b.key===lock);
-  if(expected!=null&&(b?.key!==expected||b.mode!=='rest'))return;
+  // Keep the near-lock tolerance for a stationary bird, but expose this
+  // frame. Never queue a later shot after the player's finger has lifted.
+  let subject=lock;
+  if(!auto&&subject==null&&acquire!=null&&!Pursuit.flying&&
+     (1-progress)*Handling.focusSeconds(tele)<=.12&&
+     group.some(o=>o.key===acquire&&o.mode==='rest'))subject=acquire;
+  const b=group.find(b=>b.key===subject);
   if(!b){
     if(auto===true)return;
     if(FieldInsects.searching&&FieldInsects.target(...World.sight())){
       const [x,y]=World.sight();
       Macro.switchToMacro({x,y});return;
     }
-    // Accept a slightly early tap for one specific, still-perched subject.
-    // No timer can fire after lowering the camera or switching subjects.
-    if(!Pursuit.flying&&acquire!=null&&(1-progress)*Handling.focusSeconds(tele)<=.12&&
-       group.some(o=>o.key===acquire&&o.mode==='rest')){
-      // Use the same active frame clock as focus, including after a stalled
-      // frame. Menu, focus and lens resets still discard the pending shutter.
-      pendingShot={key:acquire,lensHold:hold,until:clock+.16};
-      return;
-    }
-    return scenePhoto();
+    return scenePhoto(pressedAt);
   }
   shooting=true;$('forget').disabled=true;
   try{
     store.set('finderSeen','1');
     // Both sights show extra live space outside the recorded frame.
-    const exposure=World.expose(clock,lock,tele,b.flight,evaluateShot);
+    const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot);
     if(!exposure){toast('鸟眼已出画，重新瞄准后拍摄');return}
     const {image,...shot}=exposure;
-    lastCapture=performance.now();CameraPower.spend();shutterEffect();
+    lastCapture=pressedAt;CameraPower.spend();shutterEffect();
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
@@ -1251,11 +1241,15 @@ shutter.onpointerdown=e=>{
   if(e.button!==0||!hold||shutterGrip)return;
   e.preventDefault();
   shutter.setPointerCapture(e.pointerId);
+  if(!AutoShot.active){
+    shutterGrip={id:e.pointerId};
+    Pursuit.press(e.pointerId);
+    return;
+  }
   const r=shutter.getBoundingClientRect();
   const origin=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
   shutterGrip={id:e.pointerId,...origin,radius:r.width*.34,vx:0,vy:0};
-  if(AutoShot.active)steerLens(e);
-  else Pursuit.press(e.pointerId);
+  steerLens(e);
 };
 function steerLens(e){
   const s=shutterGrip;
@@ -1722,6 +1716,16 @@ async function init(){
   await locationChange(start,queuedGoal);queuedGoal=undefined;
 
 }
+// The network watcher can load before the game. Sample again just before
+// navigation: a shutter press or a match can start during the countdown.
+window.webRefreshBlocker=()=>{
+  if(BirdRace.running||LiveRoom.race?.phase==='running')return '本局结束后更新';
+  if(shooting||Macro.saving||Pursuit.bursting)return '拍摄保存后更新';
+  if(MacroAlbum.temporary)return '有临时照片，请先下载后手动刷新';
+  if(hold||travel||Macro.active)return '收镜后更新';
+  if(document.querySelector('dialog[open]')||MacroAlbum.opened)return '关闭面板后更新';
+  return '';
+};
 init().catch(error=>{
   Atlas.hideNote();
   $('loading').textContent='无法打开 3D 场景。'+error.message;

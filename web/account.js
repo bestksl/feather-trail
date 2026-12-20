@@ -14,6 +14,8 @@ window.FieldAccount=(()=>{
     try{
       const opts={signal:signal||abort.signal,credentials:'same-origin',cache:'no-store',redirect:'error'};
       if(path==='me'||path==='login')opts.priority='high';
+      const build=document.documentElement.dataset.build;
+      if(build&&(path==='rank'||path==='history'))opts.headers={'X-Game-Build':build};
       if(body)Object.assign(opts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       const r=await (session?.response||fetch('/api/'+path,opts));
       if(initial&&r.status===404)return {enabled:false};
@@ -21,6 +23,7 @@ window.FieldAccount=(()=>{
         throw Object.assign(Error('账号服务暂时不可用'),{status:r.status,transient:[408,500,502,503,504].includes(r.status)});
       if(!r.headers.get('content-type')?.includes('application/json'))throw Error('当前站点未开启账号服务');
       const data=await r.json();
+      if(data?.code==='update')window.dispatchEvent(new Event('game-update'));
       if(signal&&typeof data?.enabled!=='boolean')throw Error('无法确认登录状态');
       if(initial&&r.ok&&data.enabled===false)return data;
       if(!r.ok||!data.enabled)throw Object.assign(Error(data.error||'暂时无法连接账号服务'),{code:data.code,status:r.status});
@@ -792,5 +795,5 @@ window.FieldAccount=(()=>{
       for(const player of rows||[])row('#'+player.rank,player.name+(player.me?' · 我':''),player.count,player.me);
     }).catch(e=>{if(root.isConnected)root.textContent=e.message});
   }
-  return {ready,init,key,changed,reset,undo,preferences,syncSave,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
+  return {ready,init,key,changed,reset,undo,preferences,syncSave,whenSaved:()=>tasks,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
 })();

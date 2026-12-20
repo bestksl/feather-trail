@@ -89,13 +89,14 @@ window.LiveRoom=(()=>{
     try{
       const ws=socket=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/live');
       timeout=setTimeout(()=>leave('连接超时，请稍后重试。'),11000);
-      ws.onopen=()=>send({type:'join',uid:FieldAccount.user?.id||0,name,team:side,skin:PeerDemo.skin,...PeerDemo.equipment()});
+      ws.onopen=()=>send({type:'join',build:document.documentElement.dataset.build,uid:FieldAccount.user?.id||0,name,team:side,skin:PeerDemo.skin,...PeerDemo.equipment()});
       ws.onerror=()=>leave('连接失败，请检查网络后重试。');
       ws.onclose=()=>leave(self?'联机已断开，已退出真人房。':'连接已关闭，可以重新加入。');
       ws.onmessage=e=>{
         if(cancelled||socket!==ws)return;
         let msg;
         try{msg=JSON.parse(e.data)}catch{return leave('连接异常，请重新加入。')}
+        if(msg.code==='update')window.dispatchEvent(new Event('game-update'));
         if(msg.type==='error'){leave(msg.message);return}
         if(msg.type==='notice'){info(msg.message);return}
         if(msg.type==='welcome'&&!self){
