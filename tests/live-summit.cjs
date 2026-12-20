@@ -1,5 +1,5 @@
-// Three independent players. No camera/pose manipulation; only the game menus
-// and the original JPEG download are used to produce the mountain group photo.
+// Three independent players. The third player walks to the summit. Use
+// the actual vehicle, menus and JPEG download for the group photo.
 const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
 const {client,equip,synchronized,players,errors,out,save}=require('./live-costumes.cjs');
 (async()=>{
@@ -22,6 +22,7 @@ const {client,equip,synchronized,players,errors,out,save}=require('./live-costum
     await driver.waitForTimeout(550);
     await snap(driver,'two-riders');
     await other.click('#minimap');await other.click('#mapStops');await other.click('[data-stop="5"]');
+    await require('./walk-room.cjs')(other,5);
     await driver.click('#summitRide');
     await driver.waitForFunction(()=>FieldDrive.cruise);
     await driver.waitForFunction(()=>cam.z>32||cam.z<-12,null,{timeout:30000});
@@ -30,7 +31,7 @@ const {client,equip,synchronized,players,errors,out,save}=require('./live-costum
     assert.ok(distance<3);
     await driver.waitForFunction(()=>!FieldDrive.cruise,null,{timeout:70000});
     console.log('arrived',await driver.evaluate(()=>[cam.x,cam.z,cam.walked]));
-    await Promise.all(pages.map(p=>p.waitForFunction(()=>FieldDrive.atPeak()&&LiveRoom.players.every(v=>Math.hypot(v.x+48,v.z)<6))));
+    await Promise.all(pages.map(p=>p.waitForFunction(()=>FieldDrive.atPeak()&&LiveRoom.players.every(v=>Shushan.summitDeck(v.x,v.z)))));
     await driver.waitForTimeout(520);
     await snap(driver,'arrived');
     await driver.click('#tripPortrait');

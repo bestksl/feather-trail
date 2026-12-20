@@ -22,7 +22,7 @@ const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve('旷野之翼
    const small=await p.locator('#walkChart').evaluate(el=>el.clientWidth);
    await tap('#mapSize');
    assert.ok(await p.locator('#walkChart').evaluate(el=>el.clientWidth)>small);
-   await tap('#walkChart');
+   await tap('#mapIn');
    assert.equal(await p.isEnabled('#mapOut'),true);
    const start=await p.evaluate(()=>{window.lastFrame=document.getElementById('walkChart').toDataURL();return [cam.x,cam.z,clock]});
    const cdp=await p.context().newCDPSession(p);

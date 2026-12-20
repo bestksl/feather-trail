@@ -17,6 +17,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   await tap('#enterSite');await tap('#startGame');
   await p.waitForFunction(()=>ready&&cam.place===7);
   await tap('#minimap');await tap('#mapStops');await tap('[data-stop="1"]');
+  await require('./finish-walk.cjs')(p,1);
   await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'));
   for(const id of [174,160]){
    await tap('#af');await p.waitForFunction(()=>hold&&!travel);

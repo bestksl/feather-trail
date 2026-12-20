@@ -53,8 +53,10 @@
 ## 开发与素材
 
 - `web/atlas.js` 管理选图、封面、季节和时段。`web/shushan.js` 管理地形、植被、气候和生境。`web/ridge.js` 创建地标与栖点。`web/fieldmap.js` 复用实际山坡、栈道和水岸函数绘制地图。
+- `web/waypoint.js` 管理目的地、方向提示和步行寻路。步行沿用 `World.walk` 的碰撞检测。大蜀山骑行使用 `web/parkroute.js` 的道路网络。
 - `node scripts/shushan.cjs` 转换封面和林地贴图。用 `node scripts/specimens30.cjs` 处理 18 至 29 号鸟的停栖图，并核对 `art/rest30-frames.json` 和 `web/world.js` 的坐标。
-- `node tests/shushan.cjs` 验证菜单、地图跳转、日夜长焦拍摄和相册。用 `python3 tests/loopback.py tests/seasons.cjs` 检查四季昼夜组合、换季提示和取消切换。
+- `npm run test:navigation` 验证点图标记、转向、步行与骑行接管、返回入口和手机旋转布局。
+- `node tests/shushan.cjs` 验证菜单、选站导航、日夜长焦拍摄和相册。用 `python3 tests/loopback.py tests/seasons.cjs` 检查四季昼夜组合、换季提示和取消切换。
 
 - 大蜀山的真人房按服务器时钟插值播放队友动作。每秒最多发送约 10 次常规姿态，接收端预留 145 毫秒缓冲。仅队友显示使用这段延迟，本机视角和快门继续即时响应。AI 和真人均按实际位移更新步幅，人物随画面逐帧更新，静止姿态复用已有几何数据。可用 `node tests/live-motion.cjs`、`node tests/ai-motion.cjs` 和 `node tests/peer-cadence.cjs` 分别复测网络抖动、跟随和渲染更新频率。
 - 姥山岛的地形和栖点由 `web/laoshan.js` 定义，`web/chaohuboat.js` 构建游船，`web/ferry.js` 控制航行、靠岸和两岸共 16 处鸟点的步行导览。见[乘船拍鸟与测试命令](laoshan.md)。

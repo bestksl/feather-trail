@@ -98,11 +98,13 @@ if(direct)url.searchParams.set('map','laoshan');
      await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<85);await p.keyboard.up('w');
    }
    await tap('#minimap');await tap('#mapStops');await shot('walk');await tap('[data-wharf="2"]');
+   await require('./finish-walk.cjs')(p,2);
    await p.waitForFunction(()=>!dialog.open&&cam.z<6);
    await p.waitForTimeout(500);await shot('pagoda');
    if(mobile){await tap('#minimap');await tap('#mapStops');await tap('[data-wharf="0"]')}
    else await p.keyboard.press('r');
-   assert.ok(await p.evaluate(()=>Ferry.port===1&&cam.z===91&&!cam.aboard));
+   await require('./finish-walk.cjs')(p,0);
+   assert.ok(await p.evaluate(()=>Ferry.port===1&&Math.abs(cam.z-91)<.14&&!cam.aboard));
    await tap('#ferryOpen');
    await tap(long?'[data-sail="1"]':'[data-sail="0"]');
    if(long){

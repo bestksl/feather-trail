@@ -63,6 +63,12 @@
     <div class="driveKeys"><button id="summitRide">沿路上山</button><button id="tripPortrait">合影</button><button id="tripBrake">停车</button><button id="tripWalk">下车</button></div>
   </div>
   <div id="scopeMask" hidden><div id="scopeRing"></div><b id="scopeInfo">4× 双筒</b><button id="scopeExit">收起</button><button id="sendReport">报点</button></div>
+  <div id="waypoint" hidden role="group" aria-label="目的地导航">
+    <svg id="navArrow" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 29 29 16 23 3 29Z"/></svg>
+    <span><strong id="navName"></strong><small id="navDistance"></small></span>
+    <button id="navAuto" aria-pressed="false">自动导航</button>
+    <button id="navClear" aria-label="取消导航" title="取消导航"><i data-icon="close"></i></button>
+  </div>
   <div id="compass"><i id="needle"></i><b id="heading">北 000°</b><span></span><b id="metres">0 m</b></div>
   <div id="touchPoint" aria-hidden="true"></div>
   <div id="stick" role="group" aria-label="步行摇杆"><b></b></div>
@@ -319,6 +325,7 @@
 <script src="macroalbum.js"></script>
 <script src="macro.js"></script>
 <script src="settings.js"></script>
+<script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

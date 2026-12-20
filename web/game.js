@@ -181,7 +181,8 @@ function stopScan(){
   rig.duck=false;
 }
 function updateRig(dt){
-  const pace=cam.blocked?0:Math.min(1,Math.hypot(rig.vx,rig.vy))*(keys.has('slow')?.39:1)*(1-.44*cam.stance);
+  const effort=Waypoint.walking?Math.hypot(cam.velocityX,cam.velocityZ)/3.05:Math.hypot(rig.vx,rig.vy);
+  const pace=cam.blocked?0:Math.min(1,effort)*(keys.has('slow')?.39:1)*(1-.44*cam.stance);
   Handheld.step(dt,pace,rig.duck);
 }
 // Locked input has no screen cursor. Keep angular travel independent of
@@ -538,6 +539,7 @@ function lower(immediate=false){
   }else{travelTo(World.wide,x,y);audio.zoom()}
 }
 function releaseAll(){
+  if(Waypoint.walking)Waypoint.pause();
   if(cam.ride)FieldDrive.brake();
   Scouting.close();
   lower(true);releaseRest();resetStick();pointers.clear();keys.clear();lastMouse=null;ctrlAlone=false;
@@ -671,7 +673,7 @@ function advance(dt,now){
     if(Math.abs(rig.vy)<.005)rig.vy=0;
     moved=cam.aboard?Ferry.step(dt):FieldDrive.step(rig.vx,-rig.vy,dt);
   }else{
-    const [side,back]=Handling.walk(rig,dx,dy,dt,reduced.matches);
+    const [side,back]=Waypoint.steer(dt,dx,dy)||Handling.walk(rig,dx,dy,dt,reduced.matches);
     moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
   }
   if(cam.ride||cam.aboard)cam.jumpTime=0;
@@ -698,6 +700,7 @@ function advance(dt,now){
     if($('metres').textContent!==metres)$('metres').textContent=metres;
     $('needle').style.transform='rotate('+(-deg)+'deg)';
   }
+  Waypoint.tick();
   if(cam.place===6&&!hold)Ferry.paint();
   else if(cam.place>=2&&!hold)FieldMap.paint(cam);
   // Freeze one room instant for observation, AF, EVF and every pass of the
@@ -715,7 +718,7 @@ function render(now){
     if(!Macro.active)FieldSettings.pause();
     frameTime=now;FramePace.pause();Endurance.pause();return;
   }
-  const moving=cam.jumpTime>0||KitSwap.busy||cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
+  const moving=cam.jumpTime>0||Waypoint.walking||KitSwap.busy||cam.aboard||cam.ride||hold||travel||PanGyro.active||keys.size||pointers.size||pad.id!==null||rig.vx||rig.vy||rig.free||cam.stance!==Number(cam.crouched)||window.PeerDemo?.moving||group.some(b=>b.visible&&b.flight);
   if(!FramePace.frame(now,!!moving,!travel&&!shooting&&now-lastCapture>350))return;
   if(FramePace.changed)World.tune();
   // Settings preview keeps the renderer running, without moving the player,
@@ -774,7 +777,7 @@ function lakeClue(id){
 }
 async function locationChange(id,goal){
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
-  FieldDrive.visit(id);Ferry.visit(id);
+  Waypoint.clear();FieldDrive.visit(id);Ferry.visit(id);
   const ticket=++placeTicket;
   if(cam.heatKit)KitSwap.heat(false);
   CallTrail.clear();callCue.hidden=true;
@@ -827,7 +830,7 @@ async function locationChange(id,goal){
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
     const views={kaifu:20,'kaifu-gate':21,ring:0};
-    if(Object.hasOwn(views,spot))visitStop(Shushan.stations[views[spot]]);
+    if(Object.hasOwn(views,spot))spawnPhotoView(Shushan.stations[views[spot]]);
   }
   if(mountain){
     await loadingFrame();
@@ -1346,7 +1349,7 @@ document.onkeydown=e=>{
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);
   if(e.key==='-')return setZoom(tele-30);
   if(e.repeat)return;
-  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();World.home();toast(cam.place===6?(Ferry.port?'已回到姥山岛码头':'已回到中庙码头'):'已回到步道起点')},' ':()=>hold?Pursuit.press('key'):jump.click(),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
+  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();Waypoint.home()},' ':()=>hold?Pursuit.press('key'):jump.click(),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
   if(action){e.preventDefault();action()}
 };
 
@@ -1371,7 +1374,9 @@ dialog.onclick=e=>{
   const r=dialog.getBoundingClientRect();
   if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
 };
-dialog.onclose=()=>{if(!dialog.open){audio.stop();Showcase.dispose();PanGyro.reset();keys.clear();$('panel').replaceChildren()}};
+// panel() already clears input on entry. The asynchronous close event can
+// arrive after the first movement key on the way to a new pin.
+dialog.onclose=()=>{if(!dialog.open){audio.stop();Showcase.dispose();PanGyro.reset();$('panel').replaceChildren()}};
 function showProgress(){
   $('homeCount').textContent=anyCount()+' / '+birds.length;
   document.querySelectorAll('.region').forEach(card=>{
@@ -1448,31 +1453,22 @@ function locations(){
   ready=false;
   Atlas.open(cam.place,i=>{
     const goal=queuedGoal;queuedGoal=undefined;
-    if(LiveRoom.waiting||i!==cam.place||((i===4||i===5)&&(cam.season!==Atlas.season||Atlas.hasGate()))){locationChange(i,goal);return}
+    if(LiveRoom.waiting||i!==cam.place||((i===4||i===5)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
     World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
+    const gate=Atlas.takeGate();
+    if(gate!=null)Waypoint.mark(Shushan.stations[gate]);
     if(goal!=null){target=goal;updateGoal();requestTarget(goal)}
   });
   showProgress();
 }
-function visitStop(station){
+function spawnPhotoView(station){
   Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+Trail.floor(station.x,station.z,cam.place),
     yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
 }
 function openFieldMap(){
   if(!ready||cam.place<2||dialog.open)return;
   if(cam.place===6){Ferry.open(true);return}
-  FieldMap.open(cam,target,(i,clue)=>{
-    if((cam.place===4||cam.place===5)&&!LiveRoom.self){
-      dialog.close();
-      FieldDrive.navigate(i);
-      return;
-    }
-    if(cam.ride){dialog.close();toast('请先下车再换站');return}
-    const station=(Trail.parks[cam.place]||Shushan).stations[i];
-    visitStop(station);
-    group=World.flock(clock);FieldMap.paint(cam,true);
-    dialog.close();toast(station.name+'  ·  '+clue,4500);
-  });
+  FieldMap.open(cam,target);
 }
 FieldMap.connect(openFieldMap);
 function chooseBird(id,preferredSite){
@@ -1592,7 +1588,7 @@ function help(){
     ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
-    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 回到步道起点。'],
+    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 导航回入口。'],
     ['pin','找鸟','单击画面或按 V 环视，点听声或按 H 会播放鸟鸣，中央的淡金色箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
@@ -1603,8 +1599,8 @@ function help(){
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
-  steps.splice(1,0,['pin','地图',(phone?'点左上角地名选地图。点小地图边走边看，再点图面放大。':'按 M 选地图，按 N 展开实时地图。点图面放大，拖动查看沿途景点。')+
-    (bikeMap?'点「叫车」选站，小电驴会自动找路。推摇杆接管，随时可下车。':'点「站点」选择目的地。')]);
+  steps.splice(1,0,['pin','地图',(phone?'点左上角地名选地图。点小地图边走边看，用加减号缩放。':'按 M 选地图，按 N 展开实时地图。用加减号缩放，拖动查看沿途景点。')+
+    '点地图或选站标记目的地，沿箭头走，距离为直线距离。'+(LiveRoom.self?'':'点「自动导航」'+(bikeMap?'骑车前往':'自动步行')+'，推摇杆可接管。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
@@ -1617,7 +1613,7 @@ function help(){
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每次出发可拍 400 张。每拍 50 张掉一格，200 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);
   panel('操作指南','旷野之翼 · 自然摄影手记',
-    '<div class="fieldOptions"><button id="home" class="secondary">回到步道起点</button><button id="trees" class="secondary"></button></div>'+
+    '<div class="fieldOptions"><button id="home" class="secondary">导航回起点</button><button id="trees" class="secondary"></button></div>'+
     '<div id="'+(phone?'touchGain':'mouseGain')+'" role="group" aria-label="'+(phone?'滑动灵敏度':'鼠标灵敏度')+'"><strong>'+(phone?'滑动灵敏度':'鼠标灵敏度')+'</strong><button data-gain="fine">精细</button><button data-gain="standard">标准</button><button data-gain="fast">灵敏</button></div>'+
     (phone&&navigator.vibrate&&!reduced.matches?'<div id="haptic" role="group" aria-label="快门振动"><strong>快门振动</strong><button data-gain="off">关闭</button><button data-gain="on">开启</button></div>':'')+
     (hasGyro?'<div id="gyroGain" role="group" aria-label="陀螺仪水平快转"><strong>陀螺仪快转</strong><button data-gain="off">关闭</button><button data-gain="standard">标准</button><button data-gain="sensitive">灵敏</button></div>':'')+
@@ -1642,9 +1638,9 @@ function help(){
   if($('haptic'))gainOptions('haptic',haptic,value=>haptic=value);
   if(hasGyro)gainOptions('gyroGain',gyroGain,value=>gyroGain=value);
   refresh();$('trees').onclick=()=>{toggleTrees();refresh()};
-  if(cam.place===6)$('home').textContent=cam.aboard?'航行中':Ferry.port?'回到姥山岛码头':'回到中庙码头';
+  if(cam.place===6)$('home').textContent=cam.aboard?'航行中':Ferry.port?'导航回姥山岛码头':'导航回中庙码头';
   $('home').disabled=!!cam.ride||!!cam.aboard;
-  $('home').onclick=()=>{if(!cam.ride&&!cam.aboard)World.home();dialog.close()};
+  $('home').onclick=()=>{dialog.close();if(!cam.ride&&!cam.aboard)Waypoint.home()};
   $('resume').onclick=()=>dialog.close();
 }
 async function init(){

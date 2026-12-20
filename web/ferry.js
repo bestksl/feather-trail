@@ -119,7 +119,7 @@ const Ferry=(()=>{
   }
   function depart(index){
     if(voyage||!near()||!service)return;
-    dialog.close();releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
+    Waypoint.clear();dialog.close();releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
     const route=routes[index],yaw=port?PI:0;
     voyage={...route,index,done:false,wait:false,speed:0,distance:0,yaw};
     Object.assign(cam,{pitch:-.098,yaw,blocked:false,sway:0,bob:0,velocityX:0,velocityZ:0,
@@ -176,11 +176,23 @@ const Ferry=(()=>{
     World.project();
     return 0;
   }
-  function move(i){
-    const point=stops[port][i];
-    if(voyage||!point)return;
-    dialog.close();settle(...point.slice(1,5));
-    toast(point[0]+' · '+point[5],3000);
+  const onShore=z=>port?z<144:z>144;
+  function station(i){
+    const [name,x,z,yaw,pitch]=stops[port][i];
+    return {name,x,z,yaw,pitch};
+  }
+  const labelOffset=i=>port?[42,-21,-27,-30,-24,-24,-24,-24][i]:[-27,35,-24,-24,40,-24,-26,44][i];
+  function pick(u,v,tolerance){
+    if(voyage)return false;
+    const {X,Z,scale}=chart(port);
+    let nearest=-1,best=tolerance*600/720;
+    stops[port].forEach(([,x,z],i)=>{
+      const dx=X(x)-u*600,dz=Z(z)-v*600;
+      const d=Math.min(Math.hypot(dx,dz),Math.hypot(dx*.65,dz+labelOffset(i)));
+      if(d<best){nearest=i;best=d}
+    });
+    if(nearest>=0)return Waypoint.mark(station(nearest));
+    return Waypoint.pin((u*600-X(0))/scale,(v*600-Z(0))/scale);
   }
   function open(guide=false){
     if(!ready||dialog.open||hold||travel||cam.place!==6)return;
@@ -201,7 +213,7 @@ const Ferry=(()=>{
         const d=Math.round(hypot(cam.x-x,cam.z-z));
         return '<button data-wharf="'+i+'"><span>'+name+'</span><small>'+(d<4?'附近':d+' m')+'</small></button>';
       }).join('')+'</div>'+(near()?'<button id="askSkipper" class="sailPrime">和周船长对话</button>':'');
-      note='点地点可在本岸移动。去对岸请在码头乘船。';
+      note='点地图或地名标记目的地，沿箭头走。去对岸请在码头乘船。';
     }else{
       intro=port?'回中庙吗？赶时间走直线，想看水鸟就绕岛一圈。':'去姥山岛吧？我来掌舵。您想直达，还是绕岛看鸟？';
       actions=routes.map((r,i)=>'<button class="routeChoice" data-sail="'+i+'"><span>'+(i?'绕岛观鸟':'直达'+(port?'中庙':'姥山岛'))+'</span><small>'+Math.round(r.length)+' 米　约 '+Math.round(r.length/r.speed+r.speed*.33)+' 秒</small><b>›</b></button>').join('')+
@@ -212,9 +224,13 @@ const Ferry=(()=>{
       '<div class="ferryPanel"><canvas id="passage" width="600" height="600" aria-label="湖上航线和当前位置"></canvas>'+
       '<div class="ferryText"><div class="fleetByline">'+(local?(port?'环山步道　/　岛岸':'中庙老街　/　湖岸'):'旷野之翼 07　/　周船长')+'</div><p>'+intro+'</p>'+actions+
       '<div class="ferryNote">'+note+'</div></div></div>','ferryDialog');
-    map(by('passage'),true,local);
+    const passage=by('passage');
+    map(passage,true,local);
+    if(local)passage.onclick=e=>{
+      if(pick(e.offsetX/passage.clientWidth,e.offsetY/passage.clientHeight,32))dialog.close();
+    };
     for(const el of dialog.querySelectorAll('[data-sail]'))el.onclick=()=>depart(+el.dataset.sail);
-    for(const el of dialog.querySelectorAll('[data-wharf]'))el.onclick=()=>move(+el.dataset.wharf);
+    for(const el of dialog.querySelectorAll('[data-wharf]'))el.onclick=()=>{dialog.close();Waypoint.mark(station(+el.dataset.wharf))};
     if(by('guideShore'))by('guideShore').onclick=()=>show(true);
     if(by('askSkipper'))by('askSkipper').onclick=()=>show(false);
     if(onboard)by('voyageAction').onclick=()=>{dialog.close();toggle()};
@@ -345,10 +361,11 @@ const Ferry=(()=>{
       g.beginPath();g.arc(X(x),Z(z),big?8:6,0,PI*2);g.fillStyle='#ffe59e';g.fill();
       g.lineWidth=2;g.strokeStyle='#172f24';g.stroke();
       if(big){
-        const dy=port?[42,-21,-27,-30,-24,-24,-24,-24][i]:[-27,35,-24,-24,40,-24,-26,44][i];
+        const dy=labelOffset(i);
         label(X(x),Z(z)+dy,name);
       }
     }
+    if(kind!==2)Waypoint.draw(g,X,Z,big,zoom);
     g.save();g.translate(X(cam.x),Z(cam.z));g.rotate(cam.yaw);
     const r=(big?15:45)/zoom;
     g.beginPath();g.moveTo(0,-r);g.lineTo(-.76*r,r);g.lineTo(0,.6*r);g.lineTo(.76*r,r);g.closePath();
@@ -358,7 +375,7 @@ const Ferry=(()=>{
     const now=performance.now();
     if(!force&&now-lastPaint<50)return;
     lastPaint=now;
-    const key=[Math.round(cam.x),Math.round(cam.z),Math.round(cam.yaw*28),port,!!voyage].join('/');
+    const key=[Math.round(cam.x),Math.round(cam.z),Math.round(cam.yaw*28),port,!!voyage,Waypoint.revision].join('/');
     if(!force&&last===key)return;
     last=key;
     const name=voyage?'航线图':near()?'和船长对话':port?'岛上导览':'中庙导览';
@@ -373,5 +390,5 @@ const Ferry=(()=>{
     const {X,Z}=chart(voyage?2:port);
     return [X(cam.x)/600,Z(cam.z)/600];
   }
-  return {visit,create,home,step,paint,open,toggle,flock,hint,overview,stops,get voyage(){return voyage},get port(){return port}};
+  return {visit,create,home,step,paint,open,toggle,flock,hint,overview,stops,station,pick,onShore,get voyage(){return voyage},get port(){return port}};
 })();

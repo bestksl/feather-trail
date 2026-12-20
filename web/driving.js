@@ -119,7 +119,7 @@ window.FieldDrive=(()=>{
     const far=!self&&!collect&&bikeRange()>2.6;
     const guide=self?'左摇杆或 WASD 驾驶。队友可在 8 米内搭乘。':
       collect?'这里需要步行。召唤后自动走到附近可骑行处上车，途中可随时停下。':
-      (far?'停在 '+Math.round(bikeRange())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点小地图「叫车」可自动骑到指定站点。';
+      (far?'停在 '+Math.round(bikeRange())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点地图选站，再点「自动导航」可骑到目的地。';
     panel('我的小电驴',atPeak()?'蜀山之巅':'大蜀山',
       '<div id="motorChoices"><button data-car="bike" aria-label="小电驴，双人座"><img alt="青绿色双座小电驴"><div><b>小电驴</b><span>双人座</span></div></button>'+
       '<div><b>随时出发</b><p id="driveGuide">'+guide+'</p></div></div>'+
@@ -307,13 +307,14 @@ window.FieldDrive=(()=>{
         return;
       }
     }
-    by('driveGuide').textContent='这里暂时找不到接车路线，试试从地图选站叫车。';
+    by('driveGuide').textContent='这里暂时找不到接车路线，试试在地图上选站导航。';
   }
-  function navigate(index,autoExit=true){
+  function navigate(destination,autoExit=true){
     if(!ready||LiveRoom.self||cam.place<4||cam.place>5||hold||travel)return;
-    const station=Shushan.stations[index];
+    const index=typeof destination==='number'?destination:Shushan.stations.indexOf(destination);
+    const station=typeof destination==='number'?Shushan.stations[index]:destination;
     if(!station)return;
-    const path=ParkRoute.plan(cam.x,cam.z,index);
+    const path=index===-1?ParkRoute.planTo(cam.x,cam.z,[station.x,station.z]):ParkRoute.plan(cam.x,cam.z,index);
     if(!path){toast('这里没有可通行的路线，走到附近空地再试',3200);return}
     if(path.length===1){
       if(cam.ride)brake();
@@ -339,9 +340,9 @@ window.FieldDrive=(()=>{
   }
   function toPeak(){
     if(!cam.ride||cam.ride.seat)return;
-    if(guide){brake();return}
+    if(guide){brake();Waypoint.clear();return}
     if(atPeak()){brake();walk();return}
-    if(!LiveRoom.self){navigate(5,false);return}
+    if(!LiveRoom.self){Waypoint.mark(Shushan.stations[5]);navigate(5,false);return}
     // The compact live-room alignment has server-side vehicle authority.
     const {index,distance}=nearest();
     if(distance>2.65){toast('请先驶上环山路');return}
@@ -358,12 +359,15 @@ window.FieldDrive=(()=>{
       cam.ride.approach=false;cam.yaw=station.yaw;
       toast('已骑上小电驴 · 拖动摇杆出发');
     }else if(autoExit){
-      cam.yaw=station.yaw;
+      Waypoint.clear();
       dismount(true,true);
-      Object.assign(cam,{yaw:station.yaw,pitch:station.pitch});
+      if(station.yaw!=null)Object.assign(cam,{yaw:station.yaw,pitch:station.pitch});
       World.project();
-      toast('已到'+station.name+' · '+(cam.place===5?station.night:station.day),3600);
-    }else toast('已到蜀山之巅 · 点合影，或下车找猛禽',3400);
+      const clue=cam.place===5?station.night:station.day;
+      toast('已到'+station.name+(clue?' · '+clue:''),3600);
+    }else{
+      Waypoint.clear();toast('已到蜀山之巅 · 点合影，或下车找猛禽',3400);
+    }
   }
   // Follow the path by arc length, including short turns and irregular frames.
   // A look-ahead target rounds the heading without cutting across obstacles.
@@ -595,6 +599,6 @@ window.FieldDrive=(()=>{
   button.onclick=menu;
   by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
   by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
-  return {blocks,menu,navigate,get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+  return {blocks,menu,navigate,get viewYaw(){return cam.ride?cam.yaw+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
     surface,get chosen(){return borrowed?'cycle':'bike'},get fleet(){return container},get cruise(){return !!guide}};
 })();

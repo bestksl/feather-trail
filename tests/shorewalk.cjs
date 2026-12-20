@@ -25,9 +25,10 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
     if(i!==1){await p.tap('#minimap');await p.tap('#mapStops');}
     await p.tap('[data-wharf="'+i%n+'"]');
     await p.waitForFunction(()=>!dialog.open&&!cam.aboard);
+    await require('./finish-walk.cjs')(p,i%n);
     await p.waitForTimeout(350);
     // Birds may be landing from their previous perch for a second or two after
-    // a waypoint hop; wait for the local flock to settle instead of sampling
+    // a guided walk; wait for the local flock to settle instead of sampling
     // one frame at 350 ms (this was timing-sensitive at 文峰塔下).
     await p.waitForFunction(()=>group.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<38).length>0,null,{timeout:6000}).catch(()=>{});
     await p.waitForTimeout(120);
