@@ -39,18 +39,19 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   const forward=t=>({...origin,x:origin.x+(width<height?t:0),y:origin.y-(width>height?t:0)});
   await touch('touchStart',origin);await touch('touchMove',forward(stickWidth*.49));
   await p.waitForTimeout(160);
-  const z=await p.evaluate(()=>{if(cam.jumpTime)throw Error('walk triggered jump');return cam.z});
+  const start=await p.evaluate(()=>{if(cam.jumpTime)throw Error('walk triggered jump');return [cam.x,cam.z,cam.yaw]});
   await touch('touchMove',forward(stickWidth*.59));
   await p.waitForFunction(()=>$('jump').classList.contains('primed'));
   const remaining=await p.locator('.jumpMeter').evaluate(el=>parseFloat(getComputedStyle(el).strokeDashoffset));
   assert.ok(remaining>0&&remaining<100);
   await touch('touchMove',forward(stickWidth*.78));
-  await p.waitForFunction(z=>cam.jumpTime>0&&cam.z<z-.04,z,{timeout:3000});
+  await p.waitForFunction(([x,z,yaw])=>cam.jumpTime>0&&(cam.x-x)*Math.sin(yaw)-(cam.z-z)*Math.cos(yaw)>.04,start,{timeout:3000});
   await snap('jump');await p.waitForFunction(()=>!cam.jumpTime);
   await touch('touchMove',forward(stickWidth*.82));assert.equal(await p.evaluate(()=>cam.jumpTime),0);
   await touch('touchMove',forward(stickWidth*.32));await touch('touchMove',forward(stickWidth*.8));
   await p.waitForFunction(()=>cam.jumpTime>0);await touch('touchEnd');await p.waitForFunction(()=>!cam.jumpTime);
   await p.keyboard.press('r');
+  await require('./finish-ride.cjs').visit(p,0,tap);
   await tap('#crouch');await p.waitForFunction(()=>cam.crouched);
   assert.equal(await p.innerText('#crouch[aria-pressed=true]'),'起身');
   assert.notEqual(await p.locator('#crouch').evaluate(el=>getComputedStyle(el).backgroundImage),
@@ -96,10 +97,10 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   await snap('restored');await tap('#macroOpen');await tap('[data-loadout=tele]');
   await p.waitForFunction(()=>!cam.thermal&&!KitSwap.busy);
   if(!process.env.TEST_URL){
-   await p.evaluate(()=>{
-     cam.yaw=Math.atan2(-4.05-cam.x,cam.z-11.9);
-     for(let i=0;i<18;i++)World.walk(0,1,.08,false);
-   });
+   assert.ok(await p.evaluate(()=>{
+     const parked=JSON.parse(store.get('shushanBike','null'));
+     return parked&&parked.z>cam.z&&Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01;
+   }),'Map ride must leave the e-bike at the selected stop');
    await p.waitForSelector('#rideBike');await snap('bike');
    await tap('#rideBike');await p.waitForFunction(()=>cam.ride?.kind==='bike');
   }

@@ -33,7 +33,7 @@ const FieldMap=(()=>{
   const px=x=>heng()?(x-hengLeft)*hengScale:bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
   const pz=z=>heng()?(z-hengTop)*hengScale:bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||
-    (Shushan.westBound()===-64?Shushan.stations.filter(s=>s!==Kaifu.lookout&&s!==Kaifu.gate):Shushan.stations);
+    (Shushan.westBound()===-64?Shushan.stations.slice(0,20):Shushan.stations);
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d'),lake=place===3,marsh=place===2,sc=lowScale(),b=bounds();
@@ -187,6 +187,17 @@ const FieldMap=(()=>{
       const x=555+random()*169,y=random()*size;
       g.fillStyle='#b2eae13e';g.fillRect(x,y,6+random()*32,2);
     }
+    if(typeof WestPark!=='undefined'&&Shushan.westBound()!==-64){
+      for(const {land,points} of WestPark.shorelines||[]){
+        g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));g.closePath();
+        g.fillStyle=land?'#779458':'#2b6271';g.fill();
+        g.lineWidth=3;g.strokeStyle='#86aa85';g.stroke();
+      }
+      for(const path of WestPark.walkways||[]){
+        g.beginPath();for(const [x,z] of path)g.lineTo(px(x),pz(z));
+        g.lineWidth=3;g.strokeStyle='#ddc384';g.stroke();
+      }
+    }
     g.strokeStyle='#eee2b2';g.lineWidth=6;g.lineCap='round';
     g.beginPath();
     for(const [x,z] of Shushan.route)g.lineTo(px(x),pz(z));
@@ -239,6 +250,19 @@ const FieldMap=(()=>{
       g.fillStyle=place===7?'#344c32':'#183928';g.fillRect(0,0,size,size);
       g.drawImage(layer,sx(left()),sz(top()),size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
+    // Project the remaining route on both the live chart and minimap.
+    const trip=!plan&&window.FieldDrive?.trip;
+    if(trip){
+      const {path,index,station}=trip;
+      g.save();g.beginPath();g.moveTo(sx(cam.x),sz(cam.z));
+      for(let j=index;j<path.length;j++)g.lineTo(sx(path[j][0]),sz(path[j][1]));
+      g.lineJoin='round';g.lineCap='round';
+      g.strokeStyle='#102e28';g.lineWidth=big?13:28;g.stroke();
+      g.strokeStyle='#72ffde';g.lineWidth=big?7:16;g.stroke();
+      g.beginPath();g.arc(sx(station.x),sz(station.z),big?12:23,0,Math.PI*2);
+      g.fillStyle='#153a36';g.fill();g.stroke();
+      g.restore();
+    }
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
@@ -270,13 +294,14 @@ const FieldMap=(()=>{
   function paint(cam,force){
     const nearby=!!window.PeerDemo?.nearby,revision=window.PeerDemo?.revision;
     const x=Math.round(cam.x*4),z=Math.round(cam.z*4),yaw=Math.round(cam.yaw*56);
-    const immediate=force||place!==cam.place||nearby!==last.nearby;
+    const trip=window.FieldDrive?.trip;
+    const immediate=force||place!==cam.place||nearby!==last.nearby||trip!==last.trip;
     if(!immediate&&x===last.x&&z===last.z&&yaw===last.yaw&&revision===last.revision)return;
     // About 20 Hz on touch devices. Forced paints and team zoom changes bypass
     // the limit. Only remember drawn positions so the final turn isn't lost.
     const now=performance.now();
     if(!immediate&&touch.matches&&now-last.time<48)return;
-    last.x=x;last.z=z;last.yaw=yaw;last.revision=revision;last.nearby=nearby;last.time=now;
+    last.x=x;last.z=z;last.yaw=yaw;last.revision=revision;last.nearby=nearby;last.time=now;last.trip=trip;
     draw(mini,cam,false);
     const stations=stops(cam.place);
     const dist=s=>Math.hypot(cam.x-s.x,cam.z-s.z);
@@ -291,7 +316,8 @@ const FieldMap=(()=>{
   }
   function open(cam,target,move){
     const night=cam.place===5,plan=Trail.parks[cam.place],stations=stops(cam.place);
-    const title=(plan?.title||'大蜀山')+'地图';
+    const shuttle=!plan&&Shushan.westBound()!==-64;
+    const title=shuttle?'大蜀山 · 选站叫车':(plan?.title||'大蜀山')+'地图';
     const model=Wildlife.model(target);
     const where=cam.place===7?Heng.hint(target):!plan?hint(target):model===7||model===8?(cam.place===2?'木桥两侧的水道':'栈桥外的湖面'):
       cam.place===2?(model===26||model<3?'河岸的木桩':'北汊与莲塘的浅滩'):
@@ -300,9 +326,9 @@ const FieldMap=(()=>{
       i===1&&cam.season<2?'在苔石上找乌鸫，听坡边的啄木声。':s.day;
     panel(title,plan?'实时位置 · 北朝上':Atlas.caption[cam.season]+' · '+(night?'夜观':'日间'),
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
-      '<p>目标 · '+birds[target].name+'　'+where+'</p>'+
+      '<p>'+(shuttle?'点站名或地图，自动骑行到站。途中可随时下车。':'目标 · '+birds[target].name+'　'+where)+'</p>'+
       stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>'+(plan?.note||'金色环山车道全长约 '+Math.round(Shushan.roadMetres)+' 米，环湖步道约 180 米。等高线间隔 5 米。')+'点站名或地图前往。</small></div></div>','parkMenu');
+      '<small>'+(plan?.note||'金色环山车道全长约 '+Math.round(Shushan.roadMetres)+' 米，环湖步道约 180 米。等高线间隔 5 米。')+(shuttle?'青色显示骑行路线。':'点站名或地图前往。')+'</small></div></div>','parkMenu');
     const go=i=>move(i,clue(stations[i],i));
     const canvas=document.getElementById('parkPlan');
     draw(canvas,cam,true);
@@ -426,7 +452,7 @@ const FieldMap=(()=>{
       if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active)return;
       hideTips();sheet.hidden=false;camera.classList.add('readingMap');
       trigger.setAttribute('aria-expanded','true');
-      $('mapStops').textContent=cam.aboard?'航线':'站点';
+      $('mapStops').textContent=cam.aboard?'航线':(cam.place===4||cam.place===5)&&!LiveRoom.self?'叫车':'站点';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);
     }

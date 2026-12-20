@@ -36,9 +36,11 @@ const {createServer}=require('../preview/server.cjs');
     const start=await p.evaluate(()=>PeerDemo.poses()[0]);
     await p.waitForFunction(()=>PeerDemo.poses()[0].focus===target&&PeerDemo.poses()[0].lift>.8);
     await shot('tracking');
-    // Follow a moving player and regroup after teleporting to a new observation stop.
+    // Start from the selected entrance, then regroup at each observation stop.
+    const origin=await p.evaluate(()=>[cam.x,cam.z]);
+    assert.deepEqual(origin,await p.evaluate(()=>[Shushan.stations[22].x,Shushan.stations[22].z]));
     await p.keyboard.down('w');
-    await p.waitForFunction(()=>Math.hypot(cam.x-Shushan.stations[0].x,cam.z-Shushan.stations[0].z)>2);
+    await p.waitForFunction(([x,z])=>Math.hypot(cam.x-x,cam.z-z)>2,origin);
     await p.keyboard.up('w');
     await p.waitForFunction(a=>Math.hypot(PeerDemo.poses()[0].x-a.x,PeerDemo.poses()[0].z-a.z)>1,start);
     await p.click('#peerBadge');
@@ -46,6 +48,7 @@ const {createServer}=require('../preview/server.cjs');
     await p.click('#peerDone');
     for(const stop of [1,2]){
       await p.click('#minimap');await p.click('#mapStops');await p.click('[data-stop="'+stop+'"]');
+      await require('./finish-ride.cjs')(p,stop);
       await p.waitForFunction(s=>!dialog.open&&Math.hypot(cam.x-Shushan.stations[s].x,cam.z-Shushan.stations[s].z)<.01&&
         PeerDemo.poses().every(a=>Math.hypot(cam.x-a.x,cam.z-a.z)<14&&World.clear(a.x,a.z)),stop);
       assert.equal((await roster()).length,5);

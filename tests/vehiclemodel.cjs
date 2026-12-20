@@ -6,7 +6,7 @@ const source=fs.readFileSync(path.join(__dirname,'../web/vehiclemodel.js'),'utf8
 const VehicleModel=vm.runInNewContext(source+'\nVehicleModel',{THREE});
 const EPS=.003;
 const assertInside=(n,bound)=>assert.ok(Math.abs(n)<bound+EPS,n+' outside +/-'+bound);
-for(const [kind,capacity] of [['bike',2],['trike',3],['jeep',4]]){
+for(const [kind,capacity] of [['bike',2],['cycle',1],['trike',3],['jeep',4]]){
   const spec=VehicleModel.specs[kind];
   assert.equal(spec.seats.length,capacity);
   const car=VehicleModel.create(kind),red=VehicleModel.create(kind,1),second=VehicleModel.create(kind);
@@ -16,8 +16,9 @@ for(const [kind,capacity] of [['bike',2],['trike',3],['jeep',4]]){
     assert.ok(y>.5&&y<spec.height);
   }
   assert.ok(car.isGroup&&wheels.isInstancedMesh);
-  assert.equal(wheels.count,capacity);
-  assert.equal(car.children.length,3);
+  const pedals=kind==='cycle';
+  assert.equal(wheels.count,pedals?2:capacity);
+  assert.equal(car.children.length,pedals?4:3);
   const box=new THREE.Box3().setFromObject(hull).expandByObject(wheels);
   for(const p of [box.min,box.max]){
     assertInside(p.x,spec.width/2);assertInside(p.z,spec.length/2);assertInside(p.y,spec.height);
@@ -32,6 +33,36 @@ for(const [kind,capacity] of [['bike',2],['trike',3],['jeep',4]]){
   assert.deepEqual(Array.from(second.getObjectByName('Tyres').instanceMatrix.array),original);
   car.userData.roll(-.312);
   assert.deepEqual(Array.from(wheels.instanceMatrix.array),original);
+  if(pedals){
+    const drive=car.getObjectByName('Crankset'),positions=drive.geometry.attributes.position;
+    const untouched=second.getObjectByName('Crankset').geometry.attributes.position;
+    const turn=2*Math.PI*.345*42/18;
+    assert.equal(car.userData.pedalPhase,0);
+    assert.deepEqual(positions.array,untouched.array);
+    const parked=[positions.version,wheels.instanceMatrix.version];
+    car.userData.roll(0);
+    assert.deepEqual([positions.version,wheels.instanceMatrix.version],parked);
+    // A full right/left pedal cycle including the two vertical dead centres.
+    for(let i=1;i<=8;i++){
+      car.userData.roll(turn/8);
+      const a=i*Math.PI/4;
+      assert.ok(Math.abs(Math.cos(car.userData.pedalPhase)-Math.cos(a))<1e-6);
+      for(const s of [-1,1]){
+        const tread=new THREE.Box3(),p=new THREE.Vector3();
+        for(let j=0;j<positions.count;j++){
+          p.fromBufferAttribute(positions,j);
+          assertInside(p.x,spec.width/2);assert.ok(p.y>.1);
+          if(s*p.x>.12)tread.expandByPoint(p);
+        }
+        // The tread stays level so the sole of the shoe can track it directly.
+        assertInside(tread.max.y-tread.min.y-.031,0);
+        tread.getCenter(p);
+        assertInside(p.y-(.30-s*.165*Math.sin(a)),0);
+        assertInside(p.z+s*.165*Math.cos(a),0);
+      }
+    }
+    assert.equal(second.userData.pedalPhase,0);
+  }
   let tris=0,bytes=0,freed=0;
   for(const mesh of car.children){
     const geo=mesh.geometry;
@@ -42,7 +73,8 @@ for(const [kind,capacity] of [['bike',2],['trike',3],['jeep',4]]){
     geo.addEventListener('dispose',()=>freed++);
   }
   car.userData.dispose();red.userData.dispose();second.userData.dispose();
-  assert.equal(freed,3);
+  assert.equal(freed,car.children.length);
+  if(pedals)assert.ok(tris<6500&&bytes<170*1024);
   assert.ok(tris<14000&&bytes<400*1024);
   console.log(kind,capacity+' seats, '+tris+' triangles, '+Math.ceil(bytes/1024)+' KiB');
 }

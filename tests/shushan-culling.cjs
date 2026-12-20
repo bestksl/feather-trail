@@ -6,11 +6,16 @@ let mobile=false;
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:40,height:40})});
-const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushan'].map(name=>
+const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+// Keep nest sites repeatable when counting the geometry of a stationary view.
+const fieldMath=Object.create(Math);
+let seed=70853;
+fieldMath.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const map=vm.runInNewContext(sources+'\nShushan',
-  {THREE:T,document,atob,matchMedia:query=>({matches:mobile&&query.includes('coarse')})});
+  {THREE:T,document,atob,Math:fieldMath,matchMedia:query=>({matches:mobile&&query.includes('coarse')})});
 function build(night,season){
+  seed=70853;
   const scene=new T.Scene(),land=map.create(scene,images,night,season);
   scene.updateMatrixWorld(true);
   const ground=scene.children.filter(m=>m.geometry?.attributes.shade);
@@ -76,12 +81,12 @@ function checkFerns({scene,land}){
   assert.ok(min<max&&max<spheres.length);
   console.log('Visible ferns',min,'to',max,'of',spheres.length);
 }
-// At the summer spawn, even a stationary phone used to submit the entire
+// At the ring road and north gate a stationary phone used to submit the entire
 // boardwalk and flower field. Count the real geometry, not just scene nodes.
-function checkIdle({scene,land}){
+function checkIdle({scene,land},{x,z,yaw,pitch,name}){
   const camera=new T.PerspectiveCamera(58,844/390,.046,165);
-  camera.position.set(0,map.floor(0,16)+1.62,16);
-  camera.rotation.set(-.012,0,0,'YXZ');camera.updateMatrixWorld(true);
+  camera.position.set(x,map.floor(x,z)+1.62,z);
+  camera.rotation.set(pitch,-yaw,0,'YXZ');camera.updateMatrixWorld(true);
   land.tick(0,camera,false);scene.onBeforeRender(null,scene,camera);
   const frustum=new T.Frustum().setFromProjectionMatrix(
     new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -98,9 +103,9 @@ function checkIdle({scene,land}){
     calls++;triangles+=n;
   }
   // Full summer geometry on the expanded 70 m ridge, before frustum culling.
-  assert.equal(flowers,186760);assert.equal(planks,141288);
-  assert.ok(calls<=150&&triangles<=600000,'stationary wide view exceeds mobile scene budget');
-  console.log('Shushan stationary map',{calls,triangles});
+  assert.equal(flowers,168140);assert.equal(planks,140808);
+  console.log('Shushan stationary map',name,{calls,triangles});
+  assert.ok(calls<=150&&triangles<=600000,name+' stationary wide view exceeds mobile scene budget');
 }
 mobile=true;
 for(const [night,season] of [[false,1],[true,0],[true,3]]){
@@ -124,7 +129,7 @@ for(const [night,season] of [[false,1],[true,0],[true,3]]){
   visit(5);assert.ok(!canopy.visible,'unneeded distant canopy at summit');
   visit(20);assert.equal(world.scene.getObjectByName('South slope canopy'),canopy,'reuse south ridge');
   if(season!==3)checkFerns(world);
-  if(!night&&season===1)checkIdle(world);
+  if(!night&&season===1)for(const i of [0,22])checkIdle(world,map.stations[i]);
   world.land.dispose();
 }
 console.log('PASS complete terrain, conservative fern culling, repeat views and camera changes');

@@ -20,10 +20,10 @@ assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
     if(index)await p.click('#place');
     await p.click('[data-season="'+key+'"]');await p.click('#enterSite');await p.click('#startGame');
     // Secondary visitors may share a species with a resident. Count the primary keys.
-    await p.waitForFunction(i=>ready&&cam.place===4&&cam.season===i&&group.filter(b=>b.id<30&&b.key===b.id&&!b.guest).length===(i<2?9:8),index);
+    await p.waitForFunction(i=>ready&&cam.place===4&&cam.season===i&&group.filter(b=>b.id<30&&!b.guest&&b.key===b.id).length===(i<2?9:8),index);
     const data=await p.evaluate(()=>{
       const quality=$('scene').getContext('webgl2');
-      return [quality.getError(),Shushan.stations.every(({x,z})=>World.clear(x,z)),...new Set(group.filter(b=>b.id<30&&b.key===b.id).map(b=>b.id))];
+      return [quality.getError(),Shushan.stations.every(({x,z})=>World.clear(x,z)),...new Set(group.filter(b=>b.id<30&&!b.guest&&b.key===b.id).map(b=>b.id))];
     });
     assert.deepEqual(data.slice(0,2),[0,true]);assert.equal(data.length,index<2?11:10);
     const ids=data.slice(2);
@@ -31,7 +31,7 @@ assert.match(url,/^(file:\/\/|http:\/\/127\.0\.0\.1:)/);
     assert.equal(ids.includes(20),index>=2);
     await shot(key);
     await p.click('#place');await p.click('#moonlight');await p.click('#enterSite');await p.click('#startGame');
-    await p.waitForFunction(i=>ready&&cam.place===5&&cam.season===i&&group.filter(b=>b.id<30&&b.key===b.id&&!b.guest).length===3,index);
+    await p.waitForFunction(i=>ready&&cam.place===5&&cam.season===i&&group.filter(b=>b.id<30&&!b.guest&&b.key===b.id).length===3,index);
     await shot(key+'-night');
     await p.click('#place');await p.click('#sunrise');await p.click('#enterSite');await p.click('#startGame');
     await p.waitForFunction(i=>ready&&cam.place===4&&cam.season===i,index);

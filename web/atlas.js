@@ -190,6 +190,30 @@ const Atlas=(()=>{
   buttons.forEach((b,i)=>b.onclick=()=>pickSeason(i-1));
   let selected=4,current,resolveFirst,enterGoal,enterLive,enterSelected;
   const first=new Promise(resolve=>{resolveFirst=resolve});
+  // A wardrobe visit rebuilds the mode dialog. Keep the draft across that
+  // redraw, and expose a starting point only after a local trip is confirmed.
+  const gates=[[22,'北门','半边街'],[23,'南门','望江西路'],[24,'西入口','蜀山西']];
+  let draftGate=null,pendingGate=null;
+  function mountGates(){
+    if(draftGate==null)return;
+    const choices=el('panel').querySelector('.playChoices');
+    choices.insertAdjacentHTML('beforebegin',
+      '<div id="entryGates" role="group" aria-labelledby="gateTitle"><strong id="gateTitle">入园口</strong>'+
+      gates.map(([id,name,near])=>'<button type="button" data-gate="'+id+'"><span>'+name+'</span><small>'+near+'</small></button>').join('')+'</div>');
+    const options=el('entryGates').querySelectorAll('button');
+    const choose=id=>{
+      draftGate=id;
+      for(const b of options)b.setAttribute('aria-pressed',String(Number(b.dataset.gate)===id));
+    };
+    for(const b of options)b.onclick=()=>choose(Number(b.dataset.gate));
+    choose(draftGate);
+  }
+  function hasGate(){return pendingGate!=null}
+  function takeGate(){
+    const index=pendingGate;
+    pendingGate=null;
+    return index;
+  }
   function cover(i,season){
     if(i===4){
       if(season===3||season<0)return 'kaifusnow';
@@ -205,7 +229,7 @@ const Atlas=(()=>{
     }
     el('featureBird').textContent=i===4?(draft>=2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'文峰塔 · 巢湖':i===7?'黑鸢 · 白鹭洲':'';
     if(i===4&&draft===3){
-      el('aboutSite').textContent='在环山路听银喉长尾山雀。打开地图，去「开福寺远眺」拍雪山红瓦，或从山门进院。';
+      el('aboutSite').textContent='在环山路听银喉长尾山雀。打开地图，去「开福寺观景台」拍雪山红瓦，或从山门进院。';
       return;
     }
     if(i===4&&draft<0){
@@ -246,8 +270,9 @@ const Atlas=(()=>{
     selected=place??4;
     pickSeason(visited?season:preset);
     select(place??4);
-    function go(i){
+    function go(i,gate=null){
       if(el('enterSite').disabled)return;
+      pendingGate=gate;
       FieldScreen.enter();
       if(seasonal(i)){
         if(draft===-1&&visited)season=(season+1+draw(3))%4;
@@ -260,8 +285,12 @@ const Atlas=(()=>{
     enterLive=()=>{select(4);pickSeason(1);go(4)};
     enterGoal=(place,id)=>{if(place!==6)follow(id);draft=season;go(place)};
     enterSelected=()=>go(selected);
-    el('hostRace').onclick=()=>PeerDemo.chooseGame(enterSelected,true);
-    el('enterSite').onclick=()=>PeerDemo.chooseGame(enterSelected);
+    function chooseGame(host){
+      draftGate=selected===4||selected===5?gates[0][0]:null;
+      PeerDemo.chooseGame(()=>go(selected,draftGate),host);
+    }
+    el('hostRace').onclick=()=>chooseGame(true);
+    el('enterSite').onclick=()=>chooseGame(false);
     el('returnSite').onclick=()=>{draft=season;go(current)};
     if(place!=null)el('enterSite').focus({preventScroll:true});
   }
@@ -293,5 +322,5 @@ const Atlas=(()=>{
     select(place);
     enterSelected();
   }
-  return {seasonal,first,open,startField,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
+  return {seasonal,first,open,startField,mountGates,hasGate,takeGate,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();

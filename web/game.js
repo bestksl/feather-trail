@@ -867,10 +867,17 @@ async function locationChange(id,goal){
     await loadingFrame();
     if(ticket!==placeTicket)return;
   }
+  // A fresh mountain outing starts at a park gate. Photo links only
+  // override the first view, never the entrance used by Home or re-entry.
+  if(mountain){
+    const entry=Atlas.takeGate();
+    cam.entrance=LiveRoom.self?0:entry??22;
+  }
   clock=0;nextChirp=3;World.resize();World.center(id);
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
-    if(spot==='kaifu'||spot==='kaifu-gate')visitStop(spot==='kaifu'?Kaifu.lookout:Kaifu.gate);
+    const views={kaifu:20,'kaifu-gate':21,ring:0};
+    if(Object.hasOwn(views,spot))visitStop(Shushan.stations[views[spot]]);
   }
   if(mountain){
     await loadingFrame();
@@ -1495,7 +1502,7 @@ function locations(){
   ready=false;
   Atlas.open(cam.place,i=>{
     const goal=queuedGoal;queuedGoal=undefined;
-    if(LiveRoom.waiting||i!==cam.place||(Atlas.seasonal(i)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
+    if(LiveRoom.waiting||i!==cam.place||(Atlas.seasonal(i)&&cam.season!==Atlas.season)||((i===4||i===5)&&Atlas.hasGate())){locationChange(i,goal);return}
     World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
     if(goal!=null){target=goal;updateGoal();requestTarget(goal)}
   });
@@ -1509,7 +1516,12 @@ function openFieldMap(){
   if(!ready||cam.place<2||dialog.open)return;
   if(cam.place===6){Ferry.open(true);return}
   FieldMap.open(cam,target,(i,clue)=>{
-    if(cam.ride){dialog.close();toast('下车后可以快速前往站点');return}
+    if((cam.place===4||cam.place===5)&&!LiveRoom.self){
+      dialog.close();
+      FieldDrive.navigate(i);
+      return;
+    }
+    if(cam.ride){dialog.close();toast('请先下车再换站');return}
     const station=(Trail.parks[cam.place]||Shushan).stations[i];
     visitStop(station);
     group=World.flock(clock);FieldMap.paint(cam,true);
@@ -1644,7 +1656,9 @@ function help(){
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
-  steps.splice(1,0,['pin','地图',phone?'点左上角地名选地图。点小地图边走边看，再点图面放大，点「站点」快速前往。':'点左上角地名或按 M 选地图。按 N 展开实时地图，走动时可放大、拖图或点「站点」快速前往。']);
+  const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
+  steps.splice(1,0,['pin','地图',(phone?'点左上角地名选地图。点小地图边走边看，再点图面放大。':'按 M 选地图，按 N 展开实时地图。点图面放大，拖动查看沿途景点。')+
+    (bikeMap?'点「叫车」选站，小电驴会自动找路。推摇杆接管，随时可下车。':'点「站点」选择目的地。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
@@ -1653,7 +1667,8 @@ function help(){
   if(hasGyro)steps.splice(6,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place===7)steps.push(['drag','坝顶观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
-  else if(cam.place>=4)steps.push(['drag','载具',phone?'走到电瓶车旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
+  else if(bikeMap)steps.push(['drag','载具','点「载具」召唤小电驴，走近黄色共享单车点「骑单车」。'+(phone?'用左摇杆驾驶，滑屏环顾。':'W/S 前后，A/D 转向，空格停车，U 下车。')+'点「自动上山」沿路登顶，下车后举镜拍鸟。']);
+  else if(cam.place>=4)steps.push(['drag','载具',phone?'走到小电驴旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每次出发可拍 400 张。每拍 50 张掉一格，200 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);
   panel('操作指南','旷野之翼 · 自然摄影手记',

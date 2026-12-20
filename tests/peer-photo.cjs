@@ -111,25 +111,28 @@ async function check(browser,origin,offline){
   const teammate=await photograph(p,label+'-ai','solo',6);
   assert.ok(!me.equals(teammate),'Selecting another photographer must change the portrait');
   await p.tap('#back');await p.waitForSelector('#peerPhoto');await p.tap('#peerDone');
-  // The local e-bike stays where it was parked, even after travel on the map.
-  await p.tap('#minimap');await p.tap('#mapStops');await p.tap('[data-stop="0"]');
-  await p.evaluate(()=>{
-    const parked=JSON.parse(store.get('shushanBike','null'))||{x:-4.05,z:11.9};
-    cam.yaw=Math.atan2(parked.x-cam.x,cam.z-parked.z);
-    for(let i=0;i<18;i++)World.walk(0,1,.08,false);
-  });
+  // Riding from the gate to the ring road parks the bike at the destination.
+  await require('./finish-ride.cjs').visit(p,0,q=>p.tap(q));
+  assert.ok(await p.evaluate(()=>{
+    const parked=JSON.parse(store.get('shushanBike','null'));
+    return parked&&parked.z>cam.z&&Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01;
+  }));
   await p.tap('#rideBike');
   await p.waitForFunction(()=>cam.ride?.kind==='bike'&&$('tripDetail').textContent.includes('2/2'));
+  const start=await p.evaluate(()=>[cam.x,cam.z]);
   await p.keyboard.down('w');
-  try{await p.waitForFunction(()=>cam.x>-.95)}finally{await p.keyboard.up('w')}
+  try{await p.waitForFunction(([x,z])=>Math.hypot(cam.x-x,cam.z-z)>3.1,start)}finally{await p.keyboard.up('w')}
   await p.tap('#tripBrake');
   await p.tap('#summitRide');
   await p.waitForFunction(()=>FieldDrive.cruise);
+  await require('./finish-ride.cjs')(p,5,{dismount:false});
   await p.waitForFunction(()=>FieldDrive.atPeak()&&!FieldDrive.cruise,null,{timeout:60000});
   await p.tap('#tripPortrait');
-  await photograph(p,label+'-peak','vehicle',6);
-  await p.selectOption('#portraitVehicle','jeep');
-  await photograph(p,label+'-peak-jeep','vehicle',6);
+  const bike=await photograph(p,label+'-peak','vehicle',6);
+  assert.deepEqual(await p.locator('#portraitVehicle option').evaluateAll(options=>options.map(o=>o.value)),['bike']);
+  assert.ok(await p.isHidden('#portraitVehicle'));
+  const onFoot=await photograph(p,label+'-peak','lineup',6);
+  assert.ok(!bike.equals(onFoot),'The bike and on-foot group portraits must differ');
   await p.tap('#close');await p.tap('#tripWalk');
   await p.waitForFunction(()=>!cam.ride&&PeerDemo.stats().players===5);
   await squad(p,2,label);

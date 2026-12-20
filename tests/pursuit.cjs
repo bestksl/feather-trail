@@ -20,6 +20,7 @@ async function run(browser,width,height,touch,site,season,bird){
   });
   const shot=async label=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'pursuit-'+label+width+'.jpg'),quality:95,scale:'css'})};
   url.searchParams.set('map',site);url.searchParams.set('season',season);
+  url.searchParams.set('spot','ring');
   await p.goto(url.href);await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length>=3);
   const tap=s=>touch?p.tap(s):p.click(s);
   if(touch){
@@ -56,6 +57,13 @@ async function run(browser,width,height,touch,site,season,bird){
   }
   assert.ok(await p.evaluate(id=>World.launch(group.find(b=>b.id===id),clock),bird));
   await p.waitForFunction(id=>group.find(o=>o.id===id).flight,bird);
+  // Make a small, deliberate tracking correction while the bird is still
+  // in the AF window, including when its first movement is nearly axial.
+  if(touch){
+    alpha=-1.6;
+    await p.evaluate(([a,b])=>orientSample(a,b),[alpha,beta]);
+    await p.waitForTimeout(40);
+  }
   const start=Date.now();
   while(Date.now()-start<1350){
    state=await get();

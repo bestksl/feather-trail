@@ -1,7 +1,7 @@
 // South view of the summit. Beyond the detailed hiking mesh the long view
 // uses a low relief canopy and a slender, reduced mast at the same bearing.
 const KaifuForest=(()=>{
-  function build(T,season,night,bough,mobile){
+  function build(T,season,night,bough,mobile,halls){
     const {sin,cos,exp,min,max,abs,hypot}=Math;
     let seed=12297;
     const random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -79,6 +79,68 @@ const KaifuForest=(()=>{
     }
     const p=[],c=[],uv=[],ix=[],trees=[],light=[],tex=[],ind=[];
     const base=new T.Color([0x486649,0x375544,0x80522c,0x6b839f][season]);
+    // In the opposite direction use the same depth curve for the south
+    // foothills. Only the summit and gallery can see over the near trees.
+    // Reuse the real walls, courtyards and roof contours. Tiny ornaments
+    // and the interior lattice are smaller than a pixel across the valley.
+    if(halls){
+      const cols=84,rows=57,start=-277,step=4;
+      const apron=new T.Color(winter?0xb4bbbe:0x94816a);
+      for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+        const x=start+i*step,z=112+j*step,k=p.length/3;
+        const court=Kaifu.yard(x,z);
+        // Taper the forest into a distant, uneven ridge on the far bank.
+        const end=248+16*cos(x*.049)+9*sin(x*.083);
+        const fall=max(0,(z-end)/66,(x+16+9*sin(z*.083))/58,(-207-x)/58);
+        const y=court?Kaifu.base-.14:Shushan.floor(x,z)-1.2-48*fall*fall;
+        p.push(x,y,z);uv.push(0,0);
+        const f=.52+random()*.38,tint=court?apron:base;
+        c.push(tint.r*f,tint.g*f,tint.b*f);
+        if(i&&j)ix.push(k-cols-2,k-cols-1,k,k,k-1,k-cols-2);
+      }
+      const body=halls.children.find(m=>m.geometry?.attributes.ornament);
+      const {position:pos,ornament:orn,color,normal}=body.geometry.attributes;
+      const v=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();
+      for(let n=0;n<pos.count;n+=4){
+        const roof=orn.getZ(n)===1;
+        if(!roof){
+          v.fromBufferAttribute(pos,n);
+          a.fromBufferAttribute(pos,n+1).sub(v);
+          b.fromBufferAttribute(pos,n+3).sub(v);
+          if(a.cross(b).lengthSq()<.44)continue;
+        }
+        const k=p.length/3;
+        const sun=.49+.34*abs(normal.getY(n))-.21*abs(normal.getX(n));
+        for(let j=n;j<n+4;j++){
+          v.fromBufferAttribute(pos,j).applyMatrix4(body.matrixWorld);
+          p.push(v.x,v.y,v.z);uv.push(-1,0);
+          if(roof){
+            const shade=sun*(1.14-.45*orn.getY(j));
+            const snow=winter&&orn.getY(j)>.9?.25+.65*abs(sin(v.z+v.x*.59)):0;
+            c.push(.53*shade+.47*snow,.058*shade+.74*snow,.025*shade+.89*snow);
+          }else c.push(color.getX(j)*sun,color.getY(j)*sun,color.getZ(j)*sun);
+        }
+        ix.push(k,k+1,k+2,k,k+2,k+3);
+      }
+      mesh(p,c,uv,ix);
+      for(const sign of [-1,1])for(const [u,v,h] of KaifuHalls.pines){
+        const [x,z]=Kaifu.local(sign*u,v);
+        for(let j=0;j<3;j++)tuft(x,Kaifu.base,z,h*.48,h*(1-.07*j),.8);
+      }
+      for(let i=0;i<(mobile?3600:5700);i++){
+        const x=start+random()*328,z=119+random()*215;
+        const [u,v]=Kaifu.layout(x,z);
+        if(abs(u)<26&&abs(v)<40)continue;
+        const near=abs(u)<39&&abs(v)<52;
+        const h=near?4+random()*5:6+random()*7.9;
+        const col=Math.round((x-start)/step),row=Math.round((z-112)/step);
+        const y=p[3*(row*(cols+1)+col)+1];
+        tuft(x,y,z,h*(.62+.31*random()),h,.62+.49*random()+.16*sin(x*.24+z*.13));
+      }
+      mesh(trees,light,tex,ind,true);
+      group.name='South foothills and Kaifu Temple';
+      return group;
+    }
     for(let j=0;j<=38;j++)for(let i=0;i<=80;i++){
       const x=-262+i*5,z=-64+j*5,n=p.length/3;
       p.push(x,j===38?-10:relief(x,z),z);uv.push(0,0);
@@ -150,9 +212,9 @@ const KaifuForest=(()=>{
       const limit=z<180?29.7+.85*sin(.28*x)+1.1*cos(z)-ground:
         z>226?4.8:x< -56&&x> -100?8:14;
       if(!planted&&(z>227&&x> -94&&x< -62||z>217&&x> -57&&x< -38))return;
-      if(planted&&z>216&&x> -58&&x< -42&&z<271){
+      if(planted&&(z>232&&Math.abs(x+61)<5+(292-z)*.47||z>216&&x> -58&&x< -42&&z<271)){
         const d=292-z;
-        const cap=42-d*.324-ground;
+        const cap=Kaifu.base+7.1-.049*d-ground;
         if(cap<2.25)return;
         h=min(h,cap*.85);r=min(r,h*.48);
       }

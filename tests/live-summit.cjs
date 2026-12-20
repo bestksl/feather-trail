@@ -37,10 +37,15 @@ const {client,equip,synchronized,players,errors,out,save}=require('./live-costum
     await driver.waitForSelector('#photoFrame[data-mode=vehicle]');
     assert.equal(await driver.getAttribute('#photoCount','data-count'),'3');
     assert.match(await driver.innerText('#photoVehicle'),/山顶/);
-    for(const kind of ['bike','trike','jeep']){
-      await driver.selectOption('#portraitVehicle',kind);
-      await save(driver,'summit-'+kind);
-      if(kind==='bike')await snap(driver,'summit-photo-ui');
+    assert.deepEqual(await driver.locator('#portraitVehicle option').evaluateAll(options=>options.map(o=>o.value)),['bike']);
+    assert.ok(await driver.isHidden('#portraitVehicle'));
+    await save(driver,'summit-bike');
+    await snap(driver,'summit-photo-ui');
+    for(const mode of ['lineup','action']){
+      await driver.click('[data-shot-mode="'+mode+'"]');
+      await driver.waitForSelector('#photoFrame[data-mode="'+mode+'"]');
+      assert.equal(await driver.getAttribute('#photoCount','data-count'),'3');
+      await save(driver,'summit-'+mode);
     }
     await driver.click('#close');await driver.click('#tripWalk');
     await Promise.all(pages.map(p=>p.waitForFunction(()=>!cam.ride&&!LiveRoom.players.some(v=>v.kind))));
@@ -50,7 +55,7 @@ const {client,equip,synchronized,players,errors,out,save}=require('./live-costum
       await p.click('#liveBadge');await p.click('#liveLeave');
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS two seats, third refused, shared summit arrival, 3 vehicle portraits, dismount and album integrity.');
+    console.log('PASS two seats, third refused, shared summit arrival, bike and two on-foot portraits, dismount and album integrity.');
   }catch(e){
     console.error(errors.slice(0,5));
     for(const [i,p] of pages.entries()){

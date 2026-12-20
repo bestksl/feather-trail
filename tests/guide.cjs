@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.0.1');
-url.search='?season=summer';
+url.search='?season=summer&spot=ring';
 const capture=process.env.XY_CAPTURE;
 async function test(browser,width,height,save){
   const touch=width!==1366;
@@ -81,6 +81,7 @@ async function test(browser,width,height,save){
     }else{
       await p.fill('#findBird','Pitta nympha');await click('[data-id="18"]');await click('#follow');
       await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
+      assert.ok(await p.evaluate(()=>Math.hypot(cam.x,cam.z-16)<.01));
       const eye=await p.evaluate(()=>{
         const b=group.find(o=>o.id===18);
         return [b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh];

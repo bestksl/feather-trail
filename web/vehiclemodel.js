@@ -1,10 +1,11 @@
 // Field vehicles. All dimensions in metres, ground at Y=0, nose along -Z.
 // One indexed hull, one set of instanced wheels and one batch of contacts.
-// No image loads or per-frame part transforms apart from rolling the wheels.
+// No image loads. Only the shared cycle adds a fourth draw for its drivetrain.
 const VehicleModel=(()=>{
   const T=THREE,PI=Math.PI,TAU=2*PI,V=(...a)=>new T.Vector3(...a);
   const specs={
     bike:{width:.74,length:1.80,height:1.35,seats:[[0,.74,.06],[0,.75,.39]]},
+    cycle:{width:.72,length:1.84,height:1.14,seats:[[0,.83,.17]]},
     trike:{width:1.52,length:2.94,height:1.90,seats:[[0,.85,-.4],[-.32,.85,.46],[.32,.85,.46]]},
     jeep:{width:2.12,length:4.10,height:2.14,seats:[[-.42,.87,-.35],[.42,.87,-.35],[-.42,.87,.63],[.42,.87,.63]]}
   };
@@ -91,9 +92,9 @@ const VehicleModel=(()=>{
       });
     }
     // Visible annular strips only. Adjacent wheel rings never need end caps.
-    function annulus(c,s,x1,x2,r1,r2){
-      const ring=(x,r,i)=>V(s*x,r*Math.cos(i*PI/10),s*r*Math.sin(i*PI/10));
-      for(let i=0;i<20;i++){
+    function annulus(c,s,x1,x2,r1,r2,steps=20){
+      const ring=(x,r,i)=>V(s*x,r*Math.cos(i*TAU/steps),s*r*Math.sin(i*TAU/steps));
+      for(let i=0;i<steps;i++){
         polygon([ring(x1,r1,i),ring(x1,r1,i+1),ring(x2,r2,i+1),ring(x2,r2,i)],c);
       }
     }
@@ -105,7 +106,7 @@ const VehicleModel=(()=>{
       geo.setIndex(idx);geo.computeBoundingSphere();
       return geo;
     }
-    return {box,rod,bubble,annulus,geometry};
+    return {box,rod,bubble,annulus,geometry,get vertices(){return pos.length/3}};
   }
   // Tyres, cast rims, brake discs and tread share the same axle.
   function wheel(radius,width,hub,bike){
@@ -280,6 +281,150 @@ const VehicleModel=(()=>{
     }
     rod(cream,[-.101,.829,-.697],[.143,.909,-.683],.039,10);
     bubble(mark,-.073,.849,-.743,.16,.085,.121,-.21,10);
+  }
+  // Shared pedal cycle. Both wheels reuse a single open, cross-laced rim.
+  const gold=0xffbe0c,ochre=0xe88b0b,cycleRadius=.345,crank=.165;
+  function cycleWheel(){
+    const {box,rod,annulus,geometry}=batch();
+    const strip=(c,x,u,r,v)=>annulus(c,1,x,u,r,v,28);
+    const r=cycleRadius;
+    strip(coal,-.014,.014,r,r);
+    for(const s of sides){
+      const edge=(c,x,u,y,v)=>annulus(c,s,x,u,y,v,28);
+      edge(ink,.014,.024,r,.334);
+      edge(ink,.024,.022,.334,.311);
+      edge(chrome,.022,.022,.311,.306);
+      edge(gold,.022,.018,.306,.296);
+      edge(ochre,.018,.014,.296,.291);
+      rod(iron,[s*.024,0,0],[s*.046,0,0],.035,10,.024);
+    }
+    strip(steel,.014,-.014,.291,.291);
+    rod(steel,[-.033,0,0],[.033,0,0],.027,12);
+    for(let i=0;i<20;i++){
+      const t=i*TAU/20,s=i%2?-1:1,a=t+(i%4<2?.83:-.83);
+      rod(steel,[s*.024,.024*Math.cos(a),.024*Math.sin(a)],
+        [s*.007,.295*Math.cos(t),.295*Math.sin(t)],.0032,3);
+    }
+    // Split amber prisms are visible from either side as the wheels turn.
+    for(const s of sides)box(amber,0,s*.21,0,.021,.034,.076,.008);
+    return geometry();
+  }
+  function cycle(parts,mark){
+    const {box,rod,bubble}=parts,{lamp}=equipment(parts);
+    const tube=(a,b,r,c=gold)=>rod(c,a,b,r,r<.01?4:7);
+    // Low, swept step-through tubes; no motor or passenger compartment.
+    const hub=[0,.30,0],head=[0,.761,-.411];
+    tube(hub,[0,.687,.126],.035);
+    tube(hub,[0,.426,-.125],.039);
+    tube([0,.402,-.11],[0,.634,-.217],.039);
+    tube([0,.607,-.19],[0,.724,-.312],.039);
+    tube([0,.701,-.287],head,.039);
+    tube([0,.512,.069],[0,.573,-.082],.017);
+    tube([0,.566,-.072],[0,.666,-.233],.017);
+    tube([0,.728,-.422],[0,.873,-.38],.04);
+    tube([0,.853,-.385],[0,.887,-.376],.043,iron);
+    tube([0,.876,-.381],[0,1.017,-.346],.022,ink);
+    // Seat post, clamp, sprung saddle with a narrower nose.
+    tube([0,.652,.114],[0,.797,.164],.022,steel);
+    tube([0,.659,.116],[0,.696,.129],.039,ink);
+    bubble(ink,0,.798,.194,.223,.078,.206,.04,10,.72);
+    bubble(ink,0,.798,.095,.103,.06,.178,-.01,10);
+    bubble(iron,0,.776,.187,.184,.06,.195,0,8);
+    // Closely fitted guards, with a small gap to the rolling tyres.
+    function guard(z,start,end,n,c){
+      const r=.374,step=(end-start)/n;
+      for(let i=0;i<n;i++){
+        const a=start+(i+.5)*step;
+        box(c,0,.345+r*Math.cos(a),z+r*Math.sin(a),.081,.018,2*r*Math.tan(step/2)+.003,0,0,a);
+      }
+    }
+    guard(-.55,-.86,1.19,9,ink);
+    guard(.55,-1.38,1.26,11,gold);
+    for(const s of sides){
+      const rear=[s*.055,.345,.55],front=[s*.055,.345,-.55];
+      tube([s*.046,.3,0],rear,.017);
+      tube([0,.645,.115],[s*.057,.589,.194],.016);
+      tube([s*.057,.589,.194],rear,.016);
+      tube(front,[s*.046,.48,-.493],.021);
+      tube([s*.049,.475,-.495],[s*.052,.742,-.42],.023);
+      tube([s*.052,.742,-.42],head,.023);
+      for(const z of [-.55,.55]){
+        rod(ink,[s*.041,.345,z],[s*.067,.345,z],.022,8);
+        rod(chrome,[s*.067,.345,z],[s*.073,.345,z],.014,6);
+      }
+      // Ring lock and solar-powered return panel on the rear mudguard.
+      tube([s*.061,.537,.304],[s*.061,.647,.281],.031,ink);
+      tube(rear,[s*.042,.497,.891],.006,iron);
+      tube(front,[s*.044,.526,-.22],.006,iron);
+      tube(front,[s*.061,.786,-.654],.008,iron);
+      tube([s*.038,.828,-.392],[s*.104,.782,-.609],.012,ink);
+    }
+    box(ink,0,.638,.283,.174,.077,.089,.021,.013);
+    box(mark,0,.678,.283,.129,.011,.053,.008);
+    box(ink,0,.724,.658,.116,.042,.184,.012,.008,-.29);
+    box(0x415269,0,.744,.646,.096,.009,.119,.004,0,-.29);
+    box(ruby,0,.694,.746,.097,.037,.018,.006,0,-.29);
+    // Enclosed chain line and round, two-tone chaincase.
+    const ring=(c,x,y,z,r,d)=>rod(c,[x,y,z],[x+d,y,z],r,16);
+    box(ochre,.047,.322,.274,.046,.103,.577,.015,.004,-.082);
+    box(gold,.071,.326,.305,.012,.071,.473,0,0,-.082);
+    box(ivory,.078,.34,.329,.003,.011,.357,0,0,-.082);
+    ring(gold,.018,.3,0,.112,.062);
+    ring(ink,.08,.3,0,.081,.004);
+    ring(ochre,.084,.3,0,.054,.003);
+    ring(iron,-.095,.3,0,.031,.19);
+    ring(gold,.03,.345,.55,.05,.04);
+    ring(steel,.07,.345,.55,.019,.009);
+    // Swept-back grips match the pilot's hands. Separate brake levers,
+    // bundled brake cable and bell stay below the rider's line of sight.
+    for(const s of sides){
+      tube([0,1.009,-.348],[s*.14,1.024,-.375],.018,ink);
+      tube([s*.134,1.024,-.376],[s*.226,1.06,-.303],.017,ink);
+      tube([s*.215,1.056,-.31],[s*.345,1.06,-.252],.024,coal);
+      tube([s*.215,1.056,-.31],[s*.231,1.056,-.303],.026,gold);
+      tube([s*.202,1.049,-.316],[s*.223,1.041,-.372],.009,iron);
+      tube([s*.223,1.041,-.372],[s*.32,1.035,-.33],.009,steel);
+      tube([s*.189,1.045,-.327],[s*.122,.936,-.418],.005,ink);
+      tube([s*.122,.936,-.418],[0,.792,-.405],.005,ink);
+    }
+    box(iron,0,1.022,-.352,.084,.035,.074,.009,.005);
+    box(mark,0,1.042,-.352,.061,.008,.053,.005);
+    tube([.166,1.033,-.351],[.166,1.073,-.351],.009,ink);
+    bubble(chrome,.166,1.075,-.351,.068,.039,.068,0,8);
+    // Flared wire basket. Three continuous hoops, open sides and top.
+    box(ink,0,.794,-.612,.306,.025,.224,.024);
+    const point=(i,j,t)=>[i*(.15+.049*t),.8+.214*t,-.612+j*(.108+.047*t)];
+    for(const t of [0,.43,1])for(const s of sides){
+      const r=t===1?.013:.007;
+      tube(point(s,-1,t),point(s,1,t),r,ink);
+      tube(point(-1,s,t),point(1,s,t),r,ink);
+    }
+    for(const s of sides){
+      for(let i=-4;i<=4;i++)tube(point(i/4,s,0),point(i/4,s,1),.006,ink);
+      for(let j=-2;j<=2;j++)tube(point(s,j/3,0),point(s,j/3,1),.006,ink);
+    }
+    box(ink,0,.792,-.728,.065,.033,.085,.006);
+    lamp(0,.78,-.759,.038);
+    // A flying swift on a yellow medallion facing the path.
+    rod(gold,[0,.916,-.733],[0,.916,-.771],.065,16);
+    for(const s of sides)box(ink,s*.023,.921,-.774,.053,.014,.009,0,0,0,0,s*.46);
+    box(ink,0,.907,-.774,.017,.032,.009,0,0,0,0,-.36);
+  }
+  // Both crank arms rotate, but both tread surfaces stay level underfoot.
+  // Keep all moving hardware in one small buffer, separate from the frame.
+  function transmission(){
+    const parts=batch(),{box,rod}=parts;
+    for(const s of sides){
+      rod(iron,[s*.097,.3,0],[s*.097,.3,-s*crank],.019,6,.014);
+      rod(chrome,[s*.085,.3,0],[s*.116,.3,0],.016,8);
+    }
+    const firstTread=parts.vertices*3;
+    for(const s of sides){
+      rod(steel,[s*.096,.3,-s*crank],[s*.16,.3,-s*crank],.011,6);
+      box(ink,s*.15,.3,-s*crank,.103,.031,.089,.008);
+      for(const d of sides)box(amber,s*.15,.30,-s*crank+d*.045,.067,.015,.004);
+    }
+    return {geometry:parts.geometry(),firstTread};
   }
   function trike(parts,mark){
     const {box,rod}=parts,{lamp,roll,mirror,grips}=equipment(parts,mark);
@@ -458,31 +603,64 @@ const VehicleModel=(()=>{
     roll(0,2.008,-.179,1.235,.128,0xd38a34);
   }
 
-  const makers={bike,trike,jeep};
+  const makers={bike,cycle,trike,jeep};
   function create(kind,team=0){
     if(!Object.hasOwn(makers,kind))throw new RangeError('Unknown vehicle');
-    const group=new T.Group(),dim=specs[kind],single=kind==='bike',big=kind==='jeep';
+    const group=new T.Group(),dim=specs[kind],single=kind==='bike',big=kind==='jeep',pedals=kind==='cycle';
     group.name='Vehicle-'+kind;
     const mark=team===1?0xef4934:0x318ed5,key=kind+'-'+mark;
-    const radius=big?.412:single?.226:.332,width=big?.286:single?.127:.152;
-    // Retain at most six CPU-only templates. Copies own their GPU resources,
+    const radius=pedals?cycleRadius:big?.412:single?.226:.332,width=pedals?.048:big?.286:single?.127:.152;
+    // Retain at most eight CPU-only templates. Copies own their GPU resources,
     // so removing a portrait or a remote rider cannot invalidate another car.
     if(!templates.has(key)){
       const parts=batch();
       makers[kind](parts,mark);
-      templates.set(key,{hull:parts.geometry(),wheel:wheel(radius,width,big?0xfbaf39:mark,single)});
+      templates.set(key,{hull:parts.geometry(),
+        wheel:pedals?cycleWheel():wheel(radius,width,big?0xfbaf39:mark,single),
+        drive:pedals?transmission():null});
     }
     const source=templates.get(key);
     const material=new T.MeshLambertMaterial({vertexColors:true});
     const hull=new T.Mesh(source.hull.clone(),material);
     hull.name='Coachwork';hull.receiveShadow=true;group.add(hull);
     const axles=big?[[-.826,-1.261],[.826,-1.261],[-.826,1.217],[.826,1.217]]:
-      single?[[0,-.616],[0,.628]]:[[0,-1.106],[-.638,.819],[.638,.819]];
+      single?[[0,-.616],[0,.628]]:pedals?[[0,-.55],[0,.55]]:[[0,-1.106],[-.638,.819],[.638,.819]];
     const tyres=new T.InstancedMesh(source.wheel.clone(),material,axles.length);
     tyres.name='Tyres';tyres.receiveShadow=true;group.add(tyres);
     const transfer=new T.Matrix4();
-    let angle=0;
+    let angle=0,drive;
+    if(pedals){
+      group.userData.pedalPhase=0;
+      drive=source.drive.geometry.clone();
+      drive.boundingSphere=new T.Sphere(V(0,.30,0),.31);
+      drive.attributes.position.setUsage(T.DynamicDrawUsage);
+      drive.attributes.normal.setUsage(T.DynamicDrawUsage);
+      const chain=new T.Mesh(drive,material);
+      chain.name='Crankset';chain.receiveShadow=true;group.add(chain);
+    }
+    function pedal(distance){
+      const motion=source.drive,rest=motion.geometry.attributes;
+      const p=rest.position.array,n=rest.normal.array;
+      const {position,normal}=drive.attributes,a=position.array,b=normal.array;
+      // 42:18 city gearing. Phase zero puts the right foot forward.
+      const phase=(group.userData.pedalPhase+distance/radius*18/42)%TAU;
+      group.userData.pedalPhase=phase;
+      const c=Math.cos(phase),s=Math.sin(phase);
+      for(let i=0;i<motion.firstTread;i+=3){
+        a[i+1]=.3+c*(p[i+1]-.3)+s*p[i+2];
+        a[i+2]=c*p[i+2]-s*(p[i+1]-.3);
+        b[i+1]=Math.round(c*n[i+1]+s*n[i+2]);
+        b[i+2]=Math.round(c*n[i+2]-s*n[i+1]);
+      }
+      for(let i=motion.firstTread;i<p.length;i+=3){
+        const side=p[i]>0?crank:-crank;
+        a[i+1]=p[i+1]-s*side;
+        a[i+2]=p[i+2]+(1-c)*side;
+      }
+      position.needsUpdate=normal.needsUpdate=true;
+    }
     function roll(distance){
+      if(distance&&pedals)pedal(distance);
       angle=(angle-distance/radius)%TAU;
       for(let i=0;i<axles.length;i++){
         const [x,z]=axles[i];
@@ -505,10 +683,12 @@ const VehicleModel=(()=>{
     contact(0,0,0,dim.width*1.69,dim.length*1.66);
     axles.forEach(([x,z],i)=>contact(i+1,x,z,width*3,radius*2));
     shade.name='Ground contacts';group.add(shade);
-    group.userData.roll=roll;
+    // A row of parked cycles receives zero-distance updates from the scene.
+    // The axle transforms are already uploaded by roll(0) at construction.
+    group.userData.roll=pedals?distance=>{if(distance)roll(distance)}:roll;
     group.userData.dispose=()=>{
       tyres.dispose();shade.dispose();material.dispose();shade.material.dispose();
-      hull.geometry.dispose();tyres.geometry.dispose();shade.geometry.dispose();
+      hull.geometry.dispose();tyres.geometry.dispose();shade.geometry.dispose();drive?.dispose();
     };
     return group;
   }

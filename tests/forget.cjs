@@ -6,9 +6,9 @@ const path=require('node:path');
 const {chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&!url.username&&!url.password);
-url.search='?season=summer';
+url.search='?season=summer&spot=ring';
 const old={0:84,3:82,6:87,15:89,18:100,27:94};
-const zero=Array(7).fill(0),one=[0,0,0,0,1,0,0];
+const zero=Array(8).fill(0),one=[0,0,0,0,1,0,0,0];
 
 async function seed(localOnly){
   // Real JPEG data for the gallery. Best records can outlive deleted shots.
@@ -50,7 +50,7 @@ async function seed(localOnly){
 }
 
 async function run(browser,width,height,localOnly){
-  const initial=[1,1,2,2,2,0,localOnly?1:0];
+  const initial=[1,1,2,2,2,0,localOnly?1:0,3];
   const mobile=width<1000,errors=[];
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:mobile?2:1,
     isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',serviceWorkers:'block',acceptDownloads:false});
@@ -76,7 +76,7 @@ async function run(browser,width,height,localOnly){
     async function check(progress,best,total=2){
       await p.waitForFunction(values=>{
         const cards=document.querySelectorAll('#regions .region small');
-        return !document.querySelector('#atlas').hidden&&cards.length===6&&
+        return !document.querySelector('#atlas').hidden&&cards.length===7&&
           Array.from(cards).every(el=>Number(el.textContent.match(/\d+/)?.[0])===values[el.parentElement.dataset.scene]);
       },progress);
       const state=await p.evaluate(async jpeg=>{
@@ -106,6 +106,8 @@ async function run(browser,width,height,localOnly){
     console.log(width,'legacy photo import, deleted best, all maps, undo and repeated reset passed');
 
     await tap('#enterSite');await tap('#startGame');
+    await p.waitForFunction(()=>ready&&cam.place===4&&!dialog.open);
+    assert.ok(await p.evaluate(()=>Math.hypot(cam.x,cam.z-16)<.01));
     await p.waitForFunction(()=>ready&&cam.place===4&&group.some(o=>o.id===18&&o.visible));
     assert.deepEqual(await p.evaluate(()=>[CameraKit.body.id,CameraKit.optic.id,turned,target]),
       ['nikon','640',width<height,18]);

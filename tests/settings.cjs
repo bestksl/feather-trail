@@ -55,6 +55,7 @@ async function check(browser,width,height){
     await hit('#settingsBtn');
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
     await hit('#resumeGame');
+    await require('./finish-ride.cjs').visit(p,0,hit);
     await require('./find-insect.cjs')(p);await hit('#macroOpen');await hit('[data-loadout=macro]');
     await p.waitForFunction(()=>Macro.active&&!KitSwap.busy,null,{timeout:9000});
     if(await p.isVisible('#microGotIt'))await hit('#microGotIt');

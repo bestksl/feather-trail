@@ -16,7 +16,9 @@ async function setup(browser,width,height,touch=false){
   p.on('console',m=>{if(m.type()==='error'||/GL_INVALID/i.test(m.text()))errors.push(m.text().slice(0,180))});
   p.on('dialog',d=>{errors.push(d.message());d.dismiss()});
   p.setDefaultTimeout(10000);
-  await p.goto(start,{timeout:45000});await p.waitForSelector('#enterSite:enabled');
+  const entry=new URL(start);
+  if(!touch)entry.searchParams.set('spot','ring');
+  await p.goto(entry.href,{timeout:45000});await p.waitForSelector('#enterSite:enabled');
   // Observe projection in the actual game. Never synthesize a focus hit.
   await p.evaluate(()=>{
     const create=MacroStage.create;

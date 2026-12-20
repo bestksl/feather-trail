@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const url=new URL(process.argv[2]),out=process.env.XY_CAPTURE,mobile=process.env.XY_MOBILE==='1';
 assert.equal(url.hostname,'127.0.0.1');
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  try{
   const p=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1366,height:768},
     isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce',serviceWorkers:'block'});
@@ -43,6 +43,7 @@ assert.equal(url.hostname,'127.0.0.1');
       await tap('#minimap');await tap('#mapStops');await p.waitForSelector('#parkPlan');
       if(i===5)await shot(id+'-map');
       await tap('[data-stop="'+i+'"]');
+      await require('./finish-ride.cjs')(p,i);
       await p.waitForFunction(i=>!dialog.open&&Shushan.zone(cam.x,cam.z)===i,i);
       await p.waitForTimeout(400);
       if(i===5)await p.waitForFunction(()=>$('toast').hidden);

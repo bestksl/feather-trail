@@ -82,6 +82,8 @@ async function run(browser,width,height,mobile){
     assert.equal(await p.getAttribute('[data-season=random]','aria-pressed'),'true');
     await shot('menu');
     await enter(4);
+    assert.equal(await p.textContent('#minimap span'),'北门');
+    await require('./finish-ride.cjs').visit(p,0,tap);
     assert.equal(await p.textContent('#minimap span'),'环山路');
     await shot('day');
     const first=rotated?19:18;
@@ -91,7 +93,8 @@ async function run(browser,width,height,mobile){
     for(const stop of [1,2]){
       await tap('#minimap');await tap('#mapStops');
       await p.locator('#parkPlan').waitFor();
-      assert.equal(await p.locator('[data-stop]').count(),22);
+      assert.equal(await p.locator('[data-stop]').count(),29);
+      assert.deepEqual(await p.locator('[data-stop] strong').allTextContents(),await p.evaluate(()=>Shushan.stations.map(s=>s.name)));
       if(stop===1){
         await shot('map');
         const point=await p.evaluate(()=>{
@@ -101,6 +104,7 @@ async function run(browser,width,height,mobile){
         });
         if(mobile)await p.touchscreen.tap(...point);else await p.mouse.click(...point);
       }else await tap('[data-stop="2"]');
+      await require('./finish-ride.cjs')(p,stop);
       await p.waitForFunction(i=>!dialog.open&&Math.hypot(cam.x-Shushan.stations[i].x,cam.z-Shushan.stations[i].z)<.01,stop);
       // Wait for a redraw at the new station before inspecting the compass and saving a screenshot.
       await p.waitForFunction(()=>$('heading').textContent.endsWith(String((Math.round(cam.yaw*180/Math.PI)+360)%360).padStart(3,'0')+'°'));
@@ -111,6 +115,8 @@ async function run(browser,width,height,mobile){
     await tap('#place');await tap('#moonlight');
     assert.equal(await p.getAttribute('#moonlight','aria-pressed'),'true');
     await enter(5);
+    assert.equal(await p.textContent('#minimap span'),'北门');
+    await require('./finish-ride.cjs').visit(p,0,tap);
     await shot('night');
     await photograph(27,5,2);
     await tap('#album');

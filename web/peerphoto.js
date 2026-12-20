@@ -81,7 +81,7 @@ const PeerPhoto=(()=>{
       const n=mode==='view'?visible:list.length;
       for(const b of buttons)b.setAttribute('aria-pressed',String(mode===b.dataset.shotMode));
       picker.hidden=mode!=='solo';
-      cars.hidden=mode!=='vehicle';
+      cars.hidden=mode!=='vehicle'||cars.options.length<2;
       info.dataset.count=String(n);
       info.textContent=mode==='view'?(n?'镜头前有 '+n+' 位同伴':'镜头前暂无同伴'):mode==='solo'?'选择拍摄对象':
         '全员 '+n+' 人　·　蓝队 '+all.filter(p=>!p.team).length+'　红队 '+all.filter(p=>p.team).length;
@@ -89,7 +89,7 @@ const PeerPhoto=(()=>{
         mode==='action'?'全队抬起相机追拍。只改变合影里的姿势，地图位置不变。':
         mode==='solo'?'选择自己或同伴，在环山路拍一张纪念照。':'在环山路按队色排好，你也会入镜。大家在地图上的位置保持不变。';
       try{
-        const url=World.portrait(list,mode,cars.value);
+        const url=World.portrait(list,mode,FieldDrive.chosen==='cycle'?'cycle':cars.value);
         if(!url.startsWith('data:image/jpeg'))throw Error('Missing portrait');
         frame.src=url;frame.dataset.mode=mode;
         save.disabled=false;
