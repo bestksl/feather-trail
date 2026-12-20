@@ -383,6 +383,15 @@ const World = (() => {
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
+    if(a.gait){
+      const rigKey='ground:'+key;
+      let rig=rigs.get(rigKey);
+      if(!rig){rig=BirdFlight.thrush();rigs.set(rigKey,rig)}
+      const frame=rig.project(a,camera,cam,scale(),base);
+      return {id,key,x,y,z,mode,air:0,wing:-1,flight:false,rig,rigKey,length:base,
+        guest:false,gait:a.gait,shared:a.shared,wait:a.wait,maskKey:id,action:a.action,stage:a.action?.stage,
+        flip:Math.cos(a.gait.heading-cam.yaw)<0,...frame};
+    }
     if(flight){
       // Secondary birds only join the visible flock. Avoid skinning wings
       // and projecting every vertex when the entire bird (including the
@@ -471,6 +480,10 @@ const World = (() => {
         if(b.visible||b.water&&b.inFrame)group.push(b);
       }
     }
+    if(land?.parents&&images[22]?.naturalWidth)land.parents(Wildlife.roomTime??t,cam,(a,key)=>{
+      const b=pose(birds[22],t,a,key);
+      if(b.visible)group.push(b);
+    });
     if(cam.place===6)Ferry.flock(group,t,pose,birds);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     return group.sort((a,b)=>b.depth-a.depth);
@@ -774,10 +787,18 @@ const World = (() => {
             color:light[cam.place],fog:!b.action?.aboveHaze,vertexColors:true,alphaTest:.08}));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
+          if(b.gait&&!b.gait.nurse){
+            const shade=footShadow();shade.rotation.x=-Math.PI/2;mesh.add(shade);
+          }
           flockMeshes.set(b.rigKey,mesh);scene.add(mesh);
         }
         mesh.visible=true;mesh.scale.setScalar(b.length);
         mesh.position.copy(b.rig.origin);mesh.quaternion.copy(b.rig.q);
+        if(b.gait&&mesh.children.length){
+          const shadow=mesh.children[0];
+          shadow.position.y=(-.008-.084*b.gait.hop)/b.length;
+          shadow.scale.set(.63,.38,1);
+        }
         continue;
       }
       let mesh=flockMeshes.get(b.key);

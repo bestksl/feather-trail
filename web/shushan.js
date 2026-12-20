@@ -570,13 +570,24 @@ const Shushan=(()=>{
         // Two pecks with a pause to scan, then one hop, anchored at the feet.
         const span=3.9+.54*cos(a.phase),elapsed=t-a.landed;
         const cycle=Math.floor(elapsed/span),u=elapsed%span;
-        const hop=blend((u-span+.35)/.35),side=cycle%2?1-hop:hop;
-        const peck=c=>abs(u-c)<.235?cos((u-c)*6.684)**2:0;
-        const lean=reduce?0:peck(.86)+peck(1.39)+.67*peck(2.46);
-        p.x+=side*.28;p.y=soilY(p.x,p.z)+.013+(reduce?0:.36*hop*(1-hop));
-        p.flip=((side>.5?-1:1)!==Wildlife.facing(a.id));
-        p.tilt=-Wildlife.facing(a.id)*1.045*lean;
-        p.poseY*=1-.19*lean;p.poseX*=1+.035*lean;
+        const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
+        const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
+        // Compress, push off, then settle. Change direction only on the
+        // short turning hop, never while probing the soil.
+        const one=blend((u-1.76)/.32),two=blend((u-span+.47)/.36);
+        const stride=.16*one+.115*two;
+        const side=cycle%2?.275-stride:stride;
+        const lift=reduce?0:4*(one*(1-one)+two*(1-two));
+        p.x+=side;p.z+=.044*sin(side*11.43);
+        p.y=soilY(p.x,p.z)+.013+.084*lift;
+        p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
+        if(a.id===22){
+          p.gait={dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)+.13*sin(elapsed*3.6)};
+          p.action={stage:lift>.04?'跳跃':lean>.22?'啄食':'警戒'};
+        }else{
+          p.tilt=-Wildlife.facing(a.id)*.24*lean;
+          p.poseY*=1-.11*lean;
+        }
         return p;
       }
       if(a.pond&&!a.trip&&!a.away){
@@ -1298,11 +1309,23 @@ const Shushan=(()=>{
     const nests=anchors.nests=[];
     let nestSeed=compact?70853:(Math.random()*4294967296)>>>0;
     const drawNest=()=>((nestSeed=(Math.imul(nestSeed,1664525)+1013904223)>>>0)/4294967296);
-    function forkNest(knot,seat){
+    let forks=0;
+    function forkNest(knot,seat,pivot){
+      forks++;
       const chance=winter?.09:autumn?.15:summer?.27:.34;
-      if(nests.length>=6||drawNest()>=chance)return;
+      // Keep a pair of low, observable forks on the spring/summer walk.
+      const low=(spring||summer)&&nests.length<2;
+      if(nests.length>=6||drawNest()>=chance&&!(low&&forks>=3+2*nests.length))return;
       const p=knot.clone().lerp(seat,.24);
-      p.y+=.052;nests.push(p);
+      if(low){
+        p.y=floor(p.x,p.z)+(nests.length?1.22:.99);
+        const base=new V(pivot.x,p.y-.29,pivot.z);
+        knot=new V(knot.x,p.y-.08,knot.z);
+        branch(base,knot,.06,.78);
+        branch(knot,p,.038,.83);
+      }else p.y+=.052;
+      p.brood=spring||summer?['eggs','young','empty','eggs','empty','young'][nests.length]:'empty';
+      nests.push(p);
       const axis=seat.clone().sub(knot);axis.y=0;axis.normalize();
       const cross=new V(-axis.z,0,axis.x);
       for(const side of [-1,1]){
@@ -1310,7 +1333,7 @@ const Shushan=(()=>{
         tip.y+=.085;
         branch(knot,tip,.025,.8);
       }
-      const r=.145+.055*drawNest();
+      const r=p.radius=.145+.055*drawNest();
       for(let row=0;row<9;row++){
         const phase=drawNest()*6.28;
         const rim=r*(.39+.61*Math.sqrt(row/8));
@@ -1328,7 +1351,7 @@ const Shushan=(()=>{
     }
 
     function perchLimb(pivot,knot,seat,tip){
-      if(knot.distanceTo(seat)>.85)forkNest(knot,seat);
+      if(knot.distanceTo(seat)>.85)forkNest(knot,seat,pivot);
       const axis=seat.clone().sub(knot);axis.y=0;axis.normalize();
       const heel=seat.clone().addScaledVector(axis,-.19);heel.y-=.004;
       const toe=seat.clone().addScaledVector(axis,.18);toe.y+=.003;
@@ -2243,77 +2266,306 @@ const Shushan=(()=>{
       slab(x,y+.71,z-.3,1.9,.46,.09,beamMat);
       for(const s of [-1,1])slab(x+s*.78,y+.21,z,.1,.42,.5,beamMat);
     }
-    // The two local outings use the normal focus masks, shutter, alarm
-    // distances and flight rig. The shared room has its own species roster.
-    // Use the projected flight rig for both the viewfinder and the saved
-    // frame. Each assembly uses one material and disappears between strikes.
-    function fishingDetails(){
-      const batch=parts=>{
-        const vertices=[],colors=[];
-        for(const [geo,color] of parts){
-          const rgb=new T.Color(color),p=geo.attributes.position,ix=geo.index;
-          for(let i=0;i<(ix?ix.count:p.count);i++){
-            const j=ix?ix.getX(i):i;
-            const shade=.73+.35*geo.attributes.normal.getY(j)+.13*geo.attributes.normal.getX(j);
-            vertices.push(p.getX(j),p.getY(j),p.getZ(j));colors.push(rgb.r*shade,rgb.g*shade,rgb.b*shade);
-          }
-          geo.dispose();
+    // Bake shared material and directional shading once per moving part.
+    function detailMesh(parts){
+      const vertices=[],colors=[],index=[];
+      for(const [geo,color] of parts){
+        const rgb=new T.Color(color),p=geo.attributes.position,norm=geo.attributes.normal,base=vertices.length/3;
+        for(let i=0;i<p.count;i++){
+          const shade=.69+.40*norm.getY(i)+.16*norm.getX(i);
+          vertices.push(p.getX(i),p.getY(i),p.getZ(i));colors.push(rgb.r*shade,rgb.g*shade,rgb.b*shade);
         }
-        const g=new T.BufferGeometry();
-        g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-        g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-        const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));
-        m.visible=false;scene.add(m);return m;
+        if(geo.index)for(const i of geo.index.array)index.push(base+i);
+        else for(let i=0;i<p.count;i++)index.push(base+i);
+        geo.dispose();
+      }
+      const g=new T.BufferGeometry();g.setIndex(index);
+      g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));
+      m.visible=false;scene.add(m);return m;
+    }
+    const oval=(x,y,z,w,h,d,c)=>[new T.SphereGeometry(1,14,9).scale(w,h,d).translate(x,y,z),c];
+    // The nest clock is sampled by both the flock and the scenery. No
+    // timers or mutable feeding counters: viewfinder and export agree.
+    const broods=[];
+    for(const [i,n] of nests.entries()){
+      if(n.brood==='empty')continue;
+      const bits=[],radius=n.radius;
+      const bed=new T.SphereGeometry(1,20,10).scale(radius*.79,.045,radius*.79).translate(0,.047,0);
+      bits.push([bed,0x493827]);
+      // Crossed grass lines the cup between the outer twigs and the eggs.
+      for(let j=0;j<138;j++){
+        const a=j*2.4,r=radius*.69*Math.sqrt((j+.5)/138);
+        bits.push([new T.CylinderGeometry(.0011,.002,.056,4).rotateX(1.56)
+          .rotateY(-a+.61*cos(j*9)).translate(r*cos(a),.094-.014*r/radius+.003*cos(j),r*sin(a)),
+          [0x785236,0x9a7650,0x533a25,0x886142][j%4]]);
+      }
+      for(let j=0;j<44;j++){
+        const a=j*2.4,s=radius*(.5+.23*sin(j*37)),y=.085+.01*sin(j*2.3);
+        bits.push([new T.CylinderGeometry(.001,.003,.088,4).rotateX(1.54).rotateY(-a+.34)
+          .translate(cos(a)*s,y,sin(a)*s),[0xb08e61,0x7d603e,0xd4ab6b,0x916e43][j%4]]);
+      }
+      if(n.brood==='eggs')for(let j=0;j<4;j++){
+        const a=j*1.63,x=.056*cos(a),z=.056*sin(a);
+        const shell=new T.SphereGeometry(1,28,18),pos=shell.attributes.position;
+        for(let k=0;k<pos.count;k++){
+          const w=.033*(1-.16*pos.getY(k));
+          pos.setXYZ(k,pos.getX(k)*w,.047*pos.getY(k),pos.getZ(k)*w);
+        }
+        const tilt=.7+.25*sin(j*4);
+        shell.computeVertexNormals();shell.rotateZ(tilt).rotateY(-a).translate(x,.122,z);
+        bits.push([shell,[0x9ccbbb,0xafd8c8,0x9ec7b9,0xb5d4ba][j]]);
+        for(let k=0;k<87;k++){
+          const t=1-2*(k+.5)/87,r=.033*(1-.16*t)*Math.sqrt(1-t*t),b=k*2.4;
+          const v=new V(r*cos(b),.047*t,r*sin(b)).applyAxisAngle(new V(0,0,1),tilt).applyAxisAngle(new V(0,1,0),-a);
+          bits.push([new T.OctahedronGeometry(.0008+.00125*(1-t)*(.5+.5*sin(k*8.1)))
+            .translate(x+v.x,.122+v.y,z+v.z),k%3?0x896748:0x583e32]);
+        }
+      }
+      const young=n.brood==='young';
+      // Down follows the contour of each chick. Keep the gape, dark eye
+      // and facial stripe clear instead of putting quills through the beak.
+      function down(parts,x,y,z,w,h,d){
+        for(let k=0;k<205;k++){
+          const a=k*2.4,t=(k+.5)/102.5-1,r=Math.sqrt(1-t*t);
+          if(cos(a)<-.41&&t<.64)continue;
+          const tone=(t<-.45?[0x957453,0x917051,0x67422c]:[0x634832,0x836245,0x957551])[k%3];
+          parts.push([new T.ConeGeometry(.00155,.015+.004*sin(k),4)
+            .rotateZ(-1.07+.29*t).rotateY(-.26*sin(a))
+            .translate(x+w*r*cos(a),y+h*t,z+d*r*sin(a)),tone]);
+        }
+      }
+      const heads=[];
+      if(young)for(let j=0;j<3;j++){
+        const x=j===0?.179-radius:.052,z=j===0?0:j===1?-.07:.07;
+        bits.push(oval(x+.012,.128,z,.052,.06,.043,0x735034),oval(x+.009,.16,z,.032,.044,.032,0x916448));
+        down(bits,x+.012,.128,z,.052,.06,.043);
+        const face=[oval(0,0,0,.041,.044,.039,0x705139),oval(-.009,-.028,0,.034,.023,.032,0xb48256)];
+        down(face,0,0,0,.041,.044,.039);
+        for(const s of [-1,1]){
+          face.push(oval(-.019,.009,s*.031,.017,.009,.006,0x493526),
+            oval(-.025,.009,s*.031,.0075,.008,.007,0x14100d),oval(-.028,.012,s*.037,.0016,.0016,.0016,0xfff7da));
+        }
+        const mouth=[oval(-.039,-.006,0,.014,.024,.026,0x722628)];
+        for(const s of [-1,1]){
+          mouth.push([new T.ConeGeometry(.029,.045,14).scale(1,.98,.34).rotateZ(1.57-s*.75)
+            .translate(-.051,-.004+.017*s,0),0xf6b442]);
+          mouth.push([new T.ConeGeometry(.025,.041,12).scale(1,.98,.34).rotateZ(1.57-s*.72)
+            .translate(-.052,-.004+.013*s,0),0xce5940]);
+        }
+        const head=detailMesh(face),bill=detailMesh(mouth);head.add(bill);bill.visible=true;
+        heads.push({x,z,head,bill});
+      }
+      const bowl=detailMesh(bits);
+      bowl.position.copy(n);
+      const worm=young?detailMesh(Array.from({length:9},(_,j)=>oval(.008*sin(.8*j),-.004*j,0,.004,.004,.004,0xc88e61))):null;
+      broods.push({n,heads,bowl,worm,key:'brood-'+i,time:t=>(t+(i-1)*4.71)%24});
+    }
+    function parents(t,viewer,add){
+      if(night)return;
+      for(const {n,heads,time,key} of broods){
+        if(!heads.length||hypot(viewer.x-n.x,viewer.z-n.z)>21)continue;
+        const s=time(t);
+        if(s>10)continue;
+        const feeding=blend((s-3.34)/.67)*(1-blend((s-4.36)/.54));
+        const a={x:n.x-n.radius,y:n.y+.155,z:n.z,size:.72,wing:-1,mode:'rest',
+          action:{stage:feeding>.5?'喂雏':'守巢'},gait:{nurse:true,dip:feeding,hop:0,heading:0}};
+        if(s<2.4||s>7.6){
+          const incoming=s<2.4,dir=incoming?-1:1,u=incoming?2.4-s:s-7.6;
+          const lift=blend(u/.31),beat=s*36;
+          a.x+=dir*(1.18*u+1.29*u*u);
+          a.z+=.63*u*u;
+          a.y+=.24*u+.35*u*u+.32*sin(u*1.31);
+          a.dx=1.18+2.58*u;a.dz=dir*1.26*u;
+          a.wing=1;a.mode='flight';a.air=lift;a.face=1;delete a.gait;
+          a.action={stage:incoming?'归巢':'离巢',enter:incoming?1:lift,leave:incoming?lift:1,
+            shoulder:cos(beat),tip:cos(beat-.52),pitch:incoming?-.13:.3,bank:.09*sin(3*u)};
+        }
+        add(a,key);
+      }
+    }
+    function tend(t,camera,group,reduce){
+      for(const {n,bowl,heads,worm,key,time} of broods){
+        const near=camera.position.distanceToSquared(n)<22*22;
+        bowl.visible=near;
+        if(!heads.length)continue;
+        const s=time(t);
+        worm.visible=false;
+        const parent=near&&group?.find(b=>b.key===key);
+        if(parent?.rig&&s<4.19){
+          const rig=parent.rig;
+          if(parent.flight)worm.position.set(rig.head,-.014,0).multiplyScalar(parent.length).applyQuaternion(rig.q).add(rig.origin);
+          else worm.position.copy(rig.bill);
+          worm.visible=true;
+        }
+        for(const [j,{head,bill,x,z}] of heads.entries()){
+          head.visible=near;
+          if(!near)continue;
+          const call=night?0:blend((s-1.61-.17*j)/.86)*(1-blend((s-5-.36*j)/1.25));
+          const bob=reduce||night?0:.004*sin(4*s+j)+.005*call*sin(9*s+j);
+          head.position.set(n.x+x+.013,n.y+.153+call*(.042+.008*j)+bob,n.z+z);
+          head.rotation.set(0,j===1?.46:j===2?-.77:0,-.23-(.63+.09*j)*call+bob*8);
+          bill.scale.y=.27+.73*call;
+        }
+      }
+    }
+
+    function riverFish(){
+      // Cross sections narrow into the caudal peduncle. Forked tail,
+      // operculum and fins share the same bending centreline.
+      const p=[],rgb=[],indices=[];
+      function vertex(x,y,z,color,k=1){
+        p.push(x,y,z);rgb.push(color.r*k,color.g*k,color.b*k);
+      }
+      const col=c=>new T.Color(c);
+      const back=col(0x435954),silver=col(0xc0d1c7),belly=col(0xfff3d9),tint=col(0);
+      const girth=f=>.056*Math.pow(max(0,sin(Math.PI*f)),.62)*(1.34-f*.84)+.015*f**6;
+      for(let i=0;i<=62;i++)for(let j=0;j<=32;j++){
+        const f=i/62,a=j*Math.PI/16,u=cos(a),r=girth(f);
+        tint.copy(silver).lerp(u>0?back:belly,blend(abs(u)*1.21));
+        const scale=i>13&&i<53?1+.17*cos(Math.PI*(i+.5*j))+.08*sin(i*41+j*53):1;
+        vertex(.185-f*.345,r*u,.61*r*sin(a),tint,scale*(.87+.14*sin(a)**2+.2*exp(-((u-.22)**2)*35)));
+        const k=i*33+j;
+        if(i<62&&j<32)indices.push(k,k+1,k+33,k+1,k+33,k+34);
+      }
+      function fin(x,y,z,tx,ty,tz,bx,by,bz,color){
+        for(let j=0;j<=12;j++){
+          const f=j/12,k=p.length/3,c=col(color);
+          vertex(x,y,z,c,.72);vertex(tx+(bx-tx)*f,ty+(by-ty)*f,tz+(bz-tz)*f,c,j%2?1.15:.7);
+          if(j)indices.push(k-2,k-1,k+1);
+        }
+      }
+      for(const s of [-1,1]){
+        fin(-.138,0,0,-.243,.063*s,0,-.204,0,0,0xbb8762);
+        fin(.087,-.009,s*.031,.029,-.042,s*.053,.019,-.016,s*.045,0xcb9f70);
+        fin(.013,-.048,s*.008,-.032,-.082,s*.014,-.059,-.038,s*.016,0xb17f54);
+      }
+      fin(.026,.041,0,-.019,.093,0,-.093,.026,0,0x6e776a);
+      const g=new T.BufferGeometry();g.setIndex(indices);
+      const attr=new T.Float32BufferAttribute(p,3);attr.setUsage(T.DynamicDrawUsage);
+      g.setAttribute('position',attr);g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      const body=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));scene.add(body);
+      const features=[oval(.178,-.006,0,.009,.002,.014,0x6d564a)];
+      for(const side of [-1,1]){
+        features.push(oval(.137,.012,side*.025,.012,.012,.005,0xe5cc8e),
+          oval(.137,.012,side*.03,.007,.007,.003,0x141e20),
+          oval(.139,.015,side*.033,.0026,.0026,.0012,0xffffff));
+        for(let k=0;k<10;k++){
+          const u=k*.16-.72;
+          features.push(oval(.093+.029*u*u,.059*u,.037*side*Math.sqrt(1-u*u),.002,.006,.002,0x728178));
+        }
+      }
+      const face=detailMesh(features);body.add(face);face.visible=true;
+      body.userData.flex=t=>{
+        for(let i=0;i<attr.count;i++){
+          const x=p[3*i],w=blend((.035-x)/.27);
+          if(w>0)attr.setXYZ(i,x,p[3*i+1]+.034*w*cos(23*t+9*x),p[3*i+2]+.076*w*sin(19*t+8*x));
+        }
+        attr.needsUpdate=true;
       };
-      const oval=(x,y,z,w,h,d,c)=>[new T.SphereGeometry(1,10,6).scale(w,h,d).translate(x,y,z),c];
+      return body;
+    }
+    function fishingDetails(){
       const feet=[];
       for(const side of [-1,1]){
-        feet.push(oval(0,-.07,side*.036,.021,.091,.018,0x998c68));
-        for(const k of [-1,0,1])feet.push(oval(.021*k,-.163,side*.036,.009,.027,.01,0x403d32));
+        const offset=.043*side;
+        feet.push(oval(offset*.27,-.025,side*.043,.032,.069,.029,0x6f5944),
+          [new T.CylinderGeometry(.017,.011,.155,10).rotateZ(.2*side).translate(offset*.65,-.118,side*.039),0xb1a483]);
+        for(const k of [-1,0,1]){
+          const x=offset+.018*k,z=side*(.029+.006*k);
+          feet.push(oval(x,-.198,z,.008,.022,.019,0x9d946f),
+            [new T.TorusGeometry(.020,.004,5,10,1.93).rotateY(1.57*side).rotateX(-1.53)
+              .translate(x,-.217,side*.019),0x292622]);
+        }
       }
-      const claws=batch(feet),fish=batch([
-        oval(0,0,0,.156,.046,.036,0xffecd4),oval(-.004,.009,0,.152,.041,.037,0x9f9066),
-        oval(-.012,.031,0,.122,.023,.021,0x565740),
-        [new T.ConeGeometry(.063,.11,4).rotateZ(-Math.PI/2).scale(1,1,.25).translate(-.158,0,0),0x916342],
-        ...[-1,1].map(side=>oval(.106,.009,.023*side,.009,.009,.005,0x26251f))]);
-      const drops=batch(Array.from({length:75},(_,i)=>{
-        const a=i*2.4,r=.36+.26*cos(i*7),w=.003+.008*(.5+.5*sin(i*1.84));
-        return [new T.OctahedronGeometry(1).scale(w,w*1.54,w).rotateZ(cos(a)).translate(
-          r*cos(a),.015+.43*(.5+.5*sin(i*4))**2,r*sin(a)),0xe2f2f3];
-      }));
-      const wake=new T.Mesh(new T.RingGeometry(.967,1,64),new T.MeshBasicMaterial({
-        color:0xe8fcf6,transparent:true,side:T.DoubleSide,depthWrite:false}));
-      wake.rotation.x=-Math.PI/2;wake.visible=false;scene.add(wake);
+      const claws=detailMesh(feet),fish=riverFish();
+      const n=mobile?320:560,dummy=new T.Object3D();
+      const spray=new T.InstancedMesh(new T.SphereGeometry(1,7,5),new T.ShaderMaterial({
+        transparent:true,depthWrite:false,
+        vertexShader:`varying vec3 normalEye;
+          void main(){
+            normalEye=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+            gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+          }`,
+        fragmentShader:`varying vec3 normalEye;
+          void main(){
+            vec3 n=normalize(normalEye);
+            float spec=pow(max(0.,dot(n,vec3(-.37,.63,.68))),8.);
+            float rim=pow(1.-abs(n.z),1.5);
+            float glint=smoothstep(-.28,.83,n.y);
+            vec3 tint=mix(vec3(.46,.64,.63),vec3(.99,1.,.98),glint);
+            gl_FragColor=vec4(tint+spec+.34*rim,.27+.31*glint+.48*rim+.8*spec);
+          }`
+      }),n);
+      spray.frustumCulled=false;scene.add(spray);
+      const v=new V(),up=new V(0,1,0);
+      const particles=Array.from({length:n},(_,i)=>{
+        const a=i*2.4,foam=i%4===0,dust=i%3===1;
+        const speed=.45+1.34*(.5+.5*cos(i*5.85));
+        const lift=foam?.44+.41*sin(i*7.1):1.03+2.35*(.5+.5*sin(i*37.28));
+        const w=foam?.016:dust?.003:.004+.007*(.5+.5*cos(i*38));
+        return {dx:cos(a)*speed,dz:sin(a)*speed,lift,w,foam,delay:.095*(1+sin(i*5.1))};
+      });
+      // Irregular whitewater and concentric ripples, in the water plane.
+      const wake=new T.Mesh(new T.PlaneGeometry(6,6),new T.ShaderMaterial({
+        transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{age:{value:0}},
+        vertexShader:'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader:`
+          varying vec2 p;uniform float age;
+          void main(){
+            float r=length(p), a=atan(p.y,p.x);
+            float edge=r+.017*sin(14.*a+4.*age)+.01*sin(31.*a);
+            float d=edge-.12-age*1.18;
+            float streak=pow(max(0.,cos(d*34.)),7.)*smoothstep(-.55,-.18,d)*(1.-smoothstep(0.,.08,d));
+            float froth=(1.-smoothstep(.08,.26,abs(edge-.18-.37*age)))*(1.-smoothstep(.1,1.15,age));
+            float grain=.63+.21*cos(a*42.+r*75.)+.16*sin(a*19.-r*94.);
+            gl_FragColor=vec4(.86,.99,.97,grain*(streak*.77+froth)*max(0.,1.-age/2.6));
+          }`}));
+      wake.rotation.x=-Math.PI/2;scene.add(wake);
       return group=>{
-        claws.visible=fish.visible=drops.visible=wake.visible=false;
+        claws.visible=fish.visible=spray.visible=wake.visible=false;
         const b=group?.find(o=>o.key==='hunt-160'&&o.rig);
         const contact=b?.action||group?.wake;
         if(!contact)return;
-        const {grip,impact,catchFish,hitX,hitZ}=contact;
+        const {grip,impact,catchFish,hitX,hitZ,reach}=contact;
         if(b&&grip>.01){
-          claws.visible=true;claws.quaternion.copy(b.rig.q);
+          claws.visible=true;claws.quaternion.copy(b.rig.q);claws.rotateZ(reach*(1.01-min(0,contact.pitch)*.68));
           claws.scale.set(b.length,b.length*grip,b.length);
-          claws.position.set(-.31,-.169,0).multiplyScalar(b.length).applyQuaternion(b.rig.q).add(b.rig.origin);
+          claws.position.set(-.325,-.128,0).multiplyScalar(b.length).applyQuaternion(b.rig.q).add(b.rig.origin);
           if(catchFish){
             fish.visible=true;fish.quaternion.copy(b.rig.q);fish.scale.setScalar(b.length);
-            fish.rotateY(.19*sin(impact*19)*exp(-impact));
-            fish.position.set(0,-.19*grip*b.length,0).applyQuaternion(b.rig.q).add(claws.position);
+            fish.rotateY(.21*sin(impact*19)*exp(-impact));
+            fish.rotateZ(-.13+.12*sin(impact*15));
+            fish.position.set(0,-.213*grip*b.length,0).applyQuaternion(claws.quaternion).add(claws.position);
+            fish.userData.flex(impact);
           }
         }
         if(impact>=0&&impact<2.6){
-          wake.visible=true;wake.position.set(hitX,-.211,hitZ);
-          wake.scale.setScalar(.15+impact*.88);wake.material.opacity=.5*(1-impact/2.6);
-          if(impact<.78){
-            const u=impact/.78;
-            drops.visible=true;drops.position.copy(wake.position);
-            drops.scale.set(.35+u,5*u*(1-u),.35+u);
+          const bay=hitX>0;
+          wake.visible=true;wake.position.set(hitX,-.215,hitZ);
+          wake.material.uniforms.age.value=impact;
+          if(impact<.95){
+            spray.position.copy(wake.position);
+            let count=0;
+            for(const o of particles){
+              const t=impact-o.delay,y=t*(o.lift-4.905*t);
+              if(t<0||y<0)continue;
+              const wakeTravel=(bay?1:-1)*((o.delay-.05)*3.6+t*.37);
+              dummy.position.set(o.dx*(.07+t)+(bay?0:wakeTravel),y,o.dz*(.07+t)+(bay?wakeTravel:0));
+              v.set(o.dx,o.lift-9.81*t,o.dz);
+              dummy.scale.set(o.w,o.w*(o.foam?.51:1+.57*v.length()),o.w);
+              dummy.quaternion.setFromUnitVectors(up,v.normalize());dummy.updateMatrix();
+              spray.setMatrixAt(count++,dummy.matrix);
+            }
+            spray.count=count;spray.visible=count>0;spray.instanceMatrix.needsUpdate=true;
           }
         }
       };
     }
     const strike=night?null:fishingDetails();
 
-    const localBirds=night?[29]:[0,6];
+    const localBirds=night?[29]:[0,6,22];
     if(!night&&!compact){
       localBirds.push(57,60);
       for(const [stop,id,x,z,rx,rz,speed,farX,farZ] of [
@@ -2348,10 +2600,11 @@ const Shushan=(()=>{
     }
 
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload(localBirds).catch(()=>{}),0);
-    return {obstacles,occluders,compact,localBirds,lakeLife,nests,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
+    return {obstacles,occluders,compact,localBirds,lakeLife,nests,parents,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
       vault:(x,z,heading)=>bayVault(x,z,heading,obstacles),
       tick(t,camera,reduce,group){
         strike?.(group);
+        tend(typeof Wildlife==='undefined'?t:Wildlife.roomTime??t,camera,group,reduce);
         const elevated=blend((camera.position.y-20)/36);
         scene.fog.density=groundHaze+((night?.0115:winter?.010:.009)-groundHaze)*elevated;
         city.material.opacity=blend((camera.position.y-8)/12);

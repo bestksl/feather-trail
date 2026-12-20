@@ -16,7 +16,7 @@ const Guide=(()=>{
     178:'从船上望向水边，黑白斑驳的大头上竖着蓬松羽冠。',
     301:'望向湖边，灰背下露出一片亮黄，尾羽格外修长。'
   };
-  const clue=(b,site)=>site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
+  const clue=(b,site)=>site===4&&b.id===22?'环山路边找低头啄食、蹦跳的乌鸫。春夏白天留意低枝上的巢，远远等亲鸟送食。':site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
     site===4&&Soaring.ids().includes(b.id)&&cam.place===4?'从电视塔观景台向东抬头，留意山脊上方滑翔和快速过境的身影。':site===7?Heng.hint(b.id):site===6?(islandClues[b.id]??b.clue):b.clue;
   const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
   const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});

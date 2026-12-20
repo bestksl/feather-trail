@@ -101,10 +101,20 @@ const BirdFlight=(()=>{
     const neck=model===17||model===24||bird.latin?.startsWith('Anser ')?1:wader?.46:0;
     const longTail=[5,19,23].includes(model)||bird.latin?.startsWith('Motacilla ');
     const {sections:body,front,h,head,eyeY,eyeZ}=profile(image,mask,eye,right,neck,longTail);
+    const osprey=bird.latin==='Pandion haliaetus';
+    const hawk=bird.latin?.startsWith('Lophospiza ');
+    // A perched raptor's folded secondaries inflate the apparent chest.
+    // Preserve the bill and eye section, taper the breast into the rump.
+    if(raptor)for(let j=front+1;j<=rings;j++){
+      const p=body[j],t=(j-front)/(rings-front),w=ease(t/.16)*(1-p.tail);
+      p.ry*=1-w*(osprey?.32:.25);
+      p.rz*=1-w*.25;
+      p.cy+=w*.028;
+    }
     const broad=raptor||wader||model===27||model===28||model===17;
     const pointed=swift||falcon;
-    const span=swift?1.12:raptor?.95:(falcon||wader||model===17)?.9:longTail?.56:.76;
-    const chord=broad?.42:swift?.245:falcon?.31:longTail?.26:.36;
+    const span=swift?1.12:raptor?(osprey?1.48:hawk?1.17:1.34):(falcon||wader||model===17)?.9:longTail?.56:.76;
+    const chord=raptor?(osprey?.356:hawk?.392:.43):broad?.42:swift?.245:falcon?.31:longTail?.26:.36;
     const pos=[],uv=[],rgb=[],indices=[];
     function vertex(x,y,z,p,v,shade){
       const d=p.mid+p.radius*v;
@@ -130,8 +140,8 @@ const BirdFlight=(()=>{
     for(const end of [0,rings*(sides+1)]){
       for(let j=1;j<sides-1;j++)indices.push(end,end+j,end+j+1);
     }
-    const root=body[front+Math.round((rings-front)*(neck>.8?.49:longTail?.23:.32))];
-    const hinge=root.cx+.005,top=root.cy+root.ry*.4;
+    const root=body[front+Math.round((rings-front)*(neck>.8?.49:longTail?.23:raptor?.272:.32))];
+    const hinge=root.cx+.005,top=root.cy+root.ry*(raptor?.48:.4);
     const wingStart=pos.length/3,feathers=[];
     for(const side of [-1,1]){
       const base=pos.length/3;
@@ -145,13 +155,14 @@ const BirdFlight=(()=>{
           const index=front+(rings-front)*distance,k=Math.floor(index);
           const p={};
           for(const key of ['x','y','nx','ny','mid','radius'])p[key]=blend(body[k][key],body[k+1][key],index-k);
-          const shade=(1.02-.14*f-.07*t)*(1-edge*(.04+.38*ease((t-.26)/.6)));
+          const shade=(1.02-.14*f-.07*t)*(1-edge*(.04+.3*ease((t-.26)/.6)))*
+            (raptor?1-.08*ease((t-.2)/.45)*cos(PI*j):1);
           vertex(0,0,0,p,-.87+.97*f,shade);
           const hand=ease((t-.42)/.58);
           const notch=broad?(edge?.11:j%2?.018:0):.024*edge;
           const taper=pointed?.45:.22;
-          const reach=span*t*(1-hand*(taper*f*f+.076*(1-f)**4+notch*hand));
-          const sweep=(pointed?.37:longTail?.16:raptor?.14:.22)*t*t-.08*sin(PI*t);
+          const reach=span*t*(1-hand*(taper*f*f+.076*(1-f)**4+notch*hand+(raptor?.055*cos(PI*f*2):0)));
+          const sweep=osprey?.17*t*t-.14*sin(PI*t)**2:(pointed?.37:longTail?.16:raptor?.14:.22)*t*t-.08*sin(PI*t);
           const width=chord*(.76+.32*sin(PI*t))*(1-hand*(pointed?.82:broad?.07:.35));
           // Round the wrist over several rows so even a fully flexed wing
           // has a continuous leading edge. These distances are pose invariant.
@@ -203,8 +214,8 @@ const BirdFlight=(()=>{
     function move(action){
       const {enter=1,leave=1,pull=0,tip=0,shoulder=tip,glide=0}=action;
       const spread=enter*leave*(1-.76*(action.tuck||0));
-      const arm=shoulder*.94+.096*glide+.13*pull;
-      const wrist=clamp(tip*1.32-.23*shoulder-.46*pull+.045*glide,-1.35,1.35);
+      const arm=shoulder*(raptor?.83:.94)+.096*glide+.13*pull;
+      const wrist=clamp(tip*(raptor?1.16:1.32)-.23*shoulder-.46*pull+.045*glide,-1.35,1.35);
       const c1=cos(arm),s1=sin(arm),c2=cos(wrist),s2=sin(wrist);
       const extension=.17+.83*spread,fold=blend(.41,.38*pull,spread);
       const flare=action.brake??(1-leave);
@@ -227,7 +238,7 @@ const BirdFlight=(()=>{
       }
       for(let i=0;i<feathers.length;i++){
         const f=feathers[i],{inner,outer}=f;
-        const x=f.x-fold*f.reach+.065*shoulder*f.t;
+        const x=f.x-fold*f.reach*(raptor?.76:1)+.065*shoulder*f.t-(action.sweep||0)*f.t;
         const twist=f.twist*(.15+.35*flare+.48*(tip-shoulder));
         const y=top+f.camber+extension*(s1*inner+s2*outer-f.flex*(tip-shoulder)+twist);
         const z=f.side*(root.rz*.54+extension*(c1*inner+c2*outer*(1-pull*.28)));
@@ -235,7 +246,7 @@ const BirdFlight=(()=>{
       }
       positions.needsUpdate=true;
     }
-    return {geometry,move,q,origin,eyeY,eyeZ,head,screen,bodyScale:wader?.84:1};
+    return {geometry,move,q,origin,eyeY,eyeZ,head,screen,bodyScale:wader?.84:bird.latin==='Spilornis cheela'?.92:osprey?.91:1};
   }
   const basis=new T.Matrix4(),axis=new T.Vector3(),up=new T.Vector3(),across=new T.Vector3();
   const view=new T.Matrix4(),point=new T.Vector3();
@@ -260,6 +271,9 @@ const BirdFlight=(()=>{
       rest.add(new T.Vector3(a.x,a.y,a.z)).sub(eye.clone().applyQuaternion(r.q).multiplyScalar(length));
       r.origin.lerp(rest,1-mix);
     }
+    return projectMesh(r,camera,cam,focal,length,0,r.eyeY,r.eyeZ*near);
+  }
+  function projectMesh(r,camera,cam,focal,length,ex,ey,ez){
     view.compose(r.origin,r.q,point.setScalar(length)).premultiply(camera.matrixWorldInverse);
     const m=view.elements,v=r.geometry.attributes.position.array;
     let left=Infinity,right=-Infinity,sy=Infinity,bottom=-Infinity;
@@ -272,7 +286,7 @@ const BirdFlight=(()=>{
       left=min(left,u);right=max(right,u);sy=min(sy,w);bottom=max(bottom,w);
     }
     const sw=right-left,sh=bottom-sy;
-    eye.set(0,r.eyeY,r.eyeZ*near).applyMatrix4(view);
+    const eye=point.set(ex,ey,ez).applyMatrix4(view);
     const scale=focal/max(.015,-eye.z);
     return {left,sy,sw,sh,cx:(left+right)*.5,cy:(sy+bottom)*.5,depth:-eye.z,
       visible:eye.z<-.08&&right>0&&left<cam.w&&bottom>0&&sy<cam.h,
@@ -291,5 +305,105 @@ const BirdFlight=(()=>{
     }
     return false;
   }
-  return {make,project,hit};
+  // Local axes in resting body lengths. Separate bones keep the toes planted
+  // as the hips compress. The head and bill share the final neck transform.
+  function thrush(){
+    const pos=[],uv=[],rgb=[],ix=[],bones=[];
+    function joint(){
+      const o=new T.Object3D();o.userData.start=pos.length/3;bones.push(o);return o;
+    }
+    function oval(x,y,z,w,h,d,tex,alpha=0,n=16,m=10){
+      const k=pos.length/3,c=cos(alpha),s=sin(alpha);
+      for(let i=0;i<=m;i++)for(let j=0;j<=n;j++){
+        const a=i*PI/m,b=j*2*PI/n,u=sin(a)*cos(b),v=cos(a),l=sin(a)*sin(b);
+        const dx=u*w*c-v*h*s,dy=v*h*c+u*w*s;
+        pos.push(x+dx,y+dy,z+d*l);
+        const [U,V,shade=1]=tex(u,v,dx,dy,l);
+        uv.push(U,1-V);
+        const light=(.88+.23*v+.08*abs(l))*shade;
+        rgb.push(light,light,light);
+        if(i<m&&j<n){
+          const p=k+i*(n+1)+j;
+          ix.push(p,p+1,p+n+1,p+n+1,p+1,p+n+2);
+        }
+      }
+    }
+    const skin=()=>[.594,.907,.32],black=()=>[.784,.174,.73];
+    const feet=joint();
+    for(const s of [-1,1]){
+      for(let j=-1;j<=1;j++){
+        const tip=.105-.018*abs(j);
+        oval(tip*.45,.014,s*.059+j*.015,tip*.57,.008,.006,skin,-.065,9,5);
+        oval(tip,.007,s*.059+j*.015,.014,.004,.004,black,-.25,8,4);
+      }
+      oval(-.028,.009,s*.059,.04,.006,.006,skin,0,9,5);
+    }
+    const legs=joint();
+    for(const s of [-1,1])oval(0,.111,s*.059,.013,.123,.013,skin,0,10,6);
+    const torso=joint();
+    oval(0,0,0,.277,.161,.144,(_,v,dx,dy)=>[.619+dx*.676-dy*.18,.437-dy*.90-dx*.52,1.16]);
+    for(const side of [-1,1]){
+      oval(-.084,.036,side*.104,.274,.084,.048,
+        (u,v)=>[.515+.225*u-.035*v,.463-.219*u-.084*v,1.19],.057);
+    }
+    const tail=joint();
+    for(const s of [-1,0,1])oval(-.205,0,s*.032,.225,.021,.048,(u,v)=>[.462+.082*u,.553-.078*u-.02*v,.89],.016*s,12,6);
+    const neck=joint();
+    oval(.5,0,0,.66,.106,.098,(u,v)=>[.732+.052*u,.29-.051*v,1.12]);
+    const skull=joint();
+    oval(0,0,0,.125,.109,.105,(u,v)=>[.749+.045*u,.157-.068*v,1.18],0,30,22);
+    // Taper two mandibles separately. UVs stay inside the orange bill.
+    for(const s of [-1,1]){
+      const first=pos.length/3;
+      for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){
+        const f=i/10,a=PI*j/5,h=(1-f)**.68;
+        pos.push(.061+.17*f,.010+s*.011*h+.012*h*cos(a)-.013*f*f,.03*sin(a)*h);
+        uv.push(.942+.019*f,.929+.005*cos(a));const light=s>0?1.14+.19*cos(a):.7;
+        rgb.push(light,light,light*.9);
+        if(i<10&&j<10){const k=first+i*11+j;ix.push(k,k+1,k+11,k+11,k+1,k+12)}
+      }
+    }
+    for(const s of [-1,1]){
+      oval(.03,.025,.104*s,.023,.022,.009,()=>[.928,.923,1.12]);
+      oval(.03,.025,.111*s,.019,.018,.007,black);
+      oval(.034,.032,.118*s,.004,.004,.002,()=>[.631,.326,150],0,7,4);
+    }
+    const geometry=new T.BufferGeometry(),p=new T.Float32BufferAttribute(pos,3);
+    p.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',p);
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geometry.setIndex(ix);
+    const rig={geometry,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2),bill:new T.Vector3()};
+    const v=new T.Vector3(),vertical=new T.Vector3(0,1,0);
+    rig.project=(a,camera,cam,focal,length)=>{
+      const {dip,hop,heading,nurse}=a.gait;
+      rig.origin.set(a.x,a.y,a.z);rig.q.setFromAxisAngle(vertical,-heading);
+      const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
+      const angle=.62-.715*dip+.13*hop;
+      torso.position.set(-.019+.04*dip,.343-.104*dip-.032*hop,0);
+      torso.rotation.z=angle;
+      feet.position.set(-.04*hop,.064*hop,0);feet.rotation.z=-.5*hop;
+      legs.position.copy(feet.position);legs.rotation.z=.36-.26*dip+.12*hop;
+      legs.scale.y=1-.36*dip-.41*hop;
+      tail.position.set(-.198,.008,0).applyQuaternion(torso.quaternion).add(torso.position);
+      tail.rotation.z=angle+.07-.21*dip-.17*hop;
+      skull.position.set(.157+.193*dip+.036*sin(PI*dip),.607-(nurse?.281:.401)*dip+.018*hop,0);
+      skull.rotation.z=.03-(nurse?.827:1.126)*dip;
+      neck.position.set(.112,.026,0).applyQuaternion(torso.quaternion).add(torso.position);
+      v.copy(skull.position).sub(neck.position);
+      neck.rotation.z=Math.atan2(v.y,v.x);neck.scale.x=v.length();
+      for(let j=0;j<bones.length;j++){
+        const o=bones[j];o.updateMatrix();
+        const end=bones[j+1]?.userData.start??p.count;
+        for(let i=o.userData.start;i<end;i++){
+          v.fromArray(pos,i*3).applyMatrix4(o.matrix);p.setXYZ(i,v.x,v.y,v.z);
+        }
+      }
+      p.needsUpdate=true;
+      rig.bill.set(.231,-.003,0).applyMatrix4(skull.matrix).multiplyScalar(length).applyQuaternion(rig.q).add(rig.origin);
+      v.set(.03,.025,.11*side).applyMatrix4(skull.matrix);
+      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
+    };
+    return rig;
+  }
+  return {make,project,hit,thrush};
 })();
