@@ -880,7 +880,8 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #enterSite{padding:0 1em}
  #aboutSite{font-size:11px}
 }
-#minimap{position:absolute;right:var(--edge);bottom:calc(var(--bottom) + 20px);display:flex;flex-direction:column;gap:5px;text-shadow:0 1px 6px #000;font-size:13px;letter-spacing:.14em}
+#camera{--minimap-lane:140px}
+#minimap{max-width:var(--minimap-lane);position:absolute;right:var(--edge);bottom:calc(var(--bottom) + 20px);display:flex;flex-direction:column;gap:5px;text-shadow:0 1px 6px #000;font-size:13px;letter-spacing:.14em}
 #minimap canvas{width:clamp(87px,calc(var(--field-h)*.145),140px);aspect-ratio:1;border-radius:50%;border:2px solid #eee7c599;box-shadow:0 3px 18px #0004;background:#183828;opacity:.92}
 #minimap:hover canvas{border-color:var(--accent)}
 .aiming #minimap{display:none}
