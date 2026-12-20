@@ -451,10 +451,10 @@ header{transition:opacity .17s}
 @media(pointer:coarse),(max-width:860px){
  #camera{--home:max(12px,env(safe-area-inset-bottom));--joy:clamp(100px,28vmin,130px);--snap:clamp(72px,20.5vmin,94px);--lift:calc(var(--home) + 8vh);--rim:max(6vw,calc(env(safe-area-inset-right) + 16px),calc(env(safe-area-inset-left) + 16px))}
  #camera,button{-webkit-user-select:none;-webkit-touch-callout:none}
- #camera #stick{left:var(--rim);bottom:var(--lift);width:var(--joy);height:var(--joy);border:1px solid #fff7;background:radial-gradient(circle,#07181477,#15262036 70%);box-shadow:0 3px 18px #00120822,inset 0 0 0 5px #142b2345,inset 0 0 0 6px #fff4}
- #stick:before{content:'';position:absolute;inset:10%;background:#ffffffa6;clip-path:polygon(43% 7%,50% 0,57% 7%,50% 4%,43% 7%,43% 93%,50% 100%,57% 93%,50% 96%,43% 93%,43% 7%,7% 43%,0 50%,7% 57%,4% 50%,7% 43%,93% 43%,100% 50%,93% 57%,96% 50%,93% 43%,7% 43%);pointer-events:none}
- #camera #stick b{height:42%;width:42%;background:linear-gradient(150deg,#ffffffe6,#a4b9b5ab);border:1px solid #fff9;box-shadow:0 4px 11px #06151060,inset 0 1px #fff9}
- #camera #stick:active b{background:linear-gradient(155deg,#ffebba,#dbac54);border-color:#fff3b4}
+ #camera #stick{left:var(--rim);bottom:var(--lift);width:var(--joy);height:var(--joy);border:1px solid #f7f5d87d;background:radial-gradient(circle,#09191252 32%,#10261e96 69%);box-shadow:0 2px 7px #04191038,inset 0 0 0 3px #071b153d,inset 0 0 0 4px #fffbe32b}
+ #stick:before{content:'';position:absolute;inset:11%;background:#fffce8dc;clip-path:polygon(43% 7%,50% 0,57% 7%,50% 4%,43% 7%,43% 93%,50% 100%,57% 93%,50% 96%,43% 93%,43% 7%,7% 43%,0 50%,7% 57%,4% 50%,7% 43%,93% 43%,100% 50%,93% 57%,96% 50%,93% 43%,7% 43%);pointer-events:none}
+ #camera #stick b{height:42%;width:42%;background:linear-gradient(150deg,#fffef3f7,#c6d4c8d9);border:1px solid #fffde5;box-shadow:0 3px 8px #06151063,inset 0 0 0 2px #1d372629,inset 0 3px 3px #fff8}
+ #camera #stick.engaged b{background:linear-gradient(145deg,#fff2bd,#f5cb72 90%);border-color:#ffefb2}
  #camera:not(.aiming) #touchPoint{display:block;position:absolute;top:50%;left:50%;width:6px;height:6px;border:1px solid #20301d88;background:#fff;box-shadow:0 1px 4px #06100b80;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none}
  #camera footer{position:absolute;inset:0;display:block;height:auto;padding:0}
  #camera .actions{display:block;position:absolute;inset:0;transform:none;pointer-events:none}

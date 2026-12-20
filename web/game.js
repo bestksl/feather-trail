@@ -275,9 +275,33 @@ function fieldButton(id,label,shape){
     '</svg><span>'+label+'</span></button>');
   return $(id);
 }
-const crouch=fieldButton('crouch','下蹲','<circle cx="15" cy="4.5" r="2.2"/><path d="m13 8-6 5 8 1 2 7m-4-13 2 3h5M7 13l4 4-5 4H3"/>');
-const crouchShape=crouch.firstElementChild.innerHTML;
-const jump=fieldButton('jump','跳跃','<circle cx="13" cy="4" r="2"/><path d="m4 6 7 4 9-6m-9 6-2 5-6 1m6-1 6 1 3 5"/>');
+// Side-on silhouettes keep the cap, pack and bent limbs legible at thumb size.
+const cap=(x,y)=>'<g fill="currentColor" stroke="none" transform="translate('+x+' '+y+')">'+
+  '<circle r="3.35"/><path d="M-3.45-.4a3.5 3.5 0 0 1 6.8-1L5.8-.6Q6 .1 5 .2L-3.4.4Z"/></g>';
+const crouchShape=cap(20,6.6)+
+  '<path stroke-width="6.4" d="m16 12-6.2 7.2"/>'+
+  '<path stroke-width="3.25" d="m16.4 12.8 3.2 5.1 7-.7M10 19l9.4 1.2 2.6 7.4h3M10 19l-5 6 7 1.7-1 2"/>'+
+  '<path stroke-width="3.8" d="m10.5 9.4-4.2 5"/>';
+const standShape=cap(15,4.6)+
+  '<path stroke-width="6.5" d="M14 11.7 13.5 18"/>'+
+  '<path stroke-width="3.4" d="m14 12 4 5 5-2.4M13.5 18l5.8 3 1.6 7h2.5M13 18l-3 6-4 4h3"/>'+
+  '<path stroke-width="3.7" d="m8 10-.7 6"/>';
+const jumpShape=cap(18.4,5)+
+  '<path stroke-width="6.3" d="m15.2 11.3-3.5 7.5"/>'+
+  '<path stroke-width="3.3" d="m16.5 11.5 6.4-.3 4.7-6.6M14.4 11 8 11.5 3.7 16M12 19l9-2.3 2 7.6h3M12 19l-1 6-7 3-.8-2.4"/>';
+const crouch=fieldButton('crouch','下蹲',crouchShape);
+const jump=fieldButton('jump','跳跃',jumpShape);
+for(const button of [jump,crouch])button.firstElementChild.setAttribute('viewBox','0 0 32 32');
+jump.title='点按跳跃，或从摇杆向上推过外圈';
+jump.insertAdjacentHTML('beforeend','<svg class="jumpMeter" viewBox="0 0 52 52" aria-hidden="true">'+
+  '<circle cx="26" cy="26" r="24.5" pathLength="100" stroke-dasharray="100" transform="rotate(-90 26 26)"/></svg>');
+const jumpStart=.38,jumpTrigger=.70;
+function primeJump(reach){
+  const active=reach>jumpStart&&!cam.jumpTime;
+  jump.classList.toggle('primed',active);
+  if(active)jump.style.setProperty('--jump-left',Math.round(100*Math.max(0,(jumpTrigger-reach)/(jumpTrigger-jumpStart))));
+}
+
 // A second thumb on the jump button gets no compatibility click while
 // the first touch is captured by the movement stick.
 jump.onpointerdown=e=>{
@@ -288,9 +312,8 @@ jump.onpointerdown=e=>{
 jump.onclick=()=>{
   if(!ready||dialog.open||cam.ride||cam.aboard||travel||cam.jumpTime>0)return;
   if(cam.crouched){cam.crouched=false;syncStance()}
-  cam.jumpTime=.62;clearFocus();
+  cam.jumpTime=.62;primeJump(0);jump.classList.add('airborne');clearFocus();
 };
-const standShape='<circle cx="12" cy="4" r="2.4"/><path d="M12 9v5m-7 0 4-5h6l4 5m-7 0-4 8m4-8 4 8"/>';
 const gyroRest=fieldButton('gyroRest','回正','<circle cx="12" cy="12" r="7.4"/><path d="M2 12h5m10 0h5M12 2v5m0 10v5"/><circle cx="12" cy="12" r="1"/>');
 gyroRest.hidden=true;gyroRest.title='按住回正，松开继续转动';
 let restPointer=null,ctrlAlone=false;
@@ -317,7 +340,7 @@ syncStance();
 function toggleCrouch(){
   if(!ready||dialog.open||travel||cam.ride||cam.aboard||cam.jumpTime>0)return;
   cam.crouched=!cam.crouched;syncStance();clearFocus();
-  if(!hold)toast(cam.crouched?'已下蹲 · 惊飞距离减半':'已起身',cam.crouched?1650:900);
+  if(!hold&&!touchDisplay.matches)toast(cam.crouched?'已下蹲 · 惊飞距离减半':'已起身',cam.crouched?1650:900);
 }
 let lastWarning=-Infinity,lastFlush=-Infinity;
 function approachHint(level,id){
@@ -337,8 +360,8 @@ function approachHint(level,id){
 crouch.onclick=toggleCrouch;
 function resetStick(){
   pad.id=pad.box=null;pad.x=pad.y=0;stick.firstElementChild.style.transform='';
-  stick.classList.remove('slow');
-  pad.jumped=false;jump.classList.remove('primed','launched');
+  stick.classList.remove('slow','engaged');
+  pad.jumped=false;primeJump(0);
   pad.stanceBox=null;pad.latched=false;pad.trail.length=0;
   crouch.classList.remove('nearStick','stickHit');
 }
@@ -381,7 +404,7 @@ function steer(e){
   const box=pad.box,r=box.width*.34;
   const {x,y}=vector(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
   const distance=Math.hypot(x,y),k=Math.max(r,distance);
-  if(slideStance(e,distance))return;
+  if(slideStance(e,distance)){primeJump(0);return}
   const amount=cam.ride?(distance<.09*r?0:distance/k*(.6+.4*distance/k)):Handling.stick(distance/r);
   stick.classList.toggle('slow',amount>0&&distance<.55*r);
   pad.x=x/Math.max(.001,distance)*amount;pad.y=y/Math.max(.001,distance)*amount;
@@ -389,10 +412,10 @@ function steer(e){
   // crosses the jump marker once, without giving up pointer capture.
   if(pad.stanceBox&&e.type==='pointermove'){
     const reach=-y/box.width,forward=Math.abs(x)<-y*.75;
-    if(reach<.46){pad.jumped=false;jump.classList.remove('launched')}
-    jump.classList.toggle('primed',forward&&reach>.38&&!pad.jumped);
-    if(forward&&reach>=.70&&!pad.jumped&&!travel&&!cam.ride&&!cam.aboard){
-      pad.jumped=true;jump.classList.remove('primed');jump.classList.add('launched');
+    if(reach<.46)pad.jumped=false;
+    primeJump(forward&&!pad.jumped&&!travel?reach:0);
+    if(forward&&reach>=jumpTrigger&&!pad.jumped&&!travel&&!cam.ride&&!cam.aboard){
+      pad.jumped=true;
       jump.click();
     }
   }
@@ -405,7 +428,7 @@ stick.onpointerdown=e=>{
   // The other thumb may already be resting on the scene. Reserve that
   // gesture for looking around even if the walking thumb lifts first.
   clearTimeout(holdTimer);
-  e.preventDefault();pad.id=e.pointerId;stick.setPointerCapture(pad.id);steer(e);
+  e.preventDefault();pad.id=e.pointerId;stick.setPointerCapture(pad.id);stick.classList.add('engaged');steer(e);
 };
 stick.onpointermove=steer;
 stick.onlostpointercapture=stick.onpointercancel=stick.onpointerup=e=>{
@@ -696,6 +719,7 @@ function advance(dt,now){
     moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
   }
   if(cam.ride||cam.aboard)cam.jumpTime=0;
+  if(!cam.jumpTime&&jump.classList.contains('airborne'))jump.classList.remove('airborne');
   Endurance.tick(dt,now,cam.ride?0:moved/Math.max(dt,.001));
   if(crouch.getAttribute('aria-pressed')!==String(cam.crouched))syncStance();
   if(hold)panDistance+=(moved+Math.abs(cam.stance-stance)*.62)*170*cam.swayFactor;

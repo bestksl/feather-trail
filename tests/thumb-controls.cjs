@@ -91,13 +91,13 @@ async function check(browser,width,height){
     assert.deepEqual(await state(),[true,false,0,0]);
     await p.tap('#crouch');assert.equal((await state())[0],false);
     await p.keyboard.press('h');
-    await p.waitForFunction(()=>!$('toast').hidden&&/米/.test($('toast').textContent));
-    console.log('clue',await p.innerText('#toast'));
+    await p.waitForFunction(()=>!$('callCue').hidden&&/米/.test($('callCueText').textContent));
+    console.log('clue',await p.innerText('#callCueText'));
     await p.keyboard.press('h');
     await p.waitForFunction(()=>$('listen').getAttribute('aria-pressed')==='false');
-    assert.equal(await p.innerText('#toast'),'已停止方向提示');
+    assert.equal(await p.isVisible('#callCue'),false);
     await p.tap('#audio');await p.keyboard.press('h');
-    await p.waitForFunction(()=>!$('toast').hidden&&/米.*已静音/.test($('toast').textContent));
+    await p.waitForFunction(()=>!volume&&!$('callCue').hidden&&/米/.test($('callCueText').textContent));
     assert.equal(await p.isVisible('#observe'),false);
     await p.keyboard.press('h');
     await p.tap('#audio');
