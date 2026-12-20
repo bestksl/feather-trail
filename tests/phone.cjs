@@ -78,20 +78,18 @@ url.searchParams.set('map','woods');
   await p.tap('#help');await p.tap('#trees');assert.equal(await p.evaluate(()=>TrailGS.quality),'low');
   await p.tap('#trees');assert.equal(await p.evaluate(()=>TrailGS.quality),'high');
   await p.tap('#home');await p.waitForTimeout(180);
-  // The battery check needs a resting subject for both exposures. Seed only this
-  // fresh flock so a naturally departing bird cannot mask the battery behavior.
-  const id=await p.evaluate(stablePerch=>{
-    if(stablePerch){
-      let seed=808;
-      const random=Math.random;
-      try{
-        Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-        Wildlife.reset(cam.place,true,cam.season);
-      }finally{Math.random=random}
-      group=World.flock(clock);
-    }
-    return group.find(b=>b.visible&&Math.abs(b.x)<1&&b.z>0&&(!stablePerch||b.mode==='rest'))?.id;
-  },lastPackShot);
+  // All three touch paths use a real resting subject. Seed just this flock so a
+  // natural departure cannot turn a control test into a flight-tracking test.
+  const id=await p.evaluate(()=>{
+    let seed=808;
+    const random=Math.random;
+    try{
+      Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+      Wildlife.reset(cam.place,true,cam.season);
+    }finally{Math.random=random}
+    group=World.flock(clock);
+    return group.find(b=>b.visible&&Math.abs(b.x)<1&&b.z>0&&b.mode==='rest')?.id;
+  });
   assert.ok(Number.isInteger(id),'Expected a visible bird on the woodland approach');
   // Follow the visible perch with right thumb swipes only.
   async function follow(gain){
