@@ -93,7 +93,13 @@ function render(stamp){
   if(shooting&&travel)shooting=false;
   if(shooting){
     shooting=false;
-    if(expose()&&shutterTouch!==null&&CameraPower.canShoot())burst.arm(shutterTouch,clock);
+    pendingShutter=null;
+    if(expose(null,true)&&shutterTouch!==null&&CameraPower.canShoot())burst.arm(shutterTouch,clock);
+  }else if(pendingShutter){
+    const {key,until}=pendingShutter;
+    if(!hold||travel||clock>until||acquire!==key||Pursuit.flying||
+       !group.some(b=>b.key===key&&b.mode==='rest'))pendingShutter=null;
+    else if(lock===key){pendingShutter=null;expose(key)}
   }else if(burst.burst){
     if((!hold&&mode!=='macro')||travel||shutterTouch!==burst.burst.source||!CameraPower.canShoot())burst.reset();
     else if(burst.advance(clock,true,true)&&(!expose()||!CameraPower.canShoot()))burst.reset();

@@ -158,8 +158,8 @@ function photography(){
       .replace('    lens();',''),
     '  return {observe,reset,choose,step,frame,status,get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};})();',
     segment(game,'function distance(b)', 'const reticleBox='),
-    'let focusTime=0,progress=0,panDistance=0,moveRate=0;',
-    'function clearFocus(){focus=lock=acquire=null;focusTime=progress=0}',
+    'let focusTime=0,progress=0,panDistance=0,moveRate=0,pendingShutter=null;',
+    'function clearFocus(){pendingShutter=focus=lock=acquire=null;focusTime=progress=0}',
     segment(game,'function track(dt)', '  const locked=lock!=null;')
       .replace('function track(dt)', 'function focusTick(dt)')
       .replace("  const el=$('reticle'), meter=$('focusMeter');",'')

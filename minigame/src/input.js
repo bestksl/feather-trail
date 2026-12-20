@@ -5,7 +5,7 @@ const gain=()=>({fine:.72,fast:1.35})[getSettings().touchGain]||1;
 function cancelInput(){
   clearTimeout(holdTimer);
   if(heldBy!==null&&hold)setAim(false);
-  heldBy=null;resetMotion();
+  heldBy=null;pendingShutter=null;resetMotion();
   touches.clear();pinch=0;shutterTouch=null;burst.reset();stick.x=stick.y=motion.vx=motion.vy=0;shooting=false;
 }
 function steer(t){

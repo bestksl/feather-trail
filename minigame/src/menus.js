@@ -99,7 +99,7 @@ function fieldMenu(){
       }
       pill('switchSensor',sensor?(sensor.rates?'切到设备方向':'切到角速度'):'重新连接',r-221,t+150,116,switchSensor);
       pill('gyroToggle',sensor?'关闭感应':'开启感应',r-97,t+150,97,toggleGyro,gyro);
-    }else note('游客进度仅存本机，清除小游戏数据会丢失。',t+166);
+    }else note('本机档分设备保存，清除数据或换机后无法恢复。',t+166);
     pill('item6','退出游戏',l,b,103,()=>openPanel('exit'),false,38);
     pill('help','操作指南',l+114,b,101,()=>{helpBack='more';openPanel('help')},false,38);
     if(!LiveRoom.active&&!cam.ride&&!BirdRace.running)pill('item3',mode==='macro'?'恢复视角':'回到起点',l+225,b,98,()=>{
@@ -114,7 +114,7 @@ function fieldMenu(){
   }else if(panel==='help'){
     const pages=[
       ['走动与取景','左手摇杆走动，右手滑动环顾。按住画面临时举镜，点鸟可以直接瞄准。','双指变焦。点光圈调景深，点「中央」调整对焦点，合焦后按快门。','打开陀螺仪后，转动手机跟拍。点右侧边缘的「装备」切换镜头。','按住快门持续连拍，松开停止。点听声会出现指向箭头和距离，再点「停止」收起。'],
-      ['探索与组队','在「装备」中切换长焦、微距和热成像。靠近昆虫，点按进入特写。','点小地图可缩放、拖动或前往站点。在大蜀山可驾驶载具，在姥山岛可乘船。','点队伍调整阵容、换装和合影。限时鸟赛按两队记录到的不同鸟种计分。','相册保留最近 '+album.limit+' 张照片，图鉴独立保存。重要照片请保存到手机。']];
+      ['探索与组队','在「装备」中切换长焦、微距和热成像。靠近昆虫，点按进入特写。','点小地图可缩放、拖动或前往站点。在大蜀山可驾驶载具，在姥山岛可乘船。','点队伍调整阵容、换装和合影。限时体验赛按两队各自记录的不同鸟种计分。','相册保留最近 '+album.limit+' 张照片，原片留在拍摄设备。重要照片请保存到手机。']];
     pages[page].forEach((v,i)=>note(v,t+i*24,i?paper:gold));
     for(const [i,[key,name,vals]] of [['touchGain','滑动灵敏度',['fine','standard','fast']],['gyroGain','陀螺仪快转',['off','standard','sensitive']]].entries()){
       const yy=t+116+i*36;

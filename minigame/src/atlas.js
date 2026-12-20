@@ -133,7 +133,7 @@ function playDraw(){
   shade.addColorStop(0,'#263d35');shade.addColorStop(1,'#0e201b');
   box(x,y,w,269,shade,19,rim);
   label('选择玩法',x+17,y+24,18,paper,'left',true);
-  label('本机存档 · 清除小游戏数据后无法恢复',x+112,y+24,12,gold);
+  label('本机档 · 清除数据或换机后无法恢复',x+112,y+24,12,gold);
   pill('close','×',x+w-49,y+8,34,()=>openPanel(''));
   const island=site===6;
   for(const i of (island?[0]:[0,1])){

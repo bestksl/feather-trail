@@ -314,10 +314,16 @@ function flightSubject(){
   const subject=group.find(o=>o.key===lock);
   return subject?.flight?'b'+subject.key:null;
 }
-function expose(){
+function expose(expected=null,allowEarly=false){
   if(!CameraPower.canShoot()){burst.reset();return}
   if(getSettings().haptic!==false){try{wx.vibrateShort?.({type:'light',fail:idle})}catch{}}
   const micro=mode==='macro',b=group.find(o=>o.key===lock);
+  if(expected!=null&&(b?.key!==expected||b.mode!=='rest'))return;
+  if(allowEarly&&!micro&&!b&&!Pursuit.flying&&acquire!=null&&
+     (1-progress)*Handling.focusSeconds(tele)<=.12&&group.some(row=>row.key===acquire&&row.mode==='rest')){
+    pendingShutter={key:acquire,until:clock+.16};
+    return;
+  }
   const id=micro?hit?.spot.id:b?.id;
   const key=id==null?'':(micro?'i':'b')+id;
   const name=!key?'风景':micro?MacroField.species[id].name:birds[id].name;
