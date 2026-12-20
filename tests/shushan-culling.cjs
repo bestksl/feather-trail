@@ -6,7 +6,7 @@ let mobile=false;
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:40,height:40})});
-const sources=['green','woodland','ridge','shushan'].map(name=>
+const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushan'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const map=vm.runInNewContext(sources+'\nShushan',
   {THREE:T,document,atob,matchMedia:query=>({matches:mobile&&query.includes('coarse')})});
@@ -97,7 +97,8 @@ function checkIdle({scene,land}){
     if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))continue;
     calls++;triangles+=n;
   }
-  assert.equal(flowers,189680);assert.equal(planks,134976);
+  // Full summer geometry on the expanded 70 m ridge, before frustum culling.
+  assert.equal(flowers,186760);assert.equal(planks,141288);
   assert.ok(calls<=150&&triangles<=600000,'stationary wide view exceeds mobile scene budget');
   console.log('Shushan stationary map',{calls,triangles});
 }
@@ -105,6 +106,23 @@ mobile=true;
 for(const [night,season] of [[false,1],[true,0],[true,3]]){
   const world=build(night,season);
   checkTerrain(world.ground);
+  const frame=new T.PerspectiveCamera(58,16/9,.046,165);
+  const visit=i=>{
+    const s=map.stations[i];
+    frame.position.set(s.x,map.floor(s.x,s.z)+1.62,s.z);
+    frame.rotation.set(s.pitch,-s.yaw,0,'YXZ');frame.updateMatrixWorld(true);
+    world.land.tick(0,frame,false);
+  };
+  visit(0);
+  assert.equal(world.scene.getObjectByName('South slope canopy'),undefined,'eager south ridge');
+  visit(20);
+  const canopy=world.scene.getObjectByName('South slope canopy');
+  assert.ok(canopy.visible);
+  assert.equal(canopy.children.length,2,'one batch each for terrain and crowns');
+  const triangles=canopy.children.reduce((sum,o)=>sum+o.geometry.index.count/3,0);
+  assert.ok(triangles<=16000,'mobile southern ridge cost '+triangles);
+  visit(5);assert.ok(!canopy.visible,'unneeded distant canopy at summit');
+  visit(20);assert.equal(world.scene.getObjectByName('South slope canopy'),canopy,'reuse south ridge');
   if(season!==3)checkFerns(world);
   if(!night&&season===1)checkIdle(world);
   world.land.dispose();

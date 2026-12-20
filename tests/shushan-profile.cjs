@@ -58,7 +58,8 @@ for(let x=-210;x<5;x++)for(let z=-135;z<135;z++){
   const y=h(x,z);
   if(y>=8)foot++;
   if(y>28)high++;
-  if(y>=18&&y<=38){
+  // Use the same relative belt as the 56 m summit (18 to 38 m).
+  if(y>=S.peak*18/56&&y<=S.peak*38/56){
     waist++;
     if(Math.hypot(h(x+.5,z)-h(x-.5,z),h(x,z+.5)-h(x,z-.5))<.35&&
        !field.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2)&&S.walkable(x,z))clear++;
@@ -69,11 +70,11 @@ console.log(JSON.stringify({north,south,tower,foot,high,waist,clear},null,2));
 if(!process.argv[2]){
   assert.ok(foot>=46000&&high>=22000&&clear>=11000);
   for(const path of [north,south]){
-    assert.ok(path.metres>425&&path.cross<.04&&path.down<.01);
-    assert.ok(Math.abs(path.start-.6)<.01&&path.end===56);
+    assert.ok(path.metres>515&&path.cross<.04&&path.down<.01);
+    assert.ok(Math.abs(path.start-.6)<.01&&path.end===70);
     for(const key of ['one','ten','thirty'])assert.ok(Math.abs(path[key].percent)<15);
   }
-  assert.equal(tower.base,56);
+  assert.equal(tower.base,70);
   const R=field.roost,swimmers=R.members.filter(a=>a.pond);
   assert.equal(swimmers.length,4);
   for(const stop of [2,7]){

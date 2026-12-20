@@ -9,7 +9,7 @@ const LiveRoom={self:null};
 const {Shushan:S,Encounters:E,Catalog,Wildlife:W}=vm.runInNewContext(source+';({Shushan,Encounters,Catalog,Wildlife})',
   {THREE:T,LiveRoom,document,atob,matchMedia:()=>({matches:true})});
 const {x,z}=S.stations[5];
-assert.equal(S.floor(x,z),56);
+assert.equal(S.floor(x,z),70);
 assert.equal(S.walkable(-76,3),true);
 LiveRoom.self={id:1};assert.equal(S.walkable(-76,3),false);
 assert.equal(S.walkable(-63,3),true);LiveRoom.self=null;

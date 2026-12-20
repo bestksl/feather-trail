@@ -513,27 +513,76 @@ const Ridge=(()=>{
           if(k<5)box(truss,a,.42,.23,.42,zinc);
         }
       }
-      // Feed lines, inspection cages, service balconies and directional dishes.
+      // Square steel service stages, vertical feeders and repeated dipole
+      // arrays as seen from the foot of the Dashushan transmitter. Only
+      // the separate 18 m visitor deck and stairs are walkable.
+      const priorSeed=seed;
+      const girder=(a,b,w=.034,tint=steel)=>strut(truss,a,b,w,tint,w,4);
       for(const off of [-.27,0,.27])strut(truss,[tx+off,base+3,tz],[tx+off,base+54,tz],.075,0x4d4840,.057,5);
       for(const [h,r] of [[11,3.18],[30,2.14],[42,1.74],[54,1.13]]){
-        drum(base+h,.21,r,steel,16);
-        for(let i=0;i<16;i++){
-          const a=i*PI/8;
-          strut(truss,at(a,r,base+h),at(a,r,base+h+.78),.034,zinc,.034,4);
-          strut(truss,at(a,r,base+h+.78),at(a+PI/8,r,base+h+.78),.038,white,.038,4);
+        const y=base+h;
+        box(truss,[tx,y,tz],2*r,.21,2*r,steel);
+        for(let i=0;i<4;i++){
+          const side=(t,dh)=>[tx+[r,t,-r,-t][i],y+dh,tz+[t,-r,-t,r][i]];
+          for(let j=0;j<4;j++){
+            const t=r*(j*.5-1);
+            girder(side(t,.1),side(t,.78),.034,zinc);
+          }
+          girder(side(-r,.78),side(r,.78),.038,white);
+          girder(side(-r,.43),side(r,.43),.023,zinc);
+        }
+        // A bird stands on the short return at the first east rail post.
+        if(h===30)girder(at(PI/8,r,y+.78),[tx+r,y+.78,tz+r*sin(PI/8)],.038,white);
+      }
+      for(let i=0;i<4;i++){
+        const a=PI*.5*i;
+        for(const [h,n,offset,reach] of [[6.1,4,2.38,1.04],[31.5,6,1.24,.71],[45,4,.65,.48]]){
+          const far=offset+reach;
+          girder(at(a,offset,base+h-.47),at(a,offset,base+h+n-.32),.037,zinc);
+          for(const level of [Math.ceil(h/3)*3,h+n-.5]){
+            // Tie each array to a horizontal member at its lower or upper end.
+            const mount=levels.reduce((p,q)=>abs(q[0]-level)<abs(p[0]-level)?q:p);
+            girder(at(a,mount[1],base+mount[0]),at(a,offset,base+min(h+n-.32,max(h-.47,mount[0]))),.038,zinc);
+          }
+          for(let j=0;j<n;j++){
+            const y=base+h+j;
+            girder(at(a,offset-.33,y),at(a,far,y),.033);
+            girder(at(a,far,y-.35),at(a,far,y+.35),.035,white);
+          }
         }
       }
+      // Slender auxiliary aerial by the summit buildings, well clear of
+      // the through trail. The tall transmitter remains the dominant spire.
+      {
+        const x=-52.35,z=-12.2,y=floor(x,z);
+        const leg=(i,h)=>[x+(.68-.041*h)*cos(i*2*PI/3),y+h,z+(.68-.041*h)*sin(i*2*PI/3)];
+        box(truss,[x,y+.22,z],1.72,.78,1.72,0xb6b4ab);
+        obstacles.push({x,z,r:1.05});
+        for(let i=0;i<3;i++){
+          girder(leg(i,.6),leg(i,9),.066,steel);
+          for(let j=1;j<=7;j++){
+            const h=.6+j*1.2;
+            girder(leg(i,h),leg(i+1,h),.033,zinc);
+            girder(leg(i,h-1.2),leg(i+1,h),.032,steel);
+          }
+          const tip=leg(i,9);
+          girder(tip,leg(i,i?10.2:11.6),.047,white);
+          if(i)box(truss,leg(i,9.56),.14,.98,.23,white);
+        }
+      }
+      // Metal boxes do not use wood grain. Keep later landmarks on the
+      // same deterministic seed regardless of antenna count.
+      seed=priorSeed;
       for(const [a,h,r,w] of [[.2,4.4,3.86,.94],[1.16,4.1,3.71,.76],[3.1,4.6,3.9,1.04],
         [4.2,4.1,3.82,.73],[.62,12.1,3,.61],[2.9,14,2.63,.69],[5.4,26.3,2,.64],[1.5,31,1.9,.52]]){
         const y=base+h;
         bar(truss,at(a,r-1.8,y-.47),at(a,r,y),.076,steel);
-        // A shallow reflector with a dark lip and a three-arm feed bracket.
-        const part=(front,back,depth,offset,color)=>{
-          const g=new T.CylinderGeometry(w*front,w*back,depth,16);
-          g.translate(0,offset,0).rotateZ(-1.45).rotateY(-a).translate(...at(a,r,y));
-          append(truss,g,color);
-        };
-        part(1,.68,.31,0,white);part(1.01,1,.033,.16,zinc);part(.965,.97,.02,.18,0xe2ded1);
+        // A single dished profile replaces three overlapping closed
+        // cylinders. Keep the outer lip proud of the concave bowl.
+        const bowl=new T.LatheGeometry([[0,-.15],[.7,-.09],[1,.14],[1,.19],[.49,.058],[0,.015]]
+          .map(([q,t])=>new T.Vector2(w*q,t)),14);
+        bowl.rotateZ(-1.45).rotateY(-a).translate(...at(a,r,y));
+        append(truss,bowl,white);
         const feed=at(a,r+.53,y+.06);
         for(let i=0;i<3;i++){
           const u=i*2*PI/3,p=at(a,r+.19,y+.02+w*.84*sin(u));
@@ -606,12 +655,12 @@ const Ridge=(()=>{
       // Never close off the actual entrance with the first or last rail.
       function post(a,r,y){
         strut(iron,at(a,r,y-.17),at(a,r,y+1.03),.036,steel,.033,5);
-        bar(iron,at(a,r,y-.09),at(a,r,y+.12),.085,0x3b4141,.065,4);
-        bar(iron,at(a,r,y+.997),at(a,r,y+1.064),.043,ochre,.043,6);
+        strut(iron,at(a,r,y-.09),at(a,r,y+.12),.085,0x3b4141,.065,4);
+        bar(iron,at(a,r,y+.997),at(a,r,y+1.064),.043,ochre,.043,4);
       }
       function rail(a,r,y,b,s,z){
         for(const [h,w,c] of [[.47,.018,zinc],[1.03,.032,ochre]])
-          strut(iron,at(a,r,y+h),at(b,s,z+h),w,c,w,5);
+          strut(iron,at(a,r,y+h),at(b,s,z+h),w,c,w,4);
       }
       function guard(a,b,r,n,y){
         for(let j=0;j<n;j++){

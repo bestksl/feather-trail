@@ -32,7 +32,8 @@ const FieldMap=(()=>{
   const top=()=>heng()?hengTop:bounds()?bounds().z0:shushanTop;
   const px=x=>heng()?(x-hengLeft)*hengScale:bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
   const pz=z=>heng()?(z-hengTop)*hengScale:bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
-  const stops=id=>Trail.parks[id]?.stations||Shushan.stations;
+  const stops=id=>Trail.parks[id]?.stations||
+    (Shushan.westBound()===-64?Shushan.stations.filter(s=>s!==Kaifu.lookout&&s!==Kaifu.gate):Shushan.stations);
   function lowland(plan){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d'),lake=place===3,marsh=place===2,sc=lowScale(),b=bounds();
@@ -117,8 +118,48 @@ const FieldMap=(()=>{
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
   }
-  // The map got much larger and now has 20 stops; labels are packed by hand at 22 px.
-  const offsets=[[-62,42],[-84,8],[86,36],[78,-42],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[66,-16],[0,-28],[-84,-26],[0,-30],[90,36],[-52,50],[26,-36],[0,38],[-10,48]];
+  // The first 20 labels are packed by hand at 22 px. Later stations supply an offset.
+  const offsets=[[-62,42],[-84,8],[49,45],[44,-53],[0,-56],[0,-54],[0,58],[-94,44],[-74,20],[58,-32],[-60,52],[66,-16],[0,-28],[-84,-26],[0,-30],[-86,23],[-52,50],[26,-36],[0,38],[-10,48]];
+  // March an 8 m grid into the cached map. Keep just two rows and reuse
+  // the four edge crossings. Drawing the live marker never resamples the hill.
+  function contours(g){
+    const {westEdge,limit,tower,peak}=Shushan,step=8,interval=5;
+    const cols=Math.ceil((size-px(westEdge))/(step*shushanScale))+1;
+    const rows=Math.ceil(2*limit/step),temple=Shushan.westBound()!==-64;
+    let prev=new Float32Array(cols),row=new Float32Array(cols);
+    const u=new Float32Array(4),v=new Float32Array(4);
+    function segment(a,b){
+      g.moveTo(u[a],v[a]);g.lineTo(u[b],v[b]);
+    }
+    g.beginPath();g.lineWidth=1.35;g.lineCap='round';g.strokeStyle='#d4eba353';
+    for(let j=0;j<=rows;j++){
+      const z=Math.min(limit,j*step-limit),shore=Shushan.bank(z);
+      const bottom=pz(z),top=pz((j-1)*step-limit);
+      for(let i=0;i<cols;i++){
+        const x=westEdge+i*step;
+        // Use the foundations, not the projecting gallery or temple stairs.
+        row[i]=x>=shore?0:(x-tower.x)**2+(z-tower.z)**2<=tower.stairOut**2?tower.base:
+          temple&&Kaifu.yard(x,z)?Kaifu.base:Shushan.floor(x,z);
+        if(!i||!j)continue;
+        const a=prev[i-1],b=prev[i],c=row[i],d=row[i-1];
+        const lo=Math.max(0,Math.min(a,b,c,d)),hi=Math.min(peak,Math.max(a,b,c,d));
+        for(let h=(Math.floor(lo/interval)+1)*interval;h<=hi&&h<peak;h+=interval){
+          const left=px(x-step),right=px(x);
+          let n=0;
+          if((a<h)!==(b<h)){u[n]=left+(right-left)*(h-a)/(b-a);v[n++]=top}
+          if((b<h)!==(c<h)){u[n]=right;v[n++]=top+(bottom-top)*(h-b)/(c-b)}
+          if((d<h)!==(c<h)){u[n]=left+(right-left)*(h-d)/(c-d);v[n++]=bottom}
+          if((a<h)!==(d<h)){u[n]=left;v[n++]=top+(bottom-top)*(h-a)/(d-a)}
+          // At a saddle, connect the pair of corners spanning the pass.
+          if(n===2)segment(0,1);
+          else if((a-h)*(c-h)>(b-h)*(d-h)){segment(0,1);segment(2,3)}
+          else{segment(0,3);segment(1,2)}
+        }
+      }
+      const swap=prev;prev=row;row=swap;
+    }
+    g.stroke();
+  }
   function relief(){
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
@@ -126,15 +167,7 @@ const FieldMap=(()=>{
     const gradient=g.createRadialGradient(518,348,10,518,348,690);
     gradient.addColorStop(0,'#828855');gradient.addColorStop(.5,'#436749');gradient.addColorStop(1,'#173d32');
     g.fillStyle=gradient;g.fillRect(0,0,size,size);
-    g.strokeStyle='#c1df8c4f';g.lineWidth=1.8;
-    for(let i=1;i<29;i++){
-      g.beginPath();
-      for(let a=0;a<=6.3;a+=.017){
-        let r=i*27+13*Math.sin(4*a+i*.19)+7*Math.sin(9*a)+4*Math.cos(a*13+i*.45);
-        g.lineTo(523+.43*r*Math.cos(a),348+.64*r*Math.sin(a));
-      }
-      g.stroke();
-    }
+    contours(g);
     let seed=81;
     const random=()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
     for(let i=0;i<950;i++){
@@ -171,10 +204,20 @@ const FieldMap=(()=>{
     g.stroke();
     // New mid-slope loop and outer ring trails.
     g.strokeStyle='#f6e2ad';g.lineWidth=3;
-    for(const path of [...Shushan.mapTrails,[[-18,-50],[-42,-89],[-52,-103]],[[-18,50],[-20,82],[-20,90]],[[-48,0],[-50,-6.5],[-57,-6.14]]]){
+    for(const path of [...(west===-64?Shushan.mapTrails.slice(0,4):Shushan.mapTrails),[[-18,-50],[-42,-89],[-52,-103]],[[-18,50],[-20,82],[-20,90]],[[-48,0],[-50,-6.5],[-57,-6.14]]]){
       g.beginPath();for(const [x,z] of path)g.lineTo(px(x),pz(z));g.stroke();
     }
-    Shushan.stations.forEach(({x,z},i)=>{
+    if(west!==-64){
+      g.fillStyle='#417483';g.beginPath();g.ellipse(px(-48),pz(218),11,10,0,0,Math.PI*2);g.fill();
+      g.save();g.translate(px(Kaifu.cx),pz(Kaifu.cz));g.rotate(Kaifu.gate.yaw);
+      g.scale(Kaifu.scale*shushanScale,Kaifu.depth*shushanScale);
+      g.fillStyle='#883834';g.strokeStyle='#f4d398';g.lineWidth=2;
+      g.fillRect(-27,-39,54,76);g.strokeRect(-27,-39,54,76);
+      g.fillStyle='#ffca8e';
+      for(const z of [-30,-6,21,37])g.fillRect(-11,z-2.5,22,5);
+      g.restore();
+    }
+    stops(place).forEach(({x,z},i)=>{
       g.fillStyle='#ffc65935';g.beginPath();g.arc(px(x),pz(z),24,0,Math.PI*2);g.fill();
       g.strokeStyle='#ffdb89';g.lineWidth=3;g.stroke();
     });
@@ -259,7 +302,7 @@ const FieldMap=(()=>{
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
       '<p>目标 · '+birds[target].name+'　'+where+'</p>'+
       stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>'+(plan?.note||'金色为环山车道，约 293 米；环湖步道约 180 米。')+'点站名或地图前往。</small></div></div>','parkMenu');
+      '<small>'+(plan?.note||'金色环山车道全长约 '+Math.round(Shushan.roadMetres)+' 米，环湖步道约 180 米。等高线间隔 5 米。')+'点站名或地图前往。</small></div></div>','parkMenu');
     const go=i=>move(i,clue(stations[i],i));
     const canvas=document.getElementById('parkPlan');
     draw(canvas,cam,true);
