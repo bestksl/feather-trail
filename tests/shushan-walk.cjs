@@ -52,7 +52,7 @@ function checkPaths(){
 
   start(S.route[0]);
   follow('loop',[...S.route,S.route[0]]);
-  const gates=S.route.filter(([x,z])=>x< -38&&Math.abs(z)<=17);
+  const gates=S.route.filter(([x,z])=>x< -38&&x> -58&&Math.abs(z)<=17);
   start(gates[0]);
   follow('southbound',gates);
   follow('northbound',gates.reverse());
@@ -67,6 +67,22 @@ function checkPaths(){
     follow(name,path);
     follow(name+'-back',[...path].reverse());
   }
+  // Exercise each continuous side of both climbs, including the curves,
+  // terrace seams and forks. Use a centred tangent at every road sample.
+  for(const side of [-1,1]){
+    const lane=S.route.map(([x,z],i,line)=>{
+      const [a,b]=line[(i+line.length-1)%line.length],[c,d]=line[(i+1)%line.length];
+      const scale=1.15*side/Math.hypot(c-a,d-b);
+      return [x+(d-b)*scale,z-(c-a)*scale];
+    });
+    both('lane'+side,[...lane,lane[0]]);
+  }
+  for(const side of [-1,1]){
+    const path=Array.from({length:97},(_,i)=>polar(t.turn*i/96,5.72+side*.29));
+    both('stairs'+side,[...approach,...path,polar(t.turn+.02,3.65)]);
+  }
+  both('bay-to-grove',[station(2),[11.75,-4],station(3)]);
+  both('cedar-stop',[[-120,-150],station(14),[-180,-150]]);
   both('tower-path',[station(5),station(11)]);
   both('east-planks',[[-42.931,5.998],[-42.931,9.3]]);
   both('east-planks-return',[[-42.998,9.3],[-42.998,6]]);
@@ -75,6 +91,13 @@ function checkPaths(){
   both('north-outer',S.mapTrails[1]);
   both('south-outer',S.mapTrails[2]);
   both('ridge',Array.from({length:855},(_,i)=>[-48-i/2,S.ridgePath(-48-i/2)]));
+  // No intermediate resets from the new west entrance, across the
+  // mid-slope junction and tower approach, up to the viewing gallery.
+  const west=S.mapTrails[3],ridgeFrom=x=>Array.from({length:1+(-48-x)*2},(_,i)=>[x+i/2,S.ridgePath(x+i/2)]);
+  const toGallery=[...west,...ridgeFrom(west.at(-1)[0]),...approach,...steps,polar(t.turn+.02,3.65)];
+  both('west-gallery',toGallery);
+  both('west-lookout',[station(18),...ridgeFrom(-475).filter(([x])=>x< -455).reverse()]);
+  both('tree-bases',[station(13),[-103.61,-22],[-101,-22]]);
   for(let i=0;i<16;i++){
     const [x,z]=station(11),a=i*Math.PI/8;
     check(World.clear(x+Math.cos(a)*1.5,z+Math.sin(a)*1.5),'tree next to tower stop');

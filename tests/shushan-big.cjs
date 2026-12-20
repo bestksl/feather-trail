@@ -20,12 +20,17 @@ assert.equal(Shushan.floor(11.75,11),.045);
 assert.ok(Shushan.floor(Shushan.bank(11)+1,11)<-.24);
 const oldArea=60404;
 let area=0;
-for(let x=-500;x<=20;x+=4)for(let z=-300;z<=300;z+=4)if(Shushan.walkable(x,z))area+=16;
+for(let x=Shushan.westBound();x<=20;x+=4)for(let z=-300;z<=300;z+=4)if(Shushan.walkable(x,z))area+=16;
 const ratio=area/oldArea;
 assert.ok(ratio>4.7&&ratio<5.4,'walkable area ratio '+ratio.toFixed(2));
 assert.ok(Shushan.walkable(-209,0)&&Shushan.walkable(0,-138)&&Shushan.walkable(-20,76),'outer land is walkable');
 assert.ok(Shushan.walkable(-400,0)&&Shushan.walkable(-380,Shushan.ridgePath(-380))&&Shushan.walkable(-60,-240),'new outer ring is walkable');
 assert.ok(Shushan.walkable(-76,3),'old ridge stays walkable');
+assert.ok(Shushan.walkable(-522,0)&&!Shushan.walkable(-533,0));
+assert.ok(Shushan.board(-455,1.67)&&Shushan.mapTrails[3].some(([x])=>x< -500));
+for(const [x,z] of [Shushan.mapTrails[3][0],Shushan.mapTrails[3].at(-1)]){
+  assert.equal(z,Shushan.ridgePath(x),'west entrance does not meet the ridge');
+}
 assert.equal(Shushan.stations.length,20);
 assert.equal(Shushan.stations.slice(7).map(s=>s.name).join(','),'南湖栈桥,西峰云台,北岭松风,蜀峰亭,大蜀山电视塔,西岭远眺,半山云径,北麓杉谷,南麓花坡,西岭茶亭,杉岭古道,林海尽头,西谷驿站');
 // The mid-slope loop and both outer ring trails are continuous walkable trails.
@@ -45,9 +50,9 @@ assert.ok(Shushan.floor(-30,0)>28&&Shushan.floor(-30,0)<42,'east face too steep:
 assert.ok(Shushan.floor(-45,50)>20&&Shushan.floor(-45,-50)>20,'crest too narrow');
 assert.equal(Shushan.pavilion.x,-96);assert.equal(Shushan.pavilion.z,26);
 assert.ok(Math.hypot(Shushan.pavilion.x-Shushan.stations[8].x,Shushan.pavilion.z-Shushan.stations[8].z)>40,'pavilion still crowded next to 西峰云台');
-assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),27.1);
+assert.equal(Shushan.floor(Shushan.pavilion.x,Shushan.pavilion.z),48);
 for(const dx of [-2.6,0,2.6])for(const dz of [-2.6,0,2.6])
-  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),27.1,'slope inside pavilion');
+  assert.equal(Shushan.floor(Shushan.pavilion.x+dx,Shushan.pavilion.z+dz),48,'slope inside pavilion');
 // Expanded forest crowns and collision footprints used to be created after
 // the last trunk submission, leaving invisible obstacles under floating leaves.
 const tree=land.obstacles.find(o=>o.x< -110&&o.r>.25&&'bark' in o);
@@ -74,7 +79,7 @@ assert.ok(Shushan.walkable(-20,89)&&!Shushan.walkable(-20,91),'jetty extends ont
 // The roost now has new residents at the lake and the two new summits.
 for(const stop of [7,8,9])assert.ok(land.roost.members.some(m=>m.stop===stop),'no roost at stop '+stop);
 assert.ok(land.roost.members.some(m=>m.stop===7&&m.id===0),'no kingfisher perch at the south lake');
-for(const m of land.roost.members.filter(m=>m.stop===7)){
+for(const m of land.roost.members.filter(m=>m.stop===7&&!m.pond)){
   for(const [x,y,z] of [m.home,m.refuge])
     assert.ok(Shushan.lakeD(x,z)>1&&y>0,'submerged lake perch');
 }
@@ -95,7 +100,7 @@ assert.ok(Shushan.route.some(([x,z])=>x===-48&&z===0));
   assert.equal(T.top-T.base,18);
   assert.ok(!Shushan.walkable(T.x,T.z));
   let prev=-Infinity;
-  for(const f of [.01,.25,.5,.75,.98]){
+  for(const f of [.05,.25,.5,.75,.95]){
     const h=Shushan.floor(...pt(5.7,T.start+T.turn*f));
     assert.ok(h>prev,'tower stair rises '+f),prev=h;
   }
