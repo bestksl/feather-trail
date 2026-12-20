@@ -536,7 +536,9 @@ const Wildlife=(()=>{
   // Small songbirds flit between twigs much more often than the large/soaring birds.
   // Reduced-motion keeps the calm resting timings.
   const lively=id=>{
-    if(low)return false;
+    // 鸺鹠 does not contain the character 鸮. Keep its full perch time
+    // so a complete glance can finish without focus artificially holding it.
+    if(low||owlStop(id)!=null)return false;
     const b=typeof World!=='undefined'&&World.birds?World.birds[id]:null;
     const length=b?.length??(typeof Catalog!=='undefined'?Catalog[id]?.length:undefined);
     return length!=null&&length<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');

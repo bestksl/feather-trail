@@ -108,7 +108,13 @@ const World = (() => {
     for(const k of ['woods','trunk','leaves','soil','moss'])images[k]?.cancel?.();
   }
   function preload(keys,priority='auto'){
-    return Promise.all(keys.map(k=>{
+    // Only load the extra plumage with the two night residents. If an
+    // atlas is unavailable, let that bird use its ordinary perching pose.
+    function load(k){
+      if(k===27||k===28)return Promise.all([image(k),image('owl'+k).catch(()=>{})]);
+      return image(k);
+    }
+    function image(k){
       if (images[k]) return images[k].ready;
       const im=new Image();
       im.fetchPriority=priority;
@@ -128,7 +134,8 @@ const World = (() => {
       });
       images[k]=im;
       return im.ready;
-    }));
+    }
+    return Promise.all(keys.map(load));
   }
 
   const T=THREE, canvas=document.getElementById('scene');
@@ -462,6 +469,7 @@ const World = (() => {
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
     }
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
+    if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     let glance=null;
     if(!reduce&&!water&&(x-cam.x)**2+(z-cam.z)**2<169){
       const owl=Wildlife.owlStop(id)!=null;
@@ -590,10 +598,11 @@ const World = (() => {
     return !frame.some(o=>o.visible&&o.depth<b.depth&&insideMask(o,x,y));
   }
   function texture(b){
-    if(spriteTex.has(b.id))return spriteTex.get(b.id);
-    const im=images[b.id];
+    const key=b.rig?.plumage??b.id;
+    if(spriteTex.has(key))return spriteTex.get(key);
+    const im=images[key];
     const tex=new T.Texture(im);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
-    spriteTex.set(b.id,tex);return tex;
+    spriteTex.set(key,tex);return tex;
   }
   // The depth buffer keeps the focus plane sharp. Aperture samples in the
   // background are rejected at depth discontinuities to avoid halos on birds.
@@ -609,14 +618,14 @@ const World = (() => {
       const uniforms={
         thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
-        eye:{value:new T.Vector4()},
+        eye:{value:new T.Vector4()},plume:{value:false},
         limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
       };
       const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
         vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`
           varying vec2 tex;
-          uniform bool thermal;
+          uniform bool thermal,plume;
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap;
@@ -677,6 +686,9 @@ const World = (() => {
               vec2 dir=vec2(1.,0.);float weight=1.;
               mat2 rot=mat2(-.73737,.67549,-.67549,-.73737);
               float lod=clamp(log2(max(1.,radius*(taps<16 ? .48 : .36)+lengthPx*.045)),0.,2.5);
+              // A coarse background mip can include the brighter feathers
+              // at the silhouette even when the depth tap is behind them.
+              if(plume&&z>plane&&length((tex-eye.xy)*eye.zw)<1.3)lod=0.;
               for(int i=0;i<16;i++){
                 if(i>=taps)break;
                 float t=(float(i)+.5)/float(taps);
@@ -777,7 +789,7 @@ const World = (() => {
     }
     const progress=locked===null?settling:1;
     uniforms.spot.value.set(sx/cam.w,1-sy/cam.h);
-    uniforms.focus.value=subject?subject.depth*(.64+.36*progress):0;
+    uniforms.focus.value=subject?(subject.eye.plane??subject.depth)*(.64+.36*progress):0;
     if(!subject&&locked==null&&!observe&&typeof FieldInsects!=='undefined'){
       const near=FieldInsects.focusDistance(sx,sy,8.6);
       if(near<8.6)uniforms.focus.value=near;
@@ -790,6 +802,7 @@ const World = (() => {
     uniforms.aperture.value=scale()*cam.dpr*pupil*.5*
       clamp((cam.mm-wide)/138,0,1);
     uniforms.cap.value=clamp(canvas.height*.016,6,16);
+    uniforms.plume.value=!!subject?.rig?.plumage;
     const eye=uniforms.eye.value;
     if(subject&&locked!=null){
       eye.set((subject.left+subject.sw*subject.eye[0])/cam.w,1-(subject.sy+subject.sh*subject.eye[1])/cam.h,

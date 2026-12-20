@@ -37,7 +37,11 @@ for(const id of [27,28]){
   camera.position.set(0,2,6);camera.updateMatrixWorld();
   const viewer={x:0,y:2,z:6,w:960,h:540},look={pitch:.05,roll:.02,lift:.08};
   const p=rig.geometry.attributes.position.array;
-  const restBody=p.slice(0,2000);
+  assert.equal(rig.plumage,'owl'+id);
+  assert.ok(fs.existsSync(path.join(web,'assets',rig.plumage+'.webp')));
+  assert.ok(rig.neck>0&&rig.neck*3<p.length);
+  const restBody=p.slice(0,rig.neck*3);
+  assert.ok(rig.geometry.attributes.uv.array.every(v=>v>=0&&v<=1));
   const stages=[];
   for(let i=0;i<=100;i++){
     look.amount=Math.sin(i*Math.PI/100)**2;
@@ -46,6 +50,8 @@ for(const id of [27,28]){
     if(stages.at(-1)!==b.pair.length)stages.push(b.pair.length);
     assert.deepEqual(p.slice(0,restBody.length),restBody);
     assert.equal(b.bodyFocus,b.pair.length===0);
+    assert.ok(b.eye.plane>0&&b.eye.plane<b.depth);
+    assert.ok(b.pair.every(([u,v])=>u>0&&u<1&&v>0&&v<1));
     assert.equal(b.eye,b.bodyFocus?b.body:b.pair[0]);
     if(b.pair.length===2)assert.ok(b.eye[0]<b.pair[1][0]);
   }
