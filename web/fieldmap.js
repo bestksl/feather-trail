@@ -6,6 +6,8 @@ const FieldMap=(()=>{
   const last={x:null,z:null,yaw:null,revision:null,nearby:null,time:-Infinity};
   let layer=null,lastZone=-1,westEdge=null;
   function hint(code){
+    const owl=Wildlife.owlStop(code);
+    if(owl!=null)return Shushan.stations[owl].name+' · 深林横枝';
     if(code===245)return '湖岸南侧 · 芦苇丛';
     if(code===3||code===224)return '环山路入口 · 左侧树梢';
     if(code===160)return '蜀峰湾 · 南湖栈桥';
@@ -16,7 +18,7 @@ const FieldMap=(()=>{
       return '蜀山之巅 · 西脊林道';
     return zoneHint(Wildlife.model(code));
   }
-  const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22,28].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
+  const zoneHint=id=>[0,1,29].includes(id)?'蜀峰湾 · 水岸':[11,20,22].includes(id)?'火山瀑 · 岩坡':'环山路 · 林间';
   // Draw once per place. Use the same metre scale and axis convention
   // as the mountain, with a different origin for each park. Expanded
   // lowland parks declare their own bounds and fit the whole chart at 720 px.

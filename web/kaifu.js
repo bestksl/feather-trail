@@ -12,7 +12,7 @@ const Kaifu=(()=>{
   const lookout={name:'开福寺观景台',x:-61,z:292,yaw:.031,pitch:.05,offset:[-96,-3],
     day:'用「生境」拍山寺同框，沿左侧步道下坡入寺。',night:'向北看塔灯与寺院夜色。'};
   const gate={name:'开福寺山门',x:gx,z:gz,yaw,pitch:.083,offset:[-90,6],
-    day:'直走上石阶进殿，也可出西门，沿南湖西坡接环山路登顶。',night:'从山门沿中轴进院，听林间的领角鸮。'};
+    day:'直走上石阶进殿，也可出西门，沿南湖西坡接环山路登顶。',night:'从山门沿中轴进院，或出西门沿林道上山。'};
   // The west gate feeds into the existing south trail. At the lake fork
   // a short climb joins the winding summit road on its southern arm.
   const climb=[[-100,155],[-89,145],[-81,134],[-82,121],[-84,109],[-89,99],[-94,89]];

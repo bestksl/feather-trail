@@ -12,6 +12,7 @@ const rock=[[-19.9,4.2,-9.4],[-17.8,4.7,-13.8],[-23.1,6,-15.6],[-17.1,5.4,-18.5]
 const hill=[[-16.7,6,-16],[-22.9,6,-12.6],[-10.5,3.2,-3.7],[-17.38,8,-23],[-24.3,8,-24.6],[-25.4,5,-5],[-10.9,6,-21.4]];
 const bank=Array.from([-4,-1,2,5,8,11],z=>[13,1,z]).concat(Array.from([-16.8,-10,17,22,29],z=>[14,.5,z]));
 const Shushan={
+  stations:{8:{x:0,z:16},13:{x:0,z:16}},
   perches:()=>trees,
   spots:id=>id===18?low:[20,22].includes(id)?rock:[0,1,29].includes(id)?bank:[28,11].includes(id)?hill:trees
 };

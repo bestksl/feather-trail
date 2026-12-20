@@ -14,7 +14,7 @@ async function exercise(site){
   const original=Math.random;
   let seed;
   function perch(b,base){
-    const choices=site>=4?Shushan.spots(base):
+    const choices=site>=4?Shushan.spots(base,Wildlife.owlStop(b.id)):
       Wildlife.duck(b.id)?Trail.pools(base-7,site):
       site===3&&base===6?LakePark.bankSpots():Trail.perches(site);
     // Swimmers bob up and down around their local waterline.
@@ -90,6 +90,8 @@ async function exercise(site){
           if(!Wildlife.exchange(id,old))continue;
           check(!Wildlife.ids().includes(old)&&!Wildlife.exchange(id),'failed exchange '+id);
           check(Wildlife.ids().length===lineup.length+Math.min(3,visitors.length+1),'lost bird '+id);
+          const forest=Shushan.stations[Wildlife.owlStop(id)];
+          if(forest)Object.assign(cam,{x:forest.x,z:forest.z,y:Shushan.floor(forest.x,forest.z)+1.62});
           const start=pose(id,0);
           check(start.mode==='rest','did not start at rest '+id);
           const aimed=focus(start,0);
