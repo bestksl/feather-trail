@@ -134,6 +134,22 @@ for(const [i,s] of Heng.plan.stations.entries()){
 }
 assert.equal(Heng.floor(-21.5,20),Heng.crest);assert.ok(Heng.walkable(-21.5,20)&&Heng.walkable(30,20)&&Heng.walkable(-34,20)&&Heng.walkable(34,20),'dam promenade');
 
+// Across the inner sluice, compare actual coping heights, not just the
+// terrain function. Check the turn for soil protruding through the wall.
+const bankMesh=scene.getObjectByName('小坝 · 分水堤与乱石滩');
+const capY=(x,z)=>new T.Raycaster(new T.Vector3(x,9,z),down,0,8).intersectObject(bankMesh)[0]?.point.y;
+for(let z=-4;z<16;z+=.5){
+  const i=Heng.island.findIndex(a=>a[0]>z),a=Heng.island[i-1],b=Heng.island[i];
+  const x=a[2]+(b[2]-a[2])*(z-a[0])/(b[0]-a[0]);
+  const edge=Heng.bank(z),left=capY(edge,z);
+  assert.ok(Math.abs(left-capY(x-.14,z))<.002,'uneven sluice banks at '+z);
+  assert.ok(Math.abs(left-Heng.floor(edge+.72,z)-.08)<.002,'bank path at '+z);
+  const hit=new T.Raycaster(new T.Vector3(edge-.4,9,z),down).intersectObject(soil)[0];
+  assert.ok(hit.point.y<-.27,'exposed ground at '+z);
+}
+assert.ok(Math.abs(capY(Heng.bank(Heng.sill.toe),Heng.sill.toe)-Heng.island[0][3])<.002);
+assert.ok(Heng.floor(37,-15)>3&&Heng.floor(37,-15)<Heng.crest);
+
 // From west to east: main spillway, divider, flushing channel and canal.
 // The inner sill spans the outlet only. Keep a continuous ridge on the
 // reservoir side, including a walkable gap between the road railings.

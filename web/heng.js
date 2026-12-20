@@ -29,7 +29,7 @@ const Heng=(()=>{
   const approach=station('景区入口',spine(entryZ)-1.55,entryZ,PI-Math.atan(1.55/16),-.045,
     '左手是跨渠桥。穿过牌坊，沿渠走过林荫弯道，看到白色闸楼后向右上坝。',81,-12);
   const plan={title:'横排头',cz:0,spawn:approach,note:'从北侧跨渠桥头穿过牌坊，沿渠坡和楼群之间的弯道向南走，到右侧小广场看溢流坝，闸楼另一端的广场通往清源楼。南边是丰源湖，北边是淠河。加宽的淠河从溢流坝奔涌而下，一路流到千米长堤；东岸进水闸把水引入淠河总干渠，沿渠走过思源桥、清渠桥、湖东桥，可登九公寨翠微亭俯瞰大坝；北边可过北湾栈桥，绕回苏家埠纪念园与淠史杭展览馆。',stations:[
-    station('听瀑滩',37,-15,-2.3,-.076,'朝西南看分流岛内侧的小坝，浅水里有小白鹭追鱼。靠近后打开地图选站，点「小坝放水」。',72,6),
+    station('听瀑滩',37,-15,-2.23,-.21,'朝西南看分流岛内侧的小坝，浅水里有小白鹭追鱼。靠近后打开地图选站，点「小坝放水」。',72,6),
     station('横排头大坝',-21.5,20,.24,.39,'向北看河谷上空。先用短焦跟住黑鸢，再拉近焦距；回身向东，沿坝顶两侧的人行道可走到白色闸楼。',-78,-22),
     station('分流闸',28,20,1.57,.155,'闸楼西侧沿坝顶向西走约 14 米，向南沿石坡步道可上分流堤凉亭。向北看内侧小坝放水。',64,10),
     station('丰源湖',-71,49,1.45,-.03,'从湖畔的亭子向东看，水鸭会游过近岸，对岸是九公寨。',-64,14),
@@ -63,7 +63,8 @@ const Heng=(()=>{
   function bank(z){
     // The raised toes on both sides of the downstream channel meet the
     // natural bank at either end. Terrain, paths, wildlife and feet use it.
-    if(z>=0&&z<31)return max(33.8,wideBank(z))+5.5*blend(z/8)*blend((31-z)/8);
+    if(z>=0&&z<8)return 34.4+5.6*blend(z/8);
+    if(z>=8&&z<31)return max(33.8,wideBank(z))+5.5*blend((31-z)/8);
     if(z>=-68)return z>=-30&&z<=0?max(wideBank(z),33.8):wideBank(z);
     const narrow=(oldBank0(z)+bayF(z))*1.12;
     if(z>=-94)return narrow+(wideBank(z)-narrow)*blend((z+94)/26);
@@ -159,9 +160,18 @@ const Heng=(()=>{
         y+=(court-y)*u*blend((z+64)/6)*blend((-23-z)/6);
       }
       // River lookout in the wedge between the bend and the spillway.
-      // Keep the lower path to 听瀑滩 at its own level below the terrace.
+      // The terrace behind the waterside walk stays at road level.
       if(z>-28&&z< -6&&x>38&&x<spine(z))
         y+=(crest-y)*blend((x-38)/3.4)*blend((z+28)/5)*blend((-6-z)/4);
+      if(z>=-27&&z<=16&&x>=b&&x<b+6){
+        // Bring the towpath up to the cap, then blend back into the high
+        // road. Keep the actual walking surface just below the coping.
+        const shoulder=blend((-z-1)/10);
+        const reach=1.15+2.3*shoulder;
+        const end=5.9-2.42*blend((z+4)/10);
+        const w=1-blend((x-b-reach)/(end-reach));
+        y+=(bankCrest(z)-.08-y)*w*blend((z+27)/6);
+      }
       if(z< -95)y=max(y,(feedWater+.6)*blend((13-d)/10));
       return y;
     }
@@ -322,6 +332,19 @@ const Heng=(()=>{
   // canal. The long main span remains compressed to fit the walkable map.
   const island=[[-4,12.4,15,3.22],[-2,9.1,15.9,3.64],[0,7.1,16.8,4],
     [4,5.5,18.6,4.58],[10,5,21.3,5.46],[16,5,24,6.31]];
+  // Align the two sides of the flushing channel section by section.
+  // The island's first row also sets the height at the sill and lookout.
+  function bankCrest(z){
+    if(z<island[0][0]){
+      const apron=toeRise(bank(z),z)+.08;
+      return apron+(island[0][3]-apron)*blend((z+27)/12);
+    }
+    for(let i=1;i<island.length;i++){
+      const a=island[i-1],b=island[i];
+      if(z<=b[0])return a[3]+(b[3]-a[3])*(z-a[0])/(b[0]-a[0]);
+    }
+    return island[island.length-1][3];
+  }
   const spur=[[24,5,24,7.18],[29,6.2,23.7,6.99],[41,10.1,21.4,6.56],
     [53,13.8,19.1,6.14],[61,16.5,16.8,5.82]];
   const sill={left:15,right:33.65,toe:-4.25,lip:-2.5,head:16.16,pool:.48};
@@ -434,6 +457,16 @@ const Heng=(()=>{
         prev=row;
       }
       panel(prev[0],prev[9],prev[7],prev[2],0x797a71);
+    }
+    // Share vertices between adjacent sections of the curved wall so the
+    // lip stays continuous up to the gates, including the bend above z=0.
+    let prior;
+    for(let z=-27;z<=16;z++){
+      const x=bank(z),y=bankCrest(z);
+      const row=[[x-.27,-.76,z],[x-.27,y-.18,z],[x-.27,y,z],[x+.36,y,z],[x+.36,y-.075,z],[x+1.23,y-.075,z]];
+      if(prior)for(let i=0;i<row.length-1;i++)
+        panel(prior[i],row[i],row[i+1],prior[i+1],i===0?0x797971:i===4?turf:0xc4bda9);
+      prior=row;
     }
     embankment(island,-.76,turf);
     embankment(spur,5.3,turf);
@@ -1023,8 +1056,10 @@ const Heng=(()=>{
           if(s===1&&i%2===0)box(-80.51+i*2.988,6.012,20,1.4,.02,.09,0xede5c8);
         }
         level(0);
-        box((s<0?-80.55:40.55),(crest-1)/2,11.9,1.2,crest+1,8.35,0xc4bda8);
-        box((s<0?-80.55:40.55),crest+.12,11.9,1.34,.18,8.35,trim);
+        // The east wall is the continuous mesh in buildApron().
+        if(s>0){level(crest-6);continue}
+        box(-80.55,(crest-1)/2,11.9,1.2,crest+1,8.35,0xc4bda8);
+        box(-80.55,crest+.12,11.9,1.34,.18,8.35,trim);
         for(let z=-27;z<0;z++){
           const a=bankRadius(s,z),b=bankRadius(s,z+1),x=(a+b)/2,y=floor(s*(x+.3),z+.5);
           box(s*(x-.16),y*.5-.54,z+.5,.86,y+1.3,hypot(1,b-a),conc2,s*Math.atan(b-a));
@@ -1878,7 +1913,7 @@ const Heng=(()=>{
     nameplate('望湖阁',2.5,.8,22,floor(22,137.8)+4.02,135.74,PI,150);
     nameplate('横排头水利枢纽',9.45,.91,55.23,crest+7.93,18.13,PI-Math.atan2(3.5,30),88,stoneStyle);
     nameplate('进水闸',3.24,.76,54.77,crest+7.93,22.1,-Math.atan2(3.5,30),192,stoneStyle);
-    nameplate('溢流坝',2.9,.92,40.71,1.55,-12.5,-PI/2,116,stoneStyle);
+    nameplate('溢流坝',2.9,.92,40.71,bankCrest(-12.5)+.42,-12.5,-PI/2,116,stoneStyle);
     nameplate('淠河总干渠',3.3,.88,71.34,7.42,31.0,-PI/2,124,stoneStyle);
     nameplate('九公寨',2.7,.84,72.14,7.36,49.4,-PI/2,134,stoneStyle);
     nameplate('翠微亭',2.3,.7,93.98,18.2,47.0,-PI/2,138);
@@ -1901,15 +1936,25 @@ const Heng=(()=>{
     };
     {
       const geo=new T.PlaneGeometry(1,1,nx,nz),p=geo.attributes.position,colors=[];
+      // Run two grid columns behind the coping along the bend. An ordinary
+      // rectangular cell would poke a triangle through the retaining wall.
+      const dx=(GX1-GX0)/nx,foot=Math.floor((33-GX0)/dx),join=Math.floor((46-GX0)/dx);
       for(let i=0;i<p.count;i++){
         const row=Math.floor(i/(nx+1)),u=i%(nx+1);
-        const x=GX0+u*(GX1-GX0)/nx,z=GZ0+row*(GZ1-GZ0)/nz;
+        const z=GZ0+row*(GZ1-GZ0)/nz;
+        let x=GX0+u*dx;
+        const wall=z>=-27&&z<=16&&u>=foot&&u<join;
+        if(wall){
+          const lip=bank(z)+.81;
+          x=u===foot?lip-.75:lip+(GX0+join*dx-lip)*(u-foot-1)/(join-foot-1);
+        }
         // Never draw soil on the walking plane of a bridge. Expose the
         // submerged bed below its span and recess dry abutments below wood.
         const wd=waterDist(x,z),top=floor(x,z);
         let y=!deckAt(x,z)?top:wd<0?(z<19?-1.5:4.13):top-.18;
         // Recess the coarse heightfield one cell behind the retaining walls.
         // Their coping carries the sidewalk all the way to the masonry lip.
+        if(wall&&u===foot)y=-1.5;
         if(z>=-92&&z<=16&&canalEdge(x,z)<1.32)y=min(y,feedWater-.5);
         if(damAt(x,z)&&x>38&&x<70)y=min(y,feedWater-.25);
         if(abs(x-tower.x)<=13&&abs(z-tower.z)<=10)y=min(y,tower.y-.08);
