@@ -7,24 +7,63 @@ window.FieldAccount=(()=>{
   const by=id=>document.getElementById(id);
   const prefix=()=>user?'xy:player:'+user.albumKey+':':'xy:';
   const key=k=>['volume','quality','finderSeen','gyroGain','gyroEnabled','mouseGain'].includes(k)?'xy:'+k:prefix()+k;
-  async function api(path,body,initial=false){
-    const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),path==='me'?3500:12000);
+  async function api(path,body,initial=false,signal){
+    const abort=signal?null:new AbortController();
+    const timer=abort&&setTimeout(()=>abort.abort(),path==='me'?3500:12000);
     try{
-      const opts={signal:abort.signal,credentials:'same-origin',cache:'no-store',redirect:'error'};
+      const opts={signal:signal||abort.signal,credentials:'same-origin',cache:'no-store',redirect:'error'};
       if(body)Object.assign(opts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       const r=await fetch('/api/'+path,opts);
       if(initial&&r.status===404)return {enabled:false};
+      if(signal&&!r.ok)
+        throw Object.assign(Error('账号服务暂时不可用'),{transient:[408,500,502,503,504].includes(r.status)});
       if(!r.headers.get('content-type')?.includes('application/json'))throw Error('当前站点未开启账号服务');
       const data=await r.json();
+      if(signal&&typeof data?.enabled!=='boolean')throw Error('无法确认登录状态');
       if(initial&&r.ok&&data.enabled===false)return data;
       if(!r.ok||!data.enabled)throw Object.assign(Error(data.error||'暂时无法连接账号服务'),{code:data.code,status:r.status});
       return data;
     }catch(e){
-      if(e instanceof TypeError||e.name==='AbortError')throw Error('网络暂时不可用，请稍后重试。');
+      if(e instanceof TypeError||e.name==='AbortError')
+        throw Object.assign(Error('网络暂时不可用，请稍后重试。'),{transient:true});
       throw e;
     }finally{clearTimeout(timer)}
   }
+  // Only the initial read is retried. Each attempt owns a deadline, including
+  // body decoding. An abandoned response can never select an album.
+  async function checkSession(){
+    const controller=new AbortController();
+    let timer;
+    const deadline=new Promise((_,reject)=>{
+      timer=setTimeout(()=>{
+        controller.abort();
+        reject(Object.assign(Error('确认登录超时'),{transient:true}));
+      },3500);
+    });
+    try{return await Promise.race([api('me',null,true,controller.signal),deadline])}
+    finally{clearTimeout(timer)}
+  }
+  let phase='',previousStage;
+  function accountStage(text){
+    phase=text;
+    if(!text&&previousStage===undefined)return;
+    if(text&&by('loading').hidden)return;
+    previousStage??=by('loadStage').textContent;
+    by('loading').classList.toggle('entering',!!text);
+    by('loadStage').textContent=text||previousStage;
+  }
+  async function initialSession(){
+    accountStage('正在确认登录状态…');
+    Atlas.first.then(()=>{if(phase)accountStage(phase)});
+    try{return await checkSession()}
+    catch(e){
+      if(!e.transient)throw e;
+      accountStage('连接暂时中断，正在重试一次…');
+      return checkSession();
+    }
+  }
   function chooseLocal(){
+    accountStage('请选择重新连接或使用本机游客档');
     return new Promise(resolve=>{
       const prompt=document.createElement('dialog');
       prompt.className='playerPanel';
@@ -37,7 +76,7 @@ window.FieldAccount=(()=>{
       prompt.showModal();
     });
   }
-  const ready=online?api('me',null,true).then(data=>{
+  const ready=online?initialSession().then(data=>{
     let wasSigned=false;
     try{wasSigned=localStorage.getItem('xy:signed')==='yes'}catch{}
     if(!data.enabled)return wasSigned?chooseLocal():undefined;
@@ -52,7 +91,7 @@ window.FieldAccount=(()=>{
       }catch{}
     }
     cachePrefs(user.preferences);
-  }).catch(chooseLocal):Promise.resolve();
+  }).catch(chooseLocal).finally(()=>accountStage('')):Promise.resolve();
   function cachePrefs(prefs){
     prefs=Object.assign({},prefs,...pendingPrefs.values());
     try{
