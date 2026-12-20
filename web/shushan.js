@@ -48,8 +48,7 @@ const Shushan=(()=>{
       +4.7*exp(-(((x+86)/26)**2+((z+43)/31)**2));
     return base+(crest-base)*rise;
   }
-  // 5× the original playable area. The untouched core below keeps every old
-  // landmark, perch and measurement valid; west, north and south gain new land.
+  // Retain the original outer ridge, lake bed and wet shoreline as boundary data.
   function originalFloor(x,z){
     if(summitDeck(x,z))return peak;
     let y=coreFloor(x,z);
@@ -259,7 +258,8 @@ const Shushan=(()=>{
       else if(max(abs(x-pavilion.x),abs(z-pavilion.z))<=4)soil[id]=pavilionY;
       else if(abs(z)<=2&&x<=-68&&x>=-188)soil[id]=ridgeHeight(x);
       else if(x>=-22&&x<0&&abs(z-spur(x))<2.3)soil[id]=1-.29*x;
-      else if(x===-20&&z>=50&&z<=74)soil[id]=4.9-.084*(z-50);
+      else if(x===-20&&z>=50&&z<=74)soil[id]=2.02+.112*(81-z);
+      else if(x>=-6&&x<=-2&&z>=6&&z<=18)soil[id]=.77;
       else{
         soil[id]=2+51*exp(-(((x+70)/100)**2+(z/84)**2));
         free.push(id);
@@ -277,6 +277,15 @@ const Shushan=(()=>{
   }
   function ridgeHeight(x){return peak-29*blend((-x-68)/107)}
   function landFloor(x,z){
+    // Tie the last dry metres to the timber head. Never fill under the pier.
+    if(!compact&&z>=52&&z<82&&abs(x+20)<7){
+      const k=blend((road(x,z)-2.35)/2)*blend((z-52)/3)*blend((82-z)/.38)*blend((5-abs(x+18+(z-50)/16))/3.6);
+      const ramp=2.02+.112*max(0,81-z);
+      return hillside(x,z)*(1-k)+ramp*k;
+    }
+    return hillside(x,z);
+  }
+  function hillside(x,z){
     if(x<=-260||x>=6||abs(z)>=152||lakeD(x,z)<=1.1)return originalFloor(x,z);
     const s=section(x,z);
     if(s&&s.d<=2.35)return s.y;
@@ -293,7 +302,14 @@ const Shushan=(()=>{
       const k=blend((6-abs(z-spur(x)))/4)*blend((-x-3)/4)*blend((x+26)/5);
       y+=(1-.29*x-y)*k;
     }
+    // Level pads for the parked bike, pass shelter and ridge lookout.
+    if(x< -1&&x> -10&&abs(z-12)<8)y+=(.78-y)*blend((5-abs(x+4))/3.4)*blend((8-abs(z-12))/4);
+    if(abs(x+11)<6&&abs(z+56)<5)y+=(surface(-11,-56)-y)*blend((6-abs(x+11))/3.8)*blend((5-abs(z+56))/3.3);
     if(ridge)y+=(ridgeHeight(x)-y)*ridge;
+    if(abs(x+146.4)<8&&abs(z-1.46)<8){
+      const d=max(0,abs(x+146.4)-3.65,abs(z-1.46)-2.5);
+      y+=(ridgeHeight(-146.4)-y)*blend(1-d/4);
+    }
     if(s)y+=(s.y-y)*blend((6-s.d)/3.65);
     return y;
   }
@@ -347,7 +363,7 @@ const Shushan=(()=>{
     {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI,pitch:-.14,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
     {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.37,pitch:.55,day:'仰望电视塔的钢架与天线，沿螺旋梯可登顶看湖城。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
     {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'},
-    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'向南到西脊林道与半边街方向的步道交会处，向东上主峰，可接电视塔楼梯和观景台。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
+    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'向南接西脊、蜀峰亭，沿宽路向东北绕行到塔下。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
     {name:'北麓杉谷',x:-150,z:-175,yaw:2.37,pitch:-.06,day:'穿过北麓杉谷，白头鹎和灰喜鹊在杉枝间来回。',night:'杉谷入夜很安静，留意低枝上的领角鸮。'},
     {name:'南麓花坡',x:-170,z:180,yaw:.78,pitch:-.13,day:'南坡花丛开到脚下，花间有蝴蝶，也有成群的山雀。',night:'月光照着花坡，领角鸮在坡边树影里低鸣。'},
     {name:'西岭茶亭',x:-230,z:2.38,yaw:Math.PI/2,pitch:.12,day:'半山茶亭歇脚，回望主峰与层叠林海。',night:'茶亭灯火之外是黑黝黝的山脊，等一声鸺鹠。'},
@@ -377,7 +393,10 @@ const Shushan=(()=>{
     // restarts at the home contact, with no discontinuity in the photo pose.
     function glide(a,t){
       const [x,z,rx,rz,rate,offset]=a.pond;
-      const u=(t-a.landed)*rate+(a.landed?0:offset);
+      // Short feeding pauses between strokes give a photographer time to
+      // track the eye. The phase is continuous, including through each turn.
+      const phase=(t-a.landed)*rate+(a.landed?0:offset);
+      const u=phase-.105*sin(8*phase);
       return [x+rx*cos(u),-.24,z+rz*sin(u)];
     }
     let last=-1;
@@ -1098,6 +1117,11 @@ const Shushan=(()=>{
     function grow(x,z,h,r,seat){
       // A dip in the canopy opens a long, descending sightline to the bay.
       if(!seat&&x>-32&&x<10)h*=.65+.35*blend((abs(z)-3)/15);
+      // A glade frames the tower from the north pass and the upper bend.
+      if(!seat&&x< -13&&x> -76&&z< -17&&z> -55){
+        const d=min(trailSegment(x,z,-18,-50,-62,-9),trailSegment(x,z,-59,-46,-62,-9));
+        h*=.27+.73*blend((d-2.3)/4);
+      }
       const y=floor(x,z),base=new V(x,y-.22,z);
       const mid=new V(x+(rnd()-.5)*.48,y+h*.45,z+(rnd()-.5)*.5);
       const top=new V(mid.x+rnd()-.5,y+h*.87,mid.z+rnd()-.5);
@@ -1891,8 +1915,8 @@ const Shushan=(()=>{
           f.mesh.visible=vis;f.mesh.material.map&&(f.mesh.material.opacity=1);
           f.mesh.scale.set(w,w*aspect,1);
           const pivot=typeof World!=='undefined'&&World.birds?.[f.id];
-          const offset=new V((.5-(pivot?.fx??.5))*w,((pivot?.fy??.92)-.5)*w*aspect,0);
-          f.mesh.position.copy(offset.applyQuaternion(camera.quaternion)).add(new V(x,y,z));
+          const offset=dummy.position.set((.5-(pivot?.fx??.5))*w,((pivot?.fy??.92)-.5)*w*aspect,0);
+          f.mesh.position.set(x,y,z).add(offset.applyQuaternion(camera.quaternion));
           f.mesh.quaternion.copy(camera.quaternion);
           if(ph>B&&ph<D){const u=(ph-B)/(D-B);f.ring.visible=true;f.ring.position.set(f.dive[0],W+.015,f.dive[2]);f.ring.scale.setScalar(.5+u*2.4);f.ringMat.opacity=.62*(1-u)}
           else f.ring.visible=false;
@@ -1942,8 +1966,8 @@ const Shushan=(()=>{
     if(!night&&!compact){
       localBirds.push(57,60);
       for(const [stop,id,x,z,rx,rz,speed,farX,farZ] of [
-        [2,57,21,9,2.35,3.8,.19,31,6],[2,60,24,4,1.65,3.2,-.22,32,1],
-        [7,57,-20,95.5,3.9,2.4,.18,-28,104],[7,60,-16,99,3.1,1.7,-.21,-20,109]
+        [2,57,20.6,10,2.5,3.3,.093,31,6],[2,60,24,4,1.65,3.2,-.111,32,1],
+        [7,57,-22.8,100,3.45,1.95,.091,-28,106],[7,60,-16,101.4,2.15,1.8,-.122,-20,109]
       ]){
         const pond=[x,z,rx,rz,speed,Math.random()*Math.PI*2];
         roostSeats.push({id,stop,pond,home:[x+rx,-.24,z],refuge:[farX,-.24,farZ],size:1,face:1});

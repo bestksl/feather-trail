@@ -432,7 +432,7 @@ const Ridge=(()=>{
     }
     // Shelter on the mountain pass, with a pitched green roof, open timber
     // framing and a warm hanging lamp. Keep the carriageway unobstructed.
-    const ax=-11,az=-56,ay=floor(ax,az)+.56;
+    const ax=-11,az=-56,ay=floor(ax,az)+.2;
     for(let i of [-1,1]){
       for(let j of [-1,1]){
         const x=ax+i*1.72,z=az+j*1.28;
@@ -731,7 +731,30 @@ const Ridge=(()=>{
         box(boards,[x,y+h+.4,z],.46,.06,2.4,0xb59b6c);
       };
       // 半山云径: a signpost and bench at the junction of the new mid loop.
-      signpost(-108.8,-25,.5);seat(-107.6,-26.2,1.9);
+      // Four junctions share a single small atlas and one draw call.
+      const waymarks=[
+        [-15,-53.4,1.07,'北山口  ·  沿宽路登顶'],
+        [-16,53,2.3,'南坡花谷  ·  南湖栈桥'],
+        [-108.8,-25,-1.86,'半山云径  ·  电视塔 ↑'],
+        [-53.5,-4.5,1.45,'电视塔  ·  观景梯 ↑']
+      ];
+      const faces=batch(),paint=canvas(512,512);
+      paint.textAlign='center';paint.textBaseline='middle';paint.font='bold 42px sans-serif';
+      waymarks.forEach(([x,z,a,label],i)=>{
+        const y=floor(x,z),u=i*128;
+        paint.fillStyle='#13362d';paint.fillRect(0,u,512,128);
+        paint.strokeStyle='#b39155';paint.lineWidth=4;paint.strokeRect(8,u+8,496,112);
+        paint.fillStyle='#fff2ca';paint.fillText(label,256,u+65,472);
+        box(boards,[x,y+.79,z],.14,1.85,.14,0x946640,a,.008);
+        box(boards,[x,y+1.56,z],1.8,.49,.13,0x885b38,a,.012);
+        const g=new T.PlaneGeometry(1.74,.435),uv=g.attributes.uv;
+        for(let j=0;j<uv.count;j++)uv.setY(j,(3-i+uv.getY(j))*.25);
+        append(faces,g.translate(0,0,.07).rotateY(a).translate(x,y+1.56,z),0xffffff);
+        obstacles.push({x,z,r:.14});
+      });
+      const wayMap=tex(paint.canvas);
+      finish(faces,new T.MeshLambertMaterial({map:wayMap,emissiveMap:wayMap,emissive:0x656565}));
+      seat(-107.6,-26.2,1.9);
       // 西岭茶亭: an open tea pavilion on the long ridge path.
       restStop(-230,2.38,3.7,3.4,0x34584a);seat(-230,1.03,Math.PI);
       // 北麓杉谷: a small forest shelter where the north outer trail turns.
