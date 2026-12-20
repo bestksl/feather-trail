@@ -27,7 +27,8 @@ async function check(browser,width,height,phone,site){
           const w=c.clientWidth,h=c.clientHeight;
           const x=parseFloat(box.style.left)/100,y=parseFloat(box.style.top)/100;
           return {t:sim-s.start,air:s.airborne,dx:w*(x-eye.x),dy:h*(y-eye.y),
-            w,h,x,y,lock:box.className,at:axis,count:shots.length,phase:s.phase};
+            w,h,x,y,lock:box.className,at:axis,count:shots.length,phase:s.phase,
+            burst:Number(($('microStatus').textContent.match(/连拍 (\d+)/)||[])[1]||0)};
         };
         stage.setCamera=view=>{aim(view);window.axis=[...view.at.toArray(),view.ratio,view.az,view.tilt];if(view.streak)motion=Math.max(motion,view.streak.length())};
         return stage;
@@ -88,7 +89,10 @@ async function check(browser,width,height,phone,site){
     // The second finger must be able to press while the first finger pans.
     for(let i=0;i<160;i++){
       const a=await p.evaluate(()=>read());
-      if(!a.air||a.count===3)break;
+      // Stop on the third initiated burst frame, not waiting for its async
+      // save to resolve; otherwise a slow save lets the held shutter start a
+      // fourth capture before this test can release it.
+      if(!a.air||a.count===3||a.burst>=3)break;
       trace.push([a.t.toFixed(2),a.dx.toFixed(),a.dy.toFixed(),a.lock,a.count,a.phase]);
       if(!held&&a.lock==='locked'){
         held=true;
@@ -100,6 +104,7 @@ async function check(browser,width,height,phone,site){
     }
     assert.ok(held,JSON.stringify(trace.slice(-8)));
     if(phone)await fingers('touchEnd');else{await p.keyboard.up('Space');await p.mouse.up()}
+    await p.waitForFunction(()=>shots.length>=3);
     await p.waitForTimeout(250);await capture('burst');
     const result=await p.evaluate(()=>({
       total:shots.length,distinct:new Set(shots.map(x=>x.src)).size,
