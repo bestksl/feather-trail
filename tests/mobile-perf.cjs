@@ -1,11 +1,11 @@
 // Compare two local builds under identical phone viewport and input loads.
-// XY_CPU=4 node tests/isolated.cjs tests/mobile-perf.cjs http://127.0.0.1:60778/
+// XY_IDLE=1 XY_SITES=shushan,hengpaitou XY_CPU=4 node tests/isolated.cjs tests/mobile-perf.cjs http://127.0.0.1:60778/
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port);
 const quality=process.env.XY_QUALITY||'high';
 assert.ok(['high','low'].includes(quality));
-const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan'];
+const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou'];
 const cpu=Number(process.env.XY_CPU||1),duration=Number(process.env.XY_MS||2300);
 async function profile(browser,site){
   const context=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:3,
@@ -83,10 +83,13 @@ async function profile(browser,site){
         p95:q(dt,.95),max:q(dt,.9999),over25:dt.filter(t=>t>25).length,
         cpu95:q(sorted(f=>f.cpu),.95),update95:q(sorted(f=>f.update),.95),scene95:q(sorted(f=>f.scene),.95),
         draws:q(sorted((a,b)=>b.calls-a.calls)),triangles:q(sorted((a,b)=>b.tris-a.tris)),pixels:q(sorted(f=>f.px)),
+        hz:FramePace.hz,peak:FramePace.peak,preview:FramePace.scale,
         dpr:+cam.dpr.toFixed(2),splats:TrailGS.stats().count};
     },{name,ms,key});
     await p.waitForTimeout(650);
     const log=result=>console.log(JSON.stringify({site,cpu,quality,...result}));
+    log(await sample('idle',duration));
+    if(process.env.XY_IDLE==='1'){assert.deepEqual(errors,[]);return}
     log(await sample('walk',duration));
     await p.tap('#af');
     log(await sample('lift',750));
@@ -131,6 +134,6 @@ async function profile(browser,site){
 }
 (async()=>{
   const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
-  try{for(const site of (process.env.XY_SITES||'shushan,team,night,orchard,niujiao,autumn,wharf,laoshan,woods').split(','))await profile(b,site)}
+  try{for(const site of (process.env.XY_SITES||'shushan,team,night,orchard,hengpaitou,niujiao,autumn,wharf,laoshan,woods').split(','))await profile(b,site)}
   finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

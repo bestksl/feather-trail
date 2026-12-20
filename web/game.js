@@ -711,6 +711,7 @@ function advance(dt,now){
 
 function render(now){
   requestAnimationFrame(render);
+  if(!document.hidden)FramePace.browserFrame(now);
   if (!ready || document.hidden || (dialog.open&&!FieldSettings.active())){
     if(!Macro.active)FieldSettings.pause();
     frameTime=now;FramePace.pause();Endurance.pause();return;

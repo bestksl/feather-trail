@@ -3,6 +3,35 @@
 const Lowlands=(()=>{
   const T=THREE,V=T.Vector3,{sin,cos,abs,hypot,min,max,PI}=Math;
   const wood=0x714428,trim=0xbc854b,tile=0x344047;
+  // Split only the indices of a finished heightfield. UVs, vertex colours
+  // and smooth normals on a seam still refer to the very same vertices.
+  function ground(scene,geo,material,occluders){
+    const {widthSegments:nx,heightSegments:nz}=geo.parameters;
+    const source=geo.index.array,p=geo.attributes.position,v=new V();
+    // Both parks are about 265 x 330 metres. Keep patches near 50 m wide.
+    const cols=5,rows=7;
+    let root;
+    for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
+      const x0=Math.floor(nx*x/cols),x1=Math.floor(nx*(x+1)/cols);
+      const z0=Math.floor(nz*z/rows),z1=Math.floor(nz*(z+1)/rows);
+      const indices=new source.constructor((x1-x0)*(z1-z0)*6),bounds=new T.Box3();
+      for(let row=z0;row<=z1;row++){
+        if(row<z1)indices.set(source.subarray((row*nx+x0)*6,(row*nx+x1)*6),(row-z0)*(x1-x0)*6);
+        for(let col=x0;col<=x1;col++)bounds.expandByPoint(v.fromBufferAttribute(p,row*(nx+1)+col));
+      }
+      const cell=root?new T.BufferGeometry():geo;
+      if(root)for(const [key,attr] of Object.entries(geo.attributes))cell.setAttribute(key,attr);
+      cell.setIndex(new T.BufferAttribute(indices,1));
+      cell.boundingBox=bounds;cell.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
+      const mesh=new T.Mesh(cell,material);
+      mesh.receiveShadow=true;
+      // Keep one terrain root for recursive raycasts, but index each patch
+      // exactly once for non-recursive AF and Three's per-mesh culling.
+      if(root)root.add(mesh);
+      else{root=mesh;scene.add(root)}
+      if(occluders)occluders.push(mesh);
+    }
+  }
   function build(scene,id,obstacles,occluders,images){
     const lake=id===3,touch=matchMedia('(pointer:coarse)').matches;
     let seed=39247+id;
@@ -507,9 +536,13 @@ const Lowlands=(()=>{
     const cells=[];
     for(const [kind,list] of Object.entries(batches)){
       const solid=kind==='beam'||kind==='pole',groups=new Map();
+      // Poles cost three times as many triangles as beams. Use coarser
+      // cells for beams to limit draw calls, even across the entire dam.
+      const span=kind==='beam'?92:46;
       for(const item of list){
         const m=item[0].elements;
-        const k=solid?0:Math.floor(m[12]/32)+10*Math.floor(m[14]/32);
+        const k=solid?Math.round(m[12]/span)+65536*Math.round(m[14]/span):
+          Math.floor(m[12]/32)+10*Math.floor(m[14]/32);
         if(!groups.has(k))groups.set(k,[]);
         groups.get(k).push(item);
       }
@@ -517,7 +550,12 @@ const Lowlands=(()=>{
         const mesh=new T.InstancedMesh(kinds[kind],kind==='spray'?leaf:kind==='shade'?shadowMat:basic,items.length);
         items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
         mesh.receiveShadow=kind!=='shade';
-        if(solid){mesh.castShadow=true;occluders.push(mesh)}
+        if(solid){
+          // Enclose the full transformed beams, including ends crossing a
+          // cell boundary. Never distance-hide a blocker or shadow caster.
+          mesh.computeBoundingBox();mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
+          mesh.castShadow=true;occluders.push(mesh);
+        }
         else{mesh.computeBoundingSphere();cells.push(mesh)}
         scene.add(mesh);
       }
@@ -552,5 +590,5 @@ const Lowlands=(()=>{
       if(lakeLife)lakeLife.update(reduce?0:time||0,camera);
     },dispose(){assets.forEach(t=>t.dispose())},lakeLife};
   }
-  return {build};
+  return {build,ground};
 })();

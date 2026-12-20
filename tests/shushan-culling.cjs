@@ -73,11 +73,37 @@ function checkFerns({scene,land}){
   assert.ok(min<max&&max<spheres.length);
   console.log('Visible ferns',min,'to',max,'of',spheres.length);
 }
+// At the summer spawn, even a stationary phone used to submit the entire
+// boardwalk and flower field. Count the real geometry, not just scene nodes.
+function checkIdle({scene,land}){
+  const camera=new T.PerspectiveCamera(58,844/390,.046,165);
+  camera.position.set(0,map.floor(0,16)+1.62,16);
+  camera.rotation.set(-.012,0,0,'YXZ');camera.updateMatrixWorld(true);
+  land.tick(0,camera,false);scene.onBeforeRender(null,scene,camera);
+  const frustum=new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  let calls=0,triangles=0,flowers=0,planks=0;
+  for(const mesh of scene.children){
+    if(!mesh.isMesh||!mesh.visible)continue;
+    const g=mesh.geometry,n=(g.index||g.attributes.position).count/3*(mesh.count??1);
+    if(g.type==='IcosahedronGeometry'&&mesh.material.color?.getHex()===0xffe89d)flowers+=n;
+    if(mesh.material.shininess===13){
+      assert.ok(mesh.castShadow&&mesh.receiveShadow&&land.occluders.includes(mesh));
+      planks+=n;
+    }
+    if(mesh.frustumCulled&&!frustum.intersectsObject(mesh))continue;
+    calls++;triangles+=n;
+  }
+  assert.equal(flowers,189680);assert.equal(planks,134976);
+  assert.ok(calls<=150&&triangles<=600000,'stationary wide view exceeds mobile scene budget');
+  console.log('Shushan stationary map',{calls,triangles});
+}
 mobile=true;
 for(const [night,season] of [[false,1],[true,0],[true,3]]){
   const world=build(night,season);
   checkTerrain(world.ground);
   if(season!==3)checkFerns(world);
+  if(!night&&season===1)checkIdle(world);
   world.land.dispose();
 }
 console.log('PASS complete terrain, conservative fern culling, repeat views and camera changes');

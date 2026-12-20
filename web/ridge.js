@@ -124,7 +124,7 @@ const Ridge=(()=>{
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const {floor,bank:edge}=Shushan,low=[],bank=[],rock=[],maps=[];
     const batch=()=>({p:[],n:[],c:[],uv:[],ix:[]});
-    const boards=batch(),sign=batch(),iron=batch(),truss=batch(),bark=batch(),cut=batch();
+    const boards=new Map(),sign=batch(),iron=new Map(),truss=batch(),bark=batch(),cut=batch();
     const basalt=batch(),litter=batch(),lights=batch();
     function tex(image){
       const t=new T.Texture(image);
@@ -132,7 +132,19 @@ const Ridge=(()=>{
       t.needsUpdate=true;t.anisotropy=3;maps.push(t);return t;
     }
     const grain=cedar(random),woodMap=tex(grain),labels=tex(enamel(grain,random));
+    // Keep whole planks and fittings together, with actual geometry bounds
+    // even for rails spanning cells. Reuse materials across the entire trail.
+    function trailCell(cells,x,z){
+      const key=Math.floor(x/32)+','+Math.floor(z/32);
+      if(!cells.has(key))cells.set(key,batch());
+      return cells.get(key);
+    }
     function append(b,g,tint){
+      if(b instanceof Map){
+        g.computeBoundingBox();
+        const {min,max}=g.boundingBox;
+        b=trailCell(b,(min.x+max.x)/2,(min.z+max.z)/2);
+      }
       const {position:p,normal:n,uv,color}=g.attributes,base=b.p.length/3;
       const rgb=new T.Color(tint);
       for(let i=0;i<p.count;i++){
@@ -146,6 +158,10 @@ const Ridge=(()=>{
       g.dispose();
     }
     function finish(b,mat,block=true,shadow=true){
+      if(b instanceof Map){
+        for(const cell of b.values())finish(cell,mat,block,shadow);
+        return;
+      }
       if(!b.ix.length){mat.dispose();return}
       const g=new T.BufferGeometry();
       for(const [key,data] of [['position',b.p],['normal',b.n],['color',b.c],['uv',b.uv]])
@@ -550,13 +566,14 @@ const Ridge=(()=>{
       }
       // Keep the entire stair and gallery in the existing metal batch. A
       // trapezoid spans each tread: no rectangular gaps along the outer edge.
+      const gallery=trailCell(iron,tx,tz);
       function quad(a,b,c,d,color){
         const n=new V(...b).sub(new V(...a)).cross(new V(...d).sub(new V(...a))).normalize();
-        const rgb=new T.Color(color),i=iron.p.length/3;
+        const rgb=new T.Color(color),i=gallery.p.length/3;
         for(const v of [a,b,c,d]){
-          iron.p.push(...v);iron.n.push(n.x,n.y,n.z);iron.c.push(rgb.r,rgb.g,rgb.b);iron.uv.push(0,0);
+          gallery.p.push(...v);gallery.n.push(n.x,n.y,n.z);gallery.c.push(rgb.r,rgb.g,rgb.b);gallery.uv.push(0,0);
         }
-        iron.ix.push(i,i+1,i+2,i,i+2,i+3);
+        gallery.ix.push(i,i+1,i+2,i,i+2,i+3);
       }
       function slab(a,b,y,low,high,ri,ro,color){
         const A=at(a,ri,y),B=at(b,ri,y),C=at(b,ro,y),D=at(a,ro,y);

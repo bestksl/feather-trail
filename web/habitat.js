@@ -193,7 +193,8 @@ const Habitat=(()=>{
         diffuseColor.rgb*=shadow*(.18+2.8*sand);
       `);
     };
-    const floor=new T.Mesh(terrain,groundMaterial);floor.receiveShadow=true;scene.add(floor);
+    if(marsh)Lowlands.ground(scene,terrain,groundMaterial);
+    else{const floor=new T.Mesh(terrain,groundMaterial);floor.receiveShadow=true;scene.add(floor)}
     const waterGeo=(marsh?new T.PlaneGeometry(280,340):new T.PlaneGeometry(78,84)).rotateX(-PI/2);
     if(marsh)waterGeo.translate(0,0,47);
     const water=new T.Mesh(waterGeo,new T.ShaderMaterial({

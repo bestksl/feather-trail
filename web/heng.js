@@ -1083,8 +1083,7 @@ const Heng=(()=>{
         colors.push(c.r,c.g,c.b);
       }
       geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
-      const ground=new T.Mesh(geo,new T.MeshLambertMaterial({map:soil,vertexColors:true,side:T.DoubleSide}));
-      ground.receiveShadow=true;scene.add(ground);occluders.push(ground);
+      Lowlands.ground(scene,geo,new T.MeshLambertMaterial({map:soil,vertexColors:true,side:T.DoubleSide}),occluders);
     }
     // ── water: downstream 淠河, upstream pool + 丰源湖, spillway sheets ────
     function water(w,d,x,y,z,flow=0){

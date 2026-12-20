@@ -1207,7 +1207,7 @@ const Shushan=(()=>{
       // Partition indices only. Normals and all five vertex attributes are
       // shared across patches to keep the slopes and contact shade seamless.
       const w=gw,h=gh;
-      const side=winter?56:72,point=new V();
+      const side=48,point=new V();
       for(let z=0;z<h;z+=side)for(let x=0;x<w;x+=side){
         const right=min(w,x+side),bottom=min(h,z+side);
         const cell=new T.BufferGeometry(),bounds=new T.Box3();
@@ -1572,7 +1572,15 @@ const Shushan=(()=>{
         if(!cells.has(key))cells.set(key,[]);
         cells.get(key).push(item);
       }
-      return Array.from(cells.values(),data=>batch(data,geometry,material,cast));
+      return Array.from(cells.values(),data=>{
+        const mesh=batch(data,geometry,material,cast);
+        // InstancedMesh's incremental sphere union depends on plant order.
+        // Bound all transformed geometry, including tilted roots and leaves.
+        mesh.matrixAutoUpdate=false;
+        mesh.computeBoundingBox();
+        mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
+        return mesh;
+      });
     }
 
     // Bake the soft contact from trees, the log, rocks and rail into the
@@ -1870,7 +1878,7 @@ const Shushan=(()=>{
       outer.name='Shushan outer ridge';scene.add(outer);
       seed=saved;
     }
-    const trees=tiles(trunks,18,cylinder,wood,true);
+    const trees=tiles(trunks,30,cylinder,wood,true);
     trunks.length=0;
     const branches=new T.BufferGeometry();
     branches.setAttribute('position',new T.Float32BufferAttribute(limbs.p,3));
@@ -2005,7 +2013,7 @@ const Shushan=(()=>{
     }
     // The expansion above also calls grow(). Submit its trunks alongside
     // the new crowns so their collisions and autofocus silhouettes coincide.
-    occluders.push(...tiles(trunks,32,cylinder,wood,true));
+    occluders.push(...tiles(trunks,46,cylinder,wood,true));
     const leafy=new T.PlaneGeometry(1,1).translate(0,.5,0);
     const leafyMat=new T.MeshLambertMaterial({map:texture('bough'),alphaTest:.41,side:T.DoubleSide,color:0xd3e4ad});
     if(autumn||winter){
@@ -2018,11 +2026,14 @@ const Shushan=(()=>{
         `);
       };
     }
-    tiles(crowns,21,leafy,leafyMat,true);
+    // Low-poly cards are cheaper to draw in larger groups. Keep the
+    // denser trunks and the AF index in their own, smaller cells.
+    const plantSpan=60;
+    tiles(crowns,plantSpan,leafy,leafyMat,true);
     if(blooms.length){
       const blossom=new T.MeshLambertMaterial({map:texture('blossom'),alphaTest:.42,side:T.DoubleSide,emissive:night?0x100913:0x622634});
       blossom.emissiveMap=blossom.map;
-      tiles(blooms,21,new T.PlaneGeometry(1.25,.81).translate(0,.405,0),blossom,true);
+      tiles(blooms,plantSpan,new T.PlaneGeometry(1.25,.81).translate(0,.405,0),blossom,true);
     }
     if(!winter){
       const fern=Woodland.shape(2);
@@ -2073,8 +2084,8 @@ const Shushan=(()=>{
     }
     grass.setAttribute('position',new T.Float32BufferAttribute(bladePos,3));
     grass.setAttribute('color',new T.Float32BufferAttribute(bladeColor,3));grass.computeVertexNormals();
-    tiles(reeds,18,grass,new T.MeshLambertMaterial({vertexColors:true,color:winter?0xb0b7b2:autumn?0xd8a159:0x899744,side:T.DoubleSide}));
-    if(season<2)batch(flowers,new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({color:0xffe89d}));
+    tiles(reeds,plantSpan,grass,new T.MeshLambertMaterial({vertexColors:true,color:winter?0xb0b7b2:autumn?0xd8a159:0x899744,side:T.DoubleSide}));
+    if(season<2)tiles(flowers,plantSpan,new T.IcosahedronGeometry(1,0),new T.MeshLambertMaterial({color:0xffe89d}));
     // Dust in the sun or slow, independently pulsing fireflies in the shade.
     const particles=new T.BufferGeometry(),dots=[];
     for(let i=0;i<(winter?3600:summer?340:1120);i++)dots.push(rnd()*47-32,rnd()*7+.22,rnd()*68-34);

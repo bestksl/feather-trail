@@ -25,7 +25,10 @@ const FieldSettings=(()=>{
   function pause(){frames=first=0;value='—';FramePace.resetRate()}
   function refreshLabel(){
     const el=$('refreshHint');
-    if(el)el.textContent='自动高刷 · '+(FramePace.hz?'浏览器刷新约 '+FramePace.hz+' Hz':'跟随屏幕刷新率');
+    if(!el)return;
+    const {hz,peak,scale}=FramePace;
+    const rate=peak?'本次浏览器回调峰值 '+peak+' Hz':hz?'浏览器回调约 '+hz+' Hz':'跟随屏幕刷新率';
+    el.textContent=rate+(scale<1?' · 预览 '+Math.round(scale*100)+'%':'');
   }
   function frame(now){
     FramePace.measure(now);
