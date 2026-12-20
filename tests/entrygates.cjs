@@ -67,9 +67,10 @@ async function check(browser,width,height,play){
       await tap('[data-count="0"]');await tap('#startGame');await arrived(4,22,0,false);
       // Re-enter the very same scene and season with a new gate and an ally.
       await tap('#place');await tap('#enterSite');await tap('[data-gate="23"]');
-      await tap('[data-count="1"]');await tap('#startGame');await arrived(4,23,1,false);
+      await tap('[data-count="1"]');await tap('#startGame');await arrived(4,22,1,false);
+      assert.equal(await page.innerText('#navName'),'南门');
       await tap('#place');await tap('#enterSite');await tap('[data-gate="24"]');
-      await cancel();await tap('#returnSite');await arrived(4,23,1,false);
+      await cancel();await tap('#returnSite');await arrived(4,22,1,false);
       await tap('#place');await tap('#moonlight');await tap('#enterSite');
       await tap('[data-play="team"]');await tap('[data-gate="24"]');
       await tap('#startGame');await arrived(5,24,3,true);

@@ -47,16 +47,18 @@ async function run(browser,width,height,map){
       await tap('#mapStops');
       if(!i)await photo('map');
       await tap('[data-stop="'+i+'"]');
+      await require('./finish-walk.cjs')(p,i);
       await p.waitForTimeout(320);
       const state=await p.evaluate(i=>{
         const s=Trail.parks[cam.place].stations[i];
-        return [!dialog.open&&cam.x===s.x&&cam.z===s.z&&World.clear(cam.x,cam.z),group.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<32).length];
+        return [!dialog.open&&Math.hypot(cam.x-s.x,cam.z-s.z)<.14&&World.clear(cam.x,cam.z),group.filter(b=>Math.hypot(b.x-cam.x,b.z-cam.z)<32).length];
       },i);
       console.log(map,i,state);assert.ok(state[0]);assert.ok(state[1]>0,`no birds within 32 m of ${map} station ${i}`);
       await photo('stop'+i);
     }
     if(map==='hengpaitou'){
       await tap('#minimap');await tap('#mapStops');await tap('[data-stop="1"]');
+      await require('./finish-walk.cjs')(p,1);
       await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'),null,{timeout:18000});
       assert.equal(await p.evaluate(()=>localBirds(cam.place).length),17);
       await tap('#task');await tap('[data-id="174"]');

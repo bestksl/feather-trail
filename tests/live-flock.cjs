@@ -94,7 +94,8 @@ async function compare(pages,label){
         };
       });
       await p.click('#minimap');await p.click('#mapStops');await p.click('[data-stop="3"]');
-      await p.waitForFunction(()=>cam.x===Shushan.stations[3].x&&cam.z===Shushan.stations[3].z&&
+      await require('./walk-room.cjs')(p,3);
+      await p.waitForFunction(()=>Math.hypot(cam.x-Shushan.stations[3].x,cam.z-Shushan.stations[3].z)<.1&&
         [...lakeSamples.values()].some(o=>o.t===Wildlife.roomTime));
     }));
     const [a,b]=await Promise.all(pages.map(p=>p.evaluate(()=>({

@@ -71,7 +71,7 @@ window.LiveRoom=(()=>{
     }
     departures={};offset=NaN;prevPose='';lastAt=lastSent=0;
     if(joined){
-      FieldDrive.reset();Scouting.state();PeerDemo.online(false);controls();FieldAccount.refresh();
+      Waypoint.clear();FieldDrive.reset();Scouting.state();PeerDemo.online(false);controls();FieldAccount.refresh();
       if(dialog.open&&(dialog.matches('.livePanel,.liveStandings,.portraitDialog,.skinDialog')))dialog.close();
       if(cam.place>=4&&ready)FieldMap.paint(cam,true);
     }
@@ -116,7 +116,7 @@ window.LiveRoom=(()=>{
   }
   function arrive(){
     if(!self||!waiting)return;
-    waiting=false;
+    waiting=false;Waypoint.clear();
     let {x,z}=self;
     if(!World.clear(x,z)){
       outer:for(const d of [.6,1.2,1.8,2.4,3])for(let a=0;a<6.28;a+=.6){

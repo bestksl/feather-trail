@@ -51,7 +51,8 @@ const screenshot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env
     assert.match(await host.innerText('#intelList'),/青鸟 已接手/);
     await host.tap('#returnScout');
     await blue.click('#returnScout');await blue.click('#minimap');await blue.click('#mapStops');await blue.click('[data-stop="0"]');
-    await blue.waitForFunction(()=>!dialog.open&&cam.z===16);
+    await require('./walk-room.cjs')(blue,0);
+    await blue.waitForFunction(()=>!dialog.open&&Math.abs(cam.z-16)<.1);
     await blue.waitForFunction(()=>LiveRoom.race?.phase==='running'&&
       group.some(o=>o.key===18&&o.mode==='rest'&&!o.flight),null,{timeout:10000});
     assert.ok(await require('./exposure.cjs').expose(blue,18,1,'assist'),'Claimed fairy pitta exposure unavailable');

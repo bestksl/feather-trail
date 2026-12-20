@@ -2,6 +2,7 @@
 // Fast-forward only the vehicle simulation after choosing a stop. The route,
 // collisions, automatic dismount and destination pose all belong to the game.
 module.exports=async function finishRide(page,index,{dismount=true}={}){
+  if(await page.isVisible('#navAuto'))await page.click('#navAuto');
   await page.evaluate(({index,dismount})=>{
     const station=Shushan.stations[index];
     const fail=why=>{throw Error(why+' on the way to '+station.name+' at '+[cam.x,cam.z]+' · '+$('toast').textContent)};

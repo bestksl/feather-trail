@@ -260,18 +260,22 @@ const ParkRoute=(()=>{
   // A* on the road graph. Distances along the drawn curves, with a
   // penalty for walking-only links, keep through traffic out of temples.
   function plan(x,z,index){
-    if(!Number.isInteger(index)||!S.stations[index]||S.westBound()===-64||
-       !Number.isFinite(x)||!Number.isFinite(z)||!clear(x,z))return null;
-    const start=[x,z],goal=station(index);
+    if(!Number.isInteger(index)||!S.stations[index])return null;
+    return planTo(x,z,station(index),index);
+  }
+  function planTo(x,z,goal,index){
+    if(![x,z,...goal].every(Number.isFinite)||S.westBound()===-64||!clear(x,z))return null;
+    const start=[x,z];
     if(distance(start,goal)<1e-7)return [start];
     if(!clear(...goal))return null;
     if(distance(start,goal)<2&&open(start,goal,.24,.7))return [start,goal];
     if(!network)network=build();
     const {nodes,stops}=network;
-    if(!stops.has(index))stops.set(index,entry(goal));
+    // Free pins are transient. Cache only the fixed park stops.
+    if(index!=null&&!stops.has(index))stops.set(index,entry(goal));
     const origin=S.stations.findIndex(s=>s.x===x&&s.z===z);
     if(origin>=0&&!stops.has(origin))stops.set(origin,entry(start));
-    const from=origin<0?entry(start):stops.get(origin),to=stops.get(index);
+    const from=origin<0?entry(start):stops.get(origin),to=index==null?entry(goal):stops.get(index);
     if(!from||!to)return null;
     const queue=heap(),cost=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1);
     queue.push({i:from.index,g:0,f:0});cost[from.index]=0;
@@ -295,5 +299,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {reset,clear,walkOnly,plan};
+  return {reset,clear,walkOnly,plan,planTo,heap};
 })();

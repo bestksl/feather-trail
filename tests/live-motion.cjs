@@ -19,7 +19,7 @@ function client(){
       getElementById:id=>id==='liveJoin'?button:id==='parkPlan'?null:box},
     performance:{now:()=>now},setTimeout(){},clearTimeout(){},fetch:async()=>({}),
     panel(){dialog.open=true},location:{protocol:'https:'},FieldAccount:{},store:{get:()=>'拍鸟',set(){}},
-    BirdRace:{},FieldDrive:{receive(){}},Scouting:{state(){},step(){}},
+    BirdRace:{},Waypoint:{clear(){}},FieldDrive:{receive(){}},Scouting:{state(){},step(){}},
     PeerDemo:{realtime(a){peer=a[0]},online(){},equipment:()=>({})},
     ready:true,cam:{season:1,place:4},raised:0,Shushan:{floor:()=>0},FieldMap:{paint(){}},toast(){},
     World:{clear:()=>true,project(){},angle:a=>Math.atan2(Math.sin(a),Math.cos(a))}

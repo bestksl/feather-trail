@@ -274,13 +274,15 @@
   pointer-events:auto;touch-action:none
 }
 #walkMap.large{--chart:min(58vw,76vh,720px)}
-#walkChart{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:zoom-in;opacity:.96}
+#walkChart{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:crosshair;opacity:.96}
 #walkChart:active{cursor:grabbing}
 #walkMap button{height:44px;min-width:40px;color:#fff6da;font-size:13px;font-weight:600;touch-action:manipulation}
 #walkMap button:disabled{opacity:.36}
 #walkMap button:hover:not(:disabled){color:#ffdc80}
 #walkMap svg{width:19px;height:19px}
 #walkMap :is(#mapSize,#mapClose){position:absolute;top:4px;border-radius:50%;width:40px;height:40px;background:#10261ed6}
+#walkMap .pinHint{position:absolute;z-index:1;top:11px;left:50%;transform:translateX(-50%);pointer-events:none;
+  white-space:nowrap;font-size:12px;color:#ffe7a3;background:#0b251ed9;border-radius:18px;padding:4px 9px}
 #mapSize{left:4px}
 #mapClose{right:4px}
 .mapTools{display:flex;align-items:center;justify-content:space-around;border-top:1px solid #ffecbc33}
@@ -336,4 +338,29 @@
 }
 @media(pointer:coarse) and (max-height:345px),(pointer:coarse) and (max-width:345px){
   #camera{--dial-y:calc(var(--safe-t) + 42px);--snap:88px}
+}
+
+/* Bearing stays separate from the photograph and leaves the centre free. */
+#waypoint{
+  position:absolute;z-index:8;left:50%;top:calc(var(--safe-t,0px) + var(--header) - 6px);
+  transform:translateX(-50%);display:flex;align-items:center;gap:0;padding:0 1px 0 10px;
+  background:#0b251ed9;box-shadow:0 2px 8px #07160e21;border:1px solid #fbf4c548;
+  border-radius:26px;white-space:nowrap;pointer-events:none;line-height:1.2
+}
+#navArrow{color:#ffdb7a;height:26px;width:26px}
+#waypoint span{display:grid;gap:2px;margin:0 12px 0 8px;font-size:13px}
+#navDistance{font:600 12px/1 var(--mono);color:#ffda7b}
+#waypoint button{min-height:44px;min-width:40px;pointer-events:auto;touch-action:manipulation}
+#navAuto{color:#ffdc81;font-size:13px;font-weight:600;padding:0 9px;position:relative}
+#navAuto:before{content:"";position:absolute;inset:7px 0;background:#ebbc5726;border-radius:16px}
+#navAuto[aria-pressed=true]{color:#98f0d1}
+#navClear svg{width:18px;height:18px}
+#camera:is(.aiming,.lifting,.readingMap,.onFerry,.binocular) #waypoint{display:none}
+@media(pointer:coarse),(max-width:990px){
+  #waypoint{top:calc(var(--safe-t) + var(--header) + 1px)}
+  #waypoint span{font-size:12px;margin:0 7px}
+  #navAuto{font-size:12px;padding:0 7px}
+}
+@media(max-width:735px) and (orientation:landscape),(max-height:735px) and (orientation:portrait){
+  #waypoint{top:calc(var(--safe-t) + var(--header) + 49px);left:max(52%,calc(var(--edge) + 332px))}
 }

@@ -284,6 +284,7 @@ const FieldMap=(()=>{
         g.fillStyle='#fff2be';g.fillText(name,tx,ty);
       });
     }
+    Waypoint.draw(g,sx,sz,big);
     window.PeerDemo?.map(g,sx,sz,big);
     const r=big?1:2.45;
     g.save();g.translate(sx(cam.x),sz(cam.z));g.rotate(cam.yaw);g.scale(r,r);
@@ -295,13 +296,13 @@ const FieldMap=(()=>{
     const nearby=!!window.PeerDemo?.nearby,revision=window.PeerDemo?.revision;
     const x=Math.round(cam.x*4),z=Math.round(cam.z*4),yaw=Math.round(cam.yaw*56);
     const trip=window.FieldDrive?.trip;
-    const immediate=force||place!==cam.place||nearby!==last.nearby||trip!==last.trip;
+    const immediate=force||place!==cam.place||nearby!==last.nearby||trip!==last.trip||last.pin!==Waypoint.revision;
     if(!immediate&&x===last.x&&z===last.z&&yaw===last.yaw&&revision===last.revision)return;
     // About 20 Hz on touch devices. Forced paints and team zoom changes bypass
     // the limit. Only remember drawn positions so the final turn isn't lost.
     const now=performance.now();
     if(!immediate&&touch.matches&&now-last.time<48)return;
-    last.x=x;last.z=z;last.yaw=yaw;last.revision=revision;last.nearby=nearby;last.time=now;last.trip=trip;
+    last.x=x;last.z=z;last.yaw=yaw;last.revision=revision;last.nearby=nearby;last.time=now;last.trip=trip;last.pin=Waypoint.revision;
     draw(mini,cam,false);
     const stations=stops(cam.place);
     const dist=s=>Math.hypot(cam.x-s.x,cam.z-s.z);
@@ -314,10 +315,25 @@ const FieldMap=(()=>{
     if(force||lastZone!==name)mini.nextElementSibling.textContent=name;
     lastZone=name;
   }
-  function open(cam,target,move){
+  // Coordinates are always fractions of the original north-up chart,
+  // independent of screen orientation, drag offset and live zoom.
+  function pick(u,v,tolerance){
+    if(cam.place===6)return Ferry.pick(u,v,tolerance);
+    const x=u*size,z=v*size;
+    let nearest=null,best=tolerance;
+    stops(cam.place).forEach((s,i)=>{
+      const [ox,oz]=s.offset||offsets[i];
+      const dx=px(s.x)-x,dz=pz(s.z)-z;
+      const d=Math.min(Math.hypot(dx,dz),Math.hypot((dx+ox)*.7,(dz+oz)*1.5));
+      if(d<best){nearest=s;best=d}
+    });
+    if(nearest)return Waypoint.mark(nearest);
+    return Waypoint.pin((x-px(0))/(px(1)-px(0)),(z-pz(0))/(pz(1)-pz(0)));
+  }
+  function open(cam,target){
     const night=cam.place===5,plan=Trail.parks[cam.place],stations=stops(cam.place);
     const shuttle=!plan&&Shushan.westBound()!==-64;
-    const title=shuttle?'大蜀山 · 选站叫车':(plan?.title||'大蜀山')+'地图';
+    const title=(plan?.title||'大蜀山')+' · 选择目的地';
     const model=Wildlife.model(target);
     const where=cam.place===7?Heng.hint(target):!plan?hint(target):model===7||model===8?(cam.place===2?'木桥两侧的水道':'栈桥外的湖面'):
       cam.place===2?(model===26||model<3?'河岸的木桩':'北汊与莲塘的浅滩'):
@@ -326,24 +342,16 @@ const FieldMap=(()=>{
       i===1&&cam.season<2?'在苔石上找乌鸫，听坡边的啄木声。':s.day;
     panel(title,plan?'实时位置 · 北朝上':Atlas.caption[cam.season]+' · '+(night?'夜观':'日间'),
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas><div class="stationList">'+
-      '<p>'+(shuttle?'点站名或地图，自动骑行到站。途中可随时下车。':'目标 · '+birds[target].name+'　'+where)+'</p>'+
+      '<p>点站名或地图标记目的地，跟随箭头走。'+(shuttle?'点「自动导航」沿路骑行。':'目标 · '+birds[target].name+'　'+where)+'</p>'+
       stations.map((s,i)=>'<button data-stop="'+i+'"><span><strong>'+s.name+'</strong><small>'+clue(s,i)+'</small></span>'+icon('next')+'</button>').join('')+
-      '<small>'+(plan?.note||'金色环山车道全长约 '+Math.round(Shushan.roadMetres)+' 米，环湖步道约 180 米。等高线间隔 5 米。')+(shuttle?'青色显示骑行路线。':'点站名或地图前往。')+'</small></div></div>','parkMenu');
-    const go=i=>move(i,clue(stations[i],i));
+      '<small>'+(plan?.note||'金色环山车道全长约 '+Math.round(Shushan.roadMetres)+' 米，环湖步道约 180 米。等高线间隔 5 米。')+(shuttle?'青色显示骑行路线。':'箭头始终指向目的地。')+'</small></div></div>','parkMenu');
+    const go=i=>{dialog.close();Waypoint.mark(stations[i])};
     const canvas=document.getElementById('parkPlan');
     draw(canvas,cam,true);
     canvas.addEventListener('presence',()=>draw(canvas,cam,true));
     // Make the circles themselves usable on landscape and rotated handsets.
     canvas.onclick=e=>{
-      const x=e.offsetX*size/canvas.clientWidth,y=e.offsetY*size/canvas.clientHeight;
-      let stop=-1,closest=51;
-      stations.forEach((s,i)=>{
-        const shift=s.offset||offsets[i];
-        const dx=px(s.x)-x,dy=pz(s.z)-y;
-        const d=Math.min(Math.hypot(dx,dy),Math.hypot((dx+shift[0])*.7,(dy+shift[1])*1.7));
-        if(d<closest){stop=i;closest=d}
-      });
-      if(stop>=0)go(stop);
+      if(pick(e.offsetX/canvas.clientWidth,e.offsetY/canvas.clientHeight,31))dialog.close();
     };
     document.querySelectorAll('[data-stop]').forEach(el=>el.onclick=()=>go(+el.dataset.stop));
   }
@@ -354,7 +362,7 @@ const FieldMap=(()=>{
   function connect(details){
     sheet=document.createElement('section');
     sheet.id='walkMap';sheet.hidden=true;sheet.setAttribute('aria-label','实时地图');
-    sheet.innerHTML='<canvas id="walkChart" width="720" height="720" aria-label="地图，点击放大，拖动浏览"></canvas>'+
+    sheet.innerHTML='<span class="pinHint">点图导航</span><canvas id="walkChart" width="720" height="720" aria-label="地图，点选目的地，拖动浏览"></canvas>'+
       '<button id="mapSize" title="展开大地图" aria-label="展开大地图" aria-pressed="false">'+icon('open')+'</button>'+
       '<button id="mapClose" aria-label="收起地图">'+icon('close')+'</button>'+
       '<div class="mapTools"><button id="mapOut" aria-label="缩小">'+icon('minus')+'</button>'+
@@ -425,7 +433,15 @@ const FieldMap=(()=>{
     };
     chart.onpointerup=e=>{
       if(drag?.id!==e.pointerId)return;
-      if(!drag.moved)zoom((level+1)%levels.length);
+      if(!drag.moved){
+        if(cam.aboard)zoom((level+1)%levels.length);
+        else{
+          const r=chart.getBoundingClientRect(),p=position(e);
+          const center=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
+          const k=1/(chart.clientWidth*levels[level]);
+          if(pick(view[0]+(p.x-center.x)*k,view[1]+(p.y-center.y)*k,Math.min(32,10*size*k)))close();
+        }
+      }
       drag=null;
     };
     chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId)drag=null};
@@ -452,7 +468,8 @@ const FieldMap=(()=>{
       if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active)return;
       hideTips();sheet.hidden=false;camera.classList.add('readingMap');
       trigger.setAttribute('aria-expanded','true');
-      $('mapStops').textContent=cam.aboard?'航线':(cam.place===4||cam.place===5)&&!LiveRoom.self?'叫车':'站点';
+      sheet.querySelector('.pinHint').hidden=cam.aboard;
+      $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);
     }

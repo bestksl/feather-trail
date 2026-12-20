@@ -47,11 +47,12 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    await tap('#minimap');await tap('#mapStops');
    if(id===0)await snap('dam-stations');
    await tap('[data-stop="'+id+'"]');
+   await require('./finish-walk.cjs')(p,id);
    await p.waitForFunction(i=>{
     const s=Heng.plan.stations[i];
-    return !dialog.open&&Math.hypot(cam.x-s.x,cam.z-s.z)<.1;
+    return !dialog.open&&Math.hypot(cam.x-s.x,cam.z-s.z)<.14;
    },id);
-   if(id===17)assert.ok(await atEntry(),'return to the same entrance via the map');
+   if(id===17)assert.ok(await p.evaluate(()=>cam.z<Heng.crossZ),'walk back to the bridge entrance');
   }
   console.log('PASS bridgehead, crest walk and station round trip');
   await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'));

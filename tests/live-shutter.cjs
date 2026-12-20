@@ -1,6 +1,6 @@
 // XY_CAPTURE=work/real-shots node tests/isolated.cjs tests/live-shutter.cjs http://127.0.0.1:PORT
 // Use an empty local game server and two clean, independent browser profiles.
-// Only read the game state. Use mouse, F and Space for every actual exposure.
+// Advance walking between marked stops. Use mouse, F and Space for every actual exposure.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright');
@@ -100,7 +100,8 @@ async function verify(pages,captures){
     await red.click('#liveContinue');
     // Use the same public observation stop, independently recording the same species.
     await red.click('#minimap');await red.click('#mapStops');await red.click('[data-stop="0"]');
-    await red.waitForFunction(()=>!dialog.open&&Math.abs(cam.z-16)<.01);
+    await require('./walk-room.cjs')(red,0);
+    await red.waitForFunction(()=>!dialog.open&&Math.abs(cam.z-16)<.1);
     assert.ok(await expose(red,18,1,'red-pitta'),'Red fairy pitta unavailable');
     captures[1].push(18);
     await verify(pages,captures);

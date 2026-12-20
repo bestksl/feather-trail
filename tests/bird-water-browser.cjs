@@ -31,6 +31,7 @@ function snapshot(){
         const button=page.locator('[data-stop="'+id+'"]');
         await button.locator('strong').innerText();await button.click();
         await page.waitForFunction(()=>!dialog.open&&!travel);
+        if(!baseline)await require('./finish-walk.cjs')(page,id);
       }
       const before=await page.evaluate(snapshot);
       await page.screenshot({path:dir?path.join(dir,'heng-'+(id??'entry')+'.png'):undefined});
