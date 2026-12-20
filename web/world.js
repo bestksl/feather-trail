@@ -280,7 +280,7 @@ const World = (() => {
       return t>0&&t<1&&(ox-dx*t)**2+(oz-dz*t)**2<o.r*o.r;
     });
   }
-  let lastFoot=0;
+  let lastFoot=0,vault;
   function walk(side,forward,dt,aim,slow=false){
     const target=Number(cam.crouched);
     cam.stance+=(target-cam.stance)*(reduce?1:-Math.expm1(-dt*12));
@@ -293,17 +293,27 @@ const World = (() => {
     const dz=(side*Math.sin(cam.yaw)-forward*Math.cos(cam.yaw))*step;
     const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
     const oldX=cam.x,oldZ=cam.z;
-    for(let i=0;i<n&&effort>0;i++){
+    // Only the bay rail supplies a pre-checked vault. Ordinary jumps still
+    // obey every footprint. A station change must cancel an in-flight vault.
+    if(cam.jumpTime===.62){
+      const heading=effort>.1?dx/Math.hypot(dx,dz):Math.sin(cam.yaw);
+      vault=land.vault?.(cam.x,cam.z,heading);
+    }else if(vault&&(!cam.jumpTime||cam.z!==vault.z||cam.x!==vault.lastX))vault=null;
+    if(vault){
+      const t=1-Math.max(0,cam.jumpTime-dt)/.62;
+      cam.x=vault.lastX=vault.from+(vault.to-vault.from)*t*t*(3-2*t);
+    }else for(let i=0;i<n&&effort>0;i++){
       if(clear(cam.x+dx/n,cam.z))cam.x+=dx/n;
       if(clear(cam.x,cam.z+dz/n))cam.z+=dz/n;
     }
     const moved=Math.hypot(cam.x-oldX,cam.z-oldZ);
-    cam.blocked=effort>.53&&moved<step*.1;
+    cam.blocked=!vault&&effort>.53&&moved<step*.1;
     cam.walked+=moved;cam.stride+=moved*3.98;
     cam.y=1.62-.62*cam.stance+Trail.floor(cam.x,cam.z,cam.place);
     if(cam.jumpTime>0){
       cam.jumpTime=Math.max(0,cam.jumpTime-dt);
-      cam.y+=4.905*cam.jumpTime*(.62-cam.jumpTime);
+      const arc=vault?4*vault.height/(.62*.62):4.905;
+      cam.y+=arc*cam.jumpTime*(.62-cam.jumpTime);
     }
     // Use actual ground speed for both keyboard and analogue stick movement.
     const pace=Math.min(1,moved/Math.max(dt,.001)/2.75);

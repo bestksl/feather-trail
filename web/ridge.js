@@ -220,7 +220,7 @@ const Ridge=(()=>{
 
     // The deck runs parallel to the shoreline. Only the outside rail blocks
     // movement; the forest side remains open for approaching the water.
-    const rail=13.06;
+    const {x:rail,north,south}=Shushan.bayRail;
     for(let i=0;i<120;i++){
       const z=-4.925+.15*i;
       box(boards,[12,.007,z],2.37,.076,.144,[0xe1d0be,0xbcb3a7,0xe8dcd0,0xd5c2a4][i%4]);
@@ -242,7 +242,22 @@ const Ridge=(()=>{
       box(boards,[rail,.332,z+1],.061,.069,1.88,0xbda998);
       for(const h of [.872,.332])bar(iron,[rail-.08,h,z],[rail-.071,h,z],.018,0xa48b68);
     }
-    for(let i=0;i<=54;i++)obstacles.push({x:rail,z:-5+i/3,r:.079});
+    // Extend the two end bays, then turn the rails into the shore. Leave
+    // the ten original post tops in the same order for the resting birds.
+    for(let i=0;i<=(south-north)*3;i++)obstacles.push({x:rail,z:north+i/3,r:.079,bayRail:true});
+    for(const z of [north,south]){
+      const end=edge(z)-.54,back=z===north?-5:13;
+      for(const x of [rail,end]){
+        bar(boards,[x,-.08,z],[x,1.06,z],.093,0xb5a093,.093,8);
+        bar(iron,[x,1.06,z],[x,1.09,z],.1,0x695642,.1,8);
+      }
+      for(const h of [.332,.872]){
+        bar(boards,[rail,h,back],[rail,h,z],.053,0xe5c6a5);
+        bar(boards,[rail,h,z],[end,h,z],.053,0xe5c6a5);
+      }
+      const count=Math.ceil((end-rail)*3);
+      for(let i=0;i<=count;i++)obstacles.push({x:rail+(end-rail)*i/count,z,r:.079});
+    }
 
     // An old fallen oak. Keep the end rings aligned with the irregular rim.
     function snag(a,c,r,end){

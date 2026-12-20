@@ -4,6 +4,7 @@ const Shushan=(()=>{
   const T=THREE,V=T.Vector3,{abs,min,max,sin,cos,hypot,exp}=Math;
   const path=z=>1.72*sin((z-12)*.129);
   const bank=z=>15.5+1.12*sin(z*.21)+.67*cos(z*.34);
+  const bayRail={x:13.06,north:-7,south:15};
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
   const peak=56;
   // The room protocol still shares a 64 m boundary. The western footpath
@@ -88,7 +89,12 @@ const Shushan=(()=>{
     if(pd<6.2){const w=blend((6.2-pd)/5.2);y=y*(1-w)+pavilionY*w;}
     // The large-scale slopes were only defined near the old rim; lift the
     // low dry folds west of the ridge so they read as wooded hollows.
-    if(lakeD(x,z)>=1)y=max(y,.6);
+    if(lakeD(x,z)>=1){
+      // The dry-land minimum must taper off before the boardwalk. It used
+      // to bury the planks and carry a flat shelf out over the bay water.
+      const shore=bank(z)-.49-x;
+      y=shore<0?.57*shore:max(y,.6*blend((10-x)/4));
+    }
     return y;
   }
   // Beyond the old 5× park: a broad western shoulder, a northern draw and a
@@ -120,6 +126,7 @@ const Shushan=(()=>{
     return undefined;
   }
   function floor(x,z){
+    if(abs(x-12)<1.19&&abs(z-4)<9)return .045;
     const top=towerFloor(x,z);
     return top===undefined?landFloor(x,z):top;
   }
@@ -140,6 +147,17 @@ const Shushan=(()=>{
     }
     return lakeD(x,z)>=1||floor(x,z)>-.2||pierAt(x,z);
   };
+  // A jump towards the wood rail can carry the walker across even from
+  // rest. Validate the whole swept footprint, including both solid returns.
+  function bayVault(x,z,heading,obstacles){
+    const dx=bayRail.x-x,d=abs(dx),side=Math.sign(dx);
+    if(d>1.36||side*heading<.4||z<bayRail.north||z>bayRail.south)return;
+    const end=bayRail.x+side*min(.6,1.89-d);
+    if(!walkable(end,z))return;
+    const left=min(x,end),right=max(x,end);
+    if(obstacles.some(o=>!o.bayRail&&max(left-o.x,0,o.x-right)**2+(o.z-z)**2<(o.r+.24)**2))return;
+    return {from:x,to:end,z,height:1.32};
+  }
   // Two carriageways, four quarter bends and two level straights. Sample
   // the lane centre every metre for the map and the driver's guide.
   const taper=z=>min(1,max(0,(40-abs(z))/9));
@@ -1664,6 +1682,7 @@ const Shushan=(()=>{
     }
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6,29]).catch(()=>{}),0);
     return {obstacles,occluders,lakeLife,roost:dayFlock(roostSeats),setSplats:()=>0,
+      vault:(x,z,heading)=>bayVault(x,z,heading,obstacles),
       tick(t,camera,reduce){
         city.material.opacity=blend((camera.position.y-8)/12);
         city.visible=city.material.opacity>.001;
@@ -1677,5 +1696,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,path,spur,bank,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,mapTrails:[midPath,northOuterPath,southOuterPath]};
+  return {create,path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,board,summitDeck,summitPits,tower,trail,route,road,limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,mapTrails:[midPath,northOuterPath,southOuterPath]};
 })();

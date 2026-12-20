@@ -75,6 +75,34 @@ function checkPaths(){
     const a=i*Math.PI/72;
     return [S.lake.x+S.lake.rx*.94*Math.cos(a),S.lake.z+S.lake.rz*.94*Math.sin(a)];
   }));
+  const rail=S.bayRail;
+  for(const z of [rail.north,rail.south]){
+    for(let x=rail.x;x<S.bank(z)-.6;x+=.05)check(!World.clear(x,z),'gap around rail end');
+  }
+  for(const running of [false,true]){
+    start(station(2));
+    for(const side of [1,-1]){
+      cam.yaw=side*Math.PI/2;
+      if(running)for(let i=0;i<24;i++)World.walk(0,1,1/60,false);
+      check((rail.x-cam.x)*side>0,'walked through rail');
+      jump.click();
+      let over=false;
+      for(let i=0;i<38;i++){
+        World.walk(0,Number(running),1/60,false);
+        if(Math.abs(cam.x-rail.x)<.09){
+          over=true;
+          check(cam.y-eye>1.09,'under rail top');
+        }
+      }
+      check(over&&cam.jumpTime===0&&World.clear(cam.x,cam.z)&&
+        (cam.x-rail.x)*side>.32&&Math.abs(cam.y-eye-S.floor(cam.x,cam.z))<.001,'bad landing');
+    }
+  }
+  // No space between the north end and the water for a safe landing.
+  start([12.5,rail.north+.4]);
+  cam.yaw=Math.PI/2;jump.click();
+  for(let i=0;i<38;i++)World.walk(0,1,1/60,false);
+  check(cam.x<rail.x&&World.clear(cam.x,cam.z),'jump into water');
   return results;
 }
 
