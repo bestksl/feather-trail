@@ -198,13 +198,15 @@ const Laoshan=(()=>{
   }
   // The first perches are framed by the departure pier. Further out there
   // are landing groups on both banks and along the route around the island.
-  const posts=[[-4.65,1.05,190.05],[8.5,1.1,186],[-3.5,.78,170],[9,1.08,157],
-    [-6,1.03,148],[12,.73,138],[-8,1.1,125],[9,.78,113],[-5,.83,98],[11,.74,91]];
-  const low=[[-3.2,1.31,186.7],[9.45,1.35,194.3],[-6,.79,198.7],[8.9,.8,95.2],
+  // The cormorant stays within the 29 m survey radius of the forward
+  // observation deck on boarding, still ahead when the boat first stops.
+  const posts=[[-6.85,1.05,190.05],[8.5,1.1,186],[-5,1.04,147.9],[9,1.08,157],
+    [-6,1.03,170],[12,.73,138],[-8,1.1,125],[9,.78,113],[-6.8,.83,98],[11,.74,91]];
+  const low=[[-7.2,1.31,186.7],[9.45,1.35,194.3],[-6,.79,198.7],[8.9,.8,95.2],
     [4.8,1.43,86],[-7.6,.78,85.8],[-11,1.12,88.7]];
-  const ducks=[[-5,0,191.1],[-2.65,0,187.8],[7.7,0,191.4],[7.8,0,178.5],
-    [-4.45,0,177],[-7.73,0,164.2],[-4.42,0,155.1],[10,0,160],[-9.36,0,123],
-    [11.38,0,121.5],[8,0,109],[10,0,99],[-5,0,93],[-8,0,105],[9,0,141]];
+  const ducks=[[-7.4,0,191.1],[-8.65,0,187.8],[7.7,0,191.4],[7.8,0,178.5],
+    [-8.45,0,177],[-7.73,0,164.2],[-7.42,0,155.1],[10,0,160],[-9.36,0,123],
+    [11.38,0,121.5],[8,0,109],[10,0,99],[-6.7,0,93],[-8,0,105],[9,0,141]];
   const flats=[[-8.25,.03,195.2],[-12.2,.03,198.15],[13.2,.03,194.45],[-10,.03,89.8],
     [-15,.03,87.7],[10.3,.03,90.2],[15.6,.03,88.4]];
   for(let j=0;j<90;j++){
@@ -327,8 +329,12 @@ const Laoshan=(()=>{
   const promenadeY=(x,z)=>z>140&&z<187&&abs(x-promenadeX(z))<=7.4?landingY(z):capeY(z);
   for(const group of [posts,low,ducks,flats]){
     for(let i=group.length-1;i>=0;i--){
-      const [x,,z]=group[i];
-      if(cape(x,worldZ(z))||board(x,z)||bed(x,z)>.01||z<144&&abs(x-3.4)<2.3&&z>88)group.splice(i,1);
+      // Shift wildlife, including solid mooring posts, clear of the
+      // wider west berth and the two approaches. Retain all species.
+      const site=group[i];
+      if(site[2]>=82&&site[2]<=202&&site[0]<0&&site[0]> -11.5)site[0]-=6.9;
+      const [x,,z]=site;
+      if(cape(x,worldZ(z))||board(x,z)||bed(x,z)>.01||z<144&&z>82&&abs(x)<5.9)group.splice(i,1);
     }
   }
   const all=[...posts,...low,...trees];
@@ -362,7 +368,7 @@ const Laoshan=(()=>{
   const moorings=[];
   for(const z of [-138,-114,-94,-73,-35,7,39,63,105,141]){
     for(const side of [1,2]){
-      const x=edge(z,side)+(side===1?-9:8),y=.92+.15*cos(z*.2);
+      const x=edge(z,side)+(side===1?-9:z>=-127&&z<=-90?14:8),y=.92+.15*cos(z*.2);
       const p=[x,y,z];
       moorings.push(p);coordinates.get(posts).push(p);coordinates.get(all).push(p);
     }
@@ -381,8 +387,8 @@ const Laoshan=(()=>{
   // Scattered rest sites alongside the channel support real photographable
   // birds in addition to the overflying flock. Leave both routes clear.
   const channel=[];
-  for(let i=0;i<23;i++){
-    const x=(i%2?1:-1)*(10+4*sin(i*2.3)),z=45-i*124;
+  for(let i=-1;i<23;i++){
+    const x=(i%2?10:-17)+3*sin(i*2.3),z=i===-1?106:45-i*124;
     const point=[x,1.08,z];
     channel.push(point);coordinates.get(posts).push(point);coordinates.get(all).push(point);
     coordinates.get(ducks).push([x+2.8,0,z-4],[x-2.4,0,z+3]);
@@ -555,6 +561,25 @@ const Laoshan=(()=>{
       return mix(inland,high+min(2,max(-6,(z-outcrop)*.13)),coastFade);
     }
     const inlandMeshes=[],isletMeshes=[];
+    // Each yard is painted on the same relief as the walking surface.
+    // Red blends in paving, green carries contact shade. Only the terrain
+    // tiles around the village sample it, even on a full-lake view.
+    const yards=canvas(512,1024),yardMap=texture(yards.canvas);
+    yardMap.flipY=false;yardMap.colorSpace=T.NoColorSpace;
+    yardMap.wrapS=yardMap.wrapT=T.ClampToEdgeWrapping;yardMap.anisotropy=1;
+    yards.fillStyle='#000';yards.fillRect(0,0,512,1024);
+    yards.setTransform(1.6,0,0,1.6,264*1.6,710*1.6);
+    yards.lineCap=yards.lineJoin='round';
+    function paintLane(line,width,color){
+      yards.strokeStyle=color;yards.lineWidth=width;yards.beginPath();
+      for(const [x,z] of line)yards.lineTo(x,z);
+      yards.stroke();
+    }
+    const villageShader=`
+      vec2 lot=texture2D(yardMap,(vMapUv/.28+vec2(264.,710.))/vec2(320.,640.)).rg;
+      vec3 stone=texture2D(flagging,vMapUv*.54).rgb*vec3(.94,1.,1.02);
+      diffuseColor.rgb=mix(diffuseColor.rgb,stone*(.76+.32*vColor.b),lot.r)*(1.-lot.g*.74);
+    `;
     function terrain(x0,z0,nx,nz,dx,dz){
       const b={p:[],u:[],c:[],i:[]},stride=nx+1;
       for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -582,7 +607,9 @@ const Laoshan=(()=>{
         b.p.push(x,y,z);b.u.push(x*.28,z*.28);b.c.push(trail,meadow,tone);
         if(i<nx&&j<nz)b.i.push(idx,idx+stride,idx+1,idx+1,idx+stride,idx+stride+1);
       }
+      const village=x0<56&&x0+nx*dx> -264&&z0< -70&&z0+nz*dz> -710;
       const m=new T.MeshLambertMaterial({vertexColors:true,map:groundMap});
+      m.customProgramCacheKey=()=>village?'chaohu-yards':'chaohu-relief';
       m.onBeforeCompile=shader=>{
         shader.uniforms.earth={value:soil};shader.uniforms.basalt={value:rock};
         shader.fragmentShader='uniform sampler2D earth,basalt;\n'+shader.fragmentShader
@@ -592,6 +619,11 @@ const Laoshan=(()=>{
             vec3 path=texture2D(earth,vMapUv*1.7).rgb*vec3(1.71,1.56,1.46);
             diffuseColor.rgb=vColor.b*mix(mix(base,grit,vColor.g),path,vColor.r);
           `).replace('#include <color_fragment>','');
+        if(village){
+          shader.uniforms.yardMap={value:yardMap};shader.uniforms.flagging={value:paving.map};
+          shader.fragmentShader='uniform sampler2D yardMap,flagging;\n'+shader.fragmentShader
+            .replace('#include <lights_lambert_fragment>',villageShader+'\n#include <lights_lambert_fragment>');
+        }
       };
       const mesh=install(geometry(b),m,false);
       if(z0<144)mesh.geometry.translate(0,0,-gap);
@@ -1036,8 +1068,64 @@ const Laoshan=(()=>{
     }
     // Compact fishing village: staggered runs of blue, slate, red and
     // concrete roofs. Lanes and drainage ponds remain clear of foundations.
+    const panTiles=canvas(256,256),slates=batch(texture(panTiles.canvas),true);
     const roofColors=[0x547690,0x476074,0x2b5263,0x994a42,0x858679,0x547eba,0x383e44,0x62666a,0x424953,0x535853];
     const crowns=batch(leaf,false,true),shrubs=batch(leaf,false,false);
+    // Four aged wall finishes, door surrounds and recessed wood windows.
+    // One small atlas replaces individual window boxes on hundreds of houses.
+    const walls=canvas(1024,512),villageWalls=batch(texture(walls.canvas),false);
+    const wallPanels=[];
+    for(let n=0;n<8;n++){
+      const left=(n%2)*512,top=(n>>1)*128;
+      walls.save();walls.translate(left,top);
+      const rect=(color,x,y,w,h)=>{walls.fillStyle=color;walls.fillRect(x,y,w,h)};
+      const tint=['#eeeadd','#dddbcf','#e5e1d3','#fbf7ea'][n>>1];
+      rect(tint,0,0,512,128);
+      const brick=(n===2||n===3);
+      if(brick)for(let j=0;j<12;j++)for(let k=-1;k<22;k++){
+        const l=156+Math.floor(23*cos(k*93+j*3));
+        rect('rgb('+l+','+(l-3)+','+(l-16)+')',k*24+j%2*12,11*j,23,10);
+      }
+      for(let j=0;j<19;j++)rect('#453a3112',0,0,512,1+j);
+      for(let k=0;k<260;k++)
+        rect('#574f4212',256+255*sin(k*7.31),82+42*cos(k*11.36),1+k%8,1+k%13);
+      rect('#736e63',0,113,512,15);rect('#444944',0,112,512,2);
+      for(let i=0;i<512;i+=29)rect('#aea393',i,114,1,14);
+      for(const x of [49,210,371]){
+        const door=n%2===0&&x===210,frame=brick?'#533a30':'#4a4640';
+        const bottom=door?127:91;
+        rect('#44362846',x-3,26,101,bottom-18);
+        rect(frame,x,23,92,bottom-22);rect('#877460',x+2,24,88,bottom-26);
+        rect(door?'#281d18':'#344046',x+4,26,84,bottom-30);
+        for(let i=0;i<4;i++){
+          const u=x+6+20*i;
+          rect(door?'#583827':i%3?'#5c6e71':'#758582',u,32,17,door?38:49);
+          if(door){
+            rect('#473228',u,76,17,46);rect('#5e4034',u+3,79,11,38);
+          }
+          rect(frame,u+8,32,1,door?42:49);
+        }
+        for(const y of [41,58,66])rect(frame,x+4,y,84,2);
+        rect('#423b35',x-8,20,108,5);
+        rect('#a9a290',x-6,bottom,104,4);
+        if(door){
+          for(const u of [x-10,x+94]){
+            rect('#a61f19',u,31,8,79);
+            for(let j=0;j<7;j++)rect('#e3ab4a',u+2,35+j*11,4,5);
+          }
+          rect('#93221c',x+22,10,48,13);
+          for(let j=0;j<4;j++)rect('#efb745',x+27+j*11,14,6,6);
+        }
+      }
+      walls.restore();
+      const pane=new T.PlaneGeometry(),uv=pane.attributes.uv;
+      for(let i=0;i<4;i++)
+        uv.setXY(i,(left+1+510*uv.getX(i))/1024,1-(top+127-126*uv.getY(i))/512);
+      wallPanels.push(pane);
+    }
+    const gable=new T.BufferGeometry();
+    gable.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,0,1,0],3));
+    gable.computeVertexNormals();
     const cottages=[];
     for(let row=0;row<14;row++)for(let j=0;j<31;j++){
       const x=-6-row*17+14*sin(.42*j+row*.17)+4*random(),z=-658+j*17+13*cos(row*.58)+random()*5;
@@ -1054,18 +1142,60 @@ const Laoshan=(()=>{
         obstacles.push({x:u,z:v,r:.19});
         for(let k=0;k<3;k++)put(crowns,leafcard,u,y+4.39,v,8.4,7.9,1,0x91a769,k*PI/3);
       }
-      box(plaster,x,y+h/2-.58,z,w,h+1.16,d,0xece5d8,yaw);
+      // Build up to the underside of both eaves, including the gable
+      // ends that used to leave a strip of sky between roof and wall.
+      box(plaster,x,y+h/2-.58,z,w,h+1.16,d,0xd7d3c6,yaw);
+      const pitch=.29,rise=d*.5*Math.tan(pitch),variant=(row+j*3)%4;
       for(const a of [-1,1]){
-        box(solids,x+s*a*d*.25,y+h+.68,z+c*a*d*.25,w+.84,.23,d*.56,roofTint,yaw,1,a*.29);
-        for(const level of (h>5?[1.6,4.78]:[1.6]))for(const f of [-.31,0,.31]){
-          const dx=f*w,dz=a*(d*.5+.04);
-          box(trim,x+c*dx+s*dz,y+level,z-s*dx+c*dz,1.62,1.82,.13,0x435264,yaw);
+        const span=d*.5+.52;
+        box(slates,x+s*a*span/2,y+h+rise*.5+.03,z+c*a*span/2,w+.62,.22,
+          span/cos(pitch)+.05,roofTint,yaw,2.52,a*pitch);
+        put(plaster,gable,x+c*a*w/2,y+h,z-s*a*w/2,d,rise,1,0xcac7bf,yaw+a*PI/2);
+        const stories=h>5?2:1,story=h/stories;
+        for(let level=0;level<stories;level++){
+          const at=y+story*(level+.5);
+          const panel=wallPanels[2*variant+(level||a<0?1:0)];
+          put(villageWalls,panel,x+s*a*(d/2+.021),at,z+c*a*(d/2+.021),w,story,1,0xffffff,yaw+(a<0?PI:0));
+          put(villageWalls,wallPanels[variant*2+1],x+c*a*(w/2+.021),at,z-s*a*(w/2+.021),
+            d,story,1,0xf0f0ee,yaw+a*PI/2);
         }
       }
-      box(wood,x+s*d*.51,y+1.32,z+c*d*.51,1.85,2.64,.17,0x79482c,yaw);
+      box(trim,x,y+h+rise+.12,z,w+.86,.19,.3,0x444645,yaw);
+      box(wood,x+s*(d/2+.48),y+2.86,z+c*(d/2+.48),3.12,.14,1.17,0x644636,yaw,1,.17);
+      if((j+row)%3===0)lantern(x+1.37*c+s*(d/2+.74),y+2.51,z-1.37*s+c*(d/2+.74));
+      yards.save();yards.translate(x,z);yards.rotate(-yaw);
+      yards.fillStyle='#ae0000';yards.fillRect(-w/2-2,-d/2-2,w+4,d+6);
+      for(let k=0;k<5;k++){
+        const r=.41*k;
+        yards.fillStyle='#13210731';yards.fillRect(-w/2-r,-d/2-r,w+2*r,d+2*r);
+      }
+      yards.restore();
       for(const dx of [-.28,.28])for(const dz of [-.28,.28])
         obstacles.push({x:x+c*dx*w+s*dz*d,z:z-s*dx*w+c*dz*d,r:min(w,d)*.30});
-      if(j%4===0)for(let k=-1;k<=1;k++)box(trim,x+1.13*k,y+1.7,z-6.8,.89,1.1,.038,[0xb76641,0x26545b,0xeee4cb][k+1]);
+      // A clothesline behind the eaves, anchored at both ends.
+      if(j%4===0){
+        const v=-d/2-1.42;
+        for(const end of [-1,1]){
+          const a=x+c*end*2.27+s*v,b=z-s*end*2.27+c*v;
+          box(wood,a,y+.65,b,.074,3.44,.074,0x76513a,yaw);
+          obstacles.push({x:a,z:b,r:.075});
+        }
+        box(trim,x+s*v,y+2.28,z+c*v,4.56,.027,.032,0x544e42,yaw);
+        for(let k=-1;k<=1;k++)box(trim,x+c*1.13*k+s*v,y+1.74,z-s*1.13*k+c*v,
+          .89,1.1,.038,[0xb76641,0x26545b,0xeee4cb][k+1],yaw);
+      }
+    }
+    gable.dispose();
+    for(const pane of wallPanels)pane.dispose();
+    // Hand-laid paths link doorsteps to the road. Keep them within the
+    // village, clear of the old boat pond and the shore.
+    for(const [a,b,x,z] of laneSegments){
+      const inVillage=(x,z)=>x>=-216&&x<=27&&z>=-634&&z<=-89;
+      if(inVillage(a,b)&&inVillage(x,z)){
+        const line=[[a,b],[x,z]];
+        paintLane(line,6.1,'#750000');
+        paintLane(line,4.6,'#fa0000');
+      }
     }
     // Tea terraces above the village, following the western fold.
     for(let j=0;j<18;j++)for(let i=0;i<14;i++){
@@ -1737,7 +1867,7 @@ const Laoshan=(()=>{
       streetSeed=(Math.imul(streetSeed,1664525)+1013904223)>>>0;
       return streetSeed/4294967296;
     }
-    const flagstones=canvas(512,512),panTiles=canvas(256,256);
+    const flagstones=canvas(512,512);
     flagstones.fillStyle='#837d71';flagstones.fillRect(0,0,512,512);
     for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
       const x=64*i+j%2*32,y=32*j,l=158+Math.floor(variation()*23);
@@ -1755,7 +1885,7 @@ const Laoshan=(()=>{
       panTiles.fillStyle='#303637';panTiles.fillRect(x,y,4,32);panTiles.fillRect(x,y,16,3);
       panTiles.fillStyle='#787d7b';panTiles.fillRect(x+4,y+3,2,29);
     }
-    const slates=batch(texture(panTiles.canvas),true);
+
     const market=canvas(1536,1152),storefront=batch(texture(market.canvas),false,false,0x35312c);
     const signs=['巢湖鱼庄','手作锅巴','银鱼小馆','中庙茶社','虾饼铺','湖畔客栈',
       '湖鲜干货','米酒坊','古巷茶点','渔家小灶','巢湖三珍','临湖书舍'];
@@ -2085,8 +2215,14 @@ const Laoshan=(()=>{
         const t=j*2.4,r=h*.49*sqrt((j+.5)/70);
         stain(x-h*.26+r*sin(t),z+h*.35+r*cos(t),.89+.6*cos(5*j),.91+.42*sin(7*j),.2);
       }
-      for(let k=0;k<3;k++)put(crowns,leafcard,x,y+h*.69,z,h*1.28,h,1,
-        k===0?0x99ac5a:0x73955a,k*PI/3);
+      const turn=sin(7*x+z),tint=[0x88aa52,0x779759,0x87a65b,0x96a756][Math.floor(abs(z))%4];
+      for(let k=0;k<3;k++)put(crowns,leafcard,x,y+h*.69,z,h*(1.32+.11*turn),h,1,
+        tint,k*PI/3+turn,.91+.11*cos(k+z));
+      if(curb)for(const side of [-1,1]){
+        const u=x+side*h*.19;
+        put(crowns,leafcard,u,y+h*(.62+side*.06*turn),z+side*turn,h*.84,h*.68,1,
+          side>0?0x99a454:0x638d51,turn+side*.67);
+      }
       obstacles.push({x,z,r:curb?.82:.27});
     }
     const seaWall=banks[0].slice().reverse().concat(banks[1]);
@@ -2110,21 +2246,89 @@ const Laoshan=(()=>{
         if(z> -12&&abs(z-84)>5)shadeTree(edge(z+3,2)-16.4,z+3,7.8+random()*2.6);
       }
     }
-    // Planked boarding ramp with a wider floating landing.
+    // The promenade pier faces east. The public walk stays clear down
+    // the middle, including the step from the approach to the pontoon.
+    const red=0x9b2718,rail=0x814333;
     for(let i=0;i<58;i++){
       const x=i-76.5,y=pierY(x),d=x>=-41?8:3.7;
-      box(wood,x,y-.17,27,1.01,.34,d,0xae855c);
+      box(timber,x,y-.17,27,1.005,.34,d,0xe2d6c6,0,.74+.16*sin(i*8.6),0);
       if(i%3===0)for(const side of [-1,1]){
         const z=27+side*(d*.5-.12);
-        put(trim,cyl,x,y*.5,z,.13,y+2,.13,0x62594b);
-        put(trim,cyl,x,y+.93,z,.14,.18,.14,0xffcb52);
+        put(trim,cyl,x,y*.5,z,.115,y+2,.115,rail);
+        put(trim,cyl,x,y+1.01,z,.121,.09,.121,0xcc9347);
+      }
+    }
+    // A compact lantern silhouette with rolled gold rims. All of these
+    // use the existing material batches and disappear outside town.
+    function amberLamp(x,y,z,r){
+      put(goods,cyl,x,y,z,r,r*1.83,r,0xffbb39);
+      for(const sign of [-1,1])
+        put(joinery,cyl,x,y+sign*r*.96,z,r*.78,r*.17,r*.78,0xa3451c);
+      box(joinery,x,y-r*1.37,z,.037,r*.74,.037,red);
+    }
+    function railLine(x0,x1,z){
+      const count=Math.ceil((x1-x0)/.42);
+      for(const h of [.22,.97])
+        bar(joinery,[x0,pierY(x0)+h,z],[x1,pierY(x1)+h,z],.069,rail);
+      for(let j=0;j<=count;j++){
+        const x=mix(x0,x1,j/count);
+        box(joinery,x,pierY(x)+.59,z,.055,.75,.054,rail);
       }
     }
     for(const side of [-1,1]){
-      const z=27+side*1.73;
-      bar(trim,[-76,4.82,z],[-41,2.07,z],.07,0xd7c5a5);
-      box(solids,-30,.71,27+side*3,22,1.06,1.8,0x35546a);
+      const z=27+side*1.73,q=27+side*3.86;
+      railLine(-76,-41,z);railLine(-41,-19,q);
+      box(solids,-30,.63,27+side*3,22,1.06,1.8,0x35546a);
+      box(joinery,-30,1.31,q,22,.24,.25,red);
+      // Freestanding double racks, with the smaller lights facing the lane.
+      const line=27+side*2.83;
+      for(const x of [-39.4,-34.2,-28.8,-23.9]){
+        for(const a of [-1,1]){
+          const u=x+a*1.13;
+          box(joinery,u,2.52,line,.088,2.7,.095,red);
+          box(joinery,u,1.31,line,.29,.26,.45,red);
+          for(let j=0;j<3;j++)
+            obstacles.push({x:x+a*(.2+.445*j),z:line,r:.29});
+        }
+        box(joinery,x,3.83,line,2.8,.09,.13,red);
+        box(joinery,x,1.69,line,2.52,.11,.45,red);
+        for(let l=0;l<3;l++){
+          box(joinery,x,2.48+l*.55,line,2.29,.041,.046,red);
+          for(let j=-2;j<=2;j++)amberLamp(x+j*.418,2.22+l*.55,line,.178);
+        }
+        box(joinery,x,3.73,line, .09,.09,1.69,red);
+        for(const a of [-1,1])amberLamp(x,3.38,line+a*.74,.25);
+      }
+      // A low chain of lights along the outer rails.
+      for(let i=0;i<7;i++){
+        const u=-40.5+i*3;
+        box(joinery,u,2.3,q,.067,2.24,.067,red);
+        bar(joinery,[u,3.4,q],[u+1.5,3.07,q],.014,0x493729);
+        bar(joinery,[u+1.5,3.07,q],[u+3,3.4,q],.014,0x493729);
+        amberLamp(u+1.5,2.9,q,.166);
+      }
+      box(joinery,-19.5,2.3,q,.067,2.24,.067,red);
+      const post=27+side*2.02;
+      box(solids,-21,3.42,post,.24,4.52,.24,red);
+      box(trim,-21,1.47,post,.47,.54,.45,0x754133);
+      bar(joinery,[-21,3.82,post],[-21,4.5,27+side*1.32],.083,red);
+      obstacles.push({x:-21,z:post,r:.24});
     }
+    box(solids,-21,4.96,27,.31,1.11,4.26,red);
+    for(const [y,w] of [[4.39,4.85],[5.52,5.15],[6.06,3.76]]){
+      box(joinery,-21,y,27,.49,.103,w,0x7d2010);
+      box(joinery,-21,y+.06,27,.47,.025,w,0xe29d4b);
+    }
+    for(const j of [-1,0,1]){
+      box(joinery,-21,5.8,27+j*1.15,.22,.59,1.18,red);
+      box(joinery,-21.13,5.8,27+j*1.15,.07,.39,1.01,0x25445b);
+    }
+    plaque('巢湖姥山岛景区','欢 迎 您',-21.17,4.96,27,-PI/2,3.84,.93,false);
+    // The two moored hulls here are shared with the passenger fleet.
+    // The captain stays at the main harbour.
+    plaque('湖街观景栈桥','乘船请至中庙码头',-77.7,5.54,24.1,-1.15,1.81,.68,false);
+    box(joinery,-77.62,4.83,24.1,.12,1.89,.12,rail);
+    obstacles.push({x:-77.62,z:24.1,r:.14});
     // Open fan-shaped square, with two planted islands and an avenue.
     for(const x of [-156,-111]){
       put(trim,cyl,x,4,-33,13,.16,19,0x788443);
@@ -2465,7 +2669,7 @@ const Laoshan=(()=>{
       const material=foliage?
         new T.MeshBasicMaterial({vertexColors:true,map:leaf,alphaTest:.402,side:T.DoubleSide}):
         new T.MeshLambertMaterial({vertexColors:true,map:b.map||null,emissive:b.light,
-          side:(b.source||b)===grass||(b.source||b)===solids||b===slates?T.DoubleSide:T.FrontSide});
+          side:(b.source||b)===grass||(b.source||b)===solids||(b.source||b)===slates?T.DoubleSide:T.FrontSide});
       if(b===paving){
         material.onBeforeCompile=shader=>{
           shader.uniforms.treeShade={value:shadeMap};

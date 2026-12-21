@@ -1,5 +1,5 @@
 // Chaohu launch. Origin at the waterline, bow along local -Z.
-// The visitor stands just ahead of the covered rear benches.
+// Two passenger vessels share the lake shader, captain and fittings atlas.
 const ChaohuBoat=(()=>{
   const T=THREE,{PI,sin,cos,abs,min,max}=Math;
   const V=(...xyz)=>new T.Vector3(...xyz);
@@ -23,6 +23,9 @@ const ChaohuBoat=(()=>{
     g.quadraticCurveTo(74,139,96,138);g.lineTo(79,160);g.lineTo(98,157);
     g.quadraticCurveTo(82,180,60,181);g.closePath();g.fill();
     g.font='bold 40px "PingFang SC", "Microsoft YaHei", sans-serif';g.fillText('旷野之翼 07',229,175,244);
+    g.fillStyle='#f6fafb';g.fillRect(0,221,512,36);
+    g.fillStyle='#155371';g.font='bold 27px "PingFang SC","Microsoft YaHei",sans-serif';
+    g.fillText('中  庙  旅  游    ZHONG  MIAO  TOURS',256,240,493);
     let seed=574;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
     for(let k=0;k<600;k++){
@@ -70,10 +73,11 @@ const ChaohuBoat=(()=>{
       });
       const f=loop(a,r),l=loop(b,end);strip(c,f,l);panel(c,f);panel(c,l);
     }
-    function ring(x,y,z,r,thick,tilt,life){
+    function ring(x,y,z,r,thick,tilt,life,transom=false){
       // In-plane basis at tilt=0 is the local (Z,Y) plane.
       const edge=a=>Array.from({length:life?9:5},(_,i)=>{
         const b=i*2*PI/(life?9:5),rho=r+thick*sin(b),u=thick*cos(b),v=rho*sin(a);
+        if(transom)return V(x+rho*cos(a),y+v,z+u);
         return V(x+u*cos(tilt)-v*sin(tilt),y+u*sin(tilt)+v*cos(tilt),z+rho*cos(a));
       });
       const count=life?36:20;
@@ -93,10 +97,10 @@ const ChaohuBoat=(()=>{
     }
     const chine=loop(-.33,.72,.84,0),red=loop(.083,.886,.952,.13),green=loop(.157,.904,.96,.17);
     strip(rust,chine,red);strip(orange,red,green);
-    strip(hull,green,loop(.415,.955,.978,.68));
-    strip(ivory,loop(.415,.955,.978,.68),loop(.77));
-    strip(gold,loop(.77),loop(.814));strip(deep,loop(.814),loop(.88));
-    strip(timber,loop(.88),loop(.88,.93,.975));strip(white,loop(.88,.93,.975),loop(.77,.93,.975,.018));
+    strip(0xffbf1c,green,loop(.415,.955,.978,.68));
+    strip(0xffcd28,loop(.415,.955,.978,.68),loop(.77));
+    strip(white,loop(.77),loop(.814));strip(navy,loop(.814),loop(.88));
+    strip(gold,loop(.88),loop(.88,.93,.975));strip(white,loop(.88,.93,.975),loop(.77,.93,.975,.018));
     panel(timber,loop(.768,1,1,0));
     for(let i=1;i<profile.length;i++){
       const [w0,z0]=profile[i-1],[w1,z1]=profile[i];
@@ -140,54 +144,45 @@ const ChaohuBoat=(()=>{
       rod(rope,[x,1.61,-2.16],[x,1.41,-2.43],.014);
       rod(rope,[x,1.61,-2.16],[x,1.41,-1.89],.014);
       ring(s*1.44,1.54,2.17,.32,.073,0,true);
-      rod(rope,[s*1.4,1.86,2.17],[s*1.25,2.34,2.17],.019);
-      // Raised bench planks and staggered brackets under the awning.
-      for(const z of [.51,1.60,2.70]){
-        box(hull,.93*s,1,z,.42,.42,.085);
-        rod(teak,[s*1.15,1.05,z],[s*1.24,1.98,z],.042);
-        rod(ivory,[s*1.25,.85,z],[s*1.25,2.96,z],.046);
-        rod(hull,[s*1.25,1.42,z],[s*1.25,1.58,z],.058);
-        for(const h of [2.25,2.76])rod(gold,[s*1.25,h,z],[s*1.25,h+.055,z],.051);
-        rod(hull,[s*1.25,2.51,z],[s*.79,2.97,z],.043);
-      }
-      for(let j=0;j<4;j++){
-        box(0xb77542,s*(.756+.123*j),1.238,1.62,.113,.061,2.48);
-        box(teak,1.196*s,1.48+.111*j,1.62,.07,.096,2.46);
-      }
       // Two navigation lamps and a jacket of brass around the bow posts.
       const lamp=1.15*s;
       rod(steel,[lamp,1.445,-2.65],[lamp,1.5,-2.65],.082);
       rod(s<0?0xf5321d:0x54de98,[lamp,1.5,-2.65],[lamp,1.58,-2.65],.067,8,.052);
       rod(gold,[lamp,1.58,-2.65],[lamp,1.606,-2.65],.067);
     }
-    for(let i=0;i<4;i++)ring(-.54,.823,-2.62,.124+i*.046,.022,PI*.5,false);
-    box(steel,0,.81,-3.34,.41,.064,.23);
-    for(const s of [-1,1])rod(navy,[s*.11,.824,-3.34],[s*.11,1,-3.34],.05);
-    rod(steel,[-.28,1,-3.34],[.28,1,-3.34],.044);
-    box(teak,0,1.434,4.03,1.92,.075,.076);box(white,0,1.184,4.03,1.91,.034,.042);
-    // Arched, striped awning with a burnished edge and boarding signs.
+    // Low forward hatch. Raised centre rib and raked sheer on both sides.
     for(const s of [-1,1]){
-      const point=(x,z,h)=>V(s*x,h+.22*(1-(x/1.47)**2),z);
-      for(let j=0;j<9;j++){
-        const x=j*1.47/9,r=(j+1)*1.47/9;
-        const roof=(z,h)=>[point(x,z,h),point(r,z,h)];
-        panel(j%2?0x297870:0x19635f,[...roof(.08,2.952),...roof(3.52,2.952).reverse()]);
-        for(const z of [.08,3.52])panel(teak,[...roof(z,2.952),...roof(z,2.879).reverse()]);
-        if(j%2===0)rod(hull,point(r,.08,2.956).toArray(),point(r,3.52,2.956).toArray(),.018);
-      }
-      const x=1.47*s;
-      box(hull,x,2.828,1.8,.083,.243,3.46);
-      for(const h of [2.699,2.947])box(gold,x,h,1.8,.093,.032,3.46);
-      panel(white,[V(1.519*s,2.942,1.8+s*.55),V(1.519*s,2.942,1.8-s*.55),
-        V(1.519*s,2.706,1.8-s*.55),V(1.519*s,2.706,1.8+s*.55)],[0,0,512,110]);
-      const z=s<0?.102:3.498;
-      box(hull,0,2.838,z,2.95,.316,.062);
-      const f=z+s*.034;
-      panel(white,[V(-s*.66,2.979,f),V(s*.66,2.979,f),V(s*.66,2.697,f),V(-s*.66,2.697,f)],[0,0,512,110]);
-      // Signal pennants above the aft edge.
-      rod(steel,[s*1.19,2.99,3.2],[s*1.19,3.58,3.2],.019);
-      panel(orange,[V(s*1.19,3.58,3.2),V(s*1.19,3.33,3.2),V(s*1.28,3.39,3.7)]);
+      const edge=i=>V(s*.958*profile[i][0],.886+profile[i][2],profile[i][1]*.99);
+      const rib=i=>V(0,edge(i).y+.033*i,edge(i).z);
+      panel(gold,[edge(0),edge(1),rib(1)]);
+      for(let j=1;j<3;j++)panel(gold,[edge(j),edge(j+1),rib(j+1),rib(j)]);
+      panel(white,[edge(3),rib(3),V(0,.78,edge(3).z),V(edge(3).x,.78,edge(3).z)]);
     }
+    for(let i=0;i<3;i++)ring(-.5,.818,-2.32,.109+i*.041,.021,PI*.5,false);
+    box(steel,0,1.05,-3.34,.41,.064,.23);
+    for(const s of [-1,1])rod(navy,[s*.11,1.04,-3.34],[s*.11,1.16,-3.34],.05);
+    rod(steel,[-.28,1.16,-3.34],[.28,1.16,-3.34],.044);
+    box(teak,0,1.434,4.03,1.92,.075,.076);box(white,0,1.184,4.03,1.91,.034,.042);
+    // Low open cockpit, swept windshield and two outboards. Keep the
+    // photographer in front of the glass, with an unobstructed horizon.
+    for(const s of [-1,1]){
+      const a=s*1.28,b=s*.16;
+      panel(0x507684,[V(a,1.12,-1),V(b,1.12,-1.29),V(b,1.68,-.87),V(a,1.63,-.62)]);
+      rod(white,[a,1.63,-.62],[b,1.68,-.87],.036);
+      rod(steel,[a,1.63,-.62],[a,1.07,.26],.027);
+      for(const z of [.58,1.74,2.9]){
+        box(0xe4e5cf,s*.64,1.06,z,.89,.34,.64);
+        box(orange,s*.64,1.29,z+.24,.89,.6,.18);
+        box(white,s*.64,1.56,z+.24,.88,.1,.19);
+      }
+      const x=s*.48;
+      box(navy,x,.44,4.24,.73,.96,.52);
+      box(steel,x,.96,4.23,.64,.15,.46);
+      box(0x202c38,x,.06,4.52,.39,.86,.27);
+      box(white,x,.77,4.52,.63,.1,.025);
+    }
+    rod(white,[1.13,.91,3.54],[1.13,2.06,3.54],.024);
+    panel(orange,[V(1.13,2.06,3.54),V(1.13,1.73,3.54),V(1.37,1.85,4.06)]);
     // Pilot console to port, beside the photographer. Six teak spokes and
     // brass ends, with the right hand meeting the wheel at two o'clock.
     const px=-1.01,pz=-.4;
@@ -220,32 +215,151 @@ const ChaohuBoat=(()=>{
     const fast=part('快艇');
     // Separate low-speed passenger boat. Keep the helm, captain and rail
     // height life-size rather than scaling the entire speedboat.
-    const frames=[[-6.55,.12],[-6,1.06],[-4.45,1.62],[-2,1.78],[4.8,1.78],[6.3,1.54]];
-    const outline=(y,k)=>[...frames.map(([z,w])=>V(-w*k,y,z)),...frames.slice().reverse().map(([z,w])=>V(w*k,y,z))];
-    for(const [a,b,k,l,c] of [[-.74,.29,.72,.97,deep],[.29,.48,.97,1,orange],[.48,1.1,1,1,ivory],[1.1,1.18,1,1,navy]])
-      strip(c,outline(a,k),outline(b,l));
-    panel(teak,outline(1.18,1));
-    box(white,0,1.57,2.7,3.24,.8,6.74);
-    box(steel,0,2.5,2.7,3.13,1.18,6.56);
-    box(white,0,3.21,2.7,3.48,.24,6.97);
-    box(deep,0,3.36,2.7,3.55,.13,7.05);
-    for(const side of [-1,1]){
-      for(let j=0;j<7;j++)box(ivory,1.59*side,2.54,-.52+j*1.09,.1,1.27,.092);
-      for(let j=0;j<frames.length;j++){
-        const [z,w]=frames[j];
-        rod(white,[w*side,1.18,z],[w*side,2.12,z],.031);
-        if(j){
-          const [u,r]=frames[j-1];
-          for(const h of [1.64,2.11])rod(h>2?teak:white,[r*side,h,u],[w*side,h,z],.044);
+    // Zhongmiao's two-deck tour boat. Dimensions derived from the supplied
+    // side elevation, using guardrails and people as scale references.
+    // Paired arches over the aft deck; a swept mast rises over the saloon.
+    const porcelain=0xf5f8fc,blue=0x136387,glass=0x102937,rubber=0x142331,bright=0xfffef9;
+    const sections=[[-16.1,.09],[-15.72,1.43],[-14.64,2.77],[-12.34,3.54],[-9.57,3.78],
+      [10.7,3.78],[14.79,3.61],[15.83,3.36]];
+    const contour=(y,w=1,l=1)=>[...sections.map(([z,x])=>V(-x*w,y,z*l)),
+      ...sections.slice().reverse().map(([z,x])=>V(x*w,y,z*l))];
+    for(const [a,b,k,l,r,q,color] of [
+      [-.85,.06,.75,.93,.91,.962,0x444e51],[.06,.96,.93,1,.962,1,0xc0ced1],
+      [.96,1.075,1,1.007,1,1,navy],[1.075,1.17,1.007,1,1,1,blue],
+      [1.17,1.36,1,.988,1,.996,porcelain]])
+      strip(color,contour(a,k,r),contour(b,l,q));
+    panel(0x9ca8a3,contour(1.36,.988,.996));
+
+    // Each run of tinted glazing sits behind a narrow open gallery.
+    function saloon(y,front,rear,w){
+      const z=(front+rear)/2,d=rear-front;
+      box(porcelain,0,y+.43,z,w,.86,d);
+      box(glass,0,y+1.48,z,w-.025,1.24,d-.022);
+      box(white,0,y+2.21,z,w,.24,d);
+      for(const s of [-1,1]){
+        for(let i=0;i<8;i++){
+          const x=s*w/2,u=front+(i+.5)*d/8;
+          box(i%3===1?0x193847:0x142e3c,x,y+1.51,u,.022,1.09,d/8-.05);
+          box(i%3===0?porcelain:0x445462,x,y+1.52,front+i*d/8,.075,1.34,i%3===0?.21:.045);
+        }
+        for(const a of [-1,1]){
+          const v=z+a*(d*.5-.18);
+          box(bright,s*(w/2-.095),y+1.43,v,.23,1.65,.42);
+          for(let j=0;j<3;j++)box(white,s*(.38+j*.78),y+1.51,z+a*d/2,.055,1.24,.052);
+        }
+        for(const v of [front+4,rear-2.38]){
+          box(white,s*w*.5,y+1.15,v,.15,2.3,.99);
+          box(steel,s*(w*.5+.09),y+1,v,.05,1.99,.84);
+          box(navy,s*(w*.5+.122),y+1.44,v,.03,.69,.45);
         }
       }
-      for(let j=0;j<6;j++)box(white,side*1.4,3.89,j+.24,.069,1.05,.069);
-      box(orange,side*.87,3.74,3.1,.69,.51,4.7);
     }
-    box(ivory,0,4.46,2.72,3.34,.15,6.07);
-    box(hull,0,4.58,2.72,3.39,.11,6.14);
-    rod(white,[0,4.6,2],[0,5.75,2],.054);
-    box(white,0,5.68,2,1.22,.21,.23);
+    saloon(1.36,-11.72,12.58,5.78);
+    saloon(3.96,-9.87,8.48,5.42);
+    box(porcelain,0,3.8,.29,7.63,.32,27.28);
+    box(0xa6a99f,0,3.971,.29,7.34,.028,27.08);
+    box(white,0,6.32,-1.82,7.31,.23,21.98);
+    box(0x8c9797,0,6.451,-1.82,7.05,.035,21.63);
+    // Sheer and quarter panels are specified as [longitudinal, height].
+    for(const s of [-1,1]){
+      const flank=(x,color,points)=>panel(color,points.map(([z,y])=>V(s*x,y,z)));
+      const band=(x,z0,z1,a,b,col)=>flank(x,col,[[z0,a],[z1,a],[z1,b],[z0,b]]);
+      for(const [start,end] of [[-11.82,-3.3],[-2.15,8.1],[9.2,15.1]]){
+        band(3.69,start,end,1.17,1.93,porcelain);
+        for(let z=start;z<end;z+=.91)box(steel,s*3.67,2.1,z,.037,.39,.039);
+        box(steel,s*3.67,2.32,(start+end)/2,.049,.048,end-start);
+      }
+      for(const [u,v] of [[-3.3,-2.15],[8.1,9.2]]){
+        band(3.67,u,v,1.18,1.94,0x72828c);
+        box(steel,s*3.67,2.31,(u+v)/2,.06,.058,v-u);
+      }
+      for(let j=0;j<4;j++){
+        const [z,w]=sections[j];
+        const [v,b]=sections[j+1];
+        const pt=(x,y,t)=>V(s*x*.979,y,t*.994);
+        panel(white,[pt(w,1.27,z),pt(b,1.27,v),pt(b,1.93,v),pt(w,1.93,z)]);
+        rod(steel,[s*w*.979,1.93,z*.994],[s*w*.979,2.35,z*.994],.03,5);
+        rod(steel,[s*w*.979,2.35,z*.994],[s*b*.979,2.35,v*.994],.034,5);
+      }
+      flank(3.83,bright,[[-14.28,3.56],[14.15,3.56],[13.46,4.27],[-13.66,4.27]]);
+      flank(3.68,white,[[-13.08,6.18],[9.07,6.18],[8.79,6.48],[-12.76,6.48]]);
+      // Slanting white Y brace on the upper promenade and its roundel.
+      flank(3.84,porcelain,[[-.56,4.25],[4.74,8.32],[5.16,8.19],[3.3,4.21]]);
+      flank(3.84,porcelain,[[3.29,4.28],[6.79,1.85],[4.69,1.85],[2.12,3.65],[.01,4.25]]);
+      flank(3.65,porcelain,[[6.83,6.43],[10.61,8.11],[10.17,8.26],[8.59,6.43]]);
+      rod(blue,[s*3.841,4.99,2.53],[s*3.89,4.99,2.53],.52,24);
+      flank(3.90,white,[[2.17,5.05],[2.48,4.99],[2.82,5.27],[2.63,4.91],[2.36,4.89]]);
+      const u=s>0?-.91:-11.32,v=s>0?-11.32:-.91;
+      panel(white,[V(s*3.85,4.24,u),V(s*3.85,4.24,v),V(s*3.85,3.61,v),V(s*3.85,3.61,u)],[2,222,510,255]);
+      for(let j=0;j<=29;j++)box(steel,s*3.68,4.54,-13.53+.93*j,.04,.65,.045);
+      for(const y of [4.52,4.85])box(steel,s*3.68,y,0,.048,.045,27.09);
+      for(const z of [-11.5,-6.14,1.5,9.52,13.2]){
+        box(0x173040,s*3.53,.61,z,.12,.43,.48);
+        rod(rubber,[s*3.78,1.32,z],[s*3.78,.53,z],.089,6);
+      }
+      for(const z of [-10.91,10.48])ring(s*3.72,2.03,z,.296,.06,0,true);
+      ring(s*3.72,4.45,12.14,.316,.065,0,true);
+      // Sweep back along each gunwale from the Y brace to the stern fin.
+      let prev;
+      for(let j=0;j<=12;j++){
+        const u=j/12,x=s*(3.84-.19*u),z=4.83+5.57*u,y=8.29-.14*u+3.04*u*(1-u);
+        const ab=[V(x,y,z),V(x-s*.32,y,z),V(x-s*.32,y-.116,z),V(x,y-.116,z)];
+        if(prev)strip(bright,prev,ab);
+        prev=ab;
+      }
+      for(const z of [-12.86,13.41])for(const y of [4.5,4.85])
+        box(steel,s*1.83,y,z,3.68,.041,.045);
+      for(const y of [4.46,4.84])for(const x of [1,2,3])
+        box(steel,s*x,y-.13,-12.86,.037,.52,.034);
+      box(white,s*1.74,4.15,-12.87,3.54,.34,.15);
+      box(porcelain,s*1.8,1.57,15.61,3.61,.72,.24);
+      box(steel,s*1.76,2.34,15.53,3.55,.055,.05);
+      ring(s*1.87,2.02,15.78,.31,.061,0,true,true);
+      box(white,s*1.7,6.81,-7.87,1.45,.74,1.01);
+      box(glass,s*1.7,6.91,-8.41,1.2,.43,.1);
+      box(s>0?hull:rust,s*3.37,6.61,-12.14,.13,.21,.23);
+    }
+    // Raked mast, VHF aerials, radar crossbar, stern pennant.
+    for(const s of [-1,1]){
+      for(const pts of [[[-5.58,6.45],[-2.78,11.43],[-2.49,11.43],[-4.26,6.45]],
+        [[-5.31,6.46],[-4.1,7.85],[-3.14,6.46]]])
+        panel(white,pts.map(([z,y])=>V(s*.16,y,z)));
+      rod(white,[s*.14,6.46,-5.43],[s*.14,11.42,-2.64],.127);
+      rod(steel,[s*2,6.45,-9.33],[s*2,7.48,-9.33],.017,5);
+    }
+    box(white,0,10.49,-3.06,1.38,.2,1.37);
+    rod(white,[0,6.45,-11.16],[0,7.14,-11.16],.22,10);
+    rod(steel,[0,3.98,12.63],[0,6.08,12.63],.036);
+    panel(rust,[V(0,6.08,12.63),V(.23,5.96,13.62),V(.18,5.21,13.59),V(0,5.32,12.63)]);
+    box(porcelain,0,4.49,-11.08,1.03,1.02,.37);
+    box(navy,0,5.07,-11.08,1.08,.14,.49);
+    for(let i=0;i<14;i++){
+      const rim=a=>[.22*cos(a),4.97+.22*sin(a),-10.69],a=PI*i/7;
+      rod(teak,rim(a),rim(a+PI/7),.023,5);
+      if(i%3===0)rod(steel,[0,4.97,-10.69],rim(a),.017,5);
+    }
+    // Passengers share the hull batch. Keep the bow lookout, sightlines
+    // and boarding gaps clear. Heights are relative to the deck surface.
+    for(const [x,y,z,h,coat] of [
+      [-3.26,3.98,-11.94,1.63,0x923e33],[-3.29,3.98,-11.34,1.74,0x253949],
+      [-3.27,3.98,-7.09,1.78,0x454954],[-3.28,3.98,-.97,1.64,0x224f66],
+      [3.23,3.98,-4.55,1.65,0xac6a39],[3.25,3.98,-5.27,1.72,0x41444b],
+      [-3.18,3.98,9.42,1.76,0x373844],[-3.25,3.98,10.17,1.57,0xa33930],
+      [3.2,3.98,11.38,1.71,0x303942],[-3.25,1.36,-6.76,1.68,0xede2ce],
+      [3.21,1.36,-10.07,1.63,0x236786]
+    ]){
+      const s=Math.sign(x),face=0xe6ae80;
+      for(const a of [-1,1]){
+        const v=z+a*.106;
+        rod(0x24313d,[x,y,v],[x,y+h*.51,v],.066,5,.095);
+        box(rubber,x+s*.035,y+.047,v,.237,.094,.132);
+        rod(coat,[x,y+h*.75,z+a*.183],[x+s*.145,y+.97,z+a*.22],.073,5,.059);
+        rod(face,[x+s*.145,y+.97,z+a*.22],[s*3.68,y+.92,z+a*.16],.052,5,.041);
+      }
+      loft(coat,x,z,[[y+h*.45,.156,.186],[y+h*.74,.157,.239],[y+h*.83,.105,.133]],7);
+      bead(face,x+.048*s,y+h-.164,z,.128,.16,.122,6);
+      loft(0x322c2c,x+.021*s,z,[[y+h-.13,.146,.133],[y+h-.041,.126,.115],[y+h,.065,.054]],7);
+    }
     const cruise=part('观鸟游船'),vessel=new T.Group();
     vessel.add(fast,cruise);cruise.visible=false;
     // Captain's local origin is at his feet. He turns to the visitor in
@@ -331,9 +445,9 @@ const ChaohuBoat=(()=>{
     }
     rod(skin,[-.061,-.24,-.335],[-.109,-.25,-.38],.019,6,.016);
     const hand=part('Pilot right arm');hand.position.set(.206,1.318,0);body.add(hand);
-    return {vessel,body,captain,hand,select(fastMode){
+    return {vessel,body,captain,hand,fast,cruise,choose(fastMode){
       fast.visible=fastMode;cruise.visible=!fastMode;
-      body.position.set(fastMode?px:0,fastMode?.78:1.18,fastMode?pz:-1.13);
+      body.position.set(fastMode?px:0,fastMode?.78:3.98,fastMode?pz:-10.32);
     }};
   }
   // Keep the wind ripples at their original scale. Four repeats occupy
@@ -379,8 +493,8 @@ const ChaohuBoat=(()=>{
     }`;
   const fragmentShader=`
     uniform float time;
-    uniform float throttle;
-    uniform vec4 course;
+    uniform float throttle,cruise;
+    uniform vec4 course,moored;
     uniform sampler2D lake;
     varying vec3 world;
     float bed(vec2 p){
@@ -402,14 +516,14 @@ const ChaohuBoat=(()=>{
       // Long wavelets crossed by two fields of shorter wind wrinkles.
       // Break the regular sampling grid in distant oblique views.
       vec2 swell=texture2D(lake,mat2(.0013,-.0021,.0017,.0023)*p+time*.002).rg-.5;
-      vec2 wind=p+swell*19.;
-      vec2 q=mat2(.078,-.034,.056,.212)*p+swell*2.3;
+      vec2 wind=p+swell*1.6;
+      vec2 q=mat2(.058,-.017,.041,.219)*p+swell*.074;
       // Retain some anisotropic chop beyond the near normal map.
       // Reuse both channels to break up long streaks at glancing angles.
       vec3 a=texture2D(lake,.5*(q+vec2(.021,-.097)*time),-.78).rga;
       vec3 b=texture2D(lake,.5*(mat2(2.28,.53,-.53,2.28)*q+vec2(-.057,.139)*time)).rga;
       vec3 c=texture2D(lake,.5*(mat2(6.7,-1.08,1.08,6.7)*q-vec2(.083,.262)*time)).rga;
-      vec3 noise=a+.69*b+.38*c-1.035+vec3(swell*.43,0.);
+      vec3 noise=a+.69*b+.38*c-1.035+vec3(swell*.205,0.);
       vec2 chop=texture2D(lake,mat2(.0042,.013,-.0063,.019)*wind+time*vec2(.008,-.013),-.45).rg-.5;
       chop*=1.-.83*smoothstep(95.,460.,cameraPosition.y);
       noise.xy+=chop*mix(.19,.64,smoothstep(20.,220.,dist));
@@ -439,7 +553,7 @@ const ChaohuBoat=(()=>{
       sky=mix(sky,vec3(.53,.45,.38),tower*.82);
       vec3 base=mix(vec3(.014,.084,.103),vec3(.086,.229,.163),shallows);
       vec3 col=mix(base,sky,.085+.35*fresnel);
-      col+=noise.y*.095+chop.y*.05;
+      col+=noise.y*.059+chop.y*.042;
       col+=vec3(.24,.167,.063)*pow(beam,12.)*fresnel*(.48+noise.y);
       col*=1.-.21*mirror;
       // Warm, broken sun path, visible at glancing angles.
@@ -447,13 +561,20 @@ const ChaohuBoat=(()=>{
       vec2 dock=p+stepXZ*1.05;
       float d=max(abs(dock.x)-1.5,min(abs(dock.y+${Laoshan.gap}.-86.5)-7.5,abs(dock.y-199.5)-6.5));
       col=mix(col,vec3(.064,.051,.032),.55*(1.-smoothstep(-.12,.24,d)));
+      if(moored.w>0.&&abs(p.y-moored.y)<22.){
+        vec2 side=abs(p-moored.xy+stepXZ*.82);
+        float shade=max(side.x-moored.z,side.y-moored.w);
+        col=mix(col,vec3(.039,.081,.076),.76*(1.-smoothstep(-.16,.5,shade+noise.y*.65)));
+      }
       // A soft hull reflection and froth along the bow blend into a V wake.
       vec2 rel=p-course.xy;
-      if(dot(rel,rel)<4096.){
+      if(dot(rel,rel)<mix(4096.,16384.,cruise)){
         vec2 local=vec2(dot(rel,course.zw),dot(rel,vec2(-course.w,course.z)));
+        local/=mix(vec2(1.),vec2(2.72,3.91),cruise);
         float x=abs(local.x),z=local.y;
-        float hull=max(x-(1.39-1.18*smoothstep(1.5,4.3,-z)),abs(z)-4.);
+        float hull=max(x-(1.39-1.18*smoothstep(mix(1.5,3.1,cruise),4.3,-z)),abs(z)-4.);
         vec2 drift=vec2(dot(stepXZ,course.zw),dot(stepXZ,vec2(-course.w,course.z)));
+        drift/=mix(vec2(1.),vec2(2.72,3.91),cruise);
         vec2 side=abs(local+.53*drift);
         float mirrorHull=max(side.x-1.34+smoothstep(2.5,4.1,side.y),side.y-4.1);
         vec2 shade=abs(local+2.94*drift-vec2(0.,1.8));
@@ -462,10 +583,12 @@ const ChaohuBoat=(()=>{
         col=mix(col,vec3(.382,.333,.228),.63*(1.-smoothstep(-.09,.14,mirrorHull)));
         col=mix(col,vec3(.015,.069,.064),.89*(1.-smoothstep(.13,.89,hull+noise.z*.46)));
         float m=noise.z+.5;
-        float reach=mix(10.,32.,throttle);
+        float reach=mix(10.,32.-cruise*10.,throttle);
         float wake=abs(x-1.18-max(0.,z+.9)*(.31-.075*throttle)+noise.x*.71);
         float foam=(1.-smoothstep(.025,.32+max(0.,z)*.052,wake))*smoothstep(-2.,.3,z)*(1.-smoothstep(1.,reach,z));
-        foam+=.81*(1.-smoothstep(.68,1.5,x))*smoothstep(3.5,4.3,z)*(1.-smoothstep(4.,reach*.65,z));
+        float propwash=x+noise.x*.84+chop.y*.3;
+        foam+=.82*(1.-smoothstep(.49,1.39,propwash))*smoothstep(3.5,4.3,z)*(1.-smoothstep(4.,reach*.65,z));
+        foam*=1.+.38*chop.x+.24*noise.y;
         foam+=(1.-smoothstep(.0,.48,abs(hull)))*smoothstep(-4.3,-1.62,z)*(1.-smoothstep(1.35,4.,z));
         col=mix(col,vec3(.74,.835,.78),clamp(foam*throttle*(.23+m),0.,.87));
       }
@@ -517,24 +640,78 @@ const ChaohuBoat=(()=>{
     const reflections=new T.Mesh(geo,mat);
     reflections.frustumCulled=false;return reflections;
   }
-  function create(scene,images){
-    const boat=new T.Group(),map=paint(),{vessel,body,captain,hand,select}=launch(map),lake=lakeMap();
+  const berths={fast:3.4,cruise:-5.72};
+  // 32 m long, so berth farther out than the 9 m launch on both banks.
+  const berthZ=(z,port,fast)=>fast?z:z+(port?9.6:-10.5);
+  function create(scene,images,docks){
+    const boat=new T.Group(),map=paint(),{vessel,body,captain,hand,fast,cruise,choose}=launch(map),lake=lakeMap();
     let last=null,greeting=0;
     boat.userData.captain=captain;
     boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
-    const uniforms={time:{value:0},throttle:{value:0},lake:{value:lake},course:{value:new T.Vector4()}};
+    const uniforms={time:{value:0},throttle:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
     // At the 14 km far plane an ultrawide landscape view can see 31.6 km
     // diagonally. Keep all four corners over the same two water triangles.
     const water=new T.Mesh(new T.PlaneGeometry(72000,72000),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
     water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=-1900;
     water.renderOrder=2;scene.add(water,boat,pilings(uniforms));
+    // Only the two existing hull meshes are used. Move the idle hull
+    // out of the sailing group and alongside the nearest passenger jetty.
+    // No duplicate textures, skipper or wave simulation.
+    // The promenade has a viewing pontoon. Share materials and geometry
+    // with the working fleet, without extra crew, hull generation or maps.
+    const exhibits=[];
+    if(docks){
+      for(const [model,x,z,yaw] of [[cruise,-14.86,27,0],[fast,-32,32.96,-PI/2],[cruise,-89.3,-109,0]]){
+        const copy=model.clone(false);
+        copy.name='湖街 · '+model.name;copy.position.set(x,0,z);copy.rotation.y=yaw;
+        copy.visible=false;scene.add(copy);exhibits.push(copy);
+      }
+    }
+    let idle=null,fastMode=true;
+    function select(isFast){
+      fastMode=isFast;
+      const active=isFast?fast:cruise;
+      // The standby hull was in world space. Reset both transforms when
+      // returning it to the moving boat, including after an island return.
+      active.position.set(0,0,0);active.rotation.set(0,0,0);
+      vessel.add(active);
+      choose(isFast);
+      uniforms.cruise.value=isFast?0:1;
+      if(docks){
+        idle=isFast?cruise:fast;
+        scene.add(idle);
+        idle.visible=false;
+        boat.position.x=isFast?berths.fast:berths.cruise;
+      }
+    }
     function tick(t,camera,reduce,speed=0){
       const clock=reduce?0:t;
+      if(idle){
+        const z=camera.position.z;
+        const range=200*min(4,max(1,camera.zoom||1));
+        for(const m of exhibits){
+          const dx=camera.position.x-m.position.x,dz=z-m.position.z;
+          m.visible=dx*dx+dz*dz<range*range;
+          if(m.visible)m.position.y=.018*sin(clock*1.35+m.position.x);
+        }
+        const port=abs(z-docks[0].z)<abs(z-docks[1].z)?0:1;
+        const bank=berthZ(docks[port].z,port,!fastMode);
+        idle.visible=abs(z-bank)<470*min(3,max(1,camera.zoom||1));
+        idle.position.set(fastMode?berths.cruise:berths.fast,.016*cos(clock*1.6),bank);
+        uniforms.moored.value.set(idle.position.x,bank,fastMode?3.77:1.41,idle.visible?(fastMode?15.96:4.08):0);
+        idle.rotation.set(.004*sin(clock*1.15),port?PI:0,.009*cos(clock*1.07));
+      }
       const aboard=!!boat.userData.aboard;
       const dx=camera.position.x-boat.position.x,dz=camera.position.z-boat.position.z;
-      const nearby=!aboard&&dx<-.9&&dx*dx+dz*dz<80;
+      // The jetty is on the other side after turning around on the island.
+      const quaySide=cos(boat.rotation.y)<0?-1:1;
+      if(fastMode)body.position.x=aboard?-1.01:-1.01*quaySide;
+      else if(aboard)body.position.set(0,3.98,-10.32);
+      else body.position.set(3.21*quaySide,1.36,8.68);
+      const nearby=!aboard&&abs(dx)>.9&&dx*dx+dz*dz<(fastMode?80:355);
       const turn=boat.rotation.y;
-      const aim=nearby?Math.atan2(-dx-1.01*cos(turn)-.4*sin(turn),-dz+1.01*sin(turn)-.4*cos(turn)):PI*.5;
+      const {x,z}=body.position;
+      const aim=nearby?Math.atan2(-dx+x*cos(turn)+z*sin(turn),-dz-x*sin(turn)+z*cos(turn)):PI*.5;
       const yaw=aboard?0:aim-turn;
       const factor=reduce||last===null||t<last?1:1-Math.exp(-8*(t-last));
       last=t;
@@ -543,13 +720,14 @@ const ChaohuBoat=(()=>{
       greeting+=((nearby?1:0)-greeting)*factor;
       hand.rotation.set(greeting*(1.99+.05*sin(5*clock)),0,-greeting*(.37+.21*sin(6*clock)),'ZXY');
       uniforms.time.value=clock;
-      uniforms.throttle.value+=(min(1,abs(speed)/10.5)-uniforms.throttle.value)*factor;
+      uniforms.throttle.value+=(min(1,abs(speed)/(fastMode?10.5:13.6))-uniforms.throttle.value)*factor;
       uniforms.course.value.set(boat.position.x,boat.position.z,cos(boat.rotation.y),-sin(boat.rotation.y));
       vessel.position.y=.019*sin(clock*1.72);
-      vessel.rotation.set(.006*sin(clock*1.52)+.015*uniforms.throttle.value,0,.012*sin(clock*1.17));
+      const roll=fastMode?1:.42;
+      vessel.rotation.set(roll*(.006*sin(clock*1.52)+.015*uniforms.throttle.value),0,roll*.012*sin(clock*1.17));
     }
     function dispose(){map.dispose();lake.dispose()}
     return {boat,tick,dispose,select};
   }
-  return {create};
+  return {create,berths,berthZ};
 })();

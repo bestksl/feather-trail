@@ -31,7 +31,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       const box=new T.Box3().setFromObject(kit.boat.getObjectByName('快艇'));
       kit.select(false);
       const large=kit.boat.getObjectByName('观鸟游船');
-      if(!large.visible||new T.Box3().setFromObject(large).getSize(new T.Vector3()).z<12)throw Error('missing ferry');
+      const size=new T.Box3().setFromObject(large).getSize(new T.Vector3());
+      if(!large.visible||size.x<7.5||size.x>7.9||size.y<12||size.z<31.8||size.z>32.2)throw Error('ferry dimensions '+size.toArray());
       kit.select(true);
       const head=kit.boat.userData.captain.getWorldPosition(new T.Vector3()).toArray();
       const visibleRadius=Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,3.5))*camera.far;
@@ -70,9 +71,22 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       kit.boat.userData.aboard=false;
       camera.position.set(0,2.72,198);
       kit.tick(5,camera,true,0);
-      const towardJetty=facing.getWorldDirection(new T.Vector3()).x;
-      if(towardJetty<.89)throw Error('On return, captain should still face the jetty');
-      kit.tick(6,camera,true,0);
+      // Cabin and launch are on opposite sides of the jetty. The
+      // character faces local -Z. Measure gaze toward the visitor,
+      // including the fore/aft component, on both banks.
+      for(const fast of [true,false])for(const port of [0,1]){
+        const x=fast?3.4:-5.72,z=port?-3304:196;
+        kit.select(fast);
+        kit.boat.rotation.y=port?Math.PI:0;
+        kit.boat.position.set(x,0,ChaohuBoat.berthZ(z,port,fast));
+        camera.position.set(0,2.72,z+(port?-2:2));
+        kit.tick(6,camera,true,0);
+        const point=facing.getWorldPosition(new T.Vector3());
+        if(Math.abs(point.x)>=Math.abs(x))throw Error('Captain hidden on outboard side');
+        const gaze=facing.getWorldDirection(new T.Vector3()).negate();
+        const target=camera.position.clone().sub(point);target.y=0;
+        if(gaze.dot(target.normalize())<.999)throw Error('Captain should face the visitor');
+      }
       kit.dispose();land?.dispose();
       scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});renderer.dispose();
       return {frames,stats:{head,box:box.getSize(new T.Vector3()).toArray(),statistics,disposed,
@@ -80,7 +94,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     },images);
     assert.deepEqual(errors,[]);
     assert.ok(stats.head.every((n,i)=>Math.abs(n-[-1.01,2.36,-.4][i])<.001));
-    assert.ok(stats.box[0]<3.11&&stats.box[2]<8.5);
+    // Overall length includes the twin outboard motors aft of the 8.26 m hull.
+    assert.ok(stats.box[0]<3.11&&stats.box[2]>8.7&&stats.box[2]<8.9,stats.box.join(' × '));
     assert.equal(stats.disposed,2);
     assert.ok(stats.upright);
     if(!debug)assert.ok(stats.statistics.every(([draw,tris])=>draw<=6&&tris<16000));

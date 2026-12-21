@@ -18,11 +18,22 @@ if(direct)url.searchParams.set('map','laoshan');
    const shot=key=>out?p.screenshot({path:path.join(out,key+'.jpg'),quality:96}):null;
    const cdp=await p.context().newCDPSession(p),touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
    async function snap(name){
+     // On a rotated 320px phone the starboard perches can sit under
+     // the listening control. Pan toward them as a player would.
+     if(portrait&&name==='wharf'){
+       await touch('touchStart',{id:4,x:160,y:301});
+       await touch('touchMove',{id:4,x:160,y:342});
+       await touch('touchEnd');await p.waitForTimeout(240);
+     }
      const eye=await p.evaluate(preferred=>{
        const rank=b=>b.id===preferred?0:b.depth;
        for(const b of [...group].sort((a,b)=>rank(a)-rank(b))){
          if(!b.visible||b.depth<4||b.depth>40||b.flight||!World.eyeVisible(b,group))continue;
-         const x=b.left+b.eye[0]*b.sw,y=b.sy+b.eye[1]*b.sh;
+         // A portrait handset rotates the game surface, while touch and
+         // elementFromPoint still receive viewport coordinates.
+         const u=b.left+b.eye[0]*b.sw,v=b.sy+b.eye[1]*b.sh;
+         const box=$('camera').getBoundingClientRect();
+         const [x,y]=turned?[box.right-v,box.top+u]:[u,v];
          if(document.elementFromPoint(x,y)?.id==='scene')return {x,y,key:b.key,n:photos.length};
        }
      },name==='wharf'?6:26);
@@ -64,11 +75,30 @@ if(direct)url.searchParams.set('map','laoshan');
    assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&cam.z>195));
    if(mobile)await tap('#ferryOpen');else await p.keyboard.press('u');
    assert.equal(await p.locator('[data-sail]').count(),2);
-   await tap('[data-ship="0"]');
+   const outbound=process.env.XY_SWAP==='1'?1:0;
+   // Check both the scene transform and the passenger, especially when
+   // switching from a world-positioned standby hull at the other terminal.
+   async function checkShip(fast){
+     await p.waitForFunction(()=>cam.aboard&&Ferry.voyage?.distance>12);
+     const state=await p.evaluate(fast=>{
+       const {scene}=World.field,boat=scene.getObjectByName('Chaohu ferry');
+       const active=boat.getObjectByName(fast?'快艇':'观鸟游船');
+       const idle=scene.getObjectByName(fast?'观鸟游船':'快艇');
+       const ship=Ferry.voyage.ship;
+       return {
+         name:ship.name,
+         mounted:active.visible&&active.position.length()<.001&&Math.abs(active.quaternion.w)>.99999,
+         crew:boat.userData.captain.parent.parent===active.parent,
+         passenger:Math.abs(Math.hypot(cam.x-boat.position.x,cam.z-boat.position.z)-ship.seat)<.001&&cam.y===ship.height,
+         standby:idle.visible&&idle.parent===scene&&Math.abs(idle.position.x-boat.position.x)>8
+       };
+     },fast);
+     assert.deepEqual(state,{name:fast?'快艇':'游船',mounted:true,crew:true,passenger:true,standby:true});
+   }
+   await tap('[data-ship="'+outbound+'"]');
    assert.match(await p.textContent('[data-sail="0"]'),/3.5 km/);
    await tap('[data-sail="0"]');
-   assert.equal(await p.evaluate(()=>Ferry.voyage.ship.name),'游船');
-   await p.waitForFunction(()=>cam.aboard&&cam.z<188);
+   await checkShip(outbound);
    await tap('#ferryPause');
    await p.waitForFunction(()=>Ferry.voyage?.wait);
    const here=await p.evaluate(()=>[cam.x,cam.z]);
@@ -124,8 +154,9 @@ if(direct)url.searchParams.set('map','laoshan');
    await require('./finish-walk.cjs')(p,0);
    assert.ok(await p.evaluate(()=>Ferry.port===1&&Math.abs(cam.z-Laoshan.worldZ(91))<.14&&!cam.aboard));
    await tap('#ferryOpen');
-   await tap('[data-ship="1"]');
+   await tap('[data-ship="'+(1-outbound)+'"]');
    await tap(long?'[data-sail="1"]':'[data-sail="0"]');
+   await checkShip(1-outbound);
    if(long){
      await sailUntil('east');await shot('east');
      if(!mobile){

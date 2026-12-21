@@ -33,14 +33,23 @@
 ## 坐船去哪里
 
 1. 从中庙码头向右看。点周船长头上的气泡，也可以点「和船长对话」或按 U。关掉对话后，船会继续等你。
-2. 先选「游船」或「快艇」，再选「直达」或「绕岛观鸟」。直达时游船约 7 分钟，快艇约 2 分 22 秒。航线按钮会显示预计时间。游船定速慢行，航行中不能加速、换船或跳过航程。船长沿固定航线掌舵，途中可以转身、举镜和按快门。船身随航道转弯，举镜时镜头方向由玩家控制。
+2. 先选「大游船」或「小快艇」，再选「直达」或「绕岛观鸟」。直达时大游船约 6 分 57 秒，小快艇约 2 分 22 秒。航线按钮会显示预计时间。游船定速慢行，航行中不能加速、换船或跳过航程。船长沿固定航线掌舵，途中可以转身、举镜和按快门。船身随航道转弯，举镜时镜头方向由玩家控制。
 3. 想拍木桩上的鸬鹚，点「请停船」。拍好后收镜，点「请继续航行」。电脑也可用 G 停船、续航或在靠岸后下船。「看船头」能把视角转回前方。
 4. 船停稳后点「下船」。想返航时，点小地图里的「岛上码头」或按 R，找船长选择回中庙的路线。
 5. 举镜时先收镜再点航行按钮。码头、航道和岛上的照片都记入姥山岛相册。建议从图鉴导出备份，换设备时可一并导入原片。
 
+### 从岸边看船和从船上看鸟
+
+- 沿湖街走到挂灯的观景栈桥，可以拍停靠的船和中庙。要登船，请回「中庙码头」与周船长对话。返航在「岛上码头」选船。
+- 白色双层大游船长约 32 米，两侧有斜撑与后拱架。玩家站在前方二层甲板，视点距水面 5.59 米，巡航速度为每秒 8.5 米。离港后留意左前方晒翅的木桩。
+- 黄色敞篷小快艇含舷外机全长约 8.84 米，视点距水面 2.4 米，巡航速度为每秒 26 米。停船后可以用低机位拍贴水飞行的鸟。
+- 船型根据玩家提供的照片推算，尺寸、速度和泊位为游戏参数。两种船分泊在栈桥两侧，地图会按所选船型显示对应航线。
+
 ## 场景与图鉴
 
 地图以[中庙和姥山岛](https://commons.wikimedia.org/wiki/File:中庙和姥山岛.jpg)、[姥山岛实景](https://commons.wikimedia.org/wiki/File:姥山岛.jpg)、[游船码头照片](https://www.imsilkroad.com/news/p/465175.html)和[文峰塔资料](https://cul.anhuinews.com/wentwj/dongtai/202503/t20250310_8308926.html)为参考。2.0 新景点的依据：[中庙—姥山岛景区介绍](https://www.chaohu.gov.cn/wzq/zfgbmwzdh/swlj/qyly/mlch/fjms/10076527.html)（圣妃庙 / 华藏净寺在羊子峰、始建于西晋；南塘为天然避风港，渔村在南北船塘之间；昭忠祠 1892 年为淮军总祠）、[姥山岛介绍](https://www.ahfjyl.cn/nzcms_show_news.asp?id=6742)（南麓旧称南塘，元末水师屯寨；山腰圣妃庙）、[姥山岛](https://zh.wikipedia.org/wiki/姥山岛)与[姥山岛旅游度假区](https://baike.baidu.com/item/姥山岛旅游度假区/5787246)（环岛步道、望姑亭、望姥亭等）。游戏用三维模型重建岛岸、码头和塔，航线、距离、耗时按玩法设置。选图封面取自游戏画面。
+
+湖街与岸线参考[安徽图片网 2025 年 4 月的中庙航拍](https://www.ahtpw.com/assets/15538694?groupId=548790520)，栈桥灯架、渔村门窗与石巷参考[大皖新闻 2026 年 4 月的登岛实访](https://www.ctdsb.net/c1722_202604/2730174.html)。旧酒店轮廓沿用航拍和历史资料的估算，未做现场测绘。
 
 本地图从游戏的 360 种鸟中选出 14 种常驻鸟和 58 种轮换访客。不同地点拍到同种鸟时，全局图鉴记一次，保留最高分。姥山岛进度单独保留。这里的鸟种和分布用于玩法，不代表野外监测结果。
 
@@ -53,9 +62,10 @@ node tests/isolated.cjs tests/chaohuboat.cjs
 node tests/laoshan-big.cjs
 node tests/isolated.cjs tests/shorewalk.cjs
 XY_PORTRAIT=1 node tests/isolated.cjs tests/shorewalk.cjs
-XY_ROUND=1 node tests/isolated.cjs tests/ferry.cjs http://127.0.0.1:60778/
+XY_MOBILE=1 XY_DIRECT=1 XY_ROUND=1 node tests/isolated.cjs tests/ferry.cjs http://127.0.0.1:60778/
+XY_SWAP=1 XY_DIRECT=1 XY_ROUND=1 node tests/isolated.cjs tests/ferry.cjs http://127.0.0.1:60778/
 XY_MOBILE=1 node tests/isolated.cjs tests/ferry.cjs
-XY_MOBILE=1 XY_DIRECT=1 XY_PORTRAIT=1 XY_SKIPPHOTO=1 node tests/isolated.cjs tests/ferry.cjs http://127.0.0.1:60778/
+XY_MOBILE=1 XY_DIRECT=1 XY_PORTRAIT=1 node tests/isolated.cjs tests/ferry.cjs
 ```
 
 账号版后端启动时使用事务升级图鉴和撤销快照，新增姥山岛标记。使用新版网页时需要配套的账号后端。更换版本前先用 SQLite 的在线备份功能保存账户库，保留旧文件。

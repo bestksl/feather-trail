@@ -76,6 +76,36 @@ for(const [i,points] of paths.entries()){
   }
 }
 
+// Check the actual spline with both headings. A 32 m vessel can clip
+// the edge of a wharf even when its centreline stays in the water.
+const ChaohuBoat=vm.runInNewContext(read('chaohuboat.js')+'\nChaohuBoat',{THREE:T,Laoshan});
+const fleetRoutes=vm.runInNewContext(ferry.slice(ferry.indexOf('  const buildRoute='),ferry.indexOf('  let service='))+
+  '\n[routes,cruises]',{T,paths,docks,ChaohuBoat});
+const stakes=Laoshan.spots(6);
+for(const [large,lines] of fleetRoutes.entries())for(const [index,{curve,length}] of lines.entries()){
+  const beam=large?3.9:1.55,reach=large?16.1:4.66;
+  assert.ok(index?length>6800:Math.abs(length-(large?3479.9:3500))<.02);
+  for(const port of [0,1]){
+    const p=curve.getPointAt(port);
+    assert(Math.abs(p.x-(large?-5.72:3.4))<1e-6);
+    assert.ok(Math.abs(p.z-docks[port].z-(large?(port?9.6:-10.5):0))<.001);
+  }
+  const steps=Math.ceil(length/1.5);
+  for(let j=0;j<=steps;j++){
+    const {x,z}=curve.getPointAt(j/steps),d=curve.getTangentAt(j/steps);
+    for(const a of [-reach,0,reach])for(const b of [-beam,0,beam]){
+      const u=x+d.x*a-d.z*b,v=z+d.z*a+d.x*b;
+      assert(!Laoshan.walkable(u,v)&&Laoshan.bed(u,v)<0,'hull touches land '+[large,index,u,v]);
+    }
+    for(const [px,,pz] of stakes){
+      const dx=px-x,dz=pz-z;
+      if(Math.abs(dz)>reach+beam+1||Math.abs(dx)>reach+beam+1)continue;
+      assert(Math.abs(dx*d.x+dz*d.z)>reach+.5||Math.abs(dx*d.z-dz*d.x)>beam+.5,
+        'post in fairway '+[large,index,px,pz]);
+    }
+  }
+}
+
 // 3. New loops are closed, walkable trails; 南塘 is really water.
 const rings=[
   ['南塘环塘步道',a=>[-250+16*Math.cos(a),Z(-580+11.5*Math.sin(a))]],
@@ -111,7 +141,7 @@ assert.deepEqual(stops[0].slice(-3).map(s=>s[0]),['中庙步行街','临湖商�
 // Both street mouths, the gate, the quay side alley, and the open hotel
 // lobby must be reachable on foot, including the gaps between pillars.
 for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
-for(let x=-131;x<=-36;x+=.5)assert(land.openGround(x,27,.24),'blocked pier alley at '+x);
+for(let x=-131;x<=-19.5;x+=.5)assert(land.openGround(x,27,.24),'blocked pier alley at '+x);
 for(let d=63;d>=7;d-=.5)assert(land.openGround(107,Laoshan.hotel.z+d,.24),'hotel entry '+d);
 // Both stair flights, the ramp and the length of the arcade must be
 // traversable. A detached shop in the lakeside walk would break this.

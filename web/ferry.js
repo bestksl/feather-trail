@@ -54,23 +54,32 @@ const Ferry=(()=>{
       ['村后池塘',78,Laoshan.worldZ(-348),0,-.13,'站在池塘边安静等候，观察水面游动的野鸭。']
     ]
   ];
+  // Straight lead-ins prevent spline overshoot by the channel stakes
+  // and keep both stern corners parallel to the pier during approach.
   const paths=[
     [[3.4,196],[3.4,140],[3.4,-3200],[3.4,Laoshan.worldZ(91)]],
-    [[3.4,196],[3.4,140],[3.4,-2550],[-67,-3090],[-319,-3165],[-543,-3430],
+    [[3.4,196],[3.4,140],[3.4,-2410],[3.4,-2550],[-67,-3090],[-319,-3165],[-543,-3430],
       [-585,-3770],[-520,-4000],[-306,-4265],[-57,-4385],[256,-4360],
-      [513,-4235],[767,-4012],[855,-3808],[766,-3653],[535,-3430],[300,-3240],[92,-3176],
-      [17,-3211],[3.4,-3252],[3.4,Laoshan.worldZ(91)]]
+      [513,-4235],[767,-4012],[855,-3808],[766,-3653],[573,-3430],[300,-3240],[92,-3176],
+      [17,-3211],[3.4,-3241],[3.4,-3266],[3.4,Laoshan.worldZ(91)]]
   ];
   // No speed control or skip while aboard. Only the skipper handles
   // departure, braking and low-speed approaches to the two piers.
-  const fleet=[{name:'游船',speed:8.5,accel:1.2,seat:3.85,height:2.8},
-    {name:'快艇',speed:26,accel:3.6,seat:1.74,height:2.4}];
+  const fleet=[{name:'游船',label:'大游船',speed:8.5,accel:1.2,seat:11.42,height:5.59},
+    {name:'快艇',label:'小快艇',speed:26,accel:3.6,seat:1.74,height:2.4}];
   let choice=1;
-  const routes=paths.map(path=>{
+  const buildRoute=path=>{
     const curve=new T.CatmullRomCurve3(path.map(([x,z])=>new T.Vector3(x,0,z)));
     curve.arcLengthDivisions=800;
-    return {curve,length:curve.getLength(),};
-  });
+    return {curve,length:curve.getLength()};
+  };
+  const routes=paths.map(buildRoute);
+  // Both vessels have their own berth on each bank. On the island loop
+  // only change the lead-in and lead-out, keeping all offshore waypoints.
+  const berthZ=(port,fast)=>ChaohuBoat.berthZ(docks[port].z,port,fast);
+  const cruises=paths.map(line=>buildRoute(line.map(([x,z],i)=>
+    [x===ChaohuBoat.berths.fast?ChaohuBoat.berths.cruise:x,
+     i===0?berthZ(0,false):i===line.length-1?berthZ(1,false):z])));
   let service=null,port=0,voyage=null,last='',marker=new T.Vector3();
   let tagX,tagY,lastPaint=-Infinity,lastProgress=-1;
   const near=()=>hypot(cam.x,cam.z-docks[port].z)<8.5;
@@ -83,7 +92,7 @@ const Ferry=(()=>{
     return '塔下 · 林间';
   }
   function create(scene,images){
-    const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images);
+    const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images,docks);
     service=craft;service.select(choice===1);
     return {...land,tick(t,lens,reduce,group){
       land.tick(t,lens,reduce,group);
@@ -116,7 +125,7 @@ const Ferry=(()=>{
     cam.aboard=on;root.classList.toggle('onFerry',on);
     hud.hidden=!on;tag.hidden=true;
     if(on){
-      by('ferryLeg').textContent=voyage.done?'船已靠岸':voyage.ship.name+' · '+(voyage.index?'环岛 · ':'直达 · ')+docks[1-port].name;
+      by('ferryLeg').textContent=voyage.done?'船已靠岸':voyage.ship.label+' · '+(voyage.index?'环岛 · ':'直达 · ')+docks[1-port].name;
       pause.textContent=voyage.done?'下船':voyage.wait?'请继续航行':'请停船';
       pause.classList.toggle('land',voyage.done);
     }
@@ -128,10 +137,15 @@ const Ferry=(()=>{
     mini.setAttribute('aria-label',id===6?'巢湖游船航线图':'大蜀山地图');
     mini.title=id===6?'游船航线图 (N)':'大蜀山地图 (N)';
   }
+  function dockSelected(){
+    service.select(choice===1);
+    service.boat.position.setZ(berthZ(port,choice===1));
+    service.boat.rotation.y=port?PI:0;
+  }
   function home(view){
     // Reset to the current shore. Only a conversation can start a crossing.
     voyage=null;status();
-    service.boat.position.set(3.4,0,docks[port].z);service.boat.rotation.y=0;
+    dockSelected();
     const [,x,z,yaw,pitch]=stops[port][0];
     Object.assign(view,{x,z,y:Laoshan.floor(x,z)+1.62,yaw,pitch});
   }
@@ -144,7 +158,7 @@ const Ferry=(()=>{
   function depart(index){
     if(voyage||!near()||!service)return;
     Waypoint.clear();dialog.close();releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
-    const route=routes[index],yaw=port?PI:0;
+    const route=(choice?routes:cruises)[index],yaw=port?PI:0;
     service.select(choice===1);
     voyage={...route,ship:fleet[choice],index,done:false,wait:false,speed:0,distance:0,yaw};
     Object.assign(cam,{pitch:-.098,yaw,blocked:false,sway:0,bob:0,velocityX:0,velocityZ:0,
@@ -155,7 +169,7 @@ const Ferry=(()=>{
   function toggle(){
     if(!voyage||dialog.open||hold||travel)return;
     if(voyage.done){
-      port=1-port;voyage=null;status();
+      port=1-port;voyage=null;dockSelected();status();
       settle(...stops[port][0].slice(1,5));
       toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔、圣妃庙':'回到中庙 · 点小地图逛老街、昭忠祠和红石矶',3100);
       return;
@@ -255,11 +269,11 @@ const Ferry=(()=>{
       }).join('')+'</div>'+(near()?'<button id="askSkipper" class="sailPrime">和周船长对话</button>':'');
       note='点地图或地名标记目的地，沿箭头走。去对岸请在码头乘船。';
     }else{
-      intro='先选船，再选航线。游船定速，两种船都可停船拍鸟。';
+      intro='大游船视野高，小快艇更快。两种船都能停船拍鸟。';
       const ship=fleet[choice];
       actions='<div class="vesselPick" role="group" aria-label="选择船型">'+fleet.map((s,i)=>
-        '<button data-ship="'+i+'" aria-pressed="'+(choice===i)+'">'+s.name+' · '+(i?'快速':'慢行')+'</button>').join('')+'</div>'+
-        routes.map((r,i)=>{
+        '<button data-ship="'+i+'" aria-pressed="'+(choice===i)+'">'+s.label+(i?' · 快速':' · 定速')+'</button>').join('')+'</div>'+
+        (choice?routes:cruises).map((r,i)=>{
           const seconds=Math.ceil(r.length/ship.speed+ship.speed/ship.accel);
           return '<button class="routeChoice" data-sail="'+i+'"><span>'+(i?'绕岛观鸟':'直达'+(port?'中庙':'姥山岛'))+'</span><small>'+(r.length/1000).toFixed(1)+' km　约 '+Math.floor(seconds/60)+'分'+String(seconds%60).padStart(2,'0')+'秒</small><b>›</b></button>';
         }).join('')+
@@ -276,7 +290,7 @@ const Ferry=(()=>{
       if(pick(e.offsetX/passage.clientWidth,e.offsetY/passage.clientHeight,23))FieldMap.confirmSelection();
     };
     for(const el of dialog.querySelectorAll('[data-ship]'))el.onclick=()=>{
-      choice=+el.dataset.ship;service.select(choice===1);show(false);
+      choice=+el.dataset.ship;dockSelected();show(false);
     };
     for(const el of dialog.querySelectorAll('[data-sail]'))el.onclick=()=>depart(+el.dataset.sail);
     for(const el of dialog.querySelectorAll('[data-wharf]'))el.onclick=()=>{if(Waypoint.mark(station(+el.dataset.wharf)))FieldMap.confirmSelection()};
@@ -316,7 +330,7 @@ const Ferry=(()=>{
       if(b.visible)group.push(b);
     }
   }
-  for(const route of routes)route.line=route.curve.getPoints(200).map(p=>[p.x,p.z]);
+  for(const route of [...routes,...cruises])route.line=route.curve.getPoints(200).map(p=>[p.x,p.z]);
   const charts=new Map();
   // The route chart shows the whole crossing, the two walking charts
   // enlarge the current bank, and the corner compass follows the player.
@@ -402,7 +416,7 @@ const Ferry=(()=>{
       if(voyage&&voyage.index!==i)continue;
       g.strokeStyle=i?'#86e2d1':'#ffcf6f';g.lineWidth=big?5:10;
       if(i===1)g.setLineDash([11,8]);
-      g.beginPath();for(const [x,z] of routes[i].line)g.lineTo(X(x),Z(z));g.stroke();g.setLineDash([]);
+      g.beginPath();for(const [x,z] of (choice?routes:cruises)[i].line)g.lineTo(X(x),Z(z));g.stroke();g.setLineDash([]);
     }
     function label(x,y,text,align='center',color='#fff4d5'){
       g.textAlign=align;g.lineJoin='round';g.strokeStyle='#173532';g.lineWidth=7;
