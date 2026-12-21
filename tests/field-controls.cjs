@@ -97,10 +97,9 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   await snap('restored');await tap('#macroOpen');await tap('[data-loadout=tele]');
   await p.waitForFunction(()=>!cam.thermal&&!KitSwap.busy);
   if(!process.env.TEST_URL){
-   assert.ok(await p.evaluate(()=>{
-     const parked=JSON.parse(store.get('shushanBike','null'));
-     return parked&&parked.z>cam.z&&Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01;
-   }),'Map ride must leave the e-bike at the selected stop');
+   const {parked,x,z}=await p.evaluate(()=>({parked:JSON.parse(store.get('shushanBike','null')),x:cam.x,z:cam.z}));
+   assert.ok(parked&&parked.z>z&&Math.abs(Math.hypot(parked.x-x,parked.z-z)-1.83)<.01,
+     'Map ride must leave the e-bike at the selected stop '+JSON.stringify({parked,x,z}));
    await p.waitForSelector('#rideBike');await snap('bike');
    await tap('#rideBike');await p.waitForFunction(()=>cam.ride?.kind==='bike');
   }

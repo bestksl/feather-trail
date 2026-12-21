@@ -209,7 +209,7 @@ window.FieldDrive=(()=>{
     parked=point;
     store.set('shushanBike',JSON.stringify(parked));
   }
-  function dismount(silent=false,stay=false){
+  function dismount(silent=false,stay=false,parkingYaw=cam.yaw){
     if(!cam.ride)return;
     const rider=cam.ride;
     if(rider.seat&&LiveRoom.self){
@@ -217,7 +217,7 @@ window.FieldDrive=(()=>{
       if(d)Object.assign(cam,{x:d.x,z:d.z,yaw:d.yaw});
     }
     const stop=mountain()&&!LiveRoom.self&&(rider.kind==='bike'||borrowed)&&!rider.seat&&!rider.approach;
-    if(stop)park(stay?cam.yaw:null);
+    if(stop)park(stay?parkingYaw:null);
     reset();
     if(stop&&!stay){
       for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0]){
@@ -372,7 +372,8 @@ window.FieldDrive=(()=>{
       toast('已骑上小电驴 · 拖动摇杆出发');
     }else if(autoExit){
       Waypoint.clear();
-      dismount(true,true);
+      // Park behind the destination view, even when approaching from the opposite side.
+      dismount(true,true,station.yaw??cam.yaw);
       if(station.yaw!=null)Object.assign(cam,{yaw:station.yaw,pitch:station.pitch});
       World.project();
       const clue=cam.place===5?station.night:station.day;
