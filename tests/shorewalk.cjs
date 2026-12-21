@@ -44,6 +44,31 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
       return top&&foot&&samples>80&&!Waypoint.goal;
     });
     assert(downhill,'did not descend the lake street ramp');
+    // Climb in the street's direction, cross the open plaza, descend
+    // sideways to the gallery and return through the old town.
+    const route=await p.evaluate(()=>{
+      let count=0;
+      const high=Laoshan.floor(Laoshan.promenadeX(140),140)+3+1.62;
+      function go(x,z,flat=false){
+        while(Math.hypot(x-cam.x,z-cam.z)>.075){
+          const angle=Math.atan2(x-cam.x,cam.z-z)-cam.yaw,y=cam.y;
+          const d=World.walk(Math.sin(angle),Math.cos(angle),.04,false);
+          if(++count>3000||d<.01||Math.abs(y-cam.y)>.061||flat&&Math.abs(cam.y-high)>.002)
+            throw Error('Waterfront path '+[x,z,cam.x,cam.z,cam.y,high]);
+        }
+      }
+      go(Laoshan.promenadeX(138),138);
+      go(Laoshan.promenadeX(151),151);
+      go(Laoshan.promenadeX(173),173,true);
+      go(-78,173,true);go(-50,173,true);
+      go(Laoshan.promenadeX(204),204,true);
+      go(-32,204);const low=cam.y;
+      go(Laoshan.promenadeX(204),204);
+      go(Laoshan.promenadeX(225),225,true);
+      return [high-low,count];
+    });
+    assert(Math.abs(route[0]-5.85)<.01);
+    console.log('PASS uphill, square, gallery and town',route);
     await p.tap('#minimap');await p.tap('#mapStops');
    }
    for(let i=1;i<=n;i++){

@@ -176,6 +176,30 @@ for(const side of [-4.6,0,4.6]){
     assert(Math.abs(height(z)-height(z-.2))<.065,'ledge on entry '+z);
   }
 }
+// The top used to fall 5.85 m after an 8 m landing. Test both the
+// camera floor and actual mesh, including the join to the old street.
+const high=Laoshan.floor(Laoshan.promenadeX(140),140)+3;
+function square(x,z,probe=false){
+  const y=Laoshan.floor(x,z);
+  assert(land.openGround(x,z,.29),'blocked square '+[x,z]);
+  assert(Math.abs(y-high)<.001,'dropped from the square '+[x,z,y]);
+  if(!probe)return;
+  const ray=new T.Raycaster(new T.Vector3(x,high+1,z),new T.Vector3(0,-1,0),0,1.15);
+  const hit=ray.intersectObjects(land.occluders,false)[0];
+  assert(hit&&Math.abs(hit.point.y-y)<.04,'square mesh mismatch '+[x,z,hit?.point.y,y]);
+}
+for(let z=150;z<=225;z+=.25)square(Laoshan.promenadeX(z),z,z%9===0||z===205);
+for(const z of [153,173,196])for(let x=-79;x<=-50;x+=.25)square(x,z,x===-68||x===-52);
+// A short, perpendicular flight joins the low gallery. There must be
+// no shortcut over the previous plank into the side of the high wall.
+assert(!Laoshan.walkable(-44.8,162.5));
+let stairHeight=high;
+for(let x=-55;x<=-32;x+=.125){
+  const y=Laoshan.floor(x,204);
+  assert(land.openGround(x,204,.29)&&y<=stairHeight+1e-6&&stairHeight-y<.063,'jetty steps '+x);
+  stairHeight=y;
+}
+assert.equal(stairHeight,1.1);
 for(let z=140;z>=-15;z-=.5){
   assert(land.openGround(Laoshan.promenadeX(z),z,.29),'shore walk blocked '+z);
   assert(Math.abs(Laoshan.floor(Laoshan.promenadeX(z),z)-Laoshan.floor(-131,-83))<.001);

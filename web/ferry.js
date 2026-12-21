@@ -34,7 +34,7 @@ const Ferry=(()=>{
       ['中庙殿前',-131,-84,0,.18,'从街口穿过广场，抬头看红墙重檐。'],
       ['中庙步行街',-131,64,0,.06,'穿过两排瓦屋和灯笼，沿青石路向南走到庙前广场。'],
       ['临湖商街',-78.9,55,-.235,.016,'沿石阶下到树荫里，左手是老店，右手是巢湖。'],
-      ['湖街石阶',Laoshan.promenadeX(152),152,-.192,-.245,'沿中央坡道或两侧石阶下到湖街，朝中庙走。']
+      ['湖街石阶',Laoshan.promenadeX(152),152,-.192,-.245,'坡顶是临湖广场。下方通往中庙，沿广场往里走可到老街。']
     ],[
       ['岛上码头',0,Laoshan.worldZ(91),0,.1,'穿过码头步道，沿村道上山看文峰塔。'],
       ['渔村小径',-42,Laoshan.worldZ(-89),-.44,.04,'从港口前往小渔村，留意沿途的树丛。'],
@@ -274,12 +274,11 @@ const Ferry=(()=>{
   function station(i){
     const [name,x,z,yaw,pitch]=stops[port][i];
     const stop={name,x,z,yaw,pitch};
-    // The street from the port descends the centre ramp. Enter the
-    // landing from above rather than cutting across its side rail.
+    // Line up with the opening between the two flights of stairs.
     if(!port&&i===0&&cam.x< -76)stop.via=[{x:-78.8,z:27},{x:-44,z:27}];
     if(!port&&i===17&&cam.z>=150&&cam.x> -102){
-      const turns=[188,152,138,95];
-      if(cam.z<187&&Math.abs(cam.x-Laoshan.promenadeX(cam.z))>2)return stop;
+      const turns=[156,152,138,95];
+      if(cam.z<152&&Math.abs(cam.x-Laoshan.promenadeX(cam.z))>2)return stop;
       stop.via=turns.filter(t=>t<cam.z).map(t=>({x:Laoshan.promenadeX(t),z:t}));
     }
     return stop;
@@ -427,11 +426,14 @@ const Ferry=(()=>{
       line(Laoshan.capeOutline.map(([x,z])=>[x+(x<-131?4:-4),z+4]),'#fff1bf',2.2);
       line([[-78,27],[-41,27]],'#fff1bf',2.6);
       line([[-41,27],[-2,27]],'#fff1bf',6);
-      line([[-51,162],[-32,162]],'#fff1bf',2.6);
+      trace([[-85,150],[-51,150],[-45.5,162],[-45.5,185],[-48,205],[-85,205]]);
+      g.fillStyle='#e5cf9a';g.fill();
+      line([[-76,173],[-49,173]],'#fff1bf',2.3);
+      line([[-53,204],[-36,204]],'#fff1bf',2.6);
       line([[-131,205],[-131,-74]],'#fff1bf',3.2);
       for(const z of [27,84,136])line([[-222-(z-1)*.73,z],[-80+z*.19,z]],'#e5ce8b',1.8);
       line([[-326,163],[-193,-21],[-157,-50],[-108,-50],[-93,-14],
-        ...[55,140,152,188].map(z=>[Laoshan.promenadeX(z),z])],'#fff1bf',2.3);
+        ...[55,140,152,188,205,225].map(z=>[Laoshan.promenadeX(z),z])],'#fff1bf',2.3);
     }
     const track='#eae1aaad';
     if(kind!==0){
@@ -453,7 +455,7 @@ const Ferry=(()=>{
     }
     for(const [z,dir,w] of [[204,-1,57],[79,1,43]]){
       const v=Laoshan.worldZ(z);
-      line([[-w,v],[w,v]],track,4);
+      line([[dir<0?-36:-w,v],[w,v]],track,4);
       for(const x of dir<0?[-32,0,32]:[0])line([[x,v],[x,v+dir*(x?(dir<0?42:32):12)]],track,x?5:3);
     }
     const result={page,X,Z,scale};charts.set(kind,result);return result;
