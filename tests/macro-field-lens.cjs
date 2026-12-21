@@ -36,7 +36,7 @@ async function check(browser,width,height,mobile,mm){
       await p.waitForFunction(()=>!hold&&!travel);
     };
     await raise();await capture('raised');await lower();
-    if(mobile&&mm===100)await raise();
+    if(mm===100||mm===60)await raise();
     const pos=await p.evaluate(()=>{
       const pt=FieldInsects.current.bug.root.getWorldPosition(new THREE.Vector3()).project(World.field.camera);
       const u=cam.w*(1+pt.x)/2,v=cam.h*(1-pt.y)/2;
@@ -44,10 +44,14 @@ async function check(browser,width,height,mobile,mm){
       return [x,y,document.elementFromPoint(x,y)?.id,FieldInsects.target(u,v)];
     });
     assert.deepEqual(pos.slice(2),['scene',true],JSON.stringify(pos));
+    const initial=await p.evaluate(()=>[photos.length,CameraPower.summary().used]);
     if(mobile)await p.touchscreen.tap(pos[0],pos[1]);else await p.mouse.click(pos[0],pos[1]);
     await p.waitForFunction(()=>Macro.active&&!KitSwap.busy&&$('microAf').classList.contains('locked'));
+    assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.summary().used]),initial);
+    if(!mobile)await p.keyboard.up('f');
     await capture('close');await tap('#microShoot');
     await p.waitForFunction(()=>!$('microReceipt').hidden&&MacroAlbum.count===1);
+    assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.summary().used]),[initial[0],initial[1]+1]);
     await tap('#microTele');await tap('[data-loadout=tele]');
     await p.waitForFunction(()=>ready&&!Macro.active&&!KitSwap.busy&&!FieldInsects.searching);
     assert.deepEqual(await kit(),original);
@@ -81,6 +85,23 @@ async function check(browser,width,height,mobile,mm){
       const meta=await p.evaluate(()=>[photos[0].mm,photos[0].optic,photos[0].sight,photos[0].place]);
       assert.deepEqual(meta,[mm,'macro'+mm,'evf',3]);
       console.log('PASS regular bird JPEG',meta);
+    }
+    if(width===390||mm===60){
+      await tap('#macroOpen');await tap('[data-loadout=macro]');
+      await p.waitForFunction(()=>!KitSwap.busy&&FieldInsects.searching&&!$('macroCue').hidden);
+      const [x,y]=await p.evaluate(()=>{
+        const {x,y}=$('macroCue').getBoundingClientRect();return [x,y];
+      });
+      if(mobile)await p.touchscreen.tap(x,y);else await p.mouse.click(x,y);
+      await p.waitForFunction(()=>Macro.active&&!KitSwap.busy);
+      if(mobile){
+        await tap('#microPhotos');await tap('#macroBackup');await tap('#macroClose');
+      }
+      await tap('#microNext');
+      await p.waitForFunction(()=>ready&&!Macro.active&&FieldInsects.searching&&FieldInsects.seeking);
+      assert.match(await p.innerText('#toast'),/方|侧/);
+      assert.match(await p.innerText('#toast'),/米/);
+      assert.equal(await p.evaluate(()=>CameraPower.summary().used),initial[1]+1);
     }
     assert.deepEqual(errors,[]);
     console.log('PASS',width,height,mm,'mm field, raise, dragonfly, macro album, original kit');

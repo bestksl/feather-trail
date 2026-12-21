@@ -18,7 +18,7 @@ function client(){
     window,WebSocket,dialog,document:{documentElement:{hasAttribute:()=>false},
       getElementById:id=>id==='liveJoin'?button:id==='parkPlan'?null:box},
     performance:{now:()=>now},setTimeout(){},clearTimeout(){},fetch:async()=>({}),
-    panel(){dialog.open=true},location:{protocol:'https:'},FieldAccount:{},store:{get:()=>'拍鸟',set(){}},
+    panel(){dialog.open=true},location:{protocol:'https:'},FieldAccount:{},sessionStorage:{getItem:()=>'拍鸟',setItem(){}},
     BirdRace:{},Waypoint:{clear(){}},FieldDrive:{receive(){}},Scouting:{state(){},step(){}},
     PeerDemo:{realtime(a){peer=a[0]},online(){},equipment:()=>({})},
     ready:true,cam:{season:1,place:4},raised:0,Shushan:{floor:()=>0},FieldMap:{paint(){}},toast(){},

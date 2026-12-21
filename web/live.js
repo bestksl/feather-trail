@@ -4,6 +4,9 @@ window.LiveRoom=(()=>{
   const el=id=>document.getElementById(id),badge=el('liveBadge'),score=el('liveScore');
   const supported=!document.documentElement.hasAttribute('data-offline')&&/^https?:$/.test(location.protocol)&&typeof WebSocket!=='undefined';
   const colors=['蓝队','红队'],VALID=/^[A-Za-z0-9_\u4e00-\u9fff-]{1,10}$/;
+  // A name belongs to the guest in this tab. An account always uses its profile.
+  let guestName='';
+  try{guestName=sessionStorage.getItem('xy:liveID')||''}catch{}
   let socket=null,self=null,players=[],leader=0,race=null,others=[],side=-1,duration=180;
   let cancelled=false,timeout,prevPose='',lastSent=0,lastAt=0,rosterKey='',lastScore='',waiting=false;
   let offset=NaN,departures={};
@@ -104,7 +107,11 @@ window.LiveRoom=(()=>{
           clearTimeout(timeout);
           syncClock(msg.roomTicks);
           self={id:msg.id,join:msg.join,team:msg.team,name:msg.name||name,x:msg.x,z:msg.z,yaw:msg.yaw,pitch:msg.pitch};waiting=true;
-          store.set('liveID',name);dialog.close();
+          if(!FieldAccount.user){
+            guestName=name;
+            try{sessionStorage.setItem('xy:liveID',name)}catch{}
+          }
+          dialog.close();
           PeerDemo.online(true);controls();
           if(!el('atlas').hidden){queuedGoal=undefined;Atlas.joinField()}
           else if(cam.place!==4||cam.season!==1){Atlas.summer();locationChange(4)}
@@ -236,11 +243,11 @@ window.LiveRoom=(()=>{
     if(!supported||socket||dialog.open)return;
     panel('真人组队','大蜀山 · 盛夏日间',
       '<form class="liveJoinForm" autocomplete="off"><div class="liveLine"><strong>全服同一间房</strong><b id="liveCount">最多 6 人</b></div>'+
-      '<label for="liveName">你的 ID</label><input id="liveName" maxlength="10" placeholder="取一个名字，最多 10 个字" spellcheck="false" enterkeyhint="go">'+
+      '<label for="liveName">房间公开昵称</label><input id="liveName" maxlength="10" placeholder="取一个名字，最多 10 个字" spellcheck="false" enterkeyhint="go">'+
       '<div class="liveSides" role="group" aria-label="选择队伍">'+[-1,0,1].map(i=>'<button type="button" data-side="'+i+'">'+(i<0?'自动分队':colors[i])+'</button>').join('')+'</div>'+
-      '<p>联机体验赛，蓝红各 3 席。进房后，其他玩家能看到你的 ID、游戏内位置和举镜动作。退出即停止共享。</p>'+
+      '<p>联机体验赛，蓝红各 3 席。进房后，其他玩家能看到你的昵称、游戏内位置和举镜动作。退出即停止共享。</p>'+
       '<small id="liveStatus" role="status"></small><button id="liveJoin" class="primary" type="submit">加入真人房</button></form>','livePanel');
-    el('liveName').value=FieldAccount.user?.name||store.get('liveID','');
+    el('liveName').value=FieldAccount.user?.name||guestName;
     el('liveName').readOnly=!!FieldAccount.user;
     if(FieldAccount.user)el('liveStatus').textContent='使用个人昵称，可在首页个人资料里修改。';
     const options=[...dialog.querySelectorAll('[data-side]')];

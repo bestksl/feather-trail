@@ -150,7 +150,7 @@
       el('loading').classList.add('lakeLoading');
       el('loadStage').textContent='正在加载湖畔秋景';el('loadTech').textContent='3D 湖畔公园';el('loadPlace').textContent='金秋湖畔';
       el('loadView').style.backgroundImage='none';
-    }else if(!site&&classic){el('loadStage').textContent='正在加载首屏资源';el('loadTech').textContent='自然观察';el('loadPlace').textContent='翡翠溪谷'}
+    }else if(!site&&classic){el('loadStage').textContent='正在加载首屏资源';el('loadTech').textContent='自然观察';el('loadPlace').textContent='林荫步道'}
     paint();
     async function get(name){
       const response=await fetch(path(name),{priority:name==='woods-small.webp'?'high':'auto'});

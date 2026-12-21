@@ -178,7 +178,10 @@
           <button data-season="winter" aria-label="冬季">冬</button>
         </div>
       </div>
-      <h2 id="destination"></h2>
+      <div class="siteHeading"><h2 id="destination"></h2>
+        <button id="periodProgress" hidden aria-haspopup="dialog"></button>
+        <button id="newOuting" hidden aria-haspopup="dialog">结束本轮</button>
+      </div>
       <p id="aboutSite"></p>
       <div class="atlasSelect">
         <div id="period" role="group" aria-label="选择观鸟时段">
@@ -186,7 +189,7 @@
           <button id="moonlight"><svg viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M21 14A9.5 9.5 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/></svg>夜观</button>
         </div>
         <button id="hostRace" disabled aria-haspopup="dialog">举办鸟赛</button>
-        <button id="enterSite" disabled aria-haspopup="dialog"><span id="enterText">进入游戏</span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="enterSite" disabled aria-haspopup="dialog"><span id="enterText">进入游戏<small id="outingLeft" hidden></small></span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
       </div>
     </div>
     <aside id="qualityPicker" aria-label="取景画质">

@@ -74,6 +74,9 @@
 
 #carried.depth .grip{visibility:hidden}
 #camera:has(#carried.depth) .shade{background:linear-gradient(#040c0b88,transparent 26%,transparent 75%,#040b0a27),radial-gradient(ellipse at center,transparent 44%,#04130942)}
+.kitPresets [data-preset=flight]{white-space:nowrap}
+#dialog.kit .kitPresets button[data-preset=flight]{flex:1.65;padding-inline:2px}
+#dialog.kit .sights button[data-sight=dot]{flex:1.55;white-space:nowrap}
 .kitPresets{display:flex;flex:none;gap:6px;margin-bottom:8px}
 #dialog.kit .kitPresets button{flex:1;min-width:0;height:34px;background:#effff608;color:#daebdf;border:1px solid #d5efdb38;font-size:13px;border-radius:9px}
 #dialog.kit .kitPresets button:hover{background:#e2eed51a}
@@ -133,7 +136,7 @@
   content:attr(data-tip);position:absolute;bottom:26px;left:0;transform:translateX(-50%);
   padding:3px 7px;background:#142418ca;border-radius:9px;
 }
-#camera.searchingInsects.aiming #macroCue::after{display:none}
+#camera.searchingInsects.aiming #macroCue::after{bottom:29px}
 #camera.searchingInsects.aiming #macroCue::before{inset:-23px}
 #camera.searchingInsects.aiming #onboard{display:none!important}
 #camera.exchanging.aiming #carried{

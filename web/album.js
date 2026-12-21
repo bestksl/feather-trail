@@ -106,8 +106,15 @@
 
   // Read the old /ai/ album without ever upgrading, deleting or mutating it.
   // If the database does not exist, abort the creation in older WebKit.
-  async function previousAlbum(guest=false){
-    if((!guest&&(merged||window.FieldAccount?.user))||(!db&&!local))return null;
+  async function previousAlbum(guest=false,preview=false){
+    if(!preview&&((!guest&&(merged||window.FieldAccount?.user))||(!db&&!local)))return null;
+    // Startup can be waiting on an identity decision. Read only the guest
+    // index, never open the active account or decode the photo archive here.
+    let source=local;
+    if(preview){
+      try{source=window.localStorage}catch{}
+      if(!source&&!window.indexedDB)throw Error('本机存储不可用');
+    }
     const old=guest?'xunyu-v1':'xunyu-peer-preview-v1', entries=new Map();
     let current={id:0,revision:0};
     function add(k,v){
@@ -116,7 +123,7 @@
         if(Number.isSafeInteger(v.id)&&v.revision>current.revision)current=v;
       }else if(k===sitesKey||k.startsWith('j:')||k.startsWith('p:'))entries.set(k,v);
     }
-    if(db){
+    if(db||preview&&window.indexedDB){
       const databases=await indexedDB.databases?.().catch(()=>null);
       if(!databases||databases.some(item=>item.name===old)){
         const prior=await new Promise((resolve,reject)=>{
@@ -129,7 +136,13 @@
         if(prior){
           try{
             await transaction(prior,'readonly',s=>{
-              s.openCursor().onsuccess=e=>{
+              if(preview){
+                s.get(roundKey).onsuccess=e=>add(roundKey,e.target.result);
+                s.getAllKeys(IDBKeyRange.bound('p:','p;')).onsuccess=e=>{
+                  for(const key of e.target.result)add(key,{id:key.slice(2)});
+                };
+              }
+              s.openCursor(preview?IDBKeyRange.bound('j:','j;'):undefined).onsuccess=e=>{
                 const row=e.target.result;
                 if(row){add(row.key,row.value);row.continue()}
               };
@@ -138,13 +151,23 @@
         }
       }
     }
-    if(local){
-      for(let i=0;i<local.length;i++){
-        const k=local.key(i);
-        if(k?.startsWith(old+':'))add(k.slice(old.length+1),JSON.parse(local.getItem(k)));
+    if(source){
+      for(let i=0;i<source.length;i++){
+        const k=source.key(i);
+        if(!k?.startsWith(old+':'))continue;
+        const key=k.slice(old.length+1);
+        add(key,preview&&key.startsWith('p:')?{id:key.slice(2)}:JSON.parse(source.getItem(k)));
       }
     }
     if(!entries.size)return null;
+    if(preview){
+      let species=0,photos=0;
+      for(const [key,value] of entries){
+        if(key.startsWith('j:')&&(value.collection??0)===current.id)species++;
+        if(key.startsWith('p:'))photos++;
+      }
+      return {species,photos};
+    }
     const sites={lake:[],mountain:[],island:[]},records=new Map(),shots=new Map();
     const active=p=>(p.collection??0)===current.id;
     for(const [key,p] of entries){
@@ -214,12 +237,23 @@
     // Never evict earlier photos to make space for a new shot.
     if (local) {
       try {
-        if (winner !== previous) {
-          const prior = local.getItem(prefix + entryKey);
-          if (prior) remember(entryKey, JSON.parse(prior));
-          local.setItem(prefix + entryKey, JSON.stringify(best.get(photo.bird)));
+        // Never publish the best score before its original can be saved.
+        // If the second write fails, keep this exposure in memory for export.
+        const original=local.getItem(prefix+key),encoded=JSON.stringify(photo);
+        local.setItem(prefix+key,encoded);
+        try{
+          if(winner!==previous){
+            const prior=local.getItem(prefix+entryKey);
+            if(prior)remember(entryKey,JSON.parse(prior));
+            local.setItem(prefix+entryKey,JSON.stringify(best.get(photo.bird)));
+          }
+        }catch(err){
+          if(local.getItem(prefix+key)===encoded){
+            if(original===null)local.removeItem(prefix+key);
+            else local.setItem(prefix+key,original);
+          }
+          throw err;
         }
-        local.setItem(prefix + key, JSON.stringify(photo));
         if (storage !== 'memory') storage = 'localStorage';
         return;
       } catch {}
@@ -381,6 +415,7 @@
     importedSites:()=>belongs(importedSites)?importedSites:null,
     snapshot:()=>queue(snapshot),
     previousAlbum:()=>queue(()=>previousAlbum()),
+    guestSummary:()=>previousAlbum(true,true),
     guestAlbum:()=>queue(()=>previousAlbum(true)),
     mergePrevious:batch=>queue(()=>commitImport(batch,true)),
     commitImport:batch=>queue(()=>commitImport(batch)),

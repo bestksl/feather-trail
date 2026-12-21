@@ -33,7 +33,7 @@ const CameraPower=(()=>{
     camera.style.setProperty('--pack-level',n*25+'%');
     camera.dataset.bars=n;
     camera.dataset.pack=second?'2':'1';
-    const message=changing?'正在更换电池…':!second?'电池 1 已耗尽':'两块电池已耗尽 · 本次拍摄结束';
+    const message=changing?'正在更换电池…':!second?'电池 1 已耗尽':'卡已满 · 请从设置退出到首页补给';
     for(const id of ['swapBattery','microBattery']){
       const button=$(id),panel=button.parentNode;
       panel.hidden=!!left();

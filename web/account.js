@@ -38,7 +38,7 @@ window.FieldAccount=(()=>{
   // abort. Only the initial read may be retried automatically, never a POST.
   async function checkSession(ms=12000,session={controller:new AbortController(),at:Date.now()}){
     const {controller,at}=session;
-    const timeout=()=>Object.assign(Error('确认登录超时'),{transient:true});
+    const timeout=()=>Object.assign(Error('确认登录超时'),{transient:true,timeout:true});
     // A suspended tab can wake with a completed but stale response before
     // timers resume. Check at handoff and again after the body is decoded.
     function stale(){
@@ -111,13 +111,23 @@ window.FieldAccount=(()=>{
       prompt.className='playerPanel';
       prompt.id='accountUnavailable';
       prompt.innerHTML='<section class="profilePage"><h2 id="sessionStatus" role="status" tabindex="-1" autofocus></h2>'+
-        '<p>连接后可打开账号图鉴。游客记录单独保存，不会自动合并，稍后仍可在首页登录。</p>'+
+        '<p id="guestSummary">可以先用本机游客档，稍后在首页登录。游客记录不会自动合并。</p>'+
         '<button class="primary" id="loginAccount">登录</button>'+
         '<form id="authForm" class="playerForm" hidden>'+identityFields(false,false)+
         '<div id="accountError" role="alert"></div><button class="primary" type="submit" id="authSubmit">登录并打开图鉴</button></form>'+
         '<div class="accountChoices"><button class="secondary" id="retryAccount">重新连接</button>'+
         '<button class="secondary" id="continueGuest">使用本机游客档</button></div></section>';
       document.body.append(prompt);
+      async function previewGuest(){
+        if(!prompt.isConnected||!window.BirdAlbum)return;
+        try{
+          const summary=await window.BirdAlbum.guestSummary();
+          if(prompt.isConnected)by('guestSummary').textContent='本机游客档 · 鸟类 '+(summary?.species??0)+' 种 · 普通照片 '+(summary?.photos??0)+' 张。可先试玩，稍后登录，记录不会自动合并。';
+        }catch{} // Unavailable storage must not block entry.
+      }
+      // The session prefetch can fail before the album script has loaded.
+      if(window.BirdAlbum)previewGuest();
+      else document.addEventListener?.('DOMContentLoaded',previewGuest,{once:true});
       prompt.oncancel=e=>e.preventDefault();
       const form=by('authForm');
       by('loginAccount').onclick=()=>{
@@ -149,7 +159,9 @@ window.FieldAccount=(()=>{
         if(expired||reason==='changed')clearReturn();
         by('loginAccount').hidden=false;
         accountStage('请选择重新连接或使用本机游客档');
-        status.textContent=expired?'登录已失效':reason==='changed'?'登录账号已变化':'暂时无法确认登录状态';
+        status.textContent=expired?'登录已失效':reason==='changed'?'登录账号已变化':
+          reason?.timeout||reason?.status===408?'确认登录超时，请重试':
+          reason?.status||!reason?'账号服务暂不可用':'暂时无法连接，请检查网络';
         retry.disabled=false;retry.textContent='重新连接';
       }
       async function reconnect(){

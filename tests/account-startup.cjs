@@ -12,7 +12,7 @@ function start(prefetchAge){
     continueGuest:{},retryAccount:{},sessionStatus:{},loginAccount:{},authForm:{reset(){}},accountError:{}
   };
   const document={
-    documentElement:{hasAttribute:()=>false},getElementById:id=>elements[id],
+    documentElement:{dataset:{},hasAttribute:()=>false},getElementById:id=>elements[id],
     body:{append(d){elements[d.id]=d}},createElement:()=>({
       showModal(){this.open=true},close(){this.open=false},remove(){delete elements[this.id]}
     })
@@ -69,6 +69,7 @@ test('a delayed first body never replaces the account accepted on retry',async()
 test('two timeouts wait for explicit guest choice and late responses cannot write',async()=>{
   const q=start();q.expire();await tick();q.expire();await tick();
   assert.deepEqual(q.deadlines,[3500,12000]);
+  assert.match(q.elements.sessionStatus.textContent,/超时/);
   assert.equal(q.calls.length,2);assert(q.elements.accountUnavailable.open);
   assert.equal(q.started(),0);assert.equal(q.timers.size,0);assert(q.elements.wait);
   q.elements.continueGuest.onclick();await q.account.ready;

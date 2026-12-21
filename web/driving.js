@@ -9,8 +9,9 @@ window.FieldDrive=(()=>{
   let selected='bike',speed=0,orbit=0,tilt=0,resetAt=0,guide=null;
   let cars=new Map(),container,riders,lastTick=-1,localSeats=0,portraits=null;
   // The eastern railing is on the same viewing deck as the road terminus.
-  const atPeak=()=>Shushan.summitDeck(cam.x,cam.z);
+  const atPeak=()=>(cam.place===4||cam.place===5)&&Shushan.summitDeck(cam.x,cam.z);
   function surface(x,z){
+    if(cam.place!==4&&cam.place!==5)return Trail.floor(x,z,cam.place);
     return Shushan.floor(x,z)+(Shushan.summitDeck(x,z) ? .04 : 0);
   }
   function nearest(){
@@ -567,15 +568,15 @@ window.FieldDrive=(()=>{
     if(cam.ride)brake();
     PeerDemo.portrait(true);
   }
-  function stageCar(root,shot,list,kind){
-    const high=atPeak(),count=list.length,spec=specs[kind];
-    const angle=high?Math.PI/2:.04;
-    const cx=high?-44.6:.12,cz=high?0:12.6,c=Math.cos(angle),s=Math.sin(angle);
+  function stageCar(root,shot,list,kind,spot){
+    const high=atPeak(),count=list.length;
+    const {x:cx,z:cz,yaw:angle}=spot||{x:high?-44.6:.12,z:high?0:12.6,yaw:high?Math.PI/2:.04};
+    const c=Math.cos(angle),s=Math.sin(angle);
     const order=[...list].sort((a,b)=>a.team-b.team);
     const lane=2.02;
     const width=Math.max(4.62,lane+.823*count+.87);
     const h=Math.max(2.77,width/(count>4?2.12:1.78)),d=Math.max(5.1,width*1.04);
-    const look=Shushan.floor(cx,cz)+(high?1.14:1.03);
+    const look=surface(cx,cz)+(high?1.14:1.03);
     shot.aspect=width/h;shot.zoom=1;shot.fov=Math.atan(h/(2*d))*360/Math.PI;
     shot.position.set(cx-d*s,look+d*(high?.232:.095),cz+d*c);
     shot.lookAt(cx,look,cz);

@@ -18,7 +18,7 @@ const FieldInsects=(()=>{
     if(Math.abs(z)>=1||Math.abs(x)>.96||Math.abs(y)>.94){cue.hidden=true;return}
     const d=range(s.point,cam),close=d<=near;
     const u=Math.round(cam.w*(1+x)*.5),v=Math.round(cam.h*(1-y)*.5);
-    const text=close?'点按特写':'靠近 · '+d.toFixed(1)+' 米';
+    const text=close?'点昆虫进特写':'靠近 · '+d.toFixed(1)+' 米';
     if(cue.dataset.tip!==text)cue.dataset.tip=text;
     if(cue.hidden)cue.hidden=false;
     if(cue.u!==u||cue.v!==v){
@@ -102,6 +102,7 @@ const FieldInsects=(()=>{
     root.updateMatrixWorld(true);
   }
   function nearest(cam){
+    if(seeking&&range(seeking,cam)<=near)return seeking;
     let closest;
     for(const p of sites)if(!closest||range(p,cam)<range(closest,cam))closest=p;
     if(!closest)return;
@@ -114,7 +115,12 @@ const FieldInsects=(()=>{
   function seek(id){
     seeking=sites.find(s=>s.id===id)||null;
     search(true);
-    if(seeking)toast(MacroField.species[id].hint,3400);
+    if(seeking){
+      const cam=World.cam,d=range(seeking,cam);
+      const angle=World.bearing(seeking.x,cam.y,seeking.z).az;
+      const dir=['前方','右前方','右侧','右后方','后方','左后方','左侧','左前方'][(Math.round(angle*4/Math.PI)+8)%8];
+      toast(MacroField.species[id].name+' · '+dir+' '+d.toFixed(1)+' 米 · '+(d>near?'走近后点昆虫进特写':'对准后点昆虫进特写'),4000);
+    }
   }
   // Only used on an empty long-lens focus point. Feather the transition
   // so a butterfly passing the edge cannot pull focus across the frame.

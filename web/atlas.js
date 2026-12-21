@@ -254,6 +254,7 @@ const Atlas=(()=>{
     el('seasons').hidden=!seasonal(i);
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
+    root.dispatchEvent(new Event('sitechange'));
     el('featureBird').hidden=i<4;
     root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
@@ -308,7 +309,7 @@ const Atlas=(()=>{
     el('loading').classList.toggle('entering',!progress);
     el('loading').classList.toggle('lakeLoading',i===3);
     el('loadError').hidden=true;
-    el('loadPlace').textContent=classic?'翡翠溪谷':data[i][0];
+    el('loadPlace').textContent=data[i][0];
     el('loadTech').textContent=i===7?'淠河 · 坝顶观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     if(!initial||i!==0||classic)el('loadView').style.backgroundImage='url("'+path(i>=4?cover(i,season):data[i][3])+'")';
