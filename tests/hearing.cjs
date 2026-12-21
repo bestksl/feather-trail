@@ -1,5 +1,5 @@
 // One listen should point at the bird at once with an edge-mounted arrow,
-// the direction and the range. Only an explicit stop or change clears it.
+// the direction and the range. Only idle time counts toward expiry.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
 (async()=>{
@@ -53,6 +53,24 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.evaluate(()=>{Date.now=window.__now});
     assert.equal((await state()).cue,true);
     assert.equal(await p.evaluate(()=>CallTrail.active().key),caller);
+    const idle=await p.evaluate(()=>{
+      const same=()=>CallTrail.active()?.key;
+      const start=same();
+      CallTrail.activity();
+      for(let i=0;i<6;i++){
+        CallTrail.tick(19.9,false);
+        if(same()!==start)throw Error('expired while searching');
+        if(i%2)CallTrail.tick(.1,true);else nudge(3,0);
+      }
+      CallTrail.tick(19.9,false);
+      const before=same();
+      CallTrail.tick(.11,false);
+      drawCaller();
+      return {start,before,expired:!CallTrail.active(),hidden:$('callCue').hidden};
+    });
+    assert.deepEqual(idle,{start:caller,before:caller,expired:true,hidden:true});
+    await p.keyboard.press('h');
+    await p.waitForFunction(()=>CallTrail.label==='停止');
     await p.evaluate(()=>chooseBird(group.find(b=>b.id!==target).id,cam.place));
     await p.waitForFunction(()=>CallTrail.label==='听声'&&$('callCue').hidden);
 
@@ -82,6 +100,6 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.evaluate(()=>clue());
 
     assert.deepEqual(errors,[]);
-    console.log('PASS listen bearing, walking past timeout, manual stop, target change and ambient call');
+    console.log('PASS listen bearing, renewal and 20s idle expiry, manual stop, target change and ambient call');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

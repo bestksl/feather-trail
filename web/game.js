@@ -150,7 +150,9 @@ function motionInput(dt){
   // Long lenses need finer hand control. A faster intentional sweep keeps
   // enough range to follow a bird. Touch drags remain available throughout.
   const gain=Scouting.active?.35:hold?clamp(Math.sqrt(200/tele)*.62+Math.min(.28,Math.hypot(yaw,pitch)/dt*.65),.3,.9):1;
-  nudge(-yaw*gain*World.scale(),pitch*gain*World.scale());
+  // Reject sensor jitter while the handset is resting.
+  if(Math.hypot(yaw,pitch)>.022*dt)CallTrail.activity();
+  nudge(-yaw*gain*World.scale(),pitch*gain*World.scale(),true);
 }
 function gripState(up){
   grip.setAttribute('aria-pressed',String(up));
@@ -169,7 +171,7 @@ let touchGain=store.get('touchGain','standard');
 if(!Object.hasOwn(touchRates,touchGain))touchGain='standard';
 let haptic=store.get('haptic','on')==='on'?'on':'off';
 function tripShutter(){
-  audio.shutter();
+  CallTrail.activity();audio.shutter();
   if(!touchDisplay.matches||reduced.matches||haptic==='off'||!navigator.vibrate)return;
   try{navigator.vibrate(12)}catch{/* Some browsers block vibration. */}
 }
@@ -510,6 +512,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
     // the actual camera, with the wide field of the selected B lens.
     if(FieldInsects.target(x,y)){Macro.switchToMacro({x,y});return}
   }
+  CallTrail.activity();
   if(cam.thermal)KitSwap.viewHeat(false);
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
@@ -568,6 +571,7 @@ function setZoom(n){
   if(!ready||!hold||CameraKit.optic.mm)return;
   const next=CameraKit.clampZoom(n);
   if(next===tele)return;
+  CallTrail.activity();
   if(Math.abs(next-tele)>Math.max(45,tele*.18))clearFocus();
   tele=next;
   if(travel)travel.mm=CameraKit.view();
@@ -709,7 +713,8 @@ function clue(){
   listenTo(b);
 }
 
-function nudge(dx,dy){
+function nudge(dx,dy,sensor=false){
+  if(!sensor&&(dx||dy))CallTrail.activity();
   if(cam.ride)return FieldDrive.pan(dx,dy);
   if(hold)panDistance+=Math.hypot(dx,dy)*720/Math.max(1,cam.h);
   if(travel){
@@ -736,6 +741,7 @@ function advance(dt,now,elapsed=dt){
   }
   if(cam.ride||cam.aboard)cam.jumpTime=0;
   if(!cam.jumpTime&&jump.classList.contains('airborne'))jump.classList.remove('airborne');
+  CallTrail.tick(elapsed,!!(dx||dy||moved>0||travel||Pursuit.bursting));
   Endurance.tick(dt,now,cam.ride?0:moved/Math.max(dt,.001));
   if(crouch.getAttribute('aria-pressed')!==String(cam.crouched))syncStance();
   if(hold)panDistance+=(moved+Math.abs(cam.stance-stance)*.62)*170*cam.swayFactor;
