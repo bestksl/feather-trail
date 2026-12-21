@@ -36,11 +36,41 @@ const SightIndex=(()=>{
       bin.box.expandByPoint(a).expandByPoint(b.fromBufferAttribute(position,vertices[i+1]))
         .expandByPoint(c.fromBufferAttribute(position,vertices[i+2]));
     }
+    // Within an 8 m cell, a single crown can hide thousands of faces.
+    // Subdivide dense cells along their longest axis. Each child's box still
+    // includes all three corners, so the final intersection stays exact.
+    function split(bin,depth){
+      const {box,ids}=bin;
+      if(ids.length<=48||depth===8)return;
+      const size=box.getSize(a);
+      const axis=size.x>size.y?(size.x>size.z?'x':'z'):(size.y>size.z?'y':'z');
+      const mid=(box.min[axis]+box.max[axis])*.5;
+      const children=[{box:new T.Box3(),ids:[]},{box:new T.Box3(),ids:[]}];
+      for(const i of ids){
+        a.fromBufferAttribute(position,vertices[i]);
+        b.fromBufferAttribute(position,vertices[i+1]);
+        c.fromBufferAttribute(position,vertices[i+2]);
+        const child=children[a[axis]+b[axis]+c[axis]<3*mid?0:1];
+        child.ids.push(i);
+        child.box.expandByPoint(a).expandByPoint(b).expandByPoint(c);
+      }
+      if(children.some(child=>!child.ids.length))return;
+      bin.ids=null;bin.children=children;
+      for(const child of children){
+        child.box.expandByScalar(1e-7);
+        split(child,depth+1);
+      }
+    }
     const list=grid.finish();
-    return probe=>{
+    for(const bin of list)split(bin,0);
+    function intersects(list,probe){
       const {ray,near,far}=probe,side=mesh.material.side;
-      for(const {box,ids} of list){
+      for(const {box,ids,children} of list){
         if(!reaches(probe,box,hit))continue;
+        if(children){
+          if(intersects(children,probe))return true;
+          continue;
+        }
         for(const i of ids){
           a.fromBufferAttribute(position,vertices[i]);
           b.fromBufferAttribute(position,vertices[i+1]);
@@ -52,7 +82,8 @@ const SightIndex=(()=>{
         }
       }
       return false;
-    };
+    }
+    return probe=>intersects(list,probe);
   }
 
   // Group the tree instances, keeping their exact local-space Three raycast

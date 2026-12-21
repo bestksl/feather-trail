@@ -830,6 +830,10 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .atlasIntro{top:43%;transform:translateY(-50%);right:auto;width:min(42%,30em)}
 .districtLine{display:flex;align-items:center;gap:.5em;font-size:.94em;letter-spacing:.12em;color:#ffe197}
 .districtLine svg{width:1.25em;height:1.25em}
+.mapInfo{display:grid;gap:.22em;font-size:clamp(10px,.82em,15px);font-weight:500;line-height:1.5;letter-spacing:.05em;color:#ffe4a1;text-shadow:0 1px 4px #091e16}
+#coverState{color:#f3f5ec}
+#coverState:empty{display:none}
+#loading:has(#loadError:not([hidden])) .loadSite{display:none}
 .siteHeading{display:flex;align-items:center;gap:.8em;white-space:nowrap}
 #periodProgress,#newOuting{font-size:.82em;line-height:1.5;color:#fff2c9;background:#101e1bb3;border-radius:.8em;border:1px solid #fff4;letter-spacing:.02em;padding:.45em .75em}
 #periodProgress{white-space:pre-line;text-align:left}

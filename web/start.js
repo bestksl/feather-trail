@@ -149,7 +149,6 @@
     if(lake){
       el('loading').classList.add('lakeLoading');
       el('loadStage').textContent='正在加载湖畔秋景';el('loadTech').textContent='3D 湖畔公园';el('loadPlace').textContent='金秋湖畔';
-      el('loadView').style.backgroundImage='none';
     }else if(!site&&classic){el('loadStage').textContent='正在加载首屏资源';el('loadTech').textContent='自然观察';el('loadPlace').textContent='林荫步道'}
     paint();
     async function get(name){
@@ -174,7 +173,6 @@
       }
       const src=URL.createObjectURL(new Blob(chunks,{type:'image/webp'}));
       urls[name.slice(0,-5)]=src;
-      if(name==='woods-small.webp'||name==='lakesky.webp')el('loadView').style.backgroundImage='url("'+src+'")';
     }
     const ready=Promise.all(keys.map(name=>get(name).catch(()=>{})));
     function done(){

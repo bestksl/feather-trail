@@ -52,6 +52,14 @@ function checkTerrain(patches){
   assert.equal(seen.size*6,original.index.count);
 }
 function checkFerns({scene,land}){
+  // Match the old full scan around obstacles, including cell boundaries.
+  for(const {x,z,r} of land.obstacles.filter((_,i)=>i%11===0)){
+    for(const radius of [.24,.75,1.5])for(const dx of [0,r+radius-.01,r+radius+.01]){
+      const u=x+dx;
+      assert.equal(land.openGround(u,z,radius),map.walkable(u,z)&&
+        !land.obstacles.some(o=>(o.x-u)**2+(o.z-z)**2<(o.r+radius)**2));
+    }
+  }
   const plants=scene.children.find(m=>m.isInstancedMesh&&m.instanceMatrix.usage===T.DynamicDrawUsage);
   const matrices=plants.instanceMatrix.array.slice(),colors=plants.instanceColor.array.slice();
   const view=new T.Matrix4(),camera=new T.PerspectiveCamera(58,844/390,.046,165);

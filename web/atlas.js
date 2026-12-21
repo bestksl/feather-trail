@@ -224,9 +224,30 @@ const Atlas=(()=>{
   }
   function description(i){
     const image=cover(i,draft);
-    if(el('atlasView').dataset.cover!==image){
-      el('atlasView').dataset.cover=image;
-      el('atlasView').src=path(image);
+    if(i===4||i===5){
+      const card=root.querySelector('[data-scene="4"] img');
+      if(card&&card.getAttribute('src')!==path(image))card.src=path(image);
+    }
+    const old=el('atlasView');
+    if(old.dataset.cover!==image||old.dataset.failed){
+      // A reused <img> keeps painting the previous map until the new image
+      // decodes. A fresh element also isolates late load/error callbacks.
+      const view=new Image();
+      view.id='atlasView';view.alt='';view.fetchPriority='high';
+      view.dataset.cover=image;view.hidden=true;
+      old.replaceWith(view);
+      el('coverState').textContent='加载中…';
+      view.onload=()=>{
+        if(view!==el('atlasView'))return;
+        view.hidden=false;
+        el('coverState').textContent='';
+      };
+      view.onerror=()=>{
+        if(view!==el('atlasView'))return;
+        view.dataset.failed='1';
+        el('coverState').textContent='封面加载失败';
+      };
+      view.src=path(image);
     }
     el('featureBird').textContent=i===4?(draft>=2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'文峰塔 · 巢湖':i===7?'小白鹭 · 听瀑滩':'';
     if(i===4&&draft===3){
@@ -248,6 +269,7 @@ const Atlas=(()=>{
     selected=i;window.XY_BOOT?.select(i);
     const [name,location]=data[i];
     el('destination').textContent=name;
+    el('construction').textContent=i===4||i===5?'接近施工完成':'半施工中';
     el('district').textContent=location;
     description(i);
     el('period').hidden=i!==4&&i!==5;
@@ -263,7 +285,7 @@ const Atlas=(()=>{
     current=place;
     if(!el('regions').children.length){
       el('atlasBrand').innerHTML=document.querySelector('header .brand').innerHTML;
-      el('regions').innerHTML=ids.map(i=>'<button class="region" data-scene="'+i+'"><img alt="" src="'+path(data[i][3])+'"><span>'+data[i][0]+'</span></button>').join('');
+      el('regions').innerHTML=ids.map(i=>'<button class="region" data-scene="'+i+'"><img alt="" src="'+path(i===4?cover(place===5?5:4,visited?season:preset):data[i][3])+'"><span>'+data[i][0]+'</span></button>').join('');
       root.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>select(+b.dataset.scene));
       el('sunrise').onclick=()=>select(4);el('moonlight').onclick=()=>select(5);
     }
@@ -312,7 +334,15 @@ const Atlas=(()=>{
     el('loadPlace').textContent=data[i][0];
     el('loadTech').textContent=i===7?'淠河 · 坝顶观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
-    if(!initial||i!==0||classic)el('loadView').style.backgroundImage='url("'+path(i>=4?cover(i,season):data[i][3])+'")';
+    el('loadState').textContent='加载中…';
+    const image=cover(i,season),panel=el('loadView');
+    panel.style.backgroundImage='none';
+    panel.dataset.cover=image;
+    const art=new Image();
+    art.onload=()=>{
+      if(panel.dataset.cover===image)panel.style.backgroundImage='url("'+art.src+'")';
+    };
+    art.src=path(image);
     document.querySelector('.loadArt').hidden=i!==0;
     showNote(i);
     el('loading').hidden=false;

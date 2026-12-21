@@ -2863,7 +2863,27 @@ const Shushan=(()=>{
 
     const south=!compact&&temple?.create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile);
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload(localBirds).catch(()=>{}),0);
-    return {obstacles,occluders,compact,localBirds,lakeLife,nests,parents,thicket,flushSmall,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
+    // The forest is static. Index the entire footprint of each solid once,
+    // then test only cells intersecting the walker or vehicle's clearance.
+    const solids=new Map(),solidCell=v=>Math.floor(v/8);
+    for(const o of obstacles){
+      for(let x=solidCell(o.x-o.r);x<=solidCell(o.x+o.r);x++)
+        for(let z=solidCell(o.z-o.r);z<=solidCell(o.z+o.r);z++){
+          const key=x*65536+z;
+          if(!solids.has(key))solids.set(key,[]);
+          solids.get(key).push(o);
+        }
+    }
+    function openGround(x,z,r=.24){
+      if(!walkable(x,z))return false;
+      for(let u=solidCell(x-r);u<=solidCell(x+r);u++)
+        for(let v=solidCell(z-r);v<=solidCell(z+r);v++){
+          const nearby=solids.get(u*65536+v);
+          if(nearby)for(const o of nearby)if((o.x-x)**2+(o.z-z)**2<(o.r+r)**2)return false;
+        }
+      return true;
+    }
+    return {obstacles,occluders,openGround,compact,localBirds,lakeLife,nests,parents,thicket,flushSmall,roost:dayFlock(roostSeats,soilY),setSplats:()=>0,
       vault:(x,z,heading)=>bayVault(x,z,heading,obstacles),
       tick(t,camera,reduce,group){
         strike?.(group);
