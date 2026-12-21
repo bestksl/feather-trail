@@ -96,7 +96,7 @@ async function check(browser,map,width,height){
       await tap('#navManual');
       assert.ok(await p.isHidden('#walkMap'));
       assert.deepEqual(await coords(),start);
-      assert.ok(await p.evaluate(()=>!cam.ride&&!FieldDrive.cruise&&!Waypoint.walking));
+      assert.ok(await p.evaluate(()=>!cam.ride&&!FieldDrive.cruise&&!Waypoint.planning));
       assert.deepEqual(await p.evaluate(()=>{
         const overlap=id=>{
           const a=$('waypoint').getBoundingClientRect(),b=$(id).getBoundingClientRect();
@@ -137,6 +137,7 @@ async function check(browser,map,width,height){
       if(!touch){
         await p.keyboard.down('w');
         await p.waitForFunction(([x,z])=>Math.hypot(cam.x-x,cam.z-z)>.25,parked,{timeout:3000});
+        await p.waitForFunction(()=>!cam.ride&&Math.abs(Math.hypot(cam.velocityX,cam.velocityZ)-3.05)<.02,null,{timeout:3000});
         await p.keyboard.up('w');
       }
       if(width===844){
@@ -170,14 +171,22 @@ async function check(browser,map,width,height){
       await tap('#mapStops');
       await tap(map==='laoshan'?'[data-wharf="1"]':'[data-stop="1"]');
       assert.deepEqual(await coords(),start);
-      const before=await p.innerText('#navDistance');
-      assert.ok(await p.evaluate(()=>!Waypoint.walking&&!cam.ride));
+      assert.equal(await p.innerText('#navAuto'),'自动骑行');
+      await tap('#navManual');
+      assert.ok(await p.evaluate(()=>!Waypoint.planning&&!cam.ride&&!!Waypoint.goal));
+      assert.deepEqual(await coords(),start);
       await tap('#navAuto');
-      await p.waitForFunction(old=>Waypoint.walking&&$('navDistance').innerText!==old,before,{timeout:15000});
+      await p.waitForFunction(([x,z])=>FieldDrive.trip&&cam.ride?.kind==='bike'&&FieldDrive.fleet?.visible&&
+        Math.hypot(cam.x-x,cam.z-z)>4,start,{timeout:15000});
+      await shot('bike-'+map);
       await p.keyboard.down('s');
-      await p.waitForFunction(()=>!Waypoint.walking);
+      await p.waitForFunction(()=>!FieldDrive.cruise);
       await p.keyboard.up('s');await p.waitForTimeout(150);
       assert.ok(await p.isVisible('#waypoint'));
+      assert.equal(await p.innerText('#navManual'),'自己骑');
+      assert.ok(await p.isHidden('#summitRide'));
+      await tap('#tripWalk');
+      assert.ok(await p.evaluate(()=>!cam.ride&&!!Waypoint.goal));
       await tap('#navAuto');
       await require('./finish-walk.cjs')(p,1);
       assert.ok(await p.isHidden('#waypoint'));
@@ -225,6 +234,6 @@ async function check(browser,map,width,height){
   const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{
     for(const args of [['shushan',844,390],['shushan',320,568],['shushan',1280,720],
-      ['niujiao',844,390],['laoshan',390,844],['hengpaitou',1280,720]])await check(b,...args);
+      ['niujiao',844,390],['autumn',844,390],['laoshan',390,844],['hengpaitou',1280,720]])await check(b,...args);
   }finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

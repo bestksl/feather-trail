@@ -22,18 +22,19 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
    await p.locator('[data-wharf="0"]').waitFor({state:'visible'});
    if(out){await p.waitForTimeout(400);await shot('guide'+port)}
    if(!port){
-    // Walk up from the pontoon, then back down the central ramp.
+    // Ride up from the pontoon, then back down the central ramp.
     await p.tap('[data-wharf="1"]');await require('./finish-walk.cjs')(p,1);
     await p.tap('#minimap');await p.tap('#mapStops');
-    // Feed the same navigation and collision loop as the normal walk.
+    // Feed the same navigation and collision loop as a normal ride.
     await p.tap('[data-wharf="17"]');
     await p.waitForFunction(()=>!dialog.open&&!cam.aboard);
     await p.tap('#navAuto');
     const downhill=await p.evaluate(()=>{
       let top=false,foot=false,samples=0;
-      for(let i=0;i<5000&&Waypoint.walking;i++){
-        const [side,back]=Waypoint.steer(.05,0,0)||[0,0];
-        World.walk(side,-back,.05,false);Waypoint.tick();
+      for(let i=0;i<5000&&(Waypoint.planning||FieldDrive.cruise);i++){
+        Waypoint.plan(0,0);
+        if(FieldDrive.cruise)FieldDrive.step(0,0,.01);
+        Waypoint.tick();
         if(cam.z<=152&&cam.z>=138){
           if(Math.abs(cam.x-Laoshan.promenadeX(cam.z))>.24)throw Error('left centre ramp');
           if(cam.z>150)top=true;
