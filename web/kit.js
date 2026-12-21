@@ -1,7 +1,7 @@
 const CameraKit=(()=>{
   const {bodies,lenses,macroLenses}=Shelf;
   let macro,field=null,initialMM=0,mounted=false,pendingPreset=null;
-  let body,optic,mode,zoom=new Map();
+  let body,optic,mode,drive,zoom=new Map();
   const idPair=(b,l)=>b.id+'-'+l.id;
   const clampZoom=n=>clamp(Math.round(n),optic.near,optic.far);
   const view=()=>!field&&mode==='dot'?Math.min(tele,World.wide*1.22):tele;
@@ -44,6 +44,7 @@ const CameraKit=(()=>{
     }
   }
   function apply(body,optic,mode,install){
+    drive=Endurance.drive(body,optic);
     cam.tint=body.tint;cam.swayFactor=optic.sway;
     camera.classList.toggle('prime',!!optic.mm);
     const slider=$('zoomSlider');
@@ -53,12 +54,13 @@ const CameraKit=(()=>{
     $('kitBtn').setAttribute('aria-label',$('kitBtn').title);
     $('kitMeter').textContent=body.mark+'  '+(optic.factor!==1?'等效':'定焦');
     $('onboard').querySelector('.desktop').textContent=optic.mm?'Shift 微调　·　前后走动构图　·　左键拍摄':'Shift 微调　·　滚轮变焦　·　左键拍摄';
-    Finder.sync(body,optic,mode);
+    Finder.sync(body,optic,mode,drive);
     Handheld.mount(body,optic,mode,install);
     lens();
   }
+  const macroKit=(body,optic)=>({body,optic,drive:Endurance.drive(body,optic)});
   function setMacro(b,l){
-    macro={body:b,optic:l};
+    macro=macroKit(b,l);
     store.set('macroBody',b.id);store.set('macroMM',l.mm);
     shortcut();
   }
@@ -79,7 +81,7 @@ const CameraKit=(()=>{
     const id=store.get('macroBody',body.id);
     const b=bodies.find(o=>o.id===id&&!o.fixed)||bodies.find(o=>o.id==='canon');
     const choices=macroLenses(b);
-    macro={body:b,optic:choices.find(o=>o.mm===Number(store.get('macroMM',100)))||choices[1]};
+    macro=macroKit(b,choices.find(o=>o.mm===Number(store.get('macroMM',100)))||choices[1]);
     shortcut();
   }
   function init(){
@@ -137,6 +139,11 @@ const CameraKit=(()=>{
         $('kitStats').innerHTML='<strong>'+l.name+'</strong><span>等效 '+l.spec+'　'+(l.mm?'定焦':'变焦')+'</span><small>'+detail+'</small>'+
           '<small class="packTrial">战术赛模拟 · '+p.kg.toFixed(2)+' kg 含备电<br>举镜约 '+p.hold+' 秒，每块电池 '+CameraPower.capacity+' 张</small>';
       }
+      const spec=Endurance.drive(b,l);
+      const pace=document.createElement('small');
+      pace.className='kitPace';
+      pace.textContent='模拟连拍 '+spec.fps+' 张/秒 · 镜头对焦'+Endurance.motorLabel(spec.motor);
+      $('kitStats').querySelector('.packTrial').before(pace);
       const cv=$('kitModel');
       try{Showcase.show(cv,b,l,m)}catch{
         cv.style.background='center / contain no-repeat url("'+file(Shelf.asset(b,l))+'")';
@@ -147,7 +154,7 @@ const CameraKit=(()=>{
       const q=normalize(input.value);
       const subset=choices.filter(l=>normalize(l.name+' '+l.spec+' '+l.id).includes(q));
       $('mountTag').textContent=b.fixed?'内置':b.mount+' · '+subset.length;
-      list.innerHTML=subset.map(o=>'<button data-optic="'+o.id+'"><strong>'+o.name+'</strong><small>'+(isMacro?o.hint:'等效 '+o.spec+(o.mm?'　定焦':'　变焦'))+'</small></button>').join('')||
+      list.innerHTML=subset.map(o=>'<button data-optic="'+o.id+'"><strong>'+o.name+'</strong><small>'+(isMacro?o.hint:'等效 '+o.spec+(o.mm?'　定焦':'　变焦'))+' · AF '+Endurance.motorLabel(Endurance.drive(b,o).motor)+'</small></button>').join('')||
         '<div class="noOptic">没有匹配的镜头</div>';
       list.querySelectorAll('button').forEach(btn=>btn.onclick=()=>{
         preset=null;l=choices.find(o=>o.id===btn.dataset.optic);preview();
@@ -213,6 +220,6 @@ const CameraKit=(()=>{
     return b.mark+' '+b.model+' · '+l.name+(photo.sight==='dot'?' · 红点':'')+'　'+(l.factor===1?'':'等效 ');
   }
   return {prepare,init,open,resume,fieldMacro,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
-    get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
+    get drive(){return drive},get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
     get longKit(){return {body,optic}},get macro(){return macro},get mode(){return field?'evf':mode},get optic(){return field?.optic??optic},get body(){return field?.body??body}};
 })();

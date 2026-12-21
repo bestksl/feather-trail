@@ -15,7 +15,7 @@ const Macro=(()=>{
   const distance=()=>view.mm*(1+1/view.ratio);
   const speed=()=>subject?.airborne?'1/125':site===5?'1/250':'1/500';
   const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2*(subject?.airborne?(site===5?.5:.25):1)/50)*50);
-  const locked=()=>af.hit&&t-af.since>=(af.hit.spot.airborne ? .075 : .18);
+  const locked=()=>af.hit&&(t-af.since)*CameraKit.macro.drive.af>=(af.hit.spot.airborne ? .075 : .18);
   const shortcut=(text,key)=>touchDisplay.matches?text:text+' ('+key+')';
   function mark(msg,ms=2600,keepWhilePanning=false){
     clearTimeout(toastTimer);disturbance=keepWhilePanning;
@@ -503,7 +503,7 @@ const Macro=(()=>{
     const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,body:CameraKit.macro.body.id,
       aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
     if(hit.spot.airborne)photo.flight=hit.spot.phase;
-    if(source!=null&&hit.spot===subject)track.arm(source,t);
+    if(source!=null&&hit.spot===subject)track.arm(source,t,CameraKit.macro.drive.interval/1000);
     saving=true;
     try{
       tripShutter();mark('');

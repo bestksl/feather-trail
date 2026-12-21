@@ -73,8 +73,11 @@
     by('Exit').textContent=n===4?'返回主页':'退出练习';
     by('Count').textContent=n===4?'练习完成':'0'+n+'  /  03';
     lesson.querySelectorAll('.lessonProgress b').forEach((b,i)=>b.classList.toggle('lit',i<n));
-    if(n===1){dx=.18;dy=-.13}
-    if(n===3)BirdSound.stop();
+    if(n===1){
+      dx=.18;dy=-.13;
+      BirdSound.unlock();
+      BirdSound.call(18,.55,.21,{ambient:true,valid:()=>lesson.open});
+    }
     if(n===4)BirdSound.shutter();
     draw();
     (n===1?listen:n===4?go:field).focus({preventScroll:true});
@@ -110,11 +113,7 @@
     if(lesson.open)return;
     drag=null;resetFocus();BirdSound.stop();
   });
-  listen.onclick=()=>{
-    BirdSound.unlock();
-    BirdSound.call(18,.55,1);
-    step(2);
-  };
+  listen.onclick=()=>step(2);
   raise.onclick=()=>step(3);
   shoot.onclick=()=>step(4);
   again.onclick=()=>step(1);

@@ -90,13 +90,14 @@ const Finder=(()=>{
   </svg>`;
   let root,layer,model,brand,modeName,quality,stabilizer,drive,gate;
   let previous=-1, fallback=200;
+  let pace,rigId='',pacePending=false,paceTimer;
   function mount(){
     root=get('camera');
     layer=document.createElement('div');
     layer.id='finderHud';
     layer.setAttribute('aria-hidden','true');
     layer.innerHTML=`
-      <div class="fvStamp"><strong></strong><span></span></div>
+      <div class="fvStamp"><strong></strong><span></span><small class="fvPace"></small></div>
       <svg class="fvHousing" viewBox="0 0 1200 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <linearGradient id="fvBack" x2="0" y2="1">
@@ -152,18 +153,32 @@ const Finder=(()=>{
     // Insert below the original reticle, AF meter, and touch controls.
     get('finderGlass').after(layer);
     const find=s=>layer.querySelector(s);
+    pace=find('.fvPace');
     model=find('.fvStamp span');brand=find('.fvStamp strong');modeName=find('.fvAF');
     quality=find('.fvQuality b');stabilizer=find('.fvIS');drive=find('.fvDrive b');gate=find('.fvGate');
     get('speed').insertAdjacentHTML('beforebegin','<b class="fvMode">M</b>'+meter);
     get('iso').insertAdjacentHTML('beforebegin',scale+'<span class="fvEV">±0.0</span>');
   }
-  function sync(body,optic,mode){
+  function showPace(){
+    if(!pacePending)return;
+    pacePending=false;
+    pace.classList.add('visible');
+    paceTimer=setTimeout(()=>pace.classList.remove('visible'),3000);
+  }
+  function sync(body,optic,mode,spec){
     if(!root)mount();
     const family=styles[body.family]?body.family:'canon';
     root.style.setProperty('--fv-frame',World.finderFrame);
     root.dataset.family=family;
     root.dataset.finder=mode==='dot'?'dot':'evf';
     brand.textContent=body.mark;model.textContent=body.model;
+    const nextId=body.id+'/'+optic.id;
+    if(nextId!==rigId){
+      clearTimeout(paceTimer);pace.classList.remove('visible');
+      rigId=nextId;pacePending=true;
+      pace.textContent=spec.fps+' 张/秒 · AF '+Endurance.motorLabel(spec.motor);
+      if(root.classList.contains('aiming'))showPace();
+    }
     const [tracking,file,is,hi]=styles[family];
     modeName.textContent=tracking;quality.textContent=file;stabilizer.textContent=is;drive.textContent=hi;
     fallback=optic.min||optic.max||200;
@@ -183,5 +198,5 @@ const Finder=(()=>{
     gate.hidden=fraction>.98;
     gate.classList.toggle('fvNarrow',fraction<.066);
   }
-  return {sync,update};
+  return {sync,update,showPace};
 })();

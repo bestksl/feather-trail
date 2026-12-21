@@ -47,7 +47,7 @@ const {chromium}=require('playwright');
         for(const key of keys){
           const b=group.find(o=>o.key===key);
           if(!audio.record(b.id))throw Error('no recording '+b.id);
-          showCall(b.id,b.x,b.y,b.z,b.key);
+          showCall(b.id,b.key);
         }
         drawCaller();
         const dock=$('soundDock').getBoundingClientRect();

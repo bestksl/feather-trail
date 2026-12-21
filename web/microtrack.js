@@ -26,8 +26,8 @@ class MicroTrack{
     }else this.streak.set(0,0);
     this.lastPos=pos;this.previous.copy(view.at);
   }
-  arm(source,t){
-    this.burst={source,n:1,next:t+.235,seen:t};
+  arm(source,t,interval){
+    this.burst={source,n:1,interval,next:t+interval,seen:t};
   }
   release(source){
     if(this.burst?.source===source)this.burst=null;
@@ -43,7 +43,7 @@ class MicroTrack{
     }
     b.seen=t;
     if(!ready||t<b.next)return false;
-    b.n++;b.next=t+.235;
+    b.n++;b.next=t+b.interval;
     return true;
   }
 }

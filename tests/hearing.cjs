@@ -82,7 +82,26 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.evaluate(()=>BirdSound.unlock());
     await p.waitForTimeout(300);
     const song=await p.evaluate(()=>{
-      audio.stop();$('callHint').hidden=true;
+      audio.stop();CallTrail.silence();$('callHint').hidden=true;
+      // Observe the actual field job and panner. A new preview would cancel
+      // this promise, even if its audio had not finished decoding yet.
+      const call=audio.call,create=BaseAudioContext.prototype.createStereoPanner;
+      window.songProbe={previews:0};
+      BaseAudioContext.prototype.createStereoPanner=function(){
+        const node=create.call(this);
+        songProbe.lastPan=node.pan;
+        return node;
+      };
+      audio.call=(id,pan,level,options)=>{
+        if(!options?.ambient)songProbe.previews++;
+        const job=call(id,pan,level,options);
+        if(!songProbe.job){
+          songProbe.job=job;
+          const start=options.started;
+          options.started=()=>{songProbe.pan=songProbe.lastPan;songProbe.at=performance.now();start()};
+        }
+        return job;
+      };
       const id=Wildlife.ids().find(i=>audio.record(i)&&audio.record(i).duration>4);
       const b=group.find(b=>b.id===id);
       environmentalSound('song',id,b.x,b.y,b.z);
@@ -92,12 +111,24 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.waitForSelector('#callHint:not([hidden])',{timeout:10000});
     assert.equal(await p.isVisible('#lockSong'),true);
     assert.match(await p.getAttribute('#lockSong','aria-label'),/追踪.*鸣叫/);
-    await p.waitForTimeout(3300);
-    assert.equal(await p.isVisible('#callHint'),true,'hint must outlast a 4.3 s call');
+    // Turn each ear toward the singer without restarting the recording.
+    for(const sign of [1,-1]){
+      await p.evaluate(({id,sign})=>{
+        const b=group.find(o=>o.key===id);
+        cam.yaw+=World.bearing(b.x,b.y,b.z).az-sign*Math.PI/2;
+      },{id:song.id,sign});
+      await p.waitForFunction(s=>songProbe.pan.value*s>.8,sign,{timeout:1500});
+    }
+    await p.waitForFunction(()=>performance.now()-songProbe.at>=3300);
+    assert.equal(await p.isVisible('#callHint'),true,'hint must last through the recording');
     await p.click('#lockSong');
     await p.waitForFunction(()=>CallTrail.label==='停止');
     assert.equal(await p.evaluate(()=>CallTrail.active().id),song.id);
     await p.evaluate(()=>clue());
+    assert.equal(await p.evaluate(()=>songProbe.job),'done','stop tracking must let the original recording finish');
+    assert.equal(await p.evaluate(()=>songProbe.previews),0,'tracking must not play a preview');
+    await p.evaluate(()=>{clue();clue()});
+    assert.equal(await p.evaluate(()=>songProbe.previews),0,'direct tracking is silent too');
 
     assert.deepEqual(errors,[]);
     console.log('PASS listen bearing, renewal and 20s idle expiry, manual stop, target change and ambient call');

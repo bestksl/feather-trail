@@ -133,7 +133,7 @@ async function check(browser,width,height,phone,site){
     });
     assert.deepEqual(stored,{shots:3,originals:3,jpeg:3},'three flight captures must persist with three JPEG originals');
     const missed=await p.evaluate(()=>{
-      const track=new MicroTrack();track.arm('space',1);
+      const track=new MicroTrack();track.arm('space',1,CameraKit.macro.drive.interval/1000);
       const early=track.advance(1.1,false,true);
       track.advance(1.3,false,true);
       return {early,cleared:track.burst===null};

@@ -240,7 +240,7 @@ canvas.addEventListener('mouseleave',()=>{
   if(!hold&&!rig.free){rig.duck=false;lastMouse=null}
 });
 const sectors=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
-function showCall(id,x,y,z,key){
+function showCall(id,key){
   if(!volume||!ready||dialog.open||document.hidden)return;
   CallTrail.heard(id,key,audio.record(id)?.duration||0);
   drawOptions();
@@ -258,14 +258,25 @@ function chirp(){
   lastSinger=b.id;
   environmentalSound('song',b.id,b.x,b.y,b.z,b.key);
 }
-function environmentalSound(type,id,x,y,z,key=null){
+function fieldSoundAt(x,y,z){
   const {az,range}=World.bearing(x,y,z);
-  const loudness=clamp(8/(range+5),.08,.91)*(.83+.17*Math.cos(az));
-  if(type==='wings')audio.takeoff(Wildlife.flightModel(id),Math.sin(az),loudness);
+  return {pan:Math.sin(az),level:clamp(8/(range+5),.08,.91)*(.83+.17*Math.cos(az))};
+}
+function environmentalSound(type,id,x,y,z,key=null){
+  const {pan,level}=fieldSoundAt(x,y,z);
+  if(type==='wings')audio.takeoff(Wildlife.flightModel(id),pan,level);
   else if(ready&&!dialog.open){
     const ticket=placeTicket;
-    audio.call(id,Math.sin(az),loudness*.35,{ambient:true,started:()=>showCall(id,x,y,z,key),
-      valid:()=>ready&&!dialog.open&&ticket===placeTicket&&(key==null?Wildlife.ids().includes(id):group.some(b=>b.key===key&&b.id===id))});
+    const singer=()=>group.find(b=>b.key===(key??id)&&b.id===id);
+    audio.call(id,pan,level*.35,{ambient:true,started:()=>showCall(id,key),
+      valid:()=>ready&&!dialog.open&&ticket===placeTicket&&(key==null?Wildlife.ids().includes(id):!!singer()),
+      spatial:()=>{
+        // Stay with the individual that sang, even if the player selects another one.
+        const b=singer();
+        if(b){x=b.x;y=b.y;z=b.z}
+        const {pan,level}=fieldSoundAt(x,y,z);
+        return {pan,volume:level*.35};
+      }});
   }
 }
 const stick=$('stick'),pad={id:null,x:0,y:0,box:null,aiming:false,stanceBox:null,latched:false,trail:[]};
@@ -530,7 +541,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   const [u,v]=restore?[restore.yaw,restore.pitch]:World.point(x,y);
   hold={type,id,offsetYaw:World.angle(u-cam.yaw),offsetPitch:v-cam.pitch};
   clearFocus();moveRate=panDistance=0;
-  camera.classList.add('aiming');
+  camera.classList.add('aiming');Finder.showPace();
   camera.classList.toggle('rightHold',type==='right');
   gripState(true);
   $('onboard').hidden=store.get('finderSeen','')==='1';
@@ -607,15 +618,16 @@ function track(dt){
     if(subject && motion<=(subject.flight?190:80))acquire=subject.key;
   }
   const stable=motion<(subject?.flight?145:26);
+  const focusStep=dt*CameraKit.drive.af*Endurance.focus;
   if(acquire!=null && lock==null){
-    focusTime=stable?focusTime+dt*Endurance.focus:Math.max(0,focusTime-dt*1.8);
+    focusTime=stable?focusTime+focusStep:Math.max(0,focusTime-dt*1.8);
     progress=clamp(focusTime/(subject?.flight?.105:Handling.focusSeconds(tele)),0,1);
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
   const detected=acquire!=null?subject:null;
   if(detected)detected.afSubject=true;
-  const refine=Pursuit.refine(detected,progress,dt);
+  const refine=Pursuit.refine(detected,progress,focusStep);
   const phase=!detected?'search':refine===1?'eye':refine>0?'refine':'body';
   if(el.dataset.phase!==phase)el.dataset.phase=phase;
   const {x:fx,y:fy,size,height=size*.78}=Pursuit.frame(detected,refine);
@@ -689,8 +701,6 @@ function drawCaller(){
 }
 function listenTo(b){
   CallTrail.start(b);nextHint=0;drawCaller();
-  const {az}=World.bearing(b.x,b.y,b.z);
-  audio.call(b.id,Math.sin(az),1,{valid:()=>ready&&!dialog.open&&CallTrail.same(b,CallTrail.active())});
 }
 function selectCaller(source){
   if(!ready||hold||dialog.open||!source||source.expires<=Date.now())return;
@@ -707,7 +717,7 @@ callers.forEach(btn=>{
 $('listen').onclick=clue;
 function clue(){
   if(!ready)return;
-  if(CallTrail.active()){CallTrail.clear();audio.stop();drawCaller();return}
+  if(CallTrail.active()){CallTrail.clear();drawCaller();return}
   const b=group.find(b=>b.key===target)??group.find(b=>b.id===target);
   if(!b){requestTarget(target);return}
   listenTo(b);
@@ -795,7 +805,7 @@ function render(now){
   // Bound walking physics separately so slow frames do not stretch the crossing.
   const elapsed=Math.max(0,(now-frameTime)/1000),dt=Math.min(.08,elapsed);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now,elapsed);group=World.flock(clock,approachHint);chirp();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
+  advance(dt,now,elapsed);group=World.flock(clock,approachHint);chirp();audio.updateField();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
   AutoShot.update();
   Finder.update();
   drawField(now);
@@ -1070,7 +1080,7 @@ async function shoot(auto=false){
   // frame. Never queue a later shot after the player's finger has lifted.
   let subject=lock;
   if(!auto&&subject==null&&acquire!=null&&!Pursuit.flying&&
-     (1-progress)*Handling.focusSeconds(tele)<=.12&&
+     (1-progress)*Handling.focusSeconds(tele)<=.12*CameraKit.drive.af*Endurance.focus&&
      group.some(o=>o.key===acquire&&o.mode==='rest'))subject=acquire;
   const b=group.find(b=>b.key===subject);
   if(!b){
@@ -1112,7 +1122,7 @@ async function shoot(auto=false){
       }
       FieldAccount.changed();
       if(target===b.id&&p.place===cam.place){
-        audio.stop();target=pending(cam.place)??b.id;
+        target=pending(cam.place)??b.id;
         if(!Wildlife.ids().includes(target))requestTarget(target);
       }
       updateGoal();
@@ -1743,13 +1753,13 @@ function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。向前推满是行走，再上推到「跳跃」就能边走边跳。回拉进圈可再跳。左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
-    ['waves','找鸟','点鸟卡换目标。点「听声」或按 H 会播放鸟鸣，屏幕左侧的箭头指方向并显示距离，再点「停止」收起。听到鸟鸣时，左上角也会短暂显示鸟名和方向。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
+    ['waves','找鸟','点鸟卡换目标。点「听声」或按 H 跟踪目标，左侧箭头显示方向和距离。点刚听到的鸟名可切换目标，点「停止」收起指引。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
     ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 导航回入口。'],
-    ['pin','找鸟','单击画面或按 V 环视，点听声或按 H 会播放鸟鸣，屏幕左侧的箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
+    ['pin','找鸟','单击画面或按 V 环视，点听声或按 H 跟踪目标，也可点刚听到的鸟名。左侧箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
     ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。用滚轮变焦。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],

@@ -50,8 +50,8 @@ const AutoShot=(()=>{
     }
     lostAt=null;
     if(count>=3||outing.saving||shooting||Pursuit.bursting||now<next||
-       now-lastCapture<300||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit'))return;
-    next=now+300;
+       now-lastCapture<CameraKit.drive.interval||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit'))return;
+    next=now+CameraKit.drive.interval;
     const before=lastCapture;
     capture(outing);
     if(lastCapture!==before)count++;

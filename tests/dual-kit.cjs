@@ -60,12 +60,14 @@ async function check(browser,width,height,mobile){
     assert.equal(initial[4],100);
     if(mobile)await tap('#kitBtn');else await key('k');
     await slot('tele');await body('nikon');await lens('z100-400f45');
+    assert.match(await p.innerText('#kitStats .kitPace'),/6 张\/秒 · 镜头对焦快速/);
     await slot('macro');
     assert.deepEqual(await p.locator('#dialog [data-optic]:visible').evaluateAll(nodes=>
       nodes.map(n=>n.dataset.optic).sort()),['macro100','macro180','macro60']);
     assert.deepEqual(await p.locator('#dialog [data-body]:visible:enabled').evaluateAll(nodes=>
       nodes.map(n=>n.dataset.body).filter(id=>['rx10','p1000','p1100'].includes(id))),[]);
     await body('sony');await lens('macro180');
+    assert.match(await p.innerText('#kitStats .kitPace'),/7 张\/秒 · 镜头对焦较慢/);
     await slot('tele');await selected('nikon','z100-400f45');
     await shot('tele');
     await slot('macro');await selected('sony','macro180');
@@ -86,6 +88,14 @@ async function check(browser,width,height,mobile){
     // Start at a non-default zoom with the telephoto viewfinder raised.
     if(mobile)await tap('#af');else await p.keyboard.down('f');
     await p.waitForFunction(()=>!!hold&&!travel);
+    const pace=await p.evaluate(()=>{
+      const line=document.querySelector('.fvPace');
+      const r=line.getBoundingClientRect();
+      const status=$('focusState').getBoundingClientRect(),turned=innerHeight>innerWidth;
+      return [line.textContent,line.classList.contains('visible'),turned?r.left>=status.right:r.bottom<=status.top,
+        (turned?r.bottom:r.right)<cam.w*.33,CameraKit.drive.fps,CameraKit.macro.drive.fps];
+    });
+    assert.deepEqual(pace,['6 张/秒 · AF 快速',true,true,true,6,7]);
     const original=await framing();
     if(mobile){await tap('#closer');await tap('#fstop')}
     else{await key('=');await key('i')}

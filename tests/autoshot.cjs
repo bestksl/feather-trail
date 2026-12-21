@@ -13,7 +13,7 @@ const env={
   FieldAccount:{key:k=>k},$:id=>id==='kitInventory'?null:nodes[id]??={append(){},parentNode:{firstElementChild:{}}},
   setTimeout:f=>finishSwap=f,clearTimeout:()=>{finishSwap=null},
   performance:{now:()=>now},lock:0,hold:true,travel:null,shooting:false,
-  lastCapture:-Infinity,Pursuit:{bursting:false},toast(){},
+  lastCapture:-Infinity,CameraKit:{drive:{interval:200}},Pursuit:{bursting:false},toast(){},
   async shoot(){assert.ok(power.spend());env.lastCapture=now;saved++;return true}
 };
 function load(){
@@ -27,7 +27,7 @@ function checkDrive(flight,interval){
   let time=0;
   const exposures=[];
   const drive={
-    ...env,lens(){},driveFull:()=>drive.shooting,CameraPower:{canShoot:()=>true},performance:{now:()=>time},
+    ...env,CameraKit:{drive:{interval}},lens(){},driveFull:()=>drive.shooting,CameraPower:{canShoot:()=>true},performance:{now:()=>time},
     shoot(){exposures.push(time);drive.lastCapture=time}
   };
   const pursuit=vm.runInNewContext(fs.readFileSync(require.resolve('../web/pursuit.js'),'utf8')+'\nPursuit',drive);
@@ -58,7 +58,7 @@ function checkDrive(flight,interval){
   pursuit.release(9);time+=interval;pursuit.repeat();
   assert.equal(pursuit.frames,0);assert.equal(exposures.length,6);
 }
-checkDrive(false,260);checkDrive(true,180);
+for(const interval of [125,1000/6,250,1000/3])for(const flight of [false,true])checkDrive(flight,interval);
 console.log('PASS immediate manual shutter, even drive cadence and release');
 let auto=load();
 async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediate)}
@@ -80,6 +80,9 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   auto.manual(env.lock);
   await frame();await frame();assert.equal(saved,0);
   env.lock=1;
+  await frame();assert.equal(saved,1);
+  await frame(199);assert.equal(saved,1);
+  await frame(1);assert.equal(saved,2);
   for(let i=0;i<8;i++)await frame();
   assert.equal(saved,3);
   env.lock=null;await frame();env.lock=1;await frame();

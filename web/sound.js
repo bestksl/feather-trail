@@ -314,6 +314,17 @@
     }
     job.resolve(reason);
   }
+  // Only update the sound already in the world. Changing a bearing cue
+  // must never seek, amplify or cancel a field recording.
+  function updateField() {
+    const job = current;
+    if (!job?.spatial || ctx.currentTime < job.nextUpdate) return;
+    const t = ctx.currentTime;
+    job.nextUpdate = t + .08;
+    const {pan, volume} = job.spatial();
+    job.panner.pan?.setTargetAtTime(pan, t, .075);
+    job.level.gain.setTargetAtTime(volumeOf(volume) * .76, t, .09);
+  }
   function call(id, pan = 0, volume = 1, options = {}) {
     if (options.ambient && (current || !audible())) return Promise.resolve('skipped');
     stop();
@@ -329,7 +340,19 @@
         clearTimeout(job.timer);
         const src = job.node = ctx.createBufferSource();
         src.buffer = buffer;
-        src.connect(gain(volumeOf(volume) * .76, position(pan)));
+        const panner = position(pan);
+        const level = gain(volumeOf(volume) * .76, panner);
+        if (options.ambient) {
+          // Keep the soft clip edges independent of distance automation.
+          const envelope = gain(0, level);
+          const t = ctx.currentTime, d = buffer.duration;
+          envelope.gain.setValueAtTime(0, t);
+          envelope.gain.linearRampToValueAtTime(1, t + Math.min(.12, d / 4));
+          envelope.gain.setValueAtTime(1, t + d - Math.min(.3, d / 3));
+          envelope.gain.linearRampToValueAtTime(0, t + d);
+          src.connect(envelope);
+          Object.assign(job, {panner, level, spatial:options.spatial, nextUpdate:t});
+        } else src.connect(level);
         src.onended = () => {
           src.disconnect();
           if (current === job) { current = null; resolve('done'); }
@@ -342,5 +365,5 @@
 
   document.addEventListener('visibilitychange', sync);
   window.BirdSound = { unlock, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
-    record, call, stop };
+    record, call, stop, updateField };
 })();
