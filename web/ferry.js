@@ -30,14 +30,15 @@ const Ferry=(()=>{
       ['东湾村',260,225,0,0,'沿东湾村前的湖堤寻找水边的鹭群。'],
       ['松涛岭',-260,372+12*Math.sin(-260*.024),0,-.12,'登上后山的松林小径，回看中庙港湾。'],
       ['东岭茶坡',180,372+12*Math.sin(180*.024),0,-.12,'在后山坡地和林缘观察飞过的林鸟。'],
-      ['凤凰矶',-131,-153,.2,-.01,'沿中庙临湖石堤走到尽头，远眺湖心的文峰塔。'],
+      ['凤凰矶',-131,-153,.1,.01,'沿中庙临湖石堤走到尽头，远眺湖心的文峰塔。'],
       ['中庙殿前',-131,-84,0,.18,'从街口穿过广场，抬头看红墙重檐。'],
       ['中庙步行街',-131,64,0,.06,'穿过两排瓦屋和灯笼，沿青石路向南走到庙前广场。'],
-      ['临湖商街',-78.9,55,-.28,.055,'从侧栈桥走到鱼庄檐下，沿湖边的店铺找鸟。']
+      ['临湖商街',-78.9,55,-.235,.016,'沿石阶下到树荫里，左手是老店，右手是巢湖。'],
+      ['湖街石阶',Laoshan.promenadeX(152),152,-.192,-.245,'沿中央坡道或两侧石阶下到湖街，朝中庙走。']
     ],[
       ['岛上码头',0,Laoshan.worldZ(91),0,.1,'穿过码头步道，沿村道上山看文峰塔。'],
       ['渔村小径',-42,Laoshan.worldZ(-89),-.44,.04,'从港口前往小渔村，留意沿途的树丛。'],
-      ['文峰塔下',593,Laoshan.islandZ+8.7,1.03,.76,'抬头看七层古塔，沿山脊远眺巢湖。'],
+      ['文峰塔下',Laoshan.towerX-14,Laoshan.islandZ+8.7,1.03,.76,'抬头看七层古塔，沿山脊远眺巢湖。'],
       ['岛北林缘',707,Laoshan.worldZ(-399),PI/2,-.12,'穿过山脊，在临湖林缘等飞过的白鹭。'],
       ['西山观景',508,Laoshan.worldZ(-687),0,-.19,'沿山脊向西，看看湖面上的水鸟。'],
       ['东岸山径',132,Laoshan.worldZ(-160),2.46,-.19,'沿山径走近湖岸，在迎光的树梢找鸟。'],
@@ -203,11 +204,19 @@ const Ferry=(()=>{
   const onShore=z=>port?z<144-Laoshan.gap:z>=-159;
   function station(i){
     const [name,x,z,yaw,pitch]=stops[port][i];
-    return {name,x,z,yaw,pitch};
+    const stop={name,x,z,yaw,pitch};
+    // The street from the port descends the centre ramp. Enter the
+    // landing from above rather than cutting across its side rail.
+    if(!port&&i===17&&cam.z>=150&&cam.x> -102){
+      const turns=[188,152,138,95];
+      if(cam.z<187&&Math.abs(cam.x-Laoshan.promenadeX(cam.z))>2)return stop;
+      stop.via=turns.filter(t=>t<cam.z).map(t=>({x:Laoshan.promenadeX(t),z:t}));
+    }
+    return stop;
   }
   // Spread close-together landing labels. Hit regions follow their text.
   const offsets=[
-    [[0,53],[0,65],[-40,-15],[40,-15],[85,16],[-25,37],[-26,-17],[0,48],[-61,-19],[62,-19],[-19,56],[0,48],[0,38],[0,34],[56,-10],[-63,25],[-72,3],[71,-5]],
+    [[0,53],[0,65],[-40,-15],[40,-15],[85,16],[-25,37],[-26,-17],[0,48],[-61,-19],[62,-19],[-19,56],[0,48],[0,38],[0,34],[56,-10],[-63,25],[-72,3],[71,-5],[-70,1]],
     [[0,40],[-62,15],[0,38],[-7,-20],[-38,-20],[21,37],[-65,16],[-68,-19],[12,-18],
       [-16,-34],[-43,28],[20,-22],[-56,35],[43,-10],[31,30],[49,5]]
   ];
@@ -239,7 +248,7 @@ const Ferry=(()=>{
       actions='<button id="voyageAction" class="sailPrime">'+pause.textContent+'</button>';
       note='可以转身拍鸟，点「看船头」回正视角。';
     }else if(local){
-      intro=port?'穿过小渔村登塔，或沿环岛步道去旧酒店。':'沿临湖商街逛到步行街，穿过庙前广场去凤凰矶。';
+      intro=port?'穿过小渔村登塔，或沿环岛步道去旧酒店。':'从湖街石阶下来，沿着巢湖走到凤凰矶。';
       actions='<div class="isleStops">'+stops[port].map(([name,x,z],i)=>{
         const d=Math.round(hypot(cam.x-x,cam.z-z));
         return '<button data-wharf="'+i+'"><span>'+name+'</span><small>'+(d<4?'附近':d+' m')+'</small></button>';
@@ -350,7 +359,8 @@ const Ferry=(()=>{
       line([[-51,162],[-32,162]],'#fff1bf',2.6);
       line([[-131,205],[-131,-74]],'#fff1bf',3.2);
       for(const z of [27,84,136])line([[-222-(z-1)*.73,z],[-80+z*.19,z]],'#e5ce8b',1.8);
-      line([[-326,163],[-193,-21],[-157,-50],[-108,-50],[-60,162]],'#fff1bf',2.3);
+      line([[-326,163],[-193,-21],[-157,-50],[-108,-50],[-93,-14],
+        ...[55,140,152,188].map(z=>[Laoshan.promenadeX(z),z])],'#fff1bf',2.3);
     }
     const track='#eae1aaad';
     if(kind!==0){

@@ -42,7 +42,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
         }
       }
       const chart=lake.material.uniforms.lake.value.image;
-      for(const [x,z] of [[607,-394],[0,91],[0,196],[128,0],[-128,0],[0,-108],[0,261],[-121,176],[121,176]]){
+      for(const [x,z] of [[Laoshan.towerX,-394],[607,-394],[0,91],[0,196],[128,0],[-128,0],[0,-108],[0,261],[-121,176],[121,176]]){
         const px=Math.floor((x+630)*chart.width/1500),pz=Math.floor((z+970)*chart.height/1500);
         const h=chart.data[(px+pz*chart.width)*4+2]*108/255-4;
         if(Math.abs(h-Math.max(-4,Laoshan.bed(x,Laoshan.worldZ(z))))>1.1)throw Error('Bad bathymetry at '+x+','+z);

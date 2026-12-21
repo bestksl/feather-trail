@@ -56,7 +56,7 @@ assert.deepEqual(stops[0].slice(0,5).map(([n,x,z])=>[n,x,z]),[
   ['中庙码头',-.35,199.9],['中庙老街',0,225],['西岸浅滩',-88,Laoshan.coast(-88)+4.5],
   ['东岸芦湾',88,Laoshan.coast(88)+4.5],['后山远眺',0,264]]);
 assert.deepEqual(stops[1].slice(0,8).map(s=>s[0]),['岛上码头','渔村小径','文峰塔下','岛北林缘','西山观景','东岸山径','圣妃庙','南塘遗址']);
-assert.equal(stops.reduce((n,s)=>n+s.length,0),34);
+assert.equal(stops.reduce((n,s)=>n+s.length,0),35);
 for(const [port,list] of stops.entries())for(const [i,[name,x,z,yaw,pitch,note]] of list.entries()){
   assert.ok(Laoshan.walkable(x,z),'station not walkable: '+name);
   assert.ok(Number.isFinite(Laoshan.floor(x,z)),'no floor at '+name);
@@ -107,12 +107,28 @@ for(const [port,list] of stops.entries())for(const [i,[name,x,z]] of list.entrie
   const hit=land.obstacles.filter(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2);
   assert.equal(hit.length,0,'station '+name+' overlaps an obstacle');
 }
-assert.deepEqual(stops[0].slice(-2).map(s=>s[0]),['中庙步行街','临湖商街']);
+assert.deepEqual(stops[0].slice(-3).map(s=>s[0]),['中庙步行街','临湖商街','湖街石阶']);
 // Both street mouths, the gate, the quay side alley, and the open hotel
 // lobby must be reachable on foot, including the gaps between pillars.
 for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
 for(let x=-131;x<=-36;x+=.5)assert(land.openGround(x,27,.24),'blocked pier alley at '+x);
 for(let d=63;d>=7;d-=.5)assert(land.openGround(107,Laoshan.hotel.z+d,.24),'hotel entry '+d);
+// Both stair flights, the ramp and the length of the arcade must be
+// traversable. A detached shop in the lakeside walk would break this.
+for(const side of [-4.6,0,4.6]){
+  const height=z=>Laoshan.floor(Laoshan.promenadeX(z)+side,z);
+  assert(Math.abs(height(152)-height(140)-3)<.001);
+  for(let z=187;z>137;z-=.2){
+    assert(land.openGround(Laoshan.promenadeX(z)+side,z,.29),'blocked stairs '+[side,z]);
+    assert(Math.abs(height(z)-height(z-.2))<.065,'ledge on entry '+z);
+  }
+}
+for(let z=140;z>=-15;z-=.5){
+  assert(land.openGround(Laoshan.promenadeX(z),z,.29),'shore walk blocked '+z);
+  assert(Math.abs(Laoshan.floor(Laoshan.promenadeX(z),z)-Laoshan.floor(-131,-83))<.001);
+}
+for(const mesh of scene.children)if(mesh.geometry?.attributes.normal)
+  assert.equal(mesh.geometry.attributes.normal.count,mesh.geometry.attributes.position.count,'partial normal buffer');
 // The pond-to-dock route must turn inland of this exposed plank corner.
 assert(land.openGround(3.55,Z(21.86),.24)&&!land.openGround(3.55,Z(21.86),.29));
 for(let z=10;z<=76;z++)assert(land.openGround(0,Z(z),.29),'jetty center blocked '+z);

@@ -21,6 +21,29 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
    assert.equal(await p.locator('[data-wharf]').count(),n);
    await p.locator('[data-wharf="0"]').waitFor({state:'visible'});
    if(out){await p.waitForTimeout(400);await shot('guide'+port)}
+   if(!port){
+    // A direct selection from the harbour should use the middle ramp.
+    // Feed the same navigation and collision loop as the normal walk.
+    await p.tap('[data-wharf="17"]');
+    await p.waitForFunction(()=>!dialog.open&&!cam.aboard);
+    await p.tap('#navAuto');
+    const downhill=await p.evaluate(()=>{
+      let top=false,foot=false,samples=0;
+      for(let i=0;i<5000&&Waypoint.walking;i++){
+        const [side,back]=Waypoint.steer(.05,0,0)||[0,0];
+        World.walk(side,-back,.05,false);Waypoint.tick();
+        if(cam.z<=152&&cam.z>=138){
+          if(Math.abs(cam.x-Laoshan.promenadeX(cam.z))>.24)throw Error('left centre ramp');
+          if(cam.z>150)top=true;
+          if(cam.z<140&&top)foot=true;
+          samples++;
+        }
+      }
+      return top&&foot&&samples>80&&!Waypoint.goal;
+    });
+    assert(downhill,'did not descend the lake street ramp');
+    await p.tap('#minimap');await p.tap('#mapStops');
+   }
    for(let i=1;i<=n;i++){
     if(i!==1){await p.tap('#minimap');await p.tap('#mapStops');}
     await p.tap('[data-wharf="'+i%n+'"]');

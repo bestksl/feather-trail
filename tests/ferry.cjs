@@ -117,7 +117,7 @@ if(direct)url.searchParams.set('map','laoshan');
    }
    await tap('#minimap');await tap('#mapStops');await shot('walk');await tap('[data-wharf="2"]');
    await require('./finish-walk.cjs')(p,2);
-   await p.waitForFunction(()=>!dialog.open&&Math.hypot(cam.x-593,cam.z-Laoshan.islandZ-8.7)<.2);
+   await p.waitForFunction(()=>!dialog.open&&Math.hypot(cam.x-(Laoshan.towerX-14),cam.z-Laoshan.islandZ-8.7)<.2);
    await p.waitForTimeout(500);await shot('pagoda');
    if(mobile){await tap('#minimap');await tap('#mapStops');await tap('[data-wharf="0"]')}
    else await p.keyboard.press('r');

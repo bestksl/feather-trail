@@ -402,11 +402,17 @@ const ChaohuBoat=(()=>{
       // Long wavelets crossed by two fields of shorter wind wrinkles.
       // Break the regular sampling grid in distant oblique views.
       vec2 swell=texture2D(lake,mat2(.0013,-.0021,.0017,.0023)*p+time*.002).rg-.5;
+      vec2 wind=p+swell*19.;
       vec2 q=mat2(.078,-.034,.056,.212)*p+swell*2.3;
-      vec3 a=texture2D(lake,.5*(q+vec2(.021,-.097)*time)).rga;
+      // Retain some anisotropic chop beyond the near normal map.
+      // Reuse both channels to break up long streaks at glancing angles.
+      vec3 a=texture2D(lake,.5*(q+vec2(.021,-.097)*time),-.78).rga;
       vec3 b=texture2D(lake,.5*(mat2(2.28,.53,-.53,2.28)*q+vec2(-.057,.139)*time)).rga;
       vec3 c=texture2D(lake,.5*(mat2(6.7,-1.08,1.08,6.7)*q-vec2(.083,.262)*time)).rga;
       vec3 noise=a+.69*b+.38*c-1.035+vec3(swell*.43,0.);
+      vec2 chop=texture2D(lake,mat2(.0042,.013,-.0063,.019)*wind+time*vec2(.008,-.013),-.45).rg-.5;
+      chop*=1.-.83*smoothstep(95.,460.,cameraPosition.y);
+      noise.xy+=chop*mix(.19,.64,smoothstep(20.,220.,dist));
       float shore=bed(p);
       float shallows=smoothstep(-3.65,.95,shore);
       vec2 tilt=noise.xy*vec2(.183,.316);
@@ -415,7 +421,7 @@ const ChaohuBoat=(()=>{
       vec2 dir=normalize(ray.xz+vec2(.00001));
       float slope=max(.011,view.y/max(.001,length(view.xz))+tilt.y*1.19+tilt.x*.51);
       float fresnel=pow(1.-clamp(dot(normal,view),.0,1.),3.);
-      vec3 sky=mix(vec3(.95,.766,.57),vec3(.242,.505,.73),smoothstep(.01,.36,reflected.y));
+      vec3 sky=mix(vec3(.322,.465,.52),vec3(.126,.294,.451),smoothstep(.01,.36,reflected.y));
       float beam=max(0.,dot(reflected,sun));
       sky+=vec3(.30,.15,.045)*pow(beam,12.);
       // March only three fixed heights against a low-res island silhouette.
@@ -431,9 +437,10 @@ const ChaohuBoat=(()=>{
       vec3 trees=mix(vec3(.084,.139,.116),vec3(.235,.277,.188),clamp(.38+noise.z*.67-tree*.06,0.,1.));
       sky=mix(sky,trees,mirror*.85);
       sky=mix(sky,vec3(.53,.45,.38),tower*.82);
-      vec3 base=mix(vec3(.022,.123,.187),vec3(.139,.286,.218),shallows);
-      vec3 col=mix(base,sky,.14+.42*fresnel);
-      col+=noise.y*.055;
+      vec3 base=mix(vec3(.014,.084,.103),vec3(.086,.229,.163),shallows);
+      vec3 col=mix(base,sky,.085+.35*fresnel);
+      col+=noise.y*.095+chop.y*.05;
+      col+=vec3(.24,.167,.063)*pow(beam,12.)*fresnel*(.48+noise.y);
       col*=1.-.21*mirror;
       // Warm, broken sun path, visible at glancing angles.
       col+=vec3(1.,.655,.276)*(pow(beam,80.)*.18+pow(beam,790.)*.70+pow(beam,2600.)*3.0)*(1.-.88*mirror);
@@ -463,8 +470,8 @@ const ChaohuBoat=(()=>{
         col=mix(col,vec3(.74,.835,.78),clamp(foam*throttle*(.23+m),0.,.87));
       }
       // Match the adjacent terrain's exponential fog at long distances.
-      float haze=dist*.000252;
-      col=mix(vec3(.59,.685,.685),col,exp(-haze*haze));
+      float haze=dist*.000143;
+      col=mix(vec3(.32,.454,.52),col,exp(-haze*haze));
       gl_FragColor=vec4(max(vec3(.001),col),1.);
       #include <colorspace_fragment>
     }`;

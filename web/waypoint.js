@@ -87,7 +87,18 @@ const Waypoint=(()=>{
   // Outside Shushan there is no vehicle network. Search in small frame
   // slices, then steer normal World.walk input. Never write camera coordinates.
   function* pathTo(target){
-    const start={x:cam.x,z:cam.z,g:0,f:0,key:0};
+    let origin=cam;
+    const result=[];
+    for(const dest of [...(target.via||[]),target]){
+      const leg=yield* legTo(origin,dest);
+      if(!leg)return null;
+      result.push(...leg);
+      origin=dest;
+    }
+    return result;
+  }
+  function* legTo(origin,target){
+    const start={x:origin.x,z:origin.z,g:0,f:0,key:0};
     function open(a,b){
       // Keep a small safety margin on bends. Tight starts and stops
       // (e.g. the temple steps) must fit the actual walking footprint.
