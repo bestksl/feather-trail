@@ -830,8 +830,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .atlasIntro{top:43%;transform:translateY(-50%);right:auto;width:min(42%,30em)}
 .districtLine{display:flex;align-items:center;gap:.5em;font-size:.94em;letter-spacing:.12em;color:#ffe197}
 .districtLine svg{width:1.25em;height:1.25em}
-.mapInfo{display:grid;gap:.22em;font-size:clamp(10px,.82em,15px);font-weight:500;line-height:1.5;letter-spacing:.05em;color:#ffe4a1;text-shadow:0 1px 4px #091e16}
-#coverState{color:#f3f5ec}
+#coverState{font-size:clamp(11px,.9em,16px);letter-spacing:.05em;color:#f3f5ec;text-shadow:0 1px 4px #091e16}
 #coverState:empty{display:none}
 #loading:has(#loadError:not([hidden])) .loadSite{display:none}
 .siteHeading{display:flex;align-items:center;gap:.8em;white-space:nowrap}
@@ -860,12 +859,25 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #qualityHint{margin:.56em 0 0 .32em;font-size:max(11px,.91em);line-height:1.45;color:#f3f5e9}
 #featureBird{position:absolute;right:var(--gutter);bottom:calc(25% + 8.1em);font-size:.84em;display:flex;gap:.7em;align-items:center;letter-spacing:.14em}
 #featureBird:before{content:"";width:2.9em;border-top:1px solid #fff9}
-#regions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1.05em;bottom:calc(var(--field-h)*.059 + var(--safe-b))}
-.region{height:min(calc(var(--field-h)*.158),calc(var(--field-w)*.096));isolation:isolate;border-radius:1em;position:relative;overflow:hidden;border:1px solid #ffffff45;justify-content:flex-start;align-items:end;text-shadow:0 2px 6px #000;background:#183229}
+#regions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1.05em;bottom:max(calc(var(--field-h)*.042),var(--safe-b))}
+.region{height:max(60px,min(calc(var(--field-h)*.18),calc(var(--field-w)*.115)));container-type:inline-size;flex-direction:column;isolation:isolate;border-radius:1em;position:relative;overflow:hidden;border:1px solid #ffffff45;justify-content:flex-end;align-items:stretch;text-shadow:0 2px 6px #000;background:#183229}
 .region img,.region:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 .region img{transition:transform .4s}
-.region:after{content:"";z-index:-1;background:linear-gradient(10deg,#03160feb,transparent 85%)}
-.region span{padding:.77em 1em;font-size:1.1em;font-weight:600;letter-spacing:.09em}
+.region:after{content:"";z-index:-1;background:linear-gradient(0deg,#03160f 10%,#03160fbb 32%,transparent 76%)}
+.region span{padding:0 0 .34em;font-size:1.1em;font-weight:650;letter-spacing:.08em;white-space:nowrap}
+.mapStage{display:flex;align-items:center;justify-content:center;gap:.38em;flex:none;min-height:1.85em;white-space:nowrap;font-size:clamp(10px,11cqw,max(11px,.86em));font-weight:600;letter-spacing:.045em;color:#ffcf79;background:#211d12f5;border-top:1px solid #ffcf7938;text-shadow:none}
+.mapStage svg{width:1.7em;height:1.3em}
+.region[data-scene="4"] .mapStage{background:#0b2921f5;color:#acf0ce;border-color:#ade6c943}
+@container (max-width:96px){
+ .mapStage{font-size:10px;letter-spacing:0;gap:.26em}
+ #atlas .region small{top:.36em;right:.3em;padding:.12em .38em;font-size:9px;letter-spacing:0;white-space:nowrap;word-spacing:-.1em}
+}
+@container (max-width:84px){
+ .region[data-scene="4"] .mapStage svg{display:none}
+}
+@container (max-width:65px){
+ .mapStage{font-size:9px}
+}
 .region[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:3px;color:#ffe69e}
 @media(hover:hover){.region:hover img{transform:scale(1.07)}}
 @media(max-height:560px),(pointer:coarse) and (max-width:560px){
@@ -879,9 +891,9 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #period,#enterSite{height:3.1em}
  #period button{padding:0 .92em}
  #enterSite{padding:0 1.3em}
- #regions{gap:.8em;bottom:max(calc(var(--field-h)*.06),var(--safe-b))}
+ #regions{gap:.8em;bottom:max(calc(var(--field-h)*.035),var(--safe-b))}
  .region{border-radius:.68em}
- .region span{padding:.47em .7em;font-size:1em}
+ .region span{padding-bottom:.2em;font-size:1em;letter-spacing:.03em}
  .region[aria-pressed=true]{outline-offset:1.5px}
 }
 @media(max-height:350px),(pointer:coarse) and (max-width:350px){
@@ -1361,8 +1373,8 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  html:not(.turned) #atlas #qualityPicker{width:min(100%,22em)}
  html:not(.turned) #atlas #featureBird{top:18%;bottom:auto}
  html:not(.turned) #atlas #regions{gap:1.8vw}
- html:not(.turned) #atlas .region{height:clamp(58px,14vw,110px);border-radius:.65em;justify-content:center}
- html:not(.turned) #atlas .region span{padding:.4em 0;font-size:clamp(10px,2.9vw,16px);letter-spacing:0}
+ html:not(.turned) #atlas .region{height:clamp(72px,17vw,120px);border-radius:.65em}
+ html:not(.turned) #atlas .region span{padding:0 0 .26em;font-size:clamp(12px,2.9vw,16px);letter-spacing:0}
  html:not(.turned) #atlas .region small{right:.25em;top:.4em;padding:.15em .3em;letter-spacing:0;font-size:clamp(8px,2.3vw,11px);word-spacing:-.1em}
 }
 .liveTag{position:absolute;top:0;left:0;display:flex;align-items:center;gap:5px;height:23px;white-space:nowrap;background:#0c201cde;color:#fffdf3;font-size:12px;font-weight:600;padding:0 8px;border-radius:12px;border:1px solid #fff3;text-shadow:0 1px 2px #0007}

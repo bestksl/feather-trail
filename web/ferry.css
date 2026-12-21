@@ -35,7 +35,6 @@
  .sailingInfo{gap:6px 8px;padding:8px 11px;border-radius:11px}
  #captainTag{font-size:12px;padding:4px 9px 4px 5px}
  #captainTag svg{width:20px;height:20px}
- #atlas #regions .region span{letter-spacing:0;white-space:nowrap;padding:.46em .56em}
 }
 @media(max-height:540px),(max-width:710px){
  #dialog.ferryDialog{width:min(665px,calc(var(--field-w) - 18px));max-height:calc(var(--field-h) - 10px)}
@@ -51,9 +50,6 @@
 @media(max-height:345px){
  .ferryPanel{font-size:12px}
  .fleetByline,.ferryNote{display:none}
-}
-@media(max-width:580px) and (orientation:landscape){
- #atlas #regions .region span{font-size:10px;padding:.4em}
 }
 @media(max-width:710px) and (orientation:portrait){
  html:not(.turned) #atlas #regions{grid-template-columns:repeat(3,1fr)}

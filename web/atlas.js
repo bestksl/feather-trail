@@ -269,7 +269,6 @@ const Atlas=(()=>{
     selected=i;window.XY_BOOT?.select(i);
     const [name,location]=data[i];
     el('destination').textContent=name;
-    el('construction').textContent=i===4||i===5?'接近施工完成':'半施工中';
     el('district').textContent=location;
     description(i);
     el('period').hidden=i!==4&&i!==5;
@@ -281,11 +280,23 @@ const Atlas=(()=>{
     root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
   }
+  // The picker is interactive before the main icon library has loaded.
+  const excavator='<svg viewBox="0 0 30 22" fill="currentColor" aria-hidden="true">'+
+    '<path fill-rule="evenodd" d="M4 16h12a3 3 0 0 1 0 6H4a3 3 0 0 1 0-6Zm0 2a1 1 0 0 0 0 2h12a1 1 0 0 0 0-2ZM1 15V9h5V4h7l3 6v5Zm7-9v4h5.5l-2-4Z"/>'+
+    '<path d="m14 5 7-5 2 .5 5 12-2.5 1L21 4l-5.5 5ZM28 11l2 5-4 4h-6l-1-2 6-3Z"/></svg>';
+  const summit='<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">'+
+    '<path d="M2 20 12 7l10 13H2ZM12 7V2l8 2.5-8 2M8 13l3 1 2-2 3 1"/></svg>';
+  function regionCard(i,place){
+    const art=i===4?cover(place===5?5:4,visited?season:preset):data[i][3];
+    return '<button class="region" data-scene="'+i+'"><img alt="" src="'+path(art)+'">'+
+      '<span>'+data[i][0]+'</span><b class="mapStage">'+
+      (i===4?summit+'接近施工完成':excavator+'半施工中')+'</b></button>';
+  }
   function open(place,enter){
     current=place;
     if(!el('regions').children.length){
       el('atlasBrand').innerHTML=document.querySelector('header .brand').innerHTML;
-      el('regions').innerHTML=ids.map(i=>'<button class="region" data-scene="'+i+'"><img alt="" src="'+path(i===4?cover(place===5?5:4,visited?season:preset):data[i][3])+'"><span>'+data[i][0]+'</span></button>').join('');
+      el('regions').innerHTML=ids.map(i=>regionCard(i,place)).join('');
       root.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>select(+b.dataset.scene));
       el('sunrise').onclick=()=>select(4);el('moonlight').onclick=()=>select(5);
     }

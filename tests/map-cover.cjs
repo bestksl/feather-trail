@@ -20,6 +20,23 @@ const server=require('../preview/server.cjs').createServer();
   },key,{timeout:8000});
   await ready('shushan');
   const capture=async name=>{if(process.env.XY_CAPTURE)await p.screenshot({path:process.env.XY_CAPTURE+'/'+name+'.jpg',scale:'css'})};
+  await p.waitForSelector('.region small');
+  for(const [width,height] of [[568,320],[667,375],[390,844],[844,390]]){
+    await p.setViewportSize({width,height});
+    await p.waitForFunction(rotated=>document.documentElement.classList.contains('turned')===rotated,height>width);
+    const cards=await p.locator('#regions .region').evaluateAll(items=>items.map(card=>{
+      const stage=card.querySelector('.mapStage'),title=card.querySelector('span'),count=card.querySelector('small');
+      return [card.dataset.scene,stage.textContent,stage.scrollWidth<=stage.clientWidth+1,
+        stage.offsetHeight>0&&stage.offsetTop+stage.offsetHeight<=card.clientHeight+1,
+        count.offsetTop+count.offsetHeight<=title.offsetTop+1,stage.offsetTop>=title.offsetTop+title.offsetHeight-1];
+    }));
+    assert.equal(cards.length,7);
+    for(const [id,status,...fits] of cards){
+      assert.equal(status,id==='4'?'接近施工完成':'半施工中');
+      assert.ok(fits.every(Boolean),width+' '+id+' '+fits);
+    }
+    await capture('cards-'+width);
+  }
   await capture('mountain');
   await choose(6);
   assert.ok(await p.isHidden('#atlasView'));
@@ -31,7 +48,7 @@ const server=require('../preview/server.cjs').createServer();
   for(const [i,key] of [[7,'hengpaitou'],[6,'laoshan'],[2,'marsh'],[3,'autumn'],[0,'woods-small'],[1,'orchard'],[4,'shushan'],[5,'night']]){
     if(i===5)await p.tap('#moonlight');else await choose(i);
     await ready(key);
-    assert.equal(await p.innerText('#construction'),i===4||i===5?'接近施工完成':'半施工中');
+    assert.equal(await p.innerText('.region[aria-pressed=true] .mapStage'),i===4||i===5?'接近施工完成':'半施工中');
     if(i===4||i===5)assert.equal(await p.getAttribute('[data-scene="4"] img','src'),await p.getAttribute('#atlasView','src'));
     const name=await p.innerText('#destination');
     await p.evaluate(i=>{document.getElementById('atlas').hidden=true;Atlas.loading(i)},i);
