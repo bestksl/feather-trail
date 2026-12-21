@@ -56,7 +56,7 @@ assert.deepEqual(stops[0].slice(0,5).map(([n,x,z])=>[n,x,z]),[
   ['中庙码头',-.35,199.9],['中庙老街',0,225],['西岸浅滩',-88,Laoshan.coast(-88)+4.5],
   ['东岸芦湾',88,Laoshan.coast(88)+4.5],['后山远眺',0,264]]);
 assert.deepEqual(stops[1].slice(0,8).map(s=>s[0]),['岛上码头','渔村小径','文峰塔下','岛北林缘','西山观景','东岸山径','圣妃庙','南塘遗址']);
-assert.equal(stops.reduce((n,s)=>n+s.length,0),32);
+assert.equal(stops.reduce((n,s)=>n+s.length,0),34);
 for(const [port,list] of stops.entries())for(const [i,[name,x,z,yaw,pitch,note]] of list.entries()){
   assert.ok(Laoshan.walkable(x,z),'station not walkable: '+name);
   assert.ok(Number.isFinite(Laoshan.floor(x,z)),'no floor at '+name);
@@ -107,6 +107,15 @@ for(const [port,list] of stops.entries())for(const [i,[name,x,z]] of list.entrie
   const hit=land.obstacles.filter(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2);
   assert.equal(hit.length,0,'station '+name+' overlaps an obstacle');
 }
+assert.deepEqual(stops[0].slice(-2).map(s=>s[0]),['中庙步行街','临湖商街']);
+// Both street mouths, the gate, the quay side alley, and the open hotel
+// lobby must be reachable on foot, including the gaps between pillars.
+for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
+for(let x=-131;x<=-36;x+=.5)assert(land.openGround(x,27,.24),'blocked pier alley at '+x);
+for(let d=63;d>=7;d-=.5)assert(land.openGround(107,Laoshan.hotel.z+d,.24),'hotel entry '+d);
+// The pond-to-dock route must turn inland of this exposed plank corner.
+assert(land.openGround(3.55,Z(21.86),.24)&&!land.openGround(3.55,Z(21.86),.29));
+for(let z=10;z<=76;z++)assert(land.openGround(0,Z(z),.29),'jetty center blocked '+z);
 // New landmark footprints exist as solid obstacles and new zones have vegetation.
 assert.ok(land.obstacles.some(o=>o.x> -375&&o.x< -358&&o.z>Z(-428)&&o.z<Z(-412)),'圣妃庙 buildings have no blockers');
 assert.ok(land.obstacles.some(o=>o.x<-155&&o.x>-185&&o.z>234&&o.z<252),'昭忠祠 has no blockers');

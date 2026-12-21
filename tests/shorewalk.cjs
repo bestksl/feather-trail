@@ -40,7 +40,13 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
    }
    if(!port){
     await p.tap('#ferryOpen');await p.tap('[data-sail="0"]');
-    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:63000});
+    // Advance the long fixed crossing at simulation time. Only the skipper
+    // moves the boat, and the normal control handles disembarkation.
+    await p.waitForFunction(()=>cam.aboard&&Ferry.voyage?.speed>0);
+    await p.evaluate(()=>{
+      for(let i=0;i<12000&&!Ferry.voyage.done;i++)Ferry.step(.05);
+      if(!Ferry.voyage.done)throw Error('Crossing did not finish');
+    });
     await p.tap('#ferryPause');await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);
    }
   }

@@ -25,10 +25,11 @@ function begin(low=false){
 }
 const stops=[[0,225],[-88,lake.coast(-88)+4.5],[88,lake.coast(88)+4.5],[0,264],
   [0,91],[0,-48],[593,-389],[707,-399],[-80,-333],[107,-698]];
-for(const [x,z] of stops){
+for(const [x,z] of [...stops.map(([x,z])=>[x,lake.worldZ(z)]),
+  [-131,64],[-78.9,55],[-131,-84],[-131,-153],[107,lake.hotel.z+63]]){
   for(let i=0;i<10;i++){
     begin(i%2===0);
-    const viewer=cam(x,lake.worldZ(z));
+    const viewer=cam(x,z);
     sim.step(.1,null,viewer);
     assert.ok(frame(.1).filter(p=>distance(p,viewer)<30).length>=2,'local flock at '+[x,z]);
   }
