@@ -12,8 +12,8 @@ const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const TrailGS={active:false};
 const files=['grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshan','heng','catalog','soaring','wildlife'];
-const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('return {riverVisitor,',
- 'return {territory,visit,depart,surveyLake,actors:()=>actors,main:()=>room.main,riverVisitor,');
+const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('return {stride,grove,',
+ 'return {territory,visit,depart,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,');
 const world=src('world');
 const registry=world.slice(world.indexOf('const habitats ='),world.indexOf('const flightWidth='));
 const maps=vm.runInNewContext(code+'\n'+registry+'\n({habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Lowlands,Wildlife,Soaring})',
@@ -101,7 +101,8 @@ for(const [site,[place]] of habitats.entries()){
       sim.reset(site,false,-1,trunks);
       const guest=sources.has('访客');
       if(guest){sim.invite([id]);sim.visit(0)}
-      else if(id>=30)sim.exchange(id,null,site===4||site===5?{x:-48,z:0,yaw:0}:null);
+      else if(id>=30)sim.exchange(id,null,site===5&&sim.owlStop(id)!=null?
+        {...Shushan.stations[sim.owlStop(id)],yaw:0}:site===4||site===5?{x:-48,z:0,yaw:0}:null);
       else sim.populate([id]);
       const points=sim.territory(id);
       anchors+=points.length;

@@ -589,6 +589,8 @@ const Wildlife=(()=>{
   function swimPoint(tr,k){
     const [x,y,z]=tr.from;
     const px=x+(tr.to[0]-x)*k,pz=z+(tr.to[2]-z)*k;
+    // The Heng spillway has a curved water profile, unlike the flat lake.
+    if(site===7)return [px,Heng.waterAt(px,pz),pz];
     // Keep a swimmer's lateral distance from the changing shoreline.
     const curve=site!==2||z>100?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
     return [px+curve,y+(tr.to[1]-y)*k,pz];
