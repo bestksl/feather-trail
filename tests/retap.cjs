@@ -84,6 +84,33 @@ url.searchParams.set('map','laoshan');
   await tap();
   await p.waitForFunction(n=>photos.length===n&&!shooting,201-remaining);
   console.log('PASS stalled IDB completion, bounded drive, resume, release, re-tap and AF corner geometry');
+  // Force both durable paths to fail. Keep the current exposure available
+  // for export but do not fill RAM for as long as the button is held.
+  const initial=await p.evaluate(()=>{
+    const put=IDBObjectStore.prototype.put,write=Storage.prototype.setItem;
+    const full=()=>{throw new DOMException('Test storage full','QuotaExceededError')};
+    IDBObjectStore.prototype.put=function(v,k){
+      return String(k).startsWith('p:')?full():put.call(this,v,k);
+    };
+    Storage.prototype.setItem=function(k,v){
+      return String(k).includes(':p:')?full():write.call(this,k,v);
+    };
+    window.restoreWrites=()=>{IDBObjectStore.prototype.put=put;Storage.prototype.setItem=write};
+    return photos.length;
+  });
+  await touch('touchStart',[{id:10,x:r.x+r.width/2,y:r.y+r.height/2}]);
+  await p.waitForFunction(n=>photos.length>n&&!shooting&&!Pursuit.bursting,initial,{timeout:5000});
+  const stopped=await p.evaluate(()=>photos.length);
+  assert.ok(stopped<=initial+3);
+  await p.waitForTimeout(600);
+  assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left,photos[0].src.startsWith('data:image/jpeg'),$('receiptTitle').textContent.includes('存储不足')]),
+    [stopped,200-stopped,true,true]);
+  await touch('touchEnd',[]);
+  await p.evaluate(()=>window.restoreWrites());
+  await tap();
+  await p.waitForFunction(n=>photos.length===n+1&&!shooting,stopped);
+  assert.ok(await p.evaluate(()=>!$('receiptTitle').textContent.includes('存储不足')));
+  console.log('PASS storage full stops a held press, keeps exportable JPEGs and recovers');
   assert.deepEqual(errors,[]);
   console.log('PASS mobile eye AF, missing first JPEG callback, immediate re-tap and third shot',saved);
  }finally{await browser.close()}

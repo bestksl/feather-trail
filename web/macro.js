@@ -507,13 +507,15 @@ const Macro=(()=>{
     saving=true;
     try{
       tripShutter();mark('');
-      $('microFlash').animate([{opacity:photo.flight ? .2 : .72},{opacity:0}],{duration:photo.flight?95:210});
+      const continuous=track.burst?.n>1;
+      if(!continuous&&!reduced.matches)$('microFlash').animate([{opacity:photo.flight ? .2 : .72},{opacity:0}],{duration:photo.flight?95:210});
       const width=Math.round((touchDisplay.matches?1920:2400)*Math.min(1,view.aspect));
-      Object.assign(photo,stage.snapshot(width,Math.round(width/view.aspect),af.depth,aperture));
+      Object.assign(photo,stage.snapshot(width,Math.round(width/view.aspect),af.depth,aperture,continuous));
       CameraPower.spend();
       if(!CameraPower.left)track.burst=null;
       const result=await MacroAlbum.save(photo);
       if(!active||from!==session)return;
+      if(result.transient)track.burst=null;
       progress();if(result.first||result.record)audio.success();
       if(root.inert||photo.place!==site||!subject||wide||subject!==hit.spot)return;
       latest=photo.id;

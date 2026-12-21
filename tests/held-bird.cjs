@@ -14,6 +14,14 @@ async function exercise(browser,touch,auto){
   try{
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});
     await p.waitForFunction(()=>window.XY_ENTERED&&typeof ready!=='undefined'&&ready&&cam.place===6&&!dialog.open);
+    await p.evaluate(()=>{
+      const encode=HTMLCanvasElement.prototype.toBlob;
+      window.jpegFrames=[];
+      HTMLCanvasElement.prototype.toBlob=function(fn,type,quality){
+        if(type==='image/jpeg'&&this.width>1000)jpegFrames.push([this.width,this.height,quality]);
+        return encode.call(this,fn,type,quality);
+      };
+    });
     if(auto){
       if(touch)await p.tap('#autoShot');else await p.keyboard.press('t');
       assert.ok(await p.evaluate(()=>AutoShot.active));
@@ -53,6 +61,12 @@ async function exercise(browser,touch,auto){
     assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left,
       photos.filter(o=>o.trigger==='auto').length,photos.every(o=>o.bird===6&&o.src.length>5000)]),
       [count,200-count,initial,true]);
+    const frames=await p.evaluate(()=>jpegFrames);
+    assert.equal(frames.length,count);
+    for(const [i,[w,h,q]] of frames.entries()){
+      assert.deepEqual([w,h],frames[0].slice(0,2));
+      assert.equal(q,i===0||i===initial ? .955 : .89);
+    }
     if(!touch)await p.mouse.up({button:'right'});
     assert.deepEqual(errors,[]);
     console.log('PASS held egret',touch?'touch':'mouse','automatic',initial,'manual',count-initial);

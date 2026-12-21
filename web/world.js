@@ -990,7 +990,7 @@ const World = (() => {
     if(typeof FieldInsects!=='undefined')FieldInsects.step(cam,t);
     viewfinder(t,group,locked,settling,capture,eyecup);
   }
-  function expose(t,id,mm,flight,grade){
+  function expose(t,id,mm,flight,grade,continuous=false){
     const previous={mm:cam.mm,frame:cam.frame,dpr:cam.dpr,streak:cam.streak};
     const mobile=matchMedia('(pointer:coarse)').matches;
     const edge=flight?(mobile?1440:1920):(mobile?2048:2560);
@@ -1003,7 +1003,7 @@ const World = (() => {
       if(id!=null&&!focusPoint(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
-      return {...(id==null?{}:grade(subject,birds)),image:World.snapshot()};
+      return {...(id==null?{}:grade(subject,birds)),image:World.snapshot(continuous)};
     }finally{
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
@@ -1011,7 +1011,7 @@ const World = (() => {
       if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1)draw(t,flock(t),id,1,false,previous.frame<1);
     }
   }
-  async function snapshot(){
+  async function snapshot(continuous=false){
     // Copy both sizes at the shutter instant, before restoring the EVF.
     // Encode the copies asynchronously so panning can continue while saving.
     const save=(max,q)=>{
@@ -1049,7 +1049,9 @@ const World = (() => {
         }catch{finish()}
       });
     };
-    const [src,thumb]=await Promise.all([save(2560,.955),save(360,.78)]);
+    // Keep original dimensions and first-shot quality. Compress only the
+    // following frames to limit album growth on sustained presses.
+    const [src,thumb]=await Promise.all([save(2560,continuous ? .89 : .955),save(360,.78)]);
     return {src,thumb};
   }
   // Excluded from exposure and depth-of-field passes, including red-dot JPEGs.

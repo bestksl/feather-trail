@@ -95,7 +95,7 @@ const Pursuit=(()=>{
   // measured from exposure start so encoding time does not add a second delay.
   function press(source){
     if(burst||!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot())return;
-    burst={source,n:0,retryAt:0};
+    burst={source,n:0,next:0};
     repeat();
   }
   function release(source){
@@ -105,16 +105,19 @@ const Pursuit=(()=>{
     if(!burst)return;
     if(!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot()){burst=null;return}
     const now=performance.now();
-    if(driveFull()||now<burst.retryAt||(burst.n>0&&now-lastCapture<CameraKit.drive.interval))return;
+    if(driveFull()||now<burst.next)return;
     const before=lastCapture,owner=burst;
-    const result=shoot();
+    const result=shoot(false,owner.n>0);
     // A storage error should stop this press, never a later one.
     result?.then(saved=>{if(saved===false&&burst===owner)burst=null});
     if(burst!==owner)return;
     if(!CameraPower.canShoot()){burst=null;return}
     // A momentary loss of the subject can reject a frame. Keep the drive
     // armed only while held. Never debit a frame or queue one after release.
-    if(before===lastCapture){burst.retryAt=now+120;return}
+    if(before===lastCapture){burst.next=now+120;return}
+    // Absorb small frame-timing errors without catching up after a stall.
+    const interval=CameraKit.drive.interval;
+    burst.next=Math.max(burst.n?burst.next:lastCapture,lastCapture-interval*.12)+interval;
     burst.n++;
   }
   return {observe,reset,choose,step,refine,frame,status,press,release,repeat,

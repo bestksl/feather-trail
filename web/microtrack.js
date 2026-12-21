@@ -43,7 +43,7 @@ class MicroTrack{
     }
     b.seen=t;
     if(!ready||t<b.next)return false;
-    b.n++;b.next=t+b.interval;
+    b.n++;b.next=Math.max(b.next,t-b.interval*.12)+b.interval;
     return true;
   }
 }

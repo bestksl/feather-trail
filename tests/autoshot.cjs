@@ -59,6 +59,22 @@ function checkDrive(flight,interval){
   assert.equal(pursuit.frames,0);assert.equal(exposures.length,6);
 }
 for(const interval of [125,1000/6,250,1000/3])for(const flight of [false,true])checkDrive(flight,interval);
+// At 30/60/120 Hz, a fractional frame deadline must not drift by a
+// full display frame on every exposure. A slow disk must not queue a burst.
+for(const hz of [30,60,120]){
+  let t=0,full=false;
+  const shots=[],period=1000/6;
+  const drive={...env,CameraKit:{drive:{interval:period}},driveFull:()=>full,
+    performance:{now:()=>t},CameraPower:{canShoot:()=>true},
+    shoot(auto,continuous){assert.equal(continuous,!!shots.length);shots.push(t);drive.lastCapture=t}};
+  const pursuit=vm.runInNewContext(fs.readFileSync(require.resolve('../web/pursuit.js'),'utf8')+'\nPursuit',drive);
+  pursuit.press('held');
+  for(let i=1;i<hz*3;i++){t=i*1000/hz+(i%2?1:-1);pursuit.repeat()}
+  assert.equal(shots.length,18);
+  full=true;t+=800;pursuit.repeat();assert.equal(shots.length,18);
+  full=false;pursuit.repeat();t+=50;pursuit.repeat();assert.equal(shots.length,19);
+  pursuit.release('held');t+=500;pursuit.repeat();assert.equal(shots.length,19);
+}
 console.log('PASS immediate manual shutter, even drive cadence and release');
 let auto=load();
 async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediate)}

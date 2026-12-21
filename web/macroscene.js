@@ -228,14 +228,14 @@ const MacroStage=(()=>{
       try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
       renderer.render(screen,ortho);
     }
-    function snapshot(width,height,focus,aperture){
+    function snapshot(width,height,focus,aperture,continuous=false){
       const w=canvas.width,h=canvas.height;
       try{
         draw(width,height,focus,aperture);
         const c=document.createElement('canvas');
         c.width=Math.round(360*Math.min(1,width/height));c.height=Math.round(360*Math.min(1,height/width));
         c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);
-        return {src:canvas.toDataURL('image/jpeg',.95),thumb:c.toDataURL('image/jpeg',.82)};
+        return {src:canvas.toDataURL('image/jpeg',continuous ? .89 : .95),thumb:c.toDataURL('image/jpeg',.82)};
       }finally{draw(w,h,focus,aperture)}
     }
     function dispose(){

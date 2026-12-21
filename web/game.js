@@ -963,9 +963,10 @@ async function locationChange(id,goal){
   }
   store.set('place',id);
 }
-function shutterEffect(){
+function shutterEffect(continuous){
   tripShutter();
-  if(cam.place===5)return;
+  // Replaying the full blackout at drive speed hides the tracking subject.
+  if(continuous||cam.place===5||reduced.matches)return;
   $('flash').classList.remove('active');void $('flash').offsetWidth;$('flash').classList.add('active');
 }
 function evaluateShot(b,frameBirds=[]){
@@ -1047,28 +1048,30 @@ function saveInOrder(image,commit){
   const saved=saveTail.then(async()=>{
     const result=await encoded;
     if('error' in result)throw result.error;
-    await commit(result.value);
+    return commit(result.value);
   });
   saveTail=saved.catch(()=>{});
   return saved;
 }
-async function scenePhoto(pressedAt){
+async function scenePhoto(pressedAt,continuous){
   beginExposure();
   try{
-    const {image}=World.expose(clock,null,tele,false,null);
+    const {image}=World.expose(clock,null,tele,false,null,continuous);
     const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
-    lastCapture=pressedAt;CameraPower.spend();shutterEffect();
-    await saveInOrder(image,async pixels=>{
-      Object.assign(p,pixels);await db.put(p);photos=await db.list();updateGoal();
-      if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',await db.mode()==='memory');
+    lastCapture=pressedAt;CameraPower.spend();shutterEffect(continuous);
+    return await saveInOrder(image,async pixels=>{
+      Object.assign(p,pixels);
+      const stored=await db.put(p);
+      photos=await db.list();updateGoal();
+      if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',!stored);
+      return stored;
     });
-    return true;
   }catch{toast('没有保存成功，请检查设备空间。');return false}
   finally{endExposure()}
 }
-async function shoot(auto=false){
+async function shoot(auto=false,continuous=false){
   if(!ready || document.hidden || dialog.open || travel || driveFull())return;
   const pressedAt=performance.now();
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
@@ -1090,25 +1093,25 @@ async function shoot(auto=false){
       Macro.switchToMacro({x,y});return;
     }
     if(AutoShot.active)return;
-    return scenePhoto(pressedAt);
+    return scenePhoto(pressedAt,continuous);
   }
   beginExposure();
   try{
     store.set('finderSeen','1');
     // Both sights show extra live space outside the recorded frame.
-    const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot);
+    const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot,continuous);
     if(!exposure){toast('主体被遮挡或已出画，请重新瞄准');return}
     const {image,...shot}=exposure;
-    lastCapture=pressedAt;CameraPower.spend();shutterEffect();
+    lastCapture=pressedAt;CameraPower.spend();shutterEffect(continuous);
     if(!auto)AutoShot.manual(b.key);
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const time=photoTime();
     const p={...shot,trigger:auto===true?'auto':'manual',id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
-    await saveInOrder(image,async pixels=>{
+    return await saveInOrder(image,async pixels=>{
       const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
       Object.assign(p,pixels);
-      await db.put(p);
+      const stored=await db.put(p);
       journal=await db.journal();photos=await db.list();
       $('toast').hidden=true;
       if(p.place===3&&!p.guest){
@@ -1126,11 +1129,10 @@ async function shoot(auto=false){
         if(!Wildlife.ids().includes(target))requestTarget(target);
       }
       updateGoal();
-      const transient=await db.mode()==='memory';
       if(first||record)audio.success();
-      if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',transient,raceNew);
+      if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',!stored,raceNew);
+      return stored;
     });
-    return true;
   }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。');return false}
   finally{endExposure()}
 }

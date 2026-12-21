@@ -237,7 +237,7 @@
           local?.removeItem(prefix + key);
           if (winner !== previous) local?.removeItem(prefix + entryKey);
         } catch {}
-        return;
+        return true;
       } catch {}
     }
     // Never evict earlier photos to make space for a new shot.
@@ -261,10 +261,11 @@
           throw err;
         }
         if (storage !== 'memory') storage = 'localStorage';
-        return;
+        return true;
       } catch {}
     }
     storage = 'memory';
+    return false; // Keep this original for export, but stop the current burst.
   }
 
   async function remove(id) {

@@ -5,10 +5,10 @@ const Endurance=(()=>{
   // Body mass (g), relative AF speed, simulated maximum photos/s.
   // Compress real-world drive speeds for full-size JPEG saves on phones.
   const bodies={
-    nikon:[1340,1.09,6],z8:[910,1.06,6],z70:[525,.95,4],
-    canon:[745,1.05,6],r1:[1120,1.11,7],r7:[612,1.04,5],r10:[429,.99,4],r6ii:[670,1.06,5],r8:[461,1.02,5],
+    nikon:[1340,1.09,6],z8:[910,1.06,6],z70:[525,.95,5],
+    canon:[745,1.05,6],r1:[1120,1.11,7],r7:[612,1.04,5],r10:[429,.99,5],r6ii:[670,1.06,5],r8:[461,1.02,5],
     sony:[745,1.09,7],a1:[740,1.04,6],a7v:[695,1.01,5],a9iii:[710,1.12,8],
-    om:[600,1.03,6],rx10:[0,.96,4],p1000:[0,.89,3],p1100:[0,.91,3]
+    om:[600,1.03,6],rx10:[0,.96,5],p1000:[0,.89,5],p1100:[0,.91,5]
   };
   // Relative motor response for the game, independent of the chosen focal
   // length. Changing magnification on the same zoom never changes its motor.
@@ -19,7 +19,7 @@ const Endurance=(()=>{
     [.91,'dx50-250f45 dx18-140f35 rf800f11 rf600f11 rf75300f456 rfs55210f571 sel55210 sel18200 sel18200le selp18200 m753004867 m7530048672 m401504056 m401504056r macro180']
   ])for(const id of ids.split(' '))motors.set(id,speed);
   function drive(b,l){
-    const [,bodyAF,fps]=bodies[b.id]||[0,1,4];
+    const [,bodyAF,fps]=bodies[b.id]||[0,1,5];
     const motor=b.fixed&&b.family==='nikon' ? .91 : motors.get(l.id)??1;
     return {af:bodyAF*motor,motor,fps,interval:1000/fps};
   }
