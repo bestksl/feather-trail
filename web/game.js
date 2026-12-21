@@ -1015,22 +1015,50 @@ function receipt(p,status,transient,raceNew){
   el.hidden=false;
   receiptTimeout=setTimeout(dismissReceipt,transient?10000:4400);
 }
+// A shutter press exposes now, never when a previous save completes.
+// Limit live copies on phones and serialize only the album updates.
+let inFlight=0,saveTail=Promise.resolve(),lastPhotoTime=0;
+const driveFull=()=>inFlight>=3;
+function photoTime(){
+  return lastPhotoTime=Math.max(Date.now(),lastPhotoTime+1);
+}
+function beginExposure(){
+  inFlight++;shooting=true;$('forget').disabled=true;
+}
+function endExposure(){
+  shooting=--inFlight>0;
+  $('forget').disabled=shooting;
+  if(!shooting&&!$('atlas').hidden)showProgress();
+}
+function saveInOrder(image,commit){
+  // Handle errors immediately even if a later frame finishes first.
+  const encoded=image.then(value=>({value}),error=>({error}));
+  const saved=saveTail.then(async()=>{
+    const result=await encoded;
+    if('error' in result)throw result.error;
+    await commit(result.value);
+  });
+  saveTail=saved.catch(()=>{});
+  return saved;
+}
 async function scenePhoto(pressedAt){
-  shooting=true;$('forget').disabled=true;
+  beginExposure();
   try{
     const {image}=World.expose(clock,null,tele,false,null);
-    const time=Date.now(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
+    const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
     lastCapture=pressedAt;CameraPower.spend();shutterEffect();
-    Object.assign(p,await image);await db.put(p);photos=await db.list();updateGoal();
-    if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',await db.mode()==='memory');
+    await saveInOrder(image,async pixels=>{
+      Object.assign(p,pixels);await db.put(p);photos=await db.list();updateGoal();
+      if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',await db.mode()==='memory');
+    });
     return true;
   }catch{toast('没有保存成功，请检查设备空间。');return false}
-  finally{shooting=false;$('forget').disabled=false}
+  finally{endExposure()}
 }
 async function shoot(auto=false){
-  if(!ready || document.hidden || dialog.open || travel || shooting)return;
+  if(!ready || document.hidden || dialog.open || travel || driveFull())return;
   const pressedAt=performance.now();
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
   if(!CameraPower.canShoot()||!Endurance.canAim())return;
@@ -1053,7 +1081,7 @@ async function shoot(auto=false){
     if(AutoShot.active)return;
     return scenePhoto(pressedAt);
   }
-  shooting=true;$('forget').disabled=true;
+  beginExposure();
   try{
     store.set('finderSeen','1');
     // Both sights show extra live space outside the recorded frame.
@@ -1064,34 +1092,36 @@ async function shoot(auto=false){
     if(!auto)AutoShot.manual(b.key);
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
-    const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
-    const time=Date.now();
+    const time=photoTime();
     const p={...shot,trigger:auto===true?'auto':'manual',id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
-    Object.assign(p,await image);
-    await db.put(p);
-    journal=await db.journal();photos=await db.list();
-    $('toast').hidden=true;
-    if(p.place===3&&!p.guest){
-      lakeRecords.add(p.bird);persistSites();
-    }
-    if((p.place===4||p.place===5)&&!p.guest){
-      mountainRecords.add(p.bird);persistSites();
-    }
-    if(p.place===6&&!p.guest){
-      islandRecords.add(p.bird);persistSites();
-    }
-    FieldAccount.changed();
-    if(target===b.id&&p.place===cam.place){
-      audio.stop();target=pending(cam.place)??b.id;
-      if(!Wildlife.ids().includes(target))requestTarget(target);
-    }
-    updateGoal();
-    const transient=await db.mode()==='memory';
-    if(first||record)audio.success();
-    if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',transient,raceNew);
+    await saveInOrder(image,async pixels=>{
+      const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
+      Object.assign(p,pixels);
+      await db.put(p);
+      journal=await db.journal();photos=await db.list();
+      $('toast').hidden=true;
+      if(p.place===3&&!p.guest){
+        lakeRecords.add(p.bird);persistSites();
+      }
+      if((p.place===4||p.place===5)&&!p.guest){
+        mountainRecords.add(p.bird);persistSites();
+      }
+      if(p.place===6&&!p.guest){
+        islandRecords.add(p.bird);persistSites();
+      }
+      FieldAccount.changed();
+      if(target===b.id&&p.place===cam.place){
+        audio.stop();target=pending(cam.place)??b.id;
+        if(!Wildlife.ids().includes(target))requestTarget(target);
+      }
+      updateGoal();
+      const transient=await db.mode()==='memory';
+      if(first||record)audio.success();
+      if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',transient,raceNew);
+    });
     return true;
   }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。');return false}
-  finally{shooting=false;$('forget').disabled=false;if(!$('atlas').hidden)showProgress()}
+  finally{endExposure()}
 }
 // Mouse button chords emit mousedown/up for each button, but pointerdown/up
 // only for the first press and last release. Handle mouse and touch separately.
@@ -1284,13 +1314,17 @@ function setAutoPan(enabled){
 shutter.onpointerdown=manualShutter.onpointerdown=e=>{
   const button=e.currentTarget;
   const pan=button===shutter&&shutter.classList.contains('panMode');
-  if(e.button!==0||!hold||travel||(pan?shutterGrip:manualGrip))return;
+  if(e.button!==0||!hold||travel)return;
+  // A new primary touch cannot be the old thumb still holding the shutter.
+  if(!pan&&manualGrip&&(e.pointerId===manualGrip.id||
+      (e.pointerType==='touch'&&e.isPrimary&&manualGrip.type==='touch')))releaseManual();
+  if(pan?shutterGrip:manualGrip)return;
   e.preventDefault();
   button.setPointerCapture(e.pointerId);
   if(!pan){
     // Keep ownership through thumb drift, even when tracking with another
     // finger. Only the matching release or cancellation ends this press.
-    manualGrip={button,id:e.pointerId};
+    manualGrip={button,id:e.pointerId,type:e.pointerType};
     Pursuit.press(e.pointerId);
     return;
   }
@@ -1316,11 +1350,14 @@ function panStick(dt){
   const gain=dt*cam.h*1.8*touchRates[touchGain];
   nudge(-shutterGrip.vx*gain,-shutterGrip.vy*gain);
 }
+function endShutter(e){
+  if(manualGrip?.id===e.pointerId)releaseManual();
+  if(shutterGrip?.id===e.pointerId)releasePan();
+}
+window.addEventListener('pointerup',endShutter,true);
+window.addEventListener('pointercancel',endShutter,true);
 for(const button of [shutter,manualShutter]){
-  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
-    if(manualGrip?.id===e.pointerId)releaseManual();
-    if(shutterGrip?.id===e.pointerId)releasePan();
-  };
+  button.onlostpointercapture=endShutter;
   button.onclick=e=>{
     if(!button.classList.contains('panMode')&&e.detail===0&&!e.pointerType)shoot();
   };

@@ -1019,14 +1019,35 @@ const World = (() => {
       c.width=Math.round(canvas.width*ratio);c.height=Math.round(canvas.height*ratio);
       const c2=c.getContext('2d');
       c2.imageSmoothingQuality='high';c2.drawImage(canvas,0,0,c.width,c.height);
-      if(!c.toBlob)return c.toDataURL('image/jpeg',q);
-      return new Promise((resolve,reject)=>c.toBlob(blob=>{
-        if(!blob){reject(new Error('JPEG encoding failed'));return}
-        const reader=new FileReader();
-        reader.onerror=()=>reject(reader.error);
-        reader.onload=()=>resolve(reader.result);
-        reader.readAsDataURL(blob);
-      },'image/jpeg',q));
+      // WebKit can leave an encode/read pending after a tab switch. Fall
+      // back to the same frozen pixels, never to the current viewfinder.
+      return new Promise((resolve,reject)=>{
+        let done=false;
+        const finish=value=>{
+          if(done)return;
+          done=true;clearTimeout(timer);
+          try{
+            const data=value||c.toDataURL('image/jpeg',q);
+            if(!data.startsWith('data:image/jpeg;base64,'))throw Error('JPEG encoding failed');
+            resolve(data);
+          }catch(error){reject(error)}
+          finally{c.width=c.height=0}
+        };
+        const timer=setTimeout(()=>finish(),1500);
+        if(!c.toBlob){finish();return}
+        try{
+          c.toBlob(blob=>{
+            if(done)return;
+            if(!blob){finish();return}
+            try{
+              const reader=new FileReader();
+              reader.onerror=reader.onabort=()=>finish();
+              reader.onload=()=>finish(reader.result);
+              reader.readAsDataURL(blob);
+            }catch{finish()}
+          },'image/jpeg',q);
+        }catch{finish()}
+      });
     };
     const [src,thumb]=await Promise.all([save(2560,.955),save(360,.78)]);
     return {src,thumb};

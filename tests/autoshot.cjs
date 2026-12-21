@@ -27,7 +27,7 @@ function checkDrive(flight,interval){
   let time=0;
   const exposures=[];
   const drive={
-    ...env,lens(){},CameraPower:{canShoot:()=>true},performance:{now:()=>time},
+    ...env,lens(){},driveFull:()=>drive.shooting,CameraPower:{canShoot:()=>true},performance:{now:()=>time},
     shoot(){exposures.push(time);drive.lastCapture=time}
   };
   const pursuit=vm.runInNewContext(fs.readFileSync(require.resolve('../web/pursuit.js'),'utf8')+'\nPursuit',drive);

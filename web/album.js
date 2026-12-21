@@ -47,11 +47,17 @@
     });
   }
 
-  function transaction(connection, mode, run) {
+  function transaction(connection, mode, run, timeout=0) {
     return new Promise((resolve, reject) => {
       const tx = connection.transaction('album', mode);
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error);
+      // A stalled photo transaction must not hold the album queue forever.
+      // Aborting uses the normal localStorage / memory fallback in put().
+      const timer=timeout&&setTimeout(()=>{
+        try{tx.abort()}catch{}
+        reject(new Error('Photo write timed out'));
+      },timeout);
+      tx.oncomplete = () => {clearTimeout(timer);resolve()};
+      tx.onabort = () => {clearTimeout(timer);reject(tx.error)};
       try { run(tx.objectStore('album')); }
       catch (err) { tx.abort(); reject(err); }
     });
@@ -226,7 +232,7 @@
               else store.put(winner, entryKey);
             };
           }
-        });
+        },5000);
         try {
           local?.removeItem(prefix + key);
           if (winner !== previous) local?.removeItem(prefix + entryKey);

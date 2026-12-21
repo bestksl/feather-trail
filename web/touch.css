@@ -201,7 +201,16 @@
   #soundDock,#callHint{flex-direction:column;align-items:stretch;gap:3px}
   #callHint button,#callCue{min-height:34px}
 }
+/* The frame may still be 13px when an AF transition restores 18px legs.
+   Fit each corner within its own quadrant, even on a non-square subject. */
+#camera #reticle > s{max-width:45%;max-height:45%;transform:none}
+#camera #reticle > s:nth-child(2){border-width:2px 2px 0 0}
+#camera #reticle > s:nth-child(3){border-width:0 0 2px 2px}
+#camera #reticle > s:nth-child(4){border-width:0 2px 2px 0}
 #camera #reticle:is(.waiting,.locked){--size:7px}
+#camera #reticle.locked[data-phase=eye]{box-shadow:inset 0 0 0 2px currentColor}
+#camera #reticle.locked[data-phase=eye] > s{display:none}
+#shutter,#manualShutter{-webkit-touch-callout:none}
 #camera #reticle:is(.waiting,.locked) div{display:none}
 /* Keep the action targets in the same positions when the finder opens.
    A pushed stick stops just short of the jump button, even at 320px. */
