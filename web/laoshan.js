@@ -629,7 +629,12 @@ const Laoshan=(()=>{
       const high=fade((z-outcrop)/210)*(45+23*sin(x*.005+z*.012)+14*cos(x*.021-z*.006));
       return mix(inland,high+min(2,max(-6,(z-outcrop)*.13)),coastFade);
     }
-    const inlandMeshes=[],isletMeshes=[];
+    const inlandMeshes=[],isletMeshes=[],patches=[];
+    // Horizontal cuts through the actual, continuous island terrain. A 20 m
+    // interval stores the lowest vertex on that edge (including both ends).
+    const ridges=[-138,-258,-378,-498,-618].map(z=>({
+      z:worldZ(z),low:new Float32Array(70).fill(-Infinity)
+    }));
     // Each yard is painted on the same relief as the walking surface.
     // Red blends in paving, green carries contact shade. Only the terrain
     // tiles around the village sample it, even on a full-lake view.
@@ -684,6 +689,12 @@ const Laoshan=(()=>{
         b.p.push(x,y,z);b.u.push(x*.28,z*.28);b.c.push(trail,meadow,tone);
         if(i<nx&&j<nz)b.i.push(idx,idx+stride,idx+1,idx+1,idx+stride,idx+stride+1);
       }
+      const ridge=ridges.find(r=>r.z===z0-gap);
+      if(ridge)for(let i=0;i<nx;i+=20/dx){
+        let low=Infinity;
+        for(let j=i;j<=i+20/dx;j++)low=min(low,b.p[3*j+1]);
+        ridge.low[(x0+dx*i+560)/20]=low;
+      }
       const village=x0<56&&x0+nx*dx> -264&&z0< -70&&z0+nz*dz> -710;
       const m=new T.MeshLambertMaterial({vertexColors:true,map:groundMap});
       m.customProgramCacheKey=()=>village?'chaohu-yards':'chaohu-relief';
@@ -705,6 +716,7 @@ const Laoshan=(()=>{
       const mesh=install(geometry(b),m,false);
       if(z0<144)mesh.geometry.translate(0,0,-gap);
       (z0<144?isletMeshes:inlandMeshes).push(mesh);
+      patch(mesh);
     }
     // Shared grid edges avoid cracks. Retain 2 m samples along paths.
     for(let x=-560;x<840;x+=140)for(let z=-978;z<102;z+=120){
@@ -3095,6 +3107,23 @@ const Laoshan=(()=>{
       box(trim,x+10,3.33,z,7.18,1,5.82,0x294655);
       box(trim,x+10,4.53,z,7.4,.38,6,0x116673);
     }
+    // Preserve index order and share the existing vertex buffers. Neighbouring
+    // visible ranges can still be submitted in a single draw.
+    function patch(mesh,split=false){
+      const g=mesh.geometry;
+      g.computeBoundingBox();
+      if(!split){patches.push({mesh});return}
+      const ids=g.index.array,positions=g.attributes.position,point=new V(),runs=[];
+      for(let i=0;i<ids.length;){
+        const start=i,box=new T.Box3();
+        // Inspect blocks of 96 triangles and stop at a neighbourhood boundary.
+        do{
+          for(const end=min(i+288,ids.length);i<end;i++)box.expandByPoint(point.fromBufferAttribute(positions,ids[i]));
+        }while(i<ids.length&&box.max.x-box.min.x<80&&box.max.z-box.min.z<80);
+        runs.push({start,count:i-start,box});
+      }
+      patches.push({mesh,runs,materials:[mesh.material],groups:[],original:g.groups});
+    }
     const details=[],streetDetails=[];
     for(const b of batches){
       if(!b.i.length)continue;
@@ -3118,10 +3147,82 @@ const Laoshan=(()=>{
         mesh.geometry.translate(0,0,-gap);
         isletMeshes.push(mesh);
       }
+      patch(mesh,b.i.length>=27000);
       if([joinery,goods,storefront,lettering].includes(b))streetDetails.push(mesh);
       if([grass,trim,shrubs,stems,copse,glow].includes(b.source||b))
         details.push([mesh,b.source?islandZ:141]);
     }
+    // Cull static batches only for a telephoto view from the boat. Keep
+    // their full buffers for focus rays, shadows and all other cameras.
+    const frustum=new T.Frustum(),projection=new T.Matrix4(),view=new T.Matrix4();
+    const eye=new V(),rotation=new T.Quaternion(),hidden=[],grouped=[];
+    let sailing=false,cached=false;
+    // Project an entire box onto each nearer ridge, including the camera
+    // movement allowed before refreshing. Never discard a skyline crossing.
+    function behindRidge({min:lo,max:hi}){
+      if(hi.z>=ridges[0].z||eye.z< -3200||eye.y<1||eye.x< -520||eye.x>800)return false;
+      for(const ridge of ridges){
+        if(hi.z>=ridge.z)break;
+        const near=(eye.z+2-ridge.z)/(eye.z+2-hi.z),far=(eye.z-2-ridge.z)/(eye.z-2-lo.z);
+        const x0=eye.x+(lo.x-eye.x)*(lo.x<eye.x?near:far)-2;
+        const x1=eye.x+(hi.x-eye.x)*(hi.x>eye.x?near:far)+2;
+        const top=eye.y+max(0,hi.y-eye.y)*near+1.5;
+        if(x0< -560||x1>=840)continue;
+        const end=Math.floor((x1+560)/20);
+        let i=Math.floor((x0+560)/20);
+        while(i<=end&&ridge.low[i]>top)i++;
+        if(i>end)return true;
+      }
+      return false;
+    }
+    const outside=box=>!frustum.intersectsBox(box)||behindRidge(box);
+    function refresh(camera){
+      projection.copy(camera.projectionMatrix);
+      eye.copy(camera.position);rotation.copy(camera.quaternion);
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(projection,camera.matrixWorldInverse));
+      // At most 2 m translation and .004 radians of pan. All static
+      // scenery is within 6 km of either sailing route (2 + .004 * 6000).
+      for(const plane of frustum.planes)plane.constant+=26;
+      for(const patch of patches){
+        const {mesh,runs,groups}=patch;
+        patch.skip=outside(mesh.geometry.boundingBox);
+        if(patch.skip||!runs)continue;
+        let last=null;
+        groups.length=0;
+        for(const {start,count,box} of runs){
+          if(outside(box))continue;
+          // Don't add another draw call to save fewer than 900 triangles.
+          if(last&&start-last.start-last.count<2700)last.count=start+count-last.start;
+          else{
+            last={start,count,materialIndex:0};groups.push(last);
+          }
+        }
+        patch.skip=!last;
+      }
+      cached=true;
+    }
+    scene.onBeforeRender=(renderer,scene,camera)=>{
+      if(!sailing||camera.zoom<3.5||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
+      if(!cached||!projection.equals(camera.projectionMatrix)||eye.distanceToSquared(camera.position)>4||
+          abs(eye.y-camera.position.y)>.4||rotation.angleTo(camera.quaternion)>.004)refresh(camera);
+      for(const patch of patches){
+        const {mesh,skip,groups}=patch;
+        if(!mesh.visible)continue;
+        if(skip){mesh.visible=false;hidden.push(mesh)}
+        else if(groups){
+          mesh.geometry.groups=groups;mesh.material=patch.materials;
+          grouped.push(patch);
+        }
+      }
+    };
+    scene.onAfterRender=()=>{
+      for(const mesh of hidden)mesh.visible=true;
+      hidden.length=0;
+      for(const {mesh,original,materials} of grouped){
+        mesh.material=materials[0];mesh.geometry.groups=original;
+      }
+      grouped.length=0;
+    };
     for(const g of [cube,cone,cyl,tube,leafcard,stone,boulder,oct,ring,blade,bud,smallTrunk])g.dispose();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
     const grid=new Map(),key=(i,j)=>i*8192+j;
@@ -3149,7 +3250,8 @@ const Laoshan=(()=>{
     }
 
     return {obstacles,occluders,lakeLife,openGround,setSplats:()=>0,
-      tick(t,camera,reduce){
+      tick(t,camera,reduce,aboard=false){
+        sailing=aboard;
         const z=camera.position.z,zoom=camera.zoom||1;
         const distantIsland=z-islandZ>1680&&zoom<3.5;
         const distantMainland=141-z>1680&&zoom<3.5;
