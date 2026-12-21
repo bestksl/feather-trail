@@ -18,7 +18,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     const {frames,stats}=await page.evaluate(async images=>{
       const T=THREE,renderer=new T.WebGLRenderer({antialias:true});
       renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
-      const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.046,650),scene=new T.Scene();
+      const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.046,14000),scene=new T.Scene();
       scene.background=new T.Color(0xf3d2ad);scene.fog=new T.FogExp2(0xe5ccb3,.008);
       const land=images?Laoshan.create(scene,Object.fromEntries(await Promise.all(Object.entries(images).map(async ([k,data])=>{
         const i=new Image();i.src='data:image/webp;base64,'+data;await i.decode();return [k,i];
@@ -27,21 +27,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       let disposed=0;
       const arm=kit.boat.getObjectByName('Pilot right arm'),facing=kit.boat.userData.captain.parent;
       const lake=scene.getObjectByName('Chaohu lake');
-      for(const t of [lake.material.uniforms.lake.value,kit.boat.children[0].material.map])t.addEventListener('dispose',()=>disposed++);
-      const box=new T.Box3().setFromObject(kit.boat);
+      for(const t of [lake.material.uniforms.lake.value,kit.boat.getObjectByName('快艇').material.map])t.addEventListener('dispose',()=>disposed++);
+      const box=new T.Box3().setFromObject(kit.boat.getObjectByName('快艇'));
+      kit.select(false);
+      const large=kit.boat.getObjectByName('观鸟游船');
+      if(!large.visible||new T.Box3().setFromObject(large).getSize(new T.Vector3()).z<12)throw Error('missing ferry');
+      kit.select(true);
       const head=kit.boat.userData.captain.getWorldPosition(new T.Vector3()).toArray();
       const visibleRadius=Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,3.5))*camera.far;
       const bounds=new T.Box3().setFromObject(lake);
-      for(const [x,z] of [[-130,-108],[130,-108],[-130,294],[130,294]]){
+      for(const [x,z] of [[-560,-4400],[860,-4400],[-560,430],[860,430]]){
         for(const dx of [-visibleRadius,visibleRadius])for(const dz of [-visibleRadius,visibleRadius]){
           if(!bounds.containsPoint(new T.Vector3(x+dx,0,z+dz)))throw Error('Visible lake edge');
         }
       }
       const chart=lake.material.uniforms.lake.value.image;
-      for(const [x,z] of [[-3,-5],[0,91],[0,196],[128,0],[-128,0],[0,-108],[0,261],[-121,176],[121,176]]){
-        const px=Math.floor((x+192)*chart.width/384),pz=Math.floor((z+140)*chart.height/492);
-        const h=chart.data[(px+pz*chart.width)*4+2]*48/255-4;
-        if(Math.abs(h-Math.max(-4,Laoshan.bed(x,z)))>1.1)throw Error('Bad bathymetry at '+x+','+z);
+      for(const [x,z] of [[607,-394],[0,91],[0,196],[128,0],[-128,0],[0,-108],[0,261],[-121,176],[121,176]]){
+        const px=Math.floor((x+630)*chart.width/1500),pz=Math.floor((z+970)*chart.height/1500);
+        const h=chart.data[(px+pz*chart.width)*4+2]*108/255-4;
+        if(Math.abs(h-Math.max(-4,Laoshan.bed(x,Laoshan.worldZ(z))))>1.1)throw Error('Bad bathymetry at '+x+','+z);
       }
       kit.boat.position.set(3.4,0,196);
       for(const [x,h,z,yaw,pitch,speed,t,bx=3.4,bz=196] of [
@@ -80,7 +84,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     assert.equal(stats.disposed,2);
     assert.ok(stats.upright);
     if(!debug)assert.ok(stats.statistics.every(([draw,tris])=>draw<=6&&tris<16000));
-    console.log('PASS 650 m far plane, island/coast chart, ferry, captain, wake shader, reduced motion and texture disposal',stats);
+    console.log('PASS 14 km far plane, island/coast chart, ferry, captain, wake shader, reduced motion and texture disposal',stats);
     if(frames.length)for(const frame of frames)console.log(frame);
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

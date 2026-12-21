@@ -24,11 +24,11 @@ function begin(low=false){
   }
 }
 const stops=[[0,225],[-88,lake.coast(-88)+4.5],[88,lake.coast(88)+4.5],[0,264],
-  [0,91],[0,69],[0,5.4],[0,-72],[-78,-4],[78,-4]];
+  [0,91],[0,-48],[593,-389],[707,-399],[-80,-333],[107,-698]];
 for(const [x,z] of stops){
   for(let i=0;i<10;i++){
     begin(i%2===0);
-    const viewer=cam(x,z);
+    const viewer=cam(x,lake.worldZ(z));
     sim.step(.1,null,viewer);
     assert.ok(frame(.1).filter(p=>distance(p,viewer)<30).length>=2,'local flock at '+[x,z]);
   }
@@ -37,9 +37,10 @@ let flights=0,swims=0;
 for(const zoom of [false,true]){
   begin();
   let prev=frame(0);
-  for(let i=1;i<=2500;i++){
-    const t=i/10,a=.041*t;
-    const v=i<=340?cam(0,200-t*3):cam(120*Math.sin(a-1.394),98*Math.cos(a-1.394),a);
+  for(let i=1;i<=8720;i++){
+    const t=i/10,a=.012*(t-344);
+    const v=i<=3440?cam(0,200-t*10):cam(850*Math.sin(a),lake.islandZ+549*Math.cos(a),a);
+    v.y=2.4;
     if(zoom)v.mm=600;
     sim.step(t,null,v);
     const next=frame(t);

@@ -217,7 +217,37 @@ const ChaohuBoat=(()=>{
       pos.length=indices.length=normal.length=color.length=uv.length=0;
       return mesh;
     }
-    const vessel=part('Wings of the Wild 07');
+    const fast=part('快艇');
+    // Separate low-speed passenger boat. Keep the helm, captain and rail
+    // height life-size rather than scaling the entire speedboat.
+    const frames=[[-6.55,.12],[-6,1.06],[-4.45,1.62],[-2,1.78],[4.8,1.78],[6.3,1.54]];
+    const outline=(y,k)=>[...frames.map(([z,w])=>V(-w*k,y,z)),...frames.slice().reverse().map(([z,w])=>V(w*k,y,z))];
+    for(const [a,b,k,l,c] of [[-.74,.29,.72,.97,deep],[.29,.48,.97,1,orange],[.48,1.1,1,1,ivory],[1.1,1.18,1,1,navy]])
+      strip(c,outline(a,k),outline(b,l));
+    panel(teak,outline(1.18,1));
+    box(white,0,1.57,2.7,3.24,.8,6.74);
+    box(steel,0,2.5,2.7,3.13,1.18,6.56);
+    box(white,0,3.21,2.7,3.48,.24,6.97);
+    box(deep,0,3.36,2.7,3.55,.13,7.05);
+    for(const side of [-1,1]){
+      for(let j=0;j<7;j++)box(ivory,1.59*side,2.54,-.52+j*1.09,.1,1.27,.092);
+      for(let j=0;j<frames.length;j++){
+        const [z,w]=frames[j];
+        rod(white,[w*side,1.18,z],[w*side,2.12,z],.031);
+        if(j){
+          const [u,r]=frames[j-1];
+          for(const h of [1.64,2.11])rod(h>2?teak:white,[r*side,h,u],[w*side,h,z],.044);
+        }
+      }
+      for(let j=0;j<6;j++)box(white,side*1.4,3.89,j+.24,.069,1.05,.069);
+      box(orange,side*.87,3.74,3.1,.69,.51,4.7);
+    }
+    box(ivory,0,4.46,2.72,3.34,.15,6.07);
+    box(hull,0,4.58,2.72,3.39,.11,6.14);
+    rod(white,[0,4.6,2],[0,5.75,2],.054);
+    box(white,0,5.68,2,1.22,.21,.23);
+    const cruise=part('观鸟游船'),vessel=new T.Group();
+    vessel.add(fast,cruise);cruise.visible=false;
     // Captain's local origin is at his feet. He turns to the visitor in
     // port and lowers the greeting hand to the helm once under way.
     const uniform=0x1b3a5c,lapel=0x2a5374,suit=0x162b42,skin=0xffba84,
@@ -301,14 +331,17 @@ const ChaohuBoat=(()=>{
     }
     rod(skin,[-.061,-.24,-.335],[-.109,-.25,-.38],.019,6,.016);
     const hand=part('Pilot right arm');hand.position.set(.206,1.318,0);body.add(hand);
-    return {vessel,body,captain,hand};
+    return {vessel,body,captain,hand,select(fastMode){
+      fast.visible=fastMode;cruise.visible=!fastMode;
+      body.position.set(fastMode?px:0,fastMode?.78:1.18,fastMode?pz:-1.13);
+    }};
   }
   // Keep the wind ripples at their original scale. Four repeats occupy
   // the red/green/alpha channels, while the blue channel stores one depth
   // chart for both land masses. No extra texture or reflection pass.
-  const chart={xmin:-192,zmin:-140,width:384,length:492,depth:48};
+  const chart={xmin:-630,zmin:-970,width:1500,length:1500,depth:108};
   function lakeMap(){
-    const tile=128,n=tile*2,pix=new Uint8Array(n*n*4),fields=new Float32Array(tile*tile*3);
+    const tile=128,n=tile*4,pix=new Uint8Array(n*n*4),fields=new Float32Array(tile*tile*3);
     let seed=67482;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
     for(let tiles=4;tiles<=64;tiles*=2){
@@ -329,7 +362,7 @@ const ChaohuBoat=(()=>{
       const p=(i+j*n)*4,q=3*((i%tile)+(j%tile)*tile);
       for(let k=0;k<3;k++)pix[p+(k===2?3:k)]=max(0,min(255,(.5+fields[q+k])*255));
       const x=chart.xmin+(i+.5)*chart.width/n,z=chart.zmin+(j+.5)*chart.length/n;
-      pix[p+2]=max(0,min(255,Math.round((Laoshan.bed(x,z)+4)*255/chart.depth)));
+      pix[p+2]=max(0,min(255,Math.round((Laoshan.bed(x,Laoshan.worldZ(z))+4)*255/chart.depth)));
     }
     const tex=new T.DataTexture(pix,n,n);
     tex.wrapS=tex.wrapT=T.RepeatWrapping;
@@ -351,6 +384,8 @@ const ChaohuBoat=(()=>{
     uniform sampler2D lake;
     varying vec3 world;
     float bed(vec2 p){
+      if(p.y<144.-${Laoshan.gap}.)p.y+=${Laoshan.gap}.;
+      else if(p.y<144.)return -4.;
       vec2 uv=(p-vec2(${chart.xmin}.,${chart.zmin}.))/vec2(${chart.width}.,${chart.length}.);
       vec2 edge=min(uv,1.-uv);
       // Only periodic wave samples may wrap. Fade terrain back to deep lake
@@ -365,11 +400,13 @@ const ChaohuBoat=(()=>{
       vec3 view=-ray/dist;
       vec3 sun=normalize(vec3(.47,.25,-.85));
       // Long wavelets crossed by two fields of shorter wind wrinkles.
-      vec2 q=p*vec2(.086,.218);
+      // Break the regular sampling grid in distant oblique views.
+      vec2 swell=texture2D(lake,mat2(.0013,-.0021,.0017,.0023)*p+time*.002).rg-.5;
+      vec2 q=mat2(.078,-.034,.056,.212)*p+swell*2.3;
       vec3 a=texture2D(lake,.5*(q+vec2(.021,-.097)*time)).rga;
       vec3 b=texture2D(lake,.5*(mat2(2.28,.53,-.53,2.28)*q+vec2(-.057,.139)*time)).rga;
       vec3 c=texture2D(lake,.5*(mat2(6.7,-1.08,1.08,6.7)*q-vec2(.083,.262)*time)).rga;
-      vec3 noise=a+.69*b+.38*c-1.035;
+      vec3 noise=a+.69*b+.38*c-1.035+vec3(swell*.43,0.);
       float shore=bed(p);
       float shallows=smoothstep(-3.65,.95,shore);
       vec2 tilt=noise.xy*vec2(.183,.316);
@@ -387,21 +424,21 @@ const ChaohuBoat=(()=>{
       float tree=bed(p+stepXZ*2.1);
       float land=max(tree+.51,max(bed(p+stepXZ*10.5)-7.3,bed(p+stepXZ*22.)-18.6));
       float mirror=smoothstep(-1.28,1.8,land+noise.z*2.2);
-      vec2 toTower=vec2(-3.,-5.)-p;
+      vec2 toTower=vec2(${Laoshan.towerX}.,${Laoshan.islandZ}.)-p;
       float towerY=dot(toTower,dir)*slope;
       float towerX=abs(dot(toTower,vec2(-dir.y,dir.x))+tilt.x*25.);
-      float tower=(1.-smoothstep(1.28,2.32,towerX))*smoothstep(27.,31.,towerY)*(1.-smoothstep(43.,45.7,towerY));
+      float tower=(1.-smoothstep(3.8,6.1,towerX))*smoothstep(99.,105.,towerY)*(1.-smoothstep(144.,150.,towerY));
       vec3 trees=mix(vec3(.084,.139,.116),vec3(.235,.277,.188),clamp(.38+noise.z*.67-tree*.06,0.,1.));
       sky=mix(sky,trees,mirror*.85);
       sky=mix(sky,vec3(.53,.45,.38),tower*.82);
-      vec3 base=mix(vec3(.032,.159,.186),vec3(.139,.286,.218),shallows);
-      vec3 col=mix(base,sky,.15+.57*fresnel);
+      vec3 base=mix(vec3(.022,.123,.187),vec3(.139,.286,.218),shallows);
+      vec3 col=mix(base,sky,.14+.42*fresnel);
       col+=noise.y*.055;
       col*=1.-.21*mirror;
       // Warm, broken sun path, visible at glancing angles.
       col+=vec3(1.,.655,.276)*(pow(beam,80.)*.18+pow(beam,790.)*.70+pow(beam,2600.)*3.0)*(1.-.88*mirror);
       vec2 dock=p+stepXZ*1.05;
-      float d=max(abs(dock.x)-1.5,min(abs(dock.y-86.5)-7.5,abs(dock.y-199.5)-6.5));
+      float d=max(abs(dock.x)-1.5,min(abs(dock.y+${Laoshan.gap}.-86.5)-7.5,abs(dock.y-199.5)-6.5));
       col=mix(col,vec3(.064,.051,.032),.55*(1.-smoothstep(-.12,.24,d)));
       // A soft hull reflection and froth along the bow blend into a V wake.
       vec2 rel=p-course.xy;
@@ -426,8 +463,8 @@ const ChaohuBoat=(()=>{
         col=mix(col,vec3(.74,.835,.78),clamp(foam*throttle*(.23+m),0.,.87));
       }
       // Match the adjacent terrain's exponential fog at long distances.
-      float haze=dist*.00345;
-      col=mix(vec3(.784,.604,.451),col,exp(-haze*haze));
+      float haze=dist*.000252;
+      col=mix(vec3(.59,.685,.685),col,exp(-haze*haze));
       gl_FragColor=vec4(max(vec3(.001),col),1.);
       #include <colorspace_fragment>
     }`;
@@ -474,13 +511,15 @@ const ChaohuBoat=(()=>{
     reflections.frustumCulled=false;return reflections;
   }
   function create(scene,images){
-    const boat=new T.Group(),map=paint(),{vessel,body,captain,hand}=launch(map),lake=lakeMap();
+    const boat=new T.Group(),map=paint(),{vessel,body,captain,hand,select}=launch(map),lake=lakeMap();
     let last=null,greeting=0;
     boat.userData.captain=captain;
     boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
     const uniforms={time:{value:0},throttle:{value:0},lake:{value:lake},course:{value:new T.Vector4()}};
-    const water=new T.Mesh(new T.PlaneGeometry(4096,4096),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
-    water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=90;
+    // At the 14 km far plane an ultrawide landscape view can see 31.6 km
+    // diagonally. Keep all four corners over the same two water triangles.
+    const water=new T.Mesh(new T.PlaneGeometry(72000,72000),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
+    water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=-1900;
     water.renderOrder=2;scene.add(water,boat,pilings(uniforms));
     function tick(t,camera,reduce,speed=0){
       const clock=reduce?0:t;
@@ -503,7 +542,7 @@ const ChaohuBoat=(()=>{
       vessel.rotation.set(.006*sin(clock*1.52)+.015*uniforms.throttle.value,0,.012*sin(clock*1.17));
     }
     function dispose(){map.dispose();lake.dispose()}
-    return {boat,tick,dispose};
+    return {boat,tick,dispose,select};
   }
   return {create};
 })();

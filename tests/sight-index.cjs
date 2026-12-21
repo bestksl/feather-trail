@@ -14,8 +14,8 @@ function build(map,night=false){
   return land;
 }
 const stops=[[-.35,199.9],[0,225],[-88,Laoshan.coast(-88)+4.5],[88,Laoshan.coast(88)+4.5],
-  [0,264],[0,91],[0,69],[0,5.4],[0,-72],[-78,-4],[78,-4],[3.4,152],[-131,6],[7,-97],[128,2]];
-const boat=(x,z)=>z>94&&z<194||Math.abs(x)>105||z<-86;
+  [0,264],[0,Laoshan.worldZ(91)],[0,Laoshan.worldZ(69)],[593,Laoshan.islandZ+5],[107,Laoshan.worldZ(-698)],[-80,Laoshan.worldZ(-333)],[78,Laoshan.worldZ(-348)],[3.4,152],[-131,-87],[7,-970],[128,-3200]];
+const boat=(x,z)=>!Laoshan.walkable(x,z);
 function ray(a,b){
   const dir=b.clone().sub(a),far=dir.length()-.035;
   return new T.Raycaster(a,dir.normalize(),.02,far);

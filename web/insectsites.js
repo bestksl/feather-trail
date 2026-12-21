@@ -19,7 +19,7 @@ const InsectSites=(()=>{
     // 夜观 · 林间树皮和北山口
     [[2.02,14.51,0,16],[-46/3,-22/3,-13,-7.33],[9.27,10.48,11.75,11],[10,-19.72,10.5,-22],[-19.35,-52.57,-18,-50]],
     // 巢湖 · 出生点位于栈桥，首丛花在码头东侧的岸边
-    [[2.15,205.7,.59,205.47],[-4,78,0,79],[12,82,10,80],[-86,209,-88,207],[-2,6,0,5.4]],
+    [[2.15,205.7,.59,205.47],[-2,-46,0,-46],[4,-54,2,-54],[-86,209,-88,207],[598,-386,596,-386]],
     [[50.38,-88.02,51.92,-88.65],[-51.9,-35.4,-50,-34.2],[-69.4,51.3,-71,50.0],[54.07,-22,55.47,-21.4],[68.9,58.1,69.0,60.1]]
   ];
   // The scanned trail is only three metres wide. Stagger the two verges.
@@ -35,6 +35,7 @@ const InsectSites=(()=>{
     ]:[];
     const points=place===0&&TrailGS.active?grove:patches[place].concat(extra);
     return points.map(([x,z,u,v],i)=>{
+      if(place===6){z=Laoshan.worldZ(z);v=Laoshan.worldZ(v)}
       const id=MacroField.routes[place][i%MacroField.routes[place].length];
       // On the scanned trail, lift low leaves above the fern fronds.
       const height=MacroField.species[id].kind==='bark'?.075:[0,16,17].includes(id)&&points!==grove?.095:.235;

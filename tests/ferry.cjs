@@ -64,7 +64,10 @@ if(direct)url.searchParams.set('map','laoshan');
    assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&cam.z>195));
    if(mobile)await tap('#ferryOpen');else await p.keyboard.press('u');
    assert.equal(await p.locator('[data-sail]').count(),2);
+   await tap('[data-ship="0"]');
+   assert.match(await p.textContent('[data-sail="0"]'),/3.5 km/);
    await tap('[data-sail="0"]');
+   assert.equal(await p.evaluate(()=>Ferry.voyage.ship.name),'游船');
    await p.waitForFunction(()=>cam.aboard&&cam.z<188);
    await tap('#ferryPause');
    await p.waitForFunction(()=>Ferry.voyage?.wait);
@@ -90,38 +93,54 @@ if(direct)url.searchParams.set('map','laoshan');
    const underway=await p.evaluate(()=>cam.z);
    await p.waitForFunction(z=>!dialog.open&&cam.z<z-1,underway,{timeout:5000});
    assert.ok(await p.isVisible('#walkMap'));await tap('#mapClose');
-   await p.waitForFunction(()=>cam.z<110,null,{timeout:43000});await shot('arrival');
+   // Advance simulation time only in the harness. The passenger has no
+   // throttle, fast-forward, or jump-to-destination control.
+   const sailUntil=async target=>p.evaluate(target=>{
+     const v=Ferry.voyage;
+     let n=0;
+     while(!v.done&&n++<30000){
+       Ferry.step(.05);
+       if(v.speed>v.ship.speed+.001)throw Error('speed cap');
+       if(target==='approach'&&cam.z<Laoshan.worldZ(125))break;
+       if(target==='east'&&cam.x>440)break;
+       if(target==='north'&&cam.z<Laoshan.islandZ-450)break;
+       if(target==='west'&&cam.x< -560)break;
+     }
+     if(n>=30000||target!=='end'&&v.done)throw Error('missing segment '+target);
+   },target);
+   await sailUntil('approach');await shot('arrival');
    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:36000});await shot('land');
    await tap('#ferryPause');
    await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);await shot('island');
    if(!mobile){
-     await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<85);await p.keyboard.up('w');
+     await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<Laoshan.worldZ(85));await p.keyboard.up('w');
    }
    await tap('#minimap');await tap('#mapStops');await shot('walk');await tap('[data-wharf="2"]');
    await require('./finish-walk.cjs')(p,2);
-   await p.waitForFunction(()=>!dialog.open&&cam.z<6);
+   await p.waitForFunction(()=>!dialog.open&&Math.hypot(cam.x-593,cam.z-Laoshan.islandZ-8.7)<.2);
    await p.waitForTimeout(500);await shot('pagoda');
    if(mobile){await tap('#minimap');await tap('#mapStops');await tap('[data-wharf="0"]')}
    else await p.keyboard.press('r');
    await require('./finish-walk.cjs')(p,0);
-   assert.ok(await p.evaluate(()=>Ferry.port===1&&Math.abs(cam.z-91)<.14&&!cam.aboard));
+   assert.ok(await p.evaluate(()=>Ferry.port===1&&Math.abs(cam.z-Laoshan.worldZ(91))<.14&&!cam.aboard));
    await tap('#ferryOpen');
+   await tap('[data-ship="1"]');
    await tap(long?'[data-sail="1"]':'[data-sail="0"]');
    if(long){
-     await p.waitForFunction(()=>cam.x>110,null,{timeout:55000});await shot('east');
+     await sailUntil('east');await shot('east');
      if(!mobile){
        await p.keyboard.press('g');await p.waitForFunction(()=>Ferry.voyage.wait);
        await p.mouse.move(720,405);
-       const [dx,dy]=await p.evaluate(()=>[World.angle(Math.atan2(-cam.x,cam.z)-cam.yaw)*World.scale(),(cam.pitch-.09)*World.scale()]);
+       const [dx,dy]=await p.evaluate(()=>[World.angle(Math.atan2(-cam.x,cam.z-Laoshan.islandZ)-cam.yaw)*World.scale(),(cam.pitch-.09)*World.scale()]);
        await p.mouse.wheel(dx,dy);
-       await p.waitForFunction(()=>Math.abs(World.angle(Math.atan2(-cam.x,cam.z)-cam.yaw))<.1&&$('toast').hidden);
+       await p.waitForFunction(()=>Math.abs(World.angle(Math.atan2(-cam.x,cam.z-Laoshan.islandZ)-cam.yaw))<.1&&$('toast').hidden);
        await shot('island-view');await tap('#ferryLook');
        await p.keyboard.press('g');await p.waitForFunction(()=>!Ferry.voyage.wait);
      }
-     await p.waitForFunction(()=>cam.z< -98,null,{timeout:61000});await shot('north');
-     await p.waitForFunction(()=>cam.x< -112,null,{timeout:61000});await shot('west');
+     await sailUntil('north');await shot('north');
+     await sailUntil('west');await shot('west');
    }
-   await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:85000});
+   await sailUntil('end');
    await tap('#ferryPause');await p.waitForFunction(()=>!cam.aboard&&Ferry.port===0);
    await tap('#place');await tap('[data-scene="4"]');await tap('#enterSite');await tap('#startGame');
    await p.waitForFunction(()=>cam.place===4&&ready);

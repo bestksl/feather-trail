@@ -5,46 +5,108 @@ const Laoshan=(()=>{
   const resources=['mountsky','shushan-detail','bough','moss-small'];
   const mix=(a,b,k)=>a+(b-a)*k;
   const fade=t=>(t=min(1,max(0,t)),t*t*(3-2*t));
-  // Boat, camera and architecture all stay in metres. The shoreline is a
-  // polar curve used by both the walkable mesh and the navigation chart.
-  const radii=[105,84];
-  const edge=a=>1+.038*sin(5*a+.8)+.021*cos(9*a-.7)+.013*sin(14*a+.3);
-  function rim(a){
-    return 1+(edge(a)-1)*fade((abs(cos(a))-.055)/.31);
+  // Local coordinates in metres. The harbour stays at its legacy spawn.
+  // Outline traced from the supplied oblique aerial, rotated for the jetty
+  // approach and normalised to 0.86 km². This is not a surveyed parcel map.
+  const gap=3395,centre=-394,towerX=607;
+  const worldZ=z=>z<144?z-gap:z;
+  const islandZ=centre-gap;
+  const shore=[
+    [35.7,30.5],[57.5,24.6],[84.2,41.4],[110,129.6],[164.5,128.6],[279.4,88],
+    [325,28.5],[374.5,5.7],[447.8,-38.9],[498.3,-37.9],[556.8,-76.5],[586.5,-85.4],
+    [666.8,-195.4],[683.6,-242],[725.2,-257.8],[738.1,-239],[760.9,-292.5],[762.9,-380.7],
+    [737.1,-447],[714.3,-485.7],[700.4,-553],[668.7,-570.9],[643,-622.4],[560.8,-734.3],
+    [476.5,-821.5],[391.3,-879],[314.1,-883],[232.8,-901.8],[69.4,-909.7],[-22.8,-873],
+    [-96.1,-748.2],[-135.7,-660],[-180.3,-642.2],[-242.7,-651.1],[-333.9,-632.3],[-352.7,-588.7],
+    [-410.2,-615.5],[-440.9,-604.6],[-485.5,-535.2],[-496.4,-420.3],[-484.5,-278.6],[-472.6,-222.1],
+    [-426,-181.5],[-331.9,-189.4],[-272.5,-231.1],[-184.3,-157.7],[-165.5,-122.1],[-147.6,-98.3],
+    [-140.7,-30.9],[-155.5,44.4],[-133.7,77.1],[-72.3,81],[-60.4,51.3],[-38.6,16.6],
+    [1,23.6],
+  ];
+  const lengths=[0];
+  for(let i=0;i<shore.length;i++){
+    const [x,z]=shore[i],[u,v]=shore[(i+1)%shore.length];
+    lengths.push(lengths[i]+hypot(x-u,z-v));
   }
-  // 2.0 additions: 南塘 (the old boat harbour) is a shallow basin on the
-  // island's south slope; the 中庙 shore gains 红石矶 west of the old street
-  // and a pine ridge at 望姥亭 above the back hill.
-  const pond={x:-62,z:50,rx:10,rz:6.5};
+  function islandPoint(a,offset=0){
+    const d=((a/(2*PI))%1+1)%1*lengths.at(-1);
+    let i=0;
+    while(i+2<lengths.length&&lengths[i+1]<d)i++;
+    const [x,z]=shore[i],[u,v]=shore[(i+1)%shore.length],l=lengths[i+1]-lengths[i];
+    return [mix(x,u,(d-lengths[i])/l)-(v-z)*offset/l,mix(z,v,(d-lengths[i])/l)+(u-x)*offset/l];
+  }
+  // Signed shore distance. Pre-bin segments by row for height / wildlife
+  // lookups; cache a 2 m grid lazily. No island grid on other maps.
+  let field;
+  function distances(){
+    const w=704,h=552,n=w*h,d=new Float32Array(n).fill(9999),inside=new Uint8Array(n);
+    for(let j=0;j<h;j++){
+      const z=j*2-970,cuts=[];
+      for(let k=0;k<shore.length;k++){
+        const [x,a]=shore[k],[u,b]=shore[(k+1)%shore.length];
+        if((a>z)!==(b>z))cuts.push(x+(u-x)*(z-a)/(b-a));
+        if(z<min(a,b)-4||z>max(a,b)+4)continue;
+        for(let i=Math.floor((min(x,u)+556)/2);i<=(max(x,u)+564)/2;i++){
+          const t=i+j*w;
+          d[t]=min(d[t],seg(i*2-560,z,x,a,u,b));
+        }
+      }
+      cuts.sort((a,b)=>a-b);
+      for(let k=0;k<cuts.length;k+=2)inside.fill(1,j*w+Math.ceil((cuts[k]+560)/2),j*w+Math.ceil((cuts[k+1]+560)/2));
+    }
+    const q=2*Math.SQRT2;
+    for(let i=w+1;i<n-1;i++)d[i]=min(d[i],d[i-1]+2,d[i-w]+2,d[i-w-1]+q,d[i-w+1]+q);
+    for(let i=n-w-2;i>=1;i--)d[i]=min(d[i],d[i+1]+2,d[i+w]+2,d[i+w-1]+q,d[i+w+1]+q);
+    for(let i=0;i<n;i++)if(!inside[i])d[i]=-d[i];
+    return d;
+  }
+  function radius(x,z){
+    if(x< -555||z< -965||x>840||z>131)return 2;
+    const d=field??=distances(),u=(x+560)/2,v=(z+970)/2,i=(u|0)+(v|0)*704;
+    return 1-mix(mix(d[i],d[i+1],u%1),mix(d[i+704],d[i+705],u%1),v%1)/438;
+  }
+  const hotel={x:105,z:-780,w:211,d:127.23};
+  const inPlot=(x,z)=>abs(x-hotel.x)<hotel.w/2&&abs(z-hotel.z)<hotel.d/2;
+  const pond={x:-250,z:-580,rx:10,rz:6.5};
   const pondD=(x,z)=>hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
-  const pondLoop=(x,z)=>abs(hypot((x+62)/16,(z-50)/11.5)-1)*13;
+  const pondLoop=(x,z)=>abs(hypot((x-pond.x)/16,(z-pond.z)/11.5)-1)*13;
+  const pools=[[78,-394,43,34],[165,-668,29,39]];
+  const lanes=[
+    [[0,79],[0,-48],[27,-158],[26,-457],[15,-533],[35,-612],[87,-634],[107,-698]],
+    [[27,-158],[132,-160],[266,-224],[372,-269],[470,-309],[607,-394],[707,-399]],
+    [[607,-394],[534,-512],[508,-687],[408,-762],[244,-826]],
+    [[87,-634],[184,-543],[277,-492],[356,-403],[470,-309]],
+    [[-42,-89],[-88,-204],[-80,-333],[-96,-462],[-76,-600],[-42,-693],[106,-700]],
+    [[27,-158],[-88,-204],[-160,-274],[-216,-386],[-297,-410],[-367.6,-406.6]],
+    [[26,-457],[-96,-462],[-170,-488],[-234,-565],[-250,-568.8]],
+    [[-80,-333],[-178,-352],[-216,-386],[-199,-469],[-170,-488]],
+    [[-42,-693],[-184,-596],[-234,-565]],[[78,-348],[26,-353]],
+    [[78,-348],[135,-358],[134,-448],[26,-457]]
+  ];
+  const laneSegments=lanes.flatMap(line=>line.slice(1).map(([x,z],i)=>[...line[i],x,z]));
   const westLoop=(x,z)=>abs(hypot((x+178)/34,(z-246)/28)-1)*28;
   const ridgeLoop=(x,z)=>abs(hypot(x/50,(z-300)/11)-1)*11;
-  const templeCourt=(x,z)=>x>32.6&&x<53.4&&z>30.2&&z<50.6;
+  const templeCourt=(x,z)=>x> -377.4&&x< -356.6&&z> -429.8&&z< -409.4;
   const zhongCourt=(x,z)=>x>-187&&x<-153&&z>230&&z<254;
   const ridgeCourt=(x,z)=>hypot(x,(z-304))<13;
   function seg(x,z,ax,az,bx,bz){
     const dx=bx-ax,dz=bz-az,t=min(1,max(0,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
     return hypot(x-ax-dx*t,z-az-dz*t);
   }
-  function islandPoint(a,offset=0){
-    const r=rim(a);
-    return [(radii[0]*r+offset)*cos(a),(radii[1]*r+offset)*sin(a)];
-  }
-  function radius(x,z){
-    const dx=x/radii[0],dz=z/radii[1];
-    return hypot(dx,dz)/rim(Math.atan2(dz,dx));
-  }
   function coast(x){
     return 203.85+fade((abs(x)-22)/34)*(5.2*sin(.078*x)+2.5*cos(.142*x)-.84*sin(.28*x));
   }
   function path(x,z){
-    if(z>144)return min(abs(x),abs(abs(x)-88),abs(z-coast(x)-4.5),abs(z-225),abs(z-259-5*cos(x*.041)),
+    if(board(x,z))return 0;
+    if(z>144)return min(abs(x),abs(abs(x)-260),abs(z-372-12*sin(x*.024)),abs(abs(x)-88),abs(z-coast(x)-4.5),abs(z-225),abs(z-259-5*cos(x*.041)),
       westLoop(x,z),ridgeLoop(x,z),seg(x,z,-170,259,-170,248.6),
       seg(x,z,-207,coast(-207)+4.5,-207,coast(-207)+10.8),seg(x,z,-212,246,-207,246));
-    const r=radius(x,z);
-    return min(abs(x),abs(z+4),abs(r-.754)*84,abs(r-.92)*84,abs(z-69)+max(0,abs(x)-41),
-      pondLoop(x,z),seg(x,z,42.4,53.4,42.4,49.4));
+    let best=min(abs((1-radius(x,z))*438-13),pondLoop(x,z),seg(x,z,-367.6,-406.6,-367.6,-410.6));
+    for(const [u,v,a,b] of laneSegments){
+      if(x<min(u,a)-best||x>max(u,a)+best||z<min(v,b)-best||z>max(v,b)+best)continue;
+      best=min(best,seg(x,z,u,v,a,b));
+    }
+    return best;
   }
   function bed(x,z){
     if(z>144){
@@ -65,24 +127,41 @@ const Laoshan=(()=>{
         const k=fade((1.4-hypot(x/14,(z-304)/7))/.5);
         y=mix(y,33.0,k);
       }
-      return y;
+      y=mix(y,1.1,fade((d-.12)/1.5)*(1-fade((z-208)/4))*(1-fade((abs(x)-57)/6)));
+      return y+fade((z-313)/97)*(10+9*sin(x*.026)+6*cos(z*.054+x*.041));
     }
     const r=radius(x,z);
-    let y=25.9*fade((1-r)*1.1)+max(-5,min(1.1,(1-r)*22));
-    y+=fade((1-r)*7)*fade(abs(x)/20)*
-      (1.82*sin(.082*x+.09*z)+1.61*cos(.104*z)+.74*cos(.155*x-.076*z));
-    y=mix(y,27,fade((12-hypot(x+3,z+5))/6));
-    if(z>68)y=mix(y,1.1,fade((z-69)/10)*(1-fade((z-81)/3))*(1-fade((abs(x)-2.85)/8)));
-    // 圣妃庙's hillside terrace and the shallow water basin of 南塘.
-    if(x>22&&x<64&&z>24&&z<58)y=mix(y,10.2,fade((1.42-hypot((x-43)/10.5,(z-40)/9))/.5));
-    if(x>-80&&x<-42&&z>36&&z<64)y=mix(y,-.95,fade((1.5-pondD(x,z))/.9));
+    // A saddle between the pagoda and a wooded, multi-peak hinterland.
+    const peak=(u,v,w,d)=>max(0,1-((x-u)/w)**2-((z-v)/d)**2)**2;
+    const ridge=11+92*peak(towerX,centre,249,263)+65*peak(375,-640,236,214)
+      +42*peak(332,-256,178,173)+24*peak(-405,-414,118,163)
+      +19*peak(176,-534,168,131);
+    let y=ridge*fade((1-r)*5.5)+max(-5,min(1.1,(1-r)*160));
+    y+=fade((1-r)*10)*(1.44*sin(.032*x+.029*z)+1.41*cos(.046*z)+.64*cos(.085*x-.036*z));
+    y=mix(y,99,fade((32-hypot(x-towerX,z-centre))/17));
+    const plot=max(abs(x-hotel.x)/105.5,abs(z-hotel.z)/63.6);
+    y=mix(y,14,fade((1.21-plot)/.28)*fade((1-r)*23));
+    y=mix(y,6+.007*(x+145)+.46*cos(z*.044),fade((1.2-max(abs(x+117)/137,abs(z+406)/312))/.24)*fade((1-r)*28));
+    if(z> -55)y=mix(y,1.1,fade((z+55)/65)*(1-fade((abs(x)-24)/34))*fade((1-r)*80));
+    y=mix(y,10.2,fade((1.72-hypot((x+367)/12,(z+420)/12))/.61));
+    if(abs(x+250)<20&&abs(z+580)<16)y=mix(y,-.95,fade((1.5-pondD(x,z))/.9));
+    for(const [u,v,w,d] of pools){
+      if(abs(x-u)<w*1.5&&abs(z-v)<d*1.5)
+        y=mix(y,-1.5,fade((1.32-hypot((x-u)/w,(z-v)/d))/.56));
+    }
     return y;
   }
-  const board=(x,z)=>abs(x)<=1.5&&(z>=79&&z<=94||z>=193&&z<=206);
+  // Quays and fingers are shared by the visible deck and movement checks.
+  const decks=[[0,43,7,67]];
+  decks.push([0,204,114,3],[0,79,86,5]);
+  for(const side of [-1,1])decks.push([side*32,183.5,9,38],[side*32,162.5,24,4]);
+  decks.push([-47.5,162.5,7,4]);
+  const board=(x,z)=>abs(x)<=1.5&&(z>=79&&z<=94||z>=193&&z<=206)||
+    (z>=9&&z<=208&&abs(x)<=57&&decks.some(([u,v,w,d])=>abs(x-u)<=w/2&&abs(z-v)<=d/2));
   const floor=(x,z)=>board(x,z)?1.1:bed(x,z);
   function walkable(x,z){
-    if(board(x,z)&&abs(x)<1.37&&z<=205.99&&(z<93.85||z>193.15))return true;
-    return z>144?z>coast(x)+.45&&z<=316&&x>-222&&x<130:radius(x,z)<.985&&bed(x,z)>.16;
+    if(board(x,z))return true;
+    return z>144?z>coast(x)+.45&&z<=430&&x>-353&&x<300:radius(x,z)<.995&&bed(x,z)>.16;
   }
   // The first perches are framed by the departure pier. Further out there
   // are landing groups on both banks and along the route around the island.
@@ -95,9 +174,9 @@ const Laoshan=(()=>{
     [11.38,0,121.5],[8,0,109],[10,0,99],[-5,0,93],[-8,0,105],[9,0,141]];
   const flats=[[-8.25,.03,195.2],[-12.2,.03,198.15],[13.2,.03,194.45],[-10,.03,89.8],
     [-15,.03,87.7],[10.3,.03,90.2],[15.6,.03,88.4]];
-  for(let j=0;j<24;j++){
-    const a=(j+.36)*PI/12;
-    if(abs(a-PI/2)<.18)continue;
+  for(let j=0;j<90;j++){
+    const a=(j+.36)*PI/45;
+    if(abs(a-PI/2)<.088)continue;
     for(const [group,angle,d,h] of [[posts,a,8.4,.83+.3*cos(j)],[low,a-.06,2.35,.76+.22*sin(j)],[ducks,a+.055,11.1,0],[flats,a+.027,4.7,.03]]){
       const [x,z]=islandPoint(angle,d);
       group.push([x,h,z]);
@@ -117,7 +196,7 @@ const Laoshan=(()=>{
     ducks.push([x+4,0,coast(x+4)-6.9],[x-7,0,coast(x-7)-10.2]);
     flats.push([x+7,.03,coast(x+7)-3.1]);
   }
-  ducks.push([-63.5,0,48.6],[-58.8,0,52.4],[-66.4,0,51.8]);
+  ducks.push([-251.5,0,-581.4],[-246.8,0,-577.6],[-254.4,0,-578.2],[78,0,-398],[89,0,-412],[165,0,-666]);
   const branches=[[1.83,72,1.97],[-2.44,61,2.6],[2.02,48,1.96],[-2.2,33,2.5],
     [2.45,20,1.83],[-2.12,11,2.04],[2.5,-5,2.2],[-2.2,-21,2.4],[2.25,-34,2.15],
     [-2,-48,1.95],[2.4,-63,2.3],[-2,-74.2,2.32],
@@ -145,9 +224,34 @@ const Laoshan=(()=>{
     [-187.4,234.6,2.6],[-155.6,233.8,2.5],[-189.6,247.2,2.6],[-151.8,246.4,2.5],[-191,258,2.6],[-158,263,2.6],[-183,266.4,2.5],
     [-193.6,212.6,2.5],[-212.8,214,2.6],[-206.2,224.4,2.5],[-189.6,221,2.4],[-215,229,2.5],
     [-10,298,2.6],[14,298,2.5],[-16,309.2,2.7],[16,309.4,2.6],[-28,296.2,2.4],[28,296.2,2.4],[-36,305.2,2.5],[36,305.2,2.5],[-22,301.4,2.3],[23,303.4,2.3]
-  ])branches.push(b);
-  const trees=branches.map(([x,z,h])=>[x,bed(x,z)+h,z]);
-  const all=[...posts,...low,...trees];
+  ])branches.push(b[1]>144?b:b[0]>0?[b[0]-410,b[1]-460,b[2]]:[b[0]-188,b[1]-630,b[2]]);
+  for(const group of [posts,low,ducks,flats]){
+    for(const p of group)if(board(p[0],p[2]))p[0]+=Math.sign(p[0])*13;
+  }
+  for(let x=-330;x<298;x+=24){
+    if(x>=-218&&x<=124)continue;
+    posts.push([x,1,coast(x)-9]);ducks.push([x+2,0,coast(x+2)-12]);
+    flats.push([x-4,.03,coast(x-4)-4]);low.push([x-6,1,coast(x-6)-6]);
+  }
+  for(let x=-332;x<296;x+=28){
+    branches.push([x,376+12*sin(x*.024),2.3]);
+    if(x< -220||x>130)branches.push([x,229,2.4],[x,264+5*cos(x*.041),2.5]);
+  }
+  for(let x=-557;x<=557;x+=45)for(const z of [-350,-586,-157]){
+    if(radius(x,z)<.94&&!inPlot(x,z)&&abs(x)>18)branches.push([x,z,2.6]);
+  }
+  for(let z=-755;z< -80;z+=25)if(abs(z-centre)>20)branches.push([3,z,2.3],[-4,z+7,2.6]);
+  const villageLot=(x,z)=>x<4&&x> -231&&z< -128&&z> -682;
+  const trees=branches.filter(([x,z])=>!villageLot(x,z)&&!inPlot(x,z)&&!board(x,z)&&bed(x,z)>.55)
+    .map(([x,z,h])=>[x,bed(x,z)+h,z]);
+  for(const line of lanes)for(const [x,z] of line)for(const k of [-7,7]){
+    const y=bed(x+k,z+4);
+    if(y>1&&!inPlot(x+k,z+4)&&!templeCourt(x+k,z+4)&&hypot(x-towerX,z-centre)>22)
+      trees.push([x+k,y+2.6,z+4]);
+  }
+  for(const [x,z] of [[585,-401],[589,-380],[594,-377],[597,-413],[699,-387],[720,-401]])
+    trees.push([x,bed(x,z)+2.9,z]);
+  for(const x of [62,82,132,150])trees.push([x,bed(x,-707)+2.4,-707]);
   function spots(id,wet=[0,6,7,8,15,16,17,24,25,26,29].includes(id)){
     // Both the low group and the drying posts are rooted in open water.
     // Visitors can share those birds' models while requiring a dry branch.
@@ -158,6 +262,55 @@ const Laoshan=(()=>{
     if(id<=2||id===9)return low;
     return trees;
   }
+
+  // Phoenix promontory is in mainland world coordinates even where
+  // its seawall projects past the open-water boundary of the old port.
+  // Phoenix Rock: [z, west wall, east wall] estimated from the two
+  // reference views. Use one outline for the quay, guide and foot collision.
+  const sections=[
+    [-159,-136,-126],[-158,-142,-120],[-156,-148,-114],[-153,-153,-109],
+    [-149,-158,-104],[-144,-162,-100],[-138,-165,-97],[-131,-167,-95],
+    [-119,-168,-94],[-100,-166,-94],[-90,-163,-94],[-84,-159,-95],
+    [-78,-158,-96],[-73,-160,-96],[-70,-166,-95],[-66,-170,-94],
+    [-58,-179,-92],[-23,-205,-85],[55,-262,-69],[118,-309,-57],
+    [162,-341,-49],[185,-350,-45],[205,-351,-43]
+  ];
+  const capeOutline=sections.map(([z,x])=>[x,z]).reverse().concat(sections.map(([z,,x])=>[x,z]));
+  function edge(z,side){
+    let i=1;
+    while(i<sections.length-1&&sections[i][0]<z)i++;
+    const a=sections[i-1],b=sections[i];
+    return mix(a[side],b[side],(z-a[0])/(b[0]-a[0]));
+  }
+  const cape=(x,z)=>z<=205&&z>=-159&&x>=-351&&x<=-43&&x>=edge(z,1)&&x<=edge(z,2);
+  // Side pier runs east from the lakeside road, clear of both ferry tracks.
+  const sidePier=(x,z)=>x>=-77&&x<=-19&&abs(z-27)<=(x>=-41?4:1.85);
+  const pierY=x=>3.95-2.75*min(1,max(0,(x+75)/34));
+  const capeY=z=>1.1+2.85*fade((160-z)/58);
+  for(const group of [posts,low,ducks,flats]){
+    for(let i=group.length-1;i>=0;i--){
+      const [x,,z]=group[i];
+      if(cape(x,worldZ(z))||board(x,z)||bed(x,z)>.01||z<144&&abs(x-3.4)<2.3&&z>88)group.splice(i,1);
+    }
+  }
+  const all=[...posts,...low,...trees];
+  const coordinates=new Map([trees,posts,low,ducks,flats,all].map(group=>
+    [group,group.map(([x,y,z])=>[x,y,worldZ(z)])]));
+  // The two harbour frames must never repeat halfway across open water.
+  const surface=(fn,water,extension,pier=extension)=>(x,z)=>cape(x,z)?extension(x,z):
+    sidePier(x,z)?pier(x,z):
+    z>=144?fn(x,z):z<144-gap?fn(x,z+gap):water;
+  const paved=(_,z)=>capeY(z);
+  // Scattered rest sites alongside the channel support real photographable
+  // birds in addition to the overflying flock. Leave both routes clear.
+  const channel=[];
+  for(let i=0;i<23;i++){
+    const x=(i%2?1:-1)*(10+4*sin(i*2.3)),z=45-i*124;
+    const point=[x,1.08,z];
+    channel.push(point);coordinates.get(posts).push(point);coordinates.get(all).push(point);
+    coordinates.get(ducks).push([x+2.8,0,z-4],[x-2.4,0,z+3]);
+  }
+  const surfaceWalk=surface(walkable,false,()=>true);
 
   function create(scene,images){
     let seed=76453;
@@ -182,7 +335,7 @@ const Laoshan=(()=>{
     Object.assign(sun.shadow.camera,{left:-216,right:216,top:136,bottom:-136,near:18,far:625});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00017;sun.shadow.normalBias=.025;
     scene.add(sun,sun.target,new T.HemisphereLight(0xf0f6ff,0xb39571,1.99));
-    scene.fog=new T.FogExp2(0xe5ccb3,.00345);
+    scene.fog=new T.FogExp2(0xbaceda,.000252);
 
     // Keep the sky and distant hills at infinity. Only the upper, clouded
     // portion of the panorama is used. The coast below comes from this map.
@@ -203,7 +356,7 @@ const Laoshan=(()=>{
         void main(){
           vec3 d=normalize(ray),sun=normalize(vec3(.47,.25,-.85));
           float angle=atan(d.x,-d.z),elevation=asin(d.y);
-          float h=elevation+cameraPosition.y*.00096;
+          float h=elevation+cameraPosition.y*.000084;
           float a=length(d-sun);
           vec2 uv=vec2(.864+.19*sin(angle),clamp(.60+.73*elevation,.6,.998));
           vec3 c=texture2D(pan,uv).rgb;
@@ -219,11 +372,12 @@ const Laoshan=(()=>{
               float s=angle+j*1.91;
               float crest=.056-j*.015+.013*sin(s*8.)+.008*cos(s*17.)+
                 .005*sin(s*29.)+.003*sin(s*46.)+.0015*sin(s*108.);
-              vec3 tint=mix(vec3(.62,.52,.47),vec3(.13,.22,.25),j/3.);
+              crest*=.21+.42*smoothstep(-.3,.9,d.z);
+              vec3 tint=mix(vec3(.65,.66,.65),vec3(.36,.47,.53),j/3.);
               c=mix(c,tint+glow,.82*(1.-smoothstep(crest-.002,crest+.001,h)));
             }
           }
-          c=mix(c,vec3(.56,.58,.54),.67*(1.-smoothstep(-.02,.07,h)));
+          c=mix(c,vec3(.59,.685,.685),.77*(1.-smoothstep(-.003,.022,h)));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }
@@ -253,23 +407,32 @@ const Laoshan=(()=>{
     const tube=new T.CylinderGeometry(1,1,1,5,1,true);
     const cyl=new T.CylinderGeometry(1,1,1,7),leafcard=new T.PlaneGeometry(1,1);
     const stone=new T.DodecahedronGeometry(.5,0);
-    // A single sphere around both shores is always visible. Split only the
-    // two heavy batches on mobile. Keep the central island steps together.
-    if(mobile){
-      trim.regions=[trim,batch(),batch(),batch()];
-      stones.regions=[stones,batch(rock,true),batch(rock,true)];
+    // Separate material batches on opposite shores so the renderer can
+    // cull each district and the raycaster can skip the other shore.
+    let onCape=false,offsetX=0,offsetZ=0;
+    // Retain the detailed temple and pond assemblies in their own local
+    // frames. Move their signs, columns and collision footprints together.
+    function district(dx,dz,build){
+      const start=obstacles.length;
+      offsetX=dx;offsetZ=dz;
+      build((x,z)=>bed(x+dx,z+dz));
+      for(let i=start;i<obstacles.length;i++){obstacles[i].x+=dx;obstacles[i].z+=dz}
+      offsetX=offsetZ=0;
     }
     function stamp(b,g,tint,k=1){
-      if(b.regions){
-        const {x,z}=dummy.position;
-        b=b.regions[z>143?(x<0?1:2):b===trim&&x>0?3:0];
+      if(!onCape&&(g.userData?.roofZ??dummy.position.z)<144){
+        if(!b.island){
+          b.island=batch(b.map,b.block,b.cast,b.light);
+          b.island.source=b;
+        }
+        b=b.island;
       }
       const {position:p,normal:n,uv}=g.attributes,base=b.p.length/3;
       rgb.set(tint).multiplyScalar(k);
       dummy.updateMatrix();
       for(let j=0;j<p.count;j++){
         tmp.fromBufferAttribute(p,j).applyMatrix4(dummy.matrix);
-        b.p.push(tmp.x,tmp.y,tmp.z);
+        b.p.push(tmp.x+offsetX,tmp.y,tmp.z+offsetZ);
         tmp.fromBufferAttribute(n,j).divide(dummy.scale).normalize().applyQuaternion(dummy.quaternion);
         b.n.push(tmp.x,tmp.y,tmp.z);
         b.c.push(rgb.r,rgb.g,rgb.b);
@@ -303,18 +466,26 @@ const Laoshan=(()=>{
     // Only the region outside the navigable strip is lifted past bed(x,z).
     function relief(x,z){
       if(z<180)return bed(x,z);
-      const wall=max(fade((x-133)/39)*fade((z-coast(x))/34),fade((z-317)/8),
-        fade((-x-224)/8)*fade((z-coast(x))/34));
-      return bed(x,z)+wall*(26+6*cos(.105*x+.12*z)+5*sin(.193*z-.065*x));
+      const hills=fade((z-395)/160)*(18+14*cos(x*.013)+11*sin(.028*z+.024*x));
+      const inland=bed(x,z)+hills;
+      const coastFade=fade((abs(x+20)-370)/840);
+      const outcrop=coast(x)+56*sin(x*.012)+65*cos(x*.0063)+39;
+      const high=fade((z-outcrop)/210)*(45+23*sin(x*.005+z*.012)+14*cos(x*.021-z*.006));
+      return mix(inland,high+min(2,max(-6,(z-outcrop)*.13)),coastFade);
     }
+    const inlandMeshes=[],isletMeshes=[];
     function terrain(x0,z0,nx,nz,dx,dz){
       const b={p:[],u:[],c:[],i:[]},stride=nx+1;
       for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
         const x=x0+dx*i,z=z0+dz*j,idx=j*stride+i;
-        const recess=z<79&&z>=-71?.075*(1-fade((abs(x)-.62)/.68)):0;
-        const y=relief(x,z)-recess;
+        let y=relief(x,z);
+        // Match the outer 4 m grid along a fine tile's boundary.
+        if(z0<144&&dx===2){
+          if((i===0||i===nx)&&j%2)y=(relief(x,z-2)+relief(x,z+2))/2;
+          if((j===0||j===nz)&&i%2)y=(relief(x-2,z)+relief(x+2,z))/2;
+        }
         const p=path(x,z);
-        const trail=max(fade((2.45-p-.19*random())/1.36),fade((5.3-hypot(x+3,z+5))/1.44));
+        const trail=max(fade((2.45-p-.19*random())/1.36),fade((5.3-hypot(x-towerX,z-centre))/1.44));
         const meadow=fade((1.99-y)/1.35)*(1-trail);
         const tone=.68+random()*.22+.12*cos(.58*x+.68*z)+.09*sin(.17*x-.22*z);
         b.p.push(x,y,z);b.u.push(x*.28,z*.28);b.c.push(trail,meadow,tone);
@@ -331,19 +502,47 @@ const Laoshan=(()=>{
             diffuseColor.rgb=vColor.b*mix(mix(base,grit,vColor.g),path,vColor.r);
           `).replace('#include <color_fragment>','');
       };
-      install(geometry(b),m,false);
+      const mesh=install(geometry(b),m,false);
+      if(z0<144)mesh.geometry.translate(0,0,-gap);
+      (z0<144?isletMeshes:inlandMeshes).push(mesh);
     }
-    terrain(-118,-98,118,98,2,2);
-    terrain(-182,185,182,70,2,2);
-    // The 红石矶 headland extends the shore west; only this narrow strip is
-    // added so the rest of the 中庙 terrain triangles stay untouched.
-    terrain(-244,185,31,70,2,2);
+    // Shared grid edges avoid cracks. Retain 2 m samples along paths.
+    for(let x=-560;x<840;x+=140)for(let z=-978;z<102;z+=120){
+      if(radius(x+70,z+60)>1.34)continue;
+      const dense=(x===-280&&z===-618)||(x===-420&&z===-498)||(x===0&&z===-18);
+      terrain(x,z,dense?70:35,dense?60:30,dense?2:4,dense?2:4);
+    }
+    // Include the eastern headland beyond the pier.
+    terrain(0,102,105,10,4,4);
+    for(let x=-420;x<380;x+=160)for(let z=181;z<481;z+=150)terrain(x,z,80,75,2,2);
+    // Continue the distant mainland on either side of the harbour.
+    for(const x of [-2020,380])terrain(x,181,100,20,16,16);
+    terrain(-2020,501,200,20,20,28);
+    // Each distant shore takes one draw. Keep the pagoda as a separate
+    // silhouette and restore the detailed coast for telephoto photography.
+    function skyline(isle){
+      const w=isle?82:156,h=isle?65:35;
+      const g=new T.PlaneGeometry(isle?1340:4000,isle?1070:860,w,h);
+      g.rotateX(-PI/2);g.translate(isle?130:-20,0,isle?centre:608);
+      const a=g.attributes.position;
+      for(let i=0;i<a.count;i++){
+        const x=a.getX(i),z=a.getZ(i),y=relief(x,z);
+        const canopy=y>2?5.6+2.6*sin(13*x+z*7):0;
+        a.setY(i,y+canopy);
+      }
+      if(isle)g.translate(0,0,-gap);
+      g.computeVertexNormals();
+      return install(g,new T.MeshLambertMaterial({color:0x345546}),false,false);
+    }
+    const farIsland=skyline(true),farMainland=skyline(false);
+    const farTower=install(new T.CylinderGeometry(3.1,7.3,50,8),new T.MeshLambertMaterial({color:0xd6c7a2}),false,false);
+    farTower.position.set(towerX,124,islandZ);
     // Trace the *actual* island margin including coves. Keep the pier
     // approaches exposed from both the lake and the long lens.
     const boulder=new T.IcosahedronGeometry(.5,0);
     for(let i=0;i<678;i++){
       const [x,z]=i<444?islandPoint(2*PI*i/444):[i-561,coast(i-561)];
-      if(abs(x)<4&&z>0)continue;
+      if(abs(x)<58&&z>65||board(x,z))continue;
       const d=.86+random()**2*3.34;
       put(stones,boulder,x,bed(x,z)-.25,z,d*1.31,d*.61,d,0xdfd5cc,random()*3,.77+random()*.43,.3*random());
     }
@@ -351,12 +550,24 @@ const Laoshan=(()=>{
       const x=-222+random()*100,z=coast(x)+.2+random()*1.7,d=.86+random()**2*3.34;
       put(stones,boulder,x,bed(x,z)-.25,z,d*1.31,d*.61,d,0xdfd5cc,random()*3,.77+random()*.43,.3*random());
     }
-    // Path stones on the central climb follow the smooth collision height.
-    // The lip of each tread projects slightly past the one below.
-    for(let j=0;j<333;j++){
-      const z=78.75-j*.45,h=max(bed(0,z+.22),bed(0,z-.22))+.082;
-      box(stones,0,h-.245,z,2.24,.49,.443,0xfff7ed,0,2.62+random()*.62);
+    // Stone risers follow the winding spine up to Wenfeng.
+    for(const [i,[x,z]] of lanes[1].entries()){
+      if(!i)continue;
+      const [u,v]=lanes[1][i-1],n=Math.ceil(hypot(x-u,z-v)/.53);
+      for(let j=0;j<n;j++){
+        const a=mix(u,x,j/n),b=mix(v,z,j/n);
+        if(hypot(a-towerX,b-centre)>9)
+          box(stones,a,bed(a,b)-.23,b,2.7,.66,.54,0xebcfad,Math.atan2(x-u,z-v),1.4+random()*.32);
+      }
     }
+    // Sheltered boat basin. Two overlapping breakwaters and a narrow jetty.
+    for(const line of [[[-386,-181],[-367,-111],[-322,-63],[-280,-26]],[[-251,-5],[-210,30],[-161,69]]]){
+      for(let i=1;i<line.length;i++){
+        const [a,b]=line[i-1],[u,v]=line[i],n=Math.ceil(hypot(u-a,v-b)/3.1);
+        for(let j=0;j<n;j++)box(stones,mix(a,u,j/n),.16,mix(b,v,j/n),2.2,1.19,3.17,0xbdb9ad,Math.atan2(u-a,v-b));
+      }
+    }
+    for(let j=0;j<25;j++)box(wood,-140,.55,-133+j*2,3.8,.27,2,0xa37a52);
     // Waterbird resting points, small shell beds and clusters of reeds.
     for(const [x,y,z] of posts){
       const r=.115+.058*random();
@@ -403,7 +614,7 @@ const Laoshan=(()=>{
       const m=texture(g.canvas);
       box(timber,x,y,z,w+.066,h+.06,.098,0x826557,angle);
       const label=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:0x979797}));
-      label.rotation.y=angle;label.position.set(x+s*.051,y,z+c*.051);scene.add(label);
+      label.rotation.y=angle;label.position.set(x+offsetX+s*.051,y,(onCape?z:worldZ(z+offsetZ))+c*.051);scene.add(label);
       if(post){
         bar(wood,[x-s*.08,bed(x,z)<0?.04:bed(x,z)-.5,z-c*.08],[x-s*.08,y+h*.33,z-c*.08],.068,0xb49374);
         obstacles.push({x,z,r:.094});
@@ -450,10 +661,64 @@ const Laoshan=(()=>{
         }
       }
     }
-    jetty(193,206);jetty(79,94);
+    // Keep the original passenger gangways centred on the captain.
+    jetty(193,202.5);jetty(81.5,94);
+    for(const [x,z,w,d] of decks){
+      box(solids,x,.76,z,w,.53,d,0x635f54);
+      const along=d>w, count=Math.ceil((along?d:w)/.52);
+      for(let i=0;i<count;i++){
+        const t=(i+.5)/count-.5;
+        box(timber,x+(along?0:t*w),1.06,z+(along?t*d:0),along?w:w/count-.008,.08,along?d/count-.008:d,0xddbf93,along?0:PI,x===-47.5?1:.86+random()*.3);
+      }
+      for(const side of [-1,1])for(let k=-.47;k<.5;k+=4/(along?d:w)){
+        const u=x+(along?side*(w/2-.24):w*k),v=z+(along?k*d:side*(d/2-.24));
+        put(wood,cyl,u,.16,v,.17,2.4,.17,0x826447);
+        put(trim,cyl,u,1.4,v,.206,.14,.206,0x3d5053);
+        put(trim,cyl,u,1.3,v,.181,.06,.181,0xffbc53);
+      }
+    }
+    // Open-sided covered waiting galleries, benches and moored lake boats.
+    for(const [base,dir] of [[204,-1],[59,1]])for(const side of [-1,1]){
+      const x=dir<0?32*side:0,z=dir<0?base+dir*16:37;
+      if(dir>0&&side<0)continue;
+      for(const sign of [-1,1]){
+        const u=x+sign*3.15;
+        for(let j=-9;j<=9;j+=4.5){
+          put(wood,cyl,u,2.86,z+j,.16,3.52,.16,0xa84429);
+          put(stones,cyl,u,1.29,z+j,.25,.4,.25,0xfff5d9);
+          box(trim,u,4.45,z+j,.55,.26,.65,0xd7a543);
+          obstacles.push({x:u,z:z+j,r:.18});
+          if(j!==9){
+            box(wood,u,1.59,z+j+2.25,.62,.14,3.75,0xde9b51);
+            for(const k of [.8,3.7])box(solids,u,1.33,z+j+k,.45,.48,.22,0x935637);
+            for(let k=1;k<=3.6;k+=.8)obstacles.push({x:u,z:z+j+k,r:.31});
+          }
+        }
+        bar(wood,[u,4.42,z-10],[u,4.42,z+10],.16,0x913b27);
+        box(solids,x+sign*2.1,5.16,z,21,.28,4.53,0x394f58,PI/2,1,sign*.34);
+        for(let j=-10.3;j<=10.3;j+=.49)
+          bar(trim,[x,6.05,z+j],[x+sign*4.24,4.56,z+j],.078,0x577078);
+        for(const j of [-9,0,9])lantern(x+sign*3.85,4.02,z+j);
+        // Twin-hull launches lie alongside, outside the walking footprint.
+        for(const n of (dir<0?[-7,7]:[21])){
+          const bx=x+sign*7.1,bz=z+n;
+          for(const h of [-1,1]){
+            box(solids,bx+h*1.24,.18,bz,.78,.98,10.6,0x12656c);
+            box(trim,bx+h*1.65,.58,bz,.09,.17,10.5,0xec7835);
+            for(let j=-4;j<=4;j+=2)box(trim,bx+h*1.4,1.97,bz+j,.11,2.26,.115,0xe3d7bd);
+          }
+          box(plaster,bx,.86,bz,3.48,.45,10.85,0xfff8df);
+          box(solids,bx,1.68,bz,2.76,1.5,7.97,0x244654);
+          box(plaster,bx,1.34,bz,2.89,.54,8.05,0xfff7df);
+          box(trim,bx,2.56,bz,3.28,.25,8.78,side<0?0xbc4e27:0x147c82);
+          box(trim,bx,2.76,bz,1.02,.2,2.4,0xffe9be);
+        }
+      }
+      plaque(dir<0?'中 庙 游 船':'姥 山 客 渡','巢 湖    /    湖 上 观 鸟',x,4.12,z-dir*9.7,dir<0?0:PI,4.4,.96,false);
+    }
     plaque('中 庙 码 头','巢 湖    /    Z H O N G M I A O',-1.485,3.04,196.1,.46,1.15,.451);
     plaque('姥 山 岛','巢 湖    /    L A O S H A N',-1.45,2.90,87.96,.41,1.27,.49);
-    plaque('文 峰 塔','沿石径登高    /    ↑',-2.35,bed(-2.35,76)+1.45,76,.24,1.28,.49);
+    plaque('文 峰 塔','沿石径登高    /    ↑',-2.35,2.55,76,.24,1.28,.49);
 
     // A small tiled village, and the seven octagonal stages of Wenfeng.
     // Window recesses and weathered bricks repeat once per face.
@@ -503,7 +768,7 @@ const Laoshan=(()=>{
             const p=new T.BufferGeometry();
             p.setAttribute('position',new T.Float32BufferAttribute([...last,...bot,...apex,...base],3));
             p.setIndex([0,1,2,0,2,3]);p.computeVertexNormals();
-            put(solids,p,0,0,0,1,1,1,shade,0,.86+.23*random());p.dispose();
+            p.userData.roofZ=z;put(solids,p,0,0,0,1,1,1,shade,0,.86+.23*random());p.dispose();
             if(r<3.1)bar(trim,[...last],[...bot],.043,0x636156);
           }
           if(j===0){
@@ -519,23 +784,23 @@ const Laoshan=(()=>{
         }
       }
     }
-    for(let j=0;j<3;j++)put(stones,ring,-3,27.08+.157*j,-5,2.85-.18*j,.16,2.85-.18*j,0xffffff,0,2);
-    obstacles.push({x:-3,z:-5,r:2.47});
-    let top=27.48;
+    // Seven octagonal tiers. The spire ends 51 m above the plaza.
+    for(let j=0;j<3;j++)put(stones,ring,towerX,99.12+.24*j,centre,7.1-.3*j,.24,7.1-.3*j,0xffffff,0,2);
+    obstacles.push({x:towerX,z:centre,r:6.35});
+    let top=99.72;
     for(let j=0;j<7;j++){
-      const r=2.15-j*.134,h=2.622-j*.073;
-      put(wall,oct,-3,top+h*.46,-5,r,h*.93,r,0xf6eee5,0,1.17);
-      put(trim,ring,-3,top+.072,-5,r+.08,.144,r+.08,0xbab09a);
-      put(trim,ring,-3,top+h-.425,-5,r+.13,.178,r+.13,0x746b5d);
-      put(trim,ring,-3,top+h-.313,-5,r+.258,.125,r+.258,cream);
-      roof(-3,top+h-.361,-5,r+.594,j===6?1.02:.394,j===6?.135:r-.185,8,verdigris,true);
+      const r=6.1-j*.36,h=7.32-j*.25;
+      put(wall,oct,towerX,top+h*.46,centre,r,h*.93,r,0xf6eee5,0,1.17);
+      for(const [offset,dr,tint] of [[.18,.22,0xbab09a],[h-1.12,.38,0x746b5d],[h-.83,.62,cream]])
+        put(trim,ring,towerX,top+offset,centre,r+dr,.34,r+dr,tint);
+      roof(towerX,top+h-.88,centre,r+1.44,j===6?2.58:1.08,j===6?.35:r-.42,8,verdigris,true);
       top+=h;
     }
-    put(trim,cone,-3,top+1.12,-5,.12,1.45,.12,0x594224);
-    for(let j=0;j<5;j++)put(glow,stone,-3,top+.66+j*.213,-5,.47-.063*j,.22,.47-.063*j,0xba8949);
+    put(trim,cone,towerX,top+3,centre,.32,3.4,.32,0x594224);
+    for(let j=0;j<5;j++)put(glow,stone,towerX,top+1.83+j*.62,centre,.96-.13*j,.54,.96-.13*j,0xba8949);
     // A rectangular village roof has two sloped planes and raised clay ribs.
     function house(x,z,w,d,h,temple=false){
-      const y=bed(x,z)-.05;
+      const y=bed(x+offsetX,z+offsetZ)-.05;
       const tint=temple?0xb33c21:0xf1e7cd;
       box(plaster,x,y+h/2-.62,z,w,h+1.24,d,tint);
       box(stones,x,y-1.75,z,w+.23,4.06,d+.26,0xe2caa9);
@@ -578,8 +843,8 @@ const Laoshan=(()=>{
       box(trim,x,y+h+rise+.17,z,w+1.19,.19,.24,0x55575a);
       for(let i=-1;i<=1;i++)obstacles.push({x:x+i*w*.318,z,r:max(.98,d*.49)});
     }
-    house(-8,64.5,5.8,3.9,3.27);house(-15,64.1,5.7,4.15,3.75);
-    house(12.85,64.6,5.46,3.4,3.42);house(19,63.5,4.77,3.2,2.89);
+    house(-11,-27,13,36,6);house(-11,-66,12,29,4.8);
+    house(13,-32,9,15,5,true);
     house(-7.6,211.7,6,4.45,3.81,true);house(-15,211.9,7,4.6,4.6,true);
     house(15.1,211.8,6.17,3.66,3.32);house(8.65,211.7,5.11,4.2,3.6);
     // Repeat glazed windows and wooden lattice in a single draw. The
@@ -669,17 +934,102 @@ const Laoshan=(()=>{
       }
       put(glow,cone,x,y+3.35+tiers*1.46,z,.163,.81,.163,0xcd9653);
     }
-    pavilion(6.64,64.35,2.85,2);
-    pavilion(-78,3.2,3.82,1);
+    for(const [x,z,title] of [[-268,230,'西 湾 亭'],[268,237,'芦 湾 亭'],[-254,367,'松 涛 亭'],
+      [180,365,'东 岭 亭'],[355,-410,'望 塔 亭'],[137,-174,'观 澜 亭'],[513,-675,'听 风 亭'],
+      [-371,-328,'落 日 亭'],[699,-402,'临 湖 亭']]){
+      pavilion(x,z,3.68,2);
+      plaque(title,'巢 湖    /    观 景 步 道',x-4.6,bed(x-4.6,z+4.5)+1.5,z+4.5,.24,1.65,.56);
+    }
+    for(const side of [-1,1]){
+      for(let j=0;j<7;j++)house(side*(155+j*13),235+3*sin(j),9,7,4+j%2);
+    }
+    // Compact fishing village: staggered runs of blue, slate, red and
+    // concrete roofs. Lanes and drainage ponds remain clear of foundations.
+    const roofColors=[0x547690,0x476074,0x2b5263,0x994a42,0x858679,0x547eba,0x383e44,0x62666a,0x424953,0x535853];
+    const crowns=batch(leaf,false,true),shrubs=batch(leaf,false,false);
+    const cottages=[];
+    for(let row=0;row<14;row++)for(let j=0;j<31;j++){
+      const x=-6-row*17+14*sin(.42*j+row*.17)+4*random(),z=-658+j*17+13*cos(row*.58)+random()*5;
+      if(cottages.some(([u,v])=>hypot(x-u,z-v)<14.2))continue;
+      if(!villageLot(x,z)||radius(x,z)>.954||path(x,z)<11||pondD(x,z)<2||x< -185&&z< -564||
+         x< -180&&z> -260||inPlot(x,z)||trees.some(([u,,v])=>hypot(u-x,v-z)<9))continue;
+      const w=9+random()*3.8,d=8.6+random()*4.1,h=(row+j)%3===0?6.6:3.72;
+      cottages.push([x,z]);
+      const y=bed(x,z),yaw=.45*sin(.036*z)+.24*cos(row*.49)+.13*random(),c=cos(yaw),s=sin(yaw);
+      const roofTint=roofColors[Math.floor(random()*roofColors.length)];
+      if((j*3+row)%7===0){
+        const u=x+7.6*c,v=z-7.6*s;
+        put(wood,cyl,u,y+1.9,v,.17,4.4,.17,0x75533e);
+        obstacles.push({x:u,z:v,r:.19});
+        for(let k=0;k<3;k++)put(crowns,leafcard,u,y+4.39,v,8.4,7.9,1,0x91a769,k*PI/3);
+      }
+      box(plaster,x,y+h/2-.58,z,w,h+1.16,d,0xece5d8,yaw);
+      for(const a of [-1,1]){
+        box(solids,x+s*a*d*.25,y+h+.68,z+c*a*d*.25,w+.84,.23,d*.56,roofTint,yaw,1,a*.29);
+        for(const level of (h>5?[1.6,4.78]:[1.6]))for(const f of [-.31,0,.31]){
+          const dx=f*w,dz=a*(d*.5+.04);
+          box(trim,x+c*dx+s*dz,y+level,z-s*dx+c*dz,1.62,1.82,.13,0x435264,yaw);
+        }
+      }
+      box(wood,x+s*d*.51,y+1.32,z+c*d*.51,1.85,2.64,.17,0x79482c,yaw);
+      for(const dx of [-.28,.28])for(const dz of [-.28,.28])
+        obstacles.push({x:x+c*dx*w+s*dz*d,z:z-s*dx*w+c*dz*d,r:min(w,d)*.30});
+      if(j%4===0)for(let k=-1;k<=1;k++)box(trim,x+1.13*k,y+1.7,z-6.8,.89,1.1,.038,[0xb76641,0x26545b,0xeee4cb][k+1]);
+    }
+    // Tea terraces above the village, following the western fold.
+    for(let j=0;j<18;j++)for(let i=0;i<14;i++){
+      const x=217+4*j+6*cos(i*.24),z=-655+10*i+2.1*j;
+      if(path(x,z)>4)box(solids,x,bed(x,z)+.18,z,2.3,1.8,10.1,0x446d39,.08*sin(i*.24));
+    }
+    // Unfinished resort. A recessed entrance, open concrete bays, two
+    // stepped wings, weathering, rooftop stair cores and an overgrown court.
+    {
+      const {x,z}=hotel;
+      for(const [cx,cz,bays] of [[x-38,z-30,19],[x+52,z-13,14],[x-34,z+11,16],
+        [x+31,z+30,17],[x-40,z+47,10],[x-11,z-10,4],[x+23,z+8,4]]){
+        const width=bays*6;
+        for(let j=0;j<=6;j++){
+          const y=14+3.65*j;
+          box(stones,cx,y,cz,width+1,.41,19,0xc4b7a4,0,1.34);
+          for(const side of [-1,1])box(solids,cx,y+.14,cz+side*9.48,width+1,.6,.18,0x9d9688);
+          if(j===6)break;
+          for(let k=0;k<=bays;k++){
+            const u=cx-width/2+k*6;
+            for(const dz of [-8,8]){
+              box(plaster,u,y+1.83,cz+dz,.68,3.66,.7,0xb6ab99);
+              if(j===0)obstacles.push({x:u,z:cz+dz,r:.52});
+              if(k<bays&&j>0){
+                box(stones,u+3,y+.74,cz+dz,5.4,1.03,.32,0xbdac96);
+                if(random()<.36)box(solids,u+2,y+2.19,cz+dz,3.3,1.94,.29,0x9c715a);
+                if(random()<.33)box(trim,u+.64,y+3.55,cz+dz*1.2,.28,.98,.04,0x706d5a);
+              }
+            }
+            if(j>0&&k<bays)box(solids,u+3,y+1.84,cz,6,3.68,.42,0x544e47);
+          }
+        }
+        box(stones,cx,37.44,cz,9,3.22,6,0xc4bdac);
+      }
+      box(stones,x,18.16,z-19,29,.77,13,0xbab5a5);
+      for(const a of [-11,-5,5,11]){
+        put(stones,cyl,x+a,16,z-14,.46,4,.46,0xc7bcb0);
+        obstacles.push({x:x+a,z:z-14,r:.52});
+      }
+      for(let j=0;j<120;j++){
+        const a=random()*PI*2,u=x+36*cos(a),v=z+20+17*sin(a);
+        if(abs(u-x)>5)put(stones,boulder,u,14.12,v,2.1,1.5,1.7,0x908779,a);
+      }
+      plaque('旧 酒 店','湖 西    /    林 间 遗 迹',x-6,15.7,z+49,0,2.25,.7);
+      plaque('小 渔 村','巢 湖    /    南 塘 巷',-85,bed(-85,-208)+1.75,-208,0,2.2,.73);
+    }
     pavilion(-23,212.9,4.52,2);
     pavilion(11,270,4.1,2);
     pavilion(-94,coast(-94)+11.42,3.35,1);
-    pavilion(45,-38,3.25,1);
-    plaque('望 湖 亭','环岛西径    /    ←',-83.1,bed(-83.1,1.6)+1.53,1.6,PI-.5,1.47,.56);
+    pavilion(461,-332,3.25,1);
+    plaque('望 湖 亭','环岛西径    /    ←',457,bed(457,-327)+1.53,-327,PI-.5,1.47,.56);
 
     // ── 2.0 新景点：圣妃庙、南塘遗址、昭忠祠、听涛台、望姥亭 ─────────────
     // 圣妃庙（华藏净寺）：羊子峰腰的红墙小院、山门、配殿与古槐。
-    {
+    district(-410,-460,bed=>{
       const x=43,y=10.2,z=44.2;
       box(stones,x,y+.075,z,15.6,.15,8.4,0xf1e4cd);
       for(const s of [-1,1]){
@@ -742,9 +1092,9 @@ const Laoshan=(()=>{
         for(const xx of s<0?[35.2,36.8,38.4,39.3]:[46.7,47.6,49.2,50.8])obstacles.push({x:xx,z:48.2,r:.22});
         obstacles.push({x:x+s*3.3,z:48.2,r:.34});
       }
-    }
+    });
     // 南塘遗址（古船塘）：岛南坡的浅水塘、泊在塘边的旧渔船、晾网架与芦苇。
-    {
+    district(-188,-630,bed=>{
       // 塘岸青石
       for(let i=0;i<54;i++){
         const a=random()*6.283,k=.9+random()*.17;
@@ -784,7 +1134,7 @@ const Laoshan=(()=>{
       plaque('南 塘 遗 址','古 船 塘    /    元 末 水 师 屯 寨',-69.2,bed(-69.2,58.4)+1.36,58.4,1.15,1.84,.7);
       // 环岛步道指路牌
       plaque('环 岛 步 道','5 km    /    南 塘 遗 址 ←',-47.2,bed(-47.2,59.6)+1.36,59.6,-1.15,1.72,.6);
-    }
+    });
     // 昭忠祠：红石矶上的淮军总祠，石阶、山门、享堂与配殿。
     {
       const x=-170,by=21.19;
@@ -879,7 +1229,7 @@ const Laoshan=(()=>{
 
     // Three boughs arranged around a fork retain parallax as the player
     // walks under the crowns. Gaps on the central trail frame the tower.
-    const crowns=batch(leaf,false,true),shrubs=batch(leaf,false,false);
+
     const bud=new T.OctahedronGeometry(.5);
     function clump(b,x,y,z,w,h,tint,rotation){
       const n=b===crowns?3:2;
@@ -890,7 +1240,7 @@ const Laoshan=(()=>{
       }
     }
     function tree(x,z,h,r,tip){
-      h*=.71+.29*fade((hypot(x+3,z+5)-7)/13);
+      h*=.71+.29*fade((hypot(x-towerX,z-centre)-7)/13);
       const y=bed(x,z),mid=[x+.14,y+h*.55,z-.04],high=[x-.22,y+h*.81,z+.27];
       bar(wood,[x,y-.45,z],mid,r,0xb69d8a,true);
       bar(wood,mid,high,r*.64,0xcfb6a2,true);
@@ -933,9 +1283,9 @@ const Laoshan=(()=>{
       tree(...root,5.33+1.88*random(),.209,tip);
     }
     function clear(x,z,r){
-      if(path(x,z)<r+1.23||hypot(x+3,z+5)<5.3)return false;
+      if(board(x,z)||path(x,z)<r+1.23||hypot(x-towerX,z-centre)<5.3)return false;
       if(z<144){
-        if(radius(x,z)>.962||z>61&&abs(x)<3)return false;
+        if(hypot(x-towerX,z-centre)<18||bed(x,z)<.6||inPlot(x,z)||villageLot(x,z)||radius(x,z)>.962||z>61&&abs(x)<3)return false;
         if(templeCourt(x,z)||pondD(x,z)<1.34)return false;
       }else{
         if(z<coast(x)+1.24)return false;
@@ -946,6 +1296,9 @@ const Laoshan=(()=>{
       if(z<81&&z>-5&&abs(x+2)<3.6)return false;
       return !blocked(built,x,z,r);
     }
+    // A sparse lattice keeps the enlarged forests out of the O(n²)
+    // collision loop. A grove's spacing already separates its own trunks.
+    const roots=obstacles.slice();
     // More distant canopy uses simple tapered trunks and crossed boughs.
     // A sparse grid separates stems at source, so tree count does not
     // turn the placement pass into a quadratic search.
@@ -954,15 +1307,15 @@ const Laoshan=(()=>{
     function grove(x0,z0,w,d,spacing){
       for(let a=0;a<w;a+=spacing)for(let b=0;b<d;b+=spacing){
         const x=x0+a+random()*spacing*.67,z=z0+b+random()*spacing*.67;
-        if(!clear(x,z,1.65)||blocked(obstacles,x,z,.85))continue;
+        if(!clear(x,z,1.65)||blocked(roots,x,z,.85))continue;
         const y=relief(x,z);
-        const edge=z>316||x>132||x<-222;
+        const edge=z>144&&(z>430||x>300||x<-353);
         if(z<144&&radius(x,z)>.88&&random()<.52)continue;
         if(z>144&&z<coast(x)+21&&x>61)continue;
         let h=(edge?11:6.6)+5.65*random();
         if(z<144&&abs(x)<20&&z>0)h*=.67;
         if(z>195&&z<235)h*=.7;
-        const w=h*(1.1+random()*.58),r=.122+h*.014;
+        const w=h*(1.50+random()*.58),r=.122+h*.014;
         const color=canopies[Math.floor(random()*canopies.length)],angle=random()*PI;
         put(copse,smallTrunk,x,y+.307*h,z,r,.828*h,r,0xc0ae98,angle);
         for(let j=0;j<3;j++)put(crowns,leafcard,x,y+h*(.659+.08*j),z,w,h,1,
@@ -970,18 +1323,18 @@ const Laoshan=(()=>{
         if(!edge)obstacles.push({x,z,r});
       }
     }
-    grove(-105,-82,210,165,6.5);
-    grove(-238,195,415,128,7.18);
+    grove(-520,-923,1308,1032,11.4);
+    grove(-370,195,702,265,8.7);
     // Cover the ridgelines with several rows of wind-bent trees. Leave
     // a broad gap in front of the lookout facing the island.
     for(let i=0;i<270;i++){
-      const x=i<180?random()*352-176:(i%2?136+24*random():-226-14*random());
-      const z=i<180?318+18*random():211+88*random();
+      const x=i<180?random()*683-365:(i%2?321+24*random():-366-14*random());
+      const z=i<180?438+26*random():211+210*random();
       const y=relief(x,z),h=10+random()*11;
       put(crowns,leafcard,x,y+h*.32,z,h*1.6,h,1,0x758862,i<180?0:PI/2,.86);
     }
     for(let i=0;i<(mobile?3500:5200);i++){
-      const x=(random()-.5)*(i%2?213:440),z=i%2?random()*172-86:random()*122+196;
+      const x=(random()-.5)*(i%2?1310:690)+(i%2?123:0),z=i%2?random()*1014-912:random()*230+196;
       if(!clear(x,z,.19))continue;
       const d=2+random()*3.89;
       if(path(x,z)<d*.42+.74||z>144&&z<coast(x)+14&&x>61||z>217&&z<234&&abs(x)<63||
@@ -992,9 +1345,9 @@ const Laoshan=(()=>{
     const blade=new T.BufferGeometry();
     blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.17,1,.45],3));blade.computeVertexNormals();
     for(let i=0;i<(mobile?5200:8600);i++){
-      const x=(random()-.5)*(i%2?211:440),z=i%2?random()*172-86:random()*122+198;
+      const x=(random()-.5)*(i%2?1310:690)+(i%2?123:0),z=i%2?random()*1014-912:random()*230+198;
       if(abs(x)<1.58||path(x,z)<1.06)continue;
-      if(templeCourt(x,z)||zhongCourt(x,z)||ridgeCourt(x,z)||pondD(x,z)<1.34||hypot(x+207,z-216.1)<5)continue;
+      if(board(x,z)||templeCourt(x,z)||zhongCourt(x,z)||ridgeCourt(x,z)||pondD(x,z)<1.34||hypot(x+207,z-216.1)<5)continue;
       const y=bed(x,z);
       if(y<-.26)continue;
       const wet=y<.68,h=wet?.64+.75*random():.17+.53*random();
@@ -1013,7 +1366,7 @@ const Laoshan=(()=>{
     }
     // 南塘的芦苇与香蒲贴着塘岸长，给翠鸟和白鹭留出开阔的水面。
     for(let i=0;i<(mobile?170:260);i++){
-      const a=random()*6.283,k=.84+random()*.3,sx=-62+cos(a)*10*k,sz=50+sin(a)*6.5*k,sy=bed(sx,sz);
+      const a=random()*6.283,k=.84+random()*.3,sx=pond.x+cos(a)*10*k,sz=pond.z+sin(a)*6.5*k,sy=bed(sx,sz);
       if(sy>.72||sy<-.5)continue;
       const h=.6+random()*1.35;
       for(let j=0;j<5;j++)
@@ -1035,13 +1388,14 @@ const Laoshan=(()=>{
       const fish=[];
       // [cx, cz, count, spread, palette, minSize, maxSize, flatZ]
       const schools=[
-        [-62,50,10,4.6,['#e88122','#f0c14b','#b74a19'],.22,.36,.55],
-        [-4,-92,12,5.6,['#e88122','#f0c14b','#d97c2d'],.26,.44,1],
+        [pond.x,pond.z,10,4.6,['#e88122','#f0c14b','#b74a19'],.22,.36,.55],
+        [78,-390,12,5.6,['#e88122','#f0c14b','#d97c2d'],.26,.44,1],
         [86,199,12,6,['#c9d5d2','#8ea3a3','#e88122'],.24,.4,1],
         [10,106,12,6.5,['#e88122','#f0c14b','#b74a19'],.26,.44,1],
-        [-203,193,11,6,['#e88122','#f0c14b','#5e7777'],.24,.4,1],
+        [-359,184,11,6,['#e88122','#f0c14b','#5e7777'],.24,.4,1],
         [3,185,10,5.2,['#c9d5d2','#8ea3a3','#e88122'],.23,.4,1]
       ];
+      for(const s of schools)s[1]=worldZ(s[1]);
       for(const [cx,cz,n,spread,palette,s0,s1,fz] of schools)for(let i=0;i<n;i++){
         const a=fr()*6.283,r=1.1+fr()*spread;
         fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
@@ -1056,10 +1410,10 @@ const Laoshan=(()=>{
       // 睡莲：南塘水面为主，芦湾和岛北的浅水湾各有一小片。
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
-      for(const [cx,cz,rx,rz,count] of [[-62,50,8.2,5.1,34],[88,200,7,5,12],[0,-92,6,4,10],[12,105,6,4,8]]){
+      for(const [cx,cz,rx,rz,count] of [[pond.x,pond.z,8.2,5.1,34],[88,200,7,5,12],[78,-392,6,4,10],[12,105,6,4,8]]){
         for(let i=0;i<count;i++){
           const a=fr()*6.283,k=.22+fr()*.68;
-          pads.push({x:cx+cos(a)*rx*k,z:cz+sin(a)*rz*k,s:.24+fr()*.42,rot:fr()*6.283,
+          pads.push({x:cx+cos(a)*rx*k,z:worldZ(cz+sin(a)*rz*k),s:.24+fr()*.42,rot:fr()*6.283,
             c:fr()<.14?'#e9c7ce':fr()<.3?'#7cab57':'#4c8748'});
         }
       }
@@ -1074,7 +1428,7 @@ const Laoshan=(()=>{
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
       // 翠鸟停在塘中旧木桩上，俯冲到水面叼鱼；白鹭在浅水里低头啄鱼。
       const postMat=new T.MeshLambertMaterial({color:0x6f5a44});
-      const postX=-66.8,postZ=54.4,postTop=1.76;
+      const postX=-254.8,postZ=worldZ(-575.6),postTop=1.76;
       const post=new T.Mesh(new T.CylinderGeometry(.075,.11,2.3,7),postMat);
       post.position.set(postX,postTop-1.15,postZ);post.castShadow=true;scene.add(post);
       const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
@@ -1089,8 +1443,8 @@ const Laoshan=(()=>{
           beak:fishOn?new T.Mesh(fishShape,new T.MeshBasicMaterial({color:0xddaa55,side:T.DoubleSide})):null});
         if(fishOn){fishers.at(-1).beak.visible=false;scene.add(fishers.at(-1).beak)}
       }
-      addFisher(0,[postX,postTop,postZ],[-65.2,0,52.2],13,0,true);
-      addFisher(6,[-55.8,.07,52.6],[-57.2,0,51.3],17,5,false);
+      addFisher(0,[postX,postTop,postZ],[-253.2,0,worldZ(-577.8)],13,0,true);
+      addFisher(6,[-243.8,.07,worldZ(-577.4)],[-245.2,0,worldZ(-578.7)],17,5,false);
       function update(t,camera){
         const dummy=new T.Object3D();
         for(let i=0;i<fish.length;i++){
@@ -1131,20 +1485,254 @@ const Laoshan=(()=>{
       }
       return {update,fishers,fish,fishMesh,pads,padMesh,schools};
     })();
+    for(let j=0;j<86;j++){
+      const x=hotel.x+(random()-.5)*165,z=hotel.z+random()*52+12;
+      if(abs(x-hotel.x)>8&&path(x,z)>4)clump(shrubs,x,14.61,z,3+random()*4,2.1,0x799354,random()*PI);
+    }
+    for(const o of obstacles)o.z=worldZ(o.z);
+    // 中庙 stretches down a stone embankment into the lake. Keep the
+    // passenger fairway to its east and a clear promenade on either side.
+    onCape=true;
+    for(const [x,y,z] of channel){
+      put(wood,cyl,x,0,z,.134,2*y,.134,0x655949);
+      put(trim,cyl,x,.8,z,.14,.18,.14,0xe6652a);
+      put(trim,cyl,x,1,z,.145,.13,.145,0xffeddc);
+    }
+    const red=0xae3021, tiles=0x294246;
+    function rowBlock(x,z,w,d,h){
+      const y=capeY(z);
+      box(plaster,x,y+h/2-.65,z,w,h+1.3,d,[0xe8ddce,0xc6b59e,0xd5cfc1,0xe4d2be][Math.floor(random()*4)]);
+      const tile=[tiles,0x515356,0x434342,0x323939][Math.floor(random()*4)];
+      for(const a of [-1,1]){
+        box(solids,x,y+h+1.07,z+a*d*.25,w+.9,.31,d*.56,tile,0,1,a*.34);
+        for(let k=0;k<3;k++)
+          box(trim,x+a*(w*.5+.02),y+h*.57,z+(k-1)*3.4,.11,h*.54,1.8,0x455566);
+        box(trim,x,y+2.08,z+a*d*.5,w*.85,2.7,.25,0x674138);
+        for(let t=4.8;t<h;t+=2.55){
+          box(trim,x,y+t,z+a*d*.5,w*.85,1.37,.19,0x48565d);
+          box(trim,x,y+t-.84,z+a*d*.5,w+.32,.22,.85,0xe6d7c4);
+        }
+      }
+      for(let k=-1;k<=1;k++)obstacles.push({x,z:z+4*k,r:w*.44});
+    }
+    // Continuous sloped paving. Side walls follow the very same vertices
+    // instead of stacking rectangular slabs along the shore.
+    const paving=batch(rock,true);
+    const banks=[[],[]];
+    for(let i=0;i<sections.length-1;i++){
+      const z0=sections[i][0],z1=sections[i+1][0],n=Math.ceil((z1-z0)/3);
+      for(let j=0;j<n;j++){
+        const z=mix(z0,z1,j/n);
+        for(let k=0;k<2;k++)banks[k].push([edge(z,k+1),z]);
+      }
+    }
+    for(let k=0;k<2;k++)banks[k].push([edge(205,k+1),205]);
+    function pavement(u,v,z){
+      const x=mix(u,v,.5),y=capeY(z),color=rgb.set(z< -71?0xe6d6b6:0xe1dacf).multiplyScalar(2.85);
+      for(const a of [u,x,v]){
+        paving.p.push(a,y,z);paving.c.push(color.r,color.g,color.b);paving.u.push(a/9,z/9);
+      }
+    }
+    for(let i=0;i<banks[0].length;i++){
+      const [x,z]=banks[0][i];
+      pavement(x,banks[1][i][0],z);
+      if(i)for(let k=0;k<2;k++){
+        const a=3*(i-1)+k;
+        paving.i.push(a,a+3,a+1,a+1,a+3,a+4);
+      }
+    }
+    function shadeTree(x,z,h){
+      const y=capeY(z);
+      put(wood,cyl,x,y+h*.27,z,.21,h*.56,.21,0x705339);
+      for(let k=0;k<3;k++)put(crowns,leafcard,x,y+h*.69,z,h*1.28,h,1,
+        k===0?0x99ac5a:0x73955a,k*PI/3);
+      obstacles.push({x,z,r:.27});
+    }
+    const seaWall=banks[0].slice().reverse().concat(banks[1]);
+    for(let i=1;i<seaWall.length;i++){
+      const [u,v]=seaWall[i-1],[a,b]=seaWall[i],x=(u+a)/2,z=(v+b)/2;
+      const angle=Math.atan2(a-u,b-v),d=hypot(a-u,b-v),y=capeY(z);
+      const segment=(batch,level,w,h,color,scale=1)=>
+        box(batch,x,level,z,w,h,d+.05,color,angle,scale);
+      segment(stones,(y-1)/2-.09,.65,y+.82,0xa29b88,1.32);
+      segment(trim,.28,.74,.52,0x635e50);
+      if(z>200||x> -60&&z>158&&z<167||x> -90&&abs(z-27)<3.4)continue;
+      segment(trim,y,.85,.42,0xdbd1b9);
+      const rail=z< -71?0xb83c2b:0xe5dbc5;
+      box(trim,u,capeY(v)+.52,v,.24,1.12,.24,rail);
+      for(const r of [.44,.91])bar(trim,[u,capeY(v)+r,v],[a,capeY(b)+r,b],.077,rail);
+    }
+    for(let z=-55;z<194;z+=9){
+      shadeTree(edge(z,1)+9,z,6+random()*3);
+      if(abs(z-162)>7&&abs(z-27)>6)shadeTree(edge(z,2)-8,z,6+random()*3);
+    }
+    // Planked boarding ramp with a wider floating landing.
+    for(let i=0;i<58;i++){
+      const x=i-76.5,y=pierY(x),d=x>=-41?8:3.7;
+      box(wood,x,y-.17,27,1.01,.34,d,0xae855c);
+      if(i%3===0)for(const side of [-1,1]){
+        const z=27+side*(d*.5-.12);
+        put(trim,cyl,x,y*.5,z,.13,y+2,.13,0x62594b);
+        put(trim,cyl,x,y+.93,z,.14,.18,.14,0xffcb52);
+      }
+    }
+    for(const side of [-1,1]){
+      const z=27+side*1.73;
+      bar(trim,[-76,4.82,z],[-41,2.07,z],.07,0xd7c5a5);
+      box(solids,-30,.71,27+side*3,22,1.06,1.8,0x35546a);
+    }
+    // Open fan-shaped square, with two planted islands and an avenue.
+    for(const x of [-156,-111]){
+      put(trim,cyl,x,4,-33,13,.16,19,0x788443);
+      for(let i=-1;i<=1;i++)shadeTree(x+random()*5-2.5,-36+8*i,7+random()*3);
+    }
+    for(let j=0;j<12;j++){
+      const z=1+16*j;
+      for(let x=-142;x>edge(z-9,1)+19;x-=16.5){
+        if(j%4===2&&x< -175||random()<.095)continue;
+        if(j>1&&random()<.12)shadeTree(x,z,9);
+        else rowBlock(x+random()*2,z+random()*3,10+random()*3.3,10.6+random()*2,
+          4.4+Math.floor(random()*(j>7?6:3))*2.55);
+      }
+      for(let x=-115;x<edge(z-9,2)-19;x+=17){
+        if(j>2&&j%4===1)shadeTree(x,z,7);
+        else rowBlock(x,z+random()*3,10+random()*3,11.4,5.1+Math.floor(random()*3)*2.4);
+      }
+      if(j%2===0)shadeTree(-132,z,7);
+    }
+    // Trim the square with low arcade wings, keeping the central view open.
+    rowBlock(-177,-16,12,11,6.5);rowBlock(-161,-16,12,11,6.5);
+    rowBlock(-119,-15,12,11,6.8);
+    // Short flights of stone steps down the outside of the western quay.
+    for(const z of [-30,12,54,96]){
+      for(let i=0;i<13;i++){
+        const h=capeY(z)*(1-i/13);
+        box(stones,edge(z,1)-.29*i,h/2-.18,z-.21*i,.64,h+.32,3.9,0xe1d1ad,-.63,1.42);
+      }
+    }
+    function hall(x,z,r,levels){
+      for(let j=0;j<levels;j++){
+        const y=3.95+j*6.45,w=r-j*.88;
+        box(plaster,x,y+2.75,z,2*w,5.64,2*w,red);
+        box(trim,x,y+.21,z,2*w+2,.48,2*w+2,0x5a5148);
+        for(let i=0;i<4;i++){
+          const a=i*PI/2;
+          for(let k=-3;k<=3;k++){
+            const u=x+cos(a)*(w+.26)+sin(a)*k*w*.285;
+            const v=z-sin(a)*(w+.26)+cos(a)*k*w*.285;
+            box(trim,u,y+3.04,v,.58,3.37,w*.23,0x392920,a);
+            box(trim,u,y+4.98,v,.84,.22,w*.29,0xf6b553,a);
+            if(k%2===0)lantern(u+cos(a),y+4.62,v-sin(a));
+          }
+        }
+        roof(x,y+5.45,z,(w+2.7)*1.414,levels===j+1?4.8:2.38,levels===j+1?.22:w*1.24,4,tiles,true);
+      }
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)
+        obstacles.push({x:x+i*r*.69,z:z+j*r*.69,r:r*.4});
+    }
+    // Lake tower is on the pier side. The lower halls run back along
+    // the rock, leaving the western forecourt and perimeter path open.
+    hall(-111,-106,8.3,3);
+    hall(-139,-133,10.2,1);
+    hall(-139,-108,8.1,1);
+    hall(-139,-89,5.8,1);
+    hall(-113,-133,4.5,1);
+    for(const [x,z,d] of [[-154,-117,49],[-100,-118,37]]){
+      box(plaster,x,5.66,z,.86,3.5,d,red);
+      box(trim,x,7.51,z,1.33,.31,d+.4,tiles);
+      for(let i=-d/2;i<=d/2;i+=1.2)obstacles.push({x,z:z+i,r:.53});
+    }
+    for(const [x,z] of [[-160,-112],[-159,-125],[-152,-91],[-118,-145],[-145,-146],[-103,-121]])
+      shadeTree(x,z,8+random()*4);
+    plaque('中 庙','凤 凰 矶    /    巢 湖',-139,8.7,-82.9,0,5,1.5,false);
+    // An open gate frames the approach from the square. Keep the axis
+    // through the middle clear for walkers and the two flanking paths open.
+    for(const x of [-147,-138,-124,-115]){
+      put(plaster,cyl,x,6.15,-77,.43,4.6,.43,red);
+      obstacles.push({x,z:-77,r:.45});
+      lantern(x,7.66,-75.9);
+    }
+    box(plaster,-131,8.27,-77,34,.88,1.9,red);
+    for(const sign of [-1,1]){
+      box(solids,-131,9.26,-77+sign*1.64,36,.48,3.74,tiles,0,1,sign*.39);
+    }
+    box(trim,-131,10.04,-77,36,.38,.38,0x6e6257);
+    // Distant lakeside neighbourhoods soften the edge of the playable
+    // forest. Just silhouettes and roof lines, no extra navigation cells.
+    for(let j=0;j<150;j++){
+      const x=random()*1530-790,z=640+random()*330;
+      const y=relief(x,z),h=(j%7===0?31:7)+random()*21,w=15+random()*16;
+      box(plaster,x,y+h/2-4,z,w,h+8,16,0xa0adb1);
+      box(solids,x,y+h,z,w+.5,1.4,17,0x70797e);
+      for(let k=5;k<h;k+=8)box(trim,x,y+h-k,z-8,w*.91,2,.28,0x657b86);
+    }
+    for(let j=0;j<410;j++){
+      const x=(j%2?1:-1)*(370+random()*470),z=248+random()*188;
+      const y=relief(x,z),h=11+random()*15;
+      if(y>.2)put(crowns,leafcard,x,y+.18*h,z,h*1.35,h,1,0x729257,random()*.85);
+    }
+    // Small workboats anchor off the shipping lane, breaking up the horizon.
+    for(const [x,z] of [[212,-120],[126,-313],[-282,-740],[142,-1370],[-73,-2060],[186,-2490],[-324,-2870]]){
+      box(solids,x,.32,z,34,1.91,6.4,0x364b4d);
+      box(trim,x,1.38,z,34,.4,6.44,0xaa5730);
+      box(plaster,x+10,2.8,z,7,3.2,5.64,0xf2e6d0);
+      box(trim,x+10,3.33,z,7.18,1,5.82,0x294655);
+      box(trim,x+10,4.53,z,7.4,.38,6,0x116673);
+    }
+    const details=[];
     for(const b of batches){
       if(!b.i.length)continue;
       const foliage=b.map===leaf;
       const material=foliage?
         new T.MeshBasicMaterial({vertexColors:true,map:leaf,alphaTest:.402,side:T.DoubleSide}):
         new T.MeshLambertMaterial({vertexColors:true,map:b.map||null,emissive:b.light,
-          side:b===grass||b===solids?T.DoubleSide:T.FrontSide});
-      install(geometry(b),material,b.cast,b.block);
+          side:(b.source||b)===grass||(b.source||b)===solids?T.DoubleSide:T.FrontSide});
+      const mesh=install(geometry(b),material,b.cast,b.block);
+      if(b.source){
+        mesh.geometry.translate(0,0,-gap);
+        isletMeshes.push(mesh);
+      }
+      if([grass,trim,shrubs,stems,copse,glow].includes(b.source||b))
+        details.push([mesh,b.source?islandZ:141]);
     }
     for(const g of [cube,cone,cyl,tube,leafcard,stone,boulder,oct,ring,blade,bud,smallTrunk])g.dispose();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
-    return {obstacles,occluders,lakeLife,setSplats:()=>0,
-      tick(t,camera,reduce){lakeLife.update(reduce?0:t,camera)},
+    const grid=new Map(),key=(i,j)=>i*8192+j;
+    for(const o of obstacles){
+      for(let i=Math.floor((o.x-o.r)/12);i<=Math.floor((o.x+o.r)/12);i++)
+        for(let j=Math.floor((o.z-o.r)/12);j<=Math.floor((o.z+o.r)/12);j++){
+          const k=key(i,j);
+          if(!grid.has(k))grid.set(k,[]);
+          grid.get(k).push(o);
+        }
+    }
+    function openGround(x,z,r){
+      if(!surfaceWalk(x,z))return false;
+      for(let i=Math.floor((x-r)/12);i<=Math.floor((x+r)/12);i++)
+        for(let j=Math.floor((z-r)/12);j<=Math.floor((z+r)/12);j++){
+          if(grid.get(key(i,j))?.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+r)**2))return false;
+        }
+      return true;
+    }
+
+    return {obstacles,occluders,lakeLife,openGround,setSplats:()=>0,
+      tick(t,camera,reduce){
+        const z=camera.position.z,zoom=camera.zoom||1;
+        const distantIsland=z-islandZ>1680&&zoom<3.5;
+        const distantMainland=141-z>1680&&zoom<3.5;
+        for(const m of isletMeshes)m.visible=!distantIsland;
+        for(const m of inlandMeshes)m.visible=!distantMainland;
+        farIsland.visible=farTower.visible=distantIsland;
+        farMainland.visible=distantMainland;
+        for(const [mesh,bank] of details)mesh.visible=zoom>=3.5||abs(z-bank)<1380;
+        lakeLife.update(reduce?0:t,camera);
+      },
       dispose(){for(const t of maps)t.dispose()}};
   }
-  return {create,bed,floor,board,walkable,spots,coast,islandPoint,radius,path,perches:()=>all,resources,pond,pondD};
+  return {create,towerX,lanes,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z)},gap,islandZ,worldZ,coast,resources,
+    bed:surface(bed,-5,paved,()=>-5),floor:surface(floor,-5,paved,pierY),board:surface(board,false,()=>false,()=>true),walkable:surfaceWalk,
+    path:surface(path,Infinity,()=>0),radius:(x,z)=>radius(x,z+gap),
+    islandPoint:(a,d)=>{const [x,z]=islandPoint(a,d);return [x,z-gap]},
+    spots:(...args)=>coordinates.get(spots(...args)),perches:()=>coordinates.get(all),
+    pond:{...pond,z:worldZ(pond.z)},pondD:(x,z)=>pondD(x,z+gap)};
 })();

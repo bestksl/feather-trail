@@ -69,3 +69,11 @@
  .ferryText:has(.isleStops) .ferryNote{display:none}
  .ferryText:has(.isleStops) .fleetByline{display:none}
 }
+
+.vesselPick{display:flex;gap:8px}
+#dialog .vesselPick button{justify-content:center;margin:0;height:38px;padding:0;font-size:.92em}
+#dialog .vesselPick [aria-pressed=true]{color:#ffe8ab;border-color:#ffd780;background:#61704b}
+@media(max-height:430px){
+  .ferryText:has(.vesselPick) :is(.fleetByline,.ferryNote){display:none}
+  #dialog .vesselPick button{height:32px}
+}

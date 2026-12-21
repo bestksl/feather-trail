@@ -190,7 +190,9 @@ const World = (() => {
   }
   function project(){
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
-    camera.far=cam.place===6?650:165;
+    // Preserve depth precision when surveying the lake from above.
+    camera.near=cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
+    camera.far=cam.place===6?14000:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
     camera.zoom=cam.mm*cam.frame/wide;
@@ -301,6 +303,7 @@ const World = (() => {
   // Resolve each component separately so a diagonal step slides along a bank.
   // Substeps prevent tunnelling through trunks after a long animation frame.
   function clear(x,z,radius=.24){
+    if(land.openGround)return land.openGround(x,z,radius);
     return Trail.walkable(x,z,cam.place)&&!land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+radius)**2);
   }
   // Check the short segment to a nearby perch against trunk footprints.
