@@ -182,7 +182,7 @@ function stopScan(){
   rig.duck=false;
 }
 function updateRig(dt){
-  const effort=Waypoint.walking?Math.hypot(cam.velocityX,cam.velocityZ)/3.05:Math.hypot(rig.vx,rig.vy);
+  const effort=Math.hypot(rig.vx,rig.vy);
   const pace=cam.blocked?0:Math.min(1,effort)*(keys.has('slow')?.39:1)*(1-.44*cam.stance);
   Handheld.step(dt,pace,rig.duck);
 }
@@ -562,7 +562,7 @@ function lower(immediate=false){
   }else{travelTo(World.wide,x,y);audio.zoom()}
 }
 function releaseAll(){
-  if(Waypoint.walking)Waypoint.pause();
+  if(Waypoint.planning)Waypoint.pause();
   if(cam.ride)FieldDrive.brake();
   Scouting.close();
   lower(true);releaseRest();resetStick();pointers.clear();keys.clear();lastMouse=null;ctrlAlone=false;
@@ -728,6 +728,7 @@ function advance(dt,now,elapsed=dt){
   const dx=Number(keys.has('right'))-Number(keys.has('left'))+pad.x;
   const dy=Number(keys.has('down'))-Number(keys.has('up'))+pad.y;
   const stance=cam.stance;
+  Waypoint.plan(dx,dy);
   let moved;
   if(cam.ride||cam.aboard){
     const k=reduced.matches?1:1-Math.exp(-dt*18);
@@ -736,7 +737,7 @@ function advance(dt,now,elapsed=dt){
     if(Math.abs(rig.vy)<.005)rig.vy=0;
     moved=cam.aboard?Ferry.step(dt,rig.vx,-rig.vy,elapsed):FieldDrive.step(rig.vx,-rig.vy,dt);
   }else{
-    const [side,back]=Waypoint.steer(dt,dx,dy)||Handling.walk(rig,dx,dy,dt,reduced.matches);
+    const [side,back]=Handling.walk(rig,dx,dy,dt,reduced.matches);
     moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
   }
   if(cam.ride||cam.aboard)cam.jumpTime=0;
@@ -1427,7 +1428,7 @@ document.onkeydown=e=>{
   if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
   if(e.key==='Shift'){keys.add('slow');return}
   if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();return}
-  if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6)Ferry.open();else FieldDrive.menu()}return}
+  if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&e.key.toLowerCase()==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
   if(e.key.toLowerCase()==='e'&&!e.repeat&&!CameraPower.left){e.preventDefault();CameraPower.change();return}
   const direction=movementKeys[e.key]||movementKeys[e.key.toLowerCase()];
@@ -1722,7 +1723,7 @@ function help(){
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
   steps.splice(1,0,['pin','地图',(phone?'点左上角地名换地图，点小地图展开。':'按 M 选地图，按 N 展开实时地图。')+
-    '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「自动导航」'+(bikeMap?'骑车前往':'自动步行')+'，推摇杆或按方向键可接管。')]);
+    '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「自动骑行」会骑上小电驴，到站自动下车。推摇杆或按方向键可接管。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);

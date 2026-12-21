@@ -2,12 +2,12 @@
 const Waypoint=(()=>{
   const by=id=>document.getElementById(id),hud=by('waypoint'),arrow=by('navArrow');
   const label=by('navName'),range=by('navDistance'),auto=by('navAuto'),manual=by('navManual');
-  let goal=null,walk=null,revision=0,angle,metres;
+  let goal=null,search=null,revision=0,angle,metres;
   const mountain=()=>cam.place===4||cam.place===5;
   const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z);
   function pause(){
-    walk=null;
-    auto.textContent='自动导航';
+    search=null;
+    auto.textContent='自动骑行';
     auto.setAttribute('aria-pressed','false');
   }
   function clear(){
@@ -21,7 +21,7 @@ const Waypoint=(()=>{
     angle=metres=null;
     label.textContent=point.name;
     auto.hidden=!!LiveRoom.self;
-    auto.title=mountain()?'沿路骑行，推摇杆可接管':'沿可通行地面步行，推摇杆可接管';
+    auto.title='骑小电驴前往，推摇杆可接管';
     tick();
     return true;
   }
@@ -48,8 +48,7 @@ const Waypoint=(()=>{
     if(!goal)return;
     if(FieldDrive.cruise){if(!hud.hidden)hud.hidden=true;return}
     const d=distance(goal);
-    const last=walk&&walk.path?.length===walk.index+1;
-    if(walk?last&&d<=.12:d<=1.8){
+    if(d<=1.8){
       const name=goal.name;
       clear();toast('已到达 · '+name,2200);return;
     }
@@ -62,7 +61,20 @@ const Waypoint=(()=>{
     if(metres!==m){metres=m;range.textContent=m+' m'}
   }
   function draw(g,X,Z,big,zoom=1,labels=null){
-    if(!goal||FieldDrive.trip){
+    // Project the remaining route on both the live chart and minimap.
+    const trip=FieldDrive.trip;
+    if(trip){
+      const {path,index,station}=trip;
+      g.save();g.beginPath();g.moveTo(X(cam.x),Z(cam.z));
+      for(let j=index;j<path.length;j++)g.lineTo(X(path[j][0]),Z(path[j][1]));
+      g.lineJoin='round';g.lineCap='round';
+      g.strokeStyle='#102e28';g.lineWidth=(big?13:28)/zoom;g.stroke();
+      g.strokeStyle='#72ffde';g.lineWidth=(big?7:16)/zoom;g.stroke();
+      g.beginPath();g.arc(X(station.x),Z(station.z),(big?12:23)/zoom,0,Math.PI*2);
+      g.fillStyle='#153a36';g.fill();g.stroke();
+      g.restore();
+    }
+    if(!goal||trip){
       if(labels)g.drawImage(labels,0,0);
       return;
     }
@@ -84,8 +96,8 @@ const Waypoint=(()=>{
     g.beginPath();g.arc(0,-1.55,.39,0,Math.PI*2);g.fillStyle='#18392b';g.fill();
     g.restore();
   }
-  // Outside Shushan there is no vehicle network. Search in small frame
-  // slices, then steer normal World.walk input. Never write camera coordinates.
+  // Parks without a road graph use the same ground routes as pedestrians.
+  // Yield between search slices so the player can still cancel or take over.
   function* pathTo(target){
     let origin=cam;
     const result=[];
@@ -99,18 +111,26 @@ const Waypoint=(()=>{
   }
   function* legTo(origin,target){
     const start={x:origin.x,z:origin.z,g:0,f:0,key:0};
+    // The obstacle radius alone does not cover shorelines. Check both
+    // sides of the tyre track too, particularly at diagonal pier joins.
+    let margin;
     function open(a,b){
-      // Keep a small safety margin on bends. Tight starts and stops
-      // (e.g. the temple steps) must fit the actual walking footprint.
-      const radius=(b===target||a===start) ? .24 : .29;
-      const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.18);
+      const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+      const n=Math.ceil(len/.16);
       for(let i=1;i<=n;i++){
-        if(!World.clear(a.x+(b.x-a.x)*i/n,a.z+(b.z-a.z)*i/n,radius))return false;
+        const x=a.x+dx*i/n,z=a.z+dz*i/n;
+        const end=(a===start&&i*.16<.8)||(b===target&&(n-i)*.16<.8);
+        if(!World.clear(x,z,end ? .24 : margin))return false;
+        if(!end&&!LiveRoom.self){
+          const w=(margin-.13)/len;
+          if(!Trail.walkable(x-dz*w,z+dx*w,cam.place)||!Trail.walkable(x+dz*w,z-dx*w,cam.place))return false;
+        }
       }
       return true;
     }
-    if(Math.hypot(start.x-target.x,start.z-target.z)<45&&open(start,target))return [target];
     for(const step of [1.4,.65]){
+      margin=LiveRoom.self||step<1 ? .29 : .4;
+      if(Math.hypot(start.x-target.x,start.z-target.z)<45&&open(start,target))return [target];
       const queue=ParkRoute.heap(),best=new Map([[0,0]]);
       queue.push(start);
       let until=performance.now()+3;
@@ -135,51 +155,33 @@ const Waypoint=(()=>{
     }
     return null;
   }
-  function steer(dt,dx,dy){
-    if(!walk)return;
-    if(dx||dy||cam.jumpTime||hold||travel||cam.ride||cam.aboard){pause();return}
-    if(!walk.path){
-      const result=walk.search.next();
-      if(!result.done)return [0,0];
-      if(!result.value){pause();toast('找不到通路，请按箭头自行绕行');return}
-      walk.path=result.value;walk.search=null;
-      auto.textContent='停止步行';
-    }
-    let p=walk.path[walk.index];
-    if(distance(p)<.09&&walk.index+1<walk.path.length){
-      p=walk.path[++walk.index];walk.best=Infinity;
-    }
-    const d=distance(p);
-    if(d<walk.best-.01){walk.best=d;walk.stuck=0}
-    else if((walk.stuck+=dt)>.8){pause();toast('前方受阻，已停止自动步行');return}
-    const yaw=Math.atan2(p.x-cam.x,cam.z-p.z);
-    // Ease toward the station's viewing direction over the final few steps.
-    // Steering still follows the path, so the view turn never cuts a corner.
-    let look=yaw;
-    if(goal.yaw!=null&&distance(goal)<2.5){
-      look=goal.yaw;
-      cam.pitch+=(goal.pitch-cam.pitch)*-Math.expm1(-dt*7);
-    }
-    cam.yaw=World.angle(cam.yaw+World.angle(look-cam.yaw)*-Math.expm1(-dt*7));
-    const scale=Math.min(1,d/Math.max(.001,3.05*dt));
-    return [Math.sin(yaw-cam.yaw)*scale,-Math.cos(yaw-cam.yaw)*scale];
+  function plan(dx,dy){
+    if(!search)return;
+    if(dx||dy||cam.jumpTime||hold||travel||cam.aboard||LiveRoom.self){pause();return}
+    const result=search.next();
+    if(!result.done)return;
+    pause();
+    if(!result.value){toast('找不到通路，请按箭头自行绕行');return}
+    FieldDrive.rideTrail(goal,result.value);
+    tick();
   }
   auto.onclick=()=>{
     if(!goal||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
     FieldMap.close();
-    if(walk){pause();return}
+    if(search){pause();return}
     releaseAll();stopScan();rig.vx=rig.vy=0;
     if(mountain()){
       FieldDrive.navigate(goal);
       tick();return;
     }
-    walk={search:pathTo(goal),index:0,best:Infinity,stuck:0};
-    auto.textContent='寻路中…';auto.setAttribute('aria-pressed','true');
+    search=pathTo(goal);
+    auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
+    plan(0,0);
   };
   manual.onclick=()=>{
     pause();
     FieldMap.close();
   };
   by('navClear').onclick=()=>clear();
-  return {mark,pin,home,clear,pause,draw,steer,tick,pathTo,get goal(){return goal},get revision(){return revision},get walking(){return !!walk}};
+  return {mark,pin,home,clear,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search}};
 })();

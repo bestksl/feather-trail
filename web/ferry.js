@@ -145,7 +145,7 @@ const Ferry=(()=>{
     return {...land,tick(t,lens,reduce,group){
       land.tick(t,lens,reduce,group);
       craft.tick(t,lens,reduce,voyage?.astern?-voyage.speed:voyage?.speed||0);
-      if(!voyage&&!hold&&near()&&!dialog.open){
+      if(!voyage&&!cam.ride&&!hold&&near()&&!dialog.open){
         const pilot=craft.boat.userData.captain;
         if(pilot)pilot.getWorldPosition(marker);
         else marker.set(0,2.36,1.25).applyMatrix4(craft.boat.matrixWorld);
@@ -207,6 +207,7 @@ const Ferry=(()=>{
     World.project();paint(true);
   }
   function depart(index){
+    if(cam.ride){toast('请先下车再乘船');return}
     if(voyage||!near()||!service)return;
     Waypoint.clear();dialog.close();releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
     const route=routes[port][choice][index],yaw=route.sample(0).yaw;
@@ -310,7 +311,7 @@ const Ferry=(()=>{
   }
   function show(guide){
     const onboard=!!voyage,from=docks[port].name,to=docks[1-port].name;
-    const area=port?'姥山岛':'中庙',local=!onboard&&(guide||!near());
+    const area=port?'姥山岛':'中庙',local=!onboard&&(cam.ride||guide||!near());
     let intro,actions,note;
     if(onboard){
       intro=voyage.done?'已经靠稳了。您先下船，想回来随时找我。':
@@ -322,8 +323,8 @@ const Ferry=(()=>{
       actions='<div class="isleStops">'+stops[port].map(([name,x,z],i)=>{
         const d=Math.round(hypot(cam.x-x,cam.z-z));
         return '<button data-wharf="'+i+'"><span>'+name+'</span><small>'+(d<4?'附近':d+' m')+'</small></button>';
-      }).join('')+'</div>'+(near()?'<button id="askSkipper" class="sailPrime">和周船长对话</button>':'');
-      note='点地图或地名标记目的地，沿箭头走。去对岸请在码头乘船。';
+      }).join('')+'</div>'+(near()&&!cam.ride?'<button id="askSkipper" class="sailPrime">和周船长对话</button>':'');
+      note=cam.ride?'点地图或地名更换目的地。去对岸请先下车，再找周船长。':'点地图或地名，跟箭头走或选「自动骑行」。去对岸请在码头乘船。';
     }else{
       intro=port?'回中庙可以选大游船或小快艇。途中想拍鸟就叫我停船。':'大游船先倒出泊位，小快艇快速出发。两种船都能停船拍鸟。';
       const ship=fleet[choice];
@@ -336,7 +337,7 @@ const Ferry=(()=>{
         '<button id="guideShore">先逛逛'+area+'　·　'+stops[port].length+' 处鸟点</button>';
       note=choice?'快艇为固定座位。航程不含停船拍照时间。':'大游船可自由走动，后甲板楼梯通往一层客舱。航程不含停船。';
     }
-    panel(local?area+'导览':onboard?'游船航线':'周船长',local?'步行探索　/　'+stops[port].length+' 处鸟点':from+'　→　'+to,
+    panel(local?area+'导览':onboard?'游船航线':'周船长',local?'岸上探索　/　'+stops[port].length+' 处鸟点':from+'　→　'+to,
       '<div class="ferryPanel"><canvas id="passage" width="600" height="600" aria-label="湖上航线和当前位置"></canvas>'+
       '<div class="ferryText"><div class="fleetByline">'+(local?(port?'环山步道　/　岛岸':'中庙老街　/　湖岸'):'旷野之翼 07　/　周船长')+'</div><p>'+intro+'</p>'+actions+
       '<div class="ferryNote">'+note+'</div></div></div>','ferryDialog');

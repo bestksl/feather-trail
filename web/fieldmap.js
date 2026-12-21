@@ -303,19 +303,6 @@ const FieldMap=(()=>{
       // the player. Its world-space west edge is not necessarily pixel 0.
       g.drawImage(layer,360-px(cam.x)*zoom,360-pz(cam.z)*zoom,size*zoom,size*zoom);
     }else g.drawImage(layer,0,0);
-    // Project the remaining route on both the live chart and minimap.
-    const trip=!plan&&window.FieldDrive?.trip;
-    if(trip){
-      const {path,index,station}=trip;
-      g.save();g.beginPath();g.moveTo(sx(cam.x),sz(cam.z));
-      for(let j=index;j<path.length;j++)g.lineTo(sx(path[j][0]),sz(path[j][1]));
-      g.lineJoin='round';g.lineCap='round';
-      g.strokeStyle='#102e28';g.lineWidth=big?13:28;g.stroke();
-      g.strokeStyle='#72ffde';g.lineWidth=big?7:16;g.stroke();
-      g.beginPath();g.arc(sx(station.x),sz(station.z),big?12:23,0,Math.PI*2);
-      g.fillStyle='#153a36';g.fill();g.stroke();
-      g.restore();
-    }
     g.fillStyle='#fff';g.font='bold '+(big?27:63)+'px sans-serif';g.textAlign='center';
     g.fillText('N',big?656:355,big?66:95);
     if(big){
@@ -589,7 +576,7 @@ const FieldMap=(()=>{
       const hint=choice.querySelector('.pinHint');
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'长按放大，拖动微调';
-      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':cam.ride?'可自动导航或自己骑':'可自动导航或自己走';
+      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':cam.ride?'可自动骑行或自己骑':'可自动骑行或自己走';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);
