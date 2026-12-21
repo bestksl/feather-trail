@@ -51,9 +51,9 @@ assert.equal(Laoshan.floor(0,199),1.1);
 assert.equal(Laoshan.floor(0,Z(91)),1.1);
 for(const [x,z] of [[0,0],[-80,-333],[78,-348],[0,5.4],[0,64.5],[0,264],[-88,Laoshan.coast(-88)+4.5],[88,Laoshan.coast(88)+4.5]])
   assert.ok(Laoshan.walkable(x,Z(z)),'old ground blocked at '+x+','+z);
-// Keep the original mainland spawn and the first five stops.
+// Check the new floating pier spawn and the first five stops.
 assert.deepEqual(stops[0].slice(0,5).map(([n,x,z])=>[n,x,z]),[
-  ['中庙码头',-.35,199.9],['中庙老街',0,225],['西岸浅滩',-88,Laoshan.coast(-88)+4.5],
+  ['中庙码头',-14.5,27],['中庙老街',0,225],['西岸浅滩',-88,Laoshan.coast(-88)+4.5],
   ['东岸芦湾',88,Laoshan.coast(88)+4.5],['后山远眺',0,264]]);
 assert.deepEqual(stops[1].slice(0,8).map(s=>s[0]),['岛上码头','渔村小径','文峰塔下','岛北林缘','西山观景','东岸山径','圣妃庙','南塘遗址']);
 assert.equal(stops.reduce((n,s)=>n+s.length,0),35);
@@ -64,44 +64,34 @@ for(const [port,list] of stops.entries())for(const [i,[name,x,z,yaw,pitch,note]]
   assert.ok(Number.isFinite(yaw)&&Math.abs(yaw)<=PI+1e-9&&Number.isFinite(pitch)&&Math.abs(pitch)<1.5,'bad yaw/pitch at '+name);
   assert.ok(typeof note==='string'&&note.length>=10,'missing field note at '+name);
 }
-assert.equal(docks[0].z-docks[1].z,3500);
-for(const [i,points] of paths.entries()){
-  const c=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)));
-  c.arcLengthDivisions=800;
-  assert(i?c.getLength()>6900:Math.abs(c.getLength()-3500)<.01);
-  for(const end of [0,1])assert(Math.abs(c.getPointAt(end).z-docks[end].z)<1e-6);
-  for(let j=0;j<=4000;j++){
-    const {x,z}=c.getPointAt(j/4000);
-    for(const dx of [-1.79,0,1.79])assert(!Laoshan.walkable(x+dx,z)&&Laoshan.bed(x+dx,z)<0,'grounding at '+x+','+z);
-  }
-}
-
-// Check the actual spline with both headings. A 32 m vessel can clip
-// the edge of a wharf even when its centreline stays in the water.
+// Check both legs and both vessels, including the stern-first movement.
 const ChaohuBoat=vm.runInNewContext(read('chaohuboat.js')+'\nChaohuBoat',{THREE:T,Laoshan});
-const fleetRoutes=vm.runInNewContext(ferry.slice(ferry.indexOf('  const buildRoute='),ferry.indexOf('  let service='))+
-  '\n[routes,cruises]',{T,paths,docks,ChaohuBoat});
+const routes=vm.runInNewContext(ferry.slice(ferry.indexOf('  const mooring='),ferry.indexOf('  let service='))+
+  '\nroutes',{T,paths,docks,ChaohuBoat,min:Math.min,max:Math.max,atan2:Math.atan2});
 const stakes=Laoshan.spots(6);
-for(const [large,lines] of fleetRoutes.entries())for(const [index,{curve,length}] of lines.entries()){
-  const beam=large?3.9:1.55,reach=large?16.1:4.66;
-  assert.ok(index?length>6800:Math.abs(length-(large?3479.9:3500))<.02);
-  for(const port of [0,1]){
-    const p=curve.getPointAt(port);
-    assert(Math.abs(p.x-(large?-5.72:3.4))<1e-6);
-    assert.ok(Math.abs(p.z-docks[port].z-(large?(port?9.6:-10.5):0))<.001);
+for(const [port,fleet] of routes.entries())for(const [fast,lines] of fleet.entries())
+for(const [index,{sample,back,length}] of lines.entries()){
+  const beam=fast?1.55:3.9,reach=fast?4.66:16.1;
+  assert.ok(index?length>6500:length>3300&&length<3500);
+  assert.equal(back,fast||port?0:48);
+  for(const i of [0,1]){
+    const p=sample(i*length),q=ChaohuBoat.berth(i^port,!!fast,docks[1].z);
+    assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.001);
   }
-  const steps=Math.ceil(length/1.5);
-  for(let j=0;j<=steps;j++){
-    const {x,z}=curve.getPointAt(j/steps),d=curve.getTangentAt(j/steps);
+  let last=sample(0).yaw;
+  for(let j=0;j<=Math.ceil(length);j++){
+    const {x,z,yaw}=sample(Math.min(j,length)),d={x:Math.sin(yaw),z:-Math.cos(yaw)};
+    if(j<back)assert.ok(x===-23+j&&z===18&&yaw===-PI/2);
+    assert.ok(Math.cos(yaw-last)>.96,'sudden turn '+[port,fast,index,j]);last=yaw;
     for(const a of [-reach,0,reach])for(const b of [-beam,0,beam]){
       const u=x+d.x*a-d.z*b,v=z+d.z*a+d.x*b;
-      assert(!Laoshan.walkable(u,v)&&Laoshan.bed(u,v)<0,'hull touches land '+[large,index,u,v]);
+      assert(!Laoshan.walkable(u,v)&&Laoshan.bed(u,v)<0,'hull touches land '+[port,fast,index,j,u,v]);
     }
     for(const [px,,pz] of stakes){
       const dx=px-x,dz=pz-z;
       if(Math.abs(dz)>reach+beam+1||Math.abs(dx)>reach+beam+1)continue;
       assert(Math.abs(dx*d.x+dz*d.z)>reach+.5||Math.abs(dx*d.z-dz*d.x)>beam+.5,
-        'post in fairway '+[large,index,px,pz]);
+        'post in fairway '+[port,fast,index,j,px,pz]);
     }
   }
 }

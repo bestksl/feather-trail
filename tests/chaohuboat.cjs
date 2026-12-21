@@ -75,14 +75,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       // character faces local -Z. Measure gaze toward the visitor,
       // including the fore/aft component, on both banks.
       for(const fast of [true,false])for(const port of [0,1]){
-        const x=fast?3.4:-5.72,z=port?-3304:196;
+        const {x,z,yaw}=ChaohuBoat.berth(port,fast,-3304);
         kit.select(fast);
-        kit.boat.rotation.y=port?Math.PI:0;
-        kit.boat.position.set(x,0,ChaohuBoat.berthZ(z,port,fast));
-        camera.position.set(0,2.72,z+(port?-2:2));
+        kit.boat.rotation.y=-yaw;
+        kit.boat.position.set(x,0,z);
+        camera.position.set(port?0:-14.5,2.72,port?-3304:27);
         kit.tick(6,camera,true,0);
         const point=facing.getWorldPosition(new T.Vector3());
-        if(Math.abs(point.x)>=Math.abs(x))throw Error('Captain hidden on outboard side');
+        if(port?Math.abs(point.x)>=Math.abs(x):Math.abs(point.z-27)>=Math.abs(z-27))throw Error('Captain hidden on outboard side');
         const gaze=facing.getWorldDirection(new T.Vector3()).negate();
         const target=camera.position.clone().sub(point);target.y=0;
         if(gaze.dot(target.normalize())<.999)throw Error('Captain should face the visitor');

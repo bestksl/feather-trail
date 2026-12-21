@@ -15,7 +15,7 @@ const wide=(p,v)=>{
 const frame=t=>sim.ids().map(id=>sim.sample(id,t));
 function begin(low=false){
   sim.reset(6,low);
-  sim.step(0,null,cam(-.35,199.9,.13));
+  sim.step(0,null,cam(-14.5,27,2.03));
   sim.populate(sim.residents[6]);
   assert.equal(sim.ids().length,14);
   for(const [i,id] of [6,15,26,29].entries()){
@@ -40,7 +40,7 @@ for(const zoom of [false,true]){
   let prev=frame(0);
   for(let i=1;i<=8720;i++){
     const t=i/10,a=.012*(t-344);
-    const v=i<=3440?cam(0,200-t*10):cam(850*Math.sin(a),lake.islandZ+549*Math.cos(a),a);
+    const v=i<=3440?cam(-14.5*Math.max(0,1-t/6),27-t*3267/344):cam(850*Math.sin(a),lake.islandZ+549*Math.cos(a),a);
     v.y=2.4;
     if(zoom)v.mm=600;
     sim.step(t,null,v);

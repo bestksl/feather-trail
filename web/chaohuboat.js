@@ -493,7 +493,7 @@ const ChaohuBoat=(()=>{
     }`;
   const fragmentShader=`
     uniform float time;
-    uniform float throttle,cruise;
+    uniform float throttle,cruise,astern;
     uniform vec4 course,moored;
     uniform sampler2D lake;
     varying vec3 world;
@@ -559,7 +559,8 @@ const ChaohuBoat=(()=>{
       // Warm, broken sun path, visible at glancing angles.
       col+=vec3(1.,.655,.276)*(pow(beam,80.)*.18+pow(beam,790.)*.70+pow(beam,2600.)*3.0)*(1.-.88*mirror);
       vec2 dock=p+stepXZ*1.05;
-      float d=max(abs(dock.x)-1.5,min(abs(dock.y+${Laoshan.gap}.-86.5)-7.5,abs(dock.y-199.5)-6.5));
+      float d=max(abs(dock.x)-1.5,abs(dock.y+${Laoshan.gap}.-86.5)-7.5);
+      d=min(d,max(abs(dock.x+21.5)-19.5,abs(dock.y-27.)-4.5));
       col=mix(col,vec3(.064,.051,.032),.55*(1.-smoothstep(-.12,.24,d)));
       if(moored.w>0.&&abs(p.y-moored.y)<22.){
         vec2 side=abs(p-moored.xy+stepXZ*.82);
@@ -590,7 +591,10 @@ const ChaohuBoat=(()=>{
         foam+=.82*(1.-smoothstep(.49,1.39,propwash))*smoothstep(3.5,4.3,z)*(1.-smoothstep(4.,reach*.65,z));
         foam*=1.+.38*chop.x+.24*noise.y;
         foam+=(1.-smoothstep(.0,.48,abs(hull)))*smoothstep(-4.3,-1.62,z)*(1.-smoothstep(1.35,4.,z));
-        col=mix(col,vec3(.74,.835,.78),clamp(foam*throttle*(.23+m),0.,.87));
+        // When backing, the stern pushes up a short, broken rim of water.
+        float rim=abs(length(vec2(max(0.,x-1.05),z-3.84))-.42+noise.y*.24);
+        float reverse=(1.-smoothstep(.02,.43,rim))*smoothstep(3.4,4.,z)*astern;
+        col=mix(col,vec3(.74,.835,.78),clamp((foam*throttle+.55*reverse)*(.23+m),0.,.87));
       }
       // Match the adjacent terrain's exponential fog at long distances.
       float haze=dist*.000143;
@@ -640,32 +644,30 @@ const ChaohuBoat=(()=>{
     const reflections=new T.Mesh(geo,mat);
     reflections.frustumCulled=false;return reflections;
   }
-  const berths={fast:3.4,cruise:-5.72};
-  // 32 m long, so berth farther out than the 9 m launch on both banks.
-  const berthZ=(z,port,fast)=>fast?z:z+(port?9.6:-10.5);
+  // Model -Z points to the bow. The liner lies bow-in beside the long
+  // north edge of the pontoon, so the stern is already facing open water.
+  function berth(port,fast,islandZ){
+    if(port)return {x:fast?3.4:-5.72,z:islandZ+(fast?0:9.6),yaw:PI};
+    return fast?{x:-8,z:33.6,yaw:PI/2}:{x:-23,z:18,yaw:-PI/2};
+  }
   function create(scene,images,docks){
     const boat=new T.Group(),map=paint(),{vessel,body,captain,hand,fast,cruise,choose}=launch(map),lake=lakeMap();
     let last=null,greeting=0;
     boat.userData.captain=captain;
     boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
-    const uniforms={time:{value:0},throttle:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
+    const uniforms={time:{value:0},throttle:{value:0},astern:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
     // At the 14 km far plane an ultrawide landscape view can see 31.6 km
     // diagonally. Keep all four corners over the same two water triangles.
     const water=new T.Mesh(new T.PlaneGeometry(72000,72000),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
     water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=-1900;
     water.renderOrder=2;scene.add(water,boat,pilings(uniforms));
-    // Only the two existing hull meshes are used. Move the idle hull
-    // out of the sailing group and alongside the nearest passenger jetty.
-    // No duplicate textures, skipper or wave simulation.
-    // The promenade has a viewing pontoon. Share materials and geometry
-    // with the working fleet, without extra crew, hull generation or maps.
+    // Spare launches lie stern-to on the south face in two small rafts.
+    // All six share the same geometry and material as the working launch.
     const exhibits=[];
-    if(docks){
-      for(const [model,x,z,yaw] of [[cruise,-14.86,27,0],[fast,-32,32.96,-PI/2],[cruise,-89.3,-109,0]]){
-        const copy=model.clone(false);
-        copy.name='湖街 · '+model.name;copy.position.set(x,0,z);copy.rotation.y=yaw;
-        copy.visible=false;scene.add(copy);exhibits.push(copy);
-      }
+    if(docks)for(const x of [-38,-34.5,-31,-25.8,-22.3,-18.8]){
+      const m=fast.clone(false);
+      m.name='中庙浮码头 · 备用艇';m.position.set(x,0,36.55+.17*cos(x));
+      m.rotation.y=PI+.027*sin(x);scene.add(m);exhibits.push(m);
     }
     let idle=null,fastMode=true;
     function select(isFast){
@@ -681,7 +683,6 @@ const ChaohuBoat=(()=>{
         idle=isFast?cruise:fast;
         scene.add(idle);
         idle.visible=false;
-        boat.position.x=isFast?berths.fast:berths.cruise;
       }
     }
     function tick(t,camera,reduce,speed=0){
@@ -695,23 +696,25 @@ const ChaohuBoat=(()=>{
           if(m.visible)m.position.y=.018*sin(clock*1.35+m.position.x);
         }
         const port=abs(z-docks[0].z)<abs(z-docks[1].z)?0:1;
-        const bank=berthZ(docks[port].z,port,!fastMode);
-        idle.visible=abs(z-bank)<470*min(3,max(1,camera.zoom||1));
-        idle.position.set(fastMode?berths.cruise:berths.fast,.016*cos(clock*1.6),bank);
-        uniforms.moored.value.set(idle.position.x,bank,fastMode?3.77:1.41,idle.visible?(fastMode?15.96:4.08):0);
-        idle.rotation.set(.004*sin(clock*1.15),port?PI:0,.009*cos(clock*1.07));
+        const bank=berth(port,!fastMode,docks[1].z);
+        idle.visible=abs(z-bank.z)<470*min(3,max(1,camera.zoom||1));
+        idle.position.set(bank.x,.016*cos(clock*1.6),bank.z);
+        const w=fastMode?3.77:1.41,l=fastMode?15.96:4.08;
+        uniforms.moored.value.set(bank.x,bank.z,port?w:l,idle.visible?(port?l:w):0);
+        idle.rotation.set(.004*sin(clock*1.15),-bank.yaw,.009*cos(clock*1.07));
       }
       const aboard=!!boat.userData.aboard;
       const dx=camera.position.x-boat.position.x,dz=camera.position.z-boat.position.z;
       // The jetty is on the other side after turning around on the island.
-      const quaySide=cos(boat.rotation.y)<0?-1:1;
-      if(fastMode)body.position.x=aboard?-1.01:-1.01*quaySide;
+      const quaySide=boat.position.z< -1600||abs(sin(boat.rotation.y))>.9?-1:1;
+      if(fastMode)body.position.x=aboard||boat.position.z> -1600?-1.01:1.01;
       else if(aboard)body.position.set(0,3.98,-10.32);
       else body.position.set(3.21*quaySide,1.36,8.68);
-      const nearby=!aboard&&abs(dx)>.9&&dx*dx+dz*dz<(fastMode?80:355);
       const turn=boat.rotation.y;
       const {x,z}=body.position;
-      const aim=nearby?Math.atan2(-dx+x*cos(turn)+z*sin(turn),-dz-x*sin(turn)+z*cos(turn)):PI*.5;
+      const toX=dx-x*cos(turn)-z*sin(turn),toZ=dz+x*sin(turn)-z*cos(turn);
+      const nearby=!aboard&&toX*toX+toZ*toZ<144;
+      const aim=nearby?Math.atan2(-toX,-toZ):PI*.5;
       const yaw=aboard?0:aim-turn;
       const factor=reduce||last===null||t<last?1:1-Math.exp(-8*(t-last));
       last=t;
@@ -720,7 +723,8 @@ const ChaohuBoat=(()=>{
       greeting+=((nearby?1:0)-greeting)*factor;
       hand.rotation.set(greeting*(1.99+.05*sin(5*clock)),0,-greeting*(.37+.21*sin(6*clock)),'ZXY');
       uniforms.time.value=clock;
-      uniforms.throttle.value+=(min(1,abs(speed)/(fastMode?10.5:13.6))-uniforms.throttle.value)*factor;
+      uniforms.astern.value+=(min(1,max(0,-speed)/2.7)-uniforms.astern.value)*factor;
+      uniforms.throttle.value+=(min(1,max(0,speed)/(fastMode?10.5:13.6))-uniforms.throttle.value)*factor;
       uniforms.course.value.set(boat.position.x,boat.position.z,cos(boat.rotation.y),-sin(boat.rotation.y));
       vessel.position.y=.019*sin(clock*1.72);
       const roll=fastMode?1:.42;
@@ -729,5 +733,5 @@ const ChaohuBoat=(()=>{
     function dispose(){map.dispose();lake.dispose()}
     return {boat,tick,dispose,select};
   }
-  return {create,berths,berthZ};
+  return {create,berth};
 })();

@@ -26,7 +26,9 @@ if(direct)url.searchParams.set('map','laoshan');
        await touch('touchEnd');await p.waitForTimeout(240);
      }
      const eye=await p.evaluate(preferred=>{
-       const rank=b=>b.id===preferred?0:b.depth;
+       // Prefer a stationary subject so a duck swimming between the pointer
+       // event and the exposure does not invalidate this controls test.
+       const rank=b=>b.id===preferred?0:b.depth+([6,15,26,29].includes(b.id)?0:50);
        for(const b of [...group].sort((a,b)=>rank(a)-rank(b))){
          if(!b.visible||b.depth<4||b.depth>40||b.flight||!World.eyeVisible(b,group))continue;
          // A portrait handset rotates the game surface, while touch and
@@ -72,7 +74,7 @@ if(direct)url.searchParams.set('map','laoshan');
    assert.equal(await p.evaluate(()=>turned),portrait);
    await tap('#captainTag');await shot('captain');
    await tap('#close');await p.waitForTimeout(360);
-   assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&cam.z>195));
+   assert.ok(await p.evaluate(()=>!dialog.open&&!cam.aboard&&!Ferry.voyage&&Math.hypot(cam.x+14.5,cam.z-27)<.2));
    if(mobile)await tap('#ferryOpen');else await p.keyboard.press('u');
    assert.equal(await p.locator('[data-sail]').count(),2);
    const outbound=process.env.XY_SWAP==='1'?1:0;
@@ -84,21 +86,24 @@ if(direct)url.searchParams.set('map','laoshan');
        const {scene}=World.field,boat=scene.getObjectByName('Chaohu ferry');
        const active=boat.getObjectByName(fast?'快艇':'观鸟游船');
        const idle=scene.getObjectByName(fast?'观鸟游船':'快艇');
-       const ship=Ferry.voyage.ship;
+       const ship=Ferry.voyage.ship,berth=ChaohuBoat.berth(Ferry.port,!fast,Laoshan.worldZ(91));
        return {
          name:ship.name,
          mounted:active.visible&&active.position.length()<.001&&Math.abs(active.quaternion.w)>.99999,
          crew:boat.userData.captain.parent.parent===active.parent,
          passenger:Math.abs(Math.hypot(cam.x-boat.position.x,cam.z-boat.position.z)-ship.seat)<.001&&cam.y===ship.height,
-         standby:idle.visible&&idle.parent===scene&&Math.abs(idle.position.x-boat.position.x)>8
+         standby:idle.visible&&idle.parent===scene&&Math.hypot(idle.position.x-berth.x,idle.position.z-berth.z)<.01&&Math.cos(idle.rotation.y+berth.yaw)>.999
        };
      },fast);
      assert.deepEqual(state,{name:fast?'快艇':'游船',mounted:true,crew:true,passenger:true,standby:true});
    }
    await tap('[data-ship="'+outbound+'"]');
-   assert.match(await p.textContent('[data-sail="0"]'),/3.5 km/);
+   const advertised=await p.textContent('[data-sail="0"]');
    await tap('[data-sail="0"]');
    await checkShip(outbound);
+   const km=await p.evaluate(()=>(Ferry.voyage.length/1000).toFixed(1));
+   assert.ok(advertised.includes(km+' km'));
+   assert.equal(await p.evaluate(()=>Ferry.voyage.astern),!outbound);
    await tap('#ferryPause');
    await p.waitForFunction(()=>Ferry.voyage?.wait);
    const here=await p.evaluate(()=>[cam.x,cam.z]);
@@ -114,14 +119,14 @@ if(direct)url.searchParams.set('map','laoshan');
    }else await tap('#ferryPause');
    if(!mobile){
      // Looking through the finder must not interrupt the captain.
-     const before=await p.evaluate(()=>cam.z);
-     await p.keyboard.down('f');await p.waitForFunction(z=>hold&&!travel&&cam.z<z-1,before);
+     const before=await p.evaluate(()=>Ferry.voyage.distance);
+     await p.keyboard.down('f');await p.waitForFunction(z=>hold&&!travel&&Ferry.voyage.distance>z+1,before);
      await p.keyboard.up('f');await p.waitForFunction(()=>!hold&&!travel);
    }
    await tap('#minimap');
    assert.equal(await p.textContent('#mapStops'),'航线');
-   const underway=await p.evaluate(()=>cam.z);
-   await p.waitForFunction(z=>!dialog.open&&cam.z<z-1,underway,{timeout:5000});
+   const underway=await p.evaluate(()=>Ferry.voyage.distance);
+   await p.waitForFunction(z=>!dialog.open&&Ferry.voyage.distance>z+1,underway,{timeout:5000});
    assert.ok(await p.isVisible('#walkMap'));await tap('#mapClose');
    // Advance simulation time only in the harness. The passenger has no
    // throttle, fast-forward, or jump-to-destination control.
@@ -129,7 +134,11 @@ if(direct)url.searchParams.set('map','laoshan');
      const v=Ferry.voyage;
      let n=0;
      while(!v.done&&n++<30000){
+       const backing=v.astern,dwell=v.dwell;
        Ferry.step(.05);
+       if(backing&&(v.speed>2.701||Math.abs(v.yaw+Math.PI/2)>.001))throw Error('reverse heading or speed');
+       if(backing&&!v.astern&&(v.speed!==0||v.dwell<1||v.distance!==v.back))throw Error('reverse stop');
+       if(dwell>0&&(v.distance!==v.back||v.speed!==0))throw Error('drifting during gear shift');
        if(v.speed>v.ship.speed+.001)throw Error('speed cap');
        if(target==='approach'&&cam.z<Laoshan.worldZ(125))break;
        if(target==='east'&&cam.x>440)break;

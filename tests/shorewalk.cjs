@@ -22,7 +22,9 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
    await p.locator('[data-wharf="0"]').waitFor({state:'visible'});
    if(out){await p.waitForTimeout(400);await shot('guide'+port)}
    if(!port){
-    // A direct selection from the harbour should use the middle ramp.
+    // Walk up from the pontoon, then back down the central ramp.
+    await p.tap('[data-wharf="1"]');await require('./finish-walk.cjs')(p,1);
+    await p.tap('#minimap');await p.tap('#mapStops');
     // Feed the same navigation and collision loop as the normal walk.
     await p.tap('[data-wharf="17"]');
     await p.waitForFunction(()=>!dialog.open&&!cam.aboard);

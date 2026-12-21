@@ -9,8 +9,8 @@ const PeerPhoto=(()=>{
     if(cam.place===2)return {x:0,z:9,yaw:0};
     if(cam.place===7)return {...Heng.plan.spawn,yaw:Math.PI};
     if(cam.place===6)return Ferry.port
-      ?{x:0,z:78,yaw:0,name:'岛上码头'}
-      :{x:0,z:208,yaw:0,name:'中庙码头'};
+      ?{x:0,z:Laoshan.worldZ(78),yaw:0,name:'岛上码头'}
+      :{x:-34,z:27,yaw:Math.PI/2,name:'中庙码头'};
     return null;
   }
   function stage(list,shot,solo,action,spot){

@@ -13,7 +13,7 @@ function build(map,night=false){
   scene.updateMatrixWorld(true);
   return land;
 }
-const stops=[[-.35,199.9],[0,225],[-88,Laoshan.coast(-88)+4.5],[88,Laoshan.coast(88)+4.5],
+const stops=[[-14.5,27],[-.35,199.9],[0,225],[-88,Laoshan.coast(-88)+4.5],[88,Laoshan.coast(88)+4.5],
   [0,264],[0,Laoshan.worldZ(91)],[0,Laoshan.worldZ(69)],[Laoshan.towerX-14,Laoshan.islandZ+5],[107,Laoshan.hotel.z+63],[-131,64],[-78.9,55],[-80,Laoshan.worldZ(-333)],[78,Laoshan.worldZ(-348)],[3.4,152],[-131,-87],[7,-970],[128,-3200]];
 const boat=(x,z)=>!Laoshan.walkable(x,z);
 function ray(a,b){
