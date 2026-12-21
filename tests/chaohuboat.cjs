@@ -33,6 +33,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       const large=kit.boat.getObjectByName('观鸟游船');
       const size=new T.Box3().setFromObject(large).getSize(new T.Vector3());
       if(!large.visible||size.x<7.5||size.x>7.9||size.y<12||size.z<31.8||size.z>32.2)throw Error('ferry dimensions '+size.toArray());
+      // Cast from passenger eye height against actual triangle faces. A
+      // solid saloon wall or unsplit upper deck must fail even if the
+      // navigation masks still let the player through.
+      const ray=new T.Raycaster();
+      function clear(a,b){
+        const o=new T.Vector3(...a),delta=new T.Vector3(...b).sub(o);
+        ray.far=delta.length();ray.set(o,delta.normalize());
+        if(ray.intersectObject(large,false).length)throw Error('blocked passage '+a+' to '+b);
+      }
+      large.updateWorldMatrix(true,false);
+      clear([0,2.97,-13],[0,2.97,3.28]);
+      clear([0,2.97,3.28],[0,5.59,8.48]);
+      clear([0,5.59,8.48],[0,5.59,12]);
+      for(const sign of [-1,1]){
+        clear([sign*3,5.59,-12],[sign*3,5.59,9.02]);
+        clear([sign*3,5.59,9.02],[0,5.59,9.02]);
+        clear([sign*1.45,5.59,-12],[sign*1.45,5.59,-9]);
+        for(const y of [2.97,5.59])clear([sign*3.08,y,-2.7],[0,y,-2.7]);
+      }
+      for(let i=0;i<16;i++){
+        const z=3.28+(i+.5)*5.2/16;
+        ray.far=1.76;ray.set(new T.Vector3(0,2.97+(i+.5)*2.62/16,z),new T.Vector3(0,-1,0));
+        const floor=ray.intersectObject(large,false)[0];
+        if(!floor||floor.distance<1.48)throw Error('missing tread '+i);
+      }
       kit.select(true);
       const head=kit.boat.userData.captain.getWorldPosition(new T.Vector3()).toArray();
       const visibleRadius=Math.hypot(1,Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,3.5))*camera.far;

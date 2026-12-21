@@ -412,6 +412,9 @@ const World = (() => {
   let flightCenter,attention;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
+    // Secondary actors are dropped from the render list out of frame.
+    // Supply their world position without rendering any additional birds.
+    if(key!==id&&typeof CallTrail!=='undefined'&&CallTrail.tracks(id,key))CallTrail.locate(a,t);
     const {x,z,wing,air,mode}=a,flight=wing>=0;
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
@@ -598,6 +601,26 @@ const World = (() => {
       return true;
     }
     return false;
+  }
+  // Probe the real silhouette after a blocked eye. Keep the anatomical eye
+  // intact so turning birds can reacquire it, even within the same frame.
+  const torsoPoints=[[.5,.5],[.42,.54],[.58,.54],[.5,.39],[.5,.64]];
+  function focusPoint(b,frame,crop=1){
+    if(!b.visible)return false;
+    if(eyeVisible(b,frame,crop)){
+      b.focusAnchor=b.eye;
+      b.bodyFocus=!!b.body&&b.eye===b.body;
+      return true;
+    }
+    let point=torsoPoints.find(p=>clearEye(b,p,frame,crop));
+    if(!point){
+      const [sx,sy]=sight();
+      if(Math.abs(sx-b.cx)>=b.sw*.5||Math.abs(sy-b.cy)>=b.sh*.5)return false;
+      point=[(sx-b.left)/b.sw,(sy-b.sy)/b.sh];
+      if(!clearEye(b,point,frame,crop))return false;
+    }
+    b.focusAnchor=point;b.bodyFocus=true;
+    return true;
   }
   function clearEye(b,point,frame,crop){
     const x=b.left+b.sw*point[0],y=b.sy+b.sh*point[1];
@@ -790,13 +813,13 @@ const World = (() => {
     uniforms.limits.value.set(camera.near,camera.far);
     uniforms.pixel.value.set(1/canvas.width,1/canvas.height);
     const [sx,sy]=sight();
-    let subject=group.find(o=>o.key===locked);
+    let subject=group.find(o=>o.key===locked||locked==null&&o.afSubject);
     for(let i=group.length-1;!subject&&i>=0;i--){
       if(onBird(group[i],sx,sy))subject=group[i];
     }
     const progress=locked===null?settling:1;
     uniforms.spot.value.set(sx/cam.w,1-sy/cam.h);
-    uniforms.focus.value=subject?(subject.eye.plane??subject.depth)*(.64+.36*progress):0;
+    uniforms.focus.value=subject?(subject.focusAnchor?.plane??subject.eye.plane??subject.depth)*(.64+.36*progress):0;
     if(!subject&&locked==null&&!observe&&typeof FieldInsects!=='undefined'){
       const near=FieldInsects.focusDistance(sx,sy,8.6);
       if(near<8.6)uniforms.focus.value=near;
@@ -811,7 +834,7 @@ const World = (() => {
     uniforms.cap.value=clamp(canvas.height*.016,6,16);
     uniforms.plume.value=!!subject?.rig?.plumage;
     const eye=uniforms.eye.value;
-    if(subject&&locked!=null){
+    if(subject&&locked!=null&&!subject.bodyFocus){
       eye.set((subject.left+subject.sw*subject.eye[0])/cam.w,1-(subject.sy+subject.sh*subject.eye[1])/cam.h,
         cam.w/subject.sw,cam.h/subject.sh);
     }else eye.set(0,0,0,0);
@@ -977,7 +1000,7 @@ const World = (() => {
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;
-      if(id!=null&&(subject.pair||mm!==previous.mm)&&!eyeVisible(subject,birds))return null;
+      if(id!=null&&!focusPoint(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
       return {...(id==null?{}:grade(subject,birds)),image:World.snapshot()};
@@ -1015,6 +1038,6 @@ const World = (() => {
   }
   return {get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
-    get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+    get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

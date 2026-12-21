@@ -1,4 +1,4 @@
-/* A passenger keeps the camera controls. Sailing status takes the stick's spot. */
+/* The speedboat uses the stick's spot. Leave it clear for walking on the ferry. */
 #camera #ferryOpen,#captainTag,#ferryHud button{
  display:flex;align-items:center;justify-content:center;gap:.42em;border:1px solid #ffe4a696;
  background:#12372fea;color:#ffe5a2;border-radius:28px;white-space:nowrap;font-weight:650
@@ -7,7 +7,7 @@
 #captainTag{position:absolute;z-index:4;transform:translate(-50%,-100%);padding:5px 12px 5px 7px;box-shadow:0 2px 9px #0b201d5e;font-size:14px}
 #captainTag svg{width:24px;height:24px}
 #captainTag:after{content:"";position:absolute;bottom:-7px;left:calc(50% - 7px);border:7px solid transparent;border-top-color:#ffdf92;border-bottom:none}
-#camera.atIsland #liveBadge,#camera.onFerry :is(#stick,#observe,.fieldMotion),#camera:is(.aiming,.lifting) :is(#captainTag,#ferryHud){display:none!important}
+#camera.atIsland #liveBadge,#camera.onFerry:not(.onDeck) #stick,#camera.onFerry :is(#observe,.fieldMotion),#camera:is(.aiming,.lifting) :is(#captainTag,#ferryHud){display:none!important}
 #ferryHud{position:absolute;left:var(--edge);bottom:calc(var(--bottom) + 34px);display:grid;grid-template-columns:auto auto;gap:7px;z-index:4;font-size:14px}
 .sailingInfo{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;gap:7px 15px;align-items:center;color:#fdf7e6;background:#092c28dc;padding:11px 16px;border-radius:15px}
 #ferryLeft{color:#ffdc8f;font-size:1.06em;font-variant-numeric:tabular-nums}
@@ -70,6 +70,15 @@
  .ferryText:has(.isleStops) .fleetByline{display:none}
 }
 
+@media(pointer:coarse),(max-width:860px){
+ #camera.onDeck #ferryHud{
+   left:calc(var(--rim) + var(--joy) + 12px);bottom:calc(var(--safe-b,0px) + 12px);
+   font-size:12px;gap:4px;max-width:calc(var(--field-w) - var(--rim) - var(--joy) - 215px)
+ }
+ #camera.onDeck .sailingInfo{padding:6px 10px;gap:4px 9px;border-radius:12px}
+ #camera.onDeck #ferryHud button{height:36px;padding:0 10px;font-size:12px}
+ #camera.onDeck #ferryLeft{align-self:center;white-space:nowrap}
+}
 .vesselPick{display:flex;gap:8px}
 #dialog .vesselPick button{justify-content:center;margin:0;height:38px;padding:0;font-size:.92em}
 #dialog .vesselPick [aria-pressed=true]{color:#ffe8ab;border-color:#ffd780;background:#61704b}

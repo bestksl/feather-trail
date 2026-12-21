@@ -65,7 +65,6 @@ function hideTips(){
   $('toast').hidden=true;
 }
 function updateGoal(){
-  CallTrail.clear();
   $('goalImage').src=file(target);
   $('goalName').textContent=birds[target].name;
   $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)&&!(cam.place===4&&Wildlife.grove(target))?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
@@ -515,15 +514,14 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(Scouting.active){Scouting.close();x=cam.w/2;y=cam.h/2}
   rig.duck=false;hideTips();dismissReceipt();
   if(rig.free){x=cam.w/2;y=cam.h/2}
-  // Match the WeChat build: a pointer aimed at a bird snaps to its eye
-  // before the finder rises, so focus locks on the eye instead of the body.
+  // Leave the aim point where the player touched the subject. A near miss
+  // on a tiny bird gets a body-centred assist, never a preselected eye.
   if(!restore&&(type==='right'||type==='touch')){
     const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,x,y)||
-      (Math.hypot(o.cx-x,o.cy-y)<17&&World.eyeVisible(o,group)));
+      (Math.hypot(o.cx-x,o.cy-y)<17&&World.focusPoint(o,group)));
     if(b){
       if(target!==b.id){target=b.id;updateGoal()}
-      CallTrail.clear();
-      x=b.left+b.sw*b.eye[0];y=b.sy+b.sh*b.eye[1];
+      if(!World.onBird(b,x,y)){x=b.cx;y=b.cy}
     }
   }
   const [u,v]=restore?[restore.yaw,restore.pitch]:World.point(x,y);
@@ -577,7 +575,7 @@ function setZoom(n){
   lens();audio.zoom();hideTips();
 }
 function clearFocus(){
-  lock=null;acquire=null;progress=0;focusTime=0;
+  lock=null;acquire=null;progress=0;focusTime=0;Pursuit.refine(null,0,0);
   $('reticle').classList.remove('locked','waiting');
   $('focusState').classList.remove('locked');
   $('focusMeter').hidden=true;
@@ -611,7 +609,12 @@ function track(dt){
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
-  const {x:fx,y:fy,size,height=size*.78}=Pursuit.frame(subject);
+  const detected=acquire!=null?subject:null;
+  if(detected)detected.afSubject=true;
+  const refine=Pursuit.refine(detected,progress,dt);
+  const phase=!detected?'search':refine===1?'eye':refine>0?'refine':'body';
+  if(el.dataset.phase!==phase)el.dataset.phase=phase;
+  const {x:fx,y:fy,size,height=size*.78}=Pursuit.frame(detected,refine);
   const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size||reticleBox.height!==height;
   if(changed){
     reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;reticleBox.height=height;
@@ -630,7 +633,18 @@ function track(dt){
   const scenery=!subject&&!travel&&stable&&!FieldInsects.searching&&!Pursuit.lost;
   el.classList.toggle('scenery',scenery);
   $('focusState').classList.toggle('locked',locked||scenery);
-  const status=locked?(subject.flight?Pursuit.status(subject):subject.bodyFocus?'主体合焦':subject.pair?'鸟眼合焦':'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'点昆虫进特写 · 快门拍普通照'):scenery?(AutoShot.active?'自动 · 等待鸟类合焦':'景物合焦'):'寻找焦点';
+  let status;
+  if(locked){
+    const focus=phase==='eye'?'鸟眼合焦':phase==='refine'?'识别鸟眼':'主体合焦';
+    const mode=Pursuit.frames>1?'连拍 '+Pursuit.frames:subject.flight?Pursuit.status(subject):focus;
+    status=mode+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m';
+  }else if(travel)status='举镜中';
+  else if(!stable)status='稳住镜头';
+  else if(detected)status=phase==='body'?'识别主体':'识别鸟眼';
+  else if(Pursuit.lost)status='脱焦 · 找回主体';
+  else if(FieldInsects.searching)status=FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'点昆虫进特写 · 快门拍普通照';
+  else if(scenery)status=AutoShot.active?'自动 · 等待鸟类合焦':'景物合焦';
+  else status='寻找焦点';
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
@@ -655,7 +669,7 @@ function drawOptions(){
   nextHint=clock+.25;
 }
 function drawCaller(){
-  const cue=CallTrail.cue(group),label=$('listen').lastElementChild,state=CallTrail.label;
+  const cue=CallTrail.cue(group,clock),label=$('listen').lastElementChild,state=CallTrail.label;
   if(label.textContent!==state){label.textContent=state;nextHint=0}
   const pressed=String(state==='停止');
   if($('listen').getAttribute('aria-pressed')!==pressed)$('listen').setAttribute('aria-pressed',pressed);
@@ -666,7 +680,7 @@ function drawCaller(){
   const angle=Math.round(cue.theta*180/Math.PI+90)+'deg';
   if(callCue.style.getPropertyValue('--cue-angle')!==angle)callCue.style.setProperty('--cue-angle',angle);
   callCue.classList.toggle('centered',cue.centered);
-  setLine($('callerName'),birds[cue.id].name);
+  setLine($('callerName'),(cue.lastSeen?'上次 · ':'')+birds[cue.id].name);
   setLine(callCueText,sectors[(Math.round(cue.az*4/Math.PI)+8)%8]+' · '+Math.round(cue.range)+' 米');
 }
 function listenTo(b){
@@ -704,7 +718,7 @@ function nudge(dx,dy){
   World.pan(dx,dy);
 }
 let blockedAt=0,lastHint=-9000;
-function advance(dt,now){
+function advance(dt,now,elapsed=dt){
   animateLift(now);motionInput(dt);panStick(dt);
   const dx=Number(keys.has('right'))-Number(keys.has('left'))+pad.x;
   const dy=Number(keys.has('down'))-Number(keys.has('up'))+pad.y;
@@ -715,7 +729,7 @@ function advance(dt,now){
     rig.vx+=(dx-rig.vx)*k;rig.vy+=(dy-rig.vy)*k;
     if(Math.abs(rig.vx)<.005)rig.vx=0;
     if(Math.abs(rig.vy)<.005)rig.vy=0;
-    moved=cam.aboard?Ferry.step(dt):FieldDrive.step(rig.vx,-rig.vy,dt);
+    moved=cam.aboard?Ferry.step(dt,rig.vx,-rig.vy,elapsed):FieldDrive.step(rig.vx,-rig.vy,dt);
   }else{
     const [side,back]=Waypoint.steer(dt,dx,dy)||Handling.walk(rig,dx,dy,dt,reduced.matches);
     moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
@@ -771,9 +785,10 @@ function render(now){
   if(dialog.open){
     frameTime=now;Endurance.pause();drawField(now);return;
   }
-  const dt=Math.min(.08,(now-frameTime)/1000);frameTime=now;clock+=dt;BirdRace.tick(clock);
+  // Bound walking physics separately so slow frames do not stretch the crossing.
+  const elapsed=Math.max(0,(now-frameTime)/1000),dt=Math.min(.08,elapsed);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now);group=World.flock(clock,approachHint);chirp();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
+  advance(dt,now,elapsed);group=World.flock(clock,approachHint);chirp();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
   AutoShot.update();
   Finder.update();
   drawField(now);
@@ -942,7 +957,7 @@ function evaluateShot(b,frameBirds=[]){
   const third=Math.hypot(Math.abs(b.cx/cam.w-.5)-1/6,Math.abs(b.cy/cam.h-.5)-1/6);
   const error=Math.min(third*2+.045,Math.max(0,distance(b)-.31));
   const [x,y]=World.sight();
-  const [ex,ey]=b.eye;
+  const [ex,ey]=b.focusAnchor||b.eye;
   const miss=Math.hypot((x-b.left)/b.sw-ex,(y-b.sy)/b.sh-ey);
   const pan=b.flight;
   let sharp=pan?clamp(Math.round(46-Pursuit.slip*24-distance(b)*4),20,45):
@@ -1037,9 +1052,10 @@ async function shoot(auto=false){
     store.set('finderSeen','1');
     // Both sights show extra live space outside the recorded frame.
     const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot);
-    if(!exposure){toast('鸟眼已出画，重新瞄准后拍摄');return}
+    if(!exposure){toast('主体被遮挡或已出画，请重新瞄准');return}
     const {image,...shot}=exposure;
     lastCapture=pressedAt;CameraPower.spend();shutterEffect();
+    if(!auto)AutoShot.manual(b.key);
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
@@ -1093,7 +1109,7 @@ canvas.onmousedown=e=>{
       if(!rig.free&&FieldInsects.searching&&FieldInsects.target(lastMouse.x,lastMouse.y)){
         Macro.switchToMacro(lastMouse);return;
       }
-      if(!AutoShot.active)Pursuit.press('mouse');
+      Pursuit.press('mouse');
     }
     else if(!rig.free){rig.duck=false;pointers.set('mouse',{...lastMouse,drag:false})}
   }
@@ -1188,15 +1204,14 @@ function endPointer(e){
   if(e.type==='pointerup'&&press&&!press.drag&&e.timeStamp-press.time<250&&!pointers.size){
     if(FieldDrive.pickBike(press.x,press.y))return;
     if(FieldInsects.searching)Macro.switchToMacro(press);
-    // Match the WeChat build: one tap on a bird raises the finder aimed at
-    // its eye. Tapping elsewhere still uses the long-press gesture.
+    // Tap and long press share the same body-first framing.
     else if(e.pointerType!=='mouse'&&!hold&&!cam.ride&&!Scouting.active&&!rig.free&&!FieldMap.visible){
       const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,press.x,press.y)||
-        (Math.hypot(o.cx-press.x,o.cy-press.y)<17&&World.eyeVisible(o,group)));
+        (Math.hypot(o.cx-press.x,o.cy-press.y)<17&&World.focusPoint(o,group)));
       if(b){
         if(target!==b.id){target=b.id;updateGoal()}
-        CallTrail.clear();
-        lift('button',b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]);
+        if(World.onBird(b,press.x,press.y))lift('button',press.x,press.y);
+        else lift('button',b.cx,b.cy);
       }
     }
   }
@@ -1227,16 +1242,28 @@ grip.onclick=e=>{
 const shutter=$('shutter'),mobileHint=$('onboard').querySelector('.mobile');
 const sceneLabel=canvas.getAttribute('aria-label');
 const manualTitle=shutter.title,manualLabel=shutter.getAttribute('aria-label'),manualHint=mobileHint.innerHTML;
-let shutterGrip=null;
+const manualShutter=$('manualShutter');
+let shutterGrip=null,manualGrip=null;
+function releaseManual(){
+  if(!manualGrip)return;
+  const {button,id}=manualGrip;
+  manualGrip=null;
+  Pursuit.release(id);
+  if(button.hasPointerCapture(id))button.releasePointerCapture(id);
+}
 function cancelShutterGrip(){
+  releaseManual();
+  releasePan();
+}
+function releasePan(){
   if(!shutterGrip)return;
   const {id}=shutterGrip;
   shutterGrip=null;
   shutter.style.removeProperty('--pan-x');shutter.style.removeProperty('--pan-y');
-  Pursuit.release(id);
   if(shutter.hasPointerCapture(id))shutter.releasePointerCapture(id);
 }
 function setAutoPan(enabled){
+  enabled=enabled&&touchDisplay.matches;
   if(shutter.classList.contains('panMode')===enabled)return;
   cancelShutterGrip();
   shutter.classList.toggle('panMode',enabled);
@@ -1246,14 +1273,18 @@ function setAutoPan(enabled){
   shutter.title=enabled?'推摇杆移镜，轻推微调，松手停止':manualTitle;
   shutter.setAttribute('aria-label',enabled?'移镜摇杆，轻推微调，仅鸟类合焦时自动拍摄':manualLabel);
   if(touchDisplay.matches)canvas.setAttribute('aria-label',enabled?'左摇杆移动，举镜后拖动移镜，合焦自动拍摄':sceneLabel);
-  mobileHint.innerHTML=enabled?'推摇杆移镜<br>绿框自动拍摄':manualHint;
+  mobileHint.innerHTML=enabled?'推摇杆移镜<br>按住白色快门连拍':manualHint;
 }
-shutter.onpointerdown=e=>{
-  if(e.button!==0||!hold||shutterGrip)return;
+shutter.onpointerdown=manualShutter.onpointerdown=e=>{
+  const button=e.currentTarget;
+  const pan=button===shutter&&shutter.classList.contains('panMode');
+  if(e.button!==0||!hold||travel||(pan?shutterGrip:manualGrip))return;
   e.preventDefault();
-  shutter.setPointerCapture(e.pointerId);
-  if(!AutoShot.active){
-    shutterGrip={id:e.pointerId};
+  button.setPointerCapture(e.pointerId);
+  if(!pan){
+    // Keep ownership through thumb drift, even when tracking with another
+    // finger. Only the matching release or cancellation ends this press.
+    manualGrip={button,id:e.pointerId};
     Pursuit.press(e.pointerId);
     return;
   }
@@ -1265,11 +1296,6 @@ shutter.onpointerdown=e=>{
 function steerLens(e){
   const s=shutterGrip;
   if(!hold||s?.id!==e.pointerId)return;
-  if(!AutoShot.active){
-    const r=shutter.getBoundingClientRect();
-    if(Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>r.width/2)cancelShutterGrip();
-    return;
-  }
   const {x,y}=position(e),dx=x-s.x,dy=y-s.y;
   const d=Math.hypot(dx,dy),fraction=Math.min(1,d/s.radius);
   const speed=Handling.stick(fraction)**1.45/Math.max(1,d);
@@ -1284,12 +1310,15 @@ function panStick(dt){
   const gain=dt*cam.h*1.8*touchRates[touchGain];
   nudge(-shutterGrip.vx*gain,-shutterGrip.vy*gain);
 }
-shutter.onpointerup=shutter.onpointercancel=shutter.onlostpointercapture=e=>{
-  if(shutterGrip?.id===e.pointerId)cancelShutterGrip();
-};
-shutter.onclick=e=>{
-  if(!AutoShot.active&&e.detail===0&&!e.pointerType)shoot();
-};
+for(const button of [shutter,manualShutter]){
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+    if(manualGrip?.id===e.pointerId)releaseManual();
+    if(shutterGrip?.id===e.pointerId)releasePan();
+  };
+  button.onclick=e=>{
+    if(!button.classList.contains('panMode')&&e.detail===0&&!e.pointerType)shoot();
+  };
+}
 canvas.onwheel=e=>{
   e.preventDefault();
   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?cam.h:1);
@@ -1320,7 +1349,7 @@ $('further').onclick=()=>setZoom(tele-50);
 $('place').onclick=locations;$('task').onclick=()=>targets(cam.place);
 $('book').onclick=book;$('album').onclick=album;$('help').onclick=help;
 function setAudio(value){
-  if(!value){CallTrail.reset();$('callHint').hidden=true;callers.forEach(btn=>btn.source=null)}
+  if(!value){CallTrail.silence();$('callHint').hidden=true;callers.forEach(btn=>btn.source=null)}
   volume=value;audio.enable(value);store.set('volume',value?'on':'off');
   $('audio').innerHTML=icon(value?'audio':'silent');
   $('audio').title=value?'关闭声音':'开启声音';$('audio').setAttribute('aria-label',$('audio').title);
@@ -1366,7 +1395,7 @@ window.addEventListener('pointerdown',()=>{
 },{capture:true});
 function leaveFieldInput(){exitRoam();releaseAll()}
 window.addEventListener('blur',leaveFieldInput);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)leaveFieldInput()});
+document.addEventListener('visibilitychange',()=>{frameTime=performance.now();if(document.hidden)leaveFieldInput()});
 document.onkeyup=e=>{
   if(e.key==='Control'){
     if(ctrlAlone)toggleCrouch();
@@ -1544,7 +1573,7 @@ function locations(){
     World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
     const gate=Atlas.takeGate();
     if(gate!=null)Waypoint.mark(Shushan.stations[gate]);
-    if(goal!=null){target=goal;updateGoal();requestTarget(goal)}
+    if(goal!=null){CallTrail.clear();target=goal;updateGoal();requestTarget(goal)}
   });
   showProgress();
 }

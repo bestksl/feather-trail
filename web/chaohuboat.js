@@ -6,6 +6,57 @@ const ChaohuBoat=(()=>{
   const ivory=0xfff6db,hull=0x136964,deep=0x10484c,white=0xfffdfa,
     orange=0xf45221,rust=0xb32c14,gold=0xffb845,teak=0xad5728,timber=0x693922,
     steel=0x71878c,navy=0x182d36,rope=0xe3bc80;
+  // All walking is in the vessel's frame: x starboard, z aft. The flight
+  // occupies a single well; a passenger may only switch floors at a landing.
+  const stairs={low:3.28,high:8.48,half:1.08,count:16};
+  const seats=[-8,-6.65,-5.3,-3.95,-1.36,0,1.36];
+  const passengers=[
+    [-3.22,3.98,9.66,1.76,0x373844],[-3.25,3.98,10.4,1.57,0xa33930],
+    [3.22,3.98,11.38,1.71,0x303942],[-3.24,1.36,13.68,1.68,0xede2ce],
+    [3.21,1.36,14.07,1.63,0x236786]
+  ];
+  function walkDeck(d,side,forward,heading,dt,aim){
+    const oldX=d.x,oldZ=d.z,a=stairs.low,b=stairs.high;
+    const stride=min(.1,dt)*(aim?.83:d.level%1?1.96:3.04)/max(1,Math.hypot(side,forward));
+    const dx=(side*cos(heading)+forward*sin(heading))*stride;
+    const dz=(side*sin(heading)-forward*cos(heading))*stride;
+    function clear(x,z){
+      const r=abs(x),upper=d.level===2,half=stairs.half;
+      if(d.level%1)return r<half-.25;
+      const bow=upper?-9.87:-11.72,stern=upper?8.48:12.58;
+      if(r>3.38||z<(upper?-12.49:-14.5)||z>(upper?13.04:15.12))return false;
+      if(!upper&&z< -12&&r>3.16+.34*(z+12))return false;
+      // The helm, aft pennant, and small groups leaning on the rails.
+      if(upper&&((z< -9.9&&z> -11.62&&r<.88)||(z>12.28&&r<.33)))return false;
+      for(const [px,y,pz] of passengers)
+        if((y>3)===upper&&abs(px-x)<.5&&abs(pz-z)<.53)return false;
+      const wall=upper?2.42:2.52;
+      if(abs(r-wall)<.31&&z>bow-.26&&z<stern+.26&&abs(z+2.7)>.65&&(!upper?abs(z-8.65)>.65:true))return false;
+      if(abs(z-bow)<.29&&r<wall+.27&&(upper?r<1.03||r>1.89:r>.76))return false;
+      if(!upper&&abs(z-stern)<.29&&r<wall+.27&&r>.76)return false;
+      if(upper&&abs(z-stern)<.29&&r<wall+.27&&r>half-.25)return false;
+      // No entry sideways through handrails or through the back of the flight.
+      if(z>a-.27&&z<b+.27&&r<half+.27){
+        if(r>half-.25)return false;
+        if(upper?z<b-.1:z>a+.1)return false;
+      }
+      if(r>1.14&&r<wall)for(const u of seats)if(abs(u-z)<.59)return false;
+      return true;
+    }
+    const n=max(1,Math.ceil(Math.hypot(dx,dz)/.07));
+    if(dx||dz)for(let i=0;i<n;i++){
+      if(clear(d.x+dx/n,d.z))d.x+=dx/n;
+      if(clear(d.x,d.z+dz/n)){
+        d.z+=dz/n;
+        if(d.level%1||abs(d.x)<stairs.half-.25&&d.z>=a&&d.z<=b)
+          d.level=d.z<=a?1:d.z>=b?2:1+(d.z-a)/(b-a);
+      }
+    }
+    d.zone=d.level%1?'楼梯':d.level===2?
+      (d.z>b?'二层后甲板':d.z< -9.87?'二层船头':abs(d.x)>2.42?'二层舷廊':'二层客舱'):
+      d.z>12.58?'一层后甲板':d.z< -11.72?'一层船头':abs(d.x)>2.52?'一层舷廊':'一层客舱';
+    return Math.hypot(d.x-oldX,d.z-oldZ);
+  }
   function paint(){
     // Both nameboards and deck grain are packed into the same small map.
     const skin=document.createElement('canvas');skin.width=skin.height=512;
@@ -230,34 +281,78 @@ const ChaohuBoat=(()=>{
       strip(color,contour(a,k,r),contour(b,l,q));
     panel(0x9ca8a3,contour(1.36,.988,.996));
 
-    // Each run of tinted glazing sits behind a narrow open gallery.
-    function saloon(y,front,rear,w){
-      const z=(front+rear)/2,d=rear-front;
-      box(porcelain,0,y+.43,z,w,.86,d);
-      box(glass,0,y+1.48,z,w-.025,1.24,d-.022);
-      box(white,0,y+2.21,z,w,.24,d);
+    // Open windows, doors and aisles. Keep the chairs, joinery and stair
+    // treads in the hull batch, including their interior-facing surfaces.
+    function saloon(y,front,rear,x,upper){
+      const h=upper?2.22:2.28;
+      const span=(lo,hi,fn)=>fn((lo+hi)*.5,hi-lo);
       for(const s of [-1,1]){
-        for(let i=0;i<8;i++){
-          const x=s*w/2,u=front+(i+.5)*d/8;
-          box(i%3===1?0x193847:0x142e3c,x,y+1.51,u,.022,1.09,d/8-.05);
-          box(i%3===0?porcelain:0x445462,x,y+1.52,front+i*d/8,.075,1.34,i%3===0?.21:.045);
+        const c=s*x;
+        for(const [lo,hi] of upper?[[front,-3.65],[-1.75,rear]]:[[front,-3.65],[-1.75,7.7],[9.6,rear]]){
+          span(lo,hi,(z,w)=>{
+            box(porcelain,c,y+.415,z,.112,.83,w);
+            box(navy,c,y+.855,z,.16,.05,w);
+            box(white,c,y+h-.125,z,.134,.25,w);
+            box(blue,c,y+h-.284,z,.15,.07,w);
+          });
+          const n=Math.ceil((hi-lo)/1.6);
+          for(let i=0;i<=n;i++)box(i%3?steel:bright,c,y+h*.5,lo+(hi-lo)*i/n,.137,h,i%3?.055:.14);
         }
-        for(const a of [-1,1]){
-          const v=z+a*(d*.5-.18);
-          box(bright,s*(w/2-.095),y+1.43,v,.23,1.65,.42);
-          for(let j=0;j<3;j++)box(white,s*(.38+j*.78),y+1.51,z+a*d/2,.055,1.24,.052);
+        for(const z of upper?[-2.7]:[-2.7,8.65]){
+          box(steel,c,y+h-.08,z,.18,.16,1.9);
+          for(const u of [-.93,.93])box(blue,c,y+1,z+u,.16,2,.06);
         }
-        for(const v of [front+4,rear-2.38]){
-          box(white,s*w*.5,y+1.15,v,.15,2.3,.99);
-          box(steel,s*(w*.5+.09),y+1,v,.05,1.99,.84);
-          box(navy,s*(w*.5+.122),y+1.44,v,.03,.69,.45);
+        for(const z of [front,rear]){
+          const lo=upper?(z===front?2.15:stairs.half):1.05;
+          span(lo,x,(m,w)=>{
+            box(porcelain,s*m,y+.422,z,w,.844,.122);
+            box(blue,s*m,y+.881,z,w,.074,.138);
+            box(white,s*m,y+h-.16,z,w,.32,.158);
+            box(steel,s*lo,y+h*.5,z,.1,h,.134);
+          });
+          if(upper&&z===front)box(porcelain,s*.395,y+h*.5,z,.79,h,.12);
         }
+        for(const z of seats){
+          const u=s*1.78;
+          box(steel,u,y+.215,z,.59,.43,.31);
+          box(0x1e536e,u,y+.48,z,.82,.16,.6);
+          box(0x235e79,u,y+.84,z+.25,.81,.71,.135);
+          box(ivory,u,y+1.161,z+.243,.82,.16,.16);
+          box(teak,s*1.39,y+.715,z,.071,.065,.56);
+        }
+        for(let z=front+2;z<rear-1;z+=3.7)box(ivory,s*1.77,y+h-.04,z,.17,.048,1.28);
       }
     }
-    saloon(1.36,-11.72,12.58,5.78);
-    saloon(3.96,-9.87,8.48,5.42);
-    box(porcelain,0,3.8,.29,7.63,.32,27.28);
-    box(0xa6a99f,0,3.971,.29,7.34,.028,27.08);
+    saloon(1.36,-11.72,12.58,2.52,false);
+    saloon(3.98,-9.87,8.48,2.42,true);
+    // Split the upper deck around the stairwell. A continuous deck collider
+    // follows the tread nosings so the walking camera doesn't judder.
+    const {low,high,half,count}=stairs;
+    function slab(l,r,a,b){
+      box(porcelain,(l+r)/2,3.8,(a+b)/2,r-l,.32,b-a);
+      box(0xadafa6,(l+r)/2,3.968,(a+b)/2,r-l,.016,b-a);
+    }
+    slab(-3.81,3.81,-13.35,low);
+    slab(-3.81,3.81,high,13.93);
+    slab(-3.81,-half,low,high);slab(half,3.81,low,high);
+    const run=(high-low)/count,rise=2.62/count;
+    for(let i=0;i<count;i++){
+      const z=low+run*(i+.5),y=1.36+rise*(i+1);
+      box(steel,0,y-rise/2,z,half*2,rise,run);
+      box(i%2?0x905733:0xa8683d,0,y+.006,z,half*2,.012,run);
+      box(rope,0,y+.016,z-run*.46,half*2,.012,.026);
+    }
+    for(const s of [-1,1]){
+      const x=s*half;
+      box(porcelain,x,2.5,(low+high)/2,.11,2.28,high-low);
+      box(blue,x,4.37,(low+high)/2,.081,.81,high-low);
+      box(teak,x,4.81,(low+high)/2,.11,.08,high-low);
+      rod(teak,[x*.9,2.36,low],[x*.9,4.98,high],.047);
+      for(let i=0;i<=4;i++)rod(steel,[x*.9,1.36+.655*i,low+1.3*i],[x*.9,2.36+.655*i,low+1.3*i],.026,5);
+    }
+    box(porcelain,0,2.5,high,half*2,2.28,.1);
+    box(blue,0,4.37,low,half*2,.81,.09);
+    box(teak,0,4.81,low,half*2,.08,.11);
     box(white,0,6.32,-1.82,7.31,.23,21.98);
     box(0x8c9797,0,6.451,-1.82,7.05,.035,21.63);
     // Sheer and quarter panels are specified as [longitudinal, height].
@@ -340,14 +435,7 @@ const ChaohuBoat=(()=>{
     }
     // Passengers share the hull batch. Keep the bow lookout, sightlines
     // and boarding gaps clear. Heights are relative to the deck surface.
-    for(const [x,y,z,h,coat] of [
-      [-3.26,3.98,-11.94,1.63,0x923e33],[-3.29,3.98,-11.34,1.74,0x253949],
-      [-3.27,3.98,-7.09,1.78,0x454954],[-3.28,3.98,-.97,1.64,0x224f66],
-      [3.23,3.98,-4.55,1.65,0xac6a39],[3.25,3.98,-5.27,1.72,0x41444b],
-      [-3.18,3.98,9.42,1.76,0x373844],[-3.25,3.98,10.17,1.57,0xa33930],
-      [3.2,3.98,11.38,1.71,0x303942],[-3.25,1.36,-6.76,1.68,0xede2ce],
-      [3.21,1.36,-10.07,1.63,0x236786]
-    ]){
+    for(const [x,y,z,h,coat] of passengers){
       const s=Math.sign(x),face=0xe6ae80;
       for(const a of [-1,1]){
         const v=z+a*.106;
@@ -733,5 +821,5 @@ const ChaohuBoat=(()=>{
     function dispose(){map.dispose();lake.dispose()}
     return {boat,tick,dispose,select};
   }
-  return {create,berth};
+  return {create,berth,walkDeck};
 })();

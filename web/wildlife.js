@@ -71,6 +71,10 @@ const Wildlife=(()=>{
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   const range=(a,b)=>a+(b-a)*Math.random();
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
+  const tracked=(id,key=id)=>typeof CallTrail!=='undefined'&&CallTrail.tracks(id,key);
+  // Pin the territory, not the pose. Bound every destination relative to
+  // the original perch so consecutive short flights cannot drift away.
+  const localMove=(a,p)=>!a.callHome||dist(p,a.callHome)<=4&&Math.abs(p[1]-a.callHome[1])<2;
   let site=-1,period,low,actors=[],visitors,spots,now,nextCall,lastEvent,nextVisit,lastGuest;
   // In the daytime room, permanent Shushan anchors are identical on all
   // devices. Keep species on disjoint circuits and stagger their takeoffs.
@@ -246,7 +250,7 @@ const Wildlife=(()=>{
     });
     let count=0;
     for(const a of actors){
-      if(a.trip||a.guest||(!cut&&inView(a.at)))continue;
+      if(a.trip||a.guest||tracked(a.id)||(!cut&&inView(a.at)))continue;
       const d=lakeDistance(a.at);
       if(sparse&&d>24&&arrive(a,t))break;
       if(d<(cut?29:49))continue;
@@ -339,7 +343,7 @@ const Wildlife=(()=>{
     if(id<30||(site===7?!riverVisitor(id):site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
-      if(old<30||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
+      if(old<30||tracked(old)||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
       actors=actors.filter(a=>a.id!==old);
     }
     if(resident(id,false,true,viewer))return true;
@@ -431,6 +435,8 @@ const Wildlife=(()=>{
     const pass={cx:cam.x,cz:cam.z,yaw,sweep,r,end,bow};
     a.trip={from:a.at,to,type:'flight',start:t,duration,pass,departFace:a.face,
       height:.78+Math.min(1,d*.071)+Math.abs(to[1]-y)*.31,rate:frequency(id)*range(.90,1.08)};
+    // An explicit panning exercise may move the caller's territory.
+    if(a.callHome&&!a.guest)a.callHome=to;
     a.leaving=!!a.guest;a.face=Math.sign(sweep)||a.face;lastEvent=t;
     emit?.('wings',id,x,y,z);
     return true;
@@ -440,7 +446,7 @@ const Wildlife=(()=>{
   function flee(a,t,viewer){
     const [x,y,z]=a.at,dx=x-viewer.x,dz=z-viewer.z,r=Math.hypot(dx,dz);
     const ux=r?dx/r:a.face||1,uz=r?dz/r:0;
-    if(a.guest){
+    if(a.guest&&!a.callHome){
       a.leaving=true;
       start(a,[x+21*ux,y+3,z+21*uz],t,'flight');
       return;
@@ -448,7 +454,7 @@ const Wildlife=(()=>{
     let refuge,best=-Infinity;
     for(const p of a.spots){
       const d=dist(a.at,p);
-      if(d<.5||(widePark()&&d>30)||room?.reserved.has(p)||!available(a,p))continue;
+      if(d<.5||!localMove(a,p)||(widePark()&&d>30)||room?.reserved.has(p)||!available(a,p))continue;
       if(site===6&&duck(a.id)&&!a.at.bank&&!islandPassage(a.at,p))continue;
       const range=Math.hypot(p[0]-viewer.x,p[2]-viewer.z);
       const away=((p[0]-x)*ux+(p[2]-z)*uz)/d;
@@ -459,11 +465,13 @@ const Wildlife=(()=>{
     if(refuge){start(a,refuge,t,'flight');return}
     // No free branch. Circle out over the same territory and land on the
     // reserved perch instead of disappearing or displacing another bird.
-    const radius=2.3;
+    const radius=a.callHome?1.4:2.3;
+    const centre=a.callHome&&dist(a.at,a.callHome)>radius?[a.callHome[0],a.callHome[2]]:[x+radius*ux,z+radius*uz];
+    const [cx,cz]=centre,rLoop=Math.hypot(x-cx,z-cz);
     start(a,a.at,t,'flight');
     a.trip.duration=4.6;
-    a.trip.pass={cx:x+radius*ux,cz:z+radius*uz,yaw:Math.atan2(-ux,uz),
-      r:radius,end:radius,sweep:2*Math.PI,bow:0};
+    a.trip.pass={cx,cz,yaw:Math.atan2(x-cx,cz-z),
+      r:rLoop,end:rLoop,sweep:2*Math.PI,bow:0};
   }
   // Only shallow-feeding ducks come ashore to rest. Find the first dry
   // patch on a short open approach, away from piers, dams and steep banks.
@@ -486,15 +494,15 @@ const Wildlife=(()=>{
     }
   }
   function depart(a,t){
-    if(a.guest){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
+    if(a.guest&&!a.callHome){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
     const water=duck(a.id);
-    if(water&&!a.at.bank&&dabble(a.id)&&a.swims>=2&&Math.random()<.4){
+    if(!a.callHome&&water&&!a.at.bank&&dabble(a.id)&&a.swims>=2&&Math.random()<.4){
       const shore=bankSeat(a);
       if(shore){start(a,shore,t,'flight');return}
     }
     const free=a.spots.filter(p=>{
       const d=dist(a.at,p);
-      return d>2.65&&(!widePark()||d<=30)&&!room?.reserved.has(p)&&available(a,p)
+      return d>(a.callHome?1.1:2.65)&&localMove(a,p)&&(!widePark()||d<=30)&&!room?.reserved.has(p)&&available(a,p)
         &&(site!==6||!water||a.at.bank||islandPassage(a.at,p));
     });
     if(free.length>1){
@@ -515,7 +523,7 @@ const Wildlife=(()=>{
             site===6?Laoshan.floor(u,v)<0&&!Laoshan.board(u,v)&&islandPassage(a.at,p):
             site===3?(v<-3||Trail.lake3D(u,v)<.96)&&!Trail.board(u,v,site):
             Trail.lake2D(u,v)<.96&&!Trail.board(u,v,site);
-          if(wet&&available(a,p)&&openPassage(a.at,p)){start(a,p,t,'swim');return}
+          if(wet&&localMove(a,p)&&available(a,p)&&openPassage(a.at,p)){start(a,p,t,'swim');return}
         }
       }
       a.due=t+1;return
@@ -529,10 +537,11 @@ const Wildlife=(()=>{
   function visit(t){
     const choices=visitors.filter(i=>i!==lastGuest);
     const id=pick(choices.length?choices:visitors);
-    const free=territory(id).filter(p=>available(null,p)&&!room?.reserved.has(p));
+    const perches=territory(id);
+    const free=perches.filter(p=>available(null,p)&&!room?.reserved.has(p));
     if(!free.length){nextVisit=t+3;return}
     const to=pick(free);
-    const a={id,at:[to[0]<0?23:-23,3.8,range(-14,14)],guest:true,phase:0,size:.91};
+    const a={id,spots:perches,at:[to[0]<0?23:-23,3.8,range(-14,14)],guest:true,phase:0,size:.91};
     start(a,to,t,'flight');actors.push(a);lastGuest=id;nextVisit=Infinity;
   }
   // The alarm is horizontal. Reconstruct standing eye height so crouching
@@ -637,10 +646,30 @@ const Wildlife=(()=>{
         continue;
       }
       if(a.trip&&t>=a.trip.start+a.trip.duration){
+        // A visitor may already have lifted off when its call was tapped.
+        // Complete that arc, then return to the reserved take-off perch.
+        if(a.leaving&&tracked(a.id)){
+          const back=a.at;
+          a.at=a.trip.to;a.leaving=false;a.callHome=back;
+          start(a,back,t,'flight');continue;
+        }
         if(a.leaving){actors=actors.filter(o=>o!==a);nextVisit=t+range(17,30);continue}
         a.prev=a.at;a.at=a.trip.to;a.trip=null;a.entryGap=null;
         rest(a,t,a.guest?range(8,16):low?range(22,35):duck(a.id)?range(3,6):site===5?range(15,25):range(6,13));
         continue;
+      }
+      if(tracked(a.id)){
+        // Let an existing flight finish on its real perch. A swimming bird
+        // may be crossing a long reach, so start the local swim here.
+        if(a.callToken!==CallTrail.active()){
+          a.callToken=CallTrail.active();a.callAlarm=false;
+          if(a.trip?.type==='swim'&&dist(swimmer(a.trip,t),a.trip.to)>4){
+            a.at=swimmer(a.trip,t);a.trip=null;rest(a,t,2);
+          }
+          a.callHome=a.trip?.to||a.at;
+        }
+      }else if(a.callToken){
+        a.callToken=a.callHome=null;a.callAlarm=false;
       }
       if(a.trip&&(!viewer||a.trip.type!=='swim'))continue;
       const at=a.trip?swimmer(a.trip,t):a.at;
@@ -655,7 +684,14 @@ const Wildlife=(()=>{
       }
       // An underwater bird has to surface before it can take off.
       if(diver(a.id)&&forage(a,t)>.12)continue;
-      const level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
+      let level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
+      if(a.callHome&&viewer){
+        // One flush per approach. Don't endlessly restart an escape at
+        // each landing while the observer is standing by this perch.
+        if(Math.hypot(viewer.x-a.callHome[0],viewer.z-a.callHome[2])>(viewer.flushRadius??5.2)+5)a.callAlarm=false;
+        if(a.callAlarm)level=0;
+        if(level===2)a.callAlarm=true;
+      }
       if(level===2){
         a.at=at;
         flee(a,t,viewer);

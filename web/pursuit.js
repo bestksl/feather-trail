@@ -18,27 +18,27 @@ const Pursuit=(()=>{
   }
   function reset(){
     observe(false);
-    clearMotion();burst=null;lostUntil=0;
+    refine(null,0,0);clearMotion();burst=null;lostUntil=0;
   }
   // A single AF point, with a catchment around it for handheld framing.
   // The red dot shows scenery beyond the sensor, which cannot be focused.
-  function candidate(b,cx,cy){
+  function candidate(b,cx,cy,limit=Infinity){
     if(!b?.visible)return Infinity;
-    const [x,y]=eye(b),crop=Math.min(1,cam.mm*cam.frame/tele);
-    if(Math.abs(x-cam.w/2)>=cam.w*crop*.5||Math.abs(y-cam.h/2)>=cam.h*crop*.5)return Infinity;
-    const d=Math.hypot(x-cx,y-cy);
+    const crop=Math.min(1,cam.mm*cam.frame/tele);
     const reach=Math.max(12,Math.min(cam.w,cam.h)*.29*Math.min(1,cam.mm/tele));
-    if(d>reach&&!World.onBird(b,cx,cy))return Infinity;
-    return d;
+    // Cheap screen-space bounds before any occlusion ray. Birds can still
+    // be in the AF area with one wing or the head outside the sensor.
+    const dx=Math.max(0,Math.abs(b.cx-cx)-b.sw*.5),dy=Math.max(0,Math.abs(b.cy-cy)-b.sh*.5);
+    if(Math.hypot(dx,dy)>Math.min(limit,reach)||!World.focusPoint(b,group,crop))return Infinity;
+    const p=b.focusAnchor,d=Math.hypot(b.left+p[0]*b.sw-cx,b.sy+p[1]*b.sh-cy);
+    return d<=reach||World.onBird(b,cx,cy)?d:Infinity;
   }
   function choose(){
     const [cx,cy]=World.sight();
     let nearest=Infinity,subject;
     for(const b of group){
-      if(b.pair&&(!b.visible||!World.eyeVisible(b,group,Math.min(1,cam.mm*cam.frame/tele))))continue;
-      const d=candidate(b,cx,cy);
+      const d=candidate(b,cx,cy,nearest);
       if(d===Infinity||d>nearest||d===nearest&&b.key!==acquire)continue;
-      if(!b.pair&&!World.eyeVisible(b,group))continue;
       nearest=d;subject=b;
     }
     return subject;
@@ -48,7 +48,7 @@ const Pursuit=(()=>{
     const b=group.find(b=>b.key===lock);
     if(previous&&previous.key!==lock)clearMotion();
     if(!b?.flight)return;
-    if(!Number.isFinite(candidate(b,...World.sight()))||!World.eyeVisible(b,group)){
+    if(!Number.isFinite(candidate(b,...World.sight()))){
       clearMotion();
       lostUntil=clock+1.7;
       return;
@@ -69,22 +69,33 @@ const Pursuit=(()=>{
   function status(b){
     return burst?.n?'连拍 '+burst.n:slip>.54?'跟住鸟眼':b.stage||'飞行合焦';
   }
-  function frame(b){
-    const [x,y]=b?eye(b):World.sight();
-    // Keep a second pupil outside the green brackets on a close portrait.
-    if(b?.bodyFocus)return {x:b.cx,y:b.cy,size:Math.max(25,b.sw+8),height:Math.max(30,b.sh+8)};
-    if(b?.pair){
-      const gap=b.pair.length>1?(b.pair[1][0]-b.pair[0][0])*b.sw:b.sh*.13;
-      return {x,y,size:Math.max(13,Math.min(28,gap*.76))};
+  // One recognition cycle per subject. Settle over its body, then narrow
+  // onto a resolved pupil. Never steer the player's lens during this step.
+  let focusKey=null,eyeTime=0;
+  function refine(b,progress,dt){
+    if(!b||focusKey!==b.key){focusKey=b?.key??null;eyeTime=0;return 0}
+    if(b.bodyFocus||progress<.44||Math.max(b.sw,b.sh)<14)eyeTime=0;
+    else eyeTime=Math.min(1,eyeTime+dt/(b.flight ? .064 : .135));
+    return eyeTime*eyeTime*(3-2*eyeTime);
+  }
+  function frame(b,t=1){
+    if(!b){
+      const [x,y]=World.sight();
+      return {x,y,size:Math.min(45,cam.h*.095)};
     }
-    const size=b?Math.max(22,Math.min(39,Math.max(b.sw,b.sh)*.44)):Math.min(45,cam.h*.095);
-    return {x,y,size};
+    if(b.bodyFocus)t=0;
+    const [x,y]=eye(b);
+    const gap=b.pair?.length>1?(b.pair[1][0]-b.pair[0][0])*b.sw:b.sh*.13;
+    const fine=b.pair?Math.max(13,Math.min(28,gap*.76)):Math.max(13,Math.min(27,Math.max(b.sw,b.sh)*.16));
+    const w=Math.min(cam.w*.72,Math.max(32,b.sw+8)),h=Math.min(cam.h*.72,Math.max(28,b.sh+8));
+    const mx=Math.max(w*.5,Math.min(cam.w-w*.5,b.cx)),my=Math.max(h*.5,Math.min(cam.h-h*.5,b.cy));
+    return {x:mx+(x-mx)*t,y:my+(y-my)*t,size:w+(fine-w)*t,height:h+(fine-h)*t};
   }
   // Start on the down event. The only interval is between actual frames,
   // measured from exposure start so encoding time does not add a second delay.
   function press(source){
     if(burst||!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot())return;
-    burst={source,n:0};
+    burst={source,n:0,retryAt:0};
     repeat();
   }
   function release(source){
@@ -93,13 +104,20 @@ const Pursuit=(()=>{
   function repeat(){
     if(!burst)return;
     if(!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot()){burst=null;return}
-    if(shooting||(burst.n>0&&performance.now()-lastCapture<(flying?180:260)))return;
+    const now=performance.now();
+    if(shooting||now<burst.retryAt||(burst.n>0&&now-lastCapture<(flying?180:260)))return;
     const before=lastCapture,owner=burst;
-    shoot();
+    const result=shoot();
+    // A storage error should stop this press, never a later one.
+    result?.then(saved=>{if(saved===false&&burst===owner)burst=null});
     if(burst!==owner)return;
-    if(before===lastCapture||!CameraPower.canShoot()){burst=null;return}
+    if(!CameraPower.canShoot()){burst=null;return}
+    // A momentary loss of the subject can reject a frame. Keep the drive
+    // armed only while held. Never debit a frame or queue one after release.
+    if(before===lastCapture){burst.retryAt=now+120;return}
     burst.n++;
   }
-  return {observe,reset,choose,step,frame,status,press,release,repeat,
-    get bursting(){return !!burst},get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};
+  return {observe,reset,choose,step,refine,frame,status,press,release,repeat,
+    get bursting(){return !!burst},get frames(){return burst?.n||0},
+    get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};
 })();

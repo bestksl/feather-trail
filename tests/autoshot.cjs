@@ -45,6 +45,18 @@ function checkDrive(flight,interval){
   drive.shooting=false;pursuit.repeat();assert.equal(exposures.length,3);
   pursuit.press(8);pursuit.release(8);
   assert.equal(exposures.length,4);
+  // One rejected crop must not terminate a held shutter or count as a JPEG.
+  const shoot=drive.shoot;
+  drive.shoot=()=>undefined;
+  pursuit.press(9);assert.ok(pursuit.bursting);assert.equal(pursuit.frames,0);
+  drive.shoot=shoot;time+=interval;pursuit.repeat();
+  assert.equal(pursuit.frames,1);
+  time+=interval;drive.shoot=()=>undefined;pursuit.repeat();
+  assert.equal(pursuit.frames,1);assert.ok(pursuit.bursting);
+  drive.shoot=shoot;time+=interval;pursuit.repeat();
+  assert.equal(pursuit.frames,2);assert.equal(exposures.length,6);
+  pursuit.release(9);time+=interval;pursuit.repeat();
+  assert.equal(pursuit.frames,0);assert.equal(exposures.length,6);
 }
 checkDrive(false,260);checkDrive(true,180);
 console.log('PASS immediate manual shutter, even drive cadence and release');
@@ -63,11 +75,16 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   env.lock=null;await frame();
   assert.equal(saved,0);
   env.lock=0;
+  // Explicit manual takeover during AF suppresses the remaining automatic
+  // shots on the same lock. The next new subject starts a fresh sequence.
+  auto.manual(env.lock);
+  await frame();await frame();assert.equal(saved,0);
+  env.lock=1;
   for(let i=0;i<8;i++)await frame();
   assert.equal(saved,3);
-  env.lock=null;await frame();env.lock=0;await frame();
+  env.lock=null;await frame();env.lock=1;await frame();
   assert.equal(saved,3,'brief loss must not restart a burst');
-  env.lock=null;await frame();env.lock=0;await frame(680);
+  env.lock=null;await frame();env.lock=1;await frame(680);
   assert.equal(saved,4);
   env.hold=false;await frame();env.hold=true;
   assert.equal(label.textContent,'自动 · 196');

@@ -574,6 +574,9 @@ const Shushan=(()=>{
           a.stretch=.085*sin(1.9*t+a.phase);
         }
         if(a.pond&&!a.away)a.at=glide(a,t);
+        // A selected foreground singer can still forage, hop and swim.
+        // Don't send it across the park with an unrelated flock alarm.
+        if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
         const alarm=Wildlife.alarm(a.id,...a.at,cam,screened,a.feeding&&!a.away);
         if(a.feeding||a.towerSeat){
           const to=a.away?a.home:a.refuge;
@@ -597,7 +600,7 @@ const Shushan=(()=>{
       members.forEach((a,i)=>{
         if(a.trip)return;
         // One alarm, several waves. Avoid flying straight back at the player.
-        if(a.feeding||a.towerSeat)return;
+        if(a.feeding||a.towerSeat||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
         if(startled.has(a.stop)&&!a.away&&a.depart==null&&Wildlife.alarm(a.id,...a.refuge,cam,screened)!==2)
           a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
         if(a.depart!=null&&t>=a.depart){

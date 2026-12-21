@@ -1,5 +1,5 @@
-// The captain follows one of two fixed courses. The player controls only
-// the camera. A separate state from cam.ride lets the bird camera work at sea.
+// The captain follows a fixed course. Passengers can move on the large
+// boat without changing its speed or bearing. A separate state from cam.ride lets the bird camera work at sea.
 const Ferry=(()=>{
   const T=THREE, by=id=>document.getElementById(id);
   const {PI,sin,cos,min,max,hypot,atan2}=Math;
@@ -66,10 +66,46 @@ const Ferry=(()=>{
   ];
   // No speed control or skip while aboard. Only the skipper handles
   // departure, braking and low-speed approaches to the two piers.
-  const fleet=[{name:'游船',label:'大游船',speed:8.5,accel:1.2,seat:11.42,height:5.59},
-    {name:'快艇',label:'小快艇',speed:26,accel:3.6,seat:1.74,height:2.4}];
-  let choice=1;
   const mooring=(port,fast)=>ChaohuBoat.berth(port,fast,docks[1].z);
+  const fleet=[{name:'游船',label:'大游船',duration:180,seat:11.99,height:5.59},
+    {name:'快艇',label:'小快艇',duration:60,seat:1.74,height:2.4}];
+  // Integrate a piecewise linear speed profile analytically. The scheduled
+  // time includes backing and both harbour approaches, even on island loops.
+  function passage(ship,length,back){
+    const fast=ship===fleet[1],speed=fast?13:6,approach=fast?93:110;
+    const ramp=fast?1.2:2,blend=fast?3:6;
+    const reverse=back?back/2.7+1.8:0,shift=back?1.2:0;
+    const harbor=approach/speed+ramp/2;
+    const open=ship.duration-reverse-shift-2*harbor;
+    const cruise=(length-back-2*approach-speed*blend)/(open-blend);
+    const legs=[];
+    let t=0,d=0;
+    function leg(span,u,v){
+      legs.push({t,d,end:t+span,u,a:(v-u)/span});
+      t+=span;d+=(u+v)*.5*span;
+    }
+    if(back){
+      leg(1.8,0,2.7);leg(reverse-3.6,2.7,2.7);leg(1.8,2.7,0);leg(shift,0,0);
+    }
+    leg(ramp,0,speed);leg(harbor-ramp,speed,speed);
+    leg(blend,speed,cruise);leg(open-blend*2,cruise,cruise);leg(blend,cruise,speed);
+    leg(harbor-ramp,speed,speed);leg(ramp,speed,0);
+    return {ship:{...ship,speed:cruise},advance(v,elapsed){
+      if(v.resume<1){
+        const r=min(elapsed,1-v.resume);
+        elapsed+=r*(v.resume+.5*r-1);v.resume+=r;
+      }
+      const time=v.time=min(ship.duration,v.time+elapsed);
+      v.astern=time<reverse;
+      v.dwell=v.astern?0:max(0,reverse+shift-time);
+      if(time>=ship.duration-1e-8){v.distance=length;v.speed=0;v.done=true;return}
+      if(v.dwell){v.distance=back;v.speed=0;return}
+      const leg=legs.find(l=>l.end>time),u=time-leg.t;
+      v.speed=(leg.u+leg.a*u)*v.resume;
+      v.distance=leg.d+u*(leg.u+.5*leg.a*u);
+    }};
+  }
+  let choice=1;
   function buildRoute(path,fast,returning){
     const start=mooring(0,fast),end=mooring(1,fast);
     // Astern to a full stop, then ahead and turn toward the island. Keep reverse
@@ -90,7 +126,7 @@ const Ferry=(()=>{
       const p=curve.getPointAt(u),d=curve.getTangentAt(u),sign=returning?-1:1;
       return {x:p.x,z:p.z,yaw:atan2(sign*d.x,-sign*d.z)};
     }
-    return {length,back,line,sample};
+    return {length,back,line,sample,...passage(fleet[Number(fast)],length,back)};
   }
   const routes=[false,true].map(returning=>[false,true].map(fast=>paths.map(path=>buildRoute(path,fast,returning))));
   let service=null,port=0,voyage=null,last='',marker=new T.Vector3();
@@ -131,13 +167,16 @@ const Ferry=(()=>{
       if(service===craft)service=null;
     }};
   }
+  function legLabel(v){
+    by('ferryLeg').textContent=v.done?'船已靠岸':(v.deck?.zone||v.ship.label)+' · '+(v.index?'环岛':docks[1-port].name);
+  }
   function status(){
     const on=!!voyage;
     if(service)service.boat.userData.aboard=on;
-    cam.aboard=on;root.classList.toggle('onFerry',on);
+    cam.aboard=on;root.classList.toggle('onFerry',on);root.classList.toggle('onDeck',!!voyage?.deck);
     hud.hidden=!on;tag.hidden=true;
     if(on){
-      by('ferryLeg').textContent=voyage.done?'船已靠岸':voyage.ship.label+' · '+(voyage.index?'环岛 · ':'直达 · ')+docks[1-port].name;
+      legLabel(voyage);
       pause.textContent=voyage.done?'下船':voyage.wait?'请继续航行':'请停船';
       pause.classList.toggle('land',voyage.done);
     }
@@ -172,11 +211,12 @@ const Ferry=(()=>{
     Waypoint.clear();dialog.close();releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
     const route=routes[port][choice][index],yaw=route.sample(0).yaw;
     service.select(choice===1);
-    voyage={...route,ship:fleet[choice],index,astern:route.back>0,dwell:0,done:false,wait:false,speed:0,distance:0,yaw};
+    const deck=choice?null:{x:0,z:-route.ship.seat,level:2,zone:'二层船头'};
+    voyage={...route,deck,index,astern:route.back>0,dwell:0,done:false,wait:false,speed:0,distance:0,time:0,resume:1,yaw};
     Object.assign(cam,{pitch:-.098,yaw,blocked:false,sway:0,bob:0,velocityX:0,velocityZ:0,
       crouched:false,stance:0,y:2.4,flushRadius:5.2});
     status();step(0);paint(true);
-    toast(route.back?'周船长 · 先倒出泊位，再转向姥山岛。':'周船长 · 开船喽！想拍水鸟就叫我停船。',2650);
+    toast(deck?(route.back?'倒船离泊':'游船开航')+' · 沿两侧走到后甲板，下楼进客舱':'周船长 · 开船喽！想拍水鸟就叫我停船。',3200);
   }
   function toggle(){
     if(!voyage||dialog.open||hold||travel)return;
@@ -186,33 +226,21 @@ const Ferry=(()=>{
       toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔、圣妃庙':'回到中庙 · 点小地图逛老街、昭忠祠和红石矶',3100);
       return;
     }
-    voyage.wait=!voyage.wait;voyage.speed=0;status();paint(true);
+    voyage.wait=!voyage.wait;voyage.speed=0;voyage.resume=0;status();paint(true);
     toast(voyage.wait?'周船长 · 船停稳了，慢慢拍。':'周船长 · 坐好，咱们继续。',1700);
   }
   function look(){
     if(!voyage||hold||travel)return;
     stopScan();PanGyro.reset();cam.yaw=voyage.yaw;cam.pitch=-.098;World.project();
   }
-  function step(dt){
+  function step(dt,side=0,forward=0,elapsed=dt){
     const v=voyage;
     if(!v)return 0;
     const oldX=cam.x,oldZ=cam.z;
-    if(!v.wait&&!v.done&&dt>0){
-      const limit=v.astern?v.back:v.length;
-      const range=min(v.distance-v.back,v.length-v.distance);
-      const slow=v.ship.speed>10?8:4.2;
-      const cap=v.astern?2.7:range<78?slow:min(v.ship.speed,
-        Math.sqrt(slow*slow+2*v.ship.accel*(v.length-v.distance-78)));
-      if(v.dwell>0)v.dwell=max(0,v.dwell-dt);
-      else{
-        v.speed=min(v.speed+dt*v.ship.accel,cap,max(.12,Math.sqrt((limit-v.distance)*2*v.ship.accel)));
-        v.distance=min(limit,v.distance+v.speed*dt);
-      }
-      if(v.astern&&v.distance>=v.back){
-        v.astern=false;v.speed=0;v.dwell=1.2;
-      }
-      if(v.distance>=v.length){
-        v.done=true;v.speed=0;status();
+    if(!v.wait&&!v.done&&elapsed>0){
+      v.advance(v,elapsed);
+      if(v.done){
+        status();
         toast('周船长 · '+docks[1-port].name+'到了，可以下船啦。',3600);
       }
     }
@@ -220,11 +248,18 @@ const Ferry=(()=>{
     if(!hold&&!travel)cam.yaw=World.angle(cam.yaw+World.angle(yaw-v.yaw));
     v.yaw=yaw;
     service.boat.position.set(p.x,0,p.z);service.boat.rotation.y=-yaw;
-    // Stand ahead of the helm so the captain stays out of a side-on shot.
-    const bowSeat=v.ship.seat;
-    cam.x=p.x+bowSeat*sin(yaw);cam.z=p.z-bowSeat*cos(yaw);cam.y=v.ship.height;
+    let moved=0,x=0,z=-v.ship.seat;
+    cam.y=v.ship.height;
+    if(v.deck){
+      const d=v.deck,zone=d.zone;
+      moved=ChaohuBoat.walkDeck(d,side,forward,cam.yaw-yaw,dt,!!hold);
+      if(d.zone!==zone)legLabel(v);
+      x=d.x;z=d.z;cam.y=2.97+2.62*(d.level-1);
+      cam.walked+=moved;cam.stride+=moved*3.98;
+    }
+    cam.x=p.x+x*cos(yaw)-z*sin(yaw);cam.z=p.z+x*sin(yaw)+z*cos(yaw);
     cam.velocityX=dt?(cam.x-oldX)/dt:0;cam.velocityZ=dt?(cam.z-oldZ)/dt:0;
-    cam.flushRadius=5.2+v.speed*.19;
+    cam.flushRadius=5.2+min(26,v.speed)*.19;
     const left=v.done?docks[1-port].name:v.wait?'已停船':v.astern?'倒船 '+Math.ceil(v.back-v.distance)+' m':v.dwell?'换向中':Math.ceil(v.length-v.distance)+' m';
     if(remaining.textContent!==left)remaining.textContent=left;
     const fraction=Math.round(f*1000);
@@ -233,7 +268,7 @@ const Ferry=(()=>{
       lastProgress=fraction;
     }
     World.project();
-    return 0;
+    return moved;
   }
   const onShore=z=>port?z<144-Laoshan.gap:z>=-159;
   function station(i){
@@ -281,7 +316,7 @@ const Ferry=(()=>{
       intro=voyage.done?'已经靠稳了。您先下船，想回来随时找我。':
         voyage.wait?'等您拍好了再走，慢慢来。':'我来掌舵。您看水面，白鹭常从船头飞过。';
       actions='<button id="voyageAction" class="sailPrime">'+pause.textContent+'</button>';
-      note='可以转身拍鸟，点「看船头」回正视角。';
+      note=voyage.deck?'沿船舷绕行。后甲板中央楼梯通往一层，点「看船头」回正视角。':'可以转身拍鸟，点「看船头」回正视角。';
     }else if(local){
       intro=port?'穿过小渔村登塔，或沿环岛步道去旧酒店。':'从湖街石阶下来，沿着巢湖走到凤凰矶。';
       actions='<div class="isleStops">'+stops[port].map(([name,x,z],i)=>{
@@ -295,13 +330,11 @@ const Ferry=(()=>{
       actions='<div class="vesselPick" role="group" aria-label="选择船型">'+fleet.map((s,i)=>
         '<button data-ship="'+i+'" aria-pressed="'+(choice===i)+'">'+s.label+(i?' · 快速':' · 定速')+'</button>').join('')+'</div>'+
         routes[port][choice].map((r,i)=>{
-          const slow=choice?8:4.2;
-          const seconds=Math.ceil((r.length-r.back-156)/ship.speed+156/slow+slow/ship.accel+
-            (ship.speed-slow)**2/(ship.accel*ship.speed)+(r.back?r.back/2.7+2.7/ship.accel+1.2:0));
+          const seconds=ship.duration;
           return '<button class="routeChoice" data-sail="'+i+'"><span>'+(i?'绕岛观鸟':'直达'+(port?'中庙':'姥山岛'))+'</span><small>'+(r.length/1000).toFixed(1)+' km　约 '+Math.floor(seconds/60)+'分'+String(seconds%60).padStart(2,'0')+'秒</small><b>›</b></button>';
         }).join('')+
         '<button id="guideShore">先逛逛'+area+'　·　'+stops[port].length+' 处鸟点</button>';
-      note='两条航线均由船长驾驶，途中可以请他停船。';
+      note=choice?'快艇为固定座位。航程不含停船拍照时间。':'大游船可自由走动，后甲板楼梯通往一层客舱。航程不含停船。';
     }
     panel(local?area+'导览':onboard?'游船航线':'周船长',local?'步行探索　/　'+stops[port].length+' 处鸟点':from+'　→　'+to,
       '<div class="ferryPanel"><canvas id="passage" width="600" height="600" aria-label="湖上航线和当前位置"></canvas>'+

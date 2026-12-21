@@ -103,13 +103,28 @@ if(direct)url.searchParams.set('map','laoshan');
    await checkShip(outbound);
    const km=await p.evaluate(()=>(Ferry.voyage.length/1000).toFixed(1));
    assert.ok(advertised.includes(km+' km'));
+   assert.ok(advertised.includes(outbound?'1分00秒':'3分00秒'));
    assert.equal(await p.evaluate(()=>Ferry.voyage.astern),!outbound);
    await tap('#ferryPause');
    await p.waitForFunction(()=>Ferry.voyage?.wait);
    const here=await p.evaluate(()=>[cam.x,cam.z]);
    await p.keyboard.press('r');await p.keyboard.down('w');await p.keyboard.down('d');await p.waitForTimeout(320);
    await p.keyboard.up('w');await p.keyboard.up('d');
-   assert.deepEqual(await p.evaluate(()=>[cam.x,cam.z]),here);
+   const after=await p.evaluate(()=>[cam.x,cam.z]);
+   if(outbound){
+     assert.deepEqual(after,here);
+     assert.ok(!await p.isVisible('#stick'));
+   }else{
+     assert.ok(Math.hypot(after[0]-here[0],after[1]-here[1])>.05,'walk on the stopped liner');
+     if(mobile){
+       const box=await p.locator('#stick').boundingBox();
+       assert.ok(box?.width,'visible walking stick on upper deck');
+       const stick={id:1,x:box.x+box.width*.5,y:box.y+box.height*.5};
+       await touch('touchStart',stick);await touch('touchMove',portrait?{...stick,y:stick.y-box.height*.34}:{...stick,x:stick.x-box.width*.34});
+       await p.waitForFunction(x=>cam.z>x+.05,after[1]);await touch('touchEnd');
+     }
+     await p.waitForTimeout(440);
+   }
    await p.waitForFunction(()=>$('toast').hidden);await shot('lake');
    if(!process.env.XY_SKIPPHOTO)await snap('ferry');
    await tap('#ferryLook');
@@ -138,7 +153,7 @@ if(direct)url.searchParams.set('map','laoshan');
        Ferry.step(.05);
        if(backing&&(v.speed>2.701||Math.abs(v.yaw+Math.PI/2)>.001))throw Error('reverse heading or speed');
        if(backing&&!v.astern&&(v.speed!==0||v.dwell<1||v.distance!==v.back))throw Error('reverse stop');
-       if(dwell>0&&(v.distance!==v.back||v.speed!==0))throw Error('drifting during gear shift');
+       if(dwell>=.05&&(v.distance!==v.back||v.speed!==0))throw Error('drifting during gear shift');
        if(v.speed>v.ship.speed+.001)throw Error('speed cap');
        if(target==='approach'&&cam.z<Laoshan.worldZ(125))break;
        if(target==='east'&&cam.x>440)break;
@@ -146,6 +161,7 @@ if(direct)url.searchParams.set('map','laoshan');
        if(target==='west'&&cam.x< -560)break;
      }
      if(n>=30000||target!=='end'&&v.done)throw Error('missing segment '+target);
+     if(v.done&&Math.abs(v.time-v.ship.duration)>.001)throw Error('schedule drift');
    },target);
    await sailUntil('approach');await shot('arrival');
    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:36000});await shot('land');

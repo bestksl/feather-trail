@@ -1,5 +1,5 @@
 // One listen should point at the bird at once with an edge-mounted arrow,
-// the direction and the range. A second press or the timeout clears it.
+// the direction and the range. Only an explicit stop or change clears it.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
 (async()=>{
@@ -39,18 +39,21 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.waitForFunction(()=>CallTrail.label==='听声'&&$('callCue').hidden);
     assert.equal((await state()).cue,false);
 
-    // The 20-second stop is silent state; the HUD must not keep a stale cue.
+    // Walk past the old 20-second timeout, turn away and force a refresh
+    // of the objective (also happens when a photo finishes saving).
     await p.keyboard.press('h');
     await p.waitForFunction(()=>CallTrail.label==='停止');
-    await p.evaluate(()=>{const d=Date.now;window.__now=d;Date.now=()=>d()+21000});
-    await p.waitForFunction(()=>CallTrail.label==='听声'&&$('callCue').hidden,null,{timeout:3000});
+    const caller=await p.evaluate(()=>{
+      const d=Date.now;window.__now=d;Date.now=()=>d()+90000;
+      cam.yaw+=Math.PI;updateGoal();return CallTrail.active().key;
+    });
+    await p.keyboard.down('w');
+    await p.waitForFunction(()=>cam.walked>1);
+    await p.keyboard.up('w');
     await p.evaluate(()=>{Date.now=window.__now});
-    assert.equal(await p.evaluate(()=>$('callCue').hidden),true);
-
-    // Changing the goal retires the old bird's cue (for example after a shot).
-    await p.keyboard.press('h');
-    await p.waitForFunction(()=>CallTrail.label==='停止');
-    await p.evaluate(()=>{target=group.find(b=>b.id!==target).id;updateGoal()});
+    assert.equal((await state()).cue,true);
+    assert.equal(await p.evaluate(()=>CallTrail.active().key),caller);
+    await p.evaluate(()=>chooseBird(group.find(b=>b.id!==target).id,cam.place));
     await p.waitForFunction(()=>CallTrail.label==='听声'&&$('callCue').hidden);
 
     // An ambient call hint lasts past its longest recording and its button
@@ -79,6 +82,6 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.evaluate(()=>clue());
 
     assert.deepEqual(errors,[]);
-    console.log('PASS single listen cue, bearing, range, timeout, goal reset and ambient call');
+    console.log('PASS listen bearing, walking past timeout, manual stop, target change and ambient call');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

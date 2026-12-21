@@ -245,7 +245,19 @@
 @keyframes fieldHop{0%,100%{transform:none}35%{transform:translateY(-2px)}}
 @keyframes fieldSettle{from{transform:translateY(-2px)}to{transform:none}}
 
+#camera #manualShutter{display:none}
 @media(pointer:coarse){
+  /* When the large thumb control steers the lens, keep a distinct shutter
+     below the fold-away button. A pan, even a stationary one, never fires. */
+  #camera.aiming footer .actions #shutter.panMode:enabled + #manualShutter{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+    right:calc(var(--shoot-r) + var(--snap) + 10px);bottom:var(--shoot-b);
+    width:50px;height:50px;touch-action:none;padding:0;
+    background:#fff;color:#132b22;font-size:11px;font-weight:650;line-height:1.1;
+    border:2px solid #fff;box-shadow:0 2px 10px #06151063,inset 0 0 0 2px #263b33a8
+  }
+  #camera #manualShutter svg{width:19px;height:19px}
+  #camera.aiming footer .actions #shutter.panMode:enabled + #manualShutter:active{background:#ffe59c;transform:scale(.95)}
   #camera #gyro[aria-pressed=true]:after{content:'开';font-weight:700}
   #camera #gyro[aria-pressed=false][aria-busy=false]:after{content:'关'}
   #camera #gyro{gap:4px}

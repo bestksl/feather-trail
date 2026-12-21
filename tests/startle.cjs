@@ -4,13 +4,13 @@ const assert=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const source=['catalog','trail','wildlife'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
-function setup(perches){
+function setup(perches,CallTrail){
   let seed=1388;
   const math=Object.create(Math);
   math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const Shushan={perches:()=>[],spots:id=>id===18&&perches?perches:
     Array.from({length:12},(_,i)=>[id*40+i*4,1,0])};
-  const sim=vm.runInNewContext(source+'\nWildlife',{Math:math,Shushan,TrailGS:{active:false}});
+  const sim=vm.runInNewContext(source+'\nWildlife',{Math:math,Shushan,CallTrail,TrailGS:{active:false}});
   sim.reset(4,true,1);
   return sim;
 }
@@ -136,6 +136,49 @@ const visitor=visit.sample(143,t+12);
 visit.step(t+12.1,null,viewer(visitor.x-1,0,1,visitor.z));
 assert.equal(visit.sample(143,t+12.1).mode,'flight');
 visit.step(t+26);assert.ok(visit.ids().includes(143));
+
+// Keep one keyed caller in its original territory through a real approach,
+// ordinary moves and offscreen rotations. Other birds remain independent.
+{
+  const tracking=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/hearing.js'),'utf8')+'\nCallTrail',{
+    World:{bearing:(x,y,z)=>({az:0,el:0,range:x}),scale:()=>100},cam:{w:640,h:320}});
+  const w=setup([[0,1,0],[3,1,0],[6,1,0],[9,1,0]],tracking);
+  tracking.start({id:18,key:18,x:0,y:1,z:0});
+  let alarms=0,maxRange=0;
+  for(let i=0;i<1600;i++){
+    const t=i/10;
+    w.step(t,null,viewer(-1),null,(level,id)=>{if(level===2&&id===18)alarms++});
+    const b=w.sample(18,t);
+    maxRange=Math.max(maxRange,Math.hypot(b.x,b.z));
+  }
+  assert.equal(alarms,1);
+  assert.ok(maxRange>=3&&maxRange<4.6);
+  const other={id:18,key:'second',x:120,y:1,z:0};
+  assert.equal(tracking.cue([other],1).lastSeen,true);
+  assert.equal(tracking.cue([other],1).range,0);
+  assert.equal(tracking.cue([other,{...other,key:18,x:3}],2).range,3);
+  tracking.start(other);
+  assert.equal(tracking.tracks(18),false);
+  w.step(165,null,viewer(0));
+  assert.equal(w.sample(18,165).mode,'flight');
+  tracking.reset();
+  assert.equal(tracking.active(),null);
+
+  w.reset(1,true);w.invite([1]);
+  let t=0;
+  while(t<90&&(!w.ids().includes(1)||w.sample(1,t).mode!=='rest'))w.step(t+=.1);
+  assert.ok(t<90);
+  const b=w.sample(1,t);
+  tracking.start({...b,id:1,key:1});
+  for(let i=0;i<300;i++)w.step(t+=.5,null,viewer(b.x-1,0,1,b.z));
+  assert.ok(w.ids().includes(1));
+  assert.ok(w.exchange(143));
+  tracking.start({id:143,key:143});
+  assert.ok(!w.exchange(145,143));
+  tracking.clear();
+  assert.ok(w.exchange(145,143));
+  console.log('PASS persistent caller, bounded movement, single startle, keyed recovery and visitor protection');
+}
 
 // Room actors and extra flock members share one species-wide cooldown.
 // The client must never animate a launch ahead of the server command.

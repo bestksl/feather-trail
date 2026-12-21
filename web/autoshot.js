@@ -16,6 +16,11 @@ const AutoShot=(()=>{
   function reset(){
     subject=null;count=0;lostAt=null;
   }
+  function manual(key){
+    // A deliberate shot takes over this lock. Do not finish an automatic
+    // three-shot sequence after the player's thumb has been lifted.
+    if(enabled&&!suspended){subject=key;count=3;lostAt=null}
+  }
   function endOuting(){
     enabled=false;next=0;outing={saving:false};reset();CameraPower.reset();
   }
@@ -56,5 +61,5 @@ const AutoShot=(()=>{
     if(on===suspended)return;
     suspended=on;reset();paint();
   }
-  return {paint,update,toggle,suspend,endOuting,get active(){return !suspended&&enabled}};
+  return {paint,update,manual,toggle,suspend,endOuting,get active(){return !suspended&&enabled}};
 })();
