@@ -6,7 +6,7 @@ const ShushanGates=(()=>{
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
   const stations=[
     {name:'北门',x:-37,z:-188,yaw:PI,pitch:.12,offset:[-44,-30],
-      day:'从半边街旁的石牌坊进山，沿林荫道接北环山路。',night:'在雪霁山庄旁的牌坊下听林间的领角鸮。'},
+      day:'从半边街旁的石牌坊进山，沿林荫道接北环山路。',night:'穿过雪霁山庄旁的牌坊，沿北山路深入山林。'},
     {name:'南门',x:-186,z:226,yaw:0,pitch:.069,offset:[-84,32],
       day:'从望江西路方向进山，穿过南麓花坡进入南环山路。',night:'沿花坡方向慢行，留意路灯外的枝头。'},
     {name:'西入口',x:-516,z:52,yaw:PI/2,pitch:.069,offset:[62,24],

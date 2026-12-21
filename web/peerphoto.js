@@ -2,10 +2,21 @@
 // Re-use the local 3D world. Staging a group never changes anyone's network pose.
 const PeerPhoto=(()=>{
   const T=THREE;
-  function stage(list,shot,solo,action){
+  // The pier itself is too narrow for a whole party. Use the approach
+  // on the player's shore and keep the same backdrop when changing poses.
+  function backdrop(){
+    if((cam.place===0&&!TrailGS.active)||cam.place===1)return {x:-1.8,z:0,yaw:0};
+    if(cam.place===2)return {x:0,z:9,yaw:0};
+    if(cam.place===7)return {...Heng.plan.spawn,yaw:Math.PI};
+    if(cam.place===6)return Ferry.port
+      ?{x:0,z:78,yaw:0,name:'岛上码头'}
+      :{x:0,z:208,yaw:0,name:'中庙码头'};
+    return null;
+  }
+  function stage(list,shot,solo,action,spot){
     const floor=(x,z)=>Trail.floor(x,z,cam.place),ordered=[...list].sort((a,b)=>a.team-b.team);
     const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
-    const cx=.25,cz=12.6,ang=.07,dist=solo?3.45:6.1;
+    const {x:cx,z:cz,yaw:ang}=spot||{x:.25,z:12.6,yaw:.07},dist=solo?3.45:6.1;
     const targetY=floor(cx,cz)+(action?1.05:.96);
     const rx=cx-Math.sin(ang)*dist,rz=cz+Math.cos(ang)*dist;
     shot.position.set(rx,targetY+.36,rz);
@@ -28,7 +39,8 @@ const PeerPhoto=(()=>{
   }
   function render(scene,camera,renderer,flock,list,mode,kind){
     const shot=camera.clone(),staged=mode!=='view',root=new T.Group();
-    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind):staged?stage(list,shot,mode==='solo',mode==='action'):list;
+    const spot=staged&&backdrop();
+    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind,spot):staged?stage(list,shot,mode==='solo',mode==='action',spot):list;
     shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
     const previous=renderer.getSize(new T.Vector2());
     const oldRatio=renderer.getPixelRatio(),hidden=[];
@@ -85,9 +97,16 @@ const PeerPhoto=(()=>{
       info.dataset.count=String(n);
       info.textContent=mode==='view'?(n?'镜头前有 '+n+' 位同伴':'镜头前暂无同伴'):mode==='solo'?'选择拍摄对象':
         '全员 '+n+' 人　·　蓝队 '+all.filter(p=>!p.team).length+'　红队 '+all.filter(p=>p.team).length;
-      $('photoTip').textContent=mode==='vehicle'?(FieldDrive.atPeak()?'山巅观景台 · 湖城在身后。':'环山路 · 去蜀山之巅可拍山顶合影。'):mode==='view'?'保存打开相机时的画面。想换个角度？关闭窗口，转身后再拍。':
-        mode==='action'?'全队抬起相机追拍。只改变合影里的姿势，地图位置不变。':
-        mode==='solo'?'选择自己或同伴，在环山路拍一张纪念照。':'在环山路按队色排好，你也会入镜。大家在地图上的位置保持不变。';
+      const summit=mode==='vehicle'&&FieldDrive.atPeak();
+      const station=summit?'蜀山之巅':mode!=='view'&&backdrop()?.name;
+      const here=habitats[cam.place][0]+(station?' · '+station:'');
+      $('photoTip').textContent=here+' · '+({
+        vehicle:summit?'在山顶与载具合影，湖城就在身后。':'在当前场景与载具合影。',
+        view:'保存打开相机时的画面。想换个角度？关闭窗口，转身后再拍。',
+        action:'全队抬起相机追拍。只改变合影姿势，地图位置不变。',
+        solo:'选择自己或同伴，在这里拍一张纪念照。',
+        lineup:'按队色排好，你也会入镜。大家在地图上的位置保持不变。'
+      })[mode];
       try{
         const url=World.portrait(list,mode,FieldDrive.chosen==='cycle'?'cycle':cars.value);
         if(!url.startsWith('data:image/jpeg'))throw Error('Missing portrait');
@@ -95,7 +114,7 @@ const PeerPhoto=(()=>{
         save.disabled=false;
         save.onclick=()=>{
           const link=document.createElement('a');
-          link.href=url;link.download='旷野之翼-大蜀山-'+modes[mode]+'-'+Date.now()+'.jpg';
+          link.href=url;link.download='旷野之翼-'+habitats[cam.place][0]+'-'+modes[mode]+'-'+Date.now()+'.jpg';
           document.body.append(link);link.click();link.remove();
         };
       }catch(error){

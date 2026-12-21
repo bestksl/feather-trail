@@ -19,6 +19,10 @@ async function capture(browser,name,map,id,mm,side,steps){
   });
   url.search='?map='+map+'&season=summer&spot=ring';
   await p.goto(url.href,{waitUntil:'domcontentloaded'});
+  if(map==='night'){
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===5);
+    await require('./finish-ride.cjs').visit(p,13);
+  }
   await p.waitForFunction(id=>typeof ready!=='undefined'&&ready&&group.some(b=>b.id===id),id);
   await p.keyboard.down('f');
   await p.waitForFunction(()=>hold&&!travel);

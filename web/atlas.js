@@ -99,7 +99,7 @@ const Atlas=(()=>{
     ['牛角大圩','合肥 · 包河区  /  湿地','穿过丙子河拱桥，在风车下看五色花田。沿横城湖向南翻过派河大堤，走上湿地栈道，等白鹭在芦洲间落脚。','menumarsh','marsh'],
     ['金秋湖畔','湖岸  /  落日','穿过银杏长廊，沿湖走到望湖亭；再往南过红枫岗、芦苇湾和荷风栈道，绕镜秋湖走一整圈。','autumn','autumn'],
     ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','kaifusnow','shushan'],
-    ['大蜀山','合肥 · 蜀山区  /  夜观','入夜后，听领角鸮在林间应答。去火山瀑附近寻找斑头鸺鹠，或在蜀峰湾等夜鹭落脚。','night','night'],
+    ['大蜀山','合肥 · 蜀山区  /  夜观','沿半山云径听领角鸮低鸣，在西峰云台的密林里找斑头鸺鹠。山下可到蜀峰湾等夜鹭。','night','night'],
     ['姥山岛','合肥 · 巢湖  /  湖岛','沿中庙老街走到芦湾，再坐船去姥山岛。途中停船看鸬鹚晾翅，上岸穿过渔村，沿山径去文峰塔听鸟。','menulaoshan','laoshan'],
     ['横排头','六安 · 裕安区  /  淠河','从听瀑滩看小坝放水，等小白鹭涉水追鱼。沿坝顶走到白色闸楼，再去分流堤凉亭看河心草滩和远处的淠河木桥。','hengpaitou','hengpaitou']
   ];
@@ -254,6 +254,7 @@ const Atlas=(()=>{
     el('seasons').hidden=!seasonal(i);
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
+    root.dispatchEvent(new Event('sitechange'));
     el('featureBird').hidden=i<4;
     root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
@@ -308,7 +309,7 @@ const Atlas=(()=>{
     el('loading').classList.toggle('entering',!progress);
     el('loading').classList.toggle('lakeLoading',i===3);
     el('loadError').hidden=true;
-    el('loadPlace').textContent=classic?'翡翠溪谷':data[i][0];
+    el('loadPlace').textContent=data[i][0];
     el('loadTech').textContent=i===7?'淠河 · 坝顶观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     if(!initial||i!==0||classic)el('loadView').style.backgroundImage='url("'+path(i>=4?cover(i,season):data[i][3])+'")';

@@ -479,33 +479,34 @@ const Shushan=(()=>{
     !compact&&gates?.near(x,z)?gates.trail(x,z):100,
     !compact&&west?.near(x,z)?west.trail(x,z):100);
   const stations=[
-    {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'路边找低头觅食的乌鸫，蹲下慢慢靠近。抬头看看枝杈间的鸟巢。',night:'顺着低沉的叫声，在路旁横枝上寻找领角鸮。'},
-    {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'留心岩坡旁的矮枝，寻找圆头的斑头鸺鹠。'},
+    {name:'环山路',x:0,z:16,yaw:0,pitch:-.012,day:'路边找低头觅食的乌鸫，蹲下慢慢靠近。抬头看看枝杈间的鸟巢。',night:'从环山路向西上山，到半山云径再留意低鸣。'},
+    {name:'火山瀑',x:-13,z:spur(-13),yaw:-.66,pitch:.14,day:'在玄武岩缝隙和林下落叶间找灰翅鸫。',night:'循瀑声穿过岩坡，往西峰云台方向上山。'},
     {name:'蜀峰湾',x:11.75,z:11,yaw:.43,pitch:-.09,day:'沿栈道向东看斑嘴鸭和小䴙䴘，抬头等鹗俯冲捕鱼。',night:'从木栏望向浅水区，留意夜鹭的白色脸颊。'},
     {name:'湖畔疏林',x:10.5,z:-22,yaw:Math.PI/2,pitch:0,day:'用 70–200 mm 拍枝头的银喉长尾山雀群，拉近拍单只。',night:'山雀已歇息。沿湖往南走，到蜀峰湾找夜鹭。'},
-    {name:'北山口',x:-18,z:-50,yaw:0,pitch:-.18,day:'山口向北，找横枝上白脸的远东山雀。',night:'望向山口北侧的树杈，找领角鸮。'},
-    {name:'蜀山之巅',x:-38.56,z:1.03,yaw:Math.PI/2,pitch:-.32,day:'东看湖城与盘旋的猛禽，背后小径通往西脊。',night:'俯看湖畔灯火，沿崖边树枝找斑头鸺鹠。'},
-    {name:'南坡花谷',x:-18,z:50,yaw:3.09,pitch:-.40,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'转向南坡的开阔处，留意低枝上的领角鸮。'},
+    {name:'北山口',x:-18,z:-50,yaw:0,pitch:-.18,day:'山口向北，找横枝上白脸的远东山雀。',night:'从北山口转向西侧，沿山路走进深林。'},
+    {name:'蜀山之巅',x:-38.56,z:1.03,yaw:Math.PI/2,pitch:-.32,day:'东看湖城与盘旋的猛禽，背后小径通往西脊。',night:'俯看湖畔灯火，沿西脊林道下行到西峰云台。'},
+    {name:'南坡花谷',x:-18,z:50,yaw:3.09,pitch:-.40,day:'面向南坡，找花谷枝间的银喉长尾山雀。',night:'绕过花谷向西上坡，沿小路走到蜀峰亭。'},
     {name:'南湖栈桥',x:-20,z:82,yaw:Math.PI,pitch:-.10,day:'栈桥朝南找翠鸟和游鸭。鹗悬停时准备跟拍，沿水面追到它拉起。',night:'月光下的湖面仍有涟漪，留意岸边夜鹭的剪影。'},
-    {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'西峰高出林梢，可沿栈台看山脊月光。'},
-    {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'北岭的松梢间偶有斑头鸺鹠的回应。'},
+    {name:'西峰云台',x:-146,z:ridgePath(-146),yaw:Math.PI/2,pitch:-.06,day:'沿西脊林道走到观景台，回望主峰与山下的湖城。',night:'背靠栈台，留意林间横枝上圆头的斑头鸺鹠。'},
+    {name:'北岭松风',x:-50,z:-96,yaw:0,pitch:-.02,day:'穿过北岭松林听风，寻找枝头的远东山雀。',night:'沿松林往南走，越过北山口再向西上山。'},
     {name:'蜀峰亭',x:pavilion.x,z:pavilion.z,yaw:Math.PI,pitch:-.14,day:'半山亭里歇脚，听松风穿过林梢；沿半山云径可绕到主峰背后。',night:'亭檐下听风，留意松枝间的斑头鸺鹠。'},
     {name:'大蜀山电视塔',x:-50,z:-6.5,yaw:-1.37,pitch:.55,day:'登上观景台，沿北侧栏杆找灰喜鹊。向东抬头追拍过境猛禽。',night:'塔顶的红色航标灯和城市的灯火一起亮起。'},
-    {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'西岭的灯影以外很安静，可等夜行的鸺鹠。'},
-    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'向南接西脊、蜀峰亭，沿宽路向东北绕行到塔下。',night:'夜色里沿半山小路听松涛，枝头偶有斑头鸺鹠回应。'},
-    {name:'北麓杉谷',x:-150,z:-175,yaw:2.37,pitch:-.06,day:'穿过北麓杉谷，白头鹎和灰喜鹊在杉枝间来回。',night:'杉谷入夜很安静，留意低枝上的领角鸮。'},
-    {name:'南麓花坡',x:-170,z:180,yaw:.78,pitch:-.13,day:'南坡花丛开到脚下，花间有蝴蝶，也有成群的山雀。',night:'月光照着花坡，领角鸮在坡边树影里低鸣。'},
-    {name:'西岭茶亭',x:-230,z:2.38,yaw:Math.PI/2,pitch:.12,day:'半山茶亭歇脚，回望主峰与层叠林海。',night:'茶亭灯火之外是黑黝黝的山脊，等一声鸺鹠。'},
-    {name:'杉岭古道',x:-300,z:-2.76,yaw:Math.PI/2,pitch:-.10,day:'沿杉岭古道走上山脊，看两侧林海一直铺到湖边。',night:'夜色中的古道通向山脊，林间传来领角鸮的回应。'},
-    {name:'林海尽头',x:-455,z:1.67,yaw:Math.PI/2,pitch:.22,day:'向西走林荫环道，向东沿西脊林道到半山云径，再上主峰看电视塔。',night:'林海尽头只剩风声，偶尔有夜行的鸺鹠掠过。'},
-    {name:'西谷驿站',x:-200,z:95,yaw:-.01,pitch:.05,day:'西谷驿站歇脚，看山谷两侧的树冠和飞过的山雀。',night:'山谷入夜后万籁俱寂，仔细听，有领角鸮在远处。'}
+    {name:'西岭远眺',x:-380,z:ridgePath(-380),yaw:Math.PI/2,pitch:.08,day:'沿新修的山脊走到西岭尽头，看主峰、林海与远处的湖城。',night:'向东走入杉岭古道，留意林间的斑头鸺鹠。'},
+    {name:'半山云径',x:-106,z:-22,yaw:1.56,pitch:.12,day:'向南接西脊、蜀峰亭，沿宽路向东北绕行到塔下。',night:'沿半山小路放慢脚步，找横枝上竖着耳羽的领角鸮。'},
+    {name:'北麓杉谷',x:-150,z:-175,yaw:2.37,pitch:-.06,day:'穿过北麓杉谷，白头鹎和灰喜鹊在杉枝间来回。',night:'穿过杉谷，沿山路向半山云径深处走。'},
+    {name:'南麓花坡',x:-170,z:180,yaw:.78,pitch:-.13,day:'南坡花丛开到脚下，花间有蝴蝶，也有成群的山雀。',night:'穿过月下花坡，向北登上山脊。'},
+    {name:'西岭茶亭',x:-230,z:2.38,yaw:Math.PI/2,pitch:.12,day:'半山茶亭歇脚，回望主峰与层叠林海。',night:'在茶亭背后的山脊林里等一声领角鸮的低鸣。'},
+    {name:'杉岭古道',x:-300,z:-2.76,yaw:Math.PI/2,pitch:-.10,day:'沿杉岭古道走上山脊，看两侧林海一直铺到湖边。',night:'沿古道进入山脊深处，留意林间的斑头鸺鹠。'},
+    {name:'林海尽头',x:-455,z:1.67,yaw:Math.PI/2,pitch:.22,day:'向西走林荫环道，向东沿西脊林道到半山云径，再上主峰看电视塔。',night:'沿山脊向东走，杉岭古道深处有夜鸟栖息。'},
+    {name:'西谷驿站',x:-200,z:95,yaw:-.01,pitch:.05,day:'西谷驿站歇脚，看山谷两侧的树冠和飞过的山雀。',night:'从驿站向北上山，去西岭茶亭附近听夜鸟。'}
   ];
   if(temple)stations.push(temple.lookout,temple.gate);
   if(gates)stations.push(...gates.stations);
   if(west)stations.push(...west.stations);
   const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
-  function spots(id){
+  function spots(id,owlStop){
+    if(owlStop!=null)return anchors.owls[owlStop];
     if(id===18)return anchors.low;
     if(id===20||id===22)return anchors.rock;
     if(id===0||id===1||id===29)return anchors.bank;
@@ -1305,7 +1306,7 @@ const Shushan=(()=>{
     }
     const ridge=Ridge.build(scene,images,night,obstacles,occluders,{basalt,bark,season,patch:mobile?patch:null});
     const tree=[],hill=[];
-    anchors={...ridge,tree,hill};
+    anchors={...ridge,tree,hill,owls:{}};
     const trunks=[],crowns=[],blooms=[],ferns=[],reeds=[],flowers=[];
     // Decorative growth has its own stream, separate from bird anchors.
     let detailSeed=55321;
@@ -1929,41 +1930,48 @@ const Shushan=(()=>{
       return [x,seat.y+.039,z];
     }
     for(const stop of [4,5,6]){
-      const id=night?[27,28,27][stop-4]:[10,23,19][stop-4];
+      const id=[10,23,19][stop-4];
       // The lookout moved to the east railing. Place its songbird on a
       // downhill tree's upper bough, level with the deck and left of the bay.
       const home=stop===5?stopPerch(5,14.4,-1.52,-2.42,peak+.62-floor(-33.6,-1.52)):
         stopPerch(stop,6.5,0,-2.04,stop===4?1.98:1.95);
       const refuge=stopPerch(stop,8.3,3.05,2.1,2.62);
-      roostSeats.push({id,stop,home,refuge,size:1,face:1});
+      if(!night)roostSeats.push({id,stop,home,refuge,size:1,face:1});
       if(!night){
         const home=stopPerch(stop,9.3,stop===5?6:-4.1,stop===5?1.8:-1.82,2.65);
         const refuge=stopPerch(stop,10.5,stop===5?-6:stop===6?.4:-.88,stop===5?-1.85:1.85,3.44);
         roostSeats.push({id:stop===5?11:stop===4?19:10,stop,home,refuge,size:.95,face:-1});
       }
     }
-    // 新站的常驻鸟：南湖翠鸟/夜鹭、西峰山雀/斑头鸺鹠、北岭远东山雀/领角鸮。
+    // A short flight stays within one stand. Each point is a physical
+    // branch, including the unoccupied escape perches behind the first row.
+    function owlStand(stop,home,refuge){
+      anchors.owls[stop]=[home,refuge,
+        stopPerch(stop,11.6,5.8,1.86,3.65),stopPerch(stop,12.2,-6.7,-1.78,3.22),
+        stopPerch(stop,5.5,-7.1,-1.86,3.7),stopPerch(stop,3.8,7.6,1.92,2.89)];
+    }
     // Keep the shared detail stream where the old planting left it.
     const savedDetail=detailSeed,savedSeed=seed;
     for(const stop of [7,8,9]){
-      const id=night?[29,28,27][stop-7]:[0,10,11][stop-7];
+      const id=night?29:[0,10,11][stop-7];
       const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95);
       const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62);
-      roostSeats.push({id,stop,home,refuge,size:1,face:1});
+      if(!night||stop===7)roostSeats.push({id,stop,home,refuge,size:1,face:1});
+      if(night&&stop===8)owlStand(stop,home,refuge);
       if(!night){
         const home=stop===7?stopPerch(7,7.4,11.5,1.8,2.55):stopPerch(stop,8.4,stop===8?-3.4:3.1,-1.84,2.55);
         const refuge=stop===7?stopPerch(7,9.4,-11.5,-1.9,2.8):stopPerch(stop,10.4,stop===8?4.2:-1.7,1.9,3.0);
         roostSeats.push({id:stop===7?1:stop===8?23:19,stop,home,refuge,size:.95,face:-1});
       }
     }
-    // The new mid-slope / outer stops also get a resident pair each, so the
-    // spread-out viewpoints are alive instead of empty scenery.
+    // At night only the upper pavilion and interior ridge hold fixed owls.
     for(const stop of [10,12,13,14,15,16,17,18,19]){
-      const ids=night?[28,27,28,27,28,27,28,27,28]:[10,19,23,10,19,23,10,19,10];
+      const ids=[10,19,23,10,19,23,10,19,10];
       const id=ids[stop===10?0:stop===12?1:stop-11];
       const home=stopPerch(stop,7.0,stop%2?2.4:-2.2,-1.9,2.05);
       const refuge=stopPerch(stop,9.2,stop%2?-2.8:2.9,2.0,2.55);
-      roostSeats.push({id,stop,home,refuge,size:.96,face:1});
+      if(night&&stop===13)owlStand(stop,home,refuge);
+      if(!night||[10,16,17].includes(stop))roostSeats.push({id:night?(stop===16?27:28):id,stop,home,refuge,size:.96,face:1});
       if(!night){
         const second=stopPerch(stop,8.2,stop%2?-3.8:3.7,1.86,2.4);
         const secondRef=stopPerch(stop,10.6,stop%2?3.9:-3.9,-1.8,2.7);
@@ -1975,7 +1983,7 @@ const Shushan=(()=>{
     if(gates&&!compact)for(const stop of [22,23,24]){
       const home=stopPerch(stop,19.4,-3.9,-2,2.19);
       const refuge=stopPerch(stop,25.5,4.6,1.8,2.8);
-      roostSeats.push({id:night?28:[19,10,23][stop-22],stop,home,refuge,size:1,face:1});
+      if(!night)roostSeats.push({id:[19,10,23][stop-22],stop,home,refuge,size:1,face:1});
     }
     detailSeed=savedDetail;seed=savedSeed;
     // Separate, physical ridge perches for visiting forest birds. Keep
@@ -1994,7 +2002,7 @@ const Shushan=(()=>{
     if(westBound()<-64){
       const home=stopPerch(5,-15.8,2.1,2.35,1.74);
       const refuge=stopPerch(5,-22.7,-5.6,-1.9,2.63);
-      roostSeats.push({id:night?27:10,stop:5,home,refuge,size:1,face:1,west:true});
+      if(!night)roostSeats.push({id:10,stop:5,home,refuge,size:1,face:1,west:true});
     }
     // Break up the summit clearing with a continuous, lower woodland layer.
     // Use a separate stream so changing the density never moves a bird perch.

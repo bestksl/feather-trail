@@ -55,6 +55,8 @@ const FieldSettings=(()=>{
   }
   function open(){
     if((!ready&&!Macro.active)||dialog.open||KitSwap.busy)return;
+    // Sample the preview separately from the field and the loading interval.
+    first=frames=0;value='—';
     panel('游戏设置','',`
       <div class="prefsRow"><strong>画面质量</strong>
         <div role="group" aria-label="画面质量" aria-describedby="prefsHint">
@@ -62,7 +64,7 @@ const FieldSettings=(()=>{
         </div>
       </div>
       <p id="prefsHint"></p>
-      <div class="prefsRow"><strong>实时帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
+      <div class="prefsRow"><strong>设置预览帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
         <button id="fpsSwitch" role="switch" aria-label="游戏中显示帧率"><span>常显</span><i></i></button>
       </div>
       <p id="refreshHint"></p>
@@ -88,7 +90,7 @@ const FieldSettings=(()=>{
   function confirmExit(){
     const warning=LiveRoom.self?'将离开当前真人房。':BirdRace.running?'本场鸟赛将结束。':'';
     $('panelTitle').textContent='退出游戏？';
-    $('panel').innerHTML='<p>'+warning+'返回首页后，已保存的照片和图鉴进度都会保留。</p>'+
+    $('panel').innerHTML='<p>'+warning+'退出将结束本轮，重新出发时两块电池和存储卡补满。照片和图鉴保留。刷新或切换地图会沿用当前余量。</p>'+
       '<div class="prefsActions"><button id="cancelExit">取消</button><button id="goHome">退出到首页</button></div>';
     $('cancelExit').onclick=()=>{dialog.close();open()};
     $('goHome').onclick=leave;

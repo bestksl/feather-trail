@@ -50,14 +50,16 @@ const Encounters=(()=>{
     // No bird vanishes during AF, a flight or a shot. Prefer unseen perches.
     const resting=v.order.filter(id=>{
       const b=group.find(b=>b.id===id);
-      return b&&b.mode==='rest'&&id!==target&&id!==lock&&id!==acquire&&(!hold||!b.visible);
+      // Remote owls leave the local flock. Keep rotating their slots after landing.
+      const resting=b?b.mode==='rest':!Wildlife.nearby(id,cam)&&Wildlife.sample(id,clock).mode==='rest';
+      return resting&&id!==target&&id!==lock&&id!==acquire&&(!hold||!b?.visible);
     });
-    let old=v.order.length<3?null:resting.find(id=>!group.find(b=>b.id===id).visible)??resting[0];
+    let old=v.order.length<3?null:resting.find(id=>!group.find(b=>b.id===id)?.visible)??resting[0];
     if(old===undefined){v.due=clock+1;return}
     // Keep a quiet walk quiet. A three-place rotation would otherwise
     // put the robin back on a post within seconds of an empty bank.
     // Explicitly watching a missing visitor still uses the usual guide.
-    let pool=v.pool.filter(b=>!v.order.includes(b.id)&&
+    let pool=v.pool.filter(b=>!v.order.includes(b.id)&&Wildlife.nearby(b.id,cam)&&
       (cam.place!==7||b.id!==273||v.watch===b.id));
     const fresh=pool.filter(b=>!v.recent.includes(b.id)||b.id===v.watch);
     if(fresh.length)pool=fresh;

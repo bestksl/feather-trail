@@ -28,6 +28,8 @@
 
 ## 鸟与长焦器材
 
+领角鸮和斑头鸺鹠的背身回望模型使用内置 imagegen 生成的多角度羽色素材（`art/owl27.webp`、`art/owl28.webp`）。运行 `node scripts/owl-plumage.cjs` 可重新生成游戏贴图。头部转动、瞳孔位置和可见性由游戏实时计算。
+
 鸟类与手持相机图由内置 imagegen 生成。第一人称手持图使用 `art/pov0.png` 至 `art/pov6.png` 及同名提示词，28 个视角按机身和镜头外形分组。部分搭配共用图像，铭文和按钮位置有简化，具体型号以器材菜单为准。原版提示词见 `art/prompts.json`，新增提示词见 `art/rest-prompts.json`、`art/field-prompts.json` 和 `art/flight-prompts.json`。新图集经透明轮廓分离、眼位与爪位校准后转为 WebP。鸟类外观与行为按游戏体验模拟。器材按原厂系统和焦段筛选，模型尺寸、取景画面和色调只用于游戏，无法复现实物的全部细节或光学性能。
 
 - 镜头逐项规格链接、画幅和重量取值见[尼康 Z 与索尼 E](art/camera-sources-ns.md)、[佳能 RF 与 M.ZUIKO](art/camera-sources-co.md)。原始资料表还包含未在游戏中开放的短焦型号。游戏使用 `scripts/equipment.cjs` 和 `web/rig.js` 筛选长焦组合。

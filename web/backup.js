@@ -102,6 +102,7 @@ const Backup=(()=>{
     }
     if(row.rigVersion!=null){check(row.rigVersion===1&&cameraBody&&p.optic);p.rigVersion=1}
     if(row.sight!=null){check(['evf','dot'].includes(row.sight));p.sight=row.sight}
+    if(row.trigger!=null){check(['auto','manual'].includes(row.trigger));p.trigger=row.trigger}
     if(row.note!=null){
       check(typeof row.note==='string'&&row.note.length<=256&&!/[<>\x00-\x1f]/.test(row.note));
       p.note=row.note;

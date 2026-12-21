@@ -159,6 +159,27 @@ async function island(browser,mode,old){
   await dest.context().close();
 }
 
+async function failedExposure(browser){
+  for(const key of ['p:','j:']){
+    const p=await open(browser,'localStorage');
+    await p.evaluate(()=>add(3,0,76));
+    const before=await status(p);
+    await p.evaluate(async key=>{
+      const put=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(k,v){
+        if(k.startsWith('xunyu-v1:'+key))throw new DOMException('quota','QuotaExceededError');
+        return put.call(this,k,v);
+      };
+      await add(3,0,98,42);
+    },key);
+    assert.equal(await p.evaluate(()=>db.mode()),'memory');
+    assert.equal((await status(p)).photos,before.photos+1);
+    await reload(p);
+    assert.deepEqual(await status(p),before);
+    await p.context().close();
+  }
+}
+
 async function failures(browser,mode,full){
   const p=await open(browser,mode);
   if(mode!=='none'){
@@ -306,7 +327,7 @@ async function large(browser){
       await failures(browser,mode,full);
       await island(browser,mode,full);
     }
-    await failures(browser,'none',full);
+    await failures(browser,'none',full);await failedExposure(browser);
     await conflict(browser,full);await corrupt(browser,full);
     await legacy(browser,full);await concurrent(browser,full);await large(browser);
     console.log('Backup round-trip, merge, collision, archive, rollback and malformed file tests passed.');

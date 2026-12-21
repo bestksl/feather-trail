@@ -505,5 +505,345 @@ const BirdFlight=(()=>{
       legs.instanceMatrix.needsUpdate=true;
     };
   }
-  return {make,project,hit,thrush,egretBody,waderBody,waderLegs};
+  // Measurements in pixels on the three-view plates. Skull rows run from
+  // crown to throat: height below pupils, half width, sagittal radius.
+  // The atlas baker reads these same sections to unwrap the temple feathers.
+  function owlProfile(id){
+    return id===27?{
+      eyeY:178,foot:882,size:812,eyes:[[-64,0],[63,-3]],
+      skull:[[-108,0,0],[-105,38,42],[-98,71,77],[-87,100,100],[-71,124,125],
+        [-54,139,143],[-34,149,156],[-15,155,163],[0,158,165],[20,160,167],[41,162,166],
+        [62,162,161],[83,159,152],[98,154,142],[112,145,126],[126,124,103],[143,85,66],[155,0,0]],
+      // y, left/right edges, z of spine, thickness of folded wings
+      mantle:[[212,268,268,-40,0],[232,190,349,-32,60],[254,139,395,-26,98],
+        [280,116,422,-20,133],[302,111,432,-14,148],[330,95,448,-7,165],
+        [370,71,456,0,183],[415,55,460,4,195],[460,44,462,6,199],[510,40,457,9,202],
+        [566,42,447,19,195],[625,47,434,27,183],[684,55,412,39,164],[746,64,381,56,141],
+        [795,79,350,71,112],[829,93,321,86,88],[848,107,293,97,62],[862,149,237,107,26],[865,166,176,109,0]],
+      tail:[[690,102,276,122,42],[783,104,269,146,36],[848,111,263,167,28],
+        [901,114,252,177,20],[954,122,239,190,16],[983,141,224,194,10],[1002,165,208,197,4]]
+    }:{
+      eyeY:135,foot:755,size:841,eyes:[[-65,-1],[65,3]],
+      skull:[[-118,0,0],[-115,39,41],[-108,70,73],[-98,93,99],[-85,113,118],
+        [-67,132,139],[-47,147,156],[-23,157,166],[0,165,172],[24,169,175],[50,172,173],
+        [70,171,165],[90,169,154],[106,160,143],[119,148,125],[135,117,96],[145,78,61],[150,0,0]],
+      mantle:[[154,275,275,-37,0],[173,189,373,-32,64],[199,140,410,-26,112],
+        [232,110,433,-19,149],[260,95,441,-12,169],[302,68,452,-7,189],
+        [338,48,464,0,202],[380,39,470,4,209],[436,34,470,9,212],[491,40,464,18,206],
+        [550,46,448,29,188],[614,53,419,45,161],[663,75,390,63,135],[689,88,372,75,108],
+        [708,114,343,86,85],[727,137,301,103,56],[740,161,258,115,31],[745,184,211,116,0]],
+      tail:[[620,122,298,131,43],[717,127,294,152,37],[781,135,278,175,26],
+        [844,132,270,192,20],[918,127,266,211,17],[965,134,258,219,13],
+        [989,147,244,221,9],[1004,169,225,223,5]]
+    };
+  }
+  function rearOwl(id){
+    const {eyeY,foot,size,eyes,skull,mantle,tail}=owlProfile(id);
+    const tuft=id===27,vertices=[],uv=[],colour=[],indices=[];
+    // Fixed body in perch coordinates. The neck and its landmarks rotate
+    // together about the head joint. One indexed mesh and one material.
+    function vertex(x,y,z,u,v,light){
+      vertices.push(x/size,y/size,z/size);
+      uv.push(u/1024,1-v/1024);
+      colour.push(light,light,light);
+    }
+    function surface(rows,n,fn){
+      const start=vertices.length/3;
+      for(let j=0;j<rows.length;j++)for(let i=0;i<=n;i++){
+        const k=start+j*(n+1)+i;
+        fn(rows[j],i/n,j,i%n);
+        if(j&&i)indices.push(k-n-2,k-n-1,k,k-n-2,k,k-1);
+      }
+    }
+    // Tapered feather tips break the hard silhouette at seams. Their
+    // roots and UVs stay on the same shell even when the head turns.
+    function fringe(index,dx,dy,dz,w){
+      const x=vertices[index*3]*size,y=vertices[index*3+1]*size,z=vertices[index*3+2]*size;
+      const u=uv[2*index]*1024,v=(1-uv[2*index+1])*1024,light=colour[index*3];
+      const k=vertices.length/3;
+      vertex(x-w,y,z-w,u-w,v,light);
+      vertex(x+w,y,z+w,u+w,v,light);
+      vertex(x+dx,y+dy,z+dz,u,v+5,light*.86);
+      indices.push(k,k+1,k+2);
+    }
+    const centre=244;
+    for(const part of [mantle,tail])surface(part,40,([y,l,r,z,d],u,j,i)=>{
+      const h=u*2*PI,side=sin(h),back=cos(h),x=(l+r+(r-l)*side)/2;
+      const fringeOffset=sin(i*17+j*45)*sin(j*13-i)*min(2,d*.1);
+      const ao=part===tail?.67+.19*ease((y-foot+32)/105):.73+.32*ease((y-eyeY-86)/78);
+      vertex(x-centre+fringeOffset,foot-y,z+d*back,x,y,ao*(.73+.28*abs(back)-.09*side));
+    });
+    // Two feathered tarsi, each with a pair of hind toes curling around
+    // the branch. The tail extends behind and below the claws.
+    for(const side of [-1,1]){
+      const leg=side*(tuft?67:88);
+      const patch=tuft?[300,868]:[330,741];
+      surface([[156,39],[78,34],[37,27],[14,21],[-6,16]],12,([y,r],u)=>{
+        const h=u*2*PI;
+        vertex(leg+r*sin(h),y,r*cos(h),patch[0]+9*sin(h),patch[1]-min(115,y),.58+cos(h)*.16);
+      });
+      for(const finger of [-1,1])for(const dir of [-1,1]){
+        const path=[[0,16,14],[18,13,12],[35,7,10],[42,-1,7],[46,-11,6],[45,-21,4],[40,-32,.6]];
+        surface(path,8,([z,y,r],u,j)=>{
+          const a=u*2*PI,b=j*.3;
+          vertex(leg+finger*(10+z*.33)+r*sin(a)+dir*z*.17,y+r*cos(a)*cos(b)-dir*3-5,dir*(z+r*cos(a)*sin(b)),
+            patch[0]+sin(a)*6,patch[1]+cos(a)*4,(j<3?.84:.12)*(.8+.2*cos(a)));
+        });
+      }
+    }
+    const neck=vertices.length/3;
+    // A broad facial plane with recessed eye sockets, raised corneas and
+    // a domed occiput. Feathered sides extend down over the shoulders.
+    function depth(x,y,c,r){
+      if(c<0)return r*c;
+      const orbit=((abs(x)-64)/34)**2+(y/32)**2;
+      return r*.87*c**.64-10*Math.exp(-orbit*.59)+11*Math.exp(-orbit*2.9)
+        +9*Math.exp(-((x/31)**2+((y-42)/44)**2));
+    }
+    const crown=vertices.length/3;
+    for(const rear of [0,1])surface(skull,40,([y,r,d],u,j,i)=>{
+      const h=(u-.5+rear)*PI,x=sin(h)*r,c=cos(h),z=depth(x,y,c,d);
+      const edge=sin(i*157+j*57)*sin(i*21-j)*ease(abs(x)/134)*min(1,r/12);
+      vertex(x+edge,-y,z,522+492*u,146+y+rear*344,
+        (1.02-.0013*y+.12*c-.08*sin(h))*(1-.37*ease((y-71)/65)));
+    });
+    for(const rear of [0,1])for(let i=0;i<40;i++){
+      const h=(i/40-.5+rear)*PI,start=crown+rear*skull.length*41+i;
+      const spread=3+2*sin(119*i+7);
+      fringe(start+41*11,sin(h)*spread,-10-5*cos(i*37),cos(h)*spread,1.7);
+      fringe(start+41*12,sin(h)*spread,-7-4*sin(i*17),cos(h)*spread,1.5);
+      if(i%2)fringe(start+41*2,sin(h)*4,2+3*cos(17*i),cos(h)*4,1.6);
+    }
+    if(tuft)for(const side of [-1,1]){
+      // Swept, tapered ear feathers rooted behind the brow.
+      const plumes=[[-153,134,4,4],[-150,133,13,9],[-141,130,22,12],[-130,126,27,15],
+        [-116,119,30,18],[-94,109,34,21],[-75,101,35,22],[-51,88,26,17]];
+      const root=vertices.length/3;
+      surface(plumes,14,([y,x,w,d],u,j,i)=>{
+        const h=u*2*PI,k=x+w*sin(h);
+        vertex(side*k,-y+side*3+sin(i*16+j)*2,12+.38*(y+90)+d*cos(h),
+          272+side*(.61*x+31+.63*w*sin(h)),eyeY+y+10,.92+.23*cos(h));
+      });
+      for(let j=1;j<5;j++)for(const i of [1,2,3,4,5,6,9,11,13]){
+        fringe(root+j*15+i,side*(8+sin(i*17+j)*4),15+9*cos(91*i-j),2*cos(i*7),1.6);
+      }
+    }
+    // Narrow, curved upper mandible standing clear of the facial disc.
+    const bill=tuft?[[24,128,8,9],[42,139,16,24],[57,145,16,30],[71,148,12,31],
+      [81,159,10,20],[93,165,6,11],[106,165,.6,1]]:
+      [[18,129,7,15],[35,141,17,24],[48,147,18,35],[62,148,16,39],
+      [75,159,12,28],[87,174,7,11],[98,171,.6,1]];
+    surface(bill,16,([y,z,w,d],u)=>{
+      const h=u*2*PI;
+      vertex(w*sin(h),-y,z+d*cos(h),512+(tuft?287:290)+w*sin(h)*.78,700+eyeY+y,.69+.31*cos(h)-.14*sin(h));
+    });
+    const pupils=eyes.map(([x,y])=>{
+      const k=skull.findIndex(row=>row[0]>=y),a=skull[k-1],b=skull[k],p=(y-a[0])/(b[0]-a[0]);
+      const c=Math.sqrt(1-(x/blend(a[1],b[1],p))**2);
+      return new T.Vector3(x,-y,depth(x,y,c,blend(a[2],b[2],p))).multiplyScalar(1/size);
+    });
+    const geometry=new T.BufferGeometry(),p=new T.Float32BufferAttribute(vertices,3);
+    p.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',p);
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colour,3));
+    geometry.setIndex(indices);geometry.userData.species=id;
+    const rig={geometry,neck,plumage:'owl'+id,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2)};
+    const rotation=new T.Quaternion(),angles=new T.Euler(),v=new T.Vector3(),neckBase=new T.Vector3();
+    const toward=new T.Vector3(),axisY=new T.Vector3(0,1,0);
+    let facing,landed;
+    rig.project=(a,camera,cam,focal,length,look)=>{
+      rig.origin.set(a.x,a.y,a.z);
+      if(facing==null||a.landed!==landed){
+        facing=Math.atan2(cam.x-a.x,cam.z-a.z);
+        landed=a.landed;
+        rig.q.setFromAxisAngle(axisY,facing);
+      }
+      const f=look?.amount||0,rest=PI-.24;
+      if(look&&look.aim==null){
+        const angle=Math.atan2(cam.x-a.x,cam.z-a.z)-facing-rest;
+        look.aim=clamp(Math.atan2(sin(angle),cos(angle)),-3.05,3.05);
+      }
+      const swing=sin(f*PI),tilt=look?.settle||0;
+      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.055*swing,
+        rest+(look?.aim||0)*f-.068*tilt,(look?.roll||0)*f-.058*swing+.092*tilt,'YXZ'));
+      neckBase.set(28+14*swing+7*f,foot-eyeY+8+11*swing+f*(6+(look?.lift||0)*56),-35+40*f).multiplyScalar(1/size);
+      for(let i=neck;i<p.count;i++){
+        v.fromArray(vertices,i*3).applyQuaternion(rotation).add(neckBase);
+        p.setXYZ(i,v.x,v.y,v.z);
+      }
+      p.needsUpdate=true;
+      const frame=projectMesh(rig,camera,cam,focal,length,0,.49,0);
+      frame.body=frame.eye;
+      // Focus at the mantle surface or at the chosen cornea. The origin
+      // is deep inside the torso, outside the DOF at long focal lengths.
+      frame.body.plane=frame.depth-.24*length;
+      // Evaluate visibility in head space. The far eye disappears behind
+      // the nasal bridge before the nearer one rounds the edge of the disc.
+      toward.copy(camera.position).sub(rig.origin).applyAxisAngle(axisY,-facing)
+        .multiplyScalar(1/length).sub(neckBase).normalize();
+      const visible=[];
+      for(const pupil of pupils){
+        v.set(pupil.x<0?-.35:.35,0,.94).applyQuaternion(rotation);
+        if(v.dot(toward)<.31)continue;
+        v.copy(pupil).applyQuaternion(rotation).add(neckBase).applyMatrix4(view);
+        const s=focal/max(.015,-v.z);
+        const eye=[(cam.w/2+s*v.x-frame.left)/frame.sw,(cam.h/2-s*v.y-frame.sy)/frame.sh];
+        eye.plane=-v.z;
+        visible.push(eye);
+      }
+      frame.pair=visible.sort((a,b)=>a[0]-b[0]);
+      frame.eye=visible[0]||frame.body;frame.bodyFocus=!visible.length;
+      return frame;
+    };
+    return rig;
+  }
+  // Resting birds use the same plumage as flight. The turned skull is
+  // projected back onto the focal plane, so a twig between the bird and
+  // camera still occludes the face. Coordinates are in image widths.
+  // Measured pupil centres on the two owl portraits that show both eyes.
+  // Never synthesize a second AF point for a one-eyed side profile.
+  const otherPupil=id=>id===27?[512/566,165/753]:id===28?[565/620,115/722]:null;
+  function headRig(id,eye,aspect,face){
+    const [ex,ey]=eye,other=otherPupil(id),disc=!!other;
+    const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
+    const cx=disc?.708:ex-face*radius*.29;
+    // Skull cross sections (u, depth). The two three-quarter views have
+    // a visible far eye. Rotate the cheek, bill and far brow together.
+    const section=disc?[[0,0],[.44,0],[.53,.101],[.623,.174],[ex,.199],
+      [.792,.207],[.822,.205],[.855,.178],[.875,.15],[other[0],id===27?.094:.083],[.936,.041],[1,0]]:
+      [0,ex-radius*2,ex-radius,ex,ex+radius,ex+radius*2,1]
+        .filter((x,i)=>i===0||i===6||x>0&&x<1)
+        .map(x=>[x,radius*max(0,1-((x-cx)/(1.8*radius))**2)]);
+    const n=section.length,throat=disc?ey+.264:min(.65,ey+1.52*radius/aspect);
+    const rows=[0,ey*.58,ey,...[.2,.4,.6,.8,1].map(f=>blend(ey,throat,f)),1];
+    const pos=new Float32Array(n*rows.length*3),uv=[],indices=[];
+    const anchor=2*n+section.findIndex(([x])=>x===ex);
+    for(let j=0;j<rows.length;j++)for(let i=0;i<n;i++){
+      uv.push(section[i][0],1-rows[j]);
+      const k=j*n+i;
+      if(i&&j)indices.push(k-n-1,k-1,k-n,k-n,k-1,k);
+    }
+    const eyeOut=[ex,ey],far=other?.slice();
+    const farAnchor=disc?2*n+section.findIndex(([x])=>x===other[0]):0;
+    function project(yaw,pitch,roll,lift){
+      const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch),cr=cos(roll),sr=sin(roll);
+      let k=0;
+      for(const v of rows){
+        const f=ease((throat-v)/(throat-ey)*(disc?2.15:1.23));
+        for(const [u,depth] of section){
+          const x=u-cx,y=(v-ey)*aspect;
+          // Ear tufts sit above the curved face. The short bill projects
+          // in front of it and rotates as a unit down to the tip.
+          const bill=disc?ease((v-ey-.02)/.075)*ease((u-.78)/.045)*ease((.936-u)/.058):0;
+          const cheek=disc?blend(.116,depth,ease(v/ey)):depth;
+          const z=blend(cheek,.187,bill);
+          const w=f*(disc?1:ease(2.25-abs(x)/radius));
+          const side=x*cy-sy*z,down=y*cp+sp*(x*sy+z*cy);
+          pos[k++]=u-.5+w*(side*cr-down*sr-x);
+          pos[k++]=.5-v-w*(side*sr+down*cr-y-lift)/aspect;
+          k++;
+        }
+      }
+      eyeOut[0]=pos[anchor*3]+.5;eyeOut[1]=.5-pos[anchor*3+1];
+      if(far){
+        // Interpolate on the same meridian as the second pupil, just
+        // above the main eye row. Its parallax differs from the near eye.
+        const k=farAnchor*3,f=(ey-other[1])/(ey-rows[1]);
+        far[0]=.5+blend(pos[k],pos[k-3*n],f);
+        far[1]=.5-blend(pos[k+1],pos[k-3*n+1],f);
+      }
+    }
+    // Recover texture coordinates from exactly the triangle hit in the
+    // viewfinder. No readback, extra draw or second silhouette at the bill.
+    function source(u,v){
+      if(v>throat)return [u,v];
+      for(let i=0;i<indices.length;i+=3){
+        const a=indices[i],b=indices[i+1],c=indices[i+2],x=pos[a*3],y=pos[a*3+1];
+        const bx=pos[b*3]-x,by=pos[b*3+1]-y,cx=pos[c*3]-x,cy=pos[c*3+1]-y;
+        const dx=u-.5-x,dy=.5-v-y,det=bx*cy-by*cx;
+        const s=(dx*cy-dy*cx)/det,t=(dy*bx-dx*by)/det;
+        if(s>=-1e-6&&t>=-1e-6&&s+t<=1.000001){
+          const interp=k=>(1-s-t)*uv[a*2+k]+s*uv[b*2+k]+t*uv[c*2+k];
+          return [interp(0),1-interp(1)];
+        }
+      }
+      return [-1,-1];
+    }
+    return {project,source,eye:eyeOut,far,pos,uv,indices,radius,edge:n-1};
+  }
+
+  // One decision per encounter or quiet interval, independent of FPS,
+  // autofocus retries and the second pass used for full-size photos.
+  function attention(random=Math.random){
+    const nearby=new Map();
+    function look(key,id,a,t,cam,eye,aspect,face,owl,screened,eyeHeight){
+      const dx=cam.x-a.x,dz=cam.z-a.z,dy=a.y+eyeHeight-cam.y;
+      const distance=hypot(dx,dy,dz),limit=owl?12:8.8;
+      if(distance>=limit||a.mode!=='rest'||a.feeding||a.tilt||a.trunk||a.water||a.gait||a.action){
+        nearby.delete(key);return null;
+      }
+      let s=nearby.get(key);
+      if(!s||s.id!==id||s.rear!==a.rear||s.landed!==a.landed||t<s.last||t-s.last>.75){
+        s={id,rear:a.rear,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
+        nearby.set(key,s);
+      }
+      s.last=t;
+      if(t>=s.next){
+        const chance=(owl?.76:.49)*ease((limit-distance)/3);
+        s.next=t+(distance>limit-2 ? .85+random() : (owl?4.8:3.2)+random()*4);
+        if(random()>=chance||screened(a.x,a.z))return null;
+        s.start=t;s.turn=(a.rear?.54:owl?.21:.12)+random()*.11;
+        s.hold=(a.rear?1.12:owl?.66:.28)+random()*(owl?1.02:.52);
+        s.release=s.start+s.turn+s.hold;
+        s.end=s.release+s.turn*1.54;
+        s.next=max(s.next,s.end+1.4);
+        const peek=random()<.26;
+        s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
+        s.roll=face*(random()-.5)*(owl?.105:.24);
+        s.pitch=clamp(Math.atan2(dy,hypot(dx,dz)),-.24,.24)*(owl?.48:.44);
+        s.lift=peek?.16:random()*.065;
+        if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
+        else s.rig??=headRig(id,eye,aspect,face);
+      }
+      if(!(t>s.start&&t<s.end))return null;
+      const amount=ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5);
+      const settle=ease((t-s.start-s.turn-.1)/.24);
+      if(a.rear){
+        s.neck.amount=amount;
+        s.neck.settle=amount*(settle-.56*ease((t-s.start-s.turn-.49)/.36));
+        return s.neck;
+      }
+      s.rig.project(s.yaw*amount,s.pitch*amount,s.roll*amount*(1-.49*settle),
+        s.lift*s.rig.radius*amount*(1-.33*settle));
+      return s.rig;
+    }
+    return {look,clear:()=>nearby.clear(),forget:key=>nearby.delete(key)};
+  }
+  // Allocate only on a real glance. Once still, restore the original
+  // four corners with a six-index draw, reusing the same GPU buffers.
+  function poseHead(mesh,rig){
+    const g=mesh.geometry;
+    if(!rig&&!g.userData.head)return;
+    if(!g.userData.head||rig&&g.userData.head!==rig){
+      const next=new T.BufferGeometry(),last=rig.pos.length/3-1;
+      const edge=rig.edge;
+      next.setAttribute('position',new T.BufferAttribute(rig.pos.slice(),3).setUsage(T.DynamicDrawUsage));
+      next.setAttribute('uv',new T.Float32BufferAttribute(rig.uv,2));
+      next.setIndex([0,last-edge,edge,edge,last-edge,last,...rig.indices]);
+      next.userData.head=rig;
+      next.boundingSphere=new T.Sphere(new T.Vector3(),1);
+      mesh.geometry=next;g.dispose();
+    }
+    const geo=mesh.geometry,p=geo.attributes.position;
+    if(rig){
+      p.array.set(rig.pos);geo.setDrawRange(6,rig.indices.length);
+    }else{
+      if(geo.drawRange.count===6)return;
+      const uv=geo.attributes.uv;
+      for(let i=0;i<p.count;i++)p.setXYZ(i,uv.getX(i)-.5,uv.getY(i)-.5,0);
+      geo.setDrawRange(0,6);
+    }
+    p.needsUpdate=true;
+  }
+  return {owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,hit,thrush,egretBody,waderBody,waderLegs};
 })();

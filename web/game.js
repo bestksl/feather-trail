@@ -611,17 +611,18 @@ function track(dt){
     if(progress>=1){lock=acquire;audio.focus()}
   }
   const locked=lock!=null;
-  const {x:fx,y:fy,size}=Pursuit.frame(subject);
-  const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size;
+  const {x:fx,y:fy,size,height=size*.78}=Pursuit.frame(subject);
+  const changed=reticleBox.x!==fx||reticleBox.y!==fy||reticleBox.size!==size||reticleBox.height!==height;
   if(changed){
-    reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;
-    el.style.cssText='left:'+fx+'px;top:'+fy+'px;width:'+size+'px;height:'+size*.78+'px';
+    reticleBox.x=fx;reticleBox.y=fy;reticleBox.size=size;reticleBox.height=height;
+    el.style.cssText='left:'+fx+'px;top:'+fy+'px;width:'+size+'px;height:'+height+'px';
   }
+  el.classList.toggle('owlAF',!!subject?.pair);
   el.classList.toggle('locked',locked);el.classList.toggle('waiting',acquire!=null&&!locked);
   const showMeter=acquire!=null&&!locked;
   if(showMeter){
     if(changed||meter.hidden){
-      meter.style.left=fx+'px';meter.style.top=(fy+size*.39+12)+'px';
+      meter.style.left=fx+'px';meter.style.top=(fy+height*.5+12)+'px';
     }
     meter.firstElementChild.style.transform='scaleX('+progress+')';
   }
@@ -629,7 +630,7 @@ function track(dt){
   const scenery=!subject&&!travel&&stable&&!FieldInsects.searching&&!Pursuit.lost;
   el.classList.toggle('scenery',scenery);
   $('focusState').classList.toggle('locked',locked||scenery);
-  const status=locked?(subject.flight?Pursuit.status(subject):'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'微距 · 寻找焦点'):scenery?'景物合焦':'寻找焦点';
+  const status=locked?(subject.flight?Pursuit.status(subject):subject.bodyFocus?'主体合焦':subject.pair?'鸟眼合焦':'已合焦')+'  ·  '+World.bearing(subject.x,subject.y,subject.z).range.toFixed(1)+' m':travel?'举镜中':!stable?'稳住镜头':acquire!=null?'对焦中':Pursuit.lost?'脱焦 · 找回鸟眼':FieldInsects.searching?(FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'点昆虫进特写 · 快门拍普通照'):scenery?(AutoShot.active?'自动 · 等待鸟类合焦':'景物合焦'):'寻找焦点';
   const label=$('focusState').lastElementChild;
   if(label.textContent!==status)label.textContent=status;
 }
@@ -880,9 +881,9 @@ async function locationChange(id,goal){
   }
   LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
   if(!id&&!TrailGS.active){
-    habitats[0].splice(0,3,'翡翠溪谷','清晨','stream');
-    toast('当前使用原版溪谷场景');
-  }else if(!id)habitats[0].splice(0,3,'林荫步道','林间晨光','woods');
+    habitats[0].splice(1,2,'清晨','stream');
+    toast('林荫步道 · 已加载经典溪谷场景');
+  }else if(!id)habitats[0].splice(1,2,'林间晨光','woods');
   frameTime=performance.now();
   const initial=Wildlife.starters(id,Atlas.season);
   const open=initial.map(i=>birds[i]).filter(b=>!recorded(id,b));
@@ -971,8 +972,11 @@ function evaluateShot(b,frameBirds=[]){
     size=clamp(Math.round(25-68*Math.max(.38-frame,frame-.55,0)),0,25);
     note=!safe?'鸟儿被裁切了，稍微拉远一点。':sharp<40?'试着把焦点移到鸟眼上，镜头停稳再拍。':frame<.34?'再拉近一点，让鸟儿填满更多画面。':frame>.6?'拉远一点，给鸟儿留些空间。':compose<24?'让主体靠近中心或三分线交点。':'焦点清晰，构图也很舒服。';
   }
+  if(pan&&safe){
+    if(frame<.34)note=(sharp>=40?'对焦稳定，':'')+'主体偏小。再拉近一点，给飞行方向留出空间。';
+    else if(frame<=.6)note=sharp<40?'跟着鸟眼匀速转动，按下快门后继续摇拍。':compose<24?'往飞行方向多留一点空间。':'鸟眼跟得很稳，飞行姿态清晰。';
+  }
   if(CameraKit.optic.mm)note=note.replace('拉远一点','往后退几步').replace('再拉近一点','再靠近一点');
-  if(pan&&safe)note=sharp<40?'跟着鸟眼匀速转动，按下快门后继续摇拍。':compose<24?'往飞行方向多留一点空间。':'鸟眼跟得很稳，飞行姿态清晰。';
   return {sharp,compose,size,note,pan,habitat,gyro:PanGyro.active,flight:b.flight,guest:b.guest,score:sharp+compose+size};
 }
 function dismissReceipt(){
@@ -994,7 +998,7 @@ async function scenePhoto(pressedAt){
   shooting=true;$('forget').disabled=true;
   try{
     const {image}=World.expose(clock,null,tele,false,null);
-    const time=Date.now(),p={id:String(time),time,bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
+    const time=Date.now(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
     lastCapture=pressedAt;CameraPower.spend();shutterEffect();
@@ -1025,6 +1029,7 @@ async function shoot(auto=false){
       const [x,y]=World.sight();
       Macro.switchToMacro({x,y});return;
     }
+    if(AutoShot.active)return;
     return scenePhoto(pressedAt);
   }
   shooting=true;$('forget').disabled=true;
@@ -1039,7 +1044,7 @@ async function shoot(auto=false){
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
     const time=Date.now();
-    const p={...shot,id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
+    const p={...shot,trigger:auto===true?'auto':'manual',id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
     Object.assign(p,await image);
     await db.put(p);
     journal=await db.journal();photos=await db.list();
@@ -1082,7 +1087,14 @@ canvas.onmousedown=e=>{
     if(hold?.type==='swap'){lower();return}
     lift('right',lastMouse.x,lastMouse.y);
   }else if(e.button===0){
-    if(hold)Pursuit.press('mouse');
+    if(hold){
+      // A pointer over the insect is an entry into close-up, not a shutter
+      // press at the (potentially different) centre of the finder.
+      if(!rig.free&&FieldInsects.searching&&FieldInsects.target(lastMouse.x,lastMouse.y)){
+        Macro.switchToMacro(lastMouse);return;
+      }
+      if(!AutoShot.active)Pursuit.press('mouse');
+    }
     else if(!rig.free){rig.duck=false;pointers.set('mouse',{...lastMouse,drag:false})}
   }
 };
@@ -1232,7 +1244,7 @@ function setAutoPan(enabled){
   symbol.dataset.icon=enabled?'drag':'camera';
   symbol.innerHTML=icon(symbol.dataset.icon);
   shutter.title=enabled?'推摇杆移镜，轻推微调，松手停止':manualTitle;
-  shutter.setAttribute('aria-label',enabled?'移镜摇杆，轻推微调，合焦自动拍摄':manualLabel);
+  shutter.setAttribute('aria-label',enabled?'移镜摇杆，轻推微调，仅鸟类合焦时自动拍摄':manualLabel);
   if(touchDisplay.matches)canvas.setAttribute('aria-label',enabled?'左摇杆移动，举镜后拖动移镜，合焦自动拍摄':sceneLabel);
   mobileHint.innerHTML=enabled?'推摇杆移镜<br>绿框自动拍摄':manualHint;
 }
@@ -1424,15 +1436,43 @@ dialog.onclick=e=>{
 // panel() already clears input on entry. The asynchronous close event can
 // arrive after the first movement key on the way to a new pin.
 dialog.onclose=()=>{if(!dialog.open){audio.stop();Showcase.dispose();PanGyro.reset();$('panel').replaceChildren()}};
+let packReady=false;
+function mountainProgress(){
+  const day=localBirds(4),night=localBirds(5);
+  const all=new Set([...day,...night].map(b=>b.id));
+  return {total:all.size,n:[...all].filter(id=>mountainRecords.has(id)).length};
+}
+function showPeriod(){
+  const i=Atlas.selected,button=$('periodProgress');
+  button.hidden=i!==4&&i!==5;
+  if(button.hidden)return;
+  const {n,total}=mountainProgress(),period=i===4?'日间':'夜观';
+  button.textContent='全时段 '+n+'/'+total+'\n'+period+' '+count(i)+'/'+localBirds(i).length;
+  button.title='查看大蜀山'+period+'图鉴';
+  button.disabled=!packReady;
+  button.onclick=()=>Guide.open(i);
+}
+$('atlas').addEventListener('sitechange',showPeriod);
+$('newOuting').onclick=()=>{
+  if(ready||!$('returnSite').hidden||shooting||Macro.saving)return;
+  panel('结束本轮？','', '<p>重新出发会补满两块电池和存储卡。已保存的照片与图鉴都会保留。</p>'+
+    '<div class="prefsActions"><button id="keepPack">继续本轮</button><button id="resetPack">结束并补给</button></div>','fieldPrefs');
+  $('keepPack').onclick=()=>dialog.close();
+  $('resetPack').onclick=()=>{AutoShot.endOuting();showProgress();dialog.close()};
+};
 function showProgress(){
+  showPeriod();
+  const {used,card}=CameraPower.summary();
+  $('outingLeft').hidden=!used;
+  $('outingLeft').textContent=card?'本轮余 '+card+' 张':'本轮已拍满';
+  $('newOuting').hidden=!used||!$('returnSite').hidden;
   $('homeCount').textContent=anyCount()+' / '+birds.length;
   document.querySelectorAll('.region').forEach(card=>{
     const i=+card.dataset.scene;
-    const n=count(i)+(i===4?count(5):0);
-    const total=localBirds(i).length+(i===4?localBirds(5).length:0);
+    const {n,total}=i===4?mountainProgress():{n:count(i),total:localBirds(i).length};
     let label=card.querySelector('small');
     if(!label){label=document.createElement('small');card.appendChild(label)}
-    label.textContent='已拍 '+n+' / '+total;
+    label.textContent=(i===4?'全时段 ':'已拍 ')+n+' / '+total;
   });
 }
 // The quick, local undo ends on departure. A signed-in player can still
@@ -1563,7 +1603,7 @@ function showPhoto(p,status='',transient=false){
   const other=habitats.slice(1).map((_,n)=>(p.place+n+1)%habitats.length).find(i=>residentGoal(i)!=null);
   const nextPlace=done && other!=null && !!status;
   const when=new Date(Number(p.time)).toLocaleDateString('zh-CN');
-  const meta=habitats[p.place][0]+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
+  const meta=habitats[p.place][0]+(p.trigger==='auto'?' · 自动拍摄':p.trigger==='manual'?' · 手动拍摄':'')+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
   const scores=[['对焦',+p.sharp,45],['构图',+p.compose,30],[p.habitat?'生境':'占比',+p.size,25]];
   panel(b.name,meta,
     '<div class="resultGrid"><div class="photo"><img src="'+validImage(p.src)+'" alt="'+b.name+'的照片"><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
@@ -1704,7 +1744,7 @@ async function init(){
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
   await FieldAccount.ready;
-  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();CameraPower.init(AutoShot.paint);$('hostRace').disabled=$('enterSite').disabled=false;
+  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();CameraPower.init(AutoShot.paint);packReady=true;$('hostRace').disabled=$('enterSite').disabled=false;
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   const start=await Atlas.first;
   if(window.XY_BOOT){

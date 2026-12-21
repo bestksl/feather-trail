@@ -62,7 +62,7 @@ const assert=require('node:assert/strict');
   url.searchParams.set('classic','1');
   await page2.goto(url.href);await page2.waitForFunction(()=>typeof ready!=='undefined'&&ready&&group.length===6);
   const fallback=await page2.evaluate(()=>[cam.place,group.length,TrailGS.active,$('placeName').textContent]);
-  assert.deepEqual(fallback,[0,6,false,'翡翠溪谷']);
+  assert.deepEqual(fallback,[0,6,false,'林荫步道']);
   console.error('21/21 occlusion pairs, 15/15 focus checks, classic fallback passed');
   await page2.close();
  }finally{await browser.close()}

@@ -38,8 +38,8 @@ const World = (() => {
     ["东方白鹳","沿浅水找高大的白色身影，留意黑色长嘴与红腿。",0.4586,0.9669],
     ["反嘴鹬","在浅水里找黑白相间的小鸟，细长的嘴尖向上翘。",0.3696,0.9574],
     ["普通鸬鹚","沿水道察看突出的木桩，暗色羽毛衬出嘴基的一抹黄。",0.599,0.9712],
-    ["领角鸮","沿环山路听低沉的短鸣。在横枝上找一对竖起的耳羽。",0.5954,0.9216],
-    ["斑头鸺鹠","火山瀑的斜坡旁有几根横枝，仔细找圆头和浅色横斑。",0.5855,0.9224],
+    ["领角鸮","走到半山云径，听林子里的低鸣。留意斜坡横枝上竖起的耳羽。",0.5954,0.9216],
+    ["斑头鸺鹠","从西峰云台沿山脊慢走，在林间横枝上找圆头和浅色横斑。",0.5855,0.9224],
     ["夜鹭","去蜀峰湾栈道，沿木栏和岸边的石头寻找黑冠与白颊。",0.4448,0.9367]
   ].map(([name,clue,fx,fy],id)=>{
     return {id,name,clue,fx,fy,place:Wildlife.residents.findIndex(ids=>ids.includes(id))};
@@ -90,6 +90,7 @@ const World = (() => {
       const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
+    if(b.glance)[u,v]=b.glance.source(u,v);
     if(b.water?.feet&&!BirdFlight.egretBody(u,v))return false;
     const pixels=masks[b.id];
     if(!pixels)return Math.hypot(u-.5,v-.5)<.4;
@@ -107,7 +108,13 @@ const World = (() => {
     for(const k of ['woods','trunk','leaves','soil','moss'])images[k]?.cancel?.();
   }
   function preload(keys,priority='auto'){
-    return Promise.all(keys.map(k=>{
+    // Only load the extra plumage with the two night residents. If an
+    // atlas is unavailable, let that bird use its ordinary perching pose.
+    function load(k){
+      if(k===27||k===28)return Promise.all([image(k),image('owl'+k).catch(()=>{})]);
+      return image(k);
+    }
+    function image(k){
       if (images[k]) return images[k].ready;
       const im=new Image();
       im.fetchPriority=priority;
@@ -127,7 +134,8 @@ const World = (() => {
       });
       images[k]=im;
       return im.ready;
-    }));
+    }
+    return Promise.all(keys.map(load));
   }
 
   const T=THREE, canvas=document.getElementById('scene');
@@ -204,6 +212,7 @@ const World = (() => {
   // speed bonus and crouch multiplier identical for both input methods.
   const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?6.2:5.2;
   function home(){
+    attention?.clear();
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7){
@@ -381,6 +390,7 @@ const World = (() => {
     for(const key of Object.keys(images)){
       const id=Number(key);
       if(!(id>=30)||live.has(id)||images[id].cancel)continue;
+      attention?.forget(id);
       const mesh=flockMeshes.get(id);
       if(mesh){
         mesh.traverse(o=>{o.geometry.dispose();o.material.dispose()});
@@ -396,13 +406,14 @@ const World = (() => {
       delete masks[id];delete images[id];
     }
   }
-  let flightCenter;
+  let flightCenter,attention;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
     const {x,z,wing,air,mode}=a,flight=wing>=0;
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
+    if(flight||a.gait)attention?.forget(key);
     if(a.gait){
       const rigKey='ground:'+key;
       let rig=rigs.get(rigKey);
@@ -462,7 +473,24 @@ const World = (() => {
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
     }
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
-    let [ex,ey]=eyes[id];
+    if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
+    let glance=null;
+    if(!reduce&&!water&&(x-cam.x)**2+(z-cam.z)**2<169){
+      const owl=Wildlife.owlStop(id)!=null;
+      if(owl||b.length<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
+        attention??=BirdFlight.attention();
+        glance=attention.look(key,id,a,t,cam,eyes[id],restH/base,Wildlife.facing(id),owl,screened,(b.fy-eyes[id][1])*restH);
+      }
+    }else attention?.forget(key);
+    if(a.rear&&!reduce){
+      const rigKey='owl:'+key;
+      let rig=rigs.get(rigKey);
+      if(!rig){rig=BirdFlight.rearOwl(id);rigs.set(rigKey,rig)}
+      const frame=rig.project(a,camera,cam,scale(),base,glance);
+      return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
+        rig,rigKey,length:base,maskKey:id,glance,...frame};
+    }
+    let [ex,ey]=glance?.eye||eyes[id];
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
     // A bird leans about its feet. Use the same transform for the texture,
     // the eye and the inverse AF mask so it never slides off the perch.
@@ -470,6 +498,10 @@ const World = (() => {
       const c=Math.cos(a.tilt),s=Math.sin(a.tilt),dx=ex-b.fx,dy=(b.fy-ey)*h/w;
       ex=b.fx+dx*c-dy*s;ey=b.fy-(dx*s+dy*c)*w/h;
     }
+    const primary=[flip?1-ex:ex,ey];
+    const other=glance?.far||BirdFlight.otherPupil(id);
+    // Mirroring swaps the physical eyes. Order them in finder space.
+    const pair=other?(flip?[[1-other[0],other[1]],primary]:[primary,[...other]]):null;
     const local=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
     const depth=-local.z,s=scale()/Math.max(.01,depth);
     const sw=s*w,sh=s*h;
@@ -479,13 +511,15 @@ const World = (() => {
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
-    return {id,key,x,y,z,mode,air,visible,water,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
+    return {id,key,x,y,z,mode,air,visible,water,glance,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
-      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,eye:[flip?1-ex:ex,ey]};
+      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
   }
   function flock(t,notify){
     project();
-    const group=Wildlife.ids().map(i=>pose(birds[i],t));
+    // Exclude remote owls from the finder, thermal view, AI and call picker.
+    const group=[];
+    for(const id of Wildlife.ids())if(Wildlife.nearby(id,cam))group.push(pose(birds[id],t));
     const roost=land?.roost;
     if(roost){
       if(!Wildlife.shared)roost.step(t,cam,screened,notify);
@@ -549,16 +583,30 @@ const World = (() => {
     // focus through a photographer or a vehicle, including in a saved JPEG.
     return !blocked(occlusion)&&!window.PeerDemo?.blocks(occlusion)&&!window.FieldDrive?.blocks(occlusion);
   }
-  function eyeVisible(b,frame){
-    const x=b.left+b.sw*b.eye[0],y=b.sy+b.sh*b.eye[1];
-    if(x<0||x>cam.w||y<0||y>cam.h||!onBird(b,x,y))return false;
+  function eyeVisible(b,frame,crop=1){
+    if(!b.pair)return clearEye(b,b.eye,frame,crop);
+    for(const point of b.pair){
+      if(!clearEye(b,point,frame,crop))continue;
+      b.eye=point;b.bodyFocus=false;
+      return true;
+    }
+    if(b.body&&clearEye(b,b.body,frame,crop)){
+      b.eye=b.body;b.bodyFocus=true;
+      return true;
+    }
+    return false;
+  }
+  function clearEye(b,point,frame,crop){
+    const x=b.left+b.sw*point[0],y=b.sy+b.sh*point[1];
+    if(Math.abs(x-cam.w/2)>=cam.w*crop*.5||Math.abs(y-cam.h/2)>=cam.h*crop*.5||!onBird(b,x,y))return false;
     return !frame.some(o=>o.visible&&o.depth<b.depth&&insideMask(o,x,y));
   }
   function texture(b){
-    if(spriteTex.has(b.id))return spriteTex.get(b.id);
-    const im=images[b.id];
+    const key=b.rig?.plumage??b.id;
+    if(spriteTex.has(key))return spriteTex.get(key);
+    const im=images[key];
     const tex=new T.Texture(im);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
-    spriteTex.set(b.id,tex);return tex;
+    spriteTex.set(key,tex);return tex;
   }
   // The depth buffer keeps the focus plane sharp. Aperture samples in the
   // background are rejected at depth discontinuities to avoid halos on birds.
@@ -574,14 +622,14 @@ const World = (() => {
       const uniforms={
         thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
-        eye:{value:new T.Vector4()},
+        eye:{value:new T.Vector4()},plume:{value:false},
         limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
       };
       const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
         vertexShader:'varying vec2 tex;void main(){tex=uv;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`
           varying vec2 tex;
-          uniform bool thermal;
+          uniform bool thermal,plume;
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap;
@@ -642,6 +690,9 @@ const World = (() => {
               vec2 dir=vec2(1.,0.);float weight=1.;
               mat2 rot=mat2(-.73737,.67549,-.67549,-.73737);
               float lod=clamp(log2(max(1.,radius*(taps<16 ? .48 : .36)+lengthPx*.045)),0.,2.5);
+              // A coarse background mip can include the brighter feathers
+              // at the silhouette even when the depth tap is behind them.
+              if(plume&&z>plane&&length((tex-eye.xy)*eye.zw)<1.3)lod=0.;
               for(int i=0;i<16;i++){
                 if(i>=taps)break;
                 float t=(float(i)+.5)/float(taps);
@@ -742,7 +793,7 @@ const World = (() => {
     }
     const progress=locked===null?settling:1;
     uniforms.spot.value.set(sx/cam.w,1-sy/cam.h);
-    uniforms.focus.value=subject?subject.depth*(.64+.36*progress):0;
+    uniforms.focus.value=subject?(subject.eye.plane??subject.depth)*(.64+.36*progress):0;
     if(!subject&&locked==null&&!observe&&typeof FieldInsects!=='undefined'){
       const near=FieldInsects.focusDistance(sx,sy,8.6);
       if(near<8.6)uniforms.focus.value=near;
@@ -755,6 +806,7 @@ const World = (() => {
     uniforms.aperture.value=scale()*cam.dpr*pupil*.5*
       clamp((cam.mm-wide)/138,0,1);
     uniforms.cap.value=clamp(canvas.height*.016,6,16);
+    uniforms.plume.value=!!subject?.rig?.plumage;
     const eye=uniforms.eye.value;
     if(subject&&locked!=null){
       eye.set((subject.left+subject.sw*subject.eye[0])/cam.w,1-(subject.sy+subject.sh*subject.eye[1])/cam.h,
@@ -866,6 +918,7 @@ const World = (() => {
         flockMeshes.set(b.key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
+      if(b.glance||mesh.geometry.userData.head)BirdFlight.poseHead(mesh,b.glance);
       const shadow=mesh.children[0];
       // A small silvery fish follows the actual bill pivot in the same
       // local frame as the eye, including the mirrored pose and exposure.
@@ -921,7 +974,7 @@ const World = (() => {
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;
-      if(id!=null&&mm!==previous.mm&&!eyeVisible(subject,birds))return null;
+      if(id!=null&&(subject.pair||mm!==previous.mm)&&!eyeVisible(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
       return {...(id==null?{}:grade(subject,birds)),image:World.snapshot()};

@@ -56,6 +56,7 @@ s:nth-child(4){right:0;bottom:0;transform:rotate(180deg)}
 #focusState.locked i{background:var(--green);box-shadow:0 0 8px #9af994a0}
 #reticle{position:absolute;left:50%;top:50%;width:88px;height:76px;color:white;--size:18px;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 2px #0006);pointer-events:none;display:grid;place-items:center;transition:color .22s,width .14s,height .14s}
 #reticle.locked{color:var(--green);--size:14px}
+#reticle.owlAF{transition:color .12s}
 #reticle div:before,#reticle div:after{position:absolute;content:'';height:1.5px;width:14px;background:currentColor;top:50%;left:50%;transform:translate(-50%,-50%)}
 #reticle div:after{transform:translate(-50%,-50%) rotate(90deg)}
 #reticle.locked div{display:none}
@@ -364,7 +365,7 @@ dialog.result{width:min(996px,94vw)}
 #camera.rightHold :is(.zoom, footer, footer button){pointer-events:none}
 #camera:not(.aiming) :is(.frame,.zoom,#reticle,#onboard){display:none}
 #camera.aiming #observe{display:none}
-#camera.aiming header{opacity:0;pointer-events:none}
+#camera.aiming header{opacity:0;visibility:hidden;pointer-events:none}
 #camera.aiming header button{pointer-events:none}
 header{transition:opacity .17s}
 #observe{position:absolute;bottom:calc(var(--bottom)/2 + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,50%);padding:12px 20px;border-radius:40px;color:#ffffffec;white-space:nowrap;font-size:14px;letter-spacing:.3px;border:1px solid #ffffff38;background:#1023178c;backdrop-filter:blur(13px);pointer-events:none}
@@ -829,6 +830,11 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .atlasIntro{top:43%;transform:translateY(-50%);right:auto;width:min(42%,30em)}
 .districtLine{display:flex;align-items:center;gap:.5em;font-size:.94em;letter-spacing:.12em;color:#ffe197}
 .districtLine svg{width:1.25em;height:1.25em}
+.siteHeading{display:flex;align-items:center;gap:.8em;white-space:nowrap}
+#periodProgress,#newOuting{font-size:.82em;line-height:1.5;color:#fff2c9;background:#101e1bb3;border-radius:.8em;border:1px solid #fff4;letter-spacing:.02em;padding:.45em .75em}
+#periodProgress{white-space:pre-line;text-align:left}
+#periodProgress:hover,#newOuting:hover{background:#304d3e}
+#outingLeft{display:block;color:inherit;font-size:.76em;letter-spacing:0;line-height:1.2;font-weight:500}
 #destination{font:600 clamp(44px,min(calc(var(--field-h)*.113),calc(var(--field-w)*.081)),116px)/1.25 'Songti SC',STSong,'Noto Serif CJK SC',serif;letter-spacing:.13em;margin:.11em 0 .17em}
 #aboutSite{line-height:1.93;max-width:25em;color:#ffffffea;letter-spacing:.055em;text-wrap:pretty}
 .atlasSelect,#period,#period button,#enterSite{display:flex;align-items:center;white-space:nowrap}

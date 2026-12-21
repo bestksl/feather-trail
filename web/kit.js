@@ -105,10 +105,10 @@ const CameraKit=(()=>{
       '<div class="shelf">'+
       '<section class="bodies"><div class="rackHead">机身</div><div class="rackScroll">'+bodyList+'</div></section>'+
       '<section class="lensRack"><label class="rackHead">'+icon('search')+'<input type="search" id="lensSearch" placeholder="搜索镜头或焦段" aria-label="搜索镜头或焦段" maxlength="50"><span id="mountTag"></span></label>'+
-      '<div class="kitPresets" role="group" aria-label="按题材推荐器材">'+Shelf.presets.map(p=>'<button data-preset="'+p.id+'">'+p.label+'</button>').join('')+'</div>'+
+      '<div class="kitPresets" role="group" aria-label="按题材推荐器材">'+Shelf.presets.map(p=>'<button data-preset="'+p.id+'">'+(p.id==='flight'?'红点追拍套装':p.label)+'</button>').join('')+'</div>'+
       '<div class="rackScroll" id="options"></div></section>'+
       '<section id="showroom"><div class="product"><canvas id="kitModel" aria-label="拖动旋转器材模型"></canvas><small>拖动旋转</small></div>'+
-      '<div id="kitStats"></div><div class="sights"><button data-sight="evf">'+icon('focus')+'EVF</button><button data-sight="dot"><i></i>红点</button></div>'+
+      '<div id="kitStats"></div><div class="sights"><button data-sight="evf">'+icon('focus')+'EVF</button><button data-sight="dot"><i></i>红点取景器</button></div>'+
       '<button id="kitSave" class="primary">使用这套器材</button></section></div>','kit');
     const input=$('lensSearch'),list=$('options');
     $('panelMeta').innerHTML='<button data-slot="tele"><b>A　长焦</b><span></span></button>'+
