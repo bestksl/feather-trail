@@ -56,7 +56,7 @@ assert.deepEqual(stops[0].slice(0,5).map(([n,x,z])=>[n,x,z]),[
   ['中庙码头',-14.5,27],['中庙老街',0,225],['西岸浅滩',-88,Laoshan.coast(-88)+4.5],
   ['东岸芦湾',88,Laoshan.coast(88)+4.5],['后山远眺',0,264]]);
 assert.deepEqual(stops[1].slice(0,8).map(s=>s[0]),['岛上码头','渔村小径','文峰塔下','岛北林缘','西山观景','东岸山径','圣妃庙','南塘遗址']);
-assert.equal(stops.reduce((n,s)=>n+s.length,0),35);
+assert.equal(stops.reduce((n,s)=>n+s.length,0),36);
 for(const [port,list] of stops.entries())for(const [i,[name,x,z,yaw,pitch,note]] of list.entries()){
   assert.ok(Laoshan.walkable(x,z),'station not walkable: '+name);
   assert.ok(Number.isFinite(Laoshan.floor(x,z)),'no floor at '+name);
@@ -133,6 +133,39 @@ assert.deepEqual(stops[0].slice(-3).map(s=>s[0]),['中庙步行街','临湖商�
 for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
 for(let x=-131;x<=-19.5;x+=.5)assert(land.openGround(x,27,.24),'blocked pier alley at '+x);
 for(let d=63;d>=7;d-=.5)assert(land.openGround(107,Laoshan.hotel.z+d,.24),'hotel entry '+d);
+// The vehicle approach is also a walkable route. Verify the actual deck
+// mesh against foot height along both bends and the level upper crossing.
+const courtPoint=(r,d)=>{
+  const c=Math.cos(.235),s=Math.sin(.235),{x,z}=Laoshan.hotel;
+  return [x+(r-22)*c-d*s,z-(r-22)*s-d*c];
+};
+function checkCourt(r,d,probe=false){
+  const [x,z]=courtPoint(r,d),y=Laoshan.floor(x,z);
+  assert(land.openGround(x,z,.29),'blocked drive '+[r,d]);
+  if(probe){
+    const ray=new T.Raycaster(new T.Vector3(x,y+1.5,z),new T.Vector3(0,-1,0),0,2);
+    const hit=ray.intersectObjects(land.occluders,false)[0];
+    assert(hit&&Math.abs(hit.point.y-y)<.04,'hotel deck mismatch '+[r,d,hit?.point.y,y]);
+  }
+  return y;
+}
+for(const side of [-1,1]){
+  for(const offset of [-2.5,0,2.5]){
+    const R=20.5+offset;
+    let prev=checkCourt(side*(17+R),72);
+    for(let j=0;j<=160;j++){
+      const t=j*PI/320;
+      const y=checkCourt(side*(17+R*Math.cos(t)),71-R*Math.sin(t),offset===0&&j%37===8);
+      assert(y>=prev-1e-6&&y-prev<.032,'uneven vehicle approach');
+      prev=y;
+    }
+    assert(Math.abs(prev-17.78)<.001);
+    for(let i=0;i<=68;i++)assert(Math.abs(checkCourt(i*.5-17,50.5-offset)-prev)<.001);
+  }
+  for(let j=0;j<=75;j++)checkCourt(side*j/2,74);
+}
+for(let d=60;d<=80;d++)assert(Math.abs(checkCourt(0,d,d===78)-13.42)<.001);
+assert(!land.openGround(...courtPoint(0,56.35),.24),'walked through raised podium');
 // Both stair flights, the ramp and the length of the arcade must be
 // traversable. A detached shop in the lakeside walk would break this.
 for(const side of [-4.6,0,4.6]){

@@ -62,6 +62,34 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
     console.log(port,i,status);
     assert.equal(status.port,port);assert.ok(status.clear);assert.ok(status.nearby>0,'birds near landing '+i%n);
     if(out){await p.waitForFunction(()=>$('toast').hidden);await shot('area'+port+'-'+i%n)}
+    if(port&&await p.evaluate(k=>Ferry.station(k).name==='酒店前广场',i%n)){
+      // Walk from the map landing, up the left ramp, through the porte
+      // cochere and back down. Only feed steering, never move the camera.
+      const result=await p.evaluate(()=>{
+        const [x,z]=Laoshan.courtView,c=Math.cos(.235),s=Math.sin(.235);
+        let high=cam.y,steps=0;
+        function walkTo(r,d){
+          const tx=x+r*c-(d-79)*s,tz=z-r*s-(d-79)*c;
+          while(Math.hypot(cam.x-tx,cam.z-tz)>.085){
+            const yaw=Math.atan2(tx-cam.x,cam.z-tz)-cam.yaw,last=cam.y;
+            const moved=World.walk(Math.sin(yaw),Math.cos(yaw),.04,false);
+            if(++steps>2000||moved<.01||Math.abs(last-cam.y)>.04)
+              throw Error('Hotel drive obstruction '+[r,d,cam.x,cam.z,last,cam.y]);
+            high=Math.max(high,cam.y);
+          }
+        }
+        const low=cam.y;
+        walkTo(-37.5,74);
+        for(const side of [-1,1])for(let j=0;j<=60;j++){
+          const a=(side<0?60-j:j)*Math.PI/120;
+          walkTo(side*(17+20.5*Math.sin(a)),71-20.5*Math.cos(a));
+        }
+        walkTo(37.5,74);walkTo(0,79);
+        return [high-low,Math.abs(cam.y-low),steps];
+      });
+      assert(Math.abs(result[0]-4.36)<.01&&result[1]<.01);
+      console.log('PASS hotel approach, through arch and return',result);
+    }
    }
    if(!port){
     await p.tap('#ferryOpen');await p.tap('[data-sail="0"]');
