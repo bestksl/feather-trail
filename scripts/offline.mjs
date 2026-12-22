@@ -16,7 +16,6 @@ const data=Buffer.concat(['grove','grove2','grove3'].map(key=>
 const doc=read('index.html')
   .replace('<html lang="zh-CN">','<html lang="zh-CN" data-offline>')
   .replace(/<script src="start\.js"><\/script>/g,'')
-  .replace('<strong id="loadPercent">0%</strong>', '')
   .replace(/<div class="loadBytes">.*<\/div>/,'')
   .replace(/<link rel="stylesheet" href="(kit|finder|account|driving|ferry|macro|macroalbum|touch|entrygates)\.css">/g,(_,file)=>'<style>'+read(file+'.css')+'</style>')
   .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+read('style.css')+'</style><script>window.XUNYU_ASSETS='+JSON.stringify(assets)+';window.XY_GS="'+data+'";</script>')

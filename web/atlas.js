@@ -175,6 +175,7 @@ const Atlas=(()=>{
   }
   function arrived(){
     clearTimeout(noteTimer);
+    window.FieldLoad?.finish();
     el('loading').hidden=true;
     // Keep the same sentence readable on cached and offline visits without
     // holding up the camera or intercepting the player's first input.
@@ -335,7 +336,7 @@ const Atlas=(()=>{
   });
   const direct=url.has('classic')||url.has('splat')?0:routes.indexOf(url.get('map'));
   if(direct>=0){resolveFirst(direct)}
-  else open(null,resolveFirst);
+  else{open(null,resolveFirst);window.FieldLoad?.picker()}
   function loading(i,initial=false){
     const classic=i===0&&(url.has('classic')||!window.WebGL2RenderingContext);
     const progress=initial&&!window.XUNYU_ASSETS;
@@ -357,6 +358,7 @@ const Atlas=(()=>{
     document.querySelector('.loadArt').hidden=i!==0;
     showNote(i);
     el('loading').hidden=false;
+    window.FieldLoad?.scene();
   }
   first.then(i=>{
     if(seasonal(i))visited=true;
