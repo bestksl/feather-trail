@@ -118,7 +118,7 @@ const Guide=(()=>{
       '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
       '<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+clue(b,site)+'</p>'+
       (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
-      (nearby?'<div class="captionLine">日间 · '+hint+'</div>':site===4&&id===160?'<div class="captionLine">日间 · 水面上空</div>':site===7&&(id===174||id===160)?'<div class="captionLine">坝顶朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
+      (nearby?'<div class="captionLine">日间 · '+hint+'</div>':site===4&&id===160?'<div class="captionLine">日间 · 水面上空</div>':site===7&&(id===174||id===160)?'<div class="captionLine">分流岛朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
       '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present||nearby?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
       (FieldAccount.canLogin?signIn:'')+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+

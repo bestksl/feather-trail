@@ -400,7 +400,7 @@ const Wildlife=(()=>{
         if(Trail.board(x,z,site)||Trail.islets.some(([u,v,w,d])=>Math.hypot((x-u)/w,(z-v)/d)<1.05))return false;
         continue;
       }
-      if(site===7?Heng.waterDist(x,z)>=0||Heng.deckAt(x,z)||Heng.floor(x,z)>a[1]+.05:
+      if(site===7?!Heng.swimmingWater(x,z)||Math.abs(Heng.waterAt(x,z)-a[1])>.05:
         Trail.board(x,z,site)||(site===2?Trail.lake2D(x,z)>=1:z>=-2.5&&Trail.lake3D(x,z)>=1))return false;
     }
     return true;
@@ -546,7 +546,7 @@ const Wildlife=(()=>{
           const angle=a.phase+i*Math.PI/4,[x,y,z]=a.at;
           const p=[x+2.2*Math.sin(angle),y,z+2.2*Math.cos(angle)];
           const [u,,v]=p;
-          const wet=site===7?Heng.waterDist(u,v)<-.6&&!Heng.deckAt(u,v)&&Heng.floor(u,v)<y:
+          const wet=site===7?Heng.swimmingWater(u,v)&&Math.abs(Heng.waterAt(u,v)-y)<.05:
             site===6?Laoshan.floor(u,v)<0&&!Laoshan.board(u,v)&&islandPassage(a.at,p):
             site===3?(v<-3||Trail.lake3D(u,v)<.96)&&!Trail.board(u,v,site):
             Trail.lake2D(u,v)<.96&&!Trail.board(u,v,site);

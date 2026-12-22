@@ -192,7 +192,7 @@ const World = (() => {
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
     // Preserve depth precision when surveying the lake from above.
     camera.near=cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
-    camera.far=cam.place===6?14000:165;
+    camera.far=cam.place===6?14000:cam.place===7?790:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
     camera.zoom=cam.mm*cam.frame/wide;

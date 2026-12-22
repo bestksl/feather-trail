@@ -767,7 +767,7 @@ function advance(dt,now,elapsed=dt){
       const edge=bounds?(cam.x<bounds.x0+1.2||cam.x>bounds.x1-1.2||cam.z<bounds.z0+1.2||cam.z>bounds.z1-1.2):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
       const water=cam.x>Trail.shore(cam.z)-1&&cam.x<Trail.far(cam.z,cam.place)+1;
       if(cam.steep)toast('坡太陡了，请沿步道绕行');
-      else toast(cam.place===7?(Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':Math.abs(cam.x)>Heng.bounds.x1-1.5||Math.abs(cam.x)<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'沿河岸行走，可从坝顶、淠河木桥、北湾栈桥或丰源湖木桥过河'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||Math.abs(cam.z)>Shushan.limit-1.5?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
+      else toast(cam.place===7?(Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':cam.x>Heng.bounds.x1-1.5||cam.x<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'沿河岸行走，可从淠河木桥、北湾栈桥或丰源湖木桥过河'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||Math.abs(cam.z)>Shushan.limit-1.5?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
       lastHint=now;
     }
   }else blockedAt=0;
@@ -1797,7 +1797,7 @@ function help(){
   steps.splice(5,0,['waves','切换鸟声','左侧最多显示两只刚叫过的鸟。'+(phone?'点鸟名':'点鸟名或按 1、2')+'切换听声方向。举镜时只显示一个对焦框，自动对准离对焦点最近的鸟眼。']);
   if(hasGyro)steps.splice(6,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
-  else if(cam.place===7)steps.push(['drag','坝顶观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
+  else if(cam.place===7)steps.push(['drag','分流岛观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
   if(bikeMap)steps.push(['drag','载具','点「载具」召唤小电驴，走近黄色共享单车点「骑单车」。'+(phone?'用左摇杆驾驶，滑屏环顾。':'W/S 前后，A/D 转向，空格停车，U 下车。')+'点「自动上山」沿路登顶，下车后举镜拍鸟。']);
   else if(!LiveRoom.self)steps.push(['drag','小电驴','点「载具」可召唤小电驴，或选「地图导航」标记目的地。点「自动骑行」上车，途中可接管或下车。'+(cam.place===6?'过湖请先下车乘船。':'')]);
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到小电驴旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);

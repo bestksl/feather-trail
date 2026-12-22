@@ -49,12 +49,14 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    cam.yaw=0;
    for(let i=0;i<340;i++){World.walk(0,1,1/60,false);if(cam.blocked)return false}
    cam.yaw=-Math.PI/2;
-   return advance(()=>cam.x<=-79);
+   if(!advance(()=>cam.x<=6.35))return false;
+   for(let i=0;i<40;i++)World.walk(0,1,1/60,false);
+   return cam.x>=5.7&&cam.x<=6.35;
   });
-  assert.ok(trip,'walk to the white gate, climb the upstream pavilion and cross the spillway');
+  assert.ok(trip,'walk to the white gate, climb the upstream pavilion and stop at the spillway guard');
   for(const id of [0,18,6,17,1]){
    await tap('#minimap');await tap('#mapStops');
-   if(id===0){assert.equal(await p.locator('#openSill').count(),0);await snap('dam-stations')}
+   if(id===0){assert.equal(await p.locator('#openSill').count(),1);await snap('dam-stations')}
    await tap('[data-stop="'+id+'"]');
    await require('./finish-walk.cjs')(p,id);
    await p.waitForFunction(i=>{
@@ -69,15 +71,17 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
    }
    if(id===17)assert.ok(await p.evaluate(()=>cam.z<Heng.crossZ),'walk back to the bridge entrance');
   }
-  console.log('PASS bridgehead, crest walk and station round trip');
-  await p.waitForFunction(()=>group.some(b=>b.key==='soar-174')&&group.some(b=>b.key==='soar-160'));
+  console.log('PASS bridgehead, divider walk and station round trip');
+  // Turn from the weir to the sky above the river, as suggested by the station.
   for(const id of [174,160]){
+   await p.evaluate(()=>{Object.assign(cam,{yaw:-.22,pitch:.43});World.project()});
+   await p.waitForFunction(id=>group.some(b=>b.key==='soar-'+id),id,{timeout:42000});
    await tap('#af');await p.waitForFunction(()=>hold&&!travel);
    // Ease the virtual photographer's gaze onto the moving eye once a frame.
    await p.evaluate(id=>{
     function aim(){
      if(!hold)return;
-     const mm=cam.mm;Object.assign(cam,{yaw:.24,pitch:.39,mm:62});
+     const mm=cam.mm;Object.assign(cam,{yaw:-.22,pitch:.43,mm:62});
      const bird=World.flock(clock).find(b=>b.key==='soar-'+id);
      if(bird){
       const [yaw,pitch]=World.point(bird.left+bird.sw*bird.eye[0],bird.sy+bird.sh*bird.eye[1]);

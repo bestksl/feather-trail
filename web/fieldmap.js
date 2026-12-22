@@ -26,16 +26,17 @@ const FieldMap=(()=>{
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
   const shushanLeft=Shushan.westEdge-10,shushanTop=-310,shushanScale=1.125;
-  // 横排头 uses its own 2.18 px/m chart for the river-widened 272 m × 330 m map.
-  const hengLeft=-164.9,hengTop=-180,hengScale=2.18;
+  // Fit both banks on the same chart without distorting the river.
+  const hengScale=()=>size/(Heng.bounds.x1-Heng.bounds.x0),hengLeft=()=>Heng.bounds.x0;
+  const hengTop=()=>(Heng.bounds.z0+Heng.bounds.z1-size/hengScale())/2;
   const heng=()=>place===7;
   const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
   const lowScale=()=>{const b=bounds();return b?Math.min(size/(b.x1-b.x0),size/(b.z1-b.z0)):5};
   const lowOff=()=>{const b=bounds(),s=lowScale();return [(size-(b.x1-b.x0)*s)/2,(size-(b.z1-b.z0)*s)/2]};
-  const left=()=>heng()?hengLeft:bounds()?bounds().x0:shushanLeft;
-  const top=()=>heng()?hengTop:bounds()?bounds().z0:shushanTop;
-  const px=x=>heng()?(x-hengLeft)*hengScale:bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
-  const pz=z=>heng()?(z-hengTop)*hengScale:bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
+  const left=()=>heng()?hengLeft():bounds()?bounds().x0:shushanLeft;
+  const top=()=>heng()?hengTop():bounds()?bounds().z0:shushanTop;
+  const px=x=>heng()?(x-hengLeft())*hengScale():bounds()?lowOff()[0]+(x-left())*lowScale():(x-shushanLeft)*shushanScale;
+  const pz=z=>heng()?(z-hengTop())*hengScale():bounds()?lowOff()[1]+(z-top())*lowScale():(z-shushanTop)*shushanScale;
   const stops=id=>Trail.parks[id]?.stations||
     (Shushan.westBound()===-64?Shushan.stations.slice(0,20):Shushan.stations);
   function lowland(plan){
@@ -148,7 +149,7 @@ const FieldMap=(()=>{
       for(const z of Trail.outerBridges)line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],Math.max(5,sc*2.1),'#ff944d');
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
-    if(place===7){const hb=Heng.bounds;g.strokeRect(px(hb.x0),pz(hb.z0),(hb.x1-hb.x0)*hengScale,(hb.z1-hb.z0)*hengScale)}
+    if(place===7){const hb=Heng.bounds;g.strokeRect(px(hb.x0),pz(hb.z0),(hb.x1-hb.x0)*hengScale(),(hb.z1-hb.z0)*hengScale())}
     else g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
     g.setLineDash([]);
     if(place!==7)for(const s of plan.stations){
@@ -331,7 +332,7 @@ const FieldMap=(()=>{
     g.fillText('N',big?656:355,big?66:95);
     if(big){
       if(place===7){
-        const bar=100*hengScale;
+        const bar=100*hengScale();
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('100 m',688-bar/2,631);
       }else if(plan?.bounds){
         const metres=place<2?(lowScale()>30?3:10):40,bar=metres*lowScale();

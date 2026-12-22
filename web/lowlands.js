@@ -5,11 +5,9 @@ const Lowlands=(()=>{
   const wood=0x714428,trim=0xbc854b,tile=0x344047;
   // Split only the indices of a finished heightfield. UVs, vertex colours
   // and smooth normals on a seam still refer to the very same vertices.
-  function ground(scene,geo,material,occluders){
+  function ground(scene,geo,material,occluders,cols=5,rows=7){
     const {widthSegments:nx,heightSegments:nz}=geo.parameters;
     const source=geo.index.array,p=geo.attributes.position,v=new V();
-    // Both parks are about 265 x 330 metres. Keep patches near 50 m wide.
-    const cols=5,rows=7;
     let root;
     for(let z=0;z<rows;z++)for(let x=0;x<cols;x++){
       const x0=Math.floor(nx*x/cols),x1=Math.floor(nx*(x+1)/cols);
@@ -331,9 +329,9 @@ const Lowlands=(()=>{
       (batches[kind]??=[]).push([obj.matrix.clone(),new T.Color(c)]);
     }
     const box=(...a)=>add('beam',...a);
-    function stick(a,b,r,c=wood){
+    function stick(a,b,r,c=wood,kind="pole"){
       const v=b.clone().sub(a),mid=b.clone().lerp(a,.5);
-      add('pole',mid.x,mid.y,mid.z,r,v.length(),r,c,new T.Quaternion().setFromUnitVectors(up,v.normalize()));
+      add(kind,mid.x,mid.y,mid.z,r,v.length(),r,c,new T.Quaternion().setFromUnitVectors(up,v.normalize()));
     }
     function post(x,z,h,r=.105,c=wood){
       add('pole',x,h*.5-.15,z,r,h+.3,r,c);
@@ -461,7 +459,8 @@ const Lowlands=(()=>{
       for(let j=0;j<7;j++){
         const a=j*2.4+x,k=h*(j===0?.04:.19+.13*sin(a*1.3));
         const tip=new V(x+k*cos(a),h*(j===0?1:.67+.22*cos(a)),z+k*sin(a));
-        stick(fork,tip,.058,0x5c412c);
+        if(id===7)stick(fork,tip,.096,0x5c412c,"beam");
+        else stick(fork,tip,.058,0x5c412c);
         tip.y+=base;crowns.push([tip,tint,h*.48,a]);
       }
     }
@@ -693,7 +692,7 @@ const Lowlands=(()=>{
       if(!touch)add('spray',v.x,v.y-.56,v.z,w,w,1,tint,a,-1.48);
     }
     for(let i=0;i<(touch?3100:6200);i++){
-      const x=rand(lake?-73:id===7?-127:-58,lake?73:id===7?127:58),z=lake?rand(-1,80):id===7?rand(-177,147):rand(-68,68);
+      const x=rand(lake?-73:id===7?Heng.bounds.x0+9:-58,lake?73:id===7?127:58),z=lake?rand(-1,80):id===7?rand(-177,147):rand(-68,68);
       if(id===7){
         // The widened river, the 总干渠 and the lake are excluded by dry().
         if(Heng.road(x,z)>1.65&&Heng.dry(x,z,.85))
@@ -737,11 +736,11 @@ const Lowlands=(()=>{
       const canopy=id===7&&kind==='spray';
       // Poles cost three times as many triangles as beams. Use coarser
       // cells for beams to limit draw calls, even across the entire dam.
-      const span=kind==='beam'?92:46;
+      const span=id===7?(kind==='beam'?120:130):kind==='beam'?92:46;
       for(const item of list){
         const m=item[0].elements;
         const k=solid||canopy?Math.round(m[12]/span)+65536*Math.round(m[14]/span):
-          Math.floor(m[12]/32)+10*Math.floor(m[14]/32);
+          Math.floor(m[12]/32)+65536*Math.floor(m[14]/32);
         if(!groups.has(k))groups.set(k,[]);
         groups.get(k).push(item);
       }

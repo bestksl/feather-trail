@@ -48,7 +48,7 @@ const Atlas=(()=>{
     ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','kaifusnow','shushan'],
     ['大蜀山','合肥 · 蜀山区  /  夜观','沿半山云径听领角鸮低鸣，在西峰云台的密林里找斑头鸺鹠。山下可到蜀峰湾等夜鹭。','night','night'],
     ['姥山岛','合肥 · 巢湖  /  湖岛','从湖街浮码头乘游船或快艇横渡巢湖。到小渔村听鸟，循山径去文峰塔，或绕到旧酒店的中庭。','menulaoshan','laoshan'],
-    ['横排头','六安 · 裕安区  /  淠河','从听瀑滩看小坝放水，等小白鹭涉水追鱼。沿坝顶走到白色闸楼，再去分流堤凉亭看河心草滩和远处的淠河木桥。','hengpaitou','hengpaitou']
+    ['横排头','六安 · 裕安区  /  淠河','从听瀑滩看小坝放水，等小白鹭涉水追鱼。穿过白色闸楼看湖水漫过长坝，再去分流堤凉亭看河心草滩和远处的淠河木桥。','hengpaitou','hengpaitou']
   ];
   const ids=[4,7,6,2,3,0,1];
   const seasonal=i=>i===4||i===5||i===7;
@@ -290,7 +290,7 @@ const Atlas=(()=>{
     el('loading').classList.toggle('lakeLoading',i===3);
     el('loadError').hidden=true;
     el('loadPlace').textContent=data[i][0];
-    el('loadTech').textContent=i===7?'淠河 · 坝顶观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
+    el('loadTech').textContent=i===7?'淠河 · 分流岛观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     el('loadState').textContent='加载中…';
     const image=cover(i,season),panel=el('loadView');

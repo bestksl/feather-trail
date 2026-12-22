@@ -35,7 +35,7 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,10348,1929],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+for(const [id,instances,obstacles] of [[7,11352,2200],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
@@ -56,7 +56,7 @@ for(const [id,instances,obstacles] of [[7,10348,1929],[2,5549,707],[3,2650+Trail
     }
   }
   const indexed=SightIndex.build(land.occluders);
-  const cam=new T.PerspectiveCamera(58,844/390,.046,165),frustum=new T.Frustum();
+  const cam=new T.PerspectiveCamera(58,844/390,.046,id===7?790:165),frustum=new T.Frustum();
   const meshes=solids.concat(ground),cost=o=>o.geometry.index.count/3*(o.count||1);
   const full=meshes.reduce((n,o)=>n+cost(o),0);
   const stats=[];
