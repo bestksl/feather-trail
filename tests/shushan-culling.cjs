@@ -6,7 +6,7 @@ let mobile=false;
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:40,height:40})});
-const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan'].map(name=>
+const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 // Keep nest sites repeatable when counting the geometry of a stationary view.
 const fieldMath=Object.create(Math);

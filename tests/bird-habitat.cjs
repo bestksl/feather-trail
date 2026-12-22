@@ -11,7 +11,7 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const TrailGS={active:false};
-const files=['grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshan','heng','catalog','soaring','wildlife'];
+const files=['fishing','grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshan','heng','catalog','soaring','wildlife'];
 const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('return {stride,grove,',
  'return {territory,visit,depart,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,');
 const world=src('world');

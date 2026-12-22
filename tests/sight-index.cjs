@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:40,height:40})});
-const sources=['green','woodland','ridge','shushan','laoshan','occlusion'].map(name=>
+const sources=['fishing','green','woodland','ridge','shushan','laoshan','occlusion'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Shushan,Laoshan,SightIndex}=new Function('THREE','document','matchMedia',sources+'\nreturn {Shushan,Laoshan,SightIndex}')(
   T,document,()=>({matches:true}));

@@ -6,7 +6,7 @@ const T=require('../web/three.js');
 const ctx=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>ctx)});
 const document={createElement:()=>({getContext:()=>ctx})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan','parkroute'];
+const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan','parkroute'];
 const code=sources.map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 let mobile=false;
 const {S,K,R}=vm.runInNewContext(code+'\n({S:Shushan,K:Kaifu,R:ParkRoute})',

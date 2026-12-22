@@ -845,5 +845,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,hit,thrush,egretBody,waderBody,waderLegs};
+  return {owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,thrush,egretBody,waderBody,waderLegs};
 })();

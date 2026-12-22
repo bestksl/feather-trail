@@ -3,7 +3,7 @@ const T=require('../web/three.js'),fs=require('node:fs'),vm=require('node:vm'),a
 const ctx=new Proxy({},{get:(o,k)=>o[k]??(()=>ctx)});
 const document={createElement:()=>({getContext:()=>ctx})};
 const images=new Proxy({},{get:()=>({width:40,height:40})});
-const source=['green','woodland','trail','ridge','shushan','catalog','wildlife','encounters']
+const source=['fishing','green','woodland','trail','ridge','shushan','catalog','wildlife','encounters']
   .map(f=>fs.readFileSync('web/'+f+'.js','utf8')).join('\n');
 const LiveRoom={self:null};
 const {Shushan:S,Encounters:E,Catalog,Wildlife:W}=vm.runInNewContext(source+';({Shushan,Encounters,Catalog,Wildlife})',

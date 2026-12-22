@@ -441,15 +441,8 @@ const Lowlands=(()=>{
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
       const fishers=[];
-      function addFisher(id,perch,dive,period,offset,fishOn){
-        const mat=new T.MeshBasicMaterial({transparent:true,alphaTest:.06,side:T.DoubleSide});
-        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat);mesh.visible=false;scene.add(mesh);
-        const ringMat=new T.MeshBasicMaterial({color:0xd4eee2,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide});
-        const ring=new T.Mesh(new T.RingGeometry(.2,.3,22),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
-        const f={id,perch,dive,period,offset,mesh,mat,ring,ringMat,fishOn,
-          beak:fishOn?new T.Mesh(fishShape,new T.MeshBasicMaterial({color:0xddaa55,side:T.DoubleSide})):null};
-        if(fishOn){f.beak.visible=false;scene.add(f.beak)}
-        fishers.push(f);
+      function addFisher(...args){
+        fishers.push(Fishing.create(scene,...args));
       }
       for(const f of cfg.fishers)addFisher(...f);
       function update(t,camera){
@@ -461,34 +454,7 @@ const Lowlands=(()=>{
           dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
         }
         fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers){
-          const img=images?.[f.id];
-          if(!img?.naturalWidth){f.mesh.visible=false;if(f.beak)f.beak.visible=false;f.ring.visible=false;continue}
-          if(!f.mat.map){
-            const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
-            f.mat.map=tex;f.mat.needsUpdate=true;assets.push(tex);
-          }
-          const aspect=img.height/img.width;
-          const ph=((t+f.offset)%f.period+f.period)%f.period,P=f.period;
-          const A=P*.55,B=A+P*.065,C=B+P*.035,D=C+P*.065,E=D+P*.25;
-          const smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)};
-          let x=f.perch[0],y=f.perch[1],z=f.perch[2],vis=true;
-          if(ph<A||ph>=E){y+=.012*sin(t*2.1+f.offset)}
-          else if(ph<B){const u=smooth((ph-A)/(B-A));x+=(f.dive[0]-x)*u;z+=(f.dive[2]-z)*u;y+=(f.dive[1]-y)*u*u}
-          else if(ph<C){vis=false}
-          else if(ph<D){const u=smooth((ph-C)/(D-C));x=f.dive[0]+(x-f.dive[0])*u;z=f.dive[2]+(z-f.dive[2])*u;y=f.dive[1]+(f.perch[1]-f.dive[1])*u}
-          else{y+=.012*sin(t*2.5+f.offset)}
-          const w=f.id===6?.84:f.id===0?.46:.5;
-          f.mesh.visible=vis;
-          f.mesh.scale.set(w,w*aspect,1);
-          f.mesh.position.set(x,y+(f.id===6?.46:.2*w),z);
-          if(camera)f.mesh.quaternion.copy(camera.quaternion);
-          if(ph>B&&ph<D){const u=(ph-B)/(D-B);f.ring.visible=true;f.ring.position.set(f.dive[0],W+.015,f.dive[2]);f.ring.scale.setScalar(.5+u*2.4);f.ringMat.opacity=.62*(1-u)}
-          else f.ring.visible=false;
-          if(f.beak){const show=ph>D&&ph<E;f.beak.visible=show;
-            if(show){const eat=max(0,(ph-D-(E-D)*.68)/((E-D)*.32));f.beak.scale.setScalar(.1*(1-eat));
-              f.beak.position.set(x+.08,y+(f.id===0?.13:.25),z+.05)}}
-        }
+        for(const f of fishers)f.update(t,camera);
       }
       return {update,fishers,fish,fishMesh,padMesh};
     }
@@ -831,7 +797,7 @@ const Lowlands=(()=>{
         [24,134,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-24,145,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      fishers:[[0,[8,1.45,131.5],[9.4,W,133.4],13,0,true],[6,[-11,.08,124.3],[-12.3,W,125.8],17,5,false]]
+      fishers:[[0,[8,1.45,131.5],[9.4,W,133.4],13,0],[6,[-11,.08,124.3],[-12.3,W,125.8],17,5]]
     }:{
       seed:31977,lake:Trail.lake2,pads:56,padK:.6,padSpread:.27,
       schools:[
@@ -842,7 +808,7 @@ const Lowlands=(()=>{
         [27,136,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-28,143,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      fishers:[[0,[8.57,1.5,119.93],[9.9,W,121.7],13,0,true],[6,[-16,.08,120],[-17.2,W,121.4],17,5,false]]
+      fishers:[[0,[8.57,1.5,119.93],[9.9,W,121.7],13,0],[6,[-16,.08,120],[-17.2,W,121.4],17,5]]
     }):null;
     return {tick(camera,time,reduce){
       const reach=id===7?touch?93:168:touch?44:61;

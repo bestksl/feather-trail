@@ -5,7 +5,7 @@ const draw=new Proxy({canvas:{width:64,height:64}},{get:(o,k)=>o[k]??(()=>draw)}
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const read=name=>fs.readFileSync(path.join(__dirname,'../web',name),'utf8');
-const Laoshan=vm.runInNewContext(read('laoshan.js')+'\nLaoshan',
+const Laoshan=vm.runInNewContext(read('fishing.js')+'\n'+read('laoshan.js')+'\nLaoshan',
   {THREE:T,document,atob,matchMedia:()=>({matches:false}),Math});
 const ferry=read('ferry.js');
 const PI=Math.PI;

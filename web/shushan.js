@@ -2431,21 +2431,15 @@ const Shushan=(()=>{
       postCap.position.set(-16,1.5,91);postCap.scale.y=.5;scene.add(postCap);
 
       const fishers=[];
-      function addFisher(id,perch,dive,period,offset,fishOn){
-        const mat=new T.MeshBasicMaterial({transparent:true,alphaTest:.06,side:T.DoubleSide});
-        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat);mesh.visible=false;scene.add(mesh);
-        const ringMat=new T.MeshBasicMaterial({color:0xd4eee2,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide});
-        const ring=new T.Mesh(new T.RingGeometry(.2,.3,22),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
-        fishers.push({id,perch,dive,period,offset,mesh,mat,ring,ringMat,fishOn,
-          beak:fishOn?new T.Mesh(fishShape,new T.MeshBasicMaterial({color:0xddaa55,side:T.DoubleSide})):null});
-        if(fishOn){fishers.at(-1).beak.visible=false;scene.add(fishers.at(-1).beak)}
+      function addFisher(...args){
+        fishers.push(Fishing.create(scene,...args));
       }
       // 翠鸟：停在湖中木桩上，俯冲到水面叼鱼。白鹭：在浅水里低头啄鱼。
-      addFisher(night?29:0,[-16,1.5,91],[-17.6,W,93.2],13,0,true);
-      // An exposed shoal beneath the egret's feet, clear of the swimming lanes.
-      const shoal=new T.SphereGeometry(1,12,6).scale(1.55,.46,1.27).translate(-4,-.38,100);
+      addFisher(night?29:0,[-16,1.5,91],[-17.6,W,93.2],13,0);
+      // Leave a shallow, unobstructed wading lane between the rock and the fish.
+      const shoal=new T.SphereGeometry(1,12,6).scale(1.22,.42,.86).translate(-3.43,-.38,99.17);
       scene.add(new T.Mesh(shoal,new T.MeshLambertMaterial({color:0x686953})));
-      addFisher(night?29:6,[-4,.08,100],[-5,W,101.4],17,5,false);
+      addFisher(night?29:6,[-4,.08,100],[-5,W,101.4],17,5);
       function update(t,camera){
         const dummy=new T.Object3D();
         for(let i=0;i<fish.length;i++){
@@ -2455,36 +2449,7 @@ const Shushan=(()=>{
           dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
         }
         fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers){
-          const img=images[f.id];
-          if(!img?.naturalWidth){f.mesh.visible=false;if(f.beak)f.beak.visible=false;f.ring.visible=false;continue}
-          if(!f.mat.map){
-            const tex=new T.Texture(img);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
-            f.mat.map=tex;f.mat.needsUpdate=true;owned.push(tex);
-          }
-          const aspect=img.height/img.width;
-          const ph=((t+f.offset)%f.period+f.period)%f.period,P=f.period;
-          const A=P*.55,B=A+P*.065,C=B+P*.035,D=C+P*.065,E=D+P*.25;
-          const smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)};
-          let x=f.perch[0],y=f.perch[1],z=f.perch[2],vis=true,dy=0;
-          if(ph<A||ph>=E){y+=.012*sin(t*2.1+f.offset)}
-          else if(ph<B){const u=smooth((ph-A)/(B-A));x+=(f.dive[0]-x)*u;z+=(f.dive[2]-z)*u;y+=(f.dive[1]-y)*u*u}
-          else if(ph<C){vis=false}
-          else if(ph<D){const u=smooth((ph-C)/(D-C));x=f.dive[0]+(x-f.dive[0])*u;z=f.dive[2]+(z-f.dive[2])*u;y=f.dive[1]+(f.perch[1]-f.dive[1])*u}
-          else{y+=.012*sin(t*2.5+f.offset)}
-          const w=f.id===6?.84:f.id===29?.625:f.id===0?.46:.5;
-          f.mesh.visible=vis;f.mesh.material.map&&(f.mesh.material.opacity=1);
-          f.mesh.scale.set(w,w*aspect,1);
-          const pivot=typeof World!=='undefined'&&World.birds?.[f.id];
-          const offset=dummy.position.set((.5-(pivot?.fx??.5))*w,((pivot?.fy??.92)-.5)*w*aspect,0);
-          f.mesh.position.set(x,y,z).add(offset.applyQuaternion(camera.quaternion));
-          f.mesh.quaternion.copy(camera.quaternion);
-          if(ph>B&&ph<D){const u=(ph-B)/(D-B);f.ring.visible=true;f.ring.position.set(f.dive[0],W+.015,f.dive[2]);f.ring.scale.setScalar(.5+u*2.4);f.ringMat.opacity=.62*(1-u)}
-          else f.ring.visible=false;
-          if(f.beak){const show=ph>D&&ph<E;f.beak.visible=show;
-            if(show){const eat=max(0,(ph-D-(E-D)*.68)/((E-D)*.32));f.beak.scale.setScalar(.1*(1-eat));
-              f.beak.position.set(x+.08,y+(f.id===0?.13:.25),z+.05)}}
-        }
+        for(const f of fishers)f.update(t,camera);
       }
       return {update,fishers,fish,fishMesh};
     })();

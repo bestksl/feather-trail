@@ -6,7 +6,7 @@ const read=name=>fs.readFileSync(path.join(__dirname,'../web',name));
 let mobile=false;
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
-const files=['green','woodland','trail','lowlands','laketrees','lakebench','lake','ridge','shushan','canopy','habitat','grove','gaussian'];
+const files=['fishing','green','woodland','trail','lowlands','laketrees','lakebench','lake','ridge','shushan','canopy','habitat','grove','gaussian'];
 const raw=Buffer.concat(['grove','grove2','grove3'].map(n=>read('assets/'+n+'.gs')));
 const {GROVE,TrailGS,Trail,Shushan,LakePark,Habitat}=vm.runInNewContext(
   files.map(name=>read(name+'.js')).join('\n')+'\n({GROVE,TrailGS,Trail,Shushan,LakePark,Habitat})',

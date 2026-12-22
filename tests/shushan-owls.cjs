@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),THREE=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan','trail','catalog','wildlife']
+const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan','trail','catalog','wildlife']
   .map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 let seed=2085;
 const math=Object.create(Math);

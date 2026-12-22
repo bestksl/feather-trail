@@ -3,7 +3,7 @@ const T=require('../web/three.js'),fs=require('node:fs'),vm=require('node:vm'),a
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
-const sources=['green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
+const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
 const {S,P}=vm.runInNewContext(sources+';({S:Shushan,P:WestPark})',{THREE:T,document,atob,matchMedia:()=>({matches:false})});
 const scene=new T.Scene(),land=S.create(scene,images,false,1);
 const blocked=(x,z)=>land.obstacles.find(o=>Math.hypot(x-o.x,z-o.z)<.68+o.r);

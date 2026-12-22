@@ -555,6 +555,15 @@ const World = (() => {
         if(b.visible||b.water&&b.inFrame)group.push(b);
       }
     }
+    // The lakes own their meshes and splash effects. Use those same
+    // deformed triangles for the finder's silhouette and eye target.
+    const anglers=land?.lakeLife?.fishers;
+    if(anglers)for(let i=0;i<anglers.length;i++){
+      const f=anglers[i];
+      if(Math.hypot(f.dive[0]-cam.x,f.dive[2]-cam.z)>68)continue;
+      const b=f.project(reduce?0:t,camera,cam,scale(),'lake-angler-'+i);
+      if(b)group.push(b);
+    }
     if(land?.fishers&&images[6]?.naturalWidth)for(const fisher of land.fishers){
       fisher.step(t,cam);
       const sample=fisher.sample(t,cam,Wildlife,reduce);
@@ -925,7 +934,7 @@ const World = (() => {
     surface(t,group);
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
-      if(!b.visible)continue;
+      if(!b.visible||b.angler)continue;
       if(b.rig){
         let mesh=flockMeshes.get(b.rigKey);
         if(!mesh){

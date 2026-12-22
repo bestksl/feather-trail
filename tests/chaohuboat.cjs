@@ -10,6 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     page.on('console',m=>{if(m.type()==='error'||/GL_INVALID|CONTEXT_LOST|Shader Error/.test(m.text()))errors.push(m.text().slice(0,1200))});
     await page.setContent('<style>body{margin:0}</style>');
     await page.addScriptTag({path:path.resolve(__dirname,'../web/three.js')});
+    await page.addScriptTag({path:path.resolve(__dirname,'../web/fishing.js')});
     await page.addScriptTag({path:path.resolve(__dirname,'../web/laoshan.js')});
     await page.addScriptTag({path:path.resolve(__dirname,'../web/chaohuboat.js')});
     const debug=!!process.env.XY_FERRY_DEBUG;

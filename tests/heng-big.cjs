@@ -8,7 +8,7 @@ const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+const sources=['fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
   'return {paths:[EAST_CANAL,EAST_LOW,WEST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);

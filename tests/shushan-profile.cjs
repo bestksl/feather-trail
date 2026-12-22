@@ -6,7 +6,7 @@ const dir=process.argv[2]||'web';
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const code=['green','woodland','trail','ridge','shushan','catalog','wildlife']
+const code=['fishing','green','woodland','trail','ridge','shushan','catalog','wildlife']
   .map(f=>fs.readFileSync(dir+'/'+f+'.js','utf8')).join('\n');
 const {Shushan:S,Wildlife:W}=vm.runInNewContext(code+';({Shushan,Wildlife})',
   {THREE:T,document,atob,matchMedia:()=>({matches:false}),LiveRoom:{self:null}});

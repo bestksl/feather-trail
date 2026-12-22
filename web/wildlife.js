@@ -734,7 +734,11 @@ const Wildlife=(()=>{
     const cycles=rate*(sec+.13*(1-Math.exp(-sec*2.3))
       +.023*(Math.sin(sec*4+a.phase)-Math.sin(a.phase))+.08*ease((.72-left)/.72));
     const theta=2*Math.PI*cycles;
-    const brake=ease(1-left/(broad?.79:.52));
+    // Small, fast wings open within one beat. On short hops the feet
+    // reach forward only on final approach, leaving room for a full stroke.
+    const open=Math.min(tr.duration*.26,broad?.34:Math.max(.105,.94/tr.rate));
+    const approach=Math.min(tr.duration*.39,broad?.79:light?.36:.52);
+    const brake=ease(1-left/approach);
     const flap=(1-glide)*(1-brake*.88);
     // Faster power stroke, then a folded, slower recovery. Large wings
     // flex longer at the tip. Flare into a high V before the feet touch.
@@ -745,12 +749,12 @@ const Wildlife=(()=>{
     const wing=reach>.24?0:reach<-.35?2:1;
     const stroke=Math.min(1,Math.abs(reach));
     const pull=Math.max(0,-Math.sin(angle))*flap;
-    const enter=ease(sec/.34),leave=ease(left/.34);
+    const enter=ease(sec/open),leave=ease(left/(approach*(broad?.43:.54)));
     const bank=(swift?.64:broad?.36:.51)*Math.tanh(turn)*enter*leave;
     const pitch=(broad?.36:.52)*slope*(1-brake)+.11*Math.exp(-sec*3)
       +(water?.21:.34)*brake+.026*shoulder;
     const bob=-flap*Math.cos(angle-.35)*Math.min(.018,.029/tr.rate)*enter*leave;
-    const stage=sec<.55?'起飞':left<.6?'收翼落地':glide>.68?'滑翔':pull>.08?'收翼':'展翅';
+    const stage=sec<open*1.5?'起飞':left<approach?'收翼落地':glide>.68?'滑翔':pull>.08?'收翼':'展翅';
     return {wing,stroke,pull,shoulder,tip,bank,pitch,bob,enter,leave,brake,stage,glide};
   }
   // One continuous curve supplies position, flight direction and roll.

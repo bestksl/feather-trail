@@ -2243,17 +2243,11 @@ const Heng=(()=>{
         cap.position.set(x,y-.05,z);cap.scale.y=.5;scene.add(cap);
       }
       const fishers=[];
-      function addFisher(id,perch,dive,period,offset,fishOn){
-        const mat=new T.MeshBasicMaterial({transparent:true,alphaTest:.06,side:T.DoubleSide});
-        const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat);mesh.visible=false;scene.add(mesh);
-        const ringMat=new T.MeshBasicMaterial({color:0xd4eee2,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide});
-        const ring=new T.Mesh(new T.RingGeometry(.2,.3,22),ringMat);ring.rotation.x=-Math.PI/2;ring.visible=false;scene.add(ring);
-        fishers.push({id,perch,dive,period,offset,mesh,mat,ring,ringMat,fishOn,
-          beak:fishOn?new T.Mesh(fishShape,new T.MeshBasicMaterial({color:0xddaa55,side:T.DoubleSide})):null});
-        if(fishOn){fishers.at(-1).beak.visible=false;scene.add(fishers.at(-1).beak)}
+      function addFisher(...args){
+        fishers.push(Fishing.create(scene,...args));
       }
-      addFisher(0,[-4,6.72,91],[-3.1,W,92.2],12,0,true);
-      addFisher(6,[10.4,6.95,83.2],[7.6,W,86.3],17,5,false);
+      addFisher(0,[-4,6.72,91],[-3.1,W,92.2],12,0);
+      addFisher(6,[10.4,6.95,83.2],[7.6,W,86.3],17,5);
       const dummy=new T.Object3D();
       function update(t,camera){
         // Schools live only in the southern basin. Skip the matrix uploads
@@ -2261,10 +2255,7 @@ const Heng=(()=>{
         const pos=camera.position;
         fishMesh.visible=padMesh.visible=(pos.x+12)**2+(pos.z-108)**2<128*128;
         if(!fishMesh.visible){
-          for(const f of fishers){
-            f.mesh.visible=f.ring.visible=false;
-            if(f.beak)f.beak.visible=false;
-          }
+          for(const f of fishers)f.hide();
           return;
         }
         for(let i=0;i<fish.length;i++){
@@ -2274,34 +2265,7 @@ const Heng=(()=>{
           dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
         }
         fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers){
-          const img=images[f.id];
-          if(!img?.naturalWidth){f.mesh.visible=false;if(f.beak)f.beak.visible=false;f.ring.visible=false;continue}
-          if(!f.mat.map){
-            const tx=new T.Texture(img);tx.colorSpace=T.SRGBColorSpace;tx.needsUpdate=true;
-            f.mat.map=tx;f.mat.needsUpdate=true;textures.push(tx);
-          }
-          const aspect=img.height/img.width;
-          const ph=((t+f.offset)%f.period+f.period)%f.period,P=f.period;
-          const A=P*.55,B=A+P*.065,C=B+P*.035,D=C+P*.065,E=D+P*.25;
-          const smooth=u=>{u=min(1,max(0,u));return u*u*(3-2*u)};
-          let x=f.perch[0],y=f.perch[1],z=f.perch[2],vis=true;
-          if(ph<A||ph>=E){y+=.012*sin(t*2.1+f.offset)}
-          else if(ph<B){const u=smooth((ph-A)/(B-A));x+=(f.dive[0]-x)*u;z+=(f.dive[2]-z)*u;y+=(f.dive[1]-y)*u*u}
-          else if(ph<C){vis=false}
-          else if(ph<D){const u=smooth((ph-C)/(D-C));x=f.dive[0]+(x-f.dive[0])*u;z=f.dive[2]+(z-f.dive[2])*u;y=f.dive[1]+(f.perch[1]-f.dive[1])*u}
-          else{y+=.012*sin(t*2.5+f.offset)}
-          const w=f.id===6?.84:f.id===0?.46:.5;
-          f.mesh.visible=vis;
-          f.mesh.scale.set(w,w*aspect,1);
-          f.mesh.position.set(x,y+(f.id===6?.46:.2*w),z);
-          f.mesh.quaternion.copy(camera.quaternion);
-          if(ph>B&&ph<D){const u=(ph-B)/(D-B);f.ring.visible=true;f.ring.position.set(f.dive[0],W+.015,f.dive[2]);f.ring.scale.setScalar(.5+u*2.4);f.ringMat.opacity=.62*(1-u)}
-          else f.ring.visible=false;
-          if(f.beak){const show=ph>D&&ph<E;f.beak.visible=show;
-            if(show){const eat=max(0,(ph-D-(E-D)*.68)/((E-D)*.32));f.beak.scale.setScalar(.1*(1-eat));
-              f.beak.position.set(x+.08,y+(f.id===0?.13:.25),z+.05)}}
-        }
+        for(const f of fishers)f.update(t,camera);
       }
       return {update,fishers,fish,fishMesh,pads,padMesh};
     })();

@@ -4,7 +4,7 @@ const T=require('../web/three.js'),fs=require('node:fs'),vm=require('node:vm'),a
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
-const sources=['green','woodland','ridge','shushan'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
+const sources=['fishing','green','woodland','ridge','shushan'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
 const S=vm.runInNewContext(sources+';Shushan',{THREE:T,document,atob,matchMedia:()=>({matches:false})});
 const scene=new T.Scene(),land=S.create(scene,images,false,1);
 const ridge=Array.from({length:855},(_,i)=>[-48-i/2,S.ridgePath(-48-i/2)]);
