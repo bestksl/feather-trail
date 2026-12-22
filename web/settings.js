@@ -70,12 +70,18 @@ const FieldSettings=(()=>{
       <p id="refreshHint"></p>
       ${FieldAccount.user?'<div class="prefsRow prefsSave"><span role="status" id="syncStatus">玩家编号 '+FieldAccount.user.id+'</span><button id="syncSave">同步存档</button></div>':'<p>游客进度仅存本机，清除网站数据会丢失。'+(FieldAccount.enabled?'回首页登录可同步鸟类图鉴。':'')+'</p>'}
       <div class="prefsActions"><button id="exitGame">退出游戏</button><button id="resumeGame">继续游戏</button></div>
+      ${window.WebRelease?'<details class="activityPrefs" id="releaseNotes"><summary>本次更新</summary></details>':''}
       ${window.PlayerActivity?`<details class="activityPrefs">
         <summary>活跃统计与隐私</summary>
         <label class="prefsRow"><input type="checkbox" id="activityOpt" ${window.PlayerActivity.enabled?'checked':''}>允许统计游戏活跃情况</label>
         <p>进入地图并操作后才统计。登录玩家按账号去重，游客使用本浏览器的随机编号。统计记录保留 90 天，不含照片、位置和操作内容。可在此关闭本浏览器后续上报。</p>
       </details>`:''}`,'fieldPrefs');
     const activity=$('activityOpt');
+    for(const note of window.WebRelease?.notes||[]){
+      const line=document.createElement('p');
+      line.textContent=note;
+      $('releaseNotes').append(line);
+    }
     if(activity)activity.onchange=()=>window.PlayerActivity.set(activity.checked);
     sync();
     for(const b of dialog.querySelectorAll('[data-level]'))b.onclick=()=>SceneQuality.set(b.dataset.level);

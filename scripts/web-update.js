@@ -4,6 +4,40 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
+  const notes=['首页和地图加载时显示进度','翠鸟会择机入水捕鱼，也会扑空','修复湖边人物腿部拉长'];
+  const seenKey='xy:lastRelease';
+  let shown=false;
+  function show(){
+    if(shown)return;
+    if(document.hidden){
+      document.addEventListener('visibilitychange',show,{once:true});
+      return;
+    }
+    try{if(localStorage.getItem(seenKey)===current)return}catch{}
+    const card=document.createElement('aside');
+    card.id='whatsNew';
+    card.setAttribute('role','status');
+    card.innerHTML='<strong>本次更新</strong><button aria-label="收起更新说明">×</button>';
+    for(const note of notes){
+      const line=document.createElement('p');
+      line.textContent=note;
+      card.append(line);
+    }
+    document.getElementById('camera').append(card);
+    shown=true;
+    try{localStorage.setItem(seenKey,current)}catch{}
+    const timer=setTimeout(close,9000);
+    function close(){
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown',outside,true);
+      card.remove();
+    }
+    function outside(e){if(!card.contains(e.target))close()}
+    window.addEventListener('pointerdown',outside,true);
+    card.querySelector('button').onclick=close;
+  }
+  window.WebRelease={show,notes};
+
   const endpoint=new URL('version.json',location.href);
   const retryKey='feather-trail:pending-refresh';
   const pause=ms=>new Promise(done=>setTimeout(done,ms));

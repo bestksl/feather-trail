@@ -74,6 +74,11 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     // A room warning also reaches clients that don't poll in the background.
     // Simulate an exposure in progress, then a match starting in the countdown.
     await p.waitForFunction(()=>typeof window.webRefreshBlocker==='function'&&ready);
+    await p.waitForSelector('#whatsNew');
+    assert.equal(await p.locator('#whatsNew p').count(),3);
+    await p.locator('#whatsNew button').click();
+    await p.evaluate(()=>window.WebRelease.show());
+    assert.equal(await p.locator('#whatsNew').count(),0);
     await p.evaluate(()=>{shooting=true});
     release=build;
     await p.evaluate(()=>window.dispatchEvent(new Event('game-update')));
@@ -91,6 +96,8 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     assert.equal(new URL(p.url()).searchParams.get('map'),'woods');
     assert.equal(new URL(p.url()).hash,'#trail');
     assert(!p.url().includes('ft_refresh'));
+    await p.waitForSelector('#whatsNew');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('xy:lastRelease')),build);
     await check();assert.equal(loads,2);
     legacy=true;
     await p.goto(host+'?v=abc1234&map=woods#field',{waitUntil:'commit'});

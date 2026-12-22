@@ -84,6 +84,7 @@ window.FieldLoad=(()=>{
     for(const type of ['load','error'])document.removeEventListener(type,resource,true);
     clearInterval(timer);meter.remove();shell.remove();phase='idle';
     if(by('atlas').hidden)scene();
+    else window.WebRelease?.show();
   }
   function scene(){
     if(phase==='boot')return;
@@ -109,6 +110,7 @@ window.FieldLoad=(()=>{
     stop();bar('load',100);
     write(by('loadState'),'准备就绪');
     write(by('loadLeft'),'0 KB');
+    window.WebRelease?.show();
   }
   return {picker,playable,scene,download,finish,step,fail,stop};
 })();

@@ -1743,3 +1743,8 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #loading #loadTrack{height:7px;border-radius:6px}
 #loading #loadState{letter-spacing:.04em}
 #loadSlow{color:#ffdf92;letter-spacing:0;text-underline-offset:3px;padding:10px 0;margin:-10px 0}
+
+#whatsNew{position:absolute;z-index:112;top:max(60px,17%);right:max(3%,var(--safe-r));padding:11px 18px 12px 15px;border:1px solid #ffedbc42;border-radius:16px;background:#0c221ef2;color:#f6f8f4;box-shadow:0 5px 22px #0013;pointer-events:none;font-size:clamp(12px,calc(var(--field-h)*.02),15px);line-height:1.65}
+#whatsNew strong{display:block;margin-bottom:3px;color:var(--accent);letter-spacing:.07em}
+#whatsNew button{position:absolute;right:0;top:0;width:40px;height:36px;font-size:21px;pointer-events:auto;color:#f3f7ecbd}
+#whatsNew p::before{content:'·';margin-right:7px;color:var(--accent)}
