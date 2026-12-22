@@ -50,7 +50,29 @@ const FieldMap=(()=>{
     const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(a+i));
     const lakeBlue='#285968';
     if(place===7)Heng.chart({g,line,route,samples,px,pz});
-    else if(lake){
+    else if(place<2){
+      const grove=!place&&TrailGS.active;
+      g.fillStyle='#172f29';g.fillRect(0,0,size,size);
+      g.fillStyle=place?'#54633a':'#36573f';
+      g.fillRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
+      g.fillStyle=place?'#ffc2cc82':'#a3cf792f';
+      for(let j=0;j<350;j++){
+        const x=b.x0+rnd()*(b.x1-b.x0),z=b.z0+rnd()*(b.z1-b.z0);
+        if(grove&&Math.abs(x)<1.5)continue;
+        g.beginPath();g.arc(px(x),pz(z),4+12*rnd(),0,Math.PI*2);g.fill();
+      }
+      if(grove){
+        line([[0,2.35],[0,14.1]],2.96*sc,'#ac9362');
+      }else{
+        const left=samples(-21,21,z=>[Trail.shore(z),z]);
+        const right=samples(-21,21,z=>[Trail.far(z,place),z]);
+        g.beginPath();
+        for(const [x,z] of [...left,...right.reverse()])g.lineTo(px(x),pz(z));
+        g.fillStyle=lakeBlue;g.fill();
+        route(samples(-21,21,z=>[Trail.path(z),z]));
+        for(const z of Trail.bridges)route([[Trail.shore(z)-1.55,z],[Trail.far(z,place)+1.55,z]]);
+      }
+    }else if(lake){
       for(let j=0;j<2800;j++){
         const x=b.x0+rnd()*(b.x1-b.x0),z=-2+rnd()*(b.z1+2);
         g.fillStyle=Math.abs(x)<8?'#ffd04259':x<-21?'#d444164c':x>26?'#8eaa515e':'#ed942340';
@@ -286,7 +308,7 @@ const FieldMap=(()=>{
   }
   function draw(canvas,cam,big){
     const plan=Trail.parks[cam.place];
-    const edge=plan?null:Shushan.westBound();
+    const edge=plan||Shushan.westBound();
     if(place!==cam.place||!layer||edge!==westEdge){
       westEdge=edge;
       place=cam.place;labels=null;
@@ -310,8 +332,8 @@ const FieldMap=(()=>{
         const bar=100*hengScale;
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('100 m',688-bar/2,631);
       }else if(plan?.bounds){
-        const bar=Math.min(180,40*lowScale());
-        g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('40 m',688-bar/2,631);
+        const metres=place<2?(lowScale()>30?3:10):40,bar=metres*lowScale();
+        g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText(metres+' m',688-bar/2,631);
       }else{
         g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
       }
@@ -472,7 +494,7 @@ const FieldMap=(()=>{
       g.drawImage(source,(x-span/2)*size,(z-span/2)*size,span*size,span*size,0,0,size,size);
     }
     function tick(now){
-      if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active||document.hidden){close();return}
+      if(!ready||travel||hold||dialog.open||Scouting.active||document.hidden){close();return}
       if(now-then>=50){drawLive();then=now}
       frame=requestAnimationFrame(tick);
     }
@@ -569,7 +591,7 @@ const FieldMap=(()=>{
     }
     function show(){
       if(!sheet.hidden)return;
-      if(!ready||travel||hold||dialog.open||cam.place<2||Scouting.active)return;
+      if(!ready||travel||hold||dialog.open||Scouting.active)return;
       exitRoam();hideTips();sheet.hidden=false;camera.classList.add('readingMap');
       trigger.setAttribute('aria-expanded','true');
       choice.prepend(hud);

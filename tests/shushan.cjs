@@ -31,7 +31,7 @@ async function run(browser,width,height,mobile){
         $('loading').hidden&&$('atlas').hidden,id);
       if(id>=4)assert.equal(await p.evaluate(()=>cam.season),id===5?3:rotated?2:mobile?0:1);
       assert.equal(await p.evaluate(()=>turned),rotated);
-      assert.equal(await p.isVisible('#minimap'),id>=2);
+      assert.ok(await p.isVisible('#minimap'));
       assert.equal(await p.evaluate(()=>$('camera').classList.contains('atNight')),id===5);
     };
     const photograph=async(id,site,n)=>{

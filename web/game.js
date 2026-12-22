@@ -783,7 +783,7 @@ function advance(dt,now,elapsed=dt){
   }
   Waypoint.tick();
   if(cam.place===6&&!hold)Ferry.paint();
-  else if(cam.place>=2&&!hold)FieldMap.paint(cam);
+  else if(!hold)FieldMap.paint(cam);
   // Freeze one room instant for observation, AF, EVF and every pass of the
   // same shutter. A subsequent frame catches up after a menu or a tab switch.
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
@@ -939,13 +939,13 @@ async function locationChange(id,goal){
   else invite();
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures);
   lens();updateGoal();group=World.flock(0);track(0);World.draw(0,group,null);
-  $('minimap').hidden=id<2;
-  if(id===7||id>=2&&id<=3){
+  $('minimap').hidden=false;
+  if(id!==6){
     $('minimap').setAttribute('aria-label',habitats[id][0]+'地图');
     $('minimap').title=habitats[id][0]+'地图 (N)';
   }
   if(id===6)Ferry.paint(true);
-  else if(id>=2)FieldMap.paint(cam,true);
+  else FieldMap.paint(cam,true);
   camera.classList.toggle('atNight',id===5);
   if(!window.XY_ENTERED&&!store.get('finderSeen','')){
     $('observe').hidden=false;
@@ -1647,7 +1647,7 @@ function spawnPhotoView(station){
     yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
 }
 function openFieldMap(){
-  if(!ready||cam.place<2||dialog.open)return;
+  if(!ready||dialog.open)return;
   if(cam.place===6){Ferry.open(true);return}
   FieldMap.open(cam);
 }
@@ -1797,7 +1797,8 @@ function help(){
   if(hasGyro)steps.splice(6,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place===7)steps.push(['drag','坝顶观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
-  else if(bikeMap)steps.push(['drag','载具','点「载具」召唤小电驴，走近黄色共享单车点「骑单车」。'+(phone?'用左摇杆驾驶，滑屏环顾。':'W/S 前后，A/D 转向，空格停车，U 下车。')+'点「自动上山」沿路登顶，下车后举镜拍鸟。']);
+  if(bikeMap)steps.push(['drag','载具','点「载具」召唤小电驴，走近黄色共享单车点「骑单车」。'+(phone?'用左摇杆驾驶，滑屏环顾。':'W/S 前后，A/D 转向，空格停车，U 下车。')+'点「自动上山」沿路登顶，下车后举镜拍鸟。']);
+  else if(!LiveRoom.self)steps.push(['drag','小电驴','点「载具」可召唤小电驴，或选「地图导航」标记目的地。点「自动骑行」上车，途中可接管或下车。'+(cam.place===6?'过湖请先下车乘船。':'')]);
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到小电驴旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每次出发可拍 400 张。每拍 50 张掉一格，200 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);

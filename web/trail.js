@@ -104,7 +104,23 @@ const Trail=(()=>{
       max(0,104-z,z-196,abs(x-redTrail(z))));
   }
   const station=(name,x,z,yaw,pitch,day,dx,dy)=>({name,x,z,yaw,pitch,day,offset:[dx,dy]});
+  const groveStops={title:'林荫步道',bounds:{x0:-3,z0:1,x1:3,z1:15},stations:[
+    station('步道起点',0,11.6,0,-.027,'向北沿林下小径找鸟。',-94,8),
+    station('林间深处',0,3.5,Math.PI,0,'回望两侧的林枝。',94,8),
+    station('林荫中段',0,7.5,0,0,'留意步道旁的动静。',-94,8)
+  ]};
+  function creekStops(id){
+    return {title:id?'春樱花径':'林间溪谷',bounds:{x0:-17,z0:-21,x1:17,z1:21},stations:[
+      station('步道起点',0,11.6,0,-.027,'沿小路向北看。',-88,10),
+      station('北木桥',(shore(-5)+far(-5,id))/2,-5,Math.PI/2,0,'面向东岸。',70,-30),
+      station('南木桥',(shore(16)+far(16,id))/2,16,-Math.PI/2,0,'面向西岸。',70,36),
+      station('北段林道',path(-16),-16,Math.PI,0,'回望林间小径。',-88,10)
+    ]};
+  }
+  const creek=creekStops(0);
   const parks={
+    get 0(){return typeof TrailGS!=='undefined'&&TrailGS.active?groveStops:creek},
+    1:creekStops(1),
     get 7(){return Heng.plan},
     2:{title:'牛角大圩',note:'沿丙子河穿过九座桥，西看风车花海，东逛果园。越过横城湖南侧的派河大堤，沿芦苇间的木栈道寻找白鹭。',cz:77.5,bounds:bounds2,stations:[
       station('水湾入口',0,11.6,.27,-.13,'从近岸的石头开始，沿水面找游动的野鸭。',-79,33),

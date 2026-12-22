@@ -269,10 +269,10 @@ const World = (() => {
       }else if(place>=4){
         cam.season=Atlas.season;
         land=Shushan.create(scene,images,place===5,cam.season);
-        if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles);
       }
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
+      if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles);
       scene.updateMatrixWorld(true);
       // Index the dense polder, mountain, island and dam during loading.
       if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
@@ -304,7 +304,9 @@ const World = (() => {
   // Substeps prevent tunnelling through trunks after a long animation frame.
   function clear(x,z,radius=.24){
     if(land.openGround)return land.openGround(x,z,radius);
-    return Trail.walkable(x,z,cam.place)&&!land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+radius)**2);
+    if(!Trail.walkable(x,z,cam.place))return false;
+    if(typeof ParkRoute!=='undefined')return ParkRoute.clearOfObstacles(x,z,radius);
+    return !land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+radius)**2);
   }
   // Check the short segment to a nearby perch against trunk footprints.
   // This uses the same solids as walking and doesn't raycast the canopy.
