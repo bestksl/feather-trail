@@ -157,6 +157,30 @@ for(const [x,z] of Laoshan.southArm.slice(1)){
   assert(Laoshan.floor(x,Z(z))===1.1,'uneven landing');
 }
 assert(!Laoshan.walkable(-270,Z(-655)),'filled in south harbour');
+// Village → ring road → slip → pier. Check both the height change and
+// the maximum grade: navigation may silently dismount on a steep lip.
+const shoreY=(x,z)=>Laoshan.floor(x,Z(z));
+assert(shoreY(-267,-604)-shoreY(-300,-626)>3,'flat village approach');
+assert(shoreY(-300,-626)-shoreY(-300,-636)>1.5,'missing pier incline');
+for(const x of [-301,-300,-299]){
+  let y=shoreY(x,-636);
+  for(let z=-635.75;z<=-626;z+=.25){
+    const next=shoreY(x,z);
+    assert(land.openGround(x,Z(z),.4)&&next>=y-1e-6&&next-y<.43*.25,'pier slip '+[x,z]);
+    y=next;
+  }
+}
+for(const x of [-288,-252,-238,-212]){
+  let z=-655;
+  while(z< -630&&Laoshan.bed(x,Z(z))<=0)z+=.1;
+  assert(z< -630&&shoreY(x,z+3)<.65&&shoreY(x,z+14)>2.5,'lost beach at '+x);
+  for(let d=3;d<=14;d+=.25){
+    const rise=shoreY(x,z+d)-shoreY(x,z+d-.25);
+    assert(land.openGround(x,Z(z+d),.29)&&rise>=-1e-5&&rise<.12,'blocked bank '+[x,z+d]);
+  }
+}
+for(const [x,z] of [...Laoshan.strandHomes,[-266,-638.36],[-217,-636.15],[-278,-632.6]])
+  assert(!land.openGround(x,Z(z),.24),'walking through waterfront prop '+[x,z]);
 // Both street mouths, the gate, the quay side alley, and the open hotel
 // lobby must be reachable on foot, including the gaps between pillars.
 for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
@@ -256,6 +280,7 @@ const walkLine=(name,line)=>{
 assert.deepEqual(Laoshan.ringRoad[0],Laoshan.ringRoad.at(-1));
 walkLine('环岛路',Laoshan.ringRoad);
 walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
+walkLine('渔村下滩巷',Laoshan.lanes.at(-3));
 walkLine('南船塘',Laoshan.lanes.at(-2));
 walkLine('码头巷',Laoshan.lanes.at(-1));
 const [,pierX,pierZ]=stops[1].find(([name])=>name==='北船塘');
