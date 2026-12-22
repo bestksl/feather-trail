@@ -8,6 +8,10 @@ assert.ok(base.protocol==='file:'||base.protocol==='http:'&&base.hostname==='127
 
 function installScreen(mode){
   const webkit=mode==='webkit',unsupported=mode==='unsupported';
+  if(mode==='auto')Object.defineProperty(navigator.permissions,'query',{value:async options=>{
+    if(options.name!=='fullscreen'||!options.allowWithoutGesture)throw Error('unexpected permission');
+    return {state:'granted'};
+  }});
   const log=window.screenLog={entries:[],exits:0,locks:[],gyro:0};
   let active=null,source='';
   for(const name of ['pointerup','click'])window.addEventListener(name,e=>{
@@ -60,7 +64,14 @@ async function check(browser,mode){
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});
     if(!direct){
       assert.deepEqual((await read()).entries,[]);
+      if(mode==='standard'){
+        await p.tap('[data-scene="6"]');
+        assert.equal(await p.innerText('#destination'),'姥山岛');
+        assert.deepEqual((await read()).entries,[['',true,true]],'first map selection enters fullscreen');
+        await p.tap('[data-scene="4"]');
+      }
       if(desktop)await p.click('#enterSite');else await p.tap('#enterSite');
+      if(mode==='webkit')assert.deepEqual((await read()).entries,[['enterSite',true,true]]);
       if(desktop)await p.click('#startGame');else await p.tap('#startGame');
     }
     await readyInField();
@@ -72,7 +83,7 @@ async function check(browser,mode){
       await p.tap('#scene');
     }
     const available=!desktop&&mode!=='unsupported',accepted=available&&mode!=='denied';
-    const expected=available?[[direct?'scene':'startGame',true,true]]:[];
+    const expected=available?[[direct?'scene':mode==='standard'?'':'enterSite',true,true]]:[];
     if(accepted)await button(true);
     assert.deepEqual((await read()).entries,expected,mode+' fullscreen gesture');
     assert.deepEqual((await read()).locks,accepted?['landscape']:[]);
@@ -96,9 +107,54 @@ async function check(browser,mode){
     console.log('PASS fullscreen',mode);
   }finally{await p.close()}
 }
+// Exercise Chromium's real fullscreen transition while game.js is stalled.
+async function nativePicker(browser,first){
+  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const gate=Promise.withResolvers();
+  try{
+    p.setDefaultTimeout(10000);
+    await p.route('**/game.js*',async r=>{await gate.promise;await r.continue()});
+    await p.goto(base.href,{waitUntil:'commit'});
+    await p.waitForSelector('#lessonOpen:enabled');
+    assert.equal(await p.evaluate(()=>!!document.fullscreenElement),false);
+    await p.tap(first);
+    await p.waitForFunction(()=>document.fullscreenElement===document.documentElement);
+    if(first==='#lessonOpen'){
+      await p.tap('#lessonListen');
+      assert.equal(await p.getAttribute('#lesson','data-step'),'2');
+    }else{
+      assert.equal(await p.innerText('#destination'),'姥山岛');
+    }
+    console.log('PASS native fullscreen on picker',first);
+  }finally{gate.resolve();await p.close()}
+}
+async function duringLoad(browser,mode){
+  const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+  const gate=Promise.withResolvers();
+  try{
+    await p.addInitScript(installScreen,mode);
+    await p.route('**/style.css*',async r=>{await gate.promise;await r.continue()});
+    await p.goto(base.href,{waitUntil:'commit'});
+    await p.waitForFunction(()=>!!window.FieldScreen);
+    if(mode==='splash')await p.tap('#launchStep');
+    const expected=[[mode==='splash'?'launchStep':'',mode==='splash',true]];
+    assert.deepEqual(await p.evaluate(()=>screenLog.entries),expected);
+    assert.deepEqual(await p.evaluate(()=>screenLog.locks),['landscape']);
+    gate.resolve();
+    await p.waitForSelector('#atlas');
+    await p.tap('[data-scene="6"]');
+    assert.equal(await p.innerText('#destination'),'姥山岛');
+    assert.deepEqual(await p.evaluate(()=>screenLog.entries),expected);
+    console.log('PASS fullscreen during load',mode);
+  }finally{gate.resolve();await p.close()}
+}
 (async()=>{
   const browser=await chromium.launch({headless:true});
   try{
+    if(base.protocol==='http:'){
+      for(const mode of ['splash','auto'])await duringLoad(browser,mode);
+      for(const first of ['[data-scene="6"]','#lessonOpen'])await nativePicker(browser,first);
+    }
     for(const mode of ['standard','direct','denied','unsupported','webkit','desktop'])await check(browser,mode);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

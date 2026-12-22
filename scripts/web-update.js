@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['鸟鸣和 AI 报点限 60 米内','点「听声」优先找近处停留的鸟','转身仍能追踪，飞远后自动收起'];
+  const notes=['手机加载页从第一帧横屏显示','轻点加载页或选图页即可请求全屏','首次点地图也会同时选中地点'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
