@@ -842,8 +842,18 @@ const World = (() => {
     if(cam.streak&&subject?.flight&&locked!=null){
       flow.set(...cam.streak).multiplyScalar(cam.dpr).clampLength(0,canvas.height*.052);
     }else flow.set(0,0);
+    // The opaque FV deck covers the bottom 19% (finder.css, fvDeck).
+    // Avoid shading the lake behind it. Leave a guard for filtered edges,
+    // and always draw the full frame for stills, transitions and red dots.
+    const housing=live&&eyecup&&cam.aboard&&!thermal&&canvas.parentElement.dataset.finder==='evf';
+    const bottom=housing?Math.max(0,Math.floor(target.height*.18)-24):0;
+    target.scissorTest=bottom>0;
+    if(bottom)target.scissor.set(0,bottom,target.width,target.height-bottom);
     renderer.setRenderTarget(target);
-    try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
+    try{renderer.render(scene,camera)}finally{
+      renderer.setRenderTarget(null);
+      if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
+    }
     renderer.render(screen,ortho);
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.

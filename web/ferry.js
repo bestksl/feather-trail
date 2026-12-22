@@ -142,8 +142,8 @@ const Ferry=(()=>{
   function create(scene,images){
     const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images,docks);
     service=craft;service.select(choice===1);
-    return {...land,tick(t,lens,reduce,group){
-      land.tick(t,lens,reduce,group);
+    return {...land,tick(t,lens,reduce){
+      land.tick(t,lens,reduce,!!voyage);
       craft.tick(t,lens,reduce,voyage?.astern?-voyage.speed:voyage?.speed||0);
       if(!voyage&&!cam.ride&&!hold&&near()&&!dialog.open){
         const pilot=craft.boat.userData.captain;
