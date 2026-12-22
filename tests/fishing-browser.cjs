@@ -21,6 +21,9 @@ const server=require('../preview/server.cjs').createServer();
       const x=-19.25,z=89.4,y=Shushan.floor(x,z)+1.62;
       const wide={x,z,y,yaw:Math.atan2(3.25,-1.6),pitch:-.54,sway:0,bob:0,frame:1,mm:50,flushRadius:2.4};
       Object.assign(cam,wide);
+      // The launch meter can leave the first rendered frame at t=0. Advance
+      // once so the following rewind resets the roost with the test seed.
+      World.flock(.01);
       const find=g=>g.find(b=>b.id===0&&String(b.key).startsWith('loop-')&&b.z>80);
       let impact;
       for(let i=0;i<320;i++){
