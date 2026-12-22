@@ -106,3 +106,77 @@
   setInterval(check,60000);
   check();
 })(new URL(document.currentScript.src).searchParams.get('v'));
+
+// Only the online build installs this listener. No RAF, polling or startup
+// request. Disarm input handlers during the cooldown, including during bursts.
+(function playerActivity(){
+  'use strict';
+  if(document.documentElement.hasAttribute('data-offline')||location.protocol!=='https:'||
+     navigator.webdriver||navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
+  const opt='xy:activityOff',key='xy:guestCounter';
+  const types=['pointerdown','keydown','wheel'];
+  let timer=0,idle=0,cooldown=0;
+  function allowed(){
+    try{return localStorage.getItem(opt)!=='1'}catch{return false}
+  }
+  function arm(){
+    if(document.hidden||timer)return;
+    for(const type of types)window.addEventListener(type,interact,{capture:true,passive:true});
+  }
+  function stop(){
+    clearTimeout(timer);timer=0;
+    if(idle)window.cancelIdleCallback(idle);
+    idle=0;
+    for(const type of types)window.removeEventListener(type,interact,true);
+  }
+  function resume(){
+    stop();
+    if(document.hidden)return;
+    const delay=cooldown-performance.now();
+    if(delay>0)timer=setTimeout(()=>{timer=0;arm()},delay);
+    else arm();
+  }
+  function interact(event){
+    if(!event.isTrusted||!window.XY_ENTERED||!window.FieldAccount?.enabled||
+       document.hidden||event.repeat||typeof ready==='undefined'||!ready||document.getElementById('dialog')?.open)return;
+    stop();
+    timer=setTimeout(()=>{
+      if(window.requestIdleCallback)idle=window.requestIdleCallback(send,{timeout:3000});
+      else send();
+    },1200);
+  }
+  function send(){
+    idle=0;
+    cooldown=performance.now()+60000;
+    resume();
+    try{
+      if(!allowed()){stop();return}
+      if(document.hidden||navigator.onLine===false)return;
+      const signed=!!window.FieldAccount.user;
+      let id=localStorage.getItem(key);
+      if(!signed&&!/^[a-f0-9]{32}$/.test(id)){
+        id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+        localStorage.setItem(key,id);
+      }
+      const headers={'X-Activity-Mode':signed?'account':'guest'};
+      if(id&&/^[a-f0-9]{32}$/.test(id))headers['X-Guest-Key']=id;
+      const controller=new AbortController(),end=setTimeout(()=>controller.abort(),2500);
+      fetch('/api/activity',{method:'POST',headers,credentials:'same-origin',cache:'no-store',
+        redirect:'error',priority:'low',referrerPolicy:'origin',signal:controller.signal})
+        .catch(()=>{}).finally(()=>clearTimeout(end));
+    }catch{} // Restricted storage and network failures never block play.
+  }
+  window.PlayerActivity={
+    get enabled(){return allowed()},
+    set(value){
+      try{
+        localStorage.setItem(opt,value?'0':'1');
+        if(!value)localStorage.removeItem(key);
+      }catch{}
+      if(value)resume();else stop();
+    }
+  };
+  window.addEventListener('storage',e=>{if(e.key===opt){if(e.newValue==='1')stop();else resume()}});
+  document.addEventListener('visibilitychange',resume);
+  resume();
+})();

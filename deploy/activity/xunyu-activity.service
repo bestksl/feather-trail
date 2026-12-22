@@ -1,0 +1,20 @@
+[Unit]
+Description=Feather Trail private daily player counters
+After=xunyu-room.service
+
+[Service]
+User=xunyu-room
+Group=xunyu-room
+ExecStart=/usr/bin/python3 -B /srv/xunyu/activity-v1/players.py serve
+Restart=on-failure
+RestartSec=5
+Nice=10
+UMask=0077
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+MemoryLimit=96M
+
+[Install]
+WantedBy=multi-user.target
