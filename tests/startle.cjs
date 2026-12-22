@@ -180,6 +180,49 @@ visit.step(t+26);assert.ok(visit.ids().includes(143));
   console.log('PASS persistent caller, bounded movement, single startle, keyed recovery and visitor protection');
 }
 
+// Depth sorting, camera direction and a distant namesake must not win
+// over a nearby perch behind the photographer.
+{
+  const ear={x:0,y:1.6,z:0,w:844,h:390};
+  const calls=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/hearing.js'),'utf8')+'\nCallTrail',{
+    cam:ear,World:{scale:()=>100,bearing:(x,y,z)=>({az:0,el:0,range:Math.hypot(x-ear.x,y-ear.y,z-ear.z)})}});
+  const bird=(id,key,x)=>({id,key,x,y:ear.y,z:0});
+  const far=bird(19,19,400),near=bird(19,'loop',-14),peer=bird(23,'second',21),edge=bird(21,21,60);
+  const field=[far,edge,peer, {...bird(18,18,1),flight:true},{...bird(0,0,2),action:{feeding:true}},
+    {...bird(7,7,3),water:{dive:true,feed:1}}, {...bird(2,2,0),y:302}];
+  field.offscreen=[near];
+  assert.equal(calls.nearest(field),near);
+  assert.equal(calls.nearest(field,19),near);
+  assert.equal(calls.nearest(field,20),undefined);
+  assert.equal(calls.nearest([far]),undefined);
+  assert.equal(calls.singer(field,id=>id!==23),near);
+  assert.equal(calls.singer(field,()=>true,near),peer);
+  assert.equal(calls.singer(field,id=>id===21),edge);
+  assert.equal(calls.singer([far,field.at(-1)],()=>true),undefined);
+  // Exercise the real field timer with no primary actor within earshot.
+  const w=setup(),heard=[];
+  for(let t=0;t<25;t+=.25)w.step(t,(event,...a)=>{if(event==='song')heard.push(a)},ear,null,null,null,
+    ()=>calls.singer(field,id=>id===19));
+  assert.ok(heard.length>=3&&heard.every(([id,x,y,z,key])=>id===19&&x===-14&&key==='loop'));
+  calls.heard(19,'loop',4);
+  calls.heard(23,'second',4);
+  assert.deepEqual(Array.from(calls.options(field),o=>o.source.key),['loop','second']);
+  calls.start(near);
+  near.x=-61;
+  assert.equal(calls.options(field).length,1);
+  assert.equal(calls.cue(field,1).range,61);
+  near.x=-73;
+  assert.equal(calls.cue(field,2),null);
+  assert.equal(calls.active(),null);
+  near.x=-14;
+  calls.start(near);
+  assert.equal(calls.cue([far],3).lastSeen,true);
+  calls.tick(2,true);
+  assert.equal(calls.cue([far],6),null);
+  assert.equal(calls.active(),null);
+  console.log('PASS short-range voices, secondary perches, height, nearest heard first, range and stale expiry');
+}
+
 // Room actors and extra flock members share one species-wide cooldown.
 // The client must never animate a launch ahead of the server command.
 const room=setup(),requests=[],alerts=[];

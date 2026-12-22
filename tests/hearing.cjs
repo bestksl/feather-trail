@@ -20,7 +20,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     await p.keyboard.press('h');
     await p.waitForFunction(()=>CallTrail.label==='停止');
     await p.evaluate(()=>{
-      const b=group.find(b=>b.key===target)??group.find(b=>b.id===target);
+      const b=CallTrail.find(group,CallTrail.active());
+      if(!CallTrail.local(b))throw Error('listening outside local range');
       cam.yaw+=World.bearing(b.x,b.y,b.z).az+Math.PI/2;
     });
     await p.waitForFunction(()=>!$('callCue').hidden&&$('callCueText').textContent.startsWith('左侧 · '));
@@ -71,8 +72,16 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     assert.deepEqual(idle,{start:caller,before:caller,expired:true,hidden:true});
     await p.keyboard.press('h');
     await p.waitForFunction(()=>CallTrail.label==='停止');
-    await p.evaluate(()=>chooseBird(group.find(b=>b.id!==target).id,cam.place));
+    // An explicit species across the park doesn't silently switch to
+    // the local long-tailed tit. The player can opt back into nearby listening.
+    await p.evaluate(()=>chooseBird(18,cam.place));
     await p.waitForFunction(()=>CallTrail.label==='听声'&&$('callCue').hidden);
+    await p.keyboard.press('h');
+    assert.equal((await state()).active,false);
+    await p.click('#task');await p.click('#listenNearby');
+    await p.waitForFunction(()=>CallTrail.label==='停止');
+    assert.equal(await p.evaluate(()=>target===18&&CallTrail.local(CallTrail.find(group,CallTrail.active()))),true);
+    await p.keyboard.press('h');
 
     // An ambient call hint lasts past its longest recording and its button
     // starts the same cue directly.
@@ -102,10 +111,18 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
         }
         return job;
       };
-      const id=Wildlife.ids().find(i=>audio.record(i)&&audio.record(i).duration>4);
-      const b=group.find(b=>b.id===id);
-      environmentalSound('song',id,b.x,b.y,b.z);
-      return {id,duration:audio.record(id).duration};
+      const b=selectSong(),{id,key}=b;
+      // Simulate crossing to another part of the map before decode.
+      let pending;
+      const probe=audio.call;
+      audio.call=(id,pan,level,job)=>{pending=job};
+      environmentalSound('song',id,b.x,b.y,b.z,key);
+      const x=cam.x;
+      cam.x+=370;
+      if(pending.valid()||pending.spatial().volume)throw Error('stale song survived a move');
+      cam.x=x;audio.call=probe;
+      environmentalSound('song',id,b.x,b.y,b.z,key);
+      return {id,key,duration:audio.record(id).duration};
     });
     assert.ok(song.id!=null&&song.duration>4);
     await p.waitForSelector('#callHint:not([hidden])',{timeout:10000});
@@ -113,17 +130,17 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     assert.match(await p.getAttribute('#lockSong','aria-label'),/追踪.*鸣叫/);
     // Turn each ear toward the singer without restarting the recording.
     for(const sign of [1,-1]){
-      await p.evaluate(({id,sign})=>{
-        const b=group.find(o=>o.key===id);
+      await p.evaluate(({id,key,sign})=>{
+        const b=CallTrail.find(group,{id,key});
         cam.yaw+=World.bearing(b.x,b.y,b.z).az-sign*Math.PI/2;
-      },{id:song.id,sign});
+      },{...song,sign});
       await p.waitForFunction(s=>songProbe.pan.value*s>.8,sign,{timeout:1500});
     }
     await p.waitForFunction(()=>performance.now()-songProbe.at>=3300);
     assert.equal(await p.isVisible('#callHint'),true,'hint must last through the recording');
     await p.click('#lockSong');
     await p.waitForFunction(()=>CallTrail.label==='停止');
-    assert.equal(await p.evaluate(()=>CallTrail.active().id),song.id);
+    assert.equal(await p.evaluate(()=>CallTrail.active().key),song.key);
     await p.evaluate(()=>clue());
     assert.equal(await p.evaluate(()=>songProbe.job),'done','stop tracking must let the original recording finish');
     assert.equal(await p.evaluate(()=>songProbe.previews),0,'tracking must not play a preview');

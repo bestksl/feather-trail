@@ -42,6 +42,8 @@ const {chromium}=require('playwright');
       const keys=reed?['reed-a','reed-b']:['crown-red','crown-eye'];
       const initial=await p.evaluate(keys=>{
         lower(true);CallTrail.reset();hideTips();setAudio(true);
+        const x=keys[0]==='reed-a'?8:0,z=x?17.9:10;
+        Object.assign(cam,{x,z,y:Shushan.floor(x,z)+1.62});
         group=World.flock(1);
         // Simulate the audio-start callbacks, including two conspecifics.
         for(const key of keys){
@@ -51,11 +53,13 @@ const {chromium}=require('playwright');
         }
         drawCaller();
         const dock=$('soundDock').getBoundingClientRect();
-        return {target,yaw:cam.yaw,pitch:cam.pitch,edge:dock.right/cam.w};
+        const order=callers.map(btn=>btn.source?.key);
+        return {target,yaw:cam.yaw,pitch:cam.pitch,edge:dock.right/cam.w,order};
       },keys);
       assert.ok(initial.edge<.4);
       assert.equal(await p.locator('#callHint button:visible').count(),2);
-      await p.tap('#otherSong',{timeout:3000});
+      assert.deepEqual(initial.order.slice().sort(),keys.slice().sort());
+      await p.tap(initial.order[0]===keys[0]?'#lockSong':'#otherSong',{timeout:3000});
       assert.equal(await p.evaluate(()=>CallTrail.active()?.key),keys[0]);
       await p.tap('#lockSong',{timeout:3000});
       const switched=await p.evaluate(()=>[CallTrail.active()?.key,target,cam.yaw,cam.pitch]);

@@ -29,13 +29,15 @@ window.PeerDemo=(()=>{
       if(!d)continue;
       p.discovery=null;
       if(quiet||p.team||t<nextReport||t-d.t>.5||reported.has(d.id))continue;
+      // A distant or vanished subject must not consume the team's cooldown.
+      if(!CallTrail.local(CallTrail.find(flock,d)))continue;
       report={...d,from:p};
       find.querySelector('strong').textContent=p.name+' · 我拍到了'+birds[d.id].name+'！';
       nextReport=t+45;reported.add(d.id);
     }
     if(!report)return;
-    const b=flock.find(o=>o.id===report.id&&o.key===report.key);
-    if(quiet||!b||t<report.t||t-report.t>5||!people.includes(report.from)){clearFind();return}
+    const b=CallTrail.find(flock,report);
+    if(quiet||!CallTrail.local(b)||t<report.t||t-report.t>5||!people.includes(report.from)){clearFind();return}
     const {az,range}=World.bearing(b.x,b.y,b.z);
     const degree=Math.round(az*180/Math.PI);
     if(report.degree!==degree){

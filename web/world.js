@@ -564,6 +564,9 @@ const World = (() => {
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t,cam),a.key);
         if(b.visible||b.spray||b.water&&b.inFrame)group.push(b);
+        // Keep the already sampled perch within earshot when turning away.
+        // It must not enter the AF, photographer AI or drawing lists.
+        else if(b.id!=null)(group.offscreen??=[]).push(b);
       }
     }
     if(land?.fishers&&images[6]?.naturalWidth)for(const fisher of land.fishers){
@@ -572,11 +575,13 @@ const World = (() => {
       if(sample){
         const b=pose(birds[6],t,sample,fisher.key);
         if(b.visible)group.push(b);
+        else if(b.id!=null)(group.offscreen??=[]).push(b);
       }
     }
     if(land?.parents&&images[22]?.naturalWidth)land.parents(Wildlife.roomTime??t,cam,(a,key)=>{
       const b=pose(birds[22],t,a,key);
       if(b.visible)group.push(b);
+      else if(b.id!=null)(group.offscreen??=[]).push(b);
     });
     land?.thicket?.(Wildlife.roomTime??t,cam,(id,a,key)=>{
       if(!images[id]?.naturalWidth)return;

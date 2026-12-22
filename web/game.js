@@ -240,23 +240,15 @@ canvas.addEventListener('mouseleave',()=>{
   if(!hold&&!rig.free){rig.duck=false;lastMouse=null}
 });
 const sectors=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
+let lastSinger=null,chosenSpecies=null;
 function showCall(id,key){
   if(!volume||!ready||dialog.open||document.hidden)return;
+  lastSinger={id,key:key??id};
   CallTrail.heard(id,key,audio.record(id)?.duration||0);
   drawOptions();
 }
-let nextChirp=0,lastSinger=-1;
-function chirp(){
-  if(cam.place!==4||!volume||!ready||dialog.open||clock<nextChirp)return;
-  nextChirp=clock+1.6;
-  const near=group.filter(b=>b.grove&&!b.flight&&audio.record(b.id)&&Math.hypot(cam.x-b.x,cam.z-b.z)<17);
-  const fresh=near.filter(o=>o.id!==lastSinger);
-  const pool=fresh.length?fresh:near;
-  const b=pool[Math.floor(Math.random()*pool.length)];
-  if(!b)return;
-  nextChirp=clock+6.8+Math.random()*5;
-  lastSinger=b.id;
-  environmentalSound('song',b.id,b.x,b.y,b.z,b.key);
+function selectSong(){
+  if(volume&&ready&&!dialog.open)return CallTrail.singer(group,audio.record,lastSinger);
 }
 function fieldSoundAt(x,y,z){
   const {az,range}=World.bearing(x,y,z);
@@ -267,14 +259,20 @@ function environmentalSound(type,id,x,y,z,key=null){
   if(type==='wings')audio.takeoff(Wildlife.flightModel(id),pan,level);
   else if(ready&&!dialog.open){
     const ticket=placeTicket;
-    const singer=()=>group.find(b=>b.key===(key??id)&&b.id===id);
-    audio.call(id,pan,level*.35,{ambient:true,started:()=>showCall(id,key),
-      valid:()=>ready&&!dialog.open&&ticket===placeTicket&&(key==null?Wildlife.ids().includes(id):!!singer()),
+    const source={id,key:key??id},singer=()=>CallTrail.find(group,source);
+    // Recheck the exact bird after async audio loading, including a move
+    // to another gate on this same map.
+    const valid=()=>{
+      const b=singer();
+      return volume&&ready&&!dialog.open&&ticket===placeTicket&&CallTrail.local(b)&&CallTrail.settled(b);
+    };
+    if(!valid())return;
+    audio.call(id,pan,level*.35,{ambient:true,started:()=>showCall(id,key),valid,
       spatial:()=>{
         // Stay with the individual that sang, even if the player selects another one.
         const b=singer();
-        if(b){x=b.x;y=b.y;z=b.z}
-        const {pan,level}=fieldSoundAt(x,y,z);
+        if(!CallTrail.local(b))return {pan:0,volume:0};
+        const {pan,level}=fieldSoundAt(b.x,b.y,b.z);
         return {pan,volume:level*.35};
       }});
   }
@@ -534,7 +532,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
     const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,x,y)||
       (Math.hypot(o.cx-x,o.cy-y)<17&&World.focusPoint(o,group)));
     if(b){
-      if(target!==b.id){target=b.id;updateGoal()}
+      if(target!==b.id){chosenSpecies=null;target=b.id;updateGoal()}
       if(!World.onBird(b,x,y)){x=b.cx;y=b.cy}
     }
   }
@@ -672,7 +670,7 @@ function drawOptions(){
   const list=CallTrail.options(group);
   callHint.hidden=!list.length;
   callers.forEach((btn,i)=>{
-    const source=list[i],b=source&&group.find(o=>CallTrail.same(o,source));
+    const {source,b}=list[i]||{};
     btn.hidden=!b;btn.source=source;
     if(!b)return;
     const {az,range}=World.bearing(b.x,b.y,b.z);
@@ -704,8 +702,8 @@ function listenTo(b){
 }
 function selectCaller(source){
   if(!ready||hold||dialog.open||!source||source.expires<=Date.now())return;
-  const b=group.find(o=>CallTrail.same(o,source));
-  if(b)listenTo(b);
+  const b=CallTrail.find(group,source);
+  if(CallTrail.local(b))listenTo(b);
   else drawOptions();
 }
 callers.forEach(btn=>{
@@ -718,9 +716,15 @@ $('listen').onclick=clue;
 function clue(){
   if(!ready)return;
   if(CallTrail.active()){CallTrail.clear();drawCaller();return}
-  const b=group.find(b=>b.key===target)??group.find(b=>b.id===target);
-  if(!b){requestTarget(target);return}
-  listenTo(b);
+  const preferred=chosenSpecies===target?target:null;
+  const b=CallTrail.nearest(group,preferred);
+  if(b){listenTo(b);return}
+  if(preferred!=null){
+    if(Wildlife.ids().includes(preferred))toast('附近暂未发现'+birds[preferred].name+'。点拍摄目标可改为就近听声。',3200);
+    else requestTarget(preferred);
+    return;
+  }
+  toast('附近还没听到鸟声，往前走走再试。',2400);
 }
 
 function nudge(dx,dy,sensor=false){
@@ -784,7 +788,7 @@ function advance(dt,now,elapsed=dt){
   // same shutter. A subsequent frame catches up after a menu or a tab switch.
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
   cam.aiming=!!hold;
-  Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch);
+  Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch,selectSong);
   if(!travel)Encounters.step();
   moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
 }
@@ -806,7 +810,7 @@ function render(now){
   // Bound walking physics separately so slow frames do not stretch the crossing.
   const elapsed=Math.max(0,(now-frameTime)/1000),dt=Math.min(.08,elapsed);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now,elapsed);group=World.flock(clock,approachHint);chirp();audio.updateField();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
+  advance(dt,now,elapsed);group=World.flock(clock,approachHint);audio.updateField();drawCaller();Pursuit.step(dt);track(dt);Pursuit.repeat();
   AutoShot.update();
   Finder.update();
   drawField(now);
@@ -907,7 +911,7 @@ async function locationChange(id,goal){
     const entry=Atlas.takeGate();
     cam.entrance=LiveRoom.self?0:entry??22;
   }
-  clock=0;nextChirp=3;World.resize();World.center(id);
+  clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id);
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
     const views={kaifu:20,'kaifu-gate':21,ring:0};
@@ -1130,7 +1134,7 @@ async function shoot(auto=false,continuous=false){
       }
       FieldAccount.changed();
       if(target===b.id&&p.place===cam.place){
-        target=pending(cam.place)??b.id;
+        chosenSpecies=null;target=pending(cam.place)??b.id;
         if(!Wildlife.ids().includes(target))requestTarget(target);
       }
       updateGoal();
@@ -1263,7 +1267,7 @@ function endPointer(e){
       const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,press.x,press.y)||
         (Math.hypot(o.cx-press.x,o.cy-press.y)<17&&World.focusPoint(o,group)));
       if(b){
-        if(target!==b.id){target=b.id;updateGoal()}
+        if(target!==b.id){chosenSpecies=null;target=b.id;updateGoal()}
         if(World.onBird(b,press.x,press.y))lift('button',press.x,press.y);
         else lift('button',b.cx,b.cy);
       }
@@ -1634,7 +1638,7 @@ function locations(){
     World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
     const gate=Atlas.takeGate();
     if(gate!=null)Waypoint.mark(Shushan.stations[gate]);
-    if(goal!=null){CallTrail.clear();target=goal;updateGoal();requestTarget(goal)}
+    if(goal!=null){CallTrail.clear();chosenSpecies=target=goal;updateGoal();requestTarget(goal)}
   });
   showProgress();
 }
@@ -1659,17 +1663,23 @@ function chooseBird(id,preferredSite){
   if(!$('atlas').hidden){queuedGoal=id;Atlas.go(place,id);return}
   if(place!==6)Atlas.follow(id);
   if(place!==cam.place||(Atlas.seasonal(place)&&cam.season!==Atlas.season))locationChange(place,id);
-  else{CallTrail.clear();target=id;updateGoal();requestTarget(id)}
+  else{CallTrail.clear();chosenSpecies=target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
   const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
-    '<div class="targetIntro">选择现场的鸟，听到鸟鸣时留意左上角提示。来访鸟会定时轮换。<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
+    '<div class="targetIntro">'+(chosenSpecies===target?
+      '<button class="secondary" id="listenNearby">'+icon('waves')+'改为就近听声</button>':
+      '听声优先找附近的鸟。点鸟卡可指定鸟种。')+
+    '<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
     '<button id="different" class="textBtn">'+icon('pin')+'切换观鸟地</button>');
   dialog.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>chooseBird(+el.dataset.id));
   $('different').onclick=locations;
   $('browseSite').onclick=()=>Guide.open(i);
+  if($('listenNearby'))$('listenNearby').onclick=()=>{
+    dialog.close();chosenSpecies=null;CallTrail.clear();drawCaller();clue();
+  };
 }
 function book(){Guide.open()}
 function detail(id){Guide.detail(id)}
@@ -1761,13 +1771,13 @@ function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。向前推满是行走，再上推到「跳跃」就能边走边跳。回拉进圈可再跳。左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
-    ['waves','找鸟','点鸟卡换目标。点「听声」或按 H 跟踪目标，左侧箭头显示方向和距离。点刚听到的鸟名可切换目标，点「停止」收起指引。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
+    ['waves','找鸟','点「听声」找 60 米内的近鸟，点鸟卡可指定鸟种。左侧箭头显示方向和距离。点刚听到的鸟名可切换目标，点「停止」收起指引。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
     ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
     ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 导航回入口。'],
-    ['pin','找鸟','单击画面或按 V 环视，点听声或按 H 跟踪目标，也可点刚听到的鸟名。左侧箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
+    ['pin','找鸟','单击画面或按 V 环视，点「听声」或按 H 找 60 米内的近鸟。点鸟卡可指定鸟种，也可点刚听到的鸟名。左侧箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
     ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。用滚轮变焦。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],

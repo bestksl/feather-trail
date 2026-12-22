@@ -82,9 +82,11 @@ const Encounters=(()=>{
       v.dry=bird.tier>=2?0:v.dry+1;
       if(v.watch!=null)v.misses++;
       group=World.flock(clock);
+      const close=CallTrail.local(group.find(b=>b.key===bird.id&&b.id===bird.id));
       if(bird.id===target){
-        v.watch=null;updateGoal();toast(bird.name+'出现了 · 留意附近的鸟鸣',4300);
-      }else if(!hold&&!journal[bird.id]&&v.order.length===3&&$('toast').hidden&&$('receipt').hidden){
+        v.watch=null;updateGoal();
+        if(close)toast(bird.name+'出现了 · 留意附近的鸟鸣',4300);
+      }else if(close&&!hold&&!journal[bird.id]&&v.order.length===3&&$('toast').hidden&&$('receipt').hidden){
         toast('新来访 · '+bird.name+'　点拍摄目标查看',3000);
       }
       v.due=clock+(v.order.length<3?1.2:10+5*Math.random());

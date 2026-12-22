@@ -61,8 +61,8 @@ const url=process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之�
   if(!process.env.TEST_URL){
    await p.evaluate(()=>{
      audio.stop();$('callHint').hidden=true;
-     const id=Wildlife.ids().find(id=>audio.record(id));
-     environmentalSound('song',id,cam.x+6,cam.y,cam.z-6);
+     const b=selectSong();
+     environmentalSound('song',b.id,b.x,b.y,b.z,b.key);
    });
    await p.waitForSelector('#callHint');
    await snap('call');

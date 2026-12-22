@@ -655,7 +655,7 @@ const Wildlife=(()=>{
     }
     return u>0&&u<span?ease(Math.min(u,span-u)/(dive?.72:.5)):0;
   }
-  function step(t,emit,viewer,screened,notify,launch){
+  function step(t,emit,viewer,screened,notify,launch,selectSong){
     now=t;
     // Some side perches are already close to the starting point. Let the
     // player look around while the rest of the local flock loads.
@@ -737,9 +737,18 @@ const Wildlife=(()=>{
       }
     }
     if(t>=nextCall){
-      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&!hunting(a,room?.time??t)&&nearby(a.id,viewer)&&(!lakeView||lakeDistance(a.at)<42)));
-      if(a)emit?.('song',a.id,...a.at);
-      nextCall=t+range(4.5,8);
+      // One timer for all perches. Renderers can include their secondary
+      // actors and check voice availability before occupying the audio slot.
+      if(selectSong){
+        const b=selectSong();
+        if(b)emit?.('song',b.id,b.x,b.y,b.z,b.key);
+        nextCall=t+(b?range(4.5,8):1.25);
+      }else{
+        const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&!hunting(a,room?.time??t)&&nearby(a.id,viewer)&&
+          (!viewer||Math.hypot(a.at[0]-viewer.x,a.at[1]-(viewer.y??a.at[1]),a.at[2]-viewer.z)<=60)));
+        if(a)emit?.('song',a.id,...a.at);
+        nextCall=t+range(4.5,8);
+      }
     }
   }
   const ease=v=>{v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)};

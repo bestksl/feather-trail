@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['点录像，结束后自动下载','单段最长 60 秒，只录游戏声','相册支持双指放大、下载原图'];
+  const notes=['鸟鸣和 AI 报点限 60 米内','点「听声」优先找近处停留的鸟','转身仍能追踪，飞远后自动收起'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
