@@ -250,12 +250,12 @@ function showCall(id,key){
 function selectSong(){
   if(volume&&ready&&!dialog.open)return CallTrail.singer(group,audio.record,lastSinger);
 }
-function fieldSoundAt(x,y,z){
+function fieldSoundAt(x,y,z,voice=false){
   const {az,range}=World.bearing(x,y,z);
-  return {pan:Math.sin(az),level:clamp(8/(range+5),.08,.91)*(.83+.17*Math.cos(az))};
+  return {pan:Math.sin(az),level:(voice?7.4/Math.hypot(range,12):clamp(8/(range+5),.08,.91))*(.83+.17*Math.cos(az))};
 }
 function environmentalSound(type,id,x,y,z,key=null){
-  const {pan,level}=fieldSoundAt(x,y,z);
+  const {pan,level}=fieldSoundAt(x,y,z,type!=='wings');
   if(type==='wings')audio.takeoff(Wildlife.flightModel(id),pan,level);
   else if(ready&&!dialog.open){
     const ticket=placeTicket;
@@ -272,7 +272,7 @@ function environmentalSound(type,id,x,y,z,key=null){
         // Stay with the individual that sang, even if the player selects another one.
         const b=singer();
         if(!CallTrail.local(b))return {pan:0,volume:0};
-        const {pan,level}=fieldSoundAt(b.x,b.y,b.z);
+        const {pan,level}=fieldSoundAt(b.x,b.y,b.z,true);
         return {pan,volume:level*.35};
       }});
   }
@@ -787,7 +787,8 @@ function advance(dt,now,elapsed=dt){
   // Freeze one room instant for observation, AF, EVF and every pass of the
   // same shutter. A subsequent frame catches up after a menu or a tab switch.
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
-  cam.aiming=!!hold;
+  cam.aiming=!!(hold||travel);
+  cam.focusKey=cam.aiming?(lock??acquire):null;
   Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch,selectSong);
   if(!travel)Encounters.step();
   moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
@@ -834,7 +835,7 @@ async function addResident(bird,ticket){
 }
 async function requestTarget(id){
   if(cam.place===4&&Wildlife.grove(id)){
-    toast(id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
+    toast(id===4?'留意入口单车旁、路牌、木栏和桃花岛草地，树麻雀常结伴觅食。':id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
     return;
   }
   if(cam.place===4&&Soaring.ids().includes(id)){toast(Guide.clue(birds[id],4),4800);return}
@@ -1666,7 +1667,7 @@ function chooseBird(id,preferredSite){
   else{CallTrail.clear();chosenSpecies=target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
-  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
+  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,4,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">'+(chosenSpecies===target?
       '<button class="secondary" id="listenNearby">'+icon('waves')+'改为就近听声</button>':

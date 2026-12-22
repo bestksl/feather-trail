@@ -10,7 +10,7 @@ const WestPark=(()=>{
     {name:'滨水林',x:-321,z:111,yaw:-2.66,pitch:-.045,offset:[27,-18],
       day:'水杉环抱湿地，沿岸往南可上木栈道。',night:'沿水边慢走，月光映出对岸的树影。'},
     {name:'桃花岛',x:-356,z:174,yaw:-1.58,pitch:.01,offset:[-9,21],
-      day:'沿栈道穿过桃林，春看花、夏赏荷。',night:'木栈道穿过小岛，往西回到樱花路。'},
+      day:'桃枝间找绣眼，草地上看麻雀。往西留意木栏上的翠鸟。',night:'木栈道穿过小岛，往西回到樱花路。'},
     {name:'樱花路',x:-449,z:174,yaw:PI/2,pitch:.1,offset:[-43,17],
       day:'两排花树夹道，穿过林荫便能看见栈桥。',night:'在花树间穿行，沿长木桥前往桃花岛。'}
   ];
@@ -139,7 +139,7 @@ const WestPark=(()=>{
     }
   }
 
-  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY,mobile,water}){
+  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY,mobile,water,twig,extraSeats,verges}){
     const spring=season===0,summer=season===1,winter=season===3;
     let seed=73514;
     const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -277,16 +277,18 @@ const WestPark=(()=>{
 
     // Use the mountain's existing leaf and flower atlases and culled batches.
     // A consistent set of trunks keeps the same clearances across devices.
-    function blossom(x,z,h){
-      grow(x,z,h,.16);
+    const peach=[],cherry=[];
+    function blossom(x,z,h,stand){
+      const fork=grow(x,z,h,.16);
+      if(stand)stand.push(fork);
       if(spring)for(let i=0;i<4;i++){
         const a=i*1.57+.46,x1=x+cos(a)*1.42,z1=z+sin(a)*1.42;
         bush(x1,soilY(x,z)+h*.54,z1,3.36,4,true);
       }
     }
     for(const side of [-1,1]){
-      for(let i=0;i<7;i++)blossom(-444+i*4.44,174+side*(3.73+.32*sin(i)),5.1+.61*cos(i*3+side));
-      for(let i=0;i<3;i++)blossom(-363+i*7,174+side*(4.5+1.6*(i%2)),4.7+.7*sin(i));
+      for(let i=0;i<7;i++)blossom(-444+i*4.44,174+side*(3.73+.32*sin(i)),5.1+.61*cos(i*3+side),cherry);
+      for(let i=0;i<3;i++)blossom(-363+i*7,174+side*(4.5+1.6*(i%2)),4.7+.7*sin(i),peach);
       for(let i=0;i<3;i++){
         const x=-456+side*(4.5+4*i),z=120.6;
         blossom(x,z,4.8);
@@ -432,6 +434,33 @@ const WestPark=(()=>{
       flowers.setIndex(triangles);flowers.computeVertexNormals();
       mesh(flowers,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'湿地荷花');
     }
+    if(night)return;
+    // Attach pairs of short perches to the very forks used by the blossom
+    // meshes. Keep the deck and its view down the lake clear.
+    for(const [id,a,b] of [[3,0,1],[19,3,4],[10,2,5],[3,4,3],[23,1,2]]){
+      const sign=a<3?1:-1;
+      extraSeats.push({id,stop:27,canopy:true,face:sign,size:.98,
+        home:twig(peach[a],-1.12,sign*.62,.43),refuge:twig(peach[b],1.1,b<3?-.65:.65,.61)});
+    }
+    for(const [id,a,b] of [[3,1,3],[19,9,11],[10,5,13]]){
+      extraSeats.push({id,stop:28,canopy:true,face:-1,size:.95,
+        home:twig(cherry[a],1.26,a<7?.42:-.42,.18),refuge:twig(cherry[b],-1.2,.56,.43)});
+    }
+    verges.push({kind:'peach',point:[-364.55,0,170.82]});
+    // A dry contact just above the water, paired with a real post cap.
+    // Visitors have a separate pair, leaving the resident's fishery free.
+    const [start,end]=rails[0],spacing=(end-start)/Math.ceil((end-start)/3.25);
+    const cap=i=>[end-i*spacing,14.68,174-2.34];
+    const edge=(x,z)=>[x,soilY(x,z)+.013,z];
+    const posts=[cap(2),edge(-367,167.4),cap(3),edge(-364,165)];
+    extraSeats.push({id:0,stop:27,home:posts[0],refuge:posts[1],waterside:true,size:1,face:-1});
+    const line=12.12,wet=(x,z)=>bankDistance(x,z)<-.45&&abs(z-174)>2.62;
+    const fish=Array.from({length:10},(_,i)=>({
+      cx:i<5?-373:-367.8,cz:i<5?168.65:164.3,line,r:.64+i*.072,flat:.63,
+      a:i*2.4,w:i%2?.19:-.16,bob:i*1.36,size:.17+.009*i,color:i%2?'#9caea8':'#738584'
+    }));
+    return {fish,feeding:{line,posts,shoals:[],wet},visitor:posts.slice(2)};
+
   }
   return {stations,paths,near,grade,clear,trail,blocked,birds,create,lake,island,shorelines,walkways,board:(x,z)=>board(x,z)||footbridge(x,z),floor};
 })();

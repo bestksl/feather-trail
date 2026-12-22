@@ -8,6 +8,8 @@ const FieldMap=(()=>{
   function hint(code){
     const owl=Wildlife.owlStop(code);
     if(owl!=null)return Shushan.stations[owl].name+' · 深林横枝';
+    if(code===4)return '入口 · 路肩 · 桃花岛';
+    if(code===0||code===178)return '桃花岛 · 蜀峰湾水岸';
     if(code===245)return '湖岸南侧 · 芦苇丛';
     if(code===3||code===224)return '环山路入口 · 左侧树梢';
     if(code===160)return '蜀峰湾 · 南湖栈桥';

@@ -51,11 +51,17 @@ const CallTrail=(()=>{
   // Only recordings that actually started are eligible. A nearby bird
   // whose clip was skipped while another played does not get a label.
   function heard(id,key,duration){
-    const now=Date.now(),s={id,key:key??id,expires:now+RECENT};
+    const now=Date.now(),s={id,key:key??id,expires:now+RECENT,ends:now+duration*1000+600};
     recent=recent.filter(o=>o.expires>now&&!same(o,s));
     recent.push(s);
     if(recent.length>2)recent.shift();
     showUntil=now+Math.max(7500,duration*1000+600);
+  }
+  // Keep this exact individual in the local scene until its clip ends.
+  // It remains free to escape an approach or leave earshot.
+  function singing(id,key=id){
+    const s=recent[recent.length-1];
+    return !!s&&s.id===id&&s.key===key&&Date.now()<s.ends;
   }
   function options(group){
     const now=Date.now();
@@ -87,5 +93,5 @@ const CallTrail=(()=>{
     const dx=az/Math.atan(.5*cam.w/f),dy=-el/Math.atan(.5*cam.h/f);
     return {id:trail.id,lastSeen,az,range,theta:Math.atan2(dy,dx),centered:Math.hypot(dx,dy)<.13};
   }
-  return {clear,reset,silence,start,active,activity,tick,tracks,locate,heard,options,cue,same,local,find,settled,singer,nearest,get label(){return active()?'停止':'听声'}};
+  return {clear,reset,silence,start,active,activity,tick,tracks,singing,locate,heard,options,cue,same,local,find,settled,singer,nearest,get label(){return active()?'停止':'听声'}};
 })();

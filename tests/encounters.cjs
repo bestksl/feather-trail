@@ -29,3 +29,40 @@ let newCount=0;
 for(let i=0;i<30000;i++)if(Encounters.draw(one,{40:true},null,0,0,rand).id===51)newCount++;
 assert.ok(Math.abs(newCount/30000-2.5/3.5)<.01);
 console.log('120,000 base encounters, all 330 eligible, every watch limit, rare guarantee and 2.5x discovery bias passed');
+
+const four=[0,1,2,3].map(tier=>({tier,id:31+tier,place:4}));
+let deep=0;
+for(let i=0;i<10000;i++)if(Encounters.draw(four,{},null,0,0,rand,'deep').tier>=2)deep++;
+assert.ok(deep>2300&&deep<2800);
+
+async function rotation(){
+  let loads=0;
+  const c={birds:four,clock:0,cam:{place:4,x:0,z:0},ready:true,dialog:{},document:{},
+    group:[],shooting:false,hold:false,travel:false,lock:null,acquire:null,target:null,journal:{},
+    Shushan:{zone:()=>0},CallTrail:{local:()=>false,tracks:()=>false,singing:()=>false},
+    Wildlife:{present:()=>true,nearby:()=>true,fishingBank:()=>false,
+      exchange(id,old){
+        c.group=c.group.filter(b=>b.id!==old);
+        c.group.push({id,key:id,mode:'rest',inFrame:true});
+        return true;
+      }},
+    World:{trim(){},flock:()=>c.group,preload(){loads++;return Promise.resolve()}}};
+  const e=vm.runInNewContext(script('encounters')+';Encounters',c);
+  e.reset(4,1);
+  const tick=async(turn=()=>{})=>{
+    c.clock+=20;e.step();turn();await new Promise(resolve=>setImmediate(resolve));
+  };
+  for(let i=0;i<4;i++)await tick();
+  assert.equal(loads,3,'visible birds cannot be retired');
+  const b=c.group[0];
+  b.inFrame=false;
+  await tick(()=>b.inFrame=true);
+  assert.equal(loads,4);assert.ok(c.group.includes(b),'turned during preload');
+  b.inFrame=false;
+  c.CallTrail.singing=id=>id===b.id;
+  await tick();assert.equal(loads,4,'singer rotated out');
+  c.CallTrail.singing=()=>false;
+  await tick();assert.ok(!c.group.includes(b),'offscreen rotation stopped');
+  console.log('PASS protected visitor rotation, including turns during preload');
+}
+rotation().catch(err=>{console.error(err);process.exitCode=1});

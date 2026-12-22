@@ -557,12 +557,21 @@ const World = (() => {
       for(let i=0;i<roost.members.length;i++){
         const perch=roost.members[i],stop=Shushan.stations[perch.stop];
         const local=perch.west||perch.roam;
-        if(Math.hypot(cam.x-(local?perch.home[0]:stop.x),cam.z-(local?perch.home[2]:stop.z))>(perch.roam?54:26)||!images[perch.id]?.naturalWidth)continue;
+        // The station selects a local flock, never the lifetime of a bird
+        // already in the viewfinder. Include both ends of the actual flight.
+        const radius=perch.roam?54:26,r2=radius*radius;
+        if(!images[perch.id]?.naturalWidth)continue;
+        if((local||(cam.x-stop.x)**2+(cam.z-stop.z)**2>r2)&&
+          (cam.x-perch.home[0])**2+(cam.z-perch.home[2])**2>r2&&
+          (cam.x-perch.refuge[0])**2+(cam.z-perch.refuge[2])**2>r2&&
+          !perch.inSight&&cam.focusKey!==perch.key&&
+          !(typeof CallTrail!=='undefined'&&(CallTrail.tracks(perch.id,perch.key)||CallTrail.singing?.(perch.id,perch.key))))continue;
         const a=Wildlife.roomMember(perch,i);
         // Only the simulation tick can send a request. Rendering a photo
         // or rechecking focus must never trigger another shared flight.
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t,cam),a.key);
+        perch.inSight=b.inFrame||b.visible||!!b.spray;
         if(b.visible||b.spray||b.water&&b.inFrame)group.push(b);
         // Keep the already sampled perch within earshot when turning away.
         // It must not enter the AF, photographer AI or drawing lists.
@@ -950,19 +959,21 @@ const World = (() => {
     let prey=mesh.userData.prey;
     if(!b.fish){if(prey)prey.visible=false;return}
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
-    prey.visible=true;
+    prey.visible=true;prey.userData.flex(t);
     if(b.rig){
       const bill=b.rig.bill;
       prey.position.set(bill.cx,bill.cy,0);
-      prey.rotation.set(.37*Math.sin(31*t),1.18,.19*Math.sin(23*t));
+      prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
       prey.scale.setScalar(.22*b.fish);
     }else{
       const [u,v,throatX,throatY]=Fishing.bills.get(b.id);
       const k=b.stage==='吞鱼'?1-b.fish:0;
-      prey.position.set(u+(throatX-u)*k-.5,.5-v-(throatY-v)*k,.012);
-      prey.rotation.set(0,0,-1.34+.22*Math.sin(t*24)+k);
-      const size=(b.id===6||b.id===29?.18:.265)*b.fish;
-      prey.scale.set(size*b.width/b.height,size,size*b.width);
+      // The opaque bill must cover the middle of the fish. Put the whole
+      // midsection behind the cutout, even at maximum tail deflection.
+      const size=(b.id===6||b.id===29?.18:.235)*b.fish;
+      prey.position.set(u+(throatX-u)*k-.5,.5-v-(throatY-v)*k,-.11*size*b.width);
+      prey.rotation.set(0,0,-1.12+.035*Math.sin(t*9)+k);
+      prey.scale.set(size,size*b.width/b.height,size*b.width);
     }
   }
   function prepare(t,group,lens=camera){

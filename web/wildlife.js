@@ -55,7 +55,7 @@ const Wildlife=(()=>{
     const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.length)));
     return base*ratio;
   }
-  function grove(id){return id===224||id===3||id===245}
+  function grove(id){return id===224||id===3||id===4||id===245}
   for(const bird of added){
     restFace.push(bird.right?1:-1);
   }
@@ -72,6 +72,7 @@ const Wildlife=(()=>{
   const range=(a,b)=>a+(b-a)*Math.random();
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2]);
   const tracked=(id,key=id)=>typeof CallTrail!=='undefined'&&CallTrail.tracks(id,key);
+  const singing=id=>typeof CallTrail!=='undefined'&&CallTrail.singing?.(id);
   // Pin the territory, not the pose. Bound every destination relative to
   // the original perch so consecutive short flights cannot drift away.
   const localMove=(a,p)=>!a.callHome||dist(p,a.callHome)<=4&&Math.abs(p[1]-a.callHome[1])<2;
@@ -161,7 +162,7 @@ const Wildlife=(()=>{
   }
   function chooseSpot(id,points){
     const water=feeding?.spots(id);
-    if(water&&Math.random()<.68){
+    if(water&&Math.random()<(model(id)===0?.81:.68)){
       const fishing=points.filter(p=>water.includes(p));
       if(fishing.length)return pick(fishing);
     }
@@ -260,7 +261,7 @@ const Wildlife=(()=>{
     v.vertical=Math.sin(pitch);v.horizontal=Math.cos(pitch);
     // Waypoints change the entire view in one step. Walking and sailing
     // instead require both the old and new perch to be outside the frame.
-    if(!cut&&(t<lastSurvey+1||viewer.mm>62||viewer.binocular))return;
+    if(!cut&&(t<lastSurvey+1||viewer.aiming||viewer.mm>62||viewer.binocular))return;
     lastSurvey=t;
     const sparse=!cut&&t-lastArrival>(low?7:3)&&!actors.some(a=>{
       const p=a.trip?.to||a.at;
@@ -268,7 +269,7 @@ const Wildlife=(()=>{
     });
     let count=0;
     for(const a of actors){
-      if(a.trip||a.guest||tracked(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
+      if(a.trip||a.guest||tracked(a.id)||singing(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
       const d=lakeDistance(a.at);
       if(sparse&&d>24&&arrive(a,t))break;
       if(d<(cut?29:49))continue;
@@ -282,10 +283,17 @@ const Wildlife=(()=>{
   function resident(id,first,extra,viewer){
     const mountain=viewer&&id>=30&&(site===4||site===5);
     let choices=territory(id);
-    if(mountain&&!owlSites.has(id)&&viewer.x<-35&&Math.abs(viewer.z)<25&&!driller(id)&&
-       [5,10,12,13,14,21,23,27,28].includes(model(id))){
-      const ridge=Shushan.upland();
-      if(ridge.some(p=>available(null,p)))choices=ridge;
+    if(mountain&&!owlSites.has(id)){
+      const fishery=feeding?.visitor(id,viewer);
+      if(fishery)choices=fishery;
+      else if(!driller(id)&&[5,10,12,13,14,21,23,27,28].includes(model(id))){
+        const local=Shushan.forest?.().filter(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<29);
+        if(local?.length>=2&&local.some(p=>available(null,p)))choices=local;
+        else if(viewer.x<-35&&Math.abs(viewer.z)<25){
+          const ridge=Shushan.upland();
+          if(ridge.some(p=>available(null,p)))choices=ridge;
+        }
+      }
     }
     const free=choices.filter(p=>available(null,p)&&(id<30||!room?.reserved.has(p)));
     if(!free.length)return false;
@@ -729,7 +737,7 @@ const Wildlife=(()=>{
       // A small bird stays put while the photographer has it in focus, so
       // the shutter click is not racing a twitch. Real alarm still flushes it.
       const inFocus=viewer?.aiming&&((typeof lock!=='undefined'&&lock===a.id)||(typeof acquire!=='undefined'&&acquire===a.id));
-      if(t>=a.due&&(!low&&duck(a.id)||!inFocus&&t-lastEvent>(low?2.5:1.45))){
+      if(t>=a.due&&!singing(a.id)&&(!low&&duck(a.id)||!inFocus&&t-lastEvent>(low?2.5:1.45))){
         depart(a,t);
         if(a.trip?.type==='flight'&&nearby(a.id,viewer))emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
@@ -903,6 +911,7 @@ const Wildlife=(()=>{
     const f=Math.max(0,Math.min(1,(u-.055)/.89));
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
-  return {stride,grove,hunting,sheltered,owlStop,nearby,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
+  return {stride,grove,fishingBank,hunting,sheltered,owlStop,nearby,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

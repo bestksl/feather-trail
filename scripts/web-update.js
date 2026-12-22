@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['鸟鸣和 AI 报点限 60 米内','点「听声」优先找近处停留的鸟','转身仍能追踪，飞远后自动收起'];
+  const notes=['鸟鸣更柔和，画面里的鸟不再被轮换','沿途偶遇麻雀群，桃花岛看翠鸟衔鱼，深林寻稀有鸟','单车靠边停，缩小路牌，移开挡路的树'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

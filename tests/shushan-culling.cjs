@@ -132,7 +132,8 @@ function checkIdle({scene,land},{x,z,yaw,pitch,name}){
     calls++;triangles+=n;
   }
   // Full summer geometry on the expanded 70 m ridge, before frustum culling.
-  assert.equal(flowers,168140);assert.equal(planks,140808);
+  // Shifted verge planting and three roadside bins with slatted sides.
+  assert.equal(flowers,160580);assert.equal(planks,140988);
   console.log('Shushan stationary map',name,{calls,triangles});
   assert.ok(calls<=150&&triangles<=600000,name+' stationary wide view exceeds mobile scene budget');
 }

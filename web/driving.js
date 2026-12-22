@@ -73,10 +73,20 @@ window.FieldDrive=(()=>{
       const yaw=stop.yaw,s=Math.sin(yaw),c=Math.cos(yaw);
       const slots=gate?[1,-1]:[index%2?1:-1];
       for(const side of slots){
-        for(const [d,w] of [[3.6,2.45],[5.5,2.8],[2.4,2.55],[-2.3,2.6],[-4,3.7],[6.8,3.5],[2.7,4.6]]){
-          const x=stop.x+s*d+c*side*w,z=stop.z-c*d+s*side*w;
-          const turn=yaw-side*(gate?.17:.32),dx=Math.sin(turn),dz=-Math.cos(turn);
+        const candidates=gate?[[0,0]]:
+          [[3.6,3.28],[5.5,3.6],[2.4,3.75],[-2.3,3.64],[-4,4.2],[6.8,4.34],[2.7,4.8]];
+        for(const [d,w] of candidates){
+          const {x,z}=gate?Shushan.cycleBay(index,side):
+            {x:stop.x+s*d+c*side*w,z:stop.z-c*d+s*side*w};
+          const turn=yaw-side*.075,dx=Math.sin(turn),dz=-Math.cos(turn);
           if(ParkRoute.walkOnly(x,z)||Shushan.board(x,z)||!ParkRoute.clear(x,z,.64))continue;
+          // Both wheels and the handlebar must clear the lane. Plazas
+          // have a wide paved apron, so allow parking on their outside edge.
+          if(!gate&&index!==25&&[-.87,0,.87].some(k=>{
+            const u=x+dx*k,v=z+dz*k;
+            return Shushan.trail(u,v)<1.14||Shushan.road(u,v)<2.54;
+          }))continue;
+          if(Math.hypot(x+4.05,z-11.9)<2.1)continue;
           const y=Shushan.floor(x,z);
           if(![-.87,.78,1.48].every(k=>ParkRoute.clear(x+dx*k,z+dz*k,.41)&&
             Math.abs(Shushan.floor(x+dx*k,z+dz*k)-y)<.17+.11*Math.abs(k)))continue;
@@ -200,13 +210,17 @@ window.FieldDrive=(()=>{
   function park(facing){
     const point={x:cam.x,z:cam.z,yaw:cam.yaw};
     // Keep the view clear on arrival. Leave the rider on the exact
-    // marker and put the bike within reach, behind the photographer.
-    if(facing!=null){
+    // marker and put the bike within reach on the clearer shoulder.
+    {
+      facing??=cam.yaw;
+      let best=-Infinity;
       const y=Shushan.floor(cam.x,cam.z);
-      for(const side of [0,.8,-.8,1.55,-1.55]){
+      for(const side of [1.53,-1.53,1.18,-1.18,.8,-.8,0]){
         const x=cam.x-1.83*Math.sin(facing+side),z=cam.z+1.83*Math.cos(facing+side);
         if(Math.abs(Shushan.floor(x,z)-y)>.49||ParkRoute.walkOnly(x,z)||!safe(x,z,facing,cam.ride.kind))continue;
-        Object.assign(point,{x,z,yaw:facing});break;
+        if(cycles?.some(b=>b!==borrowed&&Math.hypot(x-b.x,z-b.z)<1.66))continue;
+        const score=Math.min(...[-.77,0,.77].map(k=>Shushan.trail(x+k*Math.sin(facing),z-k*Math.cos(facing))));
+        if(score>best){best=score;Object.assign(point,{x,z,yaw:facing})}
       }
     }
     if(borrowed){Object.assign(borrowed,point);return}
@@ -222,8 +236,9 @@ window.FieldDrive=(()=>{
     }
     const stop=mountain()&&!LiveRoom.self&&(rider.kind==='bike'||borrowed)&&!rider.seat&&!rider.approach;
     if(stop)park(stay?parkingYaw:null);
+    const stepAside=stop&&!stay&&distanceTo(borrowed||parked)<.72;
     reset();
-    if(stop&&!stay){
+    if(stepAside){
       for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0]){
         const x=cam.x+1.18*Math.sin(cam.yaw+a),z=cam.z-1.18*Math.cos(cam.yaw+a);
         if(!World.clear(x,z)||Math.abs(Shushan.floor(x,z)+1.62-cam.y)>.4||

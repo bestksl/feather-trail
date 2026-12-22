@@ -122,7 +122,7 @@ const Ridge=(()=>{
   function build(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season,patch}){
     let seed=92861;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const {floor,bank:edge}=Shushan,low=[],bank=[],rock=[],maps=[];
+    const {floor,bank:edge}=Shushan,low=[],bank=[],rock=[],maps=[],restPoints=[];
     const batch=()=>({p:[],n:[],c:[],uv:[],ix:[]});
     const boards=new Map(),sign=batch(),iron=new Map(),truss=batch(),bark=batch(),cut=batch();
     const basalt=batch(),litter=batch(),lights=batch();
@@ -202,13 +202,14 @@ const Ridge=(()=>{
     }
 
     // A sign beside the first bend, turned towards the approaching walker.
-    const sx=3,sz=10,sy=floor(sx,sz),yaw=-.35;
+    const sx=3.42,sz=9.86,sy=floor(sx,sz),yaw=-.35;
+    restPoints.push({kind:'sign',point:[sx,sy+2.405,sz]});
     const local=(x,y,z)=>[sx+x*cos(yaw)+z*sin(yaw),sy+y,sz+z*cos(yaw)-x*sin(yaw)];
     box(boards,local(0,1.12,0),.174,2.52,.174,0xc1afa0,yaw,.008);
     box(iron,local(0,.107,0),.196,.225,.196,0x373b38,yaw,.006);
     box(iron,local(0,2.38,0),.21,.049,.21,0x3b3931,yaw,.005);
     for(let i=0;i<4;i++){
-      const y=2.155-i*.334,w=i===0?1.42:1.21,h=w*.25;
+      const y=2.14-i*.29,w=i===0?1.21:1.04,h=w*.25;
       for(const side of [1,-1]){
         const a=yaw+(side===1?0:PI);
         box(boards,local(0,y,side*.112),w+.024,h+.019,.05,0xb59b7a,a,.006);
@@ -872,7 +873,7 @@ const Ridge=(()=>{
           arc.push(arc[i-1]+Math.hypot(x-u,z-v));
         }
         const total=arc.at(-1),name=leg?'南线':'北线';
-        let next=23,last=null;
+        let next=23,last=null,lastRest=-40;
         for(let i=2;i<path.length-2;i++){
           const [x,z]=path[i],[u,v]=path[i-2],[a,b]=path[i+2],remaining=total-arc[i];
           if(remaining<19)break;
@@ -884,9 +885,9 @@ const Ridge=(()=>{
           const px=x+side*dx*2.09,pz=z+side*dz*2.09;
           const free=(x,z)=>Shushan.trail(x,z)>1.05&&!obstacles.some(o=>(x-o.x)**2+(z-o.z)**2<(o.r+.49)**2);
           if(arc[i]>=next&&remaining>23){
-            const sx=x-side*dx*2.21,sz=z-side*dz*2.21;
+            const sx=x-side*dx*2.76,sz=z-side*dz*2.76;
             if(free(sx,sz)){
-              waymarks.push([sx,sz,-yaw+side*.34,name+'登山步道  ↑ '+Math.round(remaining/5)*5+' m']);
+              waymarks.push([sx,sz,-yaw+side*.24,name+'登山步道  ↑ '+Math.round(remaining/5)*5+' m']);
               next=arc[i]+93;
             }
           }
@@ -906,6 +907,10 @@ const Ridge=(()=>{
           box(iron,[px,py+1.08,pz],.155,.06,.155,0x4a4439,-yaw);
           box(iron,[px,py+.83,pz],.148,.053,.148,0xe3af59,-yaw);
           obstacles.push({x:px,z:pz,r:.09});
+          if(arc[i]-lastRest>65){
+            restPoints.push({kind:'rail',point:[px,py+1.11,pz]});
+            lastRest=arc[i];
+          }
           last={x:px,y:py,z:pz,d:arc[i],side};
         }
       }
@@ -916,16 +921,29 @@ const Ridge=(()=>{
         paint.fillStyle='#13362d';paint.fillRect(0,u,512,128);
         paint.strokeStyle='#b39155';paint.lineWidth=4;paint.strokeRect(8,u+8,496,112);
         paint.fillStyle='#fff2ca';paint.fillText(label,256,u+65,472);
-        box(boards,[x,y+.64,z],.14,1.47,.14,0x946640,a,.008);
-        box(boards,[x,y+1.56,z],1.8,.49,.13,0x885b38,a,.012);
-        const g=new T.PlaneGeometry(1.74,.435),uv=g.attributes.uv;
+        box(boards,[x,y+.59,z],.115,1.36,.115,0x946640,a,.008);
+        box(boards,[x,y+1.42,z],1.29,.36,.105,0x885b38,a,.012);
+        restPoints.push({kind:'sign',point:[x,y+1.6,z]});
+        const g=new T.PlaneGeometry(1.24,.31),uv=g.attributes.uv;
         for(let j=0;j<uv.count;j++)uv.setY(j,1-(i+1-uv.getY(j))/waymarks.length);
-        append(faces,g.translate(0,0,.07).rotateY(a).translate(x,y+1.56,z),0xffffff);
+        append(faces,g.translate(0,0,.056).rotateY(a).translate(x,y+1.42,z),0xffffff);
         obstacles.push({x,z,r:.14});
       });
       const wayMap=tex(paint.canvas);
       finish(faces,new T.MeshLambertMaterial({map:wayMap,emissiveMap:wayMap,emissive:0x656565}));
       seat(-107.6,-26.2,1.9);
+      // Slatted bins stand back from the trail at rest areas. Reuse the
+      // wood and iron batches and the lid's actual top plane.
+      for(const [x,z] of [[-104,-25.7],[-171.9,183.7],[-296,1.2],[-201.8,91.6]]){
+        if(Shushan.trail(x,z)<1.24||obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+.77))continue;
+        const y=floor(x,z);
+        box(iron,[x,y+.394,z],.53,.91,.49,0x33453a);
+        for(let j=-2;j<=2;j++)box(boards,[x+j*.106,y+.41,z],.085,.76,.52,0x8f7356);
+        for(const u of [-.25,.25])box(iron,[x+u,y+.93,z],.054,.22,.48,0x324336);
+        box(iron,[x,y+1.066,z],.64,.072,.58,0x394c41,0,.012);
+        restPoints.push({kind:'bin',point:[x,y+1.102,z]});
+        obstacles.push({x,z,r:.385});
+      }
       // 西岭茶亭: an open tea pavilion on the long ridge path.
       restStop(-230,2.38,3.7,3.4,0x34584a,true);seat(-232.9,5.1);
       // 北麓杉谷: a small forest shelter where the north outer trail turns.
@@ -1027,7 +1045,7 @@ const Ridge=(()=>{
       `);
     };
     finish(basalt,rockMat);finish(litter,rockMat);
-    return {low,bank,rock,dispose:()=>maps.forEach(t=>t.dispose())};
+    return {low,bank,rock,restPoints,dispose:()=>maps.forEach(t=>t.dispose())};
   }
   return {build};
 })();

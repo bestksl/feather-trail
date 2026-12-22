@@ -275,6 +275,31 @@
     return item && item.latin === Catalog[id]?.latin ? item : null;
   }
   const buffers = new Map();
+  // Estimate the loudest syllables once per decoded clip. Silence between
+  // phrases mustn't make a short call louder than a continuous trill.
+  const trims = new WeakMap();
+  function fieldTrim(buffer) {
+    if (trims.has(buffer)) return trims.get(buffer);
+    const stride = Math.max(1, Math.round(buffer.sampleRate * .05)), blocks = [];
+    let peak = 0;
+    for (let c = 0; c < buffer.numberOfChannels; c++) {
+      const data = buffer.getChannelData(c);
+      for (let i = 0, k = 0; i < data.length; i += stride, k++) {
+        let energy = 0;
+        const end = Math.min(i + stride, data.length);
+        for (let j = i; j < end; j++) {
+          peak = Math.max(peak, Math.abs(data[j]));
+          energy += data[j] * data[j];
+        }
+        blocks[k] = Math.max(blocks[k] || 0, Math.sqrt(energy / stride));
+      }
+    }
+    blocks.sort((a, b) => b - a);
+    const loud = .55 * blocks[0] + .45 * (blocks[3] ?? blocks[0]);
+    const trim = Math.min(.86, .128 / Math.max(.001, loud), .66 / Math.max(.001, peak));
+    trims.set(buffer, trim);
+    return trim;
+  }
   let current;
   async function loadClip(id, signal) {
     if (buffers.has(id)) {
@@ -308,7 +333,14 @@
     current = null;
     clearTimeout(job.timer);
     job.controller.abort();
-    if (job.node) {
+    if (job.level && ctx.state === 'running') {
+      const t = ctx.currentTime;
+      const g = job.level.gain;
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t);
+      else g.cancelScheduledValues(t);
+      g.setTargetAtTime(0, t, .023);
+      job.node.stop(t + .12);
+    } else if (job.node) {
       job.node.onended = null;
       job.node.stop();
       job.node.disconnect();
@@ -324,7 +356,7 @@
     job.nextUpdate = t + .08;
     const {pan, volume} = job.spatial();
     job.panner.pan?.setTargetAtTime(pan, t, .075);
-    job.level.gain.setTargetAtTime(volumeOf(volume) * .76, t, .09);
+    job.level.gain.setTargetAtTime(volumeOf(volume) * .76, t, .17);
   }
   function call(id, pan = 0, volume = 1, options = {}) {
     if (options.ambient && (current || !audible())) return Promise.resolve('skipped');
@@ -346,10 +378,14 @@
         if (options.ambient) {
           // Keep the soft clip edges independent of distance automation.
           const envelope = gain(0, level);
-          const t = ctx.currentTime, d = buffer.duration;
+          const trim = fieldTrim(buffer), t = ctx.currentTime, d = buffer.duration;
+          const rise = Math.min(.58, d / 4), fall = Math.min(.88, d / 3);
           envelope.gain.setValueAtTime(0, t);
-          envelope.gain.linearRampToValueAtTime(1, t + Math.min(.12, d / 4));
-          envelope.gain.setValueAtTime(1, t + d - Math.min(.3, d / 3));
+          envelope.gain.linearRampToValueAtTime(.18 * trim, t + .3 * rise);
+          envelope.gain.linearRampToValueAtTime(.82 * trim, t + .7 * rise);
+          envelope.gain.linearRampToValueAtTime(trim, t + rise);
+          envelope.gain.setValueAtTime(trim, t + d - fall);
+          envelope.gain.linearRampToValueAtTime(.18 * trim, t + d - .3 * fall);
           envelope.gain.linearRampToValueAtTime(0, t + d);
           src.connect(envelope);
           Object.assign(job, {panner, level, spatial:options.spatial, nextUpdate:t});

@@ -76,3 +76,18 @@ Fishing.scatter(school.mesh,{age:.3,x:m[12],z:m[14],king:true});
 assert.ok(m[13]<0,'fish stayed on surface during a dive');
 school.update(1);assert.deepEqual(m,calm,'fish reaction accumulated between exposures');
 console.log('PASS species feeding, misses, wading, splashes, repeat exposures and shared timing');
+
+// The centre stays in the bill while the tail flicks during the return flight.
+const catchFish=Fishing.catchMesh(),body=catchFish.geometry.attributes.position;
+const rest=body.array.slice();
+catchFish.userData.flex(.06);
+let moved=false,held=0;
+for(let i=0;i<body.count;i++){
+  if(rest[3*i]===0){
+    held++;
+    assert.equal(body.getX(i),0);assert.equal(body.getY(i),rest[3*i+1]);
+  }
+  if(rest[3*i]<-.35&&Math.abs(body.getY(i)-rest[3*i+1])>.01)moved=true;
+}
+assert.ok(held>=4&&moved);
+catchFish.userData.flex(0);assert.deepEqual(body.array,rest);

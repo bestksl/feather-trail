@@ -19,7 +19,9 @@ const Guide=(()=>{
   const clue=(b,site)=>site===5&&b.id>=30&&Wildlife.owlStop(b.id)!=null?
     FieldMap.hint(b.id)+'。'+b.clue:site===4&&b.id===245?'沿湖向南看芦苇穗下的细枝，找棕红色圆头和短厚的嘴。':
     site===4&&b.id===224?'从入口往左上方找一顶红棕色小帽，留意眼侧的黑纹和细长的尾羽。':
-    site===4&&b.id===3?'入口左上方树梢，留意橄榄绿色羽毛和一圈白色眼环。':site===4&&b.id===22?'环山路边找低头啄食、蹦跳的乌鸫。春夏白天留意低枝上的巢，远远等亲鸟送食。':site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
+    site===4&&b.id===4?'在入口停车处、路牌和栏杆边，偶尔能遇到成群觅食的树麻雀。桃花岛草地上也有机会。':
+    site===4&&b.id===0?'南湖栈桥的木桩、桃花岛的栏杆和水边都值得等一等。':
+    site===4&&b.id===3?'从入口或桃花岛看向树梢，留意橄榄绿色羽毛和一圈白色眼环。':site===4&&b.id===22?'环山路边找低头啄食、蹦跳的乌鸫。春夏白天留意低枝上的巢，远远等亲鸟送食。':site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
     site===4&&Soaring.ids().includes(b.id)&&cam.place===4?'从电视塔观景台向东抬头，留意山脊上方滑翔和快速过境的身影。':site===7?Heng.hint(b.id):site===6?(islandClues[b.id]??b.clue):b.clue;
   const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
   const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});

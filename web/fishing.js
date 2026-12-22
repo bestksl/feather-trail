@@ -64,7 +64,7 @@ const Fishing=(()=>{
   function catchMesh(){
     // Tapered silver minnow, dorsal stripe, forked tail and dark eyes.
     const vertices=[],colors=[],indices=[],tint=new T.Color();
-    const bands=[[-.39,.021],[-.22,.085],[.12,.124],[.29,.089],[.39,.014]];
+    const bands=[[-.39,.021],[-.22,.084],[0,.088],[.12,.105],[.29,.078],[.39,.014]];
     for(const [x,r] of bands)for(let j=0;j<8;j++){
       const angle=j*PI/4,i=vertices.length/3;
       vertices.push(x,r*sin(angle),r*.73*cos(angle));
@@ -82,7 +82,20 @@ const Fishing=(()=>{
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);
-    return new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+    const fish=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+    // Anchor the grip at x=0. Only the free tail can bend, including its fins.
+    const p=g.attributes.position;
+    fish.userData.flex=t=>{
+      const wave=.115*sin(23*t)+.046*sin(34*t);
+      for(let i=0;i<p.count;i++){
+        const x=vertices[i*3],y=vertices[i*3+1];
+        if(x>=0)continue;
+        const a=wave*x*x*4;
+        p.setXY(i,x*cos(a)-y*sin(a),x*sin(a)+y*cos(a));
+      }
+      p.needsUpdate=true;
+    };
+    return fish;
   }
   // One batch per lake. Use the same orbit for scouting a target and drawing it.
   function school(scene,fish,line){
@@ -105,7 +118,7 @@ const Fishing=(()=>{
     function update(t){
       for(let i=0;i<fish.length;i++){
         const f=fish[i],a=f.a+t*f.w,u=cos(a),v=sin(a),flat=f.flat*(f.fz??1);
-        body.position.set(f.cx+u*f.r,line+.018+.005*sin(t*1.7+f.bob),f.cz+v*f.r*flat);
+        body.position.set(f.cx+u*f.r,(f.line??line)+.018+.005*sin(t*1.7+f.bob),f.cz+v*f.r*flat);
         body.rotation.y=atan2(-u*flat*f.w,-v*f.w);
         body.scale.setScalar(f.size);body.updateMatrix();mesh.setMatrixAt(i,body.matrix);
       }
@@ -166,8 +179,8 @@ const Fishing=(()=>{
   // Grip and throat in the actual resting plates, measured in UV coordinates.
   // A shared silhouette or flight model alone never qualifies another species.
   const bills=new Map([
-    [0,[.106,.185,.356,.201]],[178,[.906,.299,.75,.31]],[179,[.91,.222,.77,.21]],
-    [180,[.909,.141,.76,.15]],[181,[.909,.151,.77,.16]],
+    [0,[.124,.187,.356,.201]],[178,[.887,.31,.75,.31]],[179,[.881,.218,.77,.21]],
+    [180,[.887,.149,.76,.15]],[181,[.887,.166,.77,.16]],
     [6,[.064,.121,.28,.083]],[29,[.94,.20,.785,.16]]
   ]);
   const kind=id=>!bills.has(id)?null:id===6||id===29?'shoals':'posts';
@@ -192,14 +205,18 @@ const Fishing=(()=>{
     return point;
   }
   function grounds(life,seed=Math.random()){
-    const {posts,shoals}=life.feeding;
-    const seats=new Set([...posts,...shoals]),plans=new WeakMap();
+    // A map may contain several lakes at different elevations. A perch
+    // belongs to one waterline and only that lake's school can attract it.
+    const seats=new Map(),plans=new WeakMap();
+    for(const pool of [life,...(life.basins||[])]){
+      for(const p of [...pool.feeding.posts,...pool.feeding.shoals])seats.set(p,pool);
+    }
     // Only plan on landing or after a long watch. Rendering and AF can sample
     // any instant repeatedly without consuming randomness or moving the bird.
     function plan(a,t){
-      if(a.trip||!seats.has(a.at))return;
-      const group=kind(a.id);
-      if(!group||!life.feeding[group].includes(a.at))return;
+      if(a.trip)return;
+      const pool=seats.get(a.at),group=kind(a.id);
+      if(!pool||!group||!pool.feeding[group].includes(a.at))return;
       const shared=a.path!=null;
       const phase=(shared?0:seed*29)+a.id*3.7+a.phase+a.landed*.83;
       const span=10.4+5*roll(phase+5),cycle=Math.floor((t-a.landed)/span);
@@ -208,7 +225,7 @@ const Fishing=(()=>{
       if(previous?.at===a.at&&previous.phase===phase&&previous.cycle===cycle)return previous.event;
       const key=phase+cycle*7.43,king=group==='posts';
       const time=a.landed+cycle*span+2.6+roll(key+1)*3.3;
-      const dive=roll(key+2)<.83&&target(a.at,life,time,key,king);
+      const dive=roll(key+2)<.83&&target(a.at,pool,time,key,king);
       let event;
       if(dive){
         const dx=dive[0]-a.at[0],dz=dive[2]-a.at[2],distance=hypot(dx,dz);
@@ -226,7 +243,8 @@ const Fishing=(()=>{
       return event.fly?age>-.7&&age<(event.hit?3:1.25):age>-.3&&age<1.21;
     }
     function pose(a,t,p){
-      if(shoals.includes(a.at)&&kind(a.id)==='shoals')p.water={wading:true,line:life.feeding.line,feed:0,landed:-Infinity};
+      const basin=seats.get(a.at);
+      if(basin?.feeding.shoals.includes(a.at)&&kind(a.id)==='shoals')p.water={wading:true,line:basin.feeding.line,feed:0,landed:-Infinity};
       const event=plan(a,t);
       if(!event)return;
       const {time,hit,dive,fly,c,s}=event,age=t-time;
@@ -274,7 +292,11 @@ const Fishing=(()=>{
       const splash=age+(fly?.028:.036);
       if(splash>=0&&splash<1.36)p.spray={age:splash,x,y:line,z,king:!!fly};
     }
-    return {pose,busy,spots:id=>life.feeding[kind(id)],sheltered:a=>roll(seed*29+a.phase)<.38};
+    return {pose,busy,spots:id=>life.feeding[kind(id)],visitor:(id,viewer)=>{
+      if(id===178)for(const pool of life.basins||[]){
+        if(pool.visitor?.some(p=>hypot(p[0]-viewer.x,p[2]-viewer.z)<31))return pool.visitor;
+      }
+    },sheltered:a=>roll(seed*29+a.phase)<.38};
   }
   return {grounds,effects,bills,catchMesh,school,scatter};
 })();

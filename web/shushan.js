@@ -516,10 +516,52 @@ const Shushan=(()=>{
   const resources=['mountsky','bough','shushan-detail','leaves-small','moss-small'];
   // Each individual has its own foot anchors, plus a refuge on another
   // shrub. A photo samples the same trip as the preview, including the wings.
+  // Keep the main walking lane open at all three gate plazas. These are
+  // also possible feeding patches after a bicycle has been borrowed.
+  function cycleBay(index,side){
+    const st=stations[index],d=index===22?2.4:-1,w=index===22?5.56:5.45;
+    return {x:st.x+sin(st.yaw)*d+cos(st.yaw)*side*w,
+      z:st.z-cos(st.yaw)*d+sin(st.yaw)*side*w};
+  }
+  function sparrowFlocks(sites,forks,soilY,twig,obstacles,random=Math.random){
+    // An outing can be quiet or busy. Roll once per patch, never on a
+    // frame, change of lens or turn of the head. No guaranteed station.
+    const activity=.26+.42*random(),groups=[],occupied=[];
+    const clear=(x,z)=>walkable(x,z)&&!board(x,z)&&
+      obstacles.every(o=>(o.x-x)**2+(o.z-z)**2>(o.r+.22)**2);
+    for(const {kind,point} of sites){
+      const [x,,z]=point,peach=kind==='peach';
+      if(random()>activity*(peach?1.32:kind==='rail'?.67:1)||
+        occupied.some(p=>(p[0]-x)**2+(p[2]-z)**2<22**2))continue;
+      const trees=forks.filter(p=>{
+        const d=(p.x-x)**2+(p.z-z)**2;
+        return d>3.5**2&&d<14**2&&abs(soilY(x,z)-p.y)<8;
+      });
+      if(trees.length<2)continue;
+      const n=min(trees.length,2+Math.floor(random()*4)),patch=[];
+      const addBird=(home,feeding)=>{
+        const index=Math.floor(random()*trees.length),stem=trees.splice(index,1)[0];
+        const angle=random()*Math.PI*2;
+        patch.push({id:4,stop:peach?27:0,west:true,flock:kind,feeding,canopy:!feeding,home,
+          refuge:twig(stem,1.08*cos(angle),1.08*sin(angle),.18+random()*.32),
+          phase:random()*6,size:.89+.14*random(),face:random()<.5?-1:1});
+      };
+      if(!peach&&kind!=='cycle'&&random()<.72)addBird(point,false);
+      for(let i=0;i<32&&patch.length<n;i++){
+        const u=x+(random()-.5)*(peach?2.1:3.8)-.28,v=z+(random()-.5)*(peach?1:3.2);
+        if(!clear(u,v)||!clear(u+.28,v)||!clear(u+.56,v)||abs(soilY(u+.56,v)-soilY(u,v))>.19)continue;
+        if(kind==='cycle'&&hypot(u+.28-x,v-z)<.59)continue;
+        if(patch.some(b=>abs(b.home[0]-u)<.94&&abs(b.home[2]-v)<.49))continue;
+        addBird([u,soilY(u,v)+.013,v],true);
+      }
+      if(patch.length>=2){groups.push(...patch);occupied.push(point)}
+    }
+    return groups;
+  }
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside},i)=>({
-      id,stop,west,pond,feeding,towerSeat,roam,waterside,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:roam?.phase??i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,phase},i)=>({
+      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     // Waterfowl follow independent closed circuits. At landing the clock
@@ -555,15 +597,25 @@ const Shushan=(()=>{
     function step(t,cam,screened,notify){
       if(t===last)return;
       if(last<0||t<last)for(const a of members){
-        a.away=!!a.waterside&&Wildlife.sheltered(a);
+        a.inPatch=false;a.away=!!a.waterside&&Wildlife.sheltered(a);
         a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=0;
       }
       last=t;
       const startled=new Set();
       for(const a of members){
+        if(a.flock&&cam&&!a.trip){
+          const d2=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
+          if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
+          if(!a.inPatch){
+            a.inPatch=true;a.firstVisit=true;a.landed=t;
+            // Give the photographer standing at an entrance time to look.
+            a.arrival=d2<49&&d2>1?Math.sqrt(d2):0;
+          }
+          if(a.arrival&&(d2<(a.arrival-.08)**2||d2>49||t-a.landed>4))a.arrival=0;
+        }
         if(a.trip){
           if(t<a.trip.start+a.trip.duration)continue;
-          a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;
+          a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
           if(a.roam){
             if(a.away)a.home=a.roam.land();
             a.stay=a.roam.stay(a.away);
@@ -579,14 +631,15 @@ const Shushan=(()=>{
         // A selected foreground singer can still forage, hop and swim.
         // Don't send it across the park with an unrelated flock alarm.
         if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
-        const alarm=Wildlife.alarm(a.id,...a.at,cam,screened,a.feeding&&!a.away);
-        if(a.feeding||a.towerSeat||a.waterside){
+        const alarm=a.arrival?0:Wildlife.alarm(a.id,...a.at,cam,screened,a.feeding&&!a.away);
+        if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
           const safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
-          const due=a.stay??(a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
+          const due=a.stay??(a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
           if(alarm===1)notify?.(1,a.id);
-          if((a.roam||a.waterside)&&a.away&&!safe)continue;
-          if(alarm===2||safe&&t-a.landed>due){
+          if((a.roam||a.waterside||a.flock)&&a.away&&!safe)continue;
+          if(alarm===2||safe&&cam?.focusKey!==a.key&&t-a.landed>due&&
+            !(typeof CallTrail!=='undefined'&&CallTrail.singing?.(a.id,a.key))){
             if(alarm===2)notify?.(2,a.id);
             depart(a,t,false);
           }
@@ -602,7 +655,7 @@ const Shushan=(()=>{
       members.forEach((a,i)=>{
         if(a.trip)return;
         // One alarm, several waves. Avoid flying straight back at the player.
-        if(a.feeding||a.towerSeat||a.waterside||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
+        if(a.feeding||a.towerSeat||a.waterside||a.canopy||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
         if(startled.has(a.stop)&&!a.away&&a.depart==null&&Wildlife.alarm(a.id,...a.refuge,cam,screened)!==2)
           a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
         if(a.depart!=null&&t>=a.depart){
@@ -614,6 +667,25 @@ const Shushan=(()=>{
     function sample(a,t,viewer){
       const p=Wildlife.sample(a.id,t,a);
       if(a.feeding&&!a.trip&&a.at===a.home){
+        if(a.id===4&&!a.roam){
+          // A short flurry of three hops, then a pause to look up or peck.
+          // Reverse at the far contact and always land on the rendered soil.
+          const span=3.3+.54*cos(a.phase);
+          const elapsed=t-a.landed+(a.firstVisit?a.phase*.74:0);
+          const back=Math.floor(elapsed/span)%2,u=elapsed%span;
+          const one=blend(u/.18),two=blend((u-.25)/.19),three=blend((u-.54)/.17);
+          const stride=.19*one+.22*two+.15*three;
+          const x=back?.56-stride:stride;
+          const lift=reduce?0:4*(one*(1-one)+two*(1-two)+three*(1-three));
+          const peck=c=>abs(u-c)<.18?cos((u-c)*Math.PI/.36)**2:0;
+          const dip=reduce?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
+          p.x+=x;p.z+=.092*sin(x*5.61)*a.face;
+          p.y=soilY(p.x,p.z)+.013+.064*lift;
+          p.tilt=-Wildlife.facing(4)*.79*dip;p.poseY*=1-.16*dip;
+          p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
+          p.action={stage:lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
+          return p;
+        }
         // Thrushes take two short steps before probing, then hop and turn.
         const span=3.9+.54*cos(a.phase);
         const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
@@ -1311,7 +1383,7 @@ const Shushan=(()=>{
     }
     const ridge=Ridge.build(scene,images,night,obstacles,occluders,{basalt,bark,season,patch:mobile?patch:null});
     const tree=[],hill=[];
-    anchors={...ridge,tree,hill,owls:{}};
+    anchors={...ridge,tree,hill,owls:{},forest:[]};
     const trunks=[],crowns=[],blooms=[],ferns=[],reeds=[],flowers=[];
     // Decorative growth has its own stream, separate from bird anchors.
     let detailSeed=55321;
@@ -1377,7 +1449,7 @@ const Shushan=(()=>{
     // The horizontal tangent at each landing keeps both feet on the same
     // continuous surface. A tapered ring mesh avoids a seam exactly at the
     // feet when the rest of the tree is made from instanced cylinders.
-    const limbs={p:[],uv:[],ix:[]};
+    const mainLimbs={p:[],uv:[],ix:[]},forkTiles=new Map();
     // Draw hollow cups from interwoven stems in the existing wood batch.
     // Independent draws never move trees, photo contacts or plant colliders.
     const nests=anchors.nests=[];
@@ -1424,14 +1496,14 @@ const Shushan=(()=>{
       }
     }
 
-    function perchLimb(pivot,knot,seat,tip){
+    function perchLimb(pivot,knot,seat,tip,sides=12,batch=mainLimbs){
       if(knot.distanceTo(seat)>.85)forkNest(knot,seat,pivot);
       const axis=seat.clone().sub(knot);axis.y=0;axis.normalize();
       const heel=seat.clone().addScaledVector(axis,-.19);heel.y-=.004;
       const toe=seat.clone().addScaledVector(axis,.18);toe.y+=.003;
-      limb([pivot,knot,heel,seat,toe,tip],[.113,.073,.043,.039,.036,.014]);
+      limb([pivot,knot,heel,seat,toe,tip],[.113,.073,.043,.039,.036,.014],rnd,sides,batch);
     }
-    function limb(nodes,sizes,random=rnd,sides=12){
+    function limb(nodes,sizes,random=rnd,sides=12,limbs=mainLimbs){
       const path=new T.CatmullRomCurve3(nodes).getPoints((nodes.length-1)*4);
       // Consume the same three seed values as the former three cylinders.
       const phase=random()*6.28,roll=random()*6.28;let drift=random();
@@ -1475,6 +1547,8 @@ const Shushan=(()=>{
       }
     }
     let crownRoot;
+    // Keep the stem positions until the day flock has picked its refuges.
+    const groveForks=[];
     function grow(x,z,h,r,seat){
       // A dip in the canopy opens a long, descending sightline to the bay.
       if(!seat&&x>-32&&x<10)h*=.65+.35*blend((abs(z)-3)/15);
@@ -1500,6 +1574,7 @@ const Shushan=(()=>{
         h+=k*(min(h,max(3.5,25-y))-h);
       }
       const mid=new V(x+(rnd()-.5)*.48,y+h*.45,z+(rnd()-.5)*.5);
+      if(!night&&!compact)groveForks.push(mid);
       const top=new V(mid.x+rnd()-.5,y+h*.87,mid.z+rnd()-.5);
       if(x===-5.9&&z===3)crownRoot=mid.clone().lerp(top,.12);
       const deep=hypot(x,z)>38;
@@ -1540,6 +1615,7 @@ const Shushan=(()=>{
         bush(tip.x,tip.y+.06,tip.z,.55,2,false,true);
         (slope?hill:tree).push([px,end.y+.039,pz]);
       }
+      return mid;
     }
     // Strong silhouettes on either side of the first sightline. Branch ends
     // are permanent anchors, independent of device-dependent foliage density.
@@ -1875,6 +1951,18 @@ const Shushan=(()=>{
       shrub(14.46,2.72,[[14.29,1.58,.91,-.87],[14.18,1.01,1.23,.85]],-1);
       occluders.push(batch(stems,cylinder,wood));
     }
+    // Place extra forks without shifting the seeded planting stream.
+    function perchFork(stem,dx,dz,rise){
+      const end=stem.clone().add(new V(dx,rise,dz));
+      const tip=end.clone().add(new V(dx*.33,.19,dz*.33));
+      const saved=seed;
+      // Nearby feeding flocks use the same culling as the surrounding grove.
+      const cell=Math.floor(stem.x/110)*64+Math.floor(stem.z/110);
+      if(mobile&&!forkTiles.has(cell))forkTiles.set(cell,{p:[],uv:[],ix:[]});
+      perchLimb(stem,stem.clone().lerp(end,.52),end,tip,6,forkTiles.get(cell));
+      seed=saved;
+      return [end.x,end.y+.033,end.z];
+    }
     // At each new stop there are two independent landing pairs. The perch
     // meshes have a level grip at the feet and a separate branch farther
     // along the edge of the clearing for manual flight practice.
@@ -1895,6 +1983,11 @@ const Shushan=(()=>{
       // Keep the bird's landing point, moving only trunks that overlap the
       // winding western footpath outside the original summit clearing.
       if(stop===19&&abs(base.x+200)<1)base.x=-198.7;
+      // Clear the bends that were added after these landing pairs. The
+      // whole tree including its roots moves, preserving the branch contact.
+      if(stop===4&&road(base.x,base.z)<2.4)base.x+=.93;
+      if(stop===9&&gates&&gates.trail(base.x,base.z)<1.3)base.x+=base.x< -47?-1.65:1.63;
+      if(stop===23&&base.x< -190)base.x+=1.4;
       if(stop===8||stop===12||stop===16){
         const centre=ridgePath(base.x);
         if(abs(base.z-centre)<1.2)base.z=centre+(base.z<centre?-1.2:1.2);
@@ -1902,6 +1995,7 @@ const Shushan=(()=>{
       base.y=floor(base.x,base.z)-.2;
       const seat=new V(x,floor(x,z)+height-.039,z);
       const stem=new V(base.x,seat.y-.34,base.z);
+      if(!night&&!compact)groveForks.push(stem);
       const crown=stem.clone().add(new V(dx*.55,4+detail()*2.3,dz*.55));
       plantStem(base,.2);
       branch(base,stem,.20,.76);branch(stem,crown,.155,.87);rootFlare(base.x,base.z,.2);
@@ -1910,6 +2004,10 @@ const Shushan=(()=>{
       const axis=seat.clone().sub(knot).normalize();
       const end=seat.clone().addScaledVector(axis,.51);end.y+=.19;
       perchLimb(stem,knot,seat,end);
+      // Outward forks on the established forest trees. No new trunks in
+      // the footpath, and a separate route from the permanent local flock.
+      if(!compact&&!night&&[8,9,12,13,14,16,17,18].includes(stop))
+        anchors.forest.push(perchFork(stem,1.26*dx,1.26*dz,.68));
       spray(end,axis,1);spray(knot,axis.clone().negate(),-1);
       for(let i=0;i<5;i++){
         const tip=crown.clone().add(new V(2.25*cos(i*2.4),.7+.29*i,2.25*sin(i*2.4)));
@@ -2103,13 +2201,20 @@ const Shushan=(()=>{
     // split across four cells at the origin on the north-gate approach.
     const trees=mobile?tiles(trunks,28,cylinder,wood,true,.5):tiles(trunks,30,cylinder,wood,true);
     trunks.length=0;
-    const branches=new T.BufferGeometry();
-    branches.setAttribute('position',new T.Float32BufferAttribute(limbs.p,3));
-    branches.setAttribute('uv',new T.Float32BufferAttribute(limbs.uv,2));
-    branches.setIndex(limbs.ix);branches.computeVertexNormals();
-    const seats=new T.Mesh(branches,wood);
-    seats.castShadow=seats.receiveShadow=true;
-    scene.add(seats);occluders.push(...trees,seats);
+    occluders.push(...trees);
+    function submitLimbs(limbs=mainLimbs){
+      if(!limbs.ix.length)return;
+      const branches=new T.BufferGeometry();
+      branches.setAttribute('position',new T.Float32BufferAttribute(limbs.p,3));
+      branches.setAttribute('uv',new T.Float32BufferAttribute(limbs.uv,2));
+      branches.setIndex(limbs.ix);branches.computeVertexNormals();
+      const seats=new T.Mesh(branches,wood);
+      if(limbs!==mainLimbs){branches.computeBoundingBox();patch(seats,branches.boundingBox)}
+      seats.castShadow=seats.receiveShadow=true;
+      scene.add(seats);occluders.push(seats);
+      limbs.p.length=limbs.uv.length=limbs.ix.length=0;
+    }
+    submitLimbs();
     // A single batch sends the entire grove's small branches even from
     // the new entrances. Share the same geometry and cull by grove.
     if(mobile)tiles(twigs,60,cylinder,wood);
@@ -2263,9 +2368,12 @@ const Shushan=(()=>{
       }
       seed=saved;
     }
+    const extraSeats=[],verges=[];
+    let wetland;
     if(west&&!compact){
       const saved=seed;seed=812061;
-      west.create({T,scene,water:water.material,night,season,owned,obstacles,occluders,grow,bush,soilY,mobile});
+      wetland=west.create({T,scene,water:water.material,night,season,owned,obstacles,occluders,
+        grow,bush,soilY,mobile,twig:perchFork,extraSeats,verges});
       seed=saved;
     }
     if(gates&&!compact){
@@ -2273,9 +2381,21 @@ const Shushan=(()=>{
       gates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY});
       seed=saved;
     }
+    if(!night&&!compact){
+      if(gates)for(const index of [22,23,24]){
+        const {x,z}=cycleBay(index,Math.random()<.5?-1:1);
+        verges.push({kind:'cycle',point:[x,0,z]});
+      }
+      verges.push(...ridge.restPoints);
+      extraSeats.push(...sparrowFlocks(verges,groveForks,soilY,perchFork,obstacles));
+      groveForks.length=0;
+    }
     // The expansion above also calls grow(). Submit its trunks alongside
     // the new crowns so their collisions and autofocus silhouettes coincide.
     occluders.push(...tiles(trunks,46,cylinder,wood,true));
+    submitLimbs();
+    for(const tile of forkTiles.values())submitLimbs(tile);
+    forkTiles.clear();
     const leafy=new T.PlaneGeometry(1,1).translate(0,.5,0);
     const leafyMat=new T.MeshLambertMaterial({map:texture('bough'),alphaTest:.41,side:T.DoubleSide,color:0xd3e4ad});
     if(autumn||winter){
@@ -2400,7 +2520,7 @@ const Shushan=(()=>{
         fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
           size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length]});
       }
-      const school=Fishing.school(scene,fish,W),fishMesh=school.mesh;
+      const school=Fishing.school(scene,wetland?fish.concat(wetland.fish):fish,W),fishMesh=school.mesh;
       const fishTint=new T.Color();
       // Lily pads gather in the shallows where the water edge is visible.
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
@@ -2431,7 +2551,7 @@ const Shushan=(()=>{
       scene.add(new T.Mesh(shoal,new T.MeshLambertMaterial({color:0x686953})));
       const feeding={line:W,posts:[stake,...anchors.bank.slice(0,10)],shoals:[shallows],
         wet:(x,z)=>lakeD(x,z)<.97&&!pierAt(x,z)||x>bank(z)+.35};
-      return {update:school.update,feeding,fish,fishMesh};
+      return {update:school.update,feeding,fish,fishMesh,basins:wetland?[wetland]:[]};
     })();
     // ── 新景点的木构件：栈桥、观景台和长椅 ─────────────────────────
     const plankMat=new T.MeshLambertMaterial({color:0x9a7a55});
@@ -2806,6 +2926,9 @@ const Shushan=(()=>{
       ground(1,3.24,-16.8,7,3);
     }
 
+    // Append after the existing room routes so their indices stay stable.
+    roostSeats.push(...extraSeats);
+    if(extraSeats.some(a=>a.id===4))localBirds.push(4);
     const south=!compact&&temple?.create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile);
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload(localBirds).catch(()=>{}),0);
     // The forest is static. Index the entire footprint of each solid once,
@@ -2851,5 +2974,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,dayFlock,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
+  return {create,dayFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();

@@ -70,3 +70,47 @@ const flowers=scene.getObjectByName('湿地荷花').geometry;
 flowers.computeBoundingBox();
 assert.ok(flowers.boundingBox.min.y>=12.119&&flowers.boundingBox.min.y<12.133);
 assert.ok(flowers.boundingBox.max.y<12.38,'floating lotus');
+
+// A peach / cherry bird has to land on a physical fork at both ends.
+scene.updateMatrixWorld(true);
+const canopy=land.roost.members.filter(a=>a.stop>=27&&a.canopy&&!a.flock);
+assert.equal(canopy.filter(a=>a.stop===27).length,5);
+assert.equal(canopy.filter(a=>a.stop===28).length,3);
+assert.ok(S.forest().length>=12);
+for(const [x,y,z] of [...canopy.flatMap(a=>[a.home,a.refuge]),...S.forest()]){
+  const ray=new T.Raycaster(new T.Vector3(x,y+.05,z),new T.Vector3(0,-1,0),0,.11);
+  assert.ok(ray.intersectObjects(land.occluders,true).some(hit=>Math.abs(hit.point.y-y)<.01),'missing fork '+[x,y,z]);
+}
+
+// Roll the same site across outings. Quiet days and different flock sizes
+// must both be possible, with separate escape branches for each sparrow.
+let seed=123;
+const rng=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const trees=Array.from({length:6},(_,i)=>new T.Vector3(-357,15,169+i));
+const sites=[{kind:'peach',point:[-364.55,0,170.82]}],counts=new Set();
+for(let i=0;i<200;i++){
+  const flock=S.sparrowFlocks(sites,trees,S.floor,p=>p.toArray(),[],rng);
+  counts.add(flock.length);
+  assert.ok(!flock.length||flock.length>=2&&flock.length<=5);
+  assert.equal(new Set(flock.map(a=>a.refuge.join(','))).size,flock.length);
+  assert.ok(flock.every(a=>a.id===4&&a.feeding&&S.walkable(a.home[0],a.home[2])));
+}
+assert.ok(counts.has(0)&&counts.size>=3);
+const {Wildlife,actor,impact}=require('./feeding-habitat.cjs');
+Wildlife.reset(4,false,1,[],land.lakeLife);
+const basin=land.lakeLife.basins[0],{wet,line,posts}=basin.feeding;
+for(const [id,points] of [[0,posts.slice(0,2)],[178,basin.visitor]]){
+  let caught=0;
+  for(const at of points){
+    assert.ok(at[1]>line);
+    for(let phase=0;phase<12;phase++){
+      const a=actor(id,at,phase),t=impact(a);
+      if(!t)continue;
+      const p=Wildlife.sample(id,t+.25,a);
+      assert.ok(p.spray.y===line&&wet(p.spray.x,p.spray.z));
+      if(p.fish){caught++;break}
+    }
+  }
+  assert.ok(caught,'no catch in elevated wetland for '+id);
+}
+console.log('PASS blossom perches, variable roadside flocks and elevated wetland dives');

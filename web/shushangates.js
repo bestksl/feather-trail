@@ -353,7 +353,7 @@ const ShushanGates=(()=>{
           const v=-13.4+4.25*j;
           if(k===0&&side>0&&v> -10&&v<4)continue;
           const [x,y,z]=ground(u,v);
-          if(trail(x,z)<1.6||obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(1.4+o.r)**2))continue;
+          if(Shushan.trail(x,z)<1.6||obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(1.4+o.r)**2))continue;
           grow(x,z,9.7+3.4*sin(2.51*j+side),.22+.06*cos(j));
           bush(x,y,z,2.64,4);
         }
