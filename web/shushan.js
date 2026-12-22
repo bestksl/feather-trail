@@ -518,8 +518,8 @@ const Shushan=(()=>{
   // shrub. A photo samples the same trip as the preview, including the wings.
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam},i)=>({
-      id,stop,west,pond,feeding,towerSeat,roam,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:roam?.phase??i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside},i)=>({
+      id,stop,west,pond,feeding,towerSeat,roam,waterside,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     // Waterfowl follow independent closed circuits. At landing the clock
@@ -547,15 +547,16 @@ const Shushan=(()=>{
     }
     function launch(key,t,emit){
       const a=members.find(b=>b.key===key);
-      if(!a||a.trip)return false;
+      if(!a||a.trip||Wildlife.hunting(a,t))return false;
       depart(a,t,true);
       emit?.('wings',a.id,...a.at);
       return true;
     }
     function step(t,cam,screened,notify){
       if(t===last)return;
-      if(t<last)for(const a of members){
-        a.at=a.home;a.trip=a.depart=null;a.away=false;a.landed=0;
+      if(last<0||t<last)for(const a of members){
+        a.away=!!a.waterside&&Wildlife.sheltered(a);
+        a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=0;
       }
       last=t;
       const startled=new Set();
@@ -574,16 +575,17 @@ const Shushan=(()=>{
           a.stretch=.085*sin(1.9*t+a.phase);
         }
         if(a.pond&&!a.away)a.at=glide(a,t);
+        if(a.waterside&&Wildlife.hunting(a,t))continue;
         // A selected foreground singer can still forage, hop and swim.
         // Don't send it across the park with an unrelated flock alarm.
         if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
         const alarm=Wildlife.alarm(a.id,...a.at,cam,screened,a.feeding&&!a.away);
-        if(a.feeding||a.towerSeat){
+        if(a.feeding||a.towerSeat||a.waterside){
           const to=a.away?a.home:a.refuge;
           const safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
-          const due=a.stay??(a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
+          const due=a.stay??(a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
           if(alarm===1)notify?.(1,a.id);
-          if(a.roam&&a.away&&!safe)continue;
+          if((a.roam||a.waterside)&&a.away&&!safe)continue;
           if(alarm===2||safe&&t-a.landed>due){
             if(alarm===2)notify?.(2,a.id);
             depart(a,t,false);
@@ -600,7 +602,7 @@ const Shushan=(()=>{
       members.forEach((a,i)=>{
         if(a.trip)return;
         // One alarm, several waves. Avoid flying straight back at the player.
-        if(a.feeding||a.towerSeat||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
+        if(a.feeding||a.towerSeat||a.waterside||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
         if(startled.has(a.stop)&&!a.away&&a.depart==null&&Wildlife.alarm(a.id,...a.refuge,cam,screened)!==2)
           a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
         if(a.depart!=null&&t>=a.depart){
@@ -1804,6 +1806,8 @@ const Shushan=(()=>{
     // measured east, south (relative to the stop) and up. Signed scale
     // controls the first facing. Leave gaps through to the water behind.
     const roostSeats=[];
+    // Use the south lake flock's own escape branches and the actual cap and shoal.
+    const stake=[-16,1.545,91],shallows=[-4.95,-.265,100.85];
     if(!night){
       const shore=stations[3].z,stems=[];
       for(const list of [fronds,crowns]){
@@ -1959,7 +1963,10 @@ const Shushan=(()=>{
       const id=night?29:[0,10,11][stop-7];
       const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95);
       const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62);
-      if(!night||stop===7)roostSeats.push({id,stop,home,refuge,size:1,face:1});
+      if(stop===7){
+        roostSeats.push({id,stop,home:night?shallows:stake,refuge:home,size:1,face:-1,waterside:true});
+        if(!night)roostSeats.push({id:6,stop,home:shallows,refuge,size:1,face:-1,waterside:true});
+      }else if(!night)roostSeats.push({id,stop,home,refuge,size:1,face:1});
       if(night&&stop===8)owlStand(stop,home,refuge);
       if(!night){
         const home=stop===7?stopPerch(7,7.4,11.5,1.8,2.55):stopPerch(stop,8.4,stop===8?-3.4:3.1,-1.84,2.55);
@@ -2377,13 +2384,6 @@ const Shushan=(()=>{
     // ── 湖中生态：鱼群、睡莲与捕鱼的鸟 ─────────────────────────────
     const lakeLife=(()=>{
       const W=-.24;
-      const fishShape=(()=>{
-        const s=new T.Shape();
-        s.moveTo(.5,0);s.lineTo(.22,.21);s.lineTo(-.12,.19);s.lineTo(-.3,.07);
-        s.lineTo(-.56,.32);s.lineTo(-.43,0);s.lineTo(-.56,-.32);s.lineTo(-.3,-.07);
-        s.lineTo(-.12,-.19);s.lineTo(.22,-.21);s.closePath();
-        const g=new T.ShapeGeometry(s);g.rotateX(-Math.PI/2);return g;
-      })();
       let fishSeed=31977;
       const fr=()=>((fishSeed=(Math.imul(fishSeed,1664525)+1013904223)>>>0)/4294967296);
       const fish=[];
@@ -2400,12 +2400,8 @@ const Shushan=(()=>{
         fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
           size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length]});
       }
-      const fishMesh=new T.InstancedMesh(fishShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),fish.length);
-      fishMesh.frustumCulled=false;
+      const school=Fishing.school(scene,fish,W),fishMesh=school.mesh;
       const fishTint=new T.Color();
-      fish.forEach((f,i)=>{fishMesh.setColorAt(i,fishTint.set(f.color))});
-      fishMesh.instanceColor.needsUpdate=true;
-      scene.add(fishMesh);
       // Lily pads gather in the shallows where the water edge is visible.
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
@@ -2430,28 +2426,12 @@ const Shushan=(()=>{
       const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
       postCap.position.set(-16,1.5,91);postCap.scale.y=.5;scene.add(postCap);
 
-      const fishers=[];
-      function addFisher(...args){
-        fishers.push(Fishing.create(scene,...args));
-      }
-      // 翠鸟：停在湖中木桩上，俯冲到水面叼鱼。白鹭：在浅水里低头啄鱼。
-      addFisher(night?29:0,[-16,1.5,91],[-17.6,W,93.2],13,0);
       // Leave a shallow, unobstructed wading lane between the rock and the fish.
       const shoal=new T.SphereGeometry(1,12,6).scale(1.22,.42,.86).translate(-3.43,-.38,99.17);
       scene.add(new T.Mesh(shoal,new T.MeshLambertMaterial({color:0x686953})));
-      addFisher(night?29:6,[-4,.08,100],[-5,W,101.4],17,5);
-      function update(t,camera){
-        const dummy=new T.Object3D();
-        for(let i=0;i<fish.length;i++){
-          const f=fish[i],a=f.a+t*f.w;
-          dummy.position.set(f.cx+cos(a)*f.r,W+.018+.005*sin(t*1.7+f.bob),f.cz+sin(a)*f.r*f.flat);
-          dummy.rotation.set(0,Math.atan2(-cos(a)*f.flat*f.w,-sin(a)*f.w),0);
-          dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
-        }
-        fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers)f.update(t,camera);
-      }
-      return {update,fishers,fish,fishMesh};
+      const feeding={line:W,posts:[stake,...anchors.bank.slice(0,10)],shoals:[shallows],
+        wet:(x,z)=>lakeD(x,z)<.97&&!pierAt(x,z)||x>bank(z)+.35};
+      return {update:school.update,feeding,fish,fishMesh};
     })();
     // ── 新景点的木构件：栈桥、观景台和长椅 ─────────────────────────
     const plankMat=new T.MeshLambertMaterial({color:0x9a7a55});

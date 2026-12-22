@@ -153,11 +153,18 @@ const Wildlife=(()=>{
   const cadence=id=>Math.max(.7,Math.min(1.65,frequency(id)/5));
   function rest(a,t,delay){
     if(!low&&duck(a.id))delay=Math.min(delay,3.8+.95*Math.sin(a.phase+t));
+    // A bird watching a school needs longer than an ordinary twig hop.
+    else if(feeding?.spots(a.id)?.includes(a.at))delay=Math.max(delay,range(7,13));
     else if(!low&&lively(a.id))delay=Math.min(delay,range(1.2,3.2));
     a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8)/cadence(a.id);
     a.span=range(.75,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
   }
   function chooseSpot(id,points){
+    const water=feeding?.spots(id);
+    if(water&&Math.random()<.68){
+      const fishing=points.filter(p=>water.includes(p));
+      if(fishing.length)return pick(fishing);
+    }
     id=model(id);
     // Hoopoes favour lower branches. Tits and woodpeckers often move higher.
     if((id===9||id===10||id===11)&&Math.random()<.72){
@@ -168,7 +175,18 @@ const Wildlife=(()=>{
   }
   let bark=[];
   const driller=id=>id===11||(id>=30&&Catalog[id]?.name?.includes('啄木鸟'));
+  let feeding;
+  const hunting=(a,t)=>!!feeding?.busy(a,t);
+  const sheltered=a=>!!feeding?.sheltered(a);
   function territory(species){
+    const choices=habitat(species);
+    const water=feeding?.spots(species);
+    // South lake birds belong to the local flock, separate from the
+    // faraway bay. Keep the original order of the shared flight route.
+    if(!water||site===4||site===5)return choices;
+    return choices.concat(water.filter(point=>!choices.includes(point)));
+  }
+  function habitat(species){
     if(driller(species)&&bark.length)return bark;
     const id=model(species),wet=waterside(species);
     if(site===7)return Heng.birds(id,wet);
@@ -250,7 +268,7 @@ const Wildlife=(()=>{
     });
     let count=0;
     for(const a of actors){
-      if(a.trip||a.guest||tracked(a.id)||(!cut&&inView(a.at)))continue;
+      if(a.trip||a.guest||tracked(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
       const d=lakeDistance(a.at);
       if(sparse&&d>24&&arrive(a,t))break;
       if(d<(cut?29:49))continue;
@@ -309,7 +327,8 @@ const Wildlife=(()=>{
     actors.push(a);
     return true;
   }
-  function reset(id,reduce,season=-1,trunks=[]){
+  function reset(id,reduce,season=-1,trunks=[],life=null){
+    feeding=!reduce&&life?.feeding?Fishing.grounds(life):null;
     // Keep woodpeckers on the path-facing flank of an actual bole.
     bark=trunks.map(([x,y,z,r])=>{
       const dx=-x,dz=(id>=4?16:11.6)-z,d=Math.hypot(dx,dz)||1,side=x>0?1:-1;
@@ -399,7 +418,7 @@ const Wildlife=(()=>{
   // can otherwise take a bird through the camera or straight down the lens.
   function launch(id,t,cam,emit){
     const a=actors.find(b=>b.id===id);
-    if(!a||a.trip||!cam||!nearby(id,cam)||!Number.isFinite(t)||t<now)return false;
+    if(!a||a.trip||!cam||!nearby(id,cam)||!Number.isFinite(t)||t<now||hunting(a,t))return false;
     const [x,y,z]=a.at,rx=x-cam.x,rz=z-cam.z,r=Math.hypot(rx,rz);
     if(!(r>1))return false;
     const yaw=Math.atan2(rx,-rz);
@@ -494,7 +513,7 @@ const Wildlife=(()=>{
     }
   }
   function depart(a,t){
-    if(a.guest&&!a.callHome){a.leaving=true;start(a,[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
+    if(a.guest&&!a.callHome){a.leaving=true;start(a,a.exit||[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
     const water=duck(a.id);
     if(!a.callHome&&water&&!a.at.bank&&dabble(a.id)&&a.swims>=2&&Math.random()<.4){
       const shore=bankSeat(a);
@@ -540,8 +559,14 @@ const Wildlife=(()=>{
     const perches=territory(id);
     const free=perches.filter(p=>available(null,p)&&!room?.reserved.has(p));
     if(!free.length){nextVisit=t+3;return}
-    const to=pick(free);
-    const a={id,spots:perches,at:[to[0]<0?23:-23,3.8,range(-14,14)],guest:true,phase:0,size:.91};
+    const water=feeding?.spots(id);
+    const local=water&&lakeView?free.filter(p=>water.includes(p)&&lakeDistance(p)<32):[];
+    const to=pick(local.length?local:free);
+    const side=to[0]<0?1:-1;
+    const fishing=water?.includes(to);
+    const at=fishing?[to[0]+side*19,to[1]+2.1,to[2]+range(-8,8)]:[side*23,3.8,range(-14,14)];
+    const exit=fishing?[to[0]-side*22,to[1]+3,to[2]+range(-8,8)]:null;
+    const a={id,spots:perches,at,exit,guest:true,phase:0,size:.91};
     start(a,to,t,'flight');actors.push(a);lastGuest=id;nextVisit=Infinity;
   }
   // The alarm is horizontal. Reconstruct standing eye height so crouching
@@ -587,7 +612,7 @@ const Wildlife=(()=>{
       }
       return;
     }
-    if(a.wait||room.time-Math.max(request?.time??-Infinity,command??-Infinity)<5)return;
+    if(a.wait||hunting(a,room.time)||room.time-Math.max(request?.time??-Infinity,command??-Infinity)<5)return;
     const level=alarm(id,...a.at,viewer,screened,a.feeding&&a.at===a.home);
     if(level===1)notify?.(1,id);
     if(level===2&&launch){
@@ -671,7 +696,7 @@ const Wildlife=(()=>{
       }else if(a.callToken){
         a.callToken=a.callHome=null;a.callAlarm=false;
       }
-      if(a.trip&&(!viewer||a.trip.type!=='swim'))continue;
+      if(a.trip&&(!viewer||a.trip.type!=='swim')||hunting(a,t))continue;
       const at=a.trip?swimmer(a.trip,t):a.at;
       // For a bird beside the entrance, walking away or brushing past it
       // isn't a new approach. Arm it after a real approach or a clear exit.
@@ -712,7 +737,7 @@ const Wildlife=(()=>{
       }
     }
     if(t>=nextCall){
-      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&nearby(a.id,viewer)&&(!lakeView||lakeDistance(a.at)<42)));
+      const a=pick(actors.map(a=>room?.main.get(a.id)||a).filter(a=>!a.trip&&!hunting(a,room?.time??t)&&nearby(a.id,viewer)&&(!lakeView||lakeDistance(a.at)<42)));
       if(a)emit?.('song',a.id,...a.at);
       nextCall=t+range(4.5,8);
     }
@@ -855,8 +880,10 @@ const Wildlife=(()=>{
     }
     // Stable throughout a landing, including repeated EVF and sensor reads.
     const rear=(id===27||id===28)&&!tr&&!low&&Math.sin(a.phase*5.7+a.landed*2.19)>.48;
-    return {x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+    const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
+    if(!tr)feeding?.pose(a,t,p);
+    return p;
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
   // Travel is measured in steps, independent of frame rate. At each
@@ -867,6 +894,6 @@ const Wildlife=(()=>{
     const f=Math.max(0,Math.min(1,(u-.055)/.89));
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
-  return {stride,grove,owlStop,nearby,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {stride,grove,hunting,sheltered,owlStop,nearby,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

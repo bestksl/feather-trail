@@ -446,6 +446,7 @@ const Laoshan=(()=>{
     ducks.push([x+4,0,coast(x+4)-6.9],[x-7,0,coast(x-7)-10.2]);
     flats.push([x+7,.03,coast(x+7)-3.1]);
   }
+  low.push([-246.6,1.21,-582.4]);
   ducks.push([-251.5,0,-581.4],[-246.8,0,-577.6],[-254.4,0,-578.2],[78,0,-398],[89,0,-412],[165,0,-666]);
   const branches=[[1.83,72,1.97],[-2.44,61,2.6],[2.02,48,1.96],[-2.2,33,2.5],
     [2.45,20,1.83],[-2.12,11,2.04],[2.5,-5,2.2],[-2.2,-21,2.4],[2.25,-34,2.15],
@@ -2714,13 +2715,6 @@ const Laoshan=(()=>{
     // ── 湖中生态：鱼群、睡莲与捕鱼的翠鸟、白鹭 ─────────────────────────
     const lakeLife=(()=>{
       const W=0;
-      const fishShape=(()=>{
-        const s=new T.Shape();
-        s.moveTo(.5,0);s.lineTo(.22,.21);s.lineTo(-.12,.19);s.lineTo(-.3,.07);
-        s.lineTo(-.56,.32);s.lineTo(-.43,0);s.lineTo(-.56,-.32);s.lineTo(-.3,-.07);
-        s.lineTo(-.12,-.19);s.lineTo(.22,-.21);s.closePath();
-        const g=new T.ShapeGeometry(s);g.rotateX(-Math.PI/2);return g;
-      })();
       let fishSeed=48197;
       const fr=()=>((fishSeed=(Math.imul(fishSeed,1664525)+1013904223)>>>0)/4294967296);
       const fish=[];
@@ -2739,12 +2733,8 @@ const Laoshan=(()=>{
         fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
           size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length],fz});
       }
-      const fishMesh=new T.InstancedMesh(fishShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),fish.length);
-      fishMesh.frustumCulled=false;
+      const school=Fishing.school(scene,fish,W),fishMesh=school.mesh;
       const fishTint=new T.Color();
-      fish.forEach((f,i)=>fishMesh.setColorAt(i,fishTint.set(f.color)));
-      fishMesh.instanceColor.needsUpdate=true;
-      scene.add(fishMesh);
       // 睡莲：南塘水面为主，芦湾和岛北的浅水湾各有一小片。
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
@@ -2771,24 +2761,11 @@ const Laoshan=(()=>{
       post.position.set(postX,postTop-1.15,postZ);post.castShadow=true;scene.add(post);
       const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
       postCap.position.set(postX,postTop,postZ);postCap.scale.y=.5;scene.add(postCap);
-      const fishers=[];
-      function addFisher(...args){
-        fishers.push(Fishing.create(scene,...args));
-      }
-      addFisher(0,[postX,postTop,postZ],[-253.2,0,worldZ(-577.8)],13,0);
-      addFisher(6,[-243.8,.07,worldZ(-577.4)],[-245.2,0,worldZ(-578.7)],17,5);
-      function update(t,camera){
-        const dummy=new T.Object3D();
-        for(let i=0;i<fish.length;i++){
-          const f=fish[i],a=f.a+t*f.w;
-          dummy.position.set(f.cx+cos(a)*f.r,W+.018+.005*sin(t*1.7+f.bob),f.cz+sin(a)*f.r*f.flat*f.fz);
-          dummy.rotation.set(0,Math.atan2(-cos(a)*f.flat*f.fz*f.w,-sin(a)*f.w),0);
-          dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
-        }
-        fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers)f.update(t,camera);
-      }
-      return {update,fishers,fish,fishMesh,pads,padMesh,schools};
+      const feeding={line:W,posts:[[postX,postTop+.045,postZ],...coordinates.get(low).filter(([x,,z])=>
+        schools.some(([cx,cz])=>hypot(x-cx,z-cz)<12))],
+        shoals:[[-243.8,W-.025,worldZ(-577.4)],[-255.7,W-.025,worldZ(-581.3)]],
+        wet:(x,z)=>Laoshan.floor(x,z)<-.05};
+      return {update:school.update,feeding,fish,fishMesh,pads,padMesh,schools};
     })();
     for(let j=0;j<86;j++){
       const x=hotel.x+(random()-.5)*165,z=hotel.z+random()*52+12;

@@ -319,16 +319,12 @@ for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105
 // 8. Lake life: fish schools, lily pads, a diving kingfisher and a wading egret.
 assert.ok(land.lakeLife.fish.length>=50,'fish schools missing');
 assert.equal(land.lakeLife.pads.length,58);
-assert.equal(land.lakeLife.fishers.length,2);
-assert.equal(land.lakeLife.fishers.map(f=>f.id).join(','),'0,6');
+require('./feeding-habitat.cjs').verify(land.lakeLife);
 for(const f of land.lakeLife.fish)for(const t of [0,2.5,5,7.5]){
   const a=f.a+t*f.w,x=f.cx+Math.cos(a)*f.r,z=f.cz+Math.sin(a)*f.r*f.flat;
   assert.ok(Heng.lakeD(x,z)<.96,'fish leaves the lake');
 }
-for(const f of land.lakeLife.fishers){
-  assert.ok(Heng.lakeD(f.perch[0],f.perch[2])>0&&Heng.lakeD(f.perch[0],f.perch[2])<1.15,'fisher perch is not beside the lake');
-  assert.ok(Heng.lakeD(f.dive[0],f.dive[2])<.94,'fisher dive is not over water');
-}
+for(const p of land.lakeLife.feeding.posts)assert.ok(Heng.birds(0).includes(p),'stake missing from kingfisher route');
 let fishMesh=null,padMesh=null;
 scene.traverse(o=>{
   if(o.isInstancedMesh){if(o.count===land.lakeLife.fish.length)fishMesh=o;if(o.count===land.lakeLife.pads.length)padMesh=o}

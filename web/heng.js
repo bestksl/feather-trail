@@ -2181,13 +2181,6 @@ const Heng=(()=>{
     // ── 湖中生态：鱼群、睡莲与俯冲捕鱼的翠鸟和白鹭 ─────────────
     const lakeLife=(()=>{
       const W=5.73;
-      const fishShape=(()=>{
-        const s=new T.Shape();
-        s.moveTo(.5,0);s.lineTo(.22,.21);s.lineTo(-.12,.19);s.lineTo(-.3,.07);
-        s.lineTo(-.56,.32);s.lineTo(-.43,0);s.lineTo(-.56,-.32);s.lineTo(-.3,-.07);
-        s.lineTo(-.12,-.19);s.lineTo(.22,-.21);s.closePath();
-        const g=new T.ShapeGeometry(s);g.rotateX(-Math.PI/2);return g;
-      })();
       let fishSeed=31977;
       const fr=()=>((fishSeed=(Math.imul(fishSeed,1664525)+1013904223)>>>0)/4294967296);
       const fish=[];
@@ -2206,13 +2199,9 @@ const Heng=(()=>{
         fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
           size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length]});
       }
-      const fishMesh=new T.InstancedMesh(fishShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),fish.length);
-      fishMesh.frustumCulled=false;
+      const school=Fishing.school(scene,fish,W),fishMesh=school.mesh;
       const tint=new T.Color();
-      fish.forEach((f,i)=>{fishMesh.setColorAt(i,tint.set(f.color))});
-      fishMesh.instanceColor.needsUpdate=true;
       fishMesh.name='heng-fish';
-      scene.add(fishMesh);
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
       for(let i=0;i<58;i++){
@@ -2242,32 +2231,14 @@ const Heng=(()=>{
         const cap=new T.Mesh(new T.SphereGeometry(.085,7,5),postMat);
         cap.position.set(x,y-.05,z);cap.scale.y=.5;scene.add(cap);
       }
-      const fishers=[];
-      function addFisher(...args){
-        fishers.push(Fishing.create(scene,...args));
-      }
-      addFisher(0,[-4,6.72,91],[-3.1,W,92.2],12,0);
-      addFisher(6,[10.4,6.95,83.2],[7.6,W,86.3],17,5);
-      const dummy=new T.Object3D();
+      const feeding={line:W,posts:lakeStakes,shoals:[[7.6,W-.025,86.3],[-36,W-.025,93]],
+        wet:(x,z)=>lakeD(x,z)<.97&&!deckAt(x,z)};
       function update(t,camera){
-        // Schools live only in the southern basin. Skip the matrix uploads
-        // across the dam and keep the simulation clock continuous on return.
         const pos=camera.position;
         fishMesh.visible=padMesh.visible=(pos.x+12)**2+(pos.z-108)**2<128*128;
-        if(!fishMesh.visible){
-          for(const f of fishers)f.hide();
-          return;
-        }
-        for(let i=0;i<fish.length;i++){
-          const f=fish[i],a=f.a+t*f.w;
-          dummy.position.set(f.cx+cos(a)*f.r,W+.018+.005*sin(t*1.7+f.bob),f.cz+sin(a)*f.r*f.flat);
-          dummy.rotation.set(0,Math.atan2(-cos(a)*f.flat*f.w,-sin(a)*f.w),0);
-          dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
-        }
-        fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers)f.update(t,camera);
+        if(fishMesh.visible)school.update(t);
       }
-      return {update,fishers,fish,fishMesh,pads,padMesh};
+      return {update,feeding,fish,fishMesh,pads,padMesh};
     })();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
     const town=Lowlands.build(scene,7,obstacles,occluders,images,season);

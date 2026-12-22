@@ -1,42 +1,76 @@
 // node tests/isolated.cjs tests/fishing-browser.cjs
 'use strict';
-const assert=require('node:assert/strict'),path=require('node:path');
-const {chromium}=require('playwright');
+const assert=require('node:assert/strict'),{chromium}=require('playwright');
+const server=require('../preview/server.cjs').createServer();
 (async()=>{
-  const browser=await chromium.launch();
+  const browser=await chromium.launch({headless:true});
   try{
-    const p=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true});
+    await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    const p=await browser.newPage({viewport:{width:960,height:540},hasTouch:true,isMobile:true,serviceWorkers:'block'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
-    await p.route('https://wild.test/**',r=>{
-      const file=new URL(r.request().url()).pathname;
-      return file==='/api/me'?r.fulfill({json:{enabled:false}}):r.fulfill({path:path.join('web',file==='/'?'index.html':file)});
-    });
-    await p.goto('https://wild.test/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
-    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4,null,{timeout:90000});
+    await p.goto('http://127.0.0.1:'+server.address().port+'/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>window.XY_ENTERED&&typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:90000});
     const result=await p.evaluate(async()=>{
-      FramePace.frame=()=>false;
-      lower(true);Pursuit.reset();clearFocus();hideTips();
-      const x=-20,z=82,y=Shushan.floor(x,z)+1.62;
-      Object.assign(cam,{x,z,y,yaw:Math.atan2(3.2,-10),pitch:Math.atan2(.75-y,10.5),sway:0,bob:0,mm:70});
-      const seen=[];
-      for(const t of [1,8.03,8.2,8.39,8.7,9.5]){
-        const g=World.flock(t),b=g.find(b=>b.angler&&b.id===0);
-        World.draw(t,g,null);
-        seen.push(b?[b.stage,World.eyeVisible(b,g),b.fish>0,World.focusPoint(b,g)]:null);
+      FramePace.frame=()=>false;PeerDemo.mode('off');lower(true);Pursuit.reset();clearFocus();hideTips();
+      await World.preload([0,6]);
+      // Repeatable encounter, but keep the actual wildlife, renderer, camera and storage.
+      const grounds=Fishing.grounds;
+      Fishing.grounds=life=>grounds(life,0);
+      try{World.center(4)}finally{Fishing.grounds=grounds}
+      const x=-19.25,z=89.4,y=Shushan.floor(x,z)+1.62;
+      const wide={x,z,y,yaw:Math.atan2(3.25,-1.6),pitch:-.54,sway:0,bob:0,frame:1,mm:50,flushRadius:2.4};
+      Object.assign(cam,wide);
+      const find=g=>g.find(b=>b.id===0&&String(b.key).startsWith('loop-')&&b.z>80);
+      let impact;
+      for(let i=0;i<320;i++){
+        const b=find(World.flock(i/50));
+        if(b?.spray){impact=i/50-b.spray.age+.028;break}
       }
-      const snap=World.expose(8.39,'lake-angler-0',70,true,(b,g)=>({...evaluateShot(b,g),id:b.id,stage:b.stage}),true);
-      return {seen,id:snap?.id,stage:snap?.stage,score:snap?.score,encoded:!!(await snap?.image)?.src};
+      if(!impact)throw Error('no dive from south lake flock');
+      function aim(s){
+        clock=impact+s;
+        Object.assign(cam,wide);
+        const b=find(World.flock(clock));
+        cam.mm=tele=180;
+        cam.yaw=Math.atan2(b.x-x,z-b.z);
+        cam.pitch=Math.atan2(b.y-y+(b.flight?.05:.215),Math.hypot(b.x-x,z-b.z));
+        group=World.flock(clock);
+        World.draw(clock,group,b.key,1,true);
+        return find(group);
+      }
+      const seen=[];
+      for(const s of [-2,-.154,.079,.29,.53,1.42]){
+        const b=aim(s);
+        seen.push({key:b.key,id:b.id,stage:b.stage,visible:b.visible,fish:!!b.fish,
+          species:b.rig?.geometry.userData.species,eye:World.eyeVisible(b,group),focus:World.focusPoint(b,group)});
+        if(s===.079){
+          if(!b.spray||World.launch(b,clock)||World.expose(clock,b.key,tele,true,evaluateShot,true))throw Error('submerged bird was actionable');
+        }
+        if(s===.29||s===1.42){
+          if(!hold){lift('key');travel=null}
+          clearFocus();Pursuit.reset();
+          for(let i=0;i<60;i++)track(1/60);
+          const saved=await shoot(false,true);
+          Object.assign(seen.at(-1),{lock,saved});
+        }
+      }
+      const list=await db.list(),book=await db.journal();
+      const bird=aim(3.4);
+      return {seen,album:list.map(p=>[p.bird,Number.isFinite(p.score),p.src.length>5000]),guide:!!book[0],
+        launched:World.launch(bird,clock)};
     });
     console.log(JSON.stringify({result,errors}));
     assert.deepEqual(errors,[]);
-    assert.equal(result.seen[2],null);
-    // The reeds may cover the eye at entry. The body must still be
-    // available to AF, and the eye reacquired as the bird emerges.
-    assert.ok(result.seen.every((a,i)=>i===2||a?.[3]));
-    assert.ok(result.seen[3][1]&&result.seen[3][2]);
-    assert.equal(result.id,0);
-    assert.equal(result.stage,'叼鱼出水');
-    assert.ok(Number.isFinite(result.score)&&result.encoded);
-  }finally{await browser.close()}
+    const {seen}=result;
+    assert.ok(seen.every(b=>b.key===seen[0].key&&b.id===0));
+    assert.ok(!seen[2].visible&&!seen[2].focus);
+    assert.ok(seen.every((b,i)=>i===2||b.focus));
+    assert.equal(seen[3].species,0);
+    assert.equal(seen[3].stage,'叼鱼出水');
+    assert.equal(seen[5].stage,'衔鱼');
+    for(const b of [seen[3],seen[5]])assert.ok(b.eye&&b.fish&&b.saved&&b.lock===b.key);
+    assert.deepEqual(result.album,[[0,true,true],[0,true,true]]);
+    assert.ok(result.guide&&result.launched);
+  }finally{await browser.close();server.close()}
 })();

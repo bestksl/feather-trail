@@ -247,7 +247,7 @@ const World = (() => {
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
     for(const copy of warmBirds.children)copy.material.dispose();
     warmBirds.clear();
-    rigs.clear();flockMeshes.clear();wakes.length=0;scene.clear();
+    rigs.clear();flockMeshes.clear();wakes.length=sprays.length=0;scene.clear();
   }
   function center(place){
     // Some hosts supply only Atlas.season and use -1 for an unset choice.
@@ -279,7 +279,7 @@ const World = (() => {
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
-    cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark));
+    cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife);
     if(place===2){
       land.fishers=[Heng.apronVisit(Math.random,{key:'pai-egret',x:-11,z:247}),
         Heng.apronVisit(Math.random,{key:'reed-egret',x:39,z:245})];
@@ -416,7 +416,11 @@ const World = (() => {
       for(const [key,r] of rigs){
         if(r.geometry.userData.species!==id)continue;
         const flying=flockMeshes.get(key);
-        if(flying){flying.material.dispose();flying.removeFromParent();flockMeshes.delete(key)}
+        if(flying){
+          const prey=flying.userData.prey;
+          if(prey){prey.geometry.dispose();prey.material.dispose()}
+          flying.material.dispose();flying.removeFromParent();flockMeshes.delete(key);
+        }
         r.geometry.dispose();rigs.delete(key);
       }
       spriteTex.get(id)?.dispose();spriteTex.delete(id);
@@ -430,6 +434,12 @@ const World = (() => {
     // Supply their world position without rendering any additional birds.
     if(key!==id&&typeof CallTrail!=='undefined'&&CallTrail.tracks(id,key))CallTrail.locate(a,t);
     const {x,z,wing,air,mode}=a,flight=wing>=0;
+    if(a.action?.feeding){
+      const side=a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw);
+      a.face=side>=0?1:-1;
+      a.flip=a.face!==Wildlife.facing(id);
+      a.departFace=a.face;
+    }
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
@@ -467,7 +477,8 @@ const World = (() => {
       const restY=(b.fy-eyes[id][1])*restH;
       const length=base*flightWidth[model]*rig.bodyScale;
       const frame=BirdFlight.project(rig,a,camera,cam,scale(),length,restX,restY,restH);
-      return {id,key,x,y,z,mode,air,guest:a.guest,wing,flight,rig,rigKey,length,
+      if(a.submerged)frame.visible=false;
+      return {id,key,x,y,z,mode,air,guest:a.guest,wing,flight,rig,rigKey,length,fish:a.fish,spray:a.spray,
         flip:a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw)<0,
         action:a.action,stage:a.action?.stage,shared:a.shared,wait:a.wait,
         maskKey:birds.length+id*3+wing,...frame};
@@ -495,7 +506,7 @@ const World = (() => {
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     let glance=null;
-    if(!reduce&&!water&&(x-cam.x)**2+(z-cam.z)**2<169){
+    if(!reduce&&!water&&!a.action?.feeding&&(x-cam.x)**2+(z-cam.z)**2<169){
       const owl=Wildlife.owlStop(id)!=null;
       if(owl||b.length<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
         attention??=BirdFlight.attention();
@@ -531,7 +542,7 @@ const World = (() => {
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
-    return {id,key,x,y,z,mode,air,visible,water,glance,fish:a.fish,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
+    return {id,key,x,y,z,mode,air,visible,water,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
   }
@@ -552,17 +563,8 @@ const World = (() => {
         // or rechecking focus must never trigger another shared flight.
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
         const b=pose(birds[a.id],t,roost.sample(a,Wildlife.roomTime??t,cam),a.key);
-        if(b.visible||b.water&&b.inFrame)group.push(b);
+        if(b.visible||b.spray||b.water&&b.inFrame)group.push(b);
       }
-    }
-    // The lakes own their meshes and splash effects. Use those same
-    // deformed triangles for the finder's silhouette and eye target.
-    const anglers=land?.lakeLife?.fishers;
-    if(anglers)for(let i=0;i<anglers.length;i++){
-      const f=anglers[i];
-      if(Math.hypot(f.dive[0]-cam.x,f.dive[2]-cam.z)>68)continue;
-      const b=f.project(reduce?0:t,camera,cam,scale(),'lake-angler-'+i);
-      if(b)group.push(b);
     }
     if(land?.fishers&&images[6]?.naturalWidth)for(const fisher of land.fishers){
       fisher.step(t,cam);
@@ -897,10 +899,16 @@ const World = (() => {
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
-  const wakes=[];
+  const wakes=[],sprays=[];
   function surface(t,group){
-    let used=0;
+    let used=0,hits=0;
     for(const b of group){
+      if(b.spray&&b.depth>0&&b.depth<65){
+        const {age,x,y,z,king}=b.spray;
+        const splash=sprays[hits++]??=Fishing.effects(scene);
+        splash.update(age,x,y,z,king);
+        Fishing.scatter(land.lakeLife?.fishMesh,b.spray);
+      }
       if(!b.water||!b.inFrame||b.depth>50)continue;
       const {line,feed,landed}=b.water;
       const d=Math.hypot(b.dx,b.dz)||1;
@@ -929,12 +937,33 @@ const World = (() => {
       }
     }
     for(;used<wakes.length;used++)wakes[used].visible=false;
+    for(;hits<sprays.length;hits++)sprays[hits].update(-1);
+  }
+  // Both the flight rig and the resting plate carry the same catch in
+  // bill space. The parent's transform handles bank, mirroring and pitch.
+  function catchInBill(mesh,b,t){
+    let prey=mesh.userData.prey;
+    if(!b.fish){if(prey)prey.visible=false;return}
+    if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
+    prey.visible=true;
+    if(b.rig){
+      const bill=b.rig.bill;
+      prey.position.set(bill.cx,bill.cy,0);
+      prey.rotation.set(.37*Math.sin(31*t),1.18,.19*Math.sin(23*t));
+      prey.scale.setScalar(.22*b.fish);
+    }else{
+      const [u,v,throatX,throatY]=Fishing.bills.get(b.id);
+      const k=b.stage==='吞鱼'?1-b.fish:0;
+      prey.position.set(u+(throatX-u)*k-.5,.5-v-(throatY-v)*k,.012);
+      prey.rotation.set(0,0,-1.34+.22*Math.sin(t*24)+k);
+      const size=(b.id===6||b.id===29?.18:.265)*b.fish;
+      prey.scale.set(size*b.width/b.height,size,size*b.width);
+    }
   }
   function prepare(t,group,lens=camera){
-    surface(t,group);
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
-      if(!b.visible||b.angler)continue;
+      if(!b.visible)continue;
       if(b.rig){
         let mesh=flockMeshes.get(b.rigKey);
         if(!mesh){
@@ -950,6 +979,7 @@ const World = (() => {
           flockMeshes.set(b.rigKey,mesh);scene.add(mesh);
         }
         mesh.visible=true;mesh.scale.setScalar(b.length);
+        catchInBill(mesh,b,t);
         mesh.position.copy(b.rig.origin);mesh.quaternion.copy(b.rig.q);
         if(b.gait&&mesh.children.length){
           const shadow=mesh.children[0];
@@ -958,7 +988,8 @@ const World = (() => {
         }
         continue;
       }
-      let mesh=flockMeshes.get(b.key);
+      const key=b.water?.feet?'wading:'+b.key:b.key;
+      let mesh=flockMeshes.get(key);
       if(!mesh){
         mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody():new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
           color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
@@ -974,33 +1005,12 @@ const World = (() => {
         }
         mesh.add(footShadow());
         if(b.water?.feet)mesh.userData.stepLegs=BirdFlight.waderLegs(mesh);
-        flockMeshes.set(b.key,mesh);scene.add(mesh);
+        flockMeshes.set(key,mesh);scene.add(mesh);
       }
       mesh.visible=true;mesh.material.map=texture(b);
       if(b.glance||mesh.geometry.userData.head)BirdFlight.poseHead(mesh,b.glance);
       const shadow=mesh.children[0];
-      // A small silvery fish follows the actual bill pivot in the same
-      // local frame as the eye, including the mirrored pose and exposure.
-      if(b.fish&&!mesh.userData.prey){
-        const geo=new T.BufferGeometry();
-        geo.setAttribute('position',new T.Float32BufferAttribute([
-          -.027,0,0, 0,-.081,0, .025,0,0, 0,.057,0, -.032,-.103,0, .032,-.103,0
-        ],3));
-        geo.setIndex([0,1,2,0,2,3,1,4,5]);
-        geo.setAttribute('color',new T.Float32BufferAttribute([
-          .032,.067,.08, .09,.14,.16, .94,.81,.52, .22,.27,.25, .14,.12,.065, .5,.37,.16
-        ],3));
-        const prey=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
-        prey.position.set(-.443,.366,.004);
-        mesh.userData.prey=prey;mesh.add(prey);
-      }
-      if(mesh.userData.prey){
-        mesh.userData.prey.visible=!!b.fish;
-        if(b.fish){
-          mesh.userData.prey.scale.setScalar(b.fish);
-          mesh.userData.prey.rotation.z=.46*Math.sin(t*19);
-        }
-      }
+      catchInBill(mesh,b,t);
       if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
       shadow.visible=!b.flight&&!b.clinging&&!b.water;
       if(shadow.visible){
@@ -1017,6 +1027,7 @@ const World = (() => {
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,lens,reduce,group);
+    surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false){
     prepare(t,group);

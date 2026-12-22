@@ -1,58 +1,78 @@
 'use strict';
-const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),T=require('../web/three.js');
-const src=['flight','fishing'].map(f=>fs.readFileSync(__dirname+'/../web/'+f+'.js','utf8')).join('\n');
-const {Fishing,BirdFlight}=vm.runInNewContext(src+'\n;({Fishing,BirdFlight})',{THREE:T});
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,2,.02,100),cam={w:960,h:480};
-camera.position.set(1,1,6);camera.updateMatrixWorld();
-const project=(f,t)=>f.project(t,camera,cam,240*camera.projectionMatrix.elements[5],'test');
-for(const [height,dist,period] of [[1.835,2.72,13],[1.76,2.72,13],[.99,1.5,12]]){
-  const f=Fishing.create(scene,0,[0,height,0],[dist,0,0],period,0);
-  const at=s=>project(f,period*.625+s);
-  const start=at(-2),launch=at(-.26),dive=at(-.024);
-  assert.ok(start.y>launch.y&&launch.y>dive.y&&dive.x>launch.x);
-  assert.ok(dive.action.pitch<-1&&dive.action.spread===0&&!dive.fish);
-  assert.ok(f.ring.visible&&f.splash.visible,'bill impact before body submerges');
-  assert.equal(at(.079),undefined);
-  assert.ok(f.ring.visible&&f.splash.visible&&!f.beak.visible);
-  assert.ok(at(.174).fish===1,'catch should already be in the bill at emergence');
-  const rise=at(.25);
-  assert.ok(rise.action.pitch>.7&&rise.action.spread>.8&&rise.fish&&f.beak.visible);
-  assert.equal(f.beak.parent,f.mesh);
-  assert.ok(BirdFlight.hit(rise,rise.left+rise.sw*rise.eye[0],rise.sy+rise.sh*rise.eye[1]));
-  const bank=at(.42);
-  assert.ok(bank.z>.28&&bank.action.bank<-.25&&rise.y<bank.y&&rise.x>bank.x);
-  const land=at(1.62);
-  assert.ok(land.fish&&Math.abs(land.y-start.y)<1e-6&&Math.abs(land.x)<1e-6);
-  at(3);
-  assert.ok(!f.beak.visible&&!f.ring.visible&&!f.splash.visible);
-  const pos=f.mesh.geometry.attributes.position;
-  for(const fps of [30,120]){
-    for(let i=-fps;i<fps/4;i++)f.update(period*.625+i/fps);
-    const sample=at(.25);
-    assert.deepEqual(sample.eye,rise.eye);
-    assert.equal(sample.y,rise.y);
+const assert=require('node:assert/strict'),T=require('../web/three.js');
+const {Wildlife,Fishing,actor,impact}=require('./feeding-habitat.cjs');
+const post=[0,1.54,0],shoal=[1,-.025,0],branch=[0,1.54,0];
+const life={feeding:{line:0,posts:[post],shoals:[shoal],wet:()=>true},
+  fish:[{cx:2.6,cz:.12,r:.44,flat:1,a:.4,bob:1,w:.3}]};
+Wildlife.reset(4,false,1,[],life);
+const roster=Wildlife.ids();
+for(const id of [0,178,179,180,181,6,29]){
+  const king=id!==6&&id!==29;
+  let missed=0,skipped=0,caught=0;
+  const positions=new Set(),times=new Set();
+  for(let phase=0;phase<30;phase++){
+    const a=actor(id,king?post:shoal,phase),time=impact(a);
+    if(time==null){skipped++;continue}
+    const at=s=>Wildlife.sample(id,time+s,a);
+    const before=at(-2.1),strike=at(.04),rise=at(.25);
+    assert.ok(!before.fish&&strike.spray&&rise.spray);
+    assert.equal(strike.spray.king,king);
+    assert.ok(Wildlife.hunting(a,time)&&!Wildlife.hunting(a,time+3.2));
+    assert.equal(rise.size,a.size);
+    positions.add(rise.spray.z);times.add(time);
+    if(king){
+      const dive=at(-.024),bank=at(.42);
+      assert.ok(before.y>dive.y&&dive.action.pitch<-1&&dive.action.spread===0&&!dive.fish);
+      assert.ok(at(.079).submerged&&!rise.submerged);
+      assert.equal(rise.mode,'flight');
+      assert.ok(rise.action.pitch>.7&&rise.action.spread>.8&&bank.action.bank<-.25&&bank.y>rise.y);
+      assert.equal(at(1.62).mode,'rest');
+      assert.equal(at(1.62).fish,rise.fish);
+    }else{
+      assert.equal(strike.mode,'rest');
+      assert.equal(strike.action.stage,'探颈啄鱼');
+      assert.ok(strike.poseY<.8&&strike.y===shoal[1]&&!strike.submerged);
+      assert.equal(!!rise.water.feet,id===6);
+      assert.ok(!at(1.45).fish);
+    }
+    if(rise.fish){caught++;assert.equal(at(king?2.53:.97).action.stage,'吞鱼')}
+    else{missed++;assert.ok(!at(.62).fish&&!at(1.3).fish)}
+    const settled=at(3.1);
+    assert.ok(!settled.fish&&!settled.spray);
+    assert.deepEqual([settled.x,settled.y,settled.z],a.at);
+    if(phase<4)for(const fps of [30,120]){
+      for(let i=-fps;i<fps/4;i++)at(i/fps);
+      assert.deepEqual(at(.25),rise,'AF and shutter sampled different poses');
+    }
   }
-  const before=pos.version;
-  f.update(1,{position:{x:500,z:200}});
-  assert.equal(pos.version,before);
-  assert.ok(project(f,1)&&pos.version>before);
-  f.hide();assert.ok(!f.mesh.visible&&!f.beak.visible&&!f.splash.visible);
+  assert.ok(skipped&&missed&&caught&&positions.size>3&&times.size>3,'unchanging routine for '+id);
 }
-for(const id of [6,29]){
-  const f=Fishing.create(scene,id,[0,.24,0],[2,0,0],17,5);
-  const at=s=>project(f,17*.51-5+s);
-  const walking=at(-2),strike=at(.04),lift=at(.26);
-  assert.ok(walking.x<strike.x&&strike.y===walking.y);
-  assert.ok(strike.action.strike>.98&&strike.sh<walking.sh*.8);
-  assert.ok(lift.fish&&f.beak.visible&&f.ring.visible);
-  assert.ok(!at(1.45).fish);
-  let prev=at(1.5);
-  for(let i=151;i<830;i++){
-    const b=at(i/100);
-    const forward=(b.x-prev.x)*Math.cos(b.action.heading)+(b.z-prev.z)*Math.sin(b.action.heading);
-    assert.ok(forward>=-1e-6&&!b.flight,'wader walked backwards');
-    prev=b;
-  }
-  assert.ok(Math.abs(prev.x-at(-8).x)<1e-6);
+assert.deepEqual(Wildlife.ids(),roster);
+for(const [id,point] of [[1,post],[177,post],[0,branch],[6,post],[0,shoal],[7,shoal],[29,post]]){
+  for(let phase=0;phase<8;phase++)assert.equal(impact(actor(id,point,phase)),undefined);
 }
-console.log('Fishing motion, splash, eye projection, replay cadence and wading passed.');
+const a=actor(0,post,1);
+for(const ground of [{...life,fish:[]},{...life,feeding:{...life.feeding,wet:()=>false}}]){
+  Wildlife.reset(4,false,1,[],ground);
+  assert.equal(impact(a),undefined);
+}
+Wildlife.reset(4,true,1,[],life);
+assert.equal(impact(a),undefined);
+// Remote players must agree even if the two local sessions have different seeds.
+const sessions=[.03,.88].map(seed=>Fishing.grounds(life,seed));
+const remote={...a,path:[post,branch]};
+for(let t=0;t<30;t+=.09){
+  const poses=sessions.map(s=>{const p={x:0,y:post[1],z:0};s.pose(remote,t,p);return p});
+  assert.deepEqual(...poses);
+}
+const scene=new T.Scene(),fx=Fishing.effects(scene);
+fx.update(.08,1,0,3,true);
+assert.ok(fx.ring.visible&&fx.splash.visible&&fx.splash.count===30);
+fx.update(-1);assert.ok(!fx.ring.visible&&!fx.splash.visible);
+const school=Fishing.school(scene,[{...life.fish[0],color:'#c9d5d2',size:.28}],0);
+school.update(1);
+const m=school.mesh.instanceMatrix.array,calm=m.slice();
+Fishing.scatter(school.mesh,{age:.3,x:m[12],z:m[14],king:true});
+assert.ok(m[13]<0,'fish stayed on surface during a dive');
+school.update(1);assert.deepEqual(m,calm,'fish reaction accumulated between exposures');
+console.log('PASS species feeding, misses, wading, splashes, repeat exposures and shared timing');

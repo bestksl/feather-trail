@@ -101,11 +101,10 @@ for(const id of [2,3]){
   for(const s of plan.stations.slice(7)){
     if(Math.hypot(s.x-L.x,s.z-L.z)<40)assert.ok(pools.some(p=>Math.hypot(p[0]-s.x,p[2]-s.z)<30),s.name+' has no duck pool nearby');
   }
-  // 7. Lake ecology: fish schools, lily pads and two diving fishers.
+  // 7. Lake ecology: schools, lily pads and usable fishing grounds.
   const life=land.lakeLife;
   assert.ok(life&&life.fish.length>=50,'fish schools missing');
-  assert.equal(life.fishers.length,2);
-  assert.equal(life.fishers.map(f=>f.id).join(','),'0,6');
+  require('./feeding-habitat.cjs').verify(life);
   assert.ok(life.fish.every(f=>D(f.cx,f.cz)<1),'fish must live in the new lake');
   let fishMesh=null,padMesh=null;
   scene.traverse(o=>{
@@ -116,15 +115,7 @@ for(const id of [2,3]){
   assert.ok(fishMesh&&padMesh,'lake life meshes are not in the scene');
   const cam={position:new T.Vector3(0,1.6,lake?13.9:11.6),quaternion:new T.Quaternion(),zoom:1};
   const start=fishMesh.instanceMatrix.array[12];
-  let showed=false,hid=false,ring=false,beak=false;
-  for(let t=0;t<14;t+=.1){
-    if(lake)land.tick(t,cam,false,[]);else land.tick(t,cam,false,[]);
-    const f=life.fishers[0];
-    if(f.mesh.visible)showed=true;else hid=true;
-    if(f.ring.visible)ring=true;
-    if(f.beak&&f.beak.visible)beak=true;
-  }
-  assert.ok(showed&&hid&&ring&&beak,'fisher animation did not perch, dive, splash and return with a fish');
+  for(let t=0;t<14;t+=.1)land.tick(t,cam,false,[]);
   assert.notEqual(fishMesh.instanceMatrix.array[12],start,'fish did not move when ticked');
   // 8. New outer areas carry vegetation blockers and real paths across the map.
   assert.ok(land.obstacles.some(o=>o.x<b.x0+30)&&land.obstacles.some(o=>o.x>b.x1-30),'new west/east areas lack trees');

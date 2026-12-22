@@ -312,16 +312,12 @@ assert.ok(Laoshan.spots(10).some(p=>p[0]> -375&&p[0]< -350&&p[2]>Z(-435)&&p[2]<Z
 const life=land.lakeLife;
 assert.ok(life&&life.fish.length>=60,'fish schools missing: '+life?.fish?.length);
 assert.ok(life.pads.length>=50,'lily pads missing');
-assert.equal(life.fishers.length,2);
-assert.deepEqual([...life.fishers].map(f=>f.id),[0,6]);
+require('./feeding-habitat.cjs').verify(life);
 assert.ok(life.schools.length>=5,'new bays have no fish schools');
 assert.ok(life.fish.some(f=>Math.hypot(f.cx+250,f.cz-Z(-580))<1),'no fish in 南塘');
 for(const [cx,cz] of life.schools)assert.ok(Laoshan.bed(cx,cz)<0,'fish school on dry land at '+cx+','+cz);
-for(const f of life.fishers){
-  assert.ok(Laoshan.bed(f.dive[0],f.dive[2])<0,'fisher dives onto land at '+f.id);
-  assert.equal(f.dive[1],0,'fisher must dive to the water surface');
-  assert.ok(f.mesh.parent===scene&&f.ring.parent===scene,'fisher is not in the scene');
-}
+assert.equal(life.feeding.line,0);
+assert.ok(life.feeding.posts[0][1]>1.2);
 let fishMesh=null,padMesh=null;
 scene.traverse(o=>{
   if(!o.isInstancedMesh)return;
@@ -330,16 +326,12 @@ scene.traverse(o=>{
 });
 assert.ok(fishMesh,'fish InstancedMesh missing from scene');
 assert.ok(padMesh,'lily-pad InstancedMesh missing from scene');
-// Tick drives the fish and the dive cycle; the kingfisher perches above the pond.
+// Fish continue to swim independently of the birds.
 const camera=new T.PerspectiveCamera();
 land.tick(1.3,camera,false);
-assert.ok(life.fishers[0].mesh.visible,'kingfisher should be visible while perched');
-assert.ok(life.fishers[0].mesh.position.y>1.2,'kingfisher is not on the stake');
-land.tick(8.2,camera,false); // inside the dive window (period 13, offset 0)
-assert.ok(!life.fishers[0].mesh.visible,'kingfisher should be under water at the dive bottom');
-assert.ok(life.fishers[0].ring.visible,'no splash ring during the kingfisher dive');
+land.tick(8.2,camera,false);
 assert.ok(fishMesh.instanceMatrix.version>0,'fish instance matrices were not written');
 const fishMatrix=new T.Matrix4();fishMesh.getMatrixAt(0,fishMatrix);
 assert.ok(Number.isFinite(fishMatrix.elements[12])&&Number.isFinite(fishMatrix.elements[14]),'fish matrix is not finite');
 land.dispose();
-console.log('PASS big Laoshan: '+area.toFixed(0)+' m² walkable, island polygon '+polygon+' m², '+stops[0].length+'+'+stops[1].length+' stations, 3 new loops, 南塘 water, '+life.fish.length+' fish, '+life.pads.length+' pads, 2 fishers');
+console.log('PASS big Laoshan: '+area.toFixed(0)+' m² walkable, island polygon '+polygon+' m², '+stops[0].length+'+'+stops[1].length+' stations, 3 new loops, 南塘 water, '+life.fish.length+' fish, '+life.pads.length+' pads, species feeding grounds');

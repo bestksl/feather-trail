@@ -78,15 +78,17 @@ for(const z of [82,85,88,90])assert.equal(Shushan.floor(-20,z),2.05);
 assert.ok(Shushan.walkable(-20,89)&&!Shushan.walkable(-20,91),'jetty extends onto the lake only');
 // The roost now has new residents at the lake and the two new summits.
 for(const stop of [7,8,9])assert.ok(land.roost.members.some(m=>m.stop===stop),'no roost at stop '+stop);
-assert.ok(land.roost.members.some(m=>m.stop===7&&m.id===0),'no kingfisher perch at the south lake');
+assert.equal(land.roost.members.filter(m=>m.stop===7&&m.id===0).length,1,'duplicate kingfisher at south lake');
 for(const m of land.roost.members.filter(m=>m.stop===7&&!m.pond)){
-  for(const [x,y,z] of [m.home,m.refuge])
-    assert.ok(Shushan.lakeD(x,z)>1&&y>0,'submerged lake perch');
+  for(const p of [m.home,m.refuge]){
+    const [x,y,z]=p;
+    if(m.waterside&&p===m.home)assert.ok(land.lakeLife.feeding[m.id===0?'posts':'shoals'].includes(p));
+    else assert.ok(Shushan.lakeD(x,z)>1&&y>0,'submerged lake perch');
+  }
 }
 // Lake life: several schools of fish, lily pads, a diving kingfisher and a wading egret.
 assert.ok(land.lakeLife.fish.length>=50,'fish schools missing');
-assert.equal(land.lakeLife.fishers.length,2);
-assert.equal(land.lakeLife.fishers.map(f=>f.id).join(','),'0,6');
+require('./feeding-habitat.cjs').verify(land.lakeLife);
 let fishMesh=null,padMesh=null;
 scene.traverse(o=>{
   if(o.isInstancedMesh){if(o.count===land.lakeLife.fish.length)fishMesh=o;if(o.geometry&&o.geometry.type==='CircleGeometry'&&o.count>20)padMesh=o}

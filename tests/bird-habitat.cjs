@@ -71,10 +71,7 @@ for(const [site,[place]] of habitats.entries()){
       }
     });
   }
-  for(const f of field?.lakeLife.fishers||[]){
-    assert.ok([0,6,29].includes(f.id)&&f.perch[1]>f.dive[1]&&wet(site,f.dive),'invalid fisher '+f.id);
-    add(f.id,'捕鱼');
-  }
+  for(const m of members)if(m.waterside)add(m.id,'捕鱼');
   for(const [id,sources] of [...roster].sort((a,b)=>a[0]-b[0])){
     const name=birds[id]?.name||Catalog[id].name,habitat=kind(id),bad=[];
     let anchors=0,flights=0,swims=0,spawned=0;
@@ -98,7 +95,7 @@ for(const [site,[place]] of habitats.entries()){
     }
     function run(gs){
       TrailGS.active=gs;
-      sim.reset(site,false,-1,trunks);
+      sim.reset(site,false,-1,trunks,field?.lakeLife);
       const guest=sources.has('访客');
       if(guest){sim.invite([id]);sim.visit(0)}
       else if(id>=30)sim.exchange(id,null,site===5&&sim.owlStop(id)!=null?

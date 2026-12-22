@@ -401,18 +401,9 @@ const Lowlands=(()=>{
       obstacles.push({x,z,r:.42});
     }
     const nearStop=(x,z,r)=>Trail.parks[id].stations.some(s=>hypot(s.x-x,s.z-z)<r);
-    // Lakeside life for both lowland parks: fish schools under the surface,
-    // lily pads in the shallows, and a kingfisher and egret that watch the
-    // water, dive to catch a fish and return to their perch with a splash.
+    // Water and food sources shared by residents and visiting birds.
     function ecology(cfg){
       const W=Trail.water;
-      const fishShape=(()=>{
-        const s=new T.Shape();
-        s.moveTo(.5,0);s.lineTo(.22,.21);s.lineTo(-.12,.19);s.lineTo(-.3,.07);
-        s.lineTo(-.56,.32);s.lineTo(-.43,0);s.lineTo(-.56,-.32);s.lineTo(-.3,-.07);
-        s.lineTo(-.12,-.19);s.lineTo(.22,-.21);s.closePath();
-        const g=new T.ShapeGeometry(s);g.rotateX(-Math.PI/2);return g;
-      })();
       let fishSeed=cfg.seed;
       const fr=()=>((fishSeed=(Math.imul(fishSeed,1664525)+1013904223)>>>0)/4294967296);
       const fish=[];
@@ -421,11 +412,8 @@ const Lowlands=(()=>{
         fish.push({cx,cz,r,flat:.55+fr()*.35,a,w:(fr()<.5?-1:1)*(.09+fr()*.17),
           size:s0+fr()*(s1-s0),bob:fr()*6.283,color:palette[i%palette.length]});
       }
-      const fishMesh=new T.InstancedMesh(fishShape,new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide}),fish.length);
-      fishMesh.frustumCulled=false;
+      const school=Fishing.school(scene,fish,W),fishMesh=school.mesh;
       const tint=new T.Color();
-      fish.forEach((f,i)=>fishMesh.setColorAt(i,tint.set(f.color)));
-      fishMesh.instanceColor.needsUpdate=true;scene.add(fishMesh);
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[],L=cfg.lake;
       for(let i=0;i<cfg.pads;i++){
@@ -440,23 +428,9 @@ const Lowlands=(()=>{
         pd.updateMatrix();padMesh.setMatrixAt(i,pd.matrix);padMesh.setColorAt(i,tint.set(p.c));
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
-      const fishers=[];
-      function addFisher(...args){
-        fishers.push(Fishing.create(scene,...args));
-      }
-      for(const f of cfg.fishers)addFisher(...f);
-      function update(t,camera){
-        const dummy=new T.Object3D();
-        for(let i=0;i<fish.length;i++){
-          const f=fish[i],a=f.a+t*f.w;
-          dummy.position.set(f.cx+cos(a)*f.r,W+.018+.005*sin(t*1.7+f.bob),f.cz+sin(a)*f.r*f.flat);
-          dummy.rotation.set(0,Math.atan2(-cos(a)*f.flat*f.w,-sin(a)*f.w),0);
-          dummy.scale.setScalar(f.size);dummy.updateMatrix();fishMesh.setMatrixAt(i,dummy.matrix);
-        }
-        fishMesh.instanceMatrix.needsUpdate=true;
-        for(const f of fishers)f.update(t,camera);
-      }
-      return {update,fishers,fish,fishMesh,padMesh};
+      const feeding={line:W,posts:cfg.posts,shoals:cfg.shoals,
+        wet:(x,z)=>(lake?Trail.lake3D(x,z):Trail.lake2D(x,z))<.98&&!Trail.board(x,z,id)};
+      return {update:school.update,feeding,fish,fishMesh,padMesh};
     }
     // Each card is a cutout of a branched spray with individually lit leaves.
     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
@@ -500,7 +474,7 @@ const Lowlands=(()=>{
         stick(new V(x+1.71*s,y-.38,z-.08),new V(x+.28*s,y-.063,z),.064);
         box(x,y-.044,z,.67,.088,.126,0x684730);
       }
-      for(const [x,h,z] of Trail.lakePosts)post(x,z,h,.16);
+      for(const [x,h,z] of [...Trail.lakePosts,...Trail.lake3Posts])post(x,z,h,.16);
       for(const x of [-48,48]){
         for(let j=0;j<76;j++){
           const z=.7-j*.246;
@@ -797,7 +771,7 @@ const Lowlands=(()=>{
         [24,134,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-24,145,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      fishers:[[0,[8,1.45,131.5],[9.4,W,133.4],13,0],[6,[-11,.08,124.3],[-12.3,W,125.8],17,5]]
+      posts:Trail.lake3Posts,shoals:[[-11,W-.025,124.3],[17,W-.025,153]]
     }:{
       seed:31977,lake:Trail.lake2,pads:56,padK:.6,padSpread:.27,
       schools:[
@@ -808,7 +782,7 @@ const Lowlands=(()=>{
         [27,136,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-28,143,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      fishers:[[0,[8.57,1.5,119.93],[9.9,W,121.7],13,0],[6,[-16,.08,120],[-17.2,W,121.4],17,5]]
+      posts:Trail.perches(2).filter(([x,y,z])=>y>.65&&Trail.lake2D(x,z)<.97),shoals:[[-16,W-.025,120],[22,W-.025,150]]
     }):null;
     return {tick(camera,time,reduce){
       const reach=id===7?touch?93:168:touch?44:61;
