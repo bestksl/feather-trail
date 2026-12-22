@@ -56,7 +56,7 @@ const Ferry=(()=>{
       ['酒店前广场',...Laoshan.courtView,PI-.235,.245,'沿任一侧弧形车道走上二层门廊，穿过落客区，从另一边下到临湖广场。'],
       ['姥山村古井',-88,Laoshan.worldZ(-204),-2.15,-.17,'井沿旁就是村口，顺着石板路往里走，两边是渔家小店。'],
       ['月亮亭',-41,Laoshan.worldZ(-459.75),PI,.18,'亭前小路一头通往石板街，另一头绕过竹园去老虎塘。'],
-      ['南船塘',-280,Laoshan.worldZ(-672),2.31,-.08,'从石堤回望南岸，留意渔船之间的水鸟和系船桩。']
+      ['南船塘',-280,Laoshan.worldZ(-672),2.62,-.018,'从弯堤回望渔村，沙滩上晾着渔网。留意浅水和系船桩上的水鸟。']
     ]
   ];
   // Straight lead-ins prevent spline overshoot by the channel stakes
@@ -279,6 +279,13 @@ const Ferry=(()=>{
   function station(i){
     const [name,x,z,yaw,pitch]=stops[port][i];
     const stop={name,x,z,yaw,pitch};
+    // Approach the curved arm from dry land. A coarse search aimed
+    // across the water can spend seconds exploring the entire shore.
+    if(port&&i===19&&!Laoshan.board(cam.x,cam.z)){
+      const arm=Laoshan.southArm;
+      const end=arm.findIndex(([u,v])=>u===x&&Laoshan.worldZ(v)===z);
+      if(end>0)stop.via=arm.slice(0,end).map(([u,v])=>({x:u,z:Laoshan.worldZ(v)}));
+    }
     // Line up with the opening between the two flights of stairs.
     if(!port&&i===0&&cam.x< -76)stop.via=[{x:-78.8,z:27},{x:-44,z:27}];
     if(!port&&i===17&&cam.z>=150&&cam.x> -102){
@@ -455,6 +462,10 @@ const Ferry=(()=>{
         for(const s of [-1,1])for(const pts of [[[-87,-214],[-80,-324]],[[-81,-343],[-94,-452]]])
           line(local(pts.map(([x,z])=>[x+s*10,z])),'#b5a578',5);
         for(const z of [-561,-578,-595])line(local([[-151,z],[-119,z]]),'#9c9876',4);
+        const strand=Laoshan.shore.filter(([x,z])=>x>=-300&&x<=-187&&z< -620);
+        line(local(strand.map(([x,z])=>[x,z+4])),'#f5d396',3.6);
+        for(const [x,z,w,,,turn] of Laoshan.strandHomes)
+          line(local([-1,1].map(s=>[x+s*w*.36*Math.cos(turn),z-s*w*.36*Math.sin(turn)])),'#987863',2.6);
         line(local(Laoshan.southArm),'#bdb59e',3.6);
         g.beginPath();g.ellipse(X(-250),Z(Laoshan.worldZ(-580)),4,3,0,0,2*PI);
         g.fillStyle='#306878';g.fill();
