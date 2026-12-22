@@ -1889,7 +1889,11 @@ const Shushan=(()=>{
       for(const list of [fronds,crowns]){
         for(let i=list.length-1;i>=0;i--){
           const m=list[i][0].elements;
-          if(m[12]>9&&abs(m[14]-shore)<4)list.splice(i,1);
+          // A low gap in the verge opens onto the thrush's feeding strip.
+          // Thin only the understory, leaving the crown and seed sequence intact.
+          const verge=m[14]>-5.8&&m[14]<3&&abs(m[12]-(1.53-.075*(m[14]+4.55)))<1.3&&
+            m[13]<floor(m[12],m[14])+1.1;
+          if(verge||m[12]>9&&abs(m[14]-shore)<4)list.splice(i,1);
         }
       }
       function twig(at,direction){

@@ -464,7 +464,9 @@ const World = (() => {
         const d=-p.z,r=4*Math.max(base,base*flightWidth[model],restH);
         const tx=cam.w/(2*scale()),ty=cam.h/(2*scale());
         if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
-          return {visible:false};
+          // A local singer that takes flight still has a world position
+          // behind the camera. Skip its wing mesh but retain the bearing.
+          return {id,key,x,y,z,mode,flight:true,visible:false,inFrame:false,depth:d};
       }
       const rigKey='flight:'+id+':'+key;
       let rig=rigs.get(rigKey);

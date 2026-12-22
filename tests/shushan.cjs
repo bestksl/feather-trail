@@ -36,7 +36,9 @@ async function run(browser,width,height,mobile){
     };
     const photograph=async(id,site,n)=>{
       const eye=await p.evaluate(id=>{
-        const b=group.find(o=>o.id===id);
+        // Several individuals can share a species. Aim at the resident
+        // whose tracking key is checked below, independent of depth sorting.
+        const b=group.find(o=>o.id===id&&o.key===id);
         if(!b?.visible||b.flight||target!==id)return null;
         const x=b.left+b.eye[0]*b.sw,y=b.sy+b.eye[1]*b.sh;
         if(!World.onBird(b,x,y))return null;
