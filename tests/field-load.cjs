@@ -40,28 +40,36 @@ assert.equal(url.hostname,'127.0.0.1');
   for(const [site,total,cold] of [[0,6],[1,6],[2,9],[3,6],[4,9],[4,8,true],[5,3]]){
     if(cold)await page.evaluate(()=>Atlas.follow(20));
     await page.evaluate(site=>locationChange(site),site);
-    await page.waitForFunction(total=>group.filter(b=>b.id<30&&!b.guest).length===total,total);
+    // Count loaded residents, not visible bodies. Night owls stay in the forest.
+    await page.waitForFunction(total=>Wildlife.ids().filter(i=>i<30).length===total,total);
+    assert.equal(await page.innerText('#loadPercent'),'100%');
+    if(site===5)assert.ok(await page.evaluate(()=>!group.some(b=>Wildlife.owlStop(b.id)!=null)));
     const states=await page.evaluate(()=>{
       const original=Wildlife.sample;
-      const [x,y,z]=Trail.perches(cam.place)[0];
+      const origin={...cam};
       const rows=[];
       for(const id of Wildlife.ids().filter(i=>i<30)){
+        const stop=Wildlife.owlStop(id);
+        const [x,y,z]=stop!=null?Shushan.spots(id,stop)[0]:Trail.perches(cam.place)[0];
+        // Mountain gates are now far from the branches. Inspect the same
+        // four eye masks from beside the perch, with real occlusion enabled.
+        if(cam.place>=4)Object.assign(cam,{x,y:y+.3,z:z+5});
         const a=original(id,clock);
         for(let wing=-1;wing<=2;wing++){
           const action=wing<0?undefined:{enter:1,leave:1,pitch:.11,tip:1-wing,stroke:Math.abs(wing-1),pull:.1,bank:.07};
-          Wildlife.sample=(i,t)=>i===id?{...a,x,y,z,wing,action,dx:1,dz:0,flip:false}:original(i,t);
+          Wildlife.sample=(i,t,...rest)=>!rest.length&&i===id?{...a,x,y,z,wing,action,gait:null,dx:1,dz:0,flip:false}:original(i,t,...rest);
           cam.yaw=Math.atan2(x-cam.x,cam.z-z);
           cam.pitch=Math.atan2(y-cam.y,Math.hypot(x-cam.x,z-cam.z));
           let b;
           for(let k=0;k<4;k++){
-            b=World.flock(clock).find(o=>o.id===id);
+            b=World.flock(clock).find(o=>o.key===id);
             [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
           }
           World.draw(clock,[b],id,1);
           rows.push([b.maskKey,World.onBird(b,...World.sight()),$('scene').getContext('webgl2').getError()]);
         }
       }
-      Wildlife.sample=original;
+      Wildlife.sample=original;Object.assign(cam,origin);
       return rows;
     });
     assert.equal(states.length,total*4);

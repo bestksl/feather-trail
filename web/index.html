@@ -10,6 +10,46 @@
 <meta name="description" content="光证实验室出品｜漫游湖岛与山林，用长焦追飞鸟，用微距拍昆虫。">
 <title>旷野之翼 · 3D 生态摄影游戏</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%2314201b'/%3E%3Cpath fill='%23ffda72' d='M3 11L21 17L25 9L38 5L31 19L41 17L32 23L19 30L5 37L15 24Z'/%3E%3C/svg%3E">
+<style>
+/* This shell can paint before any external style, script or image arrives. */
+#launch{position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 70% 108%,#55765b,transparent 65%),linear-gradient(155deg,#0b201e,#203f35);color:#fff9e8;display:grid;place-items:center;margin:0;overflow:hidden;font:15px/1.4 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif}
+#launch>svg{position:absolute;inset:auto 0 0;width:100%;height:41%;pointer-events:none}
+#launch .intro{width:min(78vw,460px);position:relative;text-align:center}
+#launch .mark{width:64px;fill:#ffe099}
+#launch .title{font:600 clamp(40px,10vmin,72px)/1.25 "Songti SC",STSong,serif;letter-spacing:.16em;text-indent:.16em;margin:6px auto 5vh}
+#launchMeter{display:grid;gap:9px;color:#fff9e8;font-size:14px;letter-spacing:0;text-shadow:0 1px 4px #091c19;font-variant-numeric:tabular-nums}
+#launchMeter .numbers{display:flex;align-items:baseline;gap:.8em;white-space:nowrap}
+#launchTime{margin-left:auto;color:#e2eddf;font-size:.9em}
+#launchPercent{font:600 1.16em/1 monospace;color:#ffdb84}
+#launchTrack{background:#f2fff52b;height:7px;border-radius:9px;overflow:hidden;position:relative}
+#launchFill{height:100%;background:linear-gradient(90deg,#dba64c,#ffe690);border-radius:inherit;transform-origin:left;transform:scaleX(0);transition:transform .2s}
+#launchTrack:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 25%,#fff4cc85,transparent 75%);animation:passing 1.7s infinite}
+@keyframes passing{from{transform:translateX(-80%)}to{transform:translateX(80%)}}
+@media(prefers-reduced-motion:reduce){#launchTrack:after{animation:none}#launchFill{transition:none}}
+#launchRetry{color:#ffdf92;padding:8px 0;text-underline-offset:3px}
+#launch #launchRetry{position:absolute;top:100%;left:0;right:0;animation:offerRetry 12s step-end both}
+@keyframes offerRetry{from{visibility:hidden}to{visibility:visible}}
+#launchMeter.stalled #launchRetry{visibility:visible;animation:none}
+#launchMeter.stalled #launchTrack:after{animation:none}
+</style>
+</head>
+<body>
+<section id="launch" aria-label="游戏启动">
+  <svg viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true">
+    <path fill="#12362e" opacity=".6" d="M0 58 94 84 166 72 245 98 384 135 530 129 612 143 723 101 759 105 907 57 956 66 1048 24 1131 51 1200 41V240H0Z"/>
+    <path fill="#0a2422" opacity=".7" d="M0 107 115 146 255 133 369 167 490 176 639 155 741 182 831 166 951 173 1032 135 1114 149 1200 100V240H0Z"/>
+  </svg>
+  <div class="intro">
+    <svg class="mark" viewBox="0 0 44 40" aria-hidden="true"><path d="M3 11 21 17 25 9 38 5 31 19 41 17 32 23 19 30 5 37 15 24Z"/></svg>
+    <div class="title">旷野之翼</div>
+    <div id="launchMeter">
+      <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime">估算中</span><b id="launchPercent"></b></div>
+      <div id="launchTrack" role="progressbar" aria-label="启动进度" aria-valuemin="0" aria-valuemax="100"><div id="launchFill"></div></div>
+      <a id="launchRetry" href="">重新加载</a>
+    </div>
+  </div>
+</section>
+<script src="launch.js"></script>
 <script src="session.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="account.css">
@@ -21,8 +61,6 @@
 <link rel="stylesheet" href="macroalbum.css">
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="entrygates.css">
-</head>
-<body>
 <main id="camera">
   <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，按住右键或长按画面举镜对焦，左键或空格拍摄"></canvas>
   <div class="shade"></div>
@@ -211,9 +249,9 @@
     <div class="loadCopy">
       <div class="loadMark"><i></i><span id="loadTech">自然摄影手记</span></div>
       <div class="loadTitle">旷野之翼</div>
-      <div class="loadSite"><b id="loadPlace">观鸟地图</b><i></i><span id="loadState">加载中…</span></div>
+      <div class="loadSite"><b id="loadPlace">观鸟地图</b><i></i><span id="loadState">加载中…</span><a id="loadSlow" href="" hidden>重新加载</a></div>
       <div class="loadRow"><span id="loadStage">正在准备地图</span><strong id="loadPercent">0%</strong></div>
-      <div id="loadTrack" role="progressbar" aria-label="首屏加载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadFill"></div></div>
+      <div id="loadTrack" role="progressbar" aria-label="场景加载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadFill"></div></div>
       <div class="loadBytes"><span>已下载约 <b id="loadGot">0 KB</b></span><span>剩余约 <b id="loadLeft">计算中</b></span></div>
       <div id="loadError" hidden>
         <button class="primary" id="retry">未能载入场景，点击重试</button>

@@ -31,8 +31,8 @@ try{
       // Only the online build may prefetch an account response.
       const session='<script src="session.js?v='+build+'"></script>';
       if(html.split(session).length!==2)throw Error('Expected one session script');
-      data=html.replace(session,'<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n'+session)
-        .replace('<body>','<body>\n<script src="web-update.js?v='+build+'"></script>');
+      data=html.replace('</head>','<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n</head>')
+        .replace(session,session+'\n<script src="web-update.js?v='+build+'"></script>');
       writeFileSync(path.join(temp,'web-update.js'),watch);
       writeFileSync(path.join(temp,'web-reload.js'),reload.replace('__BUILD__',build));
     }

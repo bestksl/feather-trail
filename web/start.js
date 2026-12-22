@@ -1,6 +1,4 @@
-// Startup progress is measured on the actual first-playable files alone.
-// Images and GS tiles are streamed. Engine script sizes are estimated until
-// their Resource Timing entries expose encodedBodySize. Cached data counts.
+// The engine has its own progress meter. Count only the selected scene here.
 (()=>{
   const info=window.XY_FILES;
   const el=id=>document.getElementById(id);
@@ -113,39 +111,21 @@
     const saved=Shelf.saved(),gear=Shelf.asset(saved.body,saved.optic);
     const first=Wildlife.starters(site,Atlas.season);
     const keys=[...first.map(i=>i+'.webp'),gear+'.webp'];
-    keys.unshift(...terrain(site,Atlas.season));
+    const landscape=terrain(site,Atlas.season);
+    keys.unshift(...landscape);
     const bytes=new Map(),sizes=new Map();
-    for(const name of [...info.js,...keys])sizes.set(name,info.sizes[name]);
+    for(const name of keys)sizes.set(name,info.sizes[name]);
     let raf=0,finished=false;
     function paint(){
       raf=0;
       let total=0,got=0;
       sizes.forEach((size,k)=>{total+=size;got+=Math.min(size,bytes.get(k)||0)});
-      const value=Math.floor(got*100/total);
-      el('loadPercent').textContent=value+'%';
-      el('loadTrack').setAttribute('aria-valuenow',value);
-      el('loadFill').style.transform='scaleX('+got/total+')';
+      const pending=landscape.some(k=>(bytes.get(k)||0)<sizes.get(k));
+      window.FieldLoad?.download(got,total,pending?(site?'正在加载地图与植被':'正在加载高斯林景'):'正在加载鸟类与器材');
       el('loadGot').textContent=fmt(got);
       el('loadLeft').textContent=fmt(total-got);
-      if(got===total)el('loadStage').textContent=site?'正在生成三维场景':classic?'正在进入溪谷':'正在绘制高斯点';
-      else if(value>65)el('loadStage').textContent=site?'正在加载鸟羽和栖点':classic?'正在加载鸟类':'正在加载林间栖枝';
     }
     function update(k,n){bytes.set(k,n);if(!raf&&!finished)raf=requestAnimationFrame(paint)}
-    function clockEntry(entry){
-      const name=entry.name.split('/').pop().split('?')[0];
-      if(!info.js.includes(name))return;
-      if(entry.encodedBodySize)sizes.set(name,entry.encodedBodySize);
-      update(name,sizes.get(name));
-    }
-    let watch;
-    if(typeof PerformanceObserver==='function'){
-      watch=new PerformanceObserver(list=>list.getEntries().forEach(clockEntry));
-      watch.observe({entryTypes:['resource']});
-    }
-    performance.getEntriesByType('resource').forEach(clockEntry);
-    document.addEventListener('load',ev=>{
-      if(ev.target.tagName==='SCRIPT')clockEntry({name:ev.target.src});
-    },true);
     if(lake){
       el('loading').classList.add('lakeLoading');
       el('loadStage').textContent='正在加载湖畔秋景';el('loadTech').textContent='3D 湖畔公园';el('loadPlace').textContent='金秋湖畔';
@@ -177,8 +157,8 @@
     const ready=Promise.all(keys.map(name=>get(name).catch(()=>{})));
     function done(){
       finished=true;
-      watch?.disconnect();if(raf)cancelAnimationFrame(raf);
-      if(el('loadPercent')){for(const [k,size] of sizes)bytes.set(k,size);paint()}
+      if(raf)cancelAnimationFrame(raf);
+      paint();
     }
     boot.done=done;
     await ready;

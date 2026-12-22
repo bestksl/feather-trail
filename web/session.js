@@ -1,4 +1,4 @@
-// This blocking head script runs before the loading screen can paint. Keep the
+// This early script runs before the map picker is built. Keep the
 // map and loader in landscape until game.js takes over the touch coordinates.
 (()=>{
   if(!window.matchMedia||location.protocol==='feather:')return;
