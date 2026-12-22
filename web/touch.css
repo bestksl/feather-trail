@@ -137,7 +137,9 @@
    top:calc(var(--safe-t) + 32%);left:calc(var(--safe-l) + 14px)
  }
  #camera:not(.aiming) #toast,#camera[data-finder]:not(.aiming) #toast{
-   left:auto;right:calc(var(--safe-r) + 14px);top:calc(var(--safe-t) + 28%)
+   left:auto;right:calc(var(--safe-r) + 62px);top:calc(var(--safe-t) + var(--header) + 51px);
+   max-width:min(23%,157px);padding:4px 8px;line-height:1.4;text-wrap:balance;border:0;border-radius:8px;
+   background:#071b17a8;box-shadow:none;backdrop-filter:none;text-shadow:0 1px 3px #000a
  }
  #camera #microView #microToast{top:calc(var(--mi-t) + 52px)}
 }
@@ -151,22 +153,30 @@
 #soundDock [hidden],#camera:is(.readingMap,.riding,.searchingInsects,.aiming,.lifting) #soundDock,
 #camera:has(#atlas:not([hidden])) #soundDock{display:none}
 #callHint button,#callCue{
-  font:inherit;display:flex;gap:2px;align-items:flex-start;flex-direction:column;justify-content:center;
-  background:#0b211dd6;border:1px solid #fff3;border-radius:12px;min-height:38px;padding:4px 9px;
-  color:#fff;white-space:nowrap;text-align:left
+  font:inherit;display:flex;gap:7px;align-items:center;justify-content:flex-start;
+  background:#081f1ad6;border:1px solid #fff3;border-radius:12px;min-height:42px;padding:5px 10px 5px 6px;
+  color:#fff;white-space:nowrap;text-align:left;--arrow:#ffe19a
 }
 #callHint button{pointer-events:auto;touch-action:manipulation}
 #callHint button:active{background:#27483e}
 #soundDock strong{font-weight:600}
 #soundDock strong,#soundDock small{letter-spacing:0}
-#soundDock strong{max-width:7em;text-overflow:ellipsis;overflow:hidden}
+#soundDock strong{display:block;max-width:7em;text-overflow:ellipsis;overflow:hidden;margin-bottom:2px}
 #soundDock small{display:block;color:#ffde96;font-size:.91em;font-variant-numeric:tabular-nums}
-#callCue{flex-direction:row;align-items:center;gap:8px;border-color:#ffdc918c}
-#callCueArrow{
-  width:11px;height:13px;background:#ffde96;clip-path:polygon(50% 0,100% 100%,50% 77%,0 100%);
+#callCue{border-color:#ffe09a99;background:#102a23eb}
+#soundDock .songDial{
+  width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;
+  color:var(--arrow);background:linear-gradient(currentColor,currentColor) center top/2px 3px no-repeat,#fff1;
+  border:1px solid #fff5;pointer-events:none
+}
+.songDial::before{
+  content:'';width:14px;height:17px;background:currentColor;
+  clip-path:polygon(50% 0,99% 98%,50% 77%,1% 98%);
   transform:rotate(var(--cue-angle,0deg))
 }
-#callCue.centered #callCueArrow{clip-path:circle(32%);background:#aaffbd}
+#soundDock .centered{--arrow:#a4ffbc}
+#soundDock .centered .songDial{border-color:currentColor;background-color:#65c8912b}
+#soundDock .centered small{color:var(--arrow)}
 #rideBike{
   position:absolute;right:var(--edge);bottom:25%;z-index:6;gap:4px;padding:0 16px;
   border:1px solid #fff1bb;border-radius:30px;height:46px;color:#182c1e;
@@ -192,14 +202,18 @@
   #camera .atlasSelect{gap:.55em}
   #camera #soundDock{left:calc(var(--edge) + clamp(46px,var(--field-h)*.156,92px) + 7px);top:calc(var(--header) + var(--safe-t) + 86px);font-size:11px}
   #camera:has(#raceBadge:not([hidden])) #soundDock{top:calc(var(--header) + var(--safe-t) + 114px)}
-  #callHint button,#callCue{padding:4px 7px;min-height:36px}
+  #callHint button,#callCue{padding:4px 7px 4px 5px;min-height:38px;gap:6px}
+  #soundDock .songDial{width:25px;height:25px}
+  #soundDock strong{max-width:6em}
 }
 @media (pointer:coarse) and (max-height:374px),(pointer:coarse) and (max-width:374px),
-       (pointer:coarse) and (max-width:685px) and (orientation:landscape),
-       (pointer:coarse) and (max-height:685px) and (orientation:portrait){
+       (pointer:coarse) and (max-width:755px) and (orientation:landscape),
+       (pointer:coarse) and (max-height:755px) and (orientation:portrait){
   #camera #soundDock{left:calc(var(--rim) + var(--joy) + 3px);font-size:10.5px}
   #soundDock,#callHint{flex-direction:column;align-items:stretch;gap:3px}
-  #callHint button,#callCue{min-height:34px}
+  #callHint button,#callCue{min-height:35px;padding-block:3px}
+  #soundDock .songDial{width:23px;height:23px}
+  #soundDock .songDial::before{width:12px;height:15px}
 }
 /* The frame may still be 13px when an AF transition restores 18px legs.
    Fit each corner within its own quadrant, even on a non-square subject. */

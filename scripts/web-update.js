@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['手机启动即横屏，轻点加载页或选图页可请求全屏','全地图可骑小电驴导航，大蜀山单车靠边停','鸟鸣更柔和，举镜保留目标，沿途找麻雀群和衔鱼翠鸟'];
+  const notes=['鸟鸣条新增方向箭头，上指前方，下指身后','点鸟名持续追踪，方向和距离跟着你转动更新','右侧提示更紧凑，录像移到右上角的红点'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

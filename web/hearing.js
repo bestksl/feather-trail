@@ -89,9 +89,7 @@ const CallTrail=(()=>{
       trail=null;
       return null;
     }
-    const f=World.scale();
-    const dx=az/Math.atan(.5*cam.w/f),dy=-el/Math.atan(.5*cam.h/f);
-    return {id:trail.id,lastSeen,az,range,theta:Math.atan2(dy,dx),centered:Math.hypot(dx,dy)<.13};
+    return {id:trail.id,lastSeen,az,el,range};
   }
   return {clear,reset,silence,start,active,activity,tick,tracks,singing,locate,heard,options,cue,same,local,find,settled,singer,nearest,get label(){return active()?'停止':'听声'}};
 })();
