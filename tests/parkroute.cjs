@@ -78,8 +78,39 @@ for(mobile of [false,true]){
   assert.ok(check([-20,88],6).some(p=>S.pierAt(...p)));
   assert.ok(!check(station(15),21).some(p=>K.yard(...p)),'vehicle through temple');
   for(const p of [[-5,1],[-110,-78.5],[-87.1,-81],[-49.87,59.77],[-66.54,60.32],
-      [-47.41,-71.73],[-45.02,-55.89],[-220,200],[-50,-184],[-490,-253]]){
+      [-220,200],[-50,-184],[-490,-253]]){
     if(reference(...p))check(p,0);
+  }
+  // A legacy save on a near-vertical bank must not silently enable
+  // the old unrestricted fallback, even when no other road is nearby.
+  const ridden=new Set();
+  function ride(start,goal,id){
+    const path=R.rideTo(...start,goal,id);
+    assert.ok(path?.length&&d(path[0],start)<1e-6,'wrong departure '+start);
+    for(let j=1;j<path.length;j++){
+      const a=path[j-1],b=path[j],key=a+';'+b;
+      if(ridden.has(key))continue;
+      assert.ok(R.bikeLane(...a,...b),'illegal climb or dismount '+key);
+      ridden.add(key);
+    }
+    assert.ok(!R.walkOnly(...path.at(-1)));
+    return path.at(-1);
+  }
+  for(const p of [[-47.41,-71.73],[-45.02,-55.89]]){
+    if(!reference(...p))continue;
+    assert.equal(R.passage(...p,p[0]-.1,p[1]),R.BLOCKED);
+    const foot=check(p,0);
+    for(let j=1;j<foot.length;j++)assert.notEqual(R.passage(...foot[j-1],...foot[j]),R.BLOCKED);
+    const gap=d(ride(station(0),p),p);
+    assert.ok(gap>0&&gap<10,'unreachable bank '+gap);
+  }
+  const edge=ride(station(5),[t.x+3.7,t.z]);
+  assert.ok(Math.abs(d(edge,[t.x,t.z])-t.stairOut-.5)<.1);
+  const stops=S.stations.map((_,i)=>ride(station(0),station(i),i));
+  assert.equal(R.rideTo(...station(7),station(0),0),null,'cached parking used as departure');
+  for(const p of stops)for(let i=0;i<stops.length;i++){
+    const end=ride(p,station(i),i);
+    assert.ok(d(end,station(i))<=(i===7?.35:.01),'missed '+i+' from '+p);
   }
   assert.equal(R.plan(S.lake.x,S.lake.z,0),null);
   assert.equal(R.plan(...K.local(4,37),0),null);
@@ -92,6 +123,6 @@ for(mobile of [false,true]){
   R.reset(land.obstacles);
   assert.ok(R.plan(...station(4),5));
   console.log('PASS park routes',mobile?'winter touch':'summer desktop',
-    {rides,probes,longest:Math.round(longest),firstMs:Math.round(ready-start),allPairsMs:Math.round(pairs-ready)});
+    {walks:rides,bikePairs:stops.length**2,probes,longest:Math.round(longest),firstMs:Math.round(ready-start),allPairsMs:Math.round(pairs-ready)});
   land.dispose();
 }

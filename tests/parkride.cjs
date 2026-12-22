@@ -118,12 +118,12 @@ const {chromium}=require('playwright');
         while(FieldDrive.cruise&&n++<12000){
           const x=cam.x,z=cam.z;
           FieldDrive.step(0,0,.06);
-          if(cam.blocked||Math.hypot(cam.x-x,cam.z-z)>.82)throw Error('blocked or jumped en route to '+label);
+          if(!cam.ride||cam.ride.approach||cam.blocked||Math.hypot(cam.x-x,cam.z-z)>.82)throw Error('blocked or jumped en route to '+label);
         }
-        const controls=round
-          ? !cam.ride&&document.getElementById('motorHud').hidden&&!document.getElementById('motor').hidden
-          : cam.ride?.kind==='bike'&&!document.getElementById('motorHud').hidden;
-        if(!controls||FieldDrive.cruise||Math.hypot(cam.x-stop.x,cam.z-stop.z)>.01||
+        const controls=cam.ride?.kind==='bike'&&!document.getElementById('motorHud').hidden;
+        const edge=i===7; // South jetty has a pedestrian-only deck.
+        if(edge&&ParkRoute.walkOnly(cam.x,cam.z))throw Error('rode onto jetty');
+        if(!controls||FieldDrive.cruise||Math.hypot(cam.x-stop.x,cam.z-stop.z)>(edge?.35:.01)||
           !World.clear(cam.x,cam.z))throw Error('arrival '+label+' failed at '+cam.x+', '+cam.z);
         ticks+=n;
       }
@@ -134,8 +134,55 @@ const {chromium}=require('playwright');
     await tap('#tripWalk');
     assert.equal((await state()).ride,null);
     const loop=await ride(true);
+    // Clear terrain on the side of the mountain. Check the actual
+    // joystick path as well as precomputed routes, at two frame rates.
+    await page.evaluate(()=>{
+      const saved={x:cam.x,z:cam.z,yaw:cam.yaw,y:cam.y};
+      for(const dt of [1/30,1/120])for(const throttle of [-1,1]){
+        for(const [x,z] of [[-100,-68],[-64,59.5]]){
+          if(!World.clear(x,z))throw Error('slope fixture is obstructed');
+          Object.assign(cam,{x,z,yaw:Math.PI/2});
+          FieldDrive.step(0,throttle,dt);
+          if(!cam.steep||cam.x!==x||cam.z!==z||!cam.ride)throw Error('rode up or down steep slope');
+        }
+      }
+      Object.assign(cam,saved);
+    });
+    await tap('#tripWalk');
+    await page.evaluate(()=>{
+      for(const dt of [1/30,1/120])for(const forward of [-1,1]){
+        for(const jumpTime of [0,.62]){
+          Object.assign(cam,{x:-64,z:59.5,yaw:Math.PI/2,jumpTime});
+          World.walk(0,forward,dt,false);
+          if(!cam.steep||cam.x!==-64||cam.z!==59.5)throw Error('walked or jumped through cliff');
+        }
+        Object.assign(cam,{x:-100,z:-68,yaw:Math.PI/2,jumpTime:0});
+        World.walk(0,forward,dt,false);
+        if(cam.steep||(cam.x+100)*forward<=0)throw Error('blocked pedestrian on moderate grade');
+      }
+    });
+    console.log('PASS manual throttle, reversing, walking and jumping at 30/120 Hz');
     await page.locator('#motor').waitFor({state:'visible'});
+    // Starting inside a pedestrian area may require an automatic pickup.
+    // Once on the bike there must never be a second walking leg.
+    await page.evaluate(()=>{
+      for(const [x,z] of [Kaifu.local(0,0),[-62,-5]]){
+        Object.assign(cam,{x,z,y:Shushan.floor(x,z)+1.62});
+        FieldDrive.navigate(0);
+        if(!cam.ride?.approach)throw Error('no pickup inside walk-only area');
+        let riding=false,ticks=0;
+        while(FieldDrive.cruise&&ticks++<12000){
+          FieldDrive.step(0,0,.06);
+          if(!cam.ride||cam.blocked||riding&&cam.ride.approach)throw Error('interrupted pickup');
+          if(!cam.ride.approach)riding=true;
+        }
+        const end=Shushan.stations[0];
+        if(!riding||FieldDrive.cruise||Math.hypot(cam.x-end.x,cam.z-end.z)>.01)throw Error('failed transfer');
+        $('tripWalk').click();
+      }
+    });
+    console.log('PASS automatic pickups from inside temple and tower, followed by uninterrupted rides');
     assert.deepEqual(errors,[]);
-    console.log('PASS '+stops.length+' consecutive station rides, exact arrivals, automatic dismounts',loop);
+    console.log('PASS '+stops.length+' consecutive station rides, rideable arrivals without automatic dismounts',loop);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

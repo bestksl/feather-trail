@@ -161,7 +161,7 @@ async function check(browser,map,width,height){
         await p.waitForFunction(()=>!!FieldDrive.trip,null,{timeout:5000});
         await p.evaluate(()=>{
           for(let i=0;FieldDrive.cruise&&i<1000;i++)FieldDrive.step(0,0,.06);
-          if(cam.ride||Waypoint.goal||!Number.isFinite(cam.yaw+cam.pitch)||Math.hypot(cam.x+37,cam.z+151)>.05)
+          if(!cam.ride||cam.ride.approach||Waypoint.goal||!Number.isFinite(cam.yaw+cam.pitch)||Math.hypot(cam.x+37,cam.z+151)>.05)
             throw Error('free pin did not finish at target');
         });
       }

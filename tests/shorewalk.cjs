@@ -45,6 +45,8 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
       return top&&foot&&samples>80&&!Waypoint.goal;
     });
     assert(downhill,'did not descend the lake street ramp');
+    assert(await p.evaluate(()=>cam.ride?.kind==='bike'&&!cam.ride.approach));
+    await p.tap('#tripWalk');
     // Climb in the street's direction, cross the open plaza, descend
     // sideways to the gallery and return through the old town.
     const route=await p.evaluate(()=>{
@@ -117,6 +119,29 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
       console.log('PASS hotel approach, through arch and return',result);
     }
    }
+   // Keep the same scooter for the return. East Bay tests the narrow
+   // harbour approach and the hotel tests a long trip over the saddle.
+   await p.evaluate(destination=>{
+     let bike;
+     for(const i of [destination,0]){
+       const stop=Ferry.station(i);
+       Waypoint.mark(stop);$('navAuto').click();
+       let ticks=0;
+       while((Waypoint.planning||FieldDrive.cruise)&&++ticks<12000){
+         Waypoint.plan(0,0);
+         if(FieldDrive.cruise){
+           FieldDrive.step(0,0,.06);
+           if(!cam.ride||cam.ride.approach||cam.blocked)throw Error('interrupted ride to '+stop.name);
+         }
+         Waypoint.tick();
+       }
+       if(!cam.ride||bike&&bike!==cam.ride||Waypoint.goal||Math.hypot(cam.x-stop.x,cam.z-stop.z)>.01)
+         throw Error('missed '+stop.name+' '+[cam.x,cam.z]);
+       bike=cam.ride;
+     }
+   },port?16:11);
+   console.log('PASS round trip on the same scooter',port?'hotel plaza':'East Bay');
+   await p.tap('#tripWalk');
    if(!port){
     await p.tap('#ferryOpen');await p.tap('[data-sail="0"]');
     // Advance the long fixed crossing at simulation time. Only the skipper

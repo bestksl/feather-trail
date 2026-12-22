@@ -762,7 +762,8 @@ function advance(dt,now,elapsed=dt){
       const bounds=Trail.parks[cam.place]?.bounds;
       const edge=bounds?(cam.x<bounds.x0+1.2||cam.x>bounds.x1-1.2||cam.z<bounds.z0+1.2||cam.z>bounds.z1-1.2):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
       const water=cam.x>Trail.shore(cam.z)-1&&cam.x<Trail.far(cam.z,cam.place)+1;
-      toast(cam.place===7?(Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':Math.abs(cam.x)>Heng.bounds.x1-1.5||Math.abs(cam.x)<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'沿河岸行走，可从坝顶、淠河木桥、北湾栈桥或丰源湖木桥过河'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||Math.abs(cam.z)>Shushan.limit-1.5?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
+      if(cam.steep)toast('坡太陡了，请沿步道绕行');
+      else toast(cam.place===7?(Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':Math.abs(cam.x)>Heng.bounds.x1-1.5||Math.abs(cam.x)<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'沿河岸行走，可从坝顶、淠河木桥、北湾栈桥或丰源湖木桥过河'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||Math.abs(cam.z)>Shushan.limit-1.5?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
       lastHint=now;
     }
   }else blockedAt=0;
@@ -1772,7 +1773,7 @@ function help(){
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
   steps.splice(1,0,['pin','地图',(phone?'点左上角地名换地图，点小地图展开。':'按 M 选地图，按 N 展开实时地图。')+
-    '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「自动骑行」会骑上小电驴，到站自动下车。推摇杆或按方向键可接管。')]);
+    '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「自动骑行」会沿缓坡绕行，禁骑区停在附近。停车后点「下车」。推摇杆或按方向键可接管。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
