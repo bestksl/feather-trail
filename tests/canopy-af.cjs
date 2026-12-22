@@ -54,6 +54,19 @@ const {chromium}=require('playwright');
         drawCaller();
         const dock=$('soundDock').getBoundingClientRect();
         const order=callers.map(btn=>btn.source?.key);
+        // With the scene paused, turn only the observer. Each dial must
+        // follow its own caller, including two of the same species.
+        const yaw=cam.yaw;
+        for(const offset of [0,Math.PI/2,Math.PI,-Math.PI/2,0]){
+          cam.yaw=yaw+offset;clock+=.1;drawCaller();
+          for(const btn of callers){
+            const b=CallTrail.find(group,btn.source),dial=btn.querySelector('.songDial');
+            const expected=Math.atan2(b.x-cam.x,cam.z-b.z)-cam.yaw;
+            const matrix=new DOMMatrix(getComputedStyle(dial,'::before').transform);
+            const actual=Math.atan2(matrix.b,matrix.a);
+            if(dial.offsetWidth<20||Math.cos(actual-expected)<.9998)throw Error('wrong dial '+b.key);
+          }
+        }
         return {target,yaw:cam.yaw,pitch:cam.pitch,edge:dock.right/cam.w,order};
       },keys);
       assert.ok(initial.edge<.4);

@@ -362,10 +362,10 @@ function approachHint(level,id){
   if(level===1){
     if(cam.crouched||now-lastWarning<24000||now-lastFlush<10000||!$('toast').hidden)return;
     lastWarning=now;
-    toast('再近会惊飞 · '+tip+'可再靠近一半',2300);
+    toast(touchDisplay.matches?'再近会惊飞，先下蹲':'再近会惊飞 · '+tip+'可再靠近一半',2000);
   }else if(now-lastFlush>6500&&($('toast').hidden||now-lastWarning<2300)){
     lastFlush=now;
-    toast(birds[id].name+'受惊飞走了 · '+(cam.crouched?'停下等它落稳':'下次先'+tip),2000);
+    toast(birds[id].name+(touchDisplay.matches?'受惊飞走了':'受惊飞走了 · '+(cam.crouched?'停下等它落稳':'下次先'+tip)),2000);
   }
 }
 crouch.onclick=toggleCrouch;
@@ -666,21 +666,40 @@ const callCue=$('callCue'),callCueText=$('callCueText'),callHint=$('callHint');
 const callers=[$('lockSong'),$('otherSong')];
 let nextHint=0;
 function setLine(el,value){if(el.textContent!==value)el.textContent=value}
+// Relative heading in the horizontal plane. Forward points up even if
+// the bird is on the ground. No rotation tween across the rear seam.
+function setBearing(el,{az,el:elevation}){
+  const angle=Math.round(az*180/Math.PI);
+  if(el.degrees!==angle){
+    el.degrees=angle;
+    el.style.setProperty('--cue-angle',angle+'deg');
+  }
+  const centered=Math.abs(az)<.105&&Math.abs(elevation)<.105;
+  if(el.aligned!==centered){
+    el.aligned=centered;el.classList.toggle('centered',centered);
+  }
+  return sectors[(Math.round(az*4/Math.PI)+8)%8];
+}
 function drawOptions(){
   const list=CallTrail.options(group);
-  callHint.hidden=!list.length;
+  // Reserve one of the two slots for an active track.
+  if(CallTrail.active()&&list.length>1)list.length=1;
+  if(callHint.hidden!==!list.length)callHint.hidden=!list.length;
   callers.forEach((btn,i)=>{
     const {source,b}=list[i]||{};
-    btn.hidden=!b;btn.source=source;
+    if(btn.hidden!==!b)btn.hidden=!b;
+    btn.source=source;
     if(!b)return;
-    const {az,range}=World.bearing(b.x,b.y,b.z);
-    const side=sectors[(Math.round(az*4/Math.PI)+8)%8];
-    setLine(btn.firstElementChild,birds[b.id].name);
-    setLine(btn.lastElementChild,side+' '+Math.round(range)+'米');
-    const title='追踪'+birds[b.id].name+'鸣叫，'+side+Math.round(range)+'米';
+    const bearing=World.bearing(b.x,b.y,b.z);
+    const side=setBearing(btn,bearing),metres=Math.round(bearing.range);
+    const text=btn.lastElementChild;
+    setLine(text.firstElementChild,birds[b.id].name);
+    setLine(text.lastElementChild,side+' · '+metres+' 米');
+    const title='追踪'+birds[b.id].name+'鸣叫，'+side+metres+'米';
     if(btn.getAttribute('aria-label')!==title)btn.setAttribute('aria-label',title);
   });
-  nextHint=clock+.25;
+  // Update only while the small list is visible.
+  nextHint=clock+.06;
 }
 function drawCaller(){
   const cue=CallTrail.cue(group,clock),label=$('listen').lastElementChild,state=CallTrail.label;
@@ -691,11 +710,9 @@ function drawCaller(){
   const hide=!cue||!!cam.ride||FieldInsects.searching||dialog.open;
   if(callCue.hidden!==hide)callCue.hidden=hide;
   if(hide)return;
-  const angle=Math.round(cue.theta*180/Math.PI+90)+'deg';
-  if(callCue.style.getPropertyValue('--cue-angle')!==angle)callCue.style.setProperty('--cue-angle',angle);
-  callCue.classList.toggle('centered',cue.centered);
+  const side=setBearing(callCue,cue);
   setLine($('callerName'),(cue.lastSeen?'上次 · ':'')+birds[cue.id].name);
-  setLine(callCueText,sectors[(Math.round(cue.az*4/Math.PI)+8)%8]+' · '+Math.round(cue.range)+' 米');
+  setLine(callCueText,side+' · '+Math.round(cue.range)+' 米');
 }
 function listenTo(b){
   CallTrail.start(b);nextHint=0;drawCaller();
@@ -720,11 +737,11 @@ function clue(){
   const b=CallTrail.nearest(group,preferred);
   if(b){listenTo(b);return}
   if(preferred!=null){
-    if(Wildlife.ids().includes(preferred))toast('附近暂未发现'+birds[preferred].name+'。点拍摄目标可改为就近听声。',3200);
+    if(Wildlife.ids().includes(preferred))toast('附近未发现'+birds[preferred].name+'，可改为就近听声',3200);
     else requestTarget(preferred);
     return;
   }
-  toast('附近还没听到鸟声，往前走走再试。',2400);
+  toast('附近暂无鸟鸣，往前走走',2400);
 }
 
 function nudge(dx,dy,sensor=false){
@@ -767,7 +784,7 @@ function advance(dt,now,elapsed=dt){
       const edge=bounds?(cam.x<bounds.x0+1.2||cam.x>bounds.x1-1.2||cam.z<bounds.z0+1.2||cam.z>bounds.z1-1.2):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
       const water=cam.x>Trail.shore(cam.z)-1&&cam.x<Trail.far(cam.z,cam.place)+1;
       if(cam.steep)toast('坡太陡了，请沿步道绕行');
-      else toast(cam.place===7?(Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':cam.x>Heng.bounds.x1-1.5||cam.x<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'沿河岸行走，可从淠河木桥、北湾栈桥或丰源湖木桥过河'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||Math.abs(cam.z)>Shushan.limit-1.5?'已到山林边缘，点小地图可选落脚点':'前面有树木、岩石或护栏，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
+      else toast(cam.place===7?(Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':cam.x>Heng.bounds.x1-1.5||cam.x<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'沿河岸行走，可从淠河木桥、北湾栈桥或丰源湖木桥过河'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||Math.abs(cam.z)>Shushan.limit-1.5?'已到山林边缘，点小地图可选落脚点':'前方有障碍，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
       lastHint=now;
     }
   }else blockedAt=0;

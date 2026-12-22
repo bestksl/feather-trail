@@ -11,7 +11,7 @@ window.FieldMedia=(()=>{
       button.type='button';button.id=id;button.className='clipButton';
       button.innerHTML='<i aria-hidden="true"></i><span>录像</span>';
       button.onclick=()=>clip?stop():start();
-      if(i===0)document.getElementById('audio').before(button);
+      if(i===0)document.querySelector('#camera header nav').append(button);
       else document.querySelector(i===1?'#camera':'.miTop').append(button);
       return button;
     });

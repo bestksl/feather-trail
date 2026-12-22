@@ -23,18 +23,33 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
       const b=CallTrail.find(group,CallTrail.active());
       if(!CallTrail.local(b))throw Error('listening outside local range');
       cam.yaw+=World.bearing(b.x,b.y,b.z).az+Math.PI/2;
+      drawCaller();
     });
     await p.waitForFunction(()=>!$('callCue').hidden&&$('callCueText').textContent.startsWith('左侧 · '));
     const seen=await state();
     assert.equal(seen.active,true);assert.equal(seen.pressed,'true');
     assert.match(seen.text,/^左侧 · \d+ 米$/);
     const geo=await p.evaluate(()=>{
-      const c=$('callCue'),s=c.style,theta=CallTrail.cue(group).theta;
+      const c=$('callCue'),s=c.style,b=CallTrail.find(group,CallTrail.active());
+      const heading=Math.atan2(b.x-cam.x,cam.z-b.z)-cam.yaw;
       const box=c.getBoundingClientRect();
-      return {right:box.right,angle:parseFloat(s.getPropertyValue('--cue-angle')),theta,w:cam.w};
+      return {right:box.right,angle:parseFloat(s.getPropertyValue('--cue-angle')),heading,w:cam.w};
     });
     assert.ok(geo.right<geo.w*.4,'cue stays out of the central view');
-    assert.ok(Math.abs(geo.angle-(geo.theta*180/Math.PI+90))<1,'arrow points at the bird');
+    assert.ok(Math.abs(wrapDegrees(geo.angle-geo.heading*180/Math.PI))<1,'arrow points at the bird');
+    function wrapDegrees(deg){return deg-360*Math.round(deg/360)}
+    // A compass bearing is unaffected by tilt. Up means forward, down behind.
+    const turn=await p.evaluate(()=>{
+      const b=CallTrail.find(group,CallTrail.active()),{yaw,pitch}=cam;
+      const bearing=Math.atan2(b.x-cam.x,cam.z-b.z);
+      const angles=[0,45,90,179,-179,-90].map(deg=>{
+        cam.yaw=bearing-deg*Math.PI/180;cam.pitch=.46;
+        drawCaller();
+        return parseFloat($('callCue').style.getPropertyValue('--cue-angle'));
+      });
+      Object.assign(cam,{yaw,pitch});drawCaller();return angles;
+    });
+    assert.deepEqual(turn,[0,45,90,179,-179,-90]);
 
     await p.keyboard.press('h');
     await p.waitForFunction(()=>CallTrail.label==='听声'&&$('callCue').hidden);
