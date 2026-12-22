@@ -56,7 +56,22 @@ assert.deepEqual(stops[0].slice(0,5).map(([n,x,z])=>[n,x,z]),[
   ['中庙码头',-14.5,27],['中庙老街',0,225],['西岸浅滩',-88,Laoshan.coast(-88)+4.5],
   ['东岸芦湾',88,Laoshan.coast(88)+4.5],['后山远眺',0,264]]);
 assert.deepEqual(stops[1].slice(0,8).map(s=>s[0]),['岛上码头','渔村小径','文峰塔下','岛北林缘','西山观景','东岸山径','圣妃庙','南塘遗址']);
-assert.equal(stops.reduce((n,s)=>n+s.length,0),36);
+assert.deepEqual(stops.map(s=>s.length),[20,20]);
+const offsets=plain(literal('offsets'));
+for(const [port,list] of stops.entries()){
+  assert.equal(list.length,offsets[port].length,'every stop needs a hit target');
+  const labels=list.map(([name,x,z],i)=>{
+    const [dx,dy]=offsets[port][i];
+    const left=300+(port?(x-136)*.401:(x+26)*.73)+dx;
+    const top=300+(port?(z-Laoshan.islandZ)*.401:(z-141)*.73)+dy;
+    return {name,left,top,w:10*name.length};
+  });
+  for(const [i,a] of labels.entries()){
+    assert(a.left>a.w&&a.left<600-a.w&&a.top>20&&a.top<596,a.name+' outside map');
+    for(const b of labels.slice(i+1))
+      assert(Math.abs(a.top-b.top)>=24||Math.abs(a.left-b.left)>=a.w+b.w,'labels overlap '+a.name+' '+b.name);
+  }
+}
 for(const [port,list] of stops.entries())for(const [i,[name,x,z,yaw,pitch,note]] of list.entries()){
   assert.ok(Laoshan.walkable(x,z),'station not walkable: '+name);
   assert.ok(Number.isFinite(Laoshan.floor(x,z)),'no floor at '+name);
@@ -127,7 +142,21 @@ for(const [port,list] of stops.entries())for(const [i,[name,x,z]] of list.entrie
   const hit=land.obstacles.filter(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2);
   assert.equal(hit.length,0,'station '+name+' overlaps an obstacle');
 }
-assert.deepEqual(stops[0].slice(-3).map(s=>s[0]),['中庙步行街','临湖商街','湖街石阶']);
+assert.deepEqual(stops[0].slice(-4).map(s=>s[0]),['中庙步行街','临湖商街','湖街石阶','中庙停车场']);
+assert.deepEqual(stops[1].slice(-3).map(s=>s[0]),['姥山村古井','月亮亭','南船塘']);
+for(let x=-207;x<=-131;x+=.5)assert(land.openGround(x,195,.4),'crossing blocked '+x);
+for(let x=-300;x<=-118;x+=2)for(let z=205;z<214;z+=.5){
+  assert(Laoshan.walkable(x,z)&&Laoshan.floor(x,z)>=1.099,'gap behind parking at '+[x,z]);
+}
+for(const o of land.obstacles)if(o.z>0&&o.z<140)
+  assert(Laoshan.walkable(o.x,o.z),'obstacle in port fairway '+[o.x,o.z]);
+for(const [name,x,z] of [...stops[0].slice(-1),...stops[1].slice(-3)])
+  assert(Laoshan.perches().some(([u,,v])=>Math.hypot(x-u,z-v)<30),name+' no nearby perches');
+for(const [x,z] of Laoshan.southArm.slice(1)){
+  assert(Laoshan.board(x,Z(z))&&Laoshan.bed(x,Z(z))<0,'missing arm in south harbour');
+  assert(Laoshan.floor(x,Z(z))===1.1,'uneven landing');
+}
+assert(!Laoshan.walkable(-270,Z(-655)),'filled in south harbour');
 // Both street mouths, the gate, the quay side alley, and the open hotel
 // lobby must be reachable on foot, including the gaps between pillars.
 for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
@@ -209,6 +238,34 @@ for(const mesh of scene.children)if(mesh.geometry?.attributes.normal)
 // The pond-to-dock route must turn inland of this exposed plank corner.
 assert(land.openGround(3.55,Z(21.86),.24)&&!land.openGround(3.55,Z(21.86),.29));
 for(let z=10;z<=76;z++)assert(land.openGround(0,Z(z),.29),'jetty center blocked '+z);
+// Test the chart polylines themselves, including the junction by the fish
+// sheds, the two hill turns and the bypass by the north retaining wall.
+const walkLine=(name,line)=>{
+  let last;
+  for(let i=1;i<line.length;i++){
+    const [x,z]=line[i-1],[u,v]=line[i],steps=Math.ceil(Math.hypot(x-u,z-v)/.45);
+    for(let j=0;j<=steps;j++){
+      const a=x+(u-x)*j/steps,b=Z(z+(v-z)*j/steps),y=Laoshan.floor(a,b);
+      assert(land.openGround(a,b,.4),name+' blocked '+[a,b]);
+      assert(Laoshan.path(a,b)<.6,name+' leaves trail '+[a,b]);
+      assert(last===undefined||Math.abs(last-y)<.35,name+' ledge '+[a,b,last,y]);
+      last=y;
+    }
+  }
+};
+assert.deepEqual(Laoshan.ringRoad[0],Laoshan.ringRoad.at(-1));
+walkLine('环岛路',Laoshan.ringRoad);
+walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
+walkLine('南船塘',Laoshan.lanes.at(-2));
+walkLine('码头巷',Laoshan.lanes.at(-1));
+const [,pierX,pierZ]=stops[1].find(([name])=>name==='北船塘');
+assert(Laoshan.board(pierX,pierZ)&&Laoshan.floor(pierX,pierZ)===1.1);
+assert(Laoshan.bed(pierX,pierZ)<0&&!Laoshan.walkable(pierX,Z(-94)));
+assert(Laoshan.spots(6).filter(([x,y,z])=>Math.hypot(x-pierX,z-pierZ)<22&&
+  y>0&&Laoshan.bed(x,z)<0&&!Laoshan.walkable(x,z)).length>=3,'no fishing pier perches');
+const [left,right]=Laoshan.moles;
+assert(Math.hypot(left.at(-1)[0]-right[0][0],left.at(-1)[1]-right[0][1])>25,'blocked cove mouth');
+
 // New landmark footprints exist as solid obstacles and new zones have vegetation.
 assert.ok(land.obstacles.some(o=>o.x> -375&&o.x< -358&&o.z>Z(-428)&&o.z<Z(-412)),'圣妃庙 buildings have no blockers');
 assert.ok(land.obstacles.some(o=>o.x<-155&&o.x>-185&&o.z>234&&o.z<252),'昭忠祠 has no blockers');

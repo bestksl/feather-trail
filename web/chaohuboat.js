@@ -564,7 +564,19 @@ const ChaohuBoat=(()=>{
       const p=(i+j*n)*4,q=3*((i%tile)+(j%tile)*tile);
       for(let k=0;k<3;k++)pix[p+(k===2?3:k)]=max(0,min(255,(.5+fields[q+k])*255));
       const x=chart.xmin+(i+.5)*chart.width/n,z=chart.zmin+(j+.5)*chart.length/n;
-      pix[p+2]=max(0,min(255,Math.round((Laoshan.bed(x,Laoshan.worldZ(z))+4)*255/chart.depth)));
+      // Encode the sheltered green shallows in the existing lake chart.
+      // Raising the rendered lake bed here leaks mud through the surface
+      // on phones with a 16-bit depth buffer.
+      let depth=Laoshan.bed(x,Laoshan.worldZ(z));
+      if(depth<0&&x< -134&&x> -406&&z> -240&&z<64){
+        const shelter=min(1,max(0,(.86*x+201-z)/29),(x+406)/45,(-134-x)/36);
+        depth+=shelter*max(0,-.72+.31*cos(.054*x+.037*z)+.18*sin(.12*z)-depth);
+      }
+      if(depth<0&&x> -310&&x< -212&&z> -688&&z< -610){
+        const shelter=max(0,min(1,(z+679)/16,(x+304)/24,(-219-x)/33));
+        depth+=shelter*max(0,-.85+.27*sin(x*.12+z*.08)-depth);
+      }
+      pix[p+2]=max(0,min(255,Math.round((depth+4)*255/chart.depth)));
     }
     const tex=new T.DataTexture(pix,n,n);
     tex.wrapS=tex.wrapT=T.RepeatWrapping;
@@ -745,8 +757,16 @@ const ChaohuBoat=(()=>{
     boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
     const uniforms={time:{value:0},throttle:{value:0},astern:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
     // At the 14 km far plane an ultrawide landscape view can see 31.6 km
-    // diagonally. Keep all four corners over the same two water triangles.
-    const water=new T.Mesh(new T.PlaneGeometry(72000,72000),new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
+    // diagonally. Keep that footprint, but use short triangles over the
+    // harbours. Clipping one lake-sized triangle on mobile GPUs can put
+    // the water in front of the quays. One mesh, still a single draw.
+    const lakePlane=new T.PlaneGeometry(72000,72000,18,42);
+    const vertices=lakePlane.attributes.position;
+    for(let i=0;i<vertices.count;i++){
+      if(i%19!==0&&i%19!==18)vertices.setX(i,(i%19-9)*150);
+      if(i>=19&&i<19*42)vertices.setY(i,(21-Math.floor(i/19))*150);
+    }
+    const water=new T.Mesh(lakePlane,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
     water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=-1900;
     water.renderOrder=2;scene.add(water,boat,pilings(uniforms));
     // Spare launches lie stern-to on the south face in two small rafts.
