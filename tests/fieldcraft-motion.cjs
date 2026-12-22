@@ -63,8 +63,8 @@ function field(reduce){
     Scene:class{updateMatrixWorld(){}},Raycaster:class{},Vector2:class{},Vector3:class{}
   };
   const {World:w,Wildlife:sim,Trail:trail}=vm.runInNewContext(
-    ['trail','wildlife','cadence','world'].map(source).join('\n')+'\n({World,Wildlife,Trail})',{
-      THREE,TrailGS:{active:false},SceneQuality:{},location:{protocol:'file:'},devicePixelRatio:1,
+    ['trail','wildlife','cadence','parkroute','world'].map(source).join('\n')+'\n({World,Wildlife,Trail})',{
+      THREE,Shushan:{},TrailGS:{active:false},SceneQuality:{},location:{protocol:'file:'},devicePixelRatio:1,
       BirdSound:{footstep:(material,volume)=>footsteps.push(volume)},
       Habitat:{create:()=>({obstacles,setSplats:()=>0})},
       matchMedia:()=>({matches:reduce}),

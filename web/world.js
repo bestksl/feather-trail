@@ -317,7 +317,18 @@ const World = (() => {
     });
   }
   let lastFoot=0,vault;
+  function advance(dx,dz){
+    const x=cam.x+dx,z=cam.z+dz;
+    if(!clear(x,z))return false;
+    if(ParkRoute.passage(cam.x,cam.z,x,z,cam.place)===ParkRoute.BLOCKED){
+      cam.steep=true;
+      return false;
+    }
+    cam.x=x;cam.z=z;
+    return true;
+  }
   function walk(side,forward,dt,aim,slow=false){
+    cam.steep=false;
     const target=Number(cam.crouched);
     cam.stance+=(target-cam.stance)*(reduce?1:-Math.expm1(-dt*12));
     if(Math.abs(cam.stance-target)<.001)cam.stance=target;
@@ -339,8 +350,11 @@ const World = (() => {
       const t=1-Math.max(0,cam.jumpTime-dt)/.62;
       cam.x=vault.lastX=vault.from+(vault.to-vault.from)*t*t*(3-2*t);
     }else for(let i=0;i<n&&effort>0;i++){
-      if(clear(cam.x+dx/n,cam.z))cam.x+=dx/n;
-      if(clear(cam.x,cam.z+dz/n))cam.z+=dz/n;
+      // Test the intended direction first. Slide along solid obstacles,
+      // but never split a blocked climb into two easier axis steps.
+      if(advance(dx/n,dz/n))continue;
+      if(cam.steep||!dx||!dz)break;
+      if(!advance(dx/n,0)&&!advance(0,dz/n))break;
     }
     const moved=Math.hypot(cam.x-oldX,cam.z-oldZ);
     cam.blocked=!vault&&effort>.53&&moved<step*.1;

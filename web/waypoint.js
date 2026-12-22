@@ -96,26 +96,28 @@ const Waypoint=(()=>{
     g.beginPath();g.arc(0,-1.55,.39,0,Math.PI*2);g.fillStyle='#18392b';g.fill();
     g.restore();
   }
-  // Parks without a road graph use the same ground routes as pedestrians.
+  // Parks without a road graph search the reachable riding surface directly.
   // Yield between search slices so the player can still cancel or take over.
   function* pathTo(target){
     let origin=cam;
     const result=[];
     for(const dest of [...(target.via||[]),target]){
-      const leg=yield* legTo(origin,dest);
-      if(!leg)return null;
+      const leg=yield* legTo(origin,dest,dest===target);
+      // Optional turns can be blocked. Retry from the last reachable turn.
+      if(!leg)continue;
       result.push(...leg);
       origin=dest;
     }
     return result;
   }
-  function* legTo(origin,target){
+  function* legTo(origin,target,allowEdge){
     const start={x:origin.x,z:origin.z,g:0,f:0,key:0};
     // The obstacle radius alone does not cover shorelines. Check both
     // sides of the tyre track too, particularly at diagonal pier joins.
     let margin;
     function open(a,b){
       const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
+      if(!ParkRoute.bikeLane(a.x,a.z,b.x,b.z,cam.place))return false;
       const n=Math.ceil(len/.16);
       for(let i=1;i<=n;i++){
         const x=a.x+dx*i/n,z=a.z+dz*i/n;
@@ -128,16 +130,27 @@ const Waypoint=(()=>{
       }
       return true;
     }
-    for(const step of [1.4,.65]){
+    const distance=p=>Math.hypot(p.x-target.x,p.z-target.z);
+    let closest=start;
+    const island=cam.place===6&&start.z<Laoshan.islandZ+600;
+    for(const step of island&&distance(start)>100?[3,1.4,.65]:[1.4,.65]){
       margin=LiveRoom.self||step<1 ? .29 : .4;
       if(Math.hypot(start.x-target.x,start.z-target.z)<45&&open(start,target))return [target];
-      const queue=ParkRoute.heap(),best=new Map([[0,0]]);
+      const queue=ParkRoute.heap(),best=new Map([[0,0]]),closed=new Set();
       queue.push(start);
-      let until=performance.now()+3;
+      let until=performance.now()+3,stale=0;
       for(let p=queue.pop();p&&best.size<48000;p=queue.pop()){
         if(performance.now()>until){yield;until=performance.now()+3}
-        if(p.g>best.get(p.key))continue;
-        if(Math.hypot(p.x-target.x,p.z-target.z)<4&&open(p,target)){
+        if(closed.has(p.key)||p.g>best.get(p.key))continue;
+        closed.add(p.key);
+        const gap=distance(p);
+        if(gap<distance(closest))closest=p;
+        // Bound the search around an inaccessible pin. Refine the
+        // reachable side of the boundary instead of abandoning the trip.
+        if(allowEdge&&distance(closest)<8&&++stale>800)break;
+        // A narrow deck can fall between grid rows. Test the entire
+        // approach from the bridgehead, including both railings.
+        if(gap<14&&open(p,target)){
           const path=[target];
           while(p.prev){path.push(p);p=p.prev}
           return path.reverse();
@@ -145,15 +158,36 @@ const Waypoint=(()=>{
         for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
           if(!i&&!j)continue;
           const key=p.key+i*4096+j,g=p.g+step*(i&&j?Math.SQRT2:1);
-          if(best.has(key)&&best.get(key)<=g)continue;
+          if(closed.has(key)||best.get(key)<=g)continue;
           const x=p.x+i*step,z=p.z+j*step;
           if(!open(p,{x,z}))continue;
           best.set(key,g);
-          queue.push({key,x,z,prev:p,g,f:g+1.25*Math.hypot(x-target.x,z-target.z)});
+          queue.push({key,x,z,prev:p,g,f:g+(island?2:1.25)*Math.hypot(x-target.x,z-target.z)});
         }
       }
+      if(allowEdge&&distance(closest)<.35)break;
     }
-    return null;
+    if(!allowEdge)return null;
+    // The grid is anchored at departure. For a narrow ramp between grid
+    // lines (e.g. East Bay to the wharf), try the destination grid before
+    // accepting a partial route. All riding links work in both directions.
+    if(distance(closest)>.01&&World.clear(target.x,target.z)){
+      const back=yield* legTo(target,start,false);
+      if(back){
+        back.pop(); // remove the current position
+        return back.reverse().concat(target);
+      }
+    }
+    // Use only points connected to the origin by checked tyre tracks.
+    // Never snap across the wall to a closer but disconnected point.
+    margin=.29;
+    const path=[];
+    for(let p=closest;p.prev;p=p.prev)path.push(p);
+    path.reverse();
+    const tail=ParkRoute.refine(closest.x,closest.z,target.x,target.z,
+      (x,z,u,v)=>open({x,z},{x:u,z:v}));
+    for(const [x,z] of tail)path.push({x,z});
+    return path;
   }
   function plan(dx,dy){
     if(!search)return;
@@ -161,9 +195,18 @@ const Waypoint=(()=>{
     const result=search.next();
     if(!result.done)return;
     pause();
-    if(!result.value){toast('找不到通路，请按箭头自行绕行');return}
     FieldDrive.rideTrail(goal,result.value);
     tick();
+  }
+  function detour(station){
+    // The vehicle must not coast away from the checked start position
+    // while a multi-frame search is running.
+    if(cam.ride)FieldDrive.brake();
+    if(goal!==station)mark(station);
+    if(goal!==station)return;
+    search=pathTo(station);
+    auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
+    plan(0,0);
   }
   auto.onclick=()=>{
     if(!goal||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
@@ -174,14 +217,12 @@ const Waypoint=(()=>{
       FieldDrive.navigate(goal);
       tick();return;
     }
-    search=pathTo(goal);
-    auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
-    plan(0,0);
+    detour(goal);
   };
   manual.onclick=()=>{
     pause();
     FieldMap.close();
   };
   by('navClear').onclick=()=>clear();
-  return {mark,pin,home,clear,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search}};
+  return {mark,pin,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search}};
 })();

@@ -152,7 +152,7 @@ const Laoshan=(()=>{
   const pondLoop=(x,z)=>abs(hypot((x-pond.x)/16,(z-pond.z)/11.5)-1)*13;
   const pools=[[78,-394,43,34],[165,-668,29,39]];
   const lanes=[
-    [[0,79],[0,-48],[27,-158],[26,-457],[15,-533],[35,-612],[87,-634],[107,-698],[107,hotel.z+46]],
+    [[0,79],[0,-48],[27,-158],[26,-457],[15,-533],[35,-612],[87,-634],[107,-698]],
     [[27,-158],[132,-160],[266,-224],[372,-269],[470,-309],[607,-394],[707,-399]],
     [[towerX-14,centre+8.7],[356,-403],[534,-512],[508,-687],[408,-762],[244,-826]],
     [[87,-634],[184,-543],[277,-492],[towerX-14,centre+8.7],[266,-224]],
@@ -163,6 +163,9 @@ const Laoshan=(()=>{
     [[-80,-333],[-178,-352],[-216,-386],[-199,-469],[-170,-488]],
     [[-42,-693],[-184,-596],[-234,-565]],[[78,-348],[26,-353]],
     [[78,-348],[135,-358],[134,-448],[26,-457]],
+    [[15,-533],[-16,-625],[-42,-693]],
+    [[-42,-693],[-5,-716],[10,-755],[107,-751],[107,hotel.z+46]],
+    [[10,-755],[20,-800],courtPoint(-46,58)],
     [courtPoint(-46,58),courtPoint(-45,71),courtPoint(-40,73),courtPoint(-28,75),courtView]
   ];
   // A footpath through the last yards leads to a separate fishing pier.
@@ -225,6 +228,38 @@ const Laoshan=(()=>{
     if(z< -555&&z> -645&&x< -219&&x> -312)best=min(best,along(x,z,southLane));
     return min(best,quayDist(x,z));
   }
+  // Grade the actual roadbed (mesh, walking and tyres share this surface).
+  // Follow the low western saddle into the hotel rather than plunging
+  // straight over its retaining wall. The plaza remains on its own shelf.
+  const grades=new Map();
+  function gradeRoad(points){
+    for(let i=1;i<points.length;i++){
+      const [x,z,y]=points[i-1],[u,v,h]=points[i],dx=u-x,dz=v-z;
+      const section={x,z,y,dx,dz,dh:h-y,len2:dx*dx+dz*dz};
+      for(let a=Math.floor((min(x,u)-13)/24);a<=Math.floor((max(x,u)+13)/24);a++)
+        for(let b=Math.floor((min(z,v)-13)/24);b<=Math.floor((max(z,v)+13)/24);b++){
+          const key=a*128+b;
+          if(!grades.has(key))grades.set(key,[]);
+          grades.get(key).push(section);
+        }
+    }
+  }
+  gradeRoad([[-76,-600,42],[-56.38,-655,46],[-42,-693,36],[-5,-716,26],[10,-755,13],[107,-751,14],[107,-768,14]]);
+  gradeRoad([[15,-533,46],[-16,-625,54],[-42,-693,36]]);
+  gradeRoad([[-216,-386,5],[-297,-410,24],[-367.6,-406.6,10.2]]);
+  gradeRoad([[470,-309,68],[607,-394,66],[707,-399,26]]);
+  gradeRoad([[534,-512,87],[508,-687,43],[408,-762,21]]);
+  function roadBed(x,z,y){
+    const nearby=grades.get(Math.floor(x/24)*128+Math.floor(z/24));
+    if(!nearby)return y;
+    let dist=169,height=y;
+    for(const s of nearby){
+      const a=x-s.x,b=z-s.z,t=min(1,max(0,(a*s.dx+b*s.dz)/s.len2));
+      const d=(a-s.dx*t)**2+(b-s.dz*t)**2;
+      if(d<dist){dist=d;height=s.y+s.dh*t}
+    }
+    return mix(y,height,fade((13-sqrt(dist))/10));
+  }
   function bed(x,z){
     if(z>144){
       const shore=coast(x),d=z-shore;
@@ -258,6 +293,9 @@ const Laoshan=(()=>{
         const shelf=mix(level,max(level,y),fade((z-205)/7));
         y=mix(y,shelf,fade((z-199)/6)*(1-fade((z-241)/7)));
       }
+      // The bend on the east side of the pavilion is the level entrance.
+      if(abs(x-3)<13&&abs(z-313)<9)
+        y=mix(y,33,fade((9-abs(z-313))/6)*fade((13-abs(x-3))/8));
       return y+fade((z-313)/97)*(10+9*sin(x*.026)+6*cos(z*.054+x*.041));
     }
     // Grade the crossfall along the path. Blend back into the bank
@@ -329,7 +367,7 @@ const Laoshan=(()=>{
       if(abs(x-u)<w*1.5&&abs(z-v)<d*1.5)
         y=mix(y,-1.5,fade((1.32-hypot((x-u)/w,(z-v)/d))/.56));
     }
-    return y;
+    return roadBed(x,z,y);
   }
   // Quays and fingers are shared by the visible deck and movement checks.
   const decks=[[0,43,7,67]];

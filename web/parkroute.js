@@ -6,10 +6,11 @@ const ParkRoute=(()=>{
   const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
   const station=i=>[S.stations[i].x,S.stations[i].z];
   let obstacles=[],bins,network;
+  const networks=new Map();
   const cell=(x,z)=>floor(x/4)*1024+floor(z/4);
   function reset(list){
     obstacles=list||[];
-    bins=network=null;
+    bins=network=null;networks.clear();
   }
   // Insert whole footprints, with room for a bicycle and for the space
   // between two probes. The normal walk test needs just one bucket.
@@ -37,15 +38,50 @@ const ParkRoute=(()=>{
     return hypot(x-t.x,z-t.z)<t.stairOut+.5||S.pierAt(x,z)||
       (typeof Kaifu!=='undefined'&&Kaifu.yard(x,z));
   }
+  // Classify the ground along the actual direction of travel. A fixed
+  // 40 cm baseline ignores board seams and keeps the limits independent
+  // of frame rate, speed, reversing and the spacing of route points.
+  const RIDE=0,FOOT=1,BLOCKED=2;
+  // Rise / horizontal run. The steepest signed road is just under 43%.
+  const bikeGrade=.43,walkGrade=.72,towerGrade=.81,crossGrade=.9;
+  function passage(x,z,u,v,place=4,riding=false){
+    if(place===3)return RIDE; // Flat lake path and 13 cm pier lips.
+    const dx=u-x,dz=v-z,d=Math.sqrt(dx*dx+dz*dz);
+    if(d<1e-8)return RIDE;
+    const mountain=place===4||place===5,ground=mountain?S.floor:Trail.floor;
+    // Check cross-slope on natural hills. The mainland quay has a
+    // vertical side next to the riding surface, not a slanted road.
+    const hillside=mountain||(place===6&&z<144-Laoshan.gap);
+    const n=ceil(d/.14),a=.2*dx/d,b=.2*dz/d;
+    let mode=RIDE;
+    for(let i=0;i<n;i++){
+      const f=(i+.5)/n,cx=x+dx*f,cz=z+dz*f;
+      // Sideways travel must not turn a sheer bank into a bike path.
+      if(riding&&hillside&&((mountain&&walkOnly(cx,cz))||
+          abs(ground(cx-b,cz+a,place)-ground(cx+b,cz-a,place))>.4*crossGrade))return FOOT;
+      const rise=abs(ground(cx+a,cz+b,place)-ground(cx-a,cz-b,place));
+      if(rise<=.4*bikeGrade)continue;
+      if(riding)return FOOT;
+      // The inner edge of the TV tower's helical stairs reaches 79%.
+      if(rise>.4*walkGrade&&!(mountain&&rise<=.4*towerGrade&&
+          hypot(cx-S.tower.x,cz-S.tower.z)<=S.tower.stairOut))return BLOCKED;
+      mode=FOOT;
+    }
+    return mode;
+  }
+  function bikeLane(x,z,u,v,place=4){
+    return passage(x,z,u,v,place,true)===RIDE&&
+      (!(place===4||place===5)||(!walkOnly(x,z)&&!walkOnly(u,v)));
+  }
   // Check the swept footprint, not just waypoint centres. The circular
   // tree and fence collisions are exact. Terrain and doorways use the
-  // actual walk surface. Unmarked links must also pass a grade check.
-  function open(a,b,r=.24,grade=0){
+  // actual walk surface. Every link must pass the same slope check.
+  function open(a,b,r=.24){
     const [x,z]=a,dx=b[0]-x,dz=b[1]-z,d2=dx*dx+dz*dz;
-    if(!d2)return clear(x,z,r);
+    if(!d2)return clear(x,z,r)&&(!network.riding||!walkOnly(x,z));
+    if(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1])===BLOCKED)return false;
     const temple=typeof Kaifu!=='undefined'&&(Kaifu.yard(x,z)||Kaifu.yard(...b));
-    const d=Math.sqrt(d2),n=ceil(d/(temple?.035:grade?.1:.25));
-    let y=grade?S.floor(x,z):0;
+    const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
     for(let i=0;i<=n;i++){
       const u=x+dx*i/n,v=z+dz*i/n;
       if(!S.walkable(u,v))return false;
@@ -56,11 +92,6 @@ const ParkRoute=(()=>{
       if(list)for(const o of list){
         const ox=o.x-x,oz=o.z-z,t=max(0,min(1,(ox*dx+oz*dz)/d2));
         if((ox-dx*t)**2+(oz-dz*t)**2<(o.r+r)**2)return false;
-      }
-      if(grade&&i){
-        const h=S.floor(u,v);
-        if(abs(h-y)>.04+grade*d/n)return false;
-        y=h;
       }
     }
     return true;
@@ -95,9 +126,9 @@ const ParkRoute=(()=>{
   function build(){
     if(!bins)index();
     const nodes=[],grid=new Map();
-    function link(i,j,d,cross){
+    function link(i,j,d){
       const a=nodes[i],b=nodes[j];
-      if(!open(a.p,b.p,.24,cross?.65:0))return;
+      if(!open(a.p,b.p))return;
       const weight=d*(a.walk||b.walk?3:1);
       a.edges.push([j,weight]);b.edges.push([i,weight]);
     }
@@ -106,7 +137,7 @@ const ParkRoute=(()=>{
       function add(p){
         const [x,z]=p,k=cell(x,z),i=nodes.length;
         nodes.push({p,id,edges:[],walk:walkOnly(x,z)});
-        if(previous!==undefined)link(previous,i,distance(nodes[previous].p,p),false);
+        if(previous!==undefined)link(previous,i,distance(nodes[previous].p,p));
         previous=i;
         // Edges from different lines join at a crossing even if the
         // underlying polylines do not have exactly coincident samples.
@@ -115,7 +146,7 @@ const ParkRoute=(()=>{
           if(neighbours)for(const j of neighbours){
             if(nodes[j].id===id)continue;
             const q=nodes[j].p,d2=(x-q[0])**2+(z-q[1])**2;
-            if(d2<1.45**2)link(i,j,Math.sqrt(d2),true);
+            if(d2<1.45**2)link(i,j,Math.sqrt(d2));
           }
         }
         if(!grid.has(k))grid.set(k,[]);
@@ -134,7 +165,7 @@ const ParkRoute=(()=>{
       node.main=true;road.push(i);
       for(const [j] of node.edges)if(!nodes[j].main)pending.push(j);
     }
-    return {nodes,road,grid,stops:new Map()};
+    return {nodes,road,grid,stops:new Map(),riding:network.riding};
   }
   function heap(){
     const a=[];
@@ -167,7 +198,7 @@ const ParkRoute=(()=>{
   // Snap to the closest accessible part of the road, rather than routing
   // through the forest straight to the destination. Refine locally around
   // obstacles and use a smaller grid only for narrow gaps.
-  function approach(start,candidates,step,r,grade,limit){
+  function approach(start,candidates,step,r,limit){
     if(!clear(...start,r))return;
     const queue=heap(),seen=new Map(),goal=candidates?.[0].p;
     const key=(i,j)=>i*16384+j;
@@ -191,23 +222,27 @@ const ParkRoute=(()=>{
           }
         }
         for(const end of targets){
-          if(distance(cur.p,end.p)>step*2.5||!open(cur.p,end.p,r,grade))continue;
+          if(distance(cur.p,end.p)>step*2.5||!open(cur.p,end.p,r))continue;
           const path=[end.p];
           for(let a=cur;a;a=a.prev)path.push(a.p);
           return {index:end.index,path:path.reverse()};
         }
       }
-      for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
-        if(!di&&!dj)continue;
-        const i=cur.i+di,j=cur.j+dj,id=key(i,j),g=cur.g+step*(di&&dj?Math.SQRT2:1);
-        if((seen.get(id)??Infinity)<=g)continue;
+      // On a long contour add shallow 3:1 and 2:1 diagonals so that
+      // trees can be skirted without relaxing the grade limit.
+      const span=!goal?3:step<.4?2:1;
+      for(let di=-span;di<=span;di++)for(let dj=-span;dj<=span;dj++){
+        if(abs(di)!==1&&abs(dj)!==1)continue;
+        const i=cur.i+di,j=cur.j+dj,id=key(i,j),g=cur.g+step*Math.sqrt(di*di+dj*dj);
+        if((seen.get(id)??Infinity)<=g+1e-6)continue;
         const p=[start[0]+i*step,start[1]+j*step];
-        if(!open(cur.p,p,r,grade))continue;
+        if(!open(cur.p,p,r))continue;
         seen.set(id,g);queue.push({i,j,g,p,prev:cur,f:goal?g+1.18*distance(p,goal):g});
       }
     }
   }
   function entry(p){
+    if(network.riding&&walkOnly(...p))return;
     const {nodes,road,grid}=network;
     const here=grid.get(cell(...p));
     if(here)for(const index of here){
@@ -228,11 +263,11 @@ const ParkRoute=(()=>{
       if(!clear(...p,r))continue;
       for(const end of nearby){
         if(end.d>nearest+2)break;
-        if(open(p,end.p,r,.69))return {index:end.index,path:[p,end.p]};
+        if(open(p,end.p,r))return {index:end.index,path:[p,end.p]};
       }
     }
     const step=nearest>40?2.5:nearest>15?1.2:.58;
-    const connector=approach(p,nearby,step,.35,.7,170);
+    const connector=approach(p,nearby,step,.35,170);
     if(connector)return connector;
     // A retaining bank can cut off the nearest bend completely. Try the
     // closest trail in other directions rather than climbing the bank.
@@ -244,18 +279,18 @@ const ParkRoute=(()=>{
       if(!sectors[sector]||d2<sectors[sector].d2)sectors[sector]={p:q,index,d2};
     }
     for(const end of sectors.filter(Boolean).sort((a,b)=>a.d2-b.d2)){
-      if(open(p,end.p,.24,.74))return {index:end.index,path:[p,end.p]};
-      const alternate=approach(p,[end],max(step,1.2),.24,.76,110);
+      if(open(p,end.p))return {index:end.index,path:[p,end.p]};
+      const alternate=approach(p,[end],max(step,1.2),.24,110);
       if(alternate)return alternate;
     }
     // A hillside between two cuts can require following the contour to
     // a much more distant fork. Search outwards for any accessible road.
     if(abs(p[1])<115&&p[0]< -8&&p[0]> -190){
-      const contour=approach(p,null,1.6,.24,1.3,1700);
+      const contour=approach(p,null,1.6,.24,3600);
       if(contour)return contour;
     }
-    return approach(p,nearby,min(1,step),.24,1.25,1200)||
-      approach(p,nearby,.32,.24,2.4,1500);
+    return approach(p,nearby,min(1,step),.24,1200)||
+      approach(p,nearby,.32,.24,1500);
   }
   // A* on the road graph. Distances along the drawn curves, with a
   // penalty for walking-only links, keep through traffic out of temples.
@@ -263,20 +298,65 @@ const ParkRoute=(()=>{
     if(!Number.isInteger(index)||!S.stations[index])return null;
     return planTo(x,z,station(index),index);
   }
-  function planTo(x,z,goal,index){
+  // Start on the connected road network. Refine the final parking
+  // position towards a pin until the next movement would be illegal.
+  function parking(goal){
+    const {nodes,road}=network;
+    let best=Infinity,point;
+    for(const index of road){
+      const p=nodes[index].p,d=distance(p,goal);
+      if(d>=best||walkOnly(...p))continue;
+      best=d;point={index,path:[p]};
+    }
+    if(!point)return;
+    const tail=refine(...point.path[0],...goal,(x,z,u,v)=>open([x,z],[u,v]));
+    point.path=tail.reverse().concat(point.path);
+    return point;
+  }
+  // Advance from a connected point in decreasing increments. A side
+  // step is useful along a fence, but must always reduce the distance.
+  function refine(x,z,u,v,canMove){
+    const path=[];
+    let best=hypot(u-x,v-z);
+    for(let step=.8;step>.04;step*=.5){
+      for(let i=0;i<128&&best>.01;i++){
+        const angle=Math.atan2(v-z,u-x),d=min(step,best);
+        let moved=false;
+        for(const k of [0,1,-1,2,-2,3,-3]){
+          const a=angle+PI*k/8,q=x+d*cos(a),r=z+d*sin(a),gap=hypot(u-q,v-r);
+          if(gap>=best||!canMove(x,z,q,r))continue;
+          path.push([q,r]);
+          x=q;z=r;best=gap;moved=true;break;
+        }
+        if(!moved)break;
+      }
+    }
+    return path;
+  }
+  function rideTo(x,z,goal,index){return planTo(x,z,goal,index,true)}
+  function planTo(x,z,goal,index,riding=false){
     if(![x,z,...goal].every(Number.isFinite)||S.westBound()===-64||!clear(x,z))return null;
+    if(riding&&walkOnly(x,z))return null;
     const start=[x,z];
     if(distance(start,goal)<1e-7)return [start];
-    if(!clear(...goal))return null;
-    if(distance(start,goal)<2&&open(start,goal,.24,.7))return [start,goal];
-    if(!network)network=build();
+    if(!riding&&!clear(...goal))return null;
+    network=networks.get(riding)||{riding};
+    if(distance(start,goal)<2&&open(start,goal))return [start,goal];
+    if(!network.nodes){network=build();networks.set(riding,network)}
     const {nodes,stops}=network;
-    // Free pins are transient. Cache only the fixed park stops.
-    if(index!=null&&!stops.has(index))stops.set(index,entry(goal));
+    // Only exact station connections are reversible. Projected parking
+    // is a destination, never an origin on the other side of a barrier.
+    function cached(p,id){
+      const stop=S.stations[id];
+      if(!stop||stop.x!==p[0]||stop.z!==p[1])return entry(p);
+      if(!stops.has(id))stops.set(id,entry(p));
+      return stops.get(id);
+    }
     const origin=S.stations.findIndex(s=>s.x===x&&s.z===z);
-    if(origin>=0&&!stops.has(origin))stops.set(origin,entry(start));
-    const from=origin<0?entry(start):stops.get(origin),to=index==null?entry(goal):stops.get(index);
-    if(!from||!to)return null;
+    const from=cached(start,origin);
+    if(!from)return null;
+    const to=cached(goal,index)||(riding&&parking(goal));
+    if(!to)return null;
     const queue=heap(),cost=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1);
     queue.push({i:from.index,g:0,f:0});cost[from.index]=0;
     for(let cur=queue.pop();cur;cur=queue.pop()){
@@ -287,7 +367,7 @@ const ParkRoute=(()=>{
         for(let j=i;j!==from.index;j=prev[j])middle.push(nodes[j].p);
         const full=from.path.concat(middle.reverse(),to.path.slice(0,-1).reverse());
         const path=full.filter((p,k)=>!k||distance(p,full[k-1])>1e-6);
-        path[path.length-1]=goal;
+        path[path.length-1]=to.path[0];
         return path.map(p=>p.slice());
       }
       for(const [j,w] of nodes[i].edges){
@@ -299,5 +379,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {reset,clear,walkOnly,plan,planTo,heap};
+  return {reset,clear,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();

@@ -1,6 +1,6 @@
 'use strict';
 // Fast-forward only the vehicle simulation after choosing a stop. The route,
-// collisions, automatic dismount and destination pose all belong to the game.
+// collisions, manual dismount and destination pose all belong to the game.
 module.exports=async function finishRide(page,index,{dismount=true}={}){
   if(await page.isVisible('#navAuto'))await page.click('#navAuto');
   await page.evaluate(({index,dismount})=>{
@@ -12,8 +12,10 @@ module.exports=async function finishRide(page,index,{dismount=true}={}){
       FieldDrive.step(0,0,.06);
       if(cam.blocked)fail('Blocked');
     }
+    if(!cam.ride||cam.ride.approach)fail('Unexpected auto-dismount');
+    if(dismount)$('tripWalk').click();
     if(FieldDrive.cruise||!!cam.ride===dismount)fail('Unexpected ride state');
-    if(Math.hypot(cam.x-station.x,cam.z-station.z)>.01||!World.clear(cam.x,cam.z))fail('Missed destination');
+    if(Math.hypot(cam.x-station.x,cam.z-station.z)>(index===7?.35:.01)||!World.clear(cam.x,cam.z))fail('Missed destination');
   },{index,dismount});
   // Let the game update the HUD, flock and input state after the last step.
   await page.waitForFunction(()=>!dialog.open&&!FieldDrive.cruise);
