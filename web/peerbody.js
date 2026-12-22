@@ -530,7 +530,30 @@ const PeerBody=(()=>{
         }
       }
     }
-    function body(p,lod,floor,style,kit){
+    // A step can reach a kerb or stair, but never the lake bed beside a pier.
+    const maxStep=.20;
+    function plant(foot,floor,base){
+      const dx=C*foot.x-S*foot.z,dz=S*foot.x+C*foot.z;
+      const ground=floor(X+dx,Z+dz)-base;
+      if(Math.abs(ground)<=maxStep)return ground/H;
+      // Slide along the lip if possible, otherwise tuck back under the hip.
+      const alongX=floor(X+dx,Z)-base;
+      if(Math.abs(alongX)<=maxStep){
+        foot.x=C*dx;foot.z=-S*dx;
+        return alongX/H;
+      }
+      const alongZ=floor(X,Z+dz)-base;
+      if(Math.abs(alongZ)<=maxStep){
+        foot.x=S*dz;foot.z=C*dz;
+        return alongZ/H;
+      }
+      foot.x=foot.z=0;
+      return 0;
+    }
+    function tilt(a,b,base){
+      return Math.abs(a-base)<=maxStep&&Math.abs(b-base)<=maxStep?Math.atan2(a-b,.30):0;
+    }
+    function body(p,lod,floor,base,style,kit){
       const near=lod===2,mid=lod>0;
       const sides=style?12:near?8:mid?6:4,limb=style?8:near?6:4;
       const posed=style&&p.posed,k=p.pose&7;
@@ -550,11 +573,12 @@ const PeerBody=(()=>{
       // The ankle follows the floor at each foot, not just the hip height.
       for(const s of [-1,1]){
         const x=s*(posed?.128+(k%4)*.011:.15-across),z=s*(posed?style[6]*.32:.089*(1-walk)+forward);
-        const ground=(floor(X+C*x-S*z,Z+S*x+C*z)-Y+(p.hop||0))/H;
         const swing=Math.max(0,-s*Math.cos(phase));
         const rise=.112*swing*swing*walk;
-        const foot=v(x,.081+ground+rise,z);
-        const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42,z*.55-.068-rise*.5-.30*low);
+        const foot=v(x,.081+rise,z);
+        const ground=rider?0:plant(foot,floor,base);
+        foot.y+=ground;
+        const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.30*low);
         const hip=v(s*.091,.90+b,.03);
         if(rider?.pedalPhase!=null){
           // The ankle tracks the crank. Bend the knee forwards in the
@@ -587,7 +611,10 @@ const PeerBody=(()=>{
             solid(heel,tip,[[0,.061,.02],[.4,.078,.023],[.84,.072,.021],[1,.05,.017]],0x73604b,8);
             tube(toward(foot,knee,.07),toward(foot,knee,.14),.077,.076,0x574634,8);
           }
-        }else solid(v(x,ground+rise,z),hip,[[0,.065],[.5,.08],[1,.11]],pant,4);
+        }else{
+          foot.y-=.081;
+          solid(foot,hip,[[0,.065],[.5,.08],[1,.11]],pant,4);
+        }
       }
       const h=1.39+b;
       solid(v(0,.818+b,.038),v(0,h+.095,-.058),
@@ -732,12 +759,12 @@ const PeerBody=(()=>{
         Y+=p.hop||0;
         individual.center.set(X,Y+1,Z);
         bounds.union(individual);
-        body(p,style?2:p.lod,floor,style,kit);
+        body(p,style?2:p.lod,floor,base,style,kit);
         Y=base;
         if(p.rider)continue;
         stamp.position.set(X,Y+.022,Z);
-        stamp.rotation.set(Math.atan2(floor(X,Z+.15)-floor(X,Z-.15),.30)-Math.PI/2,0,
-          Math.atan2(floor(X+.15,Z)-floor(X-.15,Z),.30),'ZXY');
+        stamp.rotation.set(tilt(floor(X,Z+.15),floor(X,Z-.15),base)-Math.PI/2,0,
+          tilt(floor(X+.15,Z),floor(X-.15,Z),base),'ZXY');
         stamp.updateMatrix();
         shadow.setMatrixAt(shadow.count++,stamp.matrix);
       }
