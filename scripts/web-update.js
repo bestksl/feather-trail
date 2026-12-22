@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['鸟鸣更柔和，画面里的鸟不再被轮换','沿途偶遇麻雀群，桃花岛看翠鸟衔鱼，深林寻稀有鸟','单车靠边停，缩小路牌，移开挡路的树'];
+  const notes=['手机启动即横屏，轻点加载页或选图页可请求全屏','全地图可骑小电驴导航，大蜀山单车靠边停','鸟鸣更柔和，举镜保留目标，沿途找麻雀群和衔鱼翠鸟'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

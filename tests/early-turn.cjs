@@ -9,7 +9,7 @@ const portrait={width:390,height:844},wide={width:844,height:390};
 
 async function check(browser,base,{touch,viewport,offline=false}){
   const p=await browser.newPage({hasTouch:touch,isMobile:touch,viewport,serviceWorkers:'block'});
-  const errors=[],atlas=Promise.withResolvers(),game=Promise.withResolvers();
+  const errors=[],launch=Promise.withResolvers(),atlas=Promise.withResolvers(),game=Promise.withResolvers();
   let checks=0;
   p.on('pageerror',e=>errors.push(e.message));
   p.on('request',r=>{if(new URL(r.url()).pathname==='/api/me')checks++});
@@ -28,6 +28,9 @@ async function check(browser,base,{touch,viewport,offline=false}){
   try{
     // The loading sheet and the map picker share #camera.
     await p.addInitScript(()=>{
+      // Chromium cannot emulate rotations in fullscreen. The separate
+      // mobile-screen test covers fullscreen before the picker is ready.
+      Object.defineProperty(document,'fullscreenEnabled',{value:false});
       const first=new MutationObserver(()=>{
         if(!document.getElementById('camera'))return;
         window.firstTurn=document.documentElement.classList.contains('turned');
@@ -39,11 +42,28 @@ async function check(browser,base,{touch,viewport,offline=false}){
       const response=await route.fetch();
       await route.fulfill({response,body:(await response.text()).replace('<html lang="zh-CN">','<html lang="zh-CN" data-offline>')});
     });
-    for(const [file,gate] of [['atlas',atlas],['game',game]]){
+    for(const [file,gate] of [['launch',launch],['atlas',atlas],['game',game]]){
       await p.route('**/'+file+'.js',async route=>{await gate.promise;await route.continue()});
     }
     await p.goto(base,{waitUntil:'commit'});
+    await p.waitForSelector('#launchTrack');
+    const shell=async size=>{
+      const rotated=touch&&size.height>size.width;
+      const view=await p.evaluate(()=>{
+        const el=document.getElementById('launch'),b=el.getBoundingClientRect();
+        const bar=document.getElementById('launchTrack').getBoundingClientRect();
+        return [el.clientWidth,el.clientHeight,b.x,b.y,b.width,b.height,bar.height>bar.width];
+      });
+      assert.deepEqual(view,[rotated?size.height:size.width,rotated?size.width:size.height,
+        0,0,size.width,size.height,rotated],'launch orientation before any external JS or CSS');
+    };
+    await shell(viewport);
+    await p.setViewportSize(viewport===portrait?wide:portrait);
+    await shell(viewport===portrait?wide:portrait);
+    await p.setViewportSize(viewport);
+    launch.resolve();
     await p.waitForSelector('#loading');
+    await shell(viewport);
     assert.equal(await p.evaluate(()=>window.firstTurn),touch&&viewport===portrait,'orientation at first paint');
     await frame(viewport,'loading');
     const rotated=viewport===portrait?wide:portrait;
@@ -75,7 +95,7 @@ async function check(browser,base,{touch,viewport,offline=false}){
     assert.deepEqual(errors,[]);
     console.log('PASS first frame, rotation and handoff',touch?'touch':'desktop',viewport,offline?'offline':'online');
   }finally{
-    atlas.resolve();game.resolve();
+    launch.resolve();atlas.resolve();game.resolve();
     await p.close();
   }
 }

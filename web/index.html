@@ -15,8 +15,14 @@
 #launch{position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 70% 108%,#55765b,transparent 65%),linear-gradient(155deg,#0b201e,#203f35);color:#fff9e8;display:grid;place-items:center;margin:0;overflow:hidden;font:15px/1.4 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif}
 #launch>svg{position:absolute;inset:auto 0 0;width:100%;height:41%;pointer-events:none}
 #launch .intro{width:min(78vw,460px);position:relative;text-align:center}
-#launch .mark{width:64px;fill:#ffe099}
+#launch .mark{display:block;margin:auto;width:64px;height:auto;fill:#ffe099}
 #launch .title{font:600 clamp(40px,10vmin,72px)/1.25 "Songti SC",STSong,serif;letter-spacing:.16em;text-indent:.16em;margin:6px auto 5vh}
+/* Match the playfield even before the first external script arrives. */
+@media (pointer:coarse) and (orientation:portrait){
+  #launch{inset:0 auto auto 100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+  #launch .intro{width:min(78vh,460px);width:min(78dvh,460px)}
+  #launch .title{margin-bottom:5vw}
+}
 #launchMeter{display:grid;gap:9px;color:#fff9e8;font-size:14px;letter-spacing:0;text-shadow:0 1px 4px #091c19;font-variant-numeric:tabular-nums}
 #launchMeter .numbers{display:flex;align-items:baseline;gap:.8em;white-space:nowrap}
 #launchTime{margin-left:auto;color:#e2eddf;font-size:.9em}

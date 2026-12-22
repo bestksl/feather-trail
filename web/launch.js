@@ -114,3 +114,75 @@ window.FieldLoad=(()=>{
   }
   return {picker,playable,scene,download,finish,step,fail,stop};
 })();
+
+// Arm fullscreen before the account check, stylesheets and map picker.
+window.FieldScreen=(()=>{
+  const root=document.documentElement;
+  const touch=()=>location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+  const active=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  const standalone=()=>navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  const request=root.requestFullscreen||root.webkitRequestFullscreen;
+  const close=document.exitFullscreen||document.webkitExitFullscreen;
+  const supported=!!request&&!!close&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true);
+  let attempted=false,busy=false,landscape=false,paint;
+  function sync(){
+    const on=active();
+    paint?.(on);
+    if(on){attempted=true;disarm()}
+    if(on&&touch()&&!landscape&&screen.orientation?.lock){
+      landscape=true;
+      try{
+        Promise.resolve(screen.orientation.lock('landscape')).catch(()=>{});
+      }catch{/* The portrait viewport still has a rotated game layout. */}
+    }else if(!on&&landscape){
+      landscape=false;
+      try{screen.orientation?.unlock?.()}catch{}
+    }
+  }
+  async function change(on,manual){
+    if(busy||!supported||on===active())return;
+    attempted=busy=true;disarm();
+    try{
+      if(on)await request.call(root,{navigationUI:'hide'});
+      else await close.call(document);
+    }catch{
+      if(manual)toast('浏览器未允许切换全屏，可以继续拍摄');
+    }finally{busy=false;sync()}
+  }
+  function disarm(){
+    document.removeEventListener('click',firstTap,true);
+    document.removeEventListener('pointerup',firstTap,true);
+  }
+  function enter(){
+    if(attempted||!supported||!touch()||active()||standalone()||navigator.userActivation?.isActive===false)return;
+    change(true,false);
+  }
+  function firstTap(e){
+    if(!e.isTrusted)return;
+    const target=e.target;
+    if(target.closest('#fullscreen,#gyro,input,textarea,select,a'))return;
+    // Wait for click on the picker so resizing cannot change the selected card.
+    // The splash and the direct scene also accept a raw touch.
+    if(e.type==='click'){
+      if(!target.closest('#launch,#atlas,#loading,#whatsNew'))return;
+    }else{
+      if(e.pointerType!=='touch'||!e.isPrimary)return;
+      if(!target.closest('#launch,#loading')&&
+        !(window.XY_ENTERED&&target.closest('#camera')&&document.getElementById('atlas').hidden&&!target.closest('[aria-haspopup=dialog]')))return;
+    }
+    enter();
+  }
+  if(supported&&touch()&&!standalone()&&!active()){
+    document.addEventListener('click',firstTap,true);
+    document.addEventListener('pointerup',firstTap,true);
+    // An early tap during this script's download may still be active.
+    if(navigator.userActivation?.isActive)change(true,false);
+    else navigator.permissions?.query({name:'fullscreen',allowWithoutGesture:true}).then(permission=>{
+      if(permission.state==='granted'&&!attempted&&!standalone())change(true,false);
+    }).catch(()=>{}); // Ordinary browsers require the first tap.
+  }
+  function init(render){paint=render;sync()}
+  document.addEventListener('fullscreenchange',sync);
+  document.addEventListener('webkitfullscreenchange',sync);
+  return {enter,init,supported,toggle:()=>change(!active(),true)};
+})();
