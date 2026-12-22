@@ -27,7 +27,11 @@ const ParkRoute=(()=>{
     }
   }
   function clear(x,z,r=.24){
-    if(!S.walkable(x,z))return false;
+    return S.walkable(x,z)&&clearOfObstacles(x,z,r);
+  }
+  // Other parks supply their own ground test. Share the obstacle buckets
+  // so a long route does not scan every tree and railing on every sample.
+  function clearOfObstacles(x,z,r){
     if(!bins)index();
     const list=r>.65?obstacles:bins.get(cell(x,z));
     if(list)for(const o of list)if((x-o.x)**2+(z-o.z)**2<(o.r+r)**2)return false;
@@ -379,5 +383,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {reset,clear,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
+  return {reset,clear,clearOfObstacles,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();

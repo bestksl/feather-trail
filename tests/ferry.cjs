@@ -66,7 +66,7 @@ if(direct)url.searchParams.set('map','laoshan');
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===6&&!dialog.open,null,{timeout:30000});
    await p.waitForTimeout(550);await shot('pier');
    if(out){await p.waitForFunction(()=>$('birdNote').hidden&&$('observe').hidden);await shot('pier-clear')}
-   assert.equal(await p.isVisible('#motor'),false);assert.equal(await p.isVisible('#peerBadge'),true);
+   assert.equal(await p.isVisible('#motor'),true);assert.equal(await p.isVisible('#peerBadge'),true);
    assert.match(await p.textContent('#peerBadge'),/2\s*人/);
    assert.equal(await p.isVisible('#raceBadge'),false);
    if(!process.env.XY_SKIPPHOTO)await snap('wharf');
@@ -82,6 +82,7 @@ if(direct)url.searchParams.set('map','laoshan');
    // switching from a world-positioned standby hull at the other terminal.
    async function checkShip(fast){
      await p.waitForFunction(()=>cam.aboard&&Ferry.voyage?.distance>12);
+     assert.ok(await p.isHidden('#motor'));
      const state=await p.evaluate(fast=>{
        const {scene}=World.field,boat=scene.getObjectByName('Chaohu ferry');
        const active=boat.getObjectByName(fast?'快艇':'观鸟游船');
@@ -166,7 +167,7 @@ if(direct)url.searchParams.set('map','laoshan');
    await sailUntil('approach');await shot('arrival');
    await p.waitForFunction(()=>Ferry.voyage?.done,null,{timeout:36000});await shot('land');
    await tap('#ferryPause');
-   await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);await shot('island');
+   await p.waitForFunction(()=>!cam.aboard&&Ferry.port===1);await shot('island');assert.ok(await p.isVisible('#motor'));
    if(!mobile){
      await p.keyboard.down('w');await p.waitForFunction(()=>cam.z<Laoshan.worldZ(85));await p.keyboard.up('w');
    }

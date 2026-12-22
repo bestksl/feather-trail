@@ -40,7 +40,8 @@ const Waypoint=(()=>{
   function home(){
     if(cam.aboard)return;
     if(cam.place===6)return mark(Ferry.station(0));
-    if(Trail.parks[cam.place])return mark(Trail.parks[cam.place].stations[0]);
+    const park=Trail.parks[cam.place];
+    if(park)return mark(park.spawn||park.stations[0]);
     if(mountain())return mark(Shushan.stations[LiveRoom.self?0:cam.entrance||0]);
     return mark({x:0,z:11.6,yaw:0,pitch:-.027,name:'步道起点'});
   }
@@ -213,11 +214,8 @@ const Waypoint=(()=>{
     FieldMap.close();
     if(search){pause();return}
     releaseAll();stopScan();rig.vx=rig.vy=0;
-    if(mountain()){
-      FieldDrive.navigate(goal);
-      tick();return;
-    }
-    detour(goal);
+    FieldDrive.navigate(goal);
+    tick();
   };
   manual.onclick=()=>{
     pause();

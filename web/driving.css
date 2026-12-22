@@ -13,6 +13,8 @@
 #motorChoices button span{font-size:12px;opacity:.77}
 #driveGuide{font-size:14px;line-height:1.65;color:#d5e3d8;margin:7px 0 0}
 .garageBtns{display:grid;gap:12px;grid-template-columns:1fr 1.4fr}
+.garageBtns:has(#rideMap){grid-template-columns:1fr 1fr 1.4fr;gap:7px}
+#camera.onFerry :is(#motor,#rideBike){display:none}
 .garageBtns button{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center}
 #rideOptions:empty{display:none}
 #rideOptions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}

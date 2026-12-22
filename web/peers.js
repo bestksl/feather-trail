@@ -155,7 +155,7 @@ window.PeerDemo=(()=>{
       if(live)LiveRoom.step();
       else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
     }
-    if(cam.place===4||cam.place===5||cam.ride||FieldDrive.fleet?.visible||people.some(p=>p.kind))FieldDrive.update(scene,t,people,live,quality);
+    if(cam.place===4||cam.place===5||cam.ride||FieldDrive.parked||FieldDrive.fleet?.visible||people.some(p=>p.kind))FieldDrive.update(scene,t,people,live,quality);
     if(!people.length)return;
     // The map and AI race checks need fewer samples than a walking body.
     if(!Number.isFinite(dt)||dt<0||t-lastMap>=.05-.001){
