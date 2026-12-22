@@ -1,7 +1,7 @@
 // Local field recordings with procedural movement, weather and camera sounds.
 (() => {
   'use strict';
-  let ctx, white, bus, field, air, water, loop, breeze, insects, chorus, suspendTimer;
+  let ctx, white, bus, captureMix, field, air, water, loop, breeze, insects, chorus, suspendTimer;
   let enabled = true, unlocked = false, habitat = 0, lastZoom = -1, lastFocus = -1, lastFlight = -1;
   const rand = (min, max) => min + Math.random() * (max - min);
   const index = (i, length) => Math.abs(i | 0) % length;
@@ -81,6 +81,7 @@
       }
     }
     bus = gain(0, ctx.destination);
+    if (captureMix) bus.connect(captureMix);
     bus.gain.setTargetAtTime(.8, ctx.currentTime, .015);
     loop = ctx.createBufferSource();
     loop.buffer = white;
@@ -364,6 +365,20 @@
   }
 
   document.addEventListener('visibilitychange', sync);
-  window.BirdSound = { unlock, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
+  // Tap the same master gain as the speakers, including mute and scene changes.
+  function capture() {
+    if (!audible() || !ctx.createMediaStreamDestination || captureMix) return;
+    const mix = ctx.createMediaStreamDestination();
+    bus.connect(mix);
+    captureMix = mix;
+    const [track] = mix.stream.getAudioTracks();
+    return {track, close() {
+      if (captureMix !== mix) return;
+      captureMix = null;
+      bus?.disconnect(mix);
+      track.stop();
+    }};
+  }
+  window.BirdSound = { unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
     record, call, stop, updateField };
 })();

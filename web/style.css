@@ -933,7 +933,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  #dialog.parkMenu .modalHead{padding:1px 11px}
  #dialog.parkMenu #panel{padding:7px 11px 10px}
 }
-#camera:has(#atlas:not([hidden])) > :not(#atlas){visibility:hidden}
+#camera:has(#atlas:not([hidden])) > :not(#atlas,#whatsNew,#clipSave){visibility:hidden}
 .atNight:not(.aiming) #gear{filter:brightness(.56) saturate(.76)}
 #loading:has(.loadArt[hidden]) #loadView{background-position:60% center;background-size:cover}
 
@@ -1748,3 +1748,62 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #whatsNew strong{display:block;margin-bottom:3px;color:var(--accent);letter-spacing:.07em}
 #whatsNew button{position:absolute;right:0;top:0;width:40px;height:36px;font-size:21px;pointer-events:auto;color:#f3f7ecbd}
 #whatsNew p::before{content:'·';margin-right:7px;color:var(--accent)}
+@media(max-height:350px),(pointer:coarse) and (max-width:350px){
+ #whatsNew{top:calc(var(--safe-t) + 44px);padding:6px 13px;line-height:1.5}
+ #whatsNew button{height:32px}
+}
+
+/* Field video stays available when the walking header gives way to the EVF. */
+#camera .clipButton,#microView .miTop #microClip{
+ height:38px;min-width:42px;flex:none;gap:7px;padding:0 11px;white-space:nowrap;
+ font-size:13px;font-weight:600;color:#fff;border-radius:24px;pointer-events:auto;
+ background:#0d211eb0;border:1px solid #ffffff52;font-variant-numeric:tabular-nums
+}
+.clipButton i{width:12px;height:12px;border-radius:50%;background:#ff655e;box-shadow:0 0 0 2px #14231c,0 0 0 3.5px #fff}
+#camera .clipButton[aria-pressed=true]{background:#461b18eb;border-color:#ffb0a1}
+#camera .clipButton[aria-pressed=true] i{width:10px;height:10px;border-radius:2px;background:white;box-shadow:none}
+#camera #finderClip{position:absolute;z-index:8;top:calc(var(--safe-t) + 9px);right:calc(var(--safe-r) + 13px)}
+#camera:not(.aiming) #finderClip{display:none}
+@media(pointer:coarse) and (max-height:389px),(pointer:coarse) and (max-width:389px){
+ #camera[data-finder].aiming aside.zoom #mm{left:22%;font-size:16px}
+ #camera.aiming:not(.focusingInsect) #clipSave{right:calc(var(--safe-r) + 171px)}
+}
+#clipSave{
+ position:absolute;z-index:150;top:calc(var(--safe-t) + var(--header) + 48px);right:calc(var(--edge) + 54px);
+ display:flex;align-items:center;gap:10px;padding-left:14px;min-height:42px;
+ color:#ecf2eb;font-size:13px;background:#0a211df5;border:1px solid #ffffff35;border-radius:16px
+}
+#clipSave a,#clipSave button{min-height:42px;font-weight:650;color:var(--accent)}
+#clipSave button:last-child{width:35px;font-size:19px;color:white}
+#camera.aiming #clipSave{top:calc(var(--safe-t) + 3px);right:calc(var(--safe-r) + 92px)}
+@media(pointer:coarse){
+ #camera.focusingInsect #clipSave{top:var(--switch-y);right:calc(var(--safe-r) + 62px)}
+ #clipSave:has(a) span{display:none}
+}
+@media(max-width:1120px),(pointer:coarse){
+ #camera nav{gap:4px}
+ #camera nav #recordClip,#microView .miTop #microClip{padding:0 9px}
+ #camera .clipButton{height:41px}
+ #camera #finderClip{top:calc(var(--safe-t) + 4px);height:33px}
+ #camera #finderClip::after{content:"";position:absolute;inset:-5px 0}
+ #camera[data-finder].aiming aside.zoom #mm{bottom:calc(100% + 1px)}
+ #camera #compass{left:min(50%,calc(100% - var(--edge) - 437px))}
+}
+@media(max-width:740px) and (max-height:550px),(max-height:740px) and (max-width:550px){
+ #microClip[aria-pressed=false] span{display:none}
+ #camera nav{gap:1px}
+ #camera .clipButton{font-size:12px}
+}
+@container micro (max-width:920px){
+ #microClip[aria-pressed=false] span{display:none}
+ #microView .miTop{gap:4px}
+ #microView .miTop #microGuide b{display:none}
+}
+#photoZoom,#macroArchive #maInspect{overflow:hidden;touch-action:none;cursor:zoom-in;transform:none;-webkit-touch-callout:none}
+#photoZoom{position:relative;width:100%;display:grid;place-items:center;grid-template-columns:minmax(0,1fr)}
+#photoZoom img,#macroArchive #maInspect img{pointer-events:none;user-select:none;-webkit-user-select:none}
+#photoZoom small{position:absolute;right:9px;bottom:8px;padding:3px 9px;background:#071813ad;color:white;font-size:11px;border-radius:14px}
+#photoZoom.zoomed small,#macroArchive #maInspect.zoomed b{display:none}
+#photoZoom.zoomed,#macroArchive #maInspect.zoomed{cursor:zoom-out}
+#dialog.result .resultBtns button{padding:0 7px;gap:4px;white-space:nowrap;font-size:13px}
+#dialog #download svg{width:17px;height:17px}

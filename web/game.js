@@ -814,6 +814,10 @@ function render(now){
 function drawField(now){
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot');
   if(!cam.thermal&&!Scouting.active&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
+  if(FieldMedia.busy){
+    const box=reticleBox;
+    FieldMedia.frame(now,box.x/cam.w,box.y/cam.h,hold&&acquire!=null?box.size/cam.w:0,box.height/cam.h,lock!=null);
+  }
   FieldSettings.frame(now);
 }
 
@@ -852,6 +856,7 @@ function lakeClue(id){
   return '从长椅靠背开始，抬头看看两侧的树枝。';
 }
 async function locationChange(id,goal){
+  FieldMedia.stop();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
   Waypoint.clear();FieldDrive.visit(id);Ferry.visit(id);
   const ticket=++placeTicket;
@@ -1691,16 +1696,17 @@ function showPhoto(p,status='',transient=false){
   const meta=habitats[p.place][0]+(p.trigger==='auto'?' · 自动拍摄':p.trigger==='manual'?' · 手动拍摄':'')+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
   const scores=[['对焦',+p.sharp,45],['构图',+p.compose,30],[p.habitat?'生境':'占比',+p.size,25]];
   panel(b.name,meta,
-    '<div class="resultGrid"><div class="photo"><img src="'+validImage(p.src)+'" alt="'+b.name+'的照片"><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
+    '<div class="resultGrid"><div class="photo"><button id="photoZoom" aria-label="双指缩放或点击放大，再点还原"><img src="'+validImage(p.src)+'" alt="'+b.name+'的照片"><small>双指缩放</small></button><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
     '<div class="score">'+(scene?'<h3>'+habitats[p.place][0]+'</h3>':'<div class="points"><strong>'+Number(p.score)+'</strong> / 100 分</div>'+
     scores.map(([label,n,max])=>'<div class="rating"><span>'+label+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join(''))+
     '<p id="critique"></p><div class="resultBtns"><button class="primary" id="continue">'+
       (status?(nextPlace?'下一站 · '+habitats[other][0]:'继续拍摄'):'回到相册')+
-      '</button><button class="secondary" id="download" title="下载照片" aria-label="下载照片">'+icon('download')+'</button></div>'+
+      '</button><button class="secondary" id="download" title="下载照片" aria-label="下载照片">'+icon('download')+'下载原图</button></div>'+
     (status?'':'<button id="remove" class="textBtn">'+icon('trash')+'删除照片</button>')+
     '</div></div>','result',status?null:album);
   $('critique').textContent=transient?'本地存储空间不足或已禁用，照片仅本次可见，请下载。':scene?'自由拍摄 · '+when+'，不计入图鉴或鸟赛。':p.note;
   $('download').onclick=()=>download(p);
+  FieldMedia.zoom($('photoZoom'));
   $('continue').onclick=()=>{
     if(!status)return album();
     dialog.close();
@@ -1832,7 +1838,7 @@ async function init(){
   restoreSites();
   window.FieldLoad?.step(96,'正在确认登录状态');
   await FieldAccount.ready;
-  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();CameraPower.init(AutoShot.paint);packReady=true;$('hostRace').disabled=$('enterSite').disabled=false;
+  PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();FieldMedia.init(canvas);CameraPower.init(AutoShot.paint);packReady=true;$('hostRace').disabled=$('enterSite').disabled=false;
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   if(window.FieldLoad)window.FieldLoad.playable();
   else $('launch')?.remove();
@@ -1850,6 +1856,8 @@ async function init(){
 // The network watcher can load before the game. Sample again just before
 // navigation: a shutter press or a match can start during the countdown.
 window.webRefreshBlocker=()=>{
+  if(FieldMedia.busy)return '录像结束后更新';
+  if(FieldMedia.pending)return '关闭录像下载提示后更新';
   if(BirdRace.running||LiveRoom.race?.phase==='running')return '本局结束后更新';
   if(shooting||Macro.saving||Pursuit.bursting)return '拍摄保存后更新';
   if(MacroAlbum.temporary)return '有临时照片，请先下载后手动刷新';

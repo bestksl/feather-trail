@@ -108,6 +108,15 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     assert.equal(loads,4);
     await p.waitForFunction(()=>window.FieldAccount&&FieldAccount.ready);
     assert.deepEqual(reads,[[1,'GET',true],[2,'GET',true],[4,'GET',true]]);
+    // The picker hides the walking HUD. Its CSS must leave release notes visible.
+    await p.evaluate(()=>localStorage.setItem('xy:lastRelease','old'));
+    await p.goto(host+'?v='+build);
+    await p.waitForSelector('#atlas:not([hidden]) #enterSite:enabled');
+    await p.waitForSelector('#whatsNew');
+    await p.tap('#whatsNew button');
+    await p.reload();
+    await p.waitForSelector('#enterSite:enabled');
+    assert.equal(await p.locator('#whatsNew').count(),0);
     assert.deepEqual(errors,[]);
     console.log('PASS online build',build,'version checks',checks,'navigations',loads,'UI, storage and deep links intact');
   }finally{await browser.close()}

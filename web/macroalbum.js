@@ -299,6 +299,7 @@ const MacroAlbum=(()=>{
     el('maAgain').onclick=()=>leave(b.id);
     content.querySelectorAll('[data-turn]').forEach(b=>b.onclick=()=>photo(shots[index+Number(b.dataset.turn)],back));
     const button=el('macroDownload'),hero=el('maInspect'),img=hero.querySelector('img');
+    window.FieldMedia?.zoom(hero);
     hero.onclick=()=>{
       const large=hero.classList.toggle('maLarge');
       hero.querySelector('b').innerHTML=large?icon('shrink')+'收起':icon('open')+'查看大图';

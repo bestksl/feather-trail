@@ -232,7 +232,7 @@ const Macro=(()=>{
     active=true;session++;
     archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
     archiveReady.then(progress);
-    for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&el.id!=='frameRate'&&!el.inert){
+    for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&el.id!=='frameRate'&&el.id!=='clipSave'&&!el.inert){
       el.inert=true;blocked.push(el);
     }
     return true;
@@ -447,6 +447,10 @@ const Macro=(()=>{
     const limit=touchDisplay.matches?(high?1440:1080):(high?1800:1350);
     const width=Math.round(Math.min(w*Math.min(devicePixelRatio,high?1.75:1.25),limit,limit*view.aspect));
     stage.draw(width,Math.round(width/view.aspect),af.depth,aperture);
+    if(window.FieldMedia?.busy){
+      const size=$('microAf').hidden?0:clamp(h*.054,24,52);
+      FieldMedia.frame(performance.now(),af.x,af.y,size/w,size/h,locked());
+    }
   }
   function loop(time){
     if(!stage)return;

@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['首页和地图加载时显示进度','翠鸟会择机入水捕鱼，也会扑空','修复湖边人物腿部拉长'];
+  const notes=['点录像，结束后自动下载','单段最长 60 秒，只录游戏声','相册支持双指放大、下载原图'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

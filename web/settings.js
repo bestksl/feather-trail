@@ -110,6 +110,7 @@ const FieldSettings=(()=>{
     $('cancelExit').focus();
   }
   function leave(){
+    FieldMedia.stop();
     if(shooting||Macro.saving){$('panel').querySelector('p').textContent='照片正在保存，请稍后再退出。';return}
     dialog.close();
     if(Macro.active)Macro.close();
