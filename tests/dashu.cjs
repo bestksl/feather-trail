@@ -53,7 +53,18 @@ for(const [night,season] of [[false,1],[true,3]]){
       }
     }
   }
-  assert.ok(Math.abs(S.floor(...S.axis(0,315))-S.floor(...S.axis(0,0))-19.2)<.01);
+  // Use the street datum, not the raw engine Y, for the sampled terrain profile.
+  const road=S.floor(...S.axis(0,-33));
+  for(const [q,rise] of [[-72,-1],[0,0],[80,5],[146,11],[266,26],[326,33]]){
+    assert.ok(Math.abs(S.floor(...S.axis(0,q))-road-rise)<.01,'terrace '+q);
+  }
+  for(const [q,rise] of [[400,38],[480,45],[640,55],[800,83],[960,131],[1120,197],[1223,230]]){
+    assert.ok(Math.abs(S.ground(...S.axis(0,q))-road-rise)<3,'shoulder '+q);
+  }
+  // The road winds across the steeper face on the last bend to the tower.
+  for(const [i,p] of S.route.entries())if(i&&p[1]>-200&&p[0]>-100){
+    assert.ok(P.bikeLane(...S.route[i-1],...p),'summit road '+p);
+  }
   // Check the physical centre lines too. A valid detour in the route
   // planner should not hide a broken bridge, railing or blocked crossing.
   const avenue=S.roads.find(r=>r.kind==='avenue'),gate=S.stations[21],bridge=S.stations[30];

@@ -35,10 +35,10 @@ function checkTrail(){
     walk('avenue',[entry[0]]);
     const y=cam.y;
     walk('main',entry);
-    ensure(Math.abs(cam.y-y-16.8)<.08,'wrong main terrace');
+    ensure(Math.abs(cam.y-y-26)<.08,'wrong main terrace');
     const rear=mapPath(KaifuPark.paths[5]),back=mapPath(KaifuPark.paths[8]);
     walk('library',rear);
-    ensure(Math.abs(cam.y-y-19.2)<.08,'wrong library terrace');
+    ensure(Math.abs(cam.y-y-33)<.08,'wrong library terrace');
     walk('return',[...back.reverse(),...entry.slice(0,-1).reverse(),lookout]);
     ensure(same([cam.x,cam.z],lookout),'missed lookout');
     return measure;

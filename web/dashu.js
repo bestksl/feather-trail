@@ -43,6 +43,23 @@ const Dashu=(()=>{
     if(abs(x+48)<30&&abs(z)<30)h+=(peak-h)*smooth((30-hypot(x+48,z))/9);
     return h;
   }
+  // Southeast profile from the uncropped Terrarium tiles. Start at
+  // q=480, every 40 game metres. Relative corrections keep the transverse
+  // ridges of the baked grid, and taper away before the summit structures.
+  const shoulder=[-8,-9,-12,-15,-19,-22,-26,-29,-31,-33,-35,-35,-33,-28,-25,-20,-14.5,-7.25,0];
+  function southFace(u,q,h){
+    if(q<=346||q>=1200)return h;
+    const width=min(475,140+(1200-q)*.68);
+    if(abs(u)>=width)return h;
+    const i=max(0,(q-480)/40),k=i|0;
+    const delta=shoulder[k]+(shoulder[k+1]-shoulder[k])*(i-k);
+    // The legacy flat temple pad ended in a steep ridge. Join the
+    // rear terrace to the woodland over its entire 134 m transition.
+    const blend=smooth((480-q)/115);
+    const line=53+(q-346)*.09;
+    const adjusted=h+delta+(line-h-delta)*blend;
+    return h+(adjusted-h)*smooth((width-abs(u))/(width*.8))*smooth((q-346)/35);
+  }
   function ground(x,z){
     let h=elevation(x,z);
     // The coarse DEM includes a flat pad wider than the summit itself.
@@ -74,9 +91,10 @@ const Dashu=(()=>{
       h=min(205+rise,max(205-rise,h));
     }
     if(wet(x,z))return W.grade(x-wx,z-wz,h);
-    if(court(x,z)){
+    if(x> -400&&x<940&&z> -110&&z<1300){
       const [u,q]=campus(x,z);
-      h=KaifuPark.grade(u,q,h);
+      h=southFace(u,q,h);
+      if(court(x,z))h=KaifuPark.grade(u,q,h);
     }
     // Level the avenue across the east slope. Keep the lookout on its
     // own bank above the far pavement and the temple court on the near side.
