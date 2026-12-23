@@ -16,7 +16,7 @@ const DashuScene=(()=>{
     }
     // Split ground on grid lines. Spend the small cells only along shores
     // with pedestrian walkways and around the nested temple courtyards.
-    const terrain=lambert({map:litter,color:winter?0xe6f2ff:0x9ea579});
+    const terrain=lambert({map:litter,color:winter?0xe6f2ff:season===2?0xb9aa87:0x91b87e});
     // A single static canopy mask shades both shoulders and trails without
     // a second forest render on phones. Sample in terrain coordinates.
     const sheet=document.createElement('canvas');sheet.width=sheet.height=1536;
@@ -33,6 +33,21 @@ const DashuScene=(()=>{
           ${path?'float verge=smoothstep(.34,.50,abs(vMapUv.x-.5));diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.65,.36),verge);':''}`);
       };
       material.customProgramCacheKey=()=>path?'dashuPath':'dashuFloor';
+    }
+    // Keep the leaf litter in clearings, fade to moss under the trees.
+    if(!winter){
+      const landShader=terrain.onBeforeCompile;
+      const moss=texture('moss-small');
+      terrain.customProgramCacheKey=()=> 'forestHumus';
+      terrain.onBeforeCompile=shader=>{
+        landShader(shader);
+        shader.uniforms.mossMap={value:moss};
+        shader.fragmentShader='uniform sampler2D mossMap;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          vec3 leafFloor=texture2D(map,vMapUv*1.6).rgb;
+          vec3 mossFloor=texture2D(mossMap,vMapUv*.86).rgb;
+          float green=smoothstep(.012,.11,texture2D(mossMap,vMapUv*.12).g);
+          diffuseColor.rgb*=mix(leafFloor*1.22,mossFloor*vec3(.84,2.17,1.12),green*${season===2?'.37':'.92'});`);
+      };
     }
     if(winter){terrain.map=null;terrain.color.set(0xc8d4dc)}
     const detail=lambert({map:soil,color:winter?0xe9eaed:0xc2af93,side:T.DoubleSide,
@@ -122,7 +137,26 @@ const DashuScene=(()=>{
           const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
           tint.push(1+.31*m,1+(season===2?.88:1.55)*m,1+.62*m);
         }
-        if(i*j)ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
+      }
+      // The 8 m base grid misses a 2.5 m cut. Subdivide only intercepted
+      // cells; taper to their original triangles outside the shoulder.
+      const span=160/n;
+      for(let i=1;i<=n;i++)for(let j=1;j<=n;j++){
+        const a=x+j*span,b=z+i*span,k=i*(n+1)+j;
+        if(gardenPatch||S.trail(a-span*.5,b-span*.5,false,true)>span*.72+4){
+          ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
+          continue;
+        }
+        const first=p.length/3;
+        for(let l=0;l<=span;l++)for(let m=0;m<=span;m++){
+          const u=a-span+m,v=b-span+l,t=first+l*(span+1)+m;
+          const raw=((span-max(l,m))*p[(k-n-2)*3+1]+min(l,m)*p[k*3+1]+abs(l-m)*p[(l>m?k-1:k-n-1)*3+1])/span;
+          const d=S.trail(u,v,false,true),bed=ground(u,v)-.005;
+          const cut=max(0,min(1,(2.45-d)*1.45))*min(1,S.carriageGap(u,v)*.8);
+          p.push(u,raw+(bed-raw)*min(1,max(0,(4-d)*.72))-.175*cut,v);
+          uv.push(u/7,v/7);
+          if(l*m)ix.push(t-span-2,t-1,t,t-span-2,t,t-span-1);
+        }
       }
       cells.set((x/160)*64+z/160,{n,p});
       const patch=geometry(p,uv,ix);
@@ -234,15 +268,85 @@ const DashuScene=(()=>{
     const asphalt=lambert({map:texture(paint),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
     dapple(asphalt,false);
     yield 75;
+    // Use the same shadow mask for the road, stone flights and forest floor.
+    const stone=lambert({map:soil,vertexColors:true,side:T.DoubleSide});
+    dapple(stone,false);
+    const surfaceShader=stone.onBeforeCompile;
+    stone.customProgramCacheKey=()=> 'granite';
+    stone.onBeforeCompile=shader=>{
+      surfaceShader(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+        'diffuseColor.rgb*=.60+.95*texture2D(map,vMapUv).ggg;');
+    };
+    const drive=lambert({map:soil,color:winter?0xbac1c5:0x787976,side:T.DoubleSide,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
+    dapple(drive,false);
+    const driveShader=drive.onBeforeCompile;
+    drive.customProgramCacheKey=()=> 'summitRoad';
+    drive.onBeforeCompile=shader=>{
+      driveShader(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+        'float curb=abs(vMapUv.x-.5); diffuseColor.rgb*=(.64+texture2D(map,vMapUv*2.).ggg)*(curb>.47?1.38:curb>.455?.53:1.);');
+    };
+    // Do not submit the whole 8 km road when walking through a single bend.
+    const lanes=new Map(),roadTiles=[];
+    function strip(x,z,material,name){
+      const key=material.id+':'+name+':'+floor(x/384)+':'+floor(z/384);
+      if(!lanes.has(key))lanes.set(key,{p:[],uv:[],ix:[],colors:[],material,name});
+      return lanes.get(key);
+    }
+    // Each slab has a level tread on the fall line and a darker exposed nose.
+    // The camera follows the smooth walking grade through the middle of each step.
+    function flight(x,z,u,v,width){
+      const length=hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length;
+      const half=width*.5,run=length-8;
+      if(run<4)return;
+      const n=Math.ceil(run/.46),span=run/n;
+      let prior;
+      for(let j=0;j<n;j++){
+        const d=4+j*span,a=x+dx*d,b=z+dz*d;
+        if(S.carriageGap(a,b)<1.35){prior=null;continue}
+        const w=half-.045+.018*sin(7*d);
+        const h=ground(a+dx*span*.5,b+dz*span*.5);
+        const rise=ground(a+dx*span,b+dz*span)-ground(a,b);
+        const top=h+.058,front=top-.5*rise,back=top+.5*rise;
+        const slope=abs(rise)<.04||j%17>=15?rise:rise*.08;
+        const level=top-slope*.5,end=top+slope*.5;
+        const {p,uv,ix,colors}=strip(a,b,stone,'山径石阶');
+        const lum=(winter?1.24:1)*(.44+.055*sin(d*9.4)+.032*cos(d*5));
+        function edge(t,y,shade){
+          for(const r of [-w,w]){
+            p.push(a+dx*t-dz*r,y,b+dz*t+dx*r);
+            uv.push((r+w)*.56,(d+t)*.6);
+            colors.push(lum*shade,lum*shade*.97,lum*shade*.88);
+          }
+        }
+        const k=p.length/3;
+        edge(0,level,.88);edge(span,end,1);
+        ix.push(k,k+1,k+2,k+2,k+1,k+3);
+        edge(0,prior??front-.12,.37);edge(0,level,.48);
+        for(let j=uv.length-8;j<uv.length;j+=2)uv[j+1]+=j<uv.length-4?-.13:0;
+        ix.push(k+4,k+5,k+6,k+6,k+5,k+7);
+        edge(0,front-.68,.38);edge(span,back-.68,.4);
+        ix.push(k,k+2,k+8,k+8,k+2,k+10,k+1,k+9,k+3,k+3,k+9,k+11);
+        prior=end;
+      }
+    }
     // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
     for(const {points,width,kind,name} of S.roads){
       const avenue=kind==='avenue';
       if(points[0][1]===-1528)continue;
-      const p=[],uv=[],ix=[];
+      const approach=points[0][0]===145&&points[0][1]===-1248;
+      const stairs=kind==='steps';
+      const surface=avenue?asphalt:approach||kind==='paving'?entryPath:
+        stairs||kind==='summit'||points===S.network[0]||points===S.network[12]?drive:detail;
+      const title=avenue?name:approach?'北门林荫道':'山路';
       let dist=0;
       for(let i=1;i<points.length;i++){
         const [x,z]=points[i-1],[u,v]=points[i],len=hypot(u-x,v-z),n=Math.ceil(len/1.8);
         if(!n)continue;
+        if(stairs)flight(x,z,u,v,width);
+        const {p,uv,ix}=strip((x+u)*.5,(z+v)*.5,surface,title);
         for(let j=0;j<=n;j++){
           const a=x+j*(u-x)/n,b=z+j*(v-z)/n;
           let angle=Math.atan2(v-z,u-x);
@@ -250,20 +354,26 @@ const DashuScene=(()=>{
           if(prev)angle=Math.atan2((v-z)/len+(j?(prev[1]-v):(z-prev[1]))/hypot(prev[0]-a,prev[1]-b),
             (u-x)/len+(j?(prev[0]-u):(x-prev[0]))/hypot(prev[0]-a,prev[1]-b));
           // Test the centre of each strip so both approaches stop at the deck.
+          const slab=stairs&&j*len/n>5&&j*len/n<len-5&&S.carriageGap(a,b)>3;
           const paved=j&&!onApron(a,b)&&!S.yard(a,b)&&!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n));
           for(let k=0;k<=4;k++){
             const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
-            p.push(xx,paving(xx,zz)+(avenue?.083:.043),zz);uv.push(k/4,(dist+len*j/n)/width);
+            p.push(xx,stairs?ground(xx,zz)+(slab?-.11:.035):paving(xx,zz)+(avenue?.083:.043),zz);uv.push(k/4,(dist+len*j/n)/width);
             if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
         }
         dist+=len;
       }
-      const approach=points[0][0]===145&&points[0][1]===-1248;
-      mesh(geometry(p,uv,ix),avenue?asphalt:approach||kind==='paving'?entryPath:detail,
-        avenue?name:approach?'北门林荫道':'山路');
-
     }
+    for(const {p,uv,ix,colors,material,name} of lanes.values()){
+      if(!ix.length)continue;
+      const g=geometry(p,uv,ix);
+      if(colors.length)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      const piece=mesh(g,material,name);
+      g.computeBoundingBox();
+      roadTiles.push({piece,box:g.boundingBox});
+    }
+    lanes.clear();
     cells.clear();
     const leaf=texture('bough'),leaves=lambert({map:leaf,alphaTest:.41,side:T.DoubleSide});
     const wood=lambert({map:bark});
@@ -416,13 +526,6 @@ const DashuScene=(()=>{
         for(const side of [-1,1])box(x+side*2.1*cos(a),ground(x,z)+.012,z+side*2.1*sin(a),.17,.023,2,0x89847e,-a);
       }
     }
-    // Low stone risers follow the ascent at the eastern woodland stop.
-    const stair=stations[39];
-    const heading=Math.atan2(73.5-stair.x,stair.z+127.5);
-    for(let k=0;k<88;k++){
-      const x=stair.x+sin(heading)*k*.45,z=stair.z-cos(heading)*k*.45;
-      box(x,ground(x,z)-.076,z,1.9,.32,.452,k%2?0xb7b7b3:0xacabaa,-heading);
-    }
     const ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,summitOnly:true});
     function district(place,yaw,build){
       const group=new T.Group(),localObstacles=[];
@@ -483,14 +586,6 @@ const DashuScene=(()=>{
         box(a,h+.5,b,1.46,.08,.09,0x765436,yaw);
         obstacles.push({x:a,z:b,r:.13});
       }
-    }
-    // Shallow stone steps on the public path along the southern bank.
-    const base=stations[1],dx=stair.x-base.x,dz=stair.z-base.z;
-    const angle=Math.atan2(dx,-dz);
-    for(let j=0;j<106;j++){
-      const d=10+.46*j;
-      const x=base.x+d*sin(angle),z=base.z-d*cos(angle);
-      box(x,ground(x,z)-.07,z,1.86,.32,.467,j%3?0xada89f:0x948d82,-angle);
     }
     // The lookout sits on a walkable mound across the avenue.
     for(let i=-7;i<=7;i++){
@@ -751,9 +846,130 @@ const DashuScene=(()=>{
     yield 81;
     const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season});
     if(!night)feedGround();
+    // Restore the three layers missing under the tall, widely spaced crowns.
+    // Sample once along the public paths. Keep the summit view, the stream of
+    // basalt, feeding clearings and the sight lines at every entrance open.
+    let forestSeed=753191;
+    const pick=()=>((forestSeed=(Math.imul(forestSeed,1664525)+1013904223)>>>0)/4294967296);
+    const hues=[[0x93bc55,0xcddd72,0x81af65],[0x7aaf56,0xa7c45b,0x6b9457],
+      [0xc79255,0xe9b14c,0x98a14e],[0x8a9b92,0xcdd5cd,0xbcc5b9]][season];
+    const banks=new Map();
+    function bank(x,z){
+      const id=floor(x/176)*64+floor(z/176);
+      if(!banks.has(id))banks.set(id,{rail:[],stone:[],fern:[]});
+      return banks.get(id);
+    }
+    function openView(x,z){
+      return hypot(x+48,z)<32||x> -36&&x<360&&abs(z)<20+(x+47)*.59||
+        x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills.reserved(x,z)||
+        S.basin(x,z,1.12)||S.board(x,z);
+    }
+    // Cluster young trees, bushes and scree in pockets. The path runs through
+    // the trees rather than along two regularly planted hedges.
+    function pocket(x,z,depth){
+      const margin=S.trail(x,z,true);
+      if(margin<.65||openView(x,z))return;
+      const y=ground(x,z);
+      const near=stations.some(s=>abs(s.x-x)<20&&abs(s.z-z)<20);
+      if(near&&margin>1.4)return;
+      const bloom=season===0&&pick()<.055;
+      const tone=bloom?0xf5b3ba:hues[floor(3*pick())];
+      const patch=cell(x,z);
+      if(depth>4&&margin>3.2&&!near&&pick()<.26){
+        const h=5.1+5.6*pick(),r=.068+.085*pick();
+        patch.near.push([x,y+h*.31-.23,z,r,h*.62+.62,r,0x9e8263]);
+        obstacles.push({x,z,r:r+.02});
+        for(let k=0;k<2;k++)patch.leaves.push([x,y+h*.68,z,h*.98,h*.73,1,tone,k*1.56+sin(x)]);
+        shade.fillStyle='rgba(16,36,16,.48)';shade.beginPath();
+        shade.arc((x+1920-1)*.4,(z+1920+1)*.4,h*.16,0,2*PI);shade.fill();
+      }
+      const r=min(margin*.91,near?.52:depth<3?1.26:3.4,(.46+pick()*1.48)*(depth>4?1.95:1));
+      const angle=pick()*PI;
+      if(winter&&pick()>.48)return;
+      for(let k=0;k<2;k++)patch.leaves.push([x,y+r*.29,z,r*1.82,r*1.24,1,tone,angle+k*1.58]);
+      if(depth>4&&pick()<.41)patch.leaves.push([x+.27*r,y+.84*r,z,r*1.66,r*1.22,1,tone,angle+.93]);
+      if(depth<5&&pick()<.31&&margin>1.08){
+        const size=min(.99,r)*(.48+pick()*.68);
+        bank(x,z).stone.push([x,y,z,size,size*(.56+pick()*.54),size*.83,winter?0xd3d8d5:0x908b75,angle,.28-pick()*.56]);
+        if(size>.48)obstacles.push({x,z,r:size*.71});
+      }
+    }
+    // Low timber barriers are restricted to the downhill side of exposed
+    // runs. Leave frequent gaps, especially at crossings and landings.
+    function handrail(x,z,dx,dz,len,width){
+      const shoulder=width*.5+.29;
+      const side=ground(x-dz*4,z+dx*4)<ground(x+dz*4,z-dx*4)?1:-1;
+      let previous;
+      for(let i=0;i<=len;i+=1.85){
+        const u=x+dx*i-dz*shoulder*side,v=z+dz*i+dx*shoulder*side;
+        if(S.trail(u,v,true)<.19||openView(u,v)||stations.some(s=>hypot(u-s.x,v-s.z)<5)){
+          previous=null;continue;
+        }
+        const h=ground(u,v),list=bank(u,v).rail;
+        list.push([u,h+.39,v,.15,1.22,.15,0x6a4932,0],[u,h+1.02,v,.18,.058,.18,0xac8660]);
+        obstacles.push({x:u,z:v,r:.105});
+        if(previous!=null){
+          const dh=h-previous;
+          for(const [alt,size,color] of [[.89,.115,0x915f3b],[.38,.083,0x62412e]])
+            list.push([u-dx*.925,h+alt-dh*.5,v-dz*.925,hypot(1.85,dh),size,size,color,Math.atan2(-dz,dx),Math.atan2(dh,1.85)]);
+          for(let j=1;j<4;j++)obstacles.push({x:u-j*dx*.4625,z:v-j*dz*.4625,r:.07});
+        }
+        previous=h;
+      }
+    }
+    for(const {points,width,kind,name} of S.roads){
+      const stairs=kind==='steps',bend=kind==='summit';
+      if(!(stairs||bend||name==='火山瀑林径'||points===S.network[0]||points===S.network[7]||
+         points===S.network[12]||points[0]===S.network[0][0]||points[0][0]===-1770&&points[1][0]===-1747))continue;
+      for(let i=1;i<points.length;i++){
+        const [x,z]=points[i-1],[a,b]=points[i],length=hypot(a-x,b-z),dx=(a-x)/length,dz=(b-z)/length;
+        if(length<9)continue;
+        if(i%6===0)yield 81;
+        for(let d=1;d<length;d+=1.15+pick()*1.45){
+          const t=x+dx*d,k=z+dz*d;
+          const density=.66+.21*cos(t*.108+k*.19)+.19*sin(t*.27-k*.039);
+          for(const side of [-1,1]){
+            const pos=r=>[t-side*dz*(r+width*.5),k+side*dx*(r+width*.5)];
+            for(const depth of [1+pick()*2.2,3.6+pick()*6,10+pick()*17]){
+              if(pick()<density)pocket(...pos(depth),depth);
+            }
+            if(!winter&&pick()<density){
+              const [u,v]=pos(.42+pick()*.66);
+              if(S.trail(u,v,true)<.38||openView(u,v))continue;
+              const scale=.25+.45*pick(),angle=pick()*PI;
+              for(let j=0;j<2;j++)bank(u,v).fern.push([u,ground(u,v)+scale*.36,v,scale*1.72,scale,1,
+                season===2?0xb5934f:0xb2d966,angle+1.57*j]);
+            }
+          }
+        }
+        if(stairs||bend||points===S.network[7]){
+          const grade=abs(ground(a,b)-ground(x,z))/length;
+          if(grade>(stairs?.135:.095)&&length>27)
+            for(let d=6+pick()*8;d+10<length;d+=54+pick()*38)
+              handrail(x+dx*d,z+dz*d,dx,dz,min(20+pick()*21,length-d-6),width);
+        }
+      }
+    }
     canopy.needsUpdate=true;
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
     yield 82;
+    const bankTiles=[];
+    const cliff=lambert({map:basalt}),rails=lambert({map:bark}),beam=new T.BoxGeometry();
+    const fernSheet=document.createElement('canvas');fernSheet.width=192;fernSheet.height=128;
+    const ctx=fernSheet.getContext('2d'),fronds=images['leaves-small'];
+    for(let i=0;i<11;i++){
+      const h=64+44*pick(),angle=i*.25-1.25;
+      ctx.save();ctx.translate(96,124);ctx.rotate(angle);
+      ctx.drawImage(fronds,i%4*fronds.width/4,0,fronds.width/4,fronds.height,-h*.13,-h,h*.26,h);ctx.restore();
+    }
+    const bracken=lambert({map:texture(fernSheet),side:T.DoubleSide,alphaTest:.38,emissive:0x182107});
+    for(const {rail,stone,fern} of banks.values()){
+      for(const part of [instances(rail,beam,rails,'登山木栏',true),
+          instances(stone,ico,cliff,'坡岸碎岩',true),instances(fern,plane,bracken,'林下蕨丛')]){
+        if(part){part.computeBoundingBox();bankTiles.push(part)}
+      }
+    }
+    banks.clear();
     const regions=new Map();
     for(const a of clusters.values()){
       const id=floor(a.x/512)*32+floor(a.z/512);
@@ -803,6 +1019,11 @@ const DashuScene=(()=>{
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
         scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;
         nearRange.value=altitude<96?range:0;
+        // Fine geometry is occluded by the forest from the path. Tower
+        // views and elevated cameras still see all the way to the horizon.
+        const reach=altitude>8||y>255?Infinity:300;
+        for(const {piece,box} of roadTiles)piece.visible=box.distanceToPoint(camera.position)<reach;
+        for(const m of bankTiles)m.visible=altitude<42&&m.boundingBox.distanceToPoint(camera.position)<(m.material===bracken?50:106);
         for(const a of patches)a.part.visible=(x-a.x)**2+(z-a.z)**2<325**2;
         for(const a of clusters.values()){
           const d=(x-a.x)**2+(z-a.z)**2,close=d<range*range&&altitude<96;

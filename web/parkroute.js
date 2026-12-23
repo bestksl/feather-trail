@@ -115,7 +115,8 @@ const ParkRoute=(()=>{
     const polar=(a,r=t.mid)=>[t.x+r*cos(t.start+a),t.z+r*sin(t.start+a)];
     const stair=[station(11),polar(-.09,t.stairOut+.5),...steps(58,f=>polar(t.turn*f)),
       ...steps(56,f=>polar(t.turn+.02+f*PI*2,3.65))];
-    if(S.big)return [...S.network,stair];
+    // Keep the shortcut stairs for walkers. The road reaches every landing.
+    if(S.big)return network.riding?S.bikePaths:[...S.network,stair];
     const result=[
       [...S.route,S.route[0]],...S.mapTrails,
       steps(427,f=>[-48-f*427,S.ridgePath(-48-f*427)]),

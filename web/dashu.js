@@ -196,7 +196,7 @@ const Dashu=(()=>{
       if(nearTower(x,z))return base.floor(x,z)+peak-base.peak;
       if(wet(x,z))return W.floor(x-wx,z-wz)??ground(x,z);
       if(pierAt(x,z))return 16.04;
-      return ground(x,z);
+      return pathFloor(x,z);
     }
     function walkable(x,z){
       if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
@@ -252,14 +252,28 @@ const Dashu=(()=>{
       const points=list.map(p=>typeof p==='number'?pts[p]:p);
       network.push(points);roads.push({width,points});
     }
+    // Surveyed junctions stay fixed. The shorter paths turn with the spurs,
+    // crossing the long carriage road on their way up to the mast.
+    function climb(name,...line){
+      add(2.55,...line);
+      Object.assign(roads.at(-1),{kind:'steps',name});
+    }
     // Lower forest circuit, long summit ascent, secondary woodland paths.
     add(5,4,[321,-856.5],0,[600,-585],[723,-354],37,[646.5,129],[589.5,294],[411,535.5],6,[-120,780],15,[-531,702],19,[-978,367.5],17,18,[-1083,-379.5],[-882,-651],14,[-211.5,-991.5],4);
     add(4,0,[256.5,-661.5],9,[-357,-654],[-607.5,-550.5],12,[-808.5,-73.5],16,[-568.5,342],[-310.5,523.5],[-109.5,541.5],[145.5,436.5],[345,279],[423,60],[357,-178.5],1,[324,-463.5],[91.5,-552],13,[-459,-240],8,[-430.5,6],[-286.5,174],[-252,201],10,[-252,225],[-79.5,301.5],[127.5,249],[235.5,67.5],39,[94.5,-292.5],[-100.5,-256.5],[-273,-129],[-298.5,7.5],[-193.5,124.5],[-27,147],[100.5,48],[46.5,-63],[-9,-79.5],[-19,-9],[-31,0],5,[-48,0],11);
-    add(2.2,4,9,13,[-100.5,-256.5],[-19,-9]);
-    add(2,37,[511.5,-289.5],[454.5,-349.5],1,39,[73.5,-127.5],[-19,-9]);
+    roads.at(-1).kind='summit';
+    climb('北坡登山道',4,[122,-925],[89,-898],[69,-853],[35,-813],
+      [6,-801],[-21,-765],9,[-113,-632],[-171,-576],[-198,-513],[-258,-474],13,
+      [-260,-357],[-208,-344],[-159,-297],[-100.5,-256.5],[-90,-206],
+      [-58,-155],[-60,-112],[-35,-74],[-19,-9]);
+    climb('东坡登山道',37,[566,-174],[511.5,-289.5],[454.5,-349.5],1,
+      [420,-344],[375,-321],[349,-270],[299,-233],39,
+      [194,-161],[143,-128],[73.5,-127.5],[24,-89],[-19,-9]);
     add(3,0,[452,-680],[492,-624],[501,-560],[477,-511],[441,-457],[434,-422],1);
     roads.at(-1).name='火山瀑林径';
-    add(2,6,[-109.5,541.5],[-79.5,301.5],[-27,147],[-31,0]);
+    climb('南坡登山道',6,[35,695],[-5,623],[-67,598],[-109.5,541.5],
+      [-87,487],[-99,419],[-70,365],[-79.5,301.5],[-44,242],[-45,194],[-27,147],
+      [-42,102],[-23,69],[-31,0]);
     add(2,18,12,8,16,17);
     add(5,22,[145,-1201],[151,-1156],[167,-1104],[165,-1050],[150,-1004],4);
     add(4,22,[302,-1196],[453,-1170],[811.5,-967.5],[958.5,-742.5],3,[945,-255],2,31,[1300,389],40,[1468,303],[1521,198],[1531.5,-171],[1434,-396],[1441.5,-702],[1261.5,-802.5],[958.5,-742.5]);
@@ -290,7 +304,7 @@ const Dashu=(()=>{
     // Connect the west slope to the ascent from Banbian Street at the
     // existing bend. Keep the meandering footpath off the road to the peak.
     add(2.2,12,[-779,-280],[-700,-261],[-646,-306],[-556,-293],[-515,-349],[-427,-371],13);
-    roads.at(-1).name='西坡登山步道';
+    Object.assign(roads.at(-1),{name:'西坡登山步道',kind:'steps'});
     add(2.4,bridgeEast,[-807,-363],[-607.5,-550.5]);
     add(7,29,22);
     add(2,[145,-1456],[167,-1456],[172,-1415],[170,-1381],[145,-1381]);
@@ -340,24 +354,64 @@ const Dashu=(()=>{
     add(3,33,[-1083,-379.5]);
     add(3,28,[-1734,376.5],[-1711.5,688.5],[-1504.5,796.5],35,38);
     add(3,35,[-1249.5,390],[-1440,-12]);
+    const climbs=roads.filter(r=>r.kind==='steps');
+    const bikePaths=network.filter(line=>!climbs.some(r=>r.points===line));
+    for(const route of climbs){
+      const p=route.points;
+      for(const [i,[x,z]] of p.entries()){
+        if(!p[i+1])break;
+        const st=stations.find(a=>a.x===x&&a.z===z);
+        if(!st||![4,6,9,13,39].includes(stations.indexOf(st)))continue;
+        const [u,v]=p[i+1];
+        st.yaw=Math.atan2(u-x,z-v);
+        st.pitch=.15;
+      }
+    }
+    stations[4].day='前方走北坡石阶，经北岭松风、半山云径登顶。骑行走环山路。';
+    stations[39].day='沿东坡石阶往上，林隙里可以回望蜀峰湾。';
     const grid=new Map();
-    for(const {points,width} of roads)for(let i=1;i<points.length;i++){
+    for(const {points,width,kind} of roads)for(let i=1;i<points.length;i++){
       const [x,z]=points[i-1],[u,v]=points[i],a=u-x,b=v-z,d=a*a+b*b;
       if(!d)continue;
-      const edge={x,z,a,b,d,width};
+      const edge={x,z,a,b,d,width,stairs:kind==='steps'};
       for(let r=(min(x,u)-12)>>5;r<=((max(x,u)+12)>>5);r++)
         for(let k=(min(z,v)-12)>>5;k<=((max(z,v)+12)>>5);k++){
           const id=r*256+k;if(!grid.has(id))grid.set(id,[]);grid.get(id).push(edge);
         }
     }
-    function trail(x,z,margin=false){
+    function trail(x,z,margin=false,stepsOnly=false){
       const list=grid.get((x>>5)*256+(z>>5));if(!list)return 100;
       let d=100;
       for(const e of list){
         const a=x-e.x,b=z-e.z,t=clamp((a*e.a+b*e.b)/e.d);
-        d=min(d,hypot(a-t*e.a,b-t*e.b)-(margin?e.width*.5:0));
+        if(!stepsOnly||e.stairs)d=min(d,hypot(a-t*e.a,b-t*e.b)-(margin?e.width*.5:0));
       }
       return d;
+    }
+    function roadClearance(list,x,z){
+      let gap=10;
+      for(const e of list){
+        if(e.stairs)continue;
+        const a=x-e.x,b=z-e.z,t=clamp((a*e.a+b*e.b)/e.d);
+        gap=min(gap,hypot(a-t*e.a,b-t*e.b)-e.width*.5);
+      }
+      return gap;
+    }
+    // Cut narrow steps across the hillside. Return to the original profile
+    // near junctions and blend both shoulders back into the natural slope.
+    function pathFloor(x,z){
+      const h=ground(x,z),list=grid.get((x>>5)*256+(z>>5));
+      if(!list)return h;
+      for(const e of list){
+        if(!e.stairs)continue;
+        const a=x-e.x,b=z-e.z,t=(a*e.a+b*e.b)/e.d;
+        if(t<=0||t>=1)continue;
+        const offset=(a-e.a*t)**2+(b-e.b*t)**2;
+        if(offset>=16)continue;
+        const blend=smooth(roadClearance(list,x,z)/3)*smooth((4-Math.sqrt(offset))/2.73)*smooth(min(t,1-t)*Math.sqrt(e.d)/5);
+        return h+(ground(e.x+t*e.a,e.z+t*e.b)-h)*blend;
+      }
+      return h;
     }
     function zone(x,z){
       let k=0,d=Infinity;
@@ -369,7 +423,7 @@ const Dashu=(()=>{
     const anchors={},empty=Object.freeze([]);
     const forest=()=>anchors.deep??empty;
     const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
-    const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,ground,walkable,floor,board,stations,network,roads,trail,road:trail,route:network[1],tower,
+    const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,carriageGap:(x,z)=>roadClearance(grid.get((x>>5)*256+(z>>5))||empty,x,z),ground:pathFloor,walkable,floor,board,stations,network,bikePaths,roads,trail,road:trail,route:network[1],tower,
       pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,axis,campus,temple,local,court,angle,
       perches:()=>anchors.tree??empty,forest,lavaZ,upland:forest,nests:()=>[],
       cycleBay(i,side){const {x,z,yaw}=stations[i],d=i===22?2.4:-1;return {x:x+sin(yaw)*d+5.5*side*cos(yaw),z:z-cos(yaw)*d+5.5*side*sin(yaw)}},
