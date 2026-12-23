@@ -583,7 +583,7 @@ window.FieldAccount=(()=>{
       '<form id="authForm" class="playerForm">'+
       identityFields(join,recover)+
       (join?'<div id="generatedTip" role="status" hidden><span>已生成 12 位密码，请先保存。</span><button type="button" id="copyPassword">复制密码</button></div>':'')+
-      '<p>游客档仅存本机，登录后可手动合并。图鉴总榜显示已同步种数，昵称默认不公开。</p>'+
+      '<p>游客档仅存本机，登录后可手动合并。默认不参与排名，可在个人资料中选择参加。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
       join||recover?()=>auth('login',target):target?()=>Guide.resume(target):null);
@@ -691,13 +691,18 @@ window.FieldAccount=(()=>{
       '<div class="playerFigures"><div><small>我的图鉴</small><b>'+anyCount()+' 种</b></div><div><small>本机原片</small><b>'+photos.length+' 张</b></div>'+
       '<button id="seeRanks"><small>联机鸟种榜 ›</small><b>'+user.count+' 种</b></button></div>'+
       '<form id="nameForm" class="playerForm">'+input('playerName','显示昵称','最多 10 个字','nickname','maxlength="10"')+
-      '<label class="playerShare"><input type="checkbox" id="publicRank">在鸟种榜公开昵称和真人鸟赛种数</label>'+
+      '<fieldset class="rankPrivacy"><legend>参与排名</legend><div>'+
+      '<label class="playerShare"><input type="checkbox" autocomplete="off" id="journalRank">图鉴总榜</label>'+
+      '<label class="playerShare"><input type="checkbox" autocomplete="off" id="publicRank">真人鸟赛榜</label></div>'+
+      '<p>勾选并保存后，游客也能看到你的昵称和对应的鸟种数。取消勾选并保存即可退出，图鉴和成绩会保留。</p></fieldset>'+
       '<button id="saveProfile" class="primary" type="submit">保存资料</button></form>'+
       '<div class="playerLinks"><button id="mergeGuest">合并游客档</button><button id="syncNow">同步存档</button><button id="signOut">退出登录</button></div>'+
       (user.canUndo?'<button class="secondary" id="undoCloud">合并上一次失忆前的图鉴</button>':'')+
-      '<button class="secondary" id="recentRaces">我的真人鸟赛　›</button><p>未公开昵称时，其他人在图鉴总榜看到的是「匿名鸟友」。合并图鉴时保留最高分和拍摄地点。器材和皮肤下次进入生效。原片和昆虫记录留在本机。</p>');
+      '<button class="secondary" id="recentRaces">我的真人鸟赛　›</button><p>合并图鉴时保留最高分和拍摄地点。器材和皮肤下次进入生效。原片和昆虫记录留在本机。</p>');
     by('playerName').value=user.name;
-    by('publicRank').checked=user.public;
+    const choices={public:!!user.public,journalRank:!!user.journalRank};
+    by('publicRank').checked=choices.public;
+    by('journalRank').checked=choices.journalRank;
     fail(message||error);
     by('seeRanks').onclick=()=>rank(()=>profile(),'race');
     // Cloud album/link UI stays off unless the account service explicitly
@@ -721,10 +726,15 @@ window.FieldAccount=(()=>{
     });
     by('nameForm').onsubmit=e=>{
       e.preventDefault();
-      const name=by('playerName').value.trim(),show=by('publicRank').checked;
+      const changes={uid:user.id,name:by('playerName').value.trim()};
+      // Editing a nickname must not re-enable a board disabled on another device.
+      for(const [key,id] of [['public','publicRank'],['journalRank','journalRank']]){
+        const checked=by(id).checked;
+        if(checked!==choices[key])changes[key]=checked;
+      }
       action(async()=>{
-        await schedule(async()=>absorb(await api('profile',{uid:user.id,name,public:show})));
-        overlay();showProgress();identify();profile('资料已保存，下次入房使用新昵称。');
+        await schedule(async()=>absorb(await api('profile',changes)));
+        overlay();showProgress();identify();profile('个人资料和排名设置已保存。');
       });
     };
     by('mergeGuest').onclick=()=>action(guest);
@@ -801,8 +811,8 @@ window.FieldAccount=(()=>{
       line.className='playerRow'+(player.me?' mine':'');
       const pos=add(line,'b',player.rank);
       if(player.rank<=3)pos.className='medal medal'+player.rank;
-      const name=add(line,'span',player.name||'匿名鸟友');
-      name.className=player.name?'rankName':'rankName anonymous';
+      const name=add(line,'span',player.name);
+      name.className='rankName';
       if(player.me)add(name,'small','我');
       if(!race){
         const progress=add(line,'div','');
@@ -823,26 +833,27 @@ window.FieldAccount=(()=>{
       by('panelMeta').textContent=race?'大蜀山 · 盛夏日间':'全地图 · '+birds.length+' 种';
       by('rankMetric').hidden=race;
       root.classList.toggle('raceRanks',race);
-      by('rankRule').textContent=race?'登录参加真人鸟赛，跨局去重。仅展示自愿公开的成绩。':'按已同步鸟种数排名，同种数并列 · 前 100 名';
+      by('rankRule').textContent=race?'登录参加真人鸟赛，跨局去重。仅展示自愿公开的成绩。':'仅展示自愿参与的玩家，按已同步种数排名 · 前 100 名';
       identity.textContent=user?user.name:race?'真人鸟赛':'我的图鉴 · 游客';
       count.textContent=user?'—':race?'组队观鸟':anyCount()+' 种';
-      hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'登录后合并图鉴，就能上榜。';
-      account.textContent=user?race?'管理公开设置':'管理个人资料':'登录 / 注册';
+      hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'登录后可自愿参与图鉴排名。';
+      account.textContent=user?'排名设置':'登录 / 注册';
       account.onclick=open;
       root.textContent='正在读榜…';root.scrollTop=0;
       try{
         const data=await api(race?'rank':'rank?board=journal');
         if(!root.isConnected||ticket!==request)return;
-        if(data.board!==board)throw Error('榜单正在更新，请稍后重试。');
-        const {mine,rows}=data;
+        if(data.board!==board||typeof data.participating!=='boolean')throw Error('榜单正在更新，请稍后重试。');
+        const {mine,rows,participating}=data;
         if(user&&mine?.id===user.id){
           if(race)user.count=mine.count;
-          count.textContent=mine.rank?'第 '+mine.rank+' 名':'暂未上榜';
-          hint.textContent=race?(mine.count+' 种 · '+(user.public?'已公开':'未公开')):('已同步 '+mine.count+' 种 · '+(user.public?'昵称已公开':'昵称未公开'));
+          user[race?'public':'journalRank']=participating;
+          count.textContent=!participating?'未参与排名':mine.rank?'第 '+mine.rank+' 名':'暂未上榜';
+          hint.textContent=!participating?'你的成绩不会出现在此榜单。':race?'真人鸟赛 · '+mine.count+' 种':'已同步 '+mine.count+' 种';
         }else if(user)hint.textContent='登录状态已变化，请刷新页面。';
         root.replaceChildren();
         for(const player of rows)row(player,race);
-        if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'拍到第一种鸟并同步图鉴，就能登上榜首。');
+        if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'还没有玩家公开图鉴成绩。');
       }catch(e){
         if(!root.isConnected||ticket!==request)return;
         if(user)hint.textContent='暂时无法读取成绩';

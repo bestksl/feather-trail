@@ -60,6 +60,7 @@ async function logout(p){
   const recovery=await credentials(a,'register',login,password);
   assert.deepEqual(await summary(a),['山雀',0,0,0]);
   assert.equal(await a.isChecked('#publicRank'),false);
+  assert.equal(await a.isChecked('#journalRank'),false);
   await a.fill('#playerName','松林摄影师');
   await a.check('#publicRank');
   await a.click('#saveProfile');
@@ -70,6 +71,9 @@ async function logout(p){
     await a.waitForSelector('#saveProfile');
     assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   }
+  assert.equal(await a.isChecked('#journalRank'),false,'race opt-in and merge do not join guide board');
+  await a.check('#journalRank');await a.click('#saveProfile');
+  await a.waitForFunction(()=>FieldAccount.user.journalRank);
   await shot(a,'profile');
   await a.click('#seeRanks');
   await a.waitForSelector('[data-board="race"][aria-pressed=true]');
@@ -122,6 +126,14 @@ async function logout(p){
   await b.tap('#close');
 
   await credentials(b,'login',login,password);
+  assert.equal(await b.isChecked('#journalRank'),true);
+  await b.uncheck('#journalRank');await b.click('#saveProfile');
+  await b.waitForFunction(()=>!FieldAccount.user.journalRank);
+  assert.equal(await b.isChecked('#publicRank'),true);
+  await a.click('#rankOpen');
+  await a.waitForFunction(()=>!document.getElementById('playerRanks').textContent.includes('正在读榜'));
+  assert.doesNotMatch(await a.innerText('#playerRanks'),/松林摄影师/);
+  await a.click('#close');
   await shot(b,'profile-phone');
   assert.deepEqual(await b.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,Shelf.saved().optic.id,store.get('sight')]),['lake','nikon','640','dot']);
   assert.deepEqual(await summary(b),['松林摄影师',1,0,0]);

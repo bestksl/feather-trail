@@ -28,14 +28,15 @@ var (
 )
 
 type accountInput struct {
-	UID        int64  `json:"uid"`
-	Login      string `json:"login"`
-	Password   string `json:"password"`
-	Name       string `json:"name"`
-	Public     *bool  `json:"public"`
-	Code       string `json:"code"`
-	Generation int64  `json:"generation"`
-	Birds      []struct {
+	UID         int64  `json:"uid"`
+	Login       string `json:"login"`
+	Password    string `json:"password"`
+	Name        string `json:"name"`
+	Public      *bool  `json:"public"`
+	JournalRank *bool  `json:"journalRank"`
+	Code        string `json:"code"`
+	Generation  int64  `json:"generation"`
+	Birds       []struct {
 		Bird  *int `json:"bird"`
 		Score *int `json:"score"`
 		Site  int  `json:"site"`
@@ -240,7 +241,7 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 			_, err = tx.Exec("DELETE FROM sessions WHERE token=?", old)
 			old = nil
 		case "profile":
-			if in.Name == "" && in.Public != nil {
+			if in.Name == "" && (in.Public != nil || in.JournalRank != nil) {
 				in.Name = u.Name
 			}
 			if !namePattern.MatchString(in.Name) {
@@ -250,6 +251,14 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 				u.Public = *in.Public
 			}
 			_, err = tx.Exec("UPDATE accounts SET nickname=?,listed=? WHERE uid=?", in.Name, u.Public, u.ID)
+			// Omitted by older clients and unrelated profile edits.
+			if err == nil && in.JournalRank != nil {
+				if *in.JournalRank {
+					_, err = tx.Exec("INSERT OR IGNORE INTO journal_rank_opt_in(uid) VALUES(?)", u.ID)
+				} else {
+					_, err = tx.Exec("DELETE FROM journal_rank_opt_in WHERE uid=?", u.ID)
+				}
+			}
 		case "preferences":
 			err = updatePreferences(tx, u.ID, preferenceFields)
 		case "journal", "reset", "undo":

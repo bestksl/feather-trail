@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS accounts (
  salt BLOB NOT NULL, secret BLOB NOT NULL, recovery BLOB NOT NULL,
  created INTEGER NOT NULL
 );
+-- Consent is separate from live race visibility. No membership is
+-- inferred from existing accounts, nicknames or synchronized photos.
+CREATE TABLE IF NOT EXISTS journal_rank_opt_in (
+ uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE
+);
 -- This random namespace is a stable local album identifier, not a credential.
 CREATE TABLE IF NOT EXISTS account_preferences (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
@@ -96,6 +101,7 @@ type accountUser struct {
 	Name        string             `json:"name"`
 	Login       string             `json:"login"`
 	Public      bool               `json:"public"`
+	JournalRank bool               `json:"journalRank"`
 	Count       int                `json:"count"`
 	Generation  int64              `json:"generation"`
 	CanUndo     bool               `json:"canUndo"`
@@ -281,7 +287,8 @@ func (a *accounts) Close() error { return a.db.Close() }
 
 type fetchSingle interface{ QueryRow(string, ...any) *sql.Row }
 
-const accountUserColumns = `a.uid,a.nickname,a.login,a.listed,a.generation,
+const accountUserColumns = `a.uid,a.nickname,a.login,a.listed,
+   EXISTS(SELECT 1 FROM journal_rank_opt_in r WHERE r.uid=a.uid),a.generation,
    EXISTS(SELECT 1 FROM journal_resets j WHERE j.uid=a.uid AND j.generation=a.generation),
    p.album_key,p.body,p.optic,p.sight,p.skin,
    (SELECT count(*) FROM room_species r WHERE r.uid=a.uid)`
@@ -299,7 +306,7 @@ func accountFor(q fetchSingle, token []byte) (*accountUser, error) {
 func scanAccountUser(row *sql.Row, token []byte) (*accountUser, error) {
 	u := &accountUser{digest: token}
 	p := &u.Preferences
-	err := row.Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.Generation, &u.CanUndo,
+	err := row.Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.JournalRank, &u.Generation, &u.CanUndo,
 		&u.AlbumKey, &p.Body, &p.Optic, &p.Sight, &p.Skin, &u.Count)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -382,10 +389,11 @@ type rankEntry struct {
 	Me    bool   `json:"me"`
 }
 type leaderboard struct {
-	Board   string      `json:"board"`
-	Enabled bool        `json:"enabled"`
-	Rows    []rankEntry `json:"rows"`
-	Mine    *rankEntry  `json:"mine"`
+	Participating bool        `json:"participating"`
+	Board         string      `json:"board"`
+	Enabled       bool        `json:"enabled"`
+	Rows          []rankEntry `json:"rows"`
+	Mine          *rankEntry  `json:"mine"`
 }
 
 func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
@@ -398,7 +406,9 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 	if u != nil {
 		me = u.ID
 		out.Mine = &rankEntry{ID: me, Me: true}
+		out.Participating = u.JournalRank
 		if !journal {
+			out.Participating = u.Public
 			out.Mine.Name = u.Name
 			out.Mine.Count = u.Count
 		}
@@ -407,10 +417,10 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
    JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid`
 	if journal {
 		// One row per (uid, bird), regardless of map or number of photos.
-		// Honor the same nickname opt-in as the live board.
+		// Filter before ranking so private collections cannot affect positions.
 		out.Board = "journal"
-		totals = `SELECT uid,CASE WHEN listed=1 THEN nickname ELSE '' END AS nickname,n
-   FROM (SELECT uid,count(*) AS n FROM journal GROUP BY uid) JOIN accounts USING(uid)`
+		totals = `SELECT r.uid,a.nickname,count(*) AS n FROM journal_rank_opt_in r
+   JOIN accounts a USING(uid) JOIN journal j USING(uid) GROUP BY r.uid`
 	}
 	rows, err := tx.Query(`WITH totals AS (`+totals+`), ranked AS (
    SELECT *, rank() OVER(ORDER BY n DESC) AS pos FROM totals
