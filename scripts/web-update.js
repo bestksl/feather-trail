@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山开放 44 站，串起半边街、开福寺和动物园','队友换上新装，长焦镜头可选三款迷彩炮衣','首屏精简加载，进山时分段生成地形'];
+  const notes=['大蜀山换上实拍封面，远眺山顶发射塔和开福寺','动物园分三格展示松鼠猴、正门和长颈鹿','调整手机选图页的画质和下载按钮，给风景留出空间'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

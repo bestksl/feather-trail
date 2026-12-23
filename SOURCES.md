@@ -84,7 +84,11 @@
 
 摇拍的后摄方向推导参考 [W3C 设备方向示例](https://w3c.github.io/deviceorientation/#worked-example)。授权流程参考 [MDN 的 requestPermission 说明](https://developer.mozilla.org/en-US/docs/Web/API/DeviceOrientationEvent/requestPermission_static)。网页在用户点击后按需请求相对方向事件。
 
-## 360 种鸟图鉴
+## 420 种鸟图鉴
+
+- 图鉴 361 至 420 以及 14 种额外羽色的游戏图稿由 ImageGen 生成。编号、形态线索、眼位和足部锚点见 [field420.json](art/field420.json)。图鉴包括异地访客，不可当作当地观测记录。新增鸟种未配同种实录。
+
+### 原有 360 种
 
 - 新增鸟种名与学名从[雀跃合肥鸟种表](https://www.queyueapp.com/regions/china/anhui/hefei)筛选与整理，保留游戏原有的编号和用名。实际鸟类名录随观测和分类更新。另参阅[合肥鸟类名录 2.0 报道](https://ah.ifeng.com/c/8q5d20jyxQ5)。游戏收集表不等于当地完整鸟类名录。
 - 形态线索参考[中科院昆明动物研究所黄臀鹎资料](https://datacenter.kiz.ac.cn/DataBase/BirdDetail/532)，以及香港观鸟会的[青头潜鸭](https://avifauna.hkbws.org.hk/species/0020/002800)、[针尾沙锥](https://avifauna.hkbws.org.hk/species/0100/014000)、[灰纹鹟](https://avifauna.hkbws.org.hk/species/0400/047500)等资料。线索为游戏内寻鸟提示。生境、大小、出现概率、季节及昼夜分组均为游戏设定。

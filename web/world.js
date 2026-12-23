@@ -59,7 +59,7 @@ const World = (() => {
   const masks=[];
   // One outline per species, shared by the perched sprite and flight mesh.
   async function masksFor(key,image){
-    const encoded=window.XY_FILES?.af?.[key];
+    const encoded=window.XY_FILES?.af?.[image.form?.key??key];
     if(encoded){
       const runs=atob(encoded),alpha=new Uint8Array(96*96);
       let offset=0;
@@ -86,7 +86,7 @@ const World = (() => {
     const fx=(x-b.left)/b.sw;
     let v=(y-b.sy)/b.sh,u=b.flip?1-fx:fx;
     if(b.tilt){
-      const {fx,fy}=birds[b.id],c=Math.cos(b.tilt),s=Math.sin(b.tilt);
+      const {fx,fy}=images[b.id]?.profile??birds[b.id],c=Math.cos(b.tilt),s=Math.sin(b.tilt);
       const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
@@ -107,6 +107,28 @@ const World = (() => {
   function stopRefinement(){
     for(const k of ['woods','trunk','leaves','soil','moss'])images[k]?.cancel?.();
   }
+  // Choose once per outing. The image, silhouette and flight rig always
+  // come from the same plate. The menu continues to use the guide image.
+  let plumageSeason=-1;
+  function beginOuting(season){
+    plumageSeason=season;
+    for(const bird of birds){
+      if(!bird.forms)continue;
+      const id=bird.id;
+      if(images[id]?.cancel)images[id].cancel();
+      spriteTex.get(id)?.dispose();spriteTex.delete(id);
+      delete images[id];delete masks[id];
+    }
+  }
+  function chooseForm(b,season,r=Math.random()){
+    const variants=b?.forms;
+    if(!variants)return;
+    const eligible=variants.filter(f=>season<0||(
+      b.id===22&&f.label==='幼鸟'?season>=2:f.label==='繁殖羽'?season<2:f.label==='非繁殖羽'?season>=2:true));
+    if(!eligible.length)return;
+    if(b.id===136)return eligible[Math.floor(r*eligible.length)];
+    return eligible[Math.floor(r*(eligible.length+1))];
+  }
   function preload(keys,priority='auto'){
     // Only load the extra plumage with the two night residents. If an
     // atlas is unavailable, let that bird use its ordinary perching pose.
@@ -117,6 +139,7 @@ const World = (() => {
     function image(k){
       if (images[k]) return images[k].ready;
       const im=new Image();
+      if(Number.isInteger(k)&&birds[k]?.forms)im.form=chooseForm(birds[k],plumageSeason);
       im.fetchPriority=priority;
       im.ready=new Promise((done,fail)=>{
         im.cancel=()=>{
@@ -130,7 +153,7 @@ const World = (() => {
           else done();
         };
         im.onerror=()=>{ delete images[k]; fail(new Error('资源载入失败')); };
-        im.src=file(k);
+        im.src=file(im.form?.key??k);
       });
       images[k]=im;
       return im.ready;
@@ -296,6 +319,7 @@ const World = (() => {
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
+    if(!seasonal)cam.season=-1;
     cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife);
     if(place===2){
       land.fishers=[Heng.apronVisit(Math.random,{key:'pai-egret',x:-11,z:247}),
@@ -449,6 +473,12 @@ const World = (() => {
   let flightCenter,attention;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
+    const form=images[id]?.form;
+    const eye=form?.eye??eyes[id], facing=form?1:Wildlife.facing(id);
+    if(form){
+      b=images[id].profile??(images[id].profile={...b,fx:form.foot[0],fy:form.foot[1],eye,right:true});
+      a.flip=a.face!==1;
+    }
     // Secondary actors are dropped from the render list out of frame.
     // Supply their world position without rendering any additional birds.
     if(key!==id&&typeof CallTrail!=='undefined'&&CallTrail.tracks(id,key))CallTrail.locate(a,t);
@@ -456,7 +486,7 @@ const World = (() => {
     if(a.action?.feeding){
       const side=a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw);
       a.face=side>=0?1:-1;
-      a.flip=a.face!==Wildlife.facing(id);
+      a.flip=a.face!==facing;
       a.departFace=a.face;
     }
     // Each perch already describes its contact surface, including GS branches.
@@ -464,9 +494,9 @@ const World = (() => {
     const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
     if(flight||a.gait)attention?.forget(key);
     if(a.gait){
-      const rigKey='ground:'+key;
+      const rigKey='ground:'+(form?.key??id)+':'+key;
       let rig=rigs.get(rigKey);
-      if(!rig){rig=BirdFlight.thrush();rigs.set(rigKey,rig)}
+      if(!rig){rig=BirdFlight.thrush(form);rigs.set(rigKey,rig)}
       const frame=rig.project(a,camera,cam,scale(),base);
       return {id,key,x,y,z,mode,air:0,wing:-1,flight:false,rig,rigKey,length:base,
         guest:false,gait:a.gait,shared:a.shared,wait:a.wait,maskKey:id,action:a.action,stage:a.action?.stage,
@@ -485,17 +515,17 @@ const World = (() => {
           // behind the camera. Skip its wing mesh but retain the bearing.
           return {id,key,x,y,z,mode,flight:true,visible:false,inFrame:false,depth:d};
       }
-      const rigKey='flight:'+id+':'+key;
+      const rigKey='flight:'+(form?.key??id)+':'+key;
       let rig=rigs.get(rigKey);
-      const right=Wildlife.facing(id)>0;
+      const right=facing>0;
       if(!rig){
-        rig=BirdFlight.make(b,images[id],masks[id],eyes[id],right);
+        rig=BirdFlight.make(b,images[id],masks[id],eye,right);
         rigs.set(rigKey,rig);
       }
       const {enter=1}=a.action||{};
       const sign=enter<1?(a.departFace??a.face):a.face;
-      const restX=(eyes[id][0]-b.fx)*base*((sign>0)===right?1:-1);
-      const restY=(b.fy-eyes[id][1])*restH;
+      const restX=(eye[0]-b.fx)*base*((sign>0)===right?1:-1);
+      const restY=(b.fy-eye[1])*restH;
       const length=base*flightWidth[model]*rig.bodyScale;
       const frame=BirdFlight.project(rig,a,camera,cam,scale(),length,restX,restY,restH);
       if(a.submerged)frame.visible=false;
@@ -508,7 +538,7 @@ const World = (() => {
     // anchored. The same tilt feeds the texture, eye, and inverse AF mask.
     if(a.trunk){
       const side=(a.trunk[0]-x)*Math.cos(cam.yaw)+(a.trunk[1]-z)*Math.sin(cam.yaw);
-      a.flip=(side>=0)!==(Wildlife.facing(id)>0);
+      a.flip=(side>=0)!==(facing>0);
     }
     const water=a.water;
     if(water&&!water.wading){
@@ -519,7 +549,7 @@ const World = (() => {
       const side=(a.dx*m[0]+a.dz*m[8])*(-p.z)+p.x*(a.dx*m[2]+a.dz*m[10]);
       const speed=Math.hypot(a.dx,a.dz);
       if(speed>0){
-        a.flip=(side>=0)!==(Wildlife.facing(id)>0);
+        a.flip=(side>=0)!==(facing>0);
         a.poseX*=.64+.36*Math.min(1,Math.abs(side)/(speed*Math.max(.01,-p.z)*.54));
       }
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
@@ -531,7 +561,7 @@ const World = (() => {
       const owl=Wildlife.owlStop(id)!=null;
       if(owl||b.length<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
         attention??=BirdFlight.attention();
-        glance=attention.look(key,id,a,t,cam,eyes[id],restH/base,Wildlife.facing(id),owl,screened,(b.fy-eyes[id][1])*restH);
+        glance=attention.look(key,id,a,t,cam,eye,restH/base,facing,owl,screened,(b.fy-eye[1])*restH);
       }
     }else attention?.forget(key);
     if(a.rear&&!reduce){
@@ -542,7 +572,7 @@ const World = (() => {
       return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
         rig,rigKey,length:base,maskKey:id,glance,...frame};
     }
-    let [ex,ey]=glance?.eye||eyes[id];
+    let [ex,ey]=glance?.eye||eye;
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
     // A bird leans about its feet. Use the same transform for the texture,
     // the eye and the inverse AF mask so it never slides off the perch.
@@ -1015,7 +1045,7 @@ const World = (() => {
           }
           flockMeshes.set(b.rigKey,mesh);scene.add(mesh);
         }
-        mesh.visible=true;mesh.scale.setScalar(b.length);
+        mesh.visible=true;mesh.material.map=texture(b);mesh.scale.setScalar(b.length);
         catchInBill(mesh,b,t);
         mesh.position.copy(b.rig.origin);mesh.quaternion.copy(b.rig.q);
         if(b.gait&&mesh.children.length){
@@ -1084,7 +1114,10 @@ const World = (() => {
       if(id!=null&&!focusPoint(subject,birds))return null;
       if(ratio!==cam.dpr){cam.dpr=ratio;renderer.setPixelRatio(ratio)}
       draw(t,birds,id,1,true);
-      return {...(id==null?{}:grade(subject,birds)),image:World.snapshot(continuous)};
+      return {...(id==null?{}:grade(subject,birds)),
+        plumage:subject&&images[subject.id]?.form?.label,
+        moment:subject&&(subject.stage||(subject.water?.feed>.4?'觅食':subject.flight?'飞行':subject.water?'水面':'停栖')),
+        image:World.snapshot(continuous)};
     }finally{
       if(cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
@@ -1143,5 +1176,5 @@ const World = (() => {
   return {get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
-    bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
+    bearing,walk,clear,screened,preload,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

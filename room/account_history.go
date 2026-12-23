@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS participants_match ON room_participants(match_id);
 CREATE TABLE IF NOT EXISTS room_match_birds (
  uid INTEGER NOT NULL,
  match_id TEXT NOT NULL,
- bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 359),
+ bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 1023),
  seen INTEGER NOT NULL,
  PRIMARY KEY(uid,match_id,bird),
  FOREIGN KEY(uid,match_id) REFERENCES room_participants(uid,match_id) ON DELETE CASCADE

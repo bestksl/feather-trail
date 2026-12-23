@@ -188,7 +188,7 @@ async function desktop(browser){
   await p.keyboard.press('Escape');await p.waitForFunction(()=>ready);
   await p.keyboard.press('z');await lock(p);await p.click('#microExit');
   await p.waitForFunction(()=>!KitSwap.busy);
-  assert.deepEqual(await p.evaluate(()=>[ready,photos.length,anyCount(),birds.length]),[true,0,0,360]);
+  assert.deepEqual(await p.evaluate(()=>[ready,photos.length,anyCount(),birds.length]),[true,0,0,420]);
   await p.close();
   console.log('PASS all 40 perches, 18 species, eye AF, score improvement, JPEG and backup, reload, return to birds');
 }

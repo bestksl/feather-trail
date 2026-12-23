@@ -246,7 +246,7 @@ func TestCloudRoutesAndInput(t *testing.T) {
 		{`{"generation":1}`, "schema_version_mismatch"},
 		{`{"schemaVersion":1}{}`, "bad_input"},
 		{`{"schemaVersion":1,"generation":1,"opId":"bad-input","journal":[{"bird":18,"score":90}]}`, "bad_input"},
-		{`{"schemaVersion":1,"generation":1,"opId":"bad-input","journal":[{"bird":360,"score":90,"site":1}]}`, "bad_input"},
+		{`{"schemaVersion":1,"generation":1,"opId":"bad-input","journal":[{"bird":420,"score":90,"site":1}]}`, "bad_input"},
 		{`{"schemaVersion":1,"generation":1,"opId":"bad-input","preferences":{"body":"nikon"}}`, "bad_input"},
 		{`{"schemaVersion":1,"generation":1,"opId":"bad-input","preferences":{"skin":"missing"}}`, "bad_input"},
 		{`{"schemaVersion":1,"generation":1,"opId":"bad-input","album":{"guide":{"b018":1}}}`, "bad_input"},

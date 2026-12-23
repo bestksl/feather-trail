@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import numpy as np
 
 catalog=json.loads(Path('web/catalog.js').read_text().split('const Catalog=')[1].strip().rstrip(';'))
-assert len(catalog)==360
+assert len(catalog)==420
 sources=[]
 for p in sys.argv[1:]:sources+=json.loads(Path(p).read_text())
 assert sources

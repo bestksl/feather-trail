@@ -34,7 +34,7 @@ function checkWader(){
 
 async function main(){
   checkWader();
-  assert.equal(World.birds.length,360);
+  assert.equal(World.birds.length,420);
   const seen=new WeakSet(),signatures=new Map(),sources=new Set();
   const cam={w:900,h:540},camera=new THREE.PerspectiveCamera(45,cam.w/cam.h,.05,100);
   camera.position.z=5;camera.updateMatrixWorld();
@@ -91,7 +91,7 @@ async function main(){
     geometry.dispose();
   }
 
-  assert.equal(new Set(signatures.values()).size,360,'duplicate geometry and UV map');
+  assert.equal(new Set(signatures.values()).size,420,'duplicate geometry and UV map');
   assert.ok(Wildlife.frequency(224)>Wildlife.frequency(245)&&Wildlife.frequency(245)>Wildlife.frequency(22)&&Wildlife.frequency(22)>Wildlife.frequency(15));
   // A distinct ID on a copy of a generic mesh would still let a peregrine
   // turn into a buzzard. Compare actual vertices and source coordinates.
@@ -100,6 +100,6 @@ async function main(){
     assert.equal(new Set(ids.map(Wildlife.flightModel)).size,1,names+' no longer share a motion profile');
     assert.equal(new Set(ids.map(id=>signatures.get(id))).size,ids.length,names+' share a flight shape');
   }
-  console.log('PASS 360 flight meshes, source eye anchors, wing motion, finite positions and UVs, distinct species sharing flight profiles');
+  console.log('PASS 420 flight meshes, source eye anchors, wing motion, finite positions and UVs, distinct species sharing flight profiles');
 }
 main().catch(err=>{console.error(err);process.exitCode=1});

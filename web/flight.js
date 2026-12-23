@@ -341,7 +341,7 @@ const BirdFlight=(()=>{
   }
   // Local axes in resting body lengths. Separate bones keep the toes planted
   // as the hips compress. The head and bill share the final neck transform.
-  function thrush(){
+  function thrush(form){
     const pos=[],uv=[],rgb=[],ix=[],bones=[];
     function joint(){
       const o=new T.Object3D();o.userData.start=pos.length/3;bones.push(o);return o;
@@ -362,7 +362,10 @@ const BirdFlight=(()=>{
         }
       }
     }
-    const skin=()=>[.594,.907,.32],black=()=>[.784,.174,.73];
+    // Alternate blackbirds keep the same articulated gait. Sample the
+    // head and bill relative to that bird's eye, not the male's orange bill.
+    const skin=()=>form?[.60,.51,.42]:[.594,.907,.32];
+    const black=()=>form?[...form.eye,.58]:[.784,.174,.73];
     const legs=[];
     for(const s of [-1,1]){
       const foot=joint();
@@ -394,13 +397,15 @@ const BirdFlight=(()=>{
       for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){
         const f=i/10,a=PI*j/5,h=(1-f)**.68;
         pos.push(.061+.17*f,.010+s*.011*h+.012*h*cos(a)-.013*f*f,.03*sin(a)*h);
-        uv.push(.942+.019*f,.929+.005*cos(a));const light=s>0?1.14+.19*cos(a):.7;
+        if(form)uv.push(form.eye[0]+.055+.025*f,1-form.eye[1]-.014+.004*cos(a));
+        else uv.push(.942+.019*f,.929+.005*cos(a));
+        const light=s>0?1.14+.19*cos(a):.7;
         rgb.push(light,light,light*.9);
         if(i<10&&j<10){const k=first+i*11+j;ix.push(k,k+1,k+11,k+11,k+1,k+12)}
       }
     }
     for(const s of [-1,1]){
-      oval(.03,.025,.104*s,.023,.022,.009,()=>[.928,.923,1.12]);
+      oval(.03,.025,.104*s,.023,.022,.009,()=>form?[.74,.20,1.3]:[.928,.923,1.12]);
       oval(.03,.025,.111*s,.019,.018,.007,black);
       oval(.034,.032,.118*s,.004,.004,.002,()=>[.631,.326,150],0,7,4);
     }

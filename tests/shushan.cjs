@@ -130,7 +130,7 @@ async function run(browser,width,height,mobile){
     await tap('[data-shot="0"]');
     assert.match(await p.textContent('#panelMeta'),/大蜀山.*夜观.*冬雪/);
     await tap('#close');await tap('#book');
-    assert.ok(await p.locator('.birdCard').count()<=15);assert.equal(await p.textContent('#resultCount'),'共 360 种');
+    assert.ok(await p.locator('.birdCard').count()<=15);assert.equal(await p.textContent('#resultCount'),'共 420 种');
     assert.match(await p.textContent('#panelMeta'),/2\s*\/\s*360/);
     await tap('[data-state=lit]');
     for(const id of [first,27])assert.match(await p.textContent('[data-id="'+id+'"]'),/最佳/);

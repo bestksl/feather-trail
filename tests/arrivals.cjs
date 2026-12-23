@@ -16,7 +16,7 @@ async function exercise(site){
   function perch(b,base){
     const choices=site>=4?Shushan.spots(base,Wildlife.owlStop(b.id)):
       Wildlife.duck(b.id)?Trail.pools(base-7,site):
-      site===3&&base===6?LakePark.bankSpots():Trail.perches(site);
+      site===3&&base===6?LakePark.bankSpots().concat(Trail.lakePosts,Trail.lake3Bank):Trail.perches(site);
     // Swimmers bob up and down around their local waterline.
     const tol=Wildlife.duck(b.id)?.015:1e-6;
     return choices.some(([x,y,z])=>Math.hypot(b.x-x,b.y-y,b.z-z)<tol);
@@ -27,7 +27,7 @@ async function exercise(site){
       &&b.sw>0&&b.sh>0&&b.eye.every(v=>v>0&&v<1),'invalid pose '+id+' at '+t);
     if(b.mode==='rest'){
       check(perch(b,birds[id].base),'invalid perch '+id);
-      check(group.every(a=>a.id===id||a.mode!=='rest'||Math.hypot(a.x-b.x,a.z-b.z)>1.52),'overlap '+id);
+      check(group.filter(a=>a.key===a.id).every(a=>a.id===id||a.mode!=='rest'||Math.hypot(a.x-b.x,a.z-b.z)>1.52),'overlap '+id);
     }else if(b.flight){
       check(b.rig.geometry.userData.species===id&&[0,1,2].includes(b.wing),'bad flight mesh '+id);
     }else check(b.mode==='swim'&&Wildlife.duck(id),'invalid swim '+id);
@@ -66,7 +66,7 @@ async function exercise(site){
       await World.preload(lineup);
       const batch=pending.filter(b=>Wildlife.present(b.id,season));
       check(batch.length,'no eligible season for '+pending[0].id);
-      const denied=birds.slice(30).filter(b=>b.place!==site||!Wildlife.present(b.id,season));
+      const denied=birds.slice(30).filter(b=>!Wildlife.visits(site,b.id)||!Wildlife.present(b.id,season));
       Wildlife.reset(site,false,season);
       for(const b of denied)check(!Wildlife.exchange(b.id),'wrong site or season allowed '+b.id);
       const visitors=[];
@@ -140,14 +140,14 @@ async function exercise(site){
     page.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
     await page.goto(url.href,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready);
-    assert.equal(await page.evaluate(()=>birds.length),360);
+    assert.equal(await page.evaluate(()=>birds.length),420);
     for(let site=0;site<6;site++){
       const result=await page.evaluate(exercise,site);
       verified.push(...result.verified);
       for(const row of result.reports)console.log(row);
     }
-    assert.deepEqual(verified.sort((a,b)=>a-b),Array.from({length:330},(_,i)=>30+i));
+    assert.deepEqual(verified.sort((a,b)=>a-b),Array.from({length:390},(_,i)=>30+i));
     assert.deepEqual(errors,[]);
-    console.log('All 330 species reached legal perches, eye AF and a new landing.');
+    console.log('All 390 species reached legal perches, eye AF and a new landing.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

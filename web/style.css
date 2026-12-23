@@ -1874,3 +1874,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #photoZoom.zoomed,#macroArchive #maInspect.zoomed{cursor:zoom-out}
 #dialog.result .resultBtns button{padding:0 7px;gap:4px;white-space:nowrap;font-size:13px}
 #dialog #download svg{width:17px;height:17px}
+
+/* The daily sighting stays inside the target picker, outside the finder. */
+#panel .fieldTip{display:flex;align-items:center;gap:6px;max-width:100%;color:#f1d79b;background:#f1d79b0c;border:1px solid #f1d79b32;border-radius:10px;padding:8px 12px;margin:0 0 12px}
+#panel .fieldTip:hover{background:#f1d79b1c}

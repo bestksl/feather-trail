@@ -1,0 +1,1522 @@
+{
+  "species": [
+    {
+      "id": 360,
+      "name": "黑鹳",
+      "latin": "Ciconia nigra",
+      "place": 2,
+      "base": 24,
+      "tier": 3,
+      "family": "鹤鹭鹈鹕",
+      "flight": 24,
+      "length": 1.3,
+      "season": "all",
+      "clue": "留意黑颈白腹与朱红长嘴。",
+      "eye": [
+        0.7211,
+        0.0528
+      ],
+      "foot": [
+        0.4943,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 361,
+      "name": "白枕鹤",
+      "latin": "Antigone vipio",
+      "place": 2,
+      "base": 24,
+      "tier": 2,
+      "family": "鹤鹭鹈鹕",
+      "flight": 24,
+      "length": 1.3,
+      "season": "all",
+      "clue": "留意灰颈后的一道白带。",
+      "eye": [
+        0.7913,
+        0.0461
+      ],
+      "foot": [
+        0.45,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 362,
+      "name": "灰鹤",
+      "latin": "Grus grus",
+      "place": 2,
+      "base": 24,
+      "tier": 1,
+      "family": "鹤鹭鹈鹕",
+      "flight": 24,
+      "length": 1.3,
+      "season": "all",
+      "clue": "留意红色头顶和灰色长背。",
+      "eye": [
+        0.7859,
+        0.056
+      ],
+      "foot": [
+        0.4718,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 363,
+      "name": "白鹈鹕",
+      "latin": "Pelecanus onocrotalus",
+      "place": 3,
+      "base": 26,
+      "tier": 3,
+      "family": "鹤鹭鹈鹕",
+      "flight": 26,
+      "length": 1.57,
+      "season": "all",
+      "clue": "留意粉白身体和宽长喉囊。",
+      "eye": [
+        0.6524,
+        0.0572
+      ],
+      "foot": [
+        0.4758,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 364,
+      "name": "黑头白鹮",
+      "latin": "Threskiornis melanocephalus",
+      "place": 2,
+      "base": 17,
+      "tier": 3,
+      "family": "鹤鹭鹈鹕",
+      "flight": 17,
+      "length": 1,
+      "season": "all",
+      "clue": "留意黑色裸颈和下弯的嘴。",
+      "eye": [
+        0.6946,
+        0.0587
+      ],
+      "foot": [
+        0.496,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 365,
+      "name": "白尾海雕",
+      "latin": "Haliaeetus albicilla",
+      "place": 4,
+      "base": 27,
+      "tier": 3,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.96,
+      "season": "cold",
+      "clue": "留意金黄粗嘴与白尾。",
+      "eye": [
+        0.8488,
+        0.0659
+      ],
+      "foot": [
+        0.5681,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 366,
+      "name": "金雕",
+      "latin": "Aquila chrysaetos",
+      "place": 4,
+      "base": 27,
+      "tier": 3,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.96,
+      "season": "all",
+      "clue": "留意后颈一圈金棕色的羽毛。",
+      "eye": [
+        0.8598,
+        0.0698
+      ],
+      "foot": [
+        0.3636,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 367,
+      "name": "鹰雕",
+      "latin": "Nisaetus nipalensis",
+      "place": 4,
+      "base": 27,
+      "tier": 2,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.96,
+      "season": "all",
+      "clue": "留意后脑直立的长冠。",
+      "eye": [
+        0.8771,
+        0.1569
+      ],
+      "foot": [
+        0.2844,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 368,
+      "name": "灰背隼",
+      "latin": "Falco columbarius",
+      "place": 4,
+      "base": 28,
+      "tier": 1,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.48,
+      "season": "cold",
+      "clue": "留意灰蓝色背和胸前细纹。",
+      "eye": [
+        0.8671,
+        0.0879
+      ],
+      "foot": [
+        0.0844,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 369,
+      "name": "黄爪隼",
+      "latin": "Falco naumanni",
+      "place": 0,
+      "base": 28,
+      "tier": 2,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.48,
+      "season": "all",
+      "clue": "留意浅色爪尖和栗背。",
+      "eye": [
+        0.8801,
+        0.0844
+      ],
+      "foot": [
+        0.0641,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 370,
+      "name": "雕鸮",
+      "latin": "Bubo bubo",
+      "place": 5,
+      "base": 27,
+      "tier": 3,
+      "family": "夜鸟",
+      "flight": 27,
+      "length": 0.69,
+      "season": "all",
+      "clue": "留意橘红虹膜与宽大耳羽。",
+      "eye": [
+        0.7721,
+        0.1467
+      ],
+      "foot": [
+        0.1,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 371,
+      "name": "长耳鸮",
+      "latin": "Asio otus",
+      "place": 5,
+      "base": 27,
+      "tier": 2,
+      "family": "夜鸟",
+      "flight": 27,
+      "length": 0.69,
+      "season": "all",
+      "clue": "留意细长竖立的耳羽。",
+      "eye": [
+        0.8381,
+        0.2135
+      ],
+      "foot": [
+        0.1836,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 372,
+      "name": "纵纹腹小鸮",
+      "latin": "Athene noctua",
+      "place": 5,
+      "base": 28,
+      "tier": 1,
+      "family": "夜鸟",
+      "flight": 28,
+      "length": 0.48,
+      "season": "all",
+      "clue": "留意白眉下的金黄大眼。",
+      "eye": [
+        0.8244,
+        0.1423
+      ],
+      "foot": [
+        0.4413,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 373,
+      "name": "灰林鸮",
+      "latin": "Strix aluco",
+      "place": 5,
+      "base": 28,
+      "tier": 1,
+      "family": "夜鸟",
+      "flight": 28,
+      "length": 0.48,
+      "season": "all",
+      "clue": "留意圆脸和暗褐色眼睛。",
+      "eye": [
+        0.797,
+        0.1713
+      ],
+      "foot": [
+        0.0851,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 374,
+      "name": "普通秋沙鸭",
+      "latin": "Mergus merganser",
+      "place": 3,
+      "base": 8,
+      "tier": 1,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意墨绿色头和红长嘴。",
+      "eye": [
+        0.7826,
+        0.0872
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 375,
+      "name": "红胸秋沙鸭",
+      "latin": "Mergus serrator",
+      "place": 3,
+      "base": 8,
+      "tier": 2,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意凌乱的后冠和栗色前胸。",
+      "eye": [
+        0.7711,
+        0.1587
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 376,
+      "name": "鹊鸭",
+      "latin": "Bucephala clangula",
+      "place": 2,
+      "base": 8,
+      "tier": 1,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意嘴根旁的白圆斑。",
+      "eye": [
+        0.7984,
+        0.1093
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 377,
+      "name": "黑雁",
+      "latin": "Branta bernicla",
+      "place": 3,
+      "base": 8,
+      "tier": 3,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意黑颈上的白色项圈。",
+      "eye": [
+        0.8579,
+        0.0609
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 378,
+      "name": "黑海番鸭",
+      "latin": "Melanitta nigra",
+      "place": 3,
+      "base": 8,
+      "tier": 3,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意黑色身体和嘴基黄斑。",
+      "eye": [
+        0.791,
+        0.0929
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 379,
+      "name": "斑脸海番鸭",
+      "latin": "Melanitta fusca",
+      "place": 3,
+      "base": 8,
+      "tier": 3,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意眼下的白色弧线。",
+      "eye": [
+        0.8883,
+        0.1672
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 380,
+      "name": "大杓鹬",
+      "latin": "Numenius madagascariensis",
+      "place": 2,
+      "base": 16,
+      "tier": 2,
+      "family": "鸻鹬",
+      "flight": 16,
+      "length": 0.65,
+      "season": "all",
+      "clue": "留意特别长的下弯嘴。",
+      "eye": [
+        0.6184,
+        0.0633
+      ],
+      "foot": [
+        0.4196,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 381,
+      "name": "流苏鹬",
+      "latin": "Calidris pugnax",
+      "place": 2,
+      "base": 25,
+      "tier": 2,
+      "family": "鸻鹬",
+      "flight": 25,
+      "length": 0.37,
+      "season": "all",
+      "clue": "留意颈部展开的披肩羽。",
+      "eye": [
+        0.8011,
+        0.1582
+      ],
+      "foot": [
+        0.5392,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 382,
+      "name": "阔嘴鹬",
+      "latin": "Calidris falcinellus",
+      "place": 2,
+      "base": 25,
+      "tier": 2,
+      "family": "鸻鹬",
+      "flight": 25,
+      "length": 0.37,
+      "season": "all",
+      "clue": "留意分叉的白眉纹。",
+      "eye": [
+        0.7411,
+        0.1214
+      ],
+      "foot": [
+        0.5123,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 383,
+      "name": "勺嘴鹬",
+      "latin": "Calidris pygmaea",
+      "place": 2,
+      "base": 25,
+      "tier": 3,
+      "family": "鸻鹬",
+      "flight": 25,
+      "length": 0.37,
+      "season": "all",
+      "clue": "留意嘴尖小勺形的轮廓。",
+      "eye": [
+        0.7536,
+        0.1402
+      ],
+      "foot": [
+        0.53,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 384,
+      "name": "红腹滨鹬",
+      "latin": "Calidris canutus",
+      "place": 2,
+      "base": 16,
+      "tier": 2,
+      "family": "鸻鹬",
+      "flight": 16,
+      "length": 0.65,
+      "season": "all",
+      "clue": "留意砖红色的脸和胸腹。",
+      "eye": [
+        0.7656,
+        0.106
+      ],
+      "foot": [
+        0.567,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 385,
+      "name": "灰尾漂鹬",
+      "latin": "Tringa brevipes",
+      "place": 3,
+      "base": 16,
+      "tier": 1,
+      "family": "鸻鹬",
+      "flight": 16,
+      "length": 0.65,
+      "season": "all",
+      "clue": "留意平直尖嘴与灰背。",
+      "eye": [
+        0.7801,
+        0.1
+      ],
+      "foot": [
+        0.5738,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 386,
+      "name": "小仙鹟",
+      "latin": "Niltava macgrigoriae",
+      "place": 0,
+      "base": 10,
+      "tier": 1,
+      "family": "鹟鸲",
+      "flight": 10,
+      "length": 0.34,
+      "season": "all",
+      "clue": "留意深蓝色喉颈和亮蓝肩斑。",
+      "eye": [
+        0.8006,
+        0.121
+      ],
+      "foot": [
+        0.1488,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 387,
+      "name": "棕腹仙鹟",
+      "latin": "Niltava sundara",
+      "place": 4,
+      "base": 10,
+      "tier": 2,
+      "family": "鹟鸲",
+      "flight": 10,
+      "length": 0.34,
+      "season": "all",
+      "clue": "留意蓝背下面的橙色胸腹。",
+      "eye": [
+        0.7976,
+        0.11
+      ],
+      "foot": [
+        0.295,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 388,
+      "name": "灰背燕尾",
+      "latin": "Enicurus schistaceus",
+      "place": 4,
+      "base": 1,
+      "tier": 1,
+      "family": "鸫类",
+      "flight": 1,
+      "length": 0.46,
+      "season": "all",
+      "clue": "留意白额和分叉的长尾。",
+      "eye": [
+        0.8622,
+        0.1148
+      ],
+      "foot": [
+        0.4803,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 389,
+      "name": "斑背燕尾",
+      "latin": "Enicurus maculatus",
+      "place": 4,
+      "base": 1,
+      "tier": 2,
+      "family": "鸫类",
+      "flight": 1,
+      "length": 0.46,
+      "season": "all",
+      "clue": "留意黑背上密密的白斑。",
+      "eye": [
+        0.8416,
+        0.1065
+      ],
+      "foot": [
+        0.058,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 390,
+      "name": "白鹇",
+      "latin": "Lophura nycthemera",
+      "place": 4,
+      "base": 18,
+      "tier": 2,
+      "family": "雉鹑鸠鸽",
+      "flight": 18,
+      "length": 1.1,
+      "season": "all",
+      "clue": "留意红脸与银白长尾。",
+      "eye": [
+        0.8835,
+        0.0721
+      ],
+      "foot": [
+        0.6629,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 391,
+      "name": "褐翅鸦鹃",
+      "latin": "Centropus sinensis",
+      "place": 0,
+      "base": 5,
+      "tier": 1,
+      "family": "林鸟",
+      "flight": 5,
+      "length": 0.79,
+      "season": "all",
+      "clue": "留意栗翅与蓝黑长尾。",
+      "eye": [
+        0.8212,
+        0.0976
+      ],
+      "foot": [
+        0.2379,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 392,
+      "name": "红腹锦鸡",
+      "latin": "Chrysolophus pictus",
+      "place": 4,
+      "base": 18,
+      "tier": 3,
+      "family": "雉鹑鸠鸽",
+      "flight": 18,
+      "length": 1.1,
+      "season": "all",
+      "clue": "留意金色冠羽和大红腹部。",
+      "eye": [
+        0.8935,
+        0.1233
+      ],
+      "foot": [
+        0.5859,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 393,
+      "name": "红胸黑雁",
+      "latin": "Branta ruficollis",
+      "place": 2,
+      "base": 8,
+      "tier": 3,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意栗红脸颊外的白线。",
+      "eye": [
+        0.8634,
+        0.0751
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 394,
+      "name": "栗树鸭",
+      "latin": "Dendrocygna javanica",
+      "place": 2,
+      "base": 7,
+      "tier": 2,
+      "family": "游禽",
+      "flight": 7,
+      "length": 0.65,
+      "season": "all",
+      "clue": "留意栗褐色腹部与浅棕长颈。",
+      "eye": [
+        0.8006,
+        0.0826
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 395,
+      "name": "紫寿带",
+      "latin": "Terpsiphone atrocaudata",
+      "place": 4,
+      "base": 5,
+      "tier": 3,
+      "family": "林鸟",
+      "flight": 5,
+      "length": 0.79,
+      "season": "warm",
+      "clue": "留意宝蓝眼圈和紫黑长尾。",
+      "eye": [
+        0.8762,
+        0.0952
+      ],
+      "foot": [
+        0.0614,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 396,
+      "name": "红胸啄花鸟",
+      "latin": "Dicaeum ignipectus",
+      "place": 1,
+      "base": 3,
+      "tier": 2,
+      "family": "绣眼山雀",
+      "flight": 3,
+      "length": 0.3,
+      "season": "all",
+      "clue": "留意胸口一簇绯红色。",
+      "eye": [
+        0.7987,
+        0.127
+      ],
+      "foot": [
+        0.6006,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 397,
+      "name": "叉尾太阳鸟",
+      "latin": "Aethopyga christinae",
+      "place": 1,
+      "base": 3,
+      "tier": 1,
+      "family": "绣眼山雀",
+      "flight": 3,
+      "length": 0.3,
+      "season": "all",
+      "clue": "留意泛绿光的头顶和弯嘴。",
+      "eye": [
+        0.7575,
+        0.1049
+      ],
+      "foot": [
+        0.1252,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 398,
+      "name": "蓝喉太阳鸟",
+      "latin": "Aethopyga gouldiae",
+      "place": 1,
+      "base": 3,
+      "tier": 3,
+      "family": "绣眼山雀",
+      "flight": 3,
+      "length": 0.3,
+      "season": "all",
+      "clue": "留意紫蓝喉斑和黄色腹部。",
+      "eye": [
+        0.7507,
+        0.1063
+      ],
+      "foot": [
+        0.5076,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 399,
+      "name": "白腹海雕",
+      "latin": "Icthyophaga leucogaster",
+      "place": 4,
+      "base": 27,
+      "tier": 3,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.96,
+      "season": "all",
+      "clue": "留意白色头胸与灰色翅膀。",
+      "eye": [
+        0.8709,
+        0.054
+      ],
+      "foot": [
+        0.5329,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 400,
+      "name": "乌雕",
+      "latin": "Clanga clanga",
+      "place": 4,
+      "base": 27,
+      "tier": 2,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.96,
+      "season": "cold",
+      "clue": "留意深褐色宽翅和浅斑。",
+      "eye": [
+        0.8668,
+        0.0655
+      ],
+      "foot": [
+        0.2827,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 401,
+      "name": "猎隼",
+      "latin": "Falco cherrug",
+      "place": 4,
+      "base": 27,
+      "tier": 3,
+      "family": "鹰隼",
+      "flight": 30,
+      "length": 0.96,
+      "season": "pass",
+      "clue": "留意浅色头顶与深色纵斑。",
+      "eye": [
+        0.8699,
+        0.074
+      ],
+      "foot": [
+        0.1057,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 402,
+      "name": "草鸮",
+      "latin": "Tyto longimembris",
+      "place": 5,
+      "base": 27,
+      "tier": 2,
+      "family": "夜鸟",
+      "flight": 27,
+      "length": 0.69,
+      "season": "all",
+      "clue": "留意心形浅色面盘。",
+      "eye": [
+        0.8644,
+        0.1396
+      ],
+      "foot": [
+        0.5937,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 403,
+      "name": "黄嘴白鹭",
+      "latin": "Egretta eulophotes",
+      "place": 2,
+      "base": 6,
+      "tier": 3,
+      "family": "鹤鹭鹈鹕",
+      "flight": 6,
+      "length": 0.81,
+      "season": "all",
+      "clue": "留意蓝色眼先与金黄嘴。",
+      "eye": [
+        0.7131,
+        0.07
+      ],
+      "foot": [
+        0.5029,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 404,
+      "name": "白颈长尾雉",
+      "latin": "Syrmaticus ellioti",
+      "place": 4,
+      "base": 18,
+      "tier": 3,
+      "family": "雉鹑鸠鸽",
+      "flight": 18,
+      "length": 1.1,
+      "season": "all",
+      "clue": "留意宽白颈圈和栗色长尾。",
+      "eye": [
+        0.9016,
+        0.0575
+      ],
+      "foot": [
+        0.615,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 405,
+      "name": "蓝翅八色鸫",
+      "latin": "Pitta moluccensis",
+      "place": 4,
+      "base": 18,
+      "tier": 3,
+      "family": "雉鹑鸠鸽",
+      "flight": 18,
+      "length": 0.43,
+      "season": "warm",
+      "clue": "留意蓝色翼斑和褐黄色头顶。",
+      "eye": [
+        0.7319,
+        0.0981
+      ],
+      "foot": [
+        0.5088,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 406,
+      "name": "赤红山椒鸟",
+      "latin": "Pericrocotus speciosus",
+      "place": 0,
+      "base": 12,
+      "tier": 2,
+      "family": "山椒鸟",
+      "flight": 12,
+      "length": 0.46,
+      "season": "all",
+      "clue": "留意黑头下鲜红的胸腹。",
+      "eye": [
+        0.8179,
+        0.1078
+      ],
+      "foot": [
+        0.0513,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 407,
+      "name": "长尾山椒鸟",
+      "latin": "Pericrocotus ethologus",
+      "place": 4,
+      "base": 12,
+      "tier": 1,
+      "family": "山椒鸟",
+      "flight": 12,
+      "length": 0.46,
+      "season": "pass",
+      "clue": "留意橙红的翼斑和长尾。",
+      "eye": [
+        0.847,
+        0.0918
+      ],
+      "foot": [
+        0.0404,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 408,
+      "name": "黄颊山雀",
+      "latin": "Machlolophus spilonotus",
+      "place": 0,
+      "base": 10,
+      "tier": 1,
+      "family": "鹟鸲",
+      "flight": 10,
+      "length": 0.34,
+      "season": "all",
+      "clue": "留意黑冠与黄色脸颊。",
+      "eye": [
+        0.8187,
+        0.292
+      ],
+      "foot": [
+        0.0513,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 409,
+      "name": "长尾雀",
+      "latin": "Carpodacus sibiricus",
+      "place": 1,
+      "base": 4,
+      "tier": 1,
+      "family": "雀类",
+      "flight": 4,
+      "length": 0.38,
+      "season": "all",
+      "clue": "留意粉红腰与细长尾羽。",
+      "eye": [
+        0.8552,
+        0.1115
+      ],
+      "foot": [
+        0.0609,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 410,
+      "name": "北朱雀",
+      "latin": "Carpodacus roseus",
+      "place": 1,
+      "base": 4,
+      "tier": 2,
+      "family": "雀类",
+      "flight": 4,
+      "length": 0.38,
+      "season": "all",
+      "clue": "留意玫红色胸腹和浅色眉纹。",
+      "eye": [
+        0.8319,
+        0.1283
+      ],
+      "foot": [
+        0.0507,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 411,
+      "name": "蓝喉蜂虎",
+      "latin": "Merops viridis",
+      "place": 1,
+      "base": 21,
+      "tier": 3,
+      "family": "翠鸟佛法僧",
+      "flight": 21,
+      "length": 0.46,
+      "season": "all",
+      "clue": "留意蓝喉与细长下弯嘴。",
+      "eye": [
+        0.7255,
+        0.0949
+      ],
+      "foot": [
+        0.0619,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 412,
+      "name": "栗耳短脚鹎",
+      "latin": "Hypsipetes amaurotis",
+      "place": 0,
+      "base": 13,
+      "tier": 2,
+      "family": "鹎类",
+      "flight": 13,
+      "length": 0.46,
+      "season": "all",
+      "clue": "留意栗色耳羽与细纵纹。",
+      "eye": [
+        0.7833,
+        0.1242
+      ],
+      "foot": [
+        0.079,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 413,
+      "name": "绿翅金鸠",
+      "latin": "Chalcophaps indica",
+      "place": 0,
+      "base": 22,
+      "tier": 2,
+      "family": "雉鹑鸠鸽",
+      "flight": 22,
+      "length": 0.52,
+      "season": "all",
+      "clue": "留意翅膀的金绿色反光。",
+      "eye": [
+        0.8416,
+        0.098
+      ],
+      "foot": [
+        0.2128,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 414,
+      "name": "蓝冠噪鹛",
+      "latin": "Pterorhinus courtoisi",
+      "place": 1,
+      "base": 13,
+      "tier": 3,
+      "family": "鹎类",
+      "flight": 13,
+      "length": 0.46,
+      "season": "all",
+      "clue": "留意黄色喉部和黑色眼罩。",
+      "eye": [
+        0.8051,
+        0.1186
+      ],
+      "foot": [
+        0.0672,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 415,
+      "name": "金胸雀鹛",
+      "latin": "Lioparus chrysotis",
+      "place": 1,
+      "base": 3,
+      "tier": 1,
+      "family": "绣眼山雀",
+      "flight": 3,
+      "length": 0.3,
+      "season": "all",
+      "clue": "留意金黄色腹部与浅眉。",
+      "eye": [
+        0.8221,
+        0.1729
+      ],
+      "foot": [
+        0.5709,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 416,
+      "name": "赤翡翠",
+      "latin": "Halcyon coromanda",
+      "place": 4,
+      "base": 0,
+      "tier": 2,
+      "family": "翠鸟佛法僧",
+      "flight": 0,
+      "length": 0.52,
+      "season": "warm",
+      "clue": "留意赤褐色背和鲜红长嘴。",
+      "eye": [
+        0.6794,
+        0.1158
+      ],
+      "foot": [
+        0.0495,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 417,
+      "name": "黄嘴蓝鹊",
+      "latin": "Urocissa flavirostris",
+      "place": 0,
+      "base": 5,
+      "tier": 2,
+      "family": "林鸟",
+      "flight": 5,
+      "length": 0.79,
+      "season": "all",
+      "clue": "留意黄嘴与长长的蓝尾。",
+      "eye": [
+        0.8427,
+        0.0756
+      ],
+      "foot": [
+        0.0564,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 418,
+      "name": "蛇鸟",
+      "latin": "Anhinga melanogaster",
+      "place": 3,
+      "base": 26,
+      "tier": 3,
+      "family": "鹤鹭鹈鹕",
+      "flight": 26,
+      "length": 1.03,
+      "season": "all",
+      "clue": "留意细长的蛇形颈和尖嘴。",
+      "eye": [
+        0.7978,
+        0.0334
+      ],
+      "foot": [
+        0.1186,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 419,
+      "name": "欧绒鸭",
+      "latin": "Somateria mollissima",
+      "place": 3,
+      "base": 8,
+      "tier": 3,
+      "family": "游禽",
+      "flight": 8,
+      "length": 0.8,
+      "season": "all",
+      "clue": "留意黑色头顶和浅绿后颈。",
+      "eye": [
+        0.7615,
+        0.081
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    }
+  ],
+  "forms": [
+    {
+      "id": 17,
+      "label": "繁殖羽",
+      "key": "plume364",
+      "eye": [
+        0.706,
+        0.0811
+      ],
+      "foot": [
+        0.4815,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 7,
+      "label": "雌鸟",
+      "key": "plume422",
+      "eye": [
+        0.8211,
+        0.1075
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 8,
+      "label": "雌鸟",
+      "key": "plume423",
+      "eye": [
+        0.7949,
+        0.0929
+      ],
+      "foot": [
+        0.5,
+        0.78
+      ],
+      "right": true
+    },
+    {
+      "id": 22,
+      "label": "雌鸟",
+      "key": "plume424",
+      "eye": [
+        0.8276,
+        0.0903
+      ],
+      "foot": [
+        0.6513,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 22,
+      "label": "幼鸟",
+      "key": "plume425",
+      "eye": [
+        0.8034,
+        0.1119
+      ],
+      "foot": [
+        0.6278,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 136,
+      "label": "繁殖羽",
+      "key": "plume426",
+      "eye": [
+        0.8037,
+        0.0922
+      ],
+      "foot": [
+        0.6501,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 136,
+      "label": "非繁殖羽",
+      "key": "plume427",
+      "eye": [
+        0.814,
+        0.1051
+      ],
+      "foot": [
+        0.6606,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 29,
+      "label": "幼鸟",
+      "key": "plume428",
+      "eye": [
+        0.7387,
+        0.1003
+      ],
+      "foot": [
+        0.4755,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 6,
+      "label": "繁殖羽",
+      "key": "plume429",
+      "eye": [
+        0.7521,
+        0.0693
+      ],
+      "foot": [
+        0.5285,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 64,
+      "label": "幼鸟",
+      "key": "plume430",
+      "eye": [
+        0.8315,
+        0.0509
+      ],
+      "foot": [
+        0.4652,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 97,
+      "label": "非繁殖羽",
+      "key": "plume431",
+      "eye": [
+        0.8072,
+        0.0777
+      ],
+      "foot": [
+        0.4722,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 1,
+      "label": "幼鸟",
+      "key": "plume432",
+      "eye": [
+        0.8256,
+        0.1217
+      ],
+      "foot": [
+        0.6378,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 5,
+      "label": "幼鸟",
+      "key": "plume463",
+      "eye": [
+        0.8286,
+        0.1254
+      ],
+      "foot": [
+        0.2834,
+        0.977
+      ],
+      "right": true
+    },
+    {
+      "id": 25,
+      "label": "幼鸟",
+      "key": "plume466",
+      "eye": [
+        0.7073,
+        0.0787
+      ],
+      "foot": [
+        0.3395,
+        0.977
+      ],
+      "right": true
+    }
+  ]
+}

@@ -23,8 +23,8 @@ module.exports=async function outlines(read,assets){
   const encode=async img=>pack(await img.ensureAlpha().resize(96,96,{fit:'fill'}).extractChannel('alpha').raw().toBuffer());
   const masks={};
   for(const file of assets){
-    if(!/^\d+\.webp$/.test(file))continue;
-    masks[parseInt(file,10)]=await encode(sharp(read('assets/'+file)));
+    if(!/^(?:plume)?\d+\.webp$/.test(file))continue;
+    masks[file.slice(0,-5)]=await encode(sharp(read('assets/'+file)));
   }
   return masks;
 };

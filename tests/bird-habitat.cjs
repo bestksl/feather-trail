@@ -35,7 +35,7 @@ function wet(site,[x,y,z]){
     default:throw Error('Unmapped site '+site);
   }
 }
-const fishers=new Set([0,178,179,180,181]);
+const fishers=new Set([0,178,179,180,181,416]);
 function kind(id){
   if(fishers.has(id))return '翠鸟';
   if(id===7||id===8||Catalog[id].family==='游禽')return '游禽';
@@ -58,7 +58,7 @@ for(const [site,[place]] of habitats.entries()){
   sim.residents[site].forEach(id=>add(id,'常驻'));
   sim.guestLists[site].forEach(id=>add(id,'访客'));
   Catalog.forEach((b,id)=>{
-    if(id>=30&&(site===7?sim.riverVisitor(id):site===6?sim.islandVisitor(id):site===b.place))add(id,'轮换');
+    if(id>=30&&(sim.visits(site,id)))add(id,'轮换');
   });
   for(const m of members)add(m.id,'栖群');
   for(let season=0;season<4;season++){

@@ -112,7 +112,7 @@ type race struct {
 	Remaining int        `json:"remaining"`
 	Teams     [2][]entry `json:"teams"`
 	end       time.Time
-	seen      [2][360]bool
+	seen      [2][speciesCount]bool
 }
 
 type state struct {
@@ -132,7 +132,7 @@ type member struct {
 	identity    uint64
 	lastReport  time.Time
 	who         *accountUser
-	personal    [360]bool
+	personal    [speciesCount]bool
 	player
 	joined   uint64
 	lastShot time.Time
@@ -380,7 +380,7 @@ func (r *room) update(p *member, m message, now time.Time) string {
 		for _, a := range r.members {
 			if a != nil {
 				a.Kinds, a.First, a.Assists, a.Logs = 0, 0, 0, 0
-				a.personal = [360]bool{}
+				a.personal = [speciesCount]bool{}
 				a.lastShot = time.Time{}
 			}
 		}

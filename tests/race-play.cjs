@@ -14,7 +14,7 @@ const errors=[];
 function unique(teams){
   assert.equal(teams.length,2);
   for(const ids of teams){
-    assert.ok(ids.every(id=>Number.isInteger(id)&&id>=0&&id<360));
+    assert.ok(ids.every(id=>Number.isInteger(id)&&id>=0&&id<420));
     assert.equal(new Set(ids).size,ids.length,'A team counted the same species twice');
   }
 }

@@ -1,12 +1,12 @@
 // node tests/isolated.cjs tests/voice-credits.cjs http://127.0.0.1:PORT/ [report.json]
-// Read the rendered species pages, including the two silent species. Never
+// Read the rendered species pages, including species without a recording. Never
 // substitute an audio recording, a catalog row or a call to Guide.detail.
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
 const rows=require('../art/recordings.json'),url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1');
 (async()=>{
-  const b=await chromium.launch(),report=[];
+  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined}),report=[];
   try{
     for(const [width,height] of [[844,390],[1366,768]]){
       const isMobile=width===844,errors=[];
@@ -33,7 +33,7 @@ assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1');
           seen.set(id,card);
           const row=rows.find(r=>r.id===id);
           if(!row){
-            assert([47,51].includes(id));assert(!card.audio);assert.equal(card.links.length,0);
+            assert(id>=360||[47,51].includes(id));assert(!card.audio);assert.equal(card.links.length,0);
             assert.match(card.credit,/暂无可用的同种实录/);
           }else{
             assert.ok(card.audio&&card.links.every(l=>l.visible),id+' playback and credit');
@@ -46,9 +46,9 @@ assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1');
         if(await p.locator('#guideNext').isDisabled())break;
         await p.click('#guideNext');
       }
-      assert.equal(seen.size,360);assert.equal(rows.length,358);assert.deepEqual(errors,[]);
+      assert.equal(seen.size,420);assert.equal(rows.length,358);assert.deepEqual(errors,[]);
       report.push({width,height,cards:[...seen.values()]});
-      console.log('PASS',width,'360 rendered guide entries, 358 author and licence pairs, 2 silent');
+      console.log('PASS',width,'420 rendered guide entries, 358 author and licence pairs, 62 silent');
       await p.close();
     }
     if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(report,null,2));
