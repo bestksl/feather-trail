@@ -134,12 +134,12 @@ const {chromium}=require('playwright');
     await tap('#tripWalk');
     assert.equal((await state()).ride,null);
     const loop=await ride(true);
-    // Clear terrain on the side of the mountain. Check the actual
+    // South Lake banks (~59% and ~90% grade). Check the actual
     // joystick path as well as precomputed routes, at two frame rates.
     await page.evaluate(()=>{
       const saved={x:cam.x,z:cam.z,yaw:cam.yaw,y:cam.y};
       for(const dt of [1/30,1/120])for(const throttle of [-1,1]){
-        for(const [x,z] of [[479.5,-384],[484.5,-384]]){
+        for(const [x,z] of [[-738,1038],[-743,1054]]){
           if(!World.clear(x,z))throw Error('slope fixture is obstructed');
           Object.assign(cam,{x,z,yaw:Math.PI/2});
           FieldDrive.step(0,throttle,dt);
@@ -152,13 +152,13 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>{
       for(const dt of [1/30,1/120])for(const forward of [-1,1]){
         for(const jumpTime of [0,.62]){
-          Object.assign(cam,{x:484.5,z:-384,yaw:Math.PI/2,jumpTime});
+          Object.assign(cam,{x:-743,z:1054,yaw:Math.PI/2,jumpTime});
           World.walk(0,forward,dt,false);
-          if(!cam.steep||cam.x!==484.5||cam.z!==-384)throw Error('walked or jumped through cliff');
+          if(!cam.steep||cam.x!==-743||cam.z!==1054)throw Error('walked or jumped through cliff');
         }
-        Object.assign(cam,{x:479.5,z:-384,yaw:Math.PI/2,jumpTime:0});
+        Object.assign(cam,{x:-738,z:1038,yaw:Math.PI/2,jumpTime:0});
         World.walk(0,forward,dt,false);
-        if(cam.steep||(cam.x-479.5)*forward<=0)throw Error('blocked pedestrian on moderate grade');
+        if(cam.steep||(cam.x+738)*forward<=0)throw Error('blocked pedestrian on moderate grade');
       }
     });
     console.log('PASS manual throttle, reversing, walking and jumping at 30/120 Hz');
