@@ -25,7 +25,8 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-const sessionDuration = 30 * 24 * time.Hour
+const sessionDuration = 365 * 24 * time.Hour
+const renewalWindow = sessionDuration - 7*24*time.Hour
 const schema = `
 CREATE TABLE IF NOT EXISTS accounts (
  uid INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,6 +59,13 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
 CREATE INDEX IF NOT EXISTS session_uid ON sessions(uid);
+-- A device can recover only the session to which it was bound. Logout,
+-- credential recovery and session expiry cleanup also drop its binding.
+CREATE TABLE IF NOT EXISTS session_devices (
+ token BLOB PRIMARY KEY NOT NULL REFERENCES sessions(token) ON DELETE CASCADE ON UPDATE CASCADE,
+ public_key BLOB NOT NULL UNIQUE,
+ challenge BLOB, deadline INTEGER NOT NULL DEFAULT 0
+);
 -- Site flags accumulate independently of the best score: 1 lake, 2 mountain, 4 island.
 CREATE TABLE IF NOT EXISTS journal (
  uid INTEGER NOT NULL REFERENCES accounts(uid) ON DELETE CASCADE,
@@ -121,10 +129,11 @@ type birdRecord struct {
 	Site  int `json:"site"`
 }
 type accountState struct {
-	Enabled bool         `json:"enabled"`
-	User    *accountUser `json:"user"`
-	Birds   []birdRecord `json:"birds"`
-	Code    string       `json:"code,omitempty"`
+	DeviceKey []byte       `json:"deviceKey,omitempty"`
+	Enabled   bool         `json:"enabled"`
+	User      *accountUser `json:"user"`
+	Birds     []birdRecord `json:"birds"`
+	Code      string       `json:"code,omitempty"`
 }
 
 // Resolve both directories before SQLite creates the database and its sidecars.

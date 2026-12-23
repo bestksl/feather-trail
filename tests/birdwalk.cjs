@@ -13,7 +13,15 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
     await p.goto('https://walk.test/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:70000});
     const tap=id=>p.tap(id,{timeout:7500});
-    await tap('#minimap');await tap('#walkOffer');
+    await tap('#minimap');
+    assert.equal(await p.locator('#walkMap').getByText(/三站|组照/).count(),0);
+    await tap('#mapStops');
+    assert.equal(await p.locator('.stationList button:not([data-stop])').count(),0);
+    await tap('#close');
+    await tap('#album');
+    const button=await p.locator('#albumWalk').boundingBox();
+    assert.ok(button&&button.y>=0&&button.y+button.height<=390);
+    await tap('#albumWalk');
     const aligned=()=>p.evaluate(()=>document.querySelector('.walkStops').getBoundingClientRect().bottom<=
       document.getElementById('rerollWalk').getBoundingClientRect().top);
     assert.ok(await aligned(),'route actions must not obscure the last station');
@@ -27,7 +35,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
     }),stops);
     await tap('[data-walk="'+idx+'"]');
     assert.deepEqual(await p.evaluate(()=>[Waypoint.goal?.name,!!FieldDrive.trip,FieldMap.visible]),[stops[idx],false,true]);
-    await tap('#mapStops');await tap('#walkList');await tap('#close');
+    await tap('#mapClose');await tap('#album');await tap('#albumWalk');await tap('#close');
     const results=await p.evaluate(async names=>{
       const move=name=>spawnPhotoView(Shushan.stations.find(s=>s.name===name));
       move(names[0]);
@@ -46,7 +54,15 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
       out.push(BirdWalk.label(),!!Waypoint.goal);
       return out;
     },stops);
-    assert.deepEqual(results,[true,'三站寻羽 · 1/3','三站寻羽 · 1/3','寻羽 · 补拍鸟','回看三站',1,'三站寻羽',false]);
+    assert.deepEqual(results,[true,'三站组照 · 1/3','三站组照 · 1/3','寻羽 · 补拍鸟','回看三站',1,'三站组照',false]);
+    const changed=await p.evaluate(async()=>{
+      if(dialog.open)dialog.close();
+      const before=Shushan.perches();
+      await locationChange(4);
+      const after=Shushan.perches();
+      return before!==after&&after.length>0&&after.some((p,i)=>p.style!==before[i]?.style);
+    });
+    assert.ok(changed,'fresh same-season outing should rebuild branches');
     assert.deepEqual(errors,[]);
     console.log('Passed mobile route choice, manual waypoint, landscape save, duplicates, bird credit and stale writes.',stops);
   }finally{await browser.close()}

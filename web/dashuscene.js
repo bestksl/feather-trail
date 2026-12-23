@@ -330,6 +330,9 @@ const DashuScene=(()=>{
     // Six leader curves × four branching patterns. Use a separate random
     // stream for each limb, leaving terrain, collisions and other trees
     // unchanged. The foot lies on the top ridge of a level saddle.
+    // A new outing changes the actual branches, not the collision or path seed.
+    // Build the saddle and the bird's foot anchor from the same rotated vector.
+    const outing=(Math.random()*4294967296)>>>0;
     const leaders=[
       [.19,.44,.61,.14,.25],[.34,.22,.72,.09,-.16],
       [.21,.12,.55,.33,.19],[.38,.49,.74,.19,.06],
@@ -353,9 +356,12 @@ const DashuScene=(()=>{
       }
     }
     function twig([x,y,z,h],dx,dz,dy){
-      const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy,batch=cell(x,z);
-      let salt=Math.round(sin(23*x+17*z+dx+dy*18)*2147483647);
+      let salt=outing^Math.round(sin(23*x+17*z+dx+dz*7+dy*18)*2147483647);
       const rand=()=>((salt=(Math.imul(salt,1664525)+1013904223)>>>0)/4294967296);
+      const turn=(rand()-.5)*.65,reach=.87+.27*rand();
+      const nx=reach*(dx*cos(turn)-dz*sin(turn));
+      dz=reach*(dx*sin(turn)+dz*cos(turn));dx=nx;
+      const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy+(rand()-.5)*.58,batch=cell(x,z);
       const style=floor(24*rand()),fork=style%4,side=rand()<.5?-1:1;
       const [u,b,v,c,w]=leaders[floor(style/4)];
       const s=min(l,2.8),r=.033+rand()*.017;

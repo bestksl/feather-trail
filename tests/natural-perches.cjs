@@ -66,9 +66,31 @@ frame.offscreen=[bird(0)];
 const kept=separate(frame);
 assert.deepEqual(kept.map(b=>b.key),[2,0]);
 assert.equal(kept.offscreen.length,0);
+// Two distinct positions can still cover each other at a long lens.
+const body=(key,depth,left=10)=>({...bird(key),z:depth,visible:true,depth,left,sy:12,sw:52,sh:42});
+const front=body(0,21),back=body(1,23.3,19),target=body(2,23.3,19);
+for(const pair of [[front,back],[back,front]])assert.deepEqual(separate(pair),[front]);
+assert.deepEqual(separate([front,target]),[target]);
+assert.equal(separate([front,body(1,23,45)]).length,2,'partial contact');
+assert.equal(separate([front,body(1,35)]).length,2,'distant background');
+assert.equal(separate([front,{...back,flight:true}]).length,2,'flight across line of sight');
 console.log('PASS natural branches, occupied space, ground gait, close encounters and photo consistency');
 
-const second=S.create(new THREE.Scene(),images,false,2);
+// Revisit in the same season. Roadside trunks and collision footprints stay
+// fixed while the actual contacts and branching patterns change.
+const firstTrees=tree.map(p=>[p.tree,...p,p.style]);
+const second=S.create(new THREE.Scene(),images,false,1);
+const again=S.anchors.tree;
+assert.equal(again.length,firstTrees.length);
+let reshaped=0,moved=0;
+for(const [i,p] of again.entries()){
+  const [key,x,y,z,style]=firstTrees[i];
+  assert.equal(p.tree,key);
+  if(p.style!==style)reshaped++;
+  if(Math.hypot(p[0]-x,p[1]-y,p[2]-z)>.12)moved++;
+}
+assert.ok(reshaped>again.length*.8&&moved>again.length*.7);
+console.log({reshaped,moved,total:again.length});
 const active=S.forest();
 assert.ok(active.length);
 land.dispose();

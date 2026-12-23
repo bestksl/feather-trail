@@ -1,6 +1,3 @@
-#walkMap #walkOffer,.stationList #walkList{background:#ffdb761a;color:#ffe097;border-radius:12px;min-height:42px;font-weight:600}
-#walkMap #walkOffer{font-size:14px;width:100%;border:1px solid #ffdb7647;margin-top:6px}
-#walkMap .pinHint:has(#walkOffer:not([hidden])) svg{display:none}
 #dialog.walkPanel{width:min(580px,calc(var(--field-w) - 28px));max-height:calc(var(--field-h) - 18px)}
 #dialog.walkPanel .modalHead{padding:10px 20px}
 #dialog.walkPanel #panel{min-height:0;padding:12px 20px}

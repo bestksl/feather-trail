@@ -583,7 +583,9 @@ const ShushanLocal=(()=>{
       const choices=a.branches.filter(b=>b!==a[field]&&safe(b));
       if(!choices.length)return safe(a[field]);
       const fresh=choices.filter(p=>!a.recent?.includes(p));
-      const list=fresh.length?fresh:choices;
+      const pool=fresh.length?fresh:choices;
+      const other=pool.filter(p=>p.tree!=null&&p.tree!==a.at.tree);
+      const list=other.length?other:pool;
       a[field]=Wildlife.chooseSeat?.(a.id,list)??list[Math.floor(Math.random()*list.length)];
       return true;
     }

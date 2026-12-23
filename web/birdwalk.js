@@ -18,8 +18,8 @@ const BirdWalk=(()=>{
   const hasBird=()=>active.stops.some(s=>s.bird!=null);
   const complete=()=>count()===3&&hasBird();
   function label(){
-    if(!active)return '三站寻羽';
-    return complete()?'回看三站':count()===3?'寻羽 · 补拍鸟':'三站寻羽 · '+count()+'/3';
+    if(!active)return '三站组照';
+    return complete()?'回看三站':count()===3?'寻羽 · 补拍鸟':'三站组照 · '+count()+'/3';
   }
   function propose(previous){
     const plans=routes.filter(route=>route!==previous).map(route=>{
@@ -52,7 +52,7 @@ const BirdWalk=(()=>{
     if(s.id&&(s.bird!=null||p.bird==null))return;
     s.id=p.id;s.bird=p.bird;
     const next=active.stops.find(t=>!t.id);
-    const message=complete()?'三站寻羽完成 · 地图回看组照':
+    const message=complete()?'三站组照完成 · 到相册回看':
       next?'寻羽 '+count()+'/3 · 可去'+next.point.name:'三站风景已齐 · 任一站再拍只鸟';
     // A touch toast would dismiss the clickable photo preview while aiming.
     if(!$('receipt').hidden)$('receiptText').textContent=message;
@@ -72,7 +72,7 @@ const BirdWalk=(()=>{
       return '<button data-walk="'+i+'"><b>'+(id?'✓':i+1)+'</b><span><strong>'+point.name+'</strong><small>'+note+'</small></span><em>'+
         (dist(cam,point)<=radius?'已到站':distance+' m')+'</em></button>';
     });
-    panel('三站寻羽',plan.route[0],'<p>'+(done?'三站组照已完成，照片可在相册查看。':
+    panel('三站组照',plan.route[0],'<p>'+(done?'三站组照已完成，照片可在相册查看。':
       current&&count()===3?'三站风景已齐，任选一站补拍一只鸟。':'点站名标记位置。每站拍一张，其中至少一张拍到鸟，顺序不限。')+'</p>'+
       '<div class="walkStops">'+rows.join('')+'</div><div class="walkActions">'+
       '<button id="rerollWalk">'+(current?'看看别的路线':'换条路线')+'</button>'+

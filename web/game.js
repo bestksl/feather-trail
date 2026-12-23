@@ -936,7 +936,7 @@ async function locationChange(id,goal,staged){
     const entry=Atlas.takeGate();
     cam.entrance=LiveRoom.self?0:entry??22;
   }
-  clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id,staged);
+  clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id,staged,true);
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
     const views={peak:5,bay:2,lakeside:40,bridge:30,banbian:29,zoo:36,aviary:41,giraffe:42,monkeys:43,kaifu:20,'kaifu-gate':21,ring:0};
@@ -1545,6 +1545,7 @@ function panel(title,meta,html,mode='',back){
   dialog.className=mode;
   $('panelTitle').textContent=title;
   $('panelMeta').textContent=meta;
+  $('albumWalk').hidden=true;
   $('microLink').hidden=title!=='我的图鉴'&&title!=='我的相册';
   $('microLink').textContent=title==='我的相册'?'微距相册':'昆虫图鉴';
   $('panel').innerHTML=html;
@@ -1725,6 +1726,11 @@ function album(){
       '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+(p.bird===null?'风景<b>'+habitats[p.place][0]+'</b>':birds[p.bird].name+'<b>'+(+p.score)+' 分</b>')+'</span></button>').join('')+'</div>':
       '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜后可随时拍风景，锁定鸟眼后拍摄可记录鸟种。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>');
+  if(BirdWalk.available()){
+    $('albumWalk').hidden=false;
+    $('albumWalk').textContent=BirdWalk.label();
+    $('albumWalk').onclick=()=>BirdWalk.open();
+  }
   if(!photos.length)$('resume').onclick=()=>dialog.close();
   dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
 }

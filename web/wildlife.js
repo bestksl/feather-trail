@@ -163,12 +163,15 @@ const Wildlife=(()=>{
   // Local flocks and individual visitors used to book the same twig.
   // Index physical contacts once, including escape branches, even if
   // their occupant is temporarily outside the renderer's search range.
-  const roostCells=new Map();
+  const roostCells=new Map(),roostTrees=new Set();
   const cell=(x,z)=>Math.floor(x/4)*65536+Math.floor(z/4);
+  let residentsAtStops=[];
   function reserveRoost(members){
-    roostCells.clear();
+    residentsAtStops=members;
+    roostCells.clear();roostTrees.clear();
     for(const a of members)for(const p of new Set([a.home,a.refuge,...a.branches||[]])){
       if(!p)continue;
+      if(p.tree!=null)roostTrees.add(p.tree);
       const [x,,z]=p,k=cell(x,z);
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         const key=k+i*65536+j;
@@ -177,19 +180,34 @@ const Wildlife=(()=>{
       }
     }
   }
+  // Avoid booking two contacts along the same sightline at a nearby stop.
+  // Compare rays at the nearer bird, independently of focal length or yaw.
+  function aligned(p,q){
+    const x=p[0]-lakeView.x,y=p[1]-lakeView.y,z=p[2]-lakeView.z;
+    const u=q[0]-lakeView.x,v=q[1]-lakeView.y,w=q[2]-lakeView.z;
+    const aa=x*x+y*y+z*z,bb=u*u+v*v+w*w,dot=x*u+y*v+z*w;
+    return dot>0&&Math.max(aa,bb)<45*45&&aa*bb-dot*dot<.55*.55*Math.max(aa,bb);
+  }
   function available(a,p){
     // Never start a flight or swim through the dam or the gatehouse.
     // Changing between the two levels is allowed only out of view.
     if(site===7&&a?.at&&(a.at[2]-20)*(p[2]-20)<0)return false;
     // Reserve both endpoints until landing. A late load must not occupy a
     // departing bird's branch, or a destination already being approached.
+    // A singer may switch levels on this trunk while a visitor is in flight.
+    if(p.tree!=null&&roostTrees.has(p.tree))return false;
     const reserved=roostCells.get(cell(p[0],p[2]));
     if(reserved?.some(q=>Math.abs(q[1]-p[1])<1.35&&dist(q,p)<1.55))return false;
     let neighbours=0;
     const spread=widePark()&&site!==5;
+    const sight=spread&&lakeView&&Math.abs(p[0]-lakeView.x)<45&&Math.abs(p[2]-lakeView.z)<45;
+    if(sight)for(const b of lakeView.neighbours){
+      if(aligned(p,b.trip?.to||b.at||b.home))return false;
+    }
     for(const b of actors){
       if(b===a)continue;
-      if(p.tree&&(b.at.tree===p.tree||b.trip?.to.tree===p.tree))return false;
+      if(p.tree!=null&&(b.at.tree===p.tree||b.trip?.to.tree===p.tree))return false;
+      if(sight&&aligned(p,b.trip?.to||b.at))return false;
       const d=dist(b.at,p),to=b.trip?dist(b.trip.to,p):Infinity;
       if(Math.min(d,to)<=1.52)return false;
       // Leave a patch for the next tree. This counts individuals with
@@ -350,10 +368,15 @@ const Wildlife=(()=>{
   function surveyLake(t,viewer){
     const {x,z,y=1.62,yaw=0,pitch=0,w=16,h=9}=viewer;
     const cut=!!lakeView&&Math.hypot(x-lakeView.x,z-lakeView.z)>10;
-    if(!lakeView)lakeView={};
+    if(!lakeView)lakeView={neighbours:[],scan:-Infinity};
     const v=lakeView;
     v.x=x;v.y=y;v.z=z;v.s=Math.sin(yaw);v.c=Math.cos(yaw);v.span=Math.max(1,w/h*.63);
     v.vertical=Math.sin(pitch);v.horizontal=Math.cos(pitch);
+    // Keep references, so a local flock's landing targets stay current.
+    if(cut||t-v.scan>=1){
+      v.neighbours.length=0;v.scan=t;
+      for(const b of residentsAtStops)if(lakeDistance(b.trip?.to||b.at||b.home)<54)v.neighbours.push(b);
+    }
     // Waypoints change the entire view in one step. Walking and sailing
     // instead require both the old and new perch to be outside the frame.
     if(!cut&&(t<lastSurvey+1||viewer.aiming||viewer.mm>62||viewer.binocular))return;
@@ -656,11 +679,11 @@ const Wildlife=(()=>{
       const prev=free.indexOf(a.prev);
       if(prev>=0)free.splice(prev,1);
     }
-    const near=free.filter(p=>dist(p,a.at)<14);
     // Avoid bouncing between the last two trees when alternatives exist.
-    const pool=near.length&&Math.random()<habit(a.id)[2]?near:free;
-    const fresh=pool.filter(p=>!a.recent?.includes(p));
-    const to=chooseSpot(a.id,fresh.length?fresh:pool);
+    const fresh=free.filter(p=>!a.recent?.includes(p));
+    const pool=fresh.length?fresh:free;
+    const near=pool.filter(p=>dist(p,a.at)<14);
+    const to=chooseSpot(a.id,near.length&&Math.random()<habit(a.id)[2]?near:pool);
     if(!to){
       // A lone cove may have only one reserved anchor. A short local
       // glide beats waiting forever for a neighbour to vacate a perch.

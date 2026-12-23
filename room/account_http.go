@@ -125,7 +125,7 @@ func apiOrigin(req *http.Request, local bool) bool {
 	return checkOrigin(req, local)
 }
 func (a *accounts) routes(mux *http.ServeMux, local bool) {
-	for _, op := range []string{"me", "rank", "history", "register", "login", "recover", "profile", "preferences", "logout", "journal", "reset", "undo"} {
+	for _, op := range []string{"me", "device", "rank", "history", "register", "login", "recover", "profile", "preferences", "logout", "journal", "reset", "undo"} {
 		method := "POST"
 		if op == "me" || op == "rank" || op == "history" {
 			method = "GET"
@@ -166,6 +166,7 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 	}
 	ip := accountRequestIP(r, local)
 	var in accountInput
+	var device deviceRequest
 	var preferenceFields map[string]json.RawMessage
 	if r.Method == "POST" {
 		kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -178,6 +179,9 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 48<<10))
 		dec.DisallowUnknownFields()
 		var payload any = &in
+		if op == "device" {
+			payload = &device
+		}
 		if op == "preferences" {
 			payload = &preferenceFields
 		}
@@ -209,22 +213,27 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 	}
 	defer tx.Rollback()
 	switch op {
+	case "device":
+		if !a.allow("device:"+ip, 120) {
+			return nil, rateError
+		}
+		return resumeDevice(tx, w, old, device, local)
 	case "me":
 		state, err := snapshot(tx, old)
 		if err != nil || state.User == nil {
 			return state, err
 		}
-		// Refresh at most once per 23 days. Never renew an expired token
+		// Refresh at most once per week. Never renew an expired token
 		// or create a new session from a cached browser identity.
 		now := time.Now()
 		var expires int64
-		if err := tx.QueryRow("SELECT expires FROM sessions WHERE token=?", old).Scan(&expires); err != nil {
+		if err := tx.QueryRow("SELECT s.expires,d.public_key FROM sessions s LEFT JOIN session_devices d USING(token) WHERE s.token=?", old).Scan(&expires, &state.DeviceKey); err != nil {
 			return nil, err
 		}
-		if expires > now.Add(7*24*time.Hour).Unix() {
+		if expires > now.Add(renewalWindow).Unix() {
 			return state, nil
 		}
-		res, err := tx.Exec("UPDATE sessions SET expires=? WHERE token=? AND uid=? AND expires>? AND expires<=?", now.Add(sessionDuration).Unix(), old, state.User.ID, now.Unix(), now.Add(7*24*time.Hour).Unix())
+		res, err := tx.Exec("UPDATE sessions SET expires=? WHERE token=? AND uid=? AND expires>? AND expires<=?", now.Add(sessionDuration).Unix(), old, state.User.ID, now.Unix(), now.Add(renewalWindow).Unix())
 		if err != nil {
 			return nil, err
 		}
