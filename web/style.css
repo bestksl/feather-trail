@@ -816,8 +816,35 @@ header{transition:opacity .17s}
 }
 #atlasView:is([data-cover=laoshan],[data-cover=hengpaitou]) ~ .atlasIntro #aboutSite{max-width:17em;text-wrap:balance}
 #atlasView[data-cover=kaifusnow]{object-position:38% 35%}
-#atlasView[data-cover=dashutrip]{object-position:57% 9%}
+#atlasView[data-cover=dashutrip]{object-position:80% 30%}
+/* Leave the bottom of a tablet to the map strip so the three views fit above it. */
+@media (min-aspect-ratio:11/10) and (max-aspect-ratio:5/3) and (min-width:556px), (min-aspect-ratio:3/5) and (orientation:portrait) and (pointer:coarse) and (min-height:556px){
+ #atlasView[data-cover=dashutrip]{height:clamp(81%,calc(var(--field-w)*.6),100%);object-position:68% 14%;-webkit-mask-image:linear-gradient(black 78%,transparent);mask-image:linear-gradient(black 78%,transparent)}
+ #atlasView[data-cover=dashutrip] ~ .atlasIntro #destination{font-size:min(calc(var(--field-w)*.061),100px)}
+ #atlasView[data-cover=dashutrip] ~ .atlasIntro .districtLine > :is(svg,#district){display:none}
+}
 #atlasView[data-cover=dashutrip] ~ .atlasIntro #aboutSite{max-width:19em;text-wrap:balance}
+/* Leave the three zoo views clear and reserve space for the entry buttons. */
+#atlas #atlasView[data-cover=dashutrip] ~ #qualityPicker{
+ right:25%;width:clamp(106px,calc(var(--field-w)*.75 - var(--gutter) - 30em),17em);container:zooTools / inline-size
+}
+#atlasView[data-cover=dashutrip] ~ #qualityPicker :is(#qualityHint,#mapHint:not(.mapNotice)){
+ position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+@container zooTools (max-width:14em){
+ #atlas #qualityPicker :is(strong,svg){display:none}
+ #atlas #qualityPicker [role=group] button{width:50%}
+ #atlas #qualityPicker #downloadMap{gap:.26em;padding:0;letter-spacing:0;font-size:max(11px,.9em);white-space:nowrap}
+ #atlas #downloadMap b{margin-left:0}
+}
+@container zooTools (max-width:9.5em){
+ #atlas #qualityPicker #downloadMap{flex-direction:column;gap:0;line-height:1.12}
+}
+@media (min-aspect-ratio:1/1) and (max-aspect-ratio:4/3),(min-aspect-ratio:3/4) and (orientation:portrait),(max-width:700px) and (orientation:landscape),(max-height:700px) and (orientation:portrait){
+ #atlasView[data-cover=dashutrip] ~ .atlasIntro .atlasSelect{gap:.5em}
+ #atlasView[data-cover=dashutrip] ~ .atlasIntro :is(#period button,#hostRace,#enterSite){padding-inline:.72em}
+ #atlasView[data-cover=dashutrip] ~ .atlasIntro #enterSite svg{display:none}
+}
 .region[data-scene="4"] img{object-position:50% 10%}
 #atlas:before{content:"";z-index:-1;background:linear-gradient(90deg,#041310cc,rgba(1,16,13,.48) 30%,transparent 63%),linear-gradient(0deg,#06130fed,transparent 36%),linear-gradient(#08100c31,transparent 20%)}
 .atlasTop,#regions,.atlasIntro{position:absolute;left:var(--gutter);right:var(--gutter)}
