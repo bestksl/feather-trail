@@ -41,10 +41,10 @@ function leftFoot(){
 let samples=0;
 model.update([p],x=>{samples++;return 1+x*.4});
 assert.equal(samples,7,'no extra terrain probes on an ordinary slope');
-assert.ok(leftFoot().distanceTo(new THREE.Vector3(-.15,.94,-.089))<1e-5,'slope contact');
+assert.ok(leftFoot().distanceTo(new THREE.Vector3(-.126,1-.126*.4,-.093))<1e-5,'slope contact');
 for(const outside of [8,-15,NaN]){
   check(p,x=>x<-.05?outside:1);
-  assert.ok(leftFoot().distanceTo(new THREE.Vector3(0,1,-.089))<1e-5,'keep the step along the edge');
+  assert.ok(leftFoot().distanceTo(new THREE.Vector3(0,1,-.093))<1e-5,'keep the step along the edge');
 }
 model.update([{...p,rider:{base:1,height:.813,bike:true,pilot:true}}],()=>assert.fail('rider must use footrests'));
 assert.ok(leftFoot().y>1.2);

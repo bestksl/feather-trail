@@ -1,7 +1,7 @@
 // Up to eight photographers including the host in group shots. One shared
 // vertex buffer for the entire group. No GLTF, extra images or skeletons.
 const PeerBody=(()=>{
-  const T=THREE,cap=8,portraitVerts=3840;
+  const T=THREE,cap=8,portraitVerts=4096;
   // Keep a recognisable kit for each slot while the cap and armband show team.
   // coat, sleeve, trousers, skin, hair, height scale, shoulder turn, lens yaw, carry pitch
   const styles=[
@@ -82,7 +82,7 @@ const PeerBody=(()=>{
     const ax=v(0,0,0),right=v(0,0,0),out=v(0,0,0);
     // A tapered solid with elliptical rings and capped ends. The silhouette
     // is articulated in metres even at the lowest level of detail.
-    function solid(a,b,shape,hex,n){
+    function solid(a,b,shape,hex,n,open=false){
       const tone=paint(hex),c=circle(n);
       ax.subVectors(b,a);
       const len=ax.length();if(len<.0001)return;
@@ -92,18 +92,22 @@ const PeerBody=(()=>{
       right.normalize();out.crossVectors(right,ax).normalize();
       const start=at;
       for(let i=0;i<shape.length;i++){
-        const [u,rx,rz=rx]=shape[i],row=at;
+        // Per-ring baked occlusion and fabric panels share the existing colour buffer.
+        const ring=shape[i],u=ring[0],rx=ring[1],rz=ring[2]??rx,row=at;
+        const tint=ring[4]===undefined?tone:paint(ring[4]),gain=ring[3]??1;
+        const aspect=rz/rx,red=Math.round(tint.r*255*gain),green=Math.round(tint.g*255*gain),blue=Math.round(tint.b*255*gain);
         const prev=shape[Math.max(i-1,0)],next=shape[Math.min(i+1,shape.length-1)];
         const slope=(prev[1]-next[1])/(len*(next[0]-prev[0]));
         const bx=a.x+u*len*ax.x,by=a.y+u*len*ax.y,bz=a.z+u*len*ax.z;
         for(let j=0;j<n;j++){
-          const [cs,sn]=c[j],s=cs*rx,t=sn*rz;
+          const cs=c[j][0],sn=c[j][1],s=cs*rx,t=sn*rz;
           const x=bx+s*right.x+t*out.x,y=by+s*right.y+t*out.y,z=bz+s*right.z+t*out.z;
           const k=at++*3;
           pos[k]=X+C*x-S*z;pos[k+1]=Y+H*y;pos[k+2]=Z+S*x+C*z;
-          const nx=cs*right.x+sn*out.x+slope*ax.x,ny=cs*right.y+sn*out.y+slope*ax.y,nz=cs*right.z+sn*out.z+slope*ax.z;
+          const side=cs*aspect;
+          const nx=side*right.x+sn*out.x+slope*ax.x,ny=side*right.y+sn*out.y+slope*ax.y,nz=side*right.z+sn*out.z+slope*ax.z;
           norm[k]=C*nx-S*nz;norm[k+1]=ny;norm[k+2]=S*nx+C*nz;
-          colors[k]=Math.round(tone.r*255);colors[k+1]=Math.round(tone.g*255);colors[k+2]=Math.round(tone.b*255);
+          colors[k]=red;colors[k+1]=green;colors[k+2]=blue;
           if(i){
             const h=row+j,l=row+(j+1)%n;
             ix[count++]=h-n;ix[count++]=h;ix[count++]=l-n;
@@ -111,6 +115,7 @@ const PeerBody=(()=>{
           }
         }
       }
+      if(open)return;
       for(let j=1;j<n-1;j++){
         ix[count++]=start;ix[count++]=start+j;ix[count++]=start+j+1;
         ix[count++]=at-n;ix[count++]=at-n+j+1;ix[count++]=at-n+j;
@@ -194,7 +199,7 @@ const PeerBody=(()=>{
         solid(f(0,.039,0),f(0,.179,-.024),
           [[0,.113,.133],[.42,.117,.125],[.74,.091,.095],[.94,.063,.065],[1,.031,.038]],crown,16);
         rim(.037,.09,.12,.142,trim);
-        rim(.042,.061,.122,.144,team);
+        rim(.042,.05,.122,.144,team);
         if(hat==='lamp'){
           // Dark elastic wraps all the way round. The reflector is a solid
           // facet, not a new light or per-player texture.
@@ -222,7 +227,7 @@ const PeerBody=(()=>{
         solid(f(0,low,0),f(0,.068,0),[[0,rx,rz],[.17,rx,rz],[1,.121,.141]],crown,20);
         rim(low-.004,low+.003,rx,rz,trim);
         rim(.066,.103,.126,.145,trim);
-        rim(.071,.094,.128,.146,team);
+        rim(.071,.079,.128,.146,accent);
         if(broad)for(const s of [-1,1]){
           const knot=f(s*.125,-.061,.048);
           tube(f(.133*s,.049,.012),knot,.0034,.0034,trim,6);
@@ -231,8 +236,8 @@ const PeerBody=(()=>{
         }
       }else{
         const sport=hat==='visor';
-        solid(f(0,.04,0),f(0,.145,-.009),[[0,.114,.135],[.54,.107,.12],[.84,.081,.093],[1,.04,.053]],crown,16);
-        rim(.041,.065,.117,.137,team);
+        solid(f(0,.04,0),f(0,.145,-.009),[[0,.111,.131,.69],[.54,.106,.118],[.84,.079,.091],[1,.038,.053]],crown,16);
+        rim(.041,.057,.117,.137,trim);
         rim(.036,.045,.108,.108,trim,.121);
         rim(.045,.05,.107,.107,sport?accent:crown,.121);
         tube(f(0,.141,-.007),f(0,.151,-.007),.016,.012,trim,8);
@@ -273,17 +278,22 @@ const PeerBody=(()=>{
     // Face and cap use the same local pivot. A posed photographer can turn
     // their shoulders but still look at the group camera.
     function face(p,hy,hz,team,skin,hair,kit){
-      const k=p.pose&7,oldX=X,oldZ=Z,oldC=C,oldS=S;
+      const k=(p.pose??p.id+1)&7,oldX=X,oldZ=Z,oldC=C,oldS=S;
       if(p.posed){
         C=Math.cos(p.yaw);S=Math.sin(p.yaw);
         X+=(S-oldS)*hz;Z+=(oldC-C)*hz;
       }
-      const f=(x,y,d)=>v(x,hy+y,hz-d);
+      // Tilt around the base of the skull. The eye comes down to the finder.
+      const tilt=p.posed||p.rider?0:(p.pitch||0)*.46-.046*(p.gait||0);
+      const ct=Math.cos(tilt),st=Math.sin(tilt),width=1+((k*3)%5-2)*.023;
+      const f=(x,y,d)=>v(x*width,hy+y*ct+d*st,hz-d*ct+y*st);
       const shades=kit?!!kit.glasses:k===1||k===4||k===7;
       const pony=kit?kit.cut==='pony':k===2||k===5;
       const rim=0x27282b,cream=0xffedc2;
-      solid(f(0,-.118,.006),f(0,.10,.006),
-        [[0,.037,.054],[.10,.061,.088],[.23,.08,.10],[.45,.094,.109],[.7,.096,.111],[1,.082,.09]],skin,16);
+      const jaw=.068+(k%3)*.004;
+      solid(f(0,-.119,.015),f(0,.101,.002),
+        [[0,.033,.057,.62],[.082,.052,.083,.85],[.23,jaw,.096],[.405,.089,.106],
+         [.55,.09,.105,.94],[.68,.091,.11,.82],[1,.082,.09,.55]],skin,16);
       solid(f(0,pony?-.105:-.072,-.051),f(0,.074,-.05),
         [[0,.074,.055],[.38,.099,.08],[.83,.106,.082],[1,.084,.066]],hair,12);
       if(pony){
@@ -306,25 +316,21 @@ const PeerBody=(()=>{
           tube(a(.05,.011,.133),a(.058,.002,.131),.0028,.002,0xadd3d5,5);
           tube(a(.071,.011,.11),a(.099,.008,.004),.005,.004,rim,5);
         }else if(!shades){
-          // Raised outer corners and a small catchlight keep eyes readable.
-          if(kit){
-            solid(a(.031,.001,.103),a(.035,.001,.114),
-              [[0,.017,.007],[.82,.016,.007],[1,.011,.006]],0xf5dec1,10);
-            tube(a(.017,.005,.116),a(.05,.007,.107),.002,.003,hair,6);
-            tube(a(.034,.001,.11),a(.035,.001,.117),.008,.007,0x30201e,8);
-            tube(a(.033,.004,.116),a(.033,.004,.119),.0024,.0022,cream,5);
-          }else{
-            tube(a(.017,.001,.117),a(.051,.003,.103),.0047,.0043,hair,6);
-            tube(a(.034,.001,.102),a(.034,.001,.113),.009,.007,0x2f211f,8);
-            tube(a(.032,.004,.112),a(.032,.004,.115),.0022,.0021,cream,5);
-          }
-          tube(a(.017,.022,.116),a(.039,.026,.109),.0038,.005,hair,6);
-          tube(a(.039,.026,.109),a(.058,.02,.093),.005,.002,hair,5);
+          const arch=.021+(k%3)*.002;
+          solid(a(.03,.001,.097),a(.032,.001,.114),
+            [[0,.015,.005],[.78,.014,.005],[1,.009,.004]],0xe5c6a9,8);
+          tube(a(.017,.004,.115),a(.049,.005,.101),.0017,.0025,hair,5);
+          tube(a(.032,.001,.111),a(.032,.001,.116),.0058,.005,0x35271f,7);
+          tube(a(.03,.003,.116),a(.03,.003,.117),.0016,.0015,cream,4);
+          tube(a(.016,.018,.117),a(.038,arch,.109),.0028,.0037,hair,5);
+          tube(a(.038,arch,.109),a(.056,.016,.096),.0037,.001,hair,5);
         }
-        tube(f(0,-.065,.108),a(.016,-.063,.107),.0028,.003,0x8a4838,5);
-        tube(a(.016,-.063,.107),a(.029,-.056,.104),.003,.0017,0x8a4838,5);
+        const lip=-.064+(k%4)*.001;
+        tube(f(0,lip,.112),a(.012,lip,.111),.0023,.0026,0x894b40,5);
+        tube(a(.012,lip,.111),a(.024,lip+.003,.106),.0026,.0011,0x894b40,5);
       }
-      solid(f(0,.006,.11),f(0,-.036,.137),[[0,.007],[.76,.016],[1,.009]],skin,7);
+      solid(f(0,-.042,.119),f(0,.022,.106),
+        [[0,.009,.007,.58],[.14,.014,.015,.86],[.27,.011,.017],[.67,.007,.01],[1,.005,.006]],skin,8);
       if(shades)tube(f(-.014,.008,.121),f(.014,.008,.121),.004,.004,rim,6);
       if(kit){
         locks(f,kit);headwear(f,kit,team);
@@ -340,7 +346,7 @@ const PeerBody=(()=>{
       tube(f(.005,.082,.125),f(.014,.089,.124),.003,.003,cream,5);
       X=oldX;Z=oldZ;C=oldC;S=oldS;
     }
-    const sunset=[0xb4201d,0xd72517,0xe63813,0xfa4818,0xff6023,0xff7a29];
+    const sunset=[0x863a2e,0x9c422e,0xaf4b2d,0xc05c35,0xd07142,0xdb864f];
     function winterCoat(at,kit,team,detail){
       const {gear,coat,sleeve,collar,trim,accent,strap}=kit,n=detail?14:7;
       if(gear==='polar'){
@@ -361,12 +367,12 @@ const PeerBody=(()=>{
         }
       }else if(gear==='puffer'){
         solid(at(0,.774,.044),at(0,1.433,-.051),
-          [[0,.185,.15],[.12,.222,.18],[.59,.216,.156],[.87,.238,.171],[1,.183,.131]],0xa9271e,n);
+          [[0,.185,.15],[.12,.222,.18],[.59,.216,.156],[.87,.238,.171],[1,.183,.131]],coat,n);
         const sections=detail?6:3;
         for(let i=0;i<sections;i++){
           const u=i/sections,y=.794+.657*u,z=.037-.099*u,rx=.211+Math.abs(u-.36)*.052;
           solid(at(0,y,z),at(0,y+.667/sections,z-.095/sections),
-            [[0,rx-.017,.151],[.22,rx+.006,.174],[.55,rx+.022,.188],[.85,rx+.006,.177],[1,rx-.018,.154]],sunset[detail?i:i*2+1],n);
+            [[0,rx-.017,.151,.48],[.24,rx+.006,.174,.82],[.59,rx+.015,.183],[.87,rx+.006,.177,.92],[1,rx-.018,.154,.55]],sunset[detail?i:i*2+1],n);
         }
         if(detail){
           tube(at(0,.789,-.152),at(0,1.412,-.251),.014,.014,trim,7);
@@ -397,9 +403,9 @@ const PeerBody=(()=>{
       solid(at(0,1.369,-.054),at(0,1.51,-.071),
         [[0,.14,.142],[.42,.172,.168],[.89,.155,.14],[1,.129,.125]],neck,14);
       for(const s of [-1,1]){
-        const strapPath=[at(s*.155,1.435,.099),at(s*.161,1.456,-.112),
+        const strapPath=[at(s*.127,1.416,.081),at(s*.161,1.456,-.112),
           at(s*.165,1.366,-.181),at(s*.151,1.197,-.16),at(s*.205,1.051,-.074)];
-        for(let i=1;i<strapPath.length;i++)tube(strapPath[i-1],strapPath[i],.024,.024,strap,7);
+        for(let i=1;i<strapPath.length;i++)solid(strapPath[i-1],strapPath[i],[[0,.024,.014],[1,.024,.015]],strap,6,true);
         tube(at(s*.16,1.321,-.178),at(s*.158,1.278,-.175),.028,.029,team,8);
         tube(at(s*.158,1.286,-.175),at(s*.157,1.274,-.174),.03,.03,accent,7);
       }
@@ -448,11 +454,11 @@ const PeerBody=(()=>{
       for(const s of [-1,1]){
         tube(at(s*.014,1.347,-.176),at(s*.095,1.46,-.13),.021,.038,light,7);
         if(kit){
-          const strap=[at(s*.14,1.432,.105),at(s*.144,1.442,-.103),at(s*.139,1.37,-.172),
-            at(s*.137,1.276,-.167),at(s*.153,1.087,-.11)];
-          for(let i=1;i<strap.length;i++)tube(strap[i-1],strap[i],.03,.031,bag,8);
-          tube(at(s*.137,1.305,-.169),at(s*.137,1.277,-.168),.034,.034,kit.trim,8);
-          tube(at(s*.137,1.297,-.169),at(s*.137,1.289,-.168),.035,.035,kit.accent,8);
+          const strap=[at(s*.116,1.405,.082),at(s*.121,1.448,-.103),at(s*.125,1.37,-.172),
+            at(s*.12,1.276,-.167),at(s*.149,1.087,-.107)];
+          for(let i=1;i<strap.length;i++)solid(strap[i-1],strap[i],[[0,.024,.014],[1,.024,.015]],bag,6,true);
+          tube(at(s*.122,1.305,-.169),at(s*.122,1.277,-.168),.024,.024,kit.trim,6);
+          tube(at(s*.122,1.297,-.169),at(s*.122,1.289,-.168),.025,.025,kit.accent,6);
         }else{
           tube(at(s*.146,1.43,-.102),at(s*.135,1.366,-.165),.031,.03,bag,7);
           tube(at(s*.135,1.366,-.165),at(s*.128,1.228,-.148),.031,.026,bag,7);
@@ -465,7 +471,7 @@ const PeerBody=(()=>{
       tube(at(0,1.352,-.193),at(.009,1.319,-.195),.009,.007,0xe7cc8b,6);
       tube(at(-.101,1.31,-.173),at(-.032,1.31,-.181),.009,.009,light,5);
       tube(at(-.09,1.278,-.177),at(-.055,1.284,-.186),.007,.005,team,5);
-      solid(at(0,.825,.038),at(0,.857,.032),[[0,.197,.137],[1,.204,.153]],jacket,12);
+      solid(at(0,.794,.038),at(0,.856,.032),[[0,.202,.157,.68],[.28,.209,.16],[1,.203,.154]],jacket,12,true);
     }
     function cameraDetail(point,h,lift,gear,ink,kit){
       // Grip, raised viewfinder, hot shoe and two controls. Local offsets
@@ -553,10 +559,30 @@ const PeerBody=(()=>{
     function tilt(a,b,base){
       return Math.abs(a-base)<=maxStep&&Math.abs(b-base)<=maxStep?Math.atan2(a-b,.30):0;
     }
+    const patterns=new Map();
+    function pattern(first,baseVertex,sides,offset){
+      const id=sides*4+offset;
+      if(patterns.has(id))return patterns.get(id);
+      const indices=[],inks=[],sources=[],copies=new Map();
+      let next=at-baseVertex;
+      for(let i=0;i<count-first;i++){
+        const hash=Math.imul(Math.floor(i/6)+offset+27,0x9e3779b1)>>>0;
+        const ink=((hash>>>19)+(i%6>=3&&(hash&1)?1:0))%5;
+        const src=ix[first+i]-baseVertex,key=src*5+ink;
+        if(!copies.has(key)){
+          const dst=inks[src]===undefined?src:next++;
+          sources[dst]=src;inks[dst]=ink;copies.set(key,dst);
+        }
+        indices.push(copies.get(key));
+      }
+      const layout={indices,inks,sources};
+      patterns.set(id,layout);
+      return layout;
+    }
     function body(p,lod,floor,base,style,kit){
       const near=lod===2,mid=lod>0;
-      const sides=style?12:near?8:mid?6:4,limb=style?8:near?6:4;
-      const posed=style&&p.posed,k=p.pose&7;
+      const sides=style?12:near?8:mid?6:4,limb=near?7:mid?5:4;
+      const posed=style&&p.posed,k=(p.pose??p.id+1)&7;
       const rider=p.rider,phase=p.step||0;
       const lift=posed?0:p.lift||0,walk=posed||rider?0:p.gait||0,step=Math.sin(phase);
       const low=posed?0:(p.stance||0);
@@ -565,21 +591,21 @@ const PeerBody=(()=>{
       // foot's constant speed relative to the torso, rounding the reversals.
       const stride=Math.asin(.965*step)/(.965*4.6)*walk;
       const forward=stride*(p.forward??1),across=stride*(p.strafe||0)*.38;
-      const team=style?(p.team?0xe95842:0x458fcb):(p.team?0xc5523c:0x4280a4);
+      const team=p.team?0xbc4838:0x3576a3;
       const jacket=kit?kit.coat:style?style[0]:p.team?0x756050:0x485e59;
       const light=kit?kit.sleeve:style?style[1]:p.team?0x987d60:0x63847b;
       const pant=kit?kit.pants:style?style[2]:0x41443b,boot=kit?.gear==='plush'?kit.accent:0x27251e,bag=kit?kit.strap:0x2a3229;
-      const skin=style?style[3]:0xb78361,ink=0x24262a;
+      const skin=style?style[3]:kit?styles[k][3]:0xb78361,ink=0x24262a;
       // The ankle follows the floor at each foot, not just the hip height.
       for(const s of [-1,1]){
-        const x=s*(posed?.128+(k%4)*.011:.15-across),z=s*(posed?style[6]*.32:.089*(1-walk)+forward);
+        const x=s*(posed?.128+(k%4)*.011:.126-across),z=s*(posed?style[6]*.32:(k%2?-.08:.093)*(1-walk)+forward);
         const swing=Math.max(0,-s*Math.cos(phase));
         const rise=.112*swing*swing*walk;
         const foot=v(x,.081+rise,z);
         const ground=rider?0:plant(foot,floor,base);
         foot.y+=ground;
         const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.30*low);
-        const hip=v(s*.091,.90+b,.03);
+        const hip=v(s*.083,.877+b,.03);
         if(rider?.pedalPhase!=null){
           // The ankle tracks the crank. Bend the knee forwards in the
           // sagittal plane so both legs keep their length on each stroke.
@@ -594,10 +620,19 @@ const PeerBody=(()=>{
           foot.set(s*spread,rider.bike?(rider.pilot?.325:.419):.469+b,rider.bike?(rider.pilot?-.23:-.12):-.288);
         }
         if(mid){
-          solid(knee,hip,[[0,.077],[.42,.097],[.9,.112],[1,.096]],pant,limb);
-          solid(foot,knee,[[0,.064],[.25,.07],[.72,.083],[1,.079]],style||kit?pant:0x363b34,limb);
-          const back=foot.clone().add(v(0,-.018,.074)),toe=foot.clone().add(v(posed ? .034*s : 0,-.028,-.185));
-          solid(back,toe,[[0,.054,.057],[.34,.076,.078],[.84,.068,.048],[1,.047,.033]],boot,limb);
+          // Knee reinforcement and ankle gathers are part of the trouser leg.
+          const panel=kit?.trim??pant;
+          solid(knee,hip,near?[[0,.071,.078,.75],[.13,.078,.084],[.19,.082,.087,.82],
+            [.43,.087,.095],[.75,.092,.099],[1,.083,.094,.57]]:
+            [[0,.073],[.48,.088],[1,.106,.106,.68]],pant,limb);
+          solid(foot,knee,near?[[0,.055,.058,.59],[.14,.073,.068],[.21,.061,.064,.78],
+            [.31,.07,.073],[.63,.077,.083],[.85,.071,.076,.8],[1,.075,.079]]:
+            [[0,.059],[.55,.077],[1,.074,.078,.8]],pant,limb);
+          const bootStart=at;
+          const back=foot.clone().add(v(0,-.023,.07)),toe=foot.clone().add(v((posed?.034:.016)*s,-.037,-.186));
+          solid(back,toe,[[0,.051,.036],[.34,.069,.053],[.82,.065,.029],[1,.047,.018]],boot,limb);
+          const soleY=Y+H*(foot.y-.057);
+          for(let i=bootStart*3+1;i<at*3;i+=3)pos[i]=Math.max(soleY,pos[i]);
           if(kit?.gear==='plush'){
             solid(toward(foot,knee,.11),toward(foot,knee,.37),
               [[0,.076],[.26,.089],[.81,.09],[1,.076]],kit.collar,limb);
@@ -605,35 +640,62 @@ const PeerBody=(()=>{
               const tip=toe.clone().add(v(side*.039,0,.017));
               tube(tip,tip.clone().add(v(0,-.009,side?-.044:-.062)),.026,.016,kit.accent,6);
             }
-          }else if(near)tube(toward(foot,knee,.38),toward(foot,knee,.42),.078,.079,0x505143,limb);
-          if(style){
-            const heel=back.clone().add(v(0,-.04,0)),tip=toe.clone().add(v(0,-.035,0));
-            solid(heel,tip,[[0,.061,.02],[.4,.078,.023],[.84,.072,.021],[1,.05,.017]],0x73604b,8);
-            tube(toward(foot,knee,.07),toward(foot,knee,.14),.077,.076,0x574634,8);
+          }else if(near){
+            const pocket=t=>toward(knee,hip,t).add(v(.083*s,0,-.005));
+            solid(pocket(.29),pocket(.61),[[0,.012,.055,.55],[.16,.021,.069],[1,.021,.067]],pant,6);
+            solid(pocket(.54),pocket(.62),[[0,.026,.069,.77],[1,.025,.068]],panel,6);
+          }
+          if(near){
+            const heel=back.clone().add(v(0,-.044,0)),tip=toe.clone().add(v(0,-.024,0));
+            solid(heel,tip,[[0,.056,.013],[.4,.074,.014],[.84,.069,.014],[1,.049,.012]],0x796b56,8);
+            tube(toward(foot,knee,.03),toward(foot,knee,.1),.065,.067,boot,7);
+            for(const u of [.53,.61]){
+              const pt=toward(back,toe,u).add(v(0,.05-(u-.53)*.14,0));
+              tube(pt.clone().add(v(-.046,-.006,.008)),pt.add(v(.046,-.006,-.008)),.004,.004,0x90846c,4);
+            }
           }
         }else{
           foot.y-=.081;
           solid(foot,hip,[[0,.065],[.5,.08],[1,.11]],pant,4);
         }
       }
+      // Transfer weight to the planted foot, then counter-rotate the torso.
+      // Feet and contact shadows stay in the original frame.
+      const sway=.022*walk*Math.cos(phase)*(1-low),twist=.092*walk*step*(1-lift);
+      X+=C*sway;Z+=S*sway;
+      if(twist){
+        const c=C,ct=Math.cos(twist),st=Math.sin(twist);
+        C=c*ct-S*st;S=S*ct+c*st;
+      }
       const h=1.39+b;
       solid(v(0,.818+b,.038),v(0,h+.095,-.058),
-        mid?[[0,.191,.129],[.13,.21,.16],[.41,.172,.128],[.78,.218,.15],[.91,.237,.128],[1,.109,.09]]:
-        [[0,.195,.143],[.8,.25,.17],[1,.129,.105]],jacket,sides);
-      // Trail pack, coloured top panel and shoulder straps.
-      solid(v(0,.908+b,.19),v(0,h+.016,.093),
-        mid?[[0,.138,.072],[.19,.176,.106],[.79,.177,.108],[1,.127,.072]]:[[0,.143,.1],[1,.165,.125]],bag,mid?6:4);
-      tube(v(0,1.237+b,.141),v(0,1.353+b,.113),.188,.177,kit?kit.trim:team,mid?7:4);
+        near?[[0,.179,.131,.63],[.052,.195,.146],[.11,.203,.153],[.21,.183,.135,.82],
+          [.29,.189,.138],[.42,.173,.136,.89],[.72,.21,.149],[.83,.219,.142],
+          [.85,.221,.14,.95,light],[.91,.209,.128,1,light],[1,.105,.09,.62,light]]:
+        mid?[[0,.187,.139,.78],[.13,.201,.15],[.41,.176,.13],[.78,.216,.15],[.92,.21,.124,1,light],[1,.108,.09,.7,light]]:
+        [[0,.185,.14],[.8,.223,.15],[1,.11,.1]],jacket,sides);
+      // Fitted pack with a fabric lid and an inset front organiser.
+      const trim=kit?.trim??team;
+      solid(v(0,.953+b,.181),v(0,h+.026,.093),
+        mid?[[0,.117,.062,.62],[.1,.154,.101],[.65,.158,.106],[.69,.162,.112,.65,trim],
+          [.9,.149,.095,1,trim],[1,.104,.069,.66,trim]]:[[0,.128,.073],[1,.151,.096]],bag,near?10:mid?6:4);
       if(near){
-        solid(v(0,1.018+b,.273),v(0,1.201+b,.245),[[0,.094,.035],[.8,.12,.061],[1,.098,.05]],kit?.signature?kit.coat:0x514e3c,6);
-        tube(v(0,1.164+b,.296),v(0,1.18+b,.296),.093,.095,kit?.signature?kit.collar:0x80785d,5);
+        solid(v(0,1+b,.254),v(0,1.217+b,.216),
+          [[0,.095,.023,.65],[.12,.121,.048],[.82,.12,.047],[1,.099,.033,.58]],trim,8);
+        tube(v(-.093,1.166+b,.265),v(.093,1.166+b,.265),.005,.005,bag,5);
+        tube(v(-.085,1.166+b,.267),v(-.092,1.137+b,.278),.005,.004,kit?.accent??team,5);
+        for(const s of [-1,1]){
+          const start=v(s*.074,1.197+b,.255),end=v(s*.074,1.358+b,.207);
+          solid(start,end,[[0,.016,.007],[1,.015,.007]],bag,5);
+          solid(toward(start,end,.18),toward(start,end,.35),[[0,.021,.012],[1,.021,.012]],0x111b1e,5);
+        }
         if(!kit)for(const s of [-1,1]){
           tube(v(.14*s,h+.04,.097),v(.146*s,h+.047,-.138),.033,.037,bag,5);
           tube(v(.146*s,h+.047,-.138),v(.114*s,1.047+b,-.123),.036,.029,bag,5);
         }
       }
-      const hy=1.605+b,hz=-.064-.05*lift;
-      if(mid)tube(v(0,h+.03,-.038),v(0,hy-.042,hz),.09,.082,skin,6);
+      const hy=1.605+b,hz=-.064-.064*lift-.014*walk;
+      if(mid)tube(v(0,h+.03,-.038),v(0,hy-.042,hz),.077,.067,skin,7);
       if(style){
         clothing(b,jacket,light,team,bag,k,kit);
         face(p,hy,hz,team,skin,kit?kit.hair:style[4],kit);
@@ -641,16 +703,26 @@ const PeerBody=(()=>{
         solid(v(0,hy-.117,hz-.018),v(0,hy+.105,hz),
           mid?[[0,.054,.063],[.29,.094,.108],[.75,.098,.115],[1,.077,.075]]:[[0,.075],[1,.12]],skin,sides);
         if(mid){
-          solid(v(0,hy-.071,hz+.045),v(0,hy+.08,hz+.05),[[0,.09,.052],[.53,.104,.081],[1,.077,.064]],0x2c261e,sides);
+          solid(v(0,hy-.071,hz+.045),v(0,hy+.08,hz+.05),[[0,.09,.052],[.53,.104,.081],[1,.077,.064]],kit?.hair??0x2c261e,sides);
           tube(v(0,hy-.028,hz-.113),v(0,hy-.022,hz-.144),.021,.012,skin,4);
         }
         if(kit?.signature){
           winterHat((x,y,d)=>v(x,hy+y,hz-d),kit,false);
           winterCoat((x,y,z)=>v(x,y+b,z),kit,team,false);
         }else{
-          solid(v(0,hy+.046,hz),v(0,hy+.145,hz+.007),mid?[[0,.113,.134],[.7,.105,.116],[1,.065,.079]]:[[0,.13],[1,.078]],team,sides);
-          tube(v(0,hy+.058,hz-.074),v(0,hy+.038,hz-.205),.027,.018,team,4);
-          if(mid)solid(v(0,hy+.044,hz-.115),v(0,hy+.056,hz-.115),[[0,.099,.105],[1,.097,.102]],team,sides);
+          const wide=kit?.hat==='safari'||kit?.hat==='bucket',crown=kit?.crown??team;
+          solid(v(0,hy+.04,hz),v(0,hy+.146,hz+.007),mid?[[0,.112,.135],[.7,.104,.116],[1,.065,.079]]:[[0,.12],[1,.076]],crown,sides);
+          if(wide||mid&&kit?.hat!=='knit'){
+            const r=wide?(kit.hat==='safari'?.206:.165):.099,d=wide?0:.11;
+            solid(v(0,hy+.04,hz-d),v(0,hy+.057,hz-d),[[0,r,r,.65],[1,r*.95,r]],crown,mid?8:5);
+          }else tube(v(0,hy+.052,hz-.063),v(0,hy+.047,hz-.16),.024,.014,crown,4);
+          if(mid&&kit){
+            tube(v(0,h-.015,-.052),v(0,h+.102,-.052),.149,.109,kit.collar,6);
+            for(const s of [-1,1]){
+              tube(v(.138*s,h+.047,-.077),v(.116*s,h-.24,-.146),.022,.018,kit.strap,4);
+              tube(v(.015*s,hy,hz-.109),v(.052*s,hy+.003,hz-.095),.006,.004,kit.hair,4);
+            }
+          }
         }
       }
       if(rider){
@@ -668,12 +740,15 @@ const PeerBody=(()=>{
       }
       // A single optic axis. Both hands follow the body and the support
       // point on the lens. Long lenses change length and support position.
-      const pitch=(posed?style[8]:-.52)*(1-lift)+lift*Math.max(-.78,Math.min(.78,p.pitch||0));
-      const aim=posed?style[7]:0,ca=aim?Math.cos(aim):1,sa=aim?Math.sin(aim):0;
+      const carry=styles[k];
+      const pitch=carry[8]*(1-lift)+lift*Math.max(-.78,Math.min(.78,p.pitch||0));
+      const aim=posed?style[7]:(.042*walk*step+carry[7]*.68)*(1-lift),ca=aim?Math.cos(aim):1,sa=aim?Math.sin(aim):0;
       const axis=v(sa*Math.cos(pitch),Math.sin(pitch),-ca*Math.cos(pitch)),up=v(-sa*Math.sin(pitch),Math.cos(pitch),ca*Math.sin(pitch));
-      const rear=v(posed?-.09*aim:.036,1.137+b+.468*lift+(posed?((k%3)-1)*.044:0),-.308+(style ? .045 : .097)*lift);
+      const rear=v(posed?-.09*aim:.036+sway*.56-aim*.11,1.137+b+.468*lift+(.017*walk*Math.cos(phase*2)+((k%3)-1)*.044)*(1-lift),-.308+(style ? .045 : .097)*lift);
       const lens=d=>rear.clone().addScaledVector(axis,d);
-      const gear=optics(p),{L,R,barrel,ring,scale,mount,hood,support}=gear;
+      const gear=optics(p),{L,R,ring,scale,mount,hood,support}=gear;
+      const fabric=p.long&&p.wrap&&typeof Wardrobe!=='undefined'?Wardrobe.wraps?.[p.wrap]?.tones:null;
+      const barrel=fabric?fabric[0]:gear.barrel;
       const side=style?v(ca,0,sa):null;
       const point=style?((d,x=0,y=0)=>lens(d).addScaledVector(side,x).addScaledVector(up,y)):null;
       const grip=style&&scale!==1?((d,x=0,y=0)=>point(d*scale,x*scale,y*scale)):point;
@@ -681,10 +756,32 @@ const PeerBody=(()=>{
       else tube(rear,lens(mount),.106*scale,.098*scale,ink,sides);
       if(mid){
         const span=hood-mount;
-        solid(lens(mount),lens(hood),[[0,R*.73],[.42,R*.87],[1,R]],barrel,sides);
+        // Dye only exposed sections. Vertex colours follow the optic, including in photos.
+        function sleeve(a,b,ra,rb,offset){
+          const first=count,baseVertex=at;
+          const radius=u=>ra+(rb-ra)*u;
+          const cuts=offset?[0,.4,.68,1]:[0,.17,.48,.6,.75,.86,1];
+          solid(lens(a),lens(b),cuts.map(u=>[u,radius(u)]),barrel,sides,true);
+          // Split only colour seams. Reuse the same index layout on every frame.
+          const layout=pattern(first,baseVertex,sides,offset);
+          for(let i=0;i<layout.indices.length;i++)ix[first+i]=baseVertex+layout.indices[i];
+          for(let i=0;i<layout.inks.length;i++){
+            const a=(baseVertex+layout.sources[i])*3,b=(baseVertex+i)*3;
+            if(a!==b){
+              pos[b]=pos[a];pos[b+1]=pos[a+1];pos[b+2]=pos[a+2];
+              norm[b]=norm[a];norm[b+1]=norm[a+1];norm[b+2]=norm[a+2];
+            }
+            const c=paint(fabric[layout.inks[i]]);
+            colors[b]=c.r*255;colors[b+1]=c.g*255;colors[b+2]=c.b*255;
+          }
+          at=baseVertex+layout.inks.length;
+        }
+        if(fabric&&near)sleeve(mount,hood,R*.73,R,0);
+        else solid(lens(mount),lens(hood),[[0,R*.73],[.42,R*.87],[1,R]],barrel,sides,true);
         tube(lens(mount+.24*span),lens(mount+.48*span),R*.93,R*.93,ink,sides);
         tube(lens(hood-.11*span),lens(hood+.003),R*1.02,R*1.04,ink,sides);
-        tube(lens(hood),lens(L),R*1.055,R*1.11,barrel,sides);
+        if(fabric&&near)sleeve(hood,L,R*1.055,R*1.11,2);
+        else tube(lens(hood),lens(L),R*1.055,R*1.11,barrel,sides);
         const band=hood+.16*(L-hood);
         tube(lens(band),lens(band+Math.max(.017,.21*(L-hood))),R*1.10,R*1.11,ring,sides);
         tube(lens(L-.009),lens(L+.003),R*1.124,R*1.12,0x151a20,sides);
@@ -702,24 +799,36 @@ const PeerBody=(()=>{
         if(padded&&mid){
           solid(shoulder,elbow,[[0,.088],[.17,.111],[.43,.098],[.52,.087],[.7,.104],[.95,.09],[1,.078]],light,limb);
           solid(elbow,hand,[[0,.078],[.14,.092],[.28,.077],[.45,.085],[.58,.071],[.72,.078],[.85,.055],[1,.041]],jacket,limb);
+        }else if(mid){
+          // Shape the shoulder, elbow and sleeve folds as continuous sections.
+          const seam=kit?.signature?jacket:light;
+          solid(v(s*.163,h+.069,-.043),toward(shoulder,elbow,1.04),
+            near?[[0,.038,.043,.82,seam],[.13,.075,.082,1,seam],[.29,.09,.094,1,seam],
+              [.41,.089,.09,.83,seam],[.43,.088,.087],[.72,.078,.079],
+              [.84,.071,.075,.76],[.9,.077,.078],[1,.059,.066,.7]]:
+              [[0,.049],[.28,.093],[.77,.079],[1,.065,.065,.78]],jacket,limb);
+          solid(toward(elbow,hand,-.1),toward(elbow,hand,.94),
+            near?[[0,.05,.051,.73],[.105,.075,.077],[.26,.073,.074],[.39,.064,.066,.79],
+              [.48,.069,.069],[.71,.06,.062,.88],[.8,.063,.061],[1,.044,.046,.7]]:
+              [[0,.058],[.21,.074],[1,.045,.046,.72]],jacket,limb);
         }else{
-          tube(shoulder,elbow,.091,.071,jacket,limb);
-          tube(elbow,hand,.074,.043,light,limb);
-        }
-        if(kit&&near){
-          solid(v(s*.187,h+.067,-.048),toward(shoulder,elbow,.25),
-            [[0,.039],[.18,.066],[.52,.093],[1,.09]],jacket,8);
+          tube(shoulder,elbow,.084,.069,jacket,limb);
+          tube(elbow,hand,.072,.042,light,limb);
         }
         if(mid){
-          tube(toward(shoulder,elbow,.23),toward(shoulder,elbow,.5),padded?.112:.093,padded?.099:.089,team,limb);
-          if(kit){
-            tube(toward(shoulder,elbow,.49),toward(shoulder,elbow,.53),.09,.089,kit.collar,limb);
-            tube(toward(elbow,hand,.85),toward(elbow,hand,.89),.056,.054,kit.accent,limb);
+          // One woven team band; keep the opposite sleeve free for the shoulder panel.
+          if(s<0){
+            const a=padded?shoulder:v(s*.163,h+.069,-.043);
+            const stop=toward(shoulder,elbow,1.04);
+            const r=padded?.109:near?.092:.097;
+            solid(toward(a,stop,.46),toward(a,stop,.59),
+              [[0,r,r,1,team],[.79,r-.004,r-.004,1,team],[.81,r-.004,r-.004],[1,r-.005,r-.005]],
+              kit?.collar??light,limb,true);
           }
           tube(toward(elbow,hand,.86),toward(elbow,hand,.96),.052,.049,bag,limb);
           tube(toward(elbow,hand,.93),hand.clone().addScaledVector(dir,.044),.048,.04,skin,limb);
           if(style){
-            tube(toward(elbow,hand,.812),toward(elbow,hand,.852),.056,.054,light,8);
+            tube(toward(elbow,hand,.79),toward(elbow,hand,.867),.058,.053,trim,7);
             fingers(s,s===1?grip:point,support,R,skin);
             if(kit&&s<0){
               solid(point(support-.05,-.046,-R),point(support+.054,-.044,-R),
@@ -746,8 +855,8 @@ const PeerBody=(()=>{
         mesh.geometry=buffers(portraitVerts,portraitVerts*2);
       for(const p of list){
         const selected=p.skin&&typeof Wardrobe!=='undefined'?Wardrobe.skins.find(s=>s.id===p.skin):null;
-        const style=(p.portrait||selected&&(p.mine||p.lod===2))?styles[p.pose&7]:null;
-        const kit=style||selected?.signature?selected:null;
+        const style=(p.portrait||selected&&(p.mine||p.lod===2))?styles[(p.pose??p.id+1)&7]:null;
+        const kit=selected;
         const turn=p.yaw+(style&&p.posed?style[6]:0);
         H=style&&p.posed?style[5]:1;
         X=p.x;Z=p.z;Y=p.rider?.base??floor(X,Z);C=Math.cos(turn);S=Math.sin(turn);

@@ -59,6 +59,7 @@ window.PeerDemo=(()=>{
     button.dataset.hidden=String(quality==='off');
   }
   function init(){
+    Wardrobe.chooseWrap(store.get('lensWrap','0'));
     const savedSkin=store.get('playerSkin','');
     skin=Wardrobe.skins.find(s=>s.id===savedSkin)||Wardrobe.skins[0];
     const saved=store.get('aiSquad','0').split(',');
@@ -73,7 +74,9 @@ window.PeerDemo=(()=>{
     // Sample once per new companion, without duplicating another coat.
     const used=new Set([skin?.id,...people.map(p=>p.skin)]);
     const options=Wardrobe.skins.filter(s=>!used.has(s.id));
-    const weight=s=>['polar','night','dune','lake','puffer'].includes(s.id)?5:1;
+    // Reserve insulated outfits for cold weather. Costume skins remain selectable.
+    const winter=World.cam.season===3;
+    const weight=s=>s.id==='plush'?0:s.signature?(winter?8:0):s.id==='ember'?(winter?6:1):4;
     let roll=Math.random()*options.reduce((n,s)=>n+weight(s),0);
     return options.find(s=>(roll-=weight(s))<0)?.id||Wardrobe.skins[0].id;
   }
@@ -88,7 +91,9 @@ window.PeerDemo=(()=>{
     for(const id of ids){
       if(!people.some(p=>p.id===id)){
         const companion=AiFlock.spawn(id,Number(id>=3),names[id],World.cam,people,id<3?easyToSee:null);
-        companion.skin=outfit();people.push(companion);
+        companion.skin=outfit();
+        if(companion.long&&id%2===0)companion.wrap=World.cam.season===3?3:id%4?2:1;
+        people.push(companion);
       }
     }
     people.sort((a,b)=>a.id-b.id);
@@ -171,7 +176,7 @@ window.PeerDemo=(()=>{
       if(p.kind)continue;
       const height=inFrame(p);
       if(height<10)continue;
-      p.lod=quality==='lite'?0:height>(p.lod===2?106:123)?2:height>(p.lod>=1?47:54)?1:0;
+      p.lod=quality==='lite'?0:height>(p.lod===2?164:188)?2:height>(p.lod>=1?47:54)?1:0;
       visible.push(p);
     }
     if(live){
@@ -181,7 +186,7 @@ window.PeerDemo=(()=>{
     // Sub-millimetre residuals in a stopped pose do not need another
     // geometry upload. Re-evaluate visibility and name tags on every frame.
     const q=v=>Math.round((v||0)*1000);
-    const pose=visible.map(p=>[p.id,p.team,p.lod,p.skin,p.rig,p.long,p.white,q(p.x),q(p.z),q(p.yaw),
+    const pose=visible.map(p=>[p.id,p.team,p.lod,p.skin,p.rig,p.wrap,p.long,p.white,q(p.x),q(p.z),q(p.yaw),
       q(p.pitch),q(p.hop),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
     if(pose===lastPose)return;
     lastPose=pose;
@@ -214,7 +219,9 @@ window.PeerDemo=(()=>{
       (body.family==='canon'&&/RF(70-200|100-500|200-800)| L\b/.test(optic.name))||
       (body.family==='sony'&&!optic.name.startsWith('FE 100-400mm F5.6-8')&&/^FE (70-200|100-400|200-600|400-800|300mm|400mm|600mm)/.test(optic.name))||
       (body.family==='om'&&/150-400/.test(optic.name)));
-    return {long:optic.length>=265||optic.diameter>=125,white,rig:PeerBody.rig(body,optic)};
+    const gear={long:optic.length>=265||optic.diameter>=125,white,rig:PeerBody.rig(body,optic)};
+    if(Wardrobe.wrap&&Wardrobe.supportsWrap(body,optic))gear.wrap=Wardrobe.wrap;
+    return gear;
   }
   function portrait(carShot=false){
     const who=LiveRoom.self;
@@ -291,17 +298,30 @@ window.PeerDemo=(()=>{
       '<div class="skinMenu"><div id="skinInfo" aria-live="polite"><strong id="skinName"></strong>'+
       '<p id="skinDesc"></p></div><div class="skinList" role="group" aria-label="选择皮肤">'+
       Wardrobe.skins.map(s=>'<button data-skin="'+s.id+'"><i></i>'+s.name+'</button>').join('')+
+      '</div><div class="wrapList" role="group" aria-label="长焦炮衣"><span>炮衣</span>'+
+      Wardrobe.wraps.map((w,i)=>'<button data-wrap="'+i+'"><i></i>'+w.name+'</button>').join('')+
       '</div><button class="primary" id="skinDone">完成换装</button></div></div>','skinDialog',done);
     const options=$('panel').querySelectorAll('[data-skin]');
+    const covers=$('panel').querySelectorAll('[data-wrap]');
+    const big=equipment().long;
+    covers.forEach((button,i)=>{
+      button.onclick=()=>{
+        if(i===Wardrobe.wrap)return;
+        Wardrobe.chooseWrap(i);store.set('lensWrap',String(i));
+        Handheld.refreshWrap();
+        show();
+      };
+    });
     function show(){
       for(const option of options){
         const active=skin.id===option.dataset.skin;
         option.setAttribute('aria-pressed',String(active));
         option.firstElementChild.innerHTML=active?icon('check'):'';
       }
+      covers.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Wardrobe.wrap)));
       $('skinName').textContent=skin.name;
-      $('skinDesc').textContent=skin.description;
-      $('skinCanvas').setAttribute('aria-label',skin.name+'预览');
+      $('skinDesc').textContent=Wardrobe.wrap&&!big?'长焦示意 · 换上大炮后自动穿戴':skin.description;
+      $('skinCanvas').setAttribute('aria-label',skin.name+' · '+Wardrobe.wraps[Wardrobe.wrap].name+'炮衣预览');
       $('skinFallback').hidden=Wardrobe.preview($('skinCanvas'),skin.id,LiveRoom.self?.team??0);
     }
     options.forEach((option,i)=>{
@@ -387,8 +407,8 @@ window.PeerDemo=(()=>{
   }
   button.onclick=()=>open();
   return {blocks:ray=>!!model?.blocks(ray),init,chooseGame,mode,map,update,addOpponents,realtime,online,wardrobe,portrait,equipment,get skin(){return skin.id},get nearby(){return active&&quality!=='off'&&people.length>0},
-    poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig})=>
-      ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig})),
+    poses:()=>people.map(({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig,wrap})=>
+      ({id,name,x,z,yaw,pitch,lift,team,focus,activity,stance,hop,skin,white,long,rig,wrap})),
     get moving(){return visible.some(p=>p.hop>0||p.gait>.025||p.lift>.01&&p.lift<.99||p.stance>.01&&p.stance<.99)},
     get revision(){return revision},stats:()=>({mode:quality,simulated:!live&&people.length>0,players:people.length,
       visible:visible.length,triangles:geometry,draws,lod:visible.map(p=>p.lod),room:live?1:null})};

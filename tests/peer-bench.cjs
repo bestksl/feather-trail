@@ -22,6 +22,8 @@ url.hash='';
     p.on('pageerror',e=>errors.push(e.message));
     p.on('console',m=>{if(m.type()==='error'||/Shader Error|CONTEXT_LOST|GL_INVALID/.test(m.text()))errors.push(m.text().slice(0,180))});
     await p.addInitScript(()=>{
+      // The game now starts with a buddy. Set the solo baseline explicitly.
+      localStorage.setItem('xy:aiSquad','');
       let seed=10871;
       Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
       const meter=window.__peerMeter={calls:0,instanced:0};

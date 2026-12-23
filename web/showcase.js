@@ -214,7 +214,13 @@ const Showcase=(()=>{
     const rear=Math.min(R,Math.max(Math.min(mount,R*.9),R*(fat?.6:.79)));
     const mid=R*(fat?.68:fixed?.995:.93),front=R*(fixed?.78:1);
     const range=[[0,rear*.95],[.04,rear],[.18,rear],[.23,mid],[.58,mid],[.67,front*.985],[.94,front*.985],[1,front*.98]];
-    turn(range.map(([p,r])=>[p*L,r]),shell);
+    let fabric=shell;
+    if(typeof Wardrobe!=='undefined'&&Wardrobe.wrap&&Wardrobe.supportsWrap(b,o)){
+      const map=new T.CanvasTexture(Wardrobe.fabric());
+      map.colorSpace=T.SRGBColorSpace;
+      fabric=new T.MeshPhongMaterial({map,shininess:5,specular:0x141414});
+    }
+    turn(range.map(([p,r])=>[p*L,r]),fabric);
     const ring=(a,z,r,material)=>band(L*a,L*z,r,material);
     const focus=(a,z,r)=>{
       ring(a,z,r,black);
@@ -241,7 +247,7 @@ const Showcase=(()=>{
       if(prime&&!long)focus(.67,.845,front);
       if(fat){
         ring(.51,.547,mid+1,black);
-        ring(.683,.75,front,shell);
+        ring(.683,.75,front,fabric);
         ring(.756,.794,front,black);
         ring(.806,.822,front,alu);
       }
@@ -329,7 +335,7 @@ const Showcase=(()=>{
     if(!tiny&&!fixed&&long){
       const rim=front*1.09,span=Math.min(front*(fat?.91:.64),L*.19);
       const edge=L+span;
-      turn([[L-3,front*.992],[L+1,rim-.9],[edge-1,rim],[edge,rim-.5],[edge,rim-2]],shell);
+      turn([[L-3,front*.992],[L+1,rim-.9],[edge-1,rim],[edge,rim-.5],[edge,rim-2]],fabric);
       turn([[edge,rim-1.95],[L+1,front*.964],[L,front*.93]],black);
       band(edge-3,edge+.1,rim+.15,rubber);
       if(white)band(L+3,L+4,rim-.52,alu);

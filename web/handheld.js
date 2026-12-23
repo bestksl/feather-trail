@@ -50,13 +50,54 @@ const Handheld=(()=>{
   }
   // The source is photographed from behind the eyepiece. Its perspective
   // is already baked in. A single rigid projection preserves the barrel.
-  function raster(img){
-    const pixels=document.createElement('canvas');
+  // Each row gives the visible fabric sections in a 200 x 135 rear view.
+  // Arc centres and widths are measured independently of the zoom setting.
+  const panels={
+    canonbig:[[0,16,27],[19,41,26],[51,60,19]],camera:[[0,15,20],[18,34,19],[51,59,18]],
+    nikonbig:[[0,19,26],[25,39,25]],nikon:[[0,12,15],[24,32,16]],
+    sonybig:[[0,26,29],[52,61,23]],sony:[[0,18,17],[23,29,17],[45,51,18]],
+    a7vbig:[[0,20,20],[26,32,20],[53,62,23]],a9iiibig:[[0,19,19],[25,31,19],[51,61,23]],
+    z70big:[[0,12,20],[17,26,19]],z8big:[[0,10,25],[16,24,24]],
+    r1:[[0,15,20],[31,36,20],[51,60,20]],omlong:[[0,14,24],[26,32,25],[45,53,26]],
+    canonblack:[[0,11,17],[29,45,18]],a7v:[[0,13,15],[20,28,15]],
+    sonyshort:[[0,19,21],[28,42,20]],r1short:[[0,14,23],[23,35,24]],
+    ommid:[[0,12,21],[21,34,20]],canonshort:[[0,15,20],[23,34,20]]
+  };
+  let mounted;
+  function raster(img,body,optic,pixels=document.createElement('canvas')){
     pixels.width=img.naturalWidth;pixels.height=img.naturalHeight;
-    pixels.getContext('2d').drawImage(img,0,0);
+    const g=pixels.getContext('2d');
+    g.drawImage(img,0,0);
+    if(typeof Wardrobe==='undefined'||!panels[asset]||!Wardrobe.wrap||!Wardrobe.supportsWrap(body,optic))return pixels;
+    // Composite once on mount or selection. The foreground keeps a single texture.
+    const sample=Wardrobe.fabric();
+    g.save();g.scale(pixels.width/200,pixels.height/135);
+    g.globalCompositeOperation='source-atop';
+    for(const [top,bottom,r] of panels[asset]){
+      g.save();g.beginPath();
+      g.moveTo(100-r,top+r);
+      g.bezierCurveTo(100-r,top-r*.28,100+r,top-r*.28,100+r,top+r);
+      g.lineTo(100+r,bottom+r);
+      g.bezierCurveTo(100+r,bottom-r*.28,100-r,bottom-r*.28,100-r,bottom+r);
+      g.closePath();g.clip();
+      g.globalAlpha=.92;
+      g.drawImage(sample,0,top*2,216,(bottom-top+r)*3,100-r,top,2*r,bottom-top+r);
+      const shadow=g.createLinearGradient(100-r,0,100+r,0);
+      for(const [u,a] of [[0,.68],[.28,.11],[.45,0],[.73,.12],[1,.72]])shadow.addColorStop(u,'rgba(9,13,14,'+a+')');
+      g.fillStyle=shadow;g.fillRect(100-r,top,2*r,bottom-top+r);
+      g.restore();
+    }
+    g.restore();
     return pixels;
   }
-  function model(img,optic,scale){
+  function refreshWrap(){
+    if(!skin||!mounted)return;
+    const {img,body,optic}=mounted,photo=skin.material.uniforms.photo.value;
+    if(Wardrobe.supportsWrap(body,optic)){
+      raster(img,body,optic,photo.image);photo.needsUpdate=true;
+    }
+  }
+  function model(img,body,optic,scale){
     const [ex,ey,sx,sy]=point;
     const span=.735+(scale-.975)*.48;
     const height=span*img.naturalHeight/img.naturalWidth;
@@ -68,7 +109,7 @@ const Handheld=(()=>{
     shoeBase=new T.Vector3((sx-ex)*span,(ey-sy)*height,0);
     // The DOM fallback has a responsive CSS width. WebGL must allocate
     // from the decoded dimensions even on rotated, high-DPI screens.
-    const photo=new T.CanvasTexture(raster(img));
+    const photo=new T.CanvasTexture(raster(img,body,optic));
     const uniforms={photo:{value:photo},shade:{value:new T.Vector3()},sun:{value:0},body:{value:1},fade:{value:1},focus:{value:0},leaf:{value:new T.Vector3()},radius:{value:radius}};
     const material=new T.ShaderMaterial({
       uniforms,transparent:true,depthTest:false,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
@@ -143,7 +184,7 @@ const Handheld=(()=>{
     if(changed)img.src=file(key);
     const show=()=>{
       if(id!==load||!img.naturalWidth)return;
-      skin=model(img,optic,scale);sight();
+      mounted={img,body,optic};skin=model(img,body,optic,scale);sight();
       if(install&&!reduced.matches&&!hold)installation={start:performance.now(),enter:mode==='dot',click:false};
     };
     if(img.complete)show();else img.decode().then(show,()=>{});
@@ -220,5 +261,5 @@ const Handheld=(()=>{
       $('carried').classList.add('depth');
     }finally{renderer.autoClear=auto}
   }
-  return {mount,step,reset,paint,phase};
+  return {mount,step,reset,paint,phase,refreshWrap};
 })();

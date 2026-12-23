@@ -191,7 +191,7 @@ window.LiveRoom=(()=>{
       if(!p)p={live:true,pose:q.id-1,lod:0};
       queuePose(p,q,ticks);
       p.kind=q.kind;p.driver=q.driver;p.seat=q.seat;
-      p.white=q.white;p.long=q.long;p.rig=q.rig;p.skin=q.skin;p.team=q.team;
+      p.white=q.white;p.long=q.long;p.rig=q.rig;p.wrap=q.wrap||0;p.skin=q.skin;p.team=q.team;
       next.push(p);
     }
     others=next;PeerDemo.realtime(others);

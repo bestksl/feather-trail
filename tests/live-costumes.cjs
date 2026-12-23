@@ -40,6 +40,7 @@ async function client(browser,i){
   await p.click('#enterSite');await p.click('[data-play=team]');await p.click('#skinPick');
   const choice=p.locator('[data-skin="'+skin+'"]');
   await choice.click();
+  await p.click('[data-wrap="'+(i+1)+'"]');
   assert.equal(await choice.getAttribute('aria-pressed'),'true');
   assert.ok(await p.isHidden('#skinFallback'));
   await p.click('#skinDone');
@@ -58,14 +59,16 @@ async function equip(p,player){
     skin:PeerDemo.skin,...PeerDemo.equipment()}));
   assert.deepEqual([actual.body,actual.optic,actual.skin,actual.white,actual.long],[body,optic,skin,white,long]);
   assert.ok(Number.isInteger(actual.rig)&&actual.rig>0,'Missing camera profile for '+name);
-  return {name,skin,white,long,rig:actual.rig};
+  const wrap=long?players.findIndex(o=>o.name===name)+1:0;
+  assert.equal(actual.wrap||0,wrap);
+  return {name,skin,white,long,rig:actual.rig,wrap};
 }
 async function synchronized(p,expected){
   await p.waitForFunction(expected=>{
     const state=PeerDemo.stats(),others=PeerDemo.poses();
     if(state.simulated||state.room!==1||others.length!==2||LiveRoom.players.length!==3)return false;
     return expected.every(look=>{
-      const matches=person=>person.team===0&&Object.keys(look).every(k=>look[k]===person[k]);
+      const matches=person=>person.team===0&&Object.keys(look).every(k=>look[k]===(k==='wrap'?person.wrap||0:person[k]));
       return LiveRoom.players.some(matches)&&(look.name===LiveRoom.self.name||others.some(matches));
     });
   },expected);

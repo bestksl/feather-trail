@@ -98,10 +98,10 @@ func TestPoseAndSlowSubscribers(t *testing.T) {
 	p := enter(t, r, "甲", 0)
 	q := enter(t, r, "乙", 1)
 	now := time.Now()
-	pose := message{Type: "pose", X: ptr(2.0), Z: ptr(5.5), Yaw: ptr(-.3), Pitch: ptr(.4), Lift: ptr(1.0), White: true, Long: true, Skin: "lake", Rig: 256}
+	pose := message{Type: "pose", X: ptr(2.0), Z: ptr(5.5), Yaw: ptr(-.3), Pitch: ptr(.4), Lift: ptr(1.0), White: true, Long: true, Skin: "lake", Rig: 256, Wrap: 3}
 	r.update(p, pose, now)
 	want := p.player
-	if want.Lift != 1 || want.Z != 5.5 || want.Yaw != -.3 || want.Skin != "lake" || !want.Long || !want.White || want.Rig != 256 {
+	if want.Lift != 1 || want.Z != 5.5 || want.Yaw != -.3 || want.Skin != "lake" || !want.Long || !want.White || want.Rig != 256 || want.Wrap != 3 {
 		t.Fatalf("%+v", want)
 	}
 	for _, bad := range []string{
@@ -111,6 +111,7 @@ func TestPoseAndSlowSubscribers(t *testing.T) {
 		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":1.01}`,
 		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":0,"skin":"unknown"}`,
 		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":0,"rig":257}`,
+		`{"type":"pose","x":0,"z":1,"yaw":0,"pitch":0,"lift":0,"wrap":4}`,
 	} {
 		var badPose message
 		if err := json.Unmarshal([]byte(bad), &badPose); err != nil {
@@ -130,7 +131,7 @@ func TestPoseAndSlowSubscribers(t *testing.T) {
 		t.Fatal("unbounded queue")
 	}
 	var scene state
-	if err := json.Unmarshal(<-q.frames, &scene); err != nil || len(scene.Players) != 2 || scene.Players[0].X != 9.9 || scene.Players[0].Rig != 256 || scene.Race != nil {
+	if err := json.Unmarshal(<-q.frames, &scene); err != nil || len(scene.Players) != 2 || scene.Players[0].X != 9.9 || scene.Players[0].Rig != 256 || scene.Players[0].Wrap != 3 || scene.Race != nil {
 		t.Fatalf("bad frame %+v", scene)
 	}
 	r.broadcast(now)

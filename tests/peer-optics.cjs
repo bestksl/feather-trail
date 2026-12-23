@@ -39,7 +39,7 @@ assert.ok(url.protocol==='file:'||url.protocol==='http:'&&url.hostname==='127.0.
         return {triangles,length:-minZ,hasRing};
       }
       const checks=poses.map(p=>[0,1,2].map(lod=>geometry(p,lod)));
-      const eight=Array.from({length:8},(_,i)=>({...poses[i%4],pose:i,portrait:true,posed:true}));
+      const eight=Array.from({length:8},(_,i)=>({...poses[i%4],wrap:poses[i%4].long?i%3+1:0,pose:i,portrait:true,posed:true}));
       const stress=Wardrobe.skins.map(s=>group.update(eight.map(p=>({...p,skin:s.id})),()=>0));
       const bytes=JSON.stringify({type:'pose',white:true,long:true,rig:256}).length-
         JSON.stringify({type:'pose',white:true,long:true}).length;

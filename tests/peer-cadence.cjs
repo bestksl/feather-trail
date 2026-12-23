@@ -3,10 +3,10 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const element=()=>({dataset:{},querySelector:()=>({}),setAttribute(){}});
 const cam={w:844,h:390,x:0,y:1.6,z:0,yaw:0,pitch:0,place:4};
 const env={window:{},THREE,document:{getElementById:element},$:element,store:{get:()=>''},
-  Wardrobe:{skins:[{id:'field'}]},World:{cam,scale:()=>390},cam,raised:0,hold:null,
+  World:{cam,scale:()=>390},cam,raised:0,hold:null,
   FieldDrive:{update(){}},LiveTags:{hide(){},frame(){}},LiveRoom:{step(){}},
   Trail:{floor:()=>0},habitats:[[],[],[],[],['大蜀山'],['夜观']],Atlas:{modeLabel(){}}};
-vm.runInNewContext(['peerbody','peers'].map(f=>fs.readFileSync('web/'+f+'.js','utf8')).join('\n'),env);
+vm.runInNewContext(['wardrobe','peerbody','peers'].map(f=>fs.readFileSync('web/'+f+'.js','utf8')).join('\n'),env);
 const demo=env.window.PeerDemo;
 demo.init();demo.online(true);
 for(const hz of [30,60,120])for(const mode of ['lite','field']){

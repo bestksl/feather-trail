@@ -95,6 +95,11 @@ function changed(a,b){
     assert.deepEqual(ids,['pine','dune','lake','ember','mist','night',...extras]);
     ids.forEach(id=>assert.match(id,/^[a-z]+$/i));
     const initial=await selected(p);
+    for(const i of [1,2,3,0,2]){
+      const btn=p.locator('[data-wrap="'+i+'"]');
+      await btn.click();
+      assert.equal(await btn.getAttribute('aria-pressed'),'true');
+    }
     const alternatives=ids.filter(id=>id!==initial);
     for(const id of [alternatives[0],initial,...alternatives.slice(1)]){
       await choose(p,id);
@@ -112,7 +117,7 @@ function changed(a,b){
         const scene=new THREE.Scene(),body=PeerBody.create(scene),counts=[];
         for(const skin of ids){
           const players=Array.from({length:8},(_,pose)=>({skin,pose,lod,live:true,x:pose,z:0,yaw:0,team:pose%2,
-            lift:pose%3?.87:0,stance:pose%2,long:true,white:true,rig:96}));
+            lift:pose%3?.87:0,stance:pose%2,long:true,white:true,rig:96,wrap:pose%3+1}));
           const size=body.update(players,()=>0);
           const g=scene.getObjectByName('Photographers').geometry;
           if(!g.attributes.position.array.every(Number.isFinite))throw Error('Nonfinite coordinates');
@@ -138,6 +143,8 @@ function changed(a,b){
     await p.reload();
     await p.click('#enterSite');await p.click('#skinPick');
     assert.equal(await selected(p),saved);
+    assert.equal(await p.getAttribute('[data-wrap="2"]','aria-pressed'),'true');
+    await p.click('[data-wrap="0"]');
     await p.click('#skinDone');
     await p.click('#startGame');
     await p.waitForFunction(()=>ready);
@@ -176,6 +183,9 @@ function changed(a,b){
         await touch.tap('[data-skin="'+id+'"]');
         assert.equal(await selected(touch),id);
       }
+      await touch.tap('[data-skin="pine"]');
+      await touch.tap('[data-wrap="1"]');
+      await preview(touch);
       await capture(touch,'phone-'+width);
       const fit=await touch.evaluate(()=>[$('panel').scrollHeight-$('panel').clientHeight,
         $('panel').scrollWidth-$('panel').clientWidth,$('skinFallback').hidden]);
