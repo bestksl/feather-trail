@@ -1,5 +1,5 @@
-// 横排头: the 淠河 opens out towards a 500 m weir and runs from the northern bay
-// (z=-180) through a wide mouth into 丰源湖; the 淠河总干渠 leaves a five-bay
+// 横排头: the 淠河 opens out towards a 500 m weir and runs from the S330 bridge
+// (z=-600) through a wide mouth into 丰源湖; the 淠河总干渠 leaves a five-bay
 // 进水闸 on the east bank and is crossed by 思源桥 / 清渠桥 / 湖东桥; 九公寨 is a
 // walkable hill with a trail and 翠微亭. The lower canal parallels the
 // weir tailwater. Real terrain, collision and scene geometry without WebGL.
@@ -10,7 +10,7 @@ const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const sources=['fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
-  'return {paths:[EAST_CANAL,EAST_LOW,WEST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
+  'return {paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',{THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}});
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
 // The 2.0 shoreline formula (before the river was widened) for before/after checks.
 const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
@@ -21,7 +21,7 @@ let area=0;
 for(let x=Heng.bounds.x0+2;x<Heng.bounds.x1;x+=2)for(let z=Heng.bounds.z0+2;z<Heng.bounds.z1;z+=2)if(Heng.walkable(x,z))area+=4;
 const ratio=area/oldArea;
 // The widened canal and spillway replace former dry land.
-assert.ok(area>=275000&&area<=300000,'walkable area '+area+' (was '+oldArea+')');
+assert.ok(area>=248000&&area<=253000,'walkable area '+area+' (was '+oldArea+')');
 for(const z of [-86,-75,-60]){
   const c=Heng.outlet(z);
   for(const sign of [-1,1]){
@@ -29,7 +29,7 @@ for(const z of [-86,-75,-60]){
   }
 }
 assert.deepEqual([Heng.bounds.x0,Heng.bounds.x1,Heng.bounds.z0,Heng.bounds.z1],[-551,194,-664,276]);
-assert.ok(Heng.walkable(124,0)&&Heng.walkable(-521,0)&&Heng.walkable(-120,-170)&&Heng.walkable(174,-170)&&Heng.walkable(-100,140)&&Heng.walkable(120,140),'outer land is walkable');
+assert.ok(Heng.walkable(124,0)&&Heng.walkable(-521,0)&&Heng.walkable(-481,-190)&&Heng.walkable(174,-170)&&Heng.walkable(-100,140)&&Heng.walkable(120,140),'outer land is walkable');
 assert.ok(!Heng.walkable(0,-170)&&!Heng.walkable(0,-100)&&!Heng.walkable(0,60),'river centre stays water');
 
 // Through-flow from the headpond to the downstream braid and under S330.
@@ -71,17 +71,13 @@ for(const z of [-176,-150,-120,-90,-70,-50,-30,-10,5,16,40,55,64,67])assert.ok(!
 for(const z of [70,74,77])assert.ok(Heng.floor(Heng.mouthC(z),z)<5.75&&!Heng.walkable(Heng.mouthC(z),z),'mouth is not water at z='+z);
 assert.ok(Heng.floor(-20,83)<5.7&&!Heng.walkable(-20,83),"mouth does not reach 丰源湖");
 assert.ok(Heng.floor(-12,108)<5.5&&!Heng.walkable(-12,108),'lake centre is water');
-// The 淠河木桥 spans the widened river, deck at 1.36.
-const wz=Heng.woodZ;
-assert.ok(20-wz>120&&wz> -145,'keep the crossing downstream, before the north bay');
-assert.ok(!Heng.walkable(0,-48)&&!Heng.atWood(0,-48),'former bridge must be open water');
-assert.equal(Heng.floor(0,wz),1.36);
-assert.ok(Heng.walkable(-34,wz)&&Heng.walkable(0,wz)&&Heng.walkable(34,wz),'木桥 does not span the widened river');
-assert.ok(Heng.atWood(30,wz)&&Heng.atWood(-30,wz),'木桥 deck band');
-// The northern bay: an extra footbridge so both banks loop.
-assert.ok(Heng.northBridgeAt(0,-164)&&Heng.walkable(0,-164)&&Math.abs(Heng.floor(0,-164)-.42)<.01,'北湾栈桥 missing');
-assert.ok(Heng.walkable(33,-164)&&Heng.walkable(-33,-164),'北湾栈桥 does not meet the banks');
-
+// Former memorial and both crossings now lie in a single floodplain.
+// Bars support bird feet, but never create walkable or rideable islands.
+for(let z=-575;z<=-54;z+=3)for(let x=-325;x<=10;x+=3){
+  assert.ok(!Heng.walkable(x,z)&&!Heng.deckAt(x,z)&&Heng.floor(x,z)<Heng.waterAt(x,z),'land across the reach '+[x,z]);
+}
+assert.ok(!land.obstacles.some(o=>o.x<0&&o.x> -130&&o.z< -58&&o.z> -180),'leftover trees or masonry');
+assert.ok(!Heng.plan.stations.some(p=>/纪念园|淠河木桥|北湾栈桥/.test(p.name)));
 // Both toe walls stop the camera at the visible lip and leave the bank open.
 for(const s of [-1,1]){
   const bankX=(x,z)=>s>0?x:-x-Heng.westBank(z)+Heng.bank(z);
@@ -91,26 +87,30 @@ for(const s of [-1,1]){
     assert.ok(!land.obstacles.some(o=>Math.hypot(o.x-bankX(37,z),o.z-z)<o.r+.24),'towpath '+z);
   }
   assert.ok(!Heng.walkable(bankX(41,11),11)&&Heng.walkable(bankX(41.6,11),11),'wing footprint');
-  assert.ok(!Heng.walkable(s*33.7,wz+1.7),'do not pass through rails');
 }
 const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
 const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
 const down=new T.Vector3(0,-1,0);
+for(const [x,z] of [[0,-112],[0,-164],[-52,-101.2],[-52,-86.5],[-52,-100]]){
+  const ray=new T.Raycaster(new T.Vector3(x,15,z),down,0,15.27);
+  assert.equal(ray.intersectObjects(timber).length,0,'bridge or plaza above water '+[x,z]);
+  assert.equal(ray.intersectObject(soil).length,0,'dry terrain at '+[x,z]);
+}
 // The lamp bases are on the rails, outside the collision band. The old
 // floor lookup put the lights partly under the boards or in the river.
 const poles=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='CylinderGeometry');
-for(const [x,z,deck,h] of [[-32.4,wz+1.72,wz,2.4],[32.4,wz-1.72,wz,2.4],[16,16.2,20,2.6],[16,23.8,20,2.6]]){
+for(const [x,z,deck,h] of [[16,16.2,20,2.6],[16,23.8,20,2.6]]){
   const y=Heng.floor(x,deck)+h;
   const pole=new T.Raycaster(new T.Vector3(x,y+.1,z),down,0,.2).intersectObjects(poles)[0];
   assert.ok(pole&&Math.abs(pole.point.y-y)<.002,'lamp off deck '+[x,z]);
 }
-for(const [x,z] of [[0,wz],[-32.5,wz],[32.5,wz],[-12,89.13],[-12,82.72],[-20,81.2],[60,50],[60,72],[60,104],[0,-164]]){
+for(const [x,z] of [[-12,89.13],[-12,82.72],[-20,81.2],[60,50],[60,72],[60,104]]){
   const top=Heng.floor(x,z),ray=new T.Raycaster(new T.Vector3(x,top+.25,z),down);
   const ground=ray.intersectObject(soil)[0],deck=ray.intersectObjects(timber)[0];
   assert.ok(ground&&ground.point.y<top-.045,'terrain at deck height '+[x,z]);
   assert.ok(deck&&Math.abs(deck.point.y-top)<.002,'misaligned boards '+[x,z]);
 }
-for(const [x0,x1,z] of [[-36,36,wz],[43,67,33.5],[48,71,50],[48,71,72],[48,71,104],[-29,5,81.2]]){
+for(const [x0,x1,z] of [[43,67,33.5],[48,71,50],[48,71,72],[48,71,104],[-29,5,81.2]]){
   for(let x=x0;x<x1;x+=.08)assert.ok(Math.abs(Heng.floor(x,z)-Heng.floor(x+.08,z))<.06,'lip '+[x,z]);
 }
 assert.ok(Heng.walkable(-12,82.67)&&!Heng.walkable(-14,82.67),'T-junction');
@@ -136,17 +136,17 @@ for(const z of [50,72,104])for(const side of [-1,1]){
   assert.ok(!Heng.walkable(60,z+side*1.36)&&!Heng.walkable(66,z+side*1.36),'unprotected canal crossing');
 }
 assert.ok(!Heng.walkable(55,32.42)&&!Heng.walkable(55,34.58));
-// 3. 19 stations: old names kept; 4 old stops moved only where the wider water took their bank.
-const oldNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','淠河木桥','东岸村口'];
-const keepPos={2:[28,20],4:[-509,-21],6:[0,wz],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-52,-92.8],12:[58,-111.5]};
+// 3. Keep the 19 station IDs stable and move flooded stops onto dry banks.
+const stationNames=['听瀑滩','横排头大坝','分流闸','丰源湖','西岸人家','白鹭洲','芦苇浅湾','东岸村口'];
+const keepPos={2:[28,20],4:[-509,-21],6:[21,-280],7:[51,-44],8:[-12,86.5],9:[-12,135.3],10:[38,-104],11:[-481,-190],12:[58,-111.5]};
 assert.equal(Heng.plan.stations.length,19);
-assert.equal(Heng.plan.stations.slice(0,8).map(s=>s.name).join(','),oldNames.join(','));
+assert.equal(Heng.plan.stations.slice(0,8).map(s=>s.name).join(','),stationNames.join(','));
 assert.equal(Heng.plan.stations.slice(13,18).map(s=>s.name).join(','),'总干渠进水闸,思源桥,九公寨,东侧牌坊,景区入口');
 for(const [i,[x,z]] of Object.entries(keepPos))assert.deepEqual([Heng.plan.stations[i].x,Heng.plan.stations[i].z],[x,z],Heng.plan.stations[i].name+' moved unexpectedly');
 assert.deepEqual([Heng.plan.stations[0].x,Heng.plan.stations[0].z],[37,-15]);
 assert.deepEqual([Heng.plan.stations[1].x,Heng.plan.stations[1].z],[7.2,17.6]);
 assert.deepEqual([Heng.plan.stations[3].x,Heng.plan.stations[3].z],[-118,124]);
-assert.deepEqual([Heng.plan.stations[5].x,Heng.plan.stations[5].z],[-113,-58]);
+assert.deepEqual([Heng.plan.stations[5].x,Heng.plan.stations[5].z],[36,-177]);
 for(const [i,s] of Heng.plan.stations.entries()){
   assert.ok(Heng.walkable(s.x,s.z)&&Number.isFinite(Heng.floor(s.x,s.z)),s.name+' is not reachable');
   assert.ok(typeof s.yaw==='number'&&typeof s.pitch==='number'&&s.day.length>6,s.name+' needs yaw/pitch/help');
@@ -285,7 +285,7 @@ for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105
       if(!clear(Heng.bounds.x0+(ii-2)/2,Heng.bounds.z0+(jj-2)/2))continue;seen[b]=1;q.push(b);
     }
   }
-  assert.ok(q.length/4>250000,'walkable clear area '+q.length/4);
+  assert.ok(q.length/4>area*.93,'walkable clear area '+q.length/4);
   for(const s of Heng.plan.stations)assert.ok(seen[at(s.x,s.z)],s.name+' unreachable on foot');
   // Courtyard, river lookout and pale forecourt across the gate.
   for(const [x0,x1,z] of [[50,65,-44],[43,56,-16.6],[71,86,27.68]]){
@@ -339,7 +339,7 @@ for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105
   for(const z of [16.2,23.8])assert.ok(!clear(0,z)&&!clear(61,z),'rail gap over water');
   // west & east banks, canal promenade, hilltop, the north bay, both banks of the canal
   for(const [x,z] of [[40.5,50],[44.5,50],[59.5,50],[69.5,50],[59.5,72],[59.5,104],[72,60],[76,53.5],[96,47.5],
-    [36,-170],[-36,-170],[-70,-170],[34,120],[-62,120],[75.5,120],[-509,-21],[51,-44],[-118,124],[37,-15],[-12,86.5],[38,-104]]){
+    [36,-170],[21,-280],[-481,-190],[34,120],[-62,120],[75.5,120],[-509,-21],[51,-44],[-118,124],[37,-15],[-12,86.5],[38,-104]]){
     assert.ok(seen[at(x,z)],'unreachable on foot: '+x+','+z);
   }
   // Walk across each canal bridge from the river strip to the east bank inside the flood fill.
@@ -525,7 +525,7 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
   const gravel=scene.getObjectByName('淠河 · 低草浅滩');
   for(let run=0;run<20;run++){
     const visitors=Heng.barVisitors(rng);
-    assert.ok(visitors.length>=3&&visitors.length<=11);
+    assert.ok(visitors.length>=3&&visitors.length<=14);
     for(const seat of visitors){
       for(const [x,y,z] of [seat.home,seat.refuge,seat.roam.land()]){
         assert.ok(Heng.waterDist(x,z)>=0&&!Heng.walkable(x,z),'gravel is neither a swimming lane nor a path');

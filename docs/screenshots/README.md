@@ -16,9 +16,9 @@
 
 在场内点小地图，打开站点列表就能到达下列机位。大蜀山的两张照片从同一座观景台向东拍摄，转身往西走就能进入西脊林道。
 
-| [![横排头 · 听瀑滩的白鹭](hengpaitou-dam.jpg)](hengpaitou-dam.jpg) | [![横排头 · 从淠河木桥看白鹭洲](hengpaitou-bridge.jpg)](hengpaitou-bridge.jpg) |
+| [![横排头 · 听瀑滩的白鹭](hengpaitou-dam.jpg)](hengpaitou-dam.jpg) | [![横排头 · 主坝与淠河沙洲](hengpaitou-shoals.jpg)](hengpaitou-shoals.jpg) |
 | --- | --- |
-| 横排头 · 听瀑滩的白鹭 | 横排头 · 从淠河木桥看白鹭洲 |
+| 横排头 · 听瀑滩的白鹭 | 横排头 · 主坝与淠河沙洲 |
 | [![牛角大圩 · 风车花田](niujiao-windmill.jpg)](niujiao-windmill.jpg) | [![牛角大圩 · 柳堤水车](niujiao-waterwheel.jpg)](niujiao-waterwheel.jpg) |
 | 牛角大圩 · 风车花田 | 牛角大圩 · 柳堤水车 |
 | [![金秋湖畔 · 银杏长廊](autumn-ginkgo.jpg)](autumn-ginkgo.jpg) | [![金秋湖畔 · 望湖亭](autumn-pavilion.jpg)](autumn-pavilion.jpg) |

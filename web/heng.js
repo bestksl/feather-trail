@@ -38,20 +38,19 @@ const Heng=(()=>{
   }
   const approach=station('景区入口',spine(entryZ)-1.55,entryZ,PI-Math.atan(1.55/16),-.045,
     '身后是 S330 跨渠桥。穿过西岸大门，沿渠走过林荫弯道，看到白色闸楼后向右走到分流岛。',81,-12);
-  const woodZ=-112;
-  const plan={title:'横排头',cz:0,spawn:approach,note:'从北侧跨渠桥南的西岸大门出发，沿着总干渠向南走约 600 米，到右侧小广场看溢流坝，闸楼另一端的广场通往清源楼。南边是丰源湖，北边是淠河。加宽的淠河从溢流坝奔涌而下，绕过低草砾滩，在千米长堤和展览馆附近可经淠河木桥过河；东岸进水闸把水引入淠河总干渠，沿渠走过思源桥、清渠桥、湖东桥，可登九公寨翠微亭俯瞰大坝；北边可过北湾栈桥，绕回苏家埠纪念园与淠史杭展览馆。',stations:[
+  const plan={title:'横排头',cz:0,spawn:approach,note:'从北侧跨渠桥南的西岸大门出发，沿着总干渠向南走约 600 米，到右侧小广场看溢流坝，闸楼另一端的广场通往清源楼。南边是丰源湖，北边是淠河。湖水越过低坝，沿沙洲两侧分汊北流。去西岸可经北侧 S330 桥过河。东岸进水闸把水引入淠河总干渠，沿渠走过思源桥、清渠桥、湖东桥，可登九公寨翠微亭俯瞰大坝。',stations:[
     station('听瀑滩',37,-15,-2.23,-.21,'朝西南看分流岛内侧的小坝，浅水里有小白鹭追鱼。靠近后打开地图选站，点「小坝放水」。',72,6),
     station('横排头大坝',7.2,17.6,-1.27,-.21,'从分流岛西端看湖水漫过 500 米长的低坝。抬头找黑鸢和鹗，去西岸人家请走北侧 S330 桥。',-80,-23),
     station('分流闸',28,20,1.57,.155,'闸楼西侧沿闸桥向西走约 14 米，向南沿石坡步道可上分流堤凉亭。向北看内侧小坝放水。',64,10),
     station('丰源湖',-118,124,-1.36,-.03,'从湖畔的亭子向北看，水鸭会游过近岸，对岸是九公寨。',-64,14),
     station('西岸人家',-509,-21,2.86,.035,'沿着白墙黛瓦的小巷散步，听树麻雀的叫声。',-72,-11),
-    station('白鹭洲',-113,-58,-1.67,-.09,'在河心的砾石洲找白鹭、苍鹭和鸬鹚。',-64,-10),
-    station('淠河木桥',0,woodZ,PI,-.042,'在展览馆西侧的木桥向南望，沿河心草滩寻找觅食的白鹡鸰。',18,28),
+    station('白鹭洲',36,-177,-1.46,-.08,'在东岸朝西看浅滩，留意白鹭、苍鹭和鸬鹚。',-70,-14),
+    station('芦苇浅湾',21,-280,-1.68,-.07,'在芦苇旁向西南望，沿着沙洲边缘找觅食的白鹡鸰。',-68,-16),
     station('东岸村口',51,-44,-1.28,.06,'顺着楼前的树影找鹊鸲，留意空地上跳着觅食的树麻雀。',60,8),
     station('丰源湖栈桥',-12,86.5,PI,-.07,'沿木栈桥走进湖心，看鱼群、睡莲和俯冲叼鱼的普通翠鸟。',8,48),
     station('丰源湖南堤',-12,135.3,0,-.05,'在观湖亭前回望湖心，小白鹭常在浅水里低头啄鱼。',-104,-12),
     station('千米长堤',38,-104,-PI/2,.02,'站在长堤上看加宽的河面，等苍鹭、鸬鹚在对岸落脚。',-16,48),
-    station('苏家埠纪念园',-52,-92.8,0,.05,'穿过牌坊走进纪念园，瞻仰徐向前雕像和纪念碑。',-70,48),
+    station('淠河西滩',-481,-190,1.36,-.065,'从北侧 S330 桥到西岸，沿岸向南。看水流绕过长滩，留意浅水里的鹭鸟。',68,-16),
     station('淠史杭展览馆',58,-111.5,0,.06,'在展览馆前回望千米长堤，了解淠史杭工程的故事。',4,-26),
     station('总干渠进水闸',55,33.5,.1,.14,'从上游看进水闸的另一面。过桥去东岸，沿渠向北就能走到闸楼下。',-86,22),
     station('思源桥',59.5,50,-.42,.02,'走到思源桥上，回望进水闸与溢流坝，再看渠水从桥下流向九公寨脚下。',72,18),
@@ -64,10 +63,7 @@ const Heng=(()=>{
   // crosses both map edges, with scenery continuing beyond the riding area.
   const bounds={x0:-551,x1:194,z0:-664,z1:276};
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
-  // ── 淠河: widened main channel, a broad reed bay to the north, and a wide
-  //    mouth into 丰源湖. Beyond the memorial the bank narrows back so the
-  //    dike, 纪念园 and 展览馆 keep their dry ground, then opens into the
-  //    northern bay (z < -146).
+  // The east bank narrows around the museum and the levee.
   const oldBank0=z=>z<7?19.7+sin(z*.16)*1.2+cos(z*.27)*.62:z<=22?21:21+min(10,(z-22)*.42)+2*sin((z-22)*.19);
   const bayF=z=>z<-66?8*exp(-(((z+118)/18)**2)):0;
   const wideBank=z=>z<7?33.5+sin(z*.13)*2+cos(z*.22)*.9:z<=22?34.5:34.5+6.5*blend((z-22)/30)+1.8*sin((z-22)*.19);
@@ -99,13 +95,12 @@ const Heng=(()=>{
     return reservoir[i]+(reservoir[i+1]-reservoir[i])*(-x-i);
   };
   const backwater=(x,z)=>x<=-80&&x>=-495&&z>=25;
-  // The old east arm still winds around the memorial. Carry the main
-  // current through the former floodplain on the far side of that island.
+  // Downstream the broad reach joins the eastern channel at its centre.
+  // The exposed sediment below is wildlife habitat, never a dry shortcut.
   const riverLeft=z=>z<0?-355-88*blend((-z-24)/80)+24*sin((z+25)/83)
     :-457+39*sin((z-25)/104);
-  const riverRight=z=>z<0?-133+56*blend((-z-190)/200)+10*sin(z/81)
-    :-134+15*sin(z/64)+40*blend((z-140)/190);
-  const reachD=(x,z)=>x>=-50||z>=-5&&z<25?Infinity:max(riverLeft(z)-x,x-riverRight(z));
+  const riverRight=z=>z<0?0:-134+15*sin(z/64)+40*blend((z-140)/190);
+  const reachD=(x,z)=>z>=-5&&z<25?Infinity:max(riverLeft(z)-x,x-riverRight(z));
   const bankRadius=(s,z)=>s<0?westBank(z):bank(z);
   const spanTo=east=>({x:(east-westBank(20))/2,width:east+westBank(20)});
   const spill=spanTo(bank(20)),mainFace=spanTo(5),tower={x:87,z:76,y:6.65,height:30,tiers:7};
@@ -152,7 +147,7 @@ const Heng=(()=>{
   const HILL={x:97,z:47,rx:26,rz:22,h:8.6};
   const hillH=(x,z)=>{const d=hypot((x-HILL.x)/HILL.rx,(z-HILL.z)/HILL.rz);return d>=1?0:HILL.h*blend(min(1,(1-d)*1.6))};
   // ── Decks: analytic heights shared by floor(), walkable(), chart and scene.
-  const PIER_Y=6.45,BRIDGE_Y=6.45,GATE_Y=6.6,WOOD_Y=1.36,NORTH_Y=.42;
+  const PIER_Y=6.45,BRIDGE_Y=6.45,GATE_Y=6.6;
   const railZ=3.8;
   const faceWest=mainFace.x-mainFace.width/2,faceEast=faceWest+mainFace.width;
   const overfall=(x,z)=>x>faceWest&&x<faceEast&&z>=9&&z<=19.5;
@@ -163,22 +158,16 @@ const Heng=(()=>{
     return upperWater-(upperWater-lowerWater)*u*u*(2-u);
   };
   const damAt=(x,z)=>abs(z-20)<=3.94&&x>=faceWest-2&&x<=73.4&&(x<=faceWest||x>=faceEast);
-  const woodAt=(x,z)=>abs(z-woodZ)<1.53&&abs(x)<35.2;
   const gateAt=(x,z)=>z>=32.55&&z<=34.45&&x>=44.8&&x<=66.2;
   const cuiBridgeAt=(x,z)=>z>=48.8&&z<=51.2&&x>=49&&x<=70.5;
   const qingBridgeAt=(x,z)=>z>=70.8&&z<=73.2&&x>=48.5&&x<=70.8;
   const huBridgeAt=(x,z)=>z>=102.8&&z<=105.2&&x>=48.5&&x<=70.8;
-  const northBridgeAt=(x,z)=>abs(z+164)<1.48&&abs(x)<bank(-164)+1.2;
   const pierAt=(x,z)=>abs(x+12)<=1.24&&z>=82.4&&z<=94.2;
   const inletBridgeAt=(x,z)=>x>=-27.5&&x<=3.5&&abs(z-81.2)<=1.35;
   const pavilionAt=(x,z)=>z>=23.85&&z<=40&&abs(x-14)<=(z<34?1.28:2.52);
   const pavilionY=z=>crest+min(1,max(0,(z-24)/10))*1.8;
-  const deckAt=(x,z)=>pavilionAt(x,z)||damAt(x,z)||crossing(x,z)||woodAt(x,z)||gateAt(x,z)||cuiBridgeAt(x,z)||qingBridgeAt(x,z)||huBridgeAt(x,z)||northBridgeAt(x,z)||pierAt(x,z)||inletBridgeAt(x,z);
-  const woodAt2=(x,z)=>woodAt(x,z)||inletBridgeAt(x,z)||pierAt(x,z)||cuiBridgeAt(x,z)||qingBridgeAt(x,z)||huBridgeAt(x,z)||northBridgeAt(x,z);
-  // The east approach meets the top of the long levee, the west one
-  // meets the floodplain. Match both ends to the receiving ground.
-  const eastLanding=1.25*exp(-(((34.9-38)/6.5)**2));
-  const woodHeight=x=>WOOD_Y+((x>0?eastLanding:0)-WOOD_Y)*min(1,max(0,(abs(x)-30.9)/4));
+  const deckAt=(x,z)=>pavilionAt(x,z)||damAt(x,z)||crossing(x,z)||gateAt(x,z)||cuiBridgeAt(x,z)||qingBridgeAt(x,z)||huBridgeAt(x,z)||pierAt(x,z)||inletBridgeAt(x,z);
+  const woodAt=(x,z)=>inletBridgeAt(x,z)||pierAt(x,z)||cuiBridgeAt(x,z)||qingBridgeAt(x,z)||huBridgeAt(x,z);
   const toeRise=(x,z)=>1.05*blend((z+32)/10)*blend((18-z)/15)*blend((x<0?westBank(z)+7+x:41-x)/3);
   // Blend into the deck from dry land without raising the water bed.
   function abutment(x,z,y,x0,x1,zc,width,top){
@@ -192,16 +181,13 @@ const Heng=(()=>{
     if(damAt(x,z))return crest;
     const reach=reachD(x,z);
     if(reach<0)return (z<0?lowerWater:upperWater)-min(1.8,-reach*.47);
-    if(woodAt(x,z))return woodHeight(x);
     if(gateAt(x,z))return GATE_Y;
     if(cuiBridgeAt(x,z)||qingBridgeAt(x,z)||huBridgeAt(x,z)||pierAt(x,z)||inletBridgeAt(x,z))return PIER_Y;
-    if(northBridgeAt(x,z))return NORTH_Y;
     if(z<20){
       let y=6*blend((z-2)/14)+toeRise(x,z);
       // 千米长堤：东岸一条高出河滩的土石堤。
       if(z<-68&&x>22)y+=1.25*exp(-(((x-38)/6.5)**2))*blend((-z-68)/8);
       const b=bankRadius(x,z);
-      if(z<-160&&z>-168&&abs(x)>=b)y=abutment(x,z,y,-bank(-164)-1.2,bank(-164)+1.2,-164,1.48,NORTH_Y);
       if(x>77)y+=(6-y)*blend((x-77)/6)*blend((z+6)/14);
       if(abs(x)<b)return -1.5;
       const d=canalEdge(x,z);
@@ -299,8 +285,7 @@ const Heng=(()=>{
     if(rail(crossZ,crossingX-railHalf-.28,crossingX+railHalf+.28,3.14))return false;
     if(z>=-23.15&&z<=-10.05&&abs(x-41.47)<.29)return false;
     if(z<15&&z>roadStart&&abs(z-crossZ)>3.25&&canalEdge(x,z)<1.04)return false;
-    if(rail(woodZ,-34.9,34.9,1.72)||rail(-164,-bank(-164)-1.3,bank(-164)+1.3,1.58)||
-       rail(33.5,44.8,64,1.08)||rail(50,49,canalRailEnd(50)+.25,1.36)||
+    if(rail(33.5,44.8,64,1.08)||rail(50,49,canalRailEnd(50)+.25,1.36)||
        rail(72,48.5,canalRailEnd(72)+.25,1.36)||rail(104,48.5,canalRailEnd(104)+.25,1.36)||
        rail(20,faceWest-.8,40.8,railZ)||rail(20,51.6,70.4,railZ)||
        z>20&&rail(20,40.8,51.6,railZ)||rail(81.2,z<81.2?-27.5:-26.45,z<81.2?3.5:2.45,1.47)&&(z<81.2||abs(x+12)>1.02)||
@@ -337,9 +322,6 @@ const Heng=(()=>{
     EAST_CANAL.push([z<34?72.7-(z-24)*.45:z===34?68.25:x,z]);
   }
   const EAST_LOW=[];for(let z=-68;z<=22.5;z+=2)EAST_LOW.push([bank(z)+4,z]);
-  const WEST_LOW=[];
-  for(let z=-68;z<=-57;z++)WEST_LOW.push([-westBank(z)-4,z]);
-  WEST_LOW.push([-105,-57],[-119,-58]);
   const farRoad=[];
   for(let z=crossZ;z<=0;z+=6)farRoad.push([min(-501,riverLeft(z)-10),z]);
   const eastRim=[];
@@ -354,11 +336,8 @@ const Heng=(()=>{
   ];
   const NORTH_CONN=[
     [[35.7,-68],[36.5,-71],[38,-74]],
-    [[-35.7,-68],[-38.5,-73],[-48,-79],[-52,-84]],
-    [[-52,-84],[-76,-87]],[[-76,-87],[-84,-100]],[[-84,-100],[-76,-112]],[[-76,-112],[-52,-114]],
     [[38,-112],[52,-114]],
     [[39,-127],[35,-130],[31,-134],[28,-140],[27.5,-150],[31,-158],[32.5,-164],[34,-172],[36,-178]],
-    [[-84,-112],[-90,-120],[-96,-132],[-100,-146],[-98,-158],[-91,-168],[-78,-174],[-62,-176],[-48,-171],[-38,-165],[-33,-164]]
   ];
   const FOREDECK=[[42,22.6],[72.7,22.6],[72.7,25],[68.2,34]];
   const WANGHE=[[71.0,48.6],[71.6,46.6],[73.2,45.4]];
@@ -367,7 +346,7 @@ const Heng=(()=>{
     const a=pts[i],b=pts[i+1];
     SEGS.push([a[0],a[1],b[0],b[1],min(a[0],b[0])-5,max(a[0],b[0])+5,min(a[1],b[1])-5,max(a[1],b[1])+5]);
   }};
-  for(const p of [EAST_CANAL,EAST_LOW,WEST_LOW,farRoad,eastRim,STRIP,...SOUTH_CONN,...NORTH_CONN,HILL_LOOP,HILL_SPUR,FOREDECK,WANGHE,ENTRY,
+  for(const p of [EAST_CANAL,EAST_LOW,farRoad,eastRim,STRIP,...SOUTH_CONN,...NORTH_CONN,HILL_LOOP,HILL_SPUR,FOREDECK,WANGHE,ENTRY,
     [[-63,-9],[63,-9]],[[43,50],[49,50]],[[70.5,50],[78,50]],[[70.8,72],[80,72]],
     [[52,20],[54.5,22],[58.6,24]]])addPoly(p);
   function road(x,z){
@@ -389,13 +368,10 @@ const Heng=(()=>{
     if(x>=-507&&x<=crossingX+span+7)d=min(d,abs(z-crossZ)-2.8);
     if(z>=20&&z<=34)d=min(d,segDist(x,z,72.7,24,68.2,34));
     if(z>60)d=min(d,lakeRing(x,z));
-    // dam, bridges, gate deck, 木桥, 北湾栈桥: paved deck bands
+    // Dam and upstream bridge decks.
     if(damAt(x,z))d=0;
-    if(abs(z-woodZ)<1.9&&abs(x)<35.4)d=min(d,abs(z-woodZ));
     if(abs(x-55.5)<11.4&&z>=31.8&&z<=35.2)d=min(d,abs(z-33.5));
     if(x>=48&&x<=70.8&&(abs(z-50)<1.7||abs(z-72)<1.7||abs(z-104)<1.7))d=min(d,abs(x-60.2));
-    if(abs(z+164)<1.7&&abs(x)<bank(-164)+1.5)d=min(d,abs(z+164));
-    if(z>=-68&&z<=68&&abs(x)<125)d=min(d,rectDist(x,z,-68,-36,-112,-88)); // 纪念园铺装
     if(rectDist(x,z,38,78,-126,-110)<6)d=min(d,rectDist(x,z,38,78,-126,-110));
     for(const s of SEGS)if(x>=s[4]&&x<=s[5]&&z>=s[6]&&z<=s[7])d=min(d,segDist(x,z,s[0],s[1],s[2],s[3]));
     return d;
@@ -516,8 +492,22 @@ const Heng=(()=>{
     [-157,-71,8,18,-.31],[-178,-108,9,26,-.45],[-238,-207,27,83,.26],
     [-265,-338,41,73,.17],[-282,-441,32,62,.16],[-351,-482,9,39,.32],
     [-186,-367,8,22,-.37],[-210,-310,12,32,.26],[-307,-138,22,59,.3],
-    [-3,-74,1.86,4.4,.23],[-10,-86,2.85,6.2,-.22],[8,-92,2.8,7.8,.28]
+    [-3,-74,1.86,4.4,.23],[-10,-86,2.85,6.2,-.22],[8,-92,2.8,7.8,.28],
+    // Narrow spits diverge below the apron and lengthen with the current.
+    [-42,-82,12,27,.28],[-57,-139,17,38,.24],[-102,-117,9,26,.19],
+    [-72,-214,23,53,.2],[-16,-187,6,23,.33],[-133,-234,11,32,.37],
+    [-91,-351,37,87,.23],[-39,-309,8,42,.24],[-112,-493,47,71,.1],
+    [-43,-509,8,43,-.09],[-169,-465,9,30,.36],[-145,-577,10,14,.2]
   ];
+  // Long sand tongues have a blunt head and a sinuous downstream tail.
+  // Keep the central feeding surface flat and bend the outer edge only.
+  function barPoint([x,z,w,d,k],a,r){
+    const t=sin(a),long=z< -70&&d>=17;
+    const wave=long?(.11*sin(a*3+x)+.07*cos(a*5+z)+.035*sin(a*9+x))*r:0;
+    const v=d*t*r*(1+wave);
+    const bend=long?.31*t*t*sin(x+t*3.7)*r*r:0;
+    return [x+k*v+w*(cos(a)*r*(1+wave+(long?.18*t:0))+bend),z+v];
+  }
   function barY(x,z,r2=.39){
     if(z<bounds.z0||z>=0||x< -490||x>30)return null;
     for(const [cx,cz,w,d,skew] of bars){
@@ -530,7 +520,7 @@ const Heng=(()=>{
   function barVisitors(rng=Math.random){
     const seats=[];
     // One bird on each occupied patch, never a row of identical sprites.
-    for(const [from,to] of [[0,3],[5,6],[4,8],[7,9],[11,12],[14,13],[18,19],[20,21],[22,18],[25,26],[34,35]]){
+    for(const [from,to] of [[0,3],[5,6],[4,8],[7,9],[11,12],[14,13],[18,19],[20,21],[22,18],[25,26],[34,35],[37,38],[41,40],[44,43]]){
       if(from!==0&&from!==5&&from!==18&&rng()<.32)continue;
       const contact=([x,z,w,d,k])=>{
         const dz=(rng()-.5)*d*.4;
@@ -712,18 +702,28 @@ const Heng=(()=>{
     // Separate the gravel from the concrete so the bars can use the
     // existing ground texture and be culled independently from the dam.
     const barStart=pos.length;
-    for(const [x,z,w,d,k] of bars){
-      const ring=(i,r,h)=>{
-        const a=i*PI/6,v=d*sin(a)*r;
-        return [x+w*cos(a)*r+k*v,h,z+v];
+    for(const bar of bars){
+      const [x,z,,d]=bar,sand=z< -70&&d>=17,n=sand?32:12;
+      const vertex=(i,r,h)=>{
+        const a=i*2*PI/n,[px,pz]=barPoint(bar,a,r);
+        return [px,h,pz];
       };
+      // Blend sand, silt and low vegetation across shared vertices so the
+      // long bars have no visible radial triangle boundaries.
+      const emit=pt=>{
+        const [px,h,pz]=pt;
+        const patch=sin(px*.17+z)+.68*cos(pz*.11+px*.05)+.36*cos(px*.53+pz*.08);
+        color.setHex(h<0?0xaa9473:sand?0xf1d496:0xbcaa80);
+        if(h>0)color.lerp(grassTone,blend((patch+(sand?.1:.6))/1.6));
+        pos.push(...pt);
+        colors.push(color.r,color.g,color.b);
+      };
+      const grassTone=new T.Color(season===2?0xaf9354:0x859552);
       const centre=[x,.035,z];
-      for(let i=0;i<12;i++){
-        const edge=j=>ring(j,1.06+.24*sin(j*PI/2+z)+.14*cos(j*PI/3+x),-.39);
-        const inner=j=>ring(j,.62+.08*sin(j*PI/3+x),.035);
-        const a=inner(i),b=inner(i+1);
-        panel(a,b,edge(i+1),edge(i),i%3?0x91816b:0x9e9076);
-        if(i%2===0)panel(centre,a,b,inner(i+2),season===2?0x998650:cos(i+x)>.3?0x817e57:0x747447);
+      for(let i=0;i<n;i++){
+        const a=vertex(i,.63,.035),b=vertex(i+1,.63,.035);
+        const c=vertex(i+1,1.05,-.39),e=vertex(i,1.05,-.39);
+        for(const point of [centre,a,b,a,e,c,a,c,b])emit(point);
       }
     }
     cube.dispose();stone.dispose();
@@ -826,6 +826,7 @@ const Heng=(()=>{
   // Old bird and fishing anchors: follow the new shoreline.
   const rocks=[],posts=[],pools=[],canalStakes=[],canalPools=[],rimRocks=[];
   for(const z of [-3,-24,-38,-59,34,57])for(const s of [-1,1]){
+    if(s<0&&z< -30)continue;
     const x=s*(bankRadius(s,z)-2.3),y=z>20?6:0;
     // Keep the two heron seats downstream of the raised channel pool
     // and clear of the egret's running lane.
@@ -838,10 +839,11 @@ const Heng=(()=>{
   for(let i=0;i<14;i++)rocks.push([-11+i*.93,.08+.1*cos(i*3),-32+1.53*sin(i*1.5)]);
   // Land posts at the edge of the widened banks (perches for kingfishers etc.).
   for(const s of [-1,1])for(const z of [-54,-36,-19,-5,32,57]){
+    if(s<0&&z< -30)continue;
     const x=s*(bankRadius(s,z)+(s<0?11:2.6));
     posts.push([x,floor(x,z)+1.4,z]);
   }
-  for(const [x,z] of [[-324,44],[26,44],[-427,-22],[30,-22],[-38,58],[34,58],[-34,-62],[33,-60],[-28,-88],[28,-88],[30,-132],[29,-152],[-31,-148],[27,-170]])posts.push([x,floor(x,z)+1.4,z]);
+  for(const [x,z] of [[-324,44],[26,44],[-427,-22],[30,-22],[-38,58],[34,58],[33,-60],[28,-88],[30,-132],[29,-152],[27,-170]])posts.push([x,floor(x,z)+1.4,z]);
   // Provide short flights along both sides of the mouth. A lone pair on
   // each bank used to leave no neighbour when the second post was occupied.
   for(const [x,z] of [[-38,75],[-32,77],[-35,80],[10,77],[15,78],[19,80],[20,86],
@@ -872,7 +874,7 @@ const Heng=(()=>{
     const x=s*(bankRadius(s,z)-1.7-((z*7+99)%5)*.3),y=z>20?6:0;
     rimRocks.push([x,y+.17,z]);
   }
-  // ── New anchors around 丰源湖, the reed bay and the memorial park ──
+  // ── New anchors around 丰源湖, the reed bay and the museum ──
   const lakeStakes=[[-4,6.72,91],[-29,6.78,97],[-6,6.7,123],[-41,6.74,120],[-47,6.8,96],[-19,6.72,126]];
   const lakePools=[[-24,100],[-4,101],[-30,110],[-14,116],[-44,108],[-6,130],[-22,128],[-38,94],[-2,93],[-34,120]]
     .map(([x,z])=>[x,5.73,z]);
@@ -882,20 +884,22 @@ const Heng=(()=>{
     lakeRocks.push(rockSeat(x,z));
   }
   const bayRocks=[];
-  for(let z=-74;z>=-138;z-=8)for(const s of [-1,1]){
-    const x=s*(bankRadius(s,z)-1.9);bayRocks.push(rockSeat(x,z));
-  }
-  const plazaRocks=[[-44,-91],[-64,-92],[-80,-97],[-78,-113],[-62,-120],[-82,-116],[-45,-111],
+  for(let z=-74;z>=-138;z-=8)bayRocks.push(rockSeat(bank(z)-1.9,z));
+  for(const z of [-166,-183,-191,-276,-291])bayRocks.push(rockSeat(bank(z)-3.4,z));
+  for(const z of [-181,-192,-198])bayRocks.push(rockSeat(riverLeft(z)+4,z));
+  const plazaRocks=[
     [47,-114],[69,-115],[42,-120],[58,-112],[43,-99],[74,43.5],[74.8,52.5],[104,64.6],[90.4,67.5],
-    [123,28],[117,13],[109,29],[124,12],[72.1,31.7],[75.2,31.84],[62.4,109.6],[73.8,110.4],[33.6,112.4],[-20,-152],[-24,-166],[24,-158]].map(([x,z])=>rockSeat(x,z));
+    [123,28],[117,13],[109,29],[124,12],[72.1,31.7],[75.2,31.84],[62.4,109.6],[73.8,110.4],[33.6,112.4],[24,-158]].map(([x,z])=>rockSeat(x,z));
   // Some older "land" posts are now inside the widened river. The canal
   // stake bases sit at water level. Birds stand on the caps in posts.
   // Emergent stones and hunting perches along the tailwater. Reserve
   // the sheltered upstream coves for swimming birds, away from the lip.
   for(let x=-101;x>=-481;x-=19){
     const low=westEdge(x,false),high=rim(x);
-    rocks.push([x,.14,low+2.8]);
-    posts.push([x,lowerWater+1.32,low+4.5]);
+    if(reachD(x,low)>0){
+      rocks.push([x,.14,low+2.8]);
+      posts.push([x,lowerWater+1.32,low+4.5]);
+    }
     pools.push([x,upperWater,high-5.2]);
     for(const z of [low-6.8,high+8.5])if(dry(x,z))posts.push([x,floor(x,z)+1.36,z]);
   }
@@ -915,8 +919,8 @@ const Heng=(()=>{
       const x=outlet(z)+sin(z)*15;
       posts.push([x,feedWater+1.2,z]);
       canalPools.push([x+6,feedWater,z+2]);
-      rocks.push(rockSeat(riverRight(z)-3,z));
-      pools.push([riverRight(z)-9,lowerWater,z]);
+      rocks.push(rockSeat(bank(z)-3,z));
+      pools.push([bank(z)-9,lowerWater,z]);
     }
   }
   const dryPosts=posts.filter(([x,,z])=>dry(x,z,.6));
@@ -1038,7 +1042,7 @@ const Heng=(()=>{
     if(rng()<.52)flock(0,rand(-49,-38),1+Math.floor(rng()*3));
     return seats;
   }
-  const hint=id=>id===174||id===160?'分流岛与千米长堤上空 · 河谷上空':id===7||id===8?'丰源湖湖心、总干渠与木桥水面':
+  const hint=id=>id===174||id===160?'分流岛与千米长堤上空 · 河谷上空':id===7||id===8?'丰源湖湖心、总干渠与芦苇浅湾':
     id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥、总干渠木桩与两岸木桩':
     id===273||id===4?'渠坡和居民楼前偶有小鸟落地觅食':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
   // Farmhouses around the southern fields, the canal and the hill.
@@ -1085,7 +1089,7 @@ const Heng=(()=>{
     for(const pts of SOUTH_CONN)route(pts);
     route([[-27.5,81.2],[3.5,81.2]]);route([[-12,81.2],[-12,94.2]]);
     // Bank walks, street, canal promenade, forebay path and the hill trail.
-    route(WEST_LOW);route(farRoad);route(eastRim);route(EAST_LOW);route(STRIP);route(EAST_CANAL);route(FOREDECK);
+    route(farRoad);route(eastRim);route(EAST_LOW);route(STRIP);route(EAST_CANAL);route(FOREDECK);
     route(samples(bounds.z0,16,z=>[spine(z),z]));
     route(samples(bounds.z0,16,z=>[outlet(z)+half(z)+5.5,z]));
     route([[50,-54],[50,-44],[spine(-44),-44]]);
@@ -1105,13 +1109,13 @@ const Heng=(()=>{
     for(const pts of NORTH_CONN)route(pts);
     // The overview and minimap use the same skewed footprints as the
     // channel, grassy cores and exposed shoals in the scene.
-    for(const [x,z,w,d,k] of bars)for(const r of [1,.62]){
+    for(const bar of bars)for(const r of [.93,.53]){
       g.beginPath();
       for(let i=0;i<24;i++){
-        const a=i*PI/12,v=r*d*sin(a);
-        g.lineTo(px(x+r*w*cos(a)+k*v),pz(z+v));
+        const [x,z]=barPoint(bar,i*PI/12,r);
+        g.lineTo(px(x),pz(z));
       }
-      g.fillStyle=r===1?'#b6a484':'#879452';g.fill();
+      g.fillStyle=r>.6?'#c4ac82':bar[1]< -95?'#b8ac78':'#879452';g.fill();
     }
     const start=mainFace.x-mainFace.width/2,end=start+mainFace.width;
     rect(start,end,9,20,'#68abb5');
@@ -1141,15 +1145,11 @@ const Heng=(()=>{
     rect(sill.left,sill.right,sill.toe,sill.lip,'#9bd7d7');
     rect(sill.left,sill.right,sill.toe-.7,sill.toe+.3,'#fbf1cf');
     route([[49,20],[49,13],[46,10],[42,8]]);
-    route([[43,33.5],[66.5,33.5]]);route([[-36,woodZ],[38,woodZ]]);
+    route([[43,33.5],[66.5,33.5]]);
     for(const z of [50,72,104])route([[48.5,z],[70.8,z]]);
-    route([[-32,-164],[32,-164]]);
     route(samples(-114,-68,z=>[38,z]));
-    route(samples(-114,-84,z=>[-52,z]));
-    rect(-68,-36,-112,-88,'#b6ad90');
     rect(38,78,-126,-110,'#b6ad90');
     rect(46,70,-140,-126,'#8a7a62');
-    rect(-67,-41,-112,-110.5,'#d0c6ae');
     rect(16,28,133,142,'#a58d6a');
     // Houses, then station dots.
     for(const s of [-1,1])for(const [x,z] of houses)if(x*s>0)line([[x-3,z],[x+3,z]],22,'#b67b52');
@@ -1250,7 +1250,7 @@ const Heng=(()=>{
     for(const [x,y,z] of rocks)rock(x,y,z,.98,.63,.81,rand(0,6));
     for(let j=0;j<530;j++){
       const z=rand(-70,70),x=(j%2?1:-1)*(bankRadius(j%2?1:-1,z)-rand(.1,2.3));
-      if(z>0&&z<26||abs(z+48)<2)continue; // keep a clear viewing gap at the former crossing
+      if(z>0&&z<26||x<0&&reachD(x,z)<0)continue;
       const y=z>20?6:0;
       add('petal',x,y-.39,z,rand(.1,.51),rand(.12,.42),rand(.17,.65),j%3?0x726e60:0xa99e83);
       for(let i=0;i<3;i++)add('grass',x+i*.06,y+.13,z,.062,rand(.54,1.23),.06,j%3?0x9c993a:0x71862b,rand(0,6),rand(-.42,.42));
@@ -1559,7 +1559,6 @@ const Heng=(()=>{
         const z=-652+i*4+sin(i)*2;
         grove(outlet(z)+half(z)+23+sin(i*2.3)*10,z,10+3*sin(i));
         if(z< -248)grove(spine(z)-21+cos(i)*3,z,9+2*cos(i*1.3));
-        if(i%2)grove(riverRight(z)+22+8*sin(i),z,6+2*sin(z));
         if(i%3)grove(riverLeft(z)-24+9*cos(i),z,8+2*cos(z));
       }
       for(let i=0;i<33;i++){
@@ -1720,37 +1719,6 @@ const Heng=(()=>{
         }
       }
     }
-    // ── 淠河木桥: timber bridge across the widened river near the museum ───────
-    {
-      // Split exactly at the two grade changes. The rotation is the
-      // derivative of the walking profile, with a common top at each seam.
-      for(const [a,b] of [[-34.9,-30.9],[-30.9,30.9],[30.9,34.9]]){
-        const rise=woodHeight(b)-woodHeight(a),slope=Math.atan2(rise,b-a);
-        const len=hypot(b-a,rise),n=Math.round(len/.49);
-        for(let i=0;i<n;i++){
-          const x=a+(i+.5)*(b-a)/n;
-          box(x+.08*sin(slope),woodHeight(x)-.08*cos(slope),woodZ,len/n,.16,3.76,i%2?0xa47142:0x94633a,0,0,slope);
-        }
-        const mid=(a+b)/2;
-        for(const s of [-1,1]){
-          box(mid,woodHeight(mid)-.25,woodZ+s*1.72,len,.22,.18,0x6b4528,0,0,slope);
-          box(mid,woodHeight(mid)+.89,woodZ+s*1.72,len,.1,.1,0x8b603a,0,0,slope);
-          box(mid,woodHeight(mid)+.43,woodZ+s*1.72,len,.06,.07,0x7a5230,0,0,slope);
-        }
-      }
-      for(let i=-18;i<=18;i++)for(const s of [-1,1]){
-        const x=i*1.92,y=woodHeight(x);
-        add('pole',x,y+.37,woodZ+s*1.72,.075,1.34,.075,0x6b4528);
-        add('petal',x,y+1.08,woodZ+s*1.72,.085,.09,.085,0xd0a85c);
-      }
-      for(const px of [-24,-12,0,12,24]){
-        box(px,-.42,woodZ,1.0,2.5,3.2,0x9e9785);
-        box(px,.94,woodZ,1.3,.28,3.5,0xb6af9b);
-        box(px,1.14,woodZ,1.5,.12,3.7,0xcec7b1);
-      }
-      for(const x of [-32.4,32.4])for(const s of [-1,1])lampAt(x,woodZ+s*1.72,2.4,false,woodHeight(x));
-      sign(-36.0,woodZ-3.4,'淠河木桥',PI/2);sign(36.0,woodZ+3.4,'淠河木桥',-PI/2);
-    }
     // The existing upstream photo stop looks back across the forebay.
     bridgeX(44.8,66.2,33.5,2.48,1.08,GATE_Y,64);
     for(const x of [46,49.6,53.2,56.8,60.4,64]){
@@ -1853,22 +1821,15 @@ const Heng=(()=>{
         if(i%9===0)add('petal',x,y+.42,z,.62+rand(0,.3),.46+rand(0,.2),.55+rand(0,.3),i%2?0x5d7a44:0x6f8a43,i*1.3);
       }
     }
-    // ── 北湾栈桥：加长河道尽头的木桥 (z = -164) ──────────────────────────
-    {
-      const half=bank(-164)+1.3,top=NORTH_Y;
-      bridgeX(-half,half,-164,3.4,1.58,top);
-      for(const px of [-22,-11,0,11,22]){
-        box(px,-.82,-164,1.0,1.8,3.0,0x9e9785);box(px,.14,-164,1.3,.24,3.3,0xb6af9b);
-      }
-      lampAt(half+2.2,-162.2,2.4);lampAt(-half-2.2,-165.8,2.4);
-      sign(38.2,-170.6,'北湾栈桥',0);sign(-40.4,-160.4,'北湾栈桥',0);
-      // Reeds, rocks and benches along the northern bay.
-      for(let i=0;i<90;i++){
-        const z=rand(-179,-146),s=random()<.5?-1:1,x=s*(bankRadius(s,z)-rand(.1,2.4)),h=rand(.55,1.25);
-        add('grass',x,.02+h*.42,z,.075,h,.06,i%3?0x99983d:0x74882c,rand(0,6),rand(-.2,.2));
-        if(i%5===0)add('petal',x,.02+h*.92,z,.05,.2,.05,0xb68e56,i*1.3);
-      }
-      benchR(-42.0,-165.5,-PI/2);benchR(40.4,-172.4,PI/2);
+    // Sparse reed beds follow the eastern waterline. Keep open windows
+    // at both birding stops instead of growing stems across their views.
+    level(0);
+    for(let i=0;i<260;i++){
+      const z=-174-i*.77;
+      if(abs(z+177)<5||abs(z+280)<5||sin(z*.19)<-.3)continue;
+      const x=bank(z)-1.1+.78*sin(i*2.4),h=.7+.45*cos(i*1.3);
+      add('grass',x,lowerWater+h*.4,z,.09,h,.07,i%3?0x99983d:0x74882c,i,.22*sin(i));
+      if(i%5===0)add('petal',x,lowerWater+h*.84,z,.05,.2,.05,0xb68e56,i*1.3);
     }
     // ── 扩建：丰源湖环湖步道、入水口木桥与湖心栈桥 ───────────────
     level(PIER_Y);
@@ -1915,52 +1876,7 @@ const Heng=(()=>{
       obstacles.push({x:tx,z:tz,r:2.7});
       level(floor(25.2,134.6));sign(25.2,134.6,'望湖阁',0);
     }
-    // ── 苏家埠战役纪念园 ─────────────────────────────────────────
     level(0);
-    {
-      const gz=-86.5;
-      for(const [x,h] of [[-60,5.1],[-55.6,6],[-48.4,6],[-44,5.1]]){
-        box(x,.35,gz,1.05,.7,1.05,0x9e9785);
-        box(x,h/2+.35,gz,.66,h,.66,stone);
-        box(x,h+.22,gz,.92,.26,.92,trim);
-        obstacles.push({x,z:gz,r:.5});
-      }
-      box(-52,5.7,gz,17.2,.5,.6,0xb1492f);
-      box(-52,5.2,gz,16.6,.16,.46,0x8e3b28);
-      for(const [cx,w] of [[-52,18.6],[-58.2,4.6],[-45.8,4.6]])box(cx,6.34,gz,w,.28,1.5,tile);
-      box(-52,6.85,gz,8.8,.3,1.8,tile);
-      box(-52,7.2,gz,7.8,.22,.5,0x2b3a40);
-      for(const x of [-61.2,-42.8])box(x,6.72,gz,.42,.9,.42,tile);
-      box(-52,.035,-100,33,.07,25,0xb5ab8d);
-      box(-54,1.55,-111.3,26,3.1,.6,0xcfc7b3);
-      box(-54,3.24,-111.3,26.8,.26,.86,trim);
-      box(-54,.24,-111.3,27,.46,.95,0x9b9482);
-      for(let x=-64;x<=-44;x+=4.2){
-        box(x,1.65,-110.94,3.3,2.1,.08,0x3d4c4b);
-        for(let i=0;i<5;i++)box(x-.9+i*.45,1.65,-110.85,.12,.86,.03,0xc9a65a);
-      }
-      for(let x=-66;x<=-42;x+=1.5)obstacles.push({x,z:-111.3,r:.62});
-      box(-52,.28,-101.2,3.4,.56,3.4,0xa9a291);
-      box(-52,.84,-101.2,2.4,.56,2.4,stone);
-      box(-52,1.16,-101.2,2.6,.12,2.6,trim);
-      add('pole',-52,1.8,-101.22,.46,.95,.4,0x7e5c34);
-      add('pole',-52,2.62,-101.24,.42,1.5,.36,0x7e5c34);
-      add('petal',-52,3.62,-101.18,.26,.3,.26,0x8f6a3c);
-      add('petal',-52,3.84,-101.18,.25,.12,.25,0x6d5130);
-      add('pole',-52.42,2.75,-101.14,.13,1.35,.13,0x7e5c34,0,0,.18);
-      add('pole',-51.58,2.75,-101.14,.13,1.35,.13,0x7e5c34,0,0,-.18);
-      add('pole',-51.5,3.02,-100.55,.12,1.1,.12,0x7e5c34,0,.95,0);
-      obstacles.push({x:-52,z:-101.2,r:2.05});
-      box(-74,.36,-102.4,5.2,.72,5.2,0x9b9482);
-      box(-74,1.06,-102.4,3.5,.74,3.5,stone);
-      box(-74,5.7,-102.4,1.75,8.5,1.75,0xded8c7);
-      box(-74,10.05,-102.4,2.1,.34,2.1,trim);
-      add('petal',-74,10.55,-102.4,.34,.44,.34,gold);
-      box(-74,4.6,-101.5,1.1,2.4,.08,0x35474a);
-      obstacles.push({x:-74,z:-102.4,r:3});
-      shelter(-42,-105,5.2,4.6);                        // 将军亭 (moved back from the water)
-      bench(-42,-91.6,1);bench(-62,-91.6,1);
-    }
     // ── 千米长堤 ─────────────────────────────────────────────────
     for(let z=-112;z<=-76;z+=4){
       const y=floor(33.2,z+2);level(y);
@@ -2003,13 +1919,8 @@ const Heng=(()=>{
     // 新民居
     for(const [x,z] of newHouses){level(floor(x,z));lodge(x,z,rand(6.6,9),random()<.5?0xfff6dc:0xe6dec9)}
     level(0);
-    // ── 新区域的植被：环湖柳、纪念园林、湖滩芦苇与花田 ──────────
-    for(const [x,z,h,c] of [[-32,-90,8.2,0x8a9c51],[-33,-108,8.8,0x8a9c51],[-30,-124,8.4,0x7d954d],[-34,-136,8,0x7d954d],
-      [-44,-136,9,0x94a45a],[-72,-136,8.6,0x4b7048],[-94.3,-124,8,0x4b7048],[-94,-92,8.2,0x4b7048],
-      [-90,-80,8.6,0x6b8b4c],[-76,-78,8,0x6b8b4c],[-64,-124,8.4,0x4b7048],[-60,-132,8,0x4b7048],
-      [-66,-92,7.2,0x446c48],[-66,-98,7.8,0x446c48],[-66,-104,7.4,0x446c48],[-66,-110,7.6,0x446c48],
-      [-38,-92,7.2,0x446c48],[-38,-98,7.4,0x446c48],[-38,-104,7,0x446c48],[-38,-110,7.6,0x446c48],
-      [39.5,-128,8.6,0x7d984c],[78,-132,8.4,0x6f8d49],[84,-120,7.8,0x8aa653],[80,-142,8.2,0x6f8d49],[42,-142,8.4,0x7d984c],
+    // Museum and lakeside vegetation.
+    for(const [x,z,h,c] of [[39.5,-128,8.6,0x7d984c],[78,-132,8.4,0x6f8d49],[84,-120,7.8,0x8aa653],[80,-142,8.2,0x6f8d49],[42,-142,8.4,0x7d984c],
       [14,138,7.6,0x7d984c],[28,140,8.2,0x94a45a],[33,132,7.4,0x7d984c]]){
       level(floor(x,z));tree(x,z,h,c);
     }
@@ -2068,7 +1979,6 @@ const Heng=(()=>{
       if(!dry(x,z,2.7))return true;
       if(road(x,z)<2.7)return true;
       if(hillH(x,z)>.15||hypot(x-HILL.x,z-HILL.z)<33)return true;
-      if(rectDist(x,z,-84,-30,-118,-82)<2)return true;
       if(rectDist(x,z,34,84,-144,-106)<2)return true;
       if(z>-86&&z<24&&abs(x)<72)return true;
       if(z>=68&&lakeD(x,z)<1.16)return true;
@@ -2233,7 +2143,6 @@ const Heng=(()=>{
       m.position.set(px_,py,pz);m.rotation.y=ry;scene.add(m);occluders.push(m);return m;
     };
     const stoneStyle={bg:'#d8d1bb',fg:'#353b33',bd:'#9d937a'};
-    nameplate('苏家埠战役纪念园',6.4,1.48,-52,4.7,-86.12,0,104);
     nameplate('淠史杭工程展览馆',11,1.72,58,6.08,-126.36,0,112);
     nameplate('横排头',5.54,1.28,113.35,13.02,20,PI/2,188,{bg:'#dfd6b8',fg:'#783521',bd:'#96835b'});
     nameplate('横排头',5.54,1.28,112.65,13.02,20,-PI/2,188,stoneStyle);
@@ -2492,8 +2401,8 @@ const Heng=(()=>{
       tick(t,camera,reduce){time.value=t;apron.tick(t,reduce);froth.position.y=.044*sin(7*t);lakeLife.update(reduce?0:t,camera);town.tick(camera)},
       dispose(){town.dispose();textures.forEach(t=>t.dispose())}};
   }
-  return {plan,chart,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,woodZ,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt:woodAt2,
-    lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atWood:woodAt,atGate:gateAt,
-    cuiBridgeAt,qingBridgeAt,huBridgeAt,northBridgeAt,damAt,oldBank0,
+  return {plan,chart,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+    lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
+    cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};
 })();
