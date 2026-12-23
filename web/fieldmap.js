@@ -165,7 +165,7 @@ const FieldMap=(()=>{
   function contours(g){
     const {westEdge,limit,tower,peak}=Shushan,step=Shushan.big?22:8,interval=Shushan.big?20:5;
     const cols=Math.ceil((size-px(westEdge))/(step*shushanScale))+1;
-    const rows=Math.ceil(2*limit/step),temple=Shushan.westBound()!==-64;
+    const north=Shushan.north??-limit,rows=Math.ceil((limit-north)/step),temple=Shushan.westBound()!==-64;
     let prev=new Float32Array(cols),row=new Float32Array(cols);
     const u=new Float32Array(4),v=new Float32Array(4);
     function segment(a,b){
@@ -173,8 +173,8 @@ const FieldMap=(()=>{
     }
     g.beginPath();g.lineWidth=1.35;g.lineCap='round';g.strokeStyle='#d4eba353';
     for(let j=0;j<=rows;j++){
-      const z=Math.min(limit,j*step-limit),shore=Shushan.bank(z);
-      const bottom=pz(z),top=pz((j-1)*step-limit);
+      const z=Math.min(limit,j*step+north),shore=Shushan.bank(z);
+      const bottom=pz(z),top=pz((j-1)*step+north);
       for(let i=0;i<cols;i++){
         const x=westEdge+i*step;
         // Use the foundations, not the projecting gallery or temple stairs.
@@ -217,6 +217,7 @@ const FieldMap=(()=>{
     for(const {points,land} of WestPark.shorelines){
       line(points.map(([x,z])=>[x+S.wx,z+S.wz]));g.fillStyle=land?'#73965e':'#3894a6';g.fill();
     }
+    Foothills.chart(g,px,pz,shushanScale);
     for(const shadow of [true,false])for(const {points,width} of S.roads){
       line(points);g.strokeStyle=shadow?'#223525':width>=4?'#e7c389':'#bcc999';
       g.lineWidth=width*.69+(shadow?2:0);g.stroke();

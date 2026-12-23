@@ -118,6 +118,12 @@
 
 [联机与换镜海报](docs/poster.jpg)使用[图文排版](art/publicity/field-guide.html)与[样式表](art/publicity/field-guide.css)。[配图目录](art/publicity/guide/)收录游戏器材预览模型的渲染图和翠鸟摇拍序列。封面使用[大蜀山插画](art/shushan.png)，实拍画面见[截图集](docs/screenshots/README.md)。八人房、AI 组队和换镜示例均来自游戏。联机测试使用临时昵称，部分画面在本机浏览器中安排角色站位和镜头方向后拍摄。
 
+### 北门半边街与西南麓动物园
+
+半边街的长度与街巷布局参考[项目介绍](https://www.binhugroup.cn/display.php?id=2171)、[改造方案报道](https://ah.anhuinews.com/hf/wzlz/xx/201708/t20170808_2820447.html)和[设计案例](https://www.archina.com/index.php?a=show&g=works&id=2243&m=index)。店名为游戏创作。
+
+合肥野生动物园参考[区位介绍](https://you.ctrip.com/sight/hefei196/66990/s3-c0-d-p1.html)、[入口照片](https://www.sohu.com/a/464997397_100071690)及[园区游览规划报道](https://news.sina.com.cn/o/2012-08-21/101825006703.shtml)。园内选取两处展区缩景，路径、动物活动和场景细节为游戏设计。所有建筑和动物模型均由游戏代码生成。
+
 ### 大蜀山西脊、湖城远景和来访鸟
 
 单人和 AI 地图的山体采用 [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium 高程数据，参见 [Tilezen 数据来源与署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM data courtesy of the U.S. Geological Survey.

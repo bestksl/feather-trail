@@ -10,7 +10,7 @@ const images=new Proxy({},{get:()=>({width:64,height:64})});
 let mobile=false;
 const TrailGS={active:false,attach:()=>({dispose(){}}),liftAt:()=>0};
 const expanded=process.argv.includes('--expanded');
-const sources=['fishing','grove','green','woodland','ridge',...(expanded?['kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','dashu','dashuscene']:[]),'shushan','laoshan','lakebench','laketrees',
+const sources=['fishing','grove','green','woodland','ridge',...(expanded?['kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','foothills','dashu','dashuscene']:[]),'shushan','laoshan','lakebench','laketrees',
   'lake','trail','lowlands','heng','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
     fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Heng,Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage}=vm.runInNewContext(

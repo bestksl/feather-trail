@@ -38,6 +38,9 @@ const DashuScene=(()=>{
     const detail=lambert({map:soil,color:winter?0xe9eaed:0xc2af93,side:T.DoubleSide,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
     dapple(terrain,false);dapple(detail,true);
+    // Reuse the leaf-litter texture, with a soft grassy fringe around the visitor gardens.
+    const grass=lambert({map:litter,color:0x9ea579,vertexColors:true});
+    dapple(grass,false);
     function geometry(p,uv,ix){
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -68,25 +71,33 @@ const DashuScene=(()=>{
     // cells submit fine shoreline triangles. The overlap hides seams.
     {
       const p=[],uv=[],ix=[];
-      for(let i=0;i<=120;i++)for(let j=0;j<=150;j++){
-        const x=j*16-1280,z=i*16-960,k=i*151+j;
+      for(let i=0;i<=140;i++)for(let j=0;j<=150;j++){
+        const x=j*16-1280,z=i*16-1280,k=i*151+j;
         p.push(x,ground(x,z)-1.8,z);uv.push(x/7,z/7);
         if(i*j)ix.push(k-152,k-1,k,k-152,k,k-151);
       }
       mesh(geometry(p,uv,ix),terrain,'远山');
     }
-    for(let x=-1280;x<1120;x+=160)for(let z=-960;z<960;z+=160){
-      const close=x===0&&z===-960||x===160&&z===-960||x>=160&&x<=320&&z===-320||x===-320&&z===0||S.court(x+80,z+80)||x===320&&z===640||x>=-1120&&x<-960&&z===0;
+    for(let x=-1280;x<1120;x+=160)for(let z=-1280;z<960;z+=160){
+      const close=(x===0||x===160)&&z< -960||x===-640&&z===480||x===0&&z===-960||x===160&&z===-960||x>=160&&x<=320&&z===-320||x===-320&&z===0||S.court(x+80,z+80)||x===320&&z===640||x>=-1120&&x<-960&&z===0;
       const fine=close||S.basin(x+80,z+80,2)||x===-1120&&z===-160||x===-960&&abs(z+80)<=80;
       const n=close?80:fine?40:20;
-      const p=[],uv=[],ix=[];
+      const gardenPatch=!winter&&((x===0||x===160)&&z<=-960||x>=-800&&x<=-480&&z>=320&&z<=480);
+      const p=[],uv=[],ix=[],tint=[];
       for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
         const a=x+j*160/n,b=z+i*160/n,k=i*(n+1)+j;
         p.push(a,ground(a,b)-.005,b);uv.push(a/7,b/7);
+        if(gardenPatch){
+          const garden=min(max(abs(a+573)-63,abs(b-536)-56),max(abs(a-145)-40,abs(b+975)-121));
+          const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
+          tint.push(1+.31*m,1+(season===2?.88:1.55)*m,1+.62*m);
+        }
         if(i*j)ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
       }
       cells.set((x/160)*64+z/160,{n,p});
-      patches.push({x:x+80,z:z+80,part:mesh(geometry(p,uv,ix),terrain,'林地',true)});
+      const patch=geometry(p,uv,ix);
+      if(gardenPatch)patch.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+      patches.push({x:x+80,z:z+80,part:mesh(patch,gardenPatch?grass:terrain,'林地',true)});
     }
     const water=lambert({color:night?0x172f48:winter?0x5b8ca5:0x31746d});
     water.onBeforeCompile=shader=>{
@@ -115,6 +126,7 @@ const DashuScene=(()=>{
     function box(x,y,z,w,h,d,color,a=0){boxes.push([x,y,z,w,h,d,color,a])}
     // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
     for(const {points,width} of S.roads){
+      if(points[0][1]===-1112)continue;
       const p=[],uv=[],ix=[];
       let dist=0;
       for(let i=1;i<points.length;i++){
@@ -240,16 +252,6 @@ const DashuScene=(()=>{
       for(let i=0;i<=9;i++)box(-395+d*1.56,15.52,643+i*2,.13,3,.13,0x603e26);
       box(-395+d*1.56,17,652,.13,.11,18,0x81472b);
     }
-    for(let i=0;i<11;i++){
-      const x=236+i*14,z=-832+(x-145)*39/188-13,h=6+random()*3;
-      const base=ground(x,z);
-      box(x,base-1+h/2,z,12,h+2,10,0xe8d8b3,-.2);
-      box(x,base+h,z,14,.72,12,winter?0xffffff:0x38434b,-.2);
-      for(let k=-1;k<=1;k++)box(x+3*k-.92,base+2,z+5,2.5,3.55,.44,0x582c21,-.2);
-      obstacles.push({x,z,r:6.6});
-    }
-    box(-20,24,734,3,19,3,0xe1dcca);box(-20,16.5,734,10,1.3,10,0xbcb2a4);
-    for(let i=-20;i<=20;i++)box(479,ground(479,491+i*2)+1,491+i*2,.16,2.2,.16,0x526258);
     for(let i=0;i<80;i++){
       const x=311+random()*16,z=-267+random()*27,r=random()*1.3+.33;
       if(S.trail(x,z,true)<r)continue;
@@ -261,15 +263,10 @@ const DashuScene=(()=>{
       box(614,ground(614,z)-.19,z,17,.39,5.1,0x53585c);
       if(i%2===0)box(614,ground(614,z)+.024,z,.24,.05,3,0xefd394);
     }
-    for(const d of [-1,1])for(let i=-8;i<=8;i++){
-      const z=-169+(i+8)*.24;
-      box(614+i*3,ground(614+i*3,z)+.55,z+2.6*d,.16,1.2,.16,0x795d49);
-      box(614+i*3,ground(614+i*3,z)+1.08,z+2.6*d,3.1,.13,.13,0x826344);
-    }
     const houses=[];
     for(let i=0;i<500;i++){
       const x=i<260?1130+random()*630:random()*2700-1330;
-      const z=i<260?random()*2400-1200:(i%2?1:-1)*(1010+random()*510);
+      const z=i<260?random()*2400-1200:(i%2?1:-1)*((i%2?1010:1280)+random()*510);
       const h=20+random()**2*125;
       houses.push([x,h/2,z,18+random()*29,h+12,20+random()*27,night?0x263a51:[0xacb2b5,0xb1b6c5,0xc9bda9][i%3]]);
     }
@@ -285,7 +282,7 @@ const DashuScene=(()=>{
       for(let k=0;k<32&&perches.length<4;k++){
         const a=yaw+[-.6,.6,-.95,.95][k%4]+.14*random(),d=8+random()*7;
         const u=x+sin(a)*d,v=z-cos(a)*d;
-        if(S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||abs(u-614)<11||
+        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||abs(u-614)<11||
            hypot(u+62,v+9)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
         const tree=grow(u,v,8+random()*4,.19);
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
@@ -324,11 +321,19 @@ const DashuScene=(()=>{
       const overlook=u> -47&&u<218&&abs(v)<19+(u+47)*.29;
       if((overlook&&u<35)||abs(u-323)<7&&abs(v+256)<9||abs(u-614)<11||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
         S.court(u,v)&&Kaifu.clear(...S.local(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
-        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||abs(v+820)<28&&u>214&&u<402)continue;
+        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
       const h=ground(u,v);
       if(random()<(h>42?.06:.32))continue;
       grow(u,v,overlook&&u<115?2+random()*2:h>42?11+random()*7:8+random()*7,.19+random()*.21);
       if(S.trail(u,v,true)<5)bush(u,h,v,3.9);
+    }
+    const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,water,obstacles,occluders,seats,night,winter,season});
+    // Extend the forest beyond the old northern boundary without changing
+    // the seeded tree placement around the existing gates and trails.
+    for(let z=S.north;z< -955;z+=13)for(let x=S.westEdge;x<1080;x+=13){
+      const u=x+random()*12,v=z+random()*12;
+      if(v>=-955||Foothills.reserved(u,v)||S.trail(u,v,true)<3||abs(u-614)<11)continue;
+      grow(u,v,9+random()*9,.19+random()*.18);
     }
     canopy.needsUpdate=true;
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
@@ -366,6 +371,7 @@ const DashuScene=(()=>{
       tick(t,camera,reduce){
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
         const {x,z,y}=camera.position,range=mobile?174:218;
+        districtTick(x,z,uniforms.time.value);
         const altitude=y-ground(x,z);
         const scenic=max(0,min(1,max((y-85)/90,(altitude-2)/17,S.court(x,z)?1:0)));
         const far=430+scenic*2420;

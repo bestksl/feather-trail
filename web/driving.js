@@ -302,7 +302,7 @@ window.FieldDrive=(()=>{
     for(const a of [0,-d,d]){
       const u=x+s*a,v=z-c*a;
       if(!World.clear(u,v,r))return false;
-      if(mountain()&&(u+r>Shushan.bank(v)-.6||Math.abs(v)+r>=Shushan.limit||u-r<=Shushan.westBound()))return false;
+      if(mountain()&&(u+r>Shushan.bank(v)-.6||v+r>=Shushan.limit||v-r<=(Shushan.north??-Shushan.limit)||u-r<=Shushan.westBound()))return false;
     }
     return true;
   }

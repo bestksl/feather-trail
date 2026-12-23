@@ -3,9 +3,9 @@ const T=require('../web/three.js'),fs=require('node:fs'),vm=require('node:vm'),a
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
-const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
+const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','foothills','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
 const {S,P,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,matchMedia:()=>({matches:false})});
-assert.equal(S.stations.length,41);
+assert.equal(S.stations.length,43);
 assert.ok(S.roadMetres>5000&&S.roadMetres<6000);
 assert.ok(S.peak-S.floor(145,-832)>170);
 assert.equal(S.yard(...S.temple([-74.8,202])),true);
@@ -20,6 +20,31 @@ for(const [night,season] of [[false,1],[true,3]]){
   for(const [i,s] of S.stations.entries()){
     assert.ok(P.clear(s.x,s.z),s.name);
     assert.equal(S.zone(s.x,s.z),i);
+  }
+  // An uninterrupted street, bridge decks above the canal and an open zoo entrance.
+  for(let z=-1112;z<=-832;z++)assert.ok(P.clear(145,z,.55),'street '+z);
+  for(const z of [-1040,-965,-897]){
+    for(let x=145;x<=167;x+=.25){
+      assert.ok(P.clear(x,z,.42),'bridge '+[x,z]);
+      assert.ok(Math.abs(S.floor(x,z)-24)<.1,'canal deck '+[x,z]);
+    }
+    assert.ok(!P.clear(157,z+6));
+  }
+  for(let z=557;z<=596;z++)assert.ok(P.clear(-570,z,.55),'arch '+z);
+  assert.ok(!P.clear(-610,532)&&!P.clear(-554,508)&&!P.clear(131,-1075));
+  assert.ok(P.clear(-554,519)&&P.clear(-604,540));
+  if(!night){
+    assert.ok(land.roost.members.some(p=>p.stop===29));
+    assert.equal(land.roost.members.filter(p=>p.stop===41&&p.pond).length,2);
+    const body=scene.children.find(m=>m.name==='长颈鹿园 · 木栈栏'&&m.geometry.type==='SphereGeometry');
+    const camera=new T.PerspectiveCamera();camera.position.set(-604,38.62,543);
+    land.tick(0,camera,false);
+    const pose=body.instanceMatrix.array.slice();
+    land.tick(2,camera,false);
+    assert.ok(body.visible&&pose.some((n,i)=>n!==body.instanceMatrix.array[i]));
+    camera.position.set(145,25.62,-1112);
+    land.tick(3,camera,false);
+    assert.ok(!body.visible);
   }
   for(const i of [8,13]){
     const a=S.stations[i],points=S.spots(27,i);
@@ -64,4 +89,4 @@ assert.equal(S.westBound(),-64);
 assert.ok(!S.big);
 room.self=null;
 assert.equal(S.westBound(),-1240);
-console.log('PASS Dashu terrain, 3 gates × 41 destinations by foot and bike, wetland and night habitat, room isolation');
+console.log('PASS Dashu terrain, 3 gates × 43 destinations by foot and bike, wetland and night habitat, room isolation');
