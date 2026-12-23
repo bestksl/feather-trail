@@ -4,7 +4,7 @@ const Dashu=(()=>{
   const {abs,hypot,cos,sin,min,max,PI}=Math;
   const clamp=t=>max(0,min(1,t));
   const smooth=t=>clamp(t)**2*(3-2*clamp(t));
-  const westEdge=-1860,east=1620,north=-1740,limit=1440,peak=250;
+  const westEdge=-1860,east=1620,north=-1740,limit=1440,peak=262;
   const K=Kaifu,W=WestPark,wx=-1254,wz=-214;
   const angle=-Math.atan2(603,1035)-K.gate.yaw,c=cos(angle),s=sin(angle);
   const temple=([x,z])=>[555+c*(x-K.cx)-s*(z-K.cz),1035+s*(x-K.cx)+c*(z-K.cz)];
@@ -15,6 +15,10 @@ const Dashu=(()=>{
   const frontage=(along,out=58)=>[555+ca*along+sa*out,1035-sa*along+ca*out];
   // q runs uphill from the outer gate. The view axis meets the summit mast.
   const axis=(u,q)=>frontage(u,25-q);
+  const lookout=axis(0,-173);
+  // The stone river runs down the eastern shoulder between the stair
+  // and the ring. The same centreline drives rock bands and canopy gaps.
+  const lavaZ=x=>-404-.74*(x-457)+6*sin((x-457)/36);
   const campus=(x,z)=>[(x-555)*ca-(z-1035)*sa,25-(x-555)*sa-(z-1035)*ca];
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
   const wet=(x,z)=>W.near(x-wx,z-wz);
@@ -63,8 +67,14 @@ const Dashu=(()=>{
     const i=min(59,u|0),j=min(49,v|0),a=DashuHeight[j],b=DashuHeight[j+1];
     let h=(a[i]+(a[i+1]-a[i])*(u-i))*(1-v+j)+(b[i]+(b[i+1]-b[i])*(u-i))*(v-j);
     // Stretch horizontal sample spacing by 1.5 while keeping the lake datum and summit fittings.
-    h+=max(0,h-24)*(peak-202)/178;
-    if(abs(x+48)<30&&abs(z)<30)h+=(peak-h)*smooth((30-hypot(x+48,z))/9);
+    h+=max(0,h-24)*(250-202)/178;
+    // A gentle crown lift ends inside the ring. Keep the foot of the hill,
+    // temple terraces, water and all entry roads at their surveyed levels.
+    if(abs(x+48)<610&&abs(z)<610){
+      const d=hypot(x+48,z);
+      h+=(peak-250)*smooth((610-d)/565);
+      if(d<30)h+=(peak-h)*smooth((30-d)/9);
+    }
     return h;
   }
   // Southeast profile from the uncropped Terrarium tiles. Start at
@@ -86,7 +96,7 @@ const Dashu=(()=>{
   }
   // 望江西路 runs west to east, south of the zoo, lake and forest.
   // Ease the difference in height along the street, not across the lanes.
-  const zoo=Foothills.zooPoint,roadZ=zoo(-570,659)[1];
+  const {zooPoint:zoo,primate,savanna}=Foothills,roadZ=zoo(-570,659)[1];
   const boulevard=[[-1859,1340,16],[-1510,1290,16],[-1310,roadZ,16],
     [-1000,roadZ,37],[-941,roadZ,37],[-855,roadZ,37],[-786,roadZ,37],[-480,roadZ,16],
     [-308,roadZ,16],[-140,roadZ,16],[215,roadZ,20],[350,roadZ,20],[east-1,roadZ,20]];
@@ -120,11 +130,11 @@ const Dashu=(()=>{
     if(z>200)h=min(h,16+max(0,hypot(x+308,z-1234)-24)*.38);
     if(x< -1680&&abs(z+162)<75)h+=(16-h)*smooth((75-hypot(x+1759,z+162))/50);
     h=Foothills.grade(x,z,h);
-    // Rock lip at 火山瀑. The outer shelf is walkable, the cut itself
-    // stops both bikes and pedestrians. Neither interrupts the signed road.
-    if(abs(x-484.5)<20&&abs(z+384)<24){
-      const rim=smooth((484.5-x)/12+.5)*smooth((x-464.5)/11);
-      h+=9*rim*smooth((16-abs(z+384))/8);
+    // Grade the lookout on the far side of the street. The oval shelf
+    // blends back down before either road, leaving a level viewing area.
+    if(z>1140&&z<1256&&x>590&&x<720){
+      const d=hypot(x-lookout[0],z-lookout[1]);
+      if(d<49)h+=(31-h)*smooth((49-d)/46);
     }
     if(abs(x+252)<47&&abs(z-213)<47){
       const d=hypot(x+252,z-213);
@@ -201,24 +211,25 @@ const Dashu=(()=>{
       [426,-733.5],[457.5,-382.5],[1096.5,12],[1087.5,-544.5],[145,-957],[-38.56,1.03],[96,742.5],[-593,966],
       [-619.5,-102],[-84,-702],[-252,213],[-50,-6.5],[-859.5,-253.5],[-295.5,-397.5],[-550.5,-862.5],[-307.5,832.5],
       [-741,165],[-966,57],[-1156.5,-117],[-822,492],
-      axis(0,-72),axis(0,-20),
+      lookout,axis(0,-20),
       [145,-1248],[-308,roadZ-18],[-1770,-162],...W.stations.map(a=>[a.x+wx,a.z+wz]),
       [145,-1528],[-818,-360],[1009.5,427.5],[-975,-434],[-1200,-477],[-1737,-510],[-1260,621],
-      zoo(-570,596),[634.5,-87],[-1057.5,807],[262.5,-180],[1360,357],zoo(-554,534),zoo(-604,543),zoo(-537,507)
+      zoo(-570,596),[634.5,-87],[-1057.5,807],[262.5,-180],[1360,357],zoo(-554,534),savanna(-604,543),primate(-537,507)
     ];
     const names=['半边街','龙王桥','蜀峰湾南岸','丰碑园外','枫林路','西扩北塘','西扩南塘','合肥野生动物园','东麓林道','西南山口','登山石阶','湾畔观景台','百鸟园','长颈鹿园','松鼠猴园'];
     const stations=pts.map(([x,z],i)=>{
       const t=base.stations[i],name=t?.name||names[i-29];
       const yaw=i===20?Math.atan2(-48-x,z):i===21?K.gate.yaw+angle:i===7?PI:t?.yaw??Math.atan2(-48-x,z);
-      return {...t,x,z,name,yaw,pitch:i===20?.09:i===21?.22:i===11?.53:i===5?-.13:.045,offset:[0,i%2?-21:38],
+      return {...t,x,z,name,yaw,pitch:i===20?.045:i===21?.22:i===11?.45:i===5?-.13:.045,offset:[0,i%2?-21:38],
         day:t?.day||name+'附近放慢脚步，留意林缘与水岸的鸟群。',night:t?.night||'沿路入山，半山云径和西峰云台附近可以听到鸮鸣。'};
     });
     for(const [i,yaw,pitch,day,night] of [
+      [1,.075,.07,'沿木栏看玄武岩石流，留意岩缝上方的灰翅鸫。','沿护栏旁的小径上行，经过石阶到半山。'],
       [29,PI,.09,'穿过街口牌楼，左边是园林，右边是沿街铺面。沿石板路往南到北门。','沿灯笼和水渠往南走，到达北门。'],
       [2,PI/2,-.03,'面朝蜀峰湾，沿湖岸寻找游禽。','向东看湖对岸的灯光。'],
       [40,-.24,-.045,'沿南岸向北看湖面，西边是大蜀山。','沿湖岸向西回到玉兰大道。'],
       [30,1.92,-.04,'西坡龙王桥，沿林道往西到丰碑园外。','沿西侧林径接西峰云台。'],
-      [32,-.77,.08,'沿西坡林道可到龙王桥和枫林路。','沿路向东走进山林。'],
+      [32,-1.3,.12,'沿西坡林道可到龙王桥和枫林路。','沿路向东走进山林。'],
       [36,0,.13,'穿过石门，左往长颈鹿园，右往百鸟园和松鼠猴园。出园沿望江西路向东可到南门和开福寺。','出园沿望江西路向东，经过南门可到开福寺。'],
       [41,0,.12,'网棚下可拍翠鸟，沿东侧步道可到松鼠猴园。','水岸有夜鹭，放慢脚步。'],
       [43,PI/2,.045,'站在木栏前，对准两座高台间的绳索，等松鼠猴经过。','松鼠猴已经歇息，沿西侧网棚去百鸟园听夜鹭。'],
@@ -230,7 +241,9 @@ const Dashu=(()=>{
     stations[42].offset=[-100,3];
     stations[43].offset=[-84,-38];
     stations[41].offset=[50,-11];
-    stations[20].day='沿斑马线过玉兰大道，穿过大山门，沿石桥进入开福寺。';
+    stations[11].yaw=-2.05;
+    stations[11].day='从左侧外梯登上塔廊，向东看蜀峰湾和合肥天际线。';
+    stations[20].day='朝山顶发射塔下坡，沿斑马线过玉兰大道，穿过大山门，沿石桥进入开福寺。';
     stations[21].night='沿石桥穿过山门殿，过天王殿后，从左右石阶登上大雄宝殿。';
     stations[21].day='穿过大山门，沿双池间的石桥进寺。过钟鼓楼看天王殿，西侧步道可上山。';
     stations[0].day='沿环山路绕行，想登顶可向西接盘山路。';
@@ -244,6 +257,8 @@ const Dashu=(()=>{
     add(4,0,[256.5,-661.5],9,[-357,-654],[-607.5,-550.5],12,[-808.5,-73.5],16,[-568.5,342],[-310.5,523.5],[-109.5,541.5],[145.5,436.5],[345,279],[423,60],[357,-178.5],1,[324,-463.5],[91.5,-552],13,[-459,-240],8,[-430.5,6],[-286.5,174],[-252,201],10,[-252,225],[-79.5,301.5],[127.5,249],[235.5,67.5],39,[94.5,-292.5],[-100.5,-256.5],[-273,-129],[-298.5,7.5],[-193.5,124.5],[-27,147],[100.5,48],[46.5,-63],[-9,-79.5],[-19,-9],[-31,0],5,[-48,0],11);
     add(2.2,4,9,13,[-100.5,-256.5],[-19,-9]);
     add(2,37,[511.5,-289.5],[454.5,-349.5],1,39,[73.5,-127.5],[-19,-9]);
+    add(3,0,[452,-680],[492,-624],[501,-560],[477,-511],[441,-457],[434,-422],1);
+    roads.at(-1).name='火山瀑林径';
     add(2,6,[-109.5,541.5],[-79.5,301.5],[-27,147],[-31,0]);
     add(2,18,12,8,16,17);
     add(5,22,[145,-1201],[151,-1156],[167,-1104],[165,-1050],[150,-1004],4);
@@ -257,12 +272,18 @@ const Dashu=(()=>{
     add(3,23,[-544.5,1219.5],[-724.5,1162.5],[-754.5,1021.5],[-702,958.5],[-593,965],[-469.5,948],[-412.5,1062],[-450,1162.5],[-544.5,1219.5]);
     add(2,[-593,965],7,[-593,983]);
     add(3,36,zoo(-603,596),zoo(-617,572),[-1020,1030],38,[-978,367.5]);
-    add(2.5,[-1020,1030],[-917,984],[-754.5,1021.5]);
+    add(2.5,[-1020,1030],[-917,984],[-844,1001],[-754.5,1021.5]);
+    add(2.7,36,[-820,1188],[-803,1147],[-774,1105],[-754.5,1021.5]);
+    roads.at(-1).name='动物园湖滨步道';
     add(4,36,zoo(-570,557));
     roads.at(-1).kind='paving';
-    add(4,zoo(-570,557),zoo(-587,547),42,zoo(-633,545),[-968,1086],[-1020,1030]);
-    add(3,zoo(-570,557),zoo(-551,547),41,zoo(-537,520),43,zoo(-537,497),zoo(-554,485),zoo(-580,485),zoo(-587,510),zoo(-587,547));
-    add(2.5,42,zoo(-594,543),zoo(-590,531),zoo(-570,524),41);
+    add(3.5,zoo(-570,557),zoo(-587,547),[-898,1147],[-925,1131],[-966,1124],42);
+    add(3,42,[-1059,1118],[-1066,1080],[-1020,1030]);
+    add(3,zoo(-570,557),zoo(-551,547),41,zoo(-537,520),zoo(-537,497),zoo(-554,485),zoo(-580,485),zoo(-587,510),zoo(-587,547));
+    add(2.5,[-898,1147],zoo(-590,531),zoo(-570,524),41);
+    add(3,zoo(-537,497),[-817,1064],[-839,1035],[-844,1001],[-837,965],43);
+    add(2.7,43,[-858,901],[-898,905],[-929,944],[-917,984]);
+    roads.at(-1).name='西南麓林间环线';
     const bridgeWest=[-825,-362.55],bridgeEast=[-811,-357.45];
     add(3.2,33,32,bridgeWest,30,bridgeEast,[-810,-348],12);
     roads.at(-1).name='龙王桥步道';
@@ -277,7 +298,7 @@ const Dashu=(()=>{
     add(3,[-469.5,948],15);
     const crossing=frontage(0);
     add(3,6,[258,906],axis(-137,166),axis(-137,60),axis(-111,-20),21);
-    add(6,21,frontage(0,47),crossing,frontage(0,69),frontage(0,88),20);
+    add(6,21,frontage(0,47),crossing,frontage(0,69),frontage(0,88),axis(0,-72),axis(0,-125),20);
     roads.at(-1).kind='paving';
     add(3,[687,736.5],axis(163,141),axis(154,49),axis(139,-13),axis(102,-20),21);
     // Walking links meet the riding circuit outside the precinct.
@@ -347,7 +368,7 @@ const Dashu=(()=>{
     const spots=(id,stop)=>stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree;
     const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,ground,walkable,floor,board,stations,network,roads,trail,road:trail,route:network[1],tower,
       pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,axis,campus,temple,local,court,angle,
-      perches:()=>anchors.tree,forest:()=>anchors.deep,upland:()=>anchors.deep,nests:()=>[],
+      perches:()=>anchors.tree,forest:()=>anchors.deep,lavaZ,upland:()=>anchors.deep,nests:()=>[],
       cycleBay(i,side){const {x,z,yaw}=stations[i],d=i===22?2.4:-1;return {x:x+sin(yaw)*d+5.5*side*cos(yaw),z:z-cos(yaw)*d+5.5*side*sin(yaw)}},
       get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}};
     // Networked rooms retain the server's original compact coordinate system.

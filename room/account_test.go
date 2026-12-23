@@ -39,6 +39,7 @@ func accountFixture(t *testing.T, path string) *testAccount {
 
 type apiResult struct {
 	Participating bool   `json:"participating"`
+	NameVisible   bool   `json:"nameVisible"`
 	Board         string `json:"board"`
 	accountState
 	Rows  []rankEntry `json:"rows"`
@@ -472,7 +473,7 @@ func TestJournalLeaderboard(t *testing.T) {
 	guest := *c
 	const path = "rank?board=journal"
 	if u := c.call("register", createPlayer, 200).User; u.Public || u.JournalRank {
-		t.Fatal("rank opt-in must be explicit")
+		t.Fatal("nickname visibility must be explicit")
 	}
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":91,"site":1},{"bird":359,"score":50}]}`, 200)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":94,"site":2}]}`, 200)
@@ -483,14 +484,17 @@ func TestJournalLeaderboard(t *testing.T) {
 			t.Fatal(got)
 		}
 		own := c.call(path, "", 200)
-		if !own.Participating || own.Mine.ID != 1 || own.Mine.Rank != 1 || !own.Rows[0].Me || own.Rows[0].Name != name {
+		if !own.Participating || own.NameVisible != (name != "匿名鸟友") || own.Mine == nil || own.Mine.ID != 1 || own.Mine.Rank != 1 || !own.Rows[0].Me || own.Rows[0].Name != name {
 			t.Fatal(own)
 		}
 	}
 	check("匿名鸟友")
 	c.call("profile", `{"uid":1,"public":true,"name":"溪边绣眼"}`, 200)
 	check("匿名鸟友")
-	c.call("profile", `{"uid":1,"public":false,"journalRank":true}`, 200)
+	if u := c.call("profile", `{"uid":1,"journalRank":true}`, 200).User; !u.JournalRank || !u.Public {
+		t.Fatal("independent choices")
+	}
+	c.call("profile", `{"uid":1,"public":false}`, 200)
 	check("溪***眼")
 	if got := c.call("rank", "", 200); got.Participating || len(got.Rows) != 0 {
 		t.Fatal(got)

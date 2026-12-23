@@ -872,14 +872,20 @@ window.FieldAccount=(()=>{
         if(data.board!==board||typeof data.participating!=='boolean')throw Error('榜单正在更新，请稍后重试。');
         const {mine,rows,participating}=data;
         if(user&&mine?.id===user.id){
-          if(race)user.count=mine.count;
-          if(race)user.public=participating;
-          count.textContent=!participating?'未参与排名':mine.rank?'第 '+mine.rank+' 名':'暂未上榜';
-          hint.textContent=!participating?'默认不参加排名，主动开启后才上榜。':race?'真人鸟赛 · '+mine.count+' 种':'已同步 '+mine.count+' 种';
+          count.textContent=mine.rank?'第 '+mine.rank+' 名':'暂未上榜';
+          if(race){
+            user.count=mine.count;
+            user.public=participating;
+            if(!participating)count.textContent='未参与排名';
+            hint.textContent=participating?'真人鸟赛 · '+mine.count+' 种':'在个人资料中开启真人鸟赛榜。';
+          }else{
+            if(typeof data.nameVisible==='boolean')user.journalRank=data.nameVisible;
+            hint.textContent=(mine.count?'已同步 '+mine.count+' 种':'同步第一种鸟后上榜')+' · '+(user.journalRank?'昵称已打码':'昵称已隐藏');
+          }
         }else if(user)hint.textContent='登录状态已变化，请刷新页面。';
         root.replaceChildren();
         for(const player of rows)row(player,race);
-        if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'还没有已同步的鸟种记录。');
+        if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'还没有玩家同步鸟种记录。');
       }catch(e){
         if(!root.isConnected||ticket!==request)return;
         if(user)hint.textContent='暂时无法读取成绩';

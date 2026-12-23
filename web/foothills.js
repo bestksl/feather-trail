@@ -9,7 +9,14 @@ const Foothills=(()=>{
   const street=[0,-416],zoo=[-285,604],ridge=[-273,-120];
   // Zoo geometry, station pins, habitat and collision checks share this origin.
   const zooPoint=(x,z)=>[x+zoo[0],z+zoo[1]];
-  const reserved=(x,z)=>x>107&&x<186&&z< -1256||x>zoo[0]-648&&x<zoo[0]-502&&z>zoo[1]+468&&z<zoo[1]+604||
+  // Move whole exhibits as rigid groups. Do not scale animals, rails or visitors.
+  const giraffeOrigin=[-415,577],monkeyOrigin=[-308,416];
+  const savanna=(x,z)=>[x+giraffeOrigin[0],z+giraffeOrigin[1]];
+  const primate=(x,z)=>[x+monkeyOrigin[0],z+monkeyOrigin[1]];
+  const inSavanna=(x,z)=>x>-627&&x< -598&&z>492&&z<538;
+  const [gx,gz]=savanna(-612,515),[mx,mz]=primate(-520,507);
+  const reserved=(x,z)=>abs(x-gx)<22&&abs(z-gz)<29||abs(x-mx)<19&&abs(z-mz)<18||
+    x>107&&x<186&&z< -1256||x>zoo[0]-648&&x<zoo[0]-502&&z>zoo[1]+468&&z<zoo[1]+604||
     x>zoo[0]-701&&x<zoo[0]-539&&z>zoo[1]+592&&z<zoo[1]+651||
     abs(x+818)<21&&abs(z+360)<17||abs(x+975)<14&&abs(z+434)<14;
   function grade(x,z,h){
@@ -24,10 +31,14 @@ const Foothills=(()=>{
       }
     }
     else if(x<zoo[0]-300&&z>zoo[1]+255){
+      const exhibits=min(hypot(max(0,abs(x-gx)-22),max(0,abs(z-gz)-30)),
+        hypot(max(0,abs(x-mx)-21),max(0,abs(z-mz)-19)));
       x-=zoo[0];z-=zoo[1];
       const d=min(hypot(max(0,abs(x+573)-76),max(0,abs(z-536)-69)),
         hypot(max(0,abs(x+619)-84),max(0,abs(z-623)-38)));
-      h=max(37-d*.34,min(37+d*.34,h));
+      // Feather the edge of the monkey grove into the slope above South Lake.
+      const pad=min(d,exhibits),blend=min(1,(z-255)/24,(-300-x)/24);
+      h+=(max(37-pad*.28,min(37+pad*.28,h))-h)*blend*blend*(3-2*blend);
       if(abs(x+554)<13&&abs(z-508)<12)h-=min(1.2,max(0,1.1-pool(x,z))*7);
     }
     // Blend back into the natural slope past the bridge approaches.
@@ -46,10 +57,10 @@ const Foothills=(()=>{
       if(channel(x,z)&&!bridge(z))return true;
       if(x>=124&&x<138&&z>=-1088&&z< -856&&abs((z+1088)%29-13)<12.5)return true;
     }
+    if(MonkeyPark.inside(x-monkeyOrigin[0],z-monkeyOrigin[1])||
+       inSavanna(x-giraffeOrigin[0],z-giraffeOrigin[1]))return true;
     if(z>zoo[1]+452&&x<zoo[0]-475){
       x-=zoo[0];z-=zoo[1];
-      if(MonkeyPark.inside(x,z))return true;
-      if(x>-627&&x< -598&&z>492&&z<538)return true;
       if(x> -566&&x< -542&&z>498&&z<518&&pool(x,z)<1.015)return true;
     }
     x-=ridge[0];z-=ridge[1];
@@ -65,7 +76,8 @@ const Foothills=(()=>{
     g.fillStyle='#c8b99b';g.fillRect(px(zoo[0]-598),pz(zoo[1]+596),56*s,52*s);
     g.fillStyle='#878c88';g.fillRect(px(zoo[0]-697),pz(zoo[1]+600),72*s,42*s);
     g.fillStyle='#275b51';g.fillRect(px(zoo[0]-644),pz(zoo[1]+468),145*s,133*s);
-    g.fillStyle='#c18c54';g.fillRect(px(zoo[0]-533),pz(zoo[1]+494),27*s,26*s);
+    g.fillStyle='#c18c54';g.fillRect(px(monkeyOrigin[0]-533),pz(monkeyOrigin[1]+494),27*s,26*s);
+    g.fillRect(px(giraffeOrigin[0]-627),pz(giraffeOrigin[1]+492),29*s,46*s);
     g.fillStyle='#639abd';g.fillRect(px(154),pz(-1506),3,236*s);
     g.beginPath();g.arc(px(zoo[0]-554),pz(zoo[1]+508),5,0,PI*2);g.fill();
   }
@@ -462,8 +474,7 @@ const Foothills=(()=>{
     // Keep the sight lines from the arch and the two public paths open.
     for(let j=0;j<360;j++){
       const x=-644+rand()*140,z=472+rand()*128;
-      if(z>592||MonkeyPark.inside(x,z,1.6)||trail(x,z,true)<2.65||abs(x+570)<19&&z>554||
-        x>-629&&x< -596&&z>489&&z<541||hypot(x+554,z-508)<20)continue;
+      if(z>592||trail(x,z,true)<2.65||abs(x+570)<19&&z>554||hypot(x+554,z-508)<20)continue;
       grow(x,z,7+rand()*9,.15+rand()*.16);
       if(j%3!==1)bush(x,37,z,1.7+rand()*2.1);
     }
@@ -613,8 +624,8 @@ const Foothills=(()=>{
     box(-661,36.93,621,72,.18,42,lot);
     box(-656,36.93,647,7,.18,10,lot);
     for(const z of [603,615,625,637]){
-      for(let j=0;j<=20;j++)box(-690+j*2.9,37.031,z,.097,.015,5.3,0xe5dfc7);
-      box(-661,37.031,z+2.61,58,.015,.09,0xe5dfc7);
+      for(let j=0;j<=20;j++)if(abs(-690+j*2.9+656)>1.6&&z!==615)box(-690+j*2.9,37.031,z,.097,.015,5.3,0xe5dfc7);
+      if(z!==615)for(const [x,w] of [[-673.8,32.4],[-643.2,22.4]])box(x,37.031,z+2.61,w,.015,.09,0xe5dfc7);
     }
     for(const z of [598,620,644])for(let j=0;j<8;j++){
       if(j===4||z===644&&j===5)continue;
@@ -623,7 +634,8 @@ const Foothills=(()=>{
     }
     const carPaint=[0xe1e0db,0x395066,0x862e29,0xadb6b8,0x27303b];
     for(let i=0;i<4;i++)for(let j=0;j<20;j++){
-      if((j*13+i*7)%17>5)continue;
+      // Keep the accessible 3 m walkway and its cross aisle clear.
+      if((j*13+i*7)%17>5||abs(-688.55+j*2.9+656)<2.6||i===1)continue;
       const x=-688.55+j*2.9,z=[603,615,625,637][i],color=carPaint[(j+2*i)%5];
       box(x,37.57,z,1.84,.71,4.35,color);
       box(x,38.18,z,1.64,.67,2.62,0x344248);
@@ -686,6 +698,7 @@ const Foothills=(()=>{
     }
     for(let i=0;i<9;i++)bush(-563+rand()*17,37,496+rand()*2,1.4+rand());
     end();
+    place(giraffeOrigin);
     begin('长颈鹿园 · 木栈栏',-612,521,185);
     for(let i=0;i<=14;i++){
       const x=-626+i*2;
@@ -770,8 +783,20 @@ const Foothills=(()=>{
     }
     giraffe(-610.5,532,1,1);giraffe(-604,528,.78,-1);
     end();
+    place(monkeyOrigin);
     begin('松鼠猴园 · 林间索桥',-520,507,139);
     const monkeys=MonkeyPark.create({T,scene,box,rod,ball,rock,pave,grow,bush,sign,solid,water,night,winter,parts:location.parts});
+    end();
+    place([0,0]);
+    begin('东坡 · 火山瀑观景道',463,-390,155);
+    const signY=ground(463,-390);
+    for(const x of [462.24,463.76]){
+      box(x,signY+.72,-390,.13,1.86,.14,ebony);
+      solid(x,-390,.1);
+    }
+    box(463,signY+1.48,-390,2.48,.82,.15,ebony);
+    box(463,signY+1.93,-390,2.67,.11,.39,0x715138);
+    sign('火 山 瀑',463,signY+1.49,-389.91,2.28,.65,0,'#ffe4a0','#20423a');
     end();
     place(ridge);
     begin('西坡 · 龙王桥与丰碑园外',-606,-265,295);
@@ -839,8 +864,8 @@ const Foothills=(()=>{
         }
         geo.setDrawRange(0,n);geo.index.needsUpdate=true;plaques.visible=n>0;
       }
-      monkeys(x-zoo[0],z-zoo[1],t);
-      if(hypot(x-zoo[0]+612,z-zoo[1]-521)>70||Math.abs(t-last)<1/24)return;
+      monkeys(x-monkeyOrigin[0],z-monkeyOrigin[1],t);
+      if(hypot(x-giraffeOrigin[0]+612,z-giraffeOrigin[1]-521)>70||Math.abs(t-last)<1/24)return;
       last=t;
       for(const {parts,pivot:[a,h,b],dir} of animals){
         matrix.makeTranslation(a,h,b).multiply(pivot.makeRotationZ(dir*(.061*sin(t*.74+dir)-.23*(1+sin(t*.24+dir)))));
@@ -852,5 +877,5 @@ const Foothills=(()=>{
       }
     };
   }
-  return {build,grade,zooPoint,board:deck,blocked,reserved,chart};
+  return {build,grade,zooPoint,primate,savanna,board:deck,blocked,reserved,chart};
 })();

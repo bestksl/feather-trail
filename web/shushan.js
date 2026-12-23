@@ -811,12 +811,7 @@ const ShushanLocal=(()=>{
     scene.fog=new T.FogExp2(night?0x213b58:[0xa0b9b3,0x90aba7,0xd3ae88,0xb6cfe4][season],night?.018:winter?.016:.011);
     const groundHaze=scene.fog.density;
     const uniforms={season:{value:season},sky:{value:sky},time:{value:0},south:{value:0},night:{value:night},strength:{value:1}};
-    const common=`
-      varying vec3 ray;
-      uniform int season;
-      uniform sampler2D sky;
-      uniform bool night;
-      uniform float time,south;
+    const panorama=`
       // The sunset and cool ends of this landscape do not tile. Overlap
       // just the southern sector, with continuous coordinates across +/-pi
       // so the texture filter never treats a pixel as a whole panorama.
@@ -836,6 +831,14 @@ const ShushanLocal=(()=>{
         vec3 haze=texture2D(sky,vec2(east,uv.y)).rgb;
         return mix(dusk,haze,smoothstep(-width,width,s));
       }
+    `;
+    const common=`
+      varying vec3 ray;
+      uniform int season;
+      uniform sampler2D sky;
+      uniform bool night;
+      uniform float time,south;
+      ${panorama}
       vec3 sampleSky(vec3 d,vec2 wave,bool onWater){
         float a=atan(d.x,-d.z);
         vec2 uv=vec2(.5+.159154943*a,.36+.79*asin(clamp(d.y,-1.,1.)))+wave;
@@ -910,7 +913,7 @@ const ShushanLocal=(()=>{
         }`
     }));
     skyMesh.renderOrder=99;skyMesh.frustumCulled=false;scene.add(skyMesh);
-    if(!compact&&Shushan.big)return yield* DashuScene.assemble({scene,images,night,season,texture,owned,sun,uniforms,mobile,bark,basalt,soil,litter});
+    if(!compact&&Shushan.big)return yield* DashuScene.assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter});
     // Keep forest and fern culling at 165 m. Only the bay and its backdrop
     // share this depth curve. Subdivide the large surfaces so interpolation
     // follows the curve and a distant roof cannot sink behind the water.

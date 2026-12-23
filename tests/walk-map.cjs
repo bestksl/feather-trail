@@ -3,7 +3,7 @@ const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve('旷野之翼
 (async()=>{
  const browser=await chromium.launch();
  try{
-  for(const [width,height,map] of [[844,390,'shushan'],[320,568,'laoshan'],[1280,720,'shushan']]){
+  for(const [width,height,map] of [[844,390,'shushan'],[320,568,'laoshan'],[390,844,'shushan'],[1280,720,'shushan']]){
    const touch=width<1000,portrait=width<height;
    const p=await browser.newPage({viewport:{width,height},hasTouch:touch,isMobile:touch,ignoreHTTPSErrors:true,serviceWorkers:'block'});
    const errors=[];
@@ -27,6 +27,22 @@ const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve('旷野之翼
    const start=await p.evaluate(()=>{window.lastFrame=document.getElementById('walkChart').toDataURL();return [cam.x,cam.z,clock]});
    const cdp=await p.context().newCDPSession(p);
    const send=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+   if(touch&&map==='shushan'){
+    const centre=await point('#walkChart');
+    const fingers=d=>[1,2].map(id=>({...centre,id,x:centre.x+(id===1?-d:d)}));
+    const zoom=()=>p.locator('#walkChart').evaluate(el=>+el.dataset.zoom);
+    const before=await zoom();
+    await send('touchStart',...fingers(24));
+    await send('touchMove',...fingers(70));
+    await send('touchEnd');
+    await p.waitForTimeout(180);
+    assert.ok(await zoom()>before*2,'two fingers should zoom the chart');
+    for(let i=0;i<7&&await p.isEnabled('#mapIn');i++)await tap('#mapIn');
+    assert.equal(await zoom(),10);
+    await tap('#mapFollow');
+    await shot('zoom');
+    assert.ok(await p.evaluate(()=>!Waypoint.goal),'pinch must not drop a pin');
+   }
    if(touch){
     const pad=await point('#stick');
     await send('touchStart',pad);

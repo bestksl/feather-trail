@@ -1,7 +1,7 @@
 // The field map, minimap, collisions and renderer all read the same metre grid.
 const DashuScene=(()=>{
   const T=THREE,{cos,sin,PI,floor,abs,hypot,min,max}=Math;
-  function* assemble({scene,images,night,season,texture,owned,sun,uniforms,mobile,bark,basalt,soil,litter}){
+  function* assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter}){
     const S=Shushan,{ground,stations,anchors:A}=S;
     let seed=932071;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -107,7 +107,7 @@ const DashuScene=(()=>{
       const street=(x===0||x===160)&&z<=-1280;
       const zoo=abs(x+80-stations[36].x)<157&&abs(z+80-stations[36].z+60)<150;
       const close=street||zoo||S.court(x+80,z+80)&&KaifuPark.clear(...S.campus(x+80,z+80),100)||x===-960&&z===-480||
-        x===-160&&z>=-160&&z<=0||x===480&&z===-480||x===-320&&z===160||
+        x===-160&&z>=-160&&z<=0||x===480&&z===-480||x===640&&z===1120||x===-320&&z===160||
         x>=-1760&&x<=-1600&&z>=-160&&z<=0;
       const fine=close||S.basin(x+80,z+80,2)||x===0&&z===-1120;
       const n=close?80:fine?40:20;
@@ -129,15 +129,69 @@ const DashuScene=(()=>{
       if(gardenPatch)patch.setAttribute('color',new T.Float32BufferAttribute(tint,3));
       patches.push({x:x+80,z:z+80,part:mesh(patch,gardenPatch?grass:terrain,'林地',true)});
     }
-    const water=lambert({color:night?0x172f48:winter?0x5b8ca5:0x31746d});
+    // A small periodic slope map, filtered by the GPU down to the horizon.
+    // Use an independent seed so changing the water never moves a tree or perch.
+    const size=128,heights=new Uint8Array(size*size),slopes=new Uint8Array(size*size*4);
+    let waveSeed=3053;
+    for(let i=0;i<heights.length;i++){
+      waveSeed=(Math.imul(waveSeed,1664525)+1013904223)>>>0;
+      heights[i]=waveSeed>>>24;
+    }
+    const level=(x,z)=>heights[(z&(size-1))*size+(x&(size-1))];
+    for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+      const i=4*(z*size+x);
+      slopes[i]=128+.5*(level(x+1,z)-level(x-1,z));
+      slopes[i+1]=128+.5*(level(x,z+1)-level(x,z-1));
+      slopes[i+2]=level(x,z);
+      slopes[i+3]=255;
+    }
+    const ripples=new T.DataTexture(slopes,size,size);
+    ripples.wrapS=ripples.wrapT=T.RepeatWrapping;
+    ripples.generateMipmaps=true;
+    ripples.minFilter=T.LinearMipmapLinearFilter;ripples.magFilter=T.LinearFilter;
+    ripples.needsUpdate=true;owned.push(ripples);
+    const water=new T.MeshBasicMaterial();
     water.onBeforeCompile=shader=>{
-      shader.uniforms.seconds=uniforms.time;
-      shader.vertexShader='varying vec2 lakePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlakePos=(modelMatrix*vec4(position,1.)).xz;');
-      shader.fragmentShader='uniform float seconds;varying vec2 lakePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        float w=sin(7.*lakePos.x+sin(13.*lakePos.y+seconds))+cos(lakePos.y*16.-seconds*1.5);
-        diffuseColor.rgb*=1.+w*.085;
-        diffuseColor.rgb+=vec3(.33,.39,.43)*smoothstep(1.75,2.,w);`);
+      Object.assign(shader.uniforms,{sky:uniforms.sky,time:uniforms.time,waves:{value:ripples},
+        deep:{value:new T.Color(night?0x102639:[0x28565a,0x205352,0x394f49,0x345369][season])},
+        shallow:{value:new T.Color(night?0x1b3241:winter?0x68818a:0x4b7266)}});
+      // mvPosition includes the placement of instanced pools as well as the main lakes.
+      const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
+      shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+        lakeRay=mvPosition.xyz*mat3(viewMatrix);
+        lakeRim=length(modelMatrix[0].xyz)>100.?position.xy*1.06:vec2(0.);`);
+      shader.fragmentShader=vary+`
+        uniform sampler2D sky,waves;
+        uniform vec3 deep,shallow;
+        uniform float time;
+        ${panorama}
+      `+shader.fragmentShader.replace('#include <color_fragment>',`
+        vec3 d=normalize(lakeRay);
+        vec2 p=lakeRay.xz+cameraPosition.xz;
+        // Crosswind and fine capillary ripples ride a slower, irregular swell.
+        vec2 wind=vec2(dot(p,vec2(.96,.28)),dot(p,vec2(-.28,.96)));
+        vec3 swell=texture2D(waves,wind*vec2(.012,.005)-time*vec2(.006,.001)).rgb-.5;
+        vec2 a=texture2D(waves,wind*vec2(.067,.018)+swell.xy*.009-time*vec2(.018,.002)).rg-.5;
+        vec2 b=texture2D(waves,vec2(.165*p.x-.052*p.y,.023*p.x+.065*p.y)-time*vec2(.027,-.006)).rg-.5;
+        vec2 slope=(swell.xy*.076+a*.178+b*.156)*(.92+.48*swell.z);
+        vec3 r=reflect(d,normalize(vec3(slope.x,1.,slope.y)));
+        float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
+        float high=smoothstep(5.,40.,cameraPosition.y);
+        vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
+        ${night?'reflection=vec3(.056,.128,.24)*dot(reflection,vec3(.26,.62,.12));':''}
+        float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
+        vec3 body=mix(deep,shallow,shallows)*(1.+.10*swell.z+.13*a.y);
+        float fresnel=1.-clamp(abs(r.y)*.62+abs(d.y)*.38,0.,1.);
+        fresnel*=fresnel;
+        float gloss=.055+.66*fresnel*fresnel;
+        gloss*=1.-.29*shallows;
+        vec3 lake=mix(body,reflection,gloss);
+        vec3 sunRay=normalize(vec3(${night?'.44,.31':winter?'.45,.37':'.45,.45'},-1.));
+        float shine=smoothstep(.994,.99995,dot(r,sunRay));
+        diffuseColor.rgb=lake+${night?'vec3(.095,.155,.23)':'vec3(.58,.42,.25)'}*shine*shine;
+      `);
     };
+    water.customProgramCacheKey=()=>`dashu-water-${night?'night':winter?'winter':'day'}`;
     for(const l of S.lakes){
       const pool=new T.CircleGeometry(1,96),verts=pool.attributes.position;
       for(let j=1;j<verts.count;j++){
@@ -396,10 +450,51 @@ const DashuScene=(()=>{
       for(let i=0;i<=9;i++)box(-593+d*1.56,15.52,965+i*2,.13,3,.13,0x603e26);
       box(-593+d*1.56,17,974,.13,.11,18,0x81472b);
     }
-    for(let i=0;i<80;i++){
-      const x=472+random()*16,z=-397+random()*27,r=random()*1.3+.33;
-      if(S.trail(x,z,true)<r)continue;
-      rocks.push([x,ground(x,z),z,r,1.6*r,r,0x69655e,i]);
+    // A continuous boulder train down the eastern slope. Use a separate
+    // stream so changing the talus never re-rolls a forest or a bird seat.
+    let lavaSeed=3062;
+    const randRock=()=>((lavaSeed=(Math.imul(lavaSeed,1664525)+1013904223)>>>0)/4294967296);
+    const basaltColors=[0x797977,0x656360,0x898783,0x696c65,0x99948a,0x878775];
+    for(let j=0;j<174;j++){
+      const centre=237+1.96*j,span=6+5*sin(j*.037)**2+4*randRock();
+      for(let i=-3;i<=3;i++){
+        const x=centre+randRock()*1.85,z=S.lavaZ(x)+(i+randRock()-.5)*span/3;
+        const r=(2.1+randRock()*2.3)*(1-.145*abs(i));
+        if(S.trail(x,z,true)<r+.55)continue;
+        const h=r*(.45+randRock()*.66),y=ground(x,z)-h*.18;
+        rocks.push([x,y,z,r,h,r*.83,basaltColors[Math.floor(randRock()*6)],randRock()*PI]);
+      }
+    }
+    // Face the rock field from a timber rail. Leave the junction and the
+    // view from the marked standing point free for bikes and photography.
+    for(const [x,z,yaw] of [[449,-387,-.61],[465,-391,-.44]]){
+      for(let i=-4;i<=4;i++){
+        const a=x+i*1.4*cos(yaw),b=z-i*1.4*sin(yaw);
+        if(S.trail(a,b,true)<1.55)continue;
+        const h=ground(a,b);
+        box(a,h+.52,b,.16,1.22,.16,0x614928);
+        box(a,h+1,b,1.46,.12,.14,0xae8962,yaw);
+        box(a,h+.5,b,1.46,.08,.09,0x765436,yaw);
+        obstacles.push({x:a,z:b,r:.13});
+      }
+    }
+    // Shallow stone steps on the public path along the southern bank.
+    const base=stations[1],dx=stair.x-base.x,dz=stair.z-base.z;
+    const angle=Math.atan2(dx,-dz);
+    for(let j=0;j<106;j++){
+      const d=10+.46*j;
+      const x=base.x+d*sin(angle),z=base.z-d*cos(angle);
+      box(x,ground(x,z)-.07,z,1.86,.32,.467,j%3?0xada89f:0x948d82,-angle);
+    }
+    // The lookout sits on a walkable mound across the avenue.
+    for(let i=-7;i<=7;i++){
+      const [x,z]=S.axis(i*.72,-173);
+      box(x,ground(x,z)+.015,z,.696,.18,5.8,0x96734f,S.bearing);
+    }
+    for(const side of [-1,1])for(let j=0;j<5;j++){
+      const [x,z]=S.axis(side*5.1,-170.5-j*1.25);
+      box(x,ground(x,z)+.45,z,.13,1.1,.13,0x583e26);
+      box(x,ground(x,z)+1,z,.16,.1,1.28,0xb89a65,S.bearing);
     }
     // Local X follows traffic, local Z crosses from each entrance to the bus stop.
     function streetStop([cx,cz],angle,lamps,name,direction){
@@ -536,7 +631,12 @@ const DashuScene=(()=>{
         A.low.push([a,ground(a,b)+.04,b]);
       }
     }
-    for(const [x,y,z,w,h] of rocks.slice(0,14))A.rock.push([x,y+h*.95,z]);
+    for(let i=0;i<rocks.length;i+=17){
+      const [x,y,z,w,h]=rocks[i];
+      // Seat the feet on the top edge of the instanced icosahedron.
+      // At x=z=0 the unrotated cross-section reaches y=0.85065.
+      A.rock.push([x,y+h*.851,z]);
+    }
     for(const [i,x,z,y] of [[2,1118,12,13],[3,1110,-545,13],[7,-593,995,15],[34,-1710,-510,15],[35,-1304,608,15],[27,-1632,-49,12.12]]){
       for(const k of [-1,1]){
         if(!night)seats.push({stop:i,id:k===1?57:60,pond:[x,z+k*3,3,2,k*.13,0],
@@ -553,9 +653,13 @@ const DashuScene=(()=>{
       if(x===S.westEdge&&(z-S.north)%(13*10)===0)yield 80;
       const u=x+11*random(),v=z+11*random();
       const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
-      if((overlook&&u<35)||abs(u-484.5)<7&&abs(v+384)<9||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
+      if((overlook&&u<35)||u>228&&u<590&&abs(v-S.lavaZ(u))<15||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
         S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
         entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
+      if(u>535&&u<740&&v>1060&&v<1230){
+        const [along,q]=S.campus(u,v);
+        if(q< -52&&abs(along)<10+(.45*(175+q)))continue;
+      }
       const h=ground(u,v);
       if(random()<(h>42?.06:.32))continue;
       // Trim the west service yard, leaving the surrounding canopy intact.
@@ -600,7 +704,7 @@ const DashuScene=(()=>{
       a.near=a.leaves=a.far=null;
     }
     for(const list of regions.values())instances(list,plane,crown,'远林');
-    instances(rocks,ico,lambert({map:basalt}),'火山瀑',true);
+    const lava=instances(rocks,ico,lambert({map:basalt,emissive:0x232327}),'火山瀑',true);
     instances(boxes,new T.BoxGeometry(),lambert({}),'山麓建筑',true);
     const fish=[];
     const addSchool=(cx,cz,line)=>{
@@ -625,7 +729,8 @@ const DashuScene=(()=>{
         districtTick(x,z,uniforms.time.value);
         templeTick(x,z);
         const altitude=y-ground(x,z);
-        const scenic=max(0,min(1,max((y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
+        lava.visible=abs(x-407)<590&&abs(z+365)<560||altitude>45;
+        const scenic=max(0,min(1,max(1-hypot(x-stations[20].x,z-stations[20].z)/86,(y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
         const far=430+scenic*3570;
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
         scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;

@@ -200,12 +200,19 @@ const FieldMap=(()=>{
     }
     g.stroke();
   }
-  function massif(g){
+  let mountainBase=null;
+  function massif(g,zoom=1){
     const S=Shushan;
-    const wash=g.createRadialGradient(px(-48),pz(0),0,px(-48),pz(0),355);
-    wash.addColorStop(0,'#968f56');wash.addColorStop(.5,'#426a42');wash.addColorStop(1,'#183e34');
-    g.fillStyle=wash;g.fillRect(0,0,size,size);
-    contours(g);
+    if(zoom===1){
+      const wash=g.createRadialGradient(px(-48),pz(0),0,px(-48),pz(0),355);
+      wash.addColorStop(0,'#968f56');wash.addColorStop(.5,'#426a42');wash.addColorStop(1,'#183e34');
+      g.fillStyle=wash;g.fillRect(0,0,size,size);
+      contours(g);
+      // Never resample terrain during pinch, follow or drag.
+      mountainBase=document.createElement('canvas');
+      mountainBase.width=mountainBase.height=size;
+      mountainBase.getContext('2d').drawImage(layer,0,0);
+    }else g.drawImage(mountainBase,0,0);
     g.lineJoin=g.lineCap='round';
     function line(points){
       g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));
@@ -218,17 +225,20 @@ const FieldMap=(()=>{
       line(points.map(([x,z])=>[x+S.wx,z+S.wz]));g.fillStyle=land?'#73965e':'#3894a6';g.fill();
     }
     Foothills.chart(g,px,pz,shushanScale);
+    g.beginPath();
+    for(let x=237;x<580;x+=7)g.lineTo(px(x),pz(S.lavaZ(x)));
+    g.strokeStyle='#949184';g.lineWidth=5;g.stroke();
     for(const shadow of [true,false])for(const {points,width,kind} of S.roads){
       line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':width>=4?'#e7c389':'#bcc999';
-      g.lineWidth=(kind==='avenue'?4:width*.69)+(shadow?2:0);g.stroke();
+      g.lineWidth=(kind==='avenue'?4:width*.69)/Math.sqrt(zoom)+(shadow?2/zoom:0);g.stroke();
     }
     const [gx,gz]=S.axis(0,0);
     g.save();g.translate(px(gx),pz(gz));g.rotate(-S.bearing);
     KaifuPark.chart(g,shushanScale);
     g.restore();
     for(const {x,z} of S.stations){
-      g.beginPath();g.arc(px(x),pz(z),4.4,0,Math.PI*2);
-      g.fillStyle='#ffdb83';g.fill();g.strokeStyle='#122e22';g.lineWidth=2;g.stroke();
+      g.beginPath();g.arc(px(x),pz(z),4.4/zoom,0,Math.PI*2);
+      g.fillStyle='#ffdb83';g.fill();g.strokeStyle='#122e22';g.lineWidth=2/zoom;g.stroke();
     }
   }
   function relief(){
@@ -350,7 +360,7 @@ const FieldMap=(()=>{
     const edge=plan||Shushan.westBound();
     if(place!==cam.place||!layer||edge!==westEdge){
       westEdge=edge;
-      place=cam.place;labels=null;
+      place=cam.place;labels=null;mountainBase=null;
       if(plan)lowland(plan);else relief();
     }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
@@ -413,14 +423,14 @@ const FieldMap=(()=>{
   }
   // Coordinates are always fractions of the original north-up chart,
   // independent of screen orientation, drag offset and live zoom.
-  function pick(u,v,tolerance){
+  function pick(u,v,tolerance,targets=labels?.boxes){
     if(cam.place===6)return Ferry.pick(u,v,tolerance);
     const x=u*size,z=v*size;
     let nearest=null,named=null,best=tolerance;
-    if(tolerance)for(const b of labels.boxes){
+    if(tolerance)for(const b of targets){
       const d=Math.hypot(b.x-x,b.y-z);
       if(d<best){nearest=b.s;best=d}
-      if(Math.abs(b.tx-x)<=b.w+3&&Math.abs(b.ty-z)<=15)named=b.s;
+      if(Math.abs(b.tx-x)<=b.w+(b.pad??3)&&Math.abs(b.ty-z)<=(b.height??15))named=b.s;
     }
     // A dot always wins over the edge of another station's label.
     if(named&&(!nearest||best>10))return Waypoint.mark(named);
@@ -525,17 +535,81 @@ const FieldMap=(()=>{
     const chart=$('walkChart'),g=chart.getContext('2d'),lens=$('mapLoupe');
     const source=document.createElement('canvas');
     source.width=source.height=size;
-    const levels=[1,1.5,2.25,3.5];
+    const levels=[1,1.5,2.25,3.5,5,7,10];
+    const mountain=()=>[4,5].includes(cam.place)&&Shushan.big;
+    const maxLevel=()=>mountain()?levels.length-1:3;
+    let factor=1,pinch=null,targets,cacheKey='';
+    const major=[22,23,24,29,36,5,1,21,2,25,7,30,8,0,13];
+    // Cache only the visible square. Text stays screen-sized even at 10x.
+    // Keep the hit rectangles in original map space, shared with long-press.
+    function mountainLayer(x,z){
+      const width=chart.clientWidth||360;
+      const key=[x,z,factor,width,place,Waypoint.revision].join('/');
+      if(key===cacheKey)return;
+      cacheKey=key;
+      const c=source.getContext('2d'),left=size*(.5-x*factor),top=size*(.5-z*factor);
+      c.setTransform(factor,0,0,factor,left,top);
+      if(factor===1)c.drawImage(layer,0,0);
+      else massif(c,factor);
+      c.setTransform(1,0,0,1,0,0);
+      const font=clamp(12*size/width,17,30);
+      c.font='bold '+font+'px sans-serif';c.textBaseline='middle';c.textAlign='center';
+      const dots=Shushan.stations.map((s,i)=>({s,i,x:px(s.x),y:pz(s.z)}));
+      targets=dots.map(d=>({...d,tx:Infinity,ty:Infinity,w:0}));
+      const used=[],priority=[Shushan.stations.indexOf(Waypoint.goal),...major,...dots.keys()];
+      for(const i of new Set(priority)){
+        if(i<0||factor<1.42&&!major.includes(i)&&dots[i].s!==Waypoint.goal)continue;
+        const d=dots[i],a=left+d.x*factor,b=top+d.y*factor;
+        if(a<0||b<0||a>size||b>size)continue;
+        const name=d.s.name,w=c.measureText(name).width/2,h=font*.72;
+        for(const [u,v] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[1,1],[-1,-1],[0,-2],[0,2]]){
+          const tx=a+u*(w+12),ty=b+v*(h+10);
+          if(tx<w+6||tx>size-w-6||ty<h+6||ty>size-h-6||tx+w>size-148&&ty+h>size-64||tx+w>size-58&&ty-h<56)continue;
+          if(used.some(p=>Math.abs(p.tx-tx)<p.w+w+10&&Math.abs(p.ty-ty)<2*h+6))continue;
+          if(dots.some(p=>Math.abs(left+p.x*factor-tx)<w+7&&Math.abs(top+p.y*factor-ty)<h+6))continue;
+          used.push({tx,ty,w,name,a,b});
+          Object.assign(targets[i],{tx:(tx-left)/factor,ty:(ty-top)/factor,w:w/factor,pad:4/factor,height:h/factor});
+          break;
+        }
+      }
+      c.lineJoin='round';
+      for(const {tx,ty,w,a,b} of used){
+        c.strokeStyle='#ffeeae';c.lineWidth=1.7;
+        c.beginPath();c.moveTo(a,b);c.lineTo(clamp(a,tx-w+2,tx+w-2),ty);c.stroke();
+      }
+      c.strokeStyle='#102c25';c.lineWidth=6;c.fillStyle='#fff2c4';
+      for(const {tx,ty,name} of used){c.strokeText(name,tx,ty);c.fillText(name,tx,ty)}
+    }
+    function liveMountain(x,z){
+      mountainLayer(x,z);
+      g.drawImage(source,0,0);
+      const sx=u=>360+(px(u)-x*size)*factor,sz=v=>360+(pz(v)-z*size)*factor;
+      Waypoint.draw(g,sx,sz,true,1,null);
+      window.PeerDemo?.map(g,sx,sz,true);
+      g.save();g.translate(sx(cam.x),sz(cam.z));g.rotate(cam.yaw);
+      g.fillStyle='#ffed97';g.strokeStyle='#10271d';g.lineWidth=4;
+      g.beginPath();g.moveTo(0,-18);g.lineTo(12,12);g.lineTo(0,7);g.lineTo(-12,12);g.closePath();g.stroke();g.fill();g.restore();
+      const metres=[500,250,200,100,50,25].find(m=>m*shushanScale*factor<125),bar=metres*shushanScale*factor;
+      g.fillStyle='#0e261edb';g.fillRect(574,656,146,64);g.fillRect(662,0,58,56);
+      g.fillStyle='#ffefc0';g.font='bold 23px sans-serif';g.textAlign='center';
+      g.fillText('N',691,37);g.fillText(metres+' m',647,686);g.fillRect(647-bar/2,698,bar,3);
+      if(factor>1){
+        g.fillStyle='#0e261edb';g.fillRect(0,669,92,51);
+        g.fillStyle='#ffefc0';g.fillText(+factor.toFixed(1)+'×',46,703);
+      }
+    }
     let level=0,drag=null,centre=null,frame=0,then=0,view=null;
     function drawLive(){
       const island=cam.place===6;
       let here;
       if(island)here=Ferry.overview(source);
-      else{draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
-      const span=1/levels[level],bound=n=>clamp(n,span/2,1-span/2);
+      else{if(!mountain()||place!==cam.place||!layer)draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
+      const span=1/factor,bound=n=>clamp(n,span/2,1-span/2);
       // Do not let follow mode move a point out from under a held finger.
       const [x,z]=drag&&!drag.pan?drag.view:(centre||here).map(bound);
       view=[x,z];
+      if(mountain()){liveMountain(x,z);return}
+      targets=null;cacheKey='';
       g.drawImage(source,(x-span/2)*size,(z-span/2)*size,span*size,span*size,0,0,size,size);
     }
     function tick(now){
@@ -545,22 +619,31 @@ const FieldMap=(()=>{
     }
     function cancel(){
       if(drag)clearTimeout(drag.timer);
-      drag=null;lens.hidden=true;
+      drag=null;pinch=null;lens.hidden=true;cacheKey="";
     }
     function zoom(next){
       cancel();
-      level=clamp(next,0,levels.length-1);
-      if(!level)centre=null;
-      $('mapIn').disabled=level===levels.length-1;
-      $('mapOut').disabled=!level;
+      factor=levels[clamp(next,0,maxLevel())];
+      syncZoom();drawLive();
+    }
+    function syncZoom(){
+      level=0;while(level<maxLevel()&&levels[level+1]<=factor)level++;
+      if(factor===1)centre=null;
+      $('mapIn').disabled=factor>=levels[maxLevel()];
+      $('mapOut').disabled=factor<=1;
       $('mapFollow').classList.toggle('following',!centre);
-      drawLive();
+      chart.dataset.zoom=String(+factor.toFixed(2));
+      $('mapFollow').title='回到我的位置 · '+chart.dataset.zoom+'×';
+    }
+    function stepZoom(direction){
+      const next=direction>0?level+1:factor===levels[level]?level-1:level;
+      zoom(next);
     }
     // Input, magnification and release all use the same north-up coordinates,
     // including when CSS rotates the entire playfield on a portrait phone.
     function locate(p){
       const {origin,width,view}=drag;
-      const x=p.x-origin.x,y=p.y-origin.y,k=1/(width*levels[level]);
+      const x=p.x-origin.x,y=p.y-origin.y,k=1/(width*factor);
       return {x,y,k,u:view[0]+(x-width/2)*k,v:view[1]+(y-width/2)*k};
     }
     function magnify(){
@@ -580,7 +663,16 @@ const FieldMap=(()=>{
     }
     chart.oncontextmenu=e=>e.preventDefault();
     chart.onpointerdown=e=>{
-      if(e.button||drag)return;
+      if(e.button||pinch)return;
+      if(drag){
+        if(drag.id===e.pointerId)return;
+        e.preventDefault();chart.setPointerCapture(e.pointerId);
+        clearTimeout(drag.timer);lens.hidden=true;
+        if(drag.pan)drag.view=view;
+        const a=drag.point,b=position(e),m=locate({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+        pinch={a,b,second:e.pointerId,dist:Math.max(8,Math.hypot(a.x-b.x,a.y-b.y)),scale:factor,u:m.u,v:m.v};
+        drag.pan=true;return;
+      }
       e.preventDefault();chart.setPointerCapture(e.pointerId);
       const r=chart.getBoundingClientRect(),point=position(e),width=chart.clientWidth;
       const mid=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
@@ -588,34 +680,55 @@ const FieldMap=(()=>{
       if(!cam.aboard)drag.timer=setTimeout(magnify,250);
     };
     chart.onpointermove=e=>{
+      if(pinch){
+        if(drag.id===e.pointerId)pinch.a=position(e);
+        else if(pinch.second===e.pointerId)pinch.b=position(e);
+        else return;
+        const {a,b,scale,dist,u,v}=pinch,{origin,width}=drag;
+        factor=clamp(scale*Math.hypot(a.x-b.x,a.y-b.y)/dist,1,levels[maxLevel()]);
+        centre=[u-((a.x+b.x)/2-origin.x-width/2)/(width*factor),v-((a.y+b.y)/2-origin.y-width/2)/(width*factor)];
+        syncZoom();return;
+      }
       if(drag?.id!==e.pointerId)return;
       const p=drag.point=position(e),dx=p.x-drag.start.x,dy=p.y-drag.start.y;
       if(!lens.hidden){magnify();return}
       if(!drag.pan&&Math.hypot(dx,dy)<8)return;
       clearTimeout(drag.timer);
-      if(!level&&!cam.aboard){magnify();return}
+      if(factor===1&&!cam.aboard){magnify();return}
       drag.pan=true;
-      const k=1/(drag.width*levels[level]);
+      const k=1/(drag.width*factor);
       centre=[drag.view[0]-dx*k,drag.view[1]-dy*k];
       $('mapFollow').classList.remove('following');
     };
     chart.onpointerup=e=>{
+      if(pinch&&(drag.id===e.pointerId||pinch.second===e.pointerId)){
+        cancel();drawLive();return;
+      }
       if(drag?.id!==e.pointerId)return;
       const {width,pan}=drag,{x,y,k,u,v}=locate(position(e)),precise=!lens.hidden;
       cancel();
       if(pan||x<0||y<0||x>width||y>width)return;
-      if(cam.aboard)zoom((level+1)%levels.length);
+      if(cam.aboard)zoom((level+1)%(maxLevel()+1));
       else{
         hideTips();
-        if(pick(u,v,precise?0:Math.min(23,9*size*k)))drawLive();
+        if(pick(u,v,precise?0:Math.min(23,9*size*k),targets||labels?.boxes))drawLive();
       }
     };
-    chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId)cancel()};
+    chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId||pinch?.second===e.pointerId)cancel()};
     window.addEventListener('resize',cancel);
     window.addEventListener('blur',cancel);
-    $('mapIn').onclick=()=>zoom(level+1);
-    $('mapOut').onclick=()=>zoom(level-1);
-    $('mapFollow').onclick=()=>{centre=null;zoom(level||1)};
+    $('mapIn').onclick=()=>stepZoom(1);
+    $('mapOut').onclick=()=>stepZoom(-1);
+    chart.onwheel=e=>{
+      if(!e.deltaY||drag)return;
+      e.preventDefault();
+      const r=chart.getBoundingClientRect(),p=position(e),mid=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
+      const next=clamp(factor*Math.exp(-e.deltaY*.002),1,levels[maxLevel()]);
+      const delta=(1/factor-1/next)/chart.clientWidth;
+      centre=[view[0]+(p.x-mid.x)*delta,view[1]+(p.y-mid.y)*delta];
+      factor=next;syncZoom();drawLive();
+    };
+    $('mapFollow').onclick=()=>{centre=null;cancel();if(factor===1)factor=1.5;syncZoom();drawLive()};
     $('mapClose').onclick=close;
     $('mapSize').onclick=()=>{
       cancel();
@@ -624,7 +737,7 @@ const FieldMap=(()=>{
       b.setAttribute('aria-pressed',String(big));
       b.title=big?'恢复地图大小':'展开大地图';
       b.setAttribute('aria-label',b.title);
-      b.innerHTML=icon(big?'shrink':'open');
+      b.innerHTML=icon(big?'shrink':'open');drawLive();
     };
     $('mapStops').onclick=()=>{close();details()};
     $('walkOffer').onclick=()=>{close();BirdWalk.open()};
@@ -643,7 +756,7 @@ const FieldMap=(()=>{
       choice.prepend(hud);
       const hint=choice.querySelector('.pinHint');
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
-      hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'长按放大，拖动微调';
+      hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       $('walkOffer').hidden=!BirdWalk.available();
