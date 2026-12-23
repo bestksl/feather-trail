@@ -54,6 +54,7 @@ type player struct {
 	White    bool    `json:"white"`
 	Long     bool    `json:"long"`
 	Rig      uint16  `json:"rig,omitempty"`
+	Wrap     uint8   `json:"wrap,omitempty"`
 	Skin     string  `json:"skin"`
 }
 
@@ -78,6 +79,7 @@ type message struct {
 	White      bool     `json:"white"`
 	Long       bool     `json:"long"`
 	Rig        uint16   `json:"rig,omitempty"`
+	Wrap       uint8    `json:"wrap,omitempty"`
 	Seconds    int      `json:"seconds"`
 	Bird       *int     `json:"bird"`
 }
@@ -195,7 +197,7 @@ func (r *room) join(m message) (*member, string) {
 	}
 	// Optional appearance code: four 2-bit classes, plus one. Zero denotes
 	// clients which only send the original white/long silhouette.
-	if !skins[m.Skin] || m.Rig > 256 {
+	if !skins[m.Skin] || m.Rig > 256 || m.Wrap > 3 {
 		return nil, "invalid"
 	}
 	r.mu.Lock()
@@ -239,7 +241,7 @@ func (r *room) join(m message) (*member, string) {
 		r.serial++
 		p := &member{
 			player: player{ID: i + 1, Name: m.Name, Team: side, X: spawns[i][0], Z: spawns[i][1], Pitch: -.012,
-				Skin: m.Skin, White: m.White, Long: m.Long, Rig: m.Rig},
+				Skin: m.Skin, White: m.White, Long: m.Long, Rig: m.Rig, Wrap: m.Wrap},
 			who: m.who, webVersion: m.webVersion, joined: r.serial, frames: make(chan []byte, 1), notices: make(chan string, 2),
 		}
 		p.identity = p.joined
@@ -335,7 +337,7 @@ func (r *room) update(p *member, m message, now time.Time) string {
 		if m.Skin == "" {
 			m.Skin = p.Skin
 		}
-		if !skins[m.Skin] || m.Rig > 256 {
+		if !skins[m.Skin] || m.Rig > 256 || m.Wrap > 3 {
 			return ""
 		}
 		next := p.player
@@ -349,7 +351,7 @@ func (r *room) update(p *member, m message, now time.Time) string {
 			}
 			next.X, next.Z, next.Yaw, next.Pitch = *m.X, *m.Z, *m.Yaw, *m.Pitch
 		}
-		next.White, next.Long, next.Skin, next.Rig = m.White, m.Long, m.Skin, m.Rig
+		next.White, next.Long, next.Skin, next.Rig, next.Wrap = m.White, m.Long, m.Skin, m.Rig, m.Wrap
 		if next != p.player {
 			p.player = next
 			if p.Driver == p.ID {
