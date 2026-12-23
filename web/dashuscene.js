@@ -1,7 +1,7 @@
 // The field map, minimap, collisions and renderer all read the same metre grid.
 const DashuScene=(()=>{
   const T=THREE,{cos,sin,PI,floor,abs,hypot,min,max}=Math;
-  function* assemble({scene,images,night,season,texture,owned,sun,uniforms,mobile,bark,basalt,soil,litter}){
+  function* assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter}){
     const S=Shushan,{ground,stations,anchors:A}=S;
     let seed=932071;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -129,15 +129,69 @@ const DashuScene=(()=>{
       if(gardenPatch)patch.setAttribute('color',new T.Float32BufferAttribute(tint,3));
       patches.push({x:x+80,z:z+80,part:mesh(patch,gardenPatch?grass:terrain,'林地',true)});
     }
-    const water=lambert({color:night?0x172f48:winter?0x5b8ca5:0x31746d});
+    // A small periodic slope map, filtered by the GPU down to the horizon.
+    // Use an independent seed so changing the water never moves a tree or perch.
+    const size=128,heights=new Uint8Array(size*size),slopes=new Uint8Array(size*size*4);
+    let waveSeed=3053;
+    for(let i=0;i<heights.length;i++){
+      waveSeed=(Math.imul(waveSeed,1664525)+1013904223)>>>0;
+      heights[i]=waveSeed>>>24;
+    }
+    const level=(x,z)=>heights[(z&(size-1))*size+(x&(size-1))];
+    for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+      const i=4*(z*size+x);
+      slopes[i]=128+.5*(level(x+1,z)-level(x-1,z));
+      slopes[i+1]=128+.5*(level(x,z+1)-level(x,z-1));
+      slopes[i+2]=level(x,z);
+      slopes[i+3]=255;
+    }
+    const ripples=new T.DataTexture(slopes,size,size);
+    ripples.wrapS=ripples.wrapT=T.RepeatWrapping;
+    ripples.generateMipmaps=true;
+    ripples.minFilter=T.LinearMipmapLinearFilter;ripples.magFilter=T.LinearFilter;
+    ripples.needsUpdate=true;owned.push(ripples);
+    const water=new T.MeshBasicMaterial();
     water.onBeforeCompile=shader=>{
-      shader.uniforms.seconds=uniforms.time;
-      shader.vertexShader='varying vec2 lakePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlakePos=(modelMatrix*vec4(position,1.)).xz;');
-      shader.fragmentShader='uniform float seconds;varying vec2 lakePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-        float w=sin(7.*lakePos.x+sin(13.*lakePos.y+seconds))+cos(lakePos.y*16.-seconds*1.5);
-        diffuseColor.rgb*=1.+w*.085;
-        diffuseColor.rgb+=vec3(.33,.39,.43)*smoothstep(1.75,2.,w);`);
+      Object.assign(shader.uniforms,{sky:uniforms.sky,time:uniforms.time,waves:{value:ripples},
+        deep:{value:new T.Color(night?0x102639:[0x28565a,0x205352,0x394f49,0x345369][season])},
+        shallow:{value:new T.Color(night?0x1b3241:winter?0x68818a:0x4b7266)}});
+      // mvPosition includes the placement of instanced pools as well as the main lakes.
+      const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
+      shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+        lakeRay=mvPosition.xyz*mat3(viewMatrix);
+        lakeRim=length(modelMatrix[0].xyz)>100.?position.xy*1.06:vec2(0.);`);
+      shader.fragmentShader=vary+`
+        uniform sampler2D sky,waves;
+        uniform vec3 deep,shallow;
+        uniform float time;
+        ${panorama}
+      `+shader.fragmentShader.replace('#include <color_fragment>',`
+        vec3 d=normalize(lakeRay);
+        vec2 p=lakeRay.xz+cameraPosition.xz;
+        // Crosswind and fine capillary ripples ride a slower, irregular swell.
+        vec2 wind=vec2(dot(p,vec2(.96,.28)),dot(p,vec2(-.28,.96)));
+        vec3 swell=texture2D(waves,wind*vec2(.012,.005)-time*vec2(.006,.001)).rgb-.5;
+        vec2 a=texture2D(waves,wind*vec2(.067,.018)+swell.xy*.009-time*vec2(.018,.002)).rg-.5;
+        vec2 b=texture2D(waves,vec2(.165*p.x-.052*p.y,.023*p.x+.065*p.y)-time*vec2(.027,-.006)).rg-.5;
+        vec2 slope=(swell.xy*.076+a*.178+b*.156)*(.92+.48*swell.z);
+        vec3 r=reflect(d,normalize(vec3(slope.x,1.,slope.y)));
+        float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
+        float high=smoothstep(5.,40.,cameraPosition.y);
+        vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
+        ${night?'reflection=vec3(.056,.128,.24)*dot(reflection,vec3(.26,.62,.12));':''}
+        float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
+        vec3 body=mix(deep,shallow,shallows)*(1.+.10*swell.z+.13*a.y);
+        float fresnel=1.-clamp(abs(r.y)*.62+abs(d.y)*.38,0.,1.);
+        fresnel*=fresnel;
+        float gloss=.055+.66*fresnel*fresnel;
+        gloss*=1.-.29*shallows;
+        vec3 lake=mix(body,reflection,gloss);
+        vec3 sunRay=normalize(vec3(${night?'.44,.31':winter?'.45,.37':'.45,.45'},-1.));
+        float shine=smoothstep(.994,.99995,dot(r,sunRay));
+        diffuseColor.rgb=lake+${night?'vec3(.095,.155,.23)':'vec3(.58,.42,.25)'}*shine*shine;
+      `);
     };
+    water.customProgramCacheKey=()=>`dashu-water-${night?'night':winter?'winter':'day'}`;
     for(const l of S.lakes){
       const part=mesh(new T.CircleGeometry(1,90),water,'水岸');
       part.rotation.x=-PI/2;part.scale.set(l.rx*1.06,l.rz*1.06,1);part.position.set(l.x,l.y,l.z);
