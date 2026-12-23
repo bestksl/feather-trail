@@ -163,7 +163,7 @@ const FieldMap=(()=>{
   // March an 8 m grid into the cached map. Keep just two rows and reuse
   // the four edge crossings. Drawing the live marker never resamples the hill.
   function contours(g){
-    const {westEdge,limit,tower,peak}=Shushan,step=Shushan.big?22:8,interval=Shushan.big?20:5;
+    const {westEdge,limit,tower,peak}=Shushan,step=Shushan.big?30:8,interval=Shushan.big?20:5;
     const cols=Math.ceil((size-px(westEdge))/(step*shushanScale))+1;
     const north=Shushan.north??-limit,rows=Math.ceil((limit-north)/step),temple=Shushan.westBound()!==-64;
     let prev=new Float32Array(cols),row=new Float32Array(cols);
@@ -222,7 +222,7 @@ const FieldMap=(()=>{
       line(points);g.strokeStyle=shadow?'#223525':width>=4?'#e7c389':'#bcc999';
       g.lineWidth=width*.69+(shadow?2:0);g.stroke();
     }
-    g.save();g.translate(px(370),pz(690));g.rotate(S.angle+Kaifu.gate.yaw);
+    g.save();g.translate(px(555),pz(1035));g.rotate(S.angle+Kaifu.gate.yaw);
     g.fillStyle='#ab473c';g.strokeStyle='#ffda97';g.lineWidth=1.5;
     g.fillRect(-6,-9,12,18);g.strokeRect(-6,-9,12,18);g.restore();
     for(const {x,z} of S.stations){
@@ -231,9 +231,9 @@ const FieldMap=(()=>{
     }
   }
   function relief(){
-    shushanScale=Shushan.big?size/2480:1.125;
-    shushanLeft=Shushan.big?-1320:Shushan.westEdge-10;
-    shushanTop=Shushan.big?-1240:-310;
+    shushanScale=Shushan.big?size/3720:1.125;
+    shushanLeft=Shushan.big?-1980:Shushan.westEdge-10;
+    shushanTop=Shushan.big?-1860:-310;
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
     if(Shushan.big)return massif(g);
@@ -354,7 +354,7 @@ const FieldMap=(()=>{
     }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
     g.setTransform(scale,0,0,scale,0,0);
-    const zoom=big?1:window.PeerDemo?.nearby?5:heng()?5.5:!plan&&Shushan.big?9:2.6;
+    const zoom=big?1:window.PeerDemo?.nearby?5:heng()?5.5:!plan&&Shushan.big?13.5:2.6;
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){

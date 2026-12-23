@@ -139,7 +139,7 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>{
       const saved={x:cam.x,z:cam.z,yaw:cam.yaw,y:cam.y};
       for(const dt of [1/30,1/120])for(const throttle of [-1,1]){
-        for(const [x,z] of [[318,-256],[323,-256]]){
+        for(const [x,z] of [[479.5,-384],[484.5,-384]]){
           if(!World.clear(x,z))throw Error('slope fixture is obstructed');
           Object.assign(cam,{x,z,yaw:Math.PI/2});
           FieldDrive.step(0,throttle,dt);
@@ -152,13 +152,13 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>{
       for(const dt of [1/30,1/120])for(const forward of [-1,1]){
         for(const jumpTime of [0,.62]){
-          Object.assign(cam,{x:323,z:-256,yaw:Math.PI/2,jumpTime});
+          Object.assign(cam,{x:484.5,z:-384,yaw:Math.PI/2,jumpTime});
           World.walk(0,forward,dt,false);
-          if(!cam.steep||cam.x!==323||cam.z!==-256)throw Error('walked or jumped through cliff');
+          if(!cam.steep||cam.x!==484.5||cam.z!==-384)throw Error('walked or jumped through cliff');
         }
-        Object.assign(cam,{x:318,z:-256,yaw:Math.PI/2,jumpTime:0});
+        Object.assign(cam,{x:479.5,z:-384,yaw:Math.PI/2,jumpTime:0});
         World.walk(0,forward,dt,false);
-        if(cam.steep||(cam.x-318)*forward<=0)throw Error('blocked pedestrian on moderate grade');
+        if(cam.steep||(cam.x-479.5)*forward<=0)throw Error('blocked pedestrian on moderate grade');
       }
     });
     console.log('PASS manual throttle, reversing, walking and jumping at 30/120 Hz');

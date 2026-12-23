@@ -27,7 +27,7 @@ const DashuScene=(()=>{
         shader.uniforms.canopy={value:canopy};
         shader.vertexShader='varying vec2 terrainXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainXZ=position.xz;');
         shader.fragmentShader='uniform sampler2D canopy;varying vec2 terrainXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-          float cover=texture2D(canopy,(terrainXZ*vec2(1.,-1.)+1280.)/2560.).r;
+          float cover=texture2D(canopy,(terrainXZ*vec2(1.,-1.)+1920.)/3840.).r;
           float fleck=.24*sin(terrainXZ.x*1.7+4.*sin(terrainXZ.y))+.17*cos(terrainXZ.y*2.3+sin(terrainXZ.x));
           diffuseColor.rgb*=.53+.47*cover+fleck*(1.-cover);
           ${path?'float verge=smoothstep(.34,.50,abs(vMapUv.x-.5));diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.65,.36),verge);':''}`);
@@ -41,6 +41,25 @@ const DashuScene=(()=>{
     // Reuse the leaf-litter texture, with a soft grassy fringe around the visitor gardens.
     const grass=lambert({map:litter,color:0x9ea579,vertexColors:true});
     dapple(grass,false);
+    const entryPath=lambert({map:soil,color:winter?0xe3e7eb:0xaaa69d,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
+    dapple(entryPath,false);
+    const shadePath=entryPath.onBeforeCompile;
+    entryPath.customProgramCacheKey=()=> 'dashuPaved';
+    entryPath.onBeforeCompile=shader=>{
+      shadePath(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        diffuseColor.rgb=mix(diffuse, diffuseColor.rgb,.22);
+        vec2 q=terrainXZ*vec2(.9,1.8);
+        float filterWidth=max(fwidth(q.x),fwidth(q.y));
+        q.x+=.5*mod(floor(q.y),2.);
+        vec2 seam=.5-abs(fract(q)-.5);
+        float joint=1.-smoothstep(.005,.017+filterWidth,min(seam.x,seam.y));
+        diffuseColor.rgb*=1.+(.14*(fract(dot(floor(q),vec2(.5,.373)))-.5)-.34*joint)*(1.-smoothstep(.06,.8,filterWidth));
+        float vergeLine=abs(vMapUv.x-.5);
+        if(abs(vergeLine-.433)<.015)diffuseColor.rgb*=.45;
+      `);
+    };
     function geometry(p,uv,ix){
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -72,23 +91,27 @@ const DashuScene=(()=>{
     {
       const p=[],uv=[],ix=[];
       for(let i=0;i<=140;i++)for(let j=0;j<=150;j++){
-        const x=j*16-1280,z=i*16-1280,k=i*151+j;
-        p.push(x,ground(x,z)-1.8,z);uv.push(x/7,z/7);
+        const x=j*24-1920,z=i*24-1920,k=i*151+j;
+        p.push(x,ground(x,z)-5.2,z);uv.push(x/7,z/7);
         if(i*j)ix.push(k-152,k-1,k,k-152,k,k-151);
       }
       mesh(geometry(p,uv,ix),terrain,'远山');
     }
-    for(let x=-1280;x<1120;x+=160)for(let z=-1280;z<960;z+=160){
-      const close=(x===0||x===160)&&z< -960||x===-640&&z===480||x===0&&z===-960||x===160&&z===-960||x>=160&&x<=320&&z===-320||x===-320&&z===0||S.court(x+80,z+80)||x===320&&z===640||x>=-1120&&x<-960&&z===0;
-      const fine=close||S.basin(x+80,z+80,2)||x===-1120&&z===-160||x===-960&&abs(z+80)<=80;
+    for(let x=-1920;x<1760;x+=160)for(let z=-1760;z<1440;z+=160){
+      const street=(x===0||x===160)&&z<=-1280;
+      const zoo=x>=-960&&x<=-800&&z>=640&&z<=800;
+      const close=street||zoo||S.court(x+80,z+80)||x===-960&&z===-480||
+        x===-160&&z>=-160&&z<=0||x===480&&z===-480||x===-320&&z===160||
+        x>=-1760&&x<=-1600&&z>=-160&&z<=0;
+      const fine=close||S.basin(x+80,z+80,2)||x===0&&z===-1120;
       const n=close?80:fine?40:20;
-      const gardenPatch=!winter&&((x===0||x===160)&&z<=-960||x>=-800&&x<=-480&&z>=320&&z<=480);
+      const gardenPatch=!winter&&(street||zoo);
       const p=[],uv=[],ix=[],tint=[];
       for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
         const a=x+j*160/n,b=z+i*160/n,k=i*(n+1)+j;
         p.push(a,ground(a,b)-.005,b);uv.push(a/7,b/7);
         if(gardenPatch){
-          const garden=min(max(abs(a+573)-63,abs(b-536)-56),max(abs(a-145)-40,abs(b+975)-121));
+          const garden=min(max(abs(a+858)-63,abs(b-834)-56),max(abs(a-145)-40,abs(b+1391)-121));
           const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
           tint.push(1+.31*m,1+(season===2?.88:1.55)*m,1+.62*m);
         }
@@ -126,7 +149,7 @@ const DashuScene=(()=>{
     function box(x,y,z,w,h,d,color,a=0){boxes.push([x,y,z,w,h,d,color,a])}
     // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
     for(const {points,width} of S.roads){
-      if(points[0][1]===-1112)continue;
+      if(points[0][1]===-1528)continue;
       const p=[],uv=[],ix=[];
       let dist=0;
       for(let i=1;i<points.length;i++){
@@ -146,7 +169,8 @@ const DashuScene=(()=>{
         }
         dist+=len;
       }
-      mesh(geometry(p,uv,ix),detail,'山路');
+      const approach=points[0][0]===145&&points[0][1]===-1248;
+      mesh(geometry(p,uv,ix),approach?entryPath:detail,approach?'北门林荫道':'山路');
 
     }
     cells.clear();
@@ -187,7 +211,7 @@ const DashuScene=(()=>{
     function grow(x,z,h,r){
       const y=ground(x,z),batch=cell(x,z),w=h*(.54+random()*.32);
       const tint=palette[floor(random()*3)];
-      shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1280-h*.21)*.6,(z+1280+h*.19)*.6,w*.46,0,2*PI);shade.fill();
+      shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1920-h*.21)*.4,(z+1920+h*.19)*.4,w*.31,0,2*PI);shade.fill();
       batch.near.push([x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388]);
       batch.far.push([x,y+h*.68,z,w*2.17,h*1.24,1,winter?tint:season===2?0xffac59:0xc6d891]);
       const angle=random()*PI;
@@ -199,7 +223,7 @@ const DashuScene=(()=>{
     }
     function twig([x,y,z,h],dx,dz,dy){
       const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy;
-      branches.push([x+dx*.5,a-.14,z+dz*.5,l+.18,.095,.12,0x614835,-Math.atan2(dz,dx),.21/l]);
+      branches.push([x+dx*.5,a-.14,z+dz*.5,l+.18,.095,.12,0x921835,-Math.atan2(dz,dx),.21/l]);
       return [x+dx,a+.018,z+dz];
     }
     ShushanGates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY:ground,entries:stations.slice(22,25)});
@@ -215,7 +239,7 @@ const DashuScene=(()=>{
     }
     // Low stone risers follow the ascent at the eastern woodland stop.
     const stair=stations[39];
-    const heading=Math.atan2(49-stair.x,stair.z+85);
+    const heading=Math.atan2(73.5-stair.x,stair.z+127.5);
     for(let k=0;k<88;k++){
       const x=stair.x+sin(heading)*k*.45,z=stair.z-cos(heading)*k*.45;
       box(x,ground(x,z)-.076,z,1.9,.32,.452,k%2?0xb7b7b3:0xacabaa,-heading);
@@ -247,26 +271,26 @@ const DashuScene=(()=>{
       }
     });
     // Pond jetty, roofed shopfronts at Half Street, memorial and zoo perimeter.
-    for(let i=0;i<63;i++)box(-395,15.96,643+i*.30,3.25,.16,.284,0x885d3f);
+    for(let i=0;i<63;i++)box(-593,15.96,965+i*.30,3.25,.16,.284,0x885d3f);
     for(const d of [-1,1]){
-      for(let i=0;i<=9;i++)box(-395+d*1.56,15.52,643+i*2,.13,3,.13,0x603e26);
-      box(-395+d*1.56,17,652,.13,.11,18,0x81472b);
+      for(let i=0;i<=9;i++)box(-593+d*1.56,15.52,965+i*2,.13,3,.13,0x603e26);
+      box(-593+d*1.56,17,974,.13,.11,18,0x81472b);
     }
     for(let i=0;i<80;i++){
-      const x=311+random()*16,z=-267+random()*27,r=random()*1.3+.33;
+      const x=472+random()*16,z=-397+random()*27,r=random()*1.3+.33;
       if(S.trail(x,z,true)<r)continue;
       rocks.push([x,ground(x,z),z,r,1.6*r,r,0x69655e,i]);
     }
     // The eastern avenue runs between forest and water, with a raised crossing.
-    for(let i=-173;i<=173;i++){
+    for(let i=-260;i<=260;i++){
       const z=i*5;
-      box(614,ground(614,z)-.19,z,17,.39,5.1,0x53585c);
-      if(i%2===0)box(614,ground(614,z)+.024,z,.24,.05,3,0xefd394);
+      box(921,ground(921,z)-.19,z,17,.39,5.1,0x53585c);
+      if(i%2===0)box(921,ground(921,z)+.024,z,.24,.05,3,0xefd394);
     }
     const houses=[];
     for(let i=0;i<500;i++){
-      const x=i<260?1130+random()*630:random()*2700-1330;
-      const z=i<260?random()*2400-1200:(i%2?1:-1)*((i%2?1010:1280)+random()*510);
+      const x=i<260?1670+random()*630:random()*3800-1830;
+      const z=i<260?random()*3400-1700:(i%2?1:-1)*((i%2?1470:1810)+random()*510);
       const h=20+random()**2*125;
       houses.push([x,h/2,z,18+random()*29,h+12,20+random()*27,night?0x263a51:[0xacb2b5,0xb1b6c5,0xc9bda9][i%3]]);
     }
@@ -282,7 +306,7 @@ const DashuScene=(()=>{
       for(let k=0;k<32&&perches.length<4;k++){
         const a=yaw+[-.6,.6,-.95,.95][k%4]+.14*random(),d=8+random()*7;
         const u=x+sin(a)*d,v=z-cos(a)*d;
-        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||abs(u-614)<11||
+        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||abs(u-921)<11||
            hypot(u+62,v+9)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
         const tree=grow(u,v,8+random()*4,.19);
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
@@ -304,37 +328,30 @@ const DashuScene=(()=>{
       }
     }
     for(const [x,y,z,w,h] of rocks.slice(0,14))A.rock.push([x,y+h*.95,z]);
-    for(const [i,x,z,y] of [[2,748,8,13],[3,746,-363,13],[7,-395,671,15],[34,-1142,-340,15],[35,-868,405,15],[27,-1042,5,12.12]]){
+    for(const [i,x,z,y] of [[2,1118,12,13],[3,1110,-545,13],[7,-593,995,15],[34,-1710,-510,15],[35,-1304,608,15],[27,-1632,-49,12.12]]){
       for(const k of [-1,1]){
         if(!night)seats.push({stop:i,id:k===1?57:60,pond:[x,z+k*3,3,2,k*.13,0],
           home:[x+3,y,z+k*3],refuge:[x+5,y,z+k*6],size:1,face:k});
       }
     }
     for(let j=0;j<9;j++){
-      const x=739.5+random()*2,z=-12+j*4;
+      const x=1109.5+random()*2,z=-8+j*4;
       box(x,13,z,.18,2.4,.18,0x715541);A.water.push([x,14.2,z]);
     }
     // Density is independent of phone GPU. The coarse crowns represent
     // whole stands in the distance, replaced by leaf cards along the trail.
-    for(let z=-955;z<956;z+=10)for(let x=-1235;x<1078;x+=10){
-      const u=x+9*random(),v=z+9*random();
+    for(let z=S.north;z<S.limit-11;z+=13)for(let x=S.westEdge;x<S.bank(z)-11;x+=13){
+      const u=x+11*random(),v=z+11*random();
       const overlook=u> -47&&u<218&&abs(v)<19+(u+47)*.29;
-      if((overlook&&u<35)||abs(u-323)<7&&abs(v+256)<9||abs(u-614)<11||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
+      if((overlook&&u<35)||abs(u-484.5)<7&&abs(v+384)<9||abs(u-921)<11||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
         S.court(u,v)&&Kaifu.clear(...S.local(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
         entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
       const h=ground(u,v);
       if(random()<(h>42?.06:.32))continue;
-      grow(u,v,overlook&&u<115?2+random()*2:h>42?11+random()*7:8+random()*7,.19+random()*.21);
+      grow(u,v,overlook&&u<115?2+random()*2:h>42?13+random()*8:9+random()*8,.19+random()*.21);
       if(S.trail(u,v,true)<5)bush(u,h,v,3.9);
     }
     const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,water,obstacles,occluders,seats,night,winter,season});
-    // Extend the forest beyond the old northern boundary without changing
-    // the seeded tree placement around the existing gates and trails.
-    for(let z=S.north;z< -955;z+=13)for(let x=S.westEdge;x<1080;x+=13){
-      const u=x+random()*12,v=z+random()*12;
-      if(v>=-955||Foothills.reserved(u,v)||S.trail(u,v,true)<3||abs(u-614)<11)continue;
-      grow(u,v,9+random()*9,.19+random()*.18);
-    }
     canopy.needsUpdate=true;
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
     const regions=new Map();
@@ -356,9 +373,9 @@ const DashuScene=(()=>{
       for(let i=0;i<25;i++)fish.push({cx,cz,line,r:1+random()*3,flat:.66,a:i*2.16,
         w:.09+random()*.14,size:.17+.19*random(),bob:i,color:i%3?0x5b7462:0xc88454});
     };
-    addSchool(744,0,13);addSchool(745,12,13);addSchool(-395,665,15);addSchool(-1042,5,12.12);
+    addSchool(1115,4,13);addSchool(1116,16,13);addSchool(-593,990,15);addSchool(-1632,-49,12.12);
     const school=Fishing.school(scene,fish,13);
-    const lakeLife={fishMesh:school.mesh,fish,feeding:{posts:A.water,shoals:[[738,13,5],[738,13,-3],[738,13,18]],
+    const lakeLife={fishMesh:school.mesh,fish,feeding:{posts:A.water,shoals:[[1109,13,9],[1109,13,1],[1109,13,22]],
       wet:(x,z)=>S.basin(x,z)===S.lakes[1],line:13}};
     if(!night){
       seats.push({id:0,stop:2,waterside:true,home:A.water[4],refuge:A.water[8],size:1,face:1});
@@ -374,9 +391,9 @@ const DashuScene=(()=>{
         districtTick(x,z,uniforms.time.value);
         const altitude=y-ground(x,z);
         const scenic=max(0,min(1,max((y-85)/90,(altitude-2)/17,S.court(x,z)?1:0)));
-        const far=430+scenic*2420;
+        const far=430+scenic*3570;
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
-        scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0018:.00071)*scenic;
+        scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;
         nearRange.value=altitude<96?range:0;
         for(const a of patches)a.part.visible=(x-a.x)**2+(z-a.z)**2<325**2;
         for(const a of clusters.values()){

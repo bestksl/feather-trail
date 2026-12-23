@@ -54,12 +54,17 @@ window.FieldDrive=(()=>{
   // authoritative driver/passenger state and never use the local parking slot.
   let parked=null;
   const bikeRange=()=>parked?Math.hypot(cam.x-parked.x,cam.z-parked.z):Infinity;
+  function saveParking(){
+    const value=Shushan.big?{...parked,layout:2}:parked;
+    store.set(Shushan.big?'dashuBike':'shushanBike',JSON.stringify(value));
+  }
   function parking(){
     if(!parked){
       let saved;
       try{saved=JSON.parse(store.get(Shushan.big?'dashuBike':'shushanBike','null'))}catch{}
+      if(Shushan.big&&saved&&!saved.layout)saved=Shushan.relocateBike(saved);
       const valid=saved&&[saved.x,saved.z,saved.yaw].every(Number.isFinite)&&safe(saved.x,saved.z,saved.yaw,'bike');
-      parked=valid?{x:saved.x,z:saved.z,yaw:saved.yaw}:Shushan.big?{x:145,z:-838,yaw:Math.PI}:{x:-4.05,z:11.9,yaw:.52};
+      parked=valid?{x:saved.x,z:saved.z,yaw:saved.yaw}:Shushan.big?{x:145,z:-1254,yaw:Math.PI}:{x:-4.05,z:11.9,yaw:.52};
     }
     return parked;
   }
@@ -232,7 +237,7 @@ window.FieldDrive=(()=>{
     }
     if(borrowed){Object.assign(borrowed,point);return}
     parked=point;
-    if(mountain())store.set(Shushan.big?'dashuBike':'shushanBike',JSON.stringify(parked));
+    if(mountain())saveParking();
   }
   function dismount(silent=false,stay=false,parkingYaw=cam.yaw){
     if(!cam.ride)return;
@@ -341,7 +346,7 @@ window.FieldDrive=(()=>{
         const yaw=Math.atan2(x-u,v-z);
         if(!safe(x,z,yaw,'bike'))continue;
         parked={x,z,yaw};
-        store.set(Shushan.big?'dashuBike':'shushanBike',JSON.stringify(parked));
+        saveParking();
         startRoute(path.slice(0,j+1),{name:'小电驴',x,z,yaw},true);
         return;
       }

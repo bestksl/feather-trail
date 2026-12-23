@@ -228,6 +228,36 @@ const ShushanGates=(()=>{
       }
       label('蜀山森林公园',0,5.65,-.32,7.56,1.17,'#ab271d');
       label('蜀山森林公园',0,5.65,.32,7.56,1.17,'#ab271d',true);
+      if(entries){
+        // Carved, stepped clouds and recessed panels frame the red inscription.
+        for(const s of [-1,1]){
+          for(const z of [-.54,.54]){
+            for(let j=0;j<7;j++){
+              const u=s*(4.68+.21*sin(j*1.36));
+              slab(0x7e8982,u,1.74+j*.41,z,.24,.12,.085,.13);
+              slab(light,u,1.86+j*.41,z,.14,.09,.09,.28);
+            }
+            for(let i=0;i<4;i++){
+              slab(0x87928f,s*(3.45+i*.29),4.77-i*.17,z,.41,.15,.19);
+              slab(light,s*(3.45+i*.29),4.91-i*.17,z,.46,.093,.24);
+            }
+          }
+          for(let j=0;j<5;j++){
+            const u=6.83*s;
+            slab(0x737c76,u,4.17+j*.13,-.25,1.08-.16*Math.abs(2-j),.08,.076);
+            slab(light,u,4.22+j*.13,-.29,.62-.16*Math.abs(2-j),.057,.06);
+          }
+          for(let j=0;j<6;j++)slab(0x67706d,s*(5.14+j*.69),5.017,-.382,.29,.16,.09);
+        }
+        for(let j=-10;j<=10;j++)slab(0x7f8884,j*.51,7,-.48,.24,.15,.15);
+        const u=-3.74,v=13.2,h=ground(u,v)[1]-point(u,0,v)[1];
+        slab(teak,u,h-.15,v+.22,.23,2.84,.23);
+        slab(0x61412b,u,h+2.02,v,2.9,.62,.14);
+        slab(0x61412b,u,h+1.31,v,2.9,.62,.14);
+        label('北环山路',u,h+2.12,v-.079,2.24,.42);
+        label('严防森林火灾',u,h+1.41,v-.079,2.62,.42,'#ffcb8d');
+        stop(u,v,.17);
+      }
       // A short grey-brick shopfront at the end of 半边街.
       const x=12.48,v=-4.38;
       slab(0x81827c,x,-.32,v,6.6,4.13,4.52);

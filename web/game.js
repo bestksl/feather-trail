@@ -932,7 +932,7 @@ async function locationChange(id,goal){
   clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id);
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
-    const views={banbian:29,zoo:36,aviary:41,giraffe:42,kaifu:20,'kaifu-gate':21,ring:0};
+    const views={banbian:29,zoo:36,aviary:41,giraffe:42,monkeys:43,kaifu:20,'kaifu-gate':21,ring:0};
     if(Object.hasOwn(views,spot))spawnPhotoView(Shushan.stations[views[spot]]);
   }
   window.FieldLoad?.step(95,'正在绘制第一帧');
