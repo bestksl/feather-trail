@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山换上实拍封面，远眺山顶发射塔和开福寺','动物园分三格展示松鼠猴、正门和长颈鹿','调整手机选图页的画质和下载按钮，给风景留出空间'];
+  const notes=['大蜀山地图新增「三站寻羽」，沿途拍鸟和风景，集齐三张看组照','可从动物园正门入园，西坡新增步道，林鸟会随机换枝','横排头自动骑行沿路过桥，从路外出发会先步行接车'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
