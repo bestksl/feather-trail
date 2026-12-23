@@ -375,7 +375,7 @@ func snapshot(tx *sql.Tx, token []byte) (accountState, error) {
 }
 
 type rankEntry struct {
-	ID    int64  `json:"id"`
+	ID    int64  `json:"id,omitempty"`
 	Rank  int    `json:"rank"`
 	Name  string `json:"name,omitempty"`
 	Count int    `json:"count"`
@@ -407,9 +407,10 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
    JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid`
 	if journal {
 		// One row per (uid, bird), regardless of map or number of photos.
-		// Only the numeric player ID is public on this board.
+		// Honor the same nickname opt-in as the live board.
 		out.Board = "journal"
-		totals = `SELECT uid,'' AS nickname,count(*) AS n FROM journal GROUP BY uid`
+		totals = `SELECT uid,CASE WHEN listed=1 THEN nickname ELSE '' END AS nickname,n
+   FROM (SELECT uid,count(*) AS n FROM journal GROUP BY uid) JOIN accounts USING(uid)`
 	}
 	rows, err := tx.Query(`WITH totals AS (`+totals+`), ranked AS (
    SELECT *, rank() OVER(ORDER BY n DESC) AS pos FROM totals
@@ -427,8 +428,12 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 		}
 		row.Me = row.ID == me
 		if row.Me {
-			out.Mine = &row
+			row.Name = u.Name
+			own := row
+			out.Mine = &own
 		}
+		// Only the caller's own account check needs an ID.
+		row.ID = 0
 		if len(out.Rows) < 100 {
 			out.Rows = append(out.Rows, row)
 		}

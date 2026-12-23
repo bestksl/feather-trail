@@ -290,7 +290,7 @@ func TestAccountRoomBoard(t *testing.T) {
 	other := *c
 	other.cookie = nil
 	visitor := other.call("rank", "", 200)
-	if visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{ID: 1, Rank: 1, Name: "薄雾", Count: 2}) {
+	if visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{Rank: 1, Name: "薄雾", Count: 2}) {
 		t.Fatal("guest board", visitor)
 	}
 	other.call("register", `{"login":"match","name":"夏雨","password":"testing!two"}`, 200)
@@ -477,10 +477,21 @@ func TestJournalLeaderboard(t *testing.T) {
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":91,"site":1},{"bird":359,"score":50}]}`, 200)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":94,"site":2}]}`, 200)
 	visitor := guest.call(path, "", 200)
-	if visitor.Board != "journal" || visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{ID: 1, Rank: 1, Count: 2}) {
+	if visitor.Board != "journal" || visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{Rank: 1, Count: 2}) {
 		t.Fatal(visitor)
 	}
 	if got := guest.call("rank", "", 200); got.Board != "race" || len(got.Rows) != 0 {
+		t.Fatal(got)
+	}
+	if got := c.call(path, "", 200); got.Rows[0].Name != "春水" || !got.Rows[0].Me {
+		t.Fatal(got)
+	}
+	c.call("profile", `{"uid":1,"name":"溪边绣眼","public":true}`, 200)
+	if got := guest.call(path, "", 200); got.Rows[0] != (rankEntry{Rank: 1, Name: "溪边绣眼", Count: 2}) {
+		t.Fatal(got)
+	}
+	c.call("profile", `{"uid":1,"name":"溪边绣眼","public":false}`, 200)
+	if got := guest.call(path, "", 200); got.Rows[0].Name != "" || got.Rows[0].ID != 0 {
 		t.Fatal(got)
 	}
 	for i := 2; i <= 102; i++ {
@@ -494,7 +505,7 @@ func TestJournalLeaderboard(t *testing.T) {
 		}
 	}
 	got := c.call(path, "", 200)
-	if len(got.Rows) != 100 || got.Rows[99].ID != 101 || got.Rows[99].Rank != 1 || got.Rows[0].Name != "" || *got.Mine != (rankEntry{ID: 1, Rank: 102, Count: 2, Me: true}) {
+	if len(got.Rows) != 100 || got.Rows[99].ID != 0 || got.Rows[99].Rank != 1 || got.Rows[0].Name != "" || *got.Mine != (rankEntry{ID: 1, Rank: 102, Name: "溪边绣眼", Count: 2, Me: true}) {
 		t.Fatal(got)
 	}
 	c.call("reset", `{"generation":1,"uid":1}`, 200)
