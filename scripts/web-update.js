@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['鸟鸣条新增方向箭头，上指前方，下指身后','点鸟名持续追踪，方向和距离跟着你转动更新','右侧提示更紧凑，录像移到右上角的红点'];
+  const notes=['巢湖封面换到中庙码头，双层游船和快艇同框','横排头封面改为黑鸢飞过分流闸的近景','选图卡片和加载画面同步更新'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
