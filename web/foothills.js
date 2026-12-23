@@ -90,6 +90,7 @@ const Foothills=(()=>{
     function courses(width,height){
       const material=new T.MeshLambertMaterial();
       material.customProgramCacheKey=()=> 'courses-'+width;
+      material.extensions={derivatives:true};
       material.onBeforeCompile=shader=>{
         shader.vertexShader='varying vec2 joint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
@@ -99,7 +100,11 @@ const Foothills=(()=>{
         shader.fragmentShader='varying vec2 joint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           vec2 q=joint/vec2(${width},${height});
+          #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
           float footprint=max(fwidth(q.x),fwidth(q.y));
+          #else
+          float footprint=clamp(length(vViewPosition)*.005,0.,1.);
+          #endif
           q.x+=.5*mod(floor(q.y),2.);
           vec2 dist=.5-abs(fract(q)-.5);
           float shade=fract(dot(floor(q),vec2(.6321,.3415)));

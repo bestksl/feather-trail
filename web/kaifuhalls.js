@@ -283,6 +283,7 @@ const KaifuHalls=(()=>{
     geo.setIndex(idx);geo.computeVertexNormals();
     const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     m.customProgramCacheKey=()=> 'kaifu-'+Number(winter)+'-'+Number(!!precinct);
+    m.extensions={derivatives:true};
     m.onBeforeCompile=s=>{
       s.vertexShader='attribute vec3 ornament; varying vec3 kStyle; varying vec2 kGround;\n'+s.vertexShader
         .replace('#include <begin_vertex>','#include <begin_vertex>\nkStyle=ornament;kGround=position.xz;');
@@ -293,7 +294,11 @@ const KaifuHalls=(()=>{
           vec3 gilt=vec3(.98,.56,.14);
           if(kind==1.){
             float rib=cos(st.x*35.);
+            #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
             float f=1.-smoothstep(.35,1.9,fwidth(st.x)*5.6);
+            #else
+            float f=1.-smoothstep(12.,65.,length(vViewPosition));
+            #endif
             diffuseColor.rgb*=.87+f*(.21*rib+.11*sin(st.y*85.))+.13*st.y;
             ${winter?`
             vec2 drift=kGround+st;

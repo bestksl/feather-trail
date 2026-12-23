@@ -176,8 +176,15 @@ const World = (() => {
   const occlusion=new T.Raycaster(),centerRay=new T.Vector2(0,0);
   const spriteTex=new Map(),rigs=new Map();
   function init(){
-    const context=canvas.getContext('webgl2',{antialias:true,alpha:false,preserveDrawingBuffer:false})||
-      canvas.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:false});
+    const options={antialias:true,alpha:false,preserveDrawingBuffer:false};
+    let context;
+    // A preference applies only at context creation. Keep the default path
+    // for power-saving quality and browsers that reject the optional hint.
+    if(matchMedia('(pointer:coarse)').matches&&SceneQuality.level==='high'){
+      try{context=canvas.getContext('webgl2',{...options,powerPreference:'high-performance'})}
+      catch{/* Older embedded browsers may reject context attributes. */}
+    }
+    context=context||canvas.getContext('webgl2',options)||canvas.getContext('webgl',options);
     if(!context)throw new Error('请在浏览器中启用 WebGL 或硬件加速，再重新载入。');
     renderer=new T.WebGLRenderer({canvas,context,antialias:true});
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
@@ -736,7 +743,7 @@ const World = (() => {
       });
       target.depthTexture=new T.DepthTexture(canvas.width,canvas.height);
       const uniforms={
-        thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
+        hiddenRows:{value:0},thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
         eye:{value:new T.Vector4()},plume:{value:false},
         limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
@@ -748,7 +755,7 @@ const World = (() => {
           uniform bool thermal,plume;
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
-          uniform float focus,aperture,cap;
+          uniform float focus,aperture,cap,hiddenRows;
           uniform vec2 spot;
           uniform int taps;
           uniform vec2 glass;
@@ -759,6 +766,8 @@ const World = (() => {
             return limits.x*limits.y/(limits.y-d*(limits.y-limits.x));
           }
           void main(){
+            // Leave the canvas clear full-size for tile-based GPUs.
+            if(gl_FragCoord.y<hiddenRows){gl_FragColor=vec4(0.,0.,0.,1.);return;}
             if(thermal){
               vec3 base=textureLod(picture,tex,0.).rgb;
               float grey=sqrt(dot(base,vec3(.21,.72,.07)));
@@ -932,15 +941,20 @@ const World = (() => {
     if(cam.streak&&subject?.flight&&locked!=null){
       flow.set(...cam.streak).multiplyScalar(cam.dpr).clampLength(0,canvas.height*.052);
     }else flow.set(0,0);
-    // The opaque FV deck covers the bottom 19% (finder.css, fvDeck).
-    // Avoid shading the lake behind it. Leave a guard for filtered edges,
-    // and always draw the full frame for stills, transitions and red dots.
-    const housing=live&&eyecup&&cam.aboard&&!thermal&&canvas.parentElement.dataset.finder==='evf';
-    const bottom=housing?Math.max(0,Math.floor(target.height*.18)-24):0;
+    // fvDeck covers the bottom 19% of the view. Only crop
+    // settled mobile EVF previews. Keep extra rows for the blur kernel.
+    const housing=live&&eyecup&&!observe&&!thermal&&canvas.parentElement.dataset.finder==='evf';
+    const hiddenRows=housing?Math.floor(target.height*.18):0;
+    uniforms.hiddenRows.value=hiddenRows;
+    const bottom=Math.max(0,hiddenRows-24);
     target.scissorTest=bottom>0;
     if(bottom)target.scissor.set(0,bottom,target.width,target.height-bottom);
     renderer.setRenderTarget(target);
+    // Thermal only samples level 0. Allocate the full chain as usual, but
+    // skip rebuilding it until the next optical frame.
+    if(thermal)target.texture.generateMipmaps=false;
     try{renderer.render(scene,camera)}finally{
+      if(thermal)target.texture.generateMipmaps=true;
       renderer.setRenderTarget(null);
       if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
     }

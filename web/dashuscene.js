@@ -45,13 +45,18 @@ const DashuScene=(()=>{
     dapple(entryPath,false);
     const shadePath=entryPath.onBeforeCompile;
     entryPath.customProgramCacheKey=()=> 'dashuPaved';
+    entryPath.extensions={derivatives:true};
     entryPath.onBeforeCompile=shader=>{
       shadePath(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         diffuseColor.rgb=mix(diffuse, diffuseColor.rgb,.22);
         vec2 q=terrainXZ*vec2(.9,1.8);
+        #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
         float filterWidth=max(fwidth(q.x),fwidth(q.y));
+        #else
+        float filterWidth=clamp(length(vViewPosition)*.003,0.,1.);
+        #endif
         q.x+=.5*mod(floor(q.y),2.);
         vec2 seam=.5-abs(fract(q)-.5);
         float joint=1.-smoothstep(.005,.017+filterWidth,min(seam.x,seam.y));
@@ -410,9 +415,11 @@ const DashuScene=(()=>{
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
         perches.push(p);A.tree.push(p);
         if(ground(u,v)>83)A.deep.push(p);
-        if(owlStand&&A[i].length<6){
+        if(owlStand&&perches.length<=3){
           A[i].push(p);
           A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
+          // Keep escape branches free when the seasonal visitors share a stand.
+          if(night)A[i].push(twig(tree,-cos(a)*1.95,-sin(a)*1.95,.84));
         }
         bush(u,tree[1],v,2.8);
       }
