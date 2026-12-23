@@ -1286,6 +1286,7 @@ const ShushanLocal=(()=>{
     g.computeVertexNormals();
     const pos=g.attributes.position;
     const mat=new T.MeshLambertMaterial({map:soil,vertexColors:true});
+    mat.extensions={derivatives:true};
     mat.onBeforeCompile=s=>{
       s.uniforms.moss={value:moss};s.uniforms.duff={value:litter};s.uniforms.season=uniforms.season;
       s.vertexShader='attribute vec3 trailUV;varying vec3 way;varying vec2 coord;attribute float shade;varying float contact;varying float steep;varying float worldY;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nway=trailUV;coord=position.xz;contact=shade;steep=1.-smoothstep(.70,1.,normal.y);worldY=position.y;');
@@ -1320,7 +1321,11 @@ const ShushanLocal=(()=>{
         // Filter joints at distance to avoid shimmer in a moving viewfinder.
         vec2 slab=way.xy+vec2(.011*grain,.014*mossy.g);
         float verge=abs(slab.y);
+        #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
         float footprint=max(fwidth(slab.x),fwidth(slab.y));
+        #else
+        float footprint=clamp(length(vViewPosition)*.002,0.,1.);
+        #endif
         if(way.z>.99 && verge<1.76 && worldY>1.4 && worldY<${(peak-.01).toFixed(2)}){
           float row=floor(slab.x/.53);
           float border=smoothstep(1.45,1.48,verge);

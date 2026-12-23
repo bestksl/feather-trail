@@ -47,11 +47,19 @@ const LakePark=(()=>{
         void main(){
           vec3 d=normalize(ray);
           vec2 uv=angleUV(d);
+          #if __VERSION__ >= 300
           // Use continuous derivatives across atan's back seam. Without
           // this the two pixels at due south sample the smallest mip.
           vec2 dx=dFdx(uv),dy=dFdy(uv);
           dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
           vec3 col=textureGrad(sky,uv,dx,dy).rgb;
+          #else
+          // WebGL 1 has no core textureGrad. Shift the seam by half a turn
+          // for the southern view and let RepeatWrapping handle negative U.
+          float back=atan(-d.x,d.z);
+          vec2 south=vec2(back*.159154943-.062*sin(back),uv.y);
+          vec3 col=mix(texture2D(sky,uv).rgb,texture2D(sky,south).rgb,smoothstep(.1,.5,d.z));
+          #endif
           col=mix(col,vec3(.185,.383,.558),smoothstep(.79,1.21,uv.y));
           // Keep scattering on clear sky pixels behind all scene geometry.
           float r=distance(d,normalize(vec3(.601,.308,-.799)));

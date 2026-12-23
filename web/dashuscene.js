@@ -45,13 +45,18 @@ const DashuScene=(()=>{
     dapple(entryPath,false);
     const shadePath=entryPath.onBeforeCompile;
     entryPath.customProgramCacheKey=()=> 'dashuPaved';
+    entryPath.extensions={derivatives:true};
     entryPath.onBeforeCompile=shader=>{
       shadePath(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         diffuseColor.rgb=mix(diffuse, diffuseColor.rgb,.22);
         vec2 q=terrainXZ*vec2(.9,1.8);
+        #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
         float filterWidth=max(fwidth(q.x),fwidth(q.y));
+        #else
+        float filterWidth=clamp(length(vViewPosition)*.003,0.,1.);
+        #endif
         q.x+=.5*mod(floor(q.y),2.);
         vec2 seam=.5-abs(fract(q)-.5);
         float joint=1.-smoothstep(.005,.017+filterWidth,min(seam.x,seam.y));

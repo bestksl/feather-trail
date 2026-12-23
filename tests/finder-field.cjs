@@ -11,10 +11,12 @@ async function check(browser,width,height){
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
-    await p.waitForFunction(()=>window.XY_ENTERED&&ready&&group.some(b=>b.id===18),null,{timeout:90000});
+    await p.waitForFunction(()=>window.XY_ENTERED&&ready&&group.some(b=>b.visible&&!b.flight&&World.eyeVisible(b,group)),null,{timeout:90000});
     const result=await p.evaluate(async()=>{
-      const bird=()=>World.flock(clock).find(o=>o.id===18);
-      const b=bird();
+      // The ring trail now has several perches, sometimes behind the player.
+      // Track one visible individual, including through the sensor crop.
+      const flock=World.flock(clock);
+      const b=flock.find(o=>o.visible&&!o.flight&&World.eyeVisible(o,flock));
       lift('button',b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]);
       const r=document.querySelector('.fvCup').getBoundingClientRect();
       const {renderer,camera:lens,scene}=World.field;
@@ -25,7 +27,7 @@ async function check(browser,width,height){
       cam.yaw+=.025;cam.pitch+=.012;
       World.project();
       const a=point.clone().project(lens);
-      const exposure=World.expose(clock,18,tele,false,()=>({
+      const exposure=World.expose(clock,b.key,tele,false,()=>({
         uv:point.clone().project(lens).toArray(),scale:World.scale()
       }));
       if(!exposure)throw new Error('missing sensor image');
@@ -48,7 +50,7 @@ async function check(browser,width,height){
       try{World.draw(clock,birds,null,0,false,true)}finally{renderer.render=render}
       const result={frame,dims,ratio,preview,actual,restored,third,passes,
         delta:Math.hypot(a.x-frame*exposure.uv[0],a.y-frame*exposure.uv[1]),
-        x:v.x,visible:!!birds.find(o=>o.id===18)?.visible};
+        x:v.x,visible:!!birds.find(o=>o.key===b.key)?.visible};
       await exposure.image;
       return result;
     });

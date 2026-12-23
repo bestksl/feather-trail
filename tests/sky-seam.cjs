@@ -30,8 +30,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
       await p.waitForTimeout(500);await shot('south');
     }
     // With the camera over open water the centre line crosses both the
-    // panorama above the horizon and its animated reflection below it.
-    await p.evaluate(()=>{ready=false;Object.assign(cam,{x:57,z:0,y:1.62,yaw:Math.PI,pitch:0});World.project();World.draw(1,[],null)});
+    // panorama above the horizon and the water surface below it.
+    await p.evaluate(()=>{ready=false;const {x,z,y}=Shushan.lakes[0];Object.assign(cam,{x,z,y:y+1.62,yaw:Math.PI,pitch:0});World.project();World.draw(1,[],null)});
     const name=map+'-'+season;
     await shot(name);
     const measurements=await p.evaluate(()=>{
@@ -40,7 +40,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
       const px=new Uint8Array(w*h*4);
       const values=[];
       let largest=0;
-      const height=cam.y;cam.y=180; // Clear the TV mast as well as tree crowns during the sky-only scan.
+      const height=cam.y;cam.y=420; // Clear the TV mast as well as tree crowns during the sky-only scan.
       // Scan every column of overlapping views all the way around. A
       // texture derivative discontinuity can move to a blend boundary.
       for(let i=0;i<8;i++){
@@ -89,7 +89,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('url');
     const [open,covered]=await p.evaluate(([x,y,z])=>{
       ready=false;
       const {scene,camera,renderer}=World.field,gl=renderer.getContext();
-      Object.assign(cam,{x:0,y:180,z:0,yaw:Math.atan2(x,-z),pitch:Math.atan2(y,Math.hypot(x,z)),mm:62});
+      Object.assign(cam,{x:0,y:cam.place===4?420:180,z:0,yaw:Math.atan2(x,-z),pitch:Math.atan2(y,Math.hypot(x,z)),mm:62});
       World.project();
       const read=()=>{
         World.draw(2,[],null);
