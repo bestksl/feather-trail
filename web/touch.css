@@ -424,13 +424,39 @@
 }
 #mapChoice #waypoint{
   position:static;transform:none;display:grid;grid-template-columns:30px minmax(0,1fr) 40px;
-  background:none;border:0;box-shadow:none;row-gap:clamp(6px,calc(var(--chart)*.03),16px);padding:0 3px
+  background:none;border:0;box-shadow:none;row-gap:clamp(4px,calc((var(--chart) - 280px)*.15),12px);padding:0 3px
 }
 #mapChoice #waypoint span{white-space:normal;font-size:15px;margin:0 0 0 3px}
 #mapChoice #navClear{grid-area:1/3;color:#d2e1d7}
-#mapChoice :is(#navAuto,#navManual){
+#mapChoice :is(#navShuttle,#navAuto,#navManual){
   grid-column:1/-1;font-size:clamp(16px,calc(var(--rail)*.1),20px);
-  height:clamp(44px,calc(var(--chart)*.16),62px);border-radius:15px
+  height:clamp(44px,calc((var(--chart) - 166px)/3),60px);border-radius:15px
 }
 #mapChoice #navAuto:before{width:20px;height:20px}
 #mapChoice #navAuto[aria-pressed=false]+#navManual{display:flex}
+
+/* Keep the extra travel choice inside the chart, out of the viewfinder. */
+#camera>#waypoint #navShuttle{display:none}
+#mapChoice #navShuttle{display:flex;gap:6px;background:linear-gradient(#ffea9c,#ffce67);color:#192f22;font-weight:750;padding:0 4px}
+#mapChoice #navShuttle svg{width:1.24em;height:1.24em}
+#mapChoice #navAuto[aria-pressed=false]{background:#295248;color:#f2fff4;border:1px solid #93bbaa70}
+#mapChoice #navManual{background:none;border:0;color:#dfebe4}
+#shuttleTrip{
+  position:absolute;inset:0;z-index:150;pointer-events:auto;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:9px;color:#fff9e7;text-shadow:none;
+  background:radial-gradient(ellipse at 50% 100%,#34604f,#153831 68%,#102d29);
+  animation:shuttleIn .22s ease-out
+}
+#shuttleTrip small{letter-spacing:.28em;color:#bcd7ca;font-size:15px}
+#shuttleName{font-size:clamp(23px,calc(var(--field-h)*.07),34px)}
+.shuttleTrack{width:min(60%,360px);height:2px;background:#91ad99;margin:45px 0 12px;position:relative;color:#ffda7d}
+.shuttleTrack:before,.shuttleTrack:after{content:"";position:absolute;top:-4px;width:10px;height:10px;background:currentColor;border-radius:50%}
+.shuttleTrack:after{right:0}
+.shuttleTrack svg{position:absolute;width:54px;bottom:4px;left:calc(100% - 54px);animation:shuttleRide 2.2s ease-in-out}
+#shuttleNote{color:#ffdf97;font-size:16px}
+#shuttleCancel{margin-top:8px;font-size:16px;border-radius:24px;min-height:44px;color:white;padding:0 24px;border:1px solid #bfdecb94}
+#shuttleTrip.arriving{animation:shuttleOut .4s ease-in forwards}
+@keyframes shuttleOut{to{opacity:0}}
+@keyframes shuttleIn{from{opacity:0}to{opacity:1}}
+@keyframes shuttleRide{from{left:0}to{left:calc(100% - 54px)}}
+@media(prefers-reduced-motion:reduce){.shuttleTrack svg{animation:none;left:calc(50% - 27px)}}

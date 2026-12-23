@@ -593,12 +593,18 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
 // endpoints. In particular, never cut down from the canal road to the bank.
 {
   const cam={place:7},World={},ctx={Shushan:Heng,cam,World,Heng,Trail:Heng,performance,Math,
-    LiveRoom:{self:null},document:{getElementById:()=>({})}};
+    LiveRoom:{self:null},window:{addEventListener(){}},document:{addEventListener(){},getElementById:()=>({})}};
   const {P,W}=vm.runInNewContext(['parkroute','waypoint'].map(n=>
     fs.readFileSync(path.join(__dirname,'../web',n+'.js'),'utf8')).join('\n')+';({P:ParkRoute,W:Waypoint})',ctx);
   P.reset(land.obstacles);
   World.clear=(x,z,m=.24)=>Heng.walkable(x,z)&&P.clearOfObstacles(x,z,m);
   const stops=Heng.plan.stations;
+  for(const target of [...stops,{x:Heng.spine(-340)-6.5,z:-340}]){
+    const drop=W.shuttleStop(target);
+    assert.ok(drop&&Heng.rideLane(drop.x,drop.z)&&World.clear(drop.x,drop.z,.48));
+    assert.ok(Math.abs(drop.y-1.62-Heng.floor(drop.x,drop.z))<.001);
+    assert.ok(Math.hypot(drop.x-target.x,drop.z-target.z)<10,'nearby road '+target.name);
+  }
   function ride(from,b,walk=false){
     Object.assign(cam,from);
     const it=W.pathTo(stops[b]);

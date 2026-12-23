@@ -152,16 +152,16 @@ async function check(browser,map,width,height){
         await touch('touchStart');await touch('touchMove',.42);
         await p.waitForFunction(()=>!Waypoint.goal,null,{timeout:7000});
         await touch('touchEnd');
-        assert.ok(await p.evaluate(()=>!cam.ride&&Math.hypot(cam.x+37,cam.z+188)<1.85));
+        assert.ok(await p.evaluate(()=>!cam.ride&&Math.hypot(cam.x-Shushan.stations[22].x,cam.z-Shushan.stations[22].z)<1.85));
         const origin=await coords();
-        await p.evaluate(()=>Waypoint.pin(-37,-151));
+        await p.evaluate(()=>Waypoint.pin(145,-1211));
         assert.equal(await p.innerText('#navName'),'标记点');
         assert.deepEqual(await coords(),origin);
         await tap('#navAuto');
         await p.waitForFunction(()=>!!FieldDrive.trip,null,{timeout:5000});
         await p.evaluate(()=>{
           for(let i=0;FieldDrive.cruise&&i<1000;i++)FieldDrive.step(0,0,.06);
-          if(!cam.ride||cam.ride.approach||Waypoint.goal||!Number.isFinite(cam.yaw+cam.pitch)||Math.hypot(cam.x+37,cam.z+151)>.05)
+          if(!cam.ride||cam.ride.approach||Waypoint.goal||!Number.isFinite(cam.yaw+cam.pitch)||Math.hypot(cam.x-145,cam.z+1211)>.05)
             throw Error('free pin did not finish at target');
         });
       }
@@ -171,7 +171,7 @@ async function check(browser,map,width,height){
       await tap('#mapStops');
       await tap(map==='laoshan'?'[data-wharf="1"]':'[data-stop="1"]');
       assert.deepEqual(await coords(),start);
-      assert.equal(await p.innerText('#navAuto'),'自动骑行');
+      assert.equal(await p.innerText('#navAuto'),'沿路骑行');
       await tap('#navManual');
       assert.ok(await p.evaluate(()=>!Waypoint.planning&&!cam.ride&&!!Waypoint.goal));
       assert.deepEqual(await coords(),start);

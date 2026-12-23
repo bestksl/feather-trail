@@ -334,7 +334,7 @@ const Ferry=(()=>{
         const d=Math.round(hypot(cam.x-x,cam.z-z));
         return '<button data-wharf="'+i+'"><span>'+name+'</span><small>'+(d<4?'附近':d+' m')+'</small></button>';
       }).join('')+'</div>'+(near()&&!cam.ride?'<button id="askSkipper" class="sailPrime">和周船长对话</button>':'');
-      note=cam.ride?'点地图或地名更换目的地。去对岸请先下车，再找周船长。':'点地图或地名，跟箭头走或选「自动骑行」。去对岸请在码头乘船。';
+      note=cam.ride?'点地图或地名更换目的地。去对岸请先下车，再找周船长。':'点地图或地名，跟箭头走或选「沿路骑行」。去对岸请在码头乘船。';
     }else{
       intro=port?'回中庙可以选大游船或小快艇。途中想拍鸟就叫我停船。':'大游船先倒出泊位，小快艇快速出发。两种船都能停船拍鸟。';
       const ship=fleet[choice];

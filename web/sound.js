@@ -257,6 +257,20 @@
     for (const dt of [0, .066]) tone(lastFocus + dt, .086, .055, 1760);
   }
 
+  function shuttle(stage) {
+    if (!audible() || !field) return;
+    const t = ctx.currentTime;
+    field.gain.setTargetAtTime(stage === 'start' ? .15 : 1, t, .18);
+    if (stage === 'start') {
+      stop();
+      tone(t, .9, .022, 110, 178, 240, bus, .18);
+    } else if (stage === 'arrive') {
+      tone(t, .36, .026, 202, 144, 88, bus, .04);
+      noise(t + .08, .35, .035, 1300, .7, .06, bus, 620);
+      noise(t + .29, .15, .052, 360);
+    }
+  }
+
   function zoom() {
     if (!audible() || ctx.currentTime - lastZoom < .075) return;
     lastZoom = ctx.currentTime;
@@ -415,6 +429,6 @@
       track.stop();
     }};
   }
-  window.BirdSound = { unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
+  window.BirdSound = { shuttle, unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
     record, call, stop, updateField };
 })();

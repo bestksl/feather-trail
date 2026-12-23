@@ -1,4 +1,4 @@
-// A pin is just a bearing. Only the explicit Auto button can start movement.
+// A pin is just a bearing. Movement always requires an explicit choice.
 const Waypoint=(()=>{
   const by=id=>document.getElementById(id),hud=by('waypoint'),arrow=by('navArrow');
   const label=by('navName'),range=by('navDistance'),auto=by('navAuto'),manual=by('navManual');
@@ -7,11 +7,12 @@ const Waypoint=(()=>{
   const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z);
   function pause(){
     search=null;
-    auto.textContent='自动骑行';
+    auto.textContent='沿路骑行';
     auto.setAttribute('aria-pressed','false');
   }
   function clear(){
     if(!goal)return;
+    if(running&&!running.arrived)endShuttle();
     pause();goal=null;revision++;hud.hidden=true;
   }
   function mark(point){
@@ -20,7 +21,7 @@ const Waypoint=(()=>{
     pause();goal=point;revision++;
     angle=metres=null;
     label.textContent=point.name;
-    auto.hidden=!!LiveRoom.self;
+    shuttle.hidden=auto.hidden=!!LiveRoom.self;
     auto.title='骑小电驴前往，推摇杆可接管';
     tick();
     return true;
@@ -243,6 +244,109 @@ const Waypoint=(()=>{
     auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
     plan(0,0);
   }
+  // A shuttle is a cut between stops. Never integrate a high-speed chord
+  // through terrain, or use a bird's live position as a drop-off point.
+  const shuttle=by('navShuttle'),panel=by('shuttleTrip'),cancel=by('shuttleCancel');
+  let running=null;
+  function onRoad(x,z,p){
+    if(p===7)return Heng.rideLane(x,z);
+    if(p===6)return Ferry.onShore(z)&&Laoshan.path(x,z)<1.35;
+    if(mountain())return !ParkRoute.walkOnly(x,z)&&(Shushan.road(x,z)<1.7||Shushan.trail(x,z)<1);
+    if(Trail.board(x,z,p))return true;
+    if(p===3)return Trail.parkPath(x,z)<1.1;
+    if(p===2)return Trail.dike(x,z)<1.1;
+    return Math.abs(x-(!p&&TrailGS.active?0:Trail.path(z)))<1;
+  }
+  function landing(x,z){
+    const p=cam.place;
+    if(!onRoad(x,z,p)||!World.clear(x,z,.48))return null;
+    const y=Trail.floor(x,z,p);
+    if(!Number.isFinite(y))return null;
+    // Leave room for a step in every direction, even at a parapet or
+    // a junction where the bridge overlays a much lower floodplain.
+    for(const [dx,dz] of [[.42,0],[-.42,0],[0,.42],[0,-.42]]){
+      if(!World.clear(x+dx,z+dz)||Math.abs(Trail.floor(x+dx,z+dz,p)-y)>.19)return null;
+    }
+    return {x,z,y:y+1.62};
+  }
+  function shuttleStop(target){
+    if(cam.place===6&&!Ferry.onShore(target.z))return null;
+    // Tap-time search only. Sample tightly at the curb, more sparsely
+    // in the hills. Fall back to a signed stop on this side of the lake.
+    for(let r=0;r<=128;r+=r<5 ? .5 : r<20 ? 1.5 : 4){
+      const n=r?Math.min(64,Math.ceil(r*8)):1;
+      for(let i=0;i<n;i++){
+        const a=(i/n+r*.037)*Math.PI*2;
+        const stop=landing(target.x+r*Math.cos(a),target.z+r*Math.sin(a));
+        if(stop)return stop;
+      }
+    }
+    const list=mountain()?Shushan.stations:cam.place===6?
+      Ferry.stops[Ferry.port].map((_,i)=>Ferry.station(i)):Trail.parks[cam.place].stations;
+    const gap=s=>Math.hypot(s.x-target.x,s.z-target.z);
+    for(const s of [...list].sort((a,b)=>gap(a)-gap(b))){
+      const stop=landing(s.x,s.z);
+      if(stop)return stop;
+    }
+    return null;
+  }
+  function endShuttle(){
+    if(!running)return;
+    cancelAnimationFrame(running.frame);running=null;
+    panel.hidden=true;panel.classList.remove('arriving');
+    audio.shuttle('end');PanGyro.reset();
+  }
+  function transit(now){
+    const trip=running;
+    if(!trip)return;
+    const {place,target,stop,start}=trip,elapsed=now-start;
+    if(!ready||cam.place!==place||cam.aboard||LiveRoom.self||dialog.open||document.hidden||
+        (!trip.arrived&&goal!==target))return endShuttle();
+    if(!trip.arrived&&elapsed>=2200){
+      const point=landing(stop.x,stop.z);
+      if(!point){endShuttle();toast('下车点暂不可用，请重新选站');return}
+      trip.arrived=true;cancel.hidden=true;
+      if(cam.ride)FieldDrive.parkForShuttle();
+      const dx=target.x-point.x,dz=target.z-point.z,gap=Math.hypot(dx,dz);
+      const yaw=gap>1.8?Math.atan2(dx,-dz):target.yaw??cam.yaw;
+      Object.assign(cam,point,{yaw,pitch:gap>1.8?-.045:target.pitch??-.035,stance:0,crouched:false,
+        velocityX:0,velocityZ:0,bob:0,sway:0,flushRadius:5.2,blocked:false,steep:false});
+      CallTrail.reset();clearFocus();PanGyro.reset();World.project();
+      if(gap<=1.8)clear();
+      else {tick();toast('已下车 · 跟箭头步行约 '+Math.ceil(gap)+' 米',3700)}
+      by('shuttleNote').textContent='已到站';
+      audio.shuttle('arrive');panel.classList.add('arriving');
+      trip.finish=now+410;
+    }
+    if(trip.arrived&&now>=trip.finish){
+      endShuttle();
+      if(!goal)toast('已到达 · '+target.name,2200);
+      return;
+    }
+    trip.frame=requestAnimationFrame(transit);
+  }
+  shuttle.onclick=()=>{
+    if(!goal||running||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
+    if(cam.jumpTime){toast('落地后再乘车');return}
+    const stop=shuttleStop(goal);
+    if(!stop){toast('附近没有合适的下车点，请换个站点');return}
+    if(distance(stop)<1.8){FieldMap.close();toast('已在最近下车点 · 请跟箭头步行');return}
+    FieldMap.close();releaseAll();stopScan();hideTips();rig.vx=rig.vy=0;
+    if(FieldInsects.searching)FieldInsects.search(false);
+    const gap=Math.hypot(goal.x-stop.x,goal.z-stop.z);
+    by('shuttleName').textContent=goal.name;
+    by('shuttleNote').textContent=gap>1.8?'下车后步行约 '+Math.ceil(gap)+' 米':'预计 3 秒到站';
+    panel.hidden=cancel.hidden=false;cancel.focus({preventScroll:true});
+    running={place:cam.place,target:goal,stop,start:performance.now(),frame:requestAnimationFrame(transit)};
+    audio.shuttle('start');
+  };
+  cancel.onclick=()=>{if(running&&!running.arrived)endShuttle()};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)endShuttle()});
+  window.addEventListener('keydown',e=>{
+    if(!running||e.ctrlKey||e.metaKey||e.altKey)return;
+    e.stopImmediatePropagation();e.preventDefault();
+    if(e.key==='Escape'||e.key==='Enter'||e.key===' ')cancel.click();
+  },true);
   auto.onclick=()=>{
     if(!goal||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
     FieldMap.close();
@@ -256,5 +360,5 @@ const Waypoint=(()=>{
     FieldMap.close();
   };
   by('navClear').onclick=()=>clear();
-  return {mark,pin,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search}};
+  return {shuttleStop,mark,pin,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search}};
 })();

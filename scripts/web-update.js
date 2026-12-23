@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山地图新增「三站寻羽」，沿途拍鸟和风景，集齐三张看组照','可从动物园正门入园，西坡新增步道，林鸟会随机换枝','横排头自动骑行沿路过桥，从路外出发会先步行接车'];
+  const notes=['各地图新增「观光车直达」，选好目的地，约 3 秒到站','路外目的地在附近下车，跟着箭头步行，巢湖跨岸仍需乘船','保留「沿路骑行」和「自己走」，想看沿途风景可随时停下'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

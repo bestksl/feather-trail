@@ -644,7 +644,7 @@ const FieldMap=(()=>{
       const hint=choice.querySelector('.pinHint');
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'长按放大，拖动微调';
-      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':cam.ride?'可自动骑行或自己骑':'可自动骑行或自己走';
+      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       $('walkOffer').hidden=!BirdWalk.available();
       $('walkOffer').textContent=BirdWalk.label();

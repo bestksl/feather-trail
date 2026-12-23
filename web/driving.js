@@ -139,8 +139,8 @@ window.FieldDrive=(()=>{
     const far=!self&&!collect&&bikeRange()>2.6;
     const guide=self?'左摇杆或 WASD 驾驶。队友可在 8 米内搭乘。':
       collect?'这里需要步行。召唤后自动走到附近可骑行处上车，途中可随时停下。':
-      !parked?'点「地图导航」选目的地，再点「自动骑行」。也可以召唤小电驴自己骑。':
-      (far?'停在 '+Math.round(bikeRange())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点地图选站，再点「自动骑行」可骑到目的地。';
+      !parked?'点「地图导航」选目的地，再点「沿路骑行」。也可以召唤小电驴自己骑。':
+      (far?'停在 '+Math.round(bikeRange())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点地图选站，再点「沿路骑行」可骑到目的地。';
     panel('我的小电驴',atPeak()?'蜀山之巅':habitats[cam.place][0],
       '<div id="motorChoices"><button data-car="bike" aria-label="小电驴，双人座"><img alt="青绿色双座小电驴"><div><b>小电驴</b><span>双人座</span></div></button>'+
       '<div><b>随时出发</b><p id="driveGuide">'+guide+'</p></div></div>'+
@@ -312,8 +312,13 @@ window.FieldDrive=(()=>{
     }
     return true;
   }
+  // Substeps are at most 16 cm. Permit deck lips (up to 18 cm), but
+  // never step from the deck to the riverbed, even on a stale route.
+  function continuous(x,z){
+    return Math.abs(surface(x,z)-surface(cam.x,cam.z))<=.20;
+  }
   function rideable(x,z){
-    return ParkRoute.bikeLane(cam.x,cam.z,x,z,cam.place);
+    return continuous(x,z)&&ParkRoute.bikeLane(cam.x,cam.z,x,z,cam.place);
   }
   function brake(){
     if(Waypoint.planning)Waypoint.pause();
@@ -362,9 +367,8 @@ window.FieldDrive=(()=>{
       if(!point)return;
       if(Waypoint.goal!==point)Waypoint.mark(point);
       if(Waypoint.goal!==point)return;
-      // Mount before the first search slice. The rider stays at the pin's
-      // origin while planning, and can cancel or take the controls immediately.
-      if(!cam.ride)mount({kind:'bike',driver:0,seat:0});
+      // Off-road dam pickups stay on foot while finding a way to the road.
+      if(!cam.ride&&(cam.place!==7||Heng.rideLane(cam.x,cam.z)))mount({kind:'bike',driver:0,seat:0});
       Waypoint.detour(point);
       return;
     }
@@ -423,7 +427,7 @@ window.FieldDrive=(()=>{
     cam.yaw=Math.atan2(path[1][0]-cam.x,cam.z-path[1][1]);
     orbit=tilt=0;
     World.project();
-    toast((pickup?'先步行接车':'自动骑行')+' · '+station.name+(gap>.01?'附近停车':'')+'　摇杆接管',2100);
+    toast((pickup?'先步行接车':'沿路骑行')+' · '+station.name+(gap>.01?'附近停车':'')+'　摇杆接管',2100);
   }
   function toPeak(){
     if(!cam.ride||cam.ride.seat)return;
@@ -468,7 +472,7 @@ window.FieldDrive=(()=>{
       const i=guide.index,[x,z]=path[i],dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);
       const step=Math.min(d,left,.16),f=d>0?step/d:1;
       const u=cam.x+dx*f,v=cam.z+dz*f;
-      if(!clear(u,v)||cam.place===7&&!guide.pickup&&!Heng.rideLane(u,v,.09)){
+      if(!clear(u,v)||!continuous(u,v)||cam.place===7&&!guide.pickup&&!Heng.rideLane(u,v,.09)){
         brake();cam.blocked=true;toast('前方被挡，已停车。请换个位置再选站');return;
       }
       cam.x=u;cam.z=v;left-=step;
@@ -555,7 +559,7 @@ window.FieldDrive=(()=>{
     const count=LiveRoom.self?LiveRoom.players.filter(p=>p.driver===driver).length:1+localSeats;
     const put=(id,t)=>{if(by(id).textContent!==t)by(id).textContent=t};
     put('tripSpeed',String(Math.round(Math.abs(speed)*3.6)));
-    put('tripDetail',Waypoint.planning?'正在寻路 · '+Waypoint.goal.name:guide?.path?(cam.ride.approach?'步行 · ':'')+guide.station.name+(guide.gap>.01?'附近':'')+'　'+Math.ceil(guide.distance)+' m':(cam.steep?'前方禁骑 · 可选自动骑行绕路':cam.blocked?'请绕行':seat?'乘客':types[kind].name)+' · '+count+'/'+specs[kind].seats.length+' 人');
+    put('tripDetail',Waypoint.planning?'正在寻路 · '+Waypoint.goal.name:guide?.path?(cam.ride.approach?'步行 · ':'')+guide.station.name+(guide.gap>.01?'附近':'')+'　'+Math.ceil(guide.distance)+' m':(cam.steep?'前方禁骑 · 可选沿路骑行绕路':cam.blocked?'请绕行':seat?'乘客':types[kind].name)+' · '+count+'/'+specs[kind].seats.length+' 人');
     by('summitRide').hidden=!!seat||(!mountain()&&!guide);
     put('summitRide',guide?.path?'取消导航':guide?'取消巡航':atPeak()?'到站下车':'自动上山');
     put('tripWalk',cam.ride.approach?'停止带路':'下车');
@@ -622,8 +626,14 @@ window.FieldDrive=(()=>{
       }
       live.add(key);
       const c=Math.cos(yaw),s=Math.sin(yaw);
-      const slope=(dx,dz)=>Math.atan((surface(x+dx,z+dz)-surface(x-dx,z-dz))*.5);
       const base=surface(x,z);
+      // A feeler beyond the rail samples the river below. Use the
+      // supported side of the wheelbase instead of pitching into it.
+      const slope=(dx,dz)=>{
+        const a=surface(x+dx,z+dz)-base,b=base-surface(x-dx,z-dz);
+        const front=Math.abs(a)<=.48,back=Math.abs(b)<=.48;
+        return Math.atan(front&&back?(a+b)*.5:front?a:back?b:0);
+      };
       vehicle.position.set(x,base+.018,z);
       vehicle.rotation.set(slope(s,-c),-yaw,slope(c,s),'YXZ');
       if(driver.parked)continue;
@@ -688,6 +698,6 @@ window.FieldDrive=(()=>{
   button.onclick=menu;
   by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
   by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
-  return {blocks,menu,navigate,rideTrail,get viewYaw(){return cam.ride?cam.yaw+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+  return {blocks,menu,parkForShuttle(){dismount(true,true)},navigate,rideTrail,get viewYaw(){return cam.ride?cam.yaw+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
     surface,get chosen(){return borrowed?'cycle':'bike'},get parked(){return !!parked},get fleet(){return container},get cruise(){return !!guide}};
 })();
