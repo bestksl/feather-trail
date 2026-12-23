@@ -557,14 +557,56 @@ const DashuScene=(()=>{
     Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
     // Each outing draws fresh residents. Occupancy and species never
     // affect the seeded terrain or the roosts used by nocturnal birds.
+    // Only the expanded daylight park uses these groups. Split real forks
+    // between birds so a flight never ends on another flock member's seat.
+    const feedingSites=new Map(),gateStops=[22,23,24];
     function singer(stop,branches,required=false){
-      if(branches.length<2||!required&&Math.random()<.16)return;
-      const id=(season===0||season===1?[19,23,10,21]:[19,23,10,13])[floor(Math.random()*4)];
+      if(branches.length<2)return;
+      if(!night&&branches.length>=6&&[0,22,23,24,27].includes(stop))feedingSites.set(stop,branches);
+      const edge=gateStops.includes(stop)||[0,9,14,15,19,30].includes(stop);
+      const grey=edge?.68:branches.length>=6?.28:.16;
+      if(!required&&Math.random()<(edge?.05:.16))return;
+      const id=Math.random()<grey?23:(season===0||season===1?[19,10,21]:[19,10,13])[floor(Math.random()*3)];
+      const n=id===23&&branches.length>=6?min(gateStops.includes(stop)?3:4,floor(branches.length/3),2+floor(Math.random()*3)):1;
+      // Each tree contributed a low fork followed by crown tips. Mix the
+      // layers, but leave enough landing space for a ground flock below.
+      const free=branches.slice();
       const draw=points=>(typeof Wildlife==='undefined'?null:Wildlife.chooseSeat?.(id,points))??points[floor(Math.random()*points.length)];
-      const home=draw(branches);
-      const away=branches.filter(p=>p.tree!==home.tree);
-      const refuge=draw(away.length?away:branches.filter(p=>p!==home));
-      seats.push({id,stop,home,refuge,branches,phase:Math.random()*6.28,canopy:true,size:1,face:Math.random()<.5?-1:1});
+      for(let i=0;i<n;i++){
+        const home=draw(free);
+        free.splice(free.indexOf(home),1);
+        const away=free.filter(p=>p.tree!==home.tree);
+        const refuge=draw(away.length?away:free);
+        free.splice(free.indexOf(refuge),1);
+        const own=n===1&&!feedingSites.has(stop)?branches:[home,refuge];
+        if(own!==branches&&free.length>2*(n-i-1)+(feedingSites.get(stop)===branches?6:0))own.push(free.pop());
+        seats.push({id,stop,home,refuge,branches:own,flock:n>1?'magpie':null,phase:Math.random()*6.28,canopy:true,size:1,face:Math.random()<.5?-1:1});
+      }
+      if(feedingSites.get(stop)===branches)feedingSites.set(stop,free);
+    }
+    function feedSparrows(){
+      // Roll once per outing. At least one gate has a flock, but different
+      // gates can be quiet. Reserve separate escape tips on nearby trees.
+      const busy=gateStops[floor(Math.random()*gateStops.length)];
+      for(const [stop,tips] of feedingSites){
+        if(stop!==busy&&Math.random()>(gateStops.includes(stop)?.76:.58))continue;
+        const {x,z,yaw}=stations[stop],peach=stop===27;
+        const cx=peach?S.wx-364.55:x+9.6*sin(yaw),cz=peach?S.wz+170.82:z-9.6*cos(yaw);
+        const nearby=obstacles.filter(o=>abs(o.x-cx)<o.r+5&&abs(o.z-cz)<o.r+5);
+        const clear=(u,v)=>S.walkable(u,v)&&!S.board(u,v)&&!S.basin(u,v,1.01)&&
+          nearby.every(o=>(o.x-u)**2+(o.z-v)**2>(o.r+.21)**2);
+        const flock=[],count=min(tips.length,6+floor(Math.random()*4));
+        for(let i=0;i<80&&flock.length<count;i++){
+          const across=(Math.random()-.5)*(peach?2.6:5.3),along=(Math.random()-.5)*(peach?2:3.6);
+          const u=cx+across*cos(yaw)+along*sin(yaw)-.28,v=cz+across*sin(yaw)-along*cos(yaw);
+          if(!clear(u,v)||!clear(u+.28,v)||!clear(u+.56,v)||abs(ground(u+.56,v)-ground(u,v))>.19)continue;
+          if(flock.some(b=>abs(b.home[0]-u)<.94&&abs(b.home[2]-v)<.54))continue;
+          const refuge=tips[flock.length];
+          flock.push({id:4,stop,flock:'sparrow',feeding:true,home:[u,ground(u,v)+.013,v],refuge,
+            phase:Math.random()*6.28,size:.91+.14*Math.random(),face:Math.random()<.5?-1:1});
+        }
+        if(flock.length>=3)seats.push(...flock);
+      }
     }
     // Put birds on branch tips at the field stops, never at interpolated
     // positions inside a slope. Only the two inner forest stands host owls.
@@ -685,6 +727,7 @@ const DashuScene=(()=>{
     }
     yield 81;
     const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season});
+    if(!night)feedSparrows();
     canopy.needsUpdate=true;
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
     yield 82;

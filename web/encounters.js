@@ -1,7 +1,7 @@
 // Three rotating places complement the familiar residents. Choose a tier
 // first, so adding names to a tier never makes the tier more common.
 const Encounters=(()=>{
-  const odds=[54,29,13,4],limits=[5,8,12,16],boost=[.32,.21,.12,.07];
+  const odds=[75,22,2.6,.4],limits=[5,8,16,24],boost=[.32,.21,.055,.018];
   const pick=(items,weight,rng)=>{
     let cursor=rng()*items.reduce((n,a)=>n+weight(a),0);
     return items.find(a=>(cursor-=weight(a))<0)??items.at(-1);
@@ -33,14 +33,18 @@ const Encounters=(()=>{
     const zone=Shushan.zone(cam.x,cam.z);
     return zone===2||zone===3?'water':zone===1?'rock':zone===5?'ridge':'forest';
   }
-  function draw(pool,logged,watch,misses=0,dry=0,rng=Math.random,area=null,outing=null){
+  function draw(pool,logged,watch,misses=0,quiet=false,rng=Math.random,area=null,outing=null){
     if(!pool.length)return;
     const sought=pool.find(b=>b.id===watch);
     if(sought&&(misses+1>=limits[sought.tier]||rng()<boost[sought.tier]))return sought;
     const bins=odds.map((weight,tier)=>({weight,tier,birds:pool.filter(b=>b.tier===tier)})).filter(a=>a.birds.length);
-    const rare=bins.filter(a=>a.tier>=2);
-    const bin=pick(dry>=12&&rare.length?rare:bins,
-      a=>a.weight*(area==='deep'&&a.tier>=2?1.65:1),rng);
+    // A thin seasonal pool must not turn a rare species into a certainty.
+    // Roll the rare share first, even when every common seat is occupied.
+    const scarce=bins.filter(a=>a.tier>=2),usual=bins.filter(a=>a.tier<2);
+    const share=scarce.reduce((n,a)=>n+a.weight,0)*(area==='deep'?1.35:1);
+    const choices=!quiet&&share&&rng()*100<share?scarce:usual;
+    if(!choices.length)return;
+    const bin=pick(choices,a=>a.weight,rng);
     return pick(bin.birds,a=>{
       let weight=(logged[a.id]?1:2.5)*habitatWeight(a,area);
       if(outing){
@@ -74,8 +78,12 @@ const Encounters=(()=>{
   }
   let visit;
   function reset(place,season){
-    visit={place,season,pool:birds.filter(b=>b.id>=30&&(Wildlife.visits?Wildlife.visits(place,b.id):b.place===place)&&Wildlife.present(b.id,place===6||place<4?-1:season)),
-      order:[],recent:[],due:.9,busy:false,watch:null,dry:0,misses:0};
+    const sky=place===4&&typeof Soaring!=='undefined'?Soaring.ids():[];
+    visit={place,season,pool:birds.filter(b=>(Wildlife.rotatingPitta?.(place,b.id)||b.id>=30&&
+        (Wildlife.visits?Wildlife.visits(place,b.id):b.place===place))&&
+        Wildlife.present(b.id,place===6||place<4?-1:season)&&
+        !sky.includes(b.id)),
+      order:[],recent:[],due:.9,busy:false,watch:null,quietUntil:0,misses:0};
     World.trim();
   }
   function wait(id){
@@ -99,14 +107,18 @@ const Encounters=(()=>{
     // Keep a quiet walk quiet. A three-place rotation would otherwise
     // put the robin back on a post within seconds of an empty bank.
     // Explicitly watching a missing visitor still uses the usual guide.
+    const area=habitat(cam);
+    const occupied=v.order.some(id=>birds[id]?.tier>=2);
     let pool=v.pool.filter(b=>!v.order.includes(b.id)&&Wildlife.nearby(b.id,cam)&&
+      (!occupied||b.tier<2)&&
+      (b.id!==18||v.watch===18||area==='deep'||area==='forest')&&
       (cam.place!==7||b.id!==273||v.watch===b.id));
     const fresh=pool.filter(b=>!v.recent.includes(b.id)||b.id===v.watch);
-    if(fresh.length)pool=fresh;
+    if(fresh.some(b=>b.tier<2))pool=fresh;
     const leader=v.order.find(id=>id!==old&&guild(birds[id]||{}));
     v.guild=leader==null?null:guild(birds[leader]);
     v.tip=bulletin()?.id;
-    const bird=draw(pool,journal,v.watch,v.misses,v.dry,Math.random,habitat(cam),v);
+    const bird=draw(pool,journal,v.watch,v.misses,clock<v.quietUntil,Math.random,area,v);
     const companion=bird&&v.guild&&v.guild===guild(bird)?leader:null;
     if(!bird){v.due=clock+5;return}
     v.busy=true;
@@ -122,8 +134,8 @@ const Encounters=(()=>{
       }
       if(old!=null){v.recent=[old,...v.recent.slice(0,5)];v.order.splice(v.order.indexOf(old),1)}
       v.order.push(bird.id);
-      v.dry=bird.tier>=2?0:v.dry+1;
-      if(v.watch!=null)v.misses++;
+      if(bird.tier>=2)v.quietUntil=clock+(bird.tier===3?240:90);
+      if(v.watch!=null&&pool.some(b=>b.id===v.watch))v.misses++;
       group=World.flock(clock);
       const close=CallTrail.local(group.find(b=>b.key===bird.id&&b.id===bird.id));
       if(bird.id===target){

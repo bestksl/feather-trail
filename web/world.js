@@ -42,7 +42,7 @@ const World = (() => {
     ["斑头鸺鹠","从西峰云台沿山脊慢走，在林间横枝上找圆头和浅色横斑。",0.5855,0.9224],
     ["夜鹭","去蜀峰湾栈道，沿木栏和岸边的石头寻找黑冠与白颊。",0.4448,0.9367]
   ].map(([name,clue,fx,fy],id)=>{
-    return {id,name,clue,fx,fy,place:Wildlife.residents.findIndex(ids=>ids.includes(id))};
+    return {id,name,clue,fx,fy,...(id===18?{tier:3,base:18}:{}),place:Wildlife.residents.findIndex(ids=>ids.includes(id))};
   });
   const flightWidth=[1.22,1.09,1.22,1.20,1.19,1.16,1.56,1.18,1.17,
     1.41,1.32,1.56,1.34,1.32,1.24,1.63,1.52,1.52,
@@ -650,7 +650,7 @@ const World = (() => {
         if((local||(cam.x-stop.x)**2+(cam.z-stop.z)**2>r2)&&
           (cam.x-perch.home[0])**2+(cam.z-perch.home[2])**2>r2&&
           (cam.x-perch.refuge[0])**2+(cam.z-perch.refuge[2])**2>r2&&
-          !perch.inSight&&cam.focusKey!==perch.key&&
+          (!perch.inSight||perch.flock&&!perch.trip)&&cam.focusKey!==perch.key&&
           !(typeof CallTrail!=='undefined'&&(CallTrail.tracks(perch.id,perch.key)||CallTrail.singing?.(perch.id,perch.key))))continue;
         const a=Wildlife.roomMember(perch,i);
         // Only the simulation tick can send a request. Rendering a photo

@@ -858,14 +858,14 @@ async function addResident(bird,ticket){
 }
 async function requestTarget(id){
   if(cam.place===4&&Wildlife.grove(id)){
-    toast(id===4?'留意入口单车旁、路牌、木栏和桃花岛草地，树麻雀常结伴觅食。':id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
+    toast(id===4?'从北门、南门或西入口往前看，树麻雀常在路面上成群跳着啄食。':id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
     return;
   }
   if(cam.place===4&&Soaring.ids().includes(id)){toast(Guide.clue(birds[id],4),4800);return}
   if(cam.place===7&&(Soaring.ids().includes(id)||World.foragingVisitors.includes(id))){toast(Heng.hint(id));return}
   const ticket=placeTicket;
   if(!Wildlife.ids().includes(id)){
-    if(id>=30){
+    if(id>=30||Wildlife.rotatingPitta(cam.place,id)){
       Encounters.wait(id);
       toast('守候'+birds[id].name+' · '+Guide.clue(birds[id],cam.place),5200);return;
     }
@@ -1700,7 +1700,7 @@ function chooseBird(id,preferredSite){
 }
 function targets(i){
   const tip=Encounters.bulletin();
-  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,4,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
+  const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30||Wildlife.rotatingPitta(i,id)).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,4,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">'+(chosenSpecies===target?
       '<button class="secondary" id="listenNearby">'+icon('waves')+'改为就近听声</button>':

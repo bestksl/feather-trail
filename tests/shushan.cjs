@@ -88,7 +88,7 @@ async function run(browser,width,height,mobile){
     await require('./finish-ride.cjs').visit(p,0,tap);
     assert.equal(await p.textContent('#minimap span'),'环山路');
     await shot('day');
-    const first=rotated?19:18;
+    const first=19; // The seasonal pitta now rotates instead of spawning on every outing.
     await photograph(first,4,1);
 
     // Check both ways to visit a station: click the actual map, then the list.

@@ -45,12 +45,14 @@ const Wildlife=(()=>{
   const periods=id=>id>=30?seasons[Catalog[id].season]:id===18||id===21?[0,1]:id===20?[2,3]:null;
   const present=(id,season)=>!(season>=0)||!periods(id)||periods(id).includes(season);
   // The first suggested night subject lives on the shore below the climb.
+  // Keep the compact multiplayer roster and its numeric keys intact.
+  const rotatingPitta=(site,id)=>site===4&&id===18&&typeof Shushan!=='undefined'&&Shushan.big;
   function lineup(site,season){
-    const ids=residents[site].filter(id=>present(id,season));
+    const ids=residents[site].filter(id=>present(id,season)&&!rotatingPitta(site,id));
     if(site===5)ids.sort((a,b)=>Number(owlSites.has(a))-Number(owlSites.has(b)));
     return ids;
   }
-  const starters=(site,season)=>residents[site].slice(0,3).filter(id=>present(id,season));
+  const starters=(site,season)=>residents[site].slice(0,3).filter(id=>present(id,season)&&!rotatingPitta(site,id));
   // Direction in each source image: -1 looks left, +1 looks right.
   const restFace=[-1,1,-1,1,-1,1,-1,1,-1, 1,1,1,1,1,1,1,1,1, ...Array(12).fill(1)];
   const rates=[5.2,4.7,5.1,5.7,5.2,3.7,2.35,4.5,4.2, 4.1,5.6,4.5,4.8,4.7,5.1,2.05,3.6,2.45,
@@ -280,6 +282,7 @@ const Wildlife=(()=>{
     if(site===4&&Shushan.big&&!wet&&!owlSites.has(species)){
       const a=Shushan.anchors,[layers]=habit(species);
       if(a?.litter?.length){
+        if(species===18)return a.litter.filter(p=>p[1]>60);
         if(layers.includes('ground'))return a.litter.concat(a.tree.filter(p=>p.layer==='low'||p.layer==='fork'),a.rock);
         if(id===20||id===22)return a.tree;
       }
@@ -484,10 +487,10 @@ const Wildlife=(()=>{
   // Snapshot the old list so a failed draw cannot remove a bird.
   function exchange(id,old,viewer,companion){
     if(!nearby(id,viewer))return false;
-    if(id<30||!visits(site,id)||!present(id,period)||actors.some(a=>a.id===id))return false;
+    if(!(rotatingPitta(site,id)||visits(site,id))||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
-      if(old<30||tracked(old)||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
+      if(old<30&&!rotatingPitta(site,old)||tracked(old)||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
       actors=actors.filter(a=>a.id!==old);
     }
     if(resident(id,false,true,viewer,companion))return true;
@@ -1064,6 +1067,6 @@ const Wildlife=(()=>{
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
-  return {stride,grove,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {rotatingPitta,stride,grove,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

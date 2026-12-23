@@ -652,7 +652,7 @@ const ShushanLocal=(()=>{
         if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
           let safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
-          const due=a.stay??(a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
+          const due=a.stay??(a.flock==='sparrow'?(a.away?14:32)+7*sin(a.landed+a.phase):a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
           if(alarm===1)notify?.(1,a.id);
           if(a.branches&&!safe){
             if(alarm!==2&&t-a.landed<=due)continue;
@@ -694,7 +694,7 @@ const ShushanLocal=(()=>{
           // Reverse at the far contact and always land on the rendered soil.
           const span=3.3+.54*cos(a.phase);
           const elapsed=t-a.landed+(a.firstVisit?a.phase*.74:0);
-          const back=Math.floor(elapsed/span)%2,u=elapsed%span;
+          const back=(Math.floor(elapsed/span)+(a.face<0?1:0))%2,u=elapsed%span;
           const one=blend(u/.18),two=blend((u-.25)/.19),three=blend((u-.54)/.17);
           const stride=.19*one+.22*two+.15*three;
           const x=back?.56-stride:stride;

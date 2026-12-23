@@ -14,7 +14,7 @@ for(let site=0;site<6;site++){
   for(let i=0;i<20000;i++){
     const next=Encounters.draw(values,{},null,0,0,rand);
     bins[next.tier]++;total.add(next.id);
-    if(i<80)assert.ok(Encounters.draw(values,{},null,0,12,rand).tier>=2);
+    if(i<80)assert.ok(Encounters.draw(values,{},null,0,true,rand).tier<2);
   }
   for(const [tier,n] of bins.entries())assert.ok(Math.abs(n/200-Encounters.odds[tier])<1.1);
   console.log('Site',site,'base %',bins.map(n=>n/200));
@@ -28,16 +28,19 @@ const one=[{id:40,tier:1},{id:51,tier:1}];
 let newCount=0;
 for(let i=0;i<30000;i++)if(Encounters.draw(one,{40:true},null,0,0,rand).id===51)newCount++;
 assert.ok(Math.abs(newCount/30000-2.5/3.5)<.01);
-console.log('120,000 base encounters, all 390 eligible, every watch limit, rare guarantee and 2.5x discovery bias passed');
+console.log('120,000 base encounters, all 390 eligible, every watch limit, rare cooldown and 2.5x discovery bias passed');
 
 const four=[0,1,2,3].map(tier=>({tier,id:31+tier,place:4}));
 let deep=0;
 for(let i=0;i<10000;i++)if(Encounters.draw(four,{},null,0,0,rand,'deep').tier>=2)deep++;
-assert.ok(deep>2300&&deep<2800);
+assert.ok(deep>320&&deep<500);
 
+// No automatic guarantee, including when a season only has rare candidates.
+assert.equal(Encounters.draw(four.slice(2),{},null,0,false,()=>.7),undefined);
+assert.equal(Encounters.draw(four,{},null,0,true,()=>0).tier,0);
 async function rotation(){
   let loads=0;
-  const c={birds:four,clock:0,cam:{place:4,x:0,z:0},ready:true,dialog:{},document:{},
+  const c={birds:four.concat([35,36,37,38].map(id=>({id,tier:0,place:4}))),clock:0,cam:{place:4,x:0,z:0},ready:true,dialog:{},document:{},
     group:[],shooting:false,hold:false,travel:false,lock:null,acquire:null,target:null,journal:{},
     Shushan:{zone:()=>0},CallTrail:{local:()=>false,tracks:()=>false,singing:()=>false},
     Wildlife:{present:()=>true,nearby:()=>true,fishingBank:()=>false,

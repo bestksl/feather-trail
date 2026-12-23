@@ -13,7 +13,14 @@ const Soaring=(()=>{
     const load=async keys=>{
       try{await preload(keys,'low');return true}catch{return false}
     };
-    routes=(place===7?[174,160]:[164,seasonal[season]??166,160]).map(id=>({id,key:'soar-'+id,ready:false}));
+    // At the expanded summit, draw once per outing. Never stack two
+    // scarce raptors, or repeat one on three simultaneous flight paths.
+    let pair=[164,seasonal[season]??166];
+    if(place===4&&Shushan.big){
+      pair=[166,[175,168,163,169][season]??169];
+      if(Math.random()<.06)pair[0]=season>=2&&Math.random()<.5?seasonal[season]:164;
+    }
+    routes=(place===7?[174,160]:[...pair,160]).map(id=>({id,key:'soar-'+id,ready:false}));
     return Promise.all(routes.map(async bird=>{
       bird.ready=await load([bird.id]);
     }));
@@ -157,6 +164,14 @@ const Soaring=(()=>{
             const b=pose(birds[id],t,dive,'hunt-'+id);
             if(b.visible)group.push(b);
           }
+        }
+        continue;
+      }
+      if(expanded&&birds[id].tier>=2&&nearTower){
+        const crossing=passage(now,shared,tower);
+        if(crossing){
+          const b=pose(birds[id],t,crossing,'pass-'+id);
+          if(b.visible)group.push(b);
         }
         continue;
       }

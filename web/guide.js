@@ -4,7 +4,7 @@ const Guide=(()=>{
   const mountain=site=>site===4||site===5;
   const seasonText=(b,site)=>mountain(site)?({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||'四季':'';
   const number=b=>String(b.id+1).padStart(3,'0');
-  const tier=b=>b.id<30?'常驻':rarity[b.tier];
+  const tier=b=>b.tier==null?'常驻':rarity[b.tier];
   const locationText=(b,site)=>[habitats[site][0],seasonText(b,site)].filter(Boolean).join(' · ');
   const localHint=(id,site)=>site===7?Heng.hint(id):site===6?Ferry.hint(id):mountain(site)?FieldMap.hint(id):'';
   // These birds also appear in Shushan. Keep their guide IDs and sounds but
@@ -19,7 +19,9 @@ const Guide=(()=>{
   const clue=(b,site)=>site===5&&b.id>=30&&Wildlife.owlStop(b.id)!=null?
     FieldMap.hint(b.id)+'。'+b.clue:site===4&&b.id===245?'沿湖向南看芦苇穗下的细枝，找棕红色圆头和短厚的嘴。':
     site===4&&b.id===224?'从入口往左上方找一顶红棕色小帽，留意眼侧的黑纹和细长的尾羽。':
-    site===4&&b.id===4?'在入口停车处、路牌和栏杆边，偶尔能遇到成群觅食的树麻雀。桃花岛草地上也有机会。':
+    site===4&&b.id===4?'在北门、南门或西入口向前看，留意地面上跳着啄食的麻雀群。先停步观察，靠得太近会惊飞。':
+    site===4&&b.id===18?'春夏的稀客，沿山路深入林下，在落叶和低枝间耐心守候。':
+    site===4&&b.id===23?'北麓杉谷和各入口林缘常有灰喜鹊结伴换枝，留意长尾和蓝灰色翅膀。':
     site===4&&b.id===0?'南湖栈桥的木桩、桃花岛的栏杆和水边都值得等一等。':
     site===4&&b.id===3?'从入口或桃花岛看向树梢，留意橄榄绿色羽毛和一圈白色眼环。':site===4&&b.id===22?'环山路边找低头啄食、蹦跳的乌鸫。春夏白天留意低枝上的巢，远远等亲鸟送食。':site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
     site===4&&Soaring.ids().includes(b.id)&&cam.place===4?'从电视塔观景台向东抬头，留意山脊上方滑翔和快速过境的身影。':site===7?Heng.hint(b.id)+(b.id>=30?'。'+b.clue:''):site===6?(islandClues[b.id]??b.clue):b.clue;
@@ -31,7 +33,7 @@ const Guide=(()=>{
   function card(b,site,inGuide=false){
     const p=journal[b.id],done=site>=0?recorded(site,b):!!p;
     const status=done&&p?'最佳 '+Number(p.score)+' 分':site<0?habitats[b.place][0]:
-      !inGuide&&b.id>=30&&site!==7&&!(site===4&&Wildlife.grove(b.id))?'正在来访':localHint(b.id,site)||'本地待拍';
+      !inGuide&&b.tier!=null&&site!==7&&!(site===4&&Wildlife.grove(b.id))?'正在来访':localHint(b.id,site)||'本地待拍';
     return '<button class="birdCard '+(done?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(done?'已拍':'未拍')+'，'+status+'">'+
       (inGuide?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
       '<img alt="" decoding="async" src="'+file(b.id)+'"><div><strong>'+b.name+'</strong><span>'+status+'</span></div>'+
@@ -137,6 +139,7 @@ const Guide=(()=>{
     const season=mountain(site)&&Wildlife.periods(id);
     const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
     const nearby=site===4&&Wildlife.grove(id);
+    const visitor=id>=30||Wildlife.rotatingPitta(site,id);
     const present=ready&&cam.place===site&&(nearby||Wildlife.ids().includes(id)||site===7&&World.foragingVisitors.includes(id)||site===4&&Soaring.ids().includes(id));
     const hint=localHint(id,site);
     const clip=audio.record(id);
@@ -147,8 +150,8 @@ const Guide=(()=>{
       '<div><small>'+number(b)+'　'+tier(b)+(b.family?' · '+b.family:'')+'</small><address>'+b.latin+'</address>'+
       checklist(b)+'<strong>'+(p?'最佳作品 · '+Number(p.score)+' 分':'待拍 · 寻鸟线索')+'</strong><p>'+clue(b,site)+'</p>'+
       (p?.cloud?'<div class="captionLine">账号记录 · 最佳原片在拍摄设备上</div>':p?'<div class="captionLine">'+shortDate(p.time)+' · '+habitats[p.place][0]+' · '+p.mm+' mm</div>':'')+
-      (nearby?'<div class="captionLine">日间 · '+hint+'</div>':site===4&&id===160?'<div class="captionLine">日间 · 水面上空</div>':site===7&&(id===174||id===160)?'<div class="captionLine">分流岛朝北 · 在河面上空追拍</div>':id>=30?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
-      '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present||nearby?'去拍摄':id>=30?'去守候':p?'再拍一张':'去找它'))+'</button>'+
+      (nearby?'<div class="captionLine">日间 · '+hint+'</div>':site===4&&id===160?'<div class="captionLine">日间 · 水面上空</div>':site===7&&(id===174||id===160)?'<div class="captionLine">分流岛朝北 · 在河面上空追拍</div>':visitor?'<div class="captionLine">'+(present?'正在附近活动':(hint?hint+' · ':'')+'本档基础权重 '+Encounters.odds[b.tier]+'% · 选作目标后最多守候 '+Encounters.limits[b.tier]+' 轮')+'</div>':'')+
+      '<div class="birdActions"><button id="follow" class="primary">'+icon('focus')+(switchTo||(present||nearby?'去拍摄':visitor?'去守候':p?'再拍一张':'去找它'))+'</button>'+
       (FieldAccount.canLogin?signIn:'')+
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
       '<div class="voiceCredit" id="voiceCredit">'+(clip?'':'暂无可用的同种实录 · 野外仅提示方位和距离')+'</div>'+
