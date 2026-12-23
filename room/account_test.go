@@ -38,6 +38,7 @@ func accountFixture(t *testing.T, path string) *testAccount {
 }
 
 type apiResult struct {
+	Challenge     []byte `json:"challenge"`
 	Participating bool   `json:"participating"`
 	NameVisible   bool   `json:"nameVisible"`
 	Board         string `json:"board"`

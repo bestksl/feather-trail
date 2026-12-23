@@ -6,7 +6,7 @@ const url=new URL(process.argv[2]);
 assert(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&url.href===url.origin+'/');
 const login='bird'+crypto.randomUUID().slice(0,12),password=crypto.randomUUID();
 (async()=>{
-  const browser=await chromium.launch();
+  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{
     const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},serviceWorkers:'block'});
     p.setDefaultTimeout(22000);
@@ -25,6 +25,34 @@ const login='bird'+crypto.randomUUID().slice(0,12),password=crypto.randomUUID();
     await tap('recoveryDone');await signed();
     const own=await partition();assert.match(own,/^xy:player:[0-9a-f]{32}:journal$/);
 
+    // Lose the HTTP cookie, keeping only this browser's non-exportable key.
+    await p.waitForFunction(async()=>!!(await (await fetch('/api/me')).json()).deviceKey);
+    const before=(await p.context().cookies()).find(c=>c.name==='xunyu-local-session');
+    assert.ok(before.httpOnly&&before.expires>Date.now()/1000+364*86400);
+    const blocked='**/api/journal';
+    await p.route(blocked,r=>r.abort());
+    await p.evaluate(async()=>{
+      journal[22]={bird:22,score:91};mountainRecords.add(22);
+      FieldAccount.changed();await FieldAccount.whenSaved();
+    });
+    const pending=own.replace(/journal$/,'pending-birds-1');
+    assert.deepEqual(await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),pending),[{bird:22,score:91,site:2}]);
+    await p.unroute(blocked);
+    await p.context().clearCookies();
+    await reload();await signed();
+    await p.waitForFunction(()=>journal[22]?.score===91&&mountainRecords.has(22));
+    assert.equal(await partition(),own);
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),pending),null);
+    const after=(await p.context().cookies()).find(c=>c.name==='xunyu-local-session');
+    assert.ok(after.httpOnly&&before.value!==after.value);
+    // Lose it while the game is open. Only replay the idempotent journal.
+    await p.context().clearCookies();
+    await p.evaluate(async()=>{
+      journal[18]={bird:18,score:88};islandRecords.add(18);
+      FieldAccount.changed();await FieldAccount.whenSaved();
+    });
+    assert.deepEqual(await p.evaluate(async()=>(await (await fetch('/api/me')).json()).birds.map(b=>b.bird).sort()),[18,22]);
+    assert.equal(await p.evaluate(k=>localStorage.getItem(k),pending),null);
     // Every session read takes longer than the former 3.5 second deadline.
     // The second request must still open the same user's actual account.
     let attempts=0;
@@ -67,6 +95,11 @@ const login='bird'+crypto.randomUUID().slice(0,12),password=crypto.randomUUID();
     assert.equal(posts,1);assert.equal(await partition(),'xy:journal');
     await credentials();await signed();assert.equal(posts,2);
     assert.equal(await partition(),own);assert.deepEqual(errors,[]);
-    console.log('PASS slow reads, manual retry, guest isolation, existing session recovery and explicit login');
+    await p.waitForSelector('#signOut');await tap('signOut');
+    await p.waitForSelector('#accountOpen:not(.signed)');
+    await reload();await p.waitForSelector('#accountOpen:not(.signed)');
+    assert.equal(await partition(),'xy:journal');
+    assert.deepEqual(errors,[]);
+    console.log('PASS cookie recovery, queued journal after restart, mid-game renewal, explicit logout, slow reads, manual retry, guest isolation, existing session recovery and explicit login');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
