@@ -53,7 +53,7 @@ async function run(b,w,h){
 }
 (async()=>{
   await new Promise(r=>server.listen(0,r));
-  const b=await chromium.launch();
+  const b=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{for(const s of [[844,390],[320,568],[1366,768]])await run(b,...s)}
   finally{await b.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

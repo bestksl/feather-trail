@@ -53,7 +53,7 @@ async function check(browser,base,width,height,touch){
   const click=sel=>touch?p.tap(sel):p.click(sel);
   const state=()=>p.evaluate(async()=>({
     map:Atlas.selected,options:[...document.querySelectorAll('#atlas [aria-pressed=true]')]
-      .map(el=>el.id||el.dataset.scene||el.dataset.season||el.dataset.quality),
+      .map(el=>el.id||el.dataset.scene||el.dataset.season),
     count:document.getElementById('homeCount').textContent,
     checklist:await BirdAlbum.journal(),photos:(await BirdAlbum.list()).length,entered:ready
   }));
@@ -88,7 +88,7 @@ async function check(browser,base,width,height,touch){
   try{
     await p.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
     await p.waitForSelector('#enterSite:enabled',{timeout:60000});
-    await click('[data-quality="low"]');
+    assert.equal(await p.locator('#qualityPicker').count(),0);
     if(width===390){
       await click('[data-season="winter"]');
       await click('#moonlight');
@@ -108,7 +108,11 @@ async function check(browser,base,width,height,touch){
     assert.deepEqual(await state(),before,'practice is separate from real shots');
     await click('#lessonAgain');
     await p.waitForSelector('#lessonListen:enabled');
-    if(touch)await p.setViewportSize({width:height,height:width});
+    if(touch){
+      // Chrome cannot resize a fullscreen window to simulate rotation.
+      await p.evaluate(()=>document.fullscreenElement&&document.exitFullscreen());
+      await p.setViewportSize({width:height,height:width});
+    }
     await practice(true);
     await click('#lessonGo');
     await p.waitForSelector('#dialog[open] #startGame:enabled');

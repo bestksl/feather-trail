@@ -825,20 +825,19 @@ header{transition:opacity .17s}
 }
 #atlasView[data-cover=dashutrip] ~ .atlasIntro #aboutSite{max-width:19em;text-wrap:balance}
 /* Leave the three zoo views clear and reserve space for the entry buttons. */
-#atlas #atlasView[data-cover=dashutrip] ~ #qualityPicker{
+#atlas #atlasView[data-cover=dashutrip] ~ #mapTools{
  right:25%;width:clamp(106px,calc(var(--field-w)*.75 - var(--gutter) - 30em),17em);container:zooTools / inline-size
 }
-#atlasView[data-cover=dashutrip] ~ #qualityPicker :is(#qualityHint,#mapHint:not(.mapNotice)){
+#mapHint:not(.mapNotice){
  position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
 }
 @container zooTools (max-width:14em){
- #atlas #qualityPicker :is(strong,svg){display:none}
- #atlas #qualityPicker [role=group] button{width:50%}
- #atlas #qualityPicker #downloadMap{gap:.26em;padding:0;letter-spacing:0;font-size:max(11px,.9em);white-space:nowrap}
+ #atlas #mapTools #downloadMap svg{display:none}
+ #atlas #mapTools #downloadMap{gap:.26em;padding:0;letter-spacing:0;font-size:max(11px,.9em);white-space:nowrap}
  #atlas #downloadMap b{margin-left:0}
 }
 @container zooTools (max-width:9.5em){
- #atlas #qualityPicker #downloadMap{flex-direction:column;gap:0;line-height:1.12}
+ #atlas #mapTools #downloadMap{flex-direction:column;gap:0;line-height:1.12}
 }
 @media (min-aspect-ratio:1/1) and (max-aspect-ratio:4/3),(min-aspect-ratio:3/4) and (orientation:portrait),(max-width:700px) and (orientation:landscape),(max-height:700px) and (orientation:portrait){
  #atlasView[data-cover=dashutrip] ~ .atlasIntro .atlasSelect{gap:.5em}
@@ -885,15 +884,8 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .atlasSelect svg{width:1.25em;height:1.25em}
 #enterSite{gap:1.08em;padding:0 1.65em 0 1.9em;background:#ffda80;color:#18241a;font-weight:650;letter-spacing:.1em;box-shadow:0 7px 25px #13190840}
 #enterSite:hover{background:#ffe7a7}
-#qualityPicker{position:absolute;right:var(--gutter);bottom:25%;width:min(18.4em,38%);padding:.55em .7em .7em;border:1px solid #f1f6e84d;border-radius:1.12em;background:#0a1e18c9;backdrop-filter:blur(16px);box-shadow:0 4px 18px #04140f20;text-shadow:none}
-#qualityPicker [role=group]{display:flex;align-items:center;gap:.25em}
-#qualityPicker strong{display:flex;align-items:center;gap:.44em;margin:0 auto 0 .3em;letter-spacing:.08em;font-weight:600}
-#qualityPicker svg{width:1.26em;height:1.26em;color:#ffe197}
-#qualityPicker button{width:30%;min-height:max(32px,2.38em);border-radius:2em;font-weight:600;background:#ffffff12}
-#qualityPicker button[aria-pressed=true]{background:#ffda80;color:#18241a}
-#qualityPicker button:focus-visible{outline-offset:1px}
-#qualityHint{margin:.56em 0 0 .32em;font-size:max(11px,.91em);line-height:1.45;color:#f3f5e9}
-#featureBird{position:absolute;right:var(--gutter);bottom:calc(25% + 8.1em);font-size:.84em;display:flex;gap:.7em;align-items:center;letter-spacing:.14em}
+#mapTools{position:absolute;right:var(--gutter);bottom:25%;width:min(16em,36%)}
+#featureBird{position:absolute;right:0;bottom:calc(100% + .9em);white-space:nowrap;font-size:.84em;display:flex;gap:.7em;align-items:center;letter-spacing:.14em}
 #featureBird:before{content:"";width:2.9em;border-top:1px solid #fff9}
 #regions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1.05em;bottom:max(calc(var(--field-h)*.042),var(--safe-b))}
 .region{height:max(60px,min(calc(var(--field-h)*.18),calc(var(--field-w)*.115)));container-type:inline-size;flex-direction:column;isolation:isolate;border-radius:1em;position:relative;overflow:hidden;border:1px solid #ffffff45;justify-content:flex-end;align-items:stretch;text-shadow:0 2px 6px #000;background:#183229}
@@ -1414,7 +1406,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 /* A narrow desktop browser stays upright. Stack the controls above the map strip. */
 @media(max-aspect-ratio:11/10),(max-width:555px){
  html:not(.turned) #atlas{display:flex;flex-direction:column;gap:clamp(12px,2vh,24px);padding:3vh 4vw 4vh;overflow-y:auto;touch-action:pan-y;font-size:clamp(12px,3.4vw,16px)}
- html:not(.turned) #atlas :is(.atlasTop,.atlasIntro,#qualityPicker,#regions){position:static;transform:none;flex:none}
+ html:not(.turned) #atlas :is(.atlasTop,.atlasIntro,#mapTools,#regions){position:static;transform:none;flex:none}
  html:not(.turned) #atlas .atlasTop{flex-wrap:wrap;gap:.6em}
  html:not(.turned) #memoryTools{flex-wrap:wrap;justify-content:flex-end}
  html:not(.turned) #atlas .atlasIntro{margin-top:auto;width:100%}
@@ -1423,7 +1415,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  html:not(.turned) #atlas .atlasSelect{margin-top:1em;gap:.65em}
  html:not(.turned) #atlas #period button{padding:0 .7em}
  html:not(.turned) #atlas #enterSite{padding:0 .95em;gap:.5em}
- html:not(.turned) #atlas #qualityPicker{width:min(100%,22em)}
+ html:not(.turned) #atlas #mapTools{width:min(100%,22em)}
  html:not(.turned) #atlas #featureBird{top:18%;bottom:auto}
  html:not(.turned) #atlas #regions{gap:1.8vw}
  html:not(.turned) #atlas .region{height:clamp(72px,17vw,120px);border-radius:.65em}
@@ -1652,15 +1644,14 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #camera.focusingInsect > #frameRate{bottom:48%;left:calc(var(--safe-l) + 14px);transform:none}
 
 /* Download is optional and never blocks entry. The offline build embeds maps. */
-#qualityPicker #featureBird{right:0;bottom:calc(100% + .9em);white-space:nowrap}
-#mapFetch{margin-top:.55em;padding-top:.55em;border-top:1px solid #fff3}
-#qualityPicker #downloadMap{width:100%;padding:0 .65em;gap:.55em;color:#ffe5a3;border:1px solid #ffe5a342}
+#downloadMap{width:100%;min-height:max(34px,2.6em);padding:0 .85em;gap:.55em;border-radius:2em;background:#0a1e18d9;font-weight:600;color:#ffe5a3;border:1px solid #ffe5a342;text-shadow:none}
+#downloadMap svg{width:1.2em;height:1.2em}
+#downloadMap:focus-visible{outline-offset:1px}
 #downloadMap b{margin-left:auto;font:500 .93em var(--mono)}
 #downloadMap:disabled{opacity:1;color:#c4efcd}
-#mapHint{margin:.45em 0 0 .32em;font-size:max(11px,.86em);line-height:1.4;color:#d6e2db}
+#mapHint.mapNotice{margin:.45em 0 0;padding:.4em .7em;background:#0a1e18d9;border-radius:.65em;font-size:max(11px,.86em);line-height:1.4;color:#d6e2db}
 @media(max-height:430px),(orientation:portrait) and (max-width:470px){
- #qualityPicker #featureBird{display:none}
- #mapFetch{padding-top:.32em;margin-top:.35em}
+ #mapTools #featureBird{display:none}
 }
 
 /* Optional, self-contained practice from the map picker. */
@@ -1748,11 +1739,6 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
   .lessonSide{gap:.75em;padding:.75em 1.3em 1.3em}
   #lessonTitle{font-size:1.64em}
   #lessonText{line-height:1.55}
-  #atlas #qualityHint,#atlas #mapHint:not(.mapNotice){
-    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap
-  }
-  #qualityPicker #mapFetch{border:0}
-  #atlas #qualityPicker{width:min(17em,36%)}
   #atlas .region small{font-size:9px;word-spacing:-.1em;white-space:nowrap;letter-spacing:0}
 }
 @media(max-height:360px),(pointer:coarse) and (max-width:360px),(max-width:680px) and (orientation:landscape),(max-height:680px) and (pointer:coarse) and (orientation:portrait){

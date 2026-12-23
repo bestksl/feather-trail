@@ -40,9 +40,7 @@
     }
     return [...new Set([...list,...Wildlife.residents[site].concat(Wildlife.guestLists[site],site===7?[174,160]:site===4?[3,6,57,60,224,245]:[]).map(id=>id+'.webp')])];
   }
-  const picker=el('qualityPicker');
-  picker.append(el('featureBird'));
-  picker.insertAdjacentHTML('beforeend','<div id="mapFetch"><button type="button" id="downloadMap" aria-describedby="mapHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span><b></b></button><p id="mapHint" role="status"></p></div>');
+  el('mapTools').insertAdjacentHTML('beforeend','<button type="button" id="downloadMap" aria-describedby="mapHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span><b></b></button><p id="mapHint" role="status"></p>');
   const button=el('downloadMap'),hint=el('mapHint');
   let site=Atlas.selected,task=null,cache;
   const size=names=>names.reduce((n,k)=>n+info.sizes[k],0);

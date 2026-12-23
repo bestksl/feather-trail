@@ -1,15 +1,15 @@
 // node tests/isolated.cjs tests/quality.cjs
 const assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
-const url=pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href;
-const option=q=>'#qualityPicker button[data-quality="'+q+'"]';
+const url=process.argv[2]||process.env.TEST_URL||pathToFileURL(path.join(__dirname,'../旷野之翼.html')).href;
 
 async function checkPicker(p,quality){
   await p.waitForSelector('#homeGuide:enabled');
-  for(const q of ['low','high']){
-    const button=p.locator(option(q));
-    await button.click({trial:true});
-    assert.equal(await button.getAttribute('aria-pressed'),String(q===quality),q);
+  assert.equal(await p.locator('#qualityPicker,#qualityHint,[data-quality]').count(),0);
+  assert.equal(await p.evaluate(()=>SceneQuality.level),quality);
+  const button=p.locator('#downloadMap');
+  if(await button.count()){
+    if(await button.isEnabled())await button.click({trial:true});
     const problems=await button.evaluate(el=>{
       const a=el.getBoundingClientRect(),issues=[];
       if(a.left<0||a.top<0||a.right>innerWidth||a.bottom>innerHeight)issues.push('offscreen');
@@ -21,14 +21,14 @@ async function checkPicker(p,quality){
       }
       return issues;
     });
-    assert.deepEqual(problems,[],q+' '+JSON.stringify(p.viewportSize()));
+    assert.deepEqual(problems,[],'download '+JSON.stringify(p.viewportSize()));
   }
 }
 
 async function run(browser,mobile){
   const viewport=mobile?{width:844,height:390}:{width:1200,height:680};
   const p=await browser.newPage({viewport,isMobile:mobile,hasTouch:mobile,
-    deviceScaleFactor:2,offline:true,reducedMotion:'reduce'});
+    deviceScaleFactor:2,offline:url.startsWith('file:'),reducedMotion:'reduce'});
   const errors=[],initial='high',alternate='low';
   p.on('pageerror',e=>errors.push(e.message));
   const click=sel=>mobile?p.tap(sel):p.click(sel);
@@ -41,11 +41,16 @@ async function run(browser,mobile){
     for(const selector of ['#atlasBrand h1','header h1','.loadTitle']){
       assert.equal(await p.textContent(selector),'旷野之翼');
     }
-    await click(option(alternate));
-    await p.reload(load);
-    await checkPicker(p,alternate);
-    await click('#enterSite');await click('#startGame');await arrive(4);
-    const dpr={[alternate]:await p.evaluate(()=>cam.dpr)};
+    const enter=async id=>{
+      await click('#enterSite');await click('[data-play="solo"]');await click('#startGame');await arrive(id);
+    };
+    await enter(4);
+    const dpr={[initial]:await p.evaluate(()=>cam.dpr)};
+    await click('#settingsBtn');
+    assert.equal(await p.getAttribute('[data-level=high]','aria-pressed'),'true');
+    await click('[data-level=low]');await click('#resumeGame');
+    dpr[alternate]=await p.evaluate(()=>cam.dpr);
+    assert.ok(dpr.low>0&&dpr.low<dpr.high,JSON.stringify(dpr));
     // Chromium cannot emulate another device size while the window is fullscreen.
     if(await p.evaluate(()=>!!document.fullscreenElement)){
       assert.ok(mobile,'desktop entry should keep the window size');
@@ -58,13 +63,11 @@ async function run(browser,mobile){
       await p.waitForFunction(expected=>turned===expected,mobile&&size.height>size.width);
       await checkPicker(p,alternate);
     }
-    await click(option(initial));await click('#returnSite');await arrive(4);
+    await click('#returnSite');await arrive(4);
     assert.ok(await p.evaluate(()=>!document.fullscreenElement),'manual exit survives map changes');
-    dpr[initial]=await p.evaluate(()=>cam.dpr);
-    assert.ok(dpr.low>0&&dpr.low<dpr.high,JSON.stringify(dpr));
-
-    await click('#place');await click('[data-scene="0"]');await click(option(alternate));
-    await click('#enterSite');await click('#startGame');await arrive(0);
+    await p.reload(load);
+    await checkPicker(p,alternate);
+    await click('[data-scene="0"]');await enter(0);
     assert.equal(await p.evaluate(()=>TrailGS.active&&TrailGS.quality),alternate);
     await click('#density');
     assert.equal(await p.evaluate(()=>TrailGS.quality),initial);

@@ -39,7 +39,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       await shot('meter'+width);
       assert.ok(await p.evaluate(()=>{
         const el=document.getElementById('launchMeter'),b=el.getBoundingClientRect();
-        const q=document.getElementById('qualityPicker').getBoundingClientRect();
+        const q=document.getElementById('mapTools').getBoundingClientRect();
         return (b.right<=q.left||b.bottom<=q.top||b.left>=q.right||b.top>=q.bottom)&&b.left>=0&&b.right<=innerWidth&&b.top>=0&&b.bottom<=innerHeight&&
           el.querySelector('.numbers').scrollWidth<=el.querySelector('.numbers').clientWidth+1;
       }),'clipped '+width);

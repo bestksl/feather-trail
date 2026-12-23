@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
-const url=new URL(process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
+const url=new URL(process.argv[2]||process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve(__dirname,'../旷野之翼.html')));
 url.search='?map=shushan&season=summer';
 async function check(browser,width,height){
   const touch=width<1000;
@@ -16,6 +16,7 @@ async function check(browser,width,height){
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:90000});
     await playing();
     assert.equal(await p.evaluate(()=>SceneQuality.level),'high');
+    assert.equal(await p.locator('#qualityPicker,[data-quality]').count(),0);
     assert.equal(await p.evaluate(()=>CameraPower.left),197);
     await photo('field');
     await hit('#settingsBtn');
@@ -27,7 +28,7 @@ async function check(browser,width,height){
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
     await p.waitForFunction(()=>/\d+ Hz/.test($('refreshHint').textContent),null,{timeout:5000});
     console.log(width,await p.innerText('#refreshHint'),await p.innerText('#fpsValue'),'FPS');
-    assert.equal(await p.getAttribute('#qualityPicker [data-quality=high]','aria-pressed'),'true');
+    assert.equal(await p.getAttribute('[data-level=high]','aria-pressed'),'true');
     await photo('menu');
     await hit('#resumeGame');
     await p.waitForFunction(()=>parseInt($('frameRate').textContent)>0);
@@ -55,7 +56,10 @@ async function check(browser,width,height){
     await hit('#settingsBtn');
     assert.equal(await p.getAttribute('#fpsSwitch','aria-checked'),'true');
     await hit('#resumeGame');
-    await require('./finish-ride.cjs').visit(p,0,hit);
+    // The expanded map's first insect patch is at gate 22, away from stop 0.
+    const patch=await p.evaluate(()=>Shushan.big?22:0);
+    if(!await p.evaluate(i=>Math.hypot(cam.x-Shushan.stations[i].x,cam.z-Shushan.stations[i].z)<.1,patch))
+      await require('./finish-ride.cjs').visit(p,patch,hit);
     await require('./find-insect.cjs')(p);await hit('#macroOpen');await hit('[data-loadout=macro]');
     await p.waitForFunction(()=>Macro.active&&!KitSwap.busy,null,{timeout:9000});
     if(await p.isVisible('#microGotIt'))await hit('#microGotIt');

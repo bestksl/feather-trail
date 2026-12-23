@@ -7,29 +7,18 @@ try{
 }catch{}
 // The map picker can appear before the renderer and the trail have loaded.
 const SceneQuality=(()=>{
-  const controls=document.querySelectorAll('#qualityPicker [data-quality]');
-  const hint=document.getElementById('qualityHint');
   const valid=q=>q==='low'||q==='high';
   let level='high';
   try{
     const saved=localStorage.getItem('xy:quality');
     if(valid(saved))level=saved;
   }catch{}
-  function paint(){
-    for(const b of controls)b.setAttribute('aria-pressed',String(b.dataset.quality===level));
-    hint.textContent=level==='high'
-      ?'优先保留羽毛细节，手机持续掉帧时微调预览。'
-      :'优先跟拍流畅，保存原片时保持画质。';
-  }
   function set(q){
     if(!valid(q)||q===level)return;
     level=q;
     try{localStorage.setItem('xy:quality',level)}catch{}
-    paint();
     window.dispatchEvent(new Event('scenequalitychange'));
   }
-  for(const b of controls)b.onclick=()=>set(b.dataset.quality);
-  paint();
   return {get level(){return level},set};
 })();
 
