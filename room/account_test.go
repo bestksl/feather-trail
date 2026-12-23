@@ -39,6 +39,7 @@ func accountFixture(t *testing.T, path string) *testAccount {
 
 type apiResult struct {
 	Participating bool   `json:"participating"`
+	NameVisible   bool   `json:"nameVisible"`
 	Board         string `json:"board"`
 	accountState
 	Rows  []rankEntry `json:"rows"`
@@ -472,16 +473,16 @@ func TestJournalLeaderboard(t *testing.T) {
 	guest := *c
 	const path = "rank?board=journal"
 	if u := c.call("register", createPlayer, 200).User; u.Public || u.JournalRank {
-		t.Fatal("rank opt-in must be explicit")
+		t.Fatal("nickname visibility must be explicit")
 	}
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":91,"site":1},{"bird":359,"score":50}]}`, 200)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":94,"site":2}]}`, 200)
 	private := func() {
 		t.Helper()
-		if got := guest.call(path, "", 200); got.Board != "journal" || got.Mine != nil || len(got.Rows) != 0 {
+		if got := guest.call(path, "", 200); got.Board != "journal" || got.Mine != nil || got.NameVisible || len(got.Rows) != 1 || got.Rows[0] != (rankEntry{Rank: 1, Name: "私密玩家", Count: 2}) {
 			t.Fatal(got)
 		}
-		if got := c.call(path, "", 200); got.Participating || got.Mine == nil || got.Mine.ID != 1 || got.Mine.Rank != 0 || len(got.Rows) != 0 {
+		if got := c.call(path, "", 200); !got.Participating || got.NameVisible || got.Mine == nil || got.Mine.ID != 1 || got.Mine.Rank != 1 || len(got.Rows) != 1 || !got.Rows[0].Me || got.Rows[0].Name != "私密玩家" {
 			t.Fatal(got)
 		}
 	}
@@ -495,7 +496,7 @@ func TestJournalLeaderboard(t *testing.T) {
 	if got := guest.call(path, "", 200); len(got.Rows) != 1 || got.Rows[0] != (rankEntry{Rank: 1, Name: "溪边绣眼", Count: 2}) {
 		t.Fatal(got)
 	}
-	if got := c.call(path, "", 200); !got.Participating || !got.Rows[0].Me {
+	if got := c.call(path, "", 200); !got.Participating || !got.NameVisible || !got.Rows[0].Me {
 		t.Fatal(got)
 	}
 	if got := c.call("rank", "", 200); got.Participating || len(got.Rows) != 0 {
@@ -517,8 +518,8 @@ func TestJournalLeaderboard(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Higher scores without consent must not shift anyone's rank.
-	if got := guest.call(path, "", 200); len(got.Rows) != 1 || got.Rows[0].Rank != 1 {
+	// Private scores compete even when the caller is outside the public page.
+	if got := c.call(path, "", 200); len(got.Rows) != 100 || got.Rows[0].Name != "私密玩家" || got.Mine.Rank != 102 {
 		t.Fatal(got)
 	}
 	if _, err := c.a.db.Exec("INSERT INTO journal_rank_opt_in SELECT uid FROM accounts WHERE uid>1"); err != nil {

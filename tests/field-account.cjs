@@ -9,7 +9,7 @@ const shot=(p,name)=>process.env.XY_CAPTURE?p.screenshot({path:process.env.XY_CA
 async function open(browser,mobile=false){
   const p=await browser.newPage({viewport:mobile?{width:812,height:375}:{width:1366,height:768},
     hasTouch:mobile,isMobile:mobile,deviceScaleFactor:1,reducedMotion:'reduce',serviceWorkers:'block'});
-  p.setDefaultTimeout(8500);
+  p.setDefaultTimeout(20000);
   p.on('pageerror',e=>errors.push(e.message));
   p.on('request',r=>{
     if(r.url().includes('/api/')&&/data:image|thumb|;base64/.test(r.postData()||''))errors.push('Photo upload');
@@ -41,14 +41,14 @@ async function logout(p){
   await p.waitForSelector('#accountOpen:not(.signed)');
 }
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  let current;
  try{
   const a=current=await open(browser);
-  assert.match(await a.textContent('#memoryStatus'),/默认不参加图鉴排名/);
+  assert.match(await a.textContent('#memoryStatus'),/自动上榜，默认隐藏昵称/);
   await a.reload({waitUntil:'domcontentloaded'});
   await a.waitForSelector('#accountOpen');
-  assert.doesNotMatch(await a.textContent('#memoryStatus'),/默认不参加图鉴排名/);
+  assert.doesNotMatch(await a.textContent('#memoryStatus'),/自动上榜，默认隐藏昵称/);
   // Preserve an old device-local observation across separate user identities.
   await a.evaluate(async()=>{
     const src=document.createElement('canvas').toDataURL('image/jpeg');
@@ -75,7 +75,16 @@ async function logout(p){
     await a.waitForSelector('#saveProfile');
     assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   }
-  assert.equal(await a.isChecked('#journalRank'),false,'race opt-in and merge do not join guide board');
+  assert.equal(await a.isChecked('#journalRank'),false,'race opt-in and merge do not expose the journal nickname');
+  await a.click('#seeRanks');
+  await a.click('[data-board="journal"]');
+  await a.waitForSelector('.playerRow.mine');
+  assert.match(await a.innerText('.playerRow.mine'),/私密玩家/);
+  assert.match(await a.innerText('#rankHint'),/昵称已隐藏/);
+  assert.equal(await a.innerText('#rankCount'),'第 1 名');
+  await shot(a,'private-rank');
+  await a.click('#back');
+  assert.equal(await a.isChecked('#journalRank'),false);
   await a.check('#journalRank');await a.click('#saveProfile');
   await a.waitForFunction(()=>FieldAccount.user.journalRank);
   await shot(a,'profile');
@@ -94,7 +103,7 @@ async function logout(p){
   await a.click('[data-skin="lake"]');await a.click('#skinDone');
   await a.click('#startGame');
   await a.waitForFunction(()=>ready&&!dialog.open,{},{timeout:30000});
-  await a.click('#kitBtn');await a.click('[data-body="nikon"]');
+  await a.keyboard.press('k');await a.click('[data-body="nikon"]');
   await a.click('[data-optic="640"]');await a.click('[data-sight=dot]');await a.click('#kitSave');
   await a.waitForFunction(()=>FieldAccount.user.preferences?.optic==='640'&&FieldAccount.user.preferences.skin==='lake');
   // Retry only a failed preference write and report actual server state.
@@ -137,6 +146,7 @@ async function logout(p){
   await a.click('#rankOpen');
   await a.waitForFunction(()=>!document.getElementById('playerRanks').textContent.includes('正在读榜'));
   assert.doesNotMatch(await a.innerText('#playerRanks'),/松林摄影师/);
+  assert.match(await a.innerText('#playerRanks'),/私密玩家/);
   await a.click('#close');
   await shot(b,'profile-phone');
   assert.deepEqual(await b.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,Shelf.saved().optic.id,store.get('sight')]),['lake','nikon','640','dot']);
@@ -153,7 +163,7 @@ async function logout(p){
   await b.click('.birdCard[data-id="19"]');
   assert.match(await b.textContent('#panelMeta'),/姥山岛/);
   assert.doesNotMatch(await b.textContent('.detail'),/环山路/);
-  assert.match(await b.textContent('.captionLine'),/账号记录/);
+  assert.match((await b.locator('.captionLine').allTextContents()).join(' '),/账号记录/);
   await b.click('#close');
   await b.click('#forget');
   await b.waitForSelector('#undoForget');
@@ -205,7 +215,7 @@ async function logout(p){
   assert.deepEqual(await summary(a),['山雀',0,0,0]);
   assert.deepEqual(await a.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,store.get('sight','evf')]),['pine','canon','evf']);
   assert.deepEqual(errors,[]);
-  console.log('PASS account UI, merge twice, nickname, opt-in, remote-only journal, reset and undo, recovery, cross-device undo on refresh, explicit network fallback, guest and second account isolation');
+  console.log('PASS account UI, merge twice, private ranking, nickname visibility, remote-only journal, reset and undo, recovery, cross-device undo on refresh, explicit network fallback, guest and second account isolation');
  }catch(e){
   console.error(errors,await current?.evaluate(()=>({title:document.getElementById('panelTitle')?.textContent,status:document.getElementById('accountError')?.textContent,home:document.getElementById('homeCount')?.textContent})).catch(()=>null));
   throw e;

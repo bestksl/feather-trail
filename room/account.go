@@ -36,8 +36,8 @@ CREATE TABLE IF NOT EXISTS accounts (
  salt BLOB NOT NULL, secret BLOB NOT NULL, recovery BLOB NOT NULL,
  created INTEGER NOT NULL
 );
--- Consent is separate from live race visibility. No membership is
--- inferred from existing accounts, nicknames or synchronized photos.
+-- This opt-in only controls nickname display on the journal leaderboard.
+-- It is independent of live race participation.
 CREATE TABLE IF NOT EXISTS journal_rank_opt_in (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE
 );
@@ -393,6 +393,7 @@ type rankEntry struct {
 }
 type leaderboard struct {
 	Participating bool        `json:"participating"`
+	NameVisible   bool        `json:"nameVisible"`
 	Board         string      `json:"board"`
 	Enabled       bool        `json:"enabled"`
 	Rows          []rankEntry `json:"rows"`
@@ -409,8 +410,10 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 	if u != nil {
 		me = u.ID
 		out.Mine = &rankEntry{ID: me, Me: true}
-		out.Participating = u.JournalRank
-		if !journal {
+		if journal {
+			out.Participating = true
+			out.NameVisible = u.JournalRank
+		} else {
 			out.Participating = u.Public
 			out.Mine.Name = u.Name
 			out.Mine.Count = u.Count
@@ -420,10 +423,11 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
    JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid`
 	if journal {
 		// One row per (uid, bird), regardless of map or number of photos.
-		// Filter before ranking so private collections cannot affect positions.
+		// Aggregate all journals. Mask private names before they leave SQLite.
 		out.Board = "journal"
-		totals = `SELECT r.uid,a.nickname,count(*) AS n FROM journal_rank_opt_in r
-   JOIN accounts a USING(uid) JOIN journal j USING(uid) GROUP BY r.uid`
+		totals = `SELECT j.uid,CASE WHEN r.uid IS NULL THEN '私密玩家' ELSE a.nickname END AS nickname,j.n
+   FROM (SELECT uid,count(*) AS n FROM journal GROUP BY uid) j
+   JOIN accounts a USING(uid) LEFT JOIN journal_rank_opt_in r USING(uid)`
 	}
 	rows, err := tx.Query(`WITH totals AS (`+totals+`), ranked AS (
    SELECT *, rank() OVER(ORDER BY n DESC) AS pos FROM totals
@@ -441,7 +445,6 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 		}
 		row.Me = row.ID == me
 		if row.Me {
-			row.Name = u.Name
 			own := row
 			out.Mine = &own
 		}
