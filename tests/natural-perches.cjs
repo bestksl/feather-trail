@@ -27,6 +27,26 @@ const reset=()=>{
   W.reset(4,false,1,trunks,land.lakeLife,land.roost.members);
   W.populate(W.lineup(4,1));
 };
+reset();
+assert.ok(!W.ids().includes(18)&&W.exchange(18));
+const {roost}=land;
+const ground=roost.members.filter(a=>a.flock==='sparrow');
+assert.ok([22,23,24].some(i=>ground.filter(a=>a.stop===i).length>=6));
+assert.equal(new Set(ground.map(a=>a.refuge)).size,ground.length);
+assert.ok(roost.members.some(a=>a.flock==='magpie'));
+const first=ground.find(a=>a.spots.length>1),home=first.home;
+const neighbours=ground.filter(a=>a.stop===first.stop);
+const walker={x:home[0],y:home[1]+1.62,z:home[2]};
+roost.step(0,walker);
+roost.step(.4,walker);
+assert.ok(neighbours.every(a=>a.trip?.to===a.refuge));
+for(let t=1;t<16;t++)roost.step(t,walker);
+assert.ok(neighbours.every(a=>a.away&&!a.trip));
+walker.x+=18;
+for(let t=16;t<27;t++)roost.step(t,walker);
+assert.ok(neighbours.every(a=>!a.away&&!a.trip));
+assert.notEqual(first.home,home);
+assert.ok(neighbours.some(a=>roost.sample(a,a.landed+1.14).action.stage==='啄食'));
 const locations=new Set();
 for(let i=0;i<18;i++){
   reset();

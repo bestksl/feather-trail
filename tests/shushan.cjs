@@ -79,7 +79,7 @@ async function run(browser,width,height,mobile){
       [...document.querySelectorAll('#atlasView,.region img')].every(im=>im.complete&&im.naturalWidth));
     assert.equal(await p.textContent('#destination'),'大蜀山');
     assert.equal(await p.getAttribute('#sunrise','aria-pressed'),'true');
-    assert.match(await p.textContent('#aboutSite'),/环山路|蜀峰湾|火山/);
+    assert.match(await p.textContent('#aboutSite'),/环山路|蜀峰湾|火山|电视塔/);
     assert.deepEqual(await p.locator('[data-scene]').evaluateAll(nodes=>nodes.map(n=>+n.dataset.scene).sort()),[0,1,2,3,4,6,7]);
     assert.equal(await p.getAttribute('[data-season=random]','aria-pressed'),'true');
     await shot('menu');
@@ -88,14 +88,23 @@ async function run(browser,width,height,mobile){
     await require('./finish-ride.cjs').visit(p,0,tap);
     assert.equal(await p.textContent('#minimap span'),'环山路');
     await shot('day');
-    const first=19; // The seasonal pitta now rotates instead of spawning on every outing.
+    // Aim the test camera at an actual local bird. Perches and the
+    // suggested target change with each outing, including in summer.
+    const first=await p.evaluate(()=>{
+      const b=[...group,...(group.offscreen||[])].find(b=>b.id===b.key&&!b.flight&&b.depth>0);
+      if(!b)throw Error('No local resting subject');
+      cam.yaw=Math.atan2(b.x-cam.x,cam.z-b.z);
+      cam.pitch=Math.atan2(b.y-cam.y+.1,Math.hypot(b.x-cam.x,b.z-cam.z));
+      target=b.id;updateGoal();World.project();group=World.flock(clock);
+      return b.id;
+    });
     await photograph(first,4,1);
 
     // Check both ways to visit a station: click the actual map, then the list.
     for(const stop of [1,2]){
       await tap('#minimap');await tap('#mapStops');
       await p.locator('#parkPlan').waitFor();
-      assert.equal(await p.locator('[data-stop]').count(),29);
+      assert.equal(await p.locator('[data-stop]').count(),await p.evaluate(()=>Shushan.stations.length));
       assert.deepEqual(await p.locator('[data-stop] strong').allTextContents(),await p.evaluate(()=>Shushan.stations.map(s=>s.name)));
       if(stop===1){
         await shot('map');

@@ -560,8 +560,8 @@ const ShushanLocal=(()=>{
   }
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,phase,branches},i)=>({
-      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,phase,branches},i)=>({
+      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     // Waterfowl follow independent closed circuits. At landing the clock
@@ -590,13 +590,18 @@ const ShushanLocal=(()=>{
       return true;
     }
     function depart(a,t,practice){
+      if(a.spots&&!a.away){
+        // Stagger the return. The timer restarts while the food is guarded.
+        a.stay=a.flock==='sparrow'?1.1+Math.random()*3.6:4+Math.random()*7;
+        a.depart=null;
+      }
       const to=a.away?a.home:a.refuge;
       // A bird may have hopped to the other side of its twig. Start the
       // trip at its current feet, not the original landing coordinate.
       const p=sample(a,t);
       if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
       a.at=[p.x,p.y,p.z];
-      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
+      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
@@ -617,6 +622,11 @@ const ShushanLocal=(()=>{
       }
       last=t;
       const startled=new Set();
+      // One feeding sparrow flushing alerts neighbours in the same patch.
+      for(const a of members){
+        if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||!cam)continue;
+        if(Wildlife.alarm(a.id,...a.at,cam,screened,true)===2)startled.add(a.stop);
+      }
       for(const a of members){
         if(a.flock&&cam&&!a.trip){
           const d2=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
@@ -631,6 +641,12 @@ const ShushanLocal=(()=>{
         if(a.trip){
           if(t<a.trip.start+a.trip.duration)continue;
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
+          if(a.spots){
+            if(a.away){
+              const others=a.spots.filter(p=>p!==a.home);
+              if(others.length)a.home=others[Math.floor(Math.random()*others.length)];
+            }else a.stay=21+Math.random()*36;
+          }
           if(a.branches){
             chooseBranch(a,cam,screened);
             a.stay=(10+Math.random()*22)*(Wildlife.habit?.(a.id)?.[1]??1);
@@ -655,6 +671,15 @@ const ShushanLocal=(()=>{
           const to=a.away?a.home:a.refuge;
           let safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
           const due=a.stay??(a.flock==='sparrow'?(a.away?14:32)+7*sin(a.landed+a.phase):a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
+          if(a.spots&&a.away&&!safe){a.landed=t;continue}
+          if(a.flock==='sparrow'&&!a.away){
+            if(startled.has(a.stop)&&a.depart==null)a.depart=t+.035+Math.random()*.32;
+            if(alarm===2||a.depart!=null&&t>=a.depart){
+              notify?.(2,a.id);
+              depart(a,t,false);
+              continue;
+            }
+          }
           if(alarm===1)notify?.(1,a.id);
           if(a.branches&&!safe){
             if(alarm!==2&&t-a.landed<=due)continue;
@@ -708,6 +733,22 @@ const ShushanLocal=(()=>{
           p.tilt=-Wildlife.facing(4)*.79*dip;p.poseY*=1-.16*dip;
           p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
           p.action={stage:lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
+          return p;
+        }
+        if(a.id===9&&a.spots){
+          // Walk on short turf, pause and probe below the surface. The
+          // long bill stays down for longer than a seed-eater's peck.
+          const span=4.7+.5*sin(a.phase),elapsed=t-a.landed+a.phase*.53;
+          const cycle=Math.floor(elapsed/span),u=elapsed%span;
+          const walk=blend(u/1.05),back=(cycle+(a.face<0?1:0))%2;
+          const probe=start=>blend((u-start)/.24)*(1-blend((u-start-.46)/.26));
+          const dip=reduce?0:probe(1.23)+(cos(a.phase+cycle)>-.3?probe(2.28):0);
+          p.x+=.45*(back?1-walk:walk);
+          p.y=soilY(p.x,p.z)+.013+(reduce?0:.012*sin(4*Math.PI*walk)**2);
+          p.tilt=-Wildlife.facing(9)*(.97*dip+.044*sin(8*Math.PI*walk));
+          p.poseY*=1-.16*dip;
+          p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(9)>0);
+          p.action={stage:walk<1?'行走':dip>.2?'探食':'警戒'};
           return p;
         }
         // Thrushes take two short steps before probing, then hop and turn.

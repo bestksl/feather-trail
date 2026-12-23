@@ -568,7 +568,7 @@ const DashuScene=(()=>{
     const feedingSites=new Map(),gateStops=[22,23,24];
     function singer(stop,branches,required=false){
       if(branches.length<2)return;
-      if(!night&&branches.length>=6&&[0,22,23,24,27].includes(stop))feedingSites.set(stop,branches);
+      if(!night&&branches.length>=6&&[0,6,9,12,14,15,19,22,23,24,25,26,27,30,32,33,35].includes(stop))feedingSites.set(stop,branches);
       const edge=gateStops.includes(stop)||[0,9,14,15,19,30].includes(stop);
       const grey=edge?.68:branches.length>=6?.28:.16;
       if(!required&&Math.random()<(edge?.05:.16))return;
@@ -590,28 +590,45 @@ const DashuScene=(()=>{
       }
       if(feedingSites.get(stop)===branches)feedingSites.set(stop,free);
     }
-    function feedSparrows(){
-      // Roll once per outing. At least one gate has a flock, but different
-      // gates can be quiet. Reserve separate escape tips on nearby trees.
+    function feedGround(){
+      // Sample a food patch once per outing, away from water, decks, walls
+      // and steep ground. Returning birds choose a different contact in it.
       const busy=gateStops[floor(Math.random()*gateStops.length)];
       for(const [stop,tips] of feedingSites){
-        if(stop!==busy&&Math.random()>(gateStops.includes(stop)?.76:.58))continue;
-        const {x,z,yaw}=stations[stop],peach=stop===27;
-        const cx=peach?S.wx-364.55:x+9.6*sin(yaw),cz=peach?S.wz+170.82:z-9.6*cos(yaw);
-        const nearby=obstacles.filter(o=>abs(o.x-cx)<o.r+5&&abs(o.z-cz)<o.r+5);
+        const {x,z,yaw}=stations[stop],gate=gateStops.includes(stop);
+        const flock=gate||stop===0||stop===27;
+        if(stop!==busy&&Math.random()>(gate?.57:flock?.47:.54))continue;
+        const id=flock?4:Math.random()<(season===3?.12:.33)?9:22;
+        const count=flock?min(tips.length,6+floor(Math.random()*4)):1;
+        const nearby=obstacles.filter(o=>abs(o.x-x)<o.r+26&&abs(o.z-z)<o.r+26);
         const clear=(u,v)=>S.walkable(u,v)&&!S.board(u,v)&&!S.basin(u,v,1.01)&&
-          nearby.every(o=>(o.x-u)**2+(o.z-v)**2>(o.r+.21)**2);
-        const flock=[],count=min(tips.length,6+floor(Math.random()*4));
-        for(let i=0;i<80&&flock.length<count;i++){
-          const across=(Math.random()-.5)*(peach?2.6:5.3),along=(Math.random()-.5)*(peach?2:3.6);
-          const u=cx+across*cos(yaw)+along*sin(yaw)-.28,v=cz+across*sin(yaw)-along*cos(yaw);
-          if(!clear(u,v)||!clear(u+.28,v)||!clear(u+.56,v)||abs(ground(u+.56,v)-ground(u,v))>.19)continue;
-          if(flock.some(b=>abs(b.home[0]-u)<.94&&abs(b.home[2]-v)<.54))continue;
-          const refuge=tips[flock.length];
-          flock.push({id:4,stop,flock:'sparrow',feeding:true,home:[u,ground(u,v)+.013,v],refuge,
-            phase:Math.random()*6.28,size:.91+.14*Math.random(),face:Math.random()<.5?-1:1});
+          (flock||S.trail(u,v,true)>1.65)&&!S.yard(u,v)&&
+          nearby.every(o=>(o.x-u)**2+(o.z-v)**2>(o.r+.33)**2);
+        let best=[];
+        for(let k=0;k<9&&best.length<count;k++){
+          const a=yaw+(Math.random()-.5)*(gate?.93:2.9);
+          const d=gate?9.7+Math.random()*7.7:8.4+Math.random()*11;
+          const cx=x+d*sin(a),cz=z-d*cos(a);
+          if(!clear(cx,cz))continue;
+          const group=[];
+          for(let i=0;i<64&&group.length<count;i++){
+            const u=cx+(Math.random()-.5)*5.6-.28,v=cz+(Math.random()-.5)*3.9;
+            if(group.some(b=>abs(b.home[0]-u)<1.21&&abs(b.home[2]-v)<.78))continue;
+            if(hypot(u-x,v-z)<7.6||!clear(u-.2,v)||!clear(u+.28,v)||!clear(u+.76,v)||
+              abs(ground(u+.76,v)-ground(u-.2,v))>.23)continue;
+            const spots=[[u,ground(u,v)+.013,v]];
+            for(const side of [-1,1]){
+              const px=u+side*.16,pz=v+(Math.random()-.5)*.52;
+              if(clear(px,pz)&&clear(px+.28,pz)&&clear(px+.56,pz)&&abs(ground(px+.56,pz)-ground(px,pz))<.17)
+                spots.push([px,ground(px,pz)+.013,pz]);
+            }
+            const refuge=tips[group.length];
+            group.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,home:spots[0],spots,refuge,
+              phase:Math.random()*6.28,size:.91+.14*Math.random(),face:Math.random()<.5?-1:1});
+          }
+          if(group.length>best.length)best=group;
         }
-        if(flock.length>=3)seats.push(...flock);
+        if(best.length>=(flock?3:1))seats.push(...best);
       }
     }
     // Put birds on branch tips at the field stops, never at interpolated
@@ -733,7 +750,7 @@ const DashuScene=(()=>{
     }
     yield 81;
     const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season});
-    if(!night)feedSparrows();
+    if(!night)feedGround();
     canopy.needsUpdate=true;
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
     yield 82;

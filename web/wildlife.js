@@ -72,7 +72,7 @@ const Wildlife=(()=>{
     const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.length)));
     return base*ratio;
   }
-  function grove(id){return id===224||id===3||id===4||id===245}
+  function grove(id){return id===224||id===3||id===4||id===9||id===245}
   for(const bird of added){
     restFace.push(bird.right?1:-1);
   }
@@ -399,6 +399,8 @@ const Wildlife=(()=>{
       if(local>=5&&(!cut||close>=2))break;
       const d=lakeDistance(a.at);
       if(a.trip||a.guest||tracked(a.id)||singing(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
+      // A scarce visitor keeps its territory when the player changes stops.
+      if(rotatingPitta(site,a.id)||a.id>=30&&Catalog[a.id]?.tier>=2)continue;
       if(sparse&&d>24&&arrive(a,t))break;
       if(d<(cut?38:49))continue;
       let free=localSpots(a.spots,cut,a);
@@ -412,7 +414,7 @@ const Wildlife=(()=>{
     }
   }
   function resident(id,first,extra,viewer,companion){
-    const mountain=viewer&&id>=30&&(site===4||site===5);
+    const mountain=viewer&&(id>=30||rotatingPitta(site,id))&&(site===4||site===5);
     let choices=territory(id);
     if(mountain&&!owlSites.has(id)){
       const fishery=feeding?.visitor(id,viewer);

@@ -67,7 +67,7 @@ function hideTips(){
 function updateGoal(){
   $('goalImage').src=file(target);
   $('goalName').textContent=birds[target].name;
-  $('goalTitle').textContent=target>=30&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)&&!(cam.place===4&&Wildlife.grove(target))?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
+  $('goalTitle').textContent=(target>=30||Wildlife.rotatingPitta(cam.place,target))&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)&&!(cam.place===4&&Wildlife.grove(target))?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
   $('count').textContent=anyCount()+' / '+birds.length;
   $('placeName').textContent=habitats[cam.place][0]+(Atlas.seasonal(cam.place)&&!touchDisplay.matches?' · '+Atlas.caption[cam.season]:'');
   $('total').textContent=photos.length;
@@ -858,7 +858,7 @@ async function addResident(bird,ticket){
 }
 async function requestTarget(id){
   if(cam.place===4&&Wildlife.grove(id)){
-    toast(id===4?'从北门、南门或西入口往前看，树麻雀常在路面上成群跳着啄食。':id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
+    toast(id===4||id===9?Guide.clue(birds[id],4):id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
     return;
   }
   if(cam.place===4&&Soaring.ids().includes(id)){toast(Guide.clue(birds[id],4),4800);return}
