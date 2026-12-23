@@ -26,7 +26,9 @@ const Foothills=(()=>{
       h=max(37-d*.34,min(37+d*.34,h));
       if(abs(x+554)<13&&abs(z-508)<12)h-=min(1.2,max(0,1.1-pool(x,z))*7);
     }
-    else if(abs(x+818)<70&&abs(z+360)<70){
+    // Blend back into the natural slope past the bridge approaches.
+    // The former 70 m crop left a nine-metre step on the summit road.
+    else if(abs(x+818)<230&&abs(z+360)<230){
       x-=ridge[0];z-=ridge[1];
       const rise=max(0,hypot(x+545,z+240)-14)*.35;
       h=max(98-rise,min(98+rise,h));
@@ -50,7 +52,9 @@ const Foothills=(()=>{
     return abs(x+545)<3&&abs(z+240)<11&&abs(z+240-.37*(x+545))>2.1;
   }
   const deck=(x,z)=>z< -1266?bridge(z-street[1])&&abs(x-stream(z-street[1]))<=3.8:
-    abs(x+818)<3.6&&abs(z+360-.37*(x+818))<=2.1;
+    abs(x+818)<6.5&&abs(z+360)<4.3&&
+    abs((x+818)*cos(.35)+(z+360)*sin(.35))<=6&&
+    abs((z+360)*cos(.35)-(x+818)*sin(.35))<=2.2;
   function chart(g,px,pz,s){
     g.fillStyle='#d79a68';
     for(let j=0;j<8;j++)g.fillRect(px(122),pz(-1504+j*29),s*17,s*22);

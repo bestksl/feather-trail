@@ -21,12 +21,43 @@ assert.equal(S.walkable(-593,982),true);
 assert.equal(S.walkable(-593,1007),false);
 assert.equal(S.walkable(-1462.5,577.5),false);
 assert.equal(S.walkable(-1597.5,-502.5),false);
+// Both lakes must be visible from eye level, even before climbing the tower.
+const summit=S.stations[5];
+for(const lake of S.lakes.slice(1,3)){
+  const eye=S.floor(summit.x,summit.z)+1.62;
+  for(let j=1;j<1000;j++){
+    const t=j/1000,x=summit.x+t*(lake.x-summit.x),z=summit.z+t*(lake.z-summit.z);
+    assert.ok(S.ground(x,z)<eye+t*(lake.y-eye),'summit skyline '+[x,z]);
+  }
+}
+for(const line of S.network)for(const point of line){
+  assert.ok(Array.isArray(point)&&point.length===2&&point.every(Number.isFinite));
+}
 for(const [night,season] of [[false,1],[true,3]]){
   const scene=new T.Scene(),land=S.create(scene,images,night,season);
   P.reset(land.obstacles);
   for(const [i,s] of S.stations.entries()){
     assert.ok(P.clear(s.x,s.z),s.name);
     assert.equal(S.zone(s.x,s.z),i);
+  }
+  // Check the physical centre lines too. A valid detour in the route
+  // planner should not hide a broken bridge, railing or blocked crossing.
+  const avenue=S.roads.find(r=>r.kind==='avenue'),gate=S.stations[21],bridge=S.stations[30];
+  const [cx,cz]=S.frontage(0);
+  assert.ok(avenue.points.some(([x,z])=>x===cx&&z===cz));
+  assert.ok(Math.hypot(gate.x-cx,gate.z-cz)<25);
+  assert.ok(scene.getObjectByName('玉兰大道'));
+  const paths=[avenue,S.roads.find(r=>r.kind==='paving'&&r.points[0][0]===gate.x),
+    S.roads.find(r=>r.points.some(([x,z])=>x===bridge.x&&z===bridge.z))];
+  for(const {points} of paths){
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[u,v]=points[i],steps=Math.ceil(Math.hypot(x-u,z-v)*2);
+      assert.ok(P.bikeLane(x,z,u,v),'grade '+[x,z,u,v]);
+      for(let k=0;k<=steps;k++){
+        const a=x+(u-x)*k/steps,b=z+(v-z)*k/steps;
+        assert.ok(P.clear(a,b,.32),'blocked '+[a,b]);
+      }
+    }
   }
   // An uninterrupted street, bridge decks above the canal and an open zoo entrance.
   for(let z=-1528;z<=-1248;z++)assert.ok(P.clear(145,z,.55),'street '+z);

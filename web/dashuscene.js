@@ -147,8 +147,29 @@ const DashuScene=(()=>{
       return item;
     }
     function box(x,y,z,w,h,d,color,a=0){boxes.push([x,y,z,w,h,d,color,a])}
+    // One repeating 22 m street section with paired yellow centre lines,
+    // broken lane lines and pale tiled pavements. No per-dash draw calls.
+    const paint=document.createElement('canvas');paint.width=paint.height=512;
+    const inkRoad=paint.getContext('2d');
+    function stripe(x,w,color,y=0,h=512){
+      inkRoad.fillStyle=color;inkRoad.fillRect(x,y,w,h);
+    }
+    stripe(0,512,winter?'#797e81':'#545b60');
+    for(const x of [250,259])stripe(x,3,'#efbf5c');
+    for(const side of [-1,1]){
+      for(let y=0;y<512;y+=256)stripe(254+side*80,4,'#f6f2e3',y,95);
+      stripe(254+side*158,4,'#f6f2e3');
+      const left=side===1?427:0;
+      stripe(left,85,winter?'#d2d7dc':'#b2a392');
+      for(let y=0;y<512;y+=16)stripe(left,85,'#897f76',y,1);
+      for(let j=0;j<5;j++)stripe(left+j*17,1,'#897f76');
+      stripe(252+side*167,8,'#d7d3c7');
+    }
+    const asphalt=lambert({map:texture(paint),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+    dapple(asphalt,false);
     // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
-    for(const {points,width} of S.roads){
+    for(const {points,width,kind} of S.roads){
+      const avenue=kind==='avenue';
       if(points[0][1]===-1528)continue;
       const p=[],uv=[],ix=[];
       let dist=0;
@@ -161,16 +182,19 @@ const DashuScene=(()=>{
           const prev=j===0?points[i-2]:j===n?points[i+1]:null;
           if(prev)angle=Math.atan2((v-z)/len+(j?(prev[1]-v):(z-prev[1]))/hypot(prev[0]-a,prev[1]-b),
             (u-x)/len+(j?(prev[0]-u):(x-prev[0]))/hypot(prev[0]-a,prev[1]-b));
+          // Test the centre of each strip so both approaches stop at the deck.
+          const paved=j&&!onApron(a,b)&&!S.yard(a,b)&&!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n));
           for(let k=0;k<=4;k++){
             const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
-            p.push(xx,paving(xx,zz)+.043,zz);uv.push(k/4,(dist+len*j/n)/width);
-            if(k&&j&&!onApron(a,b)&&!S.yard(a,b)&&!S.board(a,b))ix.push(q-6,q-1,q,q-6,q,q-5);
+            p.push(xx,paving(xx,zz)+(avenue?.083:.043),zz);uv.push(k/4,(dist+len*j/n)/width);
+            if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
         }
         dist+=len;
       }
       const approach=points[0][0]===145&&points[0][1]===-1248;
-      mesh(geometry(p,uv,ix),approach?entryPath:detail,approach?'北门林荫道':'山路');
+      mesh(geometry(p,uv,ix),avenue?asphalt:approach||kind==='paving'?entryPath:detail,
+        avenue?'玉兰大道':approach?'北门林荫道':'山路');
 
     }
     cells.clear();
@@ -257,7 +281,7 @@ const DashuScene=(()=>{
       group.updateMatrixWorld(true);
     }
     district(S.temple,S.angle,(group,obs,soilY)=>{
-      Kaifu.create(group,season,night,texture,soilY,obs,occluders,owned,mobile,(x,z)=>S.trail(...S.temple([x,z])));
+      Kaifu.create(group,season,night,texture,soilY,obs,occluders,owned,mobile,(x,z)=>S.trail(...S.temple([x,z]),true));
     });
     const west=([x,z])=>[x+S.wx,z+S.wz];
     district(west,0,(group,obs,soilY)=>{
@@ -281,17 +305,46 @@ const DashuScene=(()=>{
       if(S.trail(x,z,true)<r)continue;
       rocks.push([x,ground(x,z),z,r,1.6*r,r,0x69655e,i]);
     }
-    // The eastern avenue runs between forest and water, with a raised crossing.
-    for(let i=-260;i<=260;i++){
-      const z=i*5;
-      box(921,ground(921,z)-.19,z,17,.39,5.1,0x53585c);
-      if(i%2===0)box(921,ground(921,z)+.024,z,.24,.05,3,0xefd394);
+    // Street furniture follows the same rotated axis as the temple gate.
+    const roadBox=(a,d,y,w,h,l,color)=>{
+      const [x,z]=S.frontage(a,d);
+      box(x,20+y,z,w,h,l,color,S.bearing);
+    };
+    for(let j=-8;j<=8;j++)roadBox(0,58+j*.82,.10,5,.02,.42,0xf5f3df);
+    for(const side of [-1,1]){
+      roadBox(side*4,58+side*3.6,.10,.32,.02,6.7,0xf5f3df);
+      for(let a=-108;a<=60;a+=24){
+        const d=58+side*7.95;
+        roadBox(a,d,3.45,.12,6.9,.12,0x424c4d);
+        roadBox(a,d-side*.8,6.86,.1,.11,1.7,0x586267);
+        roadBox(a,d-side*1.7,6.8,.45,.16,1,night?0xffe6a9:0xc9cfd3);
+        const [x,z]=S.frontage(a,d);
+        obstacles.push({x,z,r:.12});
+      }
     }
+    for(const a of [-23,-20,-17]){
+      const [x,z]=S.frontage(a,67.9);
+      obstacles.push({x,z,r:1.53});
+    }
+    for(const a of [-23,-20,-17])roadBox(a,67.9,1.52,.14,3,.14,0x344848);
+    roadBox(-20,67.9,2.92,7.8,.24,2.3,0x325155);
+    roadBox(-20,68.1,1.54,5.9,1.42,.1,0x538078);
+    roadBox(-20,67.6,.48,5.6,.14,.52,0xa47a52);
+    const sign=document.createElement('canvas');sign.width=768;sign.height=128;
+    const ctx=sign.getContext('2d');
+    ctx.fillStyle='#184b46';ctx.fillRect(0,0,768,128);
+    ctx.fillStyle='#ffefc7';ctx.textAlign='center';ctx.font='bold 86px sans-serif';
+    ctx.fillText('开福寺    玉兰大道',384,97);
+    const stop=mesh(new T.PlaneGeometry(6.6,1.1),new T.MeshBasicMaterial({map:texture(sign)}),'开福寺站牌');
+    const [sx,sz]=S.frontage(-20,68);
+    stop.position.set(sx,21.52,sz);stop.rotation.y=S.bearing+PI;
+    // Meet the forest floor beyond the detailed terrain, below the skyline.
+    box(1950,0,0,700,14,3500,0x798b79);
     const houses=[];
     for(let i=0;i<500;i++){
       const x=i<260?1670+random()*630:random()*3800-1830;
       const z=i<260?random()*3400-1700:(i%2?1:-1)*((i%2?1470:1810)+random()*510);
-      const h=20+random()**2*125;
+      const h=20+random()**2*(i<260?92+40*cos(z/182)+34*sin(z/98):125);
       houses.push([x,h/2,z,18+random()*29,h+12,20+random()*27,night?0x263a51:[0xacb2b5,0xb1b6c5,0xc9bda9][i%3]]);
     }
     const windows=document.createElement('canvas');windows.width=64;windows.height=256;
@@ -303,16 +356,22 @@ const DashuScene=(()=>{
     // positions inside a slope. Only the two inner forest stands host owls.
     for(const [i,stop] of stations.entries()){
       const perches=[],{x,z,yaw}=stop;
-      for(let k=0;k<32&&perches.length<4;k++){
-        const a=yaw+[-.6,.6,-.95,.95][k%4]+.14*random(),d=8+random()*7;
+      // A trail junction can occupy both sides of an owl stop. If the
+      // forward arc is full, sample the rest of the same forest clearing.
+      const owlStand=i===8||i===13;
+      for(let k=0;(k<32&&perches.length<4)||(owlStand&&k<64&&perches.length<3);k++){
+        const a=yaw+(k<32?[-.6,.6,-.95,.95][k%4]+.14*random():k*2.39996),d=8+random()*7;
         const u=x+sin(a)*d,v=z-cos(a)*d;
-        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||abs(u-921)<11||
+        // Frame the summit and temple from the sides. Neither view should
+        // be obscured by a perch generated directly in front of the camera.
+        if((i===5&&u>x&&abs(v)<(u-x)*.92)||(i===20&&Math.abs(a-yaw)<.88))continue;
+        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
            hypot(u+62,v+9)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
         const tree=grow(u,v,8+random()*4,.19);
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
         perches.push(p);A.tree.push(p);
         if(ground(u,v)>83)A.deep.push(p);
-        if((i===8||i===13)&&A[i].length<6){
+        if(owlStand&&A[i].length<6){
           A[i].push(p);
           A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
         }
@@ -342,14 +401,19 @@ const DashuScene=(()=>{
     // whole stands in the distance, replaced by leaf cards along the trail.
     for(let z=S.north;z<S.limit-11;z+=13)for(let x=S.westEdge;x<S.bank(z)-11;x+=13){
       const u=x+11*random(),v=z+11*random();
-      const overlook=u> -47&&u<218&&abs(v)<19+(u+47)*.29;
-      if((overlook&&u<35)||abs(u-484.5)<7&&abs(v+384)<9||abs(u-921)<11||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
+      const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
+      if((overlook&&u<35)||abs(u-484.5)<7&&abs(v+384)<9||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
         S.court(u,v)&&Kaifu.clear(...S.local(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
         entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
       const h=ground(u,v);
       if(random()<(h>42?.06:.32))continue;
-      grow(u,v,overlook&&u<115?2+random()*2:h>42?13+random()*8:9+random()*8,.19+random()*.21);
+      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21);
       if(S.trail(u,v,true)<5)bush(u,h,v,3.9);
+    }
+    // Low shrubs frame the near lip without hiding water behind the crowns.
+    for(let k=0;k<64;k++){
+      const x=-25+(k%6)*4+3*cos(k*2.4),z=(k%2?1:-1)*(6+k%19);
+      if(S.trail(x,z,true)>2)bush(x,ground(x,z),z,1.2+.55*cos(k*.92));
     }
     const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,water,obstacles,occluders,seats,night,winter,season});
     canopy.needsUpdate=true;

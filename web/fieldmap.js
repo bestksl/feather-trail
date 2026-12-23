@@ -218,9 +218,9 @@ const FieldMap=(()=>{
       line(points.map(([x,z])=>[x+S.wx,z+S.wz]));g.fillStyle=land?'#73965e':'#3894a6';g.fill();
     }
     Foothills.chart(g,px,pz,shushanScale);
-    for(const shadow of [true,false])for(const {points,width} of S.roads){
-      line(points);g.strokeStyle=shadow?'#223525':width>=4?'#e7c389':'#bcc999';
-      g.lineWidth=width*.69+(shadow?2:0);g.stroke();
+    for(const shadow of [true,false])for(const {points,width,kind} of S.roads){
+      line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':width>=4?'#e7c389':'#bcc999';
+      g.lineWidth=(kind==='avenue'?4:width*.69)+(shadow?2:0);g.stroke();
     }
     g.save();g.translate(px(555),pz(1035));g.rotate(S.angle+Kaifu.gate.yaw);
     g.fillStyle='#ab473c';g.strokeStyle='#ffda97';g.lineWidth=1.5;
