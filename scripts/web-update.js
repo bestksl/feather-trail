@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山四面山坡铺设登山石阶，自动骑行会绕开台阶','山路沿途增加木栏、岩坡和林下蕨丛','地图选北山口，沿路牌经半山云径步行登顶'];
+  const notes=['大蜀山石阶绕过山腰岩坡，沿途多了几处急弯','进山时留意脚下，树麻雀和乌鸫会换地方觅食','抬头看看门楼、路牌和电视塔，横排头坝顶也可能有鸟停歇'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

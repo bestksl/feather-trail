@@ -255,7 +255,23 @@ const Dashu=(()=>{
     // Surveyed junctions stay fixed. The shorter paths turn with the spurs,
     // crossing the long carriage road on their way up to the mast.
     function climb(name,...line){
-      add(2.55,...line);
+      // Short doglegs at the uphill ends of flights let the next rise
+      // appear through the canopy. Preserve every existing junction.
+      const turns=[line[0]];
+      for(let j=1;j<line.length;j++){
+        const [x,z]=Number.isInteger(line[j-1])?pts[line[j-1]]:line[j-1];
+        const [a,b]=Number.isInteger(line[j])?pts[line[j]]:line[j];
+        const dx=a-x,dz=b-z,len=hypot(dx,dz);
+        if(len>35){
+          const n=len>65?3:2;
+          for(let i=1;i<n;i++){
+            const t=i/n,offset=(j%2?1:-1)*(n===3&&i===2?-.085:.108);
+            turns.push([x+dx*t-dz*offset,z+dz*t+dx*offset]);
+          }
+        }
+        turns.push(line[j]);
+      }
+      add(2.55,...turns);
       Object.assign(roads.at(-1),{kind:'steps',name});
     }
     // Lower forest circuit, long summit ascent, secondary woodland paths.
@@ -379,6 +395,10 @@ const Dashu=(()=>{
       const [x,z]=points[i-1],[u,v]=points[i],a=u-x,b=v-z,d=a*a+b*b;
       if(!d)continue;
       const edge={x,z,a,b,d,width,stairs:kind==='steps'};
+      if(edge.stairs){
+        const u=x+a*.5,v=z+b*.5,k=5/Math.sqrt(d);
+        edge.high=ground(u-b*k,v+a*k)>ground(u+b*k,v-a*k)?1:-1;
+      }
       for(let r=(min(x,u)-12)>>5;r<=((max(x,u)+12)>>5);r++)
         for(let k=(min(z,v)-12)>>5;k<=((max(z,v)+12)>>5);k++){
           const id=r*256+k;if(!grid.has(id))grid.set(id,[]);grid.get(id).push(edge);
@@ -407,14 +427,24 @@ const Dashu=(()=>{
     function pathFloor(x,z){
       const h=ground(x,z),list=grid.get((x>>5)*256+(z>>5));
       if(!list)return h;
+      let edge,dist=81,t;
       for(const e of list){
         if(!e.stairs)continue;
-        const a=x-e.x,b=z-e.z,t=(a*e.a+b*e.b)/e.d;
-        if(t<=0||t>=1)continue;
-        const offset=(a-e.a*t)**2+(b-e.b*t)**2;
-        if(offset>=16)continue;
-        const blend=smooth(roadClearance(list,x,z)/3)*smooth((4-Math.sqrt(offset))/2.73)*smooth(min(t,1-t)*Math.sqrt(e.d)/5);
-        return h+(ground(e.x+t*e.a,e.z+t*e.b)-h)*blend;
+        const a=x-e.x,b=z-e.z,f=clamp((a*e.a+b*e.b)/e.d);
+        const offset=(a-e.a*f)**2+(b-e.b*f)**2;
+        if(offset<dist){dist=offset;edge=e;t=f}
+      }
+      if(edge&&t>0&&t<1){
+        const e=edge,d=Math.sqrt(dist),length=Math.sqrt(e.d);
+        const fade=smooth(roadClearance(list,x,z)/3)*smooth(min(t,1-t)*length/5);
+        if(!fade)return h;
+        const bed=ground(e.x+t*e.a,e.z+t*e.b);
+        // Form a cut bank and a falling outside shoulder, never raise the
+        // travel lane. The camera, rocks and foot contacts use this surface.
+        const high=(e.a*(z-e.z)-e.b*(x-e.x))*e.high>0;
+        const bank=smooth((d-e.width*.5-.22)/3.2)*smooth((9-d)/4);
+        const ridge=(high?1.43:-.83)*(1+.26*sin(.34*x-.18*z)+.19*cos(.6*z+.23*x));
+        return h+((bed-h)*smooth((4-d)/2.73)+bank*ridge)*fade;
       }
       return h;
     }
@@ -428,7 +458,7 @@ const Dashu=(()=>{
     const anchors={},empty=Object.freeze([]);
     const forest=()=>anchors.deep??empty;
     const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
-    const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,carriageGap:(x,z)=>roadClearance(grid.get((x>>5)*256+(z>>5))||empty,x,z),ground:pathFloor,walkable,floor,board,stations,network,bikePaths,roads,trail,road:trail,route:network[1],tower,
+    const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,carriageGap:(x,z)=>roadClearance(grid.get((x>>5)*256+(z>>5))||empty,x,z),naturalGround:ground,ground:pathFloor,walkable,floor,board,stations,network,bikePaths,roads,trail,road:trail,route:network[1],tower,
       pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,axis,campus,temple,local,court,angle,
       perches:()=>anchors.tree??empty,forest,lavaZ,upland:forest,nests:()=>[],
       cycleBay(i,side){const {x,z,yaw}=stations[i],d=i===22?2.4:-1;return {x:x+sin(yaw)*d+5.5*side*cos(yaw),z:z-cos(yaw)*d+5.5*side*sin(yaw)}},

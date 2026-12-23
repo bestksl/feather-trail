@@ -337,7 +337,7 @@ const World = (() => {
       preload([6],'low').catch(()=>{});
     }
     if(place===7){
-      const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors());
+      const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors(),Heng.entryBirds());
       land.roost=Shushan.dayFlock(seats,Heng.feedingY);
       land.apron.reset();
       land.fishers=[Heng.sluiceVisit(),Heng.apronVisit()].filter(Boolean);
@@ -1230,7 +1230,7 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {get field(){return {scene,renderer,camera,prepare}},
+  return {cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
     bearing,walk,clear,screened,preload,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
