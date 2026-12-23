@@ -119,7 +119,7 @@ const Ridge=(()=>{
     return g.canvas;
   }
 
-  function* assemble(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season,patch}){
+  function* assemble(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season,patch,summitOnly=false}){
     let seed=92861;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const {floor,bank:edge}=Shushan,low=[],bank=[],rock=[],maps=[],restPoints=[];
@@ -202,6 +202,7 @@ const Ridge=(()=>{
       append(b,g.rotateY(angle).translate(...at),tint);
     }
 
+    if(!summitOnly){
     // A sign beside the first bend, turned towards the approaching walker.
     const sx=3.42,sz=9.86,sy=floor(sx,sz),yaw=-.35;
     restPoints.push({kind:'sign',point:[sx,sy+2.405,sz]});
@@ -380,6 +381,7 @@ const Ridge=(()=>{
       stone(basalt,x,z,r,null,r*.19);
     }
 
+    }
     yield 77;
     // ── 山顶观景台 ── A broad oval plaza replaces the old sliver deck.
     // Planks, rails, lamps and tree pits all sit on the same level as floor().
@@ -451,6 +453,7 @@ const Ridge=(()=>{
       box(boards,[-42.33,deck+1.2,z],.118,.47,1.72,0x856947,0,.016);
       for(const a of [-.52,.52])box(iron,[-42.25,deck+.99,z+a],.066,.44,.066,0x403d36);
     }
+    if(!summitOnly){
     // Shelter on the mountain pass, with a pitched green roof, open timber
     // framing and a warm hanging lamp. Keep the carriageway unobstructed.
     const ax=-11,az=-56,ay=floor(ax,az)+.2;
@@ -479,6 +482,7 @@ const Ridge=(()=>{
       if(i===10||i===16)continue;
       const q=x+1.41,v=56.5+.27*sin((i+1)*.62);
       for(const h of [.36,.73])bar(boards,[x,y+h,z],[q,floor(q,v)+h,v],.047,0xae946f);
+    }
     }
     yield 77;
     // ── 大蜀山电视发射塔 ── It stands in its own clearing west of the summit
@@ -784,6 +788,7 @@ const Ridge=(()=>{
         for(const k of [-1,1])box(iron,[x+k*.52,y+.21,z],.07,.42,.4,0x443e33);
       }
     }
+    if(!summitOnly){
     // Basalt ribs and a rest bench sit just off the higher woodland trail.
     for(let i=0;i<34;i++){
       const x=-51-random()*27,z=Shushan.ridgePath(x)+(i%2?1:-1)*(1.95+random()*2.3);
@@ -989,6 +994,7 @@ const Ridge=(()=>{
         seat(x,z-1.68,Math.PI);
         for(const dx of [-.61,0,.61])obstacles.push({x:x+dx,z:z-1.68,r:.27});
       }
+    }
     }
     const matte=opts=>new T.MeshLambertMaterial({vertexColors:true,...opts});
     finish(sign,matte({map:labels,emissiveMap:labels,emissive:night?0x9cacc2:0x616161}),false);

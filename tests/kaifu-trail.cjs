@@ -6,7 +6,6 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 function checkTrail(){
   const S=Shushan,t=S.tower;
-  const [west,approach,climb]=Kaifu.paths,south=S.mapTrails[2];
   const same=([x,z],[u,v])=>Math.hypot(x-u,z-v)<.001;
   const ensure=(ok,msg)=>{
     if(!ok)throw Error(msg+' at '+[cam.x,cam.z,cam.y].map(n=>n.toFixed(3)));
@@ -29,6 +28,22 @@ function checkTrail(){
     ensure(maxStep<.16,name+' height discontinuity '+maxStep);
     measure[name]=[+meters.toFixed(1),+maxStep.toFixed(3)];
   }
+  if(S.big){
+    const mapPath=line=>line.map(([u,q])=>S.axis(u,q));
+    const lookout=S.axis(0,-72),entry=mapPath(KaifuPark.paths[0]);
+    ensure(same([cam.x,cam.z],lookout),'missed lookout');
+    walk('avenue',[entry[0]]);
+    const y=cam.y;
+    walk('main',entry);
+    ensure(Math.abs(cam.y-y-26)<.08,'wrong main terrace');
+    const rear=mapPath(KaifuPark.paths[5]),back=mapPath(KaifuPark.paths[8]);
+    walk('library',rear);
+    ensure(Math.abs(cam.y-y-33)<.08,'wrong library terrace');
+    walk('return',[...back.reverse(),...entry.slice(0,-1).reverse(),lookout]);
+    ensure(same([cam.x,cam.z],lookout),'missed lookout');
+    return measure;
+  }
+  const [west,approach,climb]=Kaifu.paths,south=S.mapTrails[2];
   ensure(same([cam.x,cam.z],approach.at(-1)),'wrong starting position');
   const junction=south.findIndex(p=>same(p,climb[0]));
   ensure(junction>=0&&same(south[junction+1],west[0]),'south trail disconnected');

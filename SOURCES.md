@@ -118,8 +118,32 @@
 
 [联机与换镜海报](docs/poster.jpg)使用[图文排版](art/publicity/field-guide.html)与[样式表](art/publicity/field-guide.css)。[配图目录](art/publicity/guide/)收录游戏器材预览模型的渲染图和翠鸟摇拍序列。封面使用[大蜀山插画](art/shushan.png)，实拍画面见[截图集](docs/screenshots/README.md)。八人房、AI 组队和换镜示例均来自游戏。联机测试使用临时昵称，部分画面在本机浏览器中安排角色站位和镜头方向后拍摄。
 
+### 北门半边街与西南麓动物园
+
+半边街的长度与街巷布局参考[项目介绍](https://www.binhugroup.cn/display.php?id=2171)、[改造方案报道](https://ah.anhuinews.com/hf/wzlz/xx/201708/t20170808_2820447.html)和[设计案例](https://www.archina.com/index.php?a=show&g=works&id=2243&m=index)。店名为游戏创作。
+
+合肥野生动物园参考[区位介绍](https://you.ctrip.com/sight/hefei196/66990/s3-c0-d-p1.html)、[入口照片](https://www.sohu.com/a/464997397_100071690)及[园区游览规划报道](https://news.sina.com.cn/o/2012-08-21/101825006703.shtml)。园内选取三处展区缩景，路径、动物活动和场景细节为游戏设计。所有建筑和动物模型均由游戏代码生成。
+
+[北门石牌坊实拍](https://www.sohu.com/a/486719914_121124436)和[林道照片](https://ameblo.jp/jh9irl/entry-12508490301.html)用于核对门头、竹林与进山铺装。[半边街游记](https://cj.sina.com.cn/articles/view/7247916532/1b0026df400100syg1)用于核对水景、亭廊与铁画。游戏里的山水铁画和楹联为原创。[动物园实拍](https://www.sohu.com/picture/312791279)和[展区照片](https://gs.ctrip.com/html5/you/sight/hefei196/66990.html)用于参考松鼠猴体色、木桩和悬索。地图宽和长各扩大到前版的 1.5 倍，使用游戏距离，边界和游览路线不作实地导航依据。
+
 ### 大蜀山西脊、湖城远景和来访鸟
 
-山体轮廓与林带分层参考[安徽师范大学生命科学学院的植物调研](https://biology.ahnu.edu.cn/info/1061/4360.htm)和[合肥蜀山森林公园资源调查研究](https://m.fx361.com/news/2021/0701/11887126.html)。游戏的山顶平台高 34 个场景米，西脊步道、林下栖枝和临湖街区均为程序化缩景。没有使用实景扫描或真实鸟巢坐标。
+单人和 AI 地图的山体采用 [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium 高程数据，参见 [Tilezen 数据来源与署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM data courtesy of the U.S. Geological Survey.
+
+取样范围包含 [13/6762/3330](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/6762/3330.png) 和 [13/6762/3331](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/6762/3331.png)。在项目根目录运行 `node scripts/dashu-height.cjs 3330.png 3331.png` 可重新生成离线网格。网格以山顶附近的最高采样点为基准，经过平滑、缩放、局部整平和坡度限制。林道、湖岸、寺院位置和城市轮廓按游玩需要近似设计。
+
+山体轮廓与林带分层参考[安徽师范大学生命科学学院的植物调研](https://biology.ahnu.edu.cn/info/1061/4360.htm)和[合肥蜀山森林公园资源调查研究](https://m.fx361.com/news/2021/0701/11887126.html)。西脊步道、林下栖枝和临湖街区均为程序化缩景。没有使用实景扫描或真实鸟巢坐标。
 
 大蜀山的林鸟和季节背景参考[中安在线的合肥观鸟报道](https://ah.anhuinews.com/hf/wzlz/xx/201710/t20171023_2820869.html)。来访权重是玩法参数，不代表野外观测频率。地图与季节先限定可出现的鸟种，再按原稀有度抽档。同档内，适合当前生境的候选权重为 3.5，其他候选为 1 或 0.65，过境鸟在春秋乘 1.35，未收集鸟乘 2.5。游戏保留指定目标保底与连续遇不到稀有鸟时的补偿。
+
+### 开福寺与玉兰大道
+
+[山门殿地址](https://www.amap.com/place/B0FFL4DB6J)、[开福寺公交站点和玉兰大道路口报道](https://ah.anhuinews.com/hf/ms/202609/t20260908_9564558.html)和[开福寺实景组图](https://www.sohu.com/picture/634846687)用于核对寺院在路旁的位置和山门朝向。参考[大蜀山峰顶](https://mapcarta.com/N2720857095)、[蜀峰湾公园](https://mapcarta.com/zh/W1528058081)与[山顶远景照片](https://www.iwame.cn/photo_show.php?id=3583)检查向东的视线。模型采用游戏内相对比例，过街线、候车亭、观景台和道路弯折按通行与取景需要布置。没有打包第三方照片或地图瓦片。
+
+扩展版开福寺结合玩家提供的正面、俯视及临街照片，参考[天王殿周边建筑位置](https://mapcarta.com/W437580065)、[开福寺实景游记](https://you.ctrip.com/travels/196/4034863.html)和[钟鼓楼资料](https://fo.ifeng.com/news/200712/1212_14_47788.shtml)布置五进中轴、双池、钟鼓楼和两翼院落。天王殿至大雄宝殿、藏经楼在游戏中分别取约 120 米、180 米。台地高差、岸线、车位及配殿细部根据视角与通行需求简化，未采用实测建筑图纸。
+
+#### 开福寺至山顶的地形剖面
+
+用上述两张原始 Terrarium 瓦片运行 `node scripts/kaifu-profile.cjs 3330.png 3331.png`，可输出地形与游戏的相对高差。以[天王殿](https://mapcarta.com/W437580065)为定位点，向高程栅格的峰顶取样，横向每隔 18 米取一点，共五点求平均。门前路面用天王殿前约 179 米处的剖面值近似。以此为零点，天王殿、大雄宝殿和藏经楼附近依次约高 11、26、33 米。数据只能表达周边地势，无法分辨单栋建筑基底、屋顶或每级石阶。
+
+游戏取玉兰大道为局部坐标 Y=20。保留[山顶海拔约 284 米](https://news.cri.cn/uc-eco/20161107/3275ad42-debd-2405-578a-21bf55c53722.html)与路面约 230 米的相对高差。藏经楼之后的山路按游戏长度线性对齐峰顶，东南坡每 40 游戏米设置一处平滑过渡的高程修正。坡道和寺内台阶兼顾步行与骑行，街对面保留游戏观景点。模型未按工程测量精度复刻。

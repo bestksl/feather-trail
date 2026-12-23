@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['巢湖封面换到中庙码头，双层游船和快艇同框','横排头封面改为黑鸢飞过分流闸的近景','选图卡片和加载画面同步更新'];
+  const notes=['大蜀山开放 44 站，串起半边街、开福寺和动物园','队友换上新装，长焦镜头可选三款迷彩炮衣','首屏精简加载，进山时分段生成地形'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

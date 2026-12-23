@@ -106,7 +106,7 @@ const ShushanGates=(()=>{
     }`;
   // One shared page of lettering for the wayfinding signs. All relief,
   // lintels, stone courses, rails and slats are batched by entrance.
-  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY}){
+  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY,entries}){
     const ctx=document.createElement('canvas').getContext('2d');
     const canvas=ctx.canvas;canvas.width=1536;canvas.height=1024;
     const paper=0xebe2cd,ash=0xaeb8bb,light=0xcad1d1,tile=0x4a5354,
@@ -228,6 +228,36 @@ const ShushanGates=(()=>{
       }
       label('蜀山森林公园',0,5.65,-.32,7.56,1.17,'#ab271d');
       label('蜀山森林公园',0,5.65,.32,7.56,1.17,'#ab271d',true);
+      if(entries){
+        // Carved, stepped clouds and recessed panels frame the red inscription.
+        for(const s of [-1,1]){
+          for(const z of [-.54,.54]){
+            for(let j=0;j<7;j++){
+              const u=s*(4.68+.21*sin(j*1.36));
+              slab(0x7e8982,u,1.74+j*.41,z,.24,.12,.085,.13);
+              slab(light,u,1.86+j*.41,z,.14,.09,.09,.28);
+            }
+            for(let i=0;i<4;i++){
+              slab(0x87928f,s*(3.45+i*.29),4.77-i*.17,z,.41,.15,.19);
+              slab(light,s*(3.45+i*.29),4.91-i*.17,z,.46,.093,.24);
+            }
+          }
+          for(let j=0;j<5;j++){
+            const u=6.83*s;
+            slab(0x737c76,u,4.17+j*.13,-.25,1.08-.16*Math.abs(2-j),.08,.076);
+            slab(light,u,4.22+j*.13,-.29,.62-.16*Math.abs(2-j),.057,.06);
+          }
+          for(let j=0;j<6;j++)slab(0x67706d,s*(5.14+j*.69),5.017,-.382,.29,.16,.09);
+        }
+        for(let j=-10;j<=10;j++)slab(0x7f8884,j*.51,7,-.48,.24,.15,.15);
+        const u=-3.74,v=13.2,h=ground(u,v)[1]-point(u,0,v)[1];
+        slab(teak,u,h-.15,v+.22,.23,2.84,.23);
+        slab(0x61412b,u,h+2.02,v,2.9,.62,.14);
+        slab(0x61412b,u,h+1.31,v,2.9,.62,.14);
+        label('北环山路',u,h+2.12,v-.079,2.24,.42);
+        label('严防森林火灾',u,h+1.41,v-.079,2.62,.42,'#ffcb8d');
+        stop(u,v,.17);
+      }
       // A short grey-brick shopfront at the end of 半边街.
       const x=12.48,v=-4.38;
       slab(0x81827c,x,-.32,v,6.6,4.13,4.52);
@@ -328,8 +358,10 @@ const ShushanGates=(()=>{
       slab(iron,u,1.27,v,.28,.08,.28);
     }
     for(const [k,station] of stations.entries()){
-      const a=station.yaw,c=cos(a),s=sin(a),[x,z]=paths[k][1];
-      point=(u,h,v)=>[x+u*c+v*s,heights[k]+h,z+u*s-v*c];
+      const a=station.yaw,c=cos(a),s=sin(a),[ox,oz]=paths[k][1];
+      const x=entries?ox+entries[k].x-station.x:ox,z=entries?oz+entries[k].z-station.z:oz;
+      const base=entries?soilY(x,z):heights[k];
+      point=(u,h,v)=>[x+u*c+v*s,base+h,z+u*s-v*c];
       ground=(u,v)=>{
         const [i,,j]=point(u,0,v);return [i,soilY(i,j),j];
       };
@@ -362,7 +394,7 @@ const ShushanGates=(()=>{
           const path=segments[k],d=path[0].L+7+j*3.9+side*.43;
           const seg=path.find(b=>b.run+b.L>=d);
           const r=side*(4.2+.49*sin(j*2.32));
-          const a=seg.x+seg.c*(d-seg.run)-seg.s*r,b=seg.z+seg.s*(d-seg.run)+seg.c*r;
+          const a=entries?x+s*(d-path[0].L)+c*r:seg.x+seg.c*(d-seg.run)-seg.s*r,b=entries?z-c*(d-path[0].L)+s*r:seg.z+seg.s*(d-seg.run)+seg.c*r;
           if(Shushan.trail(a,b)<1.63||obstacles.some(o=>(o.x-a)**2+(o.z-b)**2<(1.91+o.r)**2))continue;
           grow(a,b,10.9+2.55*cos(j*.87+side),.24+.034*sin(j*2));
           bush(a,soilY(a,b),b,2.3,4);
@@ -372,7 +404,7 @@ const ShushanGates=(()=>{
           const u=side*(8.21+1.61*sin(j*2.11)),v=3.26+j*.68;
           const [x,y,z]=ground(u,v);
           const h=3.8+2.45*(1+sin(j*2.43));
-          const bottom=y-heights[k];
+          const bottom=y-base;
           slab(0x778348,u,bottom-.31,v,.073,h+.4,.069,.042);
           for(let i=1;i<7;i++)slab(0x5d6730,u,bottom+i*h/7,v,.091,.04,.087);
           bush(x,y+h*.57,z,1.79,3);bush(x,y+h*.83,z,2.19,3);

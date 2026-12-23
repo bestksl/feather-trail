@@ -45,7 +45,7 @@ const Atlas=(()=>{
     ['春樱花径','花林  /  午后','穿过花树和木桥，在粉白花簇间找暗绿绣眼鸟的白色眼圈。','menuorchard','orchard'],
     ['牛角大圩','合肥 · 包河区  /  湿地','穿过丙子河拱桥，在风车下看五色花田。沿横城湖向南翻过派河大堤，走上湿地栈道，等白鹭在芦洲间落脚。','menumarsh','marsh'],
     ['金秋湖畔','湖岸  /  落日','穿过银杏长廊，沿湖走到望湖亭；再往南过红枫岗、芦苇湾和荷风栈道，绕镜秋湖走一整圈。','autumn','autumn'],
-    ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','kaifusnow','shushan'],
+    ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','menudashu','shushan'],
     ['大蜀山','合肥 · 蜀山区  /  夜观','沿半山云径听领角鸮低鸣，在西峰云台的密林里找斑头鸺鹠。山下可到蜀峰湾等夜鹭。','night','night'],
     ['姥山岛','合肥 · 巢湖  /  湖岛','从中庙乘游船或快艇横渡巢湖。穿过渔村，沿山径去文峰塔听鸟。','menulaoshan','laoshan'],
     ['横排头','六安 · 裕安区  /  淠河','看小坝放水，等小白鹭涉水追鱼。抬头找掠过白色闸楼的黑鸢。','hengpaitou','hengpaitou']
@@ -165,17 +165,14 @@ const Atlas=(()=>{
   }
   function cover(i,season){
     if(i===4){
-      if(season===3||season<0)return 'kaifusnow';
+      if(season<0)return 'dashutrip';
+      if(season===3)return 'kaifusnow';
       if(season===2)return 'coolridge';
     }
     return data[i][4];
   }
   function description(i){
     const image=cover(i,draft);
-    if(i===4||i===5){
-      const card=root.querySelector('[data-scene="4"] img');
-      if(card&&card.getAttribute('src')!==path(image))card.src=path(image);
-    }
     const old=el('atlasView');
     if(old.dataset.cover!==image||old.dataset.failed){
       // A reused <img> keeps painting the previous map until the new image
@@ -197,13 +194,14 @@ const Atlas=(()=>{
       };
       view.src=path(image);
     }
-    el('featureBird').textContent=i===4?(draft>=2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'中庙码头':i===7?'黑鸢 · 分流闸':'';
+    el('featureBird').hidden=i<4||image==='dashutrip';
+    el('featureBird').textContent=i===4?(draft===3?'开福寺':draft===2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'中庙码头':i===7?'黑鸢 · 分流闸':'';
     if(i===4&&draft===3){
       el('aboutSite').textContent='在环山路听银喉长尾山雀。打开地图，去「开福寺观景台」拍雪山红瓦，或从山门进院。';
       return;
     }
     if(i===4&&draft<0){
-      el('aboutSite').textContent='沿环山路走进古火山的阔叶林。春夏在倒木旁寻觅仙八色鸫，秋冬去火山瀑的苔石间找灰翅鸫。';
+      el('aboutSite').textContent='从半边街上山，登电视塔远眺合肥。到开福寺听林间鸟鸣，再去动物园看长颈鹿和松鼠猴。';
       return;
     }
     el('aboutSite').textContent=i===4&&draft>=2?
@@ -224,7 +222,6 @@ const Atlas=(()=>{
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
     root.dispatchEvent(new Event('sitechange'));
-    el('featureBird').hidden=i<4;
     root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
   }
@@ -235,7 +232,7 @@ const Atlas=(()=>{
   const summit='<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">'+
     '<path d="M2 20 12 7l10 13H2ZM12 7V2l8 2.5-8 2M8 13l3 1 2-2 3 1"/></svg>';
   function regionCard(i,place){
-    const art=i===4?cover(place===5?5:4,visited?season:preset):data[i][3];
+    const art=data[i][3];
     const priority=i===(place??4)?'high':'low';
     return '<button class="region" data-scene="'+i+'"><img alt="" fetchpriority="'+priority+'" src="'+path(art)+'">'+
       '<span>'+data[i][0]+'</span><b class="mapStage">'+

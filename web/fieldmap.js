@@ -25,7 +25,7 @@ const FieldMap=(()=>{
   // as the mountain, with a different origin for each park. Expanded
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
   let place=-1;
-  const shushanLeft=Shushan.westEdge-10,shushanTop=-310,shushanScale=1.125;
+  let shushanLeft,shushanTop,shushanScale;
   // Fit both banks on the same chart without distorting the river.
   const hengScale=()=>size/Math.max(Heng.bounds.x1-Heng.bounds.x0,Heng.bounds.z1-Heng.bounds.z0);
   const hengLeft=()=>(Heng.bounds.x0+Heng.bounds.x1-size/hengScale())/2;
@@ -163,9 +163,9 @@ const FieldMap=(()=>{
   // March an 8 m grid into the cached map. Keep just two rows and reuse
   // the four edge crossings. Drawing the live marker never resamples the hill.
   function contours(g){
-    const {westEdge,limit,tower,peak}=Shushan,step=8,interval=5;
+    const {westEdge,limit,tower,peak}=Shushan,step=Shushan.big?30:8,interval=Shushan.big?20:5;
     const cols=Math.ceil((size-px(westEdge))/(step*shushanScale))+1;
-    const rows=Math.ceil(2*limit/step),temple=Shushan.westBound()!==-64;
+    const north=Shushan.north??-limit,rows=Math.ceil((limit-north)/step),temple=Shushan.westBound()!==-64;
     let prev=new Float32Array(cols),row=new Float32Array(cols);
     const u=new Float32Array(4),v=new Float32Array(4);
     function segment(a,b){
@@ -173,13 +173,13 @@ const FieldMap=(()=>{
     }
     g.beginPath();g.lineWidth=1.35;g.lineCap='round';g.strokeStyle='#d4eba353';
     for(let j=0;j<=rows;j++){
-      const z=Math.min(limit,j*step-limit),shore=Shushan.bank(z);
-      const bottom=pz(z),top=pz((j-1)*step-limit);
+      const z=Math.min(limit,j*step+north),shore=Shushan.bank(z);
+      const bottom=pz(z),top=pz((j-1)*step+north);
       for(let i=0;i<cols;i++){
         const x=westEdge+i*step;
         // Use the foundations, not the projecting gallery or temple stairs.
         row[i]=x>=shore?0:(x-tower.x)**2+(z-tower.z)**2<=tower.stairOut**2?tower.base:
-          temple&&Kaifu.yard(x,z)?Kaifu.base:Shushan.floor(x,z);
+          temple&&!Shushan.big&&Kaifu.yard(x,z)?Kaifu.base:Shushan.floor(x,z);
         if(!i||!j)continue;
         const a=prev[i-1],b=prev[i],c=row[i],d=row[i-1];
         const lo=Math.max(0,Math.min(a,b,c,d)),hi=Math.min(peak,Math.max(a,b,c,d));
@@ -200,9 +200,44 @@ const FieldMap=(()=>{
     }
     g.stroke();
   }
+  function massif(g){
+    const S=Shushan;
+    const wash=g.createRadialGradient(px(-48),pz(0),0,px(-48),pz(0),355);
+    wash.addColorStop(0,'#968f56');wash.addColorStop(.5,'#426a42');wash.addColorStop(1,'#183e34');
+    g.fillStyle=wash;g.fillRect(0,0,size,size);
+    contours(g);
+    g.lineJoin=g.lineCap='round';
+    function line(points){
+      g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));
+    }
+    for(const {x,z,rx,rz} of S.lakes){
+      g.beginPath();g.ellipse(px(x),pz(z),rx*shushanScale,rz*shushanScale,0,0,Math.PI*2);
+      g.fillStyle='#286c80';g.fill();g.strokeStyle='#76aba8';g.lineWidth=2;g.stroke();
+    }
+    for(const {points,land} of WestPark.shorelines){
+      line(points.map(([x,z])=>[x+S.wx,z+S.wz]));g.fillStyle=land?'#73965e':'#3894a6';g.fill();
+    }
+    Foothills.chart(g,px,pz,shushanScale);
+    for(const shadow of [true,false])for(const {points,width,kind} of S.roads){
+      line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':width>=4?'#e7c389':'#bcc999';
+      g.lineWidth=(kind==='avenue'?4:width*.69)+(shadow?2:0);g.stroke();
+    }
+    const [gx,gz]=S.axis(0,0);
+    g.save();g.translate(px(gx),pz(gz));g.rotate(-S.bearing);
+    KaifuPark.chart(g,shushanScale);
+    g.restore();
+    for(const {x,z} of S.stations){
+      g.beginPath();g.arc(px(x),pz(z),4.4,0,Math.PI*2);
+      g.fillStyle='#ffdb83';g.fill();g.strokeStyle='#122e22';g.lineWidth=2;g.stroke();
+    }
+  }
   function relief(){
+    shushanScale=Shushan.big?size/3720:1.125;
+    shushanLeft=Shushan.big?-1980:Shushan.westEdge-10;
+    shushanTop=Shushan.big?-1860:-310;
     layer=document.createElement('canvas');layer.width=layer.height=size;
     const g=layer.getContext('2d');
+    if(Shushan.big)return massif(g);
     g.fillStyle='#234535';g.fillRect(0,0,size,size);
     const gradient=g.createRadialGradient(518,348,10,518,348,690);
     gradient.addColorStop(0,'#828855');gradient.addColorStop(.5,'#436749');gradient.addColorStop(1,'#173d32');
@@ -280,7 +315,7 @@ const FieldMap=(()=>{
     const overlay=document.createElement('canvas');
     overlay.width=overlay.height=size;
     const g=overlay.getContext('2d');
-    g.font='bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.font=!Trail.parks[place]&&Shushan.big?'bold 17px sans-serif':'bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
     const dots=stops(place).map((s,i)=>({s,x:px(s.x),y:pz(s.z),shift:s.offset||offsets[i]}));
     const boxes=[];
     for(const {s,x,y,shift:[dx,dy]} of dots){
@@ -320,7 +355,7 @@ const FieldMap=(()=>{
     }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
     g.setTransform(scale,0,0,scale,0,0);
-    const zoom=big?1:window.PeerDemo?.nearby?5:heng()?5.5:2.6;
+    const zoom=big?1:window.PeerDemo?.nearby?5:heng()?5.5:!plan&&Shushan.big?13.5:2.6;
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
@@ -339,7 +374,8 @@ const FieldMap=(()=>{
         const metres=place<2?(lowScale()>30?3:10):40,bar=metres*lowScale();
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText(metres+' m',688-bar/2,631);
       }else{
-        g.fillRect(582,648,112,3);g.font='21px sans-serif';g.fillText('100 m',638,631);
+        const metres=Shushan.big?400:100,bar=metres*shushanScale;
+        g.fillRect(694-bar,665,bar,3);g.font='21px sans-serif';g.fillText(metres+' m',694-bar/2,654);
       }
       labels??=makeLabels();
     }

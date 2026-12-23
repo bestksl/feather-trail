@@ -1,0 +1,486 @@
+// The field map, minimap, collisions and renderer all read the same metre grid.
+const DashuScene=(()=>{
+  const T=THREE,{cos,sin,PI,floor,abs,hypot,min,max}=Math;
+  function* assemble({scene,images,night,season,texture,owned,sun,uniforms,mobile,bark,basalt,soil,litter}){
+    const S=Shushan,{ground,stations,anchors:A}=S;
+    let seed=932071;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    const winter=season===3,obstacles=[],occluders=[],seats=[];
+    const lambert=o=>new T.MeshLambertMaterial(o);
+    scene.fog.density=night?.0019:.00096;
+    sun.castShadow=false;
+    function mesh(g,m,name,solid=false,parent=scene){
+      const part=new T.Mesh(g,m);part.name=name;parent.add(part);
+      if(solid)occluders.push(part);
+      return part;
+    }
+    // Split ground on grid lines. Spend the small cells only along shores
+    // with pedestrian walkways and around the nested temple courtyards.
+    const terrain=lambert({map:litter,color:winter?0xe6f2ff:0x9ea579});
+    // A single static canopy mask shades both shoulders and trails without
+    // a second forest render on phones. Sample in terrain coordinates.
+    const sheet=document.createElement('canvas');sheet.width=sheet.height=1536;
+    const shade=sheet.getContext('2d');shade.fillStyle='#ffffff';shade.fillRect(0,0,1536,1536);
+    const canopy=texture(sheet);
+    function dapple(material,path){
+      material.onBeforeCompile=shader=>{
+        shader.uniforms.canopy={value:canopy};
+        shader.vertexShader='varying vec2 terrainXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nterrainXZ=position.xz;');
+        shader.fragmentShader='uniform sampler2D canopy;varying vec2 terrainXZ;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          float cover=texture2D(canopy,(terrainXZ*vec2(1.,-1.)+1920.)/3840.).r;
+          float fleck=.24*sin(terrainXZ.x*1.7+4.*sin(terrainXZ.y))+.17*cos(terrainXZ.y*2.3+sin(terrainXZ.x));
+          diffuseColor.rgb*=.53+.47*cover+fleck*(1.-cover);
+          ${path?'float verge=smoothstep(.34,.50,abs(vMapUv.x-.5));diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.65,.36),verge);':''}`);
+      };
+      material.customProgramCacheKey=()=>path?'dashuPath':'dashuFloor';
+    }
+    if(winter){terrain.map=null;terrain.color.set(0xc8d4dc)}
+    const detail=lambert({map:soil,color:winter?0xe9eaed:0xc2af93,side:T.DoubleSide,
+      polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
+    dapple(terrain,false);dapple(detail,true);
+    // Reuse the leaf-litter texture, with a soft grassy fringe around the visitor gardens.
+    const grass=lambert({map:litter,color:0x9ea579,vertexColors:true});
+    dapple(grass,false);
+    const entryPath=lambert({map:soil,color:winter?0xe3e7eb:0xaaa69d,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
+    dapple(entryPath,false);
+    const shadePath=entryPath.onBeforeCompile;
+    entryPath.customProgramCacheKey=()=> 'dashuPaved';
+    entryPath.onBeforeCompile=shader=>{
+      shadePath(shader);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        diffuseColor.rgb=mix(diffuse, diffuseColor.rgb,.22);
+        vec2 q=terrainXZ*vec2(.9,1.8);
+        float filterWidth=max(fwidth(q.x),fwidth(q.y));
+        q.x+=.5*mod(floor(q.y),2.);
+        vec2 seam=.5-abs(fract(q)-.5);
+        float joint=1.-smoothstep(.005,.017+filterWidth,min(seam.x,seam.y));
+        diffuseColor.rgb*=1.+(.14*(fract(dot(floor(q),vec2(.5,.373)))-.5)-.34*joint)*(1.-smoothstep(.06,.8,filterWidth));
+        float vergeLine=abs(vMapUv.x-.5);
+        if(abs(vergeLine-.433)<.015)diffuseColor.rgb*=.45;
+      `);
+    };
+    function geometry(p,uv,ix){
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setIndex(ix);g.computeVertexNormals();return g;
+    }
+    const entries=stations.slice(22,25);
+    const onApron=(x,z)=>entries.some(st=>{
+      const dx=x-st.x,dz=z-st.z;
+      if(abs(dx)>27||abs(dz)>27)return false;
+      const d=dx*sin(st.yaw)-dz*cos(st.yaw);
+      return d> -5&&d<23&&abs(dx*cos(st.yaw)+dz*sin(st.yaw))<6.45;
+    });
+    const patches=[],cells=new Map();
+    // Match the road to both the walk surface and the actual terrain
+    // triangles, including the diagonal across each coarse grid square.
+    function paving(x,z){
+      const i=floor(x/160),j=floor(z/160),cell=cells.get(i*64+j);
+      const h=ground(x,z);
+      if(!cell)return h;
+      const {n,p}=cell,u=(x/160-i)*n,v=(z/160-j)*n;
+      const a=floor(u),b=floor(v),s=u-a,t=v-b;
+      const k=3*(a+b*(n+1))+1;
+      const f=p[k],g=p[k+3*(n+2)];
+      return max(h,(1-max(s,t))*f+min(s,t)*g+abs(s-t)*p[k+(s>t?3:3*(n+1))]);
+    }
+    // A single continuous bed lies below the detailed cells. Only nearby
+    // cells submit fine shoreline triangles. The overlap hides seams.
+    {
+      const p=[],uv=[],ix=[];
+      for(let i=0;i<=140;i++)for(let j=0;j<=150;j++){
+        const x=j*24-1920,z=i*24-1920,k=i*151+j;
+        p.push(x,ground(x,z)-5.2,z);uv.push(x/7,z/7);
+        if(i*j)ix.push(k-152,k-1,k,k-152,k,k-151);
+      }
+      mesh(geometry(p,uv,ix),terrain,'远山');
+    }
+    for(let x=-1920;x<1760;x+=160)for(let z=-1760;z<1440;z+=160){
+      if(z===-1760)yield 74;
+      const street=(x===0||x===160)&&z<=-1280;
+      const zoo=x>=-960&&x<=-800&&z>=640&&z<=800;
+      const close=street||zoo||S.court(x+80,z+80)&&KaifuPark.clear(...S.campus(x+80,z+80),100)||x===-960&&z===-480||
+        x===-160&&z>=-160&&z<=0||x===480&&z===-480||x===-320&&z===160||
+        x>=-1760&&x<=-1600&&z>=-160&&z<=0;
+      const fine=close||S.basin(x+80,z+80,2)||x===0&&z===-1120;
+      const n=close?80:fine?40:20;
+      const templePatch=S.court(x+80,z+80)&&KaifuPark.clear(...S.campus(x+80,z+80),120);
+      const gardenPatch=!winter&&(street||zoo||templePatch);
+      const p=[],uv=[],ix=[],tint=[];
+      for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
+        const a=x+j*160/n,b=z+i*160/n,k=i*(n+1)+j;
+        p.push(a,ground(a,b)-.005-(S.yard(a,b)?KaifuPark.bed(...S.campus(a,b)):0),b);uv.push(a/7,b/7);
+        if(gardenPatch){
+          const garden=templePatch?KaifuPark.clear(...S.campus(a,b),15)?0:25:min(max(abs(a+858)-63,abs(b-834)-56),max(abs(a-145)-40,abs(b+1391)-121));
+          const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
+          tint.push(1+.31*m,1+(season===2?.88:1.55)*m,1+.62*m);
+        }
+        if(i*j)ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
+      }
+      cells.set((x/160)*64+z/160,{n,p});
+      const patch=geometry(p,uv,ix);
+      if(gardenPatch)patch.setAttribute('color',new T.Float32BufferAttribute(tint,3));
+      patches.push({x:x+80,z:z+80,part:mesh(patch,gardenPatch?grass:terrain,'林地',true)});
+    }
+    const water=lambert({color:night?0x172f48:winter?0x5b8ca5:0x31746d});
+    water.onBeforeCompile=shader=>{
+      shader.uniforms.seconds=uniforms.time;
+      shader.vertexShader='varying vec2 lakePos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlakePos=(modelMatrix*vec4(position,1.)).xz;');
+      shader.fragmentShader='uniform float seconds;varying vec2 lakePos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        float w=sin(7.*lakePos.x+sin(13.*lakePos.y+seconds))+cos(lakePos.y*16.-seconds*1.5);
+        diffuseColor.rgb*=1.+w*.085;
+        diffuseColor.rgb+=vec3(.33,.39,.43)*smoothstep(1.75,2.,w);`);
+    };
+    for(const l of S.lakes){
+      const part=mesh(new T.CircleGeometry(1,90),water,'水岸');
+      part.rotation.x=-PI/2;part.scale.set(l.rx*1.06,l.rz*1.06,1);part.position.set(l.x,l.y,l.z);
+    }
+    const boxes=[],rocks=[],branches=[],clusters=new Map(),matrix=new T.Object3D(),ink=new T.Color();
+    function instances(list,g,m,name,solid=false){
+      if(!list.length)return;
+      const item=new T.InstancedMesh(g,m,list.length);
+      list.forEach(([x,y,z,w,h,d,color,yaw=0,tilt=0],i)=>{
+        matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.rotation.set(0,yaw,tilt,'YXZ');matrix.updateMatrix();
+        item.setMatrixAt(i,matrix.matrix);item.setColorAt(i,ink.set(color));
+      });
+      item.name=name;scene.add(item);if(solid)occluders.push(item);
+      return item;
+    }
+    function box(x,y,z,w,h,d,color,a=0){boxes.push([x,y,z,w,h,d,color,a])}
+    // One repeating 22 m street section with paired yellow centre lines,
+    // broken lane lines and pale tiled pavements. No per-dash draw calls.
+    const paint=document.createElement('canvas');paint.width=paint.height=512;
+    const inkRoad=paint.getContext('2d');
+    function stripe(x,w,color,y=0,h=512){
+      inkRoad.fillStyle=color;inkRoad.fillRect(x,y,w,h);
+    }
+    stripe(0,512,winter?'#797e81':'#545b60');
+    for(const x of [250,259])stripe(x,3,'#efbf5c');
+    for(const side of [-1,1]){
+      for(let y=0;y<512;y+=256)stripe(254+side*80,4,'#f6f2e3',y,95);
+      stripe(254+side*158,4,'#f6f2e3');
+      const left=side===1?427:0;
+      stripe(left,85,winter?'#d2d7dc':'#b2a392');
+      for(let y=0;y<512;y+=16)stripe(left,85,'#897f76',y,1);
+      for(let j=0;j<5;j++)stripe(left+j*17,1,'#897f76');
+      stripe(252+side*167,8,'#d7d3c7');
+    }
+    const asphalt=lambert({map:texture(paint),side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
+    dapple(asphalt,false);
+    yield 75;
+    // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
+    for(const {points,width,kind} of S.roads){
+      const avenue=kind==='avenue';
+      if(points[0][1]===-1528)continue;
+      const p=[],uv=[],ix=[];
+      let dist=0;
+      for(let i=1;i<points.length;i++){
+        const [x,z]=points[i-1],[u,v]=points[i],len=hypot(u-x,v-z),n=Math.ceil(len/1.8);
+        if(!n)continue;
+        for(let j=0;j<=n;j++){
+          const a=x+j*(u-x)/n,b=z+j*(v-z)/n;
+          let angle=Math.atan2(v-z,u-x);
+          const prev=j===0?points[i-2]:j===n?points[i+1]:null;
+          if(prev)angle=Math.atan2((v-z)/len+(j?(prev[1]-v):(z-prev[1]))/hypot(prev[0]-a,prev[1]-b),
+            (u-x)/len+(j?(prev[0]-u):(x-prev[0]))/hypot(prev[0]-a,prev[1]-b));
+          // Test the centre of each strip so both approaches stop at the deck.
+          const paved=j&&!onApron(a,b)&&!S.yard(a,b)&&!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n));
+          for(let k=0;k<=4;k++){
+            const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
+            p.push(xx,paving(xx,zz)+(avenue?.083:.043),zz);uv.push(k/4,(dist+len*j/n)/width);
+            if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
+          }
+        }
+        dist+=len;
+      }
+      const approach=points[0][0]===145&&points[0][1]===-1248;
+      mesh(geometry(p,uv,ix),avenue?asphalt:approach||kind==='paving'?entryPath:detail,
+        avenue?'玉兰大道':approach?'北门林荫道':'山路');
+
+    }
+    cells.clear();
+    const leaf=texture('bough'),leaves=lambert({map:leaf,alphaTest:.41,side:T.DoubleSide});
+    const wood=lambert({map:bark});
+    // Distant trees use one camera-facing leaf card per crown and a small
+    // number of sector batches. The same tile decision hides close cards.
+    const crown=new T.MeshBasicMaterial({map:leaf,alphaTest:.29,side:T.DoubleSide,color:night?0x506387:0xffffff});
+    const nearRange={value:0};
+    function foliageShader(shader){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+        vec4 leafTex=texture2D(map,vMapUv);
+        float l=dot(leafTex.rgb,vec3(.26,.63,.11));
+        ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':'leafTex.rgb*=1.37;'}
+        diffuseColor*=leafTex;`);
+    }
+    leaves.onBeforeCompile=foliageShader;
+    crown.onBeforeCompile=shader=>{
+      foliageShader(shader);
+      shader.uniforms.nearRange=nearRange;
+      shader.vertexShader='uniform float nearRange;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        vec3 centre=instanceMatrix[3].xyz;
+        vec2 tile=floor(centre.xz/128.)*128.+64.;
+        vec4 mvPosition=modelViewMatrix*vec4(centre,1.);
+        mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+        gl_Position=distance(cameraPosition.xz,tile)<nearRange?vec4(2.,2.,2.,1.):projectionMatrix*mvPosition;`);
+    };
+    const palette=[[0x83ad47,0x668931,0x466b2c],[0x426534,0x7e9336,0x395929],[0x9e5b22,0xd49332,0x73632f],[0xc9d6de,0xe1ebef,0x81939e]][season];
+    function cell(x,z){
+      const a=floor(x/128),b=floor(z/128),id=a*256+b;
+      if(!clusters.has(id))clusters.set(id,{x:a*128+64,z:b*128+64,near:[],leaves:[],far:[]});
+      return clusters.get(id);
+    }
+    function bush(x,y,z,r,n=2,bloom=false){
+      const batch=cell(x,z),tint=bloom?0xffbcb4:winter?0xe4efff:0x91ad62;
+      for(let j=0;j<min(3,n);j++)batch.leaves.push([x,y+r*.35,z,r*1.5,r,r,tint,j*1.56+.2]);
+    }
+    function grow(x,z,h,r){
+      const y=ground(x,z),batch=cell(x,z),w=h*(.54+random()*.32);
+      const tint=palette[floor(random()*3)];
+      shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1920-h*.21)*.4,(z+1920+h*.19)*.4,w*.31,0,2*PI);shade.fill();
+      batch.near.push([x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388]);
+      batch.far.push([x,y+h*.68,z,w*2.17,h*1.24,1,winter?tint:season===2?0xffac59:0xc6d891]);
+      const angle=random()*PI;
+      for(let i=0;i<2;i++)batch.leaves.push([x,y+h*.73,z,w*1.6,h*.88,w,winter?0xfaffff:season===2?0xefaf54:0xbdd686,angle+i*PI/2]);
+      const o={x,z,r:r*1.12};
+      if(h>6&&S.trail(x,z)<9)o.bark=[x,y+2.5,z,r*.9];
+      obstacles.push(o);
+      return [x,y,z,h];
+    }
+    function twig([x,y,z,h],dx,dz,dy){
+      const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy;
+      branches.push([x+dx*.5,a-.14,z+dz*.5,l+.18,.095,.12,0x921835,-Math.atan2(dz,dx),.21/l]);
+      return [x+dx,a+.018,z+dz];
+    }
+    ShushanGates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY:ground,entries:stations.slice(22,25)});
+    // The three gates have paved aprons or ramps instead of raw forest soil.
+    for(const [i,st] of stations.slice(22,25).entries()){
+      const a=st.yaw;
+      for(let j=-5;j<24;j+=2){
+        const x=st.x+j*sin(a),z=st.z-j*cos(a);
+        const size=i===2?13:16;
+        box(x,ground(x,z)-.137,z,size,.29,2.012,winter?0xc9d2da:j%4===1?0x9d9b91:0xaaa69b,-a);
+        for(const side of [-1,1])box(x+side*2.1*cos(a),ground(x,z)+.012,z+side*2.1*sin(a),.17,.023,2,0x89847e,-a);
+      }
+    }
+    // Low stone risers follow the ascent at the eastern woodland stop.
+    const stair=stations[39];
+    const heading=Math.atan2(73.5-stair.x,stair.z+127.5);
+    for(let k=0;k<88;k++){
+      const x=stair.x+sin(heading)*k*.45,z=stair.z-cos(heading)*k*.45;
+      box(x,ground(x,z)-.076,z,1.9,.32,.452,k%2?0xb7b7b3:0xacabaa,-heading);
+    }
+    const ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,summitOnly:true});
+    function district(place,yaw,build){
+      const group=new T.Group(),localObstacles=[];
+      const [x,z]=place([0,0]);group.position.set(x,0,z);group.rotation.y=-yaw;
+      scene.add(group);
+      build(group,localObstacles,(a,b)=>ground(...place([a,b])));
+      for(const o of localObstacles){
+        const [x,z]=place([o.x,o.z]);
+        obstacles.push({x,z,r:o.r});
+      }
+      group.updateMatrixWorld(true);
+    }
+    const gateTrees=[];
+    yield 78;
+    const templeTick=KaifuPark.create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
+    yield 79;
+    const west=([x,z])=>[x+S.wx,z+S.wz];
+    district(west,0,(group,obs,soilY)=>{
+      const extraSeats=[];
+      WestPark.create({T,scene:group,night,season,owned,obstacles:obs,occluders,mobile,soilY,water,
+        grow:(x,z,h,r)=>grow(x+S.wx,z+S.wz,h,r),bush:(x,y,z,...a)=>bush(x+S.wx,y,z+S.wz,...a),
+        twig,extraSeats,verges:[]});
+      if(!night)for(const a of extraSeats){
+        if(a.waterside)for(const p of [a.home,a.refuge]){p[0]+=S.wx;p[2]+=S.wz}
+        seats.push(a);
+      }
+    });
+    // Pond jetty, roofed shopfronts at Half Street, memorial and zoo perimeter.
+    for(let i=0;i<63;i++)box(-593,15.96,965+i*.30,3.25,.16,.284,0x885d3f);
+    for(const d of [-1,1]){
+      for(let i=0;i<=9;i++)box(-593+d*1.56,15.52,965+i*2,.13,3,.13,0x603e26);
+      box(-593+d*1.56,17,974,.13,.11,18,0x81472b);
+    }
+    for(let i=0;i<80;i++){
+      const x=472+random()*16,z=-397+random()*27,r=random()*1.3+.33;
+      if(S.trail(x,z,true)<r)continue;
+      rocks.push([x,ground(x,z),z,r,1.6*r,r,0x69655e,i]);
+    }
+    // Street furniture follows the same rotated axis as the temple gate.
+    const roadBox=(a,d,y,w,h,l,color)=>{
+      const [x,z]=S.frontage(a,d);
+      box(x,20+y,z,w,h,l,color,S.bearing);
+    };
+    for(let j=-8;j<=8;j++)roadBox(0,58+j*.82,.15,5,.02,.42,0xf5f3df);
+    for(const side of [-1,1]){
+      roadBox(side*4,58+side*3.6,.15,.32,.02,6.7,0xf5f3df);
+      for(let a=-108;a<=60;a+=24){
+        const d=58+side*7.95;
+        roadBox(a,d,3.45,.12,6.9,.12,0x424c4d);
+        roadBox(a,d-side*.8,6.86,.1,.11,1.7,0x586267);
+        roadBox(a,d-side*1.7,6.8,.45,.16,1,night?0xffe6a9:0xc9cfd3);
+        const [x,z]=S.frontage(a,d);
+        obstacles.push({x,z,r:.12});
+      }
+    }
+    for(const a of [-23,-20,-17]){
+      const [x,z]=S.frontage(a,67.9);
+      obstacles.push({x,z,r:1.53});
+    }
+    for(const a of [-23,-20,-17])roadBox(a,67.9,1.52,.14,3,.14,0x344848);
+    roadBox(-20,67.9,2.92,7.8,.24,2.3,0x325155);
+    roadBox(-20,68.1,1.54,5.9,1.42,.1,0x538078);
+    roadBox(-20,67.6,.48,5.6,.14,.52,0xa47a52);
+    const sign=document.createElement('canvas');sign.width=768;sign.height=128;
+    const ctx=sign.getContext('2d');
+    ctx.fillStyle='#184b46';ctx.fillRect(0,0,768,128);
+    ctx.fillStyle='#ffefc7';ctx.textAlign='center';ctx.font='bold 86px sans-serif';
+    ctx.fillText('开福寺    玉兰大道',384,97);
+    const stop=mesh(new T.PlaneGeometry(6.6,1.1),new T.MeshBasicMaterial({map:texture(sign)}),'开福寺站牌');
+    const [sx,sz]=S.frontage(-20,68);
+    stop.position.set(sx,21.52,sz);stop.rotation.y=S.bearing+PI;
+    // Meet the forest floor beyond the detailed terrain, below the skyline.
+    box(1950,0,0,700,14,3500,0x798b79);
+    const houses=[];
+    for(let i=0;i<500;i++){
+      const x=i<260?1670+random()*630:random()*3800-1830;
+      const z=i<260?random()*3400-1700:(i%2?1:-1)*((i%2?1470:1810)+random()*510);
+      const h=20+random()**2*(i<260?92+40*cos(z/182)+34*sin(z/98):125);
+      houses.push([x,h/2,z,18+random()*29,h+12,20+random()*27,night?0x263a51:[0xacb2b5,0xb1b6c5,0xc9bda9][i%3]]);
+    }
+    const windows=document.createElement('canvas');windows.width=64;windows.height=256;
+    const pen=windows.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,64,256);
+    for(let i=0;i<7;i++)for(let j=0;j<27;j++){pen.fillStyle=night&&random()<.35?'#ffd083':'#758994';pen.fillRect(2+i*9,3+j*9,6,5)}
+    instances(houses,new T.BoxGeometry(),lambert({map:texture(windows)}),'合肥天际线');
+    Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],8:[],13:[]});
+    // Put birds on branch tips at the field stops, never at interpolated
+    // positions inside a slope. Only the two inner forest stands host owls.
+    for(const [i,stop] of stations.entries()){
+      const perches=[],{x,z,yaw}=stop;
+      // A trail junction can occupy both sides of an owl stop. If the
+      // forward arc is full, sample the rest of the same forest clearing.
+      const owlStand=i===8||i===13;
+      for(let k=0;(k<32&&perches.length<4)||(owlStand&&k<64&&perches.length<3);k++){
+        const a=yaw+(k<32?[-.6,.6,-.95,.95][k%4]+.14*random():k*2.39996),d=8+random()*7;
+        const u=x+sin(a)*d,v=z-cos(a)*d;
+        // Frame the summit and temple from the sides. Neither view should
+        // be obscured by a perch generated directly in front of the camera.
+        if(i===21||(i===5&&u>x&&abs(v)<(u-x)*.92)||(i===20&&Math.abs(a-yaw)<.88))continue;
+        if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
+           hypot(u+62,v+9)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
+        const tree=grow(u,v,8+random()*4,.19);
+        const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
+        perches.push(p);A.tree.push(p);
+        if(ground(u,v)>83)A.deep.push(p);
+        if(owlStand&&A[i].length<6){
+          A[i].push(p);
+          A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
+        }
+        bush(u,tree[1],v,2.8);
+      }
+      // Use the existing trees inside the gate instead of planting in parking bays.
+      if(i===21)for(const tree of gateTrees){
+        const branch=twig(tree,1.5*sin(yaw),-1.5*cos(yaw),.35);
+        perches.push(branch);A.tree.push(branch);
+      }
+      if(perches.length>=2&&(!night||i===8||i===13||i===26)){
+        const id=night?i===26?29:i===8?28:27:[19,23,10,21][i%4];
+        seats.push({id,stop:i,home:perches[0],refuge:perches[1],size:1,face:1});
+      }
+      if(i===22||i===0||i===6)for(let k=0;k<4;k++){
+        const a=x+(k%2?1:-1)*1.8,b=z+5+k;
+        A.low.push([a,ground(a,b)+.04,b]);
+      }
+    }
+    for(const [x,y,z,w,h] of rocks.slice(0,14))A.rock.push([x,y+h*.95,z]);
+    for(const [i,x,z,y] of [[2,1118,12,13],[3,1110,-545,13],[7,-593,995,15],[34,-1710,-510,15],[35,-1304,608,15],[27,-1632,-49,12.12]]){
+      for(const k of [-1,1]){
+        if(!night)seats.push({stop:i,id:k===1?57:60,pond:[x,z+k*3,3,2,k*.13,0],
+          home:[x+3,y,z+k*3],refuge:[x+5,y,z+k*6],size:1,face:k});
+      }
+    }
+    for(let j=0;j<9;j++){
+      const x=1109.5+random()*2,z=-8+j*4;
+      box(x,13,z,.18,2.4,.18,0x715541);A.water.push([x,14.2,z]);
+    }
+    // Density is independent of phone GPU. The coarse crowns represent
+    // whole stands in the distance, replaced by leaf cards along the trail.
+    for(let z=S.north;z<S.limit-11;z+=13)for(let x=S.westEdge;x<S.bank(z)-11;x+=13){
+      if(x===S.westEdge&&(z-S.north)%(13*10)===0)yield 80;
+      const u=x+11*random(),v=z+11*random();
+      const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
+      if((overlook&&u<35)||abs(u-484.5)<7&&abs(v+384)<9||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
+        S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
+        entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
+      const h=ground(u,v);
+      if(random()<(h>42?.06:.32))continue;
+      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21);
+      if(S.trail(u,v,true)<5)bush(u,h,v,3.9);
+    }
+    // Low shrubs frame the near lip without hiding water behind the crowns.
+    for(let k=0;k<64;k++){
+      const x=-25+(k%6)*4+3*cos(k*2.4),z=(k%2?1:-1)*(6+k%19);
+      if(S.trail(x,z,true)>2)bush(x,ground(x,z),z,1.2+.55*cos(k*.92));
+    }
+    yield 81;
+    const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,water,obstacles,occluders,seats,night,winter,season});
+    canopy.needsUpdate=true;
+    const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
+    yield 82;
+    const regions=new Map();
+    for(const a of clusters.values()){
+      const id=floor(a.x/512)*32+floor(a.z/512);
+      if(!regions.has(id))regions.set(id,[]);
+      regions.get(id).push(...a.far);
+      a.trunks=instances(a.near,cylinder,wood,'乔木',true);
+      a.cards=instances(a.leaves,plane,leaves,'林冠');
+
+      a.near=a.leaves=a.far=null;
+    }
+    for(const list of regions.values())instances(list,plane,crown,'远林');
+    instances(rocks,ico,lambert({map:basalt}),'火山瀑',true);
+    instances(branches,new T.BoxGeometry(),lambert({}),'栖枝',true);
+    instances(boxes,new T.BoxGeometry(),lambert({}),'山麓建筑',true);
+    const fish=[];
+    const addSchool=(cx,cz,line)=>{
+      for(let i=0;i<25;i++)fish.push({cx,cz,line,r:1+random()*3,flat:.66,a:i*2.16,
+        w:.09+random()*.14,size:.17+.19*random(),bob:i,color:i%3?0x5b7462:0xc88454});
+    };
+    addSchool(1115,4,13);addSchool(1116,16,13);addSchool(-593,990,15);addSchool(-1632,-49,12.12);
+    const school=Fishing.school(scene,fish,13);
+    const lakeLife={fishMesh:school.mesh,fish,feeding:{posts:A.water,shoals:[[1109,13,9],[1109,13,1],[1109,13,22]],
+      wet:(x,z)=>S.basin(x,z)===S.lakes[1],line:13}};
+    if(!night){
+      seats.push({id:0,stop:2,waterside:true,home:A.water[4],refuge:A.water[8],size:1,face:1});
+      const tower=S.tower;
+      const rim=a=>[tower.x+4.86*cos(a),tower.top+1.064,tower.z+4.86*sin(a)];
+      seats.push({id:23,stop:11,towerSeat:true,home:rim(2.5),refuge:rim(3.6),size:1,face:1});
+    }
+    const localBirds=[...new Set(seats.map(a=>a.id))];
+    return {obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
+      tick(t,camera,reduce){
+        uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
+        const {x,z,y}=camera.position,range=mobile?174:218;
+        districtTick(x,z,uniforms.time.value);
+        templeTick(x,z);
+        const altitude=y-ground(x,z);
+        const scenic=max(0,min(1,max((y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
+        const far=430+scenic*3570;
+        if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
+        scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;
+        nearRange.value=altitude<96?range:0;
+        for(const a of patches)a.part.visible=(x-a.x)**2+(z-a.z)**2<325**2;
+        for(const a of clusters.values()){
+          const d=(x-a.x)**2+(z-a.z)**2,close=d<range*range&&altitude<96;
+          if(a.cards)a.cards.visible=close;
+          if(a.trunks)a.trunks.visible=close;
+
+        }
+      },
+      dispose(){ridge.dispose();owned.forEach(t=>t.dispose());for(const k of Object.keys(A))delete A[k]}};
+  }
+  return {assemble};
+})();

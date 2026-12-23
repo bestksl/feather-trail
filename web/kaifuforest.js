@@ -201,7 +201,7 @@ const KaifuForest=(()=>{
   }
   // Four to six crossed branches per tree. One draw for trunks and one
   // for crowns, with the same tree placements on desktop and mobile.
-  function grove(T,season,night,bough,soilY,obstacles,occluders,pond,mobile){
+  function grove(T,season,night,bough,soilY,obstacles,occluders,pond,mobile,trail=Shushan.trail){
     const {cos,sin,abs,hypot,min}=Math;
     let seed=927491;
     const rnd=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
@@ -239,7 +239,7 @@ const KaifuForest=(()=>{
     }
     for(let j=0;j<1420;j++){
       const x=-138+145*rnd(),z=133+rnd()*(j<850?107:61);
-      if(z<146||z>237||Shushan.trail(x,z)<2.9||pond(x,z)<1.11)continue;
+      if(z<146||z>237||trail(x,z)<2.9||pond(x,z)<1.11)continue;
       const [u,v]=Kaifu.layout(x,z);
       if(abs(u)<30.3&&abs(v)<42||hypot(x-Kaifu.gate.x,z-Kaifu.gate.z)<5.6)continue;
       if(stems.some(([sx,,sz])=>(x-sx)**2+(z-sz)**2<6.25))continue;
@@ -250,7 +250,7 @@ const KaifuForest=(()=>{
     // for the camera on the spur to look over.
     for(const [x,z,h] of [[-61,213,7],[-61,220,6],[-63,224,7.5],[-67,231,5],[-70,233,4],
       [-74,235,4.4],[-87,234,4.1],[-90,234,6.1],[-59,207,7.2],[-40,228,6.5]]){
-      if(!Kaifu.yard(x,z)&&Shushan.trail(x,z)>2.8)tree(x,z,h,h*.59);
+      if(!Kaifu.yard(x,z)&&trail(x,z)>2.8)tree(x,z,h,h*.59);
     }
     for(const sign of [-1,1])for(const [u,v,h] of KaifuHalls.pines){
       const [x,z]=Kaifu.local(u*sign,v);
@@ -261,13 +261,13 @@ const KaifuForest=(()=>{
     for(let i=0;i<78;i++){
       const a=i*2.4,r=1.12+rnd()*.62;
       const x=-48+9.7*cos(a)*r,z=218+8.7*sin(a)*r;
-      if(x< -56.5||pond(x,z)<1.08||Kaifu.yard(x,z)||Shushan.trail(x,z)<2.7)continue;
+      if(x< -56.5||pond(x,z)<1.08||Kaifu.yard(x,z)||trail(x,z)<2.7)continue;
       const h=z>221&&x< -43?2.5+2*rnd():3+5*rnd();
       tree(x,z,h,h*.55,true);
     }
     for(let i=0;i<129;i++){
       const x=-111+rnd()*102,z=230+rnd()*46;
-      if(Kaifu.yard(x,z)||Shushan.trail(x,z)<3||hypot(x-Kaifu.gate.x,z-Kaifu.gate.z)<6)continue;
+      if(Kaifu.yard(x,z)||trail(x,z)<3||hypot(x-Kaifu.gate.x,z-Kaifu.gate.z)<6)continue;
       const h=(x< -68&&x> -93?3.2:4.8)*(.63+.84*rnd());
       tree(x,z,h,h*.6,true);
     }

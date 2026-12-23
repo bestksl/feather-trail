@@ -120,6 +120,16 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     await p.reload();
     await p.waitForSelector('#enterSite:enabled');
     assert.equal(await p.locator('#whatsNew').count(),0);
+    // The triptych has its own small card, even after visiting night mode.
+    const triptych=async()=>{
+      await p.waitForSelector('#atlasView[data-cover=dashutrip]:visible');
+      const card=p.locator('[data-scene="4"] img');
+      await card.evaluate(img=>img.decode());
+      assert.match(await card.getAttribute('src'),/menudashu\.webp\?v=[a-f0-9]{12}$/);
+    };
+    await triptych();
+    await p.tap('#moonlight');await p.waitForSelector('#atlasView[data-cover=night]:visible');
+    await p.tap('#sunrise');await triptych();
     // The mountain shares only fern #2. Enter without the forest data, then
     // check a live switch fetches the deferred meshes once at full detail.
     const count=models.length;

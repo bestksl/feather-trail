@@ -4,7 +4,8 @@ const assert=require('node:assert/strict'),THREE=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','shushan','trail','catalog','wildlife']
+const expanded=process.argv.includes('--expanded');
+const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark',...(expanded?['dashuheight','monkeypark','foothills','dashu','dashuscene']:[]),'shushan','trail','catalog','wildlife']
   .map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 let seed=2085;
 const math=Object.create(Math);
@@ -17,7 +18,7 @@ for(const id of Catalog.keys())assert.equal(W.owlStop(id)!=null,owls.includes(id
 const gates=[22,23,24].map(i=>S.stations[i]);
 function deep(x,z){
   for(const gate of gates)assert(Math.hypot(x-gate.x,z-gate.z)>120,'owl near '+gate.name);
-  assert(x<-70&&Math.abs(z)<45,'outside forest '+[x,z]);
+  assert(expanded?[8,13].some(i=>Math.hypot(S.stations[i].x-x,S.stations[i].z-z)<19):x<-70&&Math.abs(z)<45,'outside forest '+[x,z]);
 }
 const scene=new THREE.Scene(),land=S.create(scene,images,true,1);
 scene.updateMatrixWorld(true);
@@ -35,7 +36,7 @@ for(const id of [27,28]){
 const fixed=land.roost.members.filter(a=>owls.includes(a.id));
 assert(fixed.length>0);
 for(const a of fixed){
-  assert([10,16,17].includes(a.stop));
+  assert((expanded?[8,13]:[10,16,17]).includes(a.stop));
   for(const [x,y,z] of [a.home,a.refuge])deep(x,z);
 }
 assert(land.roost.members.some(a=>a.stop===26&&a.id===29),'wetland night heron');

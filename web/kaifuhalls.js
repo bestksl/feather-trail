@@ -29,15 +29,15 @@ const KaifuHalls=(()=>{
     if(d(a-21)<4.1&&wings.some(([u,w])=>d(z-u)<w/2-.48))return true;
     return pines.some(([u,v])=>(a-u)**2+(z-v)**2<.24);
   }
-  function build(T,winter){
+  function build(T,winter,precinct){
     const group=new T.Group();
     group.name='开福禅寺';
     const pos=[],col=[],uv=[],idx=[],color=new T.Color(),palette=new Map();
     const stone=0xd4d3ca,tile=0xbc4936,red=0xbf2e23,beam=0x582128,teal=0x25665e,
       gold=0xffc666,china=0xffefce,snow=0xf6fbff,basalt=0x616372;
-    let x=0,z=0,cs=1,sn=0;
-    function at(px,pz,turn=0){x=px;z=pz;cs=turn?0:1;sn=turn}
-    const pt=(u,y,v)=>[x+cs*u+sn*v,y,z+cs*v-sn*u];
+    let x=0,z=0,cs=1,sn=0,level=0;
+    function at(px,pz,turn=0,base=0){level=base;x=px;z=pz;cs=turn?0:1;sn=turn}
+    const pt=(u,y,v)=>[x+cs*u+sn*v,y+level,z+cs*v-sn*u];
     function face(c,a,b,d,e,style=0,tex){
       if(!palette.has(c))palette.set(c,color.setHex(c).toArray());
       const rgb=palette.get(c),n=pos.length/3;
@@ -74,7 +74,7 @@ const KaifuHalls=(()=>{
       };
       // Arched eave, swept hips and a raised coping on each diagonal.
       for(const a of [-1,1])for(const side of [false,true]){
-        const n=side?4:8,rows=h>1.9?5:3;
+        const n=precinct?(side?3:5):side?4:8,rows=precinct?(h>3?4:2):h>1.9?5:3;
         for(let i=0;i<n;i++){
           const s0=2*i/n-1,s1=2*(i+1)/n-1;
           for(let j=0;j<rows;j++){
@@ -150,6 +150,11 @@ const KaifuHalls=(()=>{
     // the winter snow cover, and remains visible when looking down from above.
     const pave=(c,u,v,w,d,y)=>face(c,pt(u-w/2,y,v-d/2),pt(u+w/2,y,v-d/2),
       pt(u+w/2,y,v+d/2),pt(u-w/2,y,v+d/2),5,[0,0,w,0,w,d,0,d]);
+    if(precinct){
+      precinct({at,pt,face,pave,box,ring,roof,columns,lintel,doors,balustrade,label,
+        stone,red,beam,teal,gold,china,snow,basalt});
+    }else compact();
+    function compact(){
     pave(winter?0xd9e6f1:0xa6a298,0,-1,54,76,.025);
     pave(stone,0,10,5.4,60,.04);pave(0xb2aa9d,0,10,4.7,60,.05);
     pave(0xbcb8b0,0,0,54,3.5,.039);
@@ -270,13 +275,14 @@ const KaifuHalls=(()=>{
         lintel(w-2,6.39,3.57);roof(w,8.84,4.37,2.43,.58,0xa9382c);
       }
     }
+    }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     geo.setAttribute('color',new T.Float32BufferAttribute(col,3));
     geo.setAttribute('ornament',new T.Float32BufferAttribute(uv,3));
     geo.setIndex(idx);geo.computeVertexNormals();
     const m=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-    m.customProgramCacheKey=()=>winter?'kaifu-snow':'kaifu';
+    m.customProgramCacheKey=()=> 'kaifu-'+Number(winter)+'-'+Number(!!precinct);
     m.onBeforeCompile=s=>{
       s.vertexShader='attribute vec3 ornament; varying vec3 kStyle; varying vec2 kGround;\n'+s.vertexShader
         .replace('#include <begin_vertex>','#include <begin_vertex>\nkStyle=ornament;kGround=position.xz;');
@@ -309,6 +315,16 @@ const KaifuHalls=(()=>{
           }else if(kind==5.){
             vec2 row=abs(fract(st*vec2(.81,1.22))-.5);
             diffuseColor.rgb*=1.-.24*smoothstep(.471,.499,max(row.x,row.y));
+            ${precinct?`
+            // The raised terraces use their own repeating stone courses.
+            vec2 p=vec2(abs(kGround.x),-kGround.y);
+            float gap=min(max(p.x-14.,abs(p.y)-6.),max(p.x-18.,abs(p.y-146.)-11.));
+            gap=min(gap,max(p.x-15.,abs(p.y-80.)-8.));
+            gap=min(gap,max(p.x-25.,abs(p.y-266.)-19.));
+            gap=min(gap,max(p.x-24.,abs(p.y-326.)-10.));
+            float mottling=.96+.04*sin(floor(st.x*.81)*7.+floor(st.y*1.22)*9.);
+            diffuseColor.rgb*=mottling*(.49+.51*smoothstep(-.9,3.,gap));
+            `:`
             // Soft contact around eaves where the summit shadow map ends.
             vec2 p=vec2(abs(kGround.x),kGround.y);
             float border=min(27.-p.x,37.-p.y);
@@ -319,6 +335,7 @@ const KaifuHalls=(()=>{
             float wings=max(abs(p.x-21.)-3.9,abs(p.y+9.)-25.);
             float clearance=min(min(min(border,porch),min(nave,middle)),min(wings,belfry));
             diffuseColor.rgb*=.53+.47*smoothstep(-.65,2.45,clearance);
+          `}
           }else if(kind==6.){
             vec2 medal=vec2(fract(st.x*6.)-.5,st.y-.57);
             float disc=length(medal);
