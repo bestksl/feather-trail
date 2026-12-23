@@ -444,7 +444,7 @@ const Lowlands=(()=>{
     }
     const leaves=new T.CanvasTexture(canvas);leaves.colorSpace=T.SRGBColorSpace;assets.push(leaves);
     const crowns=[];
-    function tree(x,z,h,tint){
+    function tree(x,z,h,tint,grove=false){
       // Bake seasonal colour into the existing leaf instances. Keep some
       // evergreens on the slopes and preserve the layout across seasons.
       if(id===7&&season!==1){
@@ -454,6 +454,16 @@ const Lowlands=(()=>{
           [0x8f8872,0x96917c,0x878068,0x738273,0x456350]][season][n];
       }
       const r=.023*h+.037;
+      // Use crossed seasonal crowns for the extended riparian belts.
+      if(grove){
+        box(x,h*.31,z,r*1.6,h*.65,r*1.6,0x5a3927);
+        obstacles.push({x,z,r});
+        for(let j=0;j<3;j++){
+          const a=x+2.1*j;
+          crowns.push([new V(x+cos(a)*h*.14,base+h*(j?.66:.86),z+sin(a)*h*.14),tint,h*.69,a]);
+        }
+        return;
+      }
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
       stick(foot,fork,r,0x5a3927);obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
       for(let j=0;j<7;j++){
@@ -734,12 +744,13 @@ const Lowlands=(()=>{
       // At the canal bridge entire trees are seen in silhouette. Batch
       // their leaves like the trunks and let the same frustum cull both.
       const canopy=id===7&&kind==='spray';
-      // Poles cost three times as many triangles as beams. Use coarser
-      // cells for beams to limit draw calls, even across the entire dam.
-      const span=id===7?(kind==='beam'?120:130):kind==='beam'?92:46;
+      // Centre the dam cells on the intake district. This separates the
+      // long S330 span and the bank groves from the detailed town meshes.
+      const span=id===7?(kind==='beam'?160:125):kind==='beam'?92:46;
+      const ox=id===7&&kind==='beam'?10:0,oz=id===7?(kind==='beam'?40:20):0;
       for(const item of list){
         const m=item[0].elements;
-        const k=solid||canopy?Math.round(m[12]/span)+65536*Math.round(m[14]/span):
+        const k=solid||canopy?Math.round((m[12]-ox)/span)+65536*Math.round((m[14]-oz)/span):
           Math.floor(m[12]/32)+65536*Math.floor(m[14]/32);
         if(!groups.has(k))groups.set(k,[]);
         groups.get(k).push(item);

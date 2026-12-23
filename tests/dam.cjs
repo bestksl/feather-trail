@@ -23,16 +23,16 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
   assert.equal(await p.evaluate(()=>cam.season),1);
   const atEntry=()=>p.evaluate(()=>{
    const s=Heng.plan.spawn;
-   return s.name==='景区入口'&&cam.z<Heng.crossZ&&Math.hypot(cam.x-s.x,cam.z-s.z)<.05&&
+   return s.name==='景区入口'&&cam.z>Heng.crossZ&&cam.z<Heng.archZ&&Math.hypot(cam.x-s.x,cam.z-s.z)<.05&&
      Math.abs(cam.y-Heng.crest-1.62)<.05&&Math.abs(cam.yaw-s.yaw)<.01;
   });
-  assert.ok(await atEntry(),'start before the canal bridge, facing the gate');
+  assert.ok(await atEntry(),'start on the west bank after the bridge, facing the gate');
   await snap('dam-entry');
   // Follow the curved road through the trees, then turn right onto the dam.
   const trip=await p.evaluate(()=>{
    const advance=done=>{
-    for(let i=0;i<2700&&!done();i++){
-     if(cam.z>=-73&&cam.z<20){
+    for(let i=0;i<15000&&!done();i++){
+     if(cam.z>=Heng.archZ&&cam.z<20){
       cam.yaw=Math.atan2(Heng.spine(cam.z+.25)-cam.x,-.25);
      }
      World.walk(0,1,1/60,false);
@@ -69,7 +69,7 @@ const url=process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('
     await snap('dam-release');
     console.log('PASS local overflow at 听瀑滩');
    }
-   if(id===17)assert.ok(await p.evaluate(()=>cam.z<Heng.crossZ),'walk back to the bridge entrance');
+   if(id===17)assert.ok(await p.evaluate(()=>cam.z>Heng.crossZ&&cam.z<Heng.archZ),'walk back to the bridge entrance');
   }
   console.log('PASS bridgehead, divider walk and station round trip');
   // Turn from the weir to the sky above the river, as suggested by the station.

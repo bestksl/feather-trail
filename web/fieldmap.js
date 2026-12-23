@@ -27,7 +27,8 @@ const FieldMap=(()=>{
   let place=-1;
   const shushanLeft=Shushan.westEdge-10,shushanTop=-310,shushanScale=1.125;
   // Fit both banks on the same chart without distorting the river.
-  const hengScale=()=>size/(Heng.bounds.x1-Heng.bounds.x0),hengLeft=()=>Heng.bounds.x0;
+  const hengScale=()=>size/Math.max(Heng.bounds.x1-Heng.bounds.x0,Heng.bounds.z1-Heng.bounds.z0);
+  const hengLeft=()=>(Heng.bounds.x0+Heng.bounds.x1-size/hengScale())/2;
   const hengTop=()=>(Heng.bounds.z0+Heng.bounds.z1-size/hengScale())/2;
   const heng=()=>place===7;
   const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
@@ -319,7 +320,7 @@ const FieldMap=(()=>{
     }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
     g.setTransform(scale,0,0,scale,0,0);
-    const zoom=big?1:window.PeerDemo?.nearby?5:2.6;
+    const zoom=big?1:window.PeerDemo?.nearby?5:heng()?5.5:2.6;
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){

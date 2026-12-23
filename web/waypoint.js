@@ -102,7 +102,8 @@ const Waypoint=(()=>{
   function* pathTo(target){
     let origin=cam;
     const result=[];
-    for(const dest of [...(target.via||[]),target]){
+    const turns=target.via||(cam.place===7?Heng.approachRoute(origin,target):[]);
+    for(const dest of [...turns,target]){
       const leg=yield* legTo(origin,dest,dest===target);
       // Optional turns can be blocked. Retry from the last reachable turn.
       if(!leg)continue;
