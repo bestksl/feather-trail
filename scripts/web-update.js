@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['骑车也能听声锁定，新增分叉树枝和林下觅食','多处湖岸和环湖步道更新，所有镜头都能穿炮衣','图鉴总榜自动统计，默认匿名。登录断线后自动重试'];
+  const notes=['常用浏览器自动续期，登录有效期延长至一年','登录凭据丢失时，已绑定的浏览器可自动恢复有效会话','拍到新鸟先存本机，网络恢复后自动补同步'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

@@ -59,6 +59,68 @@ window.FieldAccount=(()=>{
       return data;
     }finally{clearTimeout(timer)}
   }
+  // IndexedDB can store a CryptoKey without exporting private key bytes.
+  // Authentication still requires a valid session row and a fresh server nonce.
+  const supportsDevice=()=>!!(window.crypto?.subtle&&window.indexedDB);
+  function deviceStore(value){
+    return new Promise((resolve,reject)=>{
+      const open=indexedDB.open('xy-device',1);
+      let db,tx,done=false;
+      function finish(err,result){
+        if(done)return;
+        done=true;clearTimeout(timer);db?.close();
+        if(err)reject(err);else resolve(result);
+      }
+      const timer=setTimeout(()=>{try{tx?.abort()}catch{}finish(Error('设备存储暂不可用'))},1800);
+      open.onupgradeneeded=()=>open.result.createObjectStore('keys');
+      open.onerror=()=>finish(open.error);
+      open.onsuccess=()=>{
+        db=open.result;
+        if(done){db.close();return}
+        try{
+          tx=db.transaction('keys',value===undefined?'readonly':'readwrite');
+          const store=tx.objectStore('keys');
+          const req=value===undefined?store.get('current'):value===null?store.delete('current'):store.put(value,'current');
+          tx.oncomplete=()=>finish(null,req.result);
+          tx.onabort=()=>finish(tx.error||Error('设备存储不可用'));
+        }catch(e){finish(e)}
+      };
+    });
+  }
+  const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  async function rememberDevice(data){
+    if(!supportsDevice())return;
+    const uid=data.user.id,old=await deviceStore();
+    if(data.deviceKey&&old?.key===data.deviceKey&&old.uid===uid&&old.privateKey)return;
+    const pair=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},false,['sign','verify']);
+    const key=encode(await crypto.subtle.exportKey('spki',pair.publicKey));
+    await api('device',{action:'bind',key,uid});
+    if(user?.id===uid&&localStorage.getItem('xy:signed')==='yes')
+      await deviceStore({uid,key,privateKey:pair.privateKey});
+  }
+  let restoring;
+  async function restoreDevice(){
+    if(!supportsDevice()||guestAfterFailure)return;
+    if(restoring)return restoring;
+    restoring=(async()=>{
+      if(localStorage.getItem('xy:signed')!=='yes')return;
+      const saved=await deviceStore();
+      if(!saved?.privateKey||saved.privateKey.extractable||!saved.key)return;
+      const {uid,key,privateKey}=saved;
+      if((guideReturn&&uid!==guideReturn.id)||(user&&uid!==user.id))return;
+      const {challenge}=await api('device',{action:'challenge',uid,key});
+      const bytes=Uint8Array.from('xunyu-device-v1:'+atob(challenge),c=>c.charCodeAt(0));
+      const signature=encode(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},privateKey,bytes));
+      if(guestAfterFailure||localStorage.getItem('xy:signed')!=='yes')return;
+      await api('device',{action:'resume',uid,key,signature});
+      // Verify that this browser actually accepted the replacement cookie.
+      return checkSession();
+    })().catch(async e=>{
+      if(e.status===409&&!guestAfterFailure)return checkSession();
+      if(e.transient)throw e;
+    }).finally(()=>{restoring=null});
+    return restoring;
+  }
   let phase='',previousStage;
   function accountStage(text){
     phase=text;
@@ -104,6 +166,7 @@ window.FieldAccount=(()=>{
       if(sessionIssue(data)?.status===401){
         accountStage('正在恢复登录…');
         data=await checkSession();
+        if(sessionIssue(data)?.status===401)data=await restoreDevice()||data;
       }
       const issue=sessionIssue(data);
       if(issue)return chooseLocal(issue);
@@ -181,7 +244,8 @@ window.FieldAccount=(()=>{
         status.textContent='正在重新连接账号…';
         retry.disabled=true;retry.textContent='连接中…';
         try{
-          const data=await checkSession(12000,{controller:pending,at:Date.now()});
+          let data=await checkSession(12000,{controller:pending,at:Date.now()});
+          if(sessionIssue(data)?.status===401)data=await restoreDevice()||data;
           if(guestAfterFailure)return;
           const issue=sessionIssue(data);
           if(issue||!data.enabled)return failed(issue);
@@ -208,6 +272,7 @@ window.FieldAccount=(()=>{
     try{localStorage.setItem('xy:signed',data.user?'yes':'no')}catch{}
     enabled=true;user=data.user;cloud=data.birds||[];if(typeof data.cloudSave==='boolean')cloudSave=data.cloudSave;
     if(!user)return;
+    rememberDevice(data).catch(()=>{});
     for(const part of ['skin','camera']){
       try{
         const changes=JSON.parse(localStorage.getItem(key('unsent-'+part)));
@@ -236,7 +301,7 @@ window.FieldAccount=(()=>{
   // Only overlay summaries for display. A summary cannot masquerade as a
   // downloadable JPEG or as a local shot in a backup.
   function overlay(){
-    for(const {bird,score,site} of cloud){
+    for(const {bird,score,site} of user?[...cloud,...pendingBirds()]:cloud){
       if(!birds[bird])continue;
       if(!journal[bird]||journal[bird].score<score)journal[bird]={bird,score,cloud:true};
       if(site&1)lakeRecords.add(bird);
@@ -281,21 +346,74 @@ window.FieldAccount=(()=>{
     });
     return '已同步 · 鸟类图鉴 '+cloud.length+' 种';
   }
-  function sync(force=false){
-    if(!user)return Promise.resolve();
-    const uid=user.id,generation=user.generation;
-    const list=Object.values(journal).map(({bird,score})=>({bird,score,site:
-      (lakeRecords.has(bird)?1:0)|(mountainRecords.has(bird)?2:0)|(islandRecords.has(bird)?4:0)}));
+  // Cache only unconfirmed species summaries. The album still owns all JPEGs.
+  // A different account or a new journal generation cannot inherit these rows.
+  const pendingKey=()=>key('pending-birds-'+user.generation);
+  function pendingBirds(){
+    try{
+      const rows=JSON.parse(localStorage.getItem(pendingKey()));
+      return Array.isArray(rows)?rows.filter(r=>Number.isInteger(r?.bird)&&birds[r.bird]&&
+        Number.isInteger(r.score)&&r.score>=0&&r.score<=100&&Number.isInteger(r.site)&&r.site>=0&&r.site<=7):[];
+    }catch{return []}
+  }
+  function saveDelta(delta){
+    try{
+      const name=pendingKey(),prior=localStorage.getItem(name);
+      if(!delta.length){if(prior)localStorage.removeItem(name);return}
+      const text=JSON.stringify(delta);
+      if(text!==prior)localStorage.setItem(name,text);
+    }catch{} // Full browser storage must not prevent a server write.
+  }
+  let retryTimer,retryDelay=5000;
+  function retryJournal(){
+    if(retryTimer||!user||document.hidden||navigator.onLine===false)return;
+    retryTimer=setTimeout(()=>{
+      retryTimer=null;
+      if(!document.hidden&&navigator.onLine!==false)sync().catch(()=>{});
+    },retryDelay);
+    retryDelay=Math.min(120000,retryDelay*2);
+  }
+  function unsynced(list){
     const known=new Map(cloud.map(b=>[b.bird,b]));
-    const delta=list.filter(({bird,score,site})=>{
+    return list.filter(({bird,score,site})=>{
       const prior=known.get(bird);
       return !prior||prior.score<score||(site&~prior.site);
     });
+  }
+  function sync(force=false){
+    if(!user)return Promise.resolve();
+    const uid=user.id,generation=user.generation;
+    const rows=new Map(pendingBirds().map(p=>[p.bird,p]));
+    for(const {bird,score} of Object.values(journal)){
+      const old=rows.get(bird);
+      const site=(lakeRecords.has(bird)?1:0)|(mountainRecords.has(bird)?2:0)|(islandRecords.has(bird)?4:0);
+      rows.set(bird,{bird,score:Math.max(score,old?.score??0),site:site|(old?.site??0)});
+    }
+    const delta=unsynced([...rows.values()]);
+    saveDelta(delta);
     if(!force&&!delta.length)return Promise.resolve();
     return schedule(async()=>{
       if(user.generation!==generation)return;
-      const data=delta.length?await api('journal',{uid,generation,birds:delta}):await api('me');
-      absorb(data);overlay();showProgress();if(window.XY_ENTERED)updateGoal();
+      const batch=unsynced(delta);
+      if(!force&&!batch.length)return;
+      let data;
+      try{
+        data=batch.length?await api('journal',{uid,generation,birds:batch}):await api('me');
+      }catch(e){
+        // Retrying this operation is safe: the server merges maxima and site bits.
+        if(e.status!==401)throw e;
+        const restored=await restoreDevice();
+        if(!restored?.user)throw e;
+        absorb(restored);
+        data=await api('journal',{uid,generation,birds:batch});
+      }
+      absorb(data);
+      saveDelta(unsynced(pendingBirds()));
+      clearTimeout(retryTimer);retryTimer=null;retryDelay=5000;
+      overlay();showProgress();if(window.XY_ENTERED)updateGoal();
+    }).catch(e=>{
+      if(delta.length&&(e.transient||e.status>=500||e.status===429))retryJournal();
+      throw e;
     });
   }
   function changed(){
@@ -373,6 +491,9 @@ window.FieldAccount=(()=>{
     // Other tabs keep their own album handles. Never attach a new cookie to an old album.
     window.addEventListener('storage',e=>{if(e.key==='xy:account-change')location.reload()});
     window.addEventListener('online',()=>{if(user)sync(true).catch(()=>{})});
+    document.addEventListener('visibilitychange',()=>{
+      if(user&&!document.hidden&&pendingBirds().length)sync().catch(()=>{});
+    });
     try{
       const next=sessionStorage.getItem('xy:after-login');
       sessionStorage.removeItem('xy:after-login');
@@ -394,6 +515,7 @@ window.FieldAccount=(()=>{
   // Return to the map between identities. No live session, pending photo or
   // in-memory journal survives this boundary.
   function changeIdentity(signed){
+    if(!signed&&supportsDevice())deviceStore(null).catch(()=>{});
     try{localStorage.setItem('xy:signed',signed?'yes':'no')}catch{}
     try{localStorage.setItem('xy:account-change',String(Date.now()))}catch{}
     try{if(signed)sessionStorage.setItem('xy:after-login','1')}catch{}
@@ -609,7 +731,7 @@ window.FieldAccount=(()=>{
       '<form id="authForm" class="playerForm">'+
       identityFields(join,recover)+
       (join?'<div id="generatedTip" role="status" hidden><span>已生成 12 位密码，请先保存。</span><button type="button" id="copyPassword">复制密码</button></div>':'')+
-      '<p>游客档仅存本机，登录后可手动合并。已同步鸟种自动参加图鉴总榜，默认匿名。</p>'+
+      '<p>本浏览器会记住登录，共用设备请用完后退出。游客档可手动合并。同步鸟种自动上榜，默认匿名。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
       join||recover?()=>auth('login',target):target?()=>Guide.resume(target):null);
