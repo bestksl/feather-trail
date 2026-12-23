@@ -560,8 +560,8 @@ const ShushanLocal=(()=>{
   }
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,phase},i)=>({
-      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,phase,branches},i)=>({
+      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     // Waterfowl follow independent closed circuits. At landing the clock
@@ -575,13 +575,23 @@ const ShushanLocal=(()=>{
       return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
     }
     let last=-1;
+    // Keep the current feet fixed. Only reassign the *next* branch, avoiding
+    // an immediate return unless all other contacts are unsafe.
+    function chooseBranch(a,cam,screened){
+      const field=a.away?'home':'refuge';
+      const safe=b=>b!==a.at&&(!cam||!Wildlife.alarm(a.id,...b,cam,screened));
+      const choices=a.branches.filter(b=>b!==a[field]&&safe(b));
+      if(!choices.length)return safe(a[field]);
+      a[field]=choices[Math.floor(Math.random()*choices.length)];
+      return true;
+    }
     function depart(a,t,practice){
       const to=a.away?a.home:a.refuge;
       // A bird may have hopped to the other side of its twig. Start the
       // trip at its current feet, not the original landing coordinate.
       const p=sample(a,t);
       a.at=[p.x,p.y,p.z];
-      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
+      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches?.65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
@@ -616,6 +626,10 @@ const ShushanLocal=(()=>{
         if(a.trip){
           if(t<a.trip.start+a.trip.duration)continue;
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
+          if(a.branches){
+            chooseBranch(a,cam,screened);
+            a.stay=10+Math.random()*26;
+          }
           if(a.roam){
             if(a.away)a.home=a.roam.land();
             a.stay=a.roam.stay(a.away);
@@ -634,9 +648,14 @@ const ShushanLocal=(()=>{
         const alarm=a.arrival?0:Wildlife.alarm(a.id,...a.at,cam,screened,a.feeding&&!a.away);
         if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
-          const safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
+          let safe=Wildlife.alarm(a.id,...to,cam,screened,a.feeding&&a.away)===0;
           const due=a.stay??(a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
           if(alarm===1)notify?.(1,a.id);
+          if(a.branches&&!safe){
+            if(alarm!==2&&t-a.landed<=due)continue;
+            if(!chooseBranch(a,cam,screened))continue;
+            safe=true;
+          }
           if((a.roam||a.waterside||a.flock)&&a.away&&!safe)continue;
           if(alarm===2||safe&&cam?.focusKey!==a.key&&t-a.landed>due&&
             !(typeof CallTrail!=='undefined'&&CallTrail.singing?.(a.id,a.key))){

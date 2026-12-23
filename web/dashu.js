@@ -60,6 +60,23 @@ const Dashu=(()=>{
     const adjusted=h+delta+(line-h-delta)*blend;
     return h+(adjusted-h)*smooth((width-abs(u))/(width*.8))*smooth((q-346)/35);
   }
+  // 望江西路 runs west to east, south of the zoo, lake and forest.
+  // Ease the difference in height along the street, not across the lanes.
+  const zoo=Foothills.zooPoint,roadZ=zoo(-570,659)[1];
+  const boulevard=[[-1859,1340,16],[-1510,1290,16],[-1310,roadZ,16],
+    [-1000,roadZ,37],[-941,roadZ,37],[-855,roadZ,37],[-786,roadZ,37],[-480,roadZ,16],
+    [-308,roadZ,16],[-140,roadZ,16],[215,roadZ,20],[350,roadZ,20],[east-1,roadZ,20]];
+  function streetGrade(x,z,h){
+    if(z<roadZ-68||z>1408)return h;
+    for(let i=1;i<boulevard.length;i++){
+      const [u,v,b]=boulevard[i];
+      if(x>u&&i<boulevard.length-1)continue;
+      const [p,q,a]=boulevard[i-1],t=clamp((x-p)/(u-p));
+      const d=abs(z-q-(v-q)*t);
+      return h+(a+(b-a)*smooth(t)-h)*smooth((68-d)/46);
+    }
+    return h;
+  }
   function ground(x,z){
     let h=elevation(x,z);
     // The coarse DEM includes a flat pad wider than the summit itself.
@@ -111,6 +128,7 @@ const Dashu=(()=>{
         h+=(min(20+rise,max(20-rise,h))-h)*street;
       }
     }
+    h=streetGrade(x,z,h);
     const l=basin(x,z,1.25);
     if(l){
       const r=radius(l,x,z);
@@ -120,10 +138,14 @@ const Dashu=(()=>{
   }
   // Legacy parking is stored in map metres. Keep the local offset at
   // fixed-size landmarks and let the driving code validate the new footprint.
-  function relocateBike({x,z,yaw}){
+  function relocateBike({x,z,yaw,layout}){
     if(![x,z,yaw].every(Number.isFinite))return null;
+    if(layout===2){
+      if(x> -933&&x< -787&&z>766&&z<900)[x,z]=zoo(x+285,z-298);
+      return {x,z,yaw};
+    }
     if(x>107&&x<186&&z< -785)z-=416;
-    else if(x> -648&&x< -502&&z>468&&z<602){x-=285;z+=298}
+    else if(x> -648&&x< -502&&z>468&&z<602)[x,z]=zoo(x,z);
     else if(x< -840&&z>=-172&&z<=110){x-=590;z-=54}
     else if(abs(x-390)<130&&abs(z-710)<126){x+=185;z+=345}
     else if(hypot(x+48,z)>35){x*=1.5;z*=1.5}
@@ -156,9 +178,9 @@ const Dashu=(()=>{
       [-619.5,-102],[-84,-702],[-252,213],[-50,-6.5],[-859.5,-253.5],[-295.5,-397.5],[-550.5,-862.5],[-307.5,832.5],
       [-741,165],[-966,57],[-1156.5,-117],[-822,492],
       axis(0,-72),axis(0,-20),
-      [145,-1248],[-308,1245],[-1770,-162],...W.stations.map(a=>[a.x+wx,a.z+wz]),
+      [145,-1248],[-308,roadZ-18],[-1770,-162],...W.stations.map(a=>[a.x+wx,a.z+wz]),
       [145,-1528],[-818,-360],[1009.5,427.5],[-975,-434],[-1200,-477],[-1737,-510],[-1260,621],
-      [-855,894],[634.5,-87],[-1057.5,807],[262.5,-180],[1360,357],[-839,832],[-889,841],[-822,805]
+      zoo(-570,596),[634.5,-87],[-1057.5,807],[262.5,-180],[1360,357],zoo(-554,534),zoo(-604,543),zoo(-537,507)
     ];
     const names=['半边街','龙王桥','蜀峰湾南岸','丰碑园外','枫林路','西扩北塘','西扩南塘','合肥野生动物园','东麓林道','西南山口','登山石阶','湾畔观景台','百鸟园','长颈鹿园','松鼠猴园'];
     const stations=pts.map(([x,z],i)=>{
@@ -173,11 +195,17 @@ const Dashu=(()=>{
       [40,-.24,-.045,'沿南岸向北看湖面，西边是大蜀山。','沿湖岸向西回到玉兰大道。'],
       [30,1.92,-.04,'西坡龙王桥，沿林道往西到丰碑园外。','沿西侧林径接西峰云台。'],
       [32,-.77,.08,'沿西坡林道可到龙王桥和枫林路。','沿路向东走进山林。'],
-      [36,0,.13,'穿过石门，左往长颈鹿园，右往百鸟园和松鼠猴园。','沿主路回南门或往西南山口。'],
+      [36,0,.13,'穿过石门，左往长颈鹿园，右往百鸟园和松鼠猴园。出园沿望江西路向东可到南门和开福寺。','出园沿望江西路向东，经过南门可到开福寺。'],
       [41,0,.12,'网棚下可拍翠鸟，沿东侧步道可到松鼠猴园。','水岸有夜鹭，放慢脚步。'],
       [43,PI/2,.045,'站在木栏前，对准两座高台间的绳索，等松鼠猴经过。','松鼠猴已经歇息，沿西侧网棚去百鸟园听夜鹭。'],
       [42,-.36,.09,'在木栏外观察长颈鹿，向东接百鸟园。','向东经过百鸟园，沿步道回到石门。']
     ])Object.assign(stations[i],{yaw,pitch,day,night});
+    stations[24].day='向东进山，沿西坡樟树林走到龙王桥。想绕远可先走北塘、丰碑园。';
+    stations[12].day='向北到龙王桥，向东沿林间小径，在半山接北门登山道。';
+    stations[36].offset=[-16,44];
+    stations[42].offset=[-100,3];
+    stations[43].offset=[-84,-38];
+    stations[41].offset=[50,-11];
     stations[20].day='沿斑马线过玉兰大道，穿过大山门，沿石桥进入开福寺。';
     stations[21].night='沿石桥穿过山门殿，过天王殿后，从左右石阶登上大雄宝殿。';
     stations[21].day='穿过大山门，沿双池间的石桥进寺。过钟鼓楼看天王殿，西侧步道可上山。';
@@ -200,16 +228,24 @@ const Dashu=(()=>{
     add(4,31,[769.5,496.5],[589.5,294]);
     add(3,31,[687,736.5],[411,535.5]);
     add(4,23,[-307.5,1173],15);
-    add(3,23,[-307.5,1279.5],[-195,1197],[-48,1065],[202.5,1101],[400.5,1162.5],20);
+    add(3,23,[-195,1197],[-48,1065],[202.5,1101],[400.5,1162.5],20);
     add(3,[-48,1065],6);
-    add(3,[-307.5,1279.5],[-544.5,1219.5],[-724.5,1162.5],[-754.5,1021.5],[-702,958.5],[-593,965],[-469.5,948],[-412.5,1062],[-450,1162.5],[-544.5,1219.5]);
+    add(3,23,[-544.5,1219.5],[-724.5,1162.5],[-754.5,1021.5],[-702,958.5],[-593,965],[-469.5,948],[-412.5,1062],[-450,1162.5],[-544.5,1219.5]);
     add(2,[-593,965],7,[-593,983]);
-    add(3,[-702,958.5],36,38,[-978,367.5]);
-    add(4,36,[-855,855],[-872,845],42,[-918,843],[-994.5,772.5],38);
-    add(3,[-855,855],[-836,845],41,[-822,818],43,[-822,795],[-839,783],[-865,783],[-872,808],[-872,845]);
-    add(2.5,42,[-879,841],[-875,829],[-855,822],41);
+    add(3,36,zoo(-603,596),zoo(-617,572),[-1020,1030],38,[-978,367.5]);
+    add(2.5,[-1020,1030],[-917,984],[-754.5,1021.5]);
+    add(4,36,zoo(-570,557));
+    roads.at(-1).kind='paving';
+    add(4,zoo(-570,557),zoo(-587,547),42,zoo(-633,545),[-968,1086],[-1020,1030]);
+    add(3,zoo(-570,557),zoo(-551,547),41,zoo(-537,520),43,zoo(-537,497),zoo(-554,485),zoo(-580,485),zoo(-587,510),zoo(-587,547));
+    add(2.5,42,zoo(-594,543),zoo(-590,531),zoo(-570,524),41);
     const bridgeWest=[-825,-362.55],bridgeEast=[-811,-357.45];
     add(3.2,33,32,bridgeWest,30,bridgeEast,[-810,-348],12);
+    roads.at(-1).name='龙王桥步道';
+    // Connect the west slope to the ascent from Banbian Street at the
+    // existing bend. Keep the meandering footpath off the road to the peak.
+    add(2.2,12,[-779,-280],[-700,-261],[-646,-306],[-556,-293],[-515,-349],[-427,-371],13);
+    roads.at(-1).name='西坡登山步道';
     add(2.4,bridgeEast,[-807,-363],[-607.5,-550.5]);
     add(7,29,22);
     add(2,[145,-1456],[167,-1456],[172,-1415],[170,-1381],[145,-1381]);
@@ -222,14 +258,35 @@ const Dashu=(()=>{
     add(3,[687,736.5],axis(163,141),axis(154,49),axis(139,-13),axis(102,-20),21);
     // Walking links meet the riding circuit outside the precinct.
     for(const route of KaifuPark.paths)network.push(route.map(([u,q])=>axis(u,q)));
+    const westRoad=boulevard.map(([x,z])=>[x,z]);
     const avenue=[[921,-1739],[921,-255],[921,490],[912,611],[886,726],[839,822],
-      [784,899],[753,942],[722,977],[689,1010],[665,1032],frontage(60),crossing,frontage(-149),[337,1210],[206,1295],[35,1439]];
-    roads.push({points:avenue,width:22,kind:'avenue'});
-    // The western approach joins the boulevard beside the outer plaza.
-    const westRoad=[frontage(-149),axis(-166,6),axis(-176,44),[368,1062],[299,1034],[227,1012],[136,1009],[-48,1065]];
-    roads.push({points:westRoad,width:19,kind:'avenue'});
-    network.push(westRoad);
-    network.push(avenue,[[945,-255],avenue[1]]);
+      [784,899],[753,942],[722,977],[689,1010],[665,1032],frontage(60),crossing,frontage(-149),[405,1191],[376,1215],[357,1238],westRoad.find(([x])=>x===350)];
+    // Shared nodes keep the drawn crosswalks and both route planners in sync.
+    for(const [name,points] of [['玉兰大道',avenue],['望江西路',westRoad],
+      ['玉兰大道南段',[westRoad.find(([x])=>x===-140),[-140,1439]]]]){
+      roads.push({name,points,width:22,kind:'avenue'});
+      network.push(points);
+    }
+    network.push([[945,-255],avenue[1]]);
+    function paved(width,...line){
+      add(width,...line);
+      roads.at(-1).kind='paving';
+      return roads.at(-1);
+    }
+    paved(6,23,westRoad.find(([x])=>x===pts[23][0])).gate=23;
+    const fork=zoo(-570,605),island=zoo(-570,640);
+    paved(5,36,fork);
+    for(const side of [-1,1]){
+      const bend=[];
+      for(let j=0;j<7;j++){
+        const a=j*PI/12;
+        bend.push(zoo(-570+side*13*cos(a),627+13*sin(a)));
+      }
+      bend[6]=island;
+      paved(5.5,fork,zoo(-570+side*9,606),zoo(-570+side*13,610),...bend);
+    }
+    paved(6,island,westRoad.find(([x])=>x===pts[36][0])).gate=36;
+    paved(3,zoo(-570-13,610),zoo(-656,610),zoo(-656,630),westRoad.find(([x])=>x===-941));
     add(2.5,[769.5,496.5],avenue[2]);
     add(4,24,[-1747,-162],[-1691,-191],[-1466,-169],18);
     for(const line of W.paths)add(2.6,...line.map(([x,z])=>[x+wx,z+wz]));

@@ -1,7 +1,7 @@
-/* Keep all three starts in the mode dialog, in reach without another page. */
+/* Keep all four starts in the mode dialog, in reach without another page. */
 #entryGates {
   display:grid;
-  grid-template-columns:66px repeat(3,minmax(0,1fr));
+  grid-template-columns:54px repeat(4,minmax(0,1fr));
   align-items:center;
   gap:8px;
 }
@@ -10,6 +10,8 @@
   position:relative;
   flex-direction:column;
   gap:3px;
+  white-space:nowrap;
+  min-width:0;
   min-height:54px;
   padding:4px;
   border-radius:13px;
@@ -30,16 +32,17 @@
 #entryGates button[aria-pressed=true]::after {
   content:"";
   position:absolute;
-  right:10px;top:9px;
+  right:6px;top:4px;
   width:4px;height:8px;
   border:solid currentColor;
   border-width:0 2px 2px 0;
   transform:rotate(45deg);
 }
 @media(max-width:500px) {
-  html:not(.turned) #entryGates {grid-template-columns:42px repeat(3,minmax(0,1fr));gap:5px}
-  html:not(.turned) #entryGates button {font-size:14px}
-  html:not(.turned) #entryGates button[aria-pressed=true]::after {right:5px;top:5px;width:3px;height:6px}
+  html:not(.turned) #entryGates {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  html:not(.turned) #gateTitle {position:absolute;clip-path:inset(50%)}
+  html:not(.turned) #entryGates button {font-size:clamp(11px,3.4vw,14px);padding-inline:1px}
+  html:not(.turned) #entryGates button[aria-pressed=true]::after {display:none}
 }
 /* The virtual landscape of a rotated phone still has a portrait viewport. */
 @media(max-height:440px),(max-width:440px) and (pointer:coarse) {

@@ -99,9 +99,40 @@ const Waypoint=(()=>{
   }
   // Parks without a road graph search the reachable riding surface directly.
   // Yield between search slices so the player can still cancel or take over.
+  // Off-road photographers walk to the first accessible road. Validate
+  // every stride against the same rails and shores as manual movement.
+  function* walkToRoad(origin){
+    const queue=[{x:origin.x,z:origin.z,key:0}],visited=new Set([0]);
+    let until=performance.now()+3;
+    for(let i=0;i<queue.length&&i<6000;i++){
+      if(performance.now()>until){yield;until=performance.now()+3}
+      const p=queue[i];
+      if(Heng.rideLane(p.x,p.z)&&World.clear(p.x,p.z,.4)){
+        const path=[];
+        for(let q=p;q.prev;q=q.prev)path.push({x:q.x,z:q.z,walk:true});
+        return path.reverse();
+      }
+      for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+        const key=p.key+4096*a+b;
+        if(visited.has(key))continue;
+        let k=1;
+        for(;k<=10;k++)if(!World.clear(p.x+a*k*.1,p.z+b*k*.1))break;
+        if(k<=10)continue;
+        visited.add(key);
+        queue.push({key,x:p.x+a,z:p.z+b,prev:p});
+      }
+    }
+    return null;
+  }
   function* pathTo(target){
     let origin=cam;
     const result=[];
+    if(cam.place===7&&!Heng.rideLane(cam.x,cam.z)){
+      const approach=yield* walkToRoad(cam);
+      if(!approach)return [];
+      result.push(...approach);
+      origin=approach.at(-1);
+    }
     const turns=target.via||(cam.place===7?Heng.approachRoute(origin,target):[]);
     for(const dest of [...turns,target]){
       const leg=yield* legTo(origin,dest,dest===target);
@@ -116,6 +147,7 @@ const Waypoint=(()=>{
     const start={x:origin.x,z:origin.z,g:0,f:0,key:0};
     // The obstacle radius alone does not cover shorelines. Check both
     // sides of the tyre track too, particularly at diagonal pier joins.
+    const heng=cam.place===7;
     let margin;
     function open(a,b){
       const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
@@ -124,6 +156,7 @@ const Waypoint=(()=>{
       for(let i=1;i<=n;i++){
         const x=a.x+dx*i/n,z=a.z+dz*i/n;
         const end=(a===start&&i*.16<.8)||(b===target&&(n-i)*.16<.8);
+        if(heng&&!Heng.rideLane(x,z))return false;
         if(!World.clear(x,z,end ? .24 : margin))return false;
         if(!end&&!LiveRoom.self){
           const w=(margin-.13)/len;
@@ -173,7 +206,7 @@ const Waypoint=(()=>{
     // The grid is anchored at departure. For a narrow ramp between grid
     // lines (e.g. East Bay to the wharf), try the destination grid before
     // accepting a partial route. All riding links work in both directions.
-    if(distance(closest)>.01&&World.clear(target.x,target.z)){
+    if(distance(closest)>.01&&(!heng||Heng.rideLane(target.x,target.z))&&World.clear(target.x,target.z)){
       const back=yield* legTo(target,start,false);
       if(back){
         back.pop(); // remove the current position

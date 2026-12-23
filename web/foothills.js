@@ -6,8 +6,11 @@ const Foothills=(()=>{
   const bridge=z=>bridges.some(v=>abs(v-z)<2);
   const pool=(x,z)=>hypot((x+554)/10,(z-508)/9);
   const channel=(x,z)=>z< -853&&z> -1090&&abs(x-stream(z))<2.38;
-  const street=[0,-416],zoo=[-285,298],ridge=[-273,-120];
-  const reserved=(x,z)=>x>107&&x<186&&z< -1256||x> -933&&x< -787&&z>766&&z<900||
+  const street=[0,-416],zoo=[-285,604],ridge=[-273,-120];
+  // Zoo geometry, station pins, habitat and collision checks share this origin.
+  const zooPoint=(x,z)=>[x+zoo[0],z+zoo[1]];
+  const reserved=(x,z)=>x>107&&x<186&&z< -1256||x>zoo[0]-648&&x<zoo[0]-502&&z>zoo[1]+468&&z<zoo[1]+604||
+    x>zoo[0]-701&&x<zoo[0]-539&&z>zoo[1]+592&&z<zoo[1]+651||
     abs(x+818)<21&&abs(z+360)<17||abs(x+975)<14&&abs(z+434)<14;
   function grade(x,z,h){
     // Limit the fall on approaches without flattening the rest of the hill.
@@ -20,9 +23,10 @@ const Foothills=(()=>{
         if(q>0)h-=min(1.1,q*.9);
       }
     }
-    else if(x< -585&&z>553){
+    else if(x<zoo[0]-300&&z>zoo[1]+255){
       x-=zoo[0];z-=zoo[1];
-      const d=hypot(max(0,abs(x+573)-76),max(0,abs(z-536)-69));
+      const d=min(hypot(max(0,abs(x+573)-76),max(0,abs(z-536)-69)),
+        hypot(max(0,abs(x+619)-84),max(0,abs(z-623)-38)));
       h=max(37-d*.34,min(37+d*.34,h));
       if(abs(x+554)<13&&abs(z-508)<12)h-=min(1.2,max(0,1.1-pool(x,z))*7);
     }
@@ -42,7 +46,7 @@ const Foothills=(()=>{
       if(channel(x,z)&&!bridge(z))return true;
       if(x>=124&&x<138&&z>=-1088&&z< -856&&abs((z+1088)%29-13)<12.5)return true;
     }
-    if(z>750&&x< -760){
+    if(z>zoo[1]+452&&x<zoo[0]-475){
       x-=zoo[0];z-=zoo[1];
       if(MonkeyPark.inside(x,z))return true;
       if(x>-627&&x< -598&&z>492&&z<538)return true;
@@ -58,12 +62,14 @@ const Foothills=(()=>{
   function chart(g,px,pz,s){
     g.fillStyle='#d79a68';
     for(let j=0;j<8;j++)g.fillRect(px(122),pz(-1504+j*29),s*17,s*22);
-    g.fillStyle='#275b51';g.fillRect(px(-929),pz(766),145*s,133*s);
-    g.fillStyle='#c18c54';g.fillRect(px(-818),pz(792),27*s,26*s);
+    g.fillStyle='#c8b99b';g.fillRect(px(zoo[0]-598),pz(zoo[1]+596),56*s,52*s);
+    g.fillStyle='#878c88';g.fillRect(px(zoo[0]-697),pz(zoo[1]+600),72*s,42*s);
+    g.fillStyle='#275b51';g.fillRect(px(zoo[0]-644),pz(zoo[1]+468),145*s,133*s);
+    g.fillStyle='#c18c54';g.fillRect(px(zoo[0]-533),pz(zoo[1]+494),27*s,26*s);
     g.fillStyle='#639abd';g.fillRect(px(154),pz(-1506),3,236*s);
-    g.beginPath();g.arc(px(-839),pz(806),5,0,PI*2);g.fill();
+    g.beginPath();g.arc(px(zoo[0]-554),pz(zoo[1]+508),5,0,PI*2);g.fill();
   }
-  function build({T,scene,texture,grow,bush,twig,water,obstacles,occluders,seats,night,winter,season}){
+  function build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season}){
     const S=Shushan,world=scene,tree=grow,shrub=bush;
     let dx,dz;
     function place(offset){
@@ -135,10 +141,10 @@ const Foothills=(()=>{
     const ctx=paint.getContext('2d'),vertices=[],uv=[],indices=[],atlas=texture(paint);
     let count=0;
     function sign(label,x,y,z,width,height,yaw=0,fg='#ffdfa2',bg='#49291d'){
-      if(count>=32)throw new RangeError('Mountain sign atlas full');
-      const a=count%4*512,b=Math.floor(count/4)*128;count++;
+      if(count>=40)throw new RangeError('Mountain sign atlas full');
+      const a=count%5*512,b=Math.floor(count/5)*128;count++;
       const vertical=height>width;
-      ctx.save();
+      ctx.save();ctx.scale(.8,1);
       if(bg){
         ctx.fillStyle=bg;ctx.fillRect(a,b,512,128);
         ctx.strokeStyle=fg;ctx.lineWidth=3;ctx.strokeRect(a+10,b+9,492,110);
@@ -158,7 +164,7 @@ const Foothills=(()=>{
       const i=vertices.length/3;
       for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
         vertices.push(x+dx+(u-.5)*width*cos(yaw),y+(v-.5)*height,z+dz-(u-.5)*width*sin(yaw));
-        uv.push((a+3+(vertical?1-v:u)*506)/2048,1-(b+3+(vertical?1-u:1-v)*122)/1024);
+        uv.push((a+3+(vertical?1-v:u)*506)/2560,1-(b+3+(vertical?1-u:1-v)*122)/1024);
       }
       indices.push(i,i+1,i+2,i,i+2,i+3);
     }
@@ -275,12 +281,15 @@ const Foothills=(()=>{
         for(let i=-3;i<=3;i++){box(x+i,24.51,z+1.94*f,.15,1.1,.16,0x9c9a94);solid(x+i,z+1.94*f,.1)}
       }
     }
+    const streetTrees=[];
     for(let j=0;j<19;j++){
       const z=-1084+j*12.2;
       if(bridges.some(v=>abs(z-v)<5))continue;
       const tree=grow(151,z,7.5+rand()*3,.19);
-      if(!night&&j%4===0)seats.push({stop:29,id:[19,10,23][j%3],home:twig(tree,-1.33,.54,-.47),
-        refuge:twig(tree,.86,.74,.45),face:1,size:1});
+      if(!night){
+        streetTrees.push(twig(tree,-1.33,.54,-.47),twig(tree,.86,.74,.45));
+        if(streetTrees.length===4)singer(29,streetTrees.splice(0),j<4);
+      }
       bush(151,24,z,2.2,3,season===0);
       box(151,24.17,z,2,.34,2,0x777670);solid(151,z,1);
       if(j%2===0)bench(150.8,24,z+2.95);
@@ -344,13 +353,17 @@ const Foothills=(()=>{
     }
     // The last shop and the park share a paved forecourt down to the bike stands.
     for(const f of [-1,1]){
+      const forks=[];
       flowerBed(145+f*6,-841,6);
       pathLamp(145+f*4.5,-845);
       bench(145+8.4*f,24,-842);
       for(let j=0;j<4;j++){
         const x=145+f*(11+2.4*j);
-        grow(x,-842+f*j,7.4+rand()*4,.26);bush(x,24,-842+f*j,2.45);
+        const t=grow(x,-842+f*j,7.4+rand()*4,.26);
+        bush(x,24,-842+f*j,2.45);
+        if(!night)forks.push(twig(t,-1.27*f,.71,.6*sin(j*2)));
       }
+      if(!night)singer(22,forks);
       // Geometric edging in the stone, with a break at the lateral cycle path.
       for(let j=0;j<15;j++){
         const z=-837+2*j;
@@ -444,7 +457,7 @@ const Foothills=(()=>{
     // Keep the sight lines from the arch and the two public paths open.
     for(let j=0;j<360;j++){
       const x=-644+rand()*140,z=472+rand()*128;
-      if(MonkeyPark.inside(x,z,1.6)||trail(x,z,true)<2.65||abs(x+570)<19&&z>554||
+      if(z>592||MonkeyPark.inside(x,z,1.6)||trail(x,z,true)<2.65||abs(x+570)<19&&z>554||
         x>-629&&x< -596&&z>489&&z<541||hypot(x+554,z-508)<20)continue;
       grow(x,z,7+rand()*9,.15+rand()*.16);
       if(j%3!==1)bush(x,37,z,1.7+rand()*2.1);
@@ -462,12 +475,15 @@ const Foothills=(()=>{
     for(const side of [-1,1]){
       bed(-570+side*9,587,8);
       bed(-570+side*6.8,568,8);
+      const forks=[];
       for(const z of [566,571,589]){
         const x=-570+side*(z>580?9:6.8);
-        grow(x,z,8.7+rand()*2,.18);
+        const t=grow(x,z,8.7+rand()*2,.18);
+        if(!night)forks.push(twig(t,side*1.24,.55,cos(z)*.48));
         box(x-side*1.2,38.55,z,.11,3.1,.11,0x304439);
         put(ballG,lit,x-side*1.2,40.2,z,.23,.32,.23,0xffe8af);
       }
+      if(!night)singer(36,forks);
       bench(-570+side*5.2,37,568);
       for(let i=0;i<8;i++)bush(-570+side*(11+i*1.9),37,579,2.1);
     }
@@ -532,7 +548,7 @@ const Foothills=(()=>{
         }
       }
     }
-    for(let i=-6;i<=6;i++)for(let j=0;j<12;j++)
+    for(let i=-6;i<=6;i++)for(let j=0;j<15;j++)
       box(-570+i*2,36.949,574+j*2,1.989,.19,1.989,(i+j)%2?0xb5aa96:0xbab19d);
     for(const f of [-1,1])for(let k=0;k<3;k++){
       const x=-570+f*(2.8+k*.69);
@@ -540,6 +556,81 @@ const Foothills=(()=>{
       glow(x,38.19,576.25,.19,.06,.3,0x85df9e);
     }
     const green='#1f4d40';
+    // Forecourt and west car park use the entrance's local coordinate frame.
+    // Keep small details in the same instanced batches as the ticket booths.
+    pave(-570,36.914,625.5,56,.21,45, winter?0xcdd4d5:0xc6b89e);
+    for(const side of [-1,1]){
+      const x=-570+side*20;
+      for(const z of [611,622,633,644]){
+        pave(x,37.044,z,3.4,.09,3.4,0x817d70);
+        grow(x,z,7.6+1.1*cos(z),.19);
+        for(const a of [-1,1])bush(x+a,37.1,z,1.55,3,season===0);
+      }
+      for(const z of [616,628,639]){
+        bench(x-.2,37,z);
+        const u=x+side*3;
+        box(u,39,z,.13,4,.13,0x324d43);
+        glow(u,41,z,.43,.63,.43,night?0xffda95:0xe5ebdf);
+        box(u,41.36,z,.58,.12,.58,0x324d43);solid(u,z,.14);
+      }
+      for(const z of [615,630,642]){
+        const u=-570+side*8;
+        box(u,38.83,z,.085,3.64,.085,0x424948);solid(u,z,.1);
+        box(u+.5*side,39.81,z,.95,1.36,.07,side===1?0xb26040:0x266d62);
+        ball(u+.5*side,39.98,z+.045,.24,.24,.02,0xefdba3);
+      }
+    }
+    // A low, planted traffic island leaves the stone arch visible from the street.
+    put(poleG,wall,-570,37.23,624,4.25,.44,4.25,0xa59a83);
+    put(poleG,wall,-570,37.47,624,4.32,.11,4.32,0xe3d6b9);
+    solid(-570,624,4.28);
+    for(let j=0;j<28;j++){
+      const a=j*PI/14;
+      bush(-570+3.36*cos(a),37.5,624+3.36*sin(a),1.32,2,season===0);
+      if(!winter)ball(-570+3.56*cos(a),38.24,624+3.56*sin(a),.31,.2,.34,j%3?0xffc554:0xd65d36);
+    }
+    rock(-570,38.17,624,2.9,1.18,1.34);
+    sign('合肥野生动物园',-570,38.98,625.42,4.78,.73,0,'#fff5c9',green);
+    // Shaded wayfinding boards face the arriving visitors.
+    for(const [x,label] of [[-594,'← 停车场'],[-546,'售票处  ↑']]){
+      for(const f of [-1,1]){
+        box(x+f*1.54,38.31,606,.17,2.62,.17,ebony);solid(x+f*1.54,606,.16);
+      }
+      box(x,38.82,606,3.6,1.14,.15,ebony);
+      sign(label,x,38.82,606.1,3.44,1,0,'#f9edc9',green);
+      roof(x,39.64,606,4.13,1.47);
+    }
+    for(const x of [-621,-613,-605])for(const z of [605,615]){
+      grow(x,z,8+sin(x+z),.2);
+      bush(x,37,z,2.9);
+    }
+    const lot=winter?0x919799:0x676b69;
+    box(-661,36.93,621,72,.18,42,lot);
+    box(-656,36.93,647,7,.18,10,lot);
+    for(const z of [603,615,625,637]){
+      for(let j=0;j<=20;j++)box(-690+j*2.9,37.031,z,.097,.015,5.3,0xe5dfc7);
+      box(-661,37.031,z+2.61,58,.015,.09,0xe5dfc7);
+    }
+    for(const z of [598,620,644])for(let j=0;j<8;j++){
+      if(j===4||z===644&&j===5)continue;
+      const x=-693+j*9;
+      grow(x,z,6.5+sin(j*2+z),.17);bush(x,37,z,1.6);
+    }
+    const carPaint=[0xe1e0db,0x395066,0x862e29,0xadb6b8,0x27303b];
+    for(let i=0;i<4;i++)for(let j=0;j<20;j++){
+      if((j*13+i*7)%17>5)continue;
+      const x=-688.55+j*2.9,z=[603,615,625,637][i],color=carPaint[(j+2*i)%5];
+      box(x,37.57,z,1.84,.71,4.35,color);
+      box(x,38.18,z,1.64,.67,2.62,0x344248);
+      box(x,38.54,z,1.67,.09,2.51,color);
+      for(const f of [-1,1]){
+        solid(x,z+f*1.13,1.11);
+        for(const k of [-1,1])rod([x+f*.8,37.34,z+k*1.39],[x+f*.98,37.34,z+k*1.39],.32,0x22282d);
+        box(x+f*.58,37.74,z+2.18,.49,.18,.04,0xc74737);
+      }
+    }
+    box(-650,38.55,644,.13,3.1,.13,0x3a4547);solid(-650,644,.15);
+    sign('P  停车场',-650,39.8,644.13,3.6,1.16,0,'#ffffff','#245782');
     sign('← 长颈鹿园',-572.7,39.85,561,4.35,.84,0,'#fff1c8',green);
     sign('百鸟园 →',-567.3,39.85,561,4.35,.84,0,'#fff1c8',green);
     sign('松鼠猴园 →',-567.3,38.85,561,4.35,.84,0,'#fff1c8',green);
@@ -728,5 +819,5 @@ const Foothills=(()=>{
       }
     };
   }
-  return {build,grade,board:deck,blocked,reserved,chart};
+  return {build,grade,zooPoint,board:deck,blocked,reserved,chart};
 })();

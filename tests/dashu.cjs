@@ -4,7 +4,8 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
 const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','monkeypark','foothills','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
-const {S,P,K,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,K:KaifuPark,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,matchMedia:()=>({matches:false})});
+const {S,P,K,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,K:KaifuPark,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,
+  Wildlife:{sample:(_,t,a)=>({x:a.at[0],y:a.at[1],z:a.at[2]}),alarm:()=>0,frequency:()=>6,hunting:()=>false},matchMedia:()=>({matches:false})});
 assert.equal(S.stations.length,44);
 assert.deepEqual([S.bank(0)-S.westEdge,S.limit-S.north],[3480,3180]);
 assert.equal(S.stations[22].z-S.stations[29].z,280);
@@ -13,6 +14,8 @@ for(const [x,z,i] of [[145,-832,22],[-570,596,36],[-356-664,174-160,27],[284,-48
   const bike=S.relocateBike({x,z,yaw:1});
   assert.deepEqual([bike.x,bike.z,bike.yaw],[S.stations[i].x,S.stations[i].z,1]);
 }
+assert.equal(S.relocateBike({x:-855,z:894,yaw:0,layout:2}).z,S.stations[36].z);
+assert.equal(S.relocateBike({x:145,z:-1254,yaw:0,layout:2}).z,-1254);
 assert.ok(S.roadMetres>7700&&S.roadMetres<8400);
 assert.ok(S.peak-S.floor(145,-1248)>220);
 assert.equal(S.yard(...S.temple([-74.8,202])),true);
@@ -83,7 +86,20 @@ for(const [night,season] of [[false,1],[true,3]]){
   assert.ok(avenue.points.some(([x,z])=>x===cx&&z===cz));
   assert.ok(Math.hypot(gate.x-cx,gate.z-cz)<25);
   assert.ok(scene.getObjectByName('玉兰大道'));
-  const paths=[avenue,S.roads.find(r=>r.points[0][0]===687&&r.points.at(-1)[0]===gate.x),S.roads.find(r=>r.kind==='paving'&&r.points[0][0]===gate.x),
+  const west=S.roads.find(r=>r.name==='望江西路');
+  assert.ok(west.points.includes(avenue.points.at(-1)));
+  assert.equal(S.stations[36].z+63,S.stations[23].z+18);
+  for(const [x,z] of west.points)if(x>=S.stations[36].x)assert.equal(z,S.stations[23].z+18);
+  assert.ok(scene.getObjectByName(west.name));
+  for(const [start,end] of [[36,21],[21,36]]){
+    const {x,z}=S.stations[start],dest=S.stations[end];
+    for(const route of [P.plan(x,z,end),P.rideTo(x,z,[dest.x,dest.z],end)]){
+      for(const [u,v] of [[-855,1263],[-308,1263],[cx,cz]]){
+        assert.ok(route.some(([a,b])=>Math.hypot(a-u,b-v)<2),'missed crossing '+[u,v]);
+      }
+    }
+  }
+  const paths=[...S.roads.filter(r=>r.kind==='avenue'),S.roads.find(r=>r.points[0][0]===687&&r.points.at(-1)[0]===gate.x),S.roads.find(r=>r.kind==='paving'&&r.points[0][0]===gate.x),
     S.roads.find(r=>r.points.some(([x,z])=>x===bridge.x&&z===bridge.z))];
   for(const {points} of paths){
     for(let i=1;i<points.length;i++){
@@ -104,24 +120,40 @@ for(const [night,season] of [[false,1],[true,3]]){
     }
     assert.ok(!P.clear(157,z+6));
   }
-  for(let z=855;z<=894;z++)assert.ok(P.clear(-855,z,.55),'arch '+z);
-  assert.ok(!P.clear(-895,830)&&!P.clear(-839,806)&&!P.clear(131,-1491));
-  assert.ok(P.clear(-839,817)&&P.clear(-889,838));
+  for(let z=1161;z<=1200;z++)assert.ok(P.clear(-855,z,.55),'arch '+z);
+  assert.ok(!P.clear(-895,1136)&&!P.clear(-839,1112)&&!P.clear(131,-1491));
+  assert.ok(P.clear(-839,1123)&&P.clear(-889,1144));
   const monkeys=scene.getObjectByName('松鼠猴园 · 松鼠猴群');
   const view=new T.PerspectiveCamera();
-  view.position.set(-822,38.62,805);
+  view.position.set(-822,38.62,1111);
   land.tick(0,view,false);
   assert.ok(monkeys.visible&&monkeys.count>0&&monkeys.count<=monkeys.instanceMatrix.count);
   const initial=monkeys.instanceMatrix.array.slice();
   land.tick(1,view,false);
   assert.equal(initial.some((v,i)=>monkeys.instanceMatrix.array[i]!==v),!night);
   assert.ok(monkeys.instanceMatrix.array.every(Number.isFinite));
-  assert.ok(P.clear(-820,805)&&!P.clear(-815,805));
+  assert.ok(P.clear(-820,1111)&&!P.clear(-815,1111));
   if(!night){
-    assert.ok(land.roost.members.some(p=>p.stop===29));
+    const resident=land.roost.members.find(p=>p.stop===29&&p.branches?.length>=4);
+    assert.ok(resident);
+    const group=S.dayFlock([resident],S.floor),a=group.members[0];
+    group.step(0,{focusKey:a.key});
+    group.step(60,{focusKey:a.key});
+    assert.ok(!a.trip&&a.at===a.home);
+    const visited=new Set([a.at]);
+    for(let t=61;t<150;t+=42){
+      group.step(t,{});
+      assert.ok(a.trip&&a.branches.includes(a.trip.to));
+      assert.deepEqual([...a.trip.from],[...a.at]);
+      const target=a.trip.to;
+      group.step(t+6,{});
+      assert.equal(a.at,target);
+      visited.add(target);
+    }
+    assert.ok(visited.size>=3,'must not alternate between two scripted positions');
     assert.equal(land.roost.members.filter(p=>p.stop===41&&p.pond).length,2);
     const body=scene.children.flatMap(o=>o.isGroup?o.children:[o]).find(m=>m.name==='长颈鹿园 · 木栈栏'&&m.geometry.type==='SphereGeometry');
-    const camera=new T.PerspectiveCamera();camera.position.set(-889,38.62,841);
+    const camera=new T.PerspectiveCamera();camera.position.set(-889,38.62,1147);
     land.tick(0,camera,false);
     const pose=body.instanceMatrix.array.slice();
     land.tick(2,camera,false);
@@ -139,11 +171,11 @@ for(const [night,season] of [[false,1],[true,3]]){
       for(const g of S.stations.slice(22,25))assert.ok(Math.hypot(x-g.x,z-g.z)>200);
     }
   }
-  for(let id=22;id<=24;id++)for(const side of [-1,1]){
+  for(const id of [22,23,24,36])for(const side of [-1,1]){
     const {x,z}=S.cycleBay(id,side);assert.ok(P.clear(x,z,.64));
   }
   if(!night){
-    for(const from of S.stations.slice(22,25))for(const [i,s] of S.stations.entries()){
+    for(const from of [...S.stations.slice(22,25),S.stations[36]])for(const [i,s] of S.stations.entries()){
       const path=P.plan(from.x,from.z,i),ride=P.rideTo(from.x,from.z,[s.x,s.z],i);
       for(const route of [path,ride]){
         assert.ok(route?.length,from.name+' to '+s.name);
@@ -173,4 +205,4 @@ assert.equal(S.westBound(),-64);
 assert.ok(!S.big);
 room.self=null;
 assert.equal(S.westBound(),-1860);
-console.log('PASS Dashu terrain, 3 gates × 44 destinations by foot and bike, wetland and night habitat, room isolation');
+console.log('PASS Dashu terrain, 4 gates × 44 destinations by foot and bike, wetland and night habitat, room isolation');

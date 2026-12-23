@@ -50,7 +50,7 @@ async function check(browser,width,height,play){
     await page.waitForSelector('#enterSite:enabled',{timeout:90000});
     await tap('#enterSite');
     assert.deepEqual(await page.locator('#entryGates button').allTextContents(),
-      ['北门半边街','南门望江西路','西入口蜀山西']);
+      ['北门半边街','南门望江西路','西入口蜀山西','野生动物园正门广场']);
     await selected(22);await layout();
     await tap('[data-gate="23"]');await tap('[data-play="team"]');
     await page.selectOption('#partyTime','600');
@@ -74,9 +74,13 @@ async function check(browser,width,height,play){
       await tap('#place');await tap('#moonlight');await tap('#enterSite');
       await tap('[data-play="team"]');await tap('[data-gate="24"]');
       await tap('#startGame');await arrived(5,24,3,true);
+      await tap('#place');await tap('#sunrise');await tap('#enterSite');
+      await tap('[data-gate="36"]');await selected(36);await layout();
+      await tap('[data-count="0"]');await tap('#startGame');await arrived(4,36,0,false);
+      assert.ok(await page.evaluate(()=>Math.abs(cam.yaw)<.01&&cam.pitch>0));
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and three real starts':'');
+    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and four real starts':'');
   }finally{await page.close()}
 }
 (async()=>{

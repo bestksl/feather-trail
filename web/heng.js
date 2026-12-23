@@ -32,8 +32,10 @@ const Heng=(()=>{
   // walkable road. Each stop is still checked by the normal route planner.
   function approachRoute(from,to){
     const reverse=from.z>to.z,a=reverse?to:from,b=reverse?from:to;
-    if(a.z> -200||abs(a.x-spine(a.z))>6||b.z< -70||b.x<0)return [];
-    const turns=bend.filter(([z])=>z>a.z+1&&z<min(b.z-1,0)).map(([z,x])=>({x,z}));
+    if(a.z> -10||abs(a.x-spine(a.z))>6||b.x< -350)return [];
+    const onRoad=abs(b.x-spine(b.z))<6;
+    const exit=!onRoad&&b.z< -68?-83:min(b.z,16);
+    const turns=bend.filter(([z])=>z>a.z+1&&z<exit-1).map(([z,x])=>({x,z}));
     return reverse?turns.reverse():turns;
   }
   const approach=station('景区入口',spine(entryZ)-1.55,entryZ,PI-Math.atan(1.55/16),-.045,
@@ -341,6 +343,18 @@ const Heng=(()=>{
   ];
   const FOREDECK=[[42,22.6],[72.7,22.6],[72.7,25],[68.2,34]];
   const WANGHE=[[71.0,48.6],[71.6,46.6],[73.2,45.4]];
+  // Mark the connections from the lower embankment up to the main
+  // road, the S330 exits and the lakeside pier on the same surface as the map.
+  const access=[
+    [[-501,-195],[-481,-190]],[[-501,-113],[-509,-102],[-509,-21]],
+    [[21,-280],[21,-239],[25,-220],[32,-190],[36,-177]],
+    [[36,-177],[36,-126],[38,-104],[38,-93],[42,-81],[48,-80],[spine(-83),-83]],
+    [[42,-81],[50,-90],[58,-100],[58,-112]],[[38,-93],[38,-74]],
+    [[37,-15],[38,-4],[43,-2],[47,4]],
+    [[47,15],[47,20],[47,33.5],[44,35],[44,50],[44,68]],
+    [[-27.5,81.2],[3.5,81.2],[21,90.5]],[[-12,81.2],[-12,94]],
+    [[-29,135.3],[-90,135.3],[-118,124]],[[104,35],[110,32],[123,20]]
+  ];
   const SEGS=[];
   const addPoly=pts=>{for(let i=0;i<pts.length-1;i++){
     const a=pts[i],b=pts[i+1];
@@ -349,7 +363,20 @@ const Heng=(()=>{
   for(const p of [EAST_CANAL,EAST_LOW,farRoad,eastRim,STRIP,...SOUTH_CONN,...NORTH_CONN,HILL_LOOP,HILL_SPUR,FOREDECK,WANGHE,ENTRY,
     [[-63,-9],[63,-9]],[[43,50],[49,50]],[[70.5,50],[78,50]],[[70.8,72],[80,72]],
     [[52,20],[54.5,22],[58.6,24]]])addPoly(p);
-  function road(x,z){
+  // Query only nearby segments. The planner samples every 16 cm.
+  const bins=new Map();
+  function putEdge(e){
+    for(let x=e[4]>>4;x<=(e[5]>>4);x++)for(let z=e[6]>>4;z<=(e[7]>>4);z++){
+      const key=x*128+z;
+      if(!bins.has(key))bins.set(key,[]);
+      bins.get(key).push(e);
+    }
+  }
+  for(const line of access)addPoly(line);
+  for(const edge of SEGS)putEdge(edge);
+  const empty=[];
+  const rideLane=(x,z,tolerance=0)=>!!deckAt(x,z)||road(x,z,true)<=2.25+tolerance;
+  function road(x,z,riding=false){
     if(pavilionAt(x,z))return abs(x-14);
     let d=1e9;
     if(z>=-59&&z<=-28&&x>40&&x<spine(z))d=0;
@@ -363,8 +390,8 @@ const Heng=(()=>{
     if(z>=-68&&z<=25&&reachD(x,z)>0)d=min(d,abs(x+(westBank(z)+4)));
     if(x>0&&z>=-68&&z<=23)d=min(d,abs(x-(bank(z)+4)));
     if(x>0&&z>=33&&z<=68)d=min(d,abs(x-(bank(z)+4)));
-    if(z<20)d=min(d,abs(canalEdge(x,z)-3.2));
-    if(z>=roadStart&&z<=16)d=min(d,abs(x-spine(z))-2.9,abs(x-outlet(z)-half(z)-5.5)-2.9);
+    if(z<20&&(!riding||z>16||z<roadStart))d=min(d,abs(canalEdge(x,z)-3.2));
+    if(z>=roadStart&&z<=16)d=min(d,min(abs(x-spine(z)),abs(x-outlet(z)-half(z)-5.5))-(riding?.85:2.9));
     if(x>=-507&&x<=crossingX+span+7)d=min(d,abs(z-crossZ)-2.8);
     if(z>=20&&z<=34)d=min(d,segDist(x,z,72.7,24,68.2,34));
     if(z>60)d=min(d,lakeRing(x,z));
@@ -373,7 +400,7 @@ const Heng=(()=>{
     if(abs(x-55.5)<11.4&&z>=31.8&&z<=35.2)d=min(d,abs(z-33.5));
     if(x>=48&&x<=70.8&&(abs(z-50)<1.7||abs(z-72)<1.7||abs(z-104)<1.7))d=min(d,abs(x-60.2));
     if(rectDist(x,z,38,78,-126,-110)<6)d=min(d,rectDist(x,z,38,78,-126,-110));
-    for(const s of SEGS)if(x>=s[4]&&x<=s[5]&&z>=s[6]&&z<=s[7])d=min(d,segDist(x,z,s[0],s[1],s[2],s[3]));
+    for(const s of bins.get((x>>4)*128+(z>>4))||empty)if(x>=s[4]&&x<=s[5]&&z>=s[6]&&z<=s[7])d=min(d,segDist(x,z,s[0],s[1],s[2],s[3]));
     return d;
   }
   // Local layout read from the two aerial views. X grows towards the
@@ -1107,6 +1134,7 @@ const Heng=(()=>{
     rect(tower.x-6,tower.x+6,tower.z-6,tower.z+6,'#925f48');
     route(HILL_LOOP);route(HILL_SPUR);route(WANGHE);
     for(const pts of NORTH_CONN)route(pts);
+    for(const pts of access)route(pts);
     // The overview and minimap use the same skewed footprints as the
     // channel, grassy cores and exposed shoals in the scene.
     for(const bar of bars)for(const r of [.93,.53]){
@@ -2401,7 +2429,7 @@ const Heng=(()=>{
       tick(t,camera,reduce){time.value=t;apron.tick(t,reduce);froth.position.y=.044*sin(7*t);lakeLife.update(reduce?0:t,camera);town.tick(camera)},
       dispose(){town.dispose();textures.forEach(t=>t.dispose())}};
   }
-  return {plan,chart,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+  return {plan,chart,rideLane,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
     lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
     cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};

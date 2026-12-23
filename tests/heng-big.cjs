@@ -589,6 +589,44 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
   assert.equal(arcs,Heng.plan.stations.length,'chart station dots');
   assert.equal(ellipses,4,'chart lake + 3 hill contours');
 }
+// Test continuous tyre tracks on the real collision mesh, not just the
+// endpoints. In particular, never cut down from the canal road to the bank.
+{
+  const cam={place:7},World={},ctx={Shushan:Heng,cam,World,Heng,Trail:Heng,performance,Math,
+    LiveRoom:{self:null},document:{getElementById:()=>({})}};
+  const {P,W}=vm.runInNewContext(['parkroute','waypoint'].map(n=>
+    fs.readFileSync(path.join(__dirname,'../web',n+'.js'),'utf8')).join('\n')+';({P:ParkRoute,W:Waypoint})',ctx);
+  P.reset(land.obstacles);
+  World.clear=(x,z,m=.24)=>Heng.walkable(x,z)&&P.clearOfObstacles(x,z,m);
+  const stops=Heng.plan.stations;
+  function ride(from,b,walk=false){
+    Object.assign(cam,from);
+    const it=W.pathTo(stops[b]);
+    let result;
+    do{result=it.next()}while(!result.done);
+    let last=cam,riding=!walk;
+    assert.equal(!!result.value[0]?.walk,walk);
+    for(const p of result.value){
+      if(!p.walk)riding=true;
+      assert.ok(!riding||!p.walk);
+      const dx=p.x-last.x,dz=p.z-last.z,n=Math.ceil(Math.hypot(dx,dz)/.13);
+      for(let j=1;j<=n;j++){
+        const x=last.x+dx*j/n,z=last.z+dz*j/n;
+        assert.ok(!riding||Heng.rideLane(x,z,.09),'left road on way to '+stops[b].name+' at '+[x,z]);
+        if(from===stops[17]&&[1,2,8,9,18].includes(b)&&z< -90)
+          assert.ok(Math.abs(x-Heng.spine(z))<3.5,'left upper canal road '+[x,z,Heng.spine(z)]);
+      }
+      last=p;
+    }
+    assert.ok(Math.hypot(last.x-stops[b].x,last.z-stops[b].z)<.02,stops[b].name);
+  }
+  stops.forEach((_,i)=>{if(i!==17)ride(stops[17],i)});
+  for(const [a,b] of [[18,6],[6,17],[12,1],[1,17],[4,11]])ride(stops[a],b);
+  const verge=Array.from({length:200},(_,i)=>({x:Heng.spine(-340-i)-6.5,z:-340-i}))
+    .find(({x,z})=>!Heng.rideLane(x,z)&&World.clear(x,z));
+  assert.ok(verge);
+  ride(verge,1,true);
+}
 land.dispose();
 console.log('PASS big Heng: '+area.toFixed(0)+' m² ('+ratio.toFixed(2)+'× 2.0), 19 stations, river '+
   width(-48).toFixed(0)+'–'+width(20).toFixed(0)+' m wide (+'+((widen-1)*100).toFixed(0)+'%), canal + 3 bridges, 九公寨 hill');

@@ -939,7 +939,7 @@ async function locationChange(id,goal,staged){
   window.FieldLoad?.step(95,'正在绘制第一帧');
   await loadingFrame();
   if(ticket!==placeTicket)return;
-  LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
+  BirdWalk.reset();LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
   if(!id&&!TrailGS.active){
     habitats[0].splice(1,2,'清晨','stream');
     toast('林荫步道 · 已加载经典溪谷场景');
@@ -1084,6 +1084,7 @@ function saveInOrder(image,commit){
 async function scenePhoto(pressedAt,continuous){
   beginExposure();
   try{
+    const walk=BirdWalk.frame();
     const {image}=World.expose(clock,null,tele,false,null,continuous);
     const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
@@ -1094,6 +1095,7 @@ async function scenePhoto(pressedAt,continuous){
       const stored=await db.put(p);
       photos=await db.list();updateGoal();
       if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',!stored);
+      if(stored)BirdWalk.record(walk,p);
       return stored;
     });
   }catch{toast('没有保存成功，请检查设备空间。');return false}
@@ -1129,6 +1131,7 @@ async function shoot(auto=false,continuous=false){
     // Both sights show extra live space outside the recorded frame.
     const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot,continuous);
     if(!exposure){toast('主体被遮挡或已出画，请重新瞄准');return}
+    const walk=BirdWalk.frame();
     const {image,...shot}=exposure;
     lastCapture=pressedAt;CameraPower.spend();shutterEffect(continuous);
     if(!auto)AutoShot.manual(b.key);
@@ -1160,6 +1163,7 @@ async function shoot(auto=false,continuous=false){
       updateGoal();
       if(first||record)audio.success();
       if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',!stored,raceNew);
+      if(stored)BirdWalk.record(walk,p);
       return stored;
     });
   }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。');return false}

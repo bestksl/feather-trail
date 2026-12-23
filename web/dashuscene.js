@@ -100,7 +100,7 @@ const DashuScene=(()=>{
     for(let x=-1920;x<1760;x+=160)for(let z=-1760;z<1440;z+=160){
       if(z===-1760)yield 74;
       const street=(x===0||x===160)&&z<=-1280;
-      const zoo=x>=-960&&x<=-800&&z>=640&&z<=800;
+      const zoo=abs(x+80-stations[36].x)<157&&abs(z+80-stations[36].z+60)<150;
       const close=street||zoo||S.court(x+80,z+80)&&KaifuPark.clear(...S.campus(x+80,z+80),100)||x===-960&&z===-480||
         x===-160&&z>=-160&&z<=0||x===480&&z===-480||x===-320&&z===160||
         x>=-1760&&x<=-1600&&z>=-160&&z<=0;
@@ -113,7 +113,7 @@ const DashuScene=(()=>{
         const a=x+j*160/n,b=z+i*160/n,k=i*(n+1)+j;
         p.push(a,ground(a,b)-.005-(S.yard(a,b)?KaifuPark.bed(...S.campus(a,b)):0),b);uv.push(a/7,b/7);
         if(gardenPatch){
-          const garden=templePatch?KaifuPark.clear(...S.campus(a,b),15)?0:25:min(max(abs(a+858)-63,abs(b-834)-56),max(abs(a-145)-40,abs(b+1391)-121));
+          const garden=templePatch?KaifuPark.clear(...S.campus(a,b),15)?0:25:min(max(abs(a-stations[36].x+3)-63,abs(b-stations[36].z+60)-56),max(abs(a-145)-40,abs(b+1391)-121));
           const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
           tint.push(1+.31*m,1+(season===2?.88:1.55)*m,1+.62*m);
         }
@@ -171,7 +171,7 @@ const DashuScene=(()=>{
     dapple(asphalt,false);
     yield 75;
     // Continuous ribbons, with shared corners and a fine transverse grid on slopes.
-    for(const {points,width,kind} of S.roads){
+    for(const {points,width,kind,name} of S.roads){
       const avenue=kind==='avenue';
       if(points[0][1]===-1528)continue;
       const p=[],uv=[],ix=[];
@@ -197,7 +197,7 @@ const DashuScene=(()=>{
       }
       const approach=points[0][0]===145&&points[0][1]===-1248;
       mesh(geometry(p,uv,ix),avenue?asphalt:approach||kind==='paving'?entryPath:detail,
-        avenue?'玉兰大道':approach?'北门林荫道':'山路');
+        avenue?name:approach?'北门林荫道':'山路');
 
     }
     cells.clear();
@@ -235,14 +235,28 @@ const DashuScene=(()=>{
       const batch=cell(x,z),tint=bloom?0xffbcb4:winter?0xe4efff:0x91ad62;
       for(let j=0;j<min(3,n);j++)batch.leaves.push([x,y+r*.35,z,r*1.5,r,r,tint,j*1.56+.2]);
     }
-    function grow(x,z,h,r,skip=false){
+    function grow(x,z,h,r,skip=false,wild=false){
       const y=ground(x,z),batch=cell(x,z),w=h*(.54+random()*.32);
       const tint=palette[floor(random()*3)],angle=random()*PI;
       if(skip)return;
-      shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1920-h*.21)*.4,(z+1920+h*.19)*.4,w*.31,0,2*PI);shade.fill();
+      // The terrain seed is shared with the obstacle layout. Vary silhouettes
+      // and light by stand without consuming more draws from that seed.
+      const stand=sin(x*.025+cos(z*.031))+cos(z*.019+x*.012)+angle*.35;
+      const pine=wild&&y>48&&stand>.78;
+      const slim=wild&&!pine&&stand<-.65;
+      const width=w*(pine?.61:slim?.68:1);
+      const hue=!wild?(winter?0xfaffff:season===2?0xefaf54:0xbdd686):
+        pine?(winter?0xacc7c4:0x719980):winter?tint:season===2?
+        [0xd78659,0xf1bb65,0xb6bd6c][floor(angle*.95)]:
+        [0x97bd7f,0xd1d980,0x8fb490][floor(angle*.95)];
+      shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1920-h*.21)*.4,(z+1920+h*.19)*.4,width*.31,0,2*PI);shade.fill();
       batch.near.push([x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388]);
-      batch.far.push([x,y+h*.68,z,w*2.17,h*1.24,1,winter?tint:season===2?0xffac59:0xc6d891]);
-      for(let i=0;i<2;i++)batch.leaves.push([x,y+h*.73,z,w*1.6,h*.88,w,winter?0xfaffff:season===2?0xefaf54:0xbdd686,angle+i*PI/2]);
+      batch.far.push([x,y+h*.68,z,width*2.17,h*(pine?1.56:slim?1.42:1.24),1,wild?hue:winter?tint:season===2?0xffac59:0xc6d891]);
+      for(let i=0;i<2;i++){
+        const a=angle+i*PI/2;
+        batch.leaves.push([x,y+h*(pine?.64:.73),z,width*1.6,h*(pine?.7:slim?1.09:.88),width,hue,a]);
+        if(pine)batch.leaves.push([x,y+h*.96,z,width*.94,h*.6,width,hue,a+.56]);
+      }
       const o={x,z,r:r*1.12};
       if(h>6&&S.trail(x,z)<9)o.bark=[x,y+2.5,z,r*.9];
       obstacles.push(o);
@@ -309,39 +323,51 @@ const DashuScene=(()=>{
       if(S.trail(x,z,true)<r)continue;
       rocks.push([x,ground(x,z),z,r,1.6*r,r,0x69655e,i]);
     }
-    // Street furniture follows the same rotated axis as the temple gate.
-    const roadBox=(a,d,y,w,h,l,color)=>{
-      const [x,z]=S.frontage(a,d);
-      box(x,20+y,z,w,h,l,color,S.bearing);
-    };
-    for(let j=-8;j<=8;j++)roadBox(0,58+j*.82,.15,5,.02,.42,0xf5f3df);
-    for(const side of [-1,1]){
-      roadBox(side*4,58+side*3.6,.15,.32,.02,6.7,0xf5f3df);
-      for(let a=-108;a<=60;a+=24){
-        const d=58+side*7.95;
-        roadBox(a,d,3.45,.12,6.9,.12,0x424c4d);
-        roadBox(a,d-side*.8,6.86,.1,.11,1.7,0x586267);
-        roadBox(a,d-side*1.7,6.8,.45,.16,1,night?0xffe6a9:0xc9cfd3);
-        const [x,z]=S.frontage(a,d);
-        obstacles.push({x,z,r:.12});
+    // Local X follows traffic, local Z crosses from each entrance to the bus stop.
+    function streetStop([cx,cz],angle,lamps,name,direction){
+      const c=cos(angle),s=sin(angle);
+      function part(a,d,y,w,h,l,color,r=0){
+        const x=cx+c*a+s*d,z=cz-s*a+c*d;
+        box(x,ground(x,z)+y,z,w,h,l,color,angle);
+        if(r)obstacles.push({x,z,r});
       }
+      for(let j=-8;j<=8;j++)part(0,j*.82,.15,5,.02,.42,0xf5f3df);
+      for(const side of [-1,1]){
+        part(side*4,side*3.6,.15,.32,.02,6.7,0xf5f3df);
+        for(const a of lamps){
+          const d=side*7.95;
+          part(a,d,3.45,.12,6.9,.12,0x424c4d,.12);
+          part(a,d-side*.8,6.86,.1,.11,1.7,0x586267);
+          part(a,d-side*1.7,6.8,.45,.16,1,night?0xffe6a9:0xc9cfd3);
+        }
+      }
+      if(!name)return;
+      for(const a of [-23,-20,-17])part(a,9.9,1.52,.14,3,.14,0x344848,1.53);
+      part(-20,9.9,2.92,7.8,.24,2.3,0x325155);
+      part(-20,10.1,1.54,6.8,1.42,.1,0x345b54);
+      part(-20,9.6,.48,5.6,.14,.52,0xa47a52);
+      const sign=document.createElement('canvas');sign.width=768;sign.height=128;
+      const ctx=sign.getContext('2d');
+      ctx.fillStyle='#184b46';ctx.fillRect(0,0,768,128);
+      ctx.fillStyle='#ffefc7';ctx.textAlign='center';ctx.font='bold 78px sans-serif';
+      ctx.fillText(direction,384,94,725);
+      const stop=mesh(new T.PlaneGeometry(6.6,1.1),new T.MeshBasicMaterial({map:texture(sign)}),name+'站牌');
+      const x=cx-20*c+10*s,z=cz+20*s+10*c;
+      stop.position.set(x,ground(x,z)+1.52,z);stop.rotation.y=angle+PI;
     }
-    for(const a of [-23,-20,-17]){
-      const [x,z]=S.frontage(a,67.9);
-      obstacles.push({x,z,r:1.53});
+    streetStop(S.frontage(0),S.bearing,[-108,-84,-60,-36,-12,12,36,60],'开福寺','开福寺    玉兰大道');
+    for(const {points,gate} of S.roads){
+      if(gate===36)streetStop(points.at(-1),0,[-36,-12,12,36],'野生动物园','← 南门 · 开福寺');
+      if(gate===23)streetStop(points.at(-1),0,[-36,-12,12,36]);
     }
-    for(const a of [-23,-20,-17])roadBox(a,67.9,1.52,.14,3,.14,0x344848);
-    roadBox(-20,67.9,2.92,7.8,.24,2.3,0x325155);
-    roadBox(-20,68.1,1.54,5.9,1.42,.1,0x538078);
-    roadBox(-20,67.6,.48,5.6,.14,.52,0xa47a52);
-    const sign=document.createElement('canvas');sign.width=768;sign.height=128;
-    const ctx=sign.getContext('2d');
-    ctx.fillStyle='#184b46';ctx.fillRect(0,0,768,128);
-    ctx.fillStyle='#ffefc7';ctx.textAlign='center';ctx.font='bold 86px sans-serif';
-    ctx.fillText('开福寺    玉兰大道',384,97);
-    const stop=mesh(new T.PlaneGeometry(6.6,1.1),new T.MeshBasicMaterial({map:texture(sign)}),'开福寺站牌');
-    const [sx,sz]=S.frontage(-20,68);
-    stop.position.set(sx,21.52,sz);stop.rotation.y=S.bearing+PI;
+    // Cap the T junctions so the side street's sidewalk and paint end
+    // at the through lanes rather than extending into moving traffic.
+    for(const [x,side] of [[350,-1],[-140,1]]){
+      const z=1263,y=ground(x,z);
+      box(x,y+.106,z+side*1.9,22.8,.046,18.5,winter?0x797e81:0x545b60);
+      for(const offset of [-.19,.19])box(x,y+.14,z+offset,22.8,.015,.13,0xefbf5c);
+      box(x+side*3.45,y+.14,z+side*9.4,6.5,.015,.28,0xf6f2e3);
+    }
     // Meet the forest floor beyond the detailed terrain, below the skyline.
     box(1950,0,0,700,14,3500,0x798b79);
     const houses=[];
@@ -356,6 +382,15 @@ const DashuScene=(()=>{
     for(let i=0;i<7;i++)for(let j=0;j<27;j++){pen.fillStyle=night&&random()<.35?'#ffd083':'#758994';pen.fillRect(2+i*9,3+j*9,6,5)}
     instances(houses,new T.BoxGeometry(),lambert({map:texture(windows)}),'合肥天际线');
     Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],8:[],13:[]});
+    // Each outing draws fresh residents. Occupancy and species never
+    // affect the seeded terrain or the roosts used by nocturnal birds.
+    function singer(stop,branches,required=false){
+      if(branches.length<2||!required&&Math.random()<.16)return;
+      const start=floor(Math.random()*branches.length);
+      const home=branches[start],refuge=branches[(start+1+floor(Math.random()*(branches.length-1)))%branches.length];
+      const id=[19,23,10,21][floor(Math.random()*4)];
+      seats.push({id,stop,home,refuge,branches,phase:Math.random()*6.28,canopy:true,size:1,face:Math.random()<.5?-1:1});
+    }
     // Put birds on branch tips at the field stops, never at interpolated
     // positions inside a slope. Only the two inner forest stands host owls.
     for(const [i,stop] of stations.entries()){
@@ -387,8 +422,8 @@ const DashuScene=(()=>{
         perches.push(branch);A.tree.push(branch);
       }
       if(perches.length>=2&&(!night||i===8||i===13||i===26)){
-        const id=night?i===26?29:i===8?28:27:[19,23,10,21][i%4];
-        seats.push({id,stop:i,home:perches[0],refuge:perches[1],size:1,face:1});
+        if(night)seats.push({id:i===26?29:i===8?28:27,stop:i,home:perches[0],refuge:perches[1],size:1,face:1});
+        else singer(i,perches);
       }
       if(i===22||i===0||i===6)for(let k=0;k<4;k++){
         const a=x+(k%2?1:-1)*1.8,b=z+5+k;
@@ -420,7 +455,7 @@ const DashuScene=(()=>{
       // Trim the west service yard, leaving the surrounding canopy intact.
       const b=S.tower.station;
       const yard=abs(u-b.x)<b.halfX+10&&abs(v-b.z)<b.halfZ+9;
-      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard);
+      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard,true);
       if(!yard&&S.trail(u,v,true)<5)bush(u,h,v,3.9);
     }
     // Low shrubs frame the near lip without hiding water behind the crowns.
@@ -429,7 +464,7 @@ const DashuScene=(()=>{
       if(S.trail(x,z,true)>2)bush(x,ground(x,z),z,1.2+.55*cos(k*.92));
     }
     yield 81;
-    const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,water,obstacles,occluders,seats,night,winter,season});
+    const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season});
     canopy.needsUpdate=true;
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
     yield 82;

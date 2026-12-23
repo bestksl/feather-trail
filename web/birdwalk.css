@@ -1,0 +1,27 @@
+#walkMap #walkOffer,.stationList #walkList{background:#ffdb761a;color:#ffe097;border-radius:12px;min-height:42px;font-weight:600}
+#walkMap #walkOffer{font-size:14px;width:100%;border:1px solid #ffdb7647;margin-top:6px}
+#walkMap .pinHint:has(#walkOffer:not([hidden])) svg{display:none}
+#dialog.walkPanel{width:min(580px,calc(var(--field-w) - 28px));max-height:calc(var(--field-h) - 18px)}
+#dialog.walkPanel .modalHead{padding:10px 20px}
+#dialog.walkPanel #panel{min-height:0;padding:12px 20px}
+.walkPanel p,.walkPanel small{color:#cedeCE;font-size:13px;line-height:1.5}
+.walkPanel p{margin:0 0 10px}
+.walkStops{display:grid;gap:6px}
+.walkStops button{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 12px;background:#e2ffd80c;border:1px solid #d2efca1f;border-radius:12px;text-align:left}
+.walkStops button:is(:hover,:focus-visible){background:#e2ffd821}
+.walkStops b,.walkStops img{width:42px;height:42px;border-radius:9px;object-fit:cover}
+.walkStops b{display:grid;place-items:center;color:var(--accent);background:#ffde7a12;font:17px var(--mono);border-radius:50%}
+.walkStops strong{font-size:15px;color:#fff9ea}
+.walkStops small{display:block;text-wrap:pretty;margin-top:3px}
+.walkStops em,.walkPanel footer small{color:var(--accent);font-size:13px;font-style:normal}
+.walkPanel footer{display:flex;gap:18px;align-items:center;margin-top:6px}
+.walkPanel footer button{min-height:42px;font-size:14px}
+.walkPanel footer small{margin-left:auto}
+@media (max-height:500px),(pointer:coarse){
+  #dialog.walkPanel .modalHead{padding:3px 14px}
+  #dialog.walkPanel #panel{padding:6px 14px}
+  .walkPanel p{margin-bottom:6px}
+  .walkStops button{padding:5px 9px}
+  .walkStops small{font-size:12px;margin-top:0}
+  .walkPanel footer{margin-top:0}
+}

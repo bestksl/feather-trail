@@ -55,14 +55,14 @@ window.FieldDrive=(()=>{
   let parked=null;
   const bikeRange=()=>parked?Math.hypot(cam.x-parked.x,cam.z-parked.z):Infinity;
   function saveParking(){
-    const value=Shushan.big?{...parked,layout:2}:parked;
+    const value=Shushan.big?{...parked,layout:3}:parked;
     store.set(Shushan.big?'dashuBike':'shushanBike',JSON.stringify(value));
   }
   function parking(){
     if(!parked){
       let saved;
       try{saved=JSON.parse(store.get(Shushan.big?'dashuBike':'shushanBike','null'))}catch{}
-      if(Shushan.big&&saved&&!saved.layout)saved=Shushan.relocateBike(saved);
+      if(Shushan.big&&saved&&(!saved.layout||saved.layout===2))saved=Shushan.relocateBike(saved);
       const valid=saved&&[saved.x,saved.z,saved.yaw].every(Number.isFinite)&&safe(saved.x,saved.z,saved.yaw,'bike');
       parked=valid?{x:saved.x,z:saved.z,yaw:saved.yaw}:Shushan.big?{x:145,z:-1254,yaw:Math.PI}:{x:-4.05,z:11.9,yaw:.52};
     }
@@ -73,9 +73,10 @@ window.FieldDrive=(()=>{
   let cycles=null,borrowed=null,nearCycle=null;
   function placeCycles(){
     const list=[];
-    for(const index of [22,23,24,25,26,28,0,4,6,9,13,14,15,16,17,18,19,21]){
+    for(const index of [22,23,24,25,26,28,0,4,6,9,13,14,15,16,17,18,19,21,36]){
       const stop=Shushan.stations[index];
-      const gate=index>=22&&index<=24;
+      if(!stop)continue; // The compact room has no zoo.
+      const gate=index>=22&&index<=24||index===36;
       const yaw=stop.yaw,s=Math.sin(yaw),c=Math.cos(yaw);
       const slots=gate?[1,-1]:[index%2?1:-1];
       for(const side of slots){
@@ -389,7 +390,17 @@ window.FieldDrive=(()=>{
   }
   function rideTrail(station,points){
     if(!ready||LiveRoom.self||cam.aboard||hold||travel)return;
-    startRoute([[cam.x,cam.z],...points.map(p=>[p.x,p.z])],station);
+    const path=[[cam.x,cam.z],...points.map(p=>[p.x,p.z])];
+    if(cam.place===7&&!Heng.rideLane(cam.x,cam.z)){
+      if(!points[0]?.walk){
+        toast('附近没有可达的接车点，请先走到路边');return;
+      }
+      let split=1;
+      while(points[split]?.walk)split++;
+      const [x,z]=path[split];
+      return startRoute(path.slice(0,split+1),{name:'路边接车点',x,z},true,{ride:path.slice(split),station});
+    }
+    startRoute(path,station);
   }
   function startRoute(path,station,pickup=false,transfer=null){
     if(path.length===1){
@@ -457,7 +468,7 @@ window.FieldDrive=(()=>{
       const i=guide.index,[x,z]=path[i],dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);
       const step=Math.min(d,left,.16),f=d>0?step/d:1;
       const u=cam.x+dx*f,v=cam.z+dz*f;
-      if(!clear(u,v)){
+      if(!clear(u,v)||cam.place===7&&!guide.pickup&&!Heng.rideLane(u,v,.09)){
         brake();cam.blocked=true;toast('前方被挡，已停车。请换个位置再选站');return;
       }
       cam.x=u;cam.z=v;left-=step;

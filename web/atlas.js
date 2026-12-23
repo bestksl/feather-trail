@@ -140,7 +140,7 @@ const Atlas=(()=>{
   const first=new Promise(resolve=>{resolveFirst=resolve});
   // A wardrobe visit rebuilds the mode dialog. Keep the draft across that
   // redraw, and expose a starting point only after a local trip is confirmed.
-  const gates=[[22,'北门','半边街'],[23,'南门','望江西路'],[24,'西入口','蜀山西']];
+  const gates=[[22,'北门','半边街'],[23,'南门','望江西路'],[24,'西入口','蜀山西'],[36,'野生动物园','正门广场']];
   let draftGate=null,pendingGate=null;
   function mountGates(){
     if(draftGate==null)return;

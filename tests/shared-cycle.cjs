@@ -75,7 +75,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
     await tap('mountCar');
     assert.equal((await state()).kind,'bike');
     await tap('tripWalk');
-    assert.equal(JSON.parse((await state()).saved).layout,2);
+    assert.equal(JSON.parse((await state()).saved).layout,3);
     // Place the photographer on two real walking-only surfaces. The
     // approach to the waiting bike must use the path, even on the tower.
     for(const start of ['temple','tower']){
