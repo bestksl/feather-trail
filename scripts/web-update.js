@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['各地图新增「观光车直达」，选好目的地，约 3 秒到站','路外目的地在附近下车，跟着箭头步行，巢湖跨岸仍需乘船','保留「沿路骑行」和「自己走」，想看沿途风景可随时停下'];
+  const notes=['展开大蜀山地图，双指放大至 10 倍，拖动查看沿途站点','主峰更高了，从开福寺观景台看寺院、山脊和电视塔','沿环山路直达火山瀑，逛完猴园可顺路去南湖栈桥'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

@@ -54,6 +54,21 @@ for(const [night,season] of [[false,1],[true,3]]){
     assert.ok(P.clear(s.x,s.z),s.name);
     assert.equal(S.zone(s.x,s.z),i);
   }
+  // The parking aisle and its approach must stay clear even after car placement.
+  for(let z=1214;z<=1263;z+=.2)assert.ok(P.clear(-941,z,.5),'parking access '+z);
+  const river=scene.getObjectByName('火山瀑');
+  assert.ok(river.count>650&&river.count<1250);
+  const m=new T.Matrix4(),ends=[0,river.count-1].map(i=>{
+    river.getMatrixAt(i,m);return new T.Vector3().setFromMatrixPosition(m);
+  });
+  assert.ok(ends[0].distanceTo(ends[1])>390&&ends[0].y-ends[1].y>80);
+  for(const [start,end,min,max] of [[0,1,350,430],[36,7,350,450],[36,43,260,400],[36,42,160,340]]){
+    const a=S.stations[start],b=S.stations[end];
+    for(const route of [P.plan(a.x,a.z,end),P.rideTo(a.x,a.z,[b.x,b.z],end)]){
+      const d=route.reduce((t,[x,z],i)=>i?t+Math.hypot(x-route[i-1][0],z-route[i-1][1]):0,0);
+      assert.ok(d>=min&&d<=max,a.name+' to '+b.name+' '+d);
+    }
+  }
   // Pool margins, retaining wall and both halves of the split staircase.
   for(const point of [[-42,28],[44,28],[105,32],[0,210],[0,184],[44,80]]){
     assert.ok(!S.walkable(...S.axis(...point)),'unprotected '+point);
@@ -72,7 +87,7 @@ for(const [night,season] of [[false,1],[true,3]]){
   for(const [q,rise] of [[-72,-1],[0,0],[80,5],[146,11],[266,26],[326,33]]){
     assert.ok(Math.abs(S.floor(...S.axis(0,q))-road-rise)<.01,'terrace '+q);
   }
-  for(const [q,rise] of [[400,38],[480,45],[640,55],[800,83],[960,131],[1120,197],[1223,230]]){
+  for(const [q,rise] of [[400,38],[480,45],[640,55],[800,86],[960,139],[1120,209],[1223,242]]){
     assert.ok(Math.abs(S.ground(...S.axis(0,q))-road-rise)<3,'shoulder '+q);
   }
   // The road winds across the steeper face on the last bend to the tower.
@@ -121,18 +136,18 @@ for(const [night,season] of [[false,1],[true,3]]){
     assert.ok(!P.clear(157,z+6));
   }
   for(let z=1161;z<=1200;z++)assert.ok(P.clear(-855,z,.55),'arch '+z);
-  assert.ok(!P.clear(-895,1136)&&!P.clear(-839,1112)&&!P.clear(131,-1491));
-  assert.ok(P.clear(-839,1123)&&P.clear(-889,1144));
+  assert.ok(!P.clear(-1025,1109)&&!P.clear(-839,1112)&&!P.clear(131,-1491));
+  assert.ok(P.clear(-839,1123)&&P.clear(-1019,1117));
   const monkeys=scene.getObjectByName('松鼠猴园 · 松鼠猴群');
   const view=new T.PerspectiveCamera();
-  view.position.set(-822,38.62,1111);
+  view.position.set(-845,38.62,923);
   land.tick(0,view,false);
   assert.ok(monkeys.visible&&monkeys.count>0&&monkeys.count<=monkeys.instanceMatrix.count);
   const initial=monkeys.instanceMatrix.array.slice();
   land.tick(1,view,false);
   assert.equal(initial.some((v,i)=>monkeys.instanceMatrix.array[i]!==v),!night);
   assert.ok(monkeys.instanceMatrix.array.every(Number.isFinite));
-  assert.ok(P.clear(-820,1111)&&!P.clear(-815,1111));
+  assert.ok(P.clear(-843,923)&&!P.clear(-838,923));
   if(!night){
     const resident=land.roost.members.find(p=>p.stop===29&&p.branches?.length>=4);
     assert.ok(resident);
@@ -153,7 +168,7 @@ for(const [night,season] of [[false,1],[true,3]]){
     assert.ok(visited.size>=3,'must not alternate between two scripted positions');
     assert.equal(land.roost.members.filter(p=>p.stop===41&&p.pond).length,2);
     const body=scene.children.flatMap(o=>o.isGroup?o.children:[o]).find(m=>m.name==='长颈鹿园 · 木栈栏'&&m.geometry.type==='SphereGeometry');
-    const camera=new T.PerspectiveCamera();camera.position.set(-889,38.62,1147);
+    const camera=new T.PerspectiveCamera();camera.position.set(-1019,38.62,1120);
     land.tick(0,camera,false);
     const pose=body.instanceMatrix.array.slice();
     land.tick(2,camera,false);
