@@ -166,7 +166,7 @@ const {chromium}=require('playwright');
     // Starting inside a pedestrian area may require an automatic pickup.
     // Once on the bike there must never be a second walking leg.
     await page.evaluate(()=>{
-      for(const [x,z] of [Shushan.temple(Kaifu.local(0,0)),[-62,-5]]){
+      for(const [x,z] of [Shushan.temple(Kaifu.local(0,0)),Shushan.axis(0,266),Shushan.axis(0,315),[-62,-5]]){
         Object.assign(cam,{x,z,y:Shushan.floor(x,z)+1.62});
         FieldDrive.navigate(0);
         if(!cam.ride?.approach)throw Error('no pickup inside walk-only area');

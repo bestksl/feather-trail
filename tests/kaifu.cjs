@@ -24,7 +24,7 @@ const {chromium}=require('playwright');
     const state=()=>page.evaluate(()=>({
       place:cam.place,season:cam.season,x:cam.x,z:cam.z,yaw:cam.yaw,pitch:cam.pitch,
       clear:World.clear(cam.x,cam.z),walked:cam.walked,blocked:cam.blocked,
-      y:cam.y,local:Kaifu.layout(cam.x,cam.z),keys:[...keys],clock
+      y:cam.y,local:Shushan.big?Shushan.campus(cam.x,cam.z):Kaifu.layout(cam.x,cam.z),keys:[...keys],clock
     }));
     const initial=await state();
     assert.deepEqual([initial.place,initial.season,initial.clear],[4,3,true]);
@@ -48,6 +48,23 @@ const {chromium}=require('playwright');
       return here;
     };
     const gate=await visit(21);
+    if(await page.evaluate(()=>Shushan.big)){
+      assert.ok(Math.abs(gate.local[1]+20)<.1);
+      const probes=await page.evaluate(()=>[[0,0],[11,0],[0,28],[44,28],[0,80],[44,80],
+        [0,146],[0,210],[-18,210],[18,210],[0,266],[0,315]].map(p=>World.clear(...Shushan.axis(...p))));
+      assert.deepEqual(probes,[true,false,true,false,true,false,true,false,true,true,true,true]);
+      await page.keyboard.down('w');
+      try{
+        await page.waitForFunction(()=>Shushan.campus(cam.x,cam.z)[1]>3,null,{timeout:45000});
+      }finally{await page.keyboard.up('w')}
+      const inside=await state();
+      assert.ok(inside.clear&&Math.abs(inside.local[0])<1&&inside.walked-gate.walked>22);
+      const returned=await visit(20);
+      assert.ok(Math.abs(returned.yaw-initial.yaw)<.001&&Math.abs(returned.pitch-initial.pitch)<.001);
+      assert.deepEqual(errors,[]);
+      console.log('PASS Kaifu winter lookout, gate, pool banks, stairs, keyboard entry and return');
+      return;
+    }
     // Probe real player clearance on both sides of each passage, independent
     // of the mesh's hit-test helper. Points are in the building's local frame.
     const plan=await page.evaluate(()=>{

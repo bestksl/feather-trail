@@ -100,18 +100,19 @@ const DashuScene=(()=>{
     for(let x=-1920;x<1760;x+=160)for(let z=-1760;z<1440;z+=160){
       const street=(x===0||x===160)&&z<=-1280;
       const zoo=x>=-960&&x<=-800&&z>=640&&z<=800;
-      const close=street||zoo||S.court(x+80,z+80)||x===-960&&z===-480||
+      const close=street||zoo||S.court(x+80,z+80)&&KaifuPark.clear(...S.campus(x+80,z+80),100)||x===-960&&z===-480||
         x===-160&&z>=-160&&z<=0||x===480&&z===-480||x===-320&&z===160||
         x>=-1760&&x<=-1600&&z>=-160&&z<=0;
       const fine=close||S.basin(x+80,z+80,2)||x===0&&z===-1120;
       const n=close?80:fine?40:20;
-      const gardenPatch=!winter&&(street||zoo);
+      const templePatch=S.court(x+80,z+80)&&KaifuPark.clear(...S.campus(x+80,z+80),120);
+      const gardenPatch=!winter&&(street||zoo||templePatch);
       const p=[],uv=[],ix=[],tint=[];
       for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
         const a=x+j*160/n,b=z+i*160/n,k=i*(n+1)+j;
-        p.push(a,ground(a,b)-.005,b);uv.push(a/7,b/7);
+        p.push(a,ground(a,b)-.005-(S.yard(a,b)?KaifuPark.bed(...S.campus(a,b)):0),b);uv.push(a/7,b/7);
         if(gardenPatch){
-          const garden=min(max(abs(a+858)-63,abs(b-834)-56),max(abs(a-145)-40,abs(b+1391)-121));
+          const garden=templePatch?KaifuPark.clear(...S.campus(a,b),15)?0:25:min(max(abs(a+858)-63,abs(b-834)-56),max(abs(a-145)-40,abs(b+1391)-121));
           const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
           tint.push(1+.31*m,1+(season===2?.88:1.55)*m,1+.62*m);
         }
@@ -280,9 +281,8 @@ const DashuScene=(()=>{
       }
       group.updateMatrixWorld(true);
     }
-    district(S.temple,S.angle,(group,obs,soilY)=>{
-      Kaifu.create(group,season,night,texture,soilY,obs,occluders,owned,mobile,(x,z)=>S.trail(...S.temple([x,z]),true));
-    });
+    const gateTrees=[];
+    const templeTick=KaifuPark.create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
     const west=([x,z])=>[x+S.wx,z+S.wz];
     district(west,0,(group,obs,soilY)=>{
       const extraSeats=[];
@@ -310,9 +310,9 @@ const DashuScene=(()=>{
       const [x,z]=S.frontage(a,d);
       box(x,20+y,z,w,h,l,color,S.bearing);
     };
-    for(let j=-8;j<=8;j++)roadBox(0,58+j*.82,.10,5,.02,.42,0xf5f3df);
+    for(let j=-8;j<=8;j++)roadBox(0,58+j*.82,.15,5,.02,.42,0xf5f3df);
     for(const side of [-1,1]){
-      roadBox(side*4,58+side*3.6,.10,.32,.02,6.7,0xf5f3df);
+      roadBox(side*4,58+side*3.6,.15,.32,.02,6.7,0xf5f3df);
       for(let a=-108;a<=60;a+=24){
         const d=58+side*7.95;
         roadBox(a,d,3.45,.12,6.9,.12,0x424c4d);
@@ -364,7 +364,7 @@ const DashuScene=(()=>{
         const u=x+sin(a)*d,v=z-cos(a)*d;
         // Frame the summit and temple from the sides. Neither view should
         // be obscured by a perch generated directly in front of the camera.
-        if((i===5&&u>x&&abs(v)<(u-x)*.92)||(i===20&&Math.abs(a-yaw)<.88))continue;
+        if(i===21||(i===5&&u>x&&abs(v)<(u-x)*.92)||(i===20&&Math.abs(a-yaw)<.88))continue;
         if(Foothills.reserved(u,v)||S.trail(u,v,true)<1.6||!S.walkable(u,v)||S.board(u,v)||S.yard(u,v)||
            hypot(u+62,v+9)<9||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+1.35))continue;
         const tree=grow(u,v,8+random()*4,.19);
@@ -376,6 +376,11 @@ const DashuScene=(()=>{
           A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
         }
         bush(u,tree[1],v,2.8);
+      }
+      // Use the existing trees inside the gate instead of planting in parking bays.
+      if(i===21)for(const tree of gateTrees){
+        const branch=twig(tree,1.5*sin(yaw),-1.5*cos(yaw),.35);
+        perches.push(branch);A.tree.push(branch);
       }
       if(perches.length>=2&&(!night||i===8||i===13||i===26)){
         const id=night?i===26?29:i===8?28:27:[19,23,10,21][i%4];
@@ -403,7 +408,7 @@ const DashuScene=(()=>{
       const u=x+11*random(),v=z+11*random();
       const overlook=u> -47&&u<360&&abs(v)<20+(u+47)*.59;
       if((overlook&&u<35)||abs(u-484.5)<7&&abs(v+384)<9||S.trail(u,v,true)<2||S.basin(u,v,1.03)||hypot(u+48,v)<29||
-        S.court(u,v)&&Kaifu.clear(...S.local(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
+        S.court(u,v)&&KaifuPark.clear(...S.campus(u,v))||WestPark.near(u-S.wx,v-S.wz)&&WestPark.clear(u-S.wx,v-S.wz)||
         entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
       const h=ground(u,v);
       if(random()<(h>42?.06:.32))continue;
@@ -453,8 +458,9 @@ const DashuScene=(()=>{
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
         const {x,z,y}=camera.position,range=mobile?174:218;
         districtTick(x,z,uniforms.time.value);
+        templeTick(x,z);
         const altitude=y-ground(x,z);
-        const scenic=max(0,min(1,max((y-85)/90,(altitude-2)/17,S.court(x,z)?1:0)));
+        const scenic=max(0,min(1,max((y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
         const far=430+scenic*3570;
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
         scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;

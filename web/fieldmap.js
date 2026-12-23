@@ -222,9 +222,10 @@ const FieldMap=(()=>{
       line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':width>=4?'#e7c389':'#bcc999';
       g.lineWidth=(kind==='avenue'?4:width*.69)+(shadow?2:0);g.stroke();
     }
-    g.save();g.translate(px(555),pz(1035));g.rotate(S.angle+Kaifu.gate.yaw);
-    g.fillStyle='#ab473c';g.strokeStyle='#ffda97';g.lineWidth=1.5;
-    g.fillRect(-6,-9,12,18);g.strokeRect(-6,-9,12,18);g.restore();
+    const [gx,gz]=S.axis(0,0);
+    g.save();g.translate(px(gx),pz(gz));g.rotate(-S.bearing);
+    KaifuPark.chart(g,shushanScale);
+    g.restore();
     for(const {x,z} of S.stations){
       g.beginPath();g.arc(px(x),pz(z),4.4,0,Math.PI*2);
       g.fillStyle='#ffdb83';g.fill();g.strokeStyle='#122e22';g.lineWidth=2;g.stroke();

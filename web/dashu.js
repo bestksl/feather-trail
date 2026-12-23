@@ -6,14 +6,17 @@ const Dashu=(()=>{
   const smooth=t=>clamp(t)**2*(3-2*clamp(t));
   const westEdge=-1860,east=1620,north=-1740,limit=1440,peak=250;
   const K=Kaifu,W=WestPark,wx=-1254,wz=-214;
-  const angle=-.58,c=cos(angle),s=sin(angle);
+  const angle=-Math.atan2(603,1035)-K.gate.yaw,c=cos(angle),s=sin(angle);
   const temple=([x,z])=>[555+c*(x-K.cx)-s*(z-K.cz),1035+s*(x-K.cx)+c*(z-K.cz)];
   const local=(x,z)=>[K.cx+c*(x-555)+s*(z-1035),K.cz-s*(x-555)+c*(z-1035)];
-  const court=(x,z)=>abs(x-575)<130&&abs(z-1055)<126;
+  const court=(x,z)=>x>108&&x<858&&z>510&&z<1295;
   // Metres east along the street and outwards from the temple axis.
   const bearing=-(angle+K.gate.yaw),ca=cos(bearing),sa=sin(bearing);
   const frontage=(along,out=58)=>[555+ca*along+sa*out,1035-sa*along+ca*out];
-  const yard=(x,z)=>court(x,z)&&K.yard(...local(x,z));
+  // q runs uphill from the outer gate. The view axis meets the summit mast.
+  const axis=(u,q)=>frontage(u,25-q);
+  const campus=(x,z)=>[(x-555)*ca-(z-1035)*sa,25-(x-555)*sa-(z-1035)*ca];
+  const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
   const wet=(x,z)=>W.near(x-wx,z-wz);
   const lakes=[
     {x:-593,z:1065,rx:126,rz:89,y:15},
@@ -72,11 +75,8 @@ const Dashu=(()=>{
     }
     if(wet(x,z))return W.grade(x-wx,z-wz,h);
     if(court(x,z)){
-      const [p,q]=local(x,z);
-      if(q>155&&q<333&&abs(p+70)<90){
-        const weight=smooth((333-q)/34)*smooth((90-abs(p+70))/24);
-        h+=(K.grade(p,q,h,20)-h)*weight;
-      }
+      const [u,q]=campus(x,z);
+      h=KaifuPark.grade(u,q,h);
     }
     // Level the avenue across the east slope. Keep the lookout on its
     // own bank above the far pavement and the temple court on the near side.
@@ -114,11 +114,10 @@ const Dashu=(()=>{
   function expand(base){
     const tower={...base.tower,base:peak,top:peak+18,perch:peak+66,stairY:a=>base.tower.stairY(a)+peak-base.peak};
     const nearTower=(x,z)=>abs(x+62)<8&&abs(z+9)<8&&hypot(x+62,z+9)<7.62;
-    const board=(x,z)=>Foothills.board(x,z)||base.summitDeck(x,z)||pierAt(x,z)||wet(x,z)&&W.board(x-wx,z-wz)||court(x,z)&&K.board(...local(x,z));
+    const board=(x,z)=>Foothills.board(x,z)||base.summitDeck(x,z)||pierAt(x,z)||wet(x,z)&&W.board(x-wx,z-wz)||court(x,z)&&KaifuPark.deck(...campus(x,z));
     function floor(x,z){
       if(Foothills.board(x,z))return z< -800?24.05:98.01;
       if(nearTower(x,z))return base.floor(x,z)+peak-base.peak;
-      if(yard(x,z))return K.base+K.heightScale*K.localY(...local(x,z));
       if(wet(x,z))return W.floor(x-wx,z-wz)??ground(x,z);
       if(pierAt(x,z))return 16.04;
       return ground(x,z);
@@ -127,14 +126,14 @@ const Dashu=(()=>{
       if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
       if(Foothills.blocked(x,z))return false;
       if(nearTower(x,z))return base.walkable(x,z);
-      if(wet(x,z)&&W.blocked(x-wx,z-wz)||court(x,z)&&K.blocked(...local(x,z)))return false;
+      if(wet(x,z)&&W.blocked(x-wx,z-wz)||court(x,z)&&KaifuPark.blocked(...campus(x,z)))return false;
       return pierAt(x,z)||!basin(x,z,1.012);
     }
     const pts=[
       [426,-733.5],[457.5,-382.5],[1096.5,12],[1087.5,-544.5],[145,-957],[-38.56,1.03],[96,742.5],[-593,966],
       [-619.5,-102],[-84,-702],[-252,213],[-50,-6.5],[-859.5,-253.5],[-295.5,-397.5],[-550.5,-862.5],[-307.5,832.5],
       [-741,165],[-966,57],[-1156.5,-117],[-822,492],
-      ...[K.lookout,K.gate].map(a=>temple([a.x,a.z])),
+      axis(0,-72),axis(0,-20),
       [145,-1248],[-308,1245],[-1770,-162],...W.stations.map(a=>[a.x+wx,a.z+wz]),
       [145,-1528],[-818,-360],[1009.5,427.5],[-975,-434],[-1200,-477],[-1737,-510],[-1260,621],
       [-855,894],[634.5,-87],[-1057.5,807],[262.5,-180],[1360,357],[-839,832],[-889,841],[-822,805]
@@ -143,7 +142,7 @@ const Dashu=(()=>{
     const stations=pts.map(([x,z],i)=>{
       const t=base.stations[i],name=t?.name||names[i-29];
       const yaw=i===20?Math.atan2(-48-x,z):i===21?K.gate.yaw+angle:i===7?PI:t?.yaw??Math.atan2(-48-x,z);
-      return {...t,x,z,name,yaw,pitch:i===20?.12:i===11?.53:i===5?-.13:.045,offset:[0,i%2?-21:38],
+      return {...t,x,z,name,yaw,pitch:i===20?.09:i===21?.22:i===11?.53:i===5?-.13:.045,offset:[0,i%2?-21:38],
         day:t?.day||name+'附近放慢脚步，留意林缘与水岸的鸟群。',night:t?.night||'沿路入山，半山云径和西峰云台附近可以听到鸮鸣。'};
     });
     for(const [i,yaw,pitch,day,night] of [
@@ -157,7 +156,9 @@ const Dashu=(()=>{
       [43,PI/2,.045,'站在木栏前，对准两座高台间的绳索，等松鼠猴经过。','松鼠猴已经歇息，沿西侧网棚去百鸟园听夜鹭。'],
       [42,-.36,.09,'在木栏外观察长颈鹿，向东接百鸟园。','向东经过百鸟园，沿步道回到石门。']
     ])Object.assign(stations[i],{yaw,pitch,day,night});
-    stations[21].day='背后是玉兰大道，向前进寺，出西门接南环山路。';
+    stations[20].day='沿斑马线过玉兰大道，穿过大山门，沿石桥进入开福寺。';
+    stations[21].night='沿石桥穿过山门殿，过天王殿后，从左右石阶登上大雄宝殿。';
+    stations[21].day='穿过大山门，沿双池间的石桥进寺。过钟鼓楼看天王殿，西侧步道可上山。';
     stations[0].day='沿环山路绕行，想登顶可向西接盘山路。';
     const network=[],roads=[];
     function add(width,...list){
@@ -192,18 +193,22 @@ const Dashu=(()=>{
     add(2,[145,-1456],[167,-1456],[172,-1415],[170,-1381],[145,-1381]);
     add(2,[170,-1381],[170,-1313],[145,-1313]);
     add(3,[-469.5,948],15);
-    const kt=(u,v)=>temple(K.local(u,v));
-    const crossing=frontage(0),landing=temple(K.paths[1].at(-2));
-    add(3,6,[267,919.5],kt(-38,0),kt(-38,51),21);
-    add(6,21,kt(0,60),frontage(0,47),crossing,frontage(0,69),frontage(6,72),frontage(14,81),landing,20);
+    const crossing=frontage(0);
+    add(3,6,[258,906],axis(-137,166),axis(-137,60),axis(-111,-20),21);
+    add(6,21,frontage(0,47),crossing,frontage(0,69),frontage(0,88),20);
     roads.at(-1).kind='paving';
-    roads.push({points:[kt(0,39),pts[21]],width:12,kind:'paving'});
-    add(3,[687,736.5],[672,921],frontage(88,43),kt(0,60));
+    add(3,[687,736.5],axis(163,141),axis(154,49),axis(139,-13),axis(102,-20),21);
+    // Walking links meet the riding circuit outside the precinct.
+    for(const route of KaifuPark.paths)network.push(route.map(([u,q])=>axis(u,q)));
     const avenue=[[921,-1739],[921,-255],[921,490],[912,611],[886,726],[839,822],
-      [784,899],[736,954],[697,994],[667,1021],frontage(66),crossing,frontage(-140),[337,1210],[206,1295],[35,1439]];
+      [784,899],[753,942],[722,977],[689,1010],[665,1032],frontage(60),crossing,frontage(-149),[337,1210],[206,1295],[35,1439]];
     roads.push({points:avenue,width:22,kind:'avenue'});
-    network.push(avenue,[[945,-255],avenue[1]],[[769.5,496.5],avenue[2]]);
-    network.push([kt(-38,0),kt(0,0),kt(28,0)],[kt(0,-30),kt(0,0),pts[21]]);
+    // The western approach joins the boulevard beside the outer plaza.
+    const westRoad=[frontage(-149),axis(-166,6),axis(-176,44),[368,1062],[299,1034],[227,1012],[136,1009],[-48,1065]];
+    roads.push({points:westRoad,width:19,kind:'avenue'});
+    network.push(westRoad);
+    network.push(avenue,[[945,-255],avenue[1]]);
+    add(2.5,[769.5,496.5],avenue[2]);
     add(4,24,[-1747,-162],[-1691,-191],[-1466,-169],18);
     for(const line of W.paths)add(2.6,...line.map(([x,z])=>[x+wx,z+wz]));
     add(3,[-1440,-12],17);
@@ -238,7 +243,7 @@ const Dashu=(()=>{
     const anchors={};
     const spots=(id,stop)=>stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree;
     const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,ground,walkable,floor,board,stations,network,roads,trail,road:trail,route:network[1],tower,
-      pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,temple,local,court,angle,
+      pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,axis,campus,temple,local,court,angle,
       perches:()=>anchors.tree,forest:()=>anchors.deep,upland:()=>anchors.deep,nests:()=>[],
       cycleBay(i,side){const {x,z,yaw}=stations[i],d=i===22?2.4:-1;return {x:x+sin(yaw)*d+5.5*side*cos(yaw),z:z-cos(yaw)*d+5.5*side*sin(yaw)}},
       get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}};

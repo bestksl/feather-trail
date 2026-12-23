@@ -4,7 +4,7 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
 const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','monkeypark','foothills','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
-const {S,P,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,matchMedia:()=>({matches:false})});
+const {S,P,K,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,K:KaifuPark,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,matchMedia:()=>({matches:false})});
 assert.equal(S.stations.length,44);
 assert.deepEqual([S.bank(0)-S.westEdge,S.limit-S.north],[3480,3180]);
 assert.equal(S.stations[22].z-S.stations[29].z,280);
@@ -40,6 +40,20 @@ for(const [night,season] of [[false,1],[true,3]]){
     assert.ok(P.clear(s.x,s.z),s.name);
     assert.equal(S.zone(s.x,s.z),i);
   }
+  // Pool margins, retaining wall and both halves of the split staircase.
+  for(const point of [[-42,28],[44,28],[105,32],[0,210],[0,184],[44,80]]){
+    assert.ok(!S.walkable(...S.axis(...point)),'unprotected '+point);
+  }
+  for(const line of K.paths){
+    for(let j=1;j<line.length;j++){
+      const [a,b]=line[j-1],[c,d]=line[j],n=Math.ceil(Math.hypot(a-c,b-d)*4);
+      for(let k=0;k<=n;k++){
+        const u=a+(c-a)*k/n,q=b+(d-b)*k/n;
+        assert.ok(P.clear(...S.axis(u,q),.38),'temple path blocked '+[u,q]);
+      }
+    }
+  }
+  assert.ok(Math.abs(S.floor(...S.axis(0,315))-S.floor(...S.axis(0,0))-19.2)<.01);
   // Check the physical centre lines too. A valid detour in the route
   // planner should not hide a broken bridge, railing or blocked crossing.
   const avenue=S.roads.find(r=>r.kind==='avenue'),gate=S.stations[21],bridge=S.stations[30];
@@ -47,7 +61,7 @@ for(const [night,season] of [[false,1],[true,3]]){
   assert.ok(avenue.points.some(([x,z])=>x===cx&&z===cz));
   assert.ok(Math.hypot(gate.x-cx,gate.z-cz)<25);
   assert.ok(scene.getObjectByName('玉兰大道'));
-  const paths=[avenue,S.roads.find(r=>r.kind==='paving'&&r.points[0][0]===gate.x),
+  const paths=[avenue,S.roads.find(r=>r.points[0][0]===687&&r.points.at(-1)[0]===gate.x),S.roads.find(r=>r.kind==='paving'&&r.points[0][0]===gate.x),
     S.roads.find(r=>r.points.some(([x,z])=>x===bridge.x&&z===bridge.z))];
   for(const {points} of paths){
     for(let i=1;i<points.length;i++){
