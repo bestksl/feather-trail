@@ -73,7 +73,7 @@ const Wildlife=(()=>{
     const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.length)));
     return base*ratio;
   }
-  function grove(id){return id===224||id===3||id===4||id===9||id===245}
+  function grove(id){return id===224||id===3||id===4||id===9||id===13||id===245}
   for(const bird of added){
     restFace.push(bird.right?1:-1);
   }

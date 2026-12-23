@@ -11,45 +11,109 @@
 <title>旷野之翼 · 3D 生态摄影游戏</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 44 44'%3E%3Crect width='44' height='44' rx='11' fill='%2314201b'/%3E%3Cpath fill='%23ffda72' d='M3 11L21 17L25 9L38 5L31 19L41 17L32 23L19 30L5 37L15 24Z'/%3E%3C/svg%3E">
 <style>
-/* This shell can paint before any external style, script or image arrives. */
-#launch{position:fixed;inset:0;z-index:999;background:radial-gradient(ellipse at 70% 108%,#55765b,transparent 65%),linear-gradient(155deg,#0b201e,#203f35);color:#fff9e8;display:grid;place-items:center;margin:0;overflow:hidden;font:15px/1.4 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif}
-#launch>svg{position:absolute;inset:auto 0 0;width:100%;height:41%;pointer-events:none}
-#launch .intro{width:min(78vw,460px);position:relative;text-align:center}
-#launch .mark{display:block;margin:auto;width:64px;height:auto;fill:#ffe099}
-#launch .title{font:600 clamp(40px,10vmin,72px)/1.25 "Songti SC",STSong,serif;letter-spacing:.16em;text-indent:.16em;margin:6px auto 5vh}
-/* Match the playfield even before the first external script arrives. */
+/* Paint the field journal before the first blocking request. */
+#launch{position:fixed;inset:0;z-index:999;background:linear-gradient(#123338,#829e8a 58%,#193937);color:#fff9e8;display:grid;place-items:center;overflow:hidden;font:clamp(12px,3.4vmin,18px)/1.45 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif}
+#launch *,#launch *::before{box-sizing:border-box}
+#launch .land{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#launch .intro{position:relative;width:min(85%,1120px);height:min(82%,700px);display:grid;grid-template-columns:45% 53%;justify-content:space-between;grid-template-rows:minmax(0,1fr) auto;gap:7% 0}
+#launch .launchBrand{align-self:start;padding-top:2%;text-shadow:0 2px 12px #143a32aa}
+#launch .studio{display:flex;align-items:center;gap:.65em;color:#ffe3a3;font-weight:500;letter-spacing:.26em;white-space:nowrap}
+#launch .mark{width:2.2em;height:2em;fill:currentColor}
+#launch .title{font:650 clamp(32px,11.4vmin,84px)/1.3 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.1em;margin:.08em 0;white-space:nowrap}
+#launch .journal{align-self:center;max-height:100%;overflow:auto;padding:1.2em 1.45em;background:linear-gradient(115deg,#0c2c2bde,#0c2727ed);border:1px solid #f4dd9938;border-radius:1.1em;box-shadow:0 10px 45px #001c1c33;scrollbar-width:thin}
+#launch .head,#launch .entry>div{display:flex;align-items:center;gap:.75em}
+#launch .head{justify-content:space-between;margin-bottom:.8em}
+#launch .head b{letter-spacing:.1em;font:600 1.45em/1.25 "Songti SC",STSong,serif}
+#launch .head span{font-size:.9em;color:#ffdc8e}
+#launch .entry{position:relative;margin-left:.3em;padding:0 0 .65em 1.3em;border-left:1px solid #bed9b94a}
+#launch .entry:last-child{padding-bottom:0;border-color:transparent}
+#launch .entry::before{content:"";position:absolute;width:.54em;height:.54em;border-radius:50%;background:#89af9b;left:calc(-.27em - .5px);top:.42em}
+#launch .entry:first-of-type::before{background:#ffda83;box-shadow:0 0 0 .32em #ffdb8824}
+#launch .entry>div{font-size:.85em;color:#b4cec4;font-variant-numeric:tabular-nums;letter-spacing:.035em}
+#launch .entry:first-of-type>div{color:#ffdc8e}
+#launch .entry p{margin:.21em 0 0;line-height:1.48}
+#launch .entry code{font-size:1em;margin-left:auto}
+#launch #launchMeter{grid-column:1/-1;position:relative;gap:.8em;font-size:1em}
+#launch .numbers{display:flex;align-items:baseline;gap:1em}
+#launch #launchPercent{font:600 1.4em/1 ui-monospace,monospace}
+#launch #launchTrack{height:.42em}
+#launch #launchRetry{left:auto;right:0;top:auto;bottom:100%}
 @media (pointer:coarse) and (orientation:portrait){
-  #launch{inset:0 auto auto 100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
-  #launch .intro{width:min(78vh,460px);width:min(78dvh,460px)}
-  #launch .title{margin-bottom:5vw}
+ #launch{inset:0 auto auto 100%;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}
+}
+@media (max-aspect-ratio:3/2) and (orientation:landscape),(min-aspect-ratio:2/3) and (pointer:coarse) and (orientation:portrait){
+ #launch .title{font-size:7.7vmax}
+ #launch{font-size:clamp(12px,2.2vmax,17px)}
+}
+@media (orientation:portrait) and (pointer:fine),(orientation:portrait) and (pointer:none){
+ #launch .intro{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr) auto;height:88%;gap:4%}
+ #launch .launchBrand{padding:0}
+ #launch .journal{padding:1em 1.2em}
+}
+@media (max-height:350px) and (orientation:landscape),(max-width:350px) and (pointer:coarse) and (orientation:portrait){
+ #launch .intro{height:86%;width:88%;grid-template-columns:40% 58%}
+ #launch .title{font-size:min(11vmin,7.5vmax)}
+ #launch .journal{padding:.75em 1em}
+ #launch .entry{padding-bottom:.55em}
 }
 #launchMeter{display:grid;gap:9px;color:#fff9e8;font-size:14px;letter-spacing:0;text-shadow:0 1px 4px #091c19;font-variant-numeric:tabular-nums}
-#launchMeter .numbers{display:flex;align-items:baseline;gap:.8em;white-space:nowrap}
+#launchMeter .numbers{display:flex;align-items:baseline;gap:.7em;white-space:nowrap}
 #launchTime{margin-left:auto;color:#e2eddf;font-size:.9em}
 #launchPercent{font:600 1.16em/1 monospace;color:#ffdb84}
 #launchTrack{background:#f2fff52b;height:7px;border-radius:9px;overflow:hidden;position:relative}
-#launchFill{height:100%;background:linear-gradient(90deg,#dba64c,#ffe690);border-radius:inherit;transform-origin:left;transform:scaleX(0);transition:transform .2s}
-#launchTrack:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 25%,#fff4cc85,transparent 75%);animation:passing 1.7s infinite}
-@keyframes passing{from{transform:translateX(-80%)}to{transform:translateX(80%)}}
-@media(prefers-reduced-motion:reduce){#launchTrack:after{animation:none}#launchFill{transition:none}}
+#launchFill{height:100%;background:linear-gradient(90deg,#dba64c,#ffe690);border-radius:inherit;transform-origin:left;transform:scaleX(0);transition:transform .15s}
+@media(prefers-reduced-motion:reduce){#launchFill{transition:none}}
 #launchRetry{color:#ffdf92;padding:8px 0;text-underline-offset:3px}
-#launch #launchRetry{position:absolute;top:100%;left:0;right:0;animation:offerRetry 12s step-end both}
+#launch #launchRetry{position:absolute;animation:offerRetry 12s step-end both}
 @keyframes offerRetry{from{visibility:hidden}to{visibility:visible}}
 #launchMeter.stalled #launchRetry{visibility:visible;animation:none}
-#launchMeter.stalled #launchTrack:after{animation:none}
 </style>
 </head>
 <body>
 <section id="launch" aria-label="游戏启动">
-  <svg viewBox="0 0 1200 240" preserveAspectRatio="none" aria-hidden="true">
-    <path fill="#12362e" opacity=".6" d="M0 58 94 84 166 72 245 98 384 135 530 129 612 143 723 101 759 105 907 57 956 66 1048 24 1131 51 1200 41V240H0Z"/>
-    <path fill="#0a2422" opacity=".7" d="M0 107 115 146 255 133 369 167 490 176 639 155 741 182 831 166 951 173 1032 135 1114 149 1200 100V240H0Z"/>
+  <svg class="land" viewBox="0 0 1440 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="horizon" x2="0" y2="1"><stop stop-color="#102f36"/><stop offset=".32" stop-color="#396666"/><stop offset=".62" stop-color="#e9b878"/><stop offset="1" stop-color="#376566"/></linearGradient>
+      <radialGradient id="dawn"><stop stop-color="#ffcb70" stop-opacity=".9"/><stop offset="1" stop-color="#ffcc81" stop-opacity="0"/></radialGradient>
+      <linearGradient id="inlet" x2="0" y2="1"><stop stop-color="#ffdf9a"/><stop offset=".75" stop-color="#215452"/><stop offset="1" stop-color="#133a38"/></linearGradient>
+      <linearGradient id="nearBank" x2="0" y2="1"><stop stop-color="#0a2728" stop-opacity="0"/><stop offset="1" stop-color="#051b1e"/></linearGradient>
+      <path id="fir" d="M0 0l-4 17 3-2-7 14 4-2-8 16 6-3-9 15 13-3v10h4V52l13 3-9-15 6 3-8-16 4 2-7-14 3 2Z"/>
+      <g id="pines"><use href="#fir" transform="translate(4 3) scale(.8)"/><use href="#fir" x="20"/><use href="#fir" transform="translate(33 23) scale(.63)"/><use href="#fir" transform="translate(48 -16) scale(1.3)"/><use href="#fir" x="64" y="3"/></g>
+      <path id="crane" d="M0 0l-27 3 23-6q-10-4-15-20l-14-16 15 7 10 4 16 19 15-11 21-2-18 7-10 12 13-2 7-5q6-3 10 1l9 2-12 1-12 7-19 1-9 3-28 3Z"/>
+    </defs>
+    <path fill="url(#horizon)" d="M0 0h1440v720H0z"/>
+    <circle fill="url(#dawn)" cx="467" cy="417" r="323"/>
+    <circle fill="#ffedb3" cx="467" cy="409" r="76"/>
+    <path fill="#ffedb3" opacity=".46" d="M41 346l347 5-196 3zm473 36 260-6-58 5zm-307 16 255 2-192 3z"/>
+    <path fill="#748c7c" d="M0 383Q105 348 216 395T440 436L516 427Q562 420 628 375T801 322L971 398 1440 260V570H0Z"/>
+    <path fill="#426763" d="M0 365Q133 379 193 431T428 474L569 448Q637 419 741 427T1051 363L1440 319V590H0Z"/>
+    <path fill="url(#inlet)" d="M0 474H1440V720H0z"/>
+    <path fill="#ffdda1" opacity=".8" d="M371 477h183l-75 4 37 3-110 2 62-5zm32 16h144l-77 5 29 4h-63l27-6zm-36 22 133-2-78 5zm66 13h95l-56 3zm-39 20 115-2-54 4z"/>
+    <g fill="#244d48">
+      <path d="M0 410Q146 414 248 470L381 498H0ZM1440 336L966 402 722 471 533 514H1440Z"/>
+      <use href="#pines" transform="translate(599 475) scale(.42)"/><use href="#pines" transform="translate(625 459) scale(.62)"/><use href="#pines" transform="translate(668 440) scale(.82)"/><use href="#pines" x="724" y="415"/>
+      <use href="#pines" transform="translate(266 448) scale(.45)"/><use href="#pines" transform="translate(293 461) scale(.43)"/><use href="#pines" transform="translate(322 473) scale(.27)"/>
+    </g>
+    <g fill="#102f2f">
+      <path d="M0 443L173 472 273 527Q339 538 412 569L456 576 283 585Q433 620 731 610L907 583 754 575 692 553 1018 502 1440 428V721H0Z"/>
+      <use href="#pines" transform="translate(-30 273) scale(3.6)"/><use href="#pines" transform="translate(64 383) scale(2.3)"/><use href="#pines" transform="translate(171 444) scale(1.7)"/><use href="#pines" transform="translate(283 504) scale(.85)"/>
+      <use href="#crane" transform="translate(456 371) rotate(-10)"/><use href="#crane" transform="translate(554 317) scale(.65)"/><use href="#crane" transform="translate(361 388) rotate(10) scale(.48)"/>
+    </g>
+    <path fill="url(#nearBank)" d="M0 487h1440v233H0z"/>
   </svg>
   <div class="intro">
-    <svg class="mark" viewBox="0 0 44 40" aria-hidden="true"><path d="M3 11 21 17 25 9 38 5 31 19 41 17 32 23 19 30 5 37 15 24Z"/></svg>
-    <div class="title">旷野之翼</div>
+    <div class="launchBrand">
+      <div class="studio"><svg class="mark" viewBox="0 0 44 40" aria-hidden="true"><path d="M3 11 21 17 25 9 38 5 31 19 41 17 32 23 19 30 5 37 15 24Z"/></svg>光证实验室</div>
+      <div class="title">旷野之翼</div>
+    </div>
+    <div class="journal" aria-label="最近三次更新">
+      <div class="head"><b>近期更新</b><span>当前版本 · <code id="launchBuild">本地版</code></span></div>
+      <article class="entry"><div><time datetime="2026-12-23">2026.12.23</time>本次更新</div><p>大蜀山新增四条登山石阶，沿途有林下灌丛、木栏和高差路牌。</p></article>
+      <article class="entry"><div><time datetime="2026-12-23T22:20+08:00">12.23　22:20</time><code>9af2b75a</code></div><p>载入页新增更新记录，进度按实际任务显示。</p></article>
+      <article class="entry"><div><time datetime="2026-12-23T22:11+08:00">12.23　22:11</time><code>044eb23e</code></div><p>黑水鸡沿浮叶游动，麻雀群会换地方觅食，鹭鸟也会下水捕鱼。</p></article>
+    </div>
     <div id="launchMeter">
-      <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime">估算中</span><b id="launchPercent"></b></div>
+      <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime"></span><b id="launchPercent"></b></div>
       <div id="launchTrack" role="progressbar" aria-label="启动进度" aria-valuemin="0" aria-valuemax="100"><div id="launchFill"></div></div>
       <a id="launchRetry" href="">重新加载</a>
     </div>
@@ -270,7 +334,7 @@
       <div class="loadSite"><b id="loadPlace">观鸟地图</b><i></i><span id="loadState">加载中…</span><a id="loadSlow" href="" hidden>重新加载</a></div>
       <div class="loadRow"><span id="loadStage">正在准备地图</span><strong id="loadPercent">0%</strong></div>
       <div id="loadTrack" role="progressbar" aria-label="场景加载" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="loadFill"></div></div>
-      <div class="loadBytes"><span>已下载约 <b id="loadGot">0 KB</b></span><span>剩余约 <b id="loadLeft">计算中</b></span></div>
+      <div class="loadBytes"><span>已读取 <b id="loadGot">0 KB</b></span><span>剩余 <b id="loadLeft">计算中</b></span></div>
       <div id="loadError" hidden>
         <button class="primary" id="retry">未能载入场景，点击重试</button>
         <button class="secondary" id="retrySite">重新选地图</button>

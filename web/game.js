@@ -858,6 +858,7 @@ async function addResident(bird,ticket){
 }
 async function requestTarget(id){
   if(cam.place===4&&Wildlife.grove(id)){
+    if(id===13){toast('秋冬沿环山路走走，留意林缘高枝上的白头鹎。',4800);return}
     toast(id===4||id===9?Guide.clue(birds[id],4):id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
     return;
   }
@@ -905,7 +906,7 @@ async function locationChange(id,goal,staged){
     World.beginOuting(Atlas.seasonal(id)?Atlas.season:-1);
     const first=Wildlife.starters(id,Atlas.season);
     const scenery=id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
-    if(!staged)window.FieldLoad?.step(ticket===1&&window.XY_BOOT?76:22,'正在准备地图和鸟类');
+    if(!staged)window.FieldLoad?.field(1,'正在准备地图和鸟类');
     const basic=World.preload([...first,...scenery],'high');
     const gs=!id&&window.WebGL2RenderingContext&&!(new URLSearchParams(location.search).has('classic'));
     const extra=gs?Promise.all([TrailGS.load(),World.preload(['woods','moss','soil','trunk','leaves'].map(k=>window.XUNYU_ASSETS?k:k+'-small'))]).then(()=>true,()=>false):false;
@@ -927,7 +928,7 @@ async function locationChange(id,goal,staged){
   const mountain=id===4||id===5;
   const loadingFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
   // Paint progress before the two synchronous 3D stages.
-  window.FieldLoad?.step(84,World.useGrove?'正在绘制高斯林景':'正在生成三维场景');
+  window.FieldLoad?.field(2,World.useGrove?'正在绘制高斯林景':'正在生成三维场景');
   await loadingFrame();
   if(ticket!==placeTicket)return;
   // A fresh mountain outing starts at a park gate. Photo links only
@@ -942,7 +943,7 @@ async function locationChange(id,goal,staged){
     const views={peak:5,bay:2,lakeside:40,bridge:30,banbian:29,zoo:36,aviary:41,giraffe:42,monkeys:43,kaifu:20,'kaifu-gate':21,ring:0};
     if(Object.hasOwn(views,spot))spawnPhotoView(Shushan.stations[views[spot]]);
   }
-  window.FieldLoad?.step(95,'正在绘制第一帧');
+  window.FieldLoad?.field(3,'正在绘制第一帧');
   await loadingFrame();
   if(ticket!==placeTicket)return;
   BirdWalk.reset();LiveRoom.arrive();BirdRace.visit(id,Atlas.season);Encounters.reset(id,Atlas.season);audio.scene(id,cam.season);densityLabel();
@@ -1875,7 +1876,7 @@ function help(){
   $('resume').onclick=()=>dialog.close();
 }
 async function init(){
-  window.FieldLoad?.step(90,'正在读取本机存档');
+  window.FieldLoad?.startup(0,'正在读取本机存档');
   const stopSampling=FramePace.sampleMenu();
   setAudio(volume);
   $('shutter').disabled=true;
@@ -1884,11 +1885,11 @@ async function init(){
     // Continue with the original album. The next visit can retry the import.
     $('memoryStatus').textContent='组队存档合并未完成，记录已保留。请检查空间后重试。';
   }
-  window.FieldLoad?.step(93,'正在打开相册');
+  window.FieldLoad?.startup(1,'正在打开相册');
   journal=await db.journal();photos=await db.list();
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
-  window.FieldLoad?.step(96,'正在确认登录状态');
+  window.FieldLoad?.startup(2,'正在确认登录状态');
   await FieldAccount.ready;
   PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();FieldMedia.init(canvas);CameraPower.init(AutoShot.paint);packReady=true;$('hostRace').disabled=$('enterSite').disabled=false;
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
@@ -1908,7 +1909,7 @@ async function init(){
     if(mountain){
       await Promise.race([boot.terrainReady,transfer]);
       staged=await World.stageMountain(start,n=>{
-        if(downloaded)window.FieldLoad?.step(n,n<77?'正在铺设山路':n<80?'正在生成山林':'正在布置观鸟点');
+        if(downloaded)window.FieldLoad?.field(1,n<77?'正在铺设山路':n<80?'正在生成山林':'正在布置观鸟点');
       });
     }
     await transfer;

@@ -75,6 +75,8 @@ async function run(browser,width,height,mobile){
     assert.equal(await p.getAttribute('[data-season=random]','aria-pressed'),'true');
     await shot('menu');
     await enter(4);
+    // Autumn and winter canopy flocks include the light-vented bulbul.
+    assert.ok(await p.evaluate(()=>localBirds(4).some(b=>b.id===13)));
     assert.equal(await p.textContent('#minimap span'),'北门');
     await require('./finish-ride.cjs').visit(p,0,tap);
     assert.equal(await p.textContent('#minimap span'),'环山路');
