@@ -74,10 +74,10 @@ const BirdWalk=(()=>{
     });
     panel('三站寻羽',plan.route[0],'<p>'+(done?'三站组照已完成，照片可在相册查看。':
       current&&count()===3?'三站风景已齐，任选一站补拍一只鸟。':'点站名标记位置。每站拍一张，其中至少一张拍到鸟，顺序不限。')+'</p>'+
-      '<div class="walkStops">'+rows.join('')+'</div><footer>'+
+      '<div class="walkStops">'+rows.join('')+'</div><div class="walkActions">'+
       '<button id="rerollWalk">'+(current?'看看别的路线':'换条路线')+'</button>'+
       (active?'<button id="endWalk">'+(current?'结束散步':'返回当前路线')+'</button>':'')+
-      '<small>'+(current?'本次散步 · '+count()+'/3':'点站名'+(active?'替换当前路线':'开始散步'))+'</small></footer>','walkPanel');
+      '<small>'+(current?'本次散步 · '+count()+'/3':'点站名'+(active?'替换当前路线':'开始散步'))+'</small></div>','walkPanel');
     dialog.querySelectorAll('[data-walk]').forEach((button,i)=>{
       const stop=plan.stops[i],photo=stop.id&&photos.find(p=>p.id===stop.id);
       if(photo){

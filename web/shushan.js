@@ -591,7 +591,7 @@ const ShushanLocal=(()=>{
       // trip at its current feet, not the original landing coordinate.
       const p=sample(a,t);
       a.at=[p.x,p.y,p.z];
-      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches?.65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
+      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;

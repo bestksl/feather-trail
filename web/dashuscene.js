@@ -269,7 +269,7 @@ const DashuScene=(()=>{
     }
     function twig([x,y,z,h],dx,dz,dy){
       const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy;
-      branches.push([x+dx*.5,a-.14,z+dz*.5,l+.18,.095,.12,0x921835,-Math.atan2(dz,dx),.21/l]);
+      branches.push([x+dx*.5,a-.14,z+dz*.5,l+.18,.095,.12,0x624a32,-Math.atan2(dz,dx),.21/l]);
       return [x+dx,a+.018,z+dz];
     }
     ShushanGates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY:ground,entries:stations.slice(22,25)});
@@ -399,7 +399,7 @@ const DashuScene=(()=>{
     // Put birds on branch tips at the field stops, never at interpolated
     // positions inside a slope. Only the two inner forest stands host owls.
     for(const [i,stop] of stations.entries()){
-      const perches=[],{x,z,yaw}=stop;
+      const perches=[],forks=[],{x,z,yaw}=stop;
       // A trail junction can occupy both sides of an owl stop. If the
       // forward arc is full, sample the rest of the same forest clearing.
       const owlStand=i===8||i===13;
@@ -414,6 +414,7 @@ const DashuScene=(()=>{
         const tree=grow(u,v,8+random()*4,.19);
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
         perches.push(p);A.tree.push(p);
+        if(!night)forks.push([tree,a]);
         if(ground(u,v)>83)A.deep.push(p);
         if(owlStand&&perches.length<=3){
           A[i].push(p);
@@ -430,7 +431,11 @@ const DashuScene=(()=>{
       }
       if(perches.length>=2&&(!night||i===8||i===13||i===26)){
         if(night)seats.push({id:i===26?29:i===8?28:27,stop:i,home:perches[0],refuge:perches[1],size:1,face:1});
-        else singer(i,perches);
+        else{
+          if(perches.length===2)for(const [tree,a] of forks)
+            perches.push(twig(tree,1.3*cos(a),1.3*sin(a),.94));
+          singer(i,perches);
+        }
       }
       if(i===22||i===0||i===6)for(let k=0;k<4;k++){
         const a=x+(k%2?1:-1)*1.8,b=z+5+k;

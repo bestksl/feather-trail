@@ -14,6 +14,9 @@ const assert=require('node:assert/strict'),path=require('node:path'),{chromium}=
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:70000});
     const tap=id=>p.tap(id,{timeout:7500});
     await tap('#minimap');await tap('#walkOffer');
+    const aligned=()=>p.evaluate(()=>document.querySelector('.walkStops').getBoundingClientRect().bottom<=
+      document.getElementById('rerollWalk').getBoundingClientRect().top);
+    assert.ok(await aligned(),'route actions must not obscure the last station');
     const original=await p.textContent('#panelMeta');
     await tap('#rerollWalk');assert.notEqual(await p.textContent('#panelMeta'),original);
     const stops=await p.locator('[data-walk] strong').allTextContents();

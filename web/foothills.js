@@ -781,7 +781,35 @@ const Foothills=(()=>{
       box(x,98.48,z,.17,1.21,.17,0xb8b5aa);
       box(x,98.93,z,1.12,.13,.14,0xb8b5aa,-.35);solid(x,z,.1);
     }
+    // Tuck both ends of the pool under boulders and understory. The
+    // planting shares the forest batches and leaves both paths clear.
     box(-545,96.56,-240,5,.1,19,0x366762);
+    const brook=[];
+    for(const side of [-1,1]){
+      for(let i=0;i<24;i++){
+        const z=-250+i*.87,x=-545+side*(1.9+.58*sin(i*.81+side));
+        if(abs(z+240-.37*(x+545))<2.6)continue;
+        const r=.43+rand()*.79;
+        rock(x,96.51+rand()*.39,z,r,r*.87,r*1.28);
+        if(i%3===0)bush(x+side,97.39,z,1.4+rand()*.83);
+      }
+      for(let i=0;i<7;i++){
+        const x=-548+i;
+        const z=-240+side*(9.8+.7*sin(i));
+        rock(x,97.08,z,1,.85,1.17);
+        if(trail(x,z,true)>1)bush(x,97.65,z,2.4);
+      }
+      for(let i=0;i<40;i++){
+        const x=-545+side*(4+rand()*16),z=-256+32*rand();
+        if(trail(x,z,true)<1.8)continue;
+        bush(x,ground(x,z),z,1.5+2*rand(),2,season===0&&i%7===0);
+        if(i%3===0){
+          const t=grow(x,z,7+rand()*7,.2,false,true);
+          if(abs(x+545)<13)brook.push(twig(t,-1.42*side,.44,rand()-.45));
+        }
+      }
+    }
+    if(!night&&brook.length>=3)singer(30,brook);
     const y=ground(-711,-324);
     box(-711,y+8,-324,2.9,17,2.9,0xe0dccb);box(-711,y,-324,8,2.3,8,0xb3ae9e);
     solid(-711,-324,3.8);

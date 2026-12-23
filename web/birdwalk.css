@@ -13,9 +13,10 @@
 .walkStops b{display:grid;place-items:center;color:var(--accent);background:#ffde7a12;font:17px var(--mono);border-radius:50%}
 .walkStops strong{font-size:15px;color:#fff9ea}
 .walkStops small{display:block;text-wrap:pretty;margin-top:3px}
-.walkStops em,.walkPanel footer small{color:var(--accent);font-size:13px;font-style:normal}
-.walkPanel footer{display:flex;gap:18px;align-items:center;margin-top:6px}
-.walkPanel footer button{min-height:42px;font-size:14px}
+.walkStops em,.walkActions small{color:var(--accent);font-size:13px;font-style:normal}
+.walkActions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.walkActions button{min-height:42px;border-radius:10px;padding:0 12px;font-size:14px;background:#c6e3d816}
+.walkActions button:first-child{background:#ffdb7621;color:#ffe097}
 .walkPanel footer small{margin-left:auto}
 @media (max-height:500px),(pointer:coarse){
   #dialog.walkPanel .modalHead{padding:3px 14px}
@@ -23,5 +24,5 @@
   .walkPanel p{margin-bottom:6px}
   .walkStops button{padding:5px 9px}
   .walkStops small{font-size:12px;margin-top:0}
-  .walkPanel footer{margin-top:0}
+  .walkActions{margin-top:6px}
 }
