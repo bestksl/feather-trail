@@ -106,7 +106,7 @@ func TestAccountPersistenceAndReset(t *testing.T) {
 	c.call("profile", `{"uid":1,"name":"雾林","public":true}`, 200)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":0,"score":91,"site":1},{"bird":359,"score":76}]}`, 200)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":0,"score":50,"site":2},{"bird":359,"score":83}]}`, 200)
-	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":0,"score":100},{"bird":360,"score":83}]}`, 400)
+	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":0,"score":100},{"bird":420,"score":83}]}`, 400)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"score":90}]}`, 400)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":0,"score":90,"site":8}]}`, 400)
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":0,"score":101}]}`, 400)

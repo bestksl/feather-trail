@@ -338,8 +338,8 @@ func undoJournal(tx *sql.Tx, uid int64) error {
 }
 
 func mergeJournal(tx *sql.Tx, uid int64, in accountInput) error {
-	if len(in.Birds) > 360 {
-		return badInput("一次最多合并 360 种鸟。")
+	if len(in.Birds) > speciesCount {
+		return badInput("一次最多合并 420 种鸟。")
 	}
 	stmt, err := tx.Prepare(`INSERT INTO journal(uid,bird,score,site) VALUES(?,?,?,?)` + journalConflict)
 	if err != nil {
@@ -347,7 +347,7 @@ func mergeJournal(tx *sql.Tx, uid int64, in accountInput) error {
 	}
 	defer stmt.Close()
 	for _, b := range in.Birds {
-		if b.Bird == nil || *b.Bird < 0 || *b.Bird >= 360 || b.Score == nil || *b.Score < 0 || *b.Score > 100 || b.Site < 0 || b.Site > 7 {
+		if b.Bird == nil || *b.Bird < 0 || *b.Bird >= speciesCount || b.Score == nil || *b.Score < 0 || *b.Score > 100 || b.Site < 0 || b.Site > 7 {
 			return badInput("图鉴记录无效，未合并。")
 		}
 		if _, err := stmt.Exec(uid, *b.Bird, *b.Score, b.Site); err != nil {

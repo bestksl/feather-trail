@@ -17,7 +17,7 @@ type sighting struct {
 
 type returnSeat struct {
 	side, kinds, leads, assists, logs int
-	personal                          [360]bool
+	personal                          [speciesCount]bool
 	lastShot                          time.Time
 	identity                          uint64
 	x, z, yaw, pitch                  float64
