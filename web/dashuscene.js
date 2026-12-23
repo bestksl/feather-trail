@@ -339,11 +339,11 @@ const DashuScene=(()=>{
       const approach=points[0][0]===145&&points[0][1]===-1248;
       const stairs=kind==='steps';
       const surface=avenue?asphalt:approach||kind==='paving'?entryPath:
-        stairs||kind==='summit'||points===S.network[0]||points===S.network[12]?drive:detail;
+        stairs||kind==='summit'||kind==='ring'||kind==='approach'?drive:detail;
       const title=avenue?name:approach?'北门林荫道':'山路';
       let dist=0;
       for(let i=1;i<points.length;i++){
-        const [x,z]=points[i-1],[u,v]=points[i],len=hypot(u-x,v-z),n=Math.ceil(len/1.8);
+        const [x,z]=points[i-1],[u,v]=points[i],len=hypot(u-x,v-z),n=Math.ceil(len/(kind==='summit'?1.15:1.8));
         if(!n)continue;
         if(stairs)flight(x,z,u,v,width);
         const {p,uv,ix}=strip((x+u)*.5,(z+v)*.5,surface,title);
@@ -358,7 +358,10 @@ const DashuScene=(()=>{
           const paved=j&&!onApron(a,b)&&!S.yard(a,b)&&!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n));
           for(let k=0;k<=4;k++){
             const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
-            p.push(xx,stairs?ground(xx,zz)+(slab?-.11:.035):paving(xx,zz)+(avenue?.083:.043),zz);uv.push(k/4,(dist+len*j/n)/width);
+            // Keep the paved switchback above unpaved spurs at crossings.
+            const lift=avenue?.083:kind==='summit'?.078:surface===detail?.026:.043;
+            p.push(xx,stairs?ground(xx,zz)+(slab?-.11:.035):paving(xx,zz)+lift,zz);
+            uv.push(k/4,(dist+len*j/n)/width);
             if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
         }
@@ -521,9 +524,9 @@ const DashuScene=(()=>{
       const a=st.yaw;
       for(let j=-5;j<24;j+=2){
         const x=st.x+j*sin(a),z=st.z-j*cos(a);
-        const size=i===2?13:16;
-        box(x,ground(x,z)-.137,z,size,.29,2.012,winter?0xc9d2da:j%4===1?0x9d9b91:0xaaa69b,-a);
-        for(const side of [-1,1])box(x+side*2.1*cos(a),ground(x,z)+.012,z+side*2.1*sin(a),.17,.023,2,0x89847e,-a);
+        const size=i===2?13:16,base=ground(x,z)+(i===2?.065:0);
+        box(x,base-.137,z,size,.29,2.012,winter?0xc9d2da:j%4===1?0x9d9b91:0xaaa69b,-a);
+        for(const side of [-1,1])box(x+side*2.1*cos(a),base+.012,z+side*2.1*sin(a),.17,.023,2,0x89847e,-a);
       }
     }
     const ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,summitOnly:true});
@@ -837,6 +840,8 @@ const DashuScene=(()=>{
       const tree=grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard,true);
       const edge=S.trail(u,v,true);
       if(!yard&&edge<5)bush(u,h,v,3.9);
+      else if(!yard&&!overlook&&edge>6&&h>45&&sin(u*.28+v*.5)>(winter?.55:-.28))
+        bush(u,h,v,2.8+1.7*sin(v*.9));
       // Use real trail trees between stations, without changing the seed
       // that positions the vegetation or adding a per-frame search.
       if(tree&&!night&&edge<22&&edge>3.5&&sin(u*.43+v*.79)>.22){
@@ -869,7 +874,8 @@ const DashuScene=(()=>{
       return banks.get(id);
     }
     function openView(x,z){
-      return hypot(x+48,z)<32||x> -36&&x<360&&abs(z)<20+(x+47)*.59||
+      return onApron(x,z)||entries.some(e=>hypot(x-e.x,z-e.z)<24)||
+        hypot(x+48,z)<32||x> -36&&x<360&&abs(z)<20+(x+47)*.59||
         x>228&&x<590&&abs(z-S.lavaZ(x))<14||S.yard(x,z)||Foothills.reserved(x,z)||
         S.basin(x,z,1.12)||S.board(x,z);
     }
@@ -879,7 +885,7 @@ const DashuScene=(()=>{
       const margin=S.trail(x,z,true);
       if(margin<.65||openView(x,z))return;
       const y=ground(x,z);
-      const near=stations.some(s=>abs(s.x-x)<20&&abs(s.z-z)<20);
+      const near=stations.some(s=>abs(s.x-x)<14&&abs(s.z-z)<14);
       if(near&&margin>1.4)return;
       const bloom=season===0&&pick()<.055;
       const tone=bloom?0xf5b3ba:hues[floor(3*pick())];
@@ -928,8 +934,7 @@ const DashuScene=(()=>{
     }
     for(const {points,width,kind,name} of S.roads){
       const stairs=kind==='steps',bend=kind==='summit';
-      if(!(stairs||bend||name==='火山瀑林径'||points===S.network[0]||points===S.network[7]||
-         points===S.network[12]||points[0]===S.network[0][0]||points[0][0]===-1770&&points[1][0]===-1747))continue;
+      if(!(stairs||bend||name==='火山瀑林径'||['north','ring','approach'].includes(kind)))continue;
       for(let i=1;i<points.length;i++){
         const [x,z]=points[i-1],[a,b]=points[i],length=hypot(a-x,b-z),dx=(a-x)/length,dz=(b-z)/length;
         if(length<9)continue;
@@ -951,7 +956,7 @@ const DashuScene=(()=>{
             }
           }
         }
-        if(stairs||bend||points===S.network[7]){
+        if(stairs||bend||kind==='north'){
           const grade=abs(ground(a,b)-ground(x,z))/length;
           if(grade>(stairs?.135:.095)&&length>27)
             for(let d=6+pick()*8;d+10<length;d+=54+pick()*38)
@@ -979,6 +984,32 @@ const DashuScene=(()=>{
       }
     }
     banks.clear();
+    // Sign heights use the playable summit datum. Keep signs clear of
+    // intersecting roads, railings, the view up the steps and bike parking.
+    for(const st of stations){
+      if(!st.ascent)continue;
+      const c=cos(st.yaw),s=sin(st.yaw);
+      marker:for(const d of [7,9,11,14,17,21]){
+        for(const r of [-2.38,2.38]){
+          const x=st.x+s*d+c*r,z=st.z-c*d+s*r;
+          if(S.trail(x,z,true)<.88||obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+.83))continue;
+          const y=ground(x,z),rise=Math.round(S.peak-y);
+          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+          const g=canvas.getContext('2d');
+          g.fillStyle='#243f32';g.fillRect(0,0,512,256);
+          g.fillStyle='#fff1c8';g.textAlign='center';g.font='bold 72px sans-serif';
+          g.fillText(st.ascent+' ↑',256,104,470);
+          g.fillRect(26,133,460,3);g.font='56px sans-serif';
+          g.fillText('距山顶高差 '+rise+' 米',256,212,465);
+          box(x,y+.53,z,.14,1.78,.14,0x563e2b,-st.yaw);
+          box(x,y+1.65,z,1.5,.78,.12,0x906e47,-st.yaw);
+          const face=mesh(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:texture(canvas)}),'登山路标');
+          face.position.set(x-s*.067,y+1.65,z+c*.067);face.rotation.y=-st.yaw;
+          obstacles.push({x,z,r:.15});
+          break marker;
+        }
+      }
+    }
     const regions=new Map();
     for(const a of clusters.values()){
       const id=floor(a.x/512)*32+floor(a.z/512);

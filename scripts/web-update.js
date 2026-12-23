@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['重新入园时树杈会变化，鸟儿落脚时会相互避让','大蜀山的树麻雀受惊后会陆续飞回，林边可找乌鸫和戴胜','地图选点更简洁，三站组照移到相册'];
+  const notes=['大蜀山四面山坡铺设登山石阶，自动骑行会绕开台阶','山路沿途增加木栏、岩坡和林下蕨丛','地图选北山口，沿路牌经半山云径步行登顶'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

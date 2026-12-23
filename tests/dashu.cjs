@@ -36,6 +36,13 @@ for(const lake of S.lakes.slice(1,3)){
 for(const line of S.network)for(const point of line){
   assert.ok(Array.isArray(point)&&point.length===2&&point.every(Number.isFinite));
 }
+const climbs=S.roads.filter(r=>r.kind==='steps');
+assert.equal(climbs.length,4);
+for(const {points} of climbs){
+  assert.ok(S.network.includes(points)&&!S.bikePaths.includes(points));
+  for(const [x,z] of [points[0],points.at(-1)])
+    assert.ok(S.network.some(line=>line!==points&&line.some(([a,b])=>a===x&&b===z)));
+}
 for(const [night,season] of [[false,1],[true,3]]){
   const scene=new T.Scene(),land=S.create(scene,images,night,season);
   P.reset(land.obstacles);
@@ -56,6 +63,20 @@ for(const [night,season] of [[false,1],[true,3]]){
   }
   // The parking aisle and its approach must stay clear even after car placement.
   for(let z=1214;z<=1263;z+=.2)assert.ok(P.clear(-941,z,.5),'parking access '+z);
+  assert.ok(scene.getObjectByName('登山木栏'));
+  if(!night)assert.ok(scene.getObjectByName('林下蕨丛'));
+  assert.equal(scene.children.filter(p=>p.name==='登山路标').length,6);
+  let steps=0;
+  for(const slab of scene.children.filter(p=>p.name==='山径石阶')){
+    const v=slab.geometry.attributes.position;
+    for(let i=0;i<v.count;i+=12){
+      const x=(v.getX(i)+v.getX(i+3))/2,z=(v.getZ(i)+v.getZ(i+3))/2;
+      const y=(v.getY(i)+v.getY(i+3))/2;
+      assert.ok(Math.abs(y-S.floor(x,z))<.12,'step mismatch '+[x,z,y,S.floor(x,z)]);
+      steps++;
+    }
+  }
+  assert.ok(steps>3000);
   const river=scene.getObjectByName('火山瀑');
   assert.ok(river.count>650&&river.count<1250);
   const m=new T.Matrix4(),ends=[0,river.count-1].map(i=>{

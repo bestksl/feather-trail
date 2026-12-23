@@ -229,7 +229,7 @@ const FieldMap=(()=>{
     for(let x=237;x<580;x+=7)g.lineTo(px(x),pz(S.lavaZ(x)));
     g.strokeStyle='#949184';g.lineWidth=5;g.stroke();
     for(const shadow of [true,false])for(const {points,width,kind} of S.roads){
-      line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':width>=4?'#e7c389':'#bcc999';
+      line(points);g.strokeStyle=shadow?'#223525':kind==='avenue'?'#e9e5d6':kind==='steps'?'#fff4d8':width>=4?'#e7c389':'#bcc999';
       g.lineWidth=(kind==='avenue'?4:width*.69)/Math.sqrt(zoom)+(shadow?2/zoom:0);g.stroke();
     }
     const [gx,gz]=S.axis(0,0);
