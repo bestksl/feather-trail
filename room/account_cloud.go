@@ -910,7 +910,7 @@ func (w *cloudWriteRequest) validateSave(journal *[]cloudJournalInput) error {
 		return cloudBadInput
 	}
 	if journal != nil {
-		if len(*journal) > 360 {
+		if len(*journal) > speciesCount {
 			return cloudBadInput
 		}
 		w.Journal = make([]CloudBird, 0, len(*journal))

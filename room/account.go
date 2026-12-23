@@ -61,7 +61,7 @@ CREATE INDEX IF NOT EXISTS session_uid ON sessions(uid);
 -- Site flags accumulate independently of the best score: 1 lake, 2 mountain, 4 island.
 CREATE TABLE IF NOT EXISTS journal (
  uid INTEGER NOT NULL REFERENCES accounts(uid) ON DELETE CASCADE,
- bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 359),
+ bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 1023),
  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
  site INTEGER NOT NULL CHECK (site BETWEEN 0 AND 7),
  PRIMARY KEY (uid,bird)
@@ -74,7 +74,7 @@ CREATE TABLE IF NOT EXISTS journal_resets (
 );
 CREATE TABLE IF NOT EXISTS journal_backup (
  uid INTEGER NOT NULL REFERENCES journal_resets(uid) ON DELETE CASCADE,
- bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 359),
+ bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 1023),
  score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
  site INTEGER NOT NULL CHECK (site BETWEEN 0 AND 7),
  PRIMARY KEY (uid,bird)
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS journal_backup (
 -- reports its own sightings, so this board is for casual play.
 CREATE TABLE IF NOT EXISTS room_species (
  uid INTEGER NOT NULL REFERENCES accounts(uid) ON DELETE CASCADE,
- bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 359),
+ bird INTEGER NOT NULL CHECK (bird BETWEEN 0 AND 1023),
  match_id TEXT NOT NULL,
  seen INTEGER NOT NULL,
  PRIMARY KEY (uid,bird)
@@ -212,6 +212,9 @@ func prepareAccountDB(db *sql.DB) error {
 			prior = append(prior, table)
 		}
 	}
+	if err = widenBirdIDs(tx); err != nil {
+		return err
+	}
 	if _, err = tx.Exec(schema); err != nil {
 		return err
 	}
@@ -327,7 +330,7 @@ func (a *accounts) record(who *accountUser, matchID string, bird int, team ...in
 	if a == nil || who == nil {
 		return nil
 	}
-	if matchID == "" || len(matchID) > 128 || bird < 0 || bird >= 360 ||
+	if matchID == "" || len(matchID) > 128 || bird < 0 || bird >= speciesCount ||
 		len(team) > 1 || len(team) == 1 && (team[0] < 0 || team[0] > 1) {
 		return errors.New("invalid match sighting")
 	}

@@ -627,11 +627,11 @@ func LoadJournalSummary(tx *sql.Tx, uid int64) ([]birdRecord, error) {
 }
 
 func ValidateCloudJournal(entries []CloudBird) error {
-	if len(entries) > 360 {
-		return badInput("一次最多合并 360 种鸟。")
+	if len(entries) > speciesCount {
+		return badInput("一次最多合并 420 种鸟。")
 	}
 	for _, b := range entries {
-		if b.Bird < 0 || b.Bird >= 360 || b.Score < 0 || b.Score > 100 || b.Site < 0 || b.Site > 7 {
+		if b.Bird < 0 || b.Bird >= speciesCount || b.Score < 0 || b.Score > 100 || b.Site < 0 || b.Site > 7 {
 			return badInput("图鉴记录无效，未合并。")
 		}
 	}
@@ -822,7 +822,7 @@ func validCloudDiscoveryKey(key string) bool {
 	}
 	n, err := strconv.Atoi(key[1:])
 	return err == nil && n >= 0 && strconv.Itoa(n) == key[1:] &&
-		((key[0] == 'b' && n < 360) || (key[0] == 'i' && n < 18))
+		((key[0] == 'b' && n < speciesCount) || (key[0] == 'i' && n < 18))
 }
 
 func inCloudRange[T int | int64 | float64](value *T, lo, hi T) bool {
@@ -855,11 +855,11 @@ func ValidateCloudAlbum(upd CloudAlbum) error {
 		}
 	}
 	for _, records := range [][]int{upd.LakeRecords, upd.MountainRecords, upd.IslandRecords} {
-		if len(records) > 360 {
+		if len(records) > speciesCount {
 			return invalid
 		}
 		for _, bird := range records {
-			if bird < 0 || bird >= 360 {
+			if bird < 0 || bird >= speciesCount {
 				return invalid
 			}
 		}
@@ -933,7 +933,7 @@ func MergeAlbumMeta(tx *sql.Tx, uid int64, upd CloudAlbum, now int64) (AlbumAppl
 	album.LakeRecords = cloudRecordUnion(album.LakeRecords, upd.LakeRecords)
 	album.MountainRecords = cloudRecordUnion(album.MountainRecords, upd.MountainRecords)
 	album.IslandRecords = cloudRecordUnion(album.IslandRecords, upd.IslandRecords)
-	var bits [360]int
+	var bits [speciesCount]int
 	for i, records := range [][]int{upd.LakeRecords, upd.MountainRecords, upd.IslandRecords} {
 		for _, bird := range records {
 			bits[bird] |= 1 << i

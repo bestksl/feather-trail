@@ -15,13 +15,25 @@ const Wildlife=(()=>{
     const centre=Shushan.stations[owlStop(id)];
     return Math.hypot(viewer.x-centre.x,viewer.z-centre.z)<=38;
   }
-  const riverVisitor=id=>[42,74,77,273].includes(id);
+  // Secondary habitats keep one permanent ID, sound and journal entry.
+  const additional=[
+    [149,185,212,224,229,233,247,250,270,286],
+    [151,213,226,230,239,248,254,255,259,316,406,408],
+    [32,33,34,38,40,42,44,45,48,49,50,54,55,56,61,62,63,69,73,75,81,108,128,133,136,363,374,375,385],
+    [35,36,41,46,47,52,53,57,58,59,74,76,77,131,132,360,376,394],
+    [146,148,151,167,169,177,182,184,188,192,203,212,213,226,228,229,230,232,233,237,239,242,244,248,251,255,265,269,274,278,386,406,408],
+    [66,71,72,80,82,96,105,106],
+    [30,31,33,34,37,38,39,40,43,44,45,46,47,50,51,61,64,67,68,71,72,92,96,98,99,101,107,113,114,116,117,120,123,124,135,137,153,174,189,222,223,330,332,360,363,374,375,376,377,385,403,418],
+    [32,33,34,35,36,37,38,39,40,41,42,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,62,63,64,67,68,71,72,73,74,75,76,77,78,80,81,90,91,92,95,96,97,98,99,105,106,108,110,111,112,113,114,115,120,125,127,128,131,133,136,179,180,181,196,219,220,222,273,303,330,332,354,360,361,362,374,376,385]
+  ].map(ids=>new Set(ids));
+  const riverVisitor=id=>additional[7].has(id);
   // This island has its own roster. Keep the original home map for every
   // bird so pre-existing guides, saved photos and race eligibility are stable.
   const islandIDs=new Set([32,35,36,41,42,48,49,52,53,54,55,56,57,58,59,60,62,63,69,73,74,75,76,77,
     78,80,81,83,90,91,95,97,108,110,111,112,115,128,129,130,131,132,133,134,136,138,160,178,179,180,
     181,196,219,220,301,303,349,354]);
-  const islandVisitor=id=>islandIDs.has(id);
+  const islandVisitor=id=>islandIDs.has(id)||additional[6].has(id);
+  const visits=(site,id)=>id>=30&&(site===6?islandVisitor(id):additional[site].has(id)||Catalog[id]?.place===site);
   // Game seasons group late spring with summer and autumn with winter.
   // A negative season is the union, useful for guide data and simulation tests.
   const added=typeof Catalog==='undefined'?[]:Catalog.slice(30);
@@ -62,7 +74,7 @@ const Wildlife=(()=>{
   // A shared animation model does not confer a habitat. Several hawks and
   // swifts use the cormorant model, and rails may use a ground bird model.
   const duck=id=>id<30?id===7||id===8:Catalog[id].family==='游禽';
-  const diver=id=>id>=43&&id<=50||id>=60&&id<=63||id===330;
+  const diver=id=>id>=43&&id<=50||id>=60&&id<=63||id===330||id>=374&&id<=379||id===419;
   const dabble=id=>id===7||id===8||id===30||id===41||id===42||id>=51&&id<=59||id===331;
   const wetFamilies=new Set(['游禽','鹤鹭鹈鹕','鸻鹬','秧鸡','鸥类']);
   // Kingfishers use raised fishing posts. Only swimmers get a water lane.
@@ -280,7 +292,7 @@ const Wildlife=(()=>{
       if(!cut&&++count===2)break;
     }
   }
-  function resident(id,first,extra,viewer){
+  function resident(id,first,extra,viewer,companion){
     const mountain=viewer&&id>=30&&(site===4||site===5);
     let choices=territory(id);
     if(mountain&&!owlSites.has(id)){
@@ -298,6 +310,11 @@ const Wildlife=(()=>{
     const free=choices.filter(p=>available(null,p)&&(id<30||!room?.reserved.has(p)));
     if(!free.length)return false;
     let preferred=free;
+    // Mixed flocks share a patch, with independent feet and flight paths.
+    if(viewer&&extra&&(site===6||site===7)){
+      const near=free.filter(p=>Math.hypot(p[0]-viewer.x,p[2]-viewer.z)<60);
+      if(near.length)preferred=near;
+    }
     if(site>=4&&!extra)preferred=free.slice(0,first?1:2);
     else if(first)preferred=free.slice(0,2);
     else if(site===3&&duck(id))preferred=free.filter(p=>Math.abs(p[0])<7&&actors.every(b=>!duck(b.id)||Math.abs(p[0]-b.at[0])>3.2));
@@ -329,6 +346,11 @@ const Wildlife=(()=>{
       }
       if(nearby.length)preferred=side.length?side:nearby;
     }
+    const leader=companion!=null&&actors.find(a=>a.id===companion&&!a.trip);
+    if(leader){
+      const near=free.filter(p=>dist(p,leader.at)<14&&(!lakeView||!inView(p)));
+      if(near.length)preferred=near;
+    }
     const at=chooseSpot(id,preferred.length?preferred:free);
     const a={id,at,spots:choices,phase:range(0,6),face:Math.random()<.5?1:-1,size:range(.91,1.07)};
     rest(a,now,low||post?range(22,36):first?range(13,18):extra?range(5,15):range(3,9));
@@ -345,7 +367,7 @@ const Wildlife=(()=>{
     });
     room=null;entry=null;
     lakeView=null;lastSurvey=lastArrival=0;
-    period=id>=6?-1:season;
+    period=id===6?-1:season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
     // Trail can also be used without loading the optional Gaussian renderer.
     spots=site===0&&typeof TrailGS==='undefined'?Trail.limbs.map(a=>a.slice(2)):Trail.perches(site);
@@ -365,15 +387,15 @@ const Wildlife=(()=>{
   }
   // Only retire an earlier encounter when its replacement has a legal perch.
   // Snapshot the old list so a failed draw cannot remove a bird.
-  function exchange(id,old,viewer){
+  function exchange(id,old,viewer,companion){
     if(!nearby(id,viewer))return false;
-    if(id<30||(site===7?!riverVisitor(id):site===6?!islandVisitor(id):Catalog[id]?.place!==site)||!present(id,period)||actors.some(a=>a.id===id))return false;
+    if(id<30||!visits(site,id)||!present(id,period)||actors.some(a=>a.id===id))return false;
     const before=actors;
     if(old!=null){
       if(old<30||tracked(old)||!actors.some(a=>a.id===old&&!a.trip&&(!lakeView||!inView(a.at))))return false;
       actors=actors.filter(a=>a.id!==old);
     }
-    if(resident(id,false,true,viewer))return true;
+    if(resident(id,false,true,viewer,companion))return true;
     actors=before;return false;
   }
   // Don't send a waterbird across the island or through a harbour pier.
@@ -912,6 +934,6 @@ const Wildlife=(()=>{
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
-  return {stride,grove,fishingBank,hunting,sheltered,owlStop,nearby,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {stride,grove,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

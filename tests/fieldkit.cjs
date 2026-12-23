@@ -243,7 +243,7 @@ async function check(browser,width,height,mobile){
     assert.equal(await p.evaluate(()=>tele),800,'stale 863 should preserve reach');
     assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].body,photos[0].optic]),[1,'nikon','640']);
     await tap('#book');assert.ok(await p.locator('.birdCard').count()<=15);
-    assert.equal(await p.textContent('#resultCount'),'共 360 种');await shot('guide');
+    assert.equal(await p.textContent('#resultCount'),'共 420 种');await shot('guide');
     await p.fill('#findBird','016');await tap('[data-id="15"]');await tap('#follow');
     await p.waitForFunction(()=>ready&&cam.place===2&&target===15&&group.some(b=>b.id===15));
     await tap('#task');

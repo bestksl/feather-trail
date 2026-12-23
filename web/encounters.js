@@ -33,7 +33,7 @@ const Encounters=(()=>{
     const zone=Shushan.zone(cam.x,cam.z);
     return zone===2||zone===3?'water':zone===1?'rock':zone===5?'ridge':'forest';
   }
-  function draw(pool,logged,watch,misses=0,dry=0,rng=Math.random,area=null){
+  function draw(pool,logged,watch,misses=0,dry=0,rng=Math.random,area=null,outing=null){
     if(!pool.length)return;
     const sought=pool.find(b=>b.id===watch);
     if(sought&&(misses+1>=limits[sought.tier]||rng()<boost[sought.tier]))return sought;
@@ -41,11 +41,40 @@ const Encounters=(()=>{
     const rare=bins.filter(a=>a.tier>=2);
     const bin=pick(dry>=12&&rare.length?rare:bins,
       a=>a.weight*(area==='deep'&&a.tier>=2?1.65:1),rng);
-    return pick(bin.birds,a=>(logged[a.id]?1:2.5)*habitatWeight(a,area),rng);
+    return pick(bin.birds,a=>{
+      let weight=(logged[a.id]?1:2.5)*habitatWeight(a,area);
+      if(outing){
+        weight*=migration(a,outing.place,outing.season);
+        if(outing.guild&&outing.guild===guild(a))weight*=7;
+        if(a.id===outing.tip)weight*=3;
+      }
+      return weight;
+    },rng);
+  }
+  // Daily in-game tips share the real rotation and its guarantee. They
+  // don't create extra birds, push notifications or require a network call.
+  const guild=b=>b.family==='游禽'?'duck':b.family==='鸻鹬'||b.family==='鹤鹭鹈鹕'?'shore':
+    [3,4,10,12,13,14,19].includes(b.base)?'canopy':null;
+  function report(pool,logged,place,day=Math.floor((Date.now()+28800000)/86400000)){
+    const rare=pool.filter(b=>b.tier>=2&&Wildlife.nearby(b.id,cam));
+    const missing=rare.filter(b=>!logged[b.id]);
+    const list=missing.length?missing:rare;
+    if(!list.length)return;
+    return list[(day+place*7)%list.length];
+  }
+  function bulletin(){
+    return visit&&report(visit.pool,journal,cam.place);
+  }
+  function migration(b,place,season){
+    if(place!==7)return 1;
+    const g=guild(b);
+    if(g==='duck')return season===3?3:season===1 ? .55 : 1;
+    if(g==='shore')return season===0||season===2?2:1;
+    return 1;
   }
   let visit;
   function reset(place,season){
-    visit={pool:birds.filter(b=>b.id>=30&&(place===7?Wildlife.riverVisitor(b.id):place===6?Wildlife.islandVisitor(b.id):b.place===place&&Wildlife.present(b.id,season))),
+    visit={place,season,pool:birds.filter(b=>b.id>=30&&(Wildlife.visits?Wildlife.visits(place,b.id):b.place===place)&&Wildlife.present(b.id,place===6||place<4?-1:season)),
       order:[],recent:[],due:.9,busy:false,watch:null,dry:0,misses:0};
     World.trim();
   }
@@ -74,13 +103,17 @@ const Encounters=(()=>{
       (cam.place!==7||b.id!==273||v.watch===b.id));
     const fresh=pool.filter(b=>!v.recent.includes(b.id)||b.id===v.watch);
     if(fresh.length)pool=fresh;
-    const bird=draw(pool,journal,v.watch,v.misses,v.dry,Math.random,habitat(cam));
+    const leader=v.order.find(id=>id!==old&&guild(birds[id]||{}));
+    v.guild=leader==null?null:guild(birds[leader]);
+    v.tip=bulletin()?.id;
+    const bird=draw(pool,journal,v.watch,v.misses,v.dry,Math.random,habitat(cam),v);
+    const companion=bird&&v.guild&&v.guild===guild(bird)?leader:null;
     if(!bird){v.due=clock+5;return}
     v.busy=true;
     World.preload([bird.id],'low').then(()=>{
       if(visit!==v||!ready||dialog.open||shooting||document.hidden)return;
       if(old!=null&&!canRetire(old))return;
-      if(!Wildlife.exchange(bird.id,old,cam)){
+      if(!Wildlife.exchange(bird.id,old,cam,companion)){
         // A small group of logs or water posts can fill before the third
         // slot. Try swapping a bird from that same habitat instead.
         const alternate=resting.find(id=>id!==old&&canRetire(id)&&Wildlife.exchange(bird.id,id,cam));
@@ -105,5 +138,5 @@ const Encounters=(()=>{
       World.trim();v.busy=false;v.due=Math.max(v.due,clock+1);
     });
   }
-  return {reset,draw,wait,step,odds,limits,habitat};
+  return {report,bulletin,migration,reset,draw,wait,step,odds,limits,habitat};
 })();

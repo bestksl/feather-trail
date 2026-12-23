@@ -38,7 +38,7 @@ async function test(browser,width,height,save){
     await p.goto(url.href);
     await p.waitForFunction(()=>$('homeGuide').disabled===false);
     await shot('home');
-    assert.equal(await p.textContent('#homeCount'),'0 / 360');
+    assert.equal(await p.textContent('#homeCount'),'0 / 420');
     await click('#homeGuide');
     await p.waitForFunction(()=>[...document.querySelectorAll('#guideGrid img')].every(i=>i.complete&&i.naturalWidth));
     await shot('start');
@@ -47,6 +47,11 @@ async function test(browser,width,height,save){
     assert.equal(await p.locator('.birdCard.unseen').count(),size);
     assert.ok(new Set(requests.filter(k=>/\/\d+\.webp$/.test(k))).size<=size);
     assert.match(await p.locator('.birdCard img').first().evaluate(i=>getComputedStyle(i).filter),/grayscale/);
+    await click('[data-state=new]');await checkLayout();
+    assert.equal(await p.textContent('#resultCount'),'共 60 种');
+    await click('[data-id="360"]');
+    assert.match(await p.textContent('#dialog'),/黑鹳/);
+    await click('#back');await click('[data-state=all]');
     await click('#guideNext');await click('#guidePrev');
     await p.selectOption('#guideRank','3');await p.selectOption('#guideSite','3');
     assert.ok(await p.locator('[data-id="31"]').count()===1);
@@ -68,7 +73,7 @@ async function test(browser,width,height,save){
       await click('#openRestored');await click('[data-state=lit]');
       const prev=JSON.parse(save.toString()).photos[0];
       assert.deepEqual(await p.evaluate(()=>[anyCount(),photos.length,journal[18].score,photos[0].src,mountainRecords.has(18)]),[1,1,prev.score,prev.src,true]);
-      await p.reload();await p.waitForFunction(()=>$('homeCount').textContent==='1 / 360');
+      await p.reload();await p.waitForFunction(()=>$('homeCount').textContent==='1 / 420');
       await click('#homeGuide');await click('[data-state=lit]');await click('[data-id="18"]');
       await shot('restored');await click('#follow');
       await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
@@ -81,9 +86,22 @@ async function test(browser,width,height,save){
     }else{
       await p.fill('#findBird','Pitta nympha');await click('[data-id="18"]');await click('#follow');
       await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
-      assert.ok(await p.evaluate(()=>Math.hypot(cam.x,cam.z-16)<.01));
+      assert.ok(await p.evaluate(()=>Math.hypot(cam.x-Shushan.stations[0].x,cam.z-Shushan.stations[0].z)<.01));
       const eye=await p.evaluate(()=>{
-        const b=group.find(o=>o.id===18);
+        let b=group.find(o=>o.key===18);
+        // The new trailhead is outside some sight lines. Find a clear
+        // viewpoint for this shot without changing the bird or AF state.
+        for(const r of [10,8,14])for(let i=0;i<16;i++){
+          const x=b.x+r*Math.sin(i*Math.PI/8),z=b.z+r*Math.cos(i*Math.PI/8);
+          if(!World.clear(x,z))continue;
+          Object.assign(cam,{x,z,y:1.62+Trail.floor(x,z,4),yaw:Math.atan2(b.x-x,z-b.z),pitch:0});
+          cam.pitch=World.bearing(b.x,b.y,b.z).el;
+          for(let j=0;j<3;j++){
+            group=World.flock(clock);b=group.find(o=>o.key===18);
+            [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
+          }
+          if(World.onBird(b,...World.sight()))return World.sight();
+        }
         return [b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh];
       });
       await p.mouse.move(...eye);await p.mouse.down({button:'right'});
@@ -91,9 +109,10 @@ async function test(browser,width,height,save){
       await p.mouse.click(...eye);
       await p.waitForFunction(()=>photos.length===1&&!shooting);
       await p.mouse.up({button:'right'});
+      assert.ok(await p.evaluate(()=>Guide.notes(18).length>0));
       await click('#book');await click('#guideNext');await shot('lit');
       assert.equal(await p.locator('.birdCard.lit').count(),1);
-      await click('[data-state=unseen]');assert.equal(await p.textContent('#resultCount'),'共 359 种');
+      await click('[data-state=unseen]');assert.equal(await p.textContent('#resultCount'),'共 419 种');
       await click('#manageSave');await shot('backup');
       const [download]=await Promise.all([p.waitForEvent('download'),click('#fullExport')]);
       save=fs.readFileSync(await download.path());
@@ -106,7 +125,7 @@ async function test(browser,width,height,save){
     await click('#book');
     await p.selectOption('#guideSite','6');
     const total=await p.evaluate(()=>localBirds(6).length);
-    assert.ok(total>14);
+    assert.equal(total,124);
     assert.equal(await p.textContent('#resultCount'),'共 '+total+' 种');
     assert.equal(await p.textContent('#panelMeta'),'0 / '+total+' 种已拍');
     await p.fill('#findBird','冠鱼狗');await click('[data-id="178"]');
@@ -114,6 +133,20 @@ async function test(browser,width,height,save){
     assert.doesNotMatch(await p.textContent('.detail'),/环山路|蜀峰湾|大蜀山/);
     await click('#follow');
     await p.waitForFunction(()=>cam.place===6&&ready&&target===178);
+    const stats=await p.evaluate(()=>{
+      const before=anyCount();
+      const pose={bird:22,plumage:'雌鸟',moment:'啄食'};
+      Guide.collect(pose);Guide.collect(pose);Guide.collect({...pose,moment:'跳跃'});
+      return [before===anyCount(),Guide.notes(22),World.chooseForm(birds[136],0,0).label,
+        World.chooseForm(birds[136],3,0).label,localBirds(7).length];
+    });
+    assert.deepEqual(stats,[true,['啄食','雌鸟','跳跃'],'繁殖羽','非繁殖羽',99]);
+    await p.evaluate(()=>targets(6));
+    const tip=Number(await p.getAttribute('.fieldTip','data-id'));
+    await click('.fieldTip');
+    assert.ok(await p.evaluate(id=>id===target&&Wildlife.visits(6,id),tip));
+    await p.reload();await p.waitForFunction(()=>$('homeGuide').disabled===false);
+    assert.equal(await p.evaluate(()=>Guide.notes(22).length),3);
     assert.deepEqual(errors,[]);
     console.log(width,height,'grey cards, pagination, filters, watch, backup and interface passed');
     return save;

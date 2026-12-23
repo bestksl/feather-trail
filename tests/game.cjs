@@ -192,7 +192,7 @@ const output=process.env.XY_CAPTURE;
    }
    await page.reload();await click('#enterSite');await click('#startGame');
    await page.waitForFunction(()=>document.getElementById('total').textContent==='30');
-   await click('#book');await wait('.birdCard');assert.equal(await page.textContent('#resultCount'),'共 360 种');
+   await click('#book');await wait('.birdCard');assert.equal(await page.textContent('#resultCount'),'共 420 种');
    await snap('book');
    await click('.birdCard');await click('#follow');await scene(0);await wide();
    await click('#album');await wait('.gallery button');
@@ -206,7 +206,7 @@ const output=process.env.XY_CAPTURE;
    await click('#help');await click('#resume');
    await click('#audio');await click('#audio');await page.reload();await click('#enterSite');await click('#startGame');
    await page.waitForFunction(()=>document.getElementById('total').textContent==='29');
-   assert.equal(await page.locator('#count').textContent(),'30 / 360');
+   assert.equal(await page.locator('#count').textContent(),'30 / 420');
    assert.deepEqual(errors,[]);
    await page.close();
   }

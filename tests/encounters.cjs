@@ -5,8 +5,8 @@ const ctx=vm.runInNewContext(['catalog','wildlife','encounters'].map(script).joi
 const {Catalog,Wildlife,Encounters}=ctx;
 let seed=617392;
 const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-assert.equal(Catalog.length,360);
-assert.equal(new Set(Catalog.map(b=>b.latin)).size,360);
+assert.equal(Catalog.length,420);
+assert.equal(new Set(Catalog.map(b=>b.latin)).size,420);
 const all=Catalog.map((b,id)=>({...b,id})).slice(30);
 const total=new Set();
 for(let site=0;site<6;site++){
@@ -23,12 +23,12 @@ for(let site=0;site<6;site++){
     assert.equal(Encounters.draw(values,{},b.id,Encounters.limits[b.tier]-1,12,()=>.999999).id,b.id);
   }
 }
-assert.equal(total.size,330);
+assert.equal(total.size,390);
 const one=[{id:40,tier:1},{id:51,tier:1}];
 let newCount=0;
 for(let i=0;i<30000;i++)if(Encounters.draw(one,{40:true},null,0,0,rand).id===51)newCount++;
 assert.ok(Math.abs(newCount/30000-2.5/3.5)<.01);
-console.log('120,000 base encounters, all 330 eligible, every watch limit, rare guarantee and 2.5x discovery bias passed');
+console.log('120,000 base encounters, all 390 eligible, every watch limit, rare guarantee and 2.5x discovery bias passed');
 
 const four=[0,1,2,3].map(tier=>({tier,id:31+tier,place:4}));
 let deep=0;

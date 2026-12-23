@@ -32,7 +32,7 @@ function persistSites(){
   }
 }
 const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
-const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id):i===7?Wildlife.riverVisitor(b.id)||b.id===174||b.id===160:i===6?Wildlife.islandVisitor(b.id):i===4&&b.id===160||b.place===i;
+const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id):(i===7&&(b.id===174||b.id===160))||i===4&&b.id===160||Wildlife.visits(i,b.id);
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
@@ -896,6 +896,7 @@ async function locationChange(id,goal,staged){
       await window.XY_BOOT.prepare(id);
       if(ticket!==placeTicket)return;
     }
+    World.beginOuting(Atlas.seasonal(id)?Atlas.season:-1);
     const first=Wildlife.starters(id,Atlas.season);
     const scenery=id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
     if(!staged)window.FieldLoad?.step(ticket===1&&window.XY_BOOT?76:22,'正在准备地图和鸟类');
@@ -1139,6 +1140,7 @@ async function shoot(auto=false,continuous=false){
       const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
       Object.assign(p,pixels);
       const stored=await db.put(p);
+      Guide.collect(p);
       journal=await db.journal();photos=await db.list();
       $('toast').hidden=true;
       if(p.place===3&&!p.guest){
@@ -1684,15 +1686,17 @@ function chooseBird(id,preferredSite){
   else{CallTrail.clear();chosenSpecies=target=id;updateGoal();requestTarget(id)}
 }
 function targets(i){
+  const tip=Encounters.bulletin();
   const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,4,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
   panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
     '<div class="targetIntro">'+(chosenSpecies===target?
       '<button class="secondary" id="listenNearby">'+icon('waves')+'改为就近听声</button>':
       '听声优先找附近的鸟。点鸟卡可指定鸟种。')+
     '<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
+    (tip?'<button class="textBtn fieldTip" data-id="'+tip.id+'">'+icon('pin')+'今日鸟情 · '+tip.name+'　'+(Wildlife.ids().includes(tip.id)?'已到场':'去守候')+'</button>':'')+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
     '<button id="different" class="textBtn">'+icon('pin')+'切换观鸟地</button>');
-  dialog.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>chooseBird(+el.dataset.id));
+  dialog.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>chooseBird(+el.dataset.id,i));
   $('different').onclick=locations;
   $('browseSite').onclick=()=>Guide.open(i);
   if($('listenNearby'))$('listenNearby').onclick=()=>{

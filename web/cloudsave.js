@@ -3,7 +3,7 @@
   const schemaVersion=1, path='/api/cloud/v1/';
   const ids=/^[A-Za-z0-9._~-]{1,64}$/;
   const kinds=/^(?:b(?:0|[1-9]\d{0,2})|i(?:0|[1-9]\d?))$/;
-  const species=k=>kinds.test(k)&&Number(k.slice(1))<=(k[0]==='b'?359:17);
+  const species=k=>kinds.test(k)&&Number(k.slice(1))<=(k[0]==='b'?419:17);
   const sites={lakeRecords:1,mountainRecords:2,islandRecords:4};
   const within=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
   const validId=id=>typeof id==='string'&&ids.test(id);
@@ -35,7 +35,7 @@
   function legacy(state){
     const album={guide:{},photos:[]},scores=new Map();
     for(const [id,n] of Object.entries(state.guide||{}))if(species(id)&&Number.isInteger(n)&&within(n,0,100000))album.guide[id]=n;
-    for(const name of Object.keys(sites))album[name]=[...new Set(state[name]||[])].filter(id=>Number.isInteger(id)&&within(id,0,359));
+    for(const name of Object.keys(sites))album[name]=[...new Set(state[name]||[])].filter(id=>Number.isInteger(id)&&within(id,0,419));
     for(const item of (state.photos||[]).slice(0,36)){
       const meta=photo(item);
       if(!meta)continue;
