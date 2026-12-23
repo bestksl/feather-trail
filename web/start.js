@@ -21,6 +21,17 @@
       return ['woods-small.webp','grove.gs','soil-small.webp','leaves-small.webp','moss-small.webp','trunk-small.webp'];
     return [];
   }
+  let mesh;
+  function forest(id){
+    if(id!==0||!info.forest||!terrain(id,-1).includes('grove.gs'))return;
+    return mesh??=new Promise((resolve,reject)=>{
+      const tag=document.createElement('script');
+      tag.src=info.forest;
+      tag.onload=()=>info.mesh[0]&&info.mesh[1]?resolve():tag.onerror();
+      tag.onerror=()=>{tag.remove();mesh=null;reject(Error('林地模型未载入'))};
+      document.head.append(tag);
+    });
+  }
   function files(site){
     const list=terrain(site,-1);
     if(list.includes('grove.gs')){
@@ -80,7 +91,7 @@
       }
     }
     try{
-      await Promise.all([worker(),worker(),worker()]);
+      await Promise.all([forest(site),worker(),worker(),worker()]);
       if(task===run){task=null;paintDownload()}
     }catch{
       if(task===run){cancel();paintDownload('下载中断，点按重试。也可直接进入游戏。')}
@@ -103,9 +114,13 @@
   el('atlas').addEventListener('depart',cancel);
   window.addEventListener('scenequalitychange',()=>{if(site===0){cancel();paintDownload()}});
   select(site);
-  const boot=window.XY_BOOT={urls,path,fmt,select,prepare};
+  let notify;
+  const terrainReady=new Promise(resolve=>{notify=resolve});
+  const boot=window.XY_BOOT={urls,path,fmt,select,prepare,forest,terrainReady};
   boot.ready=Atlas.first.then(async site=>{
     const lake=site===3;
+    // Start concurrently with textures. locationChange checks again before use.
+    forest(site)?.catch(()=>{});
     const classic=new URLSearchParams(location.search).has('classic')||!window.WebGL2RenderingContext;
     await Promise.all([window.FieldAccount?.ready,prepare(site)]);
     const saved=Shelf.saved(),gear=Shelf.asset(saved.body,saved.optic);
@@ -132,7 +147,7 @@
     }else if(!site&&classic){el('loadStage').textContent='正在加载首屏资源';el('loadTech').textContent='自然观察';el('loadPlace').textContent='林荫步道'}
     paint();
     async function get(name){
-      const response=await fetch(path(name),{priority:name==='woods-small.webp'?'high':'auto'});
+      const response=await fetch(path(name),{priority:landscape.includes(name)?'high':'auto'});
       if(!response.ok)throw Error('Missing '+name);
       const size=Number(response.headers.get('Content-Length'));
       if(size)sizes.set(name,size);
@@ -154,7 +169,9 @@
       const src=URL.createObjectURL(new Blob(chunks,{type:'image/webp'}));
       urls[name.slice(0,-5)]=src;
     }
-    const ready=Promise.all(keys.map(name=>get(name).catch(()=>{})));
+    const transfers=new Map([...sizes.keys()].map(name=>[name,get(name).catch(()=>{})]));
+    Promise.all(landscape.map(k=>transfers.get(k))).then(()=>notify());
+    const ready=Promise.all(transfers.values());
     function done(){
       finished=true;
       if(raf)cancelAnimationFrame(raf);

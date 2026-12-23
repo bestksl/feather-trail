@@ -17,12 +17,53 @@ const sources=files.map(f=>[f,hash(read(f))]);
 const build=hash(JSON.stringify([sources,watch,reload,http,routes,hash(readFileSync(fileURLToPath(import.meta.url)))])).slice(0,16);
 mkdirSync(path.dirname(dest),{recursive:true});
 const temp=mkdtempSync(dest+'.stage-');
+// Preserve classic-script order, including the early session handshake, map
+// picker and version sentinels. Pack contiguous dependencies for HTTP/1.1.
+// Unpacked files remain available to older pages during a release transition.
+function pack(html){
+  // The mountain shares fern #2 with the Gaussian forest. Ship it at boot,
+  // but reserve the larger trunk and fern #1 for an actual forest visit.
+  const green=JSON.parse(read('green.js').toString().split('const GREEN=')[1].trim().replace(/;$/,''));
+  if(green.length!==3)throw Error('Unexpected woodland mesh layout');
+  // A direct forest link may finish fetching the extra data before the
+  // woodland script runs. Both paths populate the same early manifest array.
+  const shared='const GREEN=window.XY_FILES.mesh;GREEN[2]='+JSON.stringify(green[2])+';';
+  const emit=(name,text)=>{
+    if(files.includes(name))throw Error('Reserved bundle name: '+name);
+    writeFileSync(path.join(temp,name),text);
+  };
+  emit('forest-mesh.js','window.XY_FILES.mesh[0]='+JSON.stringify(green[0])+
+    ';window.XY_FILES.mesh[1]='+JSON.stringify(green[1])+';');
+  html=html.replace(/(?:<link rel="stylesheet" href="[\w.-]+\.css">\s*){2,}/,block=>{
+    const styles=[...block.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
+    emit('boot-ui.css',styles.map(f=>read(f).toString()).join('\n'));
+    return '<link rel="stylesheet" href="boot-ui.css">\n';
+  });
+  for(const [label,from,to] of [
+    ['picker','catalog','rig'],['account','account','start'],['sound','recordings','lesson'],
+    ['woods','grove','lake'],['mountain','ridge','parkroute'],['island','laoshan','heng'],
+    ['world','canopy','world'],['party','showcase','peers'],['field','birdrace','waypoint']
+  ]){
+    const tag=id=>'<script src="'+id+'.js"></script>';
+    const start=html.indexOf(tag(from)),end=html.indexOf(tag(to))+tag(to).length;
+    const block=html.slice(start,end);
+    const names=block.split(/\s*\n\s*/).map(line=>line.match(/^<script src="(\w+\.js)"><\/script>$/)?.[1]);
+    if(start<0||end<=start||names.some(n=>!n))throw Error('Unexpected script range: '+label);
+    const name='boot-'+label+'.js';
+    emit(name,names.map(f=>f==='green.js'?shared:read(f).toString()).join('\n;\n'));
+    html=html.replace(block,'<script src="'+name+'" data-parts="'+names.join(' ')+'"></script>');
+  }
+  return html;
+}
 try{
   for(const [name,id] of sources){
     let data=read(name);
     if(hash(data)!==id)throw Error('Source changed while building '+name);
+    if(name==='files.js'){
+      data=data.toString()+'window.XY_FILES.mesh=[];window.XY_FILES.forest="forest-mesh.js"+new URL(document.currentScript.src).search;\n';
+    }
     if(name==='index.html'){
-      const html=data.toString().replace(/((?:href|src)="[\w.-]+\.(?:js|css))"/g,'$1?v='+build+'"');
+      const html=pack(data.toString()).replace(/((?:href|src)="[\w.-]+\.(?:js|css))"/g,'$1?v='+build+'"');
       if(!html.includes('</body>')||!html.includes('src="game.js?v='))throw Error('Unexpected web entry');
       if(!html.includes('<body>')||files.includes('web-update.js'))throw Error('Invalid update entry');
       // Production allows same-origin scripts but blocks inline JavaScript.

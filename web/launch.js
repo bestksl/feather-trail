@@ -57,6 +57,7 @@ window.FieldLoad=(()=>{
     if(ev.type==='error')return fail();
     last=now();
     loaded.add(name);
+    if(node.dataset?.parts)for(const part of node.dataset.parts.split(' '))loaded.add(part);
     const files=window.XY_FILES;
     if(!files||value>=90)return;
     let got=0,total=0,next;

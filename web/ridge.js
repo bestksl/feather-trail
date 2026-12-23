@@ -119,7 +119,7 @@ const Ridge=(()=>{
     return g.canvas;
   }
 
-  function build(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season,patch}){
+  function* assemble(scene,images,night,obstacles,occluders,{basalt:fracture,bark:oakMap,season,patch}){
     let seed=92861;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const {floor,bank:edge}=Shushan,low=[],bank=[],rock=[],maps=[],restPoints=[];
@@ -132,6 +132,7 @@ const Ridge=(()=>{
       t.needsUpdate=true;t.anisotropy=3;maps.push(t);return t;
     }
     const grain=cedar(random),woodMap=tex(grain),labels=tex(enamel(grain,random));
+    yield 77;
     // Keep whole planks and fittings together, with actual geometry bounds
     // even for rails spanning cells. Reuse materials across the entire trail.
     function trailCell(cells,x,z){
@@ -277,6 +278,7 @@ const Ridge=(()=>{
       for(let i=0;i<=count;i++)obstacles.push({x:rail+(end-rail)*i/count,z,r:.079});
     }
 
+    yield 77;
     // An old fallen oak. Keep the end rings aligned with the irregular rim.
     function snag(a,c,r,end){
       const start=new V(...a),tip=new V(...c),axis=tip.clone().sub(start).normalize();
@@ -378,6 +380,7 @@ const Ridge=(()=>{
       stone(basalt,x,z,r,null,r*.19);
     }
 
+    yield 77;
     // ── 山顶观景台 ── A broad oval plaza replaces the old sliver deck.
     // Planks, rails, lamps and tree pits all sit on the same level as floor().
     const deck=Shushan.peak,cx=-45.5,rz=10.5,rx=7.4;
@@ -477,6 +480,7 @@ const Ridge=(()=>{
       const q=x+1.41,v=56.5+.27*sin((i+1)*.62);
       for(const h of [.36,.73])bar(boards,[x,y+h,z],[q,floor(q,v)+h,v],.047,0xae946f);
     }
+    yield 77;
     // ── 大蜀山电视发射塔 ── It stands in its own clearing west of the summit
     // plaza. The outer ring is a walkable spiral stair (see Shushan.floor),
     // the inner ring is the top gallery, and the mast carries the antennas.
@@ -731,6 +735,7 @@ const Ridge=(()=>{
       }
       arrow(start,base+.032,start+PI/2);arrow(end,top+.014,end+PI);
     }
+    yield 77;
     // ── 蜀峰亭 ── A timber rest pavilion on the flat shoulder of the ridge:
     // four posts, two green roof tiers, a finial, a lamp and benches.
     {
@@ -799,6 +804,7 @@ const Ridge=(()=>{
       }
       for(let i=-1;i<=1;i++)box(boards,[x,y+.47,z+i*.16],2.1,.085,.146,0xb98c62);
     }
+    yield 77;
     // ── 半山与外环新站的小景 ──
     // The extra stops spread the walk across the enlarged massif: a tea
     // pavilion, two rest shelters, a stone gate, a forest-side lookout and
@@ -1013,6 +1019,7 @@ const Ridge=(()=>{
     }
     finish(cut,matte({map:tex(rings.canvas)}));
     const snagMat=matte({map:oakMap});
+    yield 77;
     const scar=tex(oak(random));
     snagMat.onBeforeCompile=shader=>{
       shader.uniforms.scar={value:scar};
@@ -1047,5 +1054,9 @@ const Ridge=(()=>{
     finish(basalt,rockMat);finish(litter,rockMat);
     return {low,bank,rock,restPoints,dispose:()=>maps.forEach(t=>t.dispose())};
   }
-  return {build};
+  function build(...args){
+    const job=assemble(...args);
+    for(;;){const stage=job.next();if(stage.done)return stage.value}
+  }
+  return {build,assemble};
 })();

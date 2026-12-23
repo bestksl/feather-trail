@@ -877,7 +877,7 @@ function lakeClue(id){
   if(id===7||id===8)return '走到湖岸，沿着水面的波纹找'+birds[id].name+'。';
   return '从长椅靠背开始，抬头看看两侧的树枝。';
 }
-async function locationChange(id,goal){
+async function locationChange(id,goal,staged){
   FieldMedia.stop();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
   Waypoint.clear();FieldDrive.visit(id);Ferry.visit(id);
@@ -898,11 +898,11 @@ async function locationChange(id,goal){
     }
     const first=Wildlife.starters(id,Atlas.season);
     const scenery=id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
-    window.FieldLoad?.step(ticket===1&&window.XY_BOOT?76:22,'正在准备地图和鸟类');
+    if(!staged)window.FieldLoad?.step(ticket===1&&window.XY_BOOT?76:22,'正在准备地图和鸟类');
     const basic=World.preload([...first,...scenery],'high');
     const gs=!id&&window.WebGL2RenderingContext&&!(new URLSearchParams(location.search).has('classic'));
     const extra=gs?Promise.all([TrailGS.load(),World.preload(['woods','moss','soil','trunk','leaves'].map(k=>window.XUNYU_ASSETS?k:k+'-small'))]).then(()=>true,()=>false):false;
-    const [,usable]=await Promise.all([basic,extra]);
+    const [,usable]=await Promise.all([basic,extra,gs&&window.XY_BOOT?.forest?.(id)]);
     if(ticket!==placeTicket)return;
     World.useGrove=usable;
   }
@@ -929,7 +929,7 @@ async function locationChange(id,goal){
     const entry=Atlas.takeGate();
     cam.entrance=LiveRoom.self?0:entry??22;
   }
-  clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id);
+  clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id,staged);
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
     const views={kaifu:20,'kaifu-gate':21,ring:0};
@@ -1872,14 +1872,27 @@ async function init(){
   if(window.FieldLoad)window.FieldLoad.playable();
   else $('launch')?.remove();
   const start=await Atlas.first;
-  if(window.XY_BOOT){
-    await window.XY_BOOT.ready;
-    window.XY_BOOT.done();
-  }
-  CameraKit.init();
+  const boot=window.XY_BOOT,mountain=start===4||start===5;
+  let staged,downloaded=false;
+  if(boot){
+    const transfer=boot.ready.then(()=>{
+      boot.done();downloaded=true;
+      CameraKit.init();
+      // Decode the starting birds during terrain assembly. A failed asset
+      // follows the same retry path as all other first entries.
+      if(mountain)World.preload(Wildlife.starters(start,Atlas.season),'high').catch(()=>{});
+    });
+    if(mountain){
+      await Promise.race([boot.terrainReady,transfer]);
+      staged=await World.stageMountain(start,n=>{
+        if(downloaded)window.FieldLoad?.step(n,n<77?'正在铺设山路':n<80?'正在生成山林':'正在布置观鸟点');
+      });
+    }
+    await transfer;
+  }else CameraKit.init();
   stopSampling();
   requestAnimationFrame(render);
-  await locationChange(start,queuedGoal);queuedGoal=undefined;
+  await locationChange(start,queuedGoal,staged);queuedGoal=undefined;
 
 }
 // The network watcher can load before the game. Sample again just before

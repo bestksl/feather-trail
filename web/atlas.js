@@ -236,7 +236,8 @@ const Atlas=(()=>{
     '<path d="M2 20 12 7l10 13H2ZM12 7V2l8 2.5-8 2M8 13l3 1 2-2 3 1"/></svg>';
   function regionCard(i,place){
     const art=i===4?cover(place===5?5:4,visited?season:preset):data[i][3];
-    return '<button class="region" data-scene="'+i+'"><img alt="" src="'+path(art)+'">'+
+    const priority=i===(place??4)?'high':'low';
+    return '<button class="region" data-scene="'+i+'"><img alt="" fetchpriority="'+priority+'" src="'+path(art)+'">'+
       '<span>'+data[i][0]+'</span><b class="mapStage">'+
       (i===4?summit+'接近施工完成':excavator+'半施工中')+'</b></button>';
   }

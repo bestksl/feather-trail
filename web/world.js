@@ -249,13 +249,29 @@ const World = (() => {
     warmBirds.clear();
     rigs.clear();flockMeshes.clear();wakes.length=sprays.length=0;scene.clear();
   }
-  function center(place){
+  // Only stage the first mountain. Later switches retain the atomic path
+  // because changing maps mid-build would invalidate global perch anchors.
+  async function stageMountain(place,onProgress){
+    const keys=Shushan.resources.concat(Atlas.season===0?['blossom']:[]);
+    try{await preload(keys,'high')}catch{return null} // Normal entry owns retry UI.
+    const next=new T.Scene(),job=Shushan.assemble(next,images,place===5,Atlas.season);
+    let slice=performance.now();
+    for(;;){
+      const stage=job.next();
+      if(stage.done)return {scene:next,land:stage.value};
+      if(performance.now()-slice<16)continue;
+      onProgress(stage.value);
+      await new Promise(resolve=>setTimeout(resolve,0));
+      slice=performance.now();
+    }
+  }
+  function center(place,staged){
     // Some hosts supply only Atlas.season and use -1 for an unset choice.
     const seasonal=place===4||place===5||place===7;
     const season=seasonal&&Atlas.season>=0&&Atlas.season<=3?Atlas.season:1;
     if(!scene||place!==cam.place||(seasonal&&cam.season!==season)||
       ((place===4||place===5)&&land.compact!==(Shushan.westBound()===-64))){
-      dispose();warmed=false;scene=new T.Scene();if(place===0&&World.useGrove&&renderer.capabilities.isWebGL2){
+      dispose();warmed=false;scene=staged?.scene??new T.Scene();if(place===0&&World.useGrove&&renderer.capabilities.isWebGL2){
         try{land=Woodland.create(scene,images,canvas)}
         catch(error){
           console.warn('林地载入失败',error.message);
@@ -268,7 +284,7 @@ const World = (() => {
         land=Ferry.create(scene,images);
       }else if(place>=4){
         cam.season=Atlas.season;
-        land=Shushan.create(scene,images,place===5,cam.season);
+        land=staged?.land??Shushan.create(scene,images,place===5,cam.season);
       }
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
@@ -1125,6 +1141,6 @@ const World = (() => {
   }
   return {get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
-    get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,flock,draw,launch,
+    get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
     bearing,walk,clear,screened,preload,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

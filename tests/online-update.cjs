@@ -13,7 +13,7 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
   try{
     const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
-    const errors=[],reads=[];
+    const errors=[],reads=[],models=[];
     await p.context().addCookies([{name:'sessionProbe',value:'test',url:host,httpOnly:true,secure:true}]);
     await p.addInitScript(()=>{
       const original=window.fetch;
@@ -48,6 +48,7 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
 
         return release?route.fulfill({json:{game:'feather-trail',build:release}}):route.fulfill({status:503});
       }
+      if(file==='forest-mesh.js')models.push(loads);
       if(file==='api/me'){
         reads.push([loads,req.method(),(await req.headerValue('cookie'))?.includes('sessionProbe=test')]);
         return route.fulfill({json:{enabled:false},headers:{'Cache-Control':'no-store'}});
@@ -74,6 +75,8 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     // A room warning also reaches clients that don't poll in the background.
     // Simulate an exposure in progress, then a match starting in the countdown.
     await p.waitForFunction(()=>typeof window.webRefreshBlocker==='function'&&ready);
+    assert.ok(await p.evaluate(()=>TrailGS.active&&Array.from(GREEN).every(Boolean)));
+    assert.deepEqual(models,[1]);
     await p.waitForSelector('#whatsNew');
     assert.equal(await p.locator('#whatsNew p').count(),3);
     await p.locator('#whatsNew button').click();
@@ -117,6 +120,18 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     await p.reload();
     await p.waitForSelector('#enterSite:enabled');
     assert.equal(await p.locator('#whatsNew').count(),0);
+    // The mountain shares only fern #2. Enter without the forest data, then
+    // check a live switch fetches the deferred meshes once at full detail.
+    const count=models.length;
+    await p.tap('#enterSite');await p.tap('#startGame');
+    await p.waitForFunction(()=>ready&&cam.place===4);
+    assert.equal(models.length,count);
+    assert.deepEqual(await p.evaluate(()=>[SceneQuality.level,Array.from(GREEN,Boolean)]),['high',[false,false,true]]);
+    await p.evaluate(()=>locationChange(0));
+    assert.ok(await p.evaluate(()=>ready&&cam.place===0&&TrailGS.active&&Array.from(GREEN).every(Boolean)));
+    assert.equal(models.length,count+1);
+    await p.evaluate(()=>locationChange(1).then(()=>locationChange(0)));
+    assert.equal(models.length,count+1);
     assert.deepEqual(errors,[]);
     console.log('PASS online build',build,'version checks',checks,'navigations',loads,'UI, storage and deep links intact');
   }finally{await browser.close()}

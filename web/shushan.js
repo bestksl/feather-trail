@@ -748,7 +748,13 @@ const Shushan=(()=>{
     }
     return {step,launch,members,sample};
   }
-  function create(scene,images,night,season=1){
+  // Synchronous callers and staged mobile entry consume exactly the same
+  // geometry operations, in the same order, including the seeded planting.
+  function create(...args){
+    const job=assemble(...args);
+    for(;;){const stage=job.next();if(stage.done)return stage.value}
+  }
+  function* assemble(scene,images,night,season=1){
     if(compact!==(westBound()===-64)){
       compact=!compact;alignment(compact);surface=relief();
     }
@@ -1205,6 +1211,7 @@ const Shushan=(()=>{
     }
 
     uniforms.cityMap={value:city.material.map};
+    yield 74;
     // A soft bank of mist follows the valley bottom below the lookout.
     const mist=new T.Mesh(new T.PlaneGeometry(138,22),new T.ShaderMaterial({
       uniforms,transparent:true,depthWrite:false,
@@ -1251,6 +1258,7 @@ const Shushan=(()=>{
     const paving=new Float32Array(gn*3);
     const gridIndex=new Uint32Array(gw*gh*6);
     for(let iz=0;iz<=gh;iz++)for(let ix=0;ix<=gw;ix++){
+      if(ix===0&&iz%32===0)yield 75;
       const x=xs[ix],z=zs[iz],k=(iz*(gw+1)+ix)*3;
       positions[k]=x;positions[k+1]=landFloor(x,z);positions[k+2]=z;
       const margin=section(x,z,paving,k)?.d??100;
@@ -1271,6 +1279,7 @@ const Shushan=(()=>{
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
     g.setAttribute('trailUV',new T.BufferAttribute(paving,3));
     g.setIndex(new T.BufferAttribute(gridIndex,1));
+    yield 76;
     // Preserve the original trees and perches independent of grid resolution.
     seed=2351202774;
     g.computeVertexNormals();
@@ -1381,7 +1390,9 @@ const Shushan=(()=>{
         ground(cell);
       }
     }
-    const ridge=Ridge.build(scene,images,night,obstacles,occluders,{basalt,bark,season,patch:mobile?patch:null});
+    yield 77;
+    const ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,patch:mobile?patch:null});
+    yield 78;
     const tree=[],hill=[];
     anchors={...ridge,tree,hill,owls:{},forest:[]};
     const trunks=[],crowns=[],blooms=[],ferns=[],reeds=[],flowers=[];
@@ -1663,6 +1674,7 @@ const Shushan=(()=>{
       if(z>42&&x>-34&&z<60||obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<15))continue;
       grow(x,z,6.6+rnd()*7.7,.19+rnd()*.24);
     }
+    yield 78;
     for(let j=0;j<1400;j++){
       const x=rnd()*79-65,z=rnd()*132-66;
       if((x>-38&&abs(z)<37)||road(x,z)<2.56||turnout(x,z))continue;
@@ -1783,6 +1795,7 @@ const Shushan=(()=>{
       if(rnd()<.22)bush(x,floor(x,z),z,1+rnd(),3);
       else add(ferns,x,floor(x,z),z,2,2,2,0,rnd()*6.28,0,.8);
     }
+    yield 79;
     for(let j=0;j<(mobile?5600:13900);j++){
       const z=rnd()*80-40,shore=j%3===0;
       const x=shore?bank(z)+rnd()*.85-.59:rnd()*46-36;
@@ -1874,6 +1887,7 @@ const Shushan=(()=>{
         ambient[u]=min(ambient[u],.38+.62*min(1,(dx*dx+dz*dz)/(span*span)));
       }
     }
+    yield 79;
     for(const {x,z,r} of obstacles)shadeBase(x,z,r);
     const cylinder=new T.CylinderGeometry(.62,1,1,8,1,true);
     cylinder.attributes.uv.array.forEach((v,i,a)=>{if(i%2)a[i]*=2.75});
@@ -2111,6 +2125,7 @@ const Shushan=(()=>{
     anchors.tree.push([tower.x,tower.perch,tower.z]);
     // Two low forks beyond the summit. Reuse the roost animation so these
     // birds really land on the branch and can retreat when approached.
+    yield 80;
     if(westBound()<-64){
       const home=stopPerch(5,-15.8,2.1,2.35,1.74);
       const refuge=stopPerch(5,-22.7,-5.6,-1.9,2.63);
@@ -2372,6 +2387,7 @@ const Shushan=(()=>{
       }
       seed=saved;
     }
+    yield 80;
     const extraSeats=[],verges=[];
     let wetland;
     if(west&&!compact){
@@ -2398,6 +2414,7 @@ const Shushan=(()=>{
     // the new crowns so their collisions and autofocus silhouettes coincide.
     occluders.push(...tiles(trunks,46,cylinder,wood,true));
     submitLimbs();
+    yield 81;
     for(const tile of forkTiles.values())submitLimbs(tile);
     forkTiles.clear();
     const leafy=new T.PlaneGeometry(1,1).translate(0,.5,0);
@@ -2613,6 +2630,7 @@ const Shushan=(()=>{
     // The nest clock is sampled by both the flock and the scenery. No
     // timers or mutable feeding counters: viewfinder and export agree.
     const broods=[];
+    yield 81;
     for(const [i,n] of nests.entries()){
       if(n.brood==='empty')continue;
       const bits=[],radius=n.radius;
@@ -2933,6 +2951,7 @@ const Shushan=(()=>{
     // Append after the existing room routes so their indices stay stable.
     roostSeats.push(...extraSeats);
     if(extraSeats.some(a=>a.id===4))localBirds.push(4);
+    yield 82;
     const south=!compact&&temple?.create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile);
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload(localBirds).catch(()=>{}),0);
     // The forest is static. Index the entire footprint of each solid once,
@@ -2978,5 +2997,5 @@ const Shushan=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,dayFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
+  return {create,assemble,dayFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
