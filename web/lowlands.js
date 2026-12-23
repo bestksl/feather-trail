@@ -428,7 +428,7 @@ const Lowlands=(()=>{
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
       const feeding={line:W,posts:cfg.posts,shoals:cfg.shoals,
         wet:(x,z)=>(lake?Trail.lake3D(x,z):Trail.lake2D(x,z))<.98&&!Trail.board(x,z,id)};
-      return {update:school.update,feeding,fish,fishMesh,padMesh};
+      return {update:school.update,feeding,fish,fishMesh,pads,padMesh};
     }
     // Each card is a cutout of a branched spray with individually lit leaves.
     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;

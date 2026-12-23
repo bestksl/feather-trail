@@ -1078,7 +1078,7 @@ const World = (() => {
       const k=b.stage==='吞鱼'?1-b.fish:0;
       // The opaque bill must cover the middle of the fish. Put the whole
       // midsection behind the cutout, even at maximum tail deflection.
-      const size=(b.id===6||b.id===29?.18:.235)*b.fish;
+      const size=(Wildlife.behavior(b.id).key==='stalk'?.18:.235)*b.fish;
       prey.position.set(u+(throatX-u)*k-.5,.5-v-(throatY-v)*k,-.11*size*b.width);
       prey.rotation.set(0,0,-1.12+.035*Math.sin(t*9)+k);
       prey.scale.set(size,size*b.width/b.height,size*b.width);

@@ -6,8 +6,8 @@ const life={feeding:{line:0,posts:[post],shoals:[shoal],wet:()=>true},
   fish:[{cx:2.6,cz:.12,r:.44,flat:1,a:.4,bob:1,w:.3}]};
 Wildlife.reset(4,false,1,[],life);
 const roster=Wildlife.ids();
-for(const id of [0,178,179,180,181,6,29]){
-  const king=id!==6&&id!==29;
+for(const id of [0,178,179,180,181,6,29,15,65,66,70,71,72,73,74,75,76,78,403]){
+  const king=[0,178,179,180,181].includes(id);
   let missed=0,skipped=0,caught=0;
   const positions=new Set(),times=new Set();
   for(let phase=0;phase<30;phase++){

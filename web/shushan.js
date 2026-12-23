@@ -560,8 +560,8 @@ const ShushanLocal=(()=>{
   }
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,phase,branches},i)=>({
-      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches},i)=>({
+      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
     // Waterfowl follow independent closed circuits. At landing the clock
@@ -624,7 +624,8 @@ const ShushanLocal=(()=>{
       const startled=new Set();
       // One feeding sparrow flushing alerts neighbours in the same patch.
       for(const a of members){
-        if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||!cam)continue;
+        if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||!cam||
+          Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
         if(Wildlife.alarm(a.id,...a.at,cam,screened,true)===2)startled.add(a.stop);
       }
       for(const a of members){
@@ -633,6 +634,7 @@ const ShushanLocal=(()=>{
           if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
           if(!a.inPatch){
             a.inPatch=true;a.firstVisit=true;a.landed=t;
+            if(a.patch&&!a.patch.next)a.patch.next=t+22+Math.random()*13;
             // Give the photographer standing at an entrance time to look.
             a.arrival=d2<49&&d2>1?Math.sqrt(d2):0;
           }
@@ -643,6 +645,13 @@ const ShushanLocal=(()=>{
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
           if(a.spots){
             if(a.away){
+              if(a.patch){
+                if(a.patch.next&&t>=a.patch.next){
+                  a.patch.side=1-a.patch.side;
+                  a.patch.next=t+25+Math.random()*16;
+                }
+                a.spots=a.fields[a.patch.side];
+              }
               const others=a.spots.filter(p=>p!==a.home);
               if(others.length)a.home=others[Math.floor(Math.random()*others.length)];
             }else a.stay=21+Math.random()*36;
@@ -2646,7 +2655,7 @@ const ShushanLocal=(()=>{
       scene.add(new T.Mesh(shoal,new T.MeshLambertMaterial({color:0x686953})));
       const feeding={line:W,posts:[stake,...anchors.bank.slice(0,10)],shoals:[shallows],
         wet:(x,z)=>lakeD(x,z)<.97&&!pierAt(x,z)||x>bank(z)+.35};
-      return {update:school.update,feeding,fish,fishMesh,basins:wetland?[wetland]:[]};
+      return {update:school.update,feeding,fish,fishMesh,pads,basins:wetland?[wetland]:[]};
     })();
     // ── 新景点的木构件：栈桥、观景台和长椅 ─────────────────────────
     const plankMat=new T.MeshLambertMaterial({color:0x9a7a55});
