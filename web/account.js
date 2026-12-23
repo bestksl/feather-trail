@@ -343,6 +343,19 @@ window.FieldAccount=(()=>{
     by('rankOpen').hidden=!enabled;
     by('accountOpen').onclick=open;
     by('rankOpen').onclick=()=>rank();
+    // Reuse the menu's live region. Never obscure save errors or interrupt play.
+    const notice=by('memoryStatus');
+    if(enabled&&!user?.journalRank&&!notice.textContent&&!by('atlas').hidden){
+      const key='xy:rank-notice-v1:'+(user?'signed':'guest');
+      let seen=false;
+      try{seen=sessionStorage.getItem(key)==='1'}catch{}
+      if(!seen){
+        const message='默认不参加图鉴排名，需在个人资料中勾选并保存。';
+        notice.textContent=message;
+        try{sessionStorage.setItem(key,'1')}catch{}
+        setTimeout(()=>{if(notice.textContent===message)notice.textContent=''},8000);
+      }
+    }
     if(user)by('forget').title='重开账号图鉴，保留原片与联机榜成绩';
     // Other tabs keep their own album handles. Never attach a new cookie to an old album.
     window.addEventListener('storage',e=>{if(e.key==='xy:account-change')location.reload()});
@@ -836,7 +849,7 @@ window.FieldAccount=(()=>{
       by('rankRule').textContent=race?'登录参加真人鸟赛，跨局去重。仅展示自愿公开的成绩。':'仅展示自愿参与的玩家，按已同步种数排名 · 前 100 名';
       identity.textContent=user?user.name:race?'真人鸟赛':'我的图鉴 · 游客';
       count.textContent=user?'—':race?'组队观鸟':anyCount()+' 种';
-      hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'登录后可自愿参与图鉴排名。';
+      hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'默认不参加排名。登录后可在个人资料中开启。';
       account.textContent=user?'排名设置':'登录 / 注册';
       account.onclick=open;
       root.textContent='正在读榜…';root.scrollTop=0;
@@ -849,7 +862,7 @@ window.FieldAccount=(()=>{
           if(race)user.count=mine.count;
           user[race?'public':'journalRank']=participating;
           count.textContent=!participating?'未参与排名':mine.rank?'第 '+mine.rank+' 名':'暂未上榜';
-          hint.textContent=!participating?'你的成绩不会出现在此榜单。':race?'真人鸟赛 · '+mine.count+' 种':'已同步 '+mine.count+' 种';
+          hint.textContent=!participating?'默认不参加排名，主动开启后才上榜。':race?'真人鸟赛 · '+mine.count+' 种':'已同步 '+mine.count+' 种';
         }else if(user)hint.textContent='登录状态已变化，请刷新页面。';
         root.replaceChildren();
         for(const player of rows)row(player,race);

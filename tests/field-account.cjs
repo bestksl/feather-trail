@@ -45,6 +45,10 @@ async function logout(p){
  let current;
  try{
   const a=current=await open(browser);
+  assert.match(await a.textContent('#memoryStatus'),/默认不参加图鉴排名/);
+  await a.reload({waitUntil:'domcontentloaded'});
+  await a.waitForSelector('#accountOpen');
+  assert.doesNotMatch(await a.textContent('#memoryStatus'),/默认不参加图鉴排名/);
   // Preserve an old device-local observation across separate user identities.
   await a.evaluate(async()=>{
     const src=document.createElement('canvas').toDataURL('image/jpeg');
