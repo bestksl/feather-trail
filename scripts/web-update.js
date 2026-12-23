@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['重新入园时树杈会变化，鸟儿落脚时会相互避让','大蜀山的树麻雀受惊后会陆续飞回，林边可找乌鸫和戴胜','地图选点更简洁，三站组照移到相册'];
+  const notes=['载入页展示近期更新、版本号和发布日期','启动进度按完成的任务计算，不再猜测剩余秒数','进入地图时显示已读取和剩余的资源量'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

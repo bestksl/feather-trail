@@ -72,7 +72,11 @@ try{
       // Only the online build may prefetch an account response.
       const session='<script src="session.js?v='+build+'"></script>';
       if(html.split(session).length!==2)throw Error('Expected one session script');
-      data=html.replace('</head>','<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n</head>')
+      const resources=[...html.matchAll(/(?:<link rel="stylesheet" href|<script src)="([\w.-]+\.(?:js|css))\?/g)].map(m=>m[1]);
+      if(!resources.includes('game.js')||!resources.includes('boot-ui.css'))throw Error('Invalid launch manifest');
+      data=html.replace('id="launch"','id="launch" data-resources="'+resources.join(' ')+'"')
+        .replace('id="launchBuild">本地版','id="launchBuild">'+build.slice(0,8))
+        .replace('</head>','<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n</head>')
         .replace(session,session+'\n<script src="web-update.js?v='+build+'"></script>');
       writeFileSync(path.join(temp,'web-update.js'),watch);
       writeFileSync(path.join(temp,'web-reload.js'),reload.replace('__BUILD__',build));

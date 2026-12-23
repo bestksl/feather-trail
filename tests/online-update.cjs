@@ -7,6 +7,11 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const nginx=fs.readFileSync(root+'-version.conf','utf8');
 assert(nginx.includes(build)&&!nginx.includes('__BUILD__'));
 assert(fs.readFileSync(root+'-routes.conf','utf8').includes('web-reload.js'));
+assert.ok(html.includes('id="launchBuild">'+build.slice(0,8)));
+assert.equal((html.match(/<article class="entry">/g)||[]).length,3);
+const resources=html.match(/data-resources="([^"]+)"/)[1].split(' ');
+assert.deepEqual(resources,[...html.matchAll(/(?:href|src)="([^"?]+\.(?:js|css))\?/g)]
+  .map(m=>m[1]).filter(name=>name!=='web-update.js'));
 const prior='aaaaaaaaaaaaaaaa',host='https://wild.test/';
 const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp','.m4a':'audio/mp4'};
 (async()=>{
@@ -111,6 +116,9 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     assert.equal(loads,4);
     await p.waitForFunction(()=>window.FieldAccount&&FieldAccount.ready);
     assert.deepEqual(reads,[[1,'GET',true],[2,'GET',true],[4,'GET',true]]);
+    // Let the direct visit finish writing its own release marker before
+    // simulating a returning player. Account readiness precedes scene entry.
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&window.XY_ENTERED);
     // The picker hides the walking HUD. Its CSS must leave release notes visible.
     await p.evaluate(()=>localStorage.setItem('xy:lastRelease','old'));
     await p.goto(host+'?v='+build);

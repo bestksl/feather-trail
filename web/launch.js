@@ -1,11 +1,16 @@
-// The picker can be used while the renderer loads. Measure the two waits
-// separately: reaching the play button and entering the selected habitat.
+// Count completed startup dependencies and readiness checks, never wall time.
+// The production packer lists the actual bundles, including the UI stylesheet.
 window.FieldLoad=(()=>{
   const by=id=>document.getElementById(id),now=()=>performance.now();
   const shell=by('launch'),meter=by('launchMeter'),retry=by('launchRetry');
   const offline=document.documentElement.hasAttribute('data-offline');
-  const loaded=new Set();
-  let phase='boot',value=0,received=0,status='',last=now(),since=last,estimate=0,failed=false;
+  const plan=new Set(shell.dataset.resources?.split(' ')),loaded=new Set(),parts=new Set();
+  const history=Array.from(shell.querySelectorAll('.entry'),(item,i)=>({
+    date:item.querySelector('time').textContent,version:(i?item.querySelector('code'):by('launchBuild')).textContent,
+    note:item.querySelector('p').textContent
+  }));
+  let phase='boot',value=0,received=0,status='',last=now(),since=last,failed=false;
+  let checks=0,units=0;
   const write=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text};
   function bar(prefix,percent){
     write(by(prefix+'Percent'),percent+'%');
@@ -13,95 +18,91 @@ window.FieldLoad=(()=>{
     by(prefix+'Fill').style.transform='scaleX('+percent/100+')';
   }
   function paint(){
-    const idle=now()-last,boot=phase==='boot';
-    const time=by(boot?'launchTime':'loadState');
+    const t=now(),idle=t-last,boot=phase==='boot',slow=idle>8500;
     if(boot){
-      meter.classList.toggle('stalled',failed||idle>8500);
-      retry.hidden=!failed&&idle<=8500;
-    }else{
-      // A refresh during a later map switch would interrupt an outing.
-      by('loadSlow').hidden=idle<=8500||!!window.XY_ENTERED;
-    }
-    if(failed||idle>8500){
-      write(time,failed?'':('已等待 '+Math.floor(idle/1000)+' 秒'));
-      return;
-    }
-    const remaining=Math.ceil((estimate-now())/1000);
-    write(time,remaining>0?'约剩 '+remaining+' 秒':idle>1500?'已用 '+Math.floor((now()-since)/1000)+' 秒':value>=90?'即将完成':'估算中');
+      meter.classList.toggle('stalled',failed||slow);
+      retry.hidden=!failed&&!slow;
+    }else by('loadSlow').hidden=!slow||!!window.XY_ENTERED;
+    const elapsed='已用 '+Math.floor((t-since)/1000)+' 秒';
+    const count=plan.size?(loaded.size+checks)+' / '+(plan.size+3)+' 项':'';
+    write(by(boot?'launchTime':'loadState'),failed?'':slow?'已等待 '+Math.floor(idle/1000)+' 秒':
+      boot&&count?count:elapsed);
   }
   let timer=setInterval(paint,500);
-  function step(percent,text,ratio){
+  function step(done,total,text){
     if(failed||phase==='idle')return;
-    const boot=phase==='boot',t=now();
-    if(percent>value||status!==text)last=t;
+    const boot=phase==='boot',percent=Math.min(99,Math.floor(100*done/total));
+    if(percent>value||status!==text)last=now();
     status=text;value=Math.max(value,percent);
-    // No artificial ticking or countdown beyond the measured transfer.
-    estimate=ratio>.04&&ratio<1&&t-since>450?t+(t-since)*(1-ratio)/ratio:0;
     bar(boot?'launch':'load',value);
     write(by(boot?'launchStep':'loadStage'),text);
     paint();
   }
   function fail(){
     if(phase!=='boot')return stop();
-    step(value,'游戏加载失败');failed=true;paint();
+    write(by('launchStep'),'游戏加载失败');failed=true;paint();
   }
   function resource(ev){
     const node=ev.target;
-    if(node.tagName==='LINK'&&node.rel==='stylesheet'){
-      if(ev.type==='error')return fail();
-      if(!loaded.has('files.js'))step(Math.min(9,value+1),'正在加载界面');
-    }
-    if(node.tagName!=='SCRIPT'||!node.src)return;
-    const name=new URL(node.src).pathname.split('/').pop();
-    if(name==='web-update.js')return;
+    const css=node.tagName==='LINK'&&node.rel==='stylesheet';
+    if(!css&&(node.tagName!=='SCRIPT'||!node.src))return;
+    const name=new URL(css?node.href:node.src).pathname.split('/').pop();
+    if(name==='web-update.js'||(plan.size&&!plan.has(name)))return;
     if(ev.type==='error')return fail();
-    last=now();
-    loaded.add(name);
-    if(node.dataset?.parts)for(const part of node.dataset.parts.split(' '))loaded.add(part);
-    const files=window.XY_FILES;
-    if(!files||value>=90)return;
-    let got=0,total=0,next;
-    for(const key of files.js){
-      total+=files.sizes[key];
-      if(loaded.has(key))got+=files.sizes[key];
-      else next??=key;
+    if(failed||loaded.has(name))return;
+    loaded.add(name);last=now();
+    for(const part of (node.dataset.parts||name).split(' '))parts.add(part);
+    if(!plan.size&&window.XY_FILES){
+      // Unpacked preview. By files.js, all blocking styles are known.
+      for(const key of [...loaded,...window.XY_FILES.js,'start.js'])plan.add(key);
     }
-    const label=!loaded.has('atlas.js')?'载入观鸟地图':
-      !loaded.has('three.js')?'加载 3D 引擎':
-      !loaded.has('world.js')?'加载山林与湖岛':
-      !loaded.has('peers.js')?'准备摄影装备':'加载拍摄功能';
-    if(next)step(10+Math.floor(78*got/total),label,got/total);
+    if(!plan.size||checks)return;
+    const label=!parts.has('files.js')?'正在加载界面':!parts.has('atlas.js')?'载入观鸟地图':
+      !parts.has('three.js')?'加载 3D 引擎':!parts.has('world.js')?'加载山林与湖岛':
+      !parts.has('peers.js')?'准备摄影装备':'加载拍摄功能';
+    step(loaded.size,plan.size+3,label);
+  }
+  function startup(completed,label){
+    // game.js can enter init() before its own load event.
+    if(plan.has('game.js'))loaded.add('game.js');
+    checks=completed;
+    step(loaded.size+checks,plan.size+3,label);
   }
   for(const type of ['load','error'])document.addEventListener(type,resource,true);
-  step(1,'正在加载界面');
+  step(0,1,'正在加载界面');
   function picker(){
     if(phase!=='boot')return;
-    retry.hidden=true;
     by('enterSite').parentElement.append(meter);
-    shell.hidden=true;shell.remove();paint();
+    shell.remove();paint();
   }
   function playable(){
     if(failed)return;
     for(const type of ['load','error'])document.removeEventListener(type,resource,true);
-    clearInterval(timer);meter.remove();shell.remove();phase='idle';
+    clearInterval(timer);bar('launch',100);meter.remove();shell.remove();phase='idle';
     if(by('atlas').hidden)scene();
     else window.WebRelease?.show();
   }
+  // Cache lookup, N files (measured together by bytes), decoding, scene
+  // assembly and the first frame. Subsequent visits skip the download batch.
   function scene(){
     if(phase==='boot')return;
     clearInterval(timer);timer=setInterval(paint,500);
-    phase='field';since=last=now();value=received=0;
+    phase='field';since=last=now();value=received=units=0;
     by('loading').querySelector('.loadBytes')?.setAttribute('hidden','');
-    step(3,offline?'正在读取场景':'正在检查地图缓存');
+    step(0,4,offline?'正在读取场景':'正在检查地图缓存');
   }
-  function download(got,total,label){
-    if(phase!=='field')return;
+  function download(got,total,label,count){
+    if(phase!=='field'||!total)return;
     if(got>received)last=now();
-    received=got;
-    const ratio=got/total;
+    received=got;units=count;
     const bytes=by('loading').querySelector('.loadBytes');
     if(bytes)bytes.hidden=false;
-    step(6+Math.floor(66*ratio),label,ratio);
+    step(1+units*got/total,units+4,got===total?'正在准备地图和鸟类':label);
+  }
+  function field(completed,label){
+    if(phase!=='field')return;
+    by('loading').querySelector('.loadBytes')?.setAttribute('hidden','');
+    step(units+completed,units+4,label);
   }
   function stop(){
     clearInterval(timer);phase='idle';
@@ -113,7 +114,7 @@ window.FieldLoad=(()=>{
     write(by('loadLeft'),'0 KB');
     window.WebRelease?.show();
   }
-  return {picker,playable,scene,download,finish,step,fail,stop};
+  return {picker,playable,scene,download,finish,startup,field,fail,stop,history};
 })();
 
 // Arm fullscreen before the account check, stylesheets and map picker.

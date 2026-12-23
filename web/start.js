@@ -136,7 +136,7 @@
       let total=0,got=0;
       sizes.forEach((size,k)=>{total+=size;got+=Math.min(size,bytes.get(k)||0)});
       const pending=landscape.some(k=>(bytes.get(k)||0)<sizes.get(k));
-      window.FieldLoad?.download(got,total,pending?(site?'正在加载地图与植被':'正在加载高斯林景'):'正在加载鸟类与器材');
+      window.FieldLoad?.download(got,total,pending?(site?'正在加载地图与植被':'正在加载高斯林景'):'正在加载鸟类与器材',sizes.size);
       el('loadGot').textContent=fmt(got);
       el('loadLeft').textContent=fmt(total-got);
     }
@@ -149,8 +149,8 @@
     async function get(name){
       const response=await fetch(path(name),{priority:landscape.includes(name)?'high':'auto'});
       if(!response.ok)throw Error('Missing '+name);
-      const size=Number(response.headers.get('Content-Length'));
-      if(size)sizes.set(name,size);
+      // Readers deliver decoded bytes. The packed transfer length can differ
+      // from the verified asset size, so keep the manifest denominator fixed.
       const chunks=[];let length=0;
       if(response.body?.getReader){
         const reader=response.body.getReader();

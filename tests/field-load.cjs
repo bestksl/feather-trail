@@ -40,6 +40,12 @@ assert.equal(url.hostname,'127.0.0.1');
   for(const [site,total,cold] of [[0,6],[1,6],[2,9],[3,6],[4,9],[4,8,true],[5,3]]){
     if(cold)await page.evaluate(()=>Atlas.follow(20));
     await page.evaluate(site=>locationChange(site),site);
+    // On the summer mountain the pitta now rotates in. Bring it in
+    // explicitly so all 30 species still exercise their four AF masks.
+    if(site===4&&!cold)await page.evaluate(async()=>{
+      await World.preload([18]);
+      if(!Wildlife.ids().includes(18))Wildlife.exchange(18,null,cam);
+    });
     // Count loaded residents, not visible bodies. Night owls stay in the forest.
     await page.waitForFunction(total=>Wildlife.ids().filter(i=>i<30).length===total,total);
     assert.equal(await page.innerText('#loadPercent'),'100%');
@@ -49,6 +55,9 @@ assert.equal(url.hostname,'127.0.0.1');
       const origin={...cam};
       const rows=[];
       for(const id of Wildlife.ids().filter(i=>i<30)){
+        // The artificial perch can already be occupied. Keep the subject
+        // under test selected through the normal overlap resolution.
+        cam.focusKey=id;
         const stop=Wildlife.owlStop(id);
         const [x,y,z]=stop!=null?Shushan.spots(id,stop)[0]:Trail.perches(cam.place)[0];
         // Mountain gates are now far from the branches. Inspect the same
@@ -63,6 +72,7 @@ assert.equal(url.hostname,'127.0.0.1');
           let b;
           for(let k=0;k<4;k++){
             b=World.flock(clock).find(o=>o.key===id);
+            if(!b)throw Error('Missing subject '+id+' at '+cam.place+', wing '+wing);
             [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
           }
           World.draw(clock,[b],id,1);

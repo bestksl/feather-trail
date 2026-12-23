@@ -1776,16 +1776,23 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 
 /* Use the space reserved for the two play actions until they can be used. */
 .atlasSelect:has(#launchMeter) :is(#hostRace,#enterSite){display:none}
+#atlasView[data-cover=dashutrip] ~ .atlasIntro .atlasSelect:has(#launchMeter){
+  max-width:min(29.5em,calc(var(--field-w)*.75 - var(--gutter) - 112px))
+}
+#atlasView[data-cover=dashutrip] ~ .atlasIntro #launchMeter{flex-shrink:1;min-width:0}
 #atlas #launchMeter{
   position:relative;flex:none;width:clamp(230px,calc(var(--field-w)*.32),360px);
   padding:10px 14px;border-radius:14px;background:#071c19c9;gap:7px;
   font-size:clamp(12px,calc(var(--field-h)*.022),16px);line-height:1.25
 }
 #atlas #launchMeter .numbers{gap:.45em}
+#atlas #launchTime{font-size:.86em}
+#atlas #launchPercent{margin-left:auto}
 #atlas #launchTrack{height:6px}
 @media(max-width:710px) and (orientation:landscape),(max-height:710px) and (pointer:coarse) and (orientation:portrait){
   #atlas #launchMeter{width:clamp(158px,calc(var(--field-w)*.325),226px);padding:8px 9px;gap:6px;font-size:11px}
   #atlas #launchMeter .numbers{gap:.35em}
+  #atlas #launchTime{display:none}
 }
 @media(max-width:550px) and (orientation:landscape),(max-height:550px) and (pointer:coarse) and (orientation:portrait){
   #atlas .atlasSelect:has(#launchMeter) #period{display:none}
