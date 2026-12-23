@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS accounts (
  salt BLOB NOT NULL, secret BLOB NOT NULL, recovery BLOB NOT NULL,
  created INTEGER NOT NULL
 );
+-- Consent is separate from live race visibility. No membership is
+-- inferred from existing accounts, nicknames or synchronized photos.
+CREATE TABLE IF NOT EXISTS journal_rank_opt_in (
+ uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE
+);
 -- This random namespace is a stable local album identifier, not a credential.
 CREATE TABLE IF NOT EXISTS account_preferences (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
@@ -96,6 +101,7 @@ type accountUser struct {
 	Name        string             `json:"name"`
 	Login       string             `json:"login"`
 	Public      bool               `json:"public"`
+	JournalRank bool               `json:"journalRank"`
 	Count       int                `json:"count"`
 	Generation  int64              `json:"generation"`
 	CanUndo     bool               `json:"canUndo"`
@@ -285,13 +291,14 @@ func accountFor(q fetchSingle, token []byte) (*accountUser, error) {
 	}
 	u := &accountUser{digest: token}
 	p := &u.Preferences
-	err := q.QueryRow(`SELECT a.uid,a.nickname,a.login,a.listed,a.generation,
+	err := q.QueryRow(`SELECT a.uid,a.nickname,a.login,a.listed,
+   EXISTS(SELECT 1 FROM journal_rank_opt_in r WHERE r.uid=a.uid),a.generation,
    EXISTS(SELECT 1 FROM journal_resets j WHERE j.uid=a.uid AND j.generation=a.generation),
    p.album_key,p.body,p.optic,p.sight,p.skin,
    (SELECT count(*) FROM room_species r WHERE r.uid=a.uid)
    FROM sessions s JOIN accounts a USING(uid) JOIN account_preferences p USING(uid)
    WHERE s.token=? AND s.expires>?`, token, time.Now().Unix()).
-		Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.Generation, &u.CanUndo,
+		Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.JournalRank, &u.Generation, &u.CanUndo,
 			&u.AlbumKey, &p.Body, &p.Optic, &p.Sight, &p.Skin, &u.Count)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -367,19 +374,22 @@ func snapshot(tx *sql.Tx, token []byte) (accountState, error) {
 }
 
 type rankEntry struct {
+	ID    int64  `json:"id,omitempty"`
 	Rank  int    `json:"rank"`
-	Name  string `json:"name"`
+	Name  string `json:"name,omitempty"`
 	Count int    `json:"count"`
 	Me    bool   `json:"me"`
 }
 type leaderboard struct {
-	Enabled bool        `json:"enabled"`
-	Rows    []rankEntry `json:"rows"`
-	Mine    *rankEntry  `json:"mine"`
+	Participating bool        `json:"participating"`
+	Board         string      `json:"board"`
+	Enabled       bool        `json:"enabled"`
+	Rows          []rankEntry `json:"rows"`
+	Mine          *rankEntry  `json:"mine"`
 }
 
-func boardFor(tx *sql.Tx, token []byte) (leaderboard, error) {
-	out := leaderboard{Enabled: true, Rows: []rankEntry{}}
+func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
+	out := leaderboard{Board: "race", Enabled: true, Rows: []rankEntry{}}
 	u, err := accountFor(tx, token)
 	if err != nil {
 		return out, err
@@ -387,12 +397,24 @@ func boardFor(tx *sql.Tx, token []byte) (leaderboard, error) {
 	var me int64
 	if u != nil {
 		me = u.ID
-		out.Mine = &rankEntry{Me: true, Name: u.Name, Count: u.Count}
+		out.Mine = &rankEntry{ID: me, Me: true}
+		out.Participating = u.JournalRank
+		if !journal {
+			out.Participating = u.Public
+			out.Mine.Name = u.Name
+			out.Mine.Count = u.Count
+		}
 	}
-	rows, err := tx.Query(`WITH totals AS (
-   SELECT a.uid,a.nickname,count(*) AS n FROM room_species r
-   JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid
- ), ranked AS (
+	totals := `SELECT a.uid,a.nickname,count(*) AS n FROM room_species r
+   JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid`
+	if journal {
+		// One row per (uid, bird), regardless of map or number of photos.
+		// Filter before ranking so private collections cannot affect positions.
+		out.Board = "journal"
+		totals = `SELECT r.uid,a.nickname,count(*) AS n FROM journal_rank_opt_in r
+   JOIN accounts a USING(uid) JOIN journal j USING(uid) GROUP BY r.uid`
+	}
+	rows, err := tx.Query(`WITH totals AS (`+totals+`), ranked AS (
    SELECT *, rank() OVER(ORDER BY n DESC) AS pos FROM totals
  )
  SELECT uid,nickname,n,pos FROM ranked WHERE pos<=100 OR uid=?
@@ -403,14 +425,17 @@ func boardFor(tx *sql.Tx, token []byte) (leaderboard, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var row rankEntry
-		var id int64
-		if err := rows.Scan(&id, &row.Name, &row.Count, &row.Rank); err != nil {
+		if err := rows.Scan(&row.ID, &row.Name, &row.Count, &row.Rank); err != nil {
 			return out, err
 		}
-		row.Me = id == me
+		row.Me = row.ID == me
 		if row.Me {
-			out.Mine = &row
+			row.Name = u.Name
+			own := row
+			out.Mine = &own
 		}
+		// Only the caller's own account check needs an ID.
+		row.ID = 0
 		if len(out.Rows) < 100 {
 			out.Rows = append(out.Rows, row)
 		}

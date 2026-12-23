@@ -38,6 +38,8 @@ func accountFixture(t *testing.T, path string) *testAccount {
 }
 
 type apiResult struct {
+	Participating bool   `json:"participating"`
+	Board         string `json:"board"`
 	accountState
 	Rows  []rankEntry `json:"rows"`
 	Mine  *rankEntry  `json:"mine"`
@@ -289,7 +291,7 @@ func TestAccountRoomBoard(t *testing.T) {
 	other := *c
 	other.cookie = nil
 	visitor := other.call("rank", "", 200)
-	if visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{1, "薄雾", 2, false}) {
+	if visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{Rank: 1, Name: "薄雾", Count: 2}) {
 		t.Fatal("guest board", visitor)
 	}
 	other.call("register", `{"login":"match","name":"夏雨","password":"testing!two"}`, 200)
@@ -462,5 +464,72 @@ func TestAccountFileIsolation(t *testing.T) {
 		if w.Code != status {
 			t.Errorf("path %s: %d", path, w.Code)
 		}
+	}
+}
+
+func TestJournalLeaderboard(t *testing.T) {
+	c := accountFixture(t, ":memory:")
+	guest := *c
+	const path = "rank?board=journal"
+	if u := c.call("register", createPlayer, 200).User; u.Public || u.JournalRank {
+		t.Fatal("rank opt-in must be explicit")
+	}
+	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":91,"site":1},{"bird":359,"score":50}]}`, 200)
+	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":94,"site":2}]}`, 200)
+	private := func() {
+		t.Helper()
+		if got := guest.call(path, "", 200); got.Board != "journal" || got.Mine != nil || len(got.Rows) != 0 {
+			t.Fatal(got)
+		}
+		if got := c.call(path, "", 200); got.Participating || got.Mine == nil || got.Mine.ID != 1 || got.Mine.Rank != 0 || len(got.Rows) != 0 {
+			t.Fatal(got)
+		}
+	}
+	private()
+	c.call("profile", `{"uid":1,"public":true,"name":"溪边绣眼"}`, 200)
+	private()
+	if u := c.call("profile", `{"uid":1,"journalRank":true}`, 200).User; !u.JournalRank || !u.Public {
+		t.Fatal("independent choices")
+	}
+	c.call("profile", `{"uid":1,"public":false}`, 200)
+	if got := guest.call(path, "", 200); len(got.Rows) != 1 || got.Rows[0] != (rankEntry{Rank: 1, Name: "溪边绣眼", Count: 2}) {
+		t.Fatal(got)
+	}
+	if got := c.call(path, "", 200); !got.Participating || !got.Rows[0].Me {
+		t.Fatal(got)
+	}
+	if got := c.call("rank", "", 200); got.Participating || len(got.Rows) != 0 {
+		t.Fatal(got)
+	}
+	c.call("profile", `{"uid":1,"journalRank":false}`, 200)
+	private()
+	if got := c.call("me", "", 200); len(got.Birds) != 2 || got.User.JournalRank {
+		t.Fatal("opt out changed the journal")
+	}
+	c.call("profile", `{"uid":1,"journalRank":true}`, 200)
+	for i := 2; i <= 102; i++ {
+		_, err := c.a.db.Exec(`INSERT INTO accounts(uid,login,nickname,salt,secret,recovery,created) VALUES(?,?,'hidden',X'01',X'02',X'03',0)`, i, fmt.Sprint(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = c.a.db.Exec(`INSERT INTO journal(uid,bird,score,site) VALUES(?,0,91,1),(?,1,98,1),(?,2,80,2)`, i, i, i)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Higher scores without consent must not shift anyone's rank.
+	if got := guest.call(path, "", 200); len(got.Rows) != 1 || got.Rows[0].Rank != 1 {
+		t.Fatal(got)
+	}
+	if _, err := c.a.db.Exec("INSERT INTO journal_rank_opt_in SELECT uid FROM accounts WHERE uid>1"); err != nil {
+		t.Fatal(err)
+	}
+	got := c.call(path, "", 200)
+	if len(got.Rows) != 100 || got.Rows[99].ID != 0 || got.Rows[99].Rank != 1 || got.Rows[0].Name != "hidden" || *got.Mine != (rankEntry{ID: 1, Rank: 102, Name: "溪边绣眼", Count: 2, Me: true}) {
+		t.Fatal(got)
+	}
+	c.call("reset", `{"generation":1,"uid":1}`, 200)
+	if got := c.call(path, "", 200); got.Mine.Count != 0 || got.Mine.Rank != 0 {
+		t.Fatal(got)
 	}
 }
