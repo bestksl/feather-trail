@@ -816,7 +816,7 @@ header{transition:opacity .17s}
 }
 #atlasView:is([data-cover=laoshan],[data-cover=hengpaitou]) ~ .atlasIntro #aboutSite{max-width:17em;text-wrap:balance}
 #atlasView[data-cover=kaifusnow]{object-position:38% 35%}
-#atlasView[data-cover=dashutrip]{object-position:96% 21%}
+#atlasView[data-cover=dashutrip]{object-position:57% 9%}
 #atlasView[data-cover=dashutrip] ~ .atlasIntro #aboutSite{max-width:19em;text-wrap:balance}
 .region[data-scene="4"] img{object-position:50% 10%}
 #atlas:before{content:"";z-index:-1;background:linear-gradient(90deg,#041310cc,rgba(1,16,13,.48) 30%,transparent 63%),linear-gradient(0deg,#06130fed,transparent 36%),linear-gradient(#08100c31,transparent 20%)}
