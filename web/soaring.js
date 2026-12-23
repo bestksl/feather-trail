@@ -28,7 +28,7 @@ const Soaring=(()=>{
     const x=(river?(high?-4:3):high?-5:-10.2)-rx*c,z=(river?(high?-17:-6):high?1:-.55)+rz*s;
     const dx=omega*rx*s,dz=omega*rz*c;
     const swell=t*.25+(high?1.5:0);
-    const y=(river?(high?24:17):Shushan.peak+(high?.95:-3.45))+1.13*s+.66*sin(swell);
+    const y=(river?(high?24:17):Shushan.peak+(Shushan.big?18:0)+(high?.95:-3.45))+1.13*s+.66*sin(swell);
     const climb=1.13*omega*c+.165*cos(swell);
     const bird=glide(t,high,shared,a,x,y,z,dx,dz,climb);
     // The near eagle crosses directly over the lower lookout. Keep the
@@ -81,7 +81,7 @@ const Soaring=(()=>{
     [17.43,1.63,.54,.04,4,1.55,.2],[19,10,4,.9,7,3,1],
     [22,39,17,6,12,4,2],[33,225,53,23,15,2,0]
   ];
-  function fishing(t,bay,shared){
+  function fishing(t,bay,shared,expanded=false){
     const period=bay?41:37,clock=t+(bay?6:10),lap=Math.floor(clock/period),s=clock-lap*period;
     if(s>=33)return;
     const i=hunt.findIndex(k=>k[0]>s),a=hunt[i-1],b=hunt[i],dt=b[0]-a[0],f=(s-a[0])/dt;
@@ -89,9 +89,11 @@ const Soaring=(()=>{
     const v=k=>a[k]+(b[k]-a[k])*h+dt*g*((1-f)*a[k+3]-f*b[k+3]);
     const d=k=>(b[k]-a[k])*dh+(1-f)*(1-3*f)*a[k+3]+f*(3*f-2)*b[k+3];
     const dir=lap%2?1:-1,along=v(1)*dir,across=v(3)+1.6*sin(lap*4.13),da=d(1)*dir,dc=d(3);
-    const x=bay?24+across:-27+along,z=bay?2+along:103+across;
+    const cx=expanded?(bay?755:-395):(bay?24:-27),cz=expanded?(bay?8:675):(bay?2:103);
+    const surface=expanded?(bay?13:15):-.24;
+    const x=cx+(bay?across:along),z=cz+(bay?along:across);
     const age=s-17,caught=lap%3!==1&&age>=0;
-    const p=glide(t,true,shared,s,x,v(2)-.24,z,bay?dc:da,bay?da:dc,d(2));
+    const p=glide(t,true,shared,s,x,v(2)+surface,z,bay?dc:da,bay?da:dc,d(2));
     const ramp=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
     const tuck=ramp((s-15)/.62)*ramp((16.94-s)/.52);
     const flare=ramp((s-16.56)/.41)*ramp((17.59-s)/.53);
@@ -107,9 +109,9 @@ const Soaring=(()=>{
     m.tip=.99*power*cos(beat-.55)+flare*.66+.075*reach;
     m.tuck=tuck;m.brake=flare;m.glide=1-power;m.pull=.4*tuck+power*Math.max(0,-sin(beat));
     m.grip=Math.max(reach,flare,caught?.91:0);m.catchFish=caught;m.impact=age;
-    m.hitX=bay?24+1.6*sin(lap*4.13):-27;m.hitZ=bay?2:103+1.6*sin(lap*4.13);
+    m.hitX=cx+(bay?1.6*sin(lap*4.13):0);m.hitZ=cz+(bay?0:1.6*sin(lap*4.13));
     m.stage=age>=0?(caught?'携鱼爬升':'拉起'):s>15?'俯冲':s>13?'悬停':'巡水';
-    p.y=v(2)-.24+.024*power*sin(beat);p.size=1.1;
+    p.y=v(2)+surface+.024*power*sin(beat);p.size=1.1;
     p.wing=m.wing=m.tip>.28?0:m.tip<-.32?2:1;
     return p;
   }
@@ -139,7 +141,9 @@ const Soaring=(()=>{
     const ridge=river||hypot(cam.x+48,cam.z)<=24;
     const tower=river?null:Shushan.tower;
     const nearTower=tower&&hypot(cam.x-tower.x,cam.z-tower.z)<=34;
-    const bay=!river&&hypot(cam.x-24,cam.z-2)<43,lake=!river&&hypot(cam.x+27,cam.z-103)<48;
+    const expanded=!river&&Shushan.big;
+    const bay=!river&&(expanded?hypot(cam.x-755,cam.z-8):hypot(cam.x-24,cam.z-2))<43;
+    const lake=!river&&(expanded?hypot(cam.x+395,cam.z-675):hypot(cam.x+27,cam.z-103))<48;
     if(!ridge&&!nearTower&&!bay&&!lake)return;
     const clock=Wildlife.roomTime,now=clock??t,shared=clock!=null;
     for(let i=0;i<routes.length;i++){
@@ -147,7 +151,7 @@ const Soaring=(()=>{
       if(!ready)continue;
       if(!river&&id===160){
         if(bay||lake){
-          const dive=fishing(now,bay,shared);
+          const dive=fishing(now,bay,shared,expanded);
           if(dive){
             if(dive.action.impact>=0&&dive.action.impact<2.6)group.wake=dive.action;
             const b=pose(birds[id],t,dive,'hunt-'+id);

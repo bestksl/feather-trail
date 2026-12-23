@@ -9,7 +9,8 @@ const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
 let mobile=false;
 const TrailGS={active:false,attach:()=>({dispose(){}}),liftAt:()=>0};
-const sources=['fishing','grove','green','woodland','ridge','shushan','laoshan','lakebench','laketrees',
+const expanded=process.argv.includes('--expanded');
+const sources=['fishing','grove','green','woodland','ridge',...(expanded?['kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','dashu','dashuscene']:[]),'shushan','laoshan','lakebench','laketrees',
   'lake','trail','lowlands','heng','habitat','insects','macrodata','insectsites','macroscene'].map(name=>
     fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Heng,Trail,Shushan,Laoshan,Habitat,LakePark,Woodland,MacroField,InsectSites,MacroStage}=vm.runInNewContext(
@@ -25,11 +26,11 @@ function check(place,season=1){
   const sites=InsectSites.layout(place);
   const ids=MacroField.routes[place];
   assert.deepEqual(sites.map(p=>p.id),place===2||place===3?ids.concat(ids):ids);
-  const [spawnX,spawnZ]=place===7?[Heng.plan.spawn.x,Heng.plan.spawn.z]:place===6?[-14.5,27]:[0,place>=4?16:place===3?13.9:11.6];
+  const [spawnX,spawnZ]=expanded?[Shushan.stations[22].x,Shushan.stations[22].z]:place===7?[Heng.plan.spawn.x,Heng.plan.spawn.z]:place===6?[-14.5,27]:[0,place>=4?16:place===3?13.9:11.6];
   const distance=p=>Math.hypot(p.x-spawnX,p.z-spawnZ);
   assert.equal(distance(sites[0]),Math.min(...sites.map(distance)));
   if(place===6)assert(Math.hypot(sites[0].x+78,sites[0].z-27)<6.5); // Land end of the gangway.
-  else assert(distance(sites[0])>=1.8&&distance(sites[0])<=3.15&&(place===7?sites[0].z>spawnZ:sites[0].z<spawnZ));
+  else assert(distance(sites[0])>=1.8&&distance(sites[0])<=3.15&&(place===7||expanded?sites[0].z>spawnZ:sites[0].z<spawnZ));
 
   for(const p of sites){
     const {x,y,z,yaw}=p;
@@ -77,6 +78,7 @@ function check(place,season=1){
   land.dispose?.();
 }
 for(mobile of [false,true]){
+  if(expanded){check(4);check(5,3);continue}
   TrailGS.active=true;
   check(0);
   TrailGS.active=false;
@@ -85,4 +87,4 @@ for(mobile of [false,true]){
     else check(place);
   }
 }
-console.log('PASS 50 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');
+console.log(expanded?'PASS Dashu insects, day and night, desktop and mobile':'PASS 50 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');

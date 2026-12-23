@@ -120,6 +120,10 @@
 
 ### 大蜀山西脊、湖城远景和来访鸟
 
-山体轮廓与林带分层参考[安徽师范大学生命科学学院的植物调研](https://biology.ahnu.edu.cn/info/1061/4360.htm)和[合肥蜀山森林公园资源调查研究](https://m.fx361.com/news/2021/0701/11887126.html)。游戏的山顶平台高 34 个场景米，西脊步道、林下栖枝和临湖街区均为程序化缩景。没有使用实景扫描或真实鸟巢坐标。
+单人和 AI 地图的山体采用 [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium 高程数据，参见 [Tilezen 数据来源与署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM data courtesy of the U.S. Geological Survey.
+
+取样范围包含 [13/6762/3330](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/6762/3330.png) 和 [13/6762/3331](https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/6762/3331.png)。在项目根目录运行 `node scripts/dashu-height.cjs 3330.png 3331.png` 可重新生成离线网格。网格以山顶附近的最高采样点为基准，经过平滑、缩放、局部整平和坡度限制。林道、湖岸、寺院位置和城市轮廓按游玩需要近似设计。
+
+山体轮廓与林带分层参考[安徽师范大学生命科学学院的植物调研](https://biology.ahnu.edu.cn/info/1061/4360.htm)和[合肥蜀山森林公园资源调查研究](https://m.fx361.com/news/2021/0701/11887126.html)。西脊步道、林下栖枝和临湖街区均为程序化缩景。没有使用实景扫描或真实鸟巢坐标。
 
 大蜀山的林鸟和季节背景参考[中安在线的合肥观鸟报道](https://ah.anhuinews.com/hf/wzlz/xx/201710/t20171023_2820869.html)。来访权重是玩法参数，不代表野外观测频率。地图与季节先限定可出现的鸟种，再按原稀有度抽档。同档内，适合当前生境的候选权重为 3.5，其他候选为 1 或 0.65，过境鸟在春秋乘 1.35，未收集鸟乘 2.5。游戏保留指定目标保底与连续遇不到稀有鸟时的补偿。

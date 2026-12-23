@@ -106,7 +106,7 @@ const ShushanGates=(()=>{
     }`;
   // One shared page of lettering for the wayfinding signs. All relief,
   // lintels, stone courses, rails and slats are batched by entrance.
-  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY}){
+  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY,entries}){
     const ctx=document.createElement('canvas').getContext('2d');
     const canvas=ctx.canvas;canvas.width=1536;canvas.height=1024;
     const paper=0xebe2cd,ash=0xaeb8bb,light=0xcad1d1,tile=0x4a5354,
@@ -328,8 +328,10 @@ const ShushanGates=(()=>{
       slab(iron,u,1.27,v,.28,.08,.28);
     }
     for(const [k,station] of stations.entries()){
-      const a=station.yaw,c=cos(a),s=sin(a),[x,z]=paths[k][1];
-      point=(u,h,v)=>[x+u*c+v*s,heights[k]+h,z+u*s-v*c];
+      const a=station.yaw,c=cos(a),s=sin(a),[ox,oz]=paths[k][1];
+      const x=entries?ox+entries[k].x-station.x:ox,z=entries?oz+entries[k].z-station.z:oz;
+      const base=entries?soilY(x,z):heights[k];
+      point=(u,h,v)=>[x+u*c+v*s,base+h,z+u*s-v*c];
       ground=(u,v)=>{
         const [i,,j]=point(u,0,v);return [i,soilY(i,j),j];
       };
@@ -362,7 +364,7 @@ const ShushanGates=(()=>{
           const path=segments[k],d=path[0].L+7+j*3.9+side*.43;
           const seg=path.find(b=>b.run+b.L>=d);
           const r=side*(4.2+.49*sin(j*2.32));
-          const a=seg.x+seg.c*(d-seg.run)-seg.s*r,b=seg.z+seg.s*(d-seg.run)+seg.c*r;
+          const a=entries?x+s*(d-path[0].L)+c*r:seg.x+seg.c*(d-seg.run)-seg.s*r,b=entries?z-c*(d-path[0].L)+s*r:seg.z+seg.s*(d-seg.run)+seg.c*r;
           if(Shushan.trail(a,b)<1.63||obstacles.some(o=>(o.x-a)**2+(o.z-b)**2<(1.91+o.r)**2))continue;
           grow(a,b,10.9+2.55*cos(j*.87+side),.24+.034*sin(j*2));
           bush(a,soilY(a,b),b,2.3,4);
@@ -372,7 +374,7 @@ const ShushanGates=(()=>{
           const u=side*(8.21+1.61*sin(j*2.11)),v=3.26+j*.68;
           const [x,y,z]=ground(u,v);
           const h=3.8+2.45*(1+sin(j*2.43));
-          const bottom=y-heights[k];
+          const bottom=y-base;
           slab(0x778348,u,bottom-.31,v,.073,h+.4,.069,.042);
           for(let i=1;i<7;i++)slab(0x5d6730,u,bottom+i*h/7,v,.091,.04,.087);
           bush(x,y+h*.57,z,1.79,3);bush(x,y+h*.83,z,2.19,3);

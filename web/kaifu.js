@@ -83,7 +83,7 @@ const Kaifu=(()=>{
     mesh.name=lookout.name;scene.add(mesh);occluders.push(mesh);
   }
   const range=(x,z)=>blend((z-162)/75)*blend((160-abs(x+65))/78);
-  function create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile){
+  function create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile,trail){
     const T=THREE,winter=season===3;
     const halls=KaifuHalls.build(T,winter);
     halls.name='Kaifu Temple';halls.position.set(cx,base,cz);halls.rotation.y=-yaw;halls.scale.set(scale,heightScale,depth);
@@ -115,7 +115,7 @@ const Kaifu=(()=>{
     pool.scale.set(11.5,10.7,1);pool.position.set(-48,base-.24,218);
     pool.rotation.x=-Math.PI/2;scene.add(pool);
     const bough=texture('bough');
-    const trees=KaifuForest.grove(T,season,night,bough,soilY,obstacles,occluders,pond,mobile);
+    const trees=KaifuForest.grove(T,season,night,bough,soilY,obstacles,occluders,pond,mobile,trail);
     scene.add(trees);
     // Distant canopy replaces the high-detail terrain beyond the park's
     // 165 m draw distance. Keep the peak on the bearing of the real mast.

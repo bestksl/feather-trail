@@ -42,7 +42,7 @@ const Waypoint=(()=>{
     if(cam.place===6)return mark(Ferry.station(0));
     const park=Trail.parks[cam.place];
     if(park)return mark(park.spawn||park.stations[0]);
-    if(mountain())return mark(Shushan.stations[LiveRoom.self?0:cam.entrance||0]);
+    if(mountain())return mark(Shushan.stations[LiveRoom.self?0:cam.entrance||(Shushan.big?22:0)]);
     return mark({x:0,z:11.6,yaw:0,pitch:-.027,name:'步道起点'});
   }
   function tick(){

@@ -33,14 +33,24 @@ const ParkRoute=(()=>{
   // so a long route does not scan every tree and railing on every sample.
   function clearOfObstacles(x,z,r){
     if(!bins)index();
-    const list=r>.65?obstacles:bins.get(cell(x,z));
+    if(r>.65){
+      // Wide bicycle / AI probes can straddle multiple obstacle cells.
+      for(let i=floor((x-r)/4);i<=floor((x+r)/4);i++)
+        for(let j=floor((z-r)/4);j<=floor((z+r)/4);j++){
+          const bucket=bins.get(i*1024+j);
+          if(bucket)for(const o of bucket)if((o.x-x)**2+(o.z-z)**2<(o.r+r)**2)return false;
+        }
+      return true;
+    }
+    const list=bins.get(cell(x,z));
     if(list)for(const o of list)if((x-o.x)**2+(z-o.z)**2<(o.r+r)**2)return false;
     return true;
   }
+  const yard=(x,z)=>S.yard?S.yard(x,z):typeof Kaifu!=='undefined'&&Kaifu.yard(x,z);
   function walkOnly(x,z){
     const t=S.tower;
     return hypot(x-t.x,z-t.z)<t.stairOut+.5||S.pierAt(x,z)||
-      (typeof Kaifu!=='undefined'&&Kaifu.yard(x,z));
+      yard(x,z);
   }
   // Classify the ground along the actual direction of travel. A fixed
   // 40 cm baseline ignores board seams and keeps the limits independent
@@ -84,7 +94,7 @@ const ParkRoute=(()=>{
     const [x,z]=a,dx=b[0]-x,dz=b[1]-z,d2=dx*dx+dz*dz;
     if(!d2)return clear(x,z,r)&&(!network.riding||!walkOnly(x,z));
     if(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1])===BLOCKED)return false;
-    const temple=typeof Kaifu!=='undefined'&&(Kaifu.yard(x,z)||Kaifu.yard(...b));
+    const temple=yard(x,z)||yard(...b);
     const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
     for(let i=0;i<=n;i++){
       const u=x+dx*i/n,v=z+dz*i/n;
@@ -103,6 +113,9 @@ const ParkRoute=(()=>{
   function lines(){
     const steps=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n)),l=S.lake,t=S.tower;
     const polar=(a,r=t.mid)=>[t.x+r*cos(t.start+a),t.z+r*sin(t.start+a)];
+    const stair=[station(11),polar(-.09,t.stairOut+.5),...steps(58,f=>polar(t.turn*f)),
+      ...steps(56,f=>polar(t.turn+.02+f*PI*2,3.65))];
+    if(S.big)return [...S.network,stair];
     const result=[
       [...S.route,S.route[0]],...S.mapTrails,
       steps(427,f=>[-48-f*427,S.ridgePath(-48-f*427)]),
@@ -117,8 +130,7 @@ const ParkRoute=(()=>{
       [station(5),[-48,0],station(11)],
       // A walker on the gallery exits through its bridge, then follows
       // the stair turns. A direct chord could drop through the deck.
-      [station(11),polar(-.09,t.stairOut+.5),...steps(58,f=>polar(t.turn*f)),
-        ...steps(56,f=>polar(t.turn+.02+f*PI*2,3.65))]
+      stair
     ];
     if(typeof Kaifu!=='undefined'){
       // Ride along the outside of the west wall to the front gate.

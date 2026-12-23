@@ -1,6 +1,6 @@
 // A walkable interpretation of the mountain, not a georeferenced hiking map.
 // Metres, +X east and -Z north. Routes, terrain, plants and map use one surface.
-const Shushan=(()=>{
+const ShushanLocal=(()=>{
   const T=THREE,V=T.Vector3,{abs,min,max,sin,cos,hypot,exp}=Math;
   const path=z=>1.72*sin((z-12)*.129);
   const bank=z=>15.5+1.12*sin(z*.21)+.67*cos(z*.34);
@@ -882,6 +882,7 @@ const Shushan=(()=>{
         }`
     }));
     skyMesh.renderOrder=99;skyMesh.frustumCulled=false;scene.add(skyMesh);
+    if(!compact&&Shushan.big)return DashuScene.create({scene,images,night,season,texture,owned,sun,uniforms,mobile,bark,basalt,soil,litter});
     // Keep forest and fern culling at 165 m. Only the bay and its backdrop
     // share this depth curve. Subdivide the large surfaces so interpolation
     // follows the curve and a distant roof cannot sink behind the water.
@@ -2980,3 +2981,5 @@ const Shushan=(()=>{
   const perches=()=>anchors.tree;
   return {create,dayFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
+
+const Shushan=typeof Dashu==='undefined'?ShushanLocal:Dashu.expand(ShushanLocal);

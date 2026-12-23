@@ -211,7 +211,7 @@ const Wildlife=(()=>{
   // A large lake has several groups of the same species. Keep one actor per
   // species for AF, field calls and the album, and reuse it for a local group
   // only after its old territory is well behind the observer.
-  const widePark=()=>site===2||site===3||site===6||site===7;
+  const widePark=()=>site===2||site===3||site===6||site===7||((site===4||site===5)&&Shushan.big);
   let lakeView=null,lastSurvey=0,lastArrival=0;
   const lakeDistance=p=>Math.hypot(p[0]-lakeView.x,p[2]-lakeView.z);
   function inView(p){

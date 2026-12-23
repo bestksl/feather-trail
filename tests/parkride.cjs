@@ -139,7 +139,7 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>{
       const saved={x:cam.x,z:cam.z,yaw:cam.yaw,y:cam.y};
       for(const dt of [1/30,1/120])for(const throttle of [-1,1]){
-        for(const [x,z] of [[-100,-68],[-64,59.5]]){
+        for(const [x,z] of [[318,-256],[323,-256]]){
           if(!World.clear(x,z))throw Error('slope fixture is obstructed');
           Object.assign(cam,{x,z,yaw:Math.PI/2});
           FieldDrive.step(0,throttle,dt);
@@ -152,13 +152,13 @@ const {chromium}=require('playwright');
     await page.evaluate(()=>{
       for(const dt of [1/30,1/120])for(const forward of [-1,1]){
         for(const jumpTime of [0,.62]){
-          Object.assign(cam,{x:-64,z:59.5,yaw:Math.PI/2,jumpTime});
+          Object.assign(cam,{x:323,z:-256,yaw:Math.PI/2,jumpTime});
           World.walk(0,forward,dt,false);
-          if(!cam.steep||cam.x!==-64||cam.z!==59.5)throw Error('walked or jumped through cliff');
+          if(!cam.steep||cam.x!==323||cam.z!==-256)throw Error('walked or jumped through cliff');
         }
-        Object.assign(cam,{x:-100,z:-68,yaw:Math.PI/2,jumpTime:0});
+        Object.assign(cam,{x:318,z:-256,yaw:Math.PI/2,jumpTime:0});
         World.walk(0,forward,dt,false);
-        if(cam.steep||(cam.x+100)*forward<=0)throw Error('blocked pedestrian on moderate grade');
+        if(cam.steep||(cam.x-318)*forward<=0)throw Error('blocked pedestrian on moderate grade');
       }
     });
     console.log('PASS manual throttle, reversing, walking and jumping at 30/120 Hz');
@@ -166,7 +166,7 @@ const {chromium}=require('playwright');
     // Starting inside a pedestrian area may require an automatic pickup.
     // Once on the bike there must never be a second walking leg.
     await page.evaluate(()=>{
-      for(const [x,z] of [Kaifu.local(0,0),[-62,-5]]){
+      for(const [x,z] of [Shushan.temple(Kaifu.local(0,0)),[-62,-5]]){
         Object.assign(cam,{x,z,y:Shushan.floor(x,z)+1.62});
         FieldDrive.navigate(0);
         if(!cam.ride?.approach)throw Error('no pickup inside walk-only area');

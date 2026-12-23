@@ -25,7 +25,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
     await p.goto(url.href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open&&FieldDrive.fleet?.visible,null,{timeout:60000});
     await shot('north');
-    const state=()=>p.evaluate(()=>({x:cam.x,z:cam.z,kind:cam.ride?.kind||null,saved:store.get('shushanBike',''),
+    const state=()=>p.evaluate(()=>({x:cam.x,z:cam.z,kind:cam.ride?.kind||null,saved:store.get('dashuBike',''),
       n:FieldDrive.fleet?.children.filter(c=>c.name==='Vehicle-cycle').length}));
     const origin=await state();
     assert.equal(origin.n,2);
@@ -80,7 +80,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
     // approach to the waiting bike must use the path, even on the tower.
     for(const start of ['temple','tower']){
       const here=await p.evaluate(where=>{
-        const [x,z]=where==='temple'?Kaifu.local(0,0):[-62,-5];
+        const [x,z]=where==='temple'?Shushan.temple(Kaifu.local(0,0)):[-62,-5];
         Object.assign(cam,{x,z,y:Shushan.floor(x,z)+1.62});
         World.project();
         return {x,z,clear:World.clear(x,z)&&ParkRoute.walkOnly(x,z)};

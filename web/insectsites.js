@@ -33,7 +33,10 @@ const InsectSites=(()=>{
     ]:place===3?[
       [-51,1,-49,1],[45,4,47,4],[-52,37,-54,37],[1.8,47,0,47],[51,42,53,42]
     ]:[];
-    const points=place===0&&TrailGS.active?grove:patches[place].concat(extra);
+    const points=(place===4||place===5)&&Shushan.big?[
+      [143,-830,145,-832],[308,-255,305,-255],[68,496,64,495],
+      [728,9,731,8],[728,-363,725,-363]
+    ]:place===0&&TrailGS.active?grove:patches[place].concat(extra);
     return points.map(([x,z,u,v],i)=>{
       if(place===6){
         // The last patch is on the pagoda platform. Keep its camera

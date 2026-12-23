@@ -192,7 +192,7 @@ const World = (() => {
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
     // Preserve depth precision when surveying the lake from above.
     camera.near=cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
-    camera.far=cam.place===6?14000:cam.place===7?790:165;
+    camera.far=cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?2850:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
     camera.zoom=cam.mm*cam.frame/wide;
@@ -223,7 +223,7 @@ const World = (() => {
     }else if(cam.place===6){
       Ferry.home(cam);
     }else if(cam.place>=4){
-      const entry=cam.entrance&&Shushan.stations[cam.entrance];
+      const entry=Shushan.big?Shushan.stations[cam.entrance||22]:cam.entrance&&Shushan.stations[cam.entrance];
       const {x,z,pitch,yaw}=entry||{x:0,z:16,pitch:cam.place===5?.079:-.012,yaw:0};
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+Shushan.floor(x,z)});
     }
@@ -269,6 +269,7 @@ const World = (() => {
       }else if(place>=4){
         cam.season=Atlas.season;
         land=Shushan.create(scene,images,place===5,cam.season);
+        if(Shushan.big)preload(land.localBirds,'low').catch(()=>{});
       }
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);

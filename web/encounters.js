@@ -26,7 +26,8 @@ const Encounters=(()=>{
     if((cam.place===2||cam.place===6)&&Wildlife.fishingBank(cam))return 'fishing';
     if(cam.place!==4&&cam.place!==5)return null;
     if(cam.place===4){
-      if(Math.hypot(cam.x+356,cam.z-174)<32||Wildlife.fishingBank(cam))return 'water';
+      if(Shushan.big&&(Shushan.basin(cam.x,cam.z,1.24)||[25,26,27].includes(Shushan.zone(cam.x,cam.z))))return 'water';
+      if(!Shushan.big&&Math.hypot(cam.x+356,cam.z-174)<32||Wildlife.fishingBank(cam))return 'water';
       if(Shushan.forest?.().some(p=>Math.hypot(cam.x-p[0],cam.z-p[2])<29))return 'deep';
     }
     const zone=Shushan.zone(cam.x,cam.z);
