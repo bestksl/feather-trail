@@ -135,7 +135,7 @@ From the summit, look east for soaring raptors or follow the western ridge trail
 
 ## Accounts and backups
 
-Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Tap the dice to generate a login name, nickname or password. Save your recovery code separately. The optional account card shows your password in plain text. Keep it out of shared albums. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences.
+Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Tap the dice to generate a login name, nickname or password. Save your recovery code separately. The optional account card shows your password in plain text. Keep it out of shared albums. Your profile lets you change your nickname, merge this browser’s guest records and opt into the live species leaderboard. Signing in syncs your field guide progress, best scores and preferences. Guests can view the field guide leaderboard, which shows numeric player IDs and synced species counts across all maps. It does not show nicknames, login names or photos.
 
 The initial WeChat release saves the latest 36 photos locally. Clearing WeChat game data or changing devices cannot automatically restore the local archive. WeChat and Web have separate local archives. **Original photos stay on the device that took them.** Before switching devices, replacing the offline file or clearing site data, export a full bird backup from **我的图鉴 → 备份与恢复**. Back up the insect album separately under **微距相册 → 备份**. Bird backups from Feather Trail still work.
 

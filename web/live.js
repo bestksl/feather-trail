@@ -31,15 +31,6 @@ window.LiveRoom=(()=>{
     badge.onclick=show;
     score.onclick=board;
     dialog.addEventListener('close',()=>{if(!self&&socket&&!dialog.open)leave()});
-    // On mobile the fullscreen root can cover the already-open dialog in
-    // the browser's top layer. Re-promote the same form without replacing
-    // its fields or starting a second join. A welcome may have closed it.
-    function raiseJoin(){
-      if(!dialog.open||!el('liveJoin')||!(document.fullscreenElement||document.webkitFullscreenElement))return;
-      dialog.close();dialog.showModal();dialog.focus({preventScroll:true});
-    }
-    document.addEventListener('fullscreenchange',raiseJoin);
-    document.addEventListener('webkitfullscreenchange',raiseJoin);
     window.addEventListener('pagehide',()=>{if(socket)leave()});
   }
   function info(message){

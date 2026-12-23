@@ -209,7 +209,7 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 	case "me":
 		return snapshot(tx, old)
 	case "rank":
-		return boardFor(tx, old)
+		return boardFor(tx, old, r.URL.Query().Get("board") == "journal")
 	}
 	u, err := accountFor(tx, old)
 	if err != nil {

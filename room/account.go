@@ -375,19 +375,21 @@ func snapshot(tx *sql.Tx, token []byte) (accountState, error) {
 }
 
 type rankEntry struct {
+	ID    int64  `json:"id"`
 	Rank  int    `json:"rank"`
-	Name  string `json:"name"`
+	Name  string `json:"name,omitempty"`
 	Count int    `json:"count"`
 	Me    bool   `json:"me"`
 }
 type leaderboard struct {
+	Board   string      `json:"board"`
 	Enabled bool        `json:"enabled"`
 	Rows    []rankEntry `json:"rows"`
 	Mine    *rankEntry  `json:"mine"`
 }
 
-func boardFor(tx *sql.Tx, token []byte) (leaderboard, error) {
-	out := leaderboard{Enabled: true, Rows: []rankEntry{}}
+func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
+	out := leaderboard{Board: "race", Enabled: true, Rows: []rankEntry{}}
 	u, err := accountFor(tx, token)
 	if err != nil {
 		return out, err
@@ -395,12 +397,21 @@ func boardFor(tx *sql.Tx, token []byte) (leaderboard, error) {
 	var me int64
 	if u != nil {
 		me = u.ID
-		out.Mine = &rankEntry{Me: true, Name: u.Name, Count: u.Count}
+		out.Mine = &rankEntry{ID: me, Me: true}
+		if !journal {
+			out.Mine.Name = u.Name
+			out.Mine.Count = u.Count
+		}
 	}
-	rows, err := tx.Query(`WITH totals AS (
-   SELECT a.uid,a.nickname,count(*) AS n FROM room_species r
-   JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid
- ), ranked AS (
+	totals := `SELECT a.uid,a.nickname,count(*) AS n FROM room_species r
+   JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid`
+	if journal {
+		// One row per (uid, bird), regardless of map or number of photos.
+		// Only the numeric player ID is public on this board.
+		out.Board = "journal"
+		totals = `SELECT uid,'' AS nickname,count(*) AS n FROM journal GROUP BY uid`
+	}
+	rows, err := tx.Query(`WITH totals AS (`+totals+`), ranked AS (
    SELECT *, rank() OVER(ORDER BY n DESC) AS pos FROM totals
  )
  SELECT uid,nickname,n,pos FROM ranked WHERE pos<=100 OR uid=?
@@ -411,11 +422,10 @@ func boardFor(tx *sql.Tx, token []byte) (leaderboard, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var row rankEntry
-		var id int64
-		if err := rows.Scan(&id, &row.Name, &row.Count, &row.Rank); err != nil {
+		if err := rows.Scan(&row.ID, &row.Name, &row.Count, &row.Rank); err != nil {
 			return out, err
 		}
-		row.Me = id == me
+		row.Me = row.ID == me
 		if row.Me {
 			out.Mine = &row
 		}

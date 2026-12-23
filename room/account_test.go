@@ -38,6 +38,7 @@ func accountFixture(t *testing.T, path string) *testAccount {
 }
 
 type apiResult struct {
+	Board string `json:"board"`
 	accountState
 	Rows  []rankEntry `json:"rows"`
 	Mine  *rankEntry  `json:"mine"`
@@ -289,7 +290,7 @@ func TestAccountRoomBoard(t *testing.T) {
 	other := *c
 	other.cookie = nil
 	visitor := other.call("rank", "", 200)
-	if visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{1, "薄雾", 2, false}) {
+	if visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{ID: 1, Rank: 1, Name: "薄雾", Count: 2}) {
 		t.Fatal("guest board", visitor)
 	}
 	other.call("register", `{"login":"match","name":"夏雨","password":"testing!two"}`, 200)
@@ -462,5 +463,42 @@ func TestAccountFileIsolation(t *testing.T) {
 		if w.Code != status {
 			t.Errorf("path %s: %d", path, w.Code)
 		}
+	}
+}
+
+func TestJournalLeaderboard(t *testing.T) {
+	c := accountFixture(t, ":memory:")
+	guest := *c
+	const path = "rank?board=journal"
+	c.call("register", createPlayer, 200)
+	if got := c.call(path, "", 200); got.Mine == nil || got.Mine.ID != 1 || got.Mine.Rank != 0 || len(got.Rows) != 0 {
+		t.Fatal(got)
+	}
+	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":91,"site":1},{"bird":359,"score":50}]}`, 200)
+	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":94,"site":2}]}`, 200)
+	visitor := guest.call(path, "", 200)
+	if visitor.Board != "journal" || visitor.Mine != nil || len(visitor.Rows) != 1 || visitor.Rows[0] != (rankEntry{ID: 1, Rank: 1, Count: 2}) {
+		t.Fatal(visitor)
+	}
+	if got := guest.call("rank", "", 200); got.Board != "race" || len(got.Rows) != 0 {
+		t.Fatal(got)
+	}
+	for i := 2; i <= 102; i++ {
+		_, err := c.a.db.Exec(`INSERT INTO accounts(uid,login,nickname,salt,secret,recovery,created) VALUES(?,?,'hidden',X'01',X'02',X'03',0)`, i, fmt.Sprint(i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = c.a.db.Exec(`INSERT INTO journal(uid,bird,score,site) VALUES(?,0,91,1),(?,1,98,1),(?,2,80,2)`, i, i, i)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := c.call(path, "", 200)
+	if len(got.Rows) != 100 || got.Rows[99].ID != 101 || got.Rows[99].Rank != 1 || got.Rows[0].Name != "" || *got.Mine != (rankEntry{ID: 1, Rank: 102, Count: 2, Me: true}) {
+		t.Fatal(got)
+	}
+	c.call("reset", `{"generation":1,"uid":1}`, 200)
+	if got := c.call(path, "", 200); got.Mine.Count != 0 || got.Mine.Rank != 0 {
+		t.Fatal(got)
 	}
 }

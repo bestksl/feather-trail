@@ -74,6 +74,10 @@ assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&url.href
       },id);
     }
     await keyboard(0);
+    // The first account tap now also requests fullscreen. Chromium can
+    // only emulate viewport rotation after leaving the native fullscreen.
+    await p.evaluate(()=>document.fullscreenElement&&document.exitFullscreen());
+    await p.waitForFunction(()=>!document.fullscreenElement);
     for(const [width,height] of [[320,568],[844,390]]){
       await p.setViewportSize({width,height});await aligned();
       if(width===844)await shot('registration-landscape');

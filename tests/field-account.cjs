@@ -70,9 +70,15 @@ async function logout(p){
     await a.waitForSelector('#saveProfile');
     assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   }
+  const playerID=await a.evaluate(()=>FieldAccount.user.id);
   await shot(a,'profile');
   await a.click('#seeRanks');
+  await a.waitForSelector('[data-board="race"][aria-pressed=true]');
+  await a.waitForFunction(()=>document.getElementById('rankCount').textContent==='暂未上榜');
+  await a.click('[data-board="journal"]');
   await a.waitForSelector('.playerRow.mine');
+  assert.match(await a.innerText('.playerRow.mine'),/ID \d+/);
+  assert.equal(await a.innerText('.playerRow.mine strong'),'1 种');
   await shot(a,'rank');
   await a.click('#back');
   assert.doesNotMatch(await a.textContent('#accountError'),/object/);
@@ -104,6 +110,18 @@ async function logout(p){
   assert.deepEqual(await summary(a),['',1,2,0]);
   const b=current=await open(browser,true);
   await shot(b,'phone');
+  // First touch may also enter fullscreen. Confirm the numeric-only guide
+  // board, then follow the guest login link without restarting the game.
+  await b.tap('#rankOpen');
+  await b.waitForSelector('[data-board="journal"][aria-pressed=true]');
+  await b.waitForSelector('.playerRow');
+  assert.ok((await b.locator('.playerRow>span').allTextContents()).includes('ID '+playerID));
+  assert.doesNotMatch(await b.innerText('#playerRanks'),/松林摄影师/);
+  assert.equal(await b.locator('.playerRow.mine').count(),0);
+  await b.tap('#rankAccount');
+  await b.waitForSelector('#playerLogin');
+  await b.tap('#close');
+
   await credentials(b,'login',login,password);
   await shot(b,'profile-phone');
   assert.deepEqual(await b.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,Shelf.saved().optic.id,store.get('sight')]),['lake','nikon','640','dot']);

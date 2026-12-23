@@ -78,13 +78,8 @@
 .playerFigures>*{display:grid;justify-content:center;text-align:center;gap:5px;padding:12px 3px}
 .playerFigures small{font-size:12px}
 .playerFigures b{color:#fff;font-size:18px;font-weight:600}
-.playerFigures button b,.rankNote b,.playerRow strong{color:var(--accent)}
+.playerFigures button b{color:var(--accent)}
 .playerLinks button:hover,.playerFigures button:hover{background:#d3f7c420}
-.rankNote{display:grid;gap:6px;border-left:2px solid var(--accent);padding-left:12px}
-#playerRanks{display:grid;gap:4px}
-.playerRow{display:grid;grid-template-columns:3em 1fr auto;gap:4px;align-items:center;border-bottom:1px solid #ffffff15;padding:10px;font-variant-numeric:tabular-nums}
-.playerRow b{color:#b3c4ba}
-.playerRow.mine{background:#79cf9e1f;border-radius:10px;color:#a6edba;border:0}
 #accountError{color:#ffe199;line-height:1.45;font-size:13px}
 #accountError:empty{display:none}
 #livePersonal{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;line-height:1.55}
@@ -112,7 +107,7 @@
  #atlas .atlasTop:has(#accountOpen:not([hidden])){gap:.6em}
 }
 @media(max-width:700px) and (orientation:landscape),(max-width:700px) and (pointer:fine),(max-height:700px) and (orientation:portrait) and (pointer:coarse){
- #memoryTools #rankOpen{display:none}
+ #memoryTools:has(#accountOpen:not([hidden])) #homeGuide svg{display:none}
 }
 #scopeOpen,#intelOpen,#scopeMask button{border:1px solid #c6e2ce8a;background:#102720de;color:#f7f3df;border-radius:24px;white-space:nowrap}
 #scopeOpen[aria-pressed=true],#scopeMask #sendReport{background:var(--accent);color:#13251c}
@@ -162,4 +157,108 @@
 @media(min-width:560px) and (max-height:540px){
   #authForm>label{grid-template-columns:4.4em minmax(0,1fr);align-items:center;gap:8px}
   #accountUnavailable .playerForm input{padding:6px 10px}
+}
+
+/* The read-only board follows the landscape playfield. Only the account
+   form switches to the physical viewport for keyboard input. */
+#memoryTools #rankOpen{color:#ffdd8d;border-color:#ffda787a;background:#1a2b21db;font-weight:600}
+#dialog.rankPanel[open]{
+ width:min(824px,calc(var(--field-w) - 42px));max-width:calc(var(--field-w) - 20px);
+ height:min(548px,calc(var(--field-h) - 26px));max-height:calc(var(--field-h) - 16px);
+ background:linear-gradient(130deg,#223d32,#0e221d 75%);border-color:#e1efd836;
+ font-variant-numeric:tabular-nums;--cols:46px 1fr 1.55fr 60px
+}
+#dialog.rankPanel .modalHead{padding:10px 20px;flex:none;gap:14px}
+#dialog.rankPanel #panelMeta{color:#afc9bb;font-size:13px}
+#dialog.rankPanel #panel{
+ display:grid;grid-template-columns:30% minmax(0,1fr);gap:22px;
+ flex:1;min-height:0;overflow:hidden;padding:16px 20px 20px
+}
+.rankSummary{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:15px;
+ display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;
+ background:#112821;padding:16px;box-shadow:inset 0 0 0 1px #e2fff120
+}
+.rankSummary img,.rankSummary:before{position:absolute;pointer-events:none}
+.rankView{inset:0;width:100%;height:70%;object-fit:cover;object-position:60% 50%;z-index:-3}
+.rankBird{right:10%;top:3%;width:85%;height:39%;object-fit:contain;object-position:right bottom;z-index:-2;filter:drop-shadow(-4px 6px 12px #061d1940)}
+.rankSummary:before{content:"";inset:0;z-index:-1;background:linear-gradient(transparent 32%,#10251fb8 48%,#0a1e19 65%)}
+#rankIdentity{color:#fff4d4;font-weight:550;font-size:14px;text-shadow:0 1px 4px #051917}
+#rankCount{font-size:30px;line-height:1.45;color:var(--accent)}
+#panel #rankHint{font-size:13px;color:#c6d8ce;line-height:1.5;margin:3px 0 14px}
+#rankAccount{font-size:15px;letter-spacing:.05em}
+.rankBoard{display:flex;min-height:0;flex-direction:column;min-width:0}
+.rankTabs{display:flex;gap:5px;flex:none;align-self:flex-start;border-radius:11px;background:#02171185;padding:3px}
+.rankTabs button{height:35px;padding:0 23px;font-weight:550;border-radius:8px;font-size:14px;color:#acc6bb}
+.rankTabs button[aria-pressed=true]{background:#36584a;color:#fff0be;box-shadow:inset 0 0 0 1px #bdeacc22}
+.rankCols,.playerRow{display:grid;grid-template-columns:var(--cols);align-items:center;gap:8px;padding-inline:6px}
+.rankCols{padding-block:12px 8px;color:#aac4ba;font-size:12px;border-bottom:1px solid #ffffff21}
+.rankCols span:first-child{text-align:center}
+.rankCols span:last-child,.playerRow strong{text-align:right}
+#playerRanks{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#608075 transparent;font-size:14px}
+#playerRanks:focus-visible{outline-offset:-2px}
+#playerRanks>p,#playerRanks>button{padding:16px 6px}
+#playerRanks>button{color:var(--accent)}
+.playerRow{min-height:48px;color:#edf4ee;border-bottom:1px solid #dfffee14}
+.playerRow>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.playerRow>span small{font-size:11px;margin-left:5px;color:#abedbe}
+.playerRow b{justify-self:center;color:#aac3b6;font-size:14px}
+.playerRow.mine{background:#79cf9e1f;border-radius:8px}
+.playerRow .medal{
+ width:24px;height:24px;display:grid;place-items:center;font-size:14px;font-weight:750;
+ color:#412d0b;border-radius:50%;background:linear-gradient(145deg,#fff5b1,#efac3d);
+ box-shadow:inset 0 0 0 1px #fff5, inset 0 0 0 3px #49371626
+}
+.playerRow .medal2{background:linear-gradient(145deg,#f7fdff,#90aebe);color:#254152}
+.playerRow .medal3{background:linear-gradient(145deg,#ffd9a2,#c57b50);color:#552d18}
+.playerRow:first-child strong{color:var(--accent)}
+.rankProgress{display:flex;gap:6px;align-items:center}
+.rankProgress span{flex:1;height:5px;border-radius:5px;background:#b6d5c422}
+.rankProgress i{display:block;height:100%;border-radius:inherit;background:#86c4a5}
+.playerRow:first-child .rankProgress i{background:var(--accent)}
+.rankProgress small{width:48px;text-align:right;color:#c3d6ce;font-size:12px}
+#rankRule{font-size:12px;color:#a7bfb4;border-top:1px solid #ffffff20;padding-top:9px}
+@media(max-height:520px),(pointer:coarse) and (max-width:520px){
+ #dialog.rankPanel .modalHead{padding:4px 15px}
+ #dialog.rankPanel #panel{padding:10px 14px 12px;gap:15px}
+ .rankSummary{padding:12px}
+ #rankIdentity{font-size:12px}
+ #rankCount{font-size:24px}
+ #panel #rankHint{font-size:12px;margin:1px 0 9px}
+ #rankAccount{min-height:35px;font-size:14px}
+ .rankTabs button{height:29px;font-size:13px}
+ .rankCols{padding-block:6px}
+ .playerRow{min-height:38px}
+ #rankRule{font-size:11px;padding-top:6px}
+}
+@media(max-width:690px) and (orientation:landscape),(pointer:coarse) and (max-height:690px) and (orientation:portrait){
+ #dialog.rankPanel[open]{width:calc(var(--field-w) - 18px);--cols:32px 1fr 1.28fr 46px}
+ #dialog.rankPanel #panel{gap:10px;padding:8px 10px 10px}
+ #rankAccount{padding:0 5px;font-size:13px}
+ .rankCols,.playerRow{gap:5px;padding-inline:2px;font-size:12px}
+ .rankSummary{padding:9px}
+ #rankCount{font-size:21px}
+ #panel #rankHint{font-size:11px}
+ .rankProgress small{width:39px;font-size:11px}
+}
+@media(pointer:fine) and (max-width:620px){
+ #dialog.rankPanel[open]{width:96vw;--cols:32px 1fr 1fr 45px}
+ #dialog.rankPanel #panel{display:flex;flex-direction:column;gap:10px;padding:10px}
+ .rankSummary{flex:none;padding:10px}
+ .rankSummary img{display:none}
+ #rankAccount{position:absolute;top:10px;right:10px;padding:0 10px;font-size:12px}
+ #panel #rankHint{margin-bottom:0}
+ .rankCols,.playerRow{gap:4px;padding-inline:0;font-size:12px}
+ .rankBoard{flex:1}
+}
+
+/* Fit whole rows in the visible area while leaving the list scrollable. */
+@supports (height:1cqh){
+ #playerRanks{container-type:size}
+ .playerRow{min-height:calc(100cqh / 3)}
+ @container (min-height:136px){.playerRow{min-height:25cqh}}
+ @container (min-height:178px){.playerRow{min-height:20cqh}}
+ @container (min-height:225px){.playerRow{min-height:calc(100cqh / 6)}}
+ @container (min-height:278px){.playerRow{min-height:calc(100cqh / 7)}}
+ @container (min-height:320px){.playerRow{min-height:12.5cqh}}
 }

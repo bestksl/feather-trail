@@ -125,8 +125,18 @@ window.FieldScreen=(()=>{
   const close=document.exitFullscreen||document.webkitExitFullscreen;
   const supported=!!request&&!!close&&(document.fullscreenEnabled??document.webkitFullscreenEnabled??true);
   let attempted=false,busy=false,landscape=false,paint;
-  function sync(){
+  function sync(e){
     const on=active();
+    // The first tap can open a picker dialog and request fullscreen together.
+    // Restore the dialog above the fullscreen root without rebuilding its UI.
+    if(on&&e){
+      const modal=document.querySelector('dialog[open]');
+      if(modal&&!modal.querySelector('#accountReceipt')){
+        const focus=document.activeElement;
+        modal.close();modal.showModal();
+        if(modal.contains(focus))focus.focus({preventScroll:true});
+      }
+    }
     paint?.(on);
     if(on){attempted=true;disarm()}
     if(on&&touch()&&!landscape&&screen.orientation?.lock){
