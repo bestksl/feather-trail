@@ -1,4 +1,4 @@
-// Exercise the real terrain, night roosts, guide IDs and flight clock.
+// Test the expanded daytime forest, including the gap after leaving a compact room.
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const assert=require('node:assert/strict'),THREE=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
@@ -12,6 +12,8 @@ const math=Object.create(Math);
 math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const {Shushan:S,Wildlife:W,Catalog}=vm.runInNewContext(sources+'\n({Shushan,Wildlife,Catalog})',
   {THREE,document,atob,Math:math,matchMedia:q=>({matches:q.includes('coarse')})});
+assert.equal(S.forest().length,0);
+assert.equal(S.spots(22).length,0);
 const scene=new THREE.Scene(),land=S.create(scene,images,false,1);
 const {tree,litter}=S.anchors;
 const shapes=new Set(tree.map(p=>p.style).filter(Number.isInteger));
@@ -65,3 +67,13 @@ const kept=separate(frame);
 assert.deepEqual(kept.map(b=>b.key),[2,0]);
 assert.equal(kept.offscreen.length,0);
 console.log('PASS natural branches, occupied space, ground gait, close encounters and photo consistency');
+
+const second=S.create(new THREE.Scene(),images,false,2);
+const active=S.forest();
+assert.ok(active.length);
+land.dispose();
+assert.equal(S.forest(),active);
+second.dispose();
+assert.equal(S.forest().length,0);
+assert.equal(S.spots(22).length,0);
+console.log('PASS old scene disposal and room handoff');

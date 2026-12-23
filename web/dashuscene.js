@@ -2,7 +2,7 @@
 const DashuScene=(()=>{
   const T=THREE,{cos,sin,PI,floor,abs,hypot,min,max}=Math;
   function* assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter}){
-    const S=Shushan,{ground,stations,anchors:A}=S;
+    const S=Shushan,{ground,stations,anchors}=S,A={};
     let seed=932071;
     const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const winter=season===3,obstacles=[],occluders=[],seats=[];
@@ -722,6 +722,8 @@ const DashuScene=(()=>{
       seats.push({id:23,stop:11,towerSeat:true,home:rim(2.5),refuge:rim(3.6),size:1,face:1});
     }
     const localBirds=[...new Set(seats.map(a=>a.id))];
+    // Publish the new perch sets together. An older scene can finish disposing later.
+    Object.assign(anchors,A);
     return {obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
       tick(t,camera,reduce){
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
@@ -744,7 +746,7 @@ const DashuScene=(()=>{
 
         }
       },
-      dispose(){ridge.dispose();owned.forEach(t=>t.dispose());for(const k of Object.keys(A))delete A[k]}};
+      dispose(){ridge.dispose();owned.forEach(t=>t.dispose());if(anchors.tree===A.tree)for(const k of Object.keys(A))delete anchors[k]}};
   }
   return {assemble};
 })();

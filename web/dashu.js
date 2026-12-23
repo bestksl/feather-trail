@@ -364,11 +364,14 @@ const Dashu=(()=>{
       for(let i=0;i<pts.length;i++){const a=(x-pts[i][0])**2+(z-pts[i][1])**2;if(a<d){d=a;k=i}}
       return k;
     }
-    const anchors={};
-    const spots=(id,stop)=>stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree;
+    // A room can release its compact map before the next render tick.
+    // Until the mountain is ready, there are no valid landing sites.
+    const anchors={},empty=Object.freeze([]);
+    const forest=()=>anchors.deep??empty;
+    const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
     const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,ground,walkable,floor,board,stations,network,roads,trail,road:trail,route:network[1],tower,
       pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,axis,campus,temple,local,court,angle,
-      perches:()=>anchors.tree,forest:()=>anchors.deep,lavaZ,upland:()=>anchors.deep,nests:()=>[],
+      perches:()=>anchors.tree??empty,forest,lavaZ,upland:forest,nests:()=>[],
       cycleBay(i,side){const {x,z,yaw}=stations[i],d=i===22?2.4:-1;return {x:x+sin(yaw)*d+5.5*side*cos(yaw),z:z-cos(yaw)*d+5.5*side*sin(yaw)}},
       get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}};
     // Networked rooms retain the server's original compact coordinate system.
