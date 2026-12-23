@@ -173,6 +173,7 @@ const Ridge=(()=>{
       if(patch){g.computeBoundingBox();patch(mesh,g.boundingBox)}
       scene.add(mesh);
       if(block)occluders.push(mesh);
+      return mesh;
     }
     function bar(b,a,c,r,tint,top=r,segments=7,openEnded=false){
       const v=new V(...a),w=new V(...c);
@@ -490,50 +491,113 @@ const Ridge=(()=>{
     // the inner ring is the top gallery, and the mast carries the antennas.
     {
       const T0=Shushan.tower,tx=T0.x,tz=T0.z,base=T0.base,top=T0.top;
-      // The reference silhouette is a broad white drum, dark four-leg
-      // lattice with two setbacks, then a thin striped antenna. The outer
-      // pedestrian stair is a game adaptation, clear of the service frame.
+      // The large park has a west transmitter building. The compact map
+      // keeps its original lower mast, feeder positions and bird perches.
+      const station=T0.station,stationSeed=seed;
       const red=0xb6412b,white=0xede7d8,steel=0x454c50,zinc=0x858b85,ochre=0xe7ae4e;
       const at=(a,r,y)=>[tx+r*cos(a),y,tz+r*sin(a)];
       const drum=(y,h,r,color,segments=32)=>{
         append(truss,new T.CylinderGeometry(r,r,h,segments).translate(tx,y,tz),color);
       };
-      for(const [h,d,r,c] of [[.36,.88,4.54,0x797875],[1.72,1.9,4.35,white],
+      // Both buildings, the dishes and the truss share the same draw call.
+      // Keep the service hall outside the spiral and its core inside it.
+      if(station){
+        const {x,z,halfX:w,halfZ:d}=station;
+        const slab=(h,t,p,c)=>box(truss,[x,base+h,z],2*(w+p),t,2*(d+p),c);
+        const tile=0xecebe4,glass=0x30495a;
+        slab(5.1,11.2,-.16,tile);
+        slab(.33,.84,.05,0x82847e);
+        for(let i=0;i<3;i++){
+          const h=2.35+3.36*i;
+          slab(h,1.96,0,glass);
+          slab(h+.59,.61,.012,0x546f7d);
+          slab(h-.98,.13,.13,zinc);
+          slab(h+1.11,.28,.26,tile);
+          for(const side of [-1,1]){
+            for(let j=-8;j<=8;j++)box(truss,[x+side*w,base+h,z+j*(d-.1)/8],.14,2,j%4===0?.26:.066,j%4===0?tile:zinc);
+            for(let j=-4;j<=4;j++)box(truss,[x+j*(w-.1)/4,base+h,z+side*d],j%4===0?.24:.065,2,.14,j%4===0?tile:zinc);
+          }
+          drum(base+h-.35,3.4,4.36,tile,12);
+          drum(base+h,1.81,4.43,glass,12);
+          drum(base+h+1,.21,4.57,tile,12);
+        }
+        slab(10.43,.34,.4,steel);
+        slab(10.95,.94,.5,tile);
+        slab(11.43,.06,.23,0x8d9694);
+        // Pale panel joints along the brow and a raised perimeter coping.
+        for(const side of [-1,1]){
+          const edge=x+side*(w+.505);
+          for(let i=-24;i<=24;i++)box(truss,[edge,base+10.95,z+i*.5],.022,.93,.018,0xbec3c4);
+          box(truss,[edge,base+10.95,z],.022,.018,2*d+1,0xbec3c4);
+          box(truss,[edge-side*.09,base+11.53,z],.26,.24,2*d+1,tile);
+          box(truss,[x,base+11.53,z+side*(d+.39)],2*w+.75,.24,.24,tile);
+        }
+        // Roof access hut, ventilation plant, and a recessed service entrance.
+        box(truss,[x+2,base+12.48,z-5],4,2.1,6,tile);
+        box(truss,[x+2,base+13.62,z-5],4.36,.21,6.34,zinc);
+        for(const j of [-1,0,1]){
+          box(truss,[x+1,base+12,z+6+j*1.7],2,1.13,1.36,0xc9ceca);
+          box(truss,[x-.03,base+12,z+6+j*1.7],.1,.76,1.12,steel);
+        }
+        box(truss,[x-w-.05,base+1.65,z],.22,3.3,3.68,steel);
+        box(truss,[x-w-.18,base+1.46,z],.1,2.92,.08,tile);
+        box(truss,[x-w-.74,base+3.38,z],2.1,.21,4.62,tile);
+        drum(base+10.62,.67,4.66,white,12);
+      }
+      if(!station)for(const [h,d,r,c] of [[.36,.88,4.54,0x797875],[1.72,1.9,4.35,white],
         [1.84,1.04,4.4,0x334753],[2.15,.35,4.406,0x51636a],[1.3,.07,4.47,zinc],
         [2.42,.15,4.45,steel],[2.67,.24,4.61,white],[2.91,.25,4.47,steel],[3.09,.14,4.63,white]])
         drum(base+h,d,r,c);
-      for(let i=0;i<32;i++){
+      if(!station)for(let i=0;i<32;i++){
         const a=i*PI/16;
         box(truss,at(a,4.4,base+1.83),.11,1.14,.085,white,-a);
       }
       // Ends inside joints, post caps and foundations need no triangles.
       const strut=(batch,a,b,r,color,tip,sides)=>bar(batch,a,b,r,color,tip,sides,true);
-      const levels=[[3.13,2.72],[7,2.42],[11,2.05],[14.5,1.75],[18,1.46],
+      // Keep the visitor deck open from 18 to 21 m. Cantilever the
+      // lower microwave rack above head height before tapering the shaft.
+      const levels=station?[[10.9,2.6],[14.5,2],[18,1.46],[21,1.46],[23.5,3.48],
+        [28,3.25],[32,3.04],[36,2.82],[40,2.6],[44,2.47],[48,2.34],[52,2.22],
+        [56,2.09],[60,1.96],[64,1.83],[68,1.7],[72,1.57],[76,1.44],
+        [79,1.34],[80,.85],[83,.81],[86,.76],[88,.72]]:[[3.13,2.72],[7,2.42],[11,2.05],[14.5,1.75],[18,1.46],
         [21,1.38],[24,1.31],[27,1.23],[30,1.16],[33,1.09],[36,1.02],[39,.95],
         [42,.87],[44.5,.61],[47,.56],[49.5,.51],[52,.46],[54,.39]];
       const corner=(i,[y,w])=>at(PI*.25+i*PI*.5,w*1.4142,base+y);
       for(let k=1;k<levels.length;k++){
-        const lo=levels[k-1],hi=levels[k],r=.049+lo[1]*.046;
+        const lo=levels[k-1],hi=levels[k],r=station?.085+lo[1]*.042:.049+lo[1]*.046;
         for(let i=0;i<4;i++){
           const a=corner(i,lo),b=corner(i,hi),c=corner(i+1,hi),d=corner(i+1,lo);
           strut(truss,a,b,r,steel,r*.93,6);
           strut(truss,b,c,.064,zinc,.064,4);
-          strut(truss,a,c,r*.47,k%3?0x6c6a61:0x844734,r*.47,4);
+          strut(truss,a,c,r*.47,station||k%3?0x6c6a61:0x844734,r*.47,4);
           strut(truss,b,d,r*.42,steel,r*.42,4);
+          if(station&&lo[0]>=23.5){
+            const mid=(u,v)=>u.map((q,j)=>(q+v[j])*.5);
+            strut(truss,mid(a,b),mid(d,c),.057,zinc,.057,4);
+          }
           if(k<5)box(truss,a,.42,.23,.42,zinc);
         }
       }
       // Square steel service stages, vertical feeders and repeated dipole
       // arrays as seen from the foot of the Dashushan transmitter. Only
       // the separate 18 m visitor deck and stairs are walkable.
-      const priorSeed=seed;
+      const priorSeed=station?stationSeed:seed;
       const girder=(a,b,w=.034,tint=steel)=>strut(truss,a,b,w,tint,w,4);
-      for(const off of [-.27,0,.27])strut(truss,[tx+off,base+3,tz],[tx+off,base+54,tz],.075,0x4d4840,.057,5);
-      for(const [h,r] of [[11,3.18],[30,2.14],[42,1.74],[54,1.13]]){
+      const cap=levels[levels.length-1][0];
+      for(const off of [-.27,0,.27])strut(truss,[tx+off,base+levels[0][0],tz],[tx+off,base+cap,tz],station?.146:.075,0x4d4840,.057,5);
+      const stages=station?[[40,4.92],[79,3.02],[88,1.81]]:[[11,3.18],[30,2.14],[42,1.74],[54,1.13]];
+      for(const [h,r] of stages){
         const y=base+h;
-        box(truss,[tx,y,tz],2*r,.21,2*r,steel);
+        box(truss,[tx,y,tz],2*r,station?.46:.21,2*r,steel);
+        if(station)box(truss,[tx,y+.21,tz],2*r+.11,.1,2*r+.11,zinc);
+        const support=levels[levels.findIndex(([height])=>height===h)-1];
         for(let i=0;i<4;i++){
           const side=(t,dh)=>[tx+[r,t,-r,-t][i],y+dh,tz+[t,-r,-t,r][i]];
+          if(station){
+            girder(corner(-i,support),side(r,0),.112,zinc);
+            girder(side(-r,-.42),side(r,-.42),.094,steel);
+            for(let j=-2;j<=2;j++)girder([tx,y-.22,tz],side(j*r*.45,-.42),.082,zinc);
+          }
           for(let j=0;j<4;j++){
             const t=r*(j*.5-1);
             girder(side(t,.1),side(t,.78),.034,zinc);
@@ -544,9 +608,11 @@ const Ridge=(()=>{
         // A bird stands on the short return at the first east rail post.
         if(h===30)girder(at(PI/8,r,y+.78),[tx+r,y+.78,tz+r*sin(PI/8)],.038,white);
       }
+      const arrays=station?[[42,10,2.54,.86],[54,10,2.24,.86],[66,11,1.86,.83],[81,5,.88,.46]]:
+        [[6.1,4,2.38,1.04],[31.5,6,1.24,.71],[45,4,.65,.48]];
       for(let i=0;i<4;i++){
         const a=PI*.5*i;
-        for(const [h,n,offset,reach] of [[6.1,4,2.38,1.04],[31.5,6,1.24,.71],[45,4,.65,.48]]){
+        for(const [h,n,offset,reach] of arrays){
           const far=offset+reach;
           girder(at(a,offset,base+h-.47),at(a,offset,base+h+n-.32),.037,zinc);
           for(const level of [Math.ceil(h/3)*3,h+n-.5]){
@@ -583,7 +649,23 @@ const Ridge=(()=>{
       // Metal boxes do not use wood grain. Keep later landmarks on the
       // same deterministic seed regardless of antenna count.
       seed=priorSeed;
-      for(const [a,h,r,w] of [[.2,4.4,3.86,.94],[1.16,4.1,3.71,.76],[3.1,4.6,3.9,1.04],
+      // Large weather covers on short cylindrical microwave housings.
+      // Offset in azimuth and height so the far-side units stay readable.
+      if(station)for(const [a,h,r,w,tint] of [
+        [2.58,26,5.93,2.42,0xfff6e2],[4.01,29.2,5.5,1.92,white],[3.12,25.6,4.54,1.26,0xbcc4c1],
+        [2.23,34.7,4.78,.91,0xe6c77c],[.3,27,4.92,1.97,white],[1.38,31.5,4.76,1.35,white],
+        [5.27,24.9,5.16,1.62,white],[5.89,34.1,4.42,.94,0xd9ccab]]){
+        const y=base+h;
+        for(const dy of [-1,1])girder(at(a,2.92,y+dy*1.35),at(a,r-.41,y),.14);
+        const shell=(offset,depth,radius,col)=>{
+          const g=new T.CylinderGeometry(radius,radius,depth,24);
+          append(truss,g.rotateZ(-1.47).rotateY(-a).translate(...at(a,r+offset,y+.101*offset)),col);
+        };
+        shell(-.36,.81,w,0x969b97);
+        shell(.025,.16,w*1.035,0xc9c8be);
+        shell(.115,.05,w*.968,tint);
+      }
+      else for(const [a,h,r,w] of [[.2,4.4,3.86,.94],[1.16,4.1,3.71,.76],[3.1,4.6,3.9,1.04],
         [4.2,4.1,3.82,.73],[.62,12.1,3,.61],[2.9,14,2.63,.69],[5.4,26.3,2,.64],[1.5,31,1.9,.52]]){
         const y=base+h;
         bar(truss,at(a,r-1.8,y-.47),at(a,r,y),.076,steel);
@@ -601,7 +683,14 @@ const Ridge=(()=>{
         }
         bar(truss,at(a,r+.46,y+.05),feed,.076,steel,.065,6);
       }
-      for(let i=0;i<7;i++){
+      if(station){
+        const length=T0.perch-base-cap;
+        for(let j=0;j<8;j++){
+          const y=base+cap+j*length/8;
+          bar(truss,[tx,y,tz],[tx,y+length/8,tz],.48-.043*j,j===5||j===7?white:red,.437-.043*j,8);
+        }
+        for(let j=0;j<3;j++)drum(T0.perch-.48-j*.77,.22,.36,red,8);
+      }else for(let i=0;i<7;i++){
         const y=base+54+i*1.7;
         bar(truss,[tx,y,tz],[tx,y+1.7,tz],.33-.036*i,i%2?white:red,.294-.036*i,8);
         if(i<4)for(let j=0;j<4;j++){
@@ -1004,9 +1093,10 @@ const Ridge=(()=>{
     mast.onBeforeCompile=s=>{
       // A little high-altitude haze, clear of the denser mist under the trees.
       s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',
-        '#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,.43*smoothstep(18.,126.,vFogDepth));\n#endif');
+        `#ifdef USE_FOG\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,${summitOnly?'.30*smoothstep(32.,440.,vFogDepth)':'.43*smoothstep(18.,126.,vFogDepth)'});\n#endif`);
     };
-    finish(truss,mast,true,false);
+    const transmitter=finish(truss,mast,true,false);
+    transmitter.name='大蜀山发射台';
     finish(lights,new T.MeshBasicMaterial({vertexColors:true,fog:false}),false,false);
     const rings=canvas(256,256);
     rings.fillStyle='#392418';rings.fillRect(0,0,256,256);

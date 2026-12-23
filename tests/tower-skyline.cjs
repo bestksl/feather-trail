@@ -26,7 +26,9 @@ const {chromium}=require('playwright');
       const {x,z,deckOut}=Shushan.tower;
       const {renderer,scene,camera}=World.field;
       cam.x=x;cam.z=z+deckOut-.4;cam.y=Shushan.floor(cam.x,cam.z)+1.62;
-      cam.pitch=-25*Math.PI/180;cam.yaw=Math.PI;cam.mm=World.wide;cam.frame=1;
+      // The expanded park renders the forest all the way to the horizon.
+      // Put the same sample strip above the canopy on both maps.
+      cam.pitch=(Shushan.big?-10:-25)*Math.PI/180;cam.yaw=Math.PI;cam.mm=World.wide;cam.frame=1;
       World.project();World.draw(0,group,null);
       const gl=renderer.getContext(),w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       // Stay above the foreground canopy, below the sun. Sample across ±π
@@ -38,11 +40,14 @@ const {chromium}=require('playwright');
         delta.push(Math.max(...[0,1,2].map(n=>Math.abs(bytes[i+n]-bytes[i+n+12]))));
       }
       delta.sort((a,b)=>a-b);
-      const skyline=scene.getObjectByName('Shufeng Bay skyline');
-      const district=scene.getObjectByName('Shufeng Bay waterfront').parent;
-      const meshes=[skyline,...district.children].filter(o=>o.geometry);
-      return {height:cam.y,walkable:World.clear(cam.x,cam.z),far:camera.far,
+      const big=!!Shushan.big;
+      const skyline=scene.getObjectByName(big?'合肥天际线':'Shufeng Bay skyline');
+      const district=big?scene:scene.getObjectByName('Shufeng Bay waterfront').parent;
+      const meshes=big?[skyline]:[skyline,...district.children].filter(o=>o.geometry);
+      const mast=scene.getObjectByName('大蜀山发射台');
+      return {big,height:cam.y,deck:Shushan.tower.top,walkable:World.clear(cam.x,cam.z),far:camera.far,
         median:delta[delta.length>>1],rows,visible:skyline.visible&&district.visible,
+        towerTriangles:mast.geometry.index.count/3,
         meshes:meshes.length,triangles:meshes.reduce((sum,m)=>sum+(m.count||1)*
           (m.geometry.index||m.geometry.attributes.position).count/3,0)};
     });
@@ -50,7 +55,9 @@ const {chromium}=require('playwright');
     assert.deepEqual(errors,[]);
     assert.ok(sample.walkable&&sample.height>75&&sample.visible,'upper balcony and visible bay');
     assert.ok(sample.rows>12&&sample.median<=4,'discontinuous fog at south meridian');
-    assert.equal(sample.far,165,'do not extend the forest draw distance');
+    assert.ok(Math.abs(sample.height-sample.deck-1.62)<.01,'camera at walking height');
+    assert.equal(sample.far,sample.big?4000:165,'summit view distance');
+    assert.ok(sample.towerTriangles>0&&sample.towerTriangles<30000,'single transmitter mesh budget');
     assert.ok(sample.meshes<=4&&sample.triangles<30000,'mobile skyline geometry budget');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

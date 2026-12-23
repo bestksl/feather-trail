@@ -130,7 +130,9 @@ const Dashu=(()=>{
     return {x,z,yaw};
   }
   function expand(base){
-    const tower={...base.tower,base:peak,top:peak+18,perch:peak+66,stairY:a=>base.tower.stairY(a)+peak-base.peak};
+    const tower={...base.tower,base:peak,top:peak+18,perch:peak+96,
+      station:{x:base.tower.x-13.5,z:base.tower.z,halfX:5.5,halfZ:12},
+      stairY:a=>base.tower.stairY(a)+peak-base.peak};
     const nearTower=(x,z)=>abs(x+62)<8&&abs(z+9)<8&&hypot(x+62,z+9)<7.62;
     const board=(x,z)=>Foothills.board(x,z)||base.summitDeck(x,z)||pierAt(x,z)||wet(x,z)&&W.board(x-wx,z-wz)||court(x,z)&&KaifuPark.deck(...campus(x,z));
     function floor(x,z){
@@ -143,6 +145,8 @@ const Dashu=(()=>{
     function walkable(x,z){
       if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
       if(Foothills.blocked(x,z))return false;
+      const b=tower.station;
+      if(abs(x-b.x)<b.halfX+.3&&abs(z-b.z)<b.halfZ+.3)return false;
       if(nearTower(x,z))return base.walkable(x,z);
       if(wet(x,z)&&W.blocked(x-wx,z-wz)||court(x,z)&&KaifuPark.blocked(...campus(x,z)))return false;
       return pierAt(x,z)||!basin(x,z,1.012);

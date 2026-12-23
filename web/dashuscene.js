@@ -235,13 +235,13 @@ const DashuScene=(()=>{
       const batch=cell(x,z),tint=bloom?0xffbcb4:winter?0xe4efff:0x91ad62;
       for(let j=0;j<min(3,n);j++)batch.leaves.push([x,y+r*.35,z,r*1.5,r,r,tint,j*1.56+.2]);
     }
-    function grow(x,z,h,r){
+    function grow(x,z,h,r,skip=false){
       const y=ground(x,z),batch=cell(x,z),w=h*(.54+random()*.32);
-      const tint=palette[floor(random()*3)];
+      const tint=palette[floor(random()*3)],angle=random()*PI;
+      if(skip)return;
       shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1920-h*.21)*.4,(z+1920+h*.19)*.4,w*.31,0,2*PI);shade.fill();
       batch.near.push([x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388]);
       batch.far.push([x,y+h*.68,z,w*2.17,h*1.24,1,winter?tint:season===2?0xffac59:0xc6d891]);
-      const angle=random()*PI;
       for(let i=0;i<2;i++)batch.leaves.push([x,y+h*.73,z,w*1.6,h*.88,w,winter?0xfaffff:season===2?0xefaf54:0xbdd686,angle+i*PI/2]);
       const o={x,z,r:r*1.12};
       if(h>6&&S.trail(x,z)<9)o.bark=[x,y+2.5,z,r*.9];
@@ -417,8 +417,11 @@ const DashuScene=(()=>{
         entries.some(st=>abs(u-st.x)<24&&abs(v-st.z)<32)||Foothills.reserved(u,v))continue;
       const h=ground(u,v);
       if(random()<(h>42?.06:.32))continue;
-      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21);
-      if(S.trail(u,v,true)<5)bush(u,h,v,3.9);
+      // Trim the west service yard, leaving the surrounding canopy intact.
+      const b=S.tower.station;
+      const yard=abs(u-b.x)<b.halfX+10&&abs(v-b.z)<b.halfZ+9;
+      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard);
+      if(!yard&&S.trail(u,v,true)<5)bush(u,h,v,3.9);
     }
     // Low shrubs frame the near lip without hiding water behind the crowns.
     for(let k=0;k<64;k++){

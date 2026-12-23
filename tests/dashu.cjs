@@ -36,6 +36,17 @@ for(const line of S.network)for(const point of line){
 for(const [night,season] of [[false,1],[true,3]]){
   const scene=new T.Scene(),land=S.create(scene,images,night,season);
   P.reset(land.obstacles);
+  const tower=S.tower,hall=tower.station,mast=scene.getObjectByName('大蜀山发射台');
+  assert.ok(mast&&land.occluders.includes(mast));
+  mast.geometry.computeBoundingBox();
+  assert.ok(Math.abs(mast.geometry.boundingBox.max.y-tower.perch)<.01);
+  assert.ok(!P.clear(hall.x,hall.z)&&!P.clear(hall.x+hall.halfX,hall.z+hall.halfZ));
+  for(let i=0;i<=96;i++){
+    const t=tower.turn*i/96,a=tower.start+t;
+    const x=tower.x+tower.mid*Math.cos(a),z=tower.z+tower.mid*Math.sin(a);
+    assert.ok(P.clear(x,z,.28),'transmitter stair '+i);
+    assert.ok(Math.abs(S.floor(x,z)-tower.stairY(t))<.01);
+  }
   for(const [i,s] of S.stations.entries()){
     assert.ok(P.clear(s.x,s.z),s.name);
     assert.equal(S.zone(s.x,s.z),i);
