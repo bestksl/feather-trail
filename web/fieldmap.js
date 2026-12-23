@@ -444,7 +444,6 @@ const FieldMap=(()=>{
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
       '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
       '<div class="stationList">'+
-      (BirdWalk.available()?'<button id="walkList"><strong>'+BirdWalk.label()+'</strong><small>选路线</small></button>':'')+
       (cam.place===7&&Math.hypot(cam.x-24,cam.z+4)<55?
         '<button id="openSill"><strong>小坝放水</strong><small>约 10 秒</small></button>':'')+
       stations.map((s,i)=>{
@@ -452,8 +451,6 @@ const FieldMap=(()=>{
         return '<button data-stop="'+i+'" title="'+(cam.place===5?s.night:s.day)+'"><strong>'+s.name+'</strong><small>'+d+' m</small></button>';
       }).join('')+'</div><p id="noStops" hidden>没找到这个站点</p></div></div>','parkMenu');
     const canvas=$('parkPlan'),buttons=[...dialog.querySelectorAll('[data-stop]')];
-    const walk=$('walkList');
-    if(walk)walk.onclick=()=>BirdWalk.open();
     const release=dialog.querySelector('#openSill');
     if(release)release.onclick=()=>{
       dialog.close();World.releaseWater(clock);
@@ -480,7 +477,6 @@ const FieldMap=(()=>{
     });
     $('findStop').oninput=e=>{
       const q=e.target.value.trim();
-      if(walk)walk.hidden=!!q;
       if(release)release.hidden=!!q;
       buttons.forEach((el,i)=>el.hidden=!stations[i].name.includes(q));
       const matches=buttons.filter(el=>!el.hidden);
@@ -507,7 +503,7 @@ const FieldMap=(()=>{
       '<button id="mapStops" aria-haspopup="dialog">选站</button>'+
       '<button id="mapClose" aria-label="收起地图">'+icon('close')+'</button></div>'+
       '<div id="mapChoice"><div class="pinHint">'+icon('pin')+'<strong>点地图选目的地</strong>'+
-      '<span>长按放大，拖动微调</span><small></small><button id="walkOffer" aria-haspopup="dialog" hidden></button></div></div>'+
+      '<span>长按放大，拖动微调</span><small></small></div></div>'+
       '<div class="mapTools"><button id="mapOut" aria-label="缩小">'+icon('minus')+'</button>'+
       '<button id="mapFollow" title="回到我的位置" aria-label="回到我的位置">'+icon('focus')+'</button>'+
       '<button id="mapIn" aria-label="放大">'+icon('plus')+'</button></div></div>';
@@ -740,7 +736,6 @@ const FieldMap=(()=>{
       b.innerHTML=icon(big?'shrink':'open');drawLive();
     };
     $('mapStops').onclick=()=>{close();details()};
-    $('walkOffer').onclick=()=>{close();BirdWalk.open()};
     function close(){
       if(sheet.hidden)return;
       cancelAnimationFrame(frame);cancel();sheet.hidden=true;
@@ -759,8 +754,6 @@ const FieldMap=(()=>{
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
-      $('walkOffer').hidden=!BirdWalk.available();
-      $('walkOffer').textContent=BirdWalk.label();
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);
     }

@@ -1,11 +1,11 @@
 #camera.onlineRoom #macroOpen{display:none}
-#microLink{background:#0c251cbd;backdrop-filter:blur(12px);color:#ffe6a4;border:1px solid #ffe8ad7a;border-radius:3em;white-space:nowrap}
-#microLink:hover{background:#263d29ee;border-color:var(--accent)}
-#microLink{padding:.4em .95em;font-size:13px}
+#microLink,#albumWalk{background:#0c251cbd;backdrop-filter:blur(12px);color:#ffe6a4;border:1px solid #ffe8ad7a;border-radius:3em;white-space:nowrap}
+#microLink:hover,#albumWalk:hover{background:#263d29ee;border-color:var(--accent)}
+#microLink,#albumWalk{padding:.4em .95em;font-size:13px}
 @media (max-width:960px) and (orientation:landscape),(pointer:coarse) and (max-height:960px) and (orientation:portrait){
  .atlasSelect #enterSite{padding:0 1.2em;gap:.5em}
  .atlasSelect #period button{padding:0 .7em}
- #microLink{font-size:12px}
+ #microLink,#albumWalk{font-size:12px}
 }
 @media (max-width:710px) and (orientation:landscape),(pointer:coarse) and (max-height:710px) and (orientation:portrait){
  .fieldKit #gyro span{display:none}

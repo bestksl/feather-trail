@@ -295,11 +295,14 @@ const World = (() => {
       slice=performance.now();
     }
   }
-  function center(place,staged){
+  function center(place,staged,newOuting=false){
     // Some hosts supply only Atlas.season and use -1 for an unset choice.
     const seasonal=place===4||place===5||place===7;
     const season=seasonal&&Atlas.season>=0&&Atlas.season<=3?Atlas.season:1;
-    if(!scene||place!==cam.place||(seasonal&&cam.season!==season)||
+    // Leaving for the title and starting the same season is a fresh outing.
+    // Returning from a map, a photo or the guide keeps the existing branches.
+    const refreshForest=newOuting&&(place===4||place===5)&&Shushan.big;
+    if(!scene||refreshForest||place!==cam.place||(seasonal&&cam.season!==season)||
       ((place===4||place===5)&&land.compact!==(Shushan.westBound()===-64))){
       dispose();warmed=false;scene=staged?.scene??new T.Scene();if(place===0&&World.useGrove&&renderer.capabilities.isWebGL2){
         try{land=Woodland.create(scene,images,canvas)}
@@ -612,17 +615,29 @@ const World = (() => {
     const all=group.offscreen?group.concat(group.offscreen):group;
     const priority=b=>b.key===cam.focusKey?4:
       typeof CallTrail!=='undefined'&&CallTrail.tracks(b.id,b.key)?3:b.flight?0:1;
+    // Compare the projected bodies of close neighbours only. Birds on
+    // separate depth planes, passing flights and small edge contacts remain.
+    function stacked(a,b){
+      if(!a.visible||!b.visible||a.flight||b.flight||a.depth<=0||b.depth<=0||
+        Math.abs(a.depth-b.depth)>Math.min(4,.24*Math.min(a.depth,b.depth)))return false;
+      const w=Math.min(a.left+a.sw,b.left+b.sw)-Math.max(a.left,b.left);
+      if(!(w>0))return false;
+      const h=Math.min(a.sy+a.sh,b.sy+b.sh)-Math.max(a.sy,b.sy);
+      const area=a.sw*a.sh,other=b.sw*b.sh;
+      return h>0&&w*h>Math.max(.58*Math.min(area,other),.29*Math.max(area,other));
+    }
     let excluded;
     for(let i=0;i<all.length;i++){
       const a=all[i];
       if(excluded?.has(a))continue;
       for(let j=0;j<i;j++){
-        const b=all[j],dx=a.x-b.x;
-        if(Math.abs(dx)>1.6||Math.abs(a.z-b.z)>1.6||Math.abs(a.y-b.y)>.65||excluded?.has(b))continue;
-        const r=Math.min(1.6,.49*((lengths[a.id]||.45)+(lengths[b.id]||.45)));
-        if(dx*dx+(a.z-b.z)**2+4*(a.y-b.y)**2>=r*r)continue;
+        const b=all[j],dx=a.x-b.x,dz=a.z-b.z,dy=a.y-b.y;
+        if(Math.abs(dx)>5||Math.abs(dz)>5||Math.abs(dy)>5||excluded?.has(b))continue;
+        const r=Math.min(1.6,.49*((a.width||lengths[a.id]||.45)+(b.width||lengths[b.id]||.45)));
+        if(dx*dx+dz*dz+4*dy*dy>=r*r&&!stacked(a,b))continue;
         excluded??=new Set();
-        const lose=priority(a)>priority(b)?b:a;
+        const diff=priority(a)-priority(b);
+        const lose=diff>0||diff===0&&a.visible&&(!b.visible||a.depth<b.depth)?b:a;
         excluded.add(lose);
         if(lose===a)break;
       }
