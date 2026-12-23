@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['各地图新增「观光车直达」，选好目的地，约 3 秒到站','路外目的地在附近下车，跟着箭头步行，巢湖跨岸仍需乘船','保留「沿路骑行」和「自己走」，想看沿途风景可随时停下'];
+  const notes=['骑车也能听声锁定，新增分叉树枝和林下觅食','多处湖岸和环湖步道更新，所有镜头都能穿炮衣','图鉴总榜自动统计，默认匿名。登录断线后自动重试'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

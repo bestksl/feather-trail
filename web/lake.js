@@ -100,14 +100,22 @@ const LakePark=(()=>{
     water.rotation.x=-Math.PI/2;water.position.set(0,Trail.water,Trail.lakeWaterEdge-85);scene.add(water);
     // 镜秋湖: the new southern lake sits in a hollow cut from the same ground.
     const lakeWater=new T.Mesh(new T.CircleGeometry(1,96).rotateX(-Math.PI/2),water.material);
+    const rim=lakeWater.geometry.attributes.position;
+    for(let i=1;i<rim.count;i++){
+      const x=rim.getX(i),z=rim.getZ(i),r=Trail.lake3.edge(Math.atan2(z,x));
+      rim.setXYZ(i,x*r,0,z*r);
+    }
     lakeWater.scale.set(Trail.lake3.rx*Trail.lakeWaterScale,1,Trail.lake3.rz*Trail.lakeWaterScale);
     lakeWater.position.set(Trail.lake3.x,Trail.water,Trail.lake3.z);scene.add(lakeWater);
     // A ring of bank from the ground rim down below the waterline hides the seam.
     {
       const pos=[],ix=[],N=128,rows=[[1.004,0],[.95,-.12],[.855,-.42]];
       for(let i=0;i<=N;i++){
-        const a=i/N*2*Math.PI,c=Math.cos(a),s=Math.sin(a);
-        for(const [k,y] of rows)pos.push(Trail.lake3.x+k*Trail.lake3.rx*c,y,Trail.lake3.z+k*Trail.lake3.rz*s);
+        const a=i/N*2*Math.PI;
+        for(const [k,y] of rows){
+          const [x,z]=Trail.lake3.point(a,k);
+          pos.push(x,y,z);
+        }
       }
       for(let i=0;i<N;i++)for(let j=0;j<2;j++){
         const a=i*3+j,b=(i+1)*3+j;ix.push(a,b,a+1,b,b+1,a+1);
@@ -156,7 +164,7 @@ const LakePark=(()=>{
     const outline=new T.Shape();
     outline.moveTo(-150,-222);outline.lineTo(150,-222);outline.lineTo(150,2.5);outline.lineTo(-150,2.5);outline.closePath();
     const hollow=new T.Path();
-    hollow.absellipse(Trail.lake3.x,-Trail.lake3.z,Trail.lake3.rx,Trail.lake3.rz,0,Math.PI*2,true,0);
+    hollow.setFromPoints(Trail.lake3.outline(1).map(([x,z])=>new T.Vector2(x,-z)));hollow.closePath();
     outline.holes.push(hollow);
     const ground=new T.Mesh(new T.ShapeGeometry(outline),groundMat);
     ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);

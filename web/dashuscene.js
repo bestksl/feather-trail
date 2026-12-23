@@ -139,10 +139,15 @@ const DashuScene=(()=>{
         diffuseColor.rgb+=vec3(.33,.39,.43)*smoothstep(1.75,2.,w);`);
     };
     for(const l of S.lakes){
-      const part=mesh(new T.CircleGeometry(1,90),water,'水岸');
+      const pool=new T.CircleGeometry(1,96),verts=pool.attributes.position;
+      for(let j=1;j<verts.count;j++){
+        const x=verts.getX(j),y=verts.getY(j),r=l.edge(Math.atan2(-y,x));
+        verts.setXY(j,x*r,y*r);
+      }
+      const part=mesh(pool,water,'水岸');
       part.rotation.x=-PI/2;part.scale.set(l.rx*1.06,l.rz*1.06,1);part.position.set(l.x,l.y,l.z);
     }
-    const boxes=[],rocks=[],branches=[],clusters=new Map(),matrix=new T.Object3D(),ink=new T.Color();
+    const boxes=[],rocks=[],clusters=new Map(),matrix=new T.Object3D(),ink=new T.Color();
     function instances(list,g,m,name,solid=false){
       if(!list.length)return;
       const item=new T.InstancedMesh(g,m,list.length);
@@ -267,10 +272,78 @@ const DashuScene=(()=>{
       obstacles.push(o);
       return [x,y,z,h];
     }
+    const treeKey=(x,z)=>Math.round(x*100)*1e6+Math.round(z*100);
+    // Six leader curves × four branching patterns. Use a separate random
+    // stream for each limb, leaving terrain, collisions and other trees
+    // unchanged. The foot lies on the top ridge of a level saddle.
+    const leaders=[
+      [.19,.44,.61,.14,.25],[.34,.22,.72,.09,-.16],
+      [.21,.12,.55,.33,.19],[.38,.49,.74,.19,.06],
+      [.23,.28,.69,-.1,-.2],[.31,.35,.56,.25,-.08]
+    ];
+    function limb(batch,points,radii){
+      const {p,uv,ix}=batch.wood??={p:[],uv:[],ix:[]};
+      const sides=6,base=p.length/3;
+      for(let i=0;i<points.length;i++){
+        const [x,y,z]=points[i],a=points[max(0,i-1)],b=points[min(points.length-1,i+1)];
+        const dx=b[0]-a[0],dz=b[2]-a[2],n=hypot(dx,dz)||1;
+        for(let j=0;j<sides;j++){
+          const q=j*PI/3,r=radii[i],d=sin(q)*r/n;
+          p.push(x-dz*d,y+r*cos(q),z+dx*d);
+          uv.push(j/sides,i*.52);
+          if(i){
+            const k=base+i*sides+j,h=base+i*sides+(j+1)%sides;
+            ix.push(k-sides,h-sides,k,k,h-sides,h);
+          }
+        }
+      }
+    }
     function twig([x,y,z,h],dx,dz,dy){
-      const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy;
-      branches.push([x+dx*.5,a-.14,z+dz*.5,l+.18,.095,.12,0x624a32,-Math.atan2(dz,dx),.21/l]);
-      return [x+dx,a+.018,z+dz];
+      const l=hypot(dx,dz),a=y+min(3.25,h*.4)+dy,batch=cell(x,z);
+      let salt=Math.round(sin(23*x+17*z+dx+dy*18)*2147483647);
+      const rand=()=>((salt=(Math.imul(salt,1664525)+1013904223)>>>0)/4294967296);
+      const style=floor(24*rand()),fork=style%4,side=rand()<.5?-1:1;
+      const [u,b,v,c,w]=leaders[floor(style/4)];
+      const s=min(l,2.8),r=.033+rand()*.017;
+      // Join the stem below its visible end even for the highest tips.
+      const baseY=min(a-.22-rand()*.36,y+.56*h);
+      const point=(k,f,j)=>[x+k*dx-j*dz,a+f,z+k*dz+j*dx];
+      const start=[x,baseY,z];
+      const knee=point(u,(baseY-a)*.67-b*s*.44,w*side);
+      const elbow=point(v,(baseY-a)*.28-c*s*.37,w*side*(rand()-.28));
+      const contact=point(1,0,0),end=point(1.1+rand()*.24,(rand()-.25)*s*.24,side*.12);
+      const heel=point(1-.12/l,0,0),toe=point(1+.1/l,0,0);
+      limb(batch,[start,knee,elbow,heel,contact,toe,end],[.116,.093,.067,r+.007,r,r*.85,.009]);
+      const sprout=(from,angle,length,rise,thick)=>{
+        const q=Math.atan2(dz,dx)+angle;
+        const b=[from[0]+length*cos(q),from[1]+rise,from[2]+length*sin(q)];
+        const m=[(from[0]+b[0])*.5+.09*sin(q),(from[1]+b[1])*.5-.11,(from[2]+b[2])*.5-.09*cos(q)];
+        limb(batch,[from,m,b],[thick,thick*.64,.006]);
+        return b;
+      };
+      const bud=sprout(fork===1?elbow:knee,side*(.48+.8*rand()),s*(.32+.38*rand()),(.14+.34*rand())*s,.052);
+      if(fork!==0)sprout(elbow,-side*(.35+rand()),s*.44,fork===2?-.23:.29,.034);
+      if(fork>=2)sprout(bud,side*1.46,s*.18,.21,.015);
+      if(fork===3)sprout(knee,-side*1.38,s*.48,.62,.043);
+      if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI]);
+      const tip=point(1,r,0);
+      tip.style=style;
+      tip.layer=a-y<2.5?'low':a-y<5?'fork':a-y<h*.84?'crown':'top';
+      tip.tree=treeKey(x,z);
+      return tip;
+    }
+    // Extend a real branch from the trunk, beyond the crown cards.
+    // Preserve the terrain RNG and keep the new twigs in the same draw batch.
+    function highBranch(tree,a,top){
+      const h=tree[3],r=h*(top?.31:.47);
+      return twig(tree,r*sin(a),-r*cos(a),h*(top?.92:.62)-min(3.25,h*.4));
+    }
+    function leafLitter(x,z){
+      if(!S.walkable(x,z)||S.board(x,z)||S.yard(x,z)||S.trail(x,z,true)<1.8||S.basin(x,z,1.05))return;
+      const h=ground(x,z);
+      if(abs(ground(x+.85,z)-h)>.3||abs(ground(x-.85,z)-h)>.3)return;
+      if(obstacles.some(o=>abs(o.x-x)<o.r+1.2&&abs(o.z-z)<o.r+.5))return;
+      A.litter.push(Object.assign([x,h+.013,z],{layer:'ground',soil:ground}));
     }
     ShushanGates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY:ground,entries:stations.slice(22,25)});
     // The three gates have paved aprons or ramps instead of raw forest soil.
@@ -386,14 +459,16 @@ const DashuScene=(()=>{
     const pen=windows.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,64,256);
     for(let i=0;i<7;i++)for(let j=0;j<27;j++){pen.fillStyle=night&&random()<.35?'#ffd083':'#758994';pen.fillRect(2+i*9,3+j*9,6,5)}
     instances(houses,new T.BoxGeometry(),lambert({map:texture(windows)}),'合肥天际线');
-    Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],8:[],13:[]});
+    Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
     // Each outing draws fresh residents. Occupancy and species never
     // affect the seeded terrain or the roosts used by nocturnal birds.
     function singer(stop,branches,required=false){
       if(branches.length<2||!required&&Math.random()<.16)return;
-      const start=floor(Math.random()*branches.length);
-      const home=branches[start],refuge=branches[(start+1+floor(Math.random()*(branches.length-1)))%branches.length];
-      const id=[19,23,10,21][floor(Math.random()*4)];
+      const id=(season===0||season===1?[19,23,10,21]:[19,23,10,13])[floor(Math.random()*4)];
+      const draw=points=>(typeof Wildlife==='undefined'?null:Wildlife.chooseSeat?.(id,points))??points[floor(Math.random()*points.length)];
+      const home=draw(branches);
+      const away=branches.filter(p=>p.tree!==home.tree);
+      const refuge=draw(away.length?away:branches.filter(p=>p!==home));
       seats.push({id,stop,home,refuge,branches,phase:Math.random()*6.28,canopy:true,size:1,face:Math.random()<.5?-1:1});
     }
     // Put birds on branch tips at the field stops, never at interpolated
@@ -418,11 +493,22 @@ const DashuScene=(()=>{
         if(ground(u,v)>83)A.deep.push(p);
         if(owlStand&&perches.length<=3){
           A[i].push(p);
-          A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
-          // Keep escape branches free when the seasonal visitors share a stand.
-          if(night)A[i].push(twig(tree,-cos(a)*1.95,-sin(a)*1.95,.84));
+          if(!night)A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
         }
         bush(u,tree[1],v,2.8);
+      }
+      // A night stand needs independent trees for simultaneous owl
+      // territories, not three competing positions on each trunk.
+      if(owlStand&&night){
+        const saved=seed;
+        for(let j=0;j<180&&A[i].length<9;j++){
+          const a=j*2.399963,d=8.7+(j*1.39)%6;
+          const u=x+sin(a)*d,v=z-cos(a)*d;
+          if(S.trail(u,v,true)<1.8||!S.walkable(u,v)||obstacles.some(o=>hypot(o.x-u,o.z-v)<o.r+2.55))continue;
+          const tree=grow(u,v,9+random()*5,.21);
+          A[i].push(twig(tree,-sin(a)*1.51,cos(a)*1.51,.6+1.95*random()));
+        }
+        seed=saved;
       }
       // Use the existing trees inside the gate instead of planting in parking bays.
       if(i===21)for(const tree of gateTrees){
@@ -432,8 +518,16 @@ const DashuScene=(()=>{
       if(perches.length>=2&&(!night||i===8||i===13||i===26)){
         if(night)seats.push({id:i===26?29:i===8?28:27,stop:i,home:perches[0],refuge:perches[1],size:1,face:1});
         else{
-          if(perches.length===2)for(const [tree,a] of forks)
-            perches.push(twig(tree,1.3*cos(a),1.3*sin(a),.94));
+          for(const [j,[tree,a]] of forks.entries()){
+            const turn=j%2?1:-1;
+            const high=highBranch(tree,a+turn*2.3,j%2===0);
+            const low=twig(tree,turn*1.63*cos(a),turn*1.63*sin(a),-1.55);
+            const side=highBranch(tree,a-turn*1.94,j%2!==0);
+            perches.push(high,low);
+            A.tree.push(side);
+            if(tree[1]>83)A.deep.push(side);
+            leafLitter(tree[0]+2.6*sin(a),tree[2]-2.6*cos(a));
+          }
           singer(i,perches);
         }
       }
@@ -467,8 +561,18 @@ const DashuScene=(()=>{
       // Trim the west service yard, leaving the surrounding canopy intact.
       const b=S.tower.station;
       const yard=abs(u-b.x)<b.halfX+10&&abs(v-b.z)<b.halfZ+9;
-      grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard,true);
-      if(!yard&&S.trail(u,v,true)<5)bush(u,h,v,3.9);
+      const tree=grow(u,v,overlook?min(17,2+.063*(u-30))*(.67+random()*.33):h>42?13+random()*8:9+random()*8,.19+random()*.21,yard,true);
+      const edge=S.trail(u,v,true);
+      if(!yard&&edge<5)bush(u,h,v,3.9);
+      // Use real trail trees between stations, without changing the seed
+      // that positions the vegetation or adding a per-frame search.
+      if(tree&&!night&&edge<22&&edge>3.5&&sin(u*.43+v*.79)>.22){
+        const a=u*.13+v*.27;
+        const p=cos(a)>.1?highBranch(tree,a,sin(a)>.06):twig(tree,1.64*sin(a),1.64*cos(a),1.36*cos(3*a));
+        A.tree.push(p);
+        if(cos(3*a)<-.35)leafLitter(u+2.3,v);
+        if(h>83)A.deep.push(p);
+      }
     }
     // Low shrubs frame the near lip without hiding water behind the crowns.
     for(let k=0;k<64;k++){
@@ -486,13 +590,17 @@ const DashuScene=(()=>{
       if(!regions.has(id))regions.set(id,[]);
       regions.get(id).push(...a.far);
       a.trunks=instances(a.near,cylinder,wood,'乔木',true);
+      if(a.wood){
+        const {p,uv,ix}=a.wood;
+        a.limbs=mesh(geometry(p,uv,ix),wood,'栖枝',true);
+        a.wood=null;
+      }
       a.cards=instances(a.leaves,plane,leaves,'林冠');
 
       a.near=a.leaves=a.far=null;
     }
     for(const list of regions.values())instances(list,plane,crown,'远林');
     instances(rocks,ico,lambert({map:basalt}),'火山瀑',true);
-    instances(branches,new T.BoxGeometry(),lambert({}),'栖枝',true);
     instances(boxes,new T.BoxGeometry(),lambert({}),'山麓建筑',true);
     const fish=[];
     const addSchool=(cx,cz,line)=>{
@@ -527,6 +635,7 @@ const DashuScene=(()=>{
           const d=(x-a.x)**2+(z-a.z)**2,close=d<range*range&&altitude<96;
           if(a.cards)a.cards.visible=close;
           if(a.trunks)a.trunks.visible=close;
+          if(a.limbs)a.limbs.visible=close;
 
         }
       },

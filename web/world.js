@@ -327,7 +327,7 @@ const World = (() => {
       splatCount=land.setSplats(enabled);
     }
     if(!seasonal)cam.season=-1;
-    cam.place=place;home();Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife);
+    cam.place=place;home();
     if(place===2){
       land.fishers=[Heng.apronVisit(Math.random,{key:'pai-egret',x:-11,z:247}),
         Heng.apronVisit(Math.random,{key:'reed-egret',x:39,z:245})];
@@ -341,6 +341,7 @@ const World = (() => {
       land.localBirds=[...new Set(seats.map(a=>a.id))];
       preload(land.localBirds,'low').catch(()=>{});
     }
+    Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife,land.roost?.members);
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
   }
@@ -438,7 +439,7 @@ const World = (() => {
   }
   function bearing(x,y,z){
     const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z;
-    return {az:angle(Math.atan2(dx,-dz)-cam.yaw),el:Math.atan2(dy,Math.hypot(dx,dz))-cam.pitch,
+    return {az:angle(Math.atan2(dx,-dz)-(cam.ride?FieldDrive.viewYaw:cam.yaw)),el:Math.atan2(dy,Math.hypot(dx,dz))-cam.pitch,
       range:Math.hypot(dx,dy,dz)};
   }
   const lengths=[.46,.47,.39,.36,.41,.77,.84,.68,.73, .56,.38,.48,.48,.46,.39,1.06,.71,.94,
@@ -604,6 +605,33 @@ const World = (() => {
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
   }
+  // Independent routes (family flocks, shared rooms, swimmers) can
+  // intersect between seats. Resolve real 3D conflicts once for drawing,
+  // focus, photos and sound. A distant bird behind another is still real.
+  function separate(group){
+    const all=group.offscreen?group.concat(group.offscreen):group;
+    const priority=b=>b.key===cam.focusKey?4:
+      typeof CallTrail!=='undefined'&&CallTrail.tracks(b.id,b.key)?3:b.flight?0:1;
+    let excluded;
+    for(let i=0;i<all.length;i++){
+      const a=all[i];
+      if(excluded?.has(a))continue;
+      for(let j=0;j<i;j++){
+        const b=all[j],dx=a.x-b.x;
+        if(Math.abs(dx)>1.6||Math.abs(a.z-b.z)>1.6||Math.abs(a.y-b.y)>.65||excluded?.has(b))continue;
+        const r=Math.min(1.6,.49*((lengths[a.id]||.45)+(lengths[b.id]||.45)));
+        if(dx*dx+(a.z-b.z)**2+4*(a.y-b.y)**2>=r*r)continue;
+        excluded??=new Set();
+        const lose=priority(a)>priority(b)?b:a;
+        excluded.add(lose);
+        if(lose===a)break;
+      }
+    }
+    if(!excluded)return group;
+    const keep=b=>!excluded.has(b),out=group.filter(keep);
+    if(group.offscreen)out.offscreen=group.offscreen.filter(keep);
+    return out;
+  }
   function flock(t,notify){
     project();
     // Exclude remote owls from the finder, thermal view, AI and call picker.
@@ -617,7 +645,7 @@ const World = (() => {
         const local=perch.west||perch.roam;
         // The station selects a local flock, never the lifetime of a bird
         // already in the viewfinder. Include both ends of the actual flight.
-        const radius=perch.roam?54:26,r2=radius*radius;
+        const radius=60,r2=radius*radius;
         if(!images[perch.id]?.naturalWidth)continue;
         if((local||(cam.x-stop.x)**2+(cam.z-stop.z)**2>r2)&&
           (cam.x-perch.home[0])**2+(cam.z-perch.home[2])**2>r2&&
@@ -660,7 +688,7 @@ const World = (() => {
     });
     if(cam.place===6)Ferry.flock(group,t,pose,birds);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
-    return group.sort((a,b)=>b.depth-a.depth);
+    return separate(group).sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
     if(land.fishers)for(const visitor of land.fishers)if(b.key===visitor.key)return visitor.launch(t,emit);

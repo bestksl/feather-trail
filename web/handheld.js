@@ -53,6 +53,10 @@ const Handheld=(()=>{
   // Each row gives the visible fabric sections in a 200 x 135 rear view.
   // Arc centres and widths are measured independently of the zoom setting.
   const panels={
+    z8:[[0,14,17],[20,30,16]],z70:[[0,12,16],[18,27,16]],
+    nikonshort:[[0,12,16],[17,24,15]],omshort:[[0,14,16],[18,28,15]],
+    canonmid:[[0,15,19],[20,34,18]],a1:[[0,19,20],[26,34,19]],a9iii:[[0,14,16],[21,30,15]],
+    p1000:[[0,12,18],[17,25,16]],p1100:[[0,13,18],[17,26,16]],rx10:[[0,12,17],[18,28,16]],
     canonbig:[[0,16,27],[19,41,26],[51,60,19]],camera:[[0,15,20],[18,34,19],[51,59,18]],
     nikonbig:[[0,19,26],[25,39,25]],nikon:[[0,12,15],[24,32,16]],
     sonybig:[[0,26,29],[52,61,23]],sony:[[0,18,17],[23,29,17],[45,51,18]],

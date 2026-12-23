@@ -747,7 +747,7 @@ const PeerBody=(()=>{
       const rear=v(posed?-.09*aim:.036+sway*.56-aim*.11,1.137+b+.468*lift+(.017*walk*Math.cos(phase*2)+((k%3)-1)*.044)*(1-lift),-.308+(style ? .045 : .097)*lift);
       const lens=d=>rear.clone().addScaledVector(axis,d);
       const gear=optics(p),{L,R,ring,scale,mount,hood,support}=gear;
-      const fabric=p.long&&p.wrap&&typeof Wardrobe!=='undefined'?Wardrobe.wraps?.[p.wrap]?.tones:null;
+      const fabric=p.wrap&&typeof Wardrobe!=='undefined'?Wardrobe.wraps?.[p.wrap]?.tones:null;
       const barrel=fabric?fabric[0]:gear.barrel;
       const side=style?v(ca,0,sa):null;
       const point=style?((d,x=0,y=0)=>lens(d).addScaledVector(side,x).addScaledVector(up,y)):null;

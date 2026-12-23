@@ -25,7 +25,31 @@ const Dashu=(()=>{
     {x:-1597.5,z:-502.5,rx:133.5,rz:205.5,y:15},
     {x:-1462.5,z:577.5,rx:184.5,rz:130.5,y:15}
   ];
-  const radius=(l,x,z)=>hypot((x-l.x)/l.rx,(z-l.z)/l.rz);
+  // Shore setbacks, clockwise from the east. Keep the pier on the
+  // north shore and the western fishing posts of Shufeng Bay in water.
+  // The inset profiles leave the existing outer roads on dry ground.
+  const shores=[
+    [.89,.98,.94,.84,.71,.78,.9,.98,.95,.76,.73,.92,.97,.93,.77,.79,.89,.98,1,1,.94,.82,.7,.82],
+    [.82,.69,.75,.97,.99,.86,.78,.86,.96,.83,.92,.99,1,1,.92,.79,.86,.94,.98,.96,.77,.71,.91,.96],
+    [.96,.87,.67,.69,.87,.99,.98,.95,.82,.89,.99,1,1,.97,.95,.72,.82,.99,.95,.81,.72,.84,.93,.97],
+    [.83,.92,.94,.81,.76,.89,.99,.95,.85,.71,.69,.89,1,1,.95,.83,.93,.98,.91,.74,.66,.78,.87,.81],
+    [.98,1,.91,.81,.97,.9,.82,.92,.98,.95,.83,.98,1,.95,.92,.81,.7,.81,.95,.98,.87,.74,.79,.94]
+  ];
+  lakes.forEach((l,i)=>{
+    const values=shores[i],n=values.length;
+    l.edge=a=>{
+      const f=(a/(2*PI)+1)*n,k=f|0,t=f-k;
+      return values[k%n]+(values[(k+1)%n]-values[k%n])*t;
+    };
+    l.outline=Array.from({length:96},(_,j)=>{
+      const a=j*PI/48,r=l.edge(a);
+      return [l.x+cos(a)*l.rx*r,l.z+sin(a)*l.rz*r];
+    });
+  });
+  function radius(l,x,z){
+    const u=(x-l.x)/l.rx,v=(z-l.z)/l.rz;
+    return hypot(u,v)/l.edge(Math.atan2(v,u));
+  }
   const lakeD=(x,z)=>radius(lakes[0],x,z);
   const pierAt=(x,z)=>abs(x+593)<1.6&&z>=966&&z<=984;
   function basin(x,z,outer=1){

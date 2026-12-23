@@ -59,7 +59,7 @@ for(const id of [2,3]){
   if(!lake)assert.ok(Trail.elevation(L.x,L.z,2)<Trail.water-.3,'横城湖 centre is not deep water');
   let ringBad=0,ringTrail=0,ringBlocked=0;
   for(let i=0;i<240;i++){
-    const a=i*Math.PI/120,x=L.x+Math.cos(a)*L.rx*ringD,z=L.z+Math.sin(a)*L.rz*ringD;
+    const a=i*Math.PI/120,[x,z]=L.point(a,ringD);
     if(!Trail.walkable(x,z,id))ringBad++;
     const td=lake?Trail.parkPath(x,z):Trail.dike(x,z);
     if(td<1.7)ringTrail++;

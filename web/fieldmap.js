@@ -85,7 +85,7 @@ const FieldMap=(()=>{
       g.fillStyle=lakeBlue;g.fillRect(0,0,size,pz(-2.5));
       for(let i=0;i<96;i++){g.fillStyle='#9bded637';g.fillRect(rnd()*size,rnd()*pz(-3),7+rnd()*42,2);}
       // 镜秋湖
-      g.beginPath();g.ellipse(px(Trail.lake3.x),pz(Trail.lake3.z),Trail.lake3.rx*sc,Trail.lake3.rz*sc,0,0,Math.PI*2);
+      g.beginPath();for(const [x,z] of Trail.lake3.outline())g.lineTo(px(x),pz(z));g.closePath();
       g.fillStyle=lakeBlue;g.fill();
       for(let i=0;i<36;i++){
         const a=rnd()*6.283,k=.2+rnd()*.6;g.fillStyle='#9bded637';
@@ -102,7 +102,7 @@ const FieldMap=(()=>{
       for(const pts of Trail.outerPaths3)route(pts);
       route(samples(104,192,z=>[Trail.redTrail(z),z]));
       // 镜秋湖环湖步道与荷风栈道
-      g.beginPath();g.ellipse(px(Trail.lake3.x),pz(Trail.lake3.z),Trail.lake3.rx*1.12*sc,Trail.lake3.rz*1.12*sc,0,0,Math.PI*2);
+      g.beginPath();for(const [x,z] of Trail.lake3.outline(1.12))g.lineTo(px(x),pz(z));g.closePath();
       g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
       g.lineWidth=sc*1.5;g.strokeStyle='#e4c38b';g.stroke();
       route([[0,115.2],[0,132.6]]);
@@ -127,7 +127,7 @@ const FieldMap=(()=>{
       const river=samples(-104,112,z=>[Trail.shore(z),z]).concat(samples(-104,112,z=>[Trail.far(z,2),z]).reverse());
       g.beginPath();for(const [x,z] of river)g.lineTo(px(x),pz(z));g.fillStyle=lakeBlue;g.fill();
       g.beginPath();g.ellipse(px(36),pz(-7),10*sc,10/.68*sc,0,0,Math.PI*2);g.fill();
-      g.beginPath();g.ellipse(px(Trail.lake2.x),pz(Trail.lake2.z),Trail.lake2.rx*sc,Trail.lake2.rz*sc,0,0,Math.PI*2);g.fill();
+      g.beginPath();for(const [x,z] of Trail.lake2.outline())g.lineTo(px(x),pz(z));g.closePath();g.fill();
       for(let i=0;i<40;i++){
         const a=rnd()*6.283,k=.15+rnd()*.6;g.fillStyle='#9bded637';
         g.fillRect(px(Trail.lake2.x+Math.cos(a)*Trail.lake2.rx*k),pz(Trail.lake2.z+Math.sin(a)*Trail.lake2.rz*k),6+rnd()*26,2);
@@ -138,7 +138,7 @@ const FieldMap=(()=>{
       for(const pts of Trail.outerPaths2)route(pts);
       route(Trail.paiWalk);line(Trail.paiWalk,3,'#fdb377');
       // 横城湖环湖步道与横城湖栈桥
-      g.beginPath();g.ellipse(px(Trail.lake2.x),pz(Trail.lake2.z),Trail.lake2.rx*1.1*sc,Trail.lake2.rz*1.1*sc,0,0,Math.PI*2);
+      g.beginPath();for(const [x,z] of Trail.lake2.outline(1.1))g.lineTo(px(x),pz(z));g.closePath();
       g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
       g.lineWidth=sc*1.5;g.strokeStyle='#e4c38b';g.stroke();
       route([[0,100.2],[0,114.6]]);
@@ -210,8 +210,8 @@ const FieldMap=(()=>{
     function line(points){
       g.beginPath();for(const [x,z] of points)g.lineTo(px(x),pz(z));
     }
-    for(const {x,z,rx,rz} of S.lakes){
-      g.beginPath();g.ellipse(px(x),pz(z),rx*shushanScale,rz*shushanScale,0,0,Math.PI*2);
+    for(const basin of S.lakes){
+      line(basin.outline);g.closePath();
       g.fillStyle='#286c80';g.fill();g.strokeStyle='#76aba8';g.lineWidth=2;g.stroke();
     }
     for(const {points,land} of WestPark.shorelines){

@@ -32,7 +32,7 @@ async function client(browser,i){
   });
   const p=await ctx.newPage();
   p.setDefaultTimeout(30000);
-  p.on('pageerror',e=>errors.push(e.message));
+  p.on('pageerror',e=>errors.push(e.stack));
   p.on('console',e=>{if(/Shader Error|CONTEXT_LOST|GL_INVALID/.test(e.text()))errors.push(e.text().slice(0,180))});
   assert.equal(await count(p),i,'Room must contain only our test clients');
   await p.goto(base,{waitUntil:'domcontentloaded'});
@@ -59,7 +59,7 @@ async function equip(p,player){
     skin:PeerDemo.skin,...PeerDemo.equipment()}));
   assert.deepEqual([actual.body,actual.optic,actual.skin,actual.white,actual.long],[body,optic,skin,white,long]);
   assert.ok(Number.isInteger(actual.rig)&&actual.rig>0,'Missing camera profile for '+name);
-  const wrap=long?players.findIndex(o=>o.name===name)+1:0;
+  const wrap=players.findIndex(o=>o.name===name)+1;
   assert.equal(actual.wrap||0,wrap);
   return {name,skin,white,long,rig:actual.rig,wrap};
 }

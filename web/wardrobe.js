@@ -43,7 +43,7 @@ const Wardrobe=(()=>{
     wrap=Number.isInteger(id)&&id>0&&id<wraps.length?id:0;
     swatch=null;
   }
-  const supportsWrap=(body,optic)=>!body.fixed&&(optic.length>=265||optic.diameter>=125);
+  const supportsWrap=(body,optic)=>!!(body&&optic);
   // One small repeatable fabric sample for the equipment display and hand-held art.
   // Built on selection only. Field teammates use their existing vertex colours.
   function fabric(){
@@ -114,7 +114,7 @@ const Wardrobe=(()=>{
       camera.updateProjectionMatrix();
       const gear=typeof PeerDemo!=='undefined'?
         PeerDemo.equipment():{white:true,long:true,wrap};
-      const sample=wrap&&!gear.long?{long:true,white:true,wrap}:gear;
+      const sample=gear;
       body.update([{x:0,z:0,yaw:Math.PI+(skin.signature?.23:.4),pitch:0,team,pose:0,posed:true,portrait:true,
         mine:true,skin:skin.id,...sample}],()=>0);
       renderer.render(scene,camera);

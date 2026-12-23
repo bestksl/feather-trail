@@ -298,12 +298,11 @@ window.PeerDemo=(()=>{
       '<div class="skinMenu"><div id="skinInfo" aria-live="polite"><strong id="skinName"></strong>'+
       '<p id="skinDesc"></p></div><div class="skinList" role="group" aria-label="选择皮肤">'+
       Wardrobe.skins.map(s=>'<button data-skin="'+s.id+'"><i></i>'+s.name+'</button>').join('')+
-      '</div><div class="wrapList" role="group" aria-label="长焦炮衣"><span>炮衣</span>'+
+      '</div><div class="wrapList" role="group" aria-label="镜头炮衣"><span>炮衣</span>'+
       Wardrobe.wraps.map((w,i)=>'<button data-wrap="'+i+'"><i></i>'+w.name+'</button>').join('')+
       '</div><button class="primary" id="skinDone">完成换装</button></div></div>','skinDialog',done);
     const options=$('panel').querySelectorAll('[data-skin]');
     const covers=$('panel').querySelectorAll('[data-wrap]');
-    const big=equipment().long;
     covers.forEach((button,i)=>{
       button.onclick=()=>{
         if(i===Wardrobe.wrap)return;
@@ -320,7 +319,7 @@ window.PeerDemo=(()=>{
       }
       covers.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Wardrobe.wrap)));
       $('skinName').textContent=skin.name;
-      $('skinDesc').textContent=Wardrobe.wrap&&!big?'长焦示意 · 换上大炮后自动穿戴':skin.description;
+      $('skinDesc').textContent=Wardrobe.wrap?'已穿戴 · '+Wardrobe.wraps[Wardrobe.wrap].name+'炮衣':skin.description;
       $('skinCanvas').setAttribute('aria-label',skin.name+' · '+Wardrobe.wraps[Wardrobe.wrap].name+'炮衣预览');
       $('skinFallback').hidden=Wardrobe.preview($('skinCanvas'),skin.id,LiveRoom.self?.team??0);
     }

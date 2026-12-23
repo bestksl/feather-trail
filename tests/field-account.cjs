@@ -45,10 +45,10 @@ async function logout(p){
  let current;
  try{
   const a=current=await open(browser);
-  assert.match(await a.textContent('#memoryStatus'),/默认不参加图鉴排名/);
+  assert.match(await a.textContent('#memoryStatus'),/同步鸟种自动计入图鉴总榜/);
   await a.reload({waitUntil:'domcontentloaded'});
   await a.waitForSelector('#accountOpen');
-  assert.doesNotMatch(await a.textContent('#memoryStatus'),/默认不参加图鉴排名/);
+  assert.doesNotMatch(await a.textContent('#memoryStatus'),/同步鸟种自动计入图鉴总榜/);
   // Preserve an old device-local observation across separate user identities.
   await a.evaluate(async()=>{
     const src=document.createElement('canvas').toDataURL('image/jpeg');
@@ -75,7 +75,7 @@ async function logout(p){
     await a.waitForSelector('#saveProfile');
     assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   }
-  assert.equal(await a.isChecked('#journalRank'),false,'race opt-in and merge do not join guide board');
+  assert.equal(await a.isChecked('#journalRank'),false,'race and merge do not reveal a nickname');
   await a.check('#journalRank');await a.click('#saveProfile');
   await a.waitForFunction(()=>FieldAccount.user.journalRank);
   await shot(a,'profile');
@@ -84,7 +84,7 @@ async function logout(p){
   await a.waitForFunction(()=>document.getElementById('rankCount').textContent==='暂未上榜');
   await a.click('[data-board="journal"]');
   await a.waitForSelector('.playerRow.mine');
-  assert.match(await a.innerText('.playerRow.mine'),/松林摄影师/);
+  assert.match(await a.innerText('.playerRow.mine'),/松\*{3}师/);
   assert.equal(await a.innerText('.playerRow.mine strong'),'1 种');
   await shot(a,'rank');
   await a.click('#back');
@@ -122,7 +122,7 @@ async function logout(p){
   await b.tap('#rankOpen');
   await b.waitForSelector('[data-board="journal"][aria-pressed=true]');
   await b.waitForSelector('.playerRow');
-  assert.ok((await b.locator('.rankName').allTextContents()).includes('松林摄影师'));
+  assert.ok((await b.locator('.rankName').allTextContents()).includes('松***师'));
   assert.doesNotMatch(await b.innerText('#playerRanks'),/ID \d+/);
   assert.equal(await b.locator('.playerRow.mine').count(),0);
   await b.tap('#rankAccount');
@@ -136,7 +136,7 @@ async function logout(p){
   assert.equal(await b.isChecked('#publicRank'),true);
   await a.click('#rankOpen');
   await a.waitForFunction(()=>!document.getElementById('playerRanks').textContent.includes('正在读榜'));
-  assert.doesNotMatch(await a.innerText('#playerRanks'),/松林摄影师/);
+  assert.match(await a.innerText('#playerRanks'),/匿名鸟友/);
   await a.click('#close');
   await shot(b,'profile-phone');
   assert.deepEqual(await b.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,Shelf.saved().optic.id,store.get('sight')]),['lake','nikon','640','dot']);
@@ -153,7 +153,7 @@ async function logout(p){
   await b.click('.birdCard[data-id="19"]');
   assert.match(await b.textContent('#panelMeta'),/姥山岛/);
   assert.doesNotMatch(await b.textContent('.detail'),/环山路/);
-  assert.match(await b.textContent('.captionLine'),/账号记录/);
+  assert.match(await b.innerText('.detail'),/账号记录/);
   await b.click('#close');
   await b.click('#forget');
   await b.waitForSelector('#undoForget');

@@ -101,7 +101,9 @@ func setAccountCookie(w http.ResponseWriter, token string, local bool) {
 	if local {
 		c.Name = localSession
 	}
+	c.Expires = time.Now().Add(sessionDuration).UTC()
 	if token == "" {
+		c.Expires = time.Unix(1, 0).UTC()
 		c.MaxAge = -1
 	}
 	http.SetCookie(w, &c)
@@ -208,7 +210,43 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 	defer tx.Rollback()
 	switch op {
 	case "me":
-		return snapshot(tx, old)
+		state, err := snapshot(tx, old)
+		if err != nil || state.User == nil {
+			return state, err
+		}
+		// Refresh at most once per 23 days. Never renew an expired token
+		// or create a new session from a cached browser identity.
+		now := time.Now()
+		var expires int64
+		if err := tx.QueryRow("SELECT expires FROM sessions WHERE token=?", old).Scan(&expires); err != nil {
+			return nil, err
+		}
+		if expires > now.Add(7*24*time.Hour).Unix() {
+			return state, nil
+		}
+		res, err := tx.Exec("UPDATE sessions SET expires=? WHERE token=? AND uid=? AND expires>? AND expires<=?", now.Add(sessionDuration).Unix(), old, state.User.ID, now.Unix(), now.Add(7*24*time.Hour).Unix())
+		if err != nil {
+			return nil, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		if n == 1 {
+			name := publicSession
+			if local {
+				name = localSession
+			}
+			cookie, err := r.Cookie(name)
+			if err != nil {
+				return nil, err
+			}
+			if err = tx.Commit(); err != nil {
+				return nil, err
+			}
+			setAccountCookie(w, cookie.Value, local)
+		}
+		return state, nil
 	case "rank":
 		return boardFor(tx, old, r.URL.Query().Get("board") == "journal")
 	}

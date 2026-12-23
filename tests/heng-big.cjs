@@ -247,7 +247,7 @@ const lake=Heng.lake;
 assert.ok(Heng.lakeD(lake.x,lake.z)<.01&&Heng.floor(lake.x,lake.z)<5.5&&!Heng.walkable(lake.x,lake.z),'lake centre is water');
 let ringBad=0,ringTrail=0;
 for(let i=0;i<120;i++){
-  const a=i*Math.PI/60,x=lake.x+Math.cos(a)*lake.rx*.975,z=lake.z+Math.sin(a)*lake.rz*.975;
+  const a=i*Math.PI/60,[x,z]=lake.point(a,.975);
   if(!Heng.walkable(x,z)||Heng.floor(x,z)<5.72)ringBad++;
   if(Heng.lakeRing(x,z)<1.5&&Heng.road(x,z)<1.9)ringTrail++;
 }
@@ -348,7 +348,7 @@ for(const [x,z] of [[30.6,104.2],[39,104.5],[45,104],[60,104],[70,104],[72.6,105
   for(let i=0;i<120;i++){
     const a=i*Math.PI/60;
     for(const k of [.965,.975,.985]){
-      const xx=lake.x+Math.cos(a)*lake.rx*k,zz=lake.z+Math.sin(a)*lake.rz*k;
+      const [xx,zz]=lake.point(a,k);
       ringTotal++;if(seen[at(xx,zz)])ringSeen++;
     }
   }
@@ -583,11 +583,11 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
 
 // 10. Chart draws all 19 station dots, the lake, the 九公寨 contours and the canal.
 {
-  let arcs=0,ellipses=0,strokeCalls=0;
-  const g={beginPath(){},moveTo(){},lineTo(){},fill(){},stroke(){strokeCalls++},ellipse(){ellipses++},fillRect(){},strokeRect(){},setLineDash(){},arc(){arcs++}};
+  let arcs=0,ellipses=0,strokeCalls=0,shore=0;
+  const g={beginPath(){},moveTo(){},lineTo(){shore++},fill(){},stroke(){strokeCalls++},ellipse(){ellipses++},fillRect(){},strokeRect(){},setLineDash(){},arc(){arcs++}};
   Heng.chart({g,line(){},route(){},samples:(a,b,f)=>Array.from({length:b-a+1},(_,i)=>f(a+i)),px:x=>(x+178.5)*720/940+360,pz:z=>(z+664)*720/940});
   assert.equal(arcs,Heng.plan.stations.length,'chart station dots');
-  assert.equal(ellipses,4,'chart lake + 3 hill contours');
+  assert.equal(ellipses,3,'only the three hill contours are ellipses');assert.ok(shore>=96);
 }
 // Test continuous tyre tracks on the real collision mesh, not just the
 // endpoints. In particular, never cut down from the canal road to the bank.

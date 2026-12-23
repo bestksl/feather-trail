@@ -97,7 +97,14 @@ window.FieldAccount=(()=>{
     try{
       const first=window.XY_SESSION;
       delete window.XY_SESSION;
-      const data=await checkSession(3500,first);
+      let data=await checkSession(3500,first);
+      // The speculative read may predate cookie restoration or a sign-in
+      // in another tab. Require a fresh server answer before opening a
+      // previously signed-in browser as a guest. Never replay a POST.
+      if(sessionIssue(data)?.status===401){
+        accountStage('正在恢复登录…');
+        data=await checkSession();
+      }
       const issue=sessionIssue(data);
       if(issue)return chooseLocal(issue);
       return data.enabled?data:undefined;
@@ -155,11 +162,11 @@ window.FieldAccount=(()=>{
       }
       function failed(reason){
         pending=null;
-        const expired=reason?.status===401||reason?.status===403;
+        const expired=reason?.status===401;
         if(expired||reason==='changed')clearReturn();
         by('loginAccount').hidden=false;
         accountStage('请选择重新连接或使用本机游客档');
-        status.textContent=expired?'登录已失效':reason==='changed'?'登录账号已变化':
+        status.textContent=expired?'未读到有效登录，请用原浏览器重连或登录':reason==='changed'?'登录账号已变化':
           reason?.timeout||reason?.status===408?'确认登录超时，请重试':
           reason?.status||!reason?'账号服务暂不可用':'暂时无法连接，请检查网络';
         retry.disabled=false;retry.textContent='重新连接';
@@ -188,6 +195,12 @@ window.FieldAccount=(()=>{
       };
       if(reason?.transient)reconnect();else failed(reason);
       prompt.showModal();
+      // Resume after a network handoff without interrupting a login form.
+      function online(){
+        if(prompt.isConnected&&form.hidden&&!pending&&!guestAfterFailure)reconnect();
+      }
+      window.addEventListener?.('online',online);
+      prompt.addEventListener?.('close',()=>window.removeEventListener('online',online),{once:true});
     });
   }
   const ready=online?initialSession().then(data=>{
@@ -345,12 +358,12 @@ window.FieldAccount=(()=>{
     by('rankOpen').onclick=()=>rank();
     // Reuse the menu's live region. Never obscure save errors or interrupt play.
     const notice=by('memoryStatus');
-    if(enabled&&!user?.journalRank&&!notice.textContent&&!by('atlas').hidden){
-      const key='xy:rank-notice-v1:'+(user?'signed':'guest');
+    if(enabled&&!notice.textContent&&!by('atlas').hidden){
+      const key='xy:rank-notice-v2:'+(user?'signed':'guest');
       let seen=false;
       try{seen=sessionStorage.getItem(key)==='1'}catch{}
       if(!seen){
-        const message='默认不参加图鉴排名，需在个人资料中勾选并保存。';
+        const message='同步鸟种自动计入图鉴总榜，默认匿名，可在个人资料设置打码昵称。';
         notice.textContent=message;
         try{sessionStorage.setItem(key,'1')}catch{}
         setTimeout(()=>{if(notice.textContent===message)notice.textContent=''},8000);
@@ -596,7 +609,7 @@ window.FieldAccount=(()=>{
       '<form id="authForm" class="playerForm">'+
       identityFields(join,recover)+
       (join?'<div id="generatedTip" role="status" hidden><span>已生成 12 位密码，请先保存。</span><button type="button" id="copyPassword">复制密码</button></div>':'')+
-      '<p>游客档仅存本机，登录后可手动合并。默认不参与排名，可在个人资料中选择参加。</p>'+
+      '<p>游客档仅存本机，登录后可手动合并。已同步鸟种自动参加图鉴总榜，默认匿名。</p>'+
       '<button class="primary" type="submit" id="authSubmit">'+(recover?'重置密码并登录':title)+'</button></form>'+
       (!join&&!recover?'<div class="playerLinks"><button id="newPlayer">注册账号</button><button id="forgotPassword">忘记密码</button><button id="seeRanks">鸟种榜</button></div>':''),
       join||recover?()=>auth('login',target):target?()=>Guide.resume(target):null);
@@ -704,10 +717,10 @@ window.FieldAccount=(()=>{
       '<div class="playerFigures"><div><small>我的图鉴</small><b>'+anyCount()+' 种</b></div><div><small>本机原片</small><b>'+photos.length+' 张</b></div>'+
       '<button id="seeRanks"><small>联机鸟种榜 ›</small><b>'+user.count+' 种</b></button></div>'+
       '<form id="nameForm" class="playerForm">'+input('playerName','显示昵称','最多 10 个字','nickname','maxlength="10"')+
-      '<fieldset class="rankPrivacy"><legend>参与排名</legend><div>'+
-      '<label class="playerShare"><input type="checkbox" autocomplete="off" id="journalRank">图鉴总榜</label>'+
-      '<label class="playerShare"><input type="checkbox" autocomplete="off" id="publicRank">真人鸟赛榜</label></div>'+
-      '<p>勾选并保存后，游客也能看到你的昵称和对应的鸟种数。取消勾选并保存即可退出，图鉴和成绩会保留。</p></fieldset>'+
+      '<fieldset class="rankPrivacy"><legend>榜单显示</legend><div>'+
+      '<label class="playerShare"><input type="checkbox" autocomplete="off" id="journalRank">图鉴显示打码昵称</label>'+
+      '<label class="playerShare"><input type="checkbox" autocomplete="off" id="publicRank">公开真人鸟赛成绩</label></div>'+
+      '<p>图鉴种数自动上榜，不勾选时显示为匿名鸟友。真人鸟赛单独设置，公开后展示昵称和成绩。</p></fieldset>'+
       '<button id="saveProfile" class="primary" type="submit">保存资料</button></form>'+
       '<div class="playerLinks"><button id="mergeGuest">合并游客档</button><button id="syncNow">同步存档</button><button id="signOut">退出登录</button></div>'+
       (user.canUndo?'<button class="secondary" id="undoCloud">合并上一次失忆前的图鉴</button>':'')+
@@ -846,10 +859,10 @@ window.FieldAccount=(()=>{
       by('panelMeta').textContent=race?'大蜀山 · 盛夏日间':'全地图 · '+birds.length+' 种';
       by('rankMetric').hidden=race;
       root.classList.toggle('raceRanks',race);
-      by('rankRule').textContent=race?'登录参加真人鸟赛，跨局去重。仅展示自愿公开的成绩。':'仅展示自愿参与的玩家，按已同步种数排名 · 前 100 名';
+      by('rankRule').textContent=race?'登录参加真人鸟赛，跨局去重。仅展示自愿公开的成绩。':'全地图已同步鸟种自动上榜，同种只计一次，同种数并列。';
       identity.textContent=user?user.name:race?'真人鸟赛':'我的图鉴 · 游客';
       count.textContent=user?'—':race?'组队观鸟':anyCount()+' 种';
-      hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'默认不参加排名。登录后可在个人资料中开启。';
+      hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'登录并同步鸟种后自动上榜，昵称默认隐藏。';
       account.textContent=user?'排名设置':'登录 / 注册';
       account.onclick=open;
       root.textContent='正在读榜…';root.scrollTop=0;
@@ -860,13 +873,13 @@ window.FieldAccount=(()=>{
         const {mine,rows,participating}=data;
         if(user&&mine?.id===user.id){
           if(race)user.count=mine.count;
-          user[race?'public':'journalRank']=participating;
+          if(race)user.public=participating;
           count.textContent=!participating?'未参与排名':mine.rank?'第 '+mine.rank+' 名':'暂未上榜';
           hint.textContent=!participating?'默认不参加排名，主动开启后才上榜。':race?'真人鸟赛 · '+mine.count+' 种':'已同步 '+mine.count+' 种';
         }else if(user)hint.textContent='登录状态已变化，请刷新页面。';
         root.replaceChildren();
         for(const player of rows)row(player,race);
-        if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'还没有玩家公开图鉴成绩。');
+        if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'还没有已同步的鸟种记录。');
       }catch(e){
         if(!root.isConnected||ticket!==request)return;
         if(user)hint.textContent='暂时无法读取成绩';

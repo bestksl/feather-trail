@@ -158,13 +158,43 @@ const Wildlife=(()=>{
     const command=room.commands[a.id];
     return routeAt(room.members[i],room.time,command==null?undefined:command+(i%5)*.083);
   }
+  // Local flocks and individual visitors used to book the same twig.
+  // Index physical contacts once, including escape branches, even if
+  // their occupant is temporarily outside the renderer's search range.
+  const roostCells=new Map();
+  const cell=(x,z)=>Math.floor(x/4)*65536+Math.floor(z/4);
+  function reserveRoost(members){
+    roostCells.clear();
+    for(const a of members)for(const p of new Set([a.home,a.refuge,...a.branches||[]])){
+      if(!p)continue;
+      const [x,,z]=p,k=cell(x,z);
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+        const key=k+i*65536+j;
+        if(!roostCells.has(key))roostCells.set(key,[]);
+        roostCells.get(key).push(p);
+      }
+    }
+  }
   function available(a,p){
     // Never start a flight or swim through the dam or the gatehouse.
     // Changing between the two levels is allowed only out of view.
     if(site===7&&a?.at&&(a.at[2]-20)*(p[2]-20)<0)return false;
     // Reserve both endpoints until landing. A late load must not occupy a
     // departing bird's branch, or a destination already being approached.
-    return actors.every(b=>b===a||(dist(b.at,p)>1.52&&(!b.trip||dist(b.trip.to,p)>1.52)));
+    const reserved=roostCells.get(cell(p[0],p[2]));
+    if(reserved?.some(q=>Math.abs(q[1]-p[1])<1.35&&dist(q,p)<1.55))return false;
+    let neighbours=0;
+    const spread=widePark()&&site!==5;
+    for(const b of actors){
+      if(b===a)continue;
+      if(p.tree&&(b.at.tree===p.tree||b.trip?.to.tree===p.tree))return false;
+      const d=dist(b.at,p),to=b.trip?dist(b.trip.to,p):Infinity;
+      if(Math.min(d,to)<=1.52)return false;
+      // Leave a patch for the next tree. This counts individuals with
+      // independent territories, not the members of a social flock.
+      if(spread&&Math.min(d,to)<5.5&&++neighbours>=2)return false;
+    }
+    return true;
   }
   const cadence=id=>Math.max(.7,Math.min(1.65,frequency(id)/5));
   function rest(a,t,delay){
@@ -172,8 +202,47 @@ const Wildlife=(()=>{
     // A bird watching a school needs longer than an ordinary twig hop.
     else if(feeding?.spots(a.id)?.includes(a.at))delay=Math.max(delay,range(7,13));
     else if(!low&&lively(a.id))delay=Math.min(delay,range(1.2,3.2));
+    if(!low&&!duck(a.id)&&!a.guest){
+      delay*=habit(a.id)[1];
+      if(a.at.layer==='ground')delay=Math.max(delay,5.2);
+    }
     a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8)/cadence(a.id);
     a.span=range(.75,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
+  }
+  // Foraging strata and relative activity by species. A field-guide
+  // visitor may share a sprite with a bird from a different guild.
+  // Columns: preferred contacts, typical pause factor, short-move bias.
+  const habits=[
+    ['water',1.35,.62],['ground rock',.78,.68],['low fork',.85,.6],       // 翠鸟、白鹡鸰、北红尾鸲
+    ['crown fork',.7,.86],['ground low',.78,.83],['fork crown',1.1,.36], // 绣眼、麻雀、红嘴蓝鹊
+    ['water',1.2,.71],['water',1,.69],['water',1,.84],                    // 小白鹭、鸳鸯、绿头鸭
+    ['ground',1.1,.73],['crown fork',.65,.89],['trunk',1.15,.68],         // 戴胜、山雀、啄木鸟
+    ['top crown',.92,.52],['crown fork',.91,.67],['low',.74,.9],          // 红耳鹎、白头鹎、相思鸟
+    ['water',1.6,.43],['water',.82,.83],['water',1.12,.8],                // 苍鹭、长脚鹬、琵鹭
+    ['ground low',1.2,.87],['crown top',.68,.88],['ground low',1.14,.77], // 八色鸫、长尾山雀、灰翅鸫
+    ['top crown',1.05,.44],['ground',1.25,.81],['fork top',.95,.39],      // 黄鹂、乌鸫、灰喜鹊
+    ['water',1.32,.47],['water',.93,.84],['water',1.55,.35],              // 东方白鹳、反嘴鹬、鸬鹚
+    ['fork',1.8,.74],['fork',1.52,.64],['water',1.76,.6]                 // 角鸮、鸺鹠、夜鹭
+  ];
+  const visitorHabits=new Map();
+  function habit(id){
+    if(id<30)return habits[id];
+    if(!visitorHabits.has(id)){
+      const name=Catalog[id].name;
+      const kind=/地鸫|鸫$/.test(name)?22:/八色鸫|雉|鹀$/.test(name)?18:
+        /啄木鸟/.test(name)?11:/树莺|画眉|噪鹛|歌鸲/.test(name)?14:
+        /柳莺|绣眼/.test(name)?3:/鹟$|伯劳|卷尾/.test(name)?2:
+        /山雀/.test(name)?10:/鹡鸰/.test(name)?1:/鹎$/.test(name)?13:
+        /鹰|隼|雕|鹞/.test(name)?21:model(id);
+      visitorHabits.set(id,habits[kind]);
+    }
+    return visitorHabits.get(id);
+  }
+  function chooseSeat(id,points){
+    if(!points.length)return;
+    const [layers]=habit(id);
+    const preferred=points.filter(p=>p.layer&&layers.includes(p.layer));
+    return pick(preferred.length&&Math.random()<.82?preferred:points);
   }
   function chooseSpot(id,points){
     const water=feeding?.spots(id);
@@ -181,6 +250,7 @@ const Wildlife=(()=>{
       const fishing=points.filter(p=>water.includes(p));
       if(fishing.length)return pick(fishing);
     }
+    if(site===4&&Shushan.big&&points.length)return chooseSeat(id,points);
     id=model(id);
     // Hoopoes favour lower branches. Tits and woodpeckers often move higher.
     if((id===9||id===10||id===11)&&Math.random()<.72){
@@ -207,6 +277,13 @@ const Wildlife=(()=>{
     const id=model(species),wet=waterside(species);
     if(site===7)return Heng.birds(id,wet);
     if(site===6)return Laoshan.spots(id,wet);
+    if(site===4&&Shushan.big&&!wet&&!owlSites.has(species)){
+      const a=Shushan.anchors,[layers]=habit(species);
+      if(a?.litter?.length){
+        if(layers.includes('ground'))return a.litter.concat(a.tree.filter(p=>p.layer==='low'||p.layer==='fork'),a.rock);
+        if(id===20||id===22)return a.tree;
+      }
+    }
     if(site>=4)return Shushan.spots(id,owlStop(species));
     if(duck(species))return Trail.pools(id-7,site);
     // Keep this list species-specific. Spawning, visitors, local replacement,
@@ -283,15 +360,28 @@ const Wildlife=(()=>{
       return lakeDistance(p)<36&&inView(p)&&(p[0]-x)*v.s-(p[2]-z)*v.c>14;
     });
     let count=0;
+    let local=0,close=0;
+    for(const b of actors){
+      const d=lakeDistance(b.trip?.to||b.at);
+      if(d<38)local++;
+      if(d<30)close++;
+    }
+    // A cut used to move every eligible species to the same camera patch.
+    // Reserve room for nearby birds even when outer seats fill first.
+    // Never move an in-frame bird on either end of an ordinary walk.
     for(const a of actors){
-      if(a.trip||a.guest||tracked(a.id)||singing(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
+      if(local>=5&&(!cut||close>=2))break;
       const d=lakeDistance(a.at);
+      if(a.trip||a.guest||tracked(a.id)||singing(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
       if(sparse&&d>24&&arrive(a,t))break;
-      if(d<(cut?29:49))continue;
-      const free=localSpots(a.spots,cut,a);
+      if(d<(cut?38:49))continue;
+      let free=localSpots(a.spots,cut,a);
+      if(cut&&local>=3&&close<2)free=free.filter(p=>lakeDistance(p)<30);
       if(!free.length)continue;
       a.at=chooseSpot(a.id,free);a.prev=a.heading=null;
       rest(a,t,low?range(22,35):range(7,16));
+      local++;
+      if(lakeDistance(a.at)<30)close++;
       if(!cut&&++count===2)break;
     }
   }
@@ -301,12 +391,12 @@ const Wildlife=(()=>{
     if(mountain&&!owlSites.has(id)){
       const fishery=feeding?.visitor(id,viewer);
       if(fishery)choices=fishery;
-      else if(!driller(id)&&[5,10,12,13,14,21,23,27,28].includes(model(id))){
+      else if(!(site===4&&Shushan.big&&habit(id)[0].includes('ground'))&&!driller(id)&&[5,10,12,13,14,21,23,27,28].includes(model(id))){
         const local=Shushan.forest?.().filter(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<29);
         if(local?.length>=2&&local.some(p=>available(null,p)))choices=local;
         else if(viewer.x<-35&&Math.abs(viewer.z)<25){
           const ridge=Shushan.upland();
-          if(ridge.some(p=>available(null,p)))choices=ridge;
+          if(ridge?.some(p=>available(null,p)))choices=ridge;
         }
       }
     }
@@ -318,7 +408,8 @@ const Wildlife=(()=>{
       const near=free.filter(p=>Math.hypot(p[0]-viewer.x,p[2]-viewer.z)<60);
       if(near.length)preferred=near;
     }
-    if(site>=4&&!extra)preferred=free.slice(0,first?1:2);
+    if(site===4&&Shushan.big&&!extra)preferred=free;
+    else if(site>=4&&!extra)preferred=free.slice(0,first?1:2);
     else if(first)preferred=free.slice(0,2);
     else if(site===3&&duck(id))preferred=free.filter(p=>Math.abs(p[0])<7&&actors.every(b=>!duck(b.id)||Math.abs(p[0]-b.at[0])>3.2));
     else if(site===3&&id===6)preferred=free.filter(p=>Math.abs(p[0])<6);
@@ -360,7 +451,8 @@ const Wildlife=(()=>{
     actors.push(a);
     return true;
   }
-  function reset(id,reduce,season=-1,trunks=[],life=null){
+  function reset(id,reduce,season=-1,trunks=[],life=null,members=[]){
+    reserveRoost(members);
     feeding=!reduce&&life?.feeding?Fishing.grounds(life):null;
     // Keep woodpeckers on the path-facing flank of an actual bole.
     bark=trunks.map(([x,y,z,r])=>{
@@ -562,7 +654,10 @@ const Wildlife=(()=>{
       if(prev>=0)free.splice(prev,1);
     }
     const near=free.filter(p=>dist(p,a.at)<14);
-    const to=chooseSpot(a.id,near.length&&Math.random()<(lively(a.id)?.45:.80)?near:free);
+    // Avoid bouncing between the last two trees when alternatives exist.
+    const pool=near.length&&Math.random()<habit(a.id)[2]?near:free;
+    const fresh=pool.filter(p=>!a.recent?.includes(p));
+    const to=chooseSpot(a.id,fresh.length?fresh:pool);
     if(!to){
       // A lone cove may have only one reserved anchor. A short local
       // glide beats waiting forever for a neighbour to vacate a perch.
@@ -712,6 +807,7 @@ const Wildlife=(()=>{
           start(a,back,t,'flight');continue;
         }
         if(a.leaving){actors=actors.filter(o=>o!==a);nextVisit=t+range(17,30);continue}
+        a.recent=[a.at,...(a.recent||[]).slice(0,2)];
         a.prev=a.at;a.at=a.trip.to;a.trip=null;a.entryGap=null;
         rest(a,t,a.guest?range(8,16):low?range(22,35):duck(a.id)?range(3,6):site===5?range(15,25):range(6,13));
         continue;
@@ -925,7 +1021,38 @@ const Wildlife=(()=>{
     const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
     if(!tr)feeding?.pose(a,t,p);
+    if(!tr&&!low&&a.at.layer==='ground'&&a.at.soil)groundForage(a,p,t);
     return p;
+  }
+  // Short bouts with the same sampled foot contacts for the live view,
+  // shutter, saved photo and AF. Leave the landing anchor at both ends.
+  function groundForage(a,p,t){
+    const black=a.id===22,soil=a.at.soil,sign=a.face;
+    const span=4.5+.5*Math.cos(a.phase);
+    const time=Math.max(0,t-a.landed),cycle=Math.floor(time/span),u=time%span;
+    const roll=.5+.5*Math.sin(a.phase*13+cycle*17.1);
+    const step=(start,d)=>ease(Math.max(0,Math.min(1,(u-start)/d)));
+    const dip=start=>Math.abs(u-start)<.19?Math.cos((u-start)*Math.PI/.38)**2:0;
+    const walk=black?2*step(.18,.57):0,one=step(.86,.23),two=step(1.19,.2),turn=step(3.14,.31);
+    const lift=4*(one*(1-one)+two*(1-two)+turn*(1-turn));
+    const distance=.068*walk+(.16+.05*Math.sin(a.phase)**2)*one+.11*two;
+    const offset=cycle%2?(.27+(black?.136:0)+.05*Math.sin(a.phase)**2)-distance:distance;
+    const forward=sign*(cycle%2?-1:1);
+    const peck=dip(1.83)+(roll>.25?dip(2.34):0);
+    p.x+=sign*offset;
+    p.y=soil(p.x,p.z)+.013+.082*lift;
+    p.flip=(forward*(turn>.5?-1:1))!==restFace[a.id];
+    if(black){
+      const feet=[0,1].map(i=>{
+        const phase=stride(walk,i),x=.068*(phase.at-walk)*(1-lift);
+        return {x,y:soil(p.x+forward*x,p.z)-soil(p.x,p.z)+.026*phase.lift,lift:phase.lift};
+      });
+      p.gait={feet,dip:peck,hop:lift,heading:Math.PI*((forward===1?0:1)+turn)};
+    }else{
+      p.tilt=-restFace[a.id]*.62*peck;
+      p.poseY*=1-.12*peck;
+    }
+    p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':peck>.16?'啄食':'警戒'};
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
   // Travel is measured in steps, independent of frame rate. At each
@@ -937,6 +1064,6 @@ const Wildlife=(()=>{
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
-  return {stride,grove,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {stride,grove,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

@@ -144,7 +144,14 @@ const Heng=(()=>{
   const mouthC=z=>-12*blend((z-68)/13);
   // 丰源湖: a closed basin south of the old reach, fed by that wide mouth.
   const lake={x:-12,z:108,rx:44,rz:28};
-  const lakeD=(x,z)=>hypot((x-lake.x)/lake.rx,(z-lake.z)/lake.rz);
+  // Keep the mouth and bridge straight. The east bay has two
+  // headlands, the west bank follows the existing fishing shallows.
+  lake.edge=a=>1-blend((sin(a)+.9)*4)*(Math.max(0,cos(a))**2*(.12+.095*sin(5*a))+.067*sin(2*a)**2);
+  lake.point=(a,k=1)=>[lake.x+cos(a)*lake.rx*k*lake.edge(a),lake.z+sin(a)*lake.rz*k*lake.edge(a)];
+  const lakeD=(x,z)=>{
+    const u=(x-lake.x)/lake.rx,v=(z-lake.z)/lake.rz,d=hypot(u,v);
+    return d>1.5?d:d/lake.edge(Math.atan2(v,u));
+  };
   // ── 九公寨: a small forested knoll east of the 总干渠, with a flat summit.
   const HILL={x:97,z:47,rx:26,rz:22,h:8.6};
   const hillH=(x,z)=>{const d=hypot((x-HILL.x)/HILL.rx,(z-HILL.z)/HILL.rz);return d>=1?0:HILL.h*blend(min(1,(1-d)*1.6))};
@@ -907,7 +914,7 @@ const Heng=(()=>{
     .map(([x,z])=>[x,5.73,z]);
   const lakeRocks=[];
   for(const a of [-150,-125,-65,-50,-25,0,25,50,75,105,130,155,180]){
-    const r=a*PI/180,x=lake.x+cos(r)*lake.rx*.976,z=lake.z+sin(r)*lake.rz*.976;
+    const r=a*PI/180,[x,z]=lake.point(r,.976);
     lakeRocks.push(rockSeat(x,z));
   }
   const bayRocks=[];
@@ -1104,14 +1111,14 @@ const Heng=(()=>{
     for(let z=24;z<=bounds.z1;z+=1)canal.push([canalC(z)-canalW(z),z]);
     for(let z=bounds.z1;z>=24;z-=1)canal.push([canalC(z)+canalW(z),z]);
     g.beginPath();for(const [x,z] of canal)g.lineTo(px(x),pz(z));g.fillStyle='#2a7f84';g.fill();
-    g.beginPath();g.ellipse(px(lake.x),pz(lake.z),lake.rx*sx,lake.rz*sz,0,0,2*PI);g.fillStyle='#226374';g.fill();
+    g.beginPath();for(let i=0;i<96;i++){const [x,z]=lake.point(i*PI/48);g.lineTo(px(x),pz(z))}g.fillStyle='#226374';g.fill();
     // 九公寨 contours.
     for(const k of [1,.72,.44]){
       g.beginPath();g.ellipse(px(HILL.x),pz(HILL.z),HILL.rx*k*sx,HILL.rz*k*sz,0,0,2*PI);
       g.fillStyle=k===1?'#5d7a4a':k===.72?'#6d8a51':'#7d9a59';g.fill();
     }
     // Ring footpath, connectors, bridges and pier.
-    const ring=[];for(let i=0;i<=96;i++){const a=i*PI/48;ring.push([lake.x+cos(a)*lake.rx*.975,lake.z+sin(a)*lake.rz*.975])}
+    const ring=[];for(let i=0;i<=96;i++){const a=i*PI/48;ring.push(lake.point(a,.975))}
     route(ring);
     for(const pts of SOUTH_CONN)route(pts);
     route([[-27.5,81.2],[3.5,81.2]]);route([[-12,81.2],[-12,94.2]]);
@@ -1954,14 +1961,14 @@ const Heng=(()=>{
     }
     for(const [a,h,c] of [[-160,7.6,0x7f9b4b],[-142,7.2,0x94a650],[-120,7.8,0x6d8c49],[-58,7.4,0x7f9b4b],[-34,7.2,0x94a650],
       [-12,7.6,0x6d8c49],[18,7.4,0x7f9b4b],[68,7.2,0x94a650],[116,7.8,0x6d8c49],[138,7.4,0x7f9b4b],[158,7.2,0x94a650]]){
-      const r=a*PI/180,x=lake.x+cos(r)*lake.rx*1.13,z=lake.z+sin(r)*lake.rz*1.13;
+      const r=a*PI/180,[x,z]=lake.point(r,1.13);
       level(floor(x,z));tree(x,z,h,c);
     }
     level(0);
     // 湖岸与入水口芦苇
     for(let i=0;i<230;i++){
       const a=rand(0,2*PI),k=rand(.925,1.02);
-      const x=lake.x+cos(a)*lake.rx*k,z=lake.z+sin(a)*lake.rz*k;
+      const [x,z]=lake.point(a,k);
       if(abs(x+12)<3.8&&z<96)continue;
       if(x>-30&&x<6&&abs(z-81.2)<2.7)continue;
       const h=rand(.45,.95);

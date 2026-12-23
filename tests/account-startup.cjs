@@ -100,3 +100,20 @@ test('temporary HTTP failures recover once, permanent failures never auto-retry'
     assert.equal(q.account.user.id,5);assert.equal(q.started(),1);assert(!q.elements.accountUnavailable);
   }
 });
+
+test('a missing speculative session is rechecked before asking for login',async()=>{
+  for(const recovered of [true,false]){
+    const q=start(130);
+    const guest={enabled:true,user:null};
+    q.calls[0].respond(guest);await tick();
+    assert.equal(q.calls.length,2);assert.equal(q.started(),0);
+    assert.deepEqual(q.writes,[]);
+    q.calls[1].respond(recovered?signed(5):guest);await tick();
+    if(!recovered){
+      assert.equal(q.started(),0);assert(q.elements.accountUnavailable.open);
+      q.elements.continueGuest.onclick();
+    }
+    await q.account.ready;
+    assert.equal(q.account.user?.id,recovered?5:undefined);
+  }
+});

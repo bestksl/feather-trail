@@ -27,7 +27,18 @@ const Trail=(()=>{
     return archAt(z)*max(0,1-((2*x-a-b)/(b-a))**2);
   }
   const lake2={x:0,z:138,rx:46,rz:26};
-  const lake2D=(x,z)=>hypot((x-lake2.x)/lake2.rx,(z-lake2.z)/lake2.rz);
+  // Recess the banks between the fixed crossings. Sample the very
+  // same outline for the path, terrain cut, water mesh and map.
+  function contour(l,edge){
+    l.edge=edge;
+    l.point=(a,k=1)=>[l.x+k*edge(a)*l.rx*cos(a),l.z+k*edge(a)*l.rz*sin(a)];
+    l.outline=k=>Array.from({length:128},(_,i)=>l.point(i*Math.PI/64,k));
+    return (x,z)=>{
+      const u=(x-l.x)/l.rx,v=(z-l.z)/l.rz,d=hypot(u,v);
+      return d>1.5?d:d/edge(Math.atan2(v,u));
+    };
+  }
+  const lake2D=contour(lake2,a=>1-cos(a)**2*(.105+.084*sin(3*a+.6)+.055*cos(5*a)));
   const ring2=(x,z)=>abs(lake2D(x,z)-1.1)*36;
   const pier2At=(x,z)=>abs(x)<=1.75&&z>=100.2&&z<=118.4;
   // The promenade crosses the river at z=100; the lakeside ring crosses it
@@ -51,7 +62,7 @@ const Trail=(()=>{
   // The water plane overlaps the ground lip slightly. Exclude its full
   // footprint for land birds, even when a raised bank stone spans both.
   const lakeWaterEdge=-2.38,lakeWaterScale=1.006;
-  const lake3D=(x,z)=>hypot((x-lake3.x)/lake3.rx,(z-lake3.z)/lake3.rz);
+  const lake3D=contour(lake3,a=>1-cos(a)**2*(.127-.083*sin(4*a)+.075*sin(2*a+.3)));
   const ring3=(x,z)=>abs(lake3D(x,z)-1.12)*32;
   const pier3At=(x,z)=>abs(x)<=1.75&&z>=115.2&&z<=132.6;
   const redTrail=x=>-102+10*sin((x-104)*.11);

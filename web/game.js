@@ -683,7 +683,8 @@ function setBearing(el,{az,el:elevation}){
 function drawOptions(){
   const list=CallTrail.options(group);
   // Reserve one of the two slots for an active track.
-  if(CallTrail.active()&&list.length>1)list.length=1;
+  if(cam.ride)list.length=Math.min(list.length,CallTrail.active()?0:1);
+  else if(CallTrail.active()&&list.length>1)list.length=1;
   if(callHint.hidden!==!list.length)callHint.hidden=!list.length;
   callers.forEach((btn,i)=>{
     const {source,b}=list[i]||{};
@@ -707,7 +708,12 @@ function drawCaller(){
   const pressed=String(state==='停止');
   if($('listen').getAttribute('aria-pressed')!==pressed)$('listen').setAttribute('aria-pressed',pressed);
   if(clock>=nextHint&&(nextHint===0||!callHint.hidden))drawOptions();
-  const hide=!cue||!!cam.ride||FieldInsects.searching||dialog.open;
+  if(cam.ride){
+    const button=$('rideListen');
+    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+    setLine(button,state==='停止'?'停止追踪':'听声锁定');
+  }
+  const hide=!cue||FieldInsects.searching||dialog.open;
   if(callCue.hidden!==hide)callCue.hidden=hide;
   if(hide)return;
   const side=setBearing(callCue,cue);
@@ -729,7 +735,7 @@ callers.forEach(btn=>{
   btn.onpointercancel=()=>{pressed=null};
   btn.onclick=e=>{selectCaller(e.detail&&pressed?pressed:btn.source);pressed=null;btn.blur()};
 });
-$('listen').onclick=clue;
+$('rideListen').onclick=$('listen').onclick=clue;
 function clue(){
   if(!ready)return;
   if(CallTrail.active()){CallTrail.clear();drawCaller();return}
@@ -1520,7 +1526,10 @@ document.onkeydown=e=>{
   }
   if(cam.ride){
     e.preventDefault();
-    if(!e.repeat)FieldDrive.key(e.key.toLowerCase());
+    if(!e.repeat){
+      const key=e.key.toLowerCase();
+      if(key==='h')clue();else FieldDrive.key(key);
+    }
     return;
   }
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);

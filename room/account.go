@@ -399,6 +399,20 @@ type leaderboard struct {
 	Mine          *rankEntry  `json:"mine"`
 }
 
+// A journal entry contributes to the distribution even when its owner
+// has never shared a nickname. Do not return identifiers for public rows.
+func journalName(name string) string {
+	r := []rune(name)
+	switch len(r) {
+	case 0, 1:
+		return "匿名鸟友"
+	case 2:
+		return string(r[:1]) + "***"
+	default:
+		return string(r[:1]) + "***" + string(r[len(r)-1:])
+	}
+}
+
 func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 	out := leaderboard{Board: "race", Enabled: true, Rows: []rankEntry{}}
 	u, err := accountFor(tx, token)
@@ -409,7 +423,7 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 	if u != nil {
 		me = u.ID
 		out.Mine = &rankEntry{ID: me, Me: true}
-		out.Participating = u.JournalRank
+		out.Participating = journal
 		if !journal {
 			out.Participating = u.Public
 			out.Mine.Name = u.Name
@@ -420,16 +434,16 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
    JOIN accounts a USING(uid) WHERE a.listed=1 GROUP BY a.uid`
 	if journal {
 		// One row per (uid, bird), regardless of map or number of photos.
-		// Filter before ranking so private collections cannot affect positions.
+		// The previous permission now only controls partial nickname visibility.
 		out.Board = "journal"
-		totals = `SELECT r.uid,a.nickname,count(*) AS n FROM journal_rank_opt_in r
-   JOIN accounts a USING(uid) JOIN journal j USING(uid) GROUP BY r.uid`
+		totals = `SELECT j.uid,CASE WHEN r.uid IS NULL THEN '' ELSE a.nickname END AS nickname,count(*) AS n
+   FROM journal j JOIN accounts a USING(uid) LEFT JOIN journal_rank_opt_in r USING(uid) GROUP BY j.uid`
 	}
 	rows, err := tx.Query(`WITH totals AS (`+totals+`), ranked AS (
    SELECT *, rank() OVER(ORDER BY n DESC) AS pos FROM totals
  )
- SELECT uid,nickname,n,pos FROM ranked WHERE pos<=100 OR uid=?
- ORDER BY pos,uid`, me)
+ SELECT uid,nickname,n,pos FROM ranked WHERE ? OR pos<=100 OR uid=?
+ ORDER BY pos,uid`, journal, me)
 	if err != nil {
 		return out, err
 	}
@@ -441,13 +455,16 @@ func boardFor(tx *sql.Tx, token []byte, journal bool) (leaderboard, error) {
 		}
 		row.Me = row.ID == me
 		if row.Me {
-			row.Name = u.Name
 			own := row
+			own.Name = u.Name
 			out.Mine = &own
 		}
 		// Only the caller's own account check needs an ID.
 		row.ID = 0
-		if len(out.Rows) < 100 {
+		if journal {
+			row.Name = journalName(row.Name)
+		}
+		if journal || len(out.Rows) < 100 {
 			out.Rows = append(out.Rows, row)
 		}
 	}

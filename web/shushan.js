@@ -582,7 +582,9 @@ const ShushanLocal=(()=>{
       const safe=b=>b!==a.at&&(!cam||!Wildlife.alarm(a.id,...b,cam,screened));
       const choices=a.branches.filter(b=>b!==a[field]&&safe(b));
       if(!choices.length)return safe(a[field]);
-      a[field]=choices[Math.floor(Math.random()*choices.length)];
+      const fresh=choices.filter(p=>!a.recent?.includes(p));
+      const list=fresh.length?fresh:choices;
+      a[field]=Wildlife.chooseSeat?.(a.id,list)??list[Math.floor(Math.random()*list.length)];
       return true;
     }
     function depart(a,t,practice){
@@ -590,6 +592,7 @@ const ShushanLocal=(()=>{
       // A bird may have hopped to the other side of its twig. Start the
       // trip at its current feet, not the original landing coordinate.
       const p=sample(a,t);
+      if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
       a.at=[p.x,p.y,p.z];
       a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
@@ -628,7 +631,7 @@ const ShushanLocal=(()=>{
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
           if(a.branches){
             chooseBranch(a,cam,screened);
-            a.stay=10+Math.random()*26;
+            a.stay=(10+Math.random()*22)*(Wildlife.habit?.(a.id)?.[1]??1);
           }
           if(a.roam){
             if(a.away)a.home=a.roam.land();
