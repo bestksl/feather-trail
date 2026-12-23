@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['常用浏览器自动续期，登录有效期延长至一年','登录凭据丢失时，已绑定的浏览器可自动恢复有效会话','拍到新鸟先存本机，网络恢复后自动补同步'];
+  const notes=['重新入园时树杈会变化，鸟儿落脚时会相互避让','大蜀山的树麻雀受惊后会陆续飞回，林边可找乌鸫和戴胜','地图选点更简洁，三站组照移到相册'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
