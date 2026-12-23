@@ -8,7 +8,10 @@ const Wildlife=(()=>{
     [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],[6,15,26,7,8,16,0,1,4,13,29,25]];
   // Guide IDs, not mesh IDs. Short-eared owl uses the ground-bird body,
   // and several daytime raptors share an owl mesh.
-  const owlSites=new Map([[27,13],[157,13],[158,13],[28,8],[155,8],[156,8],[159,8]]);
+  const owlSites=new Map([
+    [27,13],[157,13],[158,13],[370,13],[371,13],[402,13],
+    [28,8],[155,8],[156,8],[159,8],[372,8],[373,8]
+  ]);
   const owlStop=id=>owlSites.get(id);
   function nearby(id,viewer){
     if(site!==5||!viewer||!owlSites.has(id))return true;

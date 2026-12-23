@@ -380,9 +380,11 @@ const DashuScene=(()=>{
         const p=twig(tree,-sin(a)*1.55,cos(a)*1.55,random()-.4);
         perches.push(p);A.tree.push(p);
         if(ground(u,v)>83)A.deep.push(p);
-        if(owlStand&&A[i].length<6){
+        if(owlStand&&perches.length<=3){
           A[i].push(p);
           A[i].push(twig(tree,cos(a)*1.55,sin(a)*1.55,1.3));
+          // Keep escape branches free when the seasonal visitors share a stand.
+          if(night)A[i].push(twig(tree,-cos(a)*1.95,-sin(a)*1.95,.84));
         }
         bush(u,tree[1],v,2.8);
       }

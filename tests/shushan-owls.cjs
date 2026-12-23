@@ -13,7 +13,7 @@ math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 const {Shushan:S,Wildlife:W,Catalog}=vm.runInNewContext(sources+'\n({Shushan,Wildlife,Catalog})',
   {THREE,document,atob,Math:math,matchMedia:q=>({matches:q.includes('coarse')})});
 const owls=[27,28,...Array.from(Catalog.keys()).filter(i=>/鸮|鸺鹠/.test(Catalog[i].name))];
-assert.equal(owls.length,7);
+assert.equal(owls.length,12);
 for(const id of Catalog.keys())assert.equal(W.owlStop(id)!=null,owls.includes(id),Catalog[id].latin);
 const gates=[22,23,24].map(i=>S.stations[i]);
 function deep(x,z){
@@ -25,7 +25,7 @@ scene.updateMatrixWorld(true);
 const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.24);
 for(const id of [27,28]){
   const stand=S.spots(id,W.owlStop(id));
-  assert.equal(stand.length,6);
+  assert.equal(stand.length,expanded?9:6);
   for(const [x,y,z] of stand){
     deep(x,z);
     ray.ray.origin.set(x,y+.16,z);
@@ -66,4 +66,4 @@ for(let season=0;season<4;season++){
 }
 assert.deepEqual(seen,new Set(owls));
 land.dispose();
-console.log('PASS night forest perches, all seven owls, four seasons, three gates and 12 simulated minutes');
+console.log('PASS night forest perches, all '+owls.length+' owls, four seasons, three gates and 12 simulated minutes');
