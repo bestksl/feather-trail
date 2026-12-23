@@ -34,34 +34,25 @@ async function run(browser,width,height,mobile){
       assert.ok(await p.isVisible('#minimap'));
       assert.equal(await p.evaluate(()=>$('camera').classList.contains('atNight')),id===5);
     };
-    const photograph=async(id,site,n)=>{
-      const eye=await p.evaluate(id=>{
-        // Several individuals can share a species. Aim at the resident
-        // whose tracking key is checked below, independent of depth sorting.
-        const b=group.find(o=>o.id===id&&o.key===id);
-        if(!b?.visible||b.flight||target!==id)return null;
-        const x=b.left+b.eye[0]*b.sw,y=b.sy+b.eye[1]*b.sh;
-        if(!World.onBird(b,x,y))return null;
-        const pos=turned?{x:innerWidth-y,y:x}:{x,y};
-        return {...pos,element:document.elementFromPoint(pos.x,pos.y)?.id};
-      },id);
-      assert.ok(eye,'Expected the starting bird in clear view: '+id);
+    const photograph=async(eye,site,n)=>{
+      const {id}=eye;
       assert.equal(eye.element,'scene');
       const finger={id:1,x:eye.x,y:eye.y};
       if(mobile)await touch('touchStart',finger);
       else{await p.mouse.move(eye.x,eye.y);await p.mouse.down({button:'right'})}
-      await p.waitForFunction(({id,type})=>hold?.type===type&&!travel&&lock===id&&
+      await p.waitForFunction(({key,type})=>hold?.type===type&&!travel&&lock===key&&
         $('focusState').classList.contains('locked')&&Number(getComputedStyle($('finderHud')).opacity)>.99,
-        {id,type:mobile?'touch':'right'});
+        {key:eye.key,type:mobile?'touch':'right'});
       await shot(site===4?'finder':'night-finder');
       if(mobile){
         // The first finger stays on the eye while the other presses the shutter.
         const b=await p.locator('#shutter').boundingBox();
         assert.ok(b);
         await touch('touchStart',finger,{id:2,x:b.x+b.width/2,y:b.y+b.height/2});
+        await touch('touchEnd'); // Release immediately, a held shutter starts a burst.
       }else{await p.mouse.down({button:'left'});await p.mouse.up({button:'left'})}
       await p.waitForFunction(n=>!shooting&&photos.length===n,n);
-      if(mobile)await touch('touchEnd');else await p.mouse.up({button:'right'});
+      if(!mobile)await p.mouse.up({button:'right'});
       await p.waitForFunction(()=>!hold&&!travel&&!pointers.size&&lock===null);
       const saved=await p.evaluate(async()=>{
         const [photo]=await BirdAlbum.list(),img=new Image();
@@ -90,15 +81,27 @@ async function run(browser,width,height,mobile){
     await shot('day');
     // Aim the test camera at an actual local bird. Perches and the
     // suggested target change with each outing, including in summer.
-    const first=await p.evaluate(()=>{
-      const b=[...group,...(group.offscreen||[])].find(b=>b.id===b.key&&!b.flight&&b.depth>0);
-      if(!b)throw Error('No local resting subject');
-      cam.yaw=Math.atan2(b.x-cam.x,cam.z-b.z);
-      cam.pitch=Math.atan2(b.y-cam.y+.1,Math.hypot(b.x-cam.x,b.z-cam.z));
-      target=b.id;updateGoal();World.project();group=World.flock(clock);
-      return b.id;
-    });
-    await photograph(first,4,1);
+    const aim=async (desired=null)=>p.evaluate(id=>{
+      const local=[...group,...(group.offscreen||[])].filter(b=>!b.flight&&b.eye&&b.id<30&&(id==null||b.id===id));
+      local.sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z));
+      for(const b of local){
+        cam.yaw=Math.atan2(b.x-cam.x,cam.z-b.z);
+        cam.pitch=Math.atan2(b.y-cam.y+.1,Math.hypot(b.x-cam.x,b.z-cam.z));
+        World.project();group=World.flock(clock);
+        const view=group.find(o=>o.key===b.key);
+        if(view&&World.eyeVisible(view,group)&&World.onBird(view,view.left+view.eye[0]*view.sw,view.sy+view.eye[1]*view.sh)){
+          const x=view.left+view.eye[0]*view.sw,y=view.sy+view.eye[1]*view.sh;
+          const pos=turned?{x:innerWidth-y,y:x}:{x,y};
+          const element=document.elementFromPoint(pos.x,pos.y)?.id;
+          if(element!=='scene')continue;
+          target=b.id;updateGoal();
+          return {...pos,key:b.key,id:b.id,element};
+        }
+      }
+      throw Error('No local resting subject '+id);
+    },desired);
+    const subject=await aim(),first=subject.id;
+    await photograph(subject,4,1);
 
     // Check both ways to visit a station: click the actual map, then the list.
     for(const stop of [1,2]){
@@ -131,16 +134,16 @@ async function run(browser,width,height,mobile){
     await tap('#task');await tap('[data-id="27"]');
     await require('./finish-ride.cjs').visit(p,13,tap);
     await shot('night');
-    await photograph(27,5,2);
+    await photograph(await aim(27),5,2);
     await tap('#album');
     assert.equal(await p.locator('.gallery [data-shot]').count(),2);
     assert.match(await p.textContent('[data-shot="0"]'),/领角鸮/);
-    assert.match(await p.textContent('[data-shot="1"]'),rotated?/银喉长尾山雀/:/仙八色鸫/);
+    assert.ok((await p.textContent('[data-shot="1"]')).includes(await p.evaluate(id=>birds[id].name,first)));
     await tap('[data-shot="0"]');
     assert.match(await p.textContent('#panelMeta'),/大蜀山.*夜观.*冬雪/);
     await tap('#close');await tap('#book');
     assert.ok(await p.locator('.birdCard').count()<=15);assert.equal(await p.textContent('#resultCount'),'共 420 种');
-    assert.match(await p.textContent('#panelMeta'),/2\s*\/\s*360/);
+    assert.match(await p.textContent('#panelMeta'),/2\s*\/\s*420/);
     await tap('[data-state=lit]');
     for(const id of [first,27])assert.match(await p.textContent('[data-id="'+id+'"]'),/最佳/);
     await tap('#close');await tap('#place');await tap('[data-scene="2"]');

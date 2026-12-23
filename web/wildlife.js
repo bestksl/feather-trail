@@ -67,7 +67,8 @@ const Wildlife=(()=>{
   function frequency(id){
     if(tempo[id])return tempo[id];
     const m=flightModel(id),b=id>=30?Catalog[id]:null;
-    const base=falcon(id)?3.7:rates[m];
+    const style=behavior(id).key;
+    const base=falcon(id)?3.7:style==='aerial'?5.6:style==='glean'?7:style==='raptor'?2.45:rates[m];
     if(!b?.length)return base;
     const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.length)));
     return base*ratio;
@@ -78,9 +79,9 @@ const Wildlife=(()=>{
   }
   // A shared animation model does not confer a habitat. Several hawks and
   // swifts use the cormorant model, and rails may use a ground bird model.
-  const duck=id=>id<30?id===7||id===8:Catalog[id].family==='游禽';
-  const diver=id=>id>=43&&id<=50||id>=60&&id<=63||id===330||id>=374&&id<=379||id===419;
-  const dabble=id=>id===7||id===8||id===30||id===41||id===42||id>=51&&id<=59||id===331;
+  const duck=id=>id<30?id===7||id===8:Catalog[id].family==='游禽'||id===80||id===81||id===109;
+  const diver=id=>id===81||behavior(id).key==='dive';
+  const dabble=id=>behavior(id).key==='dabble';
   const wetFamilies=new Set(['游禽','鹤鹭鹈鹕','鸻鹬','秧鸡','鸥类']);
   // Kingfishers use raised fishing posts. Only swimmers get a water lane.
   const waterside=id=>id<30?[0,6,7,8,15,16,17,24,25,26,29].includes(id):
@@ -225,42 +226,69 @@ const Wildlife=(()=>{
     if(!low&&!duck(a.id)&&!a.guest){
       delay*=habit(a.id)[1];
       if(a.at.layer==='ground')delay=Math.max(delay,5.2);
+      if(behavior(a.id).key==='aerial')delay=.32+.18*Math.sin(t+a.phase);
     }
     a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8)/cadence(a.id);
     a.span=range(.75,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
   }
-  // Foraging strata and relative activity by species. A field-guide
-  // visitor may share a sprite with a bird from a different guild.
-  // Columns: preferred contacts, typical pause factor, short-move bias.
-  const habits=[
-    ['water',1.35,.62],['ground rock',.78,.68],['low fork',.85,.6],       // 翠鸟、白鹡鸰、北红尾鸲
-    ['crown fork',.7,.86],['ground low',.78,.83],['fork crown',1.1,.36], // 绣眼、麻雀、红嘴蓝鹊
-    ['water',1.2,.71],['water',1,.69],['water',1,.84],                    // 小白鹭、鸳鸯、绿头鸭
-    ['ground',1.1,.73],['crown fork',.65,.89],['trunk',1.15,.68],         // 戴胜、山雀、啄木鸟
-    ['top crown',.92,.52],['crown fork',.91,.67],['low',.74,.9],          // 红耳鹎、白头鹎、相思鸟
-    ['water',1.6,.43],['water',.82,.83],['water',1.12,.8],                // 苍鹭、长脚鹬、琵鹭
-    ['ground low',1.2,.87],['crown top',.68,.88],['ground low',1.14,.77], // 八色鸫、长尾山雀、灰翅鸫
-    ['top crown',1.05,.44],['ground',1.25,.81],['fork top',.95,.39],      // 黄鹂、乌鸫、灰喜鹊
-    ['water',1.32,.47],['water',.93,.84],['water',1.55,.35],              // 东方白鹳、反嘴鹬、鸬鹚
-    ['fork',1.8,.74],['fork',1.52,.64],['water',1.76,.6]                 // 角鸮、鸺鹠、夜鹭
-  ];
-  const visitorHabits=new Map();
-  function habit(id){
-    if(id<30)return habits[id];
-    if(!visitorHabits.has(id)){
-      const name=Catalog[id].name;
-      const kind=/地鸫|鸫$/.test(name)?22:/八色鸫|雉|鹀$/.test(name)?18:
-        /啄木鸟/.test(name)?11:/树莺|画眉|噪鹛|歌鸲/.test(name)?14:
-        /柳莺|绣眼/.test(name)?3:/鹟$|伯劳|卷尾/.test(name)?2:
-        /山雀/.test(name)?10:/鹡鸰/.test(name)?1:/鹎$/.test(name)?13:
-        /鹰|隼|雕|鹞/.test(name)?21:model(id);
-      visitorHabits.set(id,habits[kind]);
+  // Stable field-guide IDs, independent of sprite/flight shape. Ranges are
+  // inclusive. Build once, so simulation and exposure use the same lookup.
+  const ecology=[];
+  function guild(key,label,layers,stay,near,ids){
+    const profile={key,label,habit:[layers,stay,near]};
+    for(const spec of ids){
+      const [first,last]=Array.isArray(spec)?spec:[spec,spec];
+      for(let id=first;id<=last;id++){
+        if(ecology[id])throw Error('Duplicate field behaviour '+id);
+        ecology[id]=profile;
+      }
     }
-    return visitorHabits.get(id);
   }
+  guild('plunge','临水守望，俯冲捕鱼','water',1.12,.73,[0,178,179]);
+  guild('pounce','低枝守望，突袭水边猎物','water low',1.05,.68,[180,181]);
+  guild('dabble','浮游、倒立取食','water',1.1,.68,[7,8,30,41,42,[51,59],331,394]);
+  guild('graze','结伴游弋，低头采食','water',1.5,.58,[[31,40],377,393]);
+  guild('dive','潜水觅食，浮出换气','water',.92,.76,[[43,50],[60,63],330,[374,376],378,379,419]);
+  guild('dry','水边停歇理羽','water rock',1.5,.51,[26,418]);
+  guild('stalk','浅水静候，伸颈突刺','water',1.47,.77,[6,15,29,65,66,70,71,72,73,74,75,76,78,403]);
+  guild('stride','穿行草滩，低头啄取','water ground',1.26,.69,[24,64,67,77,360,361,362]);
+  guild('sweep','低头左右扫食','water',1.22,.77,[17,25,68]);
+  guild('scoop','水面巡游，俯首兜鱼','water',1.36,.58,[69,363]);
+  guild('rail','沿草丛边缘走停觅食','ground low',.89,.82,[79,[82,86],97,338,346]);
+  guild('paddle','在浮叶之间短游、点头啄食','water',1.05,.77,[80]);
+  guild('coot','在水面游弋，潜水取食','water',1.1,.66,[81]);
+  guild('spin','在水面旋游、啄取浮食','water',.98,.82,[109]);
+  guild('plover','短跑、急停、啄食','ground rock',.84,.78,[[87,95],333]);
+  guild('probe','泥滩连续探食','ground rock',1.05,.8,[16,96,[98,102],[104,108],[110,125],339,364,[380,385]]);
+  guild('tern','水面巡飞，急降觅食','water',.51,.4,[128,129,133]);
+  guild('gull','沿水面滑翔搜食','water',.74,.5,[[130,132],[134,138]]);
+  guild('game','林地缓行，低头刨食','ground',1.4,.88,[126,139,140,343,390,392,404]);
+  guild('walk','地面迈步啄食','ground low',1.05,.78,[[149,153],205,[206,210],214,215,[258,261],[304,309],359,413]);
+  guild('seed','草籽间短跳啄食','ground low',.86,.86,[4,[297,299],310,[317,329]]);
+  guild('thrush','林下短跑、跳跃翻找落叶','ground low',1.13,.82,[18,20,22,141,182,[248,252],[262,273],280,281,284,285,290,336,358,391,405,414]);
+  guild('soil','在松土间探取昆虫','ground',1.13,.77,[9,103]);
+  guild('wag','沿石岸快走，停步摆尾','rock ground',.79,.79,[1,282,283,[292,295],[300,303],388,389]);
+  guild('bark','攀附树干，连续叩击','trunk',1.1,.72,[11,183,184,185,352]);
+  guild('owl','隐蔽停栖，转头侦听','fork',1.64,.7,[27,28,[155,158],[370,373],402]);
+  guild('quarter','低空往复巡猎','low fork',.78,.48,[159,[171,173]]);
+  guild('raptor','高处观察，展翼巡猎','top crown',1.33,.39,[[160,170],[174,176],[186,189],332,340,350,351,[365,369],399,400,401]);
+  guild('aerial','连续飞行，转向追虫','top',.38,.42,[127,154,222,223,341,[347,349],[354,356]]);
+  guild('sally','离枝追虫，折返原枝','fork crown',.74,.73,[2,177,[193,202],[274,279],[286,289],291,296,335,337,386,387,395,411,416]);
+  guild('reed','芦苇和高草之间短跳','low',.57,.92,[211,[216,221],245,344,353]);
+  guild('scrub','低层灌丛间穿梭','low fork',.7,.9,[14,225,226,227,228,232,246,415]);
+  guild('glean','在树冠细枝间跳动找虫','crown top',.56,.91,[3,10,19,[190,192],212,213,224,[229,231],[233,239],247,255,334,342,357,406,407,408]);
+  guild('nectar','枝梢间探花取食','crown top',.63,.9,[396,397,398]);
+  guild('fruit','高枝间取食果实','crown fork',.88,.81,[12,13,21,[240,244],253,254,256,257,[311,316],409,410,412]);
+  guild('canopy','树冠间换枝、观察','top crown fork',1.02,.53,[5,23,[142,148],203,204,345,417]);
+  const behavior=id=>ecology[id];
+  const habit=id=>ecology[id].habit;
   function chooseSeat(id,points){
     if(!points.length)return;
     const [layers]=habit(id);
+    if(layers.includes('ground')){
+      const soil=points.filter(p=>p.layer==='ground');
+      if(soil.length&&Math.random()<(layers==='ground'?.94:.79))return pick(soil);
+    }
     const preferred=points.filter(p=>p.layer&&layers.includes(p.layer));
     return pick(preferred.length&&Math.random()<.82?preferred:points);
   }
@@ -270,7 +298,7 @@ const Wildlife=(()=>{
       const fishing=points.filter(p=>water.includes(p));
       if(fishing.length)return pick(fishing);
     }
-    if(site===4&&Shushan.big&&points.length)return chooseSeat(id,points);
+    if(points.length&&points[0].layer)return chooseSeat(id,points);
     id=model(id);
     // Hoopoes favour lower branches. Tits and woodpeckers often move higher.
     if((id===9||id===10||id===11)&&Math.random()<.72){
@@ -292,24 +320,112 @@ const Wildlife=(()=>{
     if(!water||site===4||site===5)return choices;
     return choices.concat(water.filter(point=>!choices.includes(point)));
   }
+  // Older sites supply bare coordinates. Classify dry perches by relative
+  // height and sample adjacent soil only once per map, never in the frame loop.
+  let landSeats;
+  function drySeats(id,points){
+    if(room||typeof Trail==='undefined'||!Trail.floor||!points.length||
+      (site===0&&typeof TrailGS==='undefined')||site===5||site===4&&!Shushan.big)return points;
+    const layers=habit(id)[0];
+    if(!landSeats){
+      const place=site,soil=(x,z)=>Trail.floor(x,z,place);
+      const dry=[],ground=[];
+      const clear=(x,z)=>Trail.walkable(x,z,place)&&
+        !(place===7?Heng.deckAt(x,z):place===6?Laoshan.board(x,z):Trail.board(x,z,place))&&
+        (place>=4||Trail.dryPerch([x,soil(x,z),z],place))&&
+        (typeof World==='undefined'||!World.clear||World.clear(x,z,.55));
+      for(let i=0;i<points.length;i++){
+        const p=points[i],[x,y,z]=p;
+        if(!p.layer){
+          const h=y-soil(x,z);
+          p.layer=h<1.5?'low':h<3?'fork':h<5?'crown':'top';
+        }
+        dry.push(p);
+        if(ground.length>=180)continue;
+        for(let j=0;j<4;j++){
+          const a=i*2.4+j*1.57,u=x+2.3*Math.cos(a),v=z+2.3*Math.sin(a);
+          if(!clear(u,v)||!clear(u-.53,v)||!clear(u+.53,v)||Math.abs(soil(u+.53,v)-soil(u-.53,v))>.29)continue;
+          ground.push(Object.assign([u,soil(u,v)+.013,v],{soil,layer:'ground'}));
+          break;
+        }
+      }
+      landSeats={dry,ground};
+    }
+    const {dry,ground}=landSeats;
+    if(layers.includes('ground')&&ground.length)return ground.concat(dry.filter(p=>p.layer==='low'||p.layer==='fork'));
+    const high=layers.includes('crown')||layers==='top';
+    if(high){
+      const selected=dry.filter(p=>p.layer!=='low');
+      if(selected.length>=3)return selected;
+    }
+    return dry;
+  }
+  let waterCover=[];
+  function leafEdges(life){
+    if(!life?.pads?.length)return [];
+    const {line,wet}=life.cover||life.feeding,points=[];
+    for(const {x,z,s,rot} of life.pads){
+      for(let i=0;i<3;i++){
+        const r=s+.22+i*.49,a=rot+2.1*i;
+        const u=x+r*Math.cos(a),v=z+r*Math.sin(a);
+        if(!wet(u,v)||site===6&&Laoshan.board(u,v))continue;
+        if(life.pads.some(l=>(u-l.x)**2+(v-l.z)**2<(l.s+.08)**2))continue;
+        points.push(Object.assign([u,line+.013,v],{cover:true,wet}));
+      }
+    }
+    return points;
+  }
+  // A moorhen threads the gaps between floating leaves. Choose a short
+  // leg inside the original patch even if the nearest waypoint changes.
+  function marshMove(a,t,viewer){
+    const home=a.marshHome??=a.at;
+    const flee=!!viewer;
+    let best=-Infinity,to;
+    for(const p of a.spots){
+      const d=dist(a.at,p);
+      if(d<.52||d>(flee?3.7:2.65)||dist(home,p)>5.4||!localMove(a,p)||!available(a,p))continue;
+      if(site===6?!islandPassage(a.at,p):!openPassage(a.at,p))continue;
+      const wet=p.wet;
+      if(wet&&[.2,.4,.6,.8].some(k=>!wet(a.at[0]+(p[0]-a.at[0])*k,a.at[2]+(p[2]-a.at[2])*k)))continue;
+      const gain=flee?Math.hypot(p[0]-viewer.x,p[2]-viewer.z)-Math.hypot(a.at[0]-viewer.x,a.at[2]-viewer.z):0;
+      if(flee&&gain<.18)continue;
+      const score=gain+Math.random()+(p.cover?.4:0)-(p===a.prev?.75:0);
+      if(score>best){best=score;to=p}
+    }
+    if(!to){a.due=t+1.7;return false}
+    start(a,to,t,'swim');
+    a.trip.duration=dist(a.at,to)/(flee?1.92:range(.49,.83));
+    a.trip.shelter=flee;
+    return true;
+  }
   function habitat(species){
+    if(species===80&&waterCover.length)return waterCover;
     if(driller(species)&&bark.length)return bark;
-    const id=model(species),wet=waterside(species);
-    if(site===7)return Heng.birds(id,wet);
-    if(site===6)return Laoshan.spots(id,wet);
+    const id=[80,81,109].includes(species)?8:model(species),wet=waterside(species);
+    if((site===4||site===5)&&duck(species)&&Shushan.lake){
+      const {x,z,y=-.24,rx,rz}=Shushan.lake;
+      return Array.from({length:20},(_,i)=>{
+        const a=i*Math.PI/10,r=.48+.13*Math.cos(i*3);
+        return [x+r*rx*Math.sin(a),y+.019,z+r*rz*Math.cos(a)];
+      });
+    }
+    if(site===7)return wet?Heng.birds(id,true):drySeats(species,Heng.birds(id,false));
+    if(site===6)return wet?Laoshan.spots(id,true):drySeats(species,Laoshan.spots(id,false));
     if(site===4&&Shushan.big&&!wet&&!owlSites.has(species)){
       const a=Shushan.anchors,[layers]=habit(species);
       if(a?.litter?.length){
         if(species===18)return a.litter.filter(p=>p[1]>60);
         if(layers.includes('ground'))return a.litter.concat(a.tree.filter(p=>p.layer==='low'||p.layer==='fork'),a.rock);
-        if(id===20||id===22)return a.tree;
+        if(layers.includes('crown')||layers==='top')return a.tree.filter(p=>p.layer!=='low');
+        if(layers==='low'||layers==='low fork')return a.tree.filter(p=>p.layer==='low'||p.layer==='fork');
       }
     }
     if(site>=4)return Shushan.spots(id,owlStop(species));
     if(duck(species))return Trail.pools(id-7,site);
     // Keep this list species-specific. Spawning, visitors, local replacement,
     // flight practice, escape and ordinary moves all draw from it.
-    const candidates=wet?spots:spots.filter(p=>Trail.dryPerch(p,site));
+    if(!wet)return drySeats(species,spots.filter(p=>Trail.dryPerch(p,site)));
+    const candidates=spots;
     if(site===3&&id===6)return LakePark.bankSpots().concat(Trail.lakePosts,Trail.lake3Bank);
     if(site===2){
       // Stilts and avocets use the shallows. Keep the larger birds clear
@@ -400,7 +516,7 @@ const Wildlife=(()=>{
       const d=lakeDistance(a.at);
       if(a.trip||a.guest||tracked(a.id)||singing(a.id)||hunting(a,t)||(!cut&&inView(a.at)))continue;
       // A scarce visitor keeps its territory when the player changes stops.
-      if(rotatingPitta(site,a.id)||a.id>=30&&Catalog[a.id]?.tier>=2)continue;
+      if(a.id===80||rotatingPitta(site,a.id)||a.id>=30&&Catalog[a.id]?.tier>=2)continue;
       if(sparse&&d>24&&arrive(a,t))break;
       if(d<(cut?38:49))continue;
       let free=localSpots(a.spots,cut,a);
@@ -488,11 +604,12 @@ const Wildlife=(()=>{
       const edge=(r*.9+.044)*side;
       return Object.assign([x+(dx*r*.62+dz*edge)/d,y,z+(dz*r*.62-dx*edge)/d],{trunk:[x,z]});
     });
-    room=null;entry=null;
+    room=null;entry=null;landSeats=null;
     lakeView=null;lastSurvey=lastArrival=0;
     period=id===6?-1:season;
     low=reduce;site=id;now=0;actors=[];visitors=[];lastGuest=-1;
     // Trail can also be used without loading the optional Gaussian renderer.
+    waterCover=leafEdges(life);
     spots=site===0&&typeof TrailGS==='undefined'?Trail.limbs.map(a=>a.slice(2)):Trail.perches(site);
     nextCall=range(2,4);lastEvent=-10;nextVisit=low?range(31,52):range(13,23);
     const start=site===2||site>=4?0:Math.floor(range(0,3));
@@ -551,7 +668,12 @@ const Wildlife=(()=>{
     return true;
   }
   function start(a,to,t,type){
-    const from=a.at,d=dist(from,to),swim=type==='swim';
+    let from=a.at;
+    if(!low&&type==='flight'&&a.at.soil&&!a.trip){
+      const p=sample(a.id,t,a);
+      from=[p.x,p.y,p.z];
+    }
+    const d=dist(from,to),swim=type==='swim';
     const pace=lively(a.id)?.8:Math.pow(cadence(a.id),-.44);
     const duration=swim?d/range(.6,1.14):(.94+d/range(3.15,4.28))*pace;
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
@@ -665,7 +787,31 @@ const Wildlife=(()=>{
       }
     }
   }
+  // A flycatcher loops back to its launch point. A swift keeps pursuing
+  // insects above the canopy. Use the same parametric flight and bank as AF.
+  function huntLoop(a,t){
+    const style=behavior(a.id).key;
+    if(low||a.guest||a.callHome||a.path||owlSites.has(a.id)||a.at.trunk||a.at.soil)return false;
+    const aerial=style==='aerial',sally=style==='sally';
+    const chance=aerial?1:sally?.68:style==='quarter'?.61:style==='raptor'?.44:
+      style==='tern'||style==='gull'?.56:0;
+    if(!chance||Math.random()>chance||(!aerial&&a.circuited))return false;
+    const [x,y,z]=a.at,r=sally?range(.78,1.55):aerial?range(6,10):range(4.4,7.7);
+    const yaw=range(0,Math.PI*2),dir=Math.random()<.5?1:-1;
+    const cx=x-r*Math.sin(yaw),cz=z+r*Math.cos(yaw);
+    const sweep=dir*2*Math.PI*(aerial?2:1);
+    const duration=r*Math.abs(sweep)/(sally?5.1:aerial?10:7.6);
+    a.trip={from:a.at,to:a.at,start:t,duration,type:'flight',departFace:a.face,
+      pass:{cx,cz,yaw,sweep,r,end:r,bow:0},hunt:style,
+      rate:frequency(a.id),height:sally?1.15:style==='quarter'?2.1:aerial?7:style==='raptor'?9:3.8,
+      glide:!sally};
+    a.circuited=true;
+    return true;
+  }
   function depart(a,t){
+    if(a.id===80){marshMove(a,t);return}
+    if(huntLoop(a,t))return;
+    a.circuited=false;
     if(a.guest&&!a.callHome){a.leaving=true;start(a,a.exit||[a.at[0]<0?24:-24,4,range(-16,11)],t,'flight');return}
     const water=duck(a.id);
     if(!a.callHome&&water&&!a.at.bank&&dabble(a.id)&&a.swims>=2&&Math.random()<.4){
@@ -689,7 +835,7 @@ const Wildlife=(()=>{
     if(!to){
       // A lone cove may have only one reserved anchor. A short local
       // glide beats waiting forever for a neighbour to vacate a perch.
-      if(water&&!a.at.bank&&widePark()){
+      if(water&&!a.at.bank&&widePark()&&site!==4&&site!==5){
         for(let i=0;i<8;i++){
           const angle=a.phase+i*Math.PI/4,[x,y,z]=a.at;
           const p=[x+2.2*Math.sin(angle),y,z+2.2*Math.cos(angle)];
@@ -705,7 +851,7 @@ const Wildlife=(()=>{
     }
     // Swim only when both endpoints lie on the same side of each bridge.
     const crossesPier=site===7?(a.at[2]+48)*(to[2]+48)<0:site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
-    const swimming=water&&!a.at.bank&&!crossesPier&&(site===3||site>=6||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
+    const swimming=water&&!a.at.bank&&!crossesPier&&(site>=3||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
       &&(!a.swims||a.swims<3&&Math.random()<.86)&&openPassage(a.at,to);
     start(a,to,t,swimming?'swim':'flight');
   }
@@ -874,6 +1020,13 @@ const Wildlife=(()=>{
         if(a.callAlarm)level=0;
         if(level===2)a.callAlarm=true;
       }
+      if(level===2&&a.id===80){
+        if(a.trip?.shelter||t<(a.hideUntil||0))continue;
+        a.at=at;
+        if(marshMove(a,t,viewer))notify?.(1,a.id);
+        a.hideUntil=t+(a.trip?.duration||0)+3;
+        continue;
+      }
       if(level===2){
         a.at=at;
         flee(a,t,viewer);
@@ -886,7 +1039,7 @@ const Wildlife=(()=>{
       // A small bird stays put while the photographer has it in focus, so
       // the shutter click is not racing a twitch. Real alarm still flushes it.
       const inFocus=viewer?.aiming&&((typeof lock!=='undefined'&&lock===a.id)||(typeof acquire!=='undefined'&&acquire===a.id));
-      if(t>=a.due&&!singing(a.id)&&(!low&&duck(a.id)||!inFocus&&t-lastEvent>(low?2.5:1.45))){
+      if(t>=a.due&&!singing(a.id)&&(!low&&(duck(a.id)||behavior(a.id).key==='aerial')||!inFocus&&t-lastEvent>(low?2.5:1.45))){
         depart(a,t);
         if(a.trip?.type==='flight'&&nearby(a.id,viewer))emit?.('wings',a.id,...a.at);
       }else if(!low&&t>a.look+a.span){
@@ -990,10 +1143,15 @@ const Wildlife=(()=>{
     const lead=duck(a.id)?-.22:tr.rate<3.2?.08:.27;
     const bounce=m===1||m===11?.128:tr.rate>4.1&&!skim?.044:0;
     const phase=4*Math.PI*k+a.phase,sine=bounce*Math.sin(phase);
-    const arc=height*q*(1+lead*s+q*sine);
+    // Terns descend steeply mid-pass. Leave enough clearance at the
+    // launch waterline even when the feeding shoal is very shallow.
+    const plunge=tr.hunt==='tern'?.94*Math.exp(-(((k-.58)/.093)**2)):0;
+    const arc=height*q*(1+lead*s+q*sine)*(1-plunge);
     const rise=height*(4*s*(1+lead*s+2*q*sine)+q*(4*Math.PI*bounce*q*Math.cos(phase)-2*lead));
-    const slope=Math.atan2(to[1]-from[1]+rise,run);
+    const slope=Math.atan2(to[1]-from[1]+rise*(1-plunge)+height*q*(1+lead*s+q*sine)*plunge*2*(k-.58)/.093**2,run);
     const action=stroke(a,tr,u,m,slope,turn),air=arc+action.bob;
+    if(tr.hunt&&u>.13&&u<.88)action.stage=tr.hunt==='sally'?(u<.5?'扑虫':'折返'):tr.hunt==='aerial'?'追虫':
+      tr.hunt==='tern'&&plunge>.22?'俯冲':tr.hunt==='quarter'?'低空巡猎':'盘旋';
     return {x,y:from[1]+(to[1]-from[1])*k+air,z,air,dx,dz,action,wing:action.wing};
   }
   function sample(id,t,a=room?.main.get(id)||actors.find(b=>b.id===id)){
@@ -1049,24 +1207,105 @@ const Wildlife=(()=>{
     const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
     if(!tr)feeding?.pose(a,t,p);
-    if(!tr&&!low&&a.at.layer==='ground'&&a.at.soil)groundForage(a,p,t);
+    if(!low&&!a.path&&id===80&&water){
+      const u=t-a.landed,swimming=mode==='swim';
+      const bob=Math.sin(u*(tr?.shelter?15:8.4)+a.phase);
+      const dip=swimming?0:Math.max(0,Math.cos(4.1*u+a.phase))**6;
+      p.tilt=restFace[id]*(.102*bob-.77*dip);
+      p.poseY*=1-.19*dip+.031*bob;
+      p.action={stage:tr?.shelter?'钻入水草':swimming?'短游':dip>.24?'啄取水草':'点头警戒'};
+    }
+    if(!low&&!a.path&&id===109&&!tr&&water){
+      const u=Math.max(0,t-a.landed),angle=5.1*u;
+      const r=.265*Math.min(ease(u/.46),ease((a.due-t)/.46));
+      p.x+=r*Math.sin(angle);p.z+=r*Math.cos(angle);
+      p.dx=Math.cos(angle);p.dz=-Math.sin(angle);
+      p.tilt=-restFace[id]*.46*Math.max(0,Math.sin(angle*2));
+      p.action={stage:'旋游取食'};
+    }
+    if(!low&&!a.path&&!tr&&!p.action&&!a.feeding&&!a.pond&&!trunk&&!a.towerSeat){
+      if(a.at.layer==='ground'&&a.at.soil)groundForage(a,p,t);
+      else stationary(a,p,t);
+    }
     return p;
+  }
+  // Resting postures are analytic: sampling twice for the shutter cannot
+  // advance a feeding cycle or draw a second random motion.
+  function stationary(a,p,t){
+    const id=a.id,key=behavior(id).key;
+    const elapsed=Math.max(0,t-a.landed);
+    const fast=key==='glean'||key==='reed'||key==='nectar'||key==='scrub';
+    const span=(fast?1.42:key==='stalk'?5.1:3.27)+.38*Math.sin(a.phase+id);
+    const u=elapsed%span/span;
+    const pulse=(c,d)=>Math.abs(u-c)<d?Math.cos((u-c)*Math.PI/(2*d))**2:0;
+    let stage,dip=0;
+    if(p.water&&!p.water.wading){
+      if(p.water.feed>.12)stage=p.water.dive?'潜水':'倒立取食';
+      else if(key==='graze'||key==='paddle'||key==='scoop'){
+        dip=(key==='paddle'?.43:.79)*pulse(.53,.21);
+        stage=dip>.12?'水面取食':'游弋';
+      }
+    }else if(key==='stalk'||key==='stride'||key==='sweep'||key==='probe'||key==='plover'||key==='rail'||key==='scoop'){
+      // Keep the feet on rocks or shallow water. A deep probe, sideways
+      // sweep and sudden stab have deliberately different timings.
+      if(key==='sweep'){
+        const sweep=pulse(.5,.46);
+        dip=sweep*(.7+.13*Math.sin(u*Math.PI*6));
+        p.poseX*=1-.23*sweep*Math.sin(u*Math.PI*4)**2;
+        stage=sweep>.1?'左右扫食':'观察';
+      }else if(key==='stalk'){
+        dip=.18*pulse(.38,.32)+.93*pulse(.66,.062)-.12*pulse(.79,.08);
+        stage=dip>.44?'探颈突刺':'静候';
+      }else{
+        dip=key==='probe'?.82*(pulse(.27,.1)+pulse(.49,.11)+pulse(.75,.1)):
+          key==='plover'?.73*pulse(.57,.084):.67*pulse(.54,.21);
+        stage=dip>.18?'探食':'巡视';
+      }
+    }else if(fast||key==='fruit'||key==='canopy'||key==='seed'||key==='thrush'||key==='wag'){
+      const lift=pulse(.21,.102)+(fast?.72*pulse(.47,.084):0);
+      // Only hop vertically at a narrow twig contact, never off its end.
+      p.y+=lift*(fast?.071:.045);
+      dip=(key==='nectar'?.56:key==='fruit'?.39:fast?.33:.18)*pulse(.75,.15);
+      if(key==='wag')dip+=.13*Math.sin(4*Math.PI*u);
+      stage=lift>.15?'跳跃':dip>.23?'探啄':'观察';
+    }else if(key==='dry'||key==='plunge'||key==='pounce'||key==='sally'||key==='raptor'||key==='quarter'){
+      dip=(key==='dry'?.55:.21)*pulse(.54,.28);
+      stage=key==='dry'?'理羽':'瞭望';
+    }
+    if(stage){
+      p.tilt-=restFace[id]*dip;p.poseY*=1-.18*dip;
+      p.action={stage};
+    }
   }
   // Short bouts with the same sampled foot contacts for the live view,
   // shutter, saved photo and AF. Leave the landing anchor at both ends.
   function groundForage(a,p,t){
     const black=a.id===22,soil=a.at.soil,sign=a.face;
-    const span=4.5+.5*Math.cos(a.phase);
+    const style=behavior(a.id).key;
+    const walking=style==='walk'||style==='game'||style==='soil'||style==='wag';
+    const span=(style==='game'?5.7:style==='seed'?3.6:4.5)+.5*Math.cos(a.phase);
     const time=Math.max(0,t-a.landed),cycle=Math.floor(time/span),u=time%span;
     const roll=.5+.5*Math.sin(a.phase*13+cycle*17.1);
     const step=(start,d)=>ease(Math.max(0,Math.min(1,(u-start)/d)));
     const dip=start=>Math.abs(u-start)<.19?Math.cos((u-start)*Math.PI/.38)**2:0;
+    if(walking){
+      const back=cycle%2,walk=step(.08,style==='game'?1.6:1.12);
+      const bend=style==='soil'?step(1.27,.24)*(1-step(1.89,.27)):dip(1.96)+dip(2.45);
+      p.x+=sign*.42*(back?1-walk:walk);
+      p.y=soil(p.x,p.z)+.013+.014*Math.sin(4*Math.PI*walk)**2;
+      p.flip=sign*(back?-1:1)!==restFace[a.id];
+      p.poseY*=1-.16*bend;
+      p.tilt=-restFace[a.id]*((style==='soil'?.99:.77)*bend+
+        (style==='wag'?.16*Math.sin(11*u):.054*Math.sin(8*Math.PI*walk)));
+      p.action={stage:walk<1?'行走':bend>.16?style==='soil'?'探食':'啄食':style==='wag'?'摆尾':'警戒'};
+      return;
+    }
     const walk=black?2*step(.18,.57):0,one=step(.86,.23),two=step(1.19,.2),turn=step(3.14,.31);
     const lift=4*(one*(1-one)+two*(1-two)+turn*(1-turn));
     const distance=.068*walk+(.16+.05*Math.sin(a.phase)**2)*one+.11*two;
     const offset=cycle%2?(.27+(black?.136:0)+.05*Math.sin(a.phase)**2)-distance:distance;
     const forward=sign*(cycle%2?-1:1);
-    const peck=dip(1.83)+(roll>.25?dip(2.34):0);
+    const peck=dip(1.83)+(roll>.25?dip(2.34):0)+(style==='seed'?dip(2.81):0);
     p.x+=sign*offset;
     p.y=soil(p.x,p.z)+.013+.082*lift;
     p.flip=(forward*(turn>.5?-1:1))!==restFace[a.id];
@@ -1092,6 +1331,6 @@ const Wildlife=(()=>{
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
-  return {rotatingPitta,stride,grove,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {stride,grove,behavior,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

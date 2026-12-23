@@ -38,7 +38,7 @@ function wet(site,[x,y,z]){
 const fishers=new Set([0,178,179,180,181,416]);
 function kind(id){
   if(fishers.has(id))return '翠鸟';
-  if(id===7||id===8||Catalog[id].family==='游禽')return '游禽';
+  if([7,8,80,81,109].includes(id)||Catalog[id].family==='游禽')return '游禽';
   if([6,15,16,17,24,25,26,29].includes(id)||['秧鸡','鸻鹬','鹤鹭鹈鹕','鸥类'].includes(Catalog[id].family))return '涉水';
   return '陆栖';
 }
@@ -80,7 +80,8 @@ for(const [site,[place]] of habitats.entries()){
       if(!p||p.length<3||!p.every(Number.isFinite))throw Error(label+' '+stage+' invalid point');
       const inWater=wet(site,p);
       if(inWater){
-        const [x,y,z]=p,water=site===7?Heng.waterAt(x,z):site===6?0:Trail.water;
+        const [x,y,z]=p,water=site===7?Heng.waterAt(x,z):site===6?0:
+          (site===4||site===5)&&Shushan.lakeD(x,z)<=1?(Shushan.lake.y??-.24):Trail.water;
         if(y<water-.055||habitat==='游禽'&&Math.abs(y-water)>.055)bad.push(stage+' water height '+point(p));
       }
       if(habitat==='陆栖'&&inWater)bad.push(stage+' '+point(p));
@@ -107,6 +108,10 @@ for(const [site,[place]] of habitats.entries()){
       for(const p of points)check(p,'territory');
       const a=sim.actors().find(b=>b.id===id);
       if(!a){bad.push('spawn failed');return}
+      if(id===80&&field?.lakeLife?.pads?.length){
+        assert.ok(a.at.cover,place+' moorhen needs leaf cover');
+        assert.ok(field.lakeLife.pads.some(l=>Math.hypot(a.at[0]-l.x,a.at[2]-l.z)<l.s+1.3));
+      }
       function finish(){
         const tr=a.trip;
         if(!tr||a.leaving)return;
@@ -123,8 +128,15 @@ for(const [site,[place]] of habitats.entries()){
       if(guest){finish();return}
       check(a.at,'spawn');
       for(const p of a.spots)check(p,'candidate');
+      const first=a.at;
       for(let i=0;i<6;i++){
-        sim.depart(a,20*i+1);finish();
+        sim.depart(a,20*i+1);
+        if(id===80&&a.trip){
+          assert.equal(a.trip.type,'swim');
+          assert.ok(Math.hypot(a.trip.from[0]-a.trip.to[0],a.trip.from[2]-a.trip.to[2])<=2.66);
+          assert.ok(Math.hypot(first[0]-a.trip.to[0],first[2]-a.trip.to[2])<=5.41);
+        }
+        finish();
       }
       const [x,y,z]=a.at;
       sim.launch(id,130,{x:x-2,y:y+1,z:z+9});finish();

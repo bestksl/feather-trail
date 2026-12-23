@@ -181,9 +181,16 @@ const Fishing=(()=>{
   const bills=new Map([
     [0,[.124,.187,.356,.201]],[178,[.887,.31,.75,.31]],[179,[.881,.218,.77,.21]],
     [180,[.887,.149,.76,.15]],[181,[.887,.166,.77,.16]],
-    [6,[.064,.121,.28,.083]],[29,[.94,.20,.785,.16]]
+    // Normalized fish grip and throat anchors on each species' own plate.
+    [6,[.064,.121,.28,.083]],[29,[.94,.20,.785,.16]],
+    [15,[.904,.118,.678,.077]],[65,[.904,.031,.696,.058]],
+    [66,[.904,.034,.708,.069]],[70,[.931,.030,.765,.075]],
+    [71,[.915,.031,.719,.062]],[72,[.910,.051,.720,.067]],
+    [73,[.904,.075,.696,.083]],[74,[.911,.093,.703,.066]],
+    [75,[.922,.066,.744,.048]],[76,[.896,.087,.688,.053]],
+    [78,[.899,.038,.673,.049]],[403,[.915,.118,.713,.070]]
   ]);
-  const kind=id=>!bills.has(id)?null:id===6||id===29?'shoals':'posts';
+  const kind=id=>!bills.has(id)?null:id===0||id>=178&&id<=181?'posts':'shoals';
   const roll=x=>{const v=sin(x*12.9898+78.233)*43758.5453;return v-Math.floor(v)};
   // Predict the positions from the same orbits as the lake's instanced fish.
   // Small prey may approach the post from either side of a passing school.

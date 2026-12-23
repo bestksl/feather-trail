@@ -593,21 +593,20 @@ const DashuScene=(()=>{
     function feedGround(){
       // Sample a food patch once per outing, away from water, decks, walls
       // and steep ground. Returning birds choose a different contact in it.
-      const busy=gateStops[floor(Math.random()*gateStops.length)];
       for(const [stop,tips] of feedingSites){
         const {x,z,yaw}=stations[stop],gate=gateStops.includes(stop);
-        const flock=gate||stop===0||stop===27;
-        if(stop!==busy&&Math.random()>(gate?.57:flock?.47:.54))continue;
+        const flock=gate||stop===0||stop===27||Math.random()<.31;
+        if(Math.random()>(gate?.58:flock?.52:.6))continue;
         const id=flock?4:Math.random()<(season===3?.12:.33)?9:22;
         const count=flock?min(tips.length,6+floor(Math.random()*4)):1;
         const nearby=obstacles.filter(o=>abs(o.x-x)<o.r+26&&abs(o.z-z)<o.r+26);
         const clear=(u,v)=>S.walkable(u,v)&&!S.board(u,v)&&!S.basin(u,v,1.01)&&
           (flock||S.trail(u,v,true)>1.65)&&!S.yard(u,v)&&
           nearby.every(o=>(o.x-u)**2+(o.z-v)**2>(o.r+.33)**2);
-        let best=[];
-        for(let k=0;k<9&&best.length<count;k++){
-          const a=yaw+(Math.random()-.5)*(gate?.93:2.9);
-          const d=gate?9.7+Math.random()*7.7:8.4+Math.random()*11;
+        let best=[],other=[];
+        for(let k=0;k<(flock?14:9);k++){
+          const a=yaw+(Math.random()-.5)*(gate?1.55:4.8);
+          const d=8.6+Math.random()*(gate?13:14);
           const cx=x+d*sin(a),cz=z-d*cos(a);
           if(!clear(cx,cz))continue;
           const group=[];
@@ -626,9 +625,19 @@ const DashuScene=(()=>{
             group.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,home:spots[0],spots,refuge,
               phase:Math.random()*6.28,size:.91+.14*Math.random(),face:Math.random()<.5?-1:1});
           }
-          if(group.length>best.length)best=group;
+          if(!flock&&group.length){best=group;break}
+          if(group.length<3)continue;
+          if(!best.length){best=group;continue}
+          const dx=best[0].home[0]-group[0].home[0],dz=best[0].home[2]-group[0].home[2];
+          if(hypot(dx,dz)>6&&hypot(dx,dz)<17&&group.length>other.length)other=group;
+          if(other.length===count)break;
         }
-        if(best.length>=(flock?3:1))seats.push(...best);
+        if(other.length){
+          const patch={side:0,next:0};
+          best.length=min(best.length,other.length);
+          best.forEach((a,i)=>{a.patch=patch;a.fields=[a.spots,other[i].spots]});
+        }
+        seats.push(...best);
       }
     }
     // Put birds on branch tips at the field stops, never at interpolated
@@ -779,7 +788,25 @@ const DashuScene=(()=>{
     };
     addSchool(1115,4,13);addSchool(1116,16,13);addSchool(-593,990,15);addSchool(-1632,-49,12.12);
     const school=Fishing.school(scene,fish,13);
-    const lakeLife={fishMesh:school.mesh,fish,feeding:{posts:A.water,shoals:[[1109,13,9],[1109,13,1],[1109,13,22]],
+    // The same leaves provide cover points for moorhens in night mode.
+    const pads=[];
+    if(!winter){
+      const shape=new T.CircleGeometry(1,12,.28,5.79).rotateX(-PI/2);
+      const leaves=new T.InstancedMesh(shape,lambert({color:0xffffff,side:T.DoubleSide}),96);
+      const dummy=new T.Object3D();
+      for(let i=0;i<96;i++){
+        const a=i*2.39996,r=.62*Math.sqrt(i%24);
+        const x=-593+(floor(i/24)-1.5)*4.4+cos(a)*r,z=989+sin(a)*r+1.5*cos(i*.2);
+        if(S.basin(x,z)!==S.lake||S.pierAt(x,z))continue;
+        const s=.23+.12*cos(i*13),rot=a;
+        dummy.position.set(x,15.014,z);dummy.rotation.set(.05*sin(a),rot,.04);dummy.scale.setScalar(s);dummy.updateMatrix();
+        leaves.setMatrixAt(pads.length,dummy.matrix);
+        leaves.setColorAt(pads.length,new T.Color(i%3===0?0x69984e:i%3===1?0x407346:0x558747));
+        pads.push({x,z,s,rot});
+      }
+      leaves.count=pads.length;scene.add(leaves);
+    }
+    const lakeLife={fishMesh:school.mesh,fish,pads,cover:{line:15,wet:(x,z)=>S.basin(x,z)===S.lake&&!S.pierAt(x,z)},feeding:{posts:A.water,shoals:[[1109,13,9],[1109,13,1],[1109,13,22]],
       wet:(x,z)=>S.basin(x,z)===S.lakes[1],line:13}};
     if(!night){
       seats.push({id:0,stop:2,waterside:true,home:A.water[4],refuge:A.water[8],size:1,face:1});
