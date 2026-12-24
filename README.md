@@ -9,9 +9,21 @@
 > **最近更新 · 2026.12.24**　大蜀山 4.0（44 个站点、8.06 km 主盘山路）、四图 2.0、420 种鸟图鉴、图鉴与真人鸟赛十强榜；景区观光车直达每次乘车后冷却 30 秒。  
 > [查看 12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[大蜀山与西扩公园航拍](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛航拍](docs/media/shushan-wetland.jpg)
 
-[![点击观看 30 秒游戏实录。大蜀山、横排头、巢湖各十秒](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
+## 最新实拍 · 2026.12.24
 
-**[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[从大蜀山到横排头 · 18 张游戏实拍预览](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
+| [![大蜀山北门实况：新牌楼与半边街入口](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![开福寺观景台：五进院落与山顶电视塔同框](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![大蜀山与西扩公园游戏地图航拍](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
+| --- | --- | --- |
+| **大蜀山 · 北门**　新牌楼、半边街和一起进山的队友 | **开福寺观景台**　山下是五进院落，山上是电视塔 | **大蜀山与西扩公园**　游戏地图航拍 |
+| [![东坡登山道实况：新石阶与路标](docs/media/update-2026-12-24-03-stairs.jpg)](docs/media/update-2026-12-24-03-stairs.jpg) | [![长颈鹿园实况](docs/media/update-2026-12-24-04-giraffe.jpg)](docs/media/update-2026-12-24-04-giraffe.jpg) | [![松鼠猴园实况](docs/media/update-2026-12-24-05-monkey.jpg)](docs/media/update-2026-12-24-05-monkey.jpg) |
+| **东坡登山道**　新石阶、木栏和路标 | **长颈鹿园**　合肥野生动物园 | **松鼠猴园**　合肥野生动物园 |
+| [![观光车直达：地图选站后的三个出行选项](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![图鉴总榜与真人鸟赛榜首屏十位](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![新启动页：真实读取进度与鸟类小知识](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
+| **观光车直达**　选好站约 3 秒到附近路边，每次乘车后冷却 30 秒 | **图鉴总榜 / 真人鸟赛榜**　首屏十位，昵称默认匿名 | **新启动页**　真实读取进度、发布记录与鸟类小知识 |
+| [![大蜀山新选图封面：电视塔、开福寺与动物园](docs/media/update-2026-12-24-10-cover.jpg)](docs/media/update-2026-12-24-10-cover.jpg) | [![姥山岛新选图封面：中庙码头与游船](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) | [![西扩公园与桃花岛游戏地图航拍](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
+| **大蜀山 · 新选图封面**　电视塔 / 开福寺 / 动物园三联 | **姥山岛 · 新选图封面**　中庙码头与游船 | **西扩公园与桃花岛**　游戏地图航拍 |
+
+*以上均为 2026.12.24 版本的游戏内实况截图；[查看 12 月 24 日更新长图](docs/media/update-2026-12-24.jpg) · [更多实拍与相机原片](docs/screenshots/README.md).*
+
+**往期记录**　[30 秒游戏实录（12 月 18 日）](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)　·　[18 张游戏实拍（12 月 20 日）](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[三张相机原片](docs/screenshots/README.md#三次快门)
 
 跟 AI 队友登上蜀山之巅，等灰喜鹊落在枝头。到横排头，把镜头抬向坝顶盘旋的黑鸢。最后搭船去姥山岛，拍下巢湖木桩上的鸬鹚。
 

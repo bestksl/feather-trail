@@ -9,9 +9,21 @@
 > **Latest · 2026.12.24**　Mount Dashu 4.0 (44 stops, 8.06 km), four map 2.0 expansions, a 420-species field guide, top-ten guide and live-race rankings, and a 30-second cooldown for the sightseeing shuttle.  
 > [Read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg)　·　[Map aerials](docs/media/shushan-overview.jpg)　·　[West-expansion wetlands](docs/media/shushan-wetland.jpg)
 
-[![Watch 30 seconds of gameplay at Mount Dashu, Hengpaitou and Lake Chaohu](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
+## Latest in-game shots · 2026.12.24
 
-**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [Mount Dashu to Hengpaitou · 18 in-game views (preview)](docs/media/field-notes-2026-12-20.jpg) · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
+| [![Mount Dashu north gate: new stone gateway and Banbian Street](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![Kaifu Temple lookout: five-courtyard temple below the TV tower](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![Aerial game map of Mount Dashu and West Park](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
+| --- | --- | --- |
+| **Mount Dashu · North Gate**　new gateway, Banbian Street and a teammate heading in | **Kaifu Temple lookout**　five-courtyard temple below, TV tower above | **Mount Dashu & West Park**　aerial game map |
+| [![East-slope stone steps: new steps, rails and signs](docs/media/update-2026-12-24-03-stairs.jpg)](docs/media/update-2026-12-24-03-stairs.jpg) | [![Giraffe enclosure](docs/media/update-2026-12-24-04-giraffe.jpg)](docs/media/update-2026-12-24-04-giraffe.jpg) | [![Squirrel monkey enclosure](docs/media/update-2026-12-24-05-monkey.jpg)](docs/media/update-2026-12-24-05-monkey.jpg) |
+| **East-slope trail**　new stone steps, wooden rails and signs | **Giraffe enclosure**　Hefei Wildlife Park | **Squirrel monkey enclosure**　Hefei Wildlife Park |
+| [![Sightseeing shuttle: three travel choices after picking a stop on the map](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![Field-guide and live-race rankings: top ten on the first screen](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![New loading screen: real reading progress and a bird fact](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
+| **Sightseeing shuttle**　about 3 seconds to a nearby roadside stop; 30-second cooldown | **Field-guide / live-race rankings**　top ten on the first screen, names hidden by default | **New loading screen**　real reading progress, release notes and a bird fact |
+| [![New Mount Dashu map cover: TV tower, Kaifu Temple and the zoo](docs/media/update-2026-12-24-10-cover.jpg)](docs/media/update-2026-12-24-10-cover.jpg) | [![New Laoshan Island map cover: Zhongmiao pier and ferries](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) | [![Aerial game map of West Park and Peach Blossom Island](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
+| **Mount Dashu · new map cover**　TV tower / Kaifu Temple / zoo triptych | **Laoshan Island · new map cover**　Zhongmiao pier and ferries | **West Park & Peach Blossom Island**　aerial game map |
+
+*All shots above are in-game captures from the 2026.12.24 build; [read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg) · [more screenshots and camera originals](docs/screenshots/README.md).*
+
+**Earlier features**　[30-second gameplay video (Dec 18)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)　·　[18 in-game views (Dec 20)](docs/media/field-notes-2026-12-20.jpg)　·　[December 18 update poster](docs/media/update-2026-12-18.jpg)　·　[Three full-size photos](docs/screenshots/README.md#三次快门)
 
 Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track a black kite over Hengpaitou Dam, then take the ferry across Lake Chaohu to find a great cormorant on a wooden post.
 
