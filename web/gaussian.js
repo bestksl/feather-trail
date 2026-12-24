@@ -64,10 +64,9 @@ const TrailGS=(()=>{
     }`;
   const goal=()=>SceneQuality.level==='low'?GROVE.low:GROVE.count;
   const available=()=>typeof window.XY_GS==='string'?GROVE.count:(window.XY_GS?.length||0)/16;
-  let pending=null,received=0,download=null;
+  let received=0,download=null;
   async function part(name,start,end,signal){
-    const url=window.XY_BOOT?.path(name+'.gs')||'assets/'+name+'.gs';
-    const res=await fetch(url,{signal});
+    const res=await (window.XY_BOOT?.read?.(name+'.gs',{signal})??fetch('assets/'+name+'.gs',{signal}));
     if(!res.ok)throw new Error('林地样本不可用');
     const combined=new Uint8Array(end*16);
     if(start)combined.set(window.XY_GS);
@@ -76,6 +75,7 @@ const TrailGS=(()=>{
       const reader=res.body.getReader();
       for(;;){
         const {done,value}=await reader.read();
+        if(signal?.aborted)throw signal.reason;
         if(done)break;
         combined.set(value,start*16+received);received+=value.length;
         window.dispatchEvent(new Event('groveprogress'));
@@ -93,22 +93,33 @@ const TrailGS=(()=>{
   }
   // Follow the selected setting without blocking input or the initial frame.
   async function upgrade(){
-    if(!live||pending||available()>=goal())return;
-    const first=available()===GROVE.preview;
+    if(!live||download||live.stats().count===goal())return;
+    const owner=live;
     download=new AbortController();
     const {signal}=download;
-    pending=first?part('grove2',GROVE.preview,GROVE.low,signal):part('grove3',GROVE.low,GROVE.count,signal);
-    let ok=false;
     try{
-      await pending;ok=true;
-      await afterLift();
-      if(!signal.aborted&&live&&live.stats().count!==Math.min(available(),goal()))live.rebuild();
-    }catch{
-      if(!signal.aborted)window.dispatchEvent(new Event('groveretry'));
+      while(!signal.aborted&&owner===live&&owner.stats().count!==goal()){
+        const have=available();
+        // Display the intermediate level before requesting more data. When
+        // revisiting a fully cached forest we can go straight to the target.
+        if(have<goal()&&owner.stats().count===have){
+          if(have===GROVE.preview)await part('grove2',have,GROVE.low,signal);
+          else await part('grove3',have,GROVE.count,signal);
+        }
+        await afterLift();
+        if(signal.aborted||owner!==live)break;
+        const count=Math.min(available(),goal());
+        if(owner.stats().count!==count)await owner.refine(count,signal);
+      }
+    }catch(error){
+      if(!signal.aborted){
+        console.warn('林景细节加载失败',error);
+        window.dispatchEvent(new Event('groveretry'));
+      }
     }finally{
-      pending=download=null;received=0;
+      download=null;received=0;
       window.dispatchEvent(new Event('grovechange'));
-      if(ok&&live&&available()<goal())upgrade();
+      if(live&&owner!==live)upgrade();
     }
   }
   // Each scanned bough slopes across the existing perch. Give the bird
@@ -133,7 +144,8 @@ const TrailGS=(()=>{
 
   // Only attributes used by this quality level are expanded. The two texels
   // per splat are immutable while moving. Covariances use a shared exponent.
-  function decode(n){
+  let lookup;
+  function* decode(n,sliced=false){
     const raw=window.XY_GS;
     const bytes=typeof raw==='string'?(Uint8Array.fromBase64?
         Uint8Array.fromBase64(raw.slice(0,4*Math.ceil(n*16/3))):
@@ -144,7 +156,7 @@ const TrailGS=(()=>{
     const u=new Uint32Array(ab),v=new Float32Array(ab);
     const pos=new Float32Array(4*n);
     const {mins,maxs,scales}=GROVE;
-    const lut=mins.map((base,j)=>{
+    const lut=lookup??=mins.map((base,j)=>{
       const values=new Float32Array(65536),step=(maxs[j]-base)/65535;
       for(let k=0;k<65536;k++){
         const m=base+step*k;
@@ -156,6 +168,7 @@ const TrailGS=(()=>{
     const q=[0,0,0,0],gradient={x:0,z:0};
     let groupEnd=0,group=0,bough=0,seat=-1;
     for(let i=0;i<n;i++){
+      if(sliced&&i&&i%2048===0)yield;
       if(i===groupEnd){
         const batch=GROVE.groups[group++];
         groupEnd+=batch.count;
@@ -214,16 +227,32 @@ const TrailGS=(()=>{
     order.setUsage(T.DynamicDrawUsage);geom.setAttribute('slot',order);
     const bins=8192,hist=new Uint32Array(bins),ids=new Uint32Array(GROVE.count),key=new Uint16Array(GROVE.count);
     let data,n,last=null,sortMs=0,sorts=0,ready=0;
-    function rebuild(){
-      const start=performance.now();
-      n=Math.min(goal(),available());
-      if(data)data.tex.dispose();
-      data=decode(n);uniforms.ellipsoids.value=data.tex;
+    function install(count,next,ms){
+      data?.tex.dispose();
+      n=count;data=next;ready=ms;
+      uniforms.ellipsoids.value=data.tex;
       uniforms.widen.value=GROVE.count/n;
       geom.instanceCount=0;last=null;
-      ready=performance.now()-start;
     }
-    rebuild();
+    // Keep the current texture drawable until the replacement is complete.
+    // Check the frame budget in batches, never per splat.
+    async function refine(count,signal){
+      const work=decode(count,true);
+      let elapsed=0;
+      for(;;){
+        await new Promise(requestAnimationFrame);
+        await afterLift();
+        if(signal.aborted||live?.refine!==refine||count!==Math.min(goal(),available()))return;
+        const start=performance.now();
+        let step;
+        do{step=work.next()}while(!step.done&&performance.now()-start<3);
+        elapsed+=performance.now()-start;
+        if(step.done){install(count,step.value,elapsed);return}
+      }
+    }
+    const start=performance.now();
+    const initial=window.XUNYU_ASSETS?goal():Math.min(GROVE.preview,available());
+    install(initial,decode(initial).next().value,performance.now()-start);
     function tick(cam,w,h,lens){
       const e=cam.matrixWorldInverse.elements,proj=cam.projectionMatrix.elements;
       uniforms.filterPx.value.set(1.18/(w*w),1.18/(h*h));
@@ -267,10 +296,10 @@ const TrailGS=(()=>{
     const stats=()=>({quality:SceneQuality.level,count:n,visible:geom.instanceCount,sortMs:+sortMs.toFixed(2),sorts,
       decodeMs:+ready.toFixed(1),gpuKB:Math.ceil(data.tex.image.data.byteLength/1024)});
     const dispose=()=>{data.tex.dispose();live=null};
-    return live={rebuild,tick,dispose,stats};
+    return live={refine,tick,dispose,stats};
   }
-  window.addEventListener('scenequalitychange',()=>{live?.rebuild();upgrade()});
-  return {load,attach,upgrade,liftAt,stopUpgrade:()=>download?.abort(),get loading(){return !!pending&&available()<goal()},
+  window.addEventListener('scenequalitychange',upgrade);
+  return {load,attach,upgrade,liftAt,stopUpgrade:()=>download?.abort(),get loading(){return !!download&&!!live&&live.stats().count!==goal()},
     get percent(){return Math.min(100,Math.floor((available()*16+received)*100/(goal()*16)))},setQuality:SceneQuality.set,stats:()=>live?.stats()||{quality:SceneQuality.level,count:0,visible:0},
     get quality(){return SceneQuality.level},get active(){return !!live}};
 })();

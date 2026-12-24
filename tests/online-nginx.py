@@ -7,7 +7,7 @@ def probe(http_rules, routes):
     with tempfile.TemporaryDirectory() as tmp:
         folder=Path(tmp)
         folder.chmod(0o755)
-        for file in ['index.html','files.js','game.js','web-update.js','web-reload.js','touch.css','version.json']:
+        for file in ['index.html','files.js','game.js','web-update.js','web-reload.js','touch.css','boot-ui.css','version.json']:
             (folder/file).write_text(file)
         conf=folder/'nginx.conf'
         sock=str(folder/'nginx.sock')
@@ -24,6 +24,7 @@ http {
 '''+http_rules+'''
     server {
         listen unix:'''+sock+''';
+        access_log boot.log ft_boot if=$ft_boot_slow;
         absolute_redirect off;
 '''+routes+'''
         location = /api/me { return 200 "me"; }
@@ -44,7 +45,9 @@ http {
                 resp=client.getresponse()
                 body=resp.read().decode()
                 assert resp.getheader('X-Game-Build')==version,path
-                assert 'immutable' not in resp.getheader('Cache-Control'),path
+                policy=resp.getheader('Cache-Control')
+                assert 'immutable' not in policy,path
+                assert ('max-age=86400' in policy)==(path=='/boot-ui.css?v='+version),path
                 return resp.status,resp.getheader('Location'),body,resp.getheader('X-Game-Client')
             finally:
                 client.close()
@@ -67,6 +70,9 @@ http {
                 assert get(script+'?v='+version)[2]==script[1:]
                 assert get(script+'?v=abc1234')[2:] == ('web-reload.js','stale')
                 assert get(script)[2:] == ('web-reload.js','unversioned')
+            assert get('/boot-ui.css?v='+version)[0]==200
+            assert get('/boot-ui.css?v=old')[0]==302
+            assert get('/missing.js?v='+version)[0]==404
             assert get('/touch.css?v=old')[:2]==(302,'/touch.css?v='+version)
             assert get('/api/me','https://localhost/?map=woods&v=old')[2:]==('me','stale')
             assert get('/live/status','https://localhost/?v='+version)[2:]==('room','current')
@@ -75,6 +81,8 @@ http {
         finally:
             process.terminate()
             process.wait(timeout=5)
+        lines=(folder/'boot.log').read_text().splitlines()
+        assert len(lines)==1 and ' /missing.js 404 ' in lines[0] and '?v=' not in lines[0],lines
 
 if __name__=='__main__':
     base=Path(__file__).resolve().parents[1]/'dist'

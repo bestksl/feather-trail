@@ -1,9 +1,14 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
 const server=require('../preview/server.cjs').createServer();
+server.prependListener('request',(_,res)=>res.setHeader('Content-Security-Policy',"connect-src 'self'; img-src 'self' blob: data:"));
 async function run(b,w,h){
   const touch=w<1000;
   const p=await b.newPage({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,reducedMotion:'reduce'});
   const errors=[],seen=[];
+  await p.addInitScript(()=>{
+    window.violations=[];
+    addEventListener('securitypolicyviolation',e=>violations.push([e.violatedDirective,e.blockedURI]));
+  });
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   p.on('request',req=>seen.push(new URL(req.url()).pathname.split('/').pop()));
   const click=sel=>p.locator(sel)[touch?'tap':'click']({timeout:5000});
@@ -41,11 +46,21 @@ async function run(b,w,h){
       if(woods)await click('[data-scene="0"]');
       await p.waitForSelector('#downloadMap:disabled',{timeout:5000});
       await capture('cached');seen.length=0;
+      await p.context().setOffline(true);
       await start();
       assert.equal(await p.evaluate(()=>cam.place),woods?0:4);
       assert.ok(!seen.includes(asset));
+      if(woods)assert.ok(await p.evaluate(()=>XY_BOOT.path('plume432.webp').startsWith('blob:')));
       assert.ok(await p.evaluate(key=>XY_BOOT.path(key).startsWith('blob:'),asset));
-      if(woods)assert.ok(await p.evaluate(()=>TrailGS.active));
+      if(woods){
+        await p.waitForFunction(()=>TrailGS.active&&TrailGS.stats().count===GROVE.count,null,{timeout:15000});
+        for(const level of ['low','high']){
+          await p.keyboard.press('g');
+          await p.waitForFunction(q=>TrailGS.quality===q&&TrailGS.stats().count===(q==='low'?GROVE.low:GROVE.count),level);
+        }
+        assert.ok(!seen.some(k=>/^grove[23]?\.gs$/.test(k)));
+      }
+      assert.deepEqual(await p.evaluate(()=>violations),[]);
     }
     assert.deepEqual(errors,[]);
     console.log('PASS lazy maps',w,h);

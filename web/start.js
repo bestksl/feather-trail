@@ -8,7 +8,14 @@
   // contain only the chosen scenery and its local birds, not the catalogue.
   const asset=name=>'assets/'+name+'?v='+info.rev[name];
   const local=new Map(),saved=new Set();
-  const path=name=>local.get(name)||asset(name);
+  const remember=(name,blob)=>local.set(name,{blob,url:URL.createObjectURL(blob)});
+  const path=name=>local.get(name)?.url||asset(name);
+  // Object URLs are for <img>. Binary consumers read the verified bytes
+  // directly, including later detail levels under connect-src 'self'.
+  function read(name,options){
+    const cached=local.get(name);
+    return cached?new Response(cached.blob):fetch(asset(name),options);
+  }
   const fmt=n=>n>=1000000?(n/1e6).toFixed(2)+' MB':Math.ceil(n/1000)+' KB';
   function terrain(site,season){
     if(site===7)return ['mountsky.webp','soil-small.webp'];
@@ -38,7 +45,19 @@
       list.push('grove2.gs',mobile?'woods2.webp':'woods.webp','moss.webp','soil.webp','trunk.webp','leaves.webp');
       if(SceneQuality.level==='high')list.push('grove3.gs');
     }
-    return [...new Set([...list,...Wildlife.residents[site].concat(Wildlife.guestLists[site],site===7?[174,160]:site===4?[3,6,57,60,224,245]:[]).map(id=>id+'.webp')])];
+    // Include the seasonal flight routes and ground foragers that can
+    // spawn immediately, before the first random guest encounter.
+    const extra=site===7?[174,160,273]:site===4?[3,6,9,13,57,60,160,162,163,164,166,168,169,170,175,224,245]:[];
+    const ids=Wildlife.residents[site].concat(Wildlife.guestLists[site],extra);
+    for(const id of ids){
+      list.push(id+'.webp');
+      // The chosen plumage is randomized on arrival, after predownload.
+      for(const form of Catalog[id].forms||[])list.push(form.key+'.webp');
+      if(id===27||id===28)list.push('owl'+id+'.webp');
+    }
+    const gear=Shelf.saved();
+    list.push(Shelf.asset(gear.body,gear.optic)+'.webp');
+    return [...new Set(list)];
   }
   el('mapTools').insertAdjacentHTML('beforeend','<button type="button" id="downloadMap" aria-describedby="mapHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span></span><b></b></button><p id="mapHint" role="status"></p>');
   const button=el('downloadMap'),hint=el('mapHint');
@@ -46,7 +65,7 @@
   const size=names=>names.reduce((n,k)=>n+info.sizes[k],0);
   function paintDownload(message){
     const list=files(site),todo=list.filter(k=>!saved.has(k));
-    const done=!todo.length,total=size(list);
+    const done=!todo.length&&!task,total=size(list);
     button.disabled=done;
     button.querySelector('span').textContent=done?'地图已缓存':task?'暂停下载':todo.length<list.length?'补齐地图':'预下载地图';
     button.querySelector('b').textContent=done?'✓':task?Math.floor(100*(1-size(todo)/total))+'%':fmt(size(todo));
@@ -83,7 +102,7 @@
         if(blob.size!==info.sizes[name])throw Error(name);
         if(run.signal.aborted)return;
         if(cache)await cache.put(url,new Response(blob));
-        else local.set(name,URL.createObjectURL(blob));
+        else remember(name,blob);
         saved.add(name);
         if(task===run)paintDownload();
       }
@@ -104,9 +123,10 @@
       if(!saved.has(name)||local.has(name))return;
       try{
         const blob=await (await cache.match(asset(name)))?.blob();
-        if(blob?.size===info.sizes[name]){local.set(name,URL.createObjectURL(blob));return}
-      }catch{}
+        if(blob?.size===info.sizes[name]){remember(name,blob);return}
+      }catch(error){console.warn('地图缓存读取失败，将重新加载',name,error)}
       saved.delete(name);
+      await cache.delete(asset(name)).catch(error=>console.warn('地图缓存清理失败',name,error));
     }));
   }
   el('atlas').addEventListener('depart',cancel);
@@ -114,7 +134,7 @@
   select(site);
   let notify;
   const terrainReady=new Promise(resolve=>{notify=resolve});
-  const boot=window.XY_BOOT={urls,path,fmt,select,prepare,forest,terrainReady};
+  const boot=window.XY_BOOT={urls,path,read,fmt,select,prepare,forest,terrainReady};
   boot.ready=Atlas.first.then(async site=>{
     const lake=site===3;
     // Start concurrently with textures. locationChange checks again before use.
@@ -145,7 +165,15 @@
     }else if(!site&&classic){el('loadStage').textContent='正在加载首屏资源';el('loadTech').textContent='自然观察';el('loadPlace').textContent='林荫步道'}
     paint();
     async function get(name){
-      const response=await fetch(path(name),{priority:landscape.includes(name)?'high':'auto'});
+      const cached=local.get(name);
+      if(cached){
+        if(name==='grove.gs')window.XY_GS=new Uint8Array(await cached.blob.arrayBuffer());
+        else urls[name.slice(0,-5)]=cached.url;
+        update(name,cached.blob.size);
+        return;
+      }
+      const response=await fetch(asset(name),{priority:landscape.includes(name)?'high':'auto',
+        signal:AbortSignal.timeout?.(30000)});
       if(!response.ok)throw Error('Missing '+name);
       // Readers deliver decoded bytes. The packed transfer length can differ
       // from the verified asset size, so keep the manifest denominator fixed.
@@ -167,7 +195,9 @@
       const src=URL.createObjectURL(new Blob(chunks,{type:'image/webp'}));
       urls[name.slice(0,-5)]=src;
     }
-    const transfers=new Map([...sizes.keys()].map(name=>[name,get(name).catch(()=>{})]));
+    const transfers=new Map([...sizes.keys()].map(name=>[name,get(name).catch(error=>{
+      console.warn('地图资源预加载失败，将按需加载',name,error);
+    })]));
     Promise.all(landscape.map(k=>transfers.get(k))).then(()=>notify());
     const ready=Promise.all(transfers.values());
     function done(){

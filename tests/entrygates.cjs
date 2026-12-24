@@ -76,7 +76,7 @@ async function check(browser,width,height,play){
       await tap('#startGame');await arrived(5,24,3,true);
       await tap('#place');await tap('#sunrise');await tap('#enterSite');
       await tap('[data-gate="36"]');await selected(36);await layout();
-      await tap('[data-count="0"]');await tap('#startGame');await arrived(4,36,0,false);
+      await tap('[data-count="0"]');await tap('#startGame');await tap('#replaceRace');await arrived(4,36,0,false);
       assert.ok(await page.evaluate(()=>Math.abs(cam.yaw)<.01&&cam.pitch>0));
     }
     assert.deepEqual(errors,[]);

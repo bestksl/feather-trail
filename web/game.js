@@ -738,7 +738,7 @@ callers.forEach(btn=>{
 $('rideListen').onclick=$('listen').onclick=clue;
 function clue(){
   if(!ready)return;
-  if(CallTrail.active()){CallTrail.clear();drawCaller();return}
+  if(CallTrail.active()){CallTrail.clear();drawCaller();toast('已收起听声指引',1500);return}
   const preferred=chosenSpecies===target?target:null;
   const b=CallTrail.nearest(group,preferred);
   if(b){listenTo(b);return}
@@ -992,7 +992,12 @@ async function locationChange(id,goal,staged){
     (async()=>{
       for(const key of ['woods','trunk','leaves','soil','moss']){
         if(ticket!==placeTicket)break;
-        try{await World.preload([key],'low');await afterLift();if(ticket===placeTicket)World.refine(key)}catch{}
+        try{
+          await World.preload([key],'low');
+          await new Promise(requestAnimationFrame);
+          await afterLift();
+          if(ticket===placeTicket)World.refine(key);
+        }catch(error){if(ticket===placeTicket)console.warn('保留预览纹理',key,error)}
       }
     })();
   }
@@ -1112,7 +1117,7 @@ async function shoot(auto=false,continuous=false){
   if(!ready || document.hidden || dialog.open || travel || driveFull())return;
   const pressedAt=performance.now();
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
-  if(!CameraPower.canShoot()||!Endurance.canAim())return;
+  if(!CameraPower.canShoot(!auto&&!continuous)||!Endurance.canAim())return;
   hideTips();
   // Recheck after the latest input, even if the next animation frame has not run.
   group=World.flock(clock);track(0);
@@ -1490,8 +1495,17 @@ window.addEventListener('pointerdown',()=>{
   if(ready)Atlas.hideNote();
 },{capture:true});
 function leaveFieldInput(){exitRoam();releaseAll()}
-window.addEventListener('blur',leaveFieldInput);
-document.addEventListener('visibilitychange',()=>{frameTime=performance.now();if(document.hidden)leaveFieldInput()});
+let movementInterrupted=false;
+function interruptFieldInput(){
+  if(ready&&!dialog.open&&keys.size>Number(keys.has('slow')))movementInterrupted=true;
+  leaveFieldInput();
+}
+window.addEventListener('blur',interruptFieldInput);
+window.addEventListener('focus',()=>{
+  if(movementInterrupted&&ready&&!dialog.open)toast('移动已停止 · 重新按住方向键或 WASD 继续',2200);
+  movementInterrupted=false;
+});
+document.addEventListener('visibilitychange',()=>{frameTime=performance.now();if(document.hidden)interruptFieldInput()});
 document.onkeyup=e=>{
   if(e.key==='Control'){
     if(ctrlAlone)toggleCrouch();
@@ -1516,10 +1530,10 @@ document.onkeydown=e=>{
   if(e.key.toLowerCase()==='f'&&hold?.type==='swap'&&!e.repeat){lower();return}
   if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
   if(e.key==='Shift'){keys.add('slow');return}
-  if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();return}
+  if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
   if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&e.key.toLowerCase()==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
-  if(e.key.toLowerCase()==='e'&&!e.repeat&&!CameraPower.left){e.preventDefault();CameraPower.change();return}
+  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();CameraPower.change();return}
   const direction=movementKeys[e.key]||movementKeys[e.key.toLowerCase()];
   if(direction){
     if(e.target===$('zoomSlider') && hold)return;
@@ -1532,6 +1546,14 @@ document.onkeydown=e=>{
       if(key==='h')clue();else FieldDrive.key(key);
     }
     return;
+  }
+  const key=e.key.toLowerCase();
+  const zoomKey=key==='+'||key==='='||key==='-';
+  if(zoomKey||key==='i'||key==='c'){
+    e.preventDefault();
+    if(!hold){if(!e.repeat)toast('请先按住右键或 F 举镜');return}
+    if(key==='c'&&CameraKit.mode==='dot'){if(!e.repeat)toast('切换到 EVF 取景器后可调整对焦点');return}
+    if(zoomKey&&CameraKit.optic.mm){if(!e.repeat)toast('当前为定焦镜头，无法变焦');return}
   }
   if(e.key==='+'||e.key==='=')return setZoom(tele+30);
   if(e.key==='-')return setZoom(tele-30);
@@ -1593,7 +1615,7 @@ function showProgress(){
   showPeriod();
   const {used,card}=CameraPower.summary();
   $('outingLeft').hidden=!used;
-  $('outingLeft').textContent=card?'本轮余 '+card+' 张':'本轮已拍满';
+  $('outingLeft').textContent=card?'存储卡余 '+card+' 张':'存储卡已拍满';
   $('newOuting').hidden=!used||!$('returnSite').hidden;
   $('homeCount').textContent=anyCount()+' / '+birds.length;
   document.querySelectorAll('.region').forEach(card=>{
@@ -1601,7 +1623,7 @@ function showProgress(){
     const {n,total}=i===4?mountainProgress():{n:count(i),total:localBirds(i).length};
     let label=card.querySelector('small');
     if(!label){label=document.createElement('small');card.appendChild(label)}
-    label.textContent=(i===4?'全时段 ':'已拍 ')+n+' / '+total;
+    label.textContent=(i===4?'昼夜 ':'已拍 ')+n+'/'+total;
   });
 }
 // The quick, local undo ends on departure. A signed-in player can still
@@ -1822,9 +1844,11 @@ function help(){
     ['pin','找鸟','单击画面或按 V 环视，点「听声」或按 H 找 60 米内的近鸟。点鸟卡可指定鸟种，也可点刚听到的鸟名。左侧箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
-    ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。用滚轮变焦。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
+    ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。举镜后可用滚轮或 + / − 变焦（定焦镜头除外）。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
     ['camera','快门','按左键或空格拍摄。鸟会自行换位置，跟上飞行中的鸟，还能记录飞行抓拍。'],
-    ['meter','画质','在林荫步道按 G 或点左上角 3DGS 切换高清和流畅。花径和浅滩的 G 键控制远景树冠。'],
+    ['meter','G 键',cam.aboard?'收镜后按 G 停船或续航。':cam.place===6?'按 G 打开本岸导览。乘船时按 G 停船或续航。':
+      cam.place>=3?'按 G 打开选站地图。'+(cam.place===4||cam.place===5?'驾驶时按 G 自动上山，再按停止。':''):
+      TrailGS.active?'按 G 或点左上角 3DGS 切换高清和流畅。':'按 G 切换远景树冠的渲染方式。'],
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
   ];
   if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
@@ -1832,7 +1856,7 @@ function help(){
   steps.splice(1,0,['pin','地图',(phone?'点左上角地名换地图，点小地图展开。':'按 M 选地图，按 N 展开实时地图。')+
     '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「观光车直达」约 3 秒到附近路边，跟箭头步行到目的地。选「沿路骑行」会沿缓坡绕行，禁骑区停在附近。停车后点「下车」。推摇杆或按方向键可接管。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
-  steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
+  steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'举镜后，在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
   steps.splice(5,0,['waves','切换鸟声','左侧最多显示两只刚叫过的鸟。'+(phone?'点鸟名':'点鸟名或按 1、2')+'切换听声方向。举镜时只显示一个对焦框，自动对准离对焦点最近的鸟眼。']);

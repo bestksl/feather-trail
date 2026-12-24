@@ -207,6 +207,9 @@ const Atlas=(()=>{
     el('district').textContent=location;
     description(i);
     el('period').hidden=i!==4&&i!==5;
+    // Point to night mode without adding a second set of controls on phones.
+    const badge=el('regions').querySelector('[data-scene="4"] .mapStage');
+    if(badge)badge.lastChild.textContent=el('period').hidden?'日间 · 夜观':'接近施工完成';
     el('seasons').hidden=!seasonal(i);
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
@@ -287,7 +290,11 @@ const Atlas=(()=>{
     art.onload=()=>{
       if(panel.dataset.cover===image)panel.style.backgroundImage='url("'+art.src+'")';
     };
-    art.src=path(image);
+    const coverView=el('atlasView');
+    // A random season can differ from the cover already decoded in the picker.
+    if(navigator.onLine===false&&i===selected&&coverView.naturalWidth){
+      panel.style.backgroundImage='url("'+coverView.src+'")';
+    }else art.src=path(image);
     document.querySelector('.loadArt').hidden=i!==0;
     showNote(i);
     el('loading').hidden=false;

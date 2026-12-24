@@ -76,6 +76,11 @@ async function logout(p){
     assert.deepEqual(await summary(a),['松林摄影师',1,2,0]);
   }
   assert.equal(await a.isChecked('#journalRank'),false,'race opt-in and merge do not expose the journal nickname');
+  assert.match(await a.innerText('#seeRanks'),/真人鸟赛.*0 种/s);
+  assert.match(await a.innerText('.rankPrivacy'),/云端图鉴已同步 1 种/);
+  const me=await a.evaluate(async()=>await (await fetch('/api/me')).json());
+  assert.equal(me.user.journalCount,me.birds.length);
+  assert.equal(me.user.count,0);
   await a.click('#seeRanks');
   await a.click('[data-board="journal"]');
   await a.waitForSelector('.playerRow.mine');

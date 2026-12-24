@@ -40,11 +40,14 @@ const Waypoint=(()=>{
   }
   function home(){
     if(cam.aboard)return;
-    if(cam.place===6)return mark(Ferry.station(0));
     const park=Trail.parks[cam.place];
-    if(park)return mark(park.spawn||park.stations[0]);
-    if(mountain())return mark(Shushan.stations[LiveRoom.self?0:cam.entrance||(Shushan.big?22:0)]);
-    return mark({x:0,z:11.6,yaw:0,pitch:-.027,name:'步道起点'});
+    const point=cam.place===6?Ferry.station(0):park?park.spawn||park.stations[0]:
+      mountain()?Shushan.stations[LiveRoom.self?0:cam.entrance||(Shushan.big?22:0)]:
+      {x:0,z:11.6,yaw:0,pitch:-.027,name:'步道起点'};
+    const marked=mark(point);
+    // mark() checks arrival immediately. Keep that message when already there.
+    if(marked&&goal)toast('导航回'+(cam.place===6?'码头':'起点')+' · '+point.name+' '+metres+' 米，跟随箭头前往');
+    return marked;
   }
   function tick(){
     if(!goal)return;

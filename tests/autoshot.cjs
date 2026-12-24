@@ -5,7 +5,7 @@ let now=0,saved=0;
 const store=new Map();
 let finishSwap,power;
 const nodes={packReadout:{classList:{toggle(k,v){nodes.packReadout[k]=v}}}};
-const env={
+const env={matchMedia:()=>({matches:false}),
   sessionStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)},
   setAutoPan(active){env.pan=active},ready:true,dialog:{open:false},
   document:{getElementById:()=>button,createElement:()=>({setAttribute(){}})},
@@ -134,7 +134,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   }
   assert.equal(saved,400);
   assert.equal(nodes.packReadout.low,true);
-  assert.match(nodes.packReadout.textContent,/2\/2  0% · 余 0 张/);
+  assert.match(nodes.packReadout.textContent,/2\/2  0% · 卡已满/);
   assert.equal(power.summary().card,0);
   assert.equal(power.summary().total,0);
   assert.equal(button['aria-pressed'],'false');

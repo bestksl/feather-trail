@@ -120,21 +120,23 @@ async function verify(browser,mobile){
     result.density=[result.start.count,next.count,restored.count];
     assert.equal(result.start.quality,restored.quality);
     // Read a visible eye as a target. Drive the viewfinder with real input.
-    await p.waitForTimeout(380);
-    const b=await p.evaluate(()=>{
+    // Movement can flush the first bird. Wait for a real unobstructed eye
+    // instead of assuming a bird will be perched on one particular frame.
+    const eye=await p.waitForFunction(()=>{
       for(const bird of group.filter(o=>o.visible&&!o.flight).sort((a,b)=>a.depth-b.depth)){
         const x=bird.left+bird.sw*bird.eye[0],y=bird.sy+bird.sh*bird.eye[1];
-        if(document.elementFromPoint(x,y)?.id==='scene'&&World.onBird(bird,x,y))return {id:bird.id,x,y};
+        if(document.elementFromPoint(x,y)?.id==='scene'&&World.onBird(bird,x,y))return {key:bird.key,x,y};
       }
       return null;
-    });
-    assert.ok(b,'No visible, unoccluded target');
+    },null,{timeout:8000});
+    const b=await eye.jsonValue();
+    await eye.dispose();
     async function align(gain){
       for(let i=0;i<5;i++){
         const [dx,dy]=await p.evaluate(id=>{
-          const o=group.find(q=>q.id===id);
+          const o=group.find(q=>q.key===id);
           return [o.left+o.sw*o.eye[0]-cam.w/2,o.sy+o.sh*o.eye[1]-cam.h/2];
-        },b.id);
+        },b.key);
         if(Math.hypot(dx,dy)<4)break;
         const x=Math.max(-140,Math.min(130,dx/gain)),y=Math.max(-90,Math.min(90,dy/gain));
         await touch('touchStart',{x:508,y:181,id:2});
@@ -146,7 +148,7 @@ async function verify(browser,mobile){
     else{await p.mouse.move(b.x,b.y);await p.mouse.down({button:'right'})}
     await p.waitForFunction(()=>hold&&!travel&&cam.mm>=200&&document.querySelector('#camera.aiming'));
     if(mobile)await align(.84);
-    await p.waitForFunction(id=>lock===id&&document.querySelector('#focusState.locked'),b.id);
+    await p.waitForFunction(id=>lock===id&&document.querySelector('#focusState.locked'),b.key);
     result.af=await p.evaluate(()=>({bird:lock,mm:cam.mm,gl:document.querySelector('#scene').getContext('webgl2').getError()}));
     assert.equal(result.af.gl,0);
     if(mobile)await p.tap('#shutter');else await p.keyboard.press('Space');

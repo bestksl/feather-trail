@@ -195,7 +195,7 @@ const World = (() => {
   function tune(){
     // Budget only live pixels. Keep the original ratio for stills and bursts.
     const base=mobilePreview&&!highPreview?Math.min(previewRatio,Math.sqrt(960000/(cam.w*cam.h))):previewRatio;
-    const dpr=mobilePreview?Math.max(Math.min(1,base),base*FramePace.scale):base;
+    const dpr=Math.max(Math.min(1,base),base*FramePace.scale);
     if(cam.dpr===dpr&&canvas.width===Math.floor(cam.w*dpr)&&canvas.height===Math.floor(cam.h*dpr))return;
     cam.dpr=dpr;
     // Set size and pixel ratio together, avoiding two backing store resets.
@@ -212,7 +212,9 @@ const World = (() => {
     const edge=Math.max(cam.w,cam.h),dpr=devicePixelRatio||1;
     mobilePreview=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
     highPreview=SceneQuality.level==='high';
-    FramePace.configure(mobilePreview,highPreview);
+    // Allow the desktop HD preview to shed supersampling on slow frames.
+    // Original photo exports still use previewRatio, independent of this tier.
+    FramePace.configure(mobilePreview||highPreview,highPreview);
     previewRatio=highPreview
       ?Math.min(Math.max(dpr,1.15),2.25,2400/edge)
       :Math.min(dpr,1.5,1650/edge);

@@ -43,7 +43,7 @@
     const near=distance<=Math.max(15,Math.min(w,h)*.078);
     by('Arrow').style.transform='rotate('+Math.atan2(y,x)+'rad)';
     by('Arrow').hidden=near||stage===1||stage===4;
-    raise.disabled=!near;
+    if(stage===2)raise.querySelector('span').textContent=near?'举镜':'帮我对准';
     lesson.classList.toggle('aligned',near);
     if(stage===1){
       instructions('listen','听声找鸟',phone()?'左手推摇杆行走，右手滑屏转向。先点「听声」，看看鸟在哪个方向。':'用 WASD 行走，按住左键拖动画面。先点「听声」或按 H 找到鸟的方向。','仙八色鸫');
@@ -114,7 +114,12 @@
     drag=null;resetFocus();BirdSound.stop();
   });
   listen.onclick=()=>step(2);
-  raise.onclick=()=>step(3);
+  raise.onclick=()=>{
+    if(!lesson.classList.contains('aligned')){
+      drag=null;dx=dy=0;draw();return;
+    }
+    step(3);
+  };
   shoot.onclick=()=>step(4);
   again.onclick=()=>step(1);
   go.onclick=()=>{lesson.close();entry.click()};

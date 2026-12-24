@@ -67,9 +67,10 @@ async function check(browser,base,width,height,touch){
   const practice=async(replay=false)=>{
     const keys=replay&&!touch;
     if(keys)await p.keyboard.press('h');else await click('#lessonListen');
-    await p.waitForSelector('#lessonRaise:disabled');
-    await aim(p,touch);
-    await p.waitForSelector('#lessonRaise:enabled');
+    assert.equal(await p.innerText('#lessonRaise'),'帮我对准');
+    if(replay&&touch)await click('#lessonRaise');
+    else await aim(p,touch);
+    assert.equal(await p.innerText('#lessonRaise'),'举镜');
     if(keys){
       await p.keyboard.press('Enter');
       await p.waitForSelector('#lessonShoot:enabled');

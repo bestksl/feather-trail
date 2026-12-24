@@ -47,6 +47,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     await p.setViewportSize({width:844,height:390});
     await p.tap('[data-scene="6"]');
     assert.equal(await p.innerText('#destination'),'姥山岛');
+    await p.waitForSelector('#launchMeter.stalled #launchRetry:visible');
+    assert.equal(await p.innerText('#launchStep'),'加载较慢');
     engine();
     await p.waitForSelector('#enterSite:enabled');
     assert.ok(await p.isHidden('#launchMeter'));

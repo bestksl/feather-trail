@@ -31,7 +31,7 @@ url.search='?map=shushan&season=summer';
      // Chrome may round a square button's width and height by a few
      // thousandths of a CSS pixel on different layers. Keep the real size
      // bounds while tolerating subpixel layout rounding.
-     return [a>=87&&Math.abs(a-b)<=.05&&rw<=48&&rw>=44&&rh>=48&&rx+rw>=cam.w-10&&clear&&x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw,rx,ry,rw,rh,mx,my,mw,mh];
+     return [a>=87&&Math.abs(a-b)<=.05&&rw<=48&&rw>=44&&rh>=48&&rx+rw>=cam.w-10&&clear&&x>=u&&y>=v+b+4&&y+h<=cam.h-3&&x+w<=cam.w-4&&(!gw||gx+gw<x),x,y,w,h,u,v,a,b,gx,gw,rx,ry,rw,rh,mx,my,mw,mh,lx,ly,lw,lh];
     },id);
     assert.ok(r[0],JSON.stringify(r));return r.slice(1,5);
    };

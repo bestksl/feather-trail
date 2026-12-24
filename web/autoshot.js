@@ -9,8 +9,8 @@ const AutoShot=(()=>{
     setAutoPan(!suspended&&enabled);
     button.disabled=!n;
     button.setAttribute('aria-pressed',String(enabled));
-    button.querySelector('span').textContent=!n?'电量耗尽':enabled?'自动 · '+n:'自动拍摄';
-    button.title=n?(enabled?'关闭':'开启')+'自动拍摄，仅拍合焦的鸟，当前电池剩 '+n+' 张 (T)':'电量耗尽';
+    button.querySelector('span').textContent=!n?(CameraPower.summary().card?'电量耗尽':'卡已满'):enabled?'自动 · '+n:'自动拍摄';
+    button.title=n?(enabled?'关闭':'开启')+'自动拍摄，仅拍合焦的鸟，当前电池剩 '+n+' 张 (T)':CameraPower.blockedReason();
     button.setAttribute('aria-label',button.title);
   }
   function reset(){
@@ -25,10 +25,10 @@ const AutoShot=(()=>{
     enabled=false;next=0;outing={saving:false};reset();CameraPower.reset();
   }
   function toggle(){
-    if(suspended||!ready||dialog.open||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit')||!CameraPower.canShoot())return;
+    if(suspended||!ready||dialog.open||camera.classList.contains('exchanging')||camera.classList.contains('pickingKit')||!CameraPower.canShoot(true))return;
     enabled=!enabled;
     reset();paint();
-    toast((enabled?'自动仅拍鸟 · 合焦连拍 3 张':'已关闭自动拍摄')+' · 当前电池剩 '+CameraPower.left+' 张');
+    toast((enabled?'自动仅拍鸟 · 合焦连拍 3 张':'已关闭自动拍摄')+' · 电池 '+camera.dataset.pack+' 剩 '+CameraPower.left+' 张');
   }
   async function capture(run){
     run.saving=true;

@@ -28,7 +28,7 @@ const server=require('../preview/server.cjs').createServer();
       const stage=card.querySelector('.mapStage'),title=card.querySelector('span'),count=card.querySelector('small');
       return [card.dataset.scene,stage.textContent,stage.scrollWidth<=stage.clientWidth+1,
         stage.offsetHeight>0&&stage.offsetTop+stage.offsetHeight<=card.clientHeight+1,
-        count.offsetTop+count.offsetHeight<=title.offsetTop+1,stage.offsetTop>=title.offsetTop+title.offsetHeight-1];
+        count.offsetLeft>=-1&&count.offsetTop+count.offsetHeight<=title.offsetTop+1,stage.offsetTop>=title.offsetTop+title.offsetHeight-1];
     }));
     assert.equal(cards.length,7);
     for(const [id,status,...fits] of cards){
@@ -49,7 +49,8 @@ const server=require('../preview/server.cjs').createServer();
     if(i===5)await p.tap('#moonlight');else await choose(i);
     await ready(key);
     assert.equal(await p.innerText('.region[aria-pressed=true] .mapStage'),i===4||i===5?'接近施工完成':'半施工中');
-    if(i===4||i===5)assert.equal(await p.getAttribute('[data-scene="4"] img','src'),await p.getAttribute('#atlasView','src'));
+    if(i!==4&&i!==5)assert.match(await p.innerText('[data-scene="4"] .mapStage'),/夜观/);
+    if(i===4||i===5)assert.match(await p.getAttribute('[data-scene="4"] img','src'),/menudashu\.webp\?v=[a-f0-9]{12}$/);
     const name=await p.innerText('#destination');
     await p.evaluate(i=>{document.getElementById('atlas').hidden=true;Atlas.loading(i)},i);
     await p.waitForFunction(key=>document.getElementById('loadView').style.backgroundImage.includes('/'+key+'.webp'),key,{timeout:6000});

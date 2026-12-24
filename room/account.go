@@ -105,17 +105,18 @@ type accounts struct {
 	attempts map[string]attemptWindow
 }
 type accountUser struct {
-	ID          int64              `json:"id"`
-	Name        string             `json:"name"`
-	Login       string             `json:"login"`
-	Public      bool               `json:"public"`
-	JournalRank bool               `json:"journalRank"`
-	Count       int                `json:"count"`
-	Generation  int64              `json:"generation"`
-	CanUndo     bool               `json:"canUndo"`
-	AlbumKey    string             `json:"albumKey"`
-	Preferences accountPreferences `json:"preferences"`
-	digest      []byte
+	ID           int64              `json:"id"`
+	Name         string             `json:"name"`
+	Login        string             `json:"login"`
+	Public       bool               `json:"public"`
+	JournalRank  bool               `json:"journalRank"`
+	Count        int                `json:"count"` // Distinct species in live races, retained for existing clients.
+	JournalCount int                `json:"journalCount"`
+	Generation   int64              `json:"generation"`
+	CanUndo      bool               `json:"canUndo"`
+	AlbumKey     string             `json:"albumKey"`
+	Preferences  accountPreferences `json:"preferences"`
+	digest       []byte
 }
 type accountPreferences struct {
 	Body  string `json:"body"`
@@ -390,6 +391,7 @@ func snapshot(tx *sql.Tx, token []byte) (accountState, error) {
 		}
 		out.Birds = append(out.Birds, b)
 	}
+	u.JournalCount = len(out.Birds)
 	return out, rows.Err()
 }
 

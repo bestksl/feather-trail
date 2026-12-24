@@ -23,6 +23,15 @@ window.FieldLoad=(()=>{
       meter.classList.toggle('stalled',failed||slow);
       retry.hidden=!failed&&!slow;
     }else by('loadSlow').hidden=!slow||!!window.XY_ENTERED;
+    if(!failed){
+      let text=status;
+      if(slow&&(boot||!window.XY_ENTERED)){
+        if(navigator.onLine===false)text='请检查网络';
+        else if(idle>=30000)text='加载超时';
+        else if(boot)text='加载较慢';
+      }
+      write(by(boot?'launchStep':'loadStage'),text);
+    }
     const elapsed='已用 '+Math.floor((t-since)/1000)+' 秒';
     const count=plan.size?(loaded.size+checks)+' / '+(plan.size+3)+' 项':'';
     write(by(boot?'launchTime':'loadState'),failed?'':slow?'已等待 '+Math.floor(idle/1000)+' 秒':
@@ -35,7 +44,6 @@ window.FieldLoad=(()=>{
     if(percent>value||status!==text)last=now();
     status=text;value=Math.max(value,percent);
     bar(boot?'launch':'load',value);
-    write(by(boot?'launchStep':'loadStage'),text);
     paint();
   }
   function fail(){

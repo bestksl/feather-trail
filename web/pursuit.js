@@ -94,7 +94,7 @@ const Pursuit=(()=>{
   // Start on the down event. The only interval is between actual frames,
   // measured from exposure start so encoding time does not add a second delay.
   function press(source){
-    if(burst||!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot())return;
+    if(burst||!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot(true))return;
     burst={source,n:0,next:0};
     repeat();
   }

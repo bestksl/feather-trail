@@ -480,6 +480,10 @@ func TestJournalLeaderboard(t *testing.T) {
 	c.call("journal", `{"uid":1,"generation":1,"birds":[{"bird":3,"score":94,"site":2}]}`, 200)
 	check := func(name string) {
 		t.Helper()
+		state := c.call("me", "", 200)
+		if state.User.Count != 0 || state.User.JournalCount != 2 || state.User.JournalCount != len(state.Birds) {
+			t.Fatal("journal totals must be independent of live races and nickname visibility")
+		}
 		got := guest.call(path, "", 200)
 		if got.Board != "journal" || got.Mine != nil || len(got.Rows) != 1 || got.Rows[0] != (rankEntry{Rank: 1, Name: name, Count: 2}) {
 			t.Fatal(got)

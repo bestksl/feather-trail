@@ -10,6 +10,24 @@ async function check(p){
   await p.goto(url.href+'?map=shushan');
   const readyField=()=>p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!travel);
   await readyField();
+  for(const key of ['i','c','+','-']){
+    await p.keyboard.press(key);
+    assert.match(await p.innerText('#toast'),/请先.*举镜/);
+  }
+  await p.keyboard.down('w');
+  await p.evaluate(()=>{dispatchEvent(new Event('blur'));dispatchEvent(new Event('focus'))});
+  assert.equal(await p.evaluate(()=>keys.size),0);
+  assert.match(await p.innerText('#toast'),/WASD/);
+  await p.keyboard.up('w');
+  await p.keyboard.press('h');
+  await p.waitForFunction(()=>!!CallTrail.active());
+  await p.keyboard.press('h');
+  assert.match(await p.innerText('#toast'),/收起听声/);
+  await p.keyboard.press('r');
+  assert.match(await p.innerText('#toast'),/导航回起点|已到达/);
+  await p.keyboard.press('?');
+  assert.match(await p.innerText('#panel'),/按 G 打开选站/);
+  await p.click('#close');
   const shots=await p.evaluate(()=>[.09,.12,.47,.49].map((ratio,i)=>{
     const size=ratio*Math.min(cam.w,cam.h),cx=i===3?0:cam.w/2,cy=cam.h/2;
     return evaluateShot({cx,cy,sw:size,sh:size,left:cx-size/2,sy:cy-size/2,flight:true,eye:[.5,.5]});
@@ -34,12 +52,26 @@ async function check(p){
   await p.evaluate(()=>{for(let n=0;n<198;n++)CameraPower.spend()});
   await shoot(1);assert.deepEqual(await pack(),[1,199,201]);
   await shoot(2);assert.deepEqual(await pack(),[2,200,200]);
+  const blocked=async pattern=>{
+    for(const key of ['t','Space']){
+      await p.evaluate(()=>{$('toast').hidden=true});
+      await p.keyboard.press(key);
+      assert.ok(await p.isVisible('#toast'));
+      assert.match(await p.innerText('#toast'),pattern);
+      assert.equal(await p.isDisabled('#autoShot'),true);
+      assert.equal(await p.isDisabled('#shutter'),true);
+    }
+  };
+  await blocked(/电池 1 已耗尽.*换电池/);
+  assert.deepEqual(await pack(),[2,200,200]);
   await p.click('#swapBattery');await p.waitForFunction(()=>CameraPower.canShoot());
   await shoot(3);assert.deepEqual(await pack(),[3,201,199]);
   await p.evaluate(()=>{for(let n=201;n<398;n++)CameraPower.spend()});
   await shoot(4);assert.deepEqual(await pack(),[4,399,1]);
   await shoot(5);await p.keyboard.down('Space');await p.waitForTimeout(450);await p.keyboard.up('Space');
   assert.deepEqual(await pack(),[5,400,0]);
+  await blocked(/存储卡已满.*首页补给/);
+  assert.match(await p.textContent('#packReadout'),/卡已满/);
   await p.keyboard.up('f');
   await p.goto(url.href);
   await p.waitForSelector('#enterSite:enabled');

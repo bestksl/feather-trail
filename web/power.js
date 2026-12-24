@@ -33,7 +33,7 @@ const CameraPower=(()=>{
     camera.style.setProperty('--pack-level',n*25+'%');
     camera.dataset.bars=n;
     camera.dataset.pack=second?'2':'1';
-    const message=changing?'正在更换电池…':!second?'电池 1 已耗尽':'卡已满 · 请从设置退出到首页补给';
+    const message=blockedReason();
     for(const id of ['swapBattery','microBattery']){
       const button=$(id),panel=button.parentNode;
       panel.hidden=!!left();
@@ -45,24 +45,37 @@ const CameraPower=(()=>{
     const display=$('packReadout');
     if(display){
       const pct=Math.ceil(100*left()/capacity);
-      display.textContent='▰ '+(second?2:1)+'/2  '+pct+'% · 余 '+(cardSize-used)+' 张';
+      display.textContent=(second?2:1)+'/2  '+pct+'% · '+(cardSize===used?'卡已满':'卡余 '+(cardSize-used)+' 张');
       display.classList.toggle('low',pct<=15);
     }
     const meter=$('kitInventory');
     if(meter)meter.dispatchEvent(new Event('powerchange'));
     refresh();
   }
-  function canShoot(){return left()>0&&!changing}
+  function blockedReason(){
+    if(changing)return '正在更换电池…';
+    if(used>=cardSize)return '存储卡已满 · 请从设置退出到首页补给';
+    if(!left())return '电池 1 已耗尽 · 请换电池'+(matchMedia('(pointer:coarse)').matches?'':'（E）');
+    return '';
+  }
+  function canShoot(notify=false){
+    if(left()>0&&!changing)return true;
+    if(notify)toast(blockedReason());
+    return false;
+  }
   function spend(){
     if(!canShoot())return false;
     used++;persist();paint();
     return true;
   }
   function change(){
-    if(left()||second||changing||dialog.open)return;
+    if(dialog.open)return;
+    if(left()){toast('当前电池还可拍 '+left()+' 张，用完后再换');return}
+    if(second||changing){toast(blockedReason());return}
     changing=true;paint();
     timer=setTimeout(()=>{
       changing=false;second=true;persist();paint();
+      if(ready&&!dialog.open)toast('已换上电池 2 · 可拍 '+capacity+' 张');
     },1200);
   }
   function reset(){
@@ -72,5 +85,5 @@ const CameraPower=(()=>{
     const first=second?0:left(),spare=second?left():capacity;
     return {first,spare,second,used,card:cardSize-used,total:remaining()};
   }
-  return {init,canShoot,spend,change,reset,summary,get left(){return left()},get capacity(){return capacity},get bars(){return bars()}};
+  return {init,blockedReason,canShoot,spend,change,reset,summary,get left(){return left()},get capacity(){return capacity},get bars(){return bars()}};
 })();

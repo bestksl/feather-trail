@@ -130,6 +130,7 @@ async function check(browser,map,width,height){
       const parked=await coords();
       await p.keyboard.press('r');
       assert.deepEqual(await coords(),parked);
+      assert.match(await p.innerText('#toast'),/导航回起点.*北门.*米/);
       assert.equal(await p.innerText('#navName'),'北门');
       await tap('#navClear');await tap('#help');await tap('#home');
       assert.equal(await p.innerText('#navName'),'北门');

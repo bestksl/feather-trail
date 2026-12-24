@@ -837,12 +837,12 @@ window.FieldAccount=(()=>{
     identify();
     ui('个人资料','玩家编号 '+user.id,
       '<div class="playerFigures"><div><small>我的图鉴</small><b>'+anyCount()+' 种</b></div><div><small>本机原片</small><b>'+photos.length+' 张</b></div>'+
-      '<button id="seeRanks"><small>联机鸟种榜 ›</small><b>'+user.count+' 种</b></button></div>'+
+      '<button id="seeRanks"><small>真人鸟赛 ›</small><b>'+user.count+' 种</b></button></div>'+
       '<form id="nameForm" class="playerForm">'+input('playerName','显示昵称','最多 10 个字','nickname','maxlength="10"')+
       '<fieldset class="rankPrivacy"><legend>榜单显示</legend><div>'+
       '<label class="playerShare"><input type="checkbox" autocomplete="off" id="journalRank">图鉴显示打码昵称</label>'+
       '<label class="playerShare"><input type="checkbox" autocomplete="off" id="publicRank">公开真人鸟赛成绩</label></div>'+
-      '<p>图鉴种数自动上榜，不勾选时显示为匿名鸟友。真人鸟赛单独设置，公开后展示昵称和成绩。</p></fieldset>'+
+      '<p>云端图鉴已同步 '+(user.journalCount??cloud.length)+' 种，自动上榜，默认匿名。真人鸟赛单独统计，公开后展示昵称和成绩。</p></fieldset>'+
       '<button id="saveProfile" class="primary" type="submit">保存资料</button></form>'+
       '<div class="playerLinks"><button id="mergeGuest">合并游客档</button><button id="syncNow">同步存档</button><button id="signOut">退出登录</button></div>'+
       (user.canUndo?'<button class="secondary" id="undoCloud">合并上一次失忆前的图鉴</button>':'')+
@@ -1001,6 +1001,7 @@ window.FieldAccount=(()=>{
             if(!participating)count.textContent='未参与排名';
             hint.textContent=participating?'真人鸟赛 · '+mine.count+' 种':'在个人资料中开启真人鸟赛榜。';
           }else{
+            user.journalCount=mine.count;
             if(typeof data.nameVisible==='boolean')user.journalRank=data.nameVisible;
             hint.textContent=(mine.count?'已同步 '+mine.count+' 种':'同步第一种鸟后上榜')+' · '+(user.journalRank?'昵称已打码':'昵称已隐藏');
           }

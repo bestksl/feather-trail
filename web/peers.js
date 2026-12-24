@@ -238,7 +238,7 @@ window.PeerDemo=(()=>{
     function draw(){
       panel(host?'举办鸟赛':'选择玩法',FieldAccount.user?$('destination').textContent:'游客可直接玩 · 清理浏览器数据会丢失本机存档',
         '<div class="playModes" role="group" aria-label="游戏模式">'+
-        '<button data-play="solo">'+single+'<span>单人游戏<small>自由探索，随时拍摄</small></span></button>'+
+        '<button data-play="solo">'+single+'<span>自由探索<small>可带 AI 队友，随时拍摄</small></span></button>'+
         '<button data-play="team">'+button.querySelector('svg').outerHTML+'<span>组队游戏<small>红蓝两队，限时鸟赛</small></span></button></div>'+
         '<div class="playChoices"><strong id="partyTitle"></strong><div id="partySizes" role="group" aria-labelledby="partyTitle"></div></div>'+
         '<div id="partyRule"><select id="partyTime" aria-label="鸟赛时长"><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="600">10 分钟</option></select><p id="partyNote" aria-live="polite"></p></div>'+
@@ -278,6 +278,16 @@ window.PeerDemo=(()=>{
       $('setupLive').hidden=!versus||!LiveRoom.supported||BirdRace.running;
     }
     function launch(){
+      if(!BirdRace.running)return depart();
+      panel('结束当前鸟赛？','当前比分和剩余时间将清空',
+        '<p>可以返回当前比赛继续拍摄，也可以放弃本场成绩，重新出发。</p>'+
+        '<div class="prefsActions"><button id="resumeRace">继续当前比赛</button>'+
+        '<button id="replaceRace">'+(versus?'放弃并开始新比赛':'放弃并开始探索')+'</button></div>','fieldPrefs',draw);
+      $('resumeRace').onclick=()=>{dialog.close();$('returnSite').click()};
+      $('replaceRace').onclick=depart;
+      $('resumeRace').focus();
+    }
+    function depart(){
       const own=versus?size-1:allies;
       const fill=(pool,n)=>pool.filter(i=>chosen.includes(i)).concat(pool.filter(i=>!chosen.includes(i))).slice(0,n);
       const roster=fill([0,1,2],own).concat(versus?fill([3,4,5,6],size):[]);

@@ -42,7 +42,16 @@ async function check(browser,width,height,side){
       assert.equal(await p.locator('[data-ai]:disabled').count(),2);
       await click('#peerDone');
     }
+    if(side>1){
+      await click('#place');
+      const paused=await p.evaluate(()=>BirdRace.stats());
+      await click('#hostRace');await click('#startGame');
+      assert.deepEqual(await p.evaluate(()=>BirdRace.stats()),paused);
+      await click('#resumeRace');
+      assert.deepEqual(await count(),[side,side,true]);
+    }
     await click('#place');await click('#enterSite');await click('[data-count="0"]');await click('#startGame');
+    if(side>1)await click('#replaceRace');
     await p.waitForFunction(()=>ready&&!dialog.open&&!BirdRace.running);
     assert.deepEqual(await count(),[1,0,false]);
     await click('#place');await click('#enterSite');assert.equal(await selected(),'0');

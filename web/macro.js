@@ -498,7 +498,7 @@ const Macro=(()=>{
     return {sharp,compose,size,score:sharp+compose+size,note};
   }
   async function shoot(source){
-    if(!CameraPower.canShoot()){track.burst=null;return}
+    if(!CameraPower.canShoot(true)){track.burst=null;return}
     if(!stage||wide||saving||root.inert||dialog.open||!$('microTips').hidden)return;
     track.aim(stage,view,subject);focus();status();
     if(!af.hit){mark(subject.airborne?'滑动跟住昆虫，绿框亮起再拍':'轻点虫身重新对焦',1200);return}
