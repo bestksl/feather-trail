@@ -109,7 +109,11 @@ const Encounters=(()=>{
     // Explicitly watching a missing visitor still uses the usual guide.
     const area=habitat(cam);
     const occupied=v.order.some(id=>birds[id]?.tier>=2);
+    // A downloaded map contains residents and only some rotating visitors.
+    // Reconsider the full pool on the next draw once the connection returns.
+    const offline=globalThis.navigator?.onLine===false&&globalThis.XY_BOOT;
     let pool=v.pool.filter(b=>!v.order.includes(b.id)&&Wildlife.nearby(b.id,cam)&&
+      (!offline||World.cachedBird(b.id))&&
       (!occupied||b.tier<2)&&
       (b.id!==18||v.watch===18||area==='deep'||area==='forest')&&
       (cam.place!==7||b.id!==273||v.watch===b.id));

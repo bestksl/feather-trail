@@ -55,6 +55,10 @@ async function rotation(){
   const tick=async(turn=()=>{})=>{
     c.clock+=20;e.step();turn();await new Promise(resolve=>setImmediate(resolve));
   };
+  c.navigator={onLine:false};c.XY_BOOT={};
+  c.World.cachedBird=()=>false;
+  await tick();assert.equal(loads,0,'offline rotation requested an uncached visitor');
+  c.navigator.onLine=true;
   for(let i=0;i<4;i++)await tick();
   assert.equal(loads,3,'visible birds cannot be retired');
   const b=c.group[0];

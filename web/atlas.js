@@ -292,8 +292,9 @@ const Atlas=(()=>{
     };
     const coverView=el('atlasView');
     // A random season can differ from the cover already decoded in the picker.
-    if(navigator.onLine===false&&i===selected&&coverView.naturalWidth){
-      panel.style.backgroundImage='url("'+coverView.src+'")';
+    if(navigator.onLine===false&&!window.XUNYU_ASSETS){
+      // An unfinished cover is optional. Do not start another request offline.
+      if(i===selected&&coverView.naturalWidth)panel.style.backgroundImage='url("'+coverView.src+'")';
     }else art.src=path(image);
     document.querySelector('.loadArt').hidden=i!==0;
     showNote(i);
