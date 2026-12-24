@@ -443,6 +443,8 @@
 #camera>#waypoint #navShuttle{display:none}
 #mapChoice #navShuttle{display:flex;gap:6px;background:linear-gradient(#ffea9c,#ffce67);color:#192f22;font-weight:750;padding:0 4px}
 #mapChoice #navShuttle svg{width:1.24em;height:1.24em}
+#mapChoice #navShuttle #navShuttleLabel{white-space:nowrap;margin:0;font-size:inherit}
+#mapChoice #navShuttle:disabled{background:#29473e;color:#a3bdaf;border:1px solid #7a9f8d88;font-weight:600}
 #mapChoice #navAuto[aria-pressed=false]{background:#295248;color:#f2fff4;border:1px solid #93bbaa70}
 #mapChoice #navManual{background:none;border:0;color:#dfebe4}
 #shuttleTrip{

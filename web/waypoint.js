@@ -50,6 +50,7 @@ const Waypoint=(()=>{
     return marked;
   }
   function tick(){
+    syncShuttle();
     if(!goal)return;
     if(FieldDrive.cruise){if(!hud.hidden)hud.hidden=true;return}
     const d=distance(goal);
@@ -249,7 +250,23 @@ const Waypoint=(()=>{
   }
   // A shuttle is a cut between stops. Never integrate a high-speed chord
   // through terrain, or use a bird's live position as a drop-off point.
-  const shuttle=by('navShuttle'),panel=by('shuttleTrip'),cancel=by('shuttleCancel');
+  const shuttle=by('navShuttle'),panel=by('shuttleTrip'),cancel=by('shuttleCancel'),shuttleLabel=by('navShuttleLabel');
+  let coolUntil=0;
+  const SHUTTLE_COOLDOWN=30000;
+  const shuttleWait=()=>Math.max(0,coolUntil-Date.now());
+  function syncShuttle(){
+    const wait=shuttleWait(),cooling=wait>0,left=Math.ceil(wait/1000);
+    if(shuttle.disabled!==cooling)shuttle.disabled=cooling;
+    const text=cooling?'观光车 '+left+'s':'观光车直达';
+    if(shuttleLabel.textContent!==text)shuttleLabel.textContent=text;
+    if(cooling){
+      shuttle.title='冷却中 · 约 '+left+' 秒后可再乘';
+      shuttle.setAttribute('aria-label','观光车直达，冷却中，还需 '+left+' 秒');
+    }else{
+      shuttle.title='约 3 秒到附近路边，下车后步行 · 每次乘车后冷却 30 秒';
+      shuttle.removeAttribute('aria-label');
+    }
+  }
   let running=null;
   function onRoad(x,z,p){
     if(p===7)return Heng.rideLane(x,z);
@@ -308,7 +325,7 @@ const Waypoint=(()=>{
     if(!trip.arrived&&elapsed>=2200){
       const point=landing(stop.x,stop.z);
       if(!point){endShuttle();toast('下车点暂不可用，请重新选站');return}
-      trip.arrived=true;cancel.hidden=true;
+      trip.arrived=true;cancel.hidden=true;coolUntil=Date.now()+SHUTTLE_COOLDOWN;syncShuttle();
       if(cam.ride)FieldDrive.parkForShuttle();
       const dx=target.x-point.x,dz=target.z-point.z,gap=Math.hypot(dx,dz);
       const yaw=gap>1.8?Math.atan2(dx,-dz):target.yaw??cam.yaw;
@@ -330,6 +347,7 @@ const Waypoint=(()=>{
   }
   shuttle.onclick=()=>{
     if(!goal||running||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
+    if(shuttleWait()>0){toast('观光车冷却中 · 还需 '+Math.ceil(shuttleWait()/1000)+' 秒');return}
     if(cam.jumpTime){toast('落地后再乘车');return}
     const stop=shuttleStop(goal);
     if(!stop){toast('附近没有合适的下车点，请换个站点');return}
@@ -363,5 +381,5 @@ const Waypoint=(()=>{
     FieldMap.close();
   };
   by('navClear').onclick=()=>clear();
-  return {shuttleStop,mark,pin,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search}};
+  return {shuttleStop,mark,pin,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
 })();

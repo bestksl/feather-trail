@@ -13,6 +13,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
     const coords=()=>p.evaluate(()=>[cam.x,cam.z]);
     await p.goto(process.argv[2]+'?map=hengpaitou',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open);
+    // Advance only the wall clock used by the shuttle cooldown; rAF timing stays real.
+    await p.evaluate(()=>{const real=Date.now.bind(Date);window.__clockSkew=0;Date.now=()=>real()+window.__clockSkew});
     for(const [id,index] of [[7,1],[4,36],[5,11],[3,1],[2,14],[1,1],[0,1],[6,1],[6,11],[6,0],[6,9]]){
       if(id!==await p.evaluate(()=>cam.place))await p.evaluate(i=>locationChange(i),id);
       if(id===6&&index===9){
@@ -66,6 +68,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
         Math.abs(cam.y-Trail.floor(cam.x,cam.z,cam.place)-1.62)<.01));
       assert.equal(await p.evaluate(()=>!!Waypoint.goal),Math.hypot(x-dest.x,z-dest.z)>1.8);
       if(id===4||id===5)await shot('arrival'+id);
+      const cooling=await p.evaluate(()=>Waypoint.shuttleCooldown);
+      assert.ok(cooling>0&&cooling<=30000,'shuttle cooldown missing after '+dest.name);
+      await p.evaluate(()=>window.__clockSkew+=30001);
       assert.deepEqual(errors,[]);
       console.log('PASS',id,dest.name,[x,z]);
     }
