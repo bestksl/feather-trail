@@ -15,6 +15,7 @@ const originals=[...require('../art/rest-frames.json'),...require('../art/rest30
 function checkWader(){
   const body=new THREE.Mesh(BirdFlight.waderBody()),step=BirdFlight.waderLegs(body);
   assert.ok(!BirdFlight.egretBody(.668,.671)&&BirdFlight.egretBody(.857,.669),'crop the baked leg, keep wing tip');
+  assert.ok(!BirdFlight.egretBody(.438,.688,true)&&BirdFlight.egretBody(.19,.72,true),'breeding egret has its wing on the left');
   const feet=[{x:21,y:-.31,z:-6,lift:0},{x:21.2,y:-.173,z:-6.08,lift:1}];
   const segments=body.children[0],matrix=new THREE.Matrix4(),tip=new THREE.Vector3();
   for(const sign of [-1,1])for(const tilt of [0,.095,.88]){
@@ -28,6 +29,44 @@ function checkWader(){
       segments.getMatrixAt(i*6+1,matrix);
       tip.set(0,.5,0).applyMatrix4(matrix).applyMatrix4(segments.matrixWorld);
       assert.ok(tip.distanceTo(new THREE.Vector3(f.x,f.y,f.z))<.006,'foot drift on turn or strike');
+    }
+  }
+  // Inspect the actual instanced cylinders from both banks. The visible
+  // hock folds away from the bill, even on a nearly head-on approach.
+  const point=(i,y)=>{
+    segments.getMatrixAt(i,matrix);
+    return new THREE.Vector3(0,y,0).applyMatrix4(matrix).applyMatrix4(segments.matrixWorld);
+  };
+  for(const egretRight of [false,true])for(const yaw of [0,1.1,Math.PI])for(const face of [-1,1])for(const tilt of [0,.095,.88]){
+    const right=new THREE.Vector3(Math.cos(yaw),0,Math.sin(yaw));
+    const front=right.clone().multiplyScalar(face);
+    const plate=egretRight?World.birds[6].forms[0]:originals[6];
+    const [fx,fy]=plate.foot,h=egretRight?.785:1.08;
+    body.scale.set((egretRight?face:-face)*.84,h,1);
+    body.rotation.set(-.09,-yaw,0,'YXZ');
+    body.rotateZ(-face*tilt);
+    body.position.set((.5-fx)*body.scale.x,(fy-.5)*h,0).applyQuaternion(body.quaternion);
+    for(const side of [.01,.6,1]){
+      const depth=Math.sqrt(1-side*side);
+      const dx=front.x*side-right.z*depth,dz=front.z*side+right.x*depth;
+      for(let t=0;t<=2;t+=.125){
+        const contacts=[0,1].map(i=>{
+          const {at,lift}=Wildlife.stride(t,i),d=(at-t)*.35,s=i?.042:-.042;
+          return {x:dx*d-dz*s,z:dz*d+dx*s,y:.137*lift,lift};
+        });
+        step({dx,dz,tilt,egretRight,water:{feet:contacts}});
+        body.updateMatrixWorld(true);
+        for(const k of [0,6]){
+          const thigh=point(k,-.5),hock=point(k,.5),ankle=point(k+1,.5);
+          assert.ok(thigh.y>hock.y&&hock.y>ankle.y,'inverted leg');
+          const chord=thigh.clone().lerp(ankle,(thigh.y-hock.y)/(thigh.y-ankle.y));
+          assert.ok(chord.sub(hock).dot(front)>.001,'hock must bend backwards');
+          for(let j=2;j<=5;j++){
+            const reach=point(k+j,.5).sub(point(k+j,-.5)).dot(front);
+            assert.ok(j===5?reach<0:reach>0,'toe direction must agree with visible bill');
+          }
+        }
+      }
     }
   }
 }
