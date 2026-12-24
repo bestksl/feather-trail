@@ -16,8 +16,8 @@
 | **大蜀山 · 北门**　新牌楼、半边街和一起进山的队友 | **开福寺观景台**　山下是五进院落，山上是电视塔 | **大蜀山与西扩公园**　游戏地图航拍 |
 | [![东坡登山道实况：新石阶与路标](docs/media/update-2026-12-24-03-stairs.jpg)](docs/media/update-2026-12-24-03-stairs.jpg) | [![长颈鹿园实况](docs/media/update-2026-12-24-04-giraffe.jpg)](docs/media/update-2026-12-24-04-giraffe.jpg) | [![松鼠猴园实况](docs/media/update-2026-12-24-05-monkey.jpg)](docs/media/update-2026-12-24-05-monkey.jpg) |
 | **东坡登山道**　新石阶、木栏和路标 | **长颈鹿园**　合肥野生动物园 | **松鼠猴园**　合肥野生动物园 |
-| [![观光车直达：地图选站后的三个出行选项](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![图鉴总榜与真人鸟赛榜首屏十位](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![新启动页：真实读取进度与鸟类小知识](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
-| **观光车直达**　选好站约 3 秒到附近路边，每次乘车后冷却 30 秒 | **图鉴总榜 / 真人鸟赛榜**　首屏十位，昵称默认匿名 | **新启动页**　真实读取进度、发布记录与鸟类小知识 |
+| [![观光车直达：地图选站后的三个出行选项](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![图鉴总榜与真人鸟赛榜示意：首屏十位，昵称全部匿名](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![新启动页：真实读取进度与鸟类小知识](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
+| **观光车直达**　选好站约 3 秒到附近路边，每次乘车后冷却 30 秒 | **图鉴总榜 / 真人鸟赛榜**　首屏十位；示意截图中的昵称已全部匿名 | **新启动页**　真实读取进度、发布记录与鸟类小知识 |
 | [![大蜀山新选图封面：电视塔、开福寺与动物园](docs/media/update-2026-12-24-10-cover.jpg)](docs/media/update-2026-12-24-10-cover.jpg) | [![姥山岛新选图封面：中庙码头与游船](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) | [![西扩公园与桃花岛游戏地图航拍](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
 | **大蜀山 · 新选图封面**　电视塔 / 开福寺 / 动物园三联 | **姥山岛 · 新选图封面**　中庙码头与游船 | **西扩公园与桃花岛**　游戏地图航拍 |
 
