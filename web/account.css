@@ -192,7 +192,7 @@
 #rankCount{font-size:30px;line-height:1.45;color:var(--accent)}
 #panel #rankHint{font-size:13px;color:#c6d8ce;line-height:1.5;margin:3px 0 14px}
 #rankAccount{font-size:15px;letter-spacing:.05em}
-.rankBoard{display:flex;min-height:0;flex-direction:column;min-width:0}
+.rankBoard{container:board / size;display:flex;min-height:0;flex-direction:column;min-width:0}
 .rankTabs{display:flex;gap:5px;flex:none;align-self:flex-start;border-radius:11px;background:#02171185;padding:3px}
 .rankTabs button{height:35px;padding:0 23px;font-weight:550;border-radius:8px;font-size:14px;color:#acc6bb}
 .rankTabs button[aria-pressed=true]{background:#36584a;color:#fff0be;box-shadow:inset 0 0 0 1px #bdeacc22}
@@ -217,11 +217,11 @@
 }
 .playerRow .medal2{background:linear-gradient(145deg,#f7fdff,#90aebe);color:#254152}
 .playerRow .medal3{background:linear-gradient(145deg,#ffd9a2,#c57b50);color:#552d18}
-.playerRow:first-child strong{color:var(--accent)}
+.rankGroup:first-child .playerRow:first-child strong{color:var(--accent)}
 .rankProgress{display:flex;gap:6px;align-items:center}
 .rankProgress span{flex:1;height:5px;border-radius:5px;background:#b6d5c422}
 .rankProgress i{display:block;height:100%;border-radius:inherit;background:#86c4a5}
-.playerRow:first-child .rankProgress i{background:var(--accent)}
+.rankGroup:first-child .playerRow:first-child .rankProgress i{background:var(--accent)}
 .rankProgress small{width:48px;text-align:right;color:#c3d6ce;font-size:12px}
 #rankRule{font-size:12px;color:#a7bfb4;border-top:1px solid #ffffff20;padding-top:9px}
 @media(max-height:520px),(pointer:coarse) and (max-width:520px){
@@ -258,13 +258,29 @@
  .rankBoard{flex:1}
 }
 
-/* Fit whole rows in the visible area while leaving the list scrollable. */
+/* Tall boards show ten rows. Short boards read down the left, then the right. */
+#playerRanks{container:rankList / size}
 @supports (height:1cqh){
- #playerRanks{container-type:size}
- .playerRow{min-height:calc(100cqh / 3)}
- @container (min-height:136px){.playerRow{min-height:25cqh}}
- @container (min-height:178px){.playerRow{min-height:20cqh}}
- @container (min-height:225px){.playerRow{min-height:calc(100cqh / 6)}}
- @container (min-height:278px){.playerRow{min-height:calc(100cqh / 7)}}
- @container (min-height:320px){.playerRow{min-height:12.5cqh}}
+ .playerRow{min-height:max(30px,10cqh)}
+ @container board (max-height:410px) and (min-width:332px){
+  .rankCols:has(+ .manyRanks){display:none}
+  .rankTabs:has(~ .manyRanks){margin-bottom:6px}
+  .manyRanks .rankGroup{
+   display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));
+   grid-template-rows:repeat(5,minmax(20cqh,auto));column-gap:16px;
+   background:linear-gradient(#ffffff20,#ffffff20) center / 1px 100% no-repeat
+  }
+  .manyRanks .playerRow{--cols:26px minmax(0,1fr) auto auto;gap:5px;padding-inline:2px;font-size:13px;min-height:0}
+  .manyRanks .rankProgress span{display:none}
+  .manyRanks .rankProgress small{width:auto}
+  .manyRanks .rankName{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .manyRanks .playerRow strong{white-space:nowrap}
+  .manyRanks.raceRanks .rankName{grid-column:2/4}
+ }
+ @container board (max-height:410px) and (min-width:332px) and (max-width:439px){
+  .manyRanks .playerRow{--cols:22px minmax(0,1fr) auto;font-size:12px;gap:3px;padding:0}
+  .manyRanks .playerRow .medal{width:20px;height:20px;font-size:12px}
+  .manyRanks .rankProgress{display:none}
+  .manyRanks.raceRanks .rankName{grid-column:2}
+ }
 }
