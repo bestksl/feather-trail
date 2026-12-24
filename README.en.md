@@ -2,13 +2,16 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **360 bird species** and **18 insect species** across Hefei, China. The interface is in Chinese.
+**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **420 bird species** and **18 insect species** across Hefei, China. The interface is in Chinese.
 
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to six players.
 
+> **Latest · 2026.12.24**　Mount Dashu 4.0 (44 stops, 8.06 km), four map 2.0 expansions, a 420-species field guide, top-ten guide and live-race rankings, and a 30-second cooldown for the sightseeing shuttle.  
+> [Read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg)　·　[Map aerials](docs/media/shushan-overview.jpg)　·　[West-expansion wetlands](docs/media/shushan-wetland.jpg)
+
 [![Watch 30 seconds of gameplay at Mount Dashu, Hengpaitou and Lake Chaohu](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
 
-**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [Mount Dashu to Hengpaitou · 18 in-game views (preview)](docs/media/field-notes-2026-12-20.jpg) · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
+**[Watch the 30-second gameplay video](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)** · [Mount Dashu to Hengpaitou · 18 in-game views (preview)](docs/media/field-notes-2026-12-20.jpg) · [December 18 update in Chinese](docs/media/update-2026-12-18.jpg) · [December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg) · [Three full-size photos](docs/screenshots/README.md#三次快门)
 
 Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track a black kite over Hengpaitou Dam, then take the ferry across Lake Chaohu to find a great cormorant on a wooden post.
 
@@ -16,9 +19,9 @@ Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track
 
 **[Offline downloads · Feather Trail · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
-> The published beta uses the original title, Feather Trail, and includes five maps. Build from source for Laoshan Island, dual camera kits and insect flight photography.
+> The v0.1.0-beta.1 downloads use the original title, Feather Trail, and include five maps. The current online build adds Laoshan Island, dual camera kits, insect flight photography and Mount Dashu 4.0. The Chinese README is the most complete reference.
 
-[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [47 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
+[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [48 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
 
 ## From birds to butterflies
 
@@ -75,7 +78,7 @@ The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 c
 
 On phones the game opens in landscape and requests fullscreen on the first tap on the loading screen or map picker when supported. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
 
-**Flight viewer** · [See a sample](docs/rendering/flight-preview.png) or run `npm run build:flight` and open `dist/flight-preview.html` in a browser. Pick any of the 360 species, rotate the view and slow playback to a quarter speed. Each mesh uses the perched bird’s own image. Underwing markings and rear views are approximations.
+**Flight viewer** · [See a sample](docs/rendering/flight-preview.png) or run `npm run build:flight` and open `dist/flight-preview.html` in a browser. Pick any of the 420 species, rotate the view and slow playback to a quarter speed. Each mesh uses the perched bird’s own image. Underwing markings and rear views are approximations.
 
 ## Two ways to team up on Mount Dashu
 

@@ -6,6 +6,9 @@
 
 **[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 6 人联机体验赛，红蓝各 3 席。项目免费开放，无广告、内购或付费内容。
 
+> **最近更新 · 2026.12.24**　大蜀山 4.0（44 个站点、8.06 km 主盘山路）、四图 2.0、420 种鸟图鉴、图鉴与真人鸟赛十强榜；景区观光车直达每次乘车后冷却 30 秒。  
+> [查看 12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[大蜀山与西扩公园航拍](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛航拍](docs/media/shushan-wetland.jpg)
+
 [![点击观看 30 秒游戏实录。大蜀山、横排头、巢湖各十秒](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
 
 **[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[从大蜀山到横排头 · 18 张游戏实拍预览](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
@@ -16,9 +19,9 @@
 
 **[离线下载 · 原名《寻羽》 · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)**　[Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac（Apple 芯片）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac（Intel）](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android 测试版 APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Web 离线版 ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
-> 已发布的测试版有五张地图。姥山岛、双机双镜和昆虫飞版请用最新源码体验。
+> 已发布的 v0.1.0-beta.1 离线包包含五张地图；当前在线版已加入姥山岛、双机双镜、昆虫飞版和大蜀山 4.0。
 
-[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [47 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
+[试玩 3DGS 步道](https://180.184.86.243:8443/?map=woods) · [渲染笔记](docs/technical.md#高斯林荫步道) · [48 张实拍](docs/screenshots/README.md) · [操作指南](docs/guide.md) · [扫码海报](docs/poster.jpg) · [English](README.en.md)
 
 ## 从鸟眼到复眼
 
