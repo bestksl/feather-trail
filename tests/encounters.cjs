@@ -38,6 +38,12 @@ assert.ok(deep>320&&deep<500);
 // No automatic guarantee, including when a season only has rare candidates.
 assert.equal(Encounters.draw(four.slice(2),{},null,0,false,()=>.7),undefined);
 assert.equal(Encounters.draw(four,{},null,0,true,()=>0).tier,0);
+// Park gates only draw common/uncommon birds naturally; an explicit watch
+// still gets its guarantee when the player chooses a rare target.
+let gateRare=0;
+for(let i=0;i<20000;i++)if(Encounters.draw(four,{},null,0,false,rand,'gate').tier>=2)gateRare++;
+assert.equal(gateRare,0,'gate naturally drew a rare/珍稀 bird');
+assert.equal(Encounters.draw(four,{},33,Encounters.limits[2]-1,false,()=>.999999,'gate').id,33,'watched rare lost its gate guarantee');
 async function rotation(){
   let loads=0;
   const c={birds:four.concat([35,36,37,38].map(id=>({id,tier:0,place:4}))),clock:0,cam:{place:4,x:0,z:0},ready:true,dialog:{},document:{},
@@ -52,6 +58,14 @@ async function rotation(){
     World:{trim(){},flock:()=>c.group,preload(){loads++;return Promise.resolve()}}};
   const e=vm.runInNewContext(script('encounters')+';Encounters',c);
   e.reset(4,1);
+  // The guide's target progress is observable: waiting a tier-2 bird reports
+  // the restored 12-round guarantee, and clearing the target resets the probe.
+  e.wait(33);
+  assert.equal(e.state().watch,33);
+  assert.equal(e.state().limit,e.limits[2]);
+  assert.equal(e.state().limit,12);
+  e.wait(null);
+  assert.equal(e.state().watch,null);
   const tick=async(turn=()=>{})=>{
     c.clock+=20;e.step();turn();await new Promise(resolve=>setImmediate(resolve));
   };

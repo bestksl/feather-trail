@@ -1,15 +1,26 @@
 // Three rotating places complement the familiar residents. Choose a tier
 // first, so adding names to a tier never makes the tier more common.
 const Encounters=(()=>{
-  const odds=[75,22,2.6,.4],limits=[5,8,16,24],boost=[.32,.21,.055,.018];
+  // Natural rarity stays low (3% for 稀有+珍稀), but an explicitly watched
+  // target is still a promise: direct hit or guaranteed within the limit.
+  const odds=[75,22,2.6,.4],limits=[5,8,12,16],boost=[.32,.21,.12,.07];
   const pick=(items,weight,rng)=>{
     let cursor=rng()*items.reduce((n,a)=>n+weight(a),0);
     return items.find(a=>(cursor-=weight(a))<0)??items.at(-1);
   };
+  // The four 入园口 plazas are first impressions, not rare-bird slots: no
+  // natural 稀有/珍稀 draw while the nearest Shushan stop is a gate. Walking
+  // into the forest opens the full pool again.
+  const gateZones=new Set([22,23,24,36]);
+  const atGate=c=>{
+    if(typeof Shushan==='undefined'||!Shushan.big)return false;
+    const v=c??cam;
+    return (v.place===4||v.place===5)&&gateZones.has(Shushan.zone(v.x,v.z));
+  };
   // Within each tier, favour the habitat around the photographer.
   // The deep forest also improves the two rare tiers at the draw below.
   function habitatWeight(b,habitat){
-    if(!habitat)return 1;
+    if(!habitat||habitat==='gate')return 1;
     const fisher=b.id===178||b.id===179;
     if(habitat==='fishing')return fisher?2:1;
     const m=b.base,bank=m===0||m===1||m===29,rock=m===20||m===22;
@@ -25,6 +36,7 @@ const Encounters=(()=>{
   function habitat(cam){
     if((cam.place===2||cam.place===6)&&Wildlife.fishingBank(cam))return 'fishing';
     if(cam.place!==4&&cam.place!==5)return null;
+    if(atGate(cam))return 'gate';
     if(cam.place===4){
       if(Shushan.big&&(Shushan.basin(cam.x,cam.z,1.24)||[25,26,27].includes(Shushan.zone(cam.x,cam.z))))return 'water';
       if(!Shushan.big&&Math.hypot(cam.x+356,cam.z-174)<32||Wildlife.fishingBank(cam))return 'water';
@@ -37,7 +49,8 @@ const Encounters=(()=>{
     if(!pool.length)return;
     const sought=pool.find(b=>b.id===watch);
     if(sought&&(misses+1>=limits[sought.tier]||rng()<boost[sought.tier]))return sought;
-    const bins=odds.map((weight,tier)=>({weight,tier,birds:pool.filter(b=>b.tier===tier)})).filter(a=>a.birds.length);
+    const bins=odds.map((weight,tier)=>({weight,tier,birds:pool.filter(b=>b.tier===tier)}))
+      .filter(a=>a.birds.length&&(area!=='gate'||a.tier<2));
     // A thin seasonal pool must not turn a rare species into a certainty.
     // Roll the rare share first, even when every common seat is occupied.
     const scarce=bins.filter(a=>a.tier>=2),usual=bins.filter(a=>a.tier<2);
@@ -67,7 +80,18 @@ const Encounters=(()=>{
     return list[(day+place*7)%list.length];
   }
   function bulletin(){
-    return visit&&report(visit.pool,journal,cam.place);
+    if(!visit)return;
+    // At a gate the daily tip stays in the common/uncommon tiers; deeper in
+    // the mountain it recommends the missing 稀有/珍稀 bird as before.
+    if(atGate()){
+      const usual=visit.pool.filter(b=>b.tier<2&&Wildlife.nearby(b.id,cam));
+      const missing=usual.filter(b=>!journal[b.id]);
+      const list=missing.length?missing:usual;
+      if(!list.length)return;
+      const day=Math.floor((Date.now()+28800000)/86400000);
+      return list[(day+visit.place*7)%list.length];
+    }
+    return report(visit.pool,journal,visit.place);
   }
   function migration(b,place,season){
     if(place!==7)return 1;
@@ -88,6 +112,12 @@ const Encounters=(()=>{
   }
   function wait(id){
     if(visit.watch!==id){visit.watch=id;visit.misses=0;visit.due=Math.min(visit.due,clock+1)}
+    if(typeof updateGoal==='function')updateGoal();
+  }
+  function state(){
+    if(!visit)return null;
+    const b=visit.watch!=null?(visit.pool?.find(x=>x.id===visit.watch)??(typeof birds!=='undefined'?birds[visit.watch]:null)):null;
+    return {watch:visit.watch,misses:visit.misses,limit:b?limits[b.tier??0]:0,quiet:Math.max(0,(visit.quietUntil??0)-clock)};
   }
   function step(){
     const v=visit;
@@ -138,8 +168,8 @@ const Encounters=(()=>{
       }
       if(old!=null){v.recent=[old,...v.recent.slice(0,5)];v.order.splice(v.order.indexOf(old),1)}
       v.order.push(bird.id);
-      if(bird.tier>=2)v.quietUntil=clock+(bird.tier===3?240:90);
-      if(v.watch!=null&&pool.some(b=>b.id===v.watch))v.misses++;
+      if(bird.tier>=2)v.quietUntil=clock+(bird.tier===3?120:45);
+      if(v.watch!=null&&pool.some(b=>b.id===v.watch)){v.misses++;if(typeof updateGoal==='function')updateGoal()}
       group=World.flock(clock);
       const close=CallTrail.local(group.find(b=>b.key===bird.id&&b.id===bird.id));
       if(bird.id===target){
@@ -154,5 +184,5 @@ const Encounters=(()=>{
       World.trim();v.busy=false;v.due=Math.max(v.due,clock+1);
     });
   }
-  return {report,bulletin,migration,reset,draw,wait,step,odds,limits,habitat};
+  return {report,bulletin,migration,reset,draw,wait,step,state,atGate,odds,limits,habitat};
 })();
