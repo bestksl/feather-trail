@@ -310,7 +310,7 @@ assert(Laoshan.spots(6).filter(([x,y,z])=>Math.hypot(x-pierX,z-pierZ)<22&&
   y>0&&Laoshan.bed(x,z)<=.16&&!Laoshan.walkable(x,z)).length>=2,'no fishing pier perches');
 
 // New landmark footprints exist as solid obstacles and new zones have vegetation.
-assert.ok(land.obstacles.some(o=>o.x> -375&&o.x< -358&&o.z>Z(-428)&&o.z<Z(-412)),'圣妃庙 buildings have no blockers');
+assert.ok(land.obstacles.some(o=>Math.hypot(o.x+413.5,o.z-Z(-82.5))<3),'华藏净寺 plaque has no blocker');
 assert.ok(land.obstacles.some(o=>o.x<-155&&o.x>-185&&o.z>234&&o.z<252),'昭忠祠 has no blockers');
 assert.ok(land.obstacles.some(o=>Math.hypot(o.x-9.4,o.z-304.4)<4),'望姥亭 has no blockers');
 assert.ok(land.obstacles.some(o=>Math.hypot(o.x+207,o.z-216.1)<4),'听涛台 has no blockers');
