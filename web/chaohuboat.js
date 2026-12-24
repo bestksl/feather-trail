@@ -747,7 +747,11 @@ const ChaohuBoat=(()=>{
   // Model -Z points to the bow. The liner lies bow-in beside the long
   // north edge of the pontoon, so the stern is already facing open water.
   function berth(port,fast,islandZ){
-    if(port)return {x:fast?3.4:-5.72,z:islandZ+(fast?0:9.6),yaw:PI};
+    // The new 1:1 shoreline puts the headland where the old berths were.
+    // Ease both berths 10-14 m seaward along their old channel lanes.
+    // One lane (-5.72) clears the channel stakes for both hulls, so both
+    // berths sit 14 m seaward of the old headland position.
+    if(port)return {x:-5.72,z:islandZ+14,yaw:PI};
     return fast?{x:-8,z:33.6,yaw:PI/2}:{x:-23,z:18,yaw:-PI/2};
   }
   function create(scene,images,docks){
@@ -815,13 +819,15 @@ const ChaohuBoat=(()=>{
       const dx=camera.position.x-boat.position.x,dz=camera.position.z-boat.position.z;
       // The jetty is on the other side after turning around on the island.
       const quaySide=boat.position.z< -1600||abs(sin(boat.rotation.y))>.9?-1:1;
-      if(fastMode)body.position.x=aboard||boat.position.z> -1600?-1.01:1.01;
+      // At the island the fast launch now moors on the west side of the pier,
+      // so use the same quay-facing side as the cabin boat (aboard: helm).
+      if(fastMode)body.position.x=aboard?-1.01:1.01*quaySide;
       else if(aboard)body.position.set(0,3.98,-10.32);
       else body.position.set(3.21*quaySide,1.36,8.68);
       const turn=boat.rotation.y;
       const {x,z}=body.position;
       const toX=dx-x*cos(turn)-z*sin(turn),toZ=dz+x*sin(turn)-z*cos(turn);
-      const nearby=!aboard&&toX*toX+toZ*toZ<144;
+      const nearby=!aboard&&toX*toX+toZ*toZ<256;
       const aim=nearby?Math.atan2(-toX,-toZ):PI*.5;
       const yaw=aboard?0:aim-turn;
       const factor=reduce||last===null||t<last?1:1-Math.exp(-8*(t-last));

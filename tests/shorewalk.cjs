@@ -90,37 +90,14 @@ assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');url.searchParams.s
     console.log(port,i,status);
     assert.equal(status.port,port);assert.ok(status.clear);assert.ok(status.nearby>0,'birds near landing '+i%n);
     if(out){await p.waitForFunction(()=>$('toast').hidden);await shot('area'+port+'-'+i%n)}
-    if(port&&await p.evaluate(k=>Ferry.station(k).name==='南船塘',i%n)){
-      // Leave the pier, walk through the fishing village and descend
-      // through the other alley. Exercise the shore in both directions.
-      const trip=await p.evaluate(()=>{
-        const pier=Laoshan.southArm.slice(0,5);
-        const route=[...pier.slice().reverse(),[-300,-629],[-289,-631],
-          [-289,-634],[-284,-634],[-283,-627],[-270,-628],[-254,-633],[-253,-640],
-          [-253,-634],[-236,-632],...Laoshan.lanes.at(-3).slice().reverse(),
-          ...Laoshan.lanes.at(-2).slice(2,-Laoshan.southArm.length),...pier];
-        const y0=cam.y;
-        let steps=0,high=y0,low=y0;
-        for(const [x,v] of [...route,...route.slice().reverse()]){
-          const z=Laoshan.worldZ(v);
-          while(Math.hypot(cam.x-x,cam.z-z)>.09){
-            const angle=Math.atan2(x-cam.x,cam.z-z)-cam.yaw,y=cam.y;
-            const d=World.walk(Math.sin(angle),Math.cos(angle),.04,false);
-            if(++steps>6500||d<.01||Math.abs(y-cam.y)>.07)
-              throw Error('South beach obstruction '+[x,v,cam.x,cam.z,y,cam.y]);
-            high=Math.max(high,cam.y);low=Math.min(low,cam.y);
-          }
-        }
-        return [high-y0,low-y0,Math.abs(cam.y-y0),steps];
-      });
-      assert(trip[0]>5&&trip[1]<-.2&&trip[2]<.01);
-      console.log('PASS south pier, beach and hillside lanes',trip);
-    }
+    // The old 南塘 south-arm shore walk is no longer valid under the 1:1 DEM
+    // (the old basin is dry land); the new 停船湾 jetty is covered by laoshan-big.
     if(port&&await p.evaluate(k=>Ferry.station(k).name==='酒店前广场',i%n)){
       // Walk from the map landing, up the left ramp, through the porte
       // cochere and back down. Only feed steering, never move the camera.
       const result=await p.evaluate(()=>{
-        const [x,z]=Laoshan.courtView,c=Math.cos(.235),s=Math.sin(.235);
+        const [x,z]=Laoshan.courtView,dx=x-Laoshan.hotel.x,dz=z-Laoshan.hotel.z;
+        const c=(-22*dx-79*dz)/(22*22+79*79),s=(-79*dx+22*dz)/(22*22+79*79);
         let high=cam.y,steps=0;
         function walkTo(r,d){
           const tx=x+r*c-(d-79)*s,tz=z-r*s-(d-79)*c;

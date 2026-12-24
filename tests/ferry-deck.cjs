@@ -6,7 +6,7 @@ const el={style:{},append(){},setAttribute(){},querySelector(){return el}};
 const document={createElement:()=>el,getElementById:()=>el};
 const env=vm.createContext({THREE,document,atob,Math,matchMedia:()=>({matches:false})});
 const src=name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8');
-vm.runInContext(src('laoshan')+'\n'+src('chaohuboat'),env);
+vm.runInContext(src('laoshanheight')+'\n'+src('laoshan')+'\n'+src('chaohuboat'),env);
 const ChaohuBoat=vm.runInContext('ChaohuBoat',env);
 const routes=vm.runInContext(src('ferry').replace('return {visit,create','return {routes,visit,create')+'\nFerry.routes',env);
 for(const [port,services] of routes.entries())for(const [fast,paths] of services.entries())for(const [i,r] of paths.entries()){

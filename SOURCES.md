@@ -45,7 +45,7 @@
 - [合肥发布的大蜀山航拍资料图及火山瀑介绍](https://www.thepaper.cn/newsDetail_forward_15389268) 用于对照孤山轮廓、山顶塔和玄武岩石流形态。[大蜀山发射塔历史照片](https://commons.wikimedia.org/wiki/File:合肥市-安徽电视台-大蜀山发射塔_-_panoramio.jpg) 与[公园线路介绍](https://m.hf.bendibao.com/tour/56601.shtm) 用作地标和景观参考。蜀峰湾与主山景观在游戏中连接成紧凑的路线。
 - 鸟类参考[大蜀山仙八色鸫的观测报道](https://tidenews.com.cn/news.html?id=2478414)、[合肥灰翅鸫新记录](https://orientalhefei.zainanjing365.com/siteapp/gdmm/jsp?appscheme=&id=81536&method_name=shareJsp&service_name=gdmmArticle)、[合肥鸟种资料](https://www.queyueapp.com/regions/china/anhui/hefei)和[合肥小微湿地鸟类调查附表](https://www.biodiversity-science.net/fileup/1005-0094/SUPPL/supplFile_art_20220809104850.pdf)。灰翅鸫曾是当地新记录，游戏中提高了遇见它的机会。
 - 牛角大圩取景参考[巢湖观鸟报道](https://www.ctdsb.net/c1741_202407/2206453.html)、[包河田园秋色](https://www.cnr.cn/ah/tp/20221020/t20221020_526038835.shtml)和[牛角大圩介绍](https://m.hf.bendibao.com/jingdian/niujiaoda/content/)。
-- 巢湖姥山岛的地形、码头、文峰塔与游船均由程序建模，选图页的 `laoshan.webp` 和 `menulaoshan.webp` 取自游戏画面。实景参考与出处见[场景与图鉴](docs/laoshan.md#场景与图鉴)。
+- 巢湖姥山岛的岸线、岛内路径与高程取自 OpenStreetMap 和 Tilezen Terrarium（见[下节](#姥山岛-11-重构数据2026-12-24)），码头、文峰塔、酒店与游船由程序建模。选图页的 `laoshan.webp` 和 `menulaoshan.webp` 取自游戏画面。实景参考与出处见[场景与图鉴](docs/laoshan.md#场景与图鉴)。
 
 
 ### 地图扩建参考资料（2026-12-20）
@@ -60,6 +60,14 @@
 
 - 以上资料仅供参考。网上照片没有打包进游戏。地标、地形比例、日夜鸟点和季节划分均为游戏创作。无真实鸟巢位置、个人定位或群聊数据。
 - 内置 imagegen 生成的封面、天际线、树丛、樱花素材见 `art/{shushan,coolridge,night,mountsky,bough,blossom}.png` 和对应的 `*-prompt.json`。圩田远景见 `art/poldersky.png`、`art/polder-prompts.json`。新增鸟种见 `art/rest6.png` 至 `rest9.png`、`art/flight6.png` 至 `flight9.png` 和 `rest30-prompts.json`、`flight30-prompts.json`。游戏中使用压缩后的资源。
+
+### 姥山岛 1:1 重构数据（2026-12-24）
+
+- 岸线：[OpenStreetMap relation 9657093](https://www.openstreetmap.org/relation/9657093)（`name=姥山岛景区`，外环 way 493245443）经 [Overpass API](https://overpass-api.de/) 于 2026-12-24 获取（`timestamp_osm_base` 2026-12-24T15:12:05Z）。原始 171 个节点，去掉首尾闭合重复 1 点后为 170 点，作为 `web/laoshan.js` 的 `shore`。数据 © OpenStreetMap contributors，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) 使用。
+- 岛内路径：同批 Overpass 查询的岛内 `highway` 路径 25 条、592 点（service、steps、footway 与 pedestrian），并入 `lanes`（`osmRoutes`）。含村道 405675200、1503289824、405675205，以及环岛路 1503282351、1503282458。只取线位与节点；路上标注的名称、设施等未进入游戏。
+- 高程：[Tilezen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium z15 瓦片，x 27072–27075、y 13352–13354 共 12 块（例如 `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/27072/13352.png`），每 14 米采样为 101×80 网格，按 `max(0,(dem−5)×1.04)` 换算后写入 `web/laoshanheight.js`。署名和来源见 [Tilezen joerd attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)；SRTM data courtesy of the U.S. Geological Survey.
+- 影像核验：[Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) z17 瓦片（本地存于 `work/osm-laoshan/sat/17`，版权归 Esri 及数据提供方）只用于核对酒店长轴朝向（约 128.7°）、三处小弯、26 栋村舍与小水库的位置，没有打包进游戏。
+- 文峰塔（姥山塔）：七层、约 51 米；[维基百科 · 姥山塔](https://zh.wikipedia.org/wiki/姥山塔)。OSM 节点 13758105522 标注 `name=姥山塔`、`alt_name=文峰塔`、`tower:type=pagoda`、`wikidata=Q85878540`。同批 OSM 节点还给出望姑亭、状元亭、月亮亭、观音亭、露天观湖台、组合亭和姥山岛景区游客中心的位置，按同一变换换算后仅供核对；除文峰塔、圣妃庙外没有单独建模。
 
 ## 微距昆虫
 

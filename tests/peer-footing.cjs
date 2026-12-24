@@ -1,6 +1,6 @@
 // Walkable deck edges can be less than one stride from the lake bed.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),THREE=require('../web/three.js');
-const source=['laoshan','shushan','peerbody'].map(name=>fs.readFileSync('web/'+name+'.js','utf8')).join('\n');
+const source=['laoshanheight','laoshan','shushan','peerbody'].map(name=>fs.readFileSync('web/'+name+'.js','utf8')).join('\n');
 const {Laoshan,Shushan,PeerBody}=vm.runInNewContext(source+'\n;({Laoshan,Shushan,PeerBody})',{THREE,atob});
 const scene=new THREE.Scene(),model=PeerBody.create(scene),mesh=scene.getObjectByName('Photographers');
 const shadow=scene.children.find(obj=>obj.isInstancedMesh),matrix=new THREE.Matrix4();
@@ -17,7 +17,7 @@ function check(p,floor){
   shadow.getMatrixAt(0,matrix);
   assert.ok(new THREE.Vector3(0,0,1).transformDirection(matrix).y>.999,'shadow tilted off deck');
 }
-for(const [map,x,z] of [[Laoshan,-20,31.45],[Laoshan,-2.06,27],[Laoshan,3.46,Laoshan.worldZ(61)],
+for(const [map,x,z] of [[Laoshan,-20,31.45],[Laoshan,-2.06,27],[Laoshan,-176,Laoshan.worldZ(-100)],
                        [Shushan,-20,90.16],[Shushan,-21.25,88]]){
   assert.ok(map.walkable(x,z));
   assert.ok(Math.abs(map.floor(x+.15,z+.089)-map.floor(x-.15,z-.089))>5,'expected a drop at '+[x,z]);
