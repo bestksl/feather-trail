@@ -37,7 +37,22 @@ const localBirds=i=>birds.filter(b=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
 const residentGoal=i=>residents(i).find(b=>!recorded(i,b))?.id;
-const pending=i=>residentGoal(i)??Wildlife.ids().find(id=>id>=30&&belongsHere(i,birds[id])&&!recorded(i,birds[id]));
+// True for the special birds that are not handed out by Encounters (soaring
+// raptors, the Shushan grove flock, Heng's foraging flock) — those keep their
+// own clue/守候 flows instead of being auto-targeted.
+const specialTarget=(i,b)=>i===4&&((typeof Soaring!=='undefined'&&Soaring.ids().includes(b.id))||Wildlife.grove(b.id))||
+  i===7&&((typeof Soaring!=='undefined'&&Soaring.ids().includes(b.id))||World.foragingVisitors.includes(b.id));
+const targetable=(i,b)=>(b.id>=30||Wildlife.rotatingPitta(i,b.id))&&!specialTarget(i,b)&&(i<4||i===6||Wildlife.present(b.id,Atlas.season));
+// After the residents are done, keep handing out the next missing local
+// visitor from the whole map's pool (not only the three currently loaded
+// actors). requestTarget() then turns it into an Encounters.wait() target, so
+// the documented "arrives within N rounds" guarantee never goes to sleep.
+const pending=i=>{
+  const rg=residentGoal(i);if(rg!=null)return rg;
+  const gate=Encounters.atGate?.();
+  return localBirds(i).filter(b=>!recorded(i,b)&&targetable(i,b)&&(!gate||(b.tier??0)<2))
+    .sort((a,b)=>(a.tier??0)-(b.tier??0)||a.id-b.id)[0]?.id;
+};
 const validImage=s=>typeof s==='string' && /^data:image\/jpeg;base64,[a-zA-Z0-9+\/=]+$/.test(s)?s:'';
 const fstop=()=>'F'+CameraKit.aperture(tele);
 const speed=()=>Pursuit.flying?'1/80':habitats[cam.place][3];
@@ -67,7 +82,9 @@ function hideTips(){
 function updateGoal(){
   $('goalImage').src=file(target);
   $('goalName').textContent=birds[target].name;
-  $('goalTitle').textContent=(target>=30||Wildlife.rotatingPitta(cam.place,target))&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)&&!(cam.place===4&&Wildlife.grove(target))?'正在守候':recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标';
+  const waiting=(target>=30||Wildlife.rotatingPitta(cam.place,target))&&!Wildlife.ids().includes(target)&&!World.foragingVisitors.includes(target)&&!(cam.place===4&&Wildlife.grove(target));
+  const watch=waiting?Encounters.state?.():null;
+  $('goalTitle').textContent=!waiting?(recorded(cam.place,birds[target])?'再拍挑战':'拍摄目标'):watch&&watch.watch===target&&watch.limit?'守候中 · '+Math.min(watch.misses+1,watch.limit)+'/'+watch.limit+' 轮':'正在守候';
   $('count').textContent=anyCount()+' / '+birds.length;
   $('placeName').textContent=habitats[cam.place][0]+(Atlas.seasonal(cam.place)&&!touchDisplay.matches?' · '+Atlas.caption[cam.season]:'');
   $('total').textContent=photos.length;
@@ -1725,17 +1742,26 @@ function chooseBird(id,preferredSite){
 function targets(i){
   const tip=Encounters.bulletin();
   const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30||Wildlife.rotatingPitta(i,id)).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,4,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
-  panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length,
+  const listed=new Set([...visitors,...residents(i)].map(b=>b.id));
+  const unseen=localBirds(i).filter(b=>!recorded(i,b)).length;
+  const next=pending(i);
+  const gate=Encounters.atGate?.();
+  const gateTip=gate&&next==null&&unseen>0?'<p class="muted">山门口只有常见和少见鸟；往山里走，稀有和珍稀鸟在深处。</p>':'';
+  const nextOffer=next!=null&&!listed.has(next)?'<button class="textBtn fieldTip" data-id="'+next+'">'+icon('pin')+'下一只未拍 · '+birds[next].name+'　去守候</button>':'';
+  panel('拍摄目标',habitats[i][0]+' · '+count(i)+' / '+localBirds(i).length+' · 未拍 '+unseen+(gate?' · 山门口':''),
     '<div class="targetIntro">'+(chosenSpecies===target?
       '<button class="secondary" id="listenNearby">'+icon('waves')+'改为就近听声</button>':
       '听声优先找附近的鸟。点鸟卡可指定鸟种。')+
-    '<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button></div>'+
+    '<button class="textBtn" id="browseSite">'+icon('book')+'本地图鉴</button>'+
+    '<button class="textBtn" id="browseUnseen">'+icon('book')+'只看未拍</button></div>'+
+    gateTip+nextOffer+
     (tip?'<button class="textBtn fieldTip" data-id="'+tip.id+'">'+icon('pin')+'今日鸟情 · '+tip.name+'　'+(Wildlife.ids().includes(tip.id)?'已到场':'去守候')+'</button>':'')+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
     '<button id="different" class="textBtn">'+icon('pin')+'切换观鸟地</button>');
   dialog.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>chooseBird(+el.dataset.id,i));
   $('different').onclick=locations;
   $('browseSite').onclick=()=>Guide.open(i);
+  $('browseUnseen').onclick=()=>Guide.resume({site:i,state:'unseen'});
   if($('listenNearby'))$('listenNearby').onclick=()=>{
     dialog.close();chosenSpecies=null;CallTrail.clear();drawCaller();clue();
   };
