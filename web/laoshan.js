@@ -345,7 +345,7 @@ const Laoshan=(()=>{
     // Driveway: the surveyed service road ends north of the hotel; the
     // lane turns down the hillside to the court's west arc, which sweeps
     // round to the lake-side drop-off view.
-    [[-373,-407],[-378,-420],[-382,-432],[-384,-444],[-385,-458]],
+    [[-372.8,-407.6],[-384,-406.3],[-394.3,-409.5],[-402.1,-415.7],[-407.4,-425.1],[-408.5,-434.9],[-404,-445.4],[-394.2,-452.9],[-384.8,-458.2]],
     [courtPoint(-46,58),courtPoint(-45,71),courtPoint(-40,73),courtPoint(-28,75),courtView],
     [[-185,-418],[-193,-404],[-198,-397],[-206,-387],[-228,-369]]
   ];
@@ -563,7 +563,10 @@ const Laoshan=(()=>{
   function walkable(x,z){
     if(board(x,z)||harbourSteps(x,z))return true;
     if(z>=205&&z<=214&&x>=-342&&x<=-48)return true;
-    return z>144?z>coast(x)+.45&&z<=430&&x>-353&&x<300:radius(x,z)<.995&&bed(x,z)>.16;
+    if(z>144)return z>coast(x)+.45&&z<=430&&x>-353&&x<300;
+    const r=radius(x,z);
+    // Keep the graded ring road walkable where the low DEM shore is < .16 m.
+    return r<.995&&(bed(x,z)>.16||abs((1-r)*438-roadDepth(x,z))<4.5);
   }
   // The first perches are framed by the departure pier. Further out there
   // are landing groups on both banks and along the route around the island.
