@@ -8,7 +8,7 @@
 
 [![点击观看 30 秒游戏实录。大蜀山、横排头、巢湖各十秒](docs/media/field-highlights.jpg)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)
 
-**[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[从大蜀山到横排头 · 18 张游戏实拍预览](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
+**[看 30 秒游戏实录](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)**　·　[从大蜀山到横排头 · 18 张游戏实拍预览](docs/media/field-notes-2026-12-20.jpg)　·　[12 月 18 日更新图](docs/media/update-2026-12-18.jpg)　·　[12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[查看三张相机原片](docs/screenshots/README.md#三次快门)
 
 跟 AI 队友登上蜀山之巅，等灰喜鹊落在枝头。到横排头，把镜头抬向坝顶盘旋的黑鸢。最后搭船去姥山岛，拍下巢湖木桩上的鸬鹚。
 
