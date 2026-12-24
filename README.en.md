@@ -6,7 +6,7 @@
 
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to six players.
 
-> **Latest · 2026.12.24**　Mount Dashu 4.0 (44 stops, 8.06 km), four map 2.0 expansions, a 420-species field guide, top-ten guide and live-race rankings, and a 30-second cooldown for the sightseeing shuttle.  
+> **Latest · 2026.12.24**　Mount Dashu 4.0 (44 stops, 8.06 km), Laoshan Island's 1:1 shoreline and terrain, four map 2.0 expansions, a 420-species field guide, top-ten guide and live-race rankings, and a 30-second cooldown for the sightseeing shuttle.  
 > [Read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg)　·　[Mount Dashu · latest 4.0 map](docs/media/shushan-overview.jpg)　·　[West-expansion wetlands](docs/media/shushan-wetland.jpg)
 
 ## Latest in-game shots · 2026.12.24
@@ -134,7 +134,7 @@ The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop
 
 Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [Mount Dashu overview](docs/media/shushan-overview.jpg) is the current 4.0 in-game map with all 44 stops and the latest trail network. The [West Park aerial](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera with a longer draw distance and lighter fog.
 
-Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 124 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
+Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 124 species and a 1:1 shoreline and terrain rebuilt from OpenStreetMap and Terrarium data, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
 | [![Hengpaitou · new map cover: overflow dam, gate and a red kite](docs/media/update-2026-12-24-11-hengpaitou.jpg)](docs/media/update-2026-12-24-11-hengpaitou.jpg) | [![Niujiao Dawei · new map cover: windmill and flower fields](docs/media/update-2026-12-24-12-niujiao.jpg)](docs/media/update-2026-12-24-12-niujiao.jpg) |
 | --- | --- |

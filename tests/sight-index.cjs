@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:40,height:40})});
-const sources=['fishing','green','woodland','ridge','shushan','laoshan','occlusion'].map(name=>
+const sources=['fishing','green','woodland','ridge','shushan','laoshanheight','laoshan','occlusion'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Shushan,Laoshan,SightIndex}=new Function('THREE','document','matchMedia',sources+'\nreturn {Shushan,Laoshan,SightIndex}')(
   T,document,()=>({matches:true}));
@@ -14,7 +14,7 @@ function build(map,night=false){
   return land;
 }
 const stops=[[-14.5,27],[-.35,199.9],[0,225],[-88,Laoshan.coast(-88)+4.5],[88,Laoshan.coast(88)+4.5],
-  [0,264],[0,Laoshan.worldZ(91)],[0,Laoshan.worldZ(69)],[Laoshan.towerX-14,Laoshan.islandZ+5],[107,Laoshan.hotel.z+63],[-131,64],[-78.9,55],[-80,Laoshan.worldZ(-333)],[78,Laoshan.worldZ(-348)],[3.4,152],[-131,-87],[7,-970],[128,-3200]];
+  [0,264],[0,Laoshan.worldZ(91)],[0,Laoshan.worldZ(69)],[Laoshan.towerX-14,Laoshan.islandZ+8.7],[...Laoshan.courtView],[-131,64],[-78.9,55],[-320,Laoshan.worldZ(-191)],[78,Laoshan.worldZ(-348)],[3.4,152],[-131,-87],[7,-970],[128,-3200]];
 const boat=(x,z)=>!Laoshan.walkable(x,z);
 function ray(a,b){
   const dir=b.clone().sub(a),far=dir.length()-.035;

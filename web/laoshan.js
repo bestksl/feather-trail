@@ -8,22 +8,180 @@ const Laoshan=(()=>{
   // Local coordinates in metres. The harbour stays at its legacy spawn.
   // Outline traced from the supplied oblique aerial, rotated for the jetty
   // approach and normalised to 0.86 km². This is not a surveyed parcel map.
-  const gap=3395,centre=-394,towerX=295;
+  const gap=3395,centre=-458,towerX=230,towerY=103;
   const worldZ=z=>z<144?z-gap:z;
   const islandZ=centre-gap;
   const shore=[
-    [35.7,30.5],[57.5,24.6],[84.2,41.4],[110,129.6],[164.5,128.6],[279.4,88],
-    [325,28.5],[374.5,5.7],[447.8,-38.9],[498.3,-37.9],[556.8,-76.5],[586.5,-85.4],
-    [666.8,-195.4],[683.6,-242],[725.2,-257.8],[738.1,-239],[760.9,-292.5],[762.9,-380.7],
-    [737.1,-447],[714.3,-485.7],[700.4,-553],[668.7,-570.9],[643,-622.4],[560.8,-734.3],
-    [476.5,-821.5],[391.3,-879],[314.1,-883],[232.8,-901.8],[69.4,-909.7],[-22.8,-873],
-    [-96.1,-748.2],[-135.7,-660],[-166,-648.5],[-187,-642.5],[-205,-639],[-218,-639.5],
-    [-232,-644],[-242.7,-646.6],[-254,-645],[-271,-640.5],[-282,-638.4],[-292,-638.2],
-    [-300,-639.5],[-316,-634.7],[-333.9,-632.3],[-352.7,-588.7],
-    [-410.2,-615.5],[-440.9,-604.6],[-485.5,-535.2],[-496.4,-420.3],[-484.5,-278.6],[-472.6,-222.1],
-    [-426,-181.5],[-331.9,-189.4],[-272.5,-231.1],[-184.3,-157.7],[-165.5,-122.1],[-147.6,-98.3],
-    [-140.7,-30.9],[-155.5,44.4],[-133.7,77.1],[-72.3,81],[-60.4,51.3],[-38.6,16.6],
-    [1,23.6],
+    [785.66,-777.27],
+    [734.12,-754.8],
+    [701.53,-772.58],
+    [636.22,-798.22],
+    [580.04,-798.77],
+    [575.42,-835.39],
+    [564.61,-868.51],
+    [523.47,-902.94],
+    [482.55,-899.16],
+    [422.93,-874.99],
+    [420.79,-856.93],
+    [379.06,-841.73],
+    [340.3,-869.63],
+    [310.87,-878.69],
+    [282.22,-871.96],
+    [225.5,-850.09],
+    [196.08,-859.14],
+    [164.4,-884.66],
+    [109.13,-892.96],
+    [62.42,-884.61],
+    [42.22,-864.9],
+    [-4.68,-863.89],
+    [-61.28,-851.94],
+    [-116.72,-823.11],
+    [-146.78,-801.08],
+    [-163.25,-807.41],
+    [-189.12,-793.06],
+    [-201.25,-761.46],
+    [-246.16,-710.53],
+    [-247.1,-689.19],
+    [-278.47,-672.83],
+    [-325.23,-637.28],
+    [-365.25,-583.18],
+    [-386.55,-563.08],
+    [-394.88,-541.52],
+    [-389.1,-532.5],
+    [-399.9,-521.16],
+    [-419.16,-522.8],
+    [-423.39,-500.26],
+    [-434.52,-472.74],
+    [-422.7,-443.68],
+    [-389.57,-345.81],
+    [-382.75,-309.99],
+    [-385.6,-295.43],
+    [-388.64,-291.9],
+    [-398.38,-295.61],
+    [-418.85,-293.81],
+    [-427.94,-284.58],
+    [-423.93,-281.74],
+    [-412.08,-283.37],
+    [-403.38,-283.31],
+    [-410.37,-273.51],
+    [-405.64,-264.21],
+    [-418.52,-239.35],
+    [-442.85,-212.48],
+    [-465.99,-221.0],
+    [-484.48,-214.54],
+    [-527.02,-218.79],
+    [-537.19,-209.45],
+    [-545.34,-188.35],
+    [-544.75,-145.83],
+    [-521.8,-109.55],
+    [-512.42,-85.27],
+    [-487.96,-33.69],
+    [-488.28,-17.45],
+    [-480.49,-2.0],
+    [-472.08,3.28],
+    [-463.89,18.31],
+    [-449.02,18.27],
+    [-419.14,17.06],
+    [-372.26,0.81],
+    [-352.02,-22.41],
+    [-342.33,-40.45],
+    [-329.78,-43.14],
+    [-285.11,-31.98],
+    [-251.22,-11.78],
+    [-247.3,-2.46],
+    [-260.39,10.63],
+    [-262.56,17.34],
+    [-259.98,23.66],
+    [-246.47,10.94],
+    [-243.86,6.23],
+    [-234.99,3.81],
+    [-240.85,10.78],
+    [-231.43,14.35],
+    [-220.72,11.79],
+    [-212.32,19.22],
+    [-198.01,51.11],
+    [-188.73,78.1],
+    [-184.32,87.25],
+    [-178.26,110.58],
+    [-176.2,122.2],
+    [-162.05,128.34],
+    [-141.33,127.26],
+    [-135.12,118.27],
+    [-127.32,115.17],
+    [-120.63,113.09],
+    [-117.35,112.07],
+    [-112.91,99.7],
+    [-116.18,81.81],
+    [-90.17,68.02],
+    [-67.33,110.03],
+    [-79.74,119.64],
+    [-70.79,127.91],
+    [-57.3,120.86],
+    [-46.12,117.33],
+    [-45.56,103.65],
+    [-54.04,105.41],
+    [-60.44,107.99],
+    [-80.98,63.14],
+    [-74.15,55.93],
+    [-48.51,39.73],
+    [-29.88,40.72],
+    [-29.05,51.17],
+    [-29.24,56.62],
+    [-16.16,65.03],
+    [-6.68,73.94],
+    [-4.32,84.92],
+    [2.03,94.16],
+    [16.45,101.81],
+    [27.74,109.8],
+    [50.53,107.69],
+    [76.31,96.7],
+    [85.59,82.02],
+    [101.66,74.83],
+    [129.34,53.47],
+    [139.29,39.9],
+    [154.45,41.37],
+    [159.75,31.38],
+    [179.3,-28.7],
+    [205.86,-56.91],
+    [226.79,-71.52],
+    [237.25,-68.07],
+    [239.3,-79.57],
+    [254.02,-98.63],
+    [278.3,-111.5],
+    [297.41,-109.59],
+    [316.63,-125.18],
+    [340.84,-121.9],
+    [352.01,-119.51],
+    [381.81,-158.86],
+    [396.98,-175.94],
+    [408.82,-181.32],
+    [437.5,-192.56],
+    [457.92,-195.97],
+    [480.76,-183.04],
+    [493.18,-206.92],
+    [522.76,-249.13],
+    [535.18,-279.73],
+    [537.58,-308.84],
+    [548.03,-321.78],
+    [567.17,-334.66],
+    [581.7,-370.6],
+    [618.92,-425.27],
+    [649.58,-456.32],
+    [684.77,-460.8],
+    [703.71,-472.0],
+    [721.11,-493.38],
+    [736.73,-508.47],
+    [756.74,-515.23],
+    [763.59,-505.34],
+    [774.32,-484.79],
+    [781.53,-485.81],
+    [790.88,-491.35],
+    [798.03,-501.05],
+    [813.83,-539.23],
+    [834.41,-602.31],
+    [837.41,-658.99],
+    [821.84,-705.2],
+    [816.03,-745.08]
   ];
   const lengths=[0];
   for(let i=0;i<shore.length;i++){
@@ -67,6 +225,15 @@ const Laoshan=(()=>{
     const d=field??=distances(),u=(x+560)/2,v=(z+970)/2,i=(u|0)+(v|0)*704;
     return 1-mix(mix(d[i],d[i+1],u%1),mix(d[i+704],d[i+705],u%1),v%1)/438;
   }
+  // 1:1 DEM sampled from Tilezen Terrarium (see laoshanheight.js), in the
+  // same game coordinates as the OSM shoreline (m340 + z-150).
+  function demAt(x,z){
+    const g=LaoshanHeight,s=g.step;
+    let u=(x-g.x0)/s,v=(z-g.z0)/s;
+    u=max(0,min(g.cols-1.001,u));v=max(0,min(g.rows-1.001,v));
+    const i=u|0,j=v|0,fx=u-i,fy=v-j,a=g.data[j],b=g.data[j+1];
+    return (a[i]*(1-fx)+a[i+1]*fx)*(1-fy)+(b[i]*(1-fx)+b[i+1]*fx)*fy;
+  }
   // Swing outside the hotel retaining wall and its parapet on the north coast.
   const roadDepth=(x,z)=>z< -862?13-5.4*fade((56-abs(x-94))/34):13;
   // Offset the shoreline at its *joins*. Offsetting independent edges
@@ -97,14 +264,18 @@ const Laoshan=(()=>{
     return [...points,points[0]];
   }
   const ringRoad=shoreRoad();
-  const hotel={x:105,z:-814,w:211,d:127.23};
+  const hotel={x:-297,z:-475,w:211,d:127.23};
+  const hotelBase=8.5;
   // Rounded lake terrace and the apron seen below the abandoned wings.
   const terrace=(x,z)=>hypot((x-hotel.x+37)/33,(z-hotel.z+47)/25);
-  const hotelYaw=.235,hotelC=cos(hotelYaw),hotelS=sin(hotelYaw);
+  // Long axis measured from the z17 satellite: ~128.7° in game x/z.
+  // The court and rounded lake terrace are on the lake (south-west) side,
+  // as on the image, so d points towards the water.
+  const hotelYaw=.8956,hotelC=cos(hotelYaw),hotelS=sin(hotelYaw);
   // In the hotel frame, r measures distance across the entrance from
   // its centreline, d points out towards the lake. Both approaches are
   // quarter circles tangent to one level, drive-through portico.
-  const court={axis:-22,half:17,bend:71,radius:20.5,width:4.35,base:13.42,top:17.78};
+  const court={axis:-22,half:17,bend:71,radius:20.5,width:4.35,base:hotelBase-.58,top:hotelBase+3.78};
   function courtPlan(x,z){
     const dx=x-hotel.x,dz=z-hotel.z;
     return [dx*hotelC-dz*hotelS-court.axis,-dx*hotelS-dz*hotelC];
@@ -148,14 +319,19 @@ const Laoshan=(()=>{
       closest=min(closest,max(abs(u-start-n*3)-n*3,abs(v-offset)-d/2));
     return closest;
   }
-  const inPlot=(x,z)=>abs(x-hotel.x)<hotel.w/2&&abs(z-hotel.z)<hotel.d/2||terrace(x,z)<1.15||inCourt(x,z);
-  const pond={x:-250,z:-580,rx:10,rz:6.5};
+  // The hotel is rotated 128.7°, so its footprint and the levelled plot
+  // must be measured in the same (r,d) frame as the court, not in world x/z.
+  const hotelPlan=(x,z)=>{const dx=x-hotel.x,dz=z-hotel.z;return [dx*hotelC-dz*hotelS,-dx*hotelS-dz*hotelC];};
+  const inHotelBox=(x,z)=>{const [r,d]=hotelPlan(x,z);return abs(r)<hotel.w/2&&abs(d)<hotel.d/2;};
+  const inPlot=(x,z)=>inHotelBox(x,z)||terrace(x,z)<1.15||inCourt(x,z);
+  // 姥山水库 (small reservoir west of the village in the satellite image).
+  const pond={x:-161,z:-234,rx:10,rz:6.5};
   const pondD=(x,z)=>hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz);
   const pondLoop=(x,z)=>abs(hypot((x-pond.x)/16,(z-pond.z)/11.5)-1)*13;
   const pools=[[78,-394,43,34],[165,-668,29,39]];
   const lanes=[
     [[0,79],[0,-48],[27,-158],[26,-457],[15,-533],[35,-612],[87,-634],[107,-698]],
-    [[27,-158],[132,-160],[266,-224],[372,-269],[470,-309],[607,-394],[707,-399]],
+    [[27,-158],[132,-160],[266,-224],[372,-269],[470,-309],[520,-340]],
     [[towerX-14,centre+8.7],[356,-403],[534,-512],[508,-687],[408,-762],[244,-826]],
     [[87,-634],[184,-543],[277,-492],[towerX-14,centre+8.7],[266,-224]],
     [[356,-403],[470,-309]],
@@ -166,10 +342,46 @@ const Laoshan=(()=>{
     [[-42,-693],[-184,-596],[-234,-565]],[[78,-348],[26,-353]],
     [[78,-348],[135,-358],[134,-448],[26,-457]],
     [[15,-533],[-16,-625],[-42,-693]],
-    [[-42,-693],[-5,-716],[10,-755],[107,-751],[107,hotel.z+46]],
-    [[10,-755],[20,-800],courtPoint(-46,58)],
-    [courtPoint(-46,58),courtPoint(-45,71),courtPoint(-40,73),courtPoint(-28,75),courtView]
+    // Driveway: the surveyed service road ends north of the hotel; the
+    // lane turns down the hillside to the court's west arc, which sweeps
+    // round to the lake-side drop-off view.
+    [[-373,-407],[-378,-420],[-382,-432],[-384,-444],[-385,-458]],
+    [courtPoint(-46,58),courtPoint(-45,71),courtPoint(-40,73),courtPoint(-28,75),courtView],
+    [[-185,-418],[-193,-404],[-198,-397],[-206,-387],[-228,-369]]
   ];
+  // OpenStreetMap village streets, summit steps and footways (Overpass,
+  // 2026-12-24), converted with the same 1:1 transform as the shoreline.
+  // Keeps the real village lanes and hill trails under the player's feet.
+  const osmRoutes=[
+    [[-373.2,-406.6],[-360.5,-377.0],[-355.1,-362.7],[-353.7,-356.4],[-353.3,-349.8],[-353.4,-331.7],[-354.9,-314.4],[-359.5,-285.9],[-357.9,-279.5],[-353.9,-253.3],[-353.4,-250.9],[-353.4,-247.4],[-354.3,-244.9],[-356.5,-241.9],[-372.1,-225.2],[-363.0,-214.4],[-357.5,-209.8],[-345.3,-204.1],[-330.8,-196.4],[-320.2,-190.6],[-291.8,-172.3],[-270.8,-159.2],[-265.6,-139.2],[-263.3,-128.0],[-258.2,-101.3],[-258.2,-79.9],[-263.1,-45.2],[-264.0,-38.4],[-263.7,-35.2],[-262.3,-32.1],[-234.9,-8.8],[-258.7,18.5]],
+    [[-164.4,-102.6],[-180.6,-105.7],[-187.7,-108.3],[-194.3,-110.1],[-197.4,-109.7],[-199.7,-108.8],[-207.3,-103.8],[-210.8,-101.3],[-215.3,-100.5],[-258.2,-101.3]],
+    [[157.4,-329.1],[90.8,-307.0],[68.1,-301.5],[49.0,-301.8],[-32.2,-318.1],[-61.2,-322.2],[-127.6,-321.3],[-186.1,-312.9],[-244.4,-293.1]],
+    [[-199.4,-204.4],[-220.2,-198.1],[-233.8,-198.0],[-238.7,-196.1],[-241.7,-193.8],[-251.6,-184.8],[-270.8,-159.2]],
+    [[-357.5,-209.8],[-387.9,-131.8],[-397.8,-119.5],[-400.0,-118.1],[-402.1,-117.1],[-404.4,-116.4],[-406.9,-116.2],[-428.6,-115.7],[-440.3,-115.0]],
+    [[-372.1,-225.2],[-380.6,-234.1],[-387.2,-239.3]],
+    [[-359.5,-285.9],[-390.6,-289.0],[-406.9,-290.5],[-419.2,-286.6]],
+    [[-190.4,-3.6],[-203.1,-3.2],[-216.1,-8.8],[-225.0,-9.3],[-234.9,-8.8]],
+    [[-63.0,-9.4],[-53.0,2.0],[-32.0,22.7],[37.0,80.6]],
+    [[248.4,-821.8],[242.8,-821.4],[237.1,-822.4],[228.8,-824.8],[223.2,-828.1],[183.3,-858.4],[163.3,-867.5],[144.3,-870.3],[89.7,-871.8],[65.1,-866.3],[62.6,-865.4],[45.6,-853.1],[39.8,-852.0],[34.4,-851.5],[4.2,-850.1],[-25.5,-844.9],[-68.4,-829.2],[-93.4,-814.1],[-137.3,-783.0],[-185.3,-741.3],[-193.8,-731.0],[-204.8,-714.1],[-209.7,-697.7],[-214.9,-674.8],[-227.2,-647.9],[-229.6,-641.2],[-230.0,-639.0],[-229.9,-636.9],[-229.6,-635.4],[-228.6,-633.6],[-225.9,-631.9],[-221.1,-630.6],[-207.3,-629.8],[-203.1,-628.9],[-200.9,-628.2],[-198.9,-625.9],[-197.8,-622.4],[-198.1,-617.9],[-209.7,-597.2],[-219.4,-578.7],[-220.3,-573.9],[-219.6,-569.0],[-218.2,-566.1],[-216.9,-563.7],[-213.3,-560.7],[-209.1,-559.5],[-197.2,-557.5],[-194.1,-555.8],[-191.7,-553.4],[-189.1,-548.7],[-187.4,-543.5],[-184.2,-498.2],[-177.9,-458.2],[-176.7,-451.1],[-176.5,-444.7],[-177.7,-438.2],[-185.1,-418.2],[-192.9,-404.0],[-197.5,-396.7],[-205.5,-387.3],[-227.6,-369.4],[-244.8,-343.9],[-247.9,-337.3],[-252.8,-325.9],[-253.6,-319.9],[-253.0,-313.4],[-251.0,-306.6],[-244.4,-293.1],[-242.3,-289.6],[-239.1,-283.8],[-206.8,-224.2],[-199.4,-204.4],[-180.6,-154.5],[-165.2,-108.6],[-164.4,-102.6],[-164.1,-100.8],[-162.4,-78.0],[-162.9,-73.9],[-164.0,-67.6],[-166.7,-59.5],[-189.6,-16.4],[-190.8,-10.7],[-190.4,-3.6],[-189.5,0.9],[-187.8,5.5],[-159.0,36.0],[-139.9,56.3],[-138.2,57.8],[-136.1,59.0],[-134.5,59.6],[-132.5,59.8],[-130.5,59.4],[-127.9,57.8],[-123.5,54.5],[-116.5,48.3],[-102.8,34.0],[-100.2,31.4],[-63.0,-9.4]],
+    [[248.4,-821.8],[264.0,-828.2],[291.9,-839.4],[308.5,-846.1],[323.2,-848.9],[329.8,-849.2],[336.0,-846.4],[372.9,-820.6],[382.6,-816.7],[406.8,-811.0],[417.1,-810.5],[426.0,-812.4],[432.3,-815.2],[436.7,-817.8],[440.7,-821.4],[442.9,-825.3],[447.6,-863.7],[451.6,-871.3],[458.6,-879.9],[461.2,-882.1],[464.8,-883.2],[474.4,-884.1],[503.0,-885.2],[518.6,-884.7],[533.6,-882.0],[538.7,-880.4],[543.6,-877.4],[551.4,-868.0],[557.9,-859.2],[563.0,-850.6],[565.9,-844.4],[566.9,-840.8],[567.1,-837.6],[566.4,-834.0],[565.1,-830.6],[562.1,-824.9],[558.9,-820.0],[557.4,-816.1],[557.0,-812.9],[558.1,-806.9],[560.6,-801.3],[564.5,-796.4],[567.5,-793.6],[570.7,-791.7],[572.8,-791.2],[602.8,-791.8],[616.2,-789.4],[627.4,-786.7],[655.0,-777.7],[664.2,-773.2],[673.3,-768.2],[696.2,-754.2],[708.2,-749.7],[729.9,-743.8],[735.9,-743.1],[740.8,-742.6],[744.2,-742.8],[748.6,-743.3],[762.8,-747.1],[768.1,-747.6],[782.1,-749.1],[786.8,-748.9],[790.3,-748.2],[795.7,-746.4],[798.6,-745.0],[801.2,-743.3],[804.3,-739.8],[806.8,-736.2],[808.8,-732.9],[810.1,-729.5],[811.2,-725.9],[812.3,-720.5],[812.6,-716.9],[811.6,-705.1],[811.6,-703.8],[811.8,-702.2],[817.7,-693.2],[821.7,-684.9],[822.9,-680.5],[822.3,-674.3],[820.3,-669.5],[817.2,-661.5],[820.9,-633.9],[821.8,-622.1],[822.4,-606.6],[822.1,-605.4],[821.6,-604.3],[820.6,-602.7],[818.9,-600.5],[817.6,-599.3],[816.4,-598.6],[809.6,-595.6],[807.4,-594.3],[805.4,-592.4],[803.3,-590.1],[802.3,-588.3],[800.9,-585.0],[800.3,-582.1],[802.7,-567.5],[802.6,-560.5],[801.6,-554.1],[798.1,-539.2],[797.2,-537.1],[796.4,-535.3],[793.8,-532.5],[790.6,-530.7],[788.4,-530.0],[786.7,-530.2],[783.3,-530.7],[775.1,-534.0],[754.3,-542.2],[747.6,-543.0],[739.0,-543.7],[731.6,-544.1],[727.6,-543.6],[724.2,-542.5],[718.4,-539.9],[715.5,-538.1],[713.1,-535.5],[708.8,-526.4],[700.7,-507.8],[695.3,-498.1],[687.8,-492.6],[681.4,-490.3],[672.6,-489.4],[644.9,-488.0],[638.2,-487.0],[629.1,-483.9],[622.0,-480.4],[616.6,-476.8],[612.1,-473.7],[608.7,-469.6],[594.5,-446.0],[582.5,-427.3],[554.9,-391.3],[551.4,-383.8],[550.2,-374.8],[549.7,-352.8],[547.4,-342.3],[546.3,-339.8],[543.9,-336.6],[542.3,-335.6],[539.8,-334.7],[537.7,-334.7],[536.2,-335.1],[528.7,-338.7],[527.7,-338.8],[525.8,-338.4],[524.7,-337.8],[524.1,-337.0],[518.4,-323.6],[517.6,-322.1],[516.3,-320.2],[514.2,-318.2],[512.0,-316.7],[510.0,-315.7],[508.3,-315.1],[507.1,-314.8],[506.2,-314.8],[504.0,-315.1],[501.6,-315.7],[497.9,-317.2],[484.6,-323.0],[482.9,-323.4],[481.6,-323.6],[480.0,-323.4],[478.7,-323.0],[476.2,-321.6],[474.9,-320.6],[474.2,-319.8],[473.5,-318.3],[473.3,-316.6],[472.4,-307.8],[471.6,-305.7],[469.7,-303.4],[464.6,-299.2],[455.6,-288.8],[451.4,-285.0],[446.9,-282.5],[433.0,-275.5],[388.7,-256.2],[383.7,-252.6],[380.8,-249.5],[378.1,-245.7],[377.2,-242.4],[376.7,-239.1],[376.7,-236.3],[377.1,-234.7],[379.4,-226.8],[381.0,-220.8],[381.5,-218.0],[381.7,-216.4],[381.4,-214.3],[380.7,-211.4],[378.9,-206.6],[374.3,-197.1],[360.2,-177.0],[353.7,-165.9],[346.7,-153.0],[344.3,-151.0],[341.1,-149.4],[333.8,-148.4],[321.0,-148.6],[301.3,-150.6],[278.9,-150.5],[268.6,-150.7],[264.9,-150.5],[260.1,-149.4],[222.0,-133.5],[213.0,-128.5],[207.6,-124.1],[202.8,-119.0],[191.7,-104.8],[166.1,-69.5],[139.9,-34.4],[129.5,-9.0],[83.1,66.2],[74.7,74.5],[69.1,78.3],[65.9,80.2],[62.0,81.7],[55.3,83.3],[51.8,84.0],[47.5,84.2],[43.8,83.6],[41.2,82.5],[37.0,80.6]],
+    [[91.5,-201.6],[71.3,-140.2],[-4.6,-148.7],[-21.5,-149.8],[-30.2,-150.1],[-36.7,-149.1],[-44.5,-145.6],[-64.8,-125.5],[-74.0,-117.0],[-79.8,-112.5],[-82.9,-111.0],[-87.2,-109.4],[-164.1,-100.8]],
+    [[471.4,-567.6],[445.4,-559.9],[391.7,-546.3],[375.8,-541.0],[307.6,-505.7],[263.3,-479.7],[229.9,-447.3],[174.2,-361.7],[161.9,-339.4],[157.4,-329.1],[144.3,-296.2],[111.6,-244.4],[91.5,-201.6]],
+    [[291.9,-839.4],[325.7,-812.3],[369.3,-771.7],[388.1,-745.4],[394.1,-736.3],[395.3,-732.8],[395.2,-729.4],[395.8,-725.4],[397.4,-720.5],[401.2,-715.7],[407.0,-710.2],[407.6,-706.4],[406.9,-702.7],[405.5,-698.2],[405.4,-694.9],[406.2,-692.0],[409.8,-687.0],[424.3,-671.3],[444.7,-651.3],[457.3,-635.4],[469.9,-609.4],[477.0,-596.4],[471.4,-567.6]],
+    [[-25.5,-844.9],[-29.6,-828.2],[-34.6,-818.1],[-34.1,-814.2],[-32.7,-811.6],[-21.0,-806.1],[-16.8,-807.7],[-8.3,-811.9],[-5.5,-812.9],[-2.3,-812.5],[-1.1,-810.4],[-1.3,-807.2],[-7.7,-798.3],[-13.3,-789.5],[-10.5,-761.5],[-7.8,-752.7],[-5.8,-749.9],[-2.0,-747.8],[1.3,-745.9],[1.5,-742.9],[-0.8,-742.1],[-4.3,-740.8],[-8.5,-739.3],[-9.7,-736.3],[-9.2,-731.4],[-6.8,-726.0],[12.3,-672.3],[36.3,-642.7],[53.2,-620.3],[70.6,-580.6],[80.0,-568.1],[86.0,-561.5],[109.3,-547.7],[229.9,-447.3]],
+    [[71.3,-140.2],[68.4,-102.8],[62.1,-69.8],[57.6,-57.2],[49.5,-43.6],[32.0,-23.7],[28.7,-20.4],[27.6,-19.6],[26.2,-18.8],[25.5,-18.7],[25.0,-18.8],[24.4,-18.9],[23.9,-19.0],[21.9,-20.0],[2.9,-31.6],[-5.4,-34.3],[-14.1,-34.7],[-29.3,-33.8],[-43.0,-29.1],[-49.2,-24.8],[-63.0,-9.4]],
+    [[-36.7,-149.1],[-19.6,-175.6],[11.8,-206.6],[35.4,-232.3],[65.4,-257.3],[113.3,-283.3],[144.3,-296.2]],
+    [[-239.1,-283.8],[-260.2,-272.1],[-267.2,-266.8],[-303.5,-236.7],[-325.1,-220.1],[-345.3,-204.1]],
+    [[471.4,-567.6],[490.1,-569.2],[516.0,-571.7],[569.1,-571.0],[588.7,-565.9],[610.9,-567.7],[633.0,-582.4],[645.7,-593.9],[657.8,-614.2],[670.1,-632.5],[693.4,-665.0],[716.1,-680.0],[753.5,-695.3],[760.8,-700.4],[763.8,-704.3],[765.5,-713.0],[768.1,-747.6]],
+    [[-57.3,120.9],[-102.8,34.0]],
+    [[-63.0,-9.4],[-87.4,-31.2],[-90.3,-32.3],[-94.5,-33.1],[-97.1,-32.9],[-99.8,-32.3],[-102.5,-30.2],[-159.0,36.0]],
+    [[810.4,-669.4],[813.8,-667.6],[820.3,-669.5],[823.1,-670.2],[828.1,-678.4],[826.4,-685.5],[813.9,-702.3],[811.6,-703.8],[811.1,-704.0],[808.5,-705.1],[806.4,-704.5],[804.9,-703.7],[798.6,-698.8],[794.6,-695.7],[793.2,-693.2],[792.6,-690.9],[792.4,-689.0],[793.0,-687.3],[797.1,-682.8],[797.9,-681.8],[810.4,-669.4]],
+    [[-426.1,-53.9],[-454.4,-62.0],[-469.5,-76.1],[-480.7,-89.4],[-498.2,-110.5],[-507.4,-133.6],[-512.4,-148.6],[-520.3,-175.7],[-526.8,-190.3],[-529.9,-205.9]],
+    [[-440.3,-115.0],[-443.0,-113.5],[-443.9,-112.7],[-444.9,-111.3],[-445.4,-109.5],[-445.4,-107.9],[-426.1,-53.9]],
+    [[-428.6,-115.7],[-447.9,-132.1]]
+  ];
+  for(const line of osmRoutes)lanes.push(line);
+  // Temple approach: join the OSM footway to the 华藏净寺 courtyard.
+  lanes.push([[-400,-118],[-405,-104],[-410,-92],[-412,-79]]);
   // A footpath through the last yards leads to a separate fishing pier.
   // Keep it out of the through-road list used to seed trees and house lots.
   const quay=[[-160,-274],[-163,-226],[-154,-190],[-169,-155],[-169,-97]];
@@ -196,7 +408,9 @@ const Laoshan=(()=>{
   const fishingPier=(x,z)=>z>=-140&&z<=-95&&
     (abs(x+169)<=1.55||z>=-100&&x>=-177&&x<=-164);
   const moles=[[[-386,-184],[-363,-119],[-320,-74],[-279,-37]],
-    [[-252,-17],[-208,17],[-150,53]]];
+    [[-252,-17],[-208,17],[-150,53]],
+    [[-397,-303],[-411,-306],[-424,-304],[-434,-298]],
+    [[-431,-278],[-438,-285],[-437,-294]]];
   function quayDist(x,z){
     if(x< -188||x> -133||z< -294||z> -90)return Infinity;
     let d=Infinity;
@@ -310,96 +524,39 @@ const Laoshan=(()=>{
         y=mix(y,33,fade((9-abs(z-313))/6)*fade((13-abs(x-3))/8));
       return y+fade((z-313)/97)*(10+9*sin(x*.026)+6*cos(z*.054+x*.041));
     }
-    // Grade the crossfall along the path. Blend back into the bank
-    // before reaching either the water or the uphill foundations.
-    const r0=radius(x,z),width=roadDepth(x,z),off=(1-r0)*438-width;
-    const r=abs(off)<8&&!(z< -770&&x> -20&&x<225)?
-      mix(r0,1-width/438,.92*fade((8-abs(off))/4.5)):r0;
-    // A saddle between the pagoda and a wooded, multi-peak hinterland.
-    const peak=(u,v,w,d)=>max(0,1-((x-u)/w)**2-((z-v)/d)**2)**2;
-    // Across the lake the tower sits on the long central crest, flanked
-    // by a wooded saddle and a lower round summit. Use the same relief
-    // at walking scale and on the distant mesh (including water mirrors).
-    const spine=85*peak(towerX,centre,395,363)+48*peak(94,-588,283,208);
-    const east=70*peak(556,-452,257,293)+22*peak(477,-653,251,189);
-    const west=54*peak(-85,-764,350,199)+25*peak(-348,-507,197,258);
-    const ridge=11+max(spine,east,west)+.27*min(spine,east)+.36*min(spine,west)+27*peak(105,-678,191,149)
-      +7*peak(357,-639,272,212)+4*peak(250,-230,161,155)
-      +21*peak(-86,-768,268,154);
-    let y=ridge*fade((1-r)*5.5)+max(-5,min(1.1,(1-r)*160));
-    y+=fade((1-r)*10)*(1.44*sin(.032*x+.029*z)+1.41*cos(.046*z)+.64*cos(.085*x-.036*z));
-    y=mix(y,99,fade((32-hypot(x-towerX,z-centre))/17));
-    const plot=min(max(abs(x-hotel.x)/(hotel.w/2),abs(z-hotel.z)/(hotel.d/2)),terrace(x,z)*.82);
-    y=mix(y,14,fade((1.21-plot)/.28)*fade((1-r)*23));
-    // Keep the plaza and both road mouths on one shelf. Blend out
-    // before the shoreline, retaining the natural bank below the wall.
+    // Island terrain: 1:1 OSM shoreline (171 pts) + Terrarium DEM. No more
+    // hand-placed seamounts; the three summits, saddle and coves come from
+    // the surveyed height field (lake = 0, summit ~110 m).
+    const r0=radius(x,z),sd=max(0,(1-r0)*438);
+    let y=demAt(x,z)*fade(sd/9);
+    // Level the north-west shoulder for 文峰塔 (DEM 102.9 m).
+    y=mix(y,towerY,fade((32-hypot(x-towerX,z-centre))/17));
+    // The abandoned hotel keeps its own shelf and drive court above the cove.
+    const [hotelR,hotelD]=hotelPlan(x,z);
+    const plot=min(max(abs(hotelR)/(hotel.w/2),abs(hotelD)/(hotel.d/2)),terrace(x,z)*.82);
+    y=mix(y,hotelBase,fade((1.21-plot)/.28)*fade((1-r0)*23));
     if(abs(x-hotel.x)<100&&abs(z-hotel.z)<105){
       const [across,d]=courtPlan(x,z);
       if(d>44&&abs(across)<57){
         const edge=max(abs(across)-46,d-courtRim(across)-1);
-        const shelf=mix(14,court.base-.12,fade((d-44)/10));
-        y=mix(y,shelf,fade((9-edge)/9)*fade((1-r)*28));
+        const shelf=mix(hotelBase,court.base-.12,fade((d-44)/10));
+        y=mix(y,shelf,fade((9-edge)/9)*fade((1-r0)*28));
       }
     }
-    y=mix(y,6+.007*(x+145)+.46*cos(z*.044),fade((1.2-max(abs(x+117)/137,abs(z+406)/312))/.24)*fade((1-r)*28));
-    // A low fold behind the village joins the west headland to the
-    // central ridge. Taper at the water, the tea garden and hotel apron.
-    if(z< -393&&x> -323&&x<180){
-      const rise=fade((z+750)/95)*fade((-393-z)/226)*fade((x+323)/120)*fade((180-x)/77);
-      const height=31+37*fade((x+156)/212);
-      const lowBank=fade((38-(1-r)*438)/22)*fade((-35-x)/55);
-      y=mix(y,max(y,height),rise*fade((1-r)*16)*(1-.78*lowBank));
-    }
-    // A low saddle around the old basin, sloping from the village down
-    // to the beach. The former high ridge left a cliff at the waterline.
-    if(x< -154&&x> -374&&z< -494&&y>0){
-      const hollow=hypot((x+250)/38,(z+580)/32);
-      const apron=1.1+min(25,16*max(0,hollow-1)**1.45)*fade(((1-r0)*438-5)/55);
-      const weight=fade((-494-z)/48)*fade((-154-x)/43)*fade((x+374)/54);
-      y=mix(y,min(y,apron),weight);
-      if(x< -258&&x> -319&&z< -596)y=mix(y,min(y,1.1),fade((x+319)/12)*fade((-258-x)/22)*fade((-596-z)/30));
-    }
-    // From the back lane, descend past the houses, across the ring road
-    // and down the sandy bank. Only the mouth of the slip meets the flat
-    // stone pier. The same profile drives walking, cycling and the mesh.
-    if(x> -340&&x< -162&&z< -580&&z> -675){
-      const d=(1-r0)*438;
-      const weight=fade((x+340)/20)*fade((-162-x)/28)*fade((-580-z)/18)*fade((d+17)/14);
-      const road=2.74+.85*fade((x+298)/73)+.34*fade((-300-x)/24);
-      const shoreRise=.13*min(d,12)+(road-1.56)*fade((d-1.8)/10.2);
-      const slip=1.1+(road-1.1)*fade((z+634)/8);
-      const apron=fade((8-abs(x+300))/5)*fade((d+.44)/2.1);
-      const yards=1.16*fade((d-14.2)/6.5)+2.45*fade((d-28.5)/10.5);
-      y=mix(y,mix(shoreRise,slip,apron)+yards,weight);
-    }
-    // Ease the approach and give the pavilion a level base.
-    if(abs(x+41)<11&&abs(z+453)<11)y=mix(y,15.4,fade((11-hypot(x+41,z+453))/6));
-    // The north road climbs along the outside of the retaining wall.
-    // Do not follow the abrupt triangular corners of the hotel apron.
-    if(z< -858&&x>4&&x<143&&abs(off)<6.5){
-      const weight=fade((6.5-abs(off))/3.6)*fade((x-4)/19)*fade((143-x)/22);
-      y=mix(y,1.56+11.14*fade((116-x)/74),weight);
-    }
-    // Grade the path to the top of the boards, without filling in the lake.
-    if(y>0&&abs(x+169)<13&&z> -167&&z< -122){
-      const ramp=1.1+4.95*fade((-140-z)/27);
-      y=mix(y,ramp,fade((13-abs(x+169))/9)*fade((-122-z)/12)*fade((z+167)/9)*fade(y/.82));
-    }
-    if(z> -55)y=mix(y,1.1,fade((z+55)/65)*(1-fade((abs(x)-24)/34))*fade((1-r)*80));
-    y=mix(y,10.2,fade((1.72-hypot((x+367)/12,(z+420)/12))/.61));
-    if(abs(x+250)<20&&abs(z+580)<16)y=mix(y,-.95,fade((1.5-pondD(x,z))/.9));
+    // 姥山水库: the small reservoir west of the village (from the satellite).
+    if(abs(x-pond.x)<20&&abs(z-pond.z)<16)y=mix(y,-.95,fade((1.5-pondD(x,z))/.9));
     for(const [u,v,w,d] of pools){
       if(abs(x-u)<w*1.5&&abs(z-v)<d*1.5)
         y=mix(y,-1.5,fade((1.32-hypot((x-u)/w,(z-v)/d))/.56));
     }
-    return roadBed(x,z,y);
+    return y;
   }
   // Quays and fingers are shared by the visible deck and movement checks.
   const decks=[[0,43,7,67]];
   decks.push([10.5,204,93,3],[0,79,86,5]);
   for(const side of [-1,1])decks.push([side*32,183.5,9,38],[side*32,162.5,24,4]);
   const harbourSteps=(x,z)=>x>=-48&&x< -36&&z>=201&&z<=205;
-  const board=(x,z)=>fishingPier(x,z)||onArm(x,z)||abs(x)<=1.5&&(z>=79&&z<=94||z>=193&&z<=206)||
+  const board=(x,z)=>fishingPier(x,z)||onArm(x,z)||abs(z+292)<=1.75&&x<=-399&&x>=-431||abs(x)<=1.5&&(z>=79&&z<=94||z>=193&&z<=206)||
     (z>=9&&z<=208&&abs(x)<=57&&decks.some(([u,v,w,d])=>abs(x-u)<=w/2&&abs(z-v)<=d/2));
   const floor=(x,z)=>harbourSteps(x,z)?jettyY(x):board(x,z)?1.1:
     abs(x-hotel.x)<100&&abs(z-hotel.z)<105?hotelFloor(x,z):bed(x,z);
@@ -492,7 +649,7 @@ const Laoshan=(()=>{
     if(radius(x,z)<.94&&!inPlot(x,z)&&abs(x)>18)branches.push([x,z,2.6]);
   }
   for(let z=-755;z< -80;z+=25)if(abs(z-centre)>20)branches.push([3,z,2.3],[-4,z+7,2.6]);
-  const villageLot=(x,z)=>x<4&&x> -231&&z< -128&&z> -682;
+  const villageLot=(x,z)=>(x<4&&x> -231&&z< -128&&z> -682)||(x< -250&&x> -430&&z< -78&&z> -310);
   const trees=branches.filter(([x,z])=>!villageLot(x,z)&&!inPlot(x,z)&&!board(x,z)&&bed(x,z)>.55)
     .map(([x,z,h])=>[x,bed(x,z)+h,z]);
   for(const line of lanes)for(const [x,z] of line)for(const k of [-7,7]){
@@ -500,7 +657,7 @@ const Laoshan=(()=>{
     if(y>1&&!inPlot(x+k,z+4)&&!templeCourt(x+k,z+4)&&hypot(x-towerX,z-centre)>22)
       trees.push([x+k,y+2.6,z+4]);
   }
-  for(const [x,z] of [[towerX-22,-401],[towerX-18,-380],[towerX-13,-377],[towerX-10,-413],[699,-387],[720,-401]])
+  for(const [x,z] of [[towerX-22,-401],[towerX-18,-380],[towerX-13,-377],[towerX-10,-413]])
     trees.push([x,bed(x,z)+2.9,z]);
   for(const x of [62,82,132,150])trees.push([x,bed(x,-707)+2.4,-707]);
   function spots(id,wet=[0,6,7,8,15,16,17,24,25,26,29].includes(id)){
@@ -889,7 +1046,7 @@ const Laoshan=(()=>{
         for(let j=i;j<=i+20/dx;j++)low=min(low,b.p[3*j+1]);
         ridge.low[(x0+dx*i+560)/20]=low;
       }
-      const village=x0<56&&(x0>=-280||x0===-420&&z0<=-618)&&z0< -70&&z0+nz*dz> -710;
+      const village=x0<56&&(x0>=-280||x0===-420)&&z0< -70&&z0+nz*dz> -710;
       const road=roadUV.some(d=>abs(d)<8);
       const m=new T.MeshLambertMaterial({vertexColors:true,map:groundMap});
       m.customProgramCacheKey=()=>'chaohu-relief-'+village+'-'+road+'-'+bay;
@@ -939,7 +1096,8 @@ const Laoshan=(()=>{
     for(let x=-560;x<840;x+=140)for(let z=-978;z<102;z+=120){
       if(radius(x+70,z+60)>1.34)continue;
       const bay=z===-738&&(x===-420||x===-280);
-      const dense=bay||(z===-258&&x===-280)||(z===-858&&x>=-140&&x<=140)||(x===-280&&z===-618)||(x===-420&&z===-498)||(x===0&&z===-18);
+      const dense=bay||(z===-258&&x===-280)||(z===-858&&x>=-140&&x<=140)||(x===-280&&z===-618)||(x===-420&&z===-498)||(x===0&&z===-18)||
+        ((x===-420||x===-560)&&(z===-378||z===-258))||(x===-420&&z===-138)||(x===-280&&z===-138);
       terrain(x,z,dense?70:35,dense?60:30,dense?2:4,dense?2:4,bay);
     }
     // Include the eastern headland beyond the pier.
@@ -966,7 +1124,7 @@ const Laoshan=(()=>{
     }
     const farIsland=skyline(true),farMainland=skyline(false);
     const farTower=install(new T.CylinderGeometry(3.1,7.3,50,8),new T.MeshLambertMaterial({color:0x4c4341}),false,false);
-    farTower.position.set(towerX,124,islandZ);
+    farTower.position.set(towerX,128,islandZ);
     // Trace the *actual* island margin including coves. Keep the pier
     // approaches exposed from both the lake and the long lens.
     const boulder=new T.IcosahedronGeometry(.5,0);
@@ -1169,6 +1327,34 @@ const Laoshan=(()=>{
           put(tackle,boulder,x+j*dx+rand(),r*.14,z+j*dz+.97*sin(.44*j)+rand(),
             r,r*1.08,r,choose([0xc1412e,0x2176a5,0xe6c565,0xd7d9c4,0x346893]),rand()*PI);
         }
+      }
+      // ── 1:1 village harbour (停船小弯): a working jetty runs from the
+      // surveyed shore at (-399,-292) out into the bay, with a landing
+      // crosspiece, bollards and moored boats inside the new breakwaters.
+      for(let i=0;i<59;i++){
+        const x=-399.4-i*.55;
+        box(wood,x,1.045,-292,.49,.22,3.32,0xb39270,0,.8+rand()*.34);
+      }
+      for(let i=0;i<8;i++)box(wood,-430+i*.54,1.045,-292,.5,.22,4.6,0xb69c7e,0,.8+rand()*.3);
+      for(const x of [-400.5,-407,-414,-421,-428,-430.4])for(const sd of [-1,1]){
+        put(wood,cyl,x,1.5,-292+sd*1.86,.12,1.1,.12,0x6b5948);
+        box(wood,x,1.86,-292+sd*1.86,.28,.11,.28,0xddccb0);
+      }
+      for(const x of [-405,-413.4,-421.8,-430.2]){
+        box(wood,x,.77,-292,.24,.27,4.06,0x574539);
+        for(const z of [-293.9,-290.1])put(wood,cyl,x,.64,z,.13,2.94,.13,0x81664a);
+      }
+      for(const boat of [[-407,-286.4,-1.57,.9,'awning'],[-416,-286,-1.57,.96,'open'],
+        [-425,-286,-1.57,1.05,'cabin'],[-435,-296,1.24,.88,'awning'],
+        [-440,-302,.55,.95,'open'],[-437,-284,1.89,.86,'cabin'],
+        [-424,-298,1.57,.8,'open']])skiff(...boat);
+      for(const [x,z] of [[-404,-289.6],[-412,-289.8],[-421,-289.5],[-430,-289.6]]){
+        for(let k=0;k<3;k++)put(tackle,boulder,x+rand()*.8,.25,z+(rand()-.5)*1,.33,.30,.29,
+          choose([0xc1412e,0x2176a5,0xe6c565,0xd7d9c4]),rand()*PI);
+      }
+      // Path from the lane down to the jetty root.
+      for(const [x,z] of [[-398,-292],[-395,-292],[-392,-292],[-389,-292]]){
+        box(stones,x,bed(x,z)-.05,z,3.2,.28,3.2,0xc7bda7);
       }
     }
     // Waterbird resting points, small shell beds and clusters of reeds.
@@ -1388,9 +1574,9 @@ const Laoshan=(()=>{
       }
     }
     // Seven octagonal tiers. The spire ends 51 m above the plaza.
-    for(let j=0;j<3;j++)put(stones,ring,towerX,99.12+.24*j,centre,7.1-.3*j,.24,7.1-.3*j,0xffffff,0,2);
+    for(let j=0;j<3;j++)put(stones,ring,towerX,towerY+.12+.24*j,centre,7.1-.3*j,.24,7.1-.3*j,0xffffff,0,2);
     obstacles.push({x:towerX,z:centre,r:6.35});
-    let top=99.72;
+    let top=towerY+.72;
     for(let j=0;j<7;j++){
       const r=6.1-j*.36,h=7.32-j*.25;
       put(wall,oct,towerX,top+h*.46,centre,r,h*.93,r,0xf6eee5,0,1.17);
@@ -1632,6 +1818,36 @@ const Laoshan=(()=>{
       }
       cottage(x,y,z,w,d,h,yaw,roofTint,metal?enamel:null,(row+j*3)%4,(j+row)%3===0,j%4===0);
     }
+    // 1:1 cove village: houses set back from the surveyed village lanes
+    // (OSM 405675200 / 1503289824 / 405675205 after the same transform).
+    // Sites were picked on 4 m scan: 8-16 m off the lane, gentle slope,
+    // clear of shore and hotel. Doors face the lane.
+    {
+      const sites=[[-293,-266],[-341,-262],[-301,-254],[-381,-246],[-365,-246],[-345,-246],[-321,-238],[-297,-230],[-333,-226],[-309,-222],[-345,-218],[-321,-210],[-309,-194],[-353,-194],[-337,-190],[-293,-190],[-325,-178],[-381,-178],[-353,-178],[-313,-170],[-297,-166],[-361,-158],[-397,-150],[-373,-130],[-381,-118],[-393,-106]];
+      for(const [i,[x,z]] of sites.entries()){
+        let qx=x,qz=z,bd=Infinity;
+        for(const line of lanes)for(let k=1;k<line.length;k++){
+          const [ax,az]=line[k-1],[bx,bz]=line[k],dx=bx-ax,dz=bz-az;
+          const t=min(1,max(0,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));
+          const px=ax+dx*t,pz=az+dz*t,d=hypot(x-px,z-pz);
+          if(d<bd){bd=d;qx=px;qz=pz}
+        }
+        const yaw=Math.atan2(qx-x,qz-z),c=cos(yaw),st=sin(yaw);
+        const w=8.6+random()*3.1,d=8.3+random()*3.2;
+        const h=i%3===0?6.6:3.72;
+        const y=bed(x,z),pick=Math.floor(random()*roofColors.length);
+        const roofTint=roofColors[pick],metal=i%5===0;
+        const enamel=[0x316998,0x28639e,0x6d98b8,0xb45852,0x396c7c][i%5];
+        const variant=i%4,lit=i%3===1,laundry=i%4===0;
+        if(i%6===2){
+          const u=x+7.6*c,v=z-7.6*st;
+          if(villageLot(u,v)&&bed(u,v)>.6){put(wood,cyl,u,y+1.9,v,.17,4.4,.17,0x75533e);obstacles.push({x:u,z:v,r:.19});}
+        }
+        cottage(x,y,z,w,d,h,yaw,roofTint,metal?enamel:null,variant,lit,laundry);
+        // A low stone stoop between door and lane, like the old village.
+        box(stones,x+c*.42+d*.5*st,y-.19,z-st*.42+d*.5*c,w*.6,.32,1.1,0xbfb49f,yaw,1.42);
+      }
+    }
     function cottage(x,y,z,w,d,h,yaw,roofTint,enamel,variant,lit,laundry){
       const c=cos(yaw),s=sin(yaw),metal=enamel!==null;
       // Build up to the underside of both eaves, including the gable
@@ -1816,7 +2032,8 @@ const Laoshan=(()=>{
     // village, clear of the old boat pond and the shore.
     for(const [a,b,x,z] of laneSegments){
       const inVillage=(x,z)=>x>=-216&&x<=27&&z>=-634&&z<=-89;
-      if(inVillage(a,b)&&inVillage(x,z)){
+      const inCove=(x,z)=>x>=-420&&x<=-250&&z>=-310&&z<=-78;
+      if(inVillage(a,b)&&inVillage(x,z)||inCove(a,b)&&inCove(x,z)){
         const line=[[a,b],[x,z]];
         paintLane(line,6.1,'#750000');
         paintLane(line,4.6,'#fa0000');
@@ -2723,7 +2940,7 @@ const Laoshan=(()=>{
         [pond.x,pond.z,10,4.6,['#e88122','#f0c14b','#b74a19'],.22,.36,.55],
         [78,-390,12,5.6,['#e88122','#f0c14b','#d97c2d'],.26,.44,1],
         [86,199,12,6,['#c9d5d2','#8ea3a3','#e88122'],.24,.4,1],
-        [10,106,12,6.5,['#e88122','#f0c14b','#b74a19'],.26,.44,1],
+        [-166,-232,12,5.5,['#e88122','#f0c14b','#b74a19'],.26,.44,.55],
         [-359,184,11,6,['#e88122','#f0c14b','#5e7777'],.24,.4,1],
         [3,185,10,5.2,['#c9d5d2','#8ea3a3','#e88122'],.23,.4,1]
       ];
@@ -2738,7 +2955,7 @@ const Laoshan=(()=>{
       // 睡莲：南塘水面为主，芦湾和岛北的浅水湾各有一小片。
       const padShape=new T.CircleGeometry(1,14,.32,5.82);padShape.rotateX(-Math.PI/2);
       const pads=[];
-      for(const [cx,cz,rx,rz,count] of [[pond.x,pond.z,8.2,5.1,34],[88,200,7,5,12],[78,-392,6,4,10],[12,105,6,4,8]]){
+      for(const [cx,cz,rx,rz,count] of [[pond.x,pond.z,8.2,5.1,34],[88,200,7,5,12],[78,-392,6,4,10],[pond.x-3,pond.z+2,5.5,3.6,8]]){
         for(let i=0;i<count;i++){
           const a=fr()*6.283,k=.22+fr()*.68;
           pads.push({x:cx+cos(a)*rx*k,z:worldZ(cz+sin(a)*rz*k),s:.24+fr()*.42,rot:fr()*6.283,
@@ -2756,14 +2973,14 @@ const Laoshan=(()=>{
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
       // 翠鸟停在塘中旧木桩上，俯冲到水面叼鱼；白鹭在浅水里低头啄鱼。
       const postMat=new T.MeshLambertMaterial({color:0x6f5a44});
-      const postX=-254.8,postZ=worldZ(-575.6),postTop=1.76;
+      const postX=pond.x-2,postZ=worldZ(pond.z+2),postTop=1.76;
       const post=new T.Mesh(new T.CylinderGeometry(.075,.11,2.3,7),postMat);
       post.position.set(postX,postTop-1.15,postZ);post.castShadow=true;scene.add(post);
       const postCap=new T.Mesh(new T.SphereGeometry(.09,7,5),postMat);
       postCap.position.set(postX,postTop,postZ);postCap.scale.y=.5;scene.add(postCap);
       const feeding={line:W,posts:[[postX,postTop+.045,postZ],...coordinates.get(low).filter(([x,,z])=>
         schools.some(([cx,cz])=>hypot(x-cx,z-cz)<12))],
-        shoals:[[-243.8,W-.025,worldZ(-577.4)],[-255.7,W-.025,worldZ(-581.3)]],
+        shoals:[[pond.x-4,W-.025,worldZ(pond.z+2)],[pond.x+4,W-.025,worldZ(pond.z-1)]],
         wet:(x,z)=>Laoshan.floor(x,z)<-.05};
       return {update:school.update,feeding,fish,fishMesh,pads,padMesh,schools};
     })();

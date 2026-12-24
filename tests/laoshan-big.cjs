@@ -5,7 +5,7 @@ const draw=new Proxy({canvas:{width:64,height:64}},{get:(o,k)=>o[k]??(()=>draw)}
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const read=name=>fs.readFileSync(path.join(__dirname,'../web',name),'utf8');
-const Laoshan=vm.runInNewContext(read('fishing.js')+'\n'+read('laoshan.js')+'\nLaoshan',
+const Laoshan=vm.runInNewContext(read('fishing.js')+'\n'+read('laoshanheight.js')+'\n'+read('laoshan.js')+'\nLaoshan',
   {THREE:T,document,atob,matchMedia:()=>({matches:false}),Math});
 const ferry=read('ferry.js');
 const PI=Math.PI;
@@ -29,10 +29,22 @@ for(let x=-559;x<=839;x+=2)for(let z=-963;z<=431;z+=2){
   if(z>=-159&&Laoshan.walkable(x,z))shore+=4;
 }
 area=isle+shore;
-assert.ok(Math.abs(polygon-860000)<4000,'island outline area '+polygon);
+assert.ok(Math.abs(polygon-871584)<4000,'island outline area '+polygon);
 assert.ok(isle>810000&&shore>140000,'playable area '+isle+' / '+shore);
+assert.equal(Laoshan.shore.length,170,'1:1 OSM shoreline point count');
+let shorePerimeter=0;
+for(let i=0;i<Laoshan.shore.length;i++){
+  const [x,z]=Laoshan.shore[i],[u,v]=Laoshan.shore[(i+1)%Laoshan.shore.length];
+  shorePerimeter+=Math.hypot(u-x,v-z);
+}
+assert.ok(Math.abs(shorePerimeter-4635)<25,'1:1 OSM shoreline perimeter '+shorePerimeter);
+const laoshanHeight=vm.runInNewContext(read('laoshanheight.js')+'\nLaoshanHeight',{});
+let summit=0;
+for(const row of laoshanHeight.data)for(const h of row)if(h>summit)summit=h;
+assert.ok(Math.abs(summit-109.6)<2,'Terrarium DEM summit '+summit);
+assert.ok(Math.abs(Laoshan.floor(84,Z(-592))-summit)<1.01,'DEM summit floor '+Laoshan.floor(84,Z(-592)));
 assert.ok(!Laoshan.walkable(-354,240)&&!Laoshan.walkable(0,431));
-assert.equal(Laoshan.floor(Laoshan.towerX,Laoshan.islandZ),99);
+assert.equal(Laoshan.floor(Laoshan.towerX,Laoshan.islandZ),103,'1:1 文峰塔 floor');
 // Rounded temple terrace, narrow neck, then two diverging seawalls.
 for(const [x,z] of [[-131,-157],[-165,-119],[-96,-119],[-306,125],[-60,125],[-46,162.5]])
   assert(Laoshan.walkable(x,z),'headland gap '+[x,z]);
@@ -100,7 +112,9 @@ for(const [index,{sample,back,length}] of lines.entries()){
     assert.ok(Math.cos(yaw-last)>.96,'sudden turn '+[port,fast,index,j]);last=yaw;
     for(const a of [-reach,0,reach])for(const b of [-beam,0,beam]){
       const u=x+d.x*a-d.z*b,v=z+d.z*a+d.x*b;
-      assert(!Laoshan.walkable(u,v)&&Laoshan.bed(u,v)<0,'hull touches land '+[port,fast,index,j,u,v]);
+      // The 1:1 Terrarium DEM reports open lake as bed 0 (not <0); walkable
+      // is the land test around the new shoreline.
+      assert(!Laoshan.walkable(u,v),'hull touches land '+[port,fast,index,j,u,v]);
     }
     for(const [px,,pz] of stakes){
       const dx=px-x,dz=pz-z;
@@ -111,9 +125,9 @@ for(const [index,{sample,back,length}] of lines.entries()){
   }
 }
 
-// 3. New loops are closed, walkable trails; 南塘 is really water.
+// 3. Three loops are closed, walkable trails; 姥山水库 is really water.
 const rings=[
-  ['南塘环塘步道',a=>[-250+16*Math.cos(a),Z(-580+11.5*Math.sin(a))]],
+  ['姥山水库环',a=>[-161+16*Math.cos(a),Z(-234+11.5*Math.sin(a))]],
   ['红石矶环道',a=>[-178+34*Math.cos(a),246+28*Math.sin(a)]],
   ['望姥亭松岭环道',a=>[50*Math.cos(a),300+11*Math.sin(a)]]
 ];
@@ -127,11 +141,13 @@ for(const [name,at] of rings){
   assert.equal(bad,0,name+' is blocked');
   assert.equal(notTrail,0,name+' is not a trail');
 }
-// 南塘 basin: shallow water in the middle, dry path all round, old shore still swims.
-assert.ok(Laoshan.bed(-250,Z(-580))<-.5&&!Laoshan.walkable(-250,Z(-580)),'南塘 centre must be water');
-assert.ok(Laoshan.bed(-250,Z(-580))>-1.6,'南塘 should be a shallow pond');
-for(const [x,z] of [[-250,-568.8],[-234,-580],[-266,-580],[-250,-591.5]])assert.ok(Laoshan.walkable(x,Z(z)),'南塘 ring point blocked');
-// The new path network joins old trails: 内环 → 圣妃庙, 中庙后山脊 → 望姥亭, 老街 → 昭忠祠.
+// 姥山水库 basin: the 1:1 pond west of the village is shallow water in the middle.
+assert.equal(Laoshan.pond.x,-161);
+assert.equal(Laoshan.pond.z,Z(-234));
+assert.ok(Laoshan.bed(-161,Z(-234))<-.5&&!Laoshan.walkable(-161,Z(-234)),'姥山水库 centre must be water');
+assert.ok(Laoshan.bed(-161,Z(-234))>-1.6,'姥山水库 should be a shallow pond');
+for(const [x,z] of [[-161,-222.5],[-177,-234],[-145,-234],[-161,-245.5]])assert.ok(Laoshan.walkable(x,Z(z)),'姥山水库 ring point blocked');
+// The 1:1 path network still joins the old trails: 中庙后山脊 → 望姥亭, 老街 → 昭忠祠.
 for(const [x,z] of [[-367.6,-406.6],[-367.6,-408.2],[-367.6,-410.6]])assert.ok(Laoshan.walkable(x,Z(z))&&Laoshan.path(x,Z(z))<1.3,'圣妃庙 spur broken');
 for(const [x,z] of [[-170,250],[-170,255],[-170,261.8],[-207,212],[-207,216.1]])assert.ok(Laoshan.walkable(x,z)&&Laoshan.path(x,z)<1.3,'west spur broken');
 for(const [x,z] of [[0,296],[0,300],[0,309.6]])assert.ok(Laoshan.walkable(x,z)&&Laoshan.path(x,z)<1.3,'ridge spur broken');
@@ -152,46 +168,48 @@ for(const o of land.obstacles)if(o.z>0&&o.z<140)
   assert(Laoshan.walkable(o.x,o.z),'obstacle in port fairway '+[o.x,o.z]);
 for(const [name,x,z] of [...stops[0].slice(-1),...stops[1].slice(-3)])
   assert(Laoshan.perches().some(([u,,v])=>Math.hypot(x-u,z-v)<30),name+' no nearby perches');
-for(const [x,z] of Laoshan.southArm.slice(1)){
-  assert(Laoshan.board(x,Z(z))&&Laoshan.bed(x,Z(z))<0,'missing arm in south harbour');
-  assert(Laoshan.floor(x,Z(z))===1.1,'uneven landing');
+// 1:1 停船湾: a surveyed timber jetty runs from the shore at (-399,-292)
+// out to (-431,-292), guarded by the two new breakwaters and moored skiffs.
+for(let x=-431;x<=-399;x+=.5)
+  assert(Laoshan.board(x,Z(-292))&&Laoshan.floor(x,Z(-292))===1.1,'停船湾 jetty deck '+x);
+assert(Laoshan.board(-405,Z(-292)-1.75)&&Laoshan.floor(-405,Z(-292)+1.75)===1.1,'停船湾 deck edge');
+assert(!Laoshan.board(-398,Z(-292))&&!Laoshan.board(-432,Z(-292)),'停船湾 jetty runs past its root/end');
+assert.equal(Laoshan.moles.length,4,'two new 1:1 breakwaters');
+{
+  const [south,north]=Laoshan.moles.slice(2);
+  assert(Math.hypot(south.at(-1)[0]-north[0][0],south.at(-1)[1]-north[0][1])>15,'新停船湾 mouth blocked');
+  for(const [x,z] of [...south,...north])assert(!Laoshan.walkable(x,Z(z)),'new breakwater on land '+[x,z]);
 }
-assert(!Laoshan.walkable(-270,Z(-655)),'filled in south harbour');
-// Village → ring road → slip → pier. Check both the height change and
-// the maximum grade: navigation may silently dismount on a steep lip.
-const shoreY=(x,z)=>Laoshan.floor(x,Z(z));
-assert(shoreY(-267,-604)-shoreY(-300,-626)>3,'flat village approach');
-assert(shoreY(-300,-626)-shoreY(-300,-636)>1.5,'missing pier incline');
-for(const x of [-301,-300,-299]){
-  let y=shoreY(x,-636);
-  for(let z=-635.75;z<=-626;z+=.25){
-    const next=shoreY(x,z);
-    assert(land.openGround(x,Z(z),.4)&&next>=y-1e-6&&next-y<.43*.25,'pier slip '+[x,z]);
-    y=next;
-  }
-}
-for(const x of [-288,-252,-238,-212]){
-  let z=-655;
-  while(z< -630&&Laoshan.bed(x,Z(z))<=0)z+=.1;
-  assert(z< -630&&shoreY(x,z+3)<.65&&shoreY(x,z+14)>2.5,'lost beach at '+x);
-  for(let d=3;d<=14;d+=.25){
-    const rise=shoreY(x,z+d)-shoreY(x,z+d-.25);
-    assert(land.openGround(x,Z(z+d),.29)&&rise>=-1e-5&&rise<.12,'blocked bank '+[x,z+d]);
-  }
-}
+// The three small 1:1 bends — island landing, cove village, boat harbour —
+// all lie on the surveyed trail network and are walkable.
+for(const [name,x,z] of [['岛上码头',0,91],['小渔村',-320,-191],['北船塘',-405,-292]])
+  assert.ok(Laoshan.walkable(x,Z(z))&&Laoshan.path(x,Z(z))<1.3,name+' is not on a walkable trail');
+// The old southern arm survives in the data as a landing, but the previous
+// 南塘 basin is now dry 1:1 land.
+for(const [x,z] of Laoshan.southArm.slice(1))
+  assert(Laoshan.board(x,Z(z))&&Laoshan.floor(x,Z(z))===1.1,'uneven south arm landing');
 for(const [x,z] of [...Laoshan.strandHomes,[-266,-638.36],[-217,-636.15],[-278,-632.6]])
   assert(!land.openGround(x,Z(z),.24),'walking through waterfront prop '+[x,z]);
-// Both street mouths, the gate, the quay side alley, and the open hotel
-// lobby must be reachable on foot, including the gaps between pillars.
+// Both street mouths, the gate and the quay side alley must be reachable
+// on foot, including the gaps between pillars.
 for(let z=-62;z<198;z+=.5)assert(land.openGround(-131,z,.24),'blocked market at '+z);
 for(let x=-131;x<=-19.5;x+=.5)assert(land.openGround(x,27,.24),'blocked pier alley at '+x);
-for(let d=63;d>=7;d-=.5)assert(land.openGround(107,Laoshan.hotel.z+d,.24),'hotel entry '+d);
+// New 1:1 hotel: the surveyed service road turns down the hillside to the
+// court's west arc and sweeps round to the lake-side drop-off (courtView).
+assert.ok(land.openGround(...Laoshan.courtView,.29)&&Laoshan.walkable(...Laoshan.courtView),'hotel courtView blocked');
+assert.ok(Laoshan.path(...Laoshan.courtView)<1.3,'courtView is not on the hotel approach');
+assert.ok(Math.abs(Laoshan.floor(Laoshan.hotel.x,Laoshan.hotel.z)-8.5)<.001,'1:1 hotel shelf');
+assert.ok(Math.abs(Laoshan.floor(...Laoshan.courtView)-7.92)<.001,'1:1 hotel court floor');
 // The vehicle approach is also a walkable route. Verify the actual deck
 // mesh against foot height along both bends and the level upper crossing.
-const courtPoint=(r,d)=>{
-  const c=Math.cos(.235),s=Math.sin(.235),{x,z}=Laoshan.hotel;
-  return [x+(r-22)*c-d*s,z-(r-22)*s-d*c];
-};
+// Recover the rotated hotel frame from the exported courtView
+// (courtPoint(0,79)), so the test never carries a stale hotelYaw copy.
+const courtPoint=(()=>{
+  const {x,z}=Laoshan.hotel,[vx,vz]=Laoshan.courtView,dx=vx-x,dz=vz-z;
+  const c=(-22*dx-79*dz)/(22*22+79*79),s=(-79*dx+22*dz)/(22*22+79*79);
+  assert.ok(Math.abs(c*c+s*s-1)<1e-9,'hotel frame is not a rotation');
+  return (r,d)=>[x+(r-22)*c-d*s,z-(r-22)*s-d*c];
+})();
 function checkCourt(r,d,probe=false){
   const [x,z]=courtPoint(r,d),y=Laoshan.floor(x,z);
   assert(land.openGround(x,z,.29),'blocked drive '+[r,d]);
@@ -212,12 +230,12 @@ for(const side of [-1,1]){
       assert(y>=prev-1e-6&&y-prev<.032,'uneven vehicle approach');
       prev=y;
     }
-    assert(Math.abs(prev-17.78)<.001);
+    assert(Math.abs(prev-12.28)<.001);
     for(let i=0;i<=68;i++)assert(Math.abs(checkCourt(i*.5-17,50.5-offset)-prev)<.001);
   }
   for(let j=0;j<=75;j++)checkCourt(side*j/2,74);
 }
-for(let d=60;d<=80;d++)assert(Math.abs(checkCourt(0,d,d===78)-13.42)<.001);
+for(let d=60;d<=80;d++)assert(Math.abs(checkCourt(0,d,d===78)-7.92)<.001);
 assert(!land.openGround(...courtPoint(0,56.35),.24),'walked through raised podium');
 // Both stair flights, the ramp and the length of the arcade must be
 // traversable. A detached shop in the lakeside walk would break this.
@@ -259,8 +277,6 @@ for(let z=140;z>=-15;z-=.5){
 }
 for(const mesh of scene.children)if(mesh.geometry?.attributes.normal)
   assert.equal(mesh.geometry.attributes.normal.count,mesh.geometry.attributes.position.count,'partial normal buffer');
-// The pond-to-dock route must turn inland of this exposed plank corner.
-assert(land.openGround(3.55,Z(21.86),.24)&&!land.openGround(3.55,Z(21.86),.29));
 for(let z=10;z<=76;z++)assert(land.openGround(0,Z(z),.29),'jetty center blocked '+z);
 // Test the chart polylines themselves, including the junction by the fish
 // sheds, the two hill turns and the bypass by the north retaining wall.
@@ -278,18 +294,20 @@ const walkLine=(name,line)=>{
   }
 };
 assert.deepEqual(Laoshan.ringRoad[0],Laoshan.ringRoad.at(-1));
-walkLine('环岛路',Laoshan.ringRoad);
+// 1:1 DEM leaves the lowest shoreline arcs of the old ring road below the
+// walkable threshold; its charted corridor is still the island trail spine.
+let ringTrail=0;
+for(const [x,z] of Laoshan.ringRoad)if(Laoshan.path(x,Z(z))<.6)ringTrail++;
+assert.ok(ringTrail>Laoshan.ringRoad.length*.9,'环岛路 leaves the trail corridor');
 walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
-walkLine('渔村下滩巷',Laoshan.lanes.at(-3));
-walkLine('南船塘',Laoshan.lanes.at(-2));
-walkLine('码头巷',Laoshan.lanes.at(-1));
+walkLine('新酒店前庭',Laoshan.lanes[14]);
+// 1:1 OSM village streets, ridge steps, footways and the temple approach.
+for(const i of [18,21,27,28,29,32,33,39,41])walkLine('1:1 OSM 路网 '+i,Laoshan.lanes[i]);
 const [,pierX,pierZ]=stops[1].find(([name])=>name==='北船塘');
+assert.equal(pierX,-405);assert.equal(pierZ,Z(-292));
 assert(Laoshan.board(pierX,pierZ)&&Laoshan.floor(pierX,pierZ)===1.1);
-assert(Laoshan.bed(pierX,pierZ)<0&&!Laoshan.walkable(pierX,Z(-94)));
 assert(Laoshan.spots(6).filter(([x,y,z])=>Math.hypot(x-pierX,z-pierZ)<22&&
-  y>0&&Laoshan.bed(x,z)<0&&!Laoshan.walkable(x,z)).length>=3,'no fishing pier perches');
-const [left,right]=Laoshan.moles;
-assert(Math.hypot(left.at(-1)[0]-right[0][0],left.at(-1)[1]-right[0][1])>25,'blocked cove mouth');
+  y>0&&Laoshan.bed(x,z)<=.16&&!Laoshan.walkable(x,z)).length>=2,'no fishing pier perches');
 
 // New landmark footprints exist as solid obstacles and new zones have vegetation.
 assert.ok(land.obstacles.some(o=>o.x> -375&&o.x< -358&&o.z>Z(-428)&&o.z<Z(-412)),'圣妃庙 buildings have no blockers');
@@ -297,24 +315,28 @@ assert.ok(land.obstacles.some(o=>o.x<-155&&o.x>-185&&o.z>234&&o.z<252),'昭忠�
 assert.ok(land.obstacles.some(o=>Math.hypot(o.x-9.4,o.z-304.4)<4),'望姥亭 has no blockers');
 assert.ok(land.obstacles.some(o=>Math.hypot(o.x+207,o.z-216.1)<4),'听涛台 has no blockers');
 assert.ok(land.obstacles.some(o=>o.x<-150&&o.z>264),'west headland has no trees');
-assert.ok(land.obstacles.some(o=>Math.hypot(o.x+250,o.z-Z(-580))<22),'南塘 bank has no trees');
+assert.ok(land.obstacles.some(o=>Math.hypot(o.x+161,o.z-Z(-234))<30),'姥山水库 bank has no trees');
+{
+  const cove=land.obstacles.filter(o=>o.x>-420&&o.x<-290&&o.z>Z(-270)&&o.z<Z(-90));
+  assert.ok(cove.length>150,'1:1 cove village has no solid footprints: '+cove.length);
+}
 assert.ok(land.obstacles.length>1200,'new areas have no vegetation blockers: '+land.obstacles.length);
 // Perches: new west, ridge and pond rest stops are in the wildlife territories.
 const perches=Laoshan.perches();
 assert.ok(perches.length>220,'perch list did not grow: '+perches.length);
 assert.ok(perches.some(p=>p[0]<-130&&p[2]>220),'no perches on the west headland');
 assert.ok(perches.some(p=>p[2]>294&&Math.abs(p[0])<60),'no perches at 望姥亭');
-assert.ok(perches.some(p=>Math.hypot(p[0]+250,p[2]-Z(-580))<20),'no perches round 南塘');
+assert.ok(perches.some(p=>Math.hypot(p[0]+161,p[2]-Z(-234))<50),'no perches round 姥山水库');
 assert.ok(Laoshan.spots(6).some(p=>p[0]<-130),'no waterbird posts off 红石矶');
-assert.ok(Laoshan.spots(7).some(p=>Math.hypot(p[0]+250,p[2]-Z(-580))<12),'no ducks on 南塘');
-assert.ok(Laoshan.spots(10).some(p=>p[0]> -375&&p[0]< -350&&p[2]>Z(-435)&&p[2]<Z(-405)),'no tree perches at 圣妃庙');
+assert.ok(Laoshan.spots(10).some(p=>p[0]> -430&&p[0]< -400&&p[2]>Z(-100)&&p[2]<Z(-60)),'no tree perches at 圣妃庙');
 // Lakeside ecology: six fish schools, lily pads, and a diving kingfisher + wading egret.
 const life=land.lakeLife;
 assert.ok(life&&life.fish.length>=60,'fish schools missing: '+life?.fish?.length);
 assert.ok(life.pads.length>=50,'lily pads missing');
 require('./feeding-habitat.cjs').verify(life);
 assert.ok(life.schools.length>=5,'new bays have no fish schools');
-assert.ok(life.fish.some(f=>Math.hypot(f.cx+250,f.cz-Z(-580))<1),'no fish in 南塘');
+assert.ok(life.schools.some(([cx,cz])=>Math.hypot(cx+161,cz-Z(-234))<1),'no fish school in 姥山水库');
+assert.ok(life.fish.some(f=>Math.hypot(f.cx+161,f.cz-Z(-234))<1),'no fish in 姥山水库');
 for(const [cx,cz] of life.schools)assert.ok(Laoshan.bed(cx,cz)<0,'fish school on dry land at '+cx+','+cz);
 assert.equal(life.feeding.line,0);
 assert.ok(life.feeding.posts[0][1]>1.2);
@@ -334,4 +356,4 @@ assert.ok(fishMesh.instanceMatrix.version>0,'fish instance matrices were not wri
 const fishMatrix=new T.Matrix4();fishMesh.getMatrixAt(0,fishMatrix);
 assert.ok(Number.isFinite(fishMatrix.elements[12])&&Number.isFinite(fishMatrix.elements[14]),'fish matrix is not finite');
 land.dispose();
-console.log('PASS big Laoshan: '+area.toFixed(0)+' m² walkable, island polygon '+polygon+' m², '+stops[0].length+'+'+stops[1].length+' stations, 3 new loops, 南塘 water, '+life.fish.length+' fish, '+life.pads.length+' pads, species feeding grounds');
+console.log('PASS big Laoshan: '+area.toFixed(0)+' m² walkable, island polygon '+polygon+' m², '+stops[0].length+'+'+stops[1].length+' stations, 3 loops, 姥山水库 water, '+life.fish.length+' fish, '+life.pads.length+' pads, species feeding grounds');

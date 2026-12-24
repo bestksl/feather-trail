@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['准备页移除画质卡片，选地图时视野更开阔','首次进入默认高清，保留你之前选过的画质','跟拍卡顿时，点游戏内的齿轮切换到流畅'];
+  const notes=['姥山岛按真实岸线与高程 1:1 重构，三处小湾、渔村与废弃酒店焕新','岛内并入 25 条真实村道与登山步道，新增渔港栈桥与 26 栋村舍','轮渡环岛航线绕新岸线重画，20 个岛屿站点与酒店引道同步调整'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
