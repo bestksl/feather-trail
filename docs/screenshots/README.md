@@ -14,17 +14,17 @@
 
 ## 从淠河到蜀山之巅
 
-在场内点小地图，打开站点列表可前往这些景点。黑鸢这张是游戏内的空中视角，从坝下望向分流闸。大蜀山的两张照片从同一座观景台向东拍摄，转身往西走就能进入西脊林道。
+在 12 月 24 日版本里，打开小地图选站即可前往这些景点。下面为最新地图选图封面、观景廊实拍与地图航拍。
 
-| [![横排头 · 听瀑滩的白鹭](hengpaitou-dam.jpg)](hengpaitou-dam.jpg) | [![横排头 · 黑鸢掠过分流闸](hengpaitou-shoals.jpg)](hengpaitou-shoals.jpg) |
+| [![横排头 · 新选图封面：溢流坝、放水闸与红鸢](../media/update-2026-12-24-11-hengpaitou.jpg)](../media/update-2026-12-24-11-hengpaitou.jpg) | [![牛角大圩 · 新选图封面：风车花海](../media/update-2026-12-24-12-niujiao.jpg)](../media/update-2026-12-24-12-niujiao.jpg) |
 | --- | --- |
-| 横排头 · 听瀑滩的白鹭 | 横排头 · 黑鸢掠过分流闸 |
-| [![牛角大圩 · 风车花田](niujiao-windmill.jpg)](niujiao-windmill.jpg) | [![牛角大圩 · 柳堤水车](niujiao-waterwheel.jpg)](niujiao-waterwheel.jpg) |
-| 牛角大圩 · 风车花田 | 牛角大圩 · 柳堤水车 |
-| [![金秋湖畔 · 银杏长廊](autumn-ginkgo.jpg)](autumn-ginkgo.jpg) | [![金秋湖畔 · 望湖亭](autumn-pavilion.jpg)](autumn-pavilion.jpg) |
-| 金秋湖畔 · 银杏长廊 | 金秋湖畔 · 望湖亭 |
-| [![大蜀山 · 从山顶东望湖城](shushan-skyline.jpg)](shushan-skyline.jpg) | [![大蜀山 · 山顶夜观](shushan-city-night.jpg)](shushan-city-night.jpg) |
-| 大蜀山 · 从山顶东望湖城 | 大蜀山 · 山顶夜观 |
+| 横排头 · 新选图封面（溢流坝与红鸢） | 牛角大圩 · 新选图封面（风车花海） |
+| [![金秋湖畔 · 新选图封面：秋日长椅与金色银杏](../media/update-2026-12-24-13-autumn.jpg)](../media/update-2026-12-24-13-autumn.jpg) | [![姥山岛 · 新选图封面：中庙码头与游船](../media/update-2026-12-24-09-laoshan.jpg)](../media/update-2026-12-24-09-laoshan.jpg) |
+| 金秋湖畔 · 新选图封面（秋日长椅） | 姥山岛 · 新选图封面（中庙码头与游船） |
+| [![大蜀山 · 观景廊东望合肥天际线](../media/shushan-gallery-east.jpg)](../media/shushan-gallery-east.jpg) | [![大蜀山 · 观景廊南望雪后开福寺](../media/shushan-gallery-south.jpg)](../media/shushan-gallery-south.jpg) |
+| 大蜀山 · 观景廊东望 | 大蜀山 · 观景廊南望 |
+| [![大蜀山与西扩公园 · 航拍地图](../media/shushan-overview.jpg)](../media/shushan-overview.jpg) | [![西扩公园与桃花岛 · 航拍地图](../media/shushan-wetland.jpg)](../media/shushan-wetland.jpg) |
+| 大蜀山与西扩公园 · 航拍地图 | 西扩公园与桃花岛 · 航拍地图 |
 
 ## 双机双镜与微距拍虫
 

@@ -160,13 +160,13 @@
 
 大蜀山可切换四季和昼夜。单人图鉴中有 29 种常驻鸟和 391 种轮换来访的鸟。不同地点会遇到相同鸟种，图鉴按物种去重。在「我的图鉴 → 新增」查看第 361 至 420 种，进地图点「拍摄目标 → 今日鸟情」可直接守候推荐鸟种。下表中的季节、栖点与出没规律均为游戏设定。
 
-| [![横排头 · 听瀑滩的白鹭](docs/screenshots/hengpaitou-dam.jpg)](docs/screenshots/hengpaitou-dam.jpg) | [![牛角大圩 · 柳堤水车](docs/screenshots/niujiao-waterwheel.jpg)](docs/screenshots/niujiao-waterwheel.jpg) |
+| [![横排头 · 新选图封面：溢流坝、放水闸与红鸢](docs/media/update-2026-12-24-11-hengpaitou.jpg)](docs/media/update-2026-12-24-11-hengpaitou.jpg) | [![牛角大圩 · 新选图封面：风车花海](docs/media/update-2026-12-24-12-niujiao.jpg)](docs/media/update-2026-12-24-12-niujiao.jpg) |
 | --- | --- |
-| 横排头 · 听瀑滩的白鹭 | 牛角大圩 · 柳堤水车 |
-| [![金秋湖畔 · 望湖亭](docs/screenshots/autumn-pavilion.jpg)](docs/screenshots/autumn-pavilion.jpg) | [![大蜀山 · 从山顶东望湖城](docs/screenshots/shushan-skyline.jpg)](docs/screenshots/shushan-skyline.jpg) |
-| 金秋湖畔 · 望湖亭 | 大蜀山 · 从山顶东望湖城 |
+| 横排头 · 新选图封面（溢流坝与红鸢） | 牛角大圩 · 新选图封面（风车花海） |
+| [![金秋湖畔 · 新选图封面：秋日长椅与金色银杏](docs/media/update-2026-12-24-13-autumn.jpg)](docs/media/update-2026-12-24-13-autumn.jpg) | [![姥山岛 · 新选图封面：中庙码头与游船](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) |
+| 金秋湖畔 · 新选图封面（秋日长椅） | 姥山岛 · 新选图封面（中庙码头与游船） |
 
-[查看全部八个机位和山顶夜景](docs/screenshots/README.md#从淠河到蜀山之巅)
+[更多实拍与相机原片](docs/screenshots/README.md)
 
 | 观鸟地 | 寻鸟线索 |
 | --- | --- |
@@ -189,9 +189,9 @@
 
 **横排头**　从北侧桥头穿过牌坊，沿堤顶走到林荫路的转弯处，溢流坝才在右手边展开。从芦苇浅湾向西南望，沙洲边缘偶尔有白鹡鸰觅食。去淠河西滩可走北侧 S330 桥。走到听瀑滩附近，打开小地图，点「选站」里的「小坝放水」，留意水流下方有没有白鹭在等鱼。穿过白色闸楼，沿渠向南走到清渠桥，能望见林间的七层清源楼。新增分流堤凉亭，地图共 19 个站点，可选四季。地形和距离按游戏步行节奏缩放。
 
-| [![金色的落叶、长椅和湖面](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![普通翠鸟的游戏内特写](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
+| [![大蜀山与西扩公园 · 航拍地图](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![西扩公园与桃花岛 · 航拍地图](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
 | --- | --- |
-| 金秋湖畔 | 普通翠鸟 |
+| 大蜀山与西扩公园 · 航拍地图 | 西扩公园与桃花岛 · 航拍地图 |
 
 ## 网页版录像和照片
 

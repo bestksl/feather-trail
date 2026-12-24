@@ -134,19 +134,19 @@ The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop
 
 Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [map of Mount Dashu and its three entrances](docs/media/shushan-overview.jpg), [western wetlands and Peach Blossom Island](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera. The two maps use a longer draw distance and lighter fog to show the terrain.
 
-Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 72 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
+Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 124 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
-| [![Hengpaitou · Egret below the dam](docs/screenshots/hengpaitou-dam.jpg)](docs/screenshots/hengpaitou-dam.jpg) | [![Niujiao Dawei · Waterwheel on the willow bank](docs/screenshots/niujiao-waterwheel.jpg)](docs/screenshots/niujiao-waterwheel.jpg) |
+| [![Hengpaitou · new map cover: overflow dam, gate and a red kite](docs/media/update-2026-12-24-11-hengpaitou.jpg)](docs/media/update-2026-12-24-11-hengpaitou.jpg) | [![Niujiao Dawei · new map cover: windmill and flower fields](docs/media/update-2026-12-24-12-niujiao.jpg)](docs/media/update-2026-12-24-12-niujiao.jpg) |
 | --- | --- |
-| Hengpaitou · Egret below the dam | Niujiao Dawei · Waterwheel on the willow bank |
-| [![Autumn Lake · Lakeside pavilion](docs/screenshots/autumn-pavilion.jpg)](docs/screenshots/autumn-pavilion.jpg) | [![Mount Dashu · City skyline from the summit](docs/screenshots/shushan-skyline.jpg)](docs/screenshots/shushan-skyline.jpg) |
-| Autumn Lake · Lakeside pavilion | Mount Dashu · City skyline from the summit |
+| Hengpaitou · new map cover (overflow dam and red kite) | Niujiao Dawei · new map cover (windmill and flowers) |
+| [![Autumn Lake · new map cover: bench and golden ginkgo](docs/media/update-2026-12-24-13-autumn.jpg)](docs/media/update-2026-12-24-13-autumn.jpg) | [![Laoshan Island · new map cover: Zhongmiao pier and ferries](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) |
+| Autumn Lake · new map cover (autumn bench) | Laoshan Island · new map cover (Zhongmiao pier and ferries) |
 
-From the summit, look east for soaring raptors or follow the western ridge trail to find visitors in the canopy. [See all eight views, including the skyline at night](docs/screenshots/README.md#从淠河到蜀山之巅).
+From the summit, look east for soaring raptors or follow the western ridge trail to find visitors in the canopy. [More screenshots and camera originals](docs/screenshots/README.md).
 
-| [![A bench by the lake](docs/screenshots/autumn-lake.jpg)](docs/screenshots/autumn-lake.jpg) | [![A kingfisher in autumn light](docs/screenshots/kingfisher.jpg)](docs/screenshots/kingfisher.jpg) |
+| [![Mount Dashu and West Park · aerial map](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![West Park and Peach Blossom Island · aerial map](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
 | --- | --- |
-| Autumn Lake | Common Kingfisher |
+| Mount Dashu and West Park · aerial map | West Park and Peach Blossom Island · aerial map |
 
 ## Accounts and backups
 
