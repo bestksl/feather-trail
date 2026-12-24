@@ -558,9 +558,51 @@ const ShushanLocal=(()=>{
     }
     return groups;
   }
+  // Pick one encounter per entrance and outing. Each bird owns a strip of
+  // pavement and its own set of take-off points, even while it is in flight.
+  function entranceFlock(stop,station,contacts,paving,valid,other=22,rng=Math.random){
+    if(rng()<.045)return [];
+    const {x,z,yaw}=station,c=cos(yaw),s=sin(yaw),rand=(a,b)=>a+(b-a)*rng();
+    const flock=rng()<.88,count=flock?4+Math.floor(rng()*5):1;
+    const patch={side:0,next:0},seats=[],reserved=[];
+    const centre=rand(-.75,.75),depth=rand(9.2,11.6);
+    const places=contacts.slice();
+    for(let i=places.length-1;i>0;i--){
+      const j=Math.floor(rng()*(i+1));
+      [places[i],places[j]]=[places[j],places[i]];
+    }
+    // Sampling in camera space keeps the first patch in the arrival view.
+    // Reserve the entire hopping lane, not just the first foot position.
+    function strip(row,col){
+      const d=depth+row*1.85+rand(-.29,.29),r=centre+col*1.29+rand(-.12,.12);
+      const u=x+d*s+r*c-.28,v=z-d*c+r*s;
+      for(const dx of [-.12,.28,.72]){
+        if(!valid(u+dx,v)||abs(paving(u+dx,v)-paving(u,v))>.14)return;
+      }
+      if(reserved.some(([a,b])=>abs(u-a)<1.04&&abs(v-b)<.69))return;
+      reserved.push([u,v]);
+      return [-.07,.07].map(k=>[u+k,paving(u+k,v+k)+.013,v+k]);
+    }
+    // Scatter a loose group rather than lining up on a grid. A narrow
+    // gate may reject several candidates along the edge of the path.
+    for(let i=0;i<64&&seats.length<count&&places.length;i++){
+      const row=rand(-.5,1.95),col=rand(-1.86,1.86);
+      const spots=strip(row,col);
+      if(!spots)continue;
+      const alt=strip(row+3,-col)??strip(row+3,col);
+      const id=flock?4:other;
+      const refuge=places.pop(),rests=[refuge];
+      seats.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,
+        spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],refuge,rests,
+        startHigh:seats.length>0&&rng()<.26,phase:rand(0,6.28),size:rand(.94,1.06),face:rng()<.5?-1:1});
+    }
+    for(const bird of seats)if(places.length)bird.rests.push(places.pop());
+    return seats;
+  }
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches},i)=>({
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,startHigh},i)=>({
+      rests,startHigh,
       id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
@@ -574,7 +616,7 @@ const ShushanLocal=(()=>{
       const u=phase-.105*sin(8*phase);
       return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
     }
-    let last=-1;
+    let last=-1,lastViewer;
     // Keep the current feet fixed. Only reassign the *next* branch, avoiding
     // an immediate return unless all other contacts are unsafe.
     function chooseBranch(a,cam,screened){
@@ -595,9 +637,13 @@ const ShushanLocal=(()=>{
         a.stay=a.flock==='sparrow'?1.1+Math.random()*3.6:4+Math.random()*7;
         a.depart=null;
       }
-      const to=a.away?a.home:a.refuge;
       // A bird may have hopped to the other side of its twig. Start the
       // trip at its current feet, not the original landing coordinate.
+      if(!a.away&&a.rests){
+        const safe=b=>(!b.cycle||b.active)&&(!lastViewer||!Wildlife.alarm(a.id,...b,lastViewer));
+        if(!safe(a.refuge))a.refuge=a.rests.find(safe)||a.rests[0];
+      }
+      const to=a.away?a.home:a.refuge;
       const p=sample(a,t);
       if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
       a.at=[p.x,p.y,p.z];
@@ -605,6 +651,12 @@ const ShushanLocal=(()=>{
         rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
+      if(a.rests){
+        // Clear the front edge of an eave when arriving or departing.
+        const rise=abs(a.trip.from[1]-to[1]);
+        a.trip.height=max(a.trip.height,.45*rise+.72);
+        a.trip.duration=max(a.trip.duration,rise/5+.55);
+      }
       a.depart=null;
     }
     function launch(key,t,emit){
@@ -617,10 +669,10 @@ const ShushanLocal=(()=>{
     function step(t,cam,screened,notify){
       if(t===last)return;
       if(last<0||t<last)for(const a of members){
-        a.inPatch=false;a.away=!!a.waterside&&Wildlife.sheltered(a);
+        a.inPatch=false;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
         a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=0;
       }
-      last=t;
+      last=t;lastViewer=cam;
       const startled=new Set();
       // One feeding sparrow flushing alerts neighbours in the same patch.
       for(const a of members){
@@ -634,6 +686,7 @@ const ShushanLocal=(()=>{
           if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
           if(!a.inPatch){
             a.inPatch=true;a.firstVisit=true;a.landed=t;
+            if(a.rests)a.stay=a.away?3+Math.random()*10:9+Math.random()*21;
             if(a.patch&&!a.patch.next)a.patch.next=t+22+Math.random()*13;
             // Give the photographer standing at an entrance time to look.
             a.arrival=d2<49&&d2>1?Math.sqrt(d2):0;
@@ -654,7 +707,13 @@ const ShushanLocal=(()=>{
               }
               const others=a.spots.filter(p=>p!==a.home);
               if(others.length)a.home=others[Math.floor(Math.random()*others.length)];
-            }else a.stay=21+Math.random()*36;
+            }else{
+              a.stay=21+Math.random()*36;
+              if(a.rests){
+                const next=a.rests.filter(b=>b!==a.refuge&&(!b.cycle||b.active));
+                if(next.length)a.refuge=next[Math.floor(Math.random()*next.length)];
+              }
+            }
           }
           if(a.branches){
             chooseBranch(a,cam,screened);
@@ -725,6 +784,7 @@ const ShushanLocal=(()=>{
     function sample(a,t,viewer){
       const p=Wildlife.sample(a.id,t,a);
       if(a.feeding&&!a.trip&&a.at===a.home){
+        const liftY=a.rests?a.home[1]-soilY(a.home[0],a.home[2]):.013;
         if(a.id===4&&!a.roam){
           // A short flurry of three hops, then a pause to look up or peck.
           // Reverse at the far contact and always land on the rendered soil.
@@ -738,7 +798,7 @@ const ShushanLocal=(()=>{
           const peck=c=>abs(u-c)<.18?cos((u-c)*Math.PI/.36)**2:0;
           const dip=reduce?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
           p.x+=x;p.z+=.092*sin(x*5.61)*a.face;
-          p.y=soilY(p.x,p.z)+.013+.064*lift;
+          p.y=soilY(p.x,p.z)+liftY+.064*lift;
           p.tilt=-Wildlife.facing(4)*.79*dip;p.poseY*=1-.16*dip;
           p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
           p.action={stage:lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
@@ -753,7 +813,7 @@ const ShushanLocal=(()=>{
           const probe=start=>blend((u-start)/.24)*(1-blend((u-start-.46)/.26));
           const dip=reduce?0:probe(1.23)+(cos(a.phase+cycle)>-.3?probe(2.28):0);
           p.x+=.45*(back?1-walk:walk);
-          p.y=soilY(p.x,p.z)+.013+(reduce?0:.012*sin(4*Math.PI*walk)**2);
+          p.y=soilY(p.x,p.z)+liftY+(reduce?0:.012*sin(4*Math.PI*walk)**2);
           p.tilt=-Wildlife.facing(9)*(.97*dip+.044*sin(8*Math.PI*walk));
           p.poseY*=1-.16*dip;
           p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(9)>0);
@@ -775,7 +835,7 @@ const ShushanLocal=(()=>{
         const lift=reduce?0:4*(one*(1-one)+two*(1-two));
         p.x+=side;if(a.id!==22)p.z+=.044*sin(side*11.43);
         const ground=soilY(p.x,p.z);
-        p.y=ground+.013+.084*lift;
+        p.y=ground+liftY+.084*lift;
         p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
         if(a.id===22){
           const feet=[0,1].map(i=>{
@@ -820,7 +880,25 @@ const ShushanLocal=(()=>{
       }
       return p;
     }
-    return {step,launch,members,sample};
+    // Parked bikes may be borrowed. Never leave a bird on the old saddle
+    // or change its position abruptly when the rider mounts mid-flight.
+    function cycleSeat(point,contact){
+      const a=members.find(b=>b.rests&&b.stop===point.station&&b.id===4&&!b.cycle);
+      if(!a||Math.random()>.48)return;
+      const seat=Object.assign(contact,{cycle:true,active:true,layer:'cycle'});
+      a.rests.push(seat);a.cycle=seat;
+      if(!a.away&&!a.trip)a.refuge=seat;
+      return ()=>{
+        seat.active=false;
+        if(a.at===seat||a.trip?.to===seat){
+          a.refuge=a.rests[0];
+          a.away=false;
+          depart(a,last,false);
+        }else if(a.refuge===seat)a.refuge=a.rests[0];
+        a.rests.pop();a.cycle=null;
+      };
+    }
+    return {step,launch,members,sample,cycleSeat};
   }
   // Synchronous callers and staged mobile entry consume exactly the same
   // geometry operations, in the same order, including the seeded planting.
@@ -3080,7 +3158,7 @@ const ShushanLocal=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,assemble,dayFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
+  return {create,assemble,dayFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
 
 const Shushan=typeof Dashu==='undefined'?ShushanLocal:Dashu.expand(ShushanLocal);

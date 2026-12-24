@@ -95,6 +95,8 @@ window.FieldDrive=(()=>{
           }))continue;
           if(Math.hypot(x+4.05,z-11.9)<2.1)continue;
           const y=Shushan.floor(x,z);
+          if(Shushan.big&&!gate&&[-.85,.85].some(k=>
+            Math.abs(Shushan.floor(x+dz*k,z-dx*k)-y)>.31))continue;
           if(![-.87,.78,1.48].every(k=>ParkRoute.clear(x+dx*k,z+dz*k,.41)&&
             Math.abs(Shushan.floor(x+dx*k,z+dz*k)-y)<.17+.11*Math.abs(k)))continue;
           list.push({x,z,yaw:turn,station:index,kind:'cycle',driver:'cycle'+list.length,team:0,parked:true});
@@ -112,6 +114,7 @@ window.FieldDrive=(()=>{
   function rideBike(point=parked){
     if(!point||distanceTo(point)>(point===parked?2.6:3.2))return false;
     if(cam.aboard||walkOnly(cam.x,cam.z))return false;
+    point.releaseBird?.();
     borrowed=point===parked?null:point;
     cam.x=point.x;cam.z=point.z;cam.yaw=point.yaw;
     mount({kind:borrowed?'cycle':'bike',driver:0,seat:0});
@@ -636,6 +639,11 @@ window.FieldDrive=(()=>{
       };
       vehicle.position.set(x,base+.018,z);
       vehicle.rotation.set(slope(s,-c),-yaw,slope(c,s),'YXZ');
+      if(kind==='cycle'&&driver.parked&&!driver.checkedSeat&&cam.place===4&&Shushan.big){
+        driver.checkedSeat=true;
+        const seat=new THREE.Vector3(0,.837,.194).applyQuaternion(vehicle.quaternion).add(vehicle.position);
+        driver.releaseBird=World.cycleSeat?.(driver,seat.toArray());
+      }
       if(driver.parked)continue;
       for(const p of traveling){
         if(p.driver!==driver.driver)continue;

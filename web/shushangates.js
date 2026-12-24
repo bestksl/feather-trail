@@ -106,7 +106,7 @@ const ShushanGates=(()=>{
     }`;
   // One shared page of lettering for the wayfinding signs. All relief,
   // lintels, stone courses, rails and slats are batched by entrance.
-  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY,entries}){
+  function create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY,entries,landing}){
     const ctx=document.createElement('canvas').getContext('2d');
     const canvas=ctx.canvas;canvas.width=1536;canvas.height=1024;
     const paper=0xebe2cd,ash=0xaeb8bb,light=0xcad1d1,tile=0x4a5354,
@@ -367,6 +367,20 @@ const ShushanGates=(()=>{
       };
       walls=batch();signs=batch();
       [north,south,west][k]();
+      if(landing){
+        const rest=(layer,u,h,v)=>landing(k+22,Object.assign(point(u,h,v),{layer}));
+        for(const side of [-1,1]){
+          rest('sign',-6.52+side*.98,2.77,-5.14);
+          rest('lamp',side*3.84,1.35,-7.25);
+          rest('lamp',side*3.84,1.35,-11.78);
+          if(k===0){
+            rest('cornice',side*6.7,5.56,-.45);
+            rest('shop',12.48+side*2.03,3.73,-7.22);
+          }else if(k===1)rest('wall',side*5.85,3.12,-.4);
+          else rest('rail',side*6.54,.985,2.65);
+        }
+        for(let i=-2;i<=2;i++)rest('portal',i*1.29,[7.62,5.083,4.655][k],[-.55,-1.86,-.42][k]);
+      }
       board(-6.52,['北门','南门','西入口'][k],['雪霁山庄','望江西路','林荫古道'][k]);
       for(const side of [-1,1]){
         // Low granite planters mark a broad, unobstructed walking lane.

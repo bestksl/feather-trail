@@ -1045,6 +1045,31 @@ const Heng=(()=>{
   // Per outing, not per frame or station change. Both banks and the
   // housing court can be empty. Birds that do visit get independent
   // clocks, cover in real trees, and a new landing point after each flight.
+  // Reuse the portal ridge tiles, canal rail and dam parapet dimensions.
+  function entryBirds(rng=Math.random){
+    const contacts=[],gx=spine(archZ);
+    for(const k of [-1,0,1]){
+      const h=crest+(k?4.77:6.76);
+      for(let i=k?-1:-3;i<=(k?1:3);i++)
+        contacts.push(Object.assign([gx+k*4.09+i*.89,h,archZ],{layer:'portal'}));
+    }
+    for(let j=0;j<6;j++){
+      const z=archZ-9.5+1.38*j;
+      contacts.push(Object.assign([outlet(z)-half(z)-.72,crest+.978,z],{layer:'rail'}));
+    }
+    const flock=Shushan.entranceFlock(plan.stations.indexOf(approach),approach,contacts,
+      ()=>crest+.024,(x,z)=>abs(x-spine(z))<2.14&&walkable(x,z),1,rng);
+    for(const a of flock)a.west=true;
+    for(const [start,side] of [[3,1],[21,-1],[49,1]]){
+      if(rng()>.46)continue;
+      const branches=Array.from({length:5},(_,i)=>Object.assign(
+        [start+i*1.86+rng()*.4,crest+1.08,20+side*railZ],{layer:'dam'}));
+      const i=Math.floor(5*rng());
+      flock.push({id:rng()<.58?1:4,stop:1,canopy:true,west:true,branches,
+        home:branches[i],refuge:branches[(i+2)%5],size:1,face:1,phase:rng()*6.28});
+    }
+    return flock;
+  }
   function foragers(obstacles,rng=Math.random){
     const seats=[],trees=obstacles.filter(o=>o.bark);
     const rand=(a,b)=>a+(b-a)*rng();
@@ -2436,7 +2461,7 @@ const Heng=(()=>{
       tick(t,camera,reduce){time.value=t;apron.tick(t,reduce);froth.position.y=.044*sin(7*t);lakeLife.update(reduce?0:t,camera);town.tick(camera)},
       dispose(){town.dispose();textures.forEach(t=>t.dispose())}};
   }
-  return {plan,chart,rideLane,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+  return {plan,chart,rideLane,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
     lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
     cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};

@@ -131,7 +131,7 @@ const DashuScene=(()=>{
       const p=[],uv=[],ix=[],tint=[];
       for(let i=0;i<=n;i++)for(let j=0;j<=n;j++){
         const a=x+j*160/n,b=z+i*160/n,k=i*(n+1)+j;
-        p.push(a,ground(a,b)-.005-(S.yard(a,b)?KaifuPark.bed(...S.campus(a,b)):0),b);uv.push(a/7,b/7);
+        p.push(a,S.naturalGround(a,b)-.005-(S.yard(a,b)?KaifuPark.bed(...S.campus(a,b)):0),b);uv.push(a/7,b/7);
         if(gardenPatch){
           const garden=templePatch?KaifuPark.clear(...S.campus(a,b),15)?0:25:min(max(abs(a-stations[36].x+3)-63,abs(b-stations[36].z+60)-56),max(abs(a-145)-40,abs(b+1391)-121));
           const m=max(0,min(1,1-garden/21))*(.82+.12*cos(a*.47+b*.28)+.06*sin(b*.74));
@@ -143,7 +143,7 @@ const DashuScene=(()=>{
       const span=160/n;
       for(let i=1;i<=n;i++)for(let j=1;j<=n;j++){
         const a=x+j*span,b=z+i*span,k=i*(n+1)+j;
-        if(gardenPatch||S.trail(a-span*.5,b-span*.5,false,true)>span*.72+4){
+        if(gardenPatch||S.trail(a-span*.5,b-span*.5,false,true)>span*.72+9){
           ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
           continue;
         }
@@ -152,8 +152,10 @@ const DashuScene=(()=>{
           const u=a-span+m,v=b-span+l,t=first+l*(span+1)+m;
           const raw=((span-max(l,m))*p[(k-n-2)*3+1]+min(l,m)*p[k*3+1]+abs(l-m)*p[(l>m?k-1:k-n-1)*3+1])/span;
           const d=S.trail(u,v,false,true),bed=ground(u,v)-.005;
-          const cut=max(0,min(1,(2.45-d)*1.45))*min(1,S.carriageGap(u,v)*.8);
-          p.push(u,raw+(bed-raw)*min(1,max(0,(4-d)*.72))-.175*cut,v);
+          // Keep the render mesh under both ribbons where paths cross.
+          const cut=max(0,min(1,(2.45-d)*1.45));
+          const apron=max(0,min(1,1-S.carriageGap(u,v)))*max(0,min(1,(9-d)*.5));
+          p.push(u,raw+(bed-raw)*min(1,max(0,(9-d)*.29))-.175*cut-.23*apron,v);
           uv.push(u/7,v/7);
           if(l*m)ix.push(t-span-2,t-1,t,t-span-2,t,t-span-1);
         }
@@ -276,7 +278,13 @@ const DashuScene=(()=>{
     stone.onBeforeCompile=shader=>{
       surfaceShader(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
-        'diffuseColor.rgb*=.60+.95*texture2D(map,vMapUv).ggg;');
+        `vec2 grain=vMapUv*1.34;
+          float chip=texture2D(map,grain).g;
+          float edge=abs(vMapUv.x-.69);
+          float joint=abs(fract(vMapUv.x*2.24+.19*floor(vMapUv.y*3.6))-.5);
+          float stain=smoothstep(.39,.69,edge+.56*chip);
+          diffuseColor.rgb*=mix(vec3(.64,.63,.59),vec3(.46,.51,.31),stain)+chip*1.4;
+          diffuseColor.rgb*=.78+.22*smoothstep(0.,.023,joint+fwidth(vMapUv.x));`);
     };
     const drive=lambert({map:soil,color:winter?0xbac1c5:0x787976,side:T.DoubleSide,
       polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
@@ -299,14 +307,14 @@ const DashuScene=(()=>{
     // The camera follows the smooth walking grade through the middle of each step.
     function flight(x,z,u,v,width){
       const length=hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length;
-      const half=width*.5,run=length-8;
+      const half=width*.5,run=length-5;
       if(run<4)return;
       const n=Math.ceil(run/.46),span=run/n;
       let prior;
       for(let j=0;j<n;j++){
-        const d=4+j*span,a=x+dx*d,b=z+dz*d;
+        const d=2.5+j*span,a=x+dx*d,b=z+dz*d;
         if(S.carriageGap(a,b)<1.35){prior=null;continue}
-        const w=half-.045+.018*sin(7*d);
+        const w=half-.045+.038*sin(7*d);
         const h=ground(a+dx*span*.5,b+dz*span*.5);
         const rise=ground(a+dx*span,b+dz*span)-ground(a,b);
         const top=h+.058,front=top-.5*rise,back=top+.5*rise;
@@ -354,13 +362,13 @@ const DashuScene=(()=>{
           if(prev)angle=Math.atan2((v-z)/len+(j?(prev[1]-v):(z-prev[1]))/hypot(prev[0]-a,prev[1]-b),
             (u-x)/len+(j?(prev[0]-u):(x-prev[0]))/hypot(prev[0]-a,prev[1]-b));
           // Test the centre of each strip so both approaches stop at the deck.
-          const slab=stairs&&j*len/n>5&&j*len/n<len-5&&S.carriageGap(a,b)>3;
+          const slab=stairs&&j*len/n>3&&j*len/n<len-3&&S.carriageGap(a,b)>3;
           const paved=j&&!onApron(a,b)&&!S.yard(a,b)&&!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n));
           for(let k=0;k<=4;k++){
             const r=width*(k*.25-.5),xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
             // Keep the paved switchback above unpaved spurs at crossings.
             const lift=avenue?.083:kind==='summit'?.078:surface===detail?.026:.043;
-            p.push(xx,stairs?ground(xx,zz)+(slab?-.11:.035):paving(xx,zz)+lift,zz);
+            p.push(xx,stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift,zz);
             uv.push(k/4,(dist+len*j/n)/width);
             if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
@@ -518,7 +526,36 @@ const DashuScene=(()=>{
       if(obstacles.some(o=>abs(o.x-x)<o.r+1.2&&abs(o.z-z)<o.r+.5))return;
       A.litter.push(Object.assign([x,h+.013,z],{layer:'ground',soil:ground}));
     }
-    ShushanGates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY:ground,entries:stations.slice(22,25)});
+    const entriesByStop=new Map([22,23,24,36].map(i=>[i,[]]));
+    ShushanGates.create({T,scene,night,season,owned,obstacles,occluders,grow,bush,soilY:ground,
+      entries:stations.slice(22,25),landing:(i,p)=>entriesByStop.get(i).push(p)});
+    const zooSeats=entriesByStop.get(36);
+    for(const side of [-1,1]){
+      const ledge=(layer,d,h,z)=>{
+        const [x,v]=Foothills.zooPoint(-570+side*d,z);
+        zooSeats.push(Object.assign([x,h,v],{layer}));
+      };
+      for(const d of [11.5,13.1,14.8,16.4])ledge('ticket',d,40.85,584.27);
+      for(let j=0;j<4;j++)ledge('rail',10+1.22*j,39.12,577);
+      ledge('lamp',7.8,40.52,589);
+    }
+    // At the street arch use the actual ridge tiles, benches and lamp caps.
+    // The temple forecourt has parked cars on both sides of the centre aisle.
+    const street=[],temple=[];
+    entriesByStop.set(29,street);
+    entriesByStop.set(21,temple);
+    for(const side of [-1,1]){
+      const {x,z}=stations[29];
+      street.push(Object.assign([x+side*4.4,28.09,z+6],{layer:'lamp'}),
+        Object.assign([x+side*7.21+.2,24.51,z+10],{layer:'bench'}));
+      for(const offset of [-1.1,0,1.1])
+        street.push(Object.assign([x+5.8*side+offset,31.396,z+18],{layer:'portal'}));
+      for(const j of [0,1,3,6]){
+        const [u,v]=S.axis(side*(10.55+3.1*j),-9.81);
+        temple.push(Object.assign([u,21.66,v],{layer:'car'}));
+      }
+    }
+    for(let k=-3;k<=3;k++)street.push(Object.assign([145+k*1.2,33.146,stations[29].z+18],{layer:'portal'}));
     // The three gates have paved aprons or ramps instead of raw forest soil.
     for(const [i,st] of stations.slice(22,25).entries()){
       const a=st.yaw;
@@ -663,10 +700,10 @@ const DashuScene=(()=>{
     // affect the seeded terrain or the roosts used by nocturnal birds.
     // Only the expanded daylight park uses these groups. Split real forks
     // between birds so a flight never ends on another flock member's seat.
-    const feedingSites=new Map(),gateStops=[22,23,24];
+    const feedingSites=new Map(),gateStops=[...entriesByStop.keys()];
     function singer(stop,branches,required=false){
       if(branches.length<2)return;
-      if(!night&&branches.length>=6&&[0,6,9,12,14,15,19,22,23,24,25,26,27,30,32,33,35].includes(stop))feedingSites.set(stop,branches);
+      if(!night&&branches.length>=6&&[0,6,9,12,14,15,19,25,26,27,30,32,33,35].includes(stop))feedingSites.set(stop,branches);
       const edge=gateStops.includes(stop)||[0,9,14,15,19,30].includes(stop);
       const grey=edge?.68:branches.length>=6?.28:.16;
       if(!required&&Math.random()<(edge?.05:.16))return;
@@ -692,9 +729,9 @@ const DashuScene=(()=>{
       // Sample a food patch once per outing, away from water, decks, walls
       // and steep ground. Returning birds choose a different contact in it.
       for(const [stop,tips] of feedingSites){
-        const {x,z,yaw}=stations[stop],gate=gateStops.includes(stop);
-        const flock=gate||stop===0||stop===27||Math.random()<.31;
-        if(Math.random()>(gate?.58:flock?.52:.6))continue;
+        const {x,z,yaw}=stations[stop];
+        const flock=stop===0||stop===27||Math.random()<.31;
+        if(Math.random()>(flock?.52:.6))continue;
         const id=flock?4:Math.random()<(season===3?.12:.33)?9:22;
         const count=flock?min(tips.length,6+floor(Math.random()*4)):1;
         const nearby=obstacles.filter(o=>abs(o.x-x)<o.r+26&&abs(o.z-z)<o.r+26);
@@ -703,8 +740,8 @@ const DashuScene=(()=>{
           nearby.every(o=>(o.x-u)**2+(o.z-v)**2>(o.r+.33)**2);
         let best=[],other=[];
         for(let k=0;k<(flock?14:9);k++){
-          const a=yaw+(Math.random()-.5)*(gate?1.55:4.8);
-          const d=8.6+Math.random()*(gate?13:14);
+          const a=yaw+(Math.random()-.5)*4.8;
+          const d=8.6+Math.random()*14;
           const cx=x+d*sin(a),cz=z-d*cos(a);
           if(!clear(cx,cz))continue;
           const group=[];
@@ -779,6 +816,7 @@ const DashuScene=(()=>{
       }
       // Use the existing trees inside the gate instead of planting in parking bays.
       if(i===21)for(const tree of gateTrees){
+        if(!night)temple.push(Object.assign(twig(tree,-1.45*sin(yaw),1.45*cos(yaw),1.55),{layer:'fork'}));
         const branch=twig(tree,1.5*sin(yaw),-1.5*cos(yaw),.35);
         perches.push(branch);A.tree.push(branch);
       }
@@ -859,7 +897,15 @@ const DashuScene=(()=>{
     }
     yield 81;
     const districtTick=Foothills.build({T,scene,texture,grow,bush,twig,singer,water,obstacles,occluders,seats,night,winter,season});
-    if(!night)feedGround();
+    if(!night){
+      feedGround();
+      for(const [i,contacts] of entriesByStop){
+        const st=stations[i],near=obstacles.filter(o=>hypot(o.x-st.x,o.z-st.z)<o.r+24);
+        const clear=(x,z)=>S.walkable(x,z)&&near.every(o=>hypot(o.x-x,o.z-z)>o.r+.27);
+        const top=(x,z)=>ground(x,z)+(i===24?.073:i===36?.05:i===21?.077:i===29?.02:.008);
+        seats.push(...S.entranceFlock(i,st,contacts,top,clear));
+      }
+    }
     // Restore the three layers missing under the tall, widely spaced crowns.
     // Sample once along the public paths. Keep the summit view, the stream of
     // basalt, feeding clearings and the sight lines at every entrance open.
@@ -909,10 +955,34 @@ const DashuScene=(()=>{
         if(size>.48)obstacles.push({x,z,r:size*.71});
       }
     }
+    // Broken basalt shelves on the uphill side of the tread. Group outcrops
+    // by spur, reusing the local stone batches and existing shade map.
+    function outcrop(x,z,dx,dz,width,length){
+      const normal=Math.atan2(-dz,dx);
+      for(let d=5;d<length-3;d+=2.3){
+        const a=x+dx*d,b=z+dz*d;
+        if(openView(a,b)||sin(a*.14+b*.062)+.53*cos(.124*b-.06*a)<-.18)continue;
+        const side=ground(a-dz*4,b+dx*4)>ground(a+dz*4,b-dx*4)?1:-1;
+        const shift=side*(width*.5+1.05+.45*cos(b*.47+a*.19));
+        const u=a-dz*shift,v=b+dx*shift;
+        if(S.trail(u,v,true)<.64||stations.some(st=>hypot(u-st.x,v-st.z)<5.5))continue;
+        const y=ground(u,v),size=.88+.32*cos(u*1.73+v*.92);
+        const slope=Math.atan((ground(u+dx,v+dz)-ground(u-dx,v-dz))*.5);
+        const list=bank(u,v).stone;
+        const stone=winter?0xc4c8cf:0x9e988a;
+        list.push([u,y+.07,v,1.67*size,1.02*size,.68,stone,normal+.055*sin(v),slope]);
+        list.push([u+.48*dx-side*.57*dz,y+.52*size,v+.48*dz+side*.57*dx,
+          1.43,.63*size,.86,winter?0xf5f9ff:0x8d926a,normal-.14*cos(u),slope]);
+        obstacles.push({x:u,z:v,r:.54});
+        if(!winter)bush(u-side*dz*.77,y+.78*size,v+side*dx*.77,.63+.48*size);
+        shade.fillStyle='rgba(22,34,13,.38)';
+        shade.beginPath();shade.arc((u+1920)*.4,(v+1920)*.4,.98,0,2*PI);shade.fill();
+      }
+    }
     // Low timber barriers are restricted to the downhill side of exposed
     // runs. Leave frequent gaps, especially at crossings and landings.
     function handrail(x,z,dx,dz,len,width){
-      const shoulder=width*.5+.29;
+      const shoulder=width*.5+.29,posts=[];
       const side=ground(x-dz*4,z+dx*4)<ground(x+dz*4,z-dx*4)?1:-1;
       let previous;
       for(let i=0;i<=len;i+=1.85){
@@ -923,6 +993,7 @@ const DashuScene=(()=>{
         const h=ground(u,v),list=bank(u,v).rail;
         list.push([u,h+.39,v,.15,1.22,.15,0x6a4932,0],[u,h+1.02,v,.18,.058,.18,0xac8660]);
         obstacles.push({x:u,z:v,r:.105});
+        if(!night)posts.push(Object.assign([u,h+1.049,v],{layer:'rail'}));
         if(previous!=null){
           const dh=h-previous;
           for(const [alt,size,color] of [[.89,.115,0x915f3b],[.38,.083,0x62412e]])
@@ -930,6 +1001,12 @@ const DashuScene=(()=>{
           for(let j=1;j<4;j++)obstacles.push({x:u-j*dx*.4625,z:v-j*dz*.4625,r:.07});
         }
         previous=h;
+      }
+      if(posts.length>=6&&Math.random()<.15){
+        const choices=posts.filter((_,i)=>i%2===0);
+        const home=choices[Math.floor(Math.random()*choices.length)];
+        seats.push({id:Math.random()<.58?4:19,stop:0,canopy:true,west:true,home,
+          refuge:choices.find(p=>p!==home),branches:choices,size:1,face:1,phase:Math.random()*6.28});
       }
     }
     for(const {points,width,kind,name} of S.roads){
@@ -939,6 +1016,7 @@ const DashuScene=(()=>{
         const [x,z]=points[i-1],[a,b]=points[i],length=hypot(a-x,b-z),dx=(a-x)/length,dz=(b-z)/length;
         if(length<9)continue;
         if(i%6===0)yield 81;
+        if(stairs)outcrop(x,z,dx,dz,width,length);
         for(let d=1;d<length;d+=1.15+pick()*1.45){
           const t=x+dx*d,k=z+dz*d;
           const density=.66+.21*cos(t*.108+k*.19)+.19*sin(t*.27-k*.039);
@@ -958,7 +1036,9 @@ const DashuScene=(()=>{
         }
         if(stairs||bend||kind==='north'){
           const grade=abs(ground(a,b)-ground(x,z))/length;
-          if(grade>(stairs?.135:.095)&&length>27)
+          if(stairs&&length>14&&grade>.11&&sin(x*.36+z*.49)>-.31)
+            handrail(x+dx*3,z+dz*3,dx,dz,length-6,width);
+          else if(!stairs&&grade>.095&&length>27)
             for(let d=6+pick()*8;d+10<length;d+=54+pick()*38)
               handrail(x+dx*d,z+dz*d,dx,dz,min(20+pick()*21,length-d-6),width);
         }
@@ -1006,6 +1086,12 @@ const DashuScene=(()=>{
           const face=mesh(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:texture(canvas)}),'登山路标');
           face.position.set(x-s*.067,y+1.65,z+c*.067);face.rotation.y=-st.yaw;
           obstacles.push({x,z,r:.15});
+          if(!night&&Math.random()<.33){
+            const at=r=>[x+c*r,y+2.04,z+s*r];
+            const branches=[at(-.52),at(0),at(.52)];
+            seats.push({id:4,stop:stations.indexOf(st),home:branches[Math.random()<.5?0:2],
+              refuge:branches[1],canopy:true,branches,size:1,face:1});
+          }
           break marker;
         }
       }
@@ -1058,8 +1144,17 @@ const DashuScene=(()=>{
     if(!night){
       seats.push({id:0,stop:2,waterside:true,home:A.water[4],refuge:A.water[8],size:1,face:1});
       const tower=S.tower;
-      const rim=a=>[tower.x+4.86*cos(a),tower.top+1.064,tower.z+4.86*sin(a)];
-      seats.push({id:23,stop:11,towerSeat:true,home:rim(2.5),refuge:rim(3.6),size:1,face:1});
+      if(Math.random()<.76){
+        const rim=tower.deckOut+.12,end=tower.start+tower.turn;
+        const start=floor(Math.random()*23);
+        const branches=Array.from({length:5},(_,j)=>{
+          const a=end+tower.landing+(start+j)*(2*PI-2*tower.landing)/27;
+          return Object.assign([tower.x+rim*cos(a),tower.top+1.064,tower.z+rim*sin(a)],{layer:'tower'});
+        });
+        const i=floor(Math.random()*5);
+        seats.push({id:Math.random()<.7?23:4,stop:11,towerSeat:true,branches,
+          home:branches[i],refuge:branches[(i+2)%5],size:1,face:1});
+      }
     }
     const localBirds=[...new Set(seats.map(a=>a.id))];
     // Publish the new perch sets together. An older scene can finish disposing later.

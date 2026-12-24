@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山四面山坡铺设登山石阶，自动骑行会绕开台阶','山路沿途增加木栏、岩坡和林下蕨丛','地图选北山口，沿路牌经半山云径步行登顶'];
+  const notes=['准备页移除画质卡片，选地图时视野更开阔','首次进入默认高清，保留你之前选过的画质','跟拍卡顿时，点游戏内的齿轮切换到流畅'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

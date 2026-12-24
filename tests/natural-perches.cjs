@@ -5,16 +5,19 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const expanded=true;
-const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark',...(expanded?['dashuheight','monkeypark','foothills','dashu','dashuscene']:[]),'shushan','trail','catalog','wildlife']
+const sources=['fishing','lowlands','heng','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark',...(expanded?['dashuheight','monkeypark','foothills','dashu','dashuscene']:[]),'shushan','trail','catalog','wildlife']
   .map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 let seed=2085;
 const math=Object.create(Math);
 math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-const {Shushan:S,Wildlife:W,Catalog}=vm.runInNewContext(sources+'\n({Shushan,Wildlife,Catalog})',
+const {Shushan:S,Wildlife:W,Heng,Catalog}=vm.runInNewContext(sources+'\n({Shushan,Wildlife,Heng,Catalog})',
   {THREE,document,atob,Math:math,matchMedia:q=>({matches:q.includes('coarse')})});
 assert.equal(S.forest().length,0);
 assert.equal(S.spots(22).length,0);
+const gates=new Map(),entrance=S.entranceFlock;
+S.entranceFlock=(...args)=>{gates.set(args[0],args);return entrance(...args)};
 const scene=new THREE.Scene(),land=S.create(scene,images,false,1);
+S.entranceFlock=entrance;
 const {tree,litter}=S.anchors;
 const shapes=new Set(tree.map(p=>p.style).filter(Number.isInteger));
 const layers=new Set(tree.map(p=>p.layer));
@@ -31,10 +34,55 @@ reset();
 assert.ok(!W.ids().includes(18)&&W.exchange(18));
 const {roost}=land;
 const ground=roost.members.filter(a=>a.flock==='sparrow');
-assert.ok([22,23,24].some(i=>ground.filter(a=>a.stop===i).length>=6));
+// Resample the real entrance paving and contacts without rebuilding the forest.
+let run=77413,example;
+const drawGate=()=>((run=(Math.imul(run,1664525)+1013904223)>>>0)/4294967296);
+assert.deepEqual([...gates.keys()].sort(),[21,22,23,24,29,36]);
+for(const stop of [...gates.keys(),'dam']){
+  let empty=0,groups=0,solo=0;
+  const places=new Set(),layers=new Set();
+  for(let i=0;i<1000;i++){
+    const party=stop==='dam'?Heng.entryBirds(drawGate).filter(a=>a.rests):
+      entrance(...gates.get(stop),22,drawGate);
+    if(!party.length){empty++;continue}
+    if(party[0].id===4){
+      groups++;
+      if(!example&&stop===22)example=party[0];
+    }else{solo++;assert.equal(party.length,1)}
+    assert.ok(!party[0].startHigh);
+    const perches=party.flatMap(b=>b.rests);
+    assert.equal(new Set(perches).size,perches.length);
+    for(const p of perches)layers.add(p.layer);
+    for(const [j,a] of party.entries()){
+      const [x,y,z]=a.home;
+      assert.ok(Number.isFinite(x+y+z));
+      places.add(Math.round(x*4)+','+Math.round(z*4));
+      for(const b of party.slice(j+1)){
+        assert.ok(Math.abs(x-b.home[0])>=1.04||Math.abs(z-b.home[2])>=.69);
+      }
+    }
+  }
+  console.log({stop,empty,groups,solo,locations:places.size,layers:[...layers]});
+  assert.ok(empty>=20&&empty<=70&&groups>780&&solo>65&&places.size>120&&layers.size>=2);
+}
+// A borrowed bicycle must not leave a bird suspended over an empty bay.
+const flock=S.dayFlock([example],S.ground),actor=flock.members[0];
+const [x,y,z]=actor.home,cam={x:x+24,y:y+1.6,z};
+flock.step(0,cam);
+let release;
+for(let i=0;i<24&&!release;i++)release=flock.cycleSeat({station:22},[x+4,y+.84,z]);
+assert.ok(release);
+assert.ok(flock.launch(actor.key,.2));
+flock.step(6,cam);
+assert.equal(actor.at.layer,'cycle');
+release();
+assert.ok(actor.trip&&!actor.trip.to.cycle);
+flock.step(19,cam);
+assert.ok(!actor.at.cycle&&!actor.rests.some(p=>p.cycle));
+
 assert.equal(new Set(ground.map(a=>a.refuge)).size,ground.length);
 assert.ok(roost.members.some(a=>a.flock==='magpie'));
-const first=ground.find(a=>a.fields&&a.spots.length>1),home=first.home;
+const first=ground.find(a=>!a.rests&&a.fields&&a.spots.length>1),home=first.home;
 const neighbours=ground.filter(a=>a.stop===first.stop);
 const walker={x:home[0],y:home[1]+1.62,z:home[2]};
 roost.step(0,walker);
