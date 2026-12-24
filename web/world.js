@@ -91,7 +91,7 @@ const World = (() => {
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
     if(b.glance)[u,v]=b.glance.source(u,v);
-    if(b.water?.feet&&!BirdFlight.egretBody(u,v))return false;
+    if(b.water?.feet&&!BirdFlight.egretBody(u,v,b.egretRight))return false;
     const pixels=masks[b.id];
     if(!pixels)return Math.hypot(u-.5,v-.5)<.4;
     const channels=pixels.length===96*96?1:4;
@@ -491,11 +491,17 @@ const World = (() => {
   let flightCenter,attention;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
-    const form=images[id]?.form;
+    const form=images[id]?.form,egretRight=id===6&&!!form?.right;
     const eye=form?.eye??eyes[id], facing=form?1:Wildlife.facing(id);
     if(form){
       b=images[id].profile??(images[id].profile={...b,fx:form.foot[0],fy:form.foot[1],eye,right:true});
-      a.flip=a.face!==1;
+      // Heng projects the walking direction onto the camera before pose().
+      // Keep that projection, reversing the left-facing base art's flip and
+      // lean together when the right-facing breeding plate is selected.
+      if(egretRight&&a.water?.wading){
+        a.flip=!a.flip;
+        a.tilt=-a.tilt;
+      }else a.flip=a.face!==1;
     }
     // Secondary actors are dropped from the render list out of frame.
     // Supply their world position without rendering any additional birds.
@@ -611,7 +617,7 @@ const World = (() => {
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
-    return {id,key,x,y,z,mode,air,visible,water,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
+    return {id,key,x,y,z,mode,air,visible,water,egretRight,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
   }
@@ -1070,6 +1076,7 @@ const World = (() => {
   }
   // Both the flight rig and the resting plate carry the same catch in
   // bill space. The parent's transform handles bank, mirroring and pitch.
+  const breedingBill=[.936,.129,.79,.091];
   function catchInBill(mesh,b,t){
     let prey=mesh.userData.prey;
     if(!b.fish){if(prey)prey.visible=false;return}
@@ -1081,7 +1088,7 @@ const World = (() => {
       prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
       prey.scale.setScalar(.22*b.fish);
     }else{
-      const [u,v,throatX,throatY]=Fishing.bills.get(b.id);
+      const [u,v,throatX,throatY]=b.egretRight?breedingBill:Fishing.bills.get(b.id);
       const k=b.stage==='吞鱼'?1-b.fish:0;
       // The opaque bill must cover the middle of the fish. Put the whole
       // midsection behind the cutout, even at maximum tail deflection.
@@ -1119,10 +1126,10 @@ const World = (() => {
         }
         continue;
       }
-      const key=b.water?.feet?'wading:'+b.key:b.key;
+      const key=b.water?.feet?(b.egretRight?'wadingR:':'wading:')+b.key:b.key;
       let mesh=flockMeshes.get(key);
       if(!mesh){
-        mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody():new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
+        mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody(b.egretRight):new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
           color:light[cam.place],alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true}));
         if(Wildlife.duck(b.id)){
           const line=mesh.userData.line={value:-1000};

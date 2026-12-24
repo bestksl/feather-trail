@@ -460,10 +460,18 @@ const BirdFlight=(()=>{
   }
   // The resting egret image includes both feet. Keep the trailing wing
   // and replace only the portion below the feathered thighs on the shoal.
-  const wingEdge=v=>.661+(v-.575)*.68;
-  function egretBody(u,v){return v<.575||u>wingEdge(v)&&v<.71}
-  function waderBody(){
-    const g=new T.BufferGeometry(),uv=[0,0,1,0,0,.575,wingEdge(.575),.575,1,.575,wingEdge(.71),.71,1,.71];
+  // The breeding plate faces right and its trailing feathers are lower.
+  // Use the same cut for the AF mask and the rendered silhouette.
+  const plainEgret={cut:.575,tail:.71,edge:.661,slope:.68};
+  const breedingEgret={cut:.612,tail:.79,edge:.616,slope:.66};
+  function egretBody(u,v,right=false){
+    const {cut,tail,edge,slope}=right?breedingEgret:plainEgret;
+    return v<cut||v<tail&&(right?1-u:u)>edge+(v-cut)*slope;
+  }
+  function waderBody(right=false){
+    const {cut,tail,edge,slope}=right?breedingEgret:plainEgret;
+    const g=new T.BufferGeometry(),uv=[0,0,1,0,0,cut,edge,cut,1,cut,edge+(tail-cut)*slope,tail,1,tail];
+    if(right)for(let i=0;i<uv.length;i+=2)uv[i]=1-uv[i];
     g.setAttribute('position',new T.Float32BufferAttribute(
       uv.flatMap((u,i)=>i%2?[.5-u,0]:[u-.5]),3));
     g.setAttribute('uv',new T.Float32BufferAttribute(uv.map((u,i)=>i%2?1-u:u),2));
@@ -493,19 +501,43 @@ const BirdFlight=(()=>{
     return b=>{
       k=0;
       parent.updateMatrix();legs.matrix.copy(parent.matrix).invert();
-      const d=hypot(b.dx,b.dz)||1,dx=b.dx/d,dz=b.dz/d;
+      // Both the bill and the hocks must follow the *visible* profile. The
+      // unscaled normal survives mirroring and the rotation of a bill strike.
+      // Keep some depth in oblique views without letting the toes turn edge-on.
+      const m=parent.matrix.elements,side=(parent.scale.x<0)!==!!b.egretRight?1:-1;
+      const norm=hypot(m[10],m[8])||1,rx=side*m[10]/norm,rz=-side*m[8]/norm;
+      const depth=clamp((b.dz*rx-b.dx*rz)/(hypot(b.dx,b.dz)||1),-.76,.76);
+      const profile=Math.sqrt(1-depth*depth);
+      const dx=rx*profile-rz*depth,dz=rz*profile+rx*depth;
+      const size=abs(parent.scale.x)/.84*(b.egretRight?.84:1);
       for(let i=0;i<2;i++){
         const f=b.water.feet[i];
-        hip.set((i?.626:.556)-.5,.5-.55,0).applyMatrix4(parent.matrix);
         foot.set(f.x,f.y,f.z);
-        const bend=.045+.11*f.lift+.07*max(0,b.tilt-.1);
-        heel.lerpVectors(hip,foot,.36);
-        heel.x-=dx*bend;heel.z-=dz*bend;
-        segment(hip,heel,.014);segment(heel,foot,.011);
+        // Anchor under the feathers. Follow the planted foot's own lane,
+        // rather than assigning one leg permanently to the front of the body.
+        hip.set(b.egretRight?-.056:.084,b.egretRight?-.073:-.037,0).applyMatrix4(parent.matrix);
+        const lane=clamp((f.z-hip.z)*dx-(f.x-hip.x)*dz,-.04*size,.04*size);
+        const swing=clamp(((f.x-hip.x)*dx+(f.z-hip.z)*dz)*.21,-.035*size,.035*size);
+        hip.x+=dx*swing-dz*lane;hip.z+=dz*swing+dx*lane;
+        // Two links in the stride plane. Choose the rear solution for the
+        // exposed joint, easing to a small flex at full extension.
+        const run=(f.x-hip.x)*dx+(f.z-hip.z)*dz,drop=hip.y-f.y;
+        const span=max(.001,hypot(drop,run)),upper=.178*size,lower=.233*size;
+        const along=clamp(.5+(upper*upper-lower*lower)/(2*span*span),.32,.46);
+        const flex=Math.sqrt(max(0,upper*upper-(span*along)**2)+(.027*size)**2);
+        const back=flex*drop/span;
+        heel.lerpVectors(hip,foot,along);
+        heel.x-=dx*back;heel.z-=dz*back;
+        heel.y=hip.y-clamp(drop*along+flex*run/span,drop*.29,drop*.63);
+        segment(hip,heel,.012*size);segment(heel,foot,.0095*size);
+        // The three front toes gather and point down as the foot clears
+        // the water, then open before contact. The short hind toe trails.
+        const fold=f.lift*(.7-.25*clamp(run/(.17*size),-1,1));
         for(let j=-1;j<=2;j++){
-          const reach=j===2?-.065:j?.122:.153,spread=j===2?0:j*.045;
-          toe.set(foot.x+dx*reach-dz*spread,foot.y-.008-.046*f.lift,foot.z+dz*reach+dx*spread);
-          segment(foot,toe,.006);
+          const reach=(j===2?-.053:(j?.111:.139)*(1-fold*.52))*size;
+          const spread=j===2?0:j*.042*size*(1-fold);
+          toe.set(foot.x+dx*reach-dz*spread,foot.y-size*(.008+(j===2?.02:.085)*fold),foot.z+dz*reach+dx*spread);
+          segment(foot,toe,.005*size);
         }
       }
       legs.instanceMatrix.needsUpdate=true;

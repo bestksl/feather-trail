@@ -954,8 +954,8 @@ window.FieldAccount=(()=>{
       const node=document.createElement(tag);
       node.textContent=text;parent.append(node);return node;
     };
-    function row(player,race){
-      const line=add(root,'div','');
+    function row(group,player,race){
+      const line=add(group,'div','');
       line.className='playerRow'+(player.me?' mine':'');
       const pos=add(line,'b',player.rank);
       if(player.rank<=3)pos.className='medal medal'+player.rank;
@@ -987,7 +987,7 @@ window.FieldAccount=(()=>{
       hint.textContent=user?'正在读取成绩…':race?'登录后参加鸟赛，可在资料中公开成绩。':'登录并同步鸟种后自动上榜，昵称默认隐藏。';
       account.textContent=user?'排名设置':'登录 / 注册';
       account.onclick=open;
-      root.textContent='正在读榜…';root.scrollTop=0;
+      root.classList.remove('manyRanks');root.textContent='正在读榜…';root.scrollTop=0;
       try{
         const data=await api(race?'rank':'rank?board=journal');
         if(!root.isConnected||ticket!==request)return;
@@ -1007,7 +1007,13 @@ window.FieldAccount=(()=>{
           }
         }else if(user)hint.textContent='登录状态已变化，请刷新页面。';
         root.replaceChildren();
-        for(const player of rows)row(player,race);
+        // Keep the server's order and tied ranks when a short screen splits each ten into two columns.
+        root.classList.toggle('manyRanks',rows.length>5);
+        for(let i=0;i<rows.length;i+=10){
+          const group=add(root,'div','');
+          group.className='rankGroup';
+          for(const player of rows.slice(i,i+10))row(group,player,race);
+        }
         if(!rows.length)add(root,'p',race?'还没有公开的真人鸟赛成绩。':'还没有玩家同步鸟种记录。');
       }catch(e){
         if(!root.isConnected||ticket!==request)return;
