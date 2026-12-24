@@ -7,13 +7,13 @@
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to six players.
 
 > **Latest · 2026.12.24**　Mount Dashu 4.0 (44 stops, 8.06 km), four map 2.0 expansions, a 420-species field guide, top-ten guide and live-race rankings, and a 30-second cooldown for the sightseeing shuttle.  
-> [Read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg)　·　[Map aerials](docs/media/shushan-overview.jpg)　·　[West-expansion wetlands](docs/media/shushan-wetland.jpg)
+> [Read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg)　·　[Mount Dashu · latest 4.0 map](docs/media/shushan-overview.jpg)　·　[West-expansion wetlands](docs/media/shushan-wetland.jpg)
 
 ## Latest in-game shots · 2026.12.24
 
-| [![Mount Dashu north gate: new stone gateway and Banbian Street](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![Kaifu Temple lookout: five-courtyard temple below the TV tower](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![Aerial game map of Mount Dashu and West Park](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
+| [![Mount Dashu north gate: new stone gateway and Banbian Street](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![Kaifu Temple lookout: five-courtyard temple below the TV tower](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![Latest 4.0 in-game map of Mount Dashu and West Park: 44 stops and the full trail network](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
 | --- | --- | --- |
-| **Mount Dashu · North Gate**　new gateway, Banbian Street and a teammate heading in | **Kaifu Temple lookout**　five-courtyard temple below, TV tower above | **Mount Dashu & West Park**　aerial game map |
+| **Mount Dashu · North Gate**　new gateway, Banbian Street and a teammate heading in | **Kaifu Temple lookout**　five-courtyard temple below, TV tower above | **Mount Dashu & West Park**　latest 4.0 in-game map |
 | [![East-slope stone steps: new steps, rails and signs](docs/media/update-2026-12-24-03-stairs.jpg)](docs/media/update-2026-12-24-03-stairs.jpg) | [![Giraffe enclosure](docs/media/update-2026-12-24-04-giraffe.jpg)](docs/media/update-2026-12-24-04-giraffe.jpg) | [![Squirrel monkey enclosure](docs/media/update-2026-12-24-05-monkey.jpg)](docs/media/update-2026-12-24-05-monkey.jpg) |
 | **East-slope trail**　new stone steps, wooden rails and signs | **Giraffe enclosure**　Hefei Wildlife Park | **Squirrel monkey enclosure**　Hefei Wildlife Park |
 | [![Sightseeing shuttle: three travel choices after picking a stop on the map](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![Field-guide and live-race rankings: top ten on the first screen (all names anonymised)](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![New loading screen: real reading progress and a bird fact](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
@@ -132,7 +132,7 @@ The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop
 | --- | --- |
 | **Looking east** · Hefei beyond the railing | **Looking south** · Kaifu Temple in the snow |
 
-Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [map of Mount Dashu and its three entrances](docs/media/shushan-overview.jpg), [western wetlands and Peach Blossom Island](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera. The two maps use a longer draw distance and lighter fog to show the terrain.
+Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [Mount Dashu overview](docs/media/shushan-overview.jpg) is the current 4.0 in-game map with all 44 stops and the latest trail network. The [West Park aerial](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera with a longer draw distance and lighter fog.
 
 Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 124 species, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
 
@@ -144,9 +144,9 @@ Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at ni
 
 From the summit, look east for soaring raptors or follow the western ridge trail to find visitors in the canopy. [More screenshots and camera originals](docs/screenshots/README.md).
 
-| [![Mount Dashu and West Park · aerial map](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![West Park and Peach Blossom Island · aerial map](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
+| [![Mount Dashu and West Park · latest 4.0 in-game map](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![West Park and Peach Blossom Island · aerial](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
 | --- | --- |
-| Mount Dashu and West Park · aerial map | West Park and Peach Blossom Island · aerial map |
+| Mount Dashu and West Park · latest 4.0 in-game map | West Park and Peach Blossom Island · aerial |
 
 ## Accounts and backups
 

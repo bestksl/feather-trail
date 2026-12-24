@@ -14,7 +14,7 @@
 
 ## 从淠河到蜀山之巅
 
-在 12 月 24 日版本里，打开小地图选站即可前往这些景点。下面为最新地图选图封面、观景廊实拍与地图航拍。
+在 12 月 24 日版本里，打开小地图选站即可前往这些景点。下面为最新地图选图封面、观景廊实拍与地图总览。
 
 | [![横排头 · 新选图封面：溢流坝、放水闸与红鸢](../media/update-2026-12-24-11-hengpaitou.jpg)](../media/update-2026-12-24-11-hengpaitou.jpg) | [![牛角大圩 · 新选图封面：风车花海](../media/update-2026-12-24-12-niujiao.jpg)](../media/update-2026-12-24-12-niujiao.jpg) |
 | --- | --- |
@@ -23,8 +23,8 @@
 | 金秋湖畔 · 新选图封面（秋日长椅） | 姥山岛 · 新选图封面（中庙码头与游船） |
 | [![大蜀山 · 观景廊东望合肥天际线](../media/shushan-gallery-east.jpg)](../media/shushan-gallery-east.jpg) | [![大蜀山 · 观景廊南望雪后开福寺](../media/shushan-gallery-south.jpg)](../media/shushan-gallery-south.jpg) |
 | 大蜀山 · 观景廊东望 | 大蜀山 · 观景廊南望 |
-| [![大蜀山与西扩公园 · 航拍地图](../media/shushan-overview.jpg)](../media/shushan-overview.jpg) | [![西扩公园与桃花岛 · 航拍地图](../media/shushan-wetland.jpg)](../media/shushan-wetland.jpg) |
-| 大蜀山与西扩公园 · 航拍地图 | 西扩公园与桃花岛 · 航拍地图 |
+| [![大蜀山与西扩公园 · 4.0 最新游戏地图](../media/shushan-overview.jpg)](../media/shushan-overview.jpg) | [![西扩公园与桃花岛 · 航拍](../media/shushan-wetland.jpg)](../media/shushan-wetland.jpg) |
+| 大蜀山与西扩公园 · 4.0 最新游戏地图 | 西扩公园与桃花岛 · 航拍 |
 
 ## 双机双镜与微距拍虫
 

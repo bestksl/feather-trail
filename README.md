@@ -7,13 +7,13 @@
 **[网页版 · 在线游玩](https://180.184.86.243:8443/)**　支持单人探索、AI 组队和最多 6 人联机体验赛，红蓝各 3 席。项目免费开放，无广告、内购或付费内容。
 
 > **最近更新 · 2026.12.24**　大蜀山 4.0（44 个站点、8.06 km 主盘山路）、四图 2.0、420 种鸟图鉴、图鉴与真人鸟赛十强榜；景区观光车直达每次乘车后冷却 30 秒。  
-> [查看 12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[大蜀山与西扩公园航拍](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛航拍](docs/media/shushan-wetland.jpg)
+> [查看 12 月 24 日近期更新长图](docs/media/update-2026-12-24.jpg)　·　[大蜀山与西扩公园 · 4.0 最新地图](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛航拍](docs/media/shushan-wetland.jpg)
 
 ## 最新实拍 · 2026.12.24
 
-| [![大蜀山北门实况：新牌楼与半边街入口](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![开福寺观景台：五进院落与山顶电视塔同框](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![大蜀山与西扩公园游戏地图航拍](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
+| [![大蜀山北门实况：新牌楼与半边街入口](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![开福寺观景台：五进院落与山顶电视塔同框](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![大蜀山与西扩公园 4.0 最新游戏地图：44 个站点与完整路网](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
 | --- | --- | --- |
-| **大蜀山 · 北门**　新牌楼、半边街和一起进山的队友 | **开福寺观景台**　山下是五进院落，山上是电视塔 | **大蜀山与西扩公园**　游戏地图航拍 |
+| **大蜀山 · 北门**　新牌楼、半边街和一起进山的队友 | **开福寺观景台**　山下是五进院落，山上是电视塔 | **大蜀山与西扩公园**　4.0 最新游戏地图 |
 | [![东坡登山道实况：新石阶与路标](docs/media/update-2026-12-24-03-stairs.jpg)](docs/media/update-2026-12-24-03-stairs.jpg) | [![长颈鹿园实况](docs/media/update-2026-12-24-04-giraffe.jpg)](docs/media/update-2026-12-24-04-giraffe.jpg) | [![松鼠猴园实况](docs/media/update-2026-12-24-05-monkey.jpg)](docs/media/update-2026-12-24-05-monkey.jpg) |
 | **东坡登山道**　新石阶、木栏和路标 | **长颈鹿园**　合肥野生动物园 | **松鼠猴园**　合肥野生动物园 |
 | [![观光车直达：地图选站后的三个出行选项](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![图鉴总榜与真人鸟赛榜示意：首屏十位，昵称全部匿名](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![新启动页：真实读取进度与鸟类小知识](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
@@ -152,9 +152,9 @@
 
 **大蜀山 · 开福寺**　沿电视塔外侧的螺旋梯登上观景廊，就能找到上面两个机位。想把山和寺院一起拍进画面，可以去「开福寺观景台」。从「开福寺山门」还能步行进殿。
 
-**地图航拍**　[大蜀山全景与三个入口](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛](docs/media/shushan-wetland.jpg)
+**地图总览**　[大蜀山与西扩公园 · 4.0 最新游戏地图](docs/media/shushan-overview.jpg)　·　[西扩公园与桃花岛 · 航拍](docs/media/shushan-wetland.jpg)
 
-这两幅总览和海报中标有「航拍」的画面用开发相机拍摄。为看清远处地形，总览图拉长了视距、减淡了远雾。
+大蜀山总览取自 4.0 当前游戏地图，含全部 44 个站点与最新路网；西扩公园航拍和海报中标有「航拍」的画面用开发相机拍摄，为看清远处地形拉长了视距、减淡了远雾。
 
 单人和 AI 模式下，大蜀山有 44 个站点，可穿过半边街到北门，或在西南麓的合肥野生动物园游览百鸟园、松鼠猴园和长颈鹿园，北门至主峰的地面高差约 226 米。主盘山路全长约 8.06 公里，可沿支路抄近道。小地图每条等高线相差 20 米。高度和里程均为游戏内尺度。
 
@@ -189,9 +189,9 @@
 
 **横排头**　从北侧桥头穿过牌坊，沿堤顶走到林荫路的转弯处，溢流坝才在右手边展开。从芦苇浅湾向西南望，沙洲边缘偶尔有白鹡鸰觅食。去淠河西滩可走北侧 S330 桥。走到听瀑滩附近，打开小地图，点「选站」里的「小坝放水」，留意水流下方有没有白鹭在等鱼。穿过白色闸楼，沿渠向南走到清渠桥，能望见林间的七层清源楼。新增分流堤凉亭，地图共 19 个站点，可选四季。地形和距离按游戏步行节奏缩放。
 
-| [![大蜀山与西扩公园 · 航拍地图](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![西扩公园与桃花岛 · 航拍地图](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
+| [![大蜀山与西扩公园 · 4.0 最新游戏地图](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![西扩公园与桃花岛 · 航拍](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
 | --- | --- |
-| 大蜀山与西扩公园 · 航拍地图 | 西扩公园与桃花岛 · 航拍地图 |
+| 大蜀山与西扩公园 · 4.0 最新游戏地图 | 西扩公园与桃花岛 · 航拍 |
 
 ## 网页版录像和照片
 
