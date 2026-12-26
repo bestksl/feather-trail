@@ -59,6 +59,24 @@ function checkDrive(flight,interval){
   assert.equal(pursuit.frames,0);assert.equal(exposures.length,6);
 }
 for(const interval of [50,1000/17,1000/15,1000/12,100,125,1000/6,250,1000/3])for(const flight of [false,true])checkDrive(flight,interval);
+// Desktop taps, held presses during lift, and uninterrupted flight cadence.
+for(const source of ['key','mouse'])for(const flight of [false,true]){
+  let time=0;
+  const shots=[],second=flight?50:135;
+  const drive={...env,travel:{},CameraKit:{drive:{interval:50}},lens(){},
+    performance:{now:()=>time},CameraPower:{canShoot:()=>true},
+    shoot(){shots.push(time);drive.lastCapture=time}};
+  const pursuit=vm.runInNewContext(fs.readFileSync(require.resolve('../web/pursuit.js'),'utf8')+'\nPursuit',drive);
+  pursuit.press(source);
+  assert.deepEqual(shots,[]);
+  pursuit.observe(flight);
+  drive.travel=null;pursuit.repeat();
+  time=second-1;pursuit.repeat();assert.deepEqual(shots,[0]);
+  time=second;pursuit.repeat();
+  time+=50;pursuit.repeat();
+  pursuit.release(source);time+=50;pursuit.repeat();
+  assert.deepEqual(shots,[0,second,second+50]);
+}
 // At 30/60/120 Hz, a fractional frame deadline must not drift by a
 // full display frame on every exposure. A slow disk must not queue a burst.
 for(const hz of [30,60,120]){

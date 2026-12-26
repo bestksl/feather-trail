@@ -88,7 +88,7 @@ The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 c
 - **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
 - **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. When the bird takes off, swipe or rotate a phone with gyroscope support to keep its eye in focus. Hold the shutter for continuous shooting. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
 
-On phones the game opens in landscape and requests fullscreen on the first tap on the loading screen or map picker when supported. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, hold the right mouse button to raise the camera and left-click to shoot. **B** opens the guide and **P** opens the album.
+On phones the game opens in landscape and requests fullscreen on the first tap on the loading screen or map picker when supported. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, press Q to raise or lower the camera and hold the left mouse button or Space for a burst. **B** opens the guide and **P** opens the album.
 
 **Flight viewer** · [See a sample](docs/rendering/flight-preview.png) or run `npm run build:flight` and open `dist/flight-preview.html` in a browser. Pick any of the 420 species, rotate the view and slow playback to a quarter speed. Each mesh uses the perched bird’s own image. Underwing markings and rear views are approximations.
 
@@ -169,7 +169,7 @@ These are experiments under consideration. The current game runs in a browser wi
 
 The **v0.1.0-beta.1** downloads were released as Feather Trail with five maps, field recordings and AI races. Build from the current source for Laoshan Island, summit rides, macro photography and in-flight bursts. Offline builds save locally. Accounts and live multiplayer require a server.
 
-- **Windows and macOS** · Walk with WASD. Hold the right mouse button or F to raise the camera, zoom with the mouse wheel and shoot with the left button or Space. Resizing the window keeps the keyboard and mouse controls.
+- **Windows and macOS** · Walk with WASD. Press Q to raise or lower the camera, or hold F or the right mouse button for a quick look. Track with the mouse, trackpad or arrow keys. Hold Shift for fine adjustments. Zoom with the wheel or a two-finger vertical swipe, and pan with a horizontal swipe. Tap the left mouse button or Space for one shot, or hold for a burst.
 - **Android** · Hold the phone horizontally. Walk with the left thumbstick, swipe to look around and tap the camera button to aim and shoot. This APK uses a temporary test signature.
 - **Offline web ZIP** · Extract the archive and open `index.html` in a browser that supports WebGL. No server is required.
 

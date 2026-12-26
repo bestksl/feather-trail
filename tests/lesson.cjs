@@ -72,6 +72,10 @@ async function check(browser,base,width,height,touch){
     else await aim(p,touch);
     assert.equal(await p.innerText('#lessonRaise'),'举镜');
     if(keys){
+      await p.keyboard.press('q');
+      await p.waitForSelector('#lessonShoot:enabled');
+      await p.keyboard.press('q');
+      await p.waitForSelector('#lessonRaise:visible');
       await p.keyboard.press('Enter');
       await p.waitForSelector('#lessonShoot:enabled');
       // Moving the eye away after AF lock must disarm the shutter.

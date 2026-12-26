@@ -94,7 +94,10 @@ const Pursuit=(()=>{
   // Start on the down event. The only interval is between actual frames,
   // measured from exposure start so encoding time does not add a second delay.
   function press(source){
-    if(burst||!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot(true))return;
+    // A held desktop shutter can start as soon as the finder seats.
+    // Releasing it during the lift cancels the press without an exposure.
+    if(travel&&source!=='mouse'&&source!=='key')return;
+    if(burst||!hold||!ready||dialog.open||document.hidden||!CameraPower.canShoot(true))return;
     burst={source,n:0,next:0};
     repeat();
   }
@@ -103,7 +106,8 @@ const Pursuit=(()=>{
   }
   function repeat(){
     if(!burst)return;
-    if(!hold||!ready||travel||dialog.open||document.hidden||!CameraPower.canShoot()){burst=null;return}
+    if(!hold||!ready||dialog.open||document.hidden||!CameraPower.canShoot()){burst=null;return}
+    if(travel)return;
     const now=performance.now();
     if(driveFull()||now<burst.next)return;
     const before=lastCapture,owner=burst;
@@ -118,6 +122,11 @@ const Pursuit=(()=>{
     // Absorb small frame-timing errors without catching up after a stall.
     const interval=CameraKit.drive.interval;
     burst.next=Math.max(burst.n?burst.next:lastCapture,lastCapture-interval*.12)+interval;
+    // A normal laptop click can outlast a frame at 15–20 fps. Give
+    // stationary subjects a short tap window, keeping flight at full speed.
+    if(!burst.n&&!flying&&(burst.source==='key'||burst.source==='mouse')){
+      burst.next=Math.max(burst.next,lastCapture+135);
+    }
     burst.n++;
   }
   return {observe,reset,choose,step,refine,frame,status,press,release,repeat,
