@@ -101,9 +101,16 @@ const output=process.env.XY_CAPTURE;
      await page.keyboard.press('Escape');
      await page.waitForFunction(()=>!rig.free&&!document.pointerLockElement);
    }
+   // Space jumps in the wide view. Let both the player and the startled
+   // subject land before aiming at the new perch with a stationary cursor.
+   await page.waitForFunction(()=>!cam.jumpTime&&group.some(b=>b.key===0&&!b.flight));
    if(!mobile){
+     await pan(0);
+     const point=await bird(0);
+     await page.mouse.move(point.x,point.y);
      await page.keyboard.down('f');await aimed();await locked(0);
      await page.keyboard.up('f');await wide();
+     await pan(0,width*.59);
      const q=await bird(0);
      await page.mouse.move(q.x,q.y);await page.mouse.down(right);await aimed();
      await locked(0);
@@ -119,6 +126,7 @@ const output=process.env.XY_CAPTURE;
      // Cancel an in-progress hold. A stale long-press timer must not reopen the finder.
      await touch('touchStart',{id:1,...p});
      await touch('touchCancel');await page.waitForTimeout(650);await checkEmpty();
+     await pan(0);
      await touch('touchStart',await center('#af',1));await aimed();await locked(0);
      await touch('touchEnd');await retract();await wide();await checkEmpty();
    }
@@ -157,8 +165,19 @@ const output=process.env.XY_CAPTURE;
      else{
        // Move targets near the edge into the telephoto field before focusing.
        await page.waitForTimeout(360);
-       await pan(i);
-       try{await locked(i)}catch(error){
+       // Wild birds can depart during the lens transition. Reframe only
+       // if the original subject actually left the focus area.
+       const reframe=async()=>{
+         await page.waitForFunction(id=>group.some(b=>b.key===id&&!b.flight),i);
+         await pan(i);
+       };
+       await reframe();
+       try{
+         const left=await page.waitForFunction(id=>lock===id?'locked':
+           group.some(b=>b.key===id&&(b.flight||!b.visible))?'left':false,i,{timeout:4500});
+         if(await left.jsonValue()==='left')await reframe();
+         await locked(i);
+       }catch(error){
          console.log('Focus failure',await page.evaluate(i=>{
            const b=group.find(b=>b.id===i);
            return {hold,travel,lock,acquire,moveRate,clock,subject:subjectAt(...World.sight())?.id,b,player:[cam.x,cam.z,cam.yaw,cam.pitch]};
@@ -173,8 +192,9 @@ const output=process.env.XY_CAPTURE;
        await page.waitForFunction(n=>photos.length===n,number+1);
        await retract();
      }else{
-       // Real Chromium button chord. The second press only produces mousedown.
-       await page.mouse.down(left);await page.mouse.up(left);await page.mouse.up(right);
+       // Queue both edges of one click together so a slow render cannot
+       // stretch a test click into a held burst. Keep the right button down.
+       await Promise.all([page.mouse.down(left),page.mouse.up(left)]);await page.mouse.up(right);
      }
      await wait('#receipt');await wide();await click('#receipt');await wait('#continue');
      const shot=await page.evaluate(()=>[photos[0].bird,photos[0].score,photos[0].src.length]);
