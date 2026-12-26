@@ -467,3 +467,32 @@
 @keyframes shuttleIn{from{opacity:0}to{opacity:1}}
 @keyframes shuttleRide{from{left:0}to{left:calc(100% - 54px)}}
 @media(prefers-reduced-motion:reduce){.shuttleTrack svg{animation:none;left:calc(50% - 27px)}}
+
+/* Laptop shortcuts stay in the side margins, away from the AF and buffer. */
+@media (pointer:fine) and (min-width:861px) and (min-height:520px){
+ #camera:not(.aiming) #observe:not([hidden]){display:block;max-width:none;background:#0a201ee0}
+ #camera #observe .desktop{display:grid;grid-template-columns:auto auto;gap:7px 16px}
+ #camera #observe .desktop b{display:flex;align-items:center;gap:6px;white-space:nowrap}
+ #camera #observe em{line-height:1.15;font-style:normal}
+ #camera #observe #lookLabel{grid-column:1/-1;padding-top:6px;border-top:1px solid #ffffff30;color:#d1e2dc;font-size:12px}
+ #camera[data-finder].aiming #onboard .desktop{gap:0;flex-wrap:wrap}
+ #onboard .desktop b{font-weight:500;white-space:nowrap}
+ #onboard .desktop b+b:before{content:'·';margin:0 .6em;color:var(--accent)}
+}
+
+/* A narrow browser window can still have only a mouse or trackpad.
+   Leave the thumb controls available to touchscreen laptops. */
+@media (pointer:fine) and (max-width:860px) and (orientation:landscape) and (not (any-pointer:coarse)){
+ #camera :is(#stick,#touchPoint,.fieldMotion,#af,#shutter,#gyro,#observe .mobile,#onboard .mobile){display:none!important}
+ #camera #zoomSlider{pointer-events:auto}
+ #camera footer #listen{bottom:var(--home);right:var(--edge);width:46px;height:46px}
+}
+@media (pointer:fine) and (orientation:landscape) and (min-width:680px) and (max-width:860px) and (min-height:410px) and (not (any-pointer:coarse)){
+ #camera:not(.aiming) #observe:not([hidden]){
+   display:block;top:auto;bottom:calc(var(--safe-b) + 18px);max-width:none;padding:7px 10px;
+   background:#0a201ee0;font-size:11px
+ }
+ #camera #observe .desktop{display:grid;grid-template-columns:auto auto;gap:4px 12px}
+ #camera #observe .desktop b{display:flex;align-items:center;gap:5px}
+ #camera #observe #lookLabel{grid-column:1/-1;color:#d1e2dc}
+}

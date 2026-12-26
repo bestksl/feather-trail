@@ -134,7 +134,7 @@
 <link rel="stylesheet" href="entrygates.css">
 <link rel="stylesheet" href="birdwalk.css">
 <main id="camera">
-  <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，按住右键或长按画面举镜对焦，左键或空格拍摄"></canvas>
+  <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，Q 切换举镜，按住右键、F 或长按画面举镜，举镜后方向键跟拍，左键或空格拍摄，按住连拍"></canvas>
   <div class="shade"></div>
   <div id="carried" aria-hidden="true"><div class="grip"><img id="gear" alt="" draggable="false">
   <svg id="shoe" viewBox="0 0 120 132">
@@ -246,11 +246,15 @@
   </aside>
 
   <div id="observe">
-    <div class="desktop"><em>WASD</em> 行走<span></span><b id="lookLabel">单击环视 · Esc 释放</b><span></span><i data-icon="mouse"></i>按住右键举镜<span></span>左键拍摄</div>
+    <div class="desktop">
+      <b><em>WASD</em> 行走</b><b><em>H</em> 听声</b>
+      <b><em>Q</em> 举镜 / 收镜</b><b><em>空格</em> 连拍</b>
+      <b id="lookLabel">单击环视 · Esc 释放</b>
+    </div>
     <div class="mobile">左手移动　·　摇杆滑到「下蹲」　·　右手转向</div>
   </div>
   <div id="onboard" class="pill">
-    <span class="desktop">移动鼠标跟焦　·　滚轮变焦　·　左键拍摄</span>
+    <span class="desktop"><b>方向键跟拍</b><b class="zoomHint">滚轮变焦</b><b>按住空格连拍</b></span>
     <span class="mobile">先识别主体<br>再对焦鸟眼</span>
   </div>
   <div class="pill" id="toast" role="status" hidden></div>

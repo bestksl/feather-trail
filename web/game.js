@@ -122,6 +122,7 @@ function position(e){
 function vector(x,y){return turned?{x:y,y:-x}:{x,y}}
 const defaultLens=()=>clamp(Math.round(375*Math.min(1,canvas.clientWidth/canvas.clientHeight)/10)*10,220,480);
 let tele=defaultLens(),hold=null,travel=null,focusTime=0,lastCapture=-Infinity;
+let toggleHintShown=false,pinchLens=null;
 let lastMouse=null,receiptTimeout,moveRate=0,holdTimer,panDistance=0;
 const grip=$('af');
 let gyroGain=store.get('gyroGain','standard');
@@ -173,6 +174,8 @@ function motionInput(dt){
 }
 function gripState(up){
   grip.setAttribute('aria-pressed',String(up));
+  // Do not turn a held pan into an unintended step when lowering.
+  for(const arrow of arrows)keys.delete(arrow);
   const label=up?'收镜':'举镜';
   grip.setAttribute('aria-label',label);grip.title=label;
   grip.querySelector('span').textContent=label;
@@ -181,7 +184,9 @@ function gripState(up){
 // The held camera is drawn in a separate foreground pass, after the sensor.
 const rig={vx:0,vy:0,free:false,duck:false};
 const centerDot=$('centerDot'),roam=$('roam');
-const movementKeys={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
+const walkKeys={a:'left',d:'right',w:'up',s:'down'};
+const arrows=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+const walking=(direction,arrow)=>Number(keys.has(direction)||(!hold&&keys.has(arrow)));
 const mouseRates={fine:.65,standard:1,fast:1.45};
 const touchRates={fine:.72,standard:1,fast:1.35};
 let touchGain=store.get('touchGain','standard');
@@ -233,7 +238,7 @@ async function toggleRoam(){
 }
 roam.hidden=!canvas.requestPointerLock;
 roam.onclick=toggleRoam;
-const lookPrompt=canvas.requestPointerLock?'单击环视 · Esc 释放':'左键拖动观察';
+const lookPrompt=canvas.requestPointerLock?'单击环视 · Esc 释放 · ? 帮助':'左键拖动观察 · ? 帮助';
 $('lookLabel').textContent=lookPrompt;
 document.addEventListener('pointerlockchange',()=>{
   const locked=document.pointerLockElement===canvas;
@@ -254,7 +259,7 @@ document.addEventListener('pointerlockchange',()=>{
 });
 document.addEventListener('pointerlockerror',lockUnavailable);
 canvas.addEventListener('mouseleave',()=>{
-  if(!hold&&!rig.free){rig.duck=false;lastMouse=null}
+  if(!rig.free){rig.duck=false;lastMouse=null}
 });
 const sectors=['正前方','右前方','右侧','右后方','正后方','左后方','左侧','左前方'];
 let lastSinger=null,chosenSpecies=null;
@@ -495,7 +500,7 @@ async function afterLift(){
 function travelTo(mm,yaw,pitch){
   const end=hold?1:0;
   const weight=clamp(.92+CameraKit.optic.weight/18000,.94,1.18);
-  const ms=touchDisplay.matches?(hold?250:210):(hold?415:344);
+  const ms=hold?250:210;
   const duration=reduced.matches||KitSwap.busy?0:Math.abs(end-raised)*ms*weight;
   const dot=CameraKit.mode==='dot';
   travel={start:performance.now(),duration,from:raised,end,dot,initial:Handheld.phase(raised,dot),
@@ -534,7 +539,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
   if(FieldInsects.searching){
-    if(rig.free||type==='key'){x=cam.w/2;y=cam.h/2}
+    if(rig.free||type==='key'||type==='toggle'){x=cam.w/2;y=cam.h/2}
     // The macro prime can focus to infinity. A missed insect still raises
     // the actual camera, with the wide field of the selected B lens.
     if(FieldInsects.target(x,y)){Macro.switchToMacro({x,y});return}
@@ -546,7 +551,7 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(rig.free){x=cam.w/2;y=cam.h/2}
   // Leave the aim point where the player touched the subject. A near miss
   // on a tiny bird gets a body-centred assist, never a preselected eye.
-  if(!restore&&(type==='right'||type==='touch')){
+  if(!restore&&(type==='right'||type==='touch'||type==='key'||type==='toggle')){
     const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,x,y)||
       (Math.hypot(o.cx-x,o.cy-y)<17&&World.focusPoint(o,group)));
     if(b){
@@ -556,12 +561,15 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   }
   const [u,v]=restore?[restore.yaw,restore.pitch]:World.point(x,y);
   hold={type,id,offsetYaw:World.angle(u-cam.yaw),offsetPitch:v-cam.pitch};
+  pointers.delete('mouse');
   clearFocus();moveRate=panDistance=0;
   camera.classList.add('aiming');Finder.showPace();
   camera.classList.toggle('rightHold',type==='right');
   gripState(true);
-  $('onboard').hidden=store.get('finderSeen','')==='1';
-  if(touchDisplay.matches&&!$('onboard').hidden){
+  const showToggle=type==='toggle'&&!toggleHintShown;
+  if(showToggle)toggleHintShown=true;
+  $('onboard').hidden=!showToggle&&store.get('finderSeen','')==='1';
+  if(!$('onboard').hidden){
     const view=hold;
     setTimeout(()=>{if(hold===view)$('onboard').hidden=true},3500);
   }
@@ -575,7 +583,7 @@ function lower(immediate=false){
   // Return to the wide view without undoing the walk or the player's tracking.
   const x=hold?(travel?.yaw??cam.yaw)-hold.offsetYaw:travel?.yaw??cam.yaw;
   const y=hold?(travel?.pitch??cam.pitch)-hold.offsetPitch:travel?.pitch??cam.pitch;
-  hold=null;moveRate=panDistance=0;clearFocus();rig.duck=false;Pursuit.reset();
+  pinchLens=null;hold=null;moveRate=panDistance=0;clearFocus();rig.duck=false;Pursuit.reset();
   if(immediate)stopScan();
   camera.classList.remove('rightHold');
   if(immediate)camera.classList.remove('aiming');
@@ -624,10 +632,10 @@ const reticleBox={x:null,y:null,size:null};
 function track(dt){
   if(!hold)return;
   const [x,y]=World.sight();
-  // Once the phone is pointed at the chosen position, start metering
+  // Once the camera is pointed at the chosen position, start metering
   // during the remaining optical zoom. No lock or exposure until seated.
   // A different subject, occlusion or hand movement discards the head start.
-  if(travel&&touchDisplay.matches&&!travel.dot&&raised>=.43&&!FieldInsects.searching){
+  if(travel&&!travel.dot&&raised>=.43&&!FieldInsects.searching){
     const b=moveRate+panDistance+Endurance.blur*10<26?Pursuit.choose():null;
     if(!b||b.key!==acquire)focusTime=0;
     else focusTime=Math.min(b.flight ? .035 : .15,focusTime+dt*CameraKit.drive.af*Endurance.focus);
@@ -787,11 +795,21 @@ function nudge(dx,dy,sensor=false){
   }
   World.pan(dx,dy);
 }
+// A tap makes one small adjustment even between frames. Held arrows
+// continue at a constant fraction of the view per second, independent of OS repeat.
+function panArrows(dt){
+  const x=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
+  const y=Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
+  if(!x&&!y)return;
+  const speed=cam.h*dt*(keys.has('slow') ? .14 : .72)/Math.hypot(x,y);
+  nudge(-x*speed,-y*speed);
+}
 let blockedAt=0,lastHint=-9000;
 function advance(dt,now,elapsed=dt){
   animateLift(now);motionInput(dt);panStick(dt);
-  const dx=Number(keys.has('right'))-Number(keys.has('left'))+pad.x;
-  const dy=Number(keys.has('down'))-Number(keys.has('up'))+pad.y;
+  if(hold)panArrows(dt);
+  const dx=walking('right','ArrowRight')-walking('left','ArrowLeft')+pad.x;
+  const dy=walking('down','ArrowDown')-walking('up','ArrowUp')+pad.y;
   const stance=cam.stance;
   Waypoint.plan(dx,dy);
   let moved;
@@ -1011,7 +1029,9 @@ async function locationChange(id,goal,staged){
   if(id===6)Ferry.paint(true);
   else FieldMap.paint(cam,true);
   camera.classList.toggle('atNight',id===5);
-  if(!window.XY_ENTERED&&!store.get('finderSeen','')){
+  const newKeys=!touchDisplay.matches&&!store.get('laptopKeysSeen','');
+  if(!window.XY_ENTERED&&(newKeys||!store.get('finderSeen',''))){
+    if(newKeys)store.set('laptopKeysSeen','1');
     $('observe').hidden=false;
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
@@ -1200,7 +1220,7 @@ async function scenePhoto(pressedAt,continuous,press){
 async function shoot(auto=false,continuous=false,press=null){
   if(!ready || document.hidden || dialog.open || travel || driveFull())return;
   const pressedAt=performance.now();
-  if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
+  if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按 Q 或按住右键举镜，再按快门。');return}
   if(!CameraPower.canShoot(!auto&&!continuous)||!Endurance.canAim())return;
   hideTips();
   // Pointer input can arrive between frames. Repeats already have the
@@ -1274,15 +1294,15 @@ async function shoot(auto=false,continuous=false,press=null){
 canvas.oncontextmenu=grip.oncontextmenu=e=>e.preventDefault();
 camera.addEventListener('contextmenu',e=>{if(hold)e.preventDefault()});
 canvas.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse' && e.button===2 && !rig.free)canvas.setPointerCapture(e.pointerId);
+  if(e.pointerType==='mouse' && e.button===2 && !rig.free && !e.ctrlKey && !e.metaKey)canvas.setPointerCapture(e.pointerId);
 });
 canvas.onmousedown=e=>{
-  if(!ready||dialog.open)return;
+  if(!ready||dialog.open||e.metaKey||e.ctrlKey)return;
   e.preventDefault();
   lastMouse=position(e);
   if(e.button===2){
     pointers.delete('mouse');
-    if(hold?.type==='swap'){lower();return}
+    if(hold?.type==='swap'||hold?.type==='toggle'){lower();return}
     lift('right',lastMouse.x,lastMouse.y);
   }else if(e.button===0){
     if(hold){
@@ -1307,10 +1327,10 @@ window.addEventListener('mousemove',e=>{
     return;
   }
   const {x,y}=position(e),prev=lastMouse;
-  lastMouse={x,y};
+  // Crossing a tool must not drag the scene or leave a stale aim point.
+  lastMouse=e.target===canvas?{x,y}:null;
   if(hold){
-    if(prev&&hold.type!=='touch'&&((hold.type!=='button'&&hold.type!=='swap')||e.target===canvas&&e.buttons===1))
-      mouseLook(x-prev.x,y-prev.y);
+    if(prev&&lastMouse&&hold.type!=='touch')mouseLook(x-prev.x,y-prev.y);
     return;
   }
   // With the cursor released, hovering a bird or a toolbar never pans.
@@ -1508,11 +1528,29 @@ for(const button of [shutter,manualShutter]){
     if(!button.classList.contains('panMode')&&e.detail===0&&!e.pointerType)shoot();
   };
 }
+// Safari sends trackpad pinch as a cumulative scale rather than wheel ticks.
+canvas.addEventListener('gesturestart',e=>{
+  if(touchDisplay.matches||!hold||CameraKit.optic.mm)return;
+  e.preventDefault();pinchLens={view:hold,mm:tele};
+});
+canvas.addEventListener('gesturechange',e=>{
+  if(!pinchLens||pinchLens.view!==hold||!Number.isFinite(e.scale))return;
+  e.preventDefault();setZoom(pinchLens.mm*e.scale);
+});
+canvas.addEventListener('gestureend',()=>{pinchLens=null});
 canvas.onwheel=e=>{
   e.preventDefault();
-  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?cam.h:1);
-  if(hold)setZoom(tele*Math.exp(clamp(-delta*(e.ctrlKey?.014:.00155),-.36,.36)));
-  else if(!travel)nudge(-e.deltaX,-delta);
+  ctrlAlone=false;
+  if(!ready||dialog.open||FieldMap.visible)return;
+  const unit=e.deltaMode===1?16:e.deltaMode===2?cam.h:1;
+  const dx=e.deltaX*unit,dy=e.deltaY*unit;
+  if(!hold){if(!travel)nudge(-dx,-dy);return}
+  // Trackpads send both axes on a single swipe. Ignore incidental zoom
+  // while following a bird horizontally. Pinch is a Ctrl-wheel gesture.
+  const fine=e.shiftKey ? .35 : 1;
+  if(!e.ctrlKey&&Math.abs(dx)>Math.abs(dy)){
+    nudge(-dx*fine,0);
+  }else setZoom(tele*Math.exp(clamp(-dy*(e.ctrlKey?.014:.00155)*fine,-.36,.36)));
 };
 $('ruler').innerHTML='<i></i>'.repeat(31);
 const slider=$('zoomSlider'),rail=slider.parentElement;
@@ -1558,7 +1596,7 @@ function fitView(){
   if(!ready||(!changed&&cam.w===canvas.clientWidth&&cam.h===canvas.clientHeight))return;
   // A browser toolbar or a physical rotation can resize without changing aspect.
   // Never keep a cancelled thumbstick running, but preserve a latched lens.
-  const latched=hold?.type==='button';
+  const latched=hold?.type==='button'||hold?.type==='toggle';
   const before=cam.w<cam.h;
   if(latched){
     cancelShutterGrip();clearTimeout(holdTimer);releaseRest();resetStick();pointers.clear();keys.clear();ctrlAlone=false;
@@ -1579,6 +1617,7 @@ window.visualViewport?.addEventListener('resize',fitView);
 touchDisplay.addEventListener?.('change',fitView);
 if(window.ResizeObserver)new ResizeObserver(fitView).observe(canvas);
 window.addEventListener('pointerdown',()=>{
+  ctrlAlone=false;
   audio.unlock();
   if(ready)Atlas.hideNote();
 },{capture:true});
@@ -1594,59 +1633,82 @@ window.addEventListener('focus',()=>{
   movementInterrupted=false;
 });
 document.addEventListener('visibilitychange',()=>{frameTime=performance.now();if(document.hidden)interruptFieldInput()});
+function fieldKey(e){
+  // Key positions stay usable when a desktop IME reports "Process".
+  if(/^Key[A-Z]$/.test(e.code))return e.code[3].toLowerCase();
+  if(e.code==='Space')return ' ';
+  return e.key.toLowerCase();
+}
 document.onkeyup=e=>{
+  const key=fieldKey(e);
   if(e.key==='Control'){
     if(ctrlAlone)toggleCrouch();
     ctrlAlone=false;
   }
   if(e.key==='Shift')keys.delete('slow');
-  if(e.key===' ')Pursuit.release('key');
-  keys.delete(movementKeys[e.key]||movementKeys[e.key.toLowerCase()]);
-  if(e.key.toLowerCase()==='f'&&hold?.type==='key')lower();
+  if(key===' ')Pursuit.release('key');
+  keys.delete(walkKeys[key]||e.key);
+  if(key==='f'&&hold?.type==='key')lower();
 };
 document.onkeydown=e=>{
   audio.unlock();
   // Toggle on a standalone Ctrl tap only, preserving browser shortcuts.
-  if(!e.repeat)ctrlAlone=e.key==='Control'&&ready&&!dialog.open&&!e.metaKey&&!e.altKey;
-  if(e.ctrlKey||e.metaKey||e.altKey||!ready||dialog.open)return;
+  if(!e.repeat)ctrlAlone=false;
+  if(!ready||dialog.open||$('lesson').open||e.defaultPrevented||
+     e.target.isContentEditable||e.target.matches?.('textarea,select,input:not(#zoomSlider)'))return;
+  if(e.key==='Control'&&!e.repeat&&!e.metaKey&&!e.altKey&&!e.shiftKey)ctrlAlone=true;
+  // macOS can swallow letter keyups while Command is down.
+  if(e.key==='Meta'){
+    keys.clear();Pursuit.release('key');
+    if(hold?.type==='key')lower();
+  }
+  if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const key=fieldKey(e);
   Atlas.hideNote();
   if(!hold&&!e.repeat&&(e.key==='1'||e.key==='2')){
     const button=callers[+e.key-1];
     if(button.offsetWidth){e.preventDefault();selectCaller(button.source);return}
   }
   if(e.key==='Escape'){if(FieldInsects.searching)FieldInsects.search(false);leaveFieldInput();return}
-  if(e.key.toLowerCase()==='f'&&hold?.type==='swap'&&!e.repeat){lower();return}
-  if(e.key.toLowerCase()==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
+  if(key==='f'&&(hold?.type==='swap'||hold?.type==='toggle')&&!e.repeat){lower();return}
+  if(key==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
   if(e.key==='Shift'){keys.add('slow');return}
-  if(cam.aboard&&e.key.toLowerCase()==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
-  if(e.key.toLowerCase()==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
-  if(cam.place===6&&cam.aboard&&e.key.toLowerCase()==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
-  if(e.key.toLowerCase()==='e'&&!e.repeat){e.preventDefault();CameraPower.change();return}
-  const direction=movementKeys[e.key]||movementKeys[e.key.toLowerCase()];
-  if(direction){
-    if(e.target===$('zoomSlider') && hold)return;
-    e.preventDefault();keys.add(direction);return;
+  if(cam.aboard&&key==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
+  if(key==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
+  if(cam.place===6&&cam.aboard&&key==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
+  if(key==='e'&&!e.repeat){e.preventDefault();CameraPower.change();return}
+  const arrow=arrows.includes(e.key);
+  if(arrow||Object.hasOwn(walkKeys,key)){
+    if(arrow&&e.target===slider&&hold)return;
+    e.preventDefault();
+    if(!e.repeat){
+      keys.add(arrow?e.key:walkKeys[key]);
+      if(arrow&&hold)panArrows(1/60);
+    }
+    return;
   }
   if(cam.ride){
     e.preventDefault();
     if(!e.repeat){
-      const key=e.key.toLowerCase();
       if(key==='h')clue();else FieldDrive.key(key);
     }
     return;
   }
-  const key=e.key.toLowerCase();
   const zoomKey=key==='+'||key==='='||key==='-';
   if(zoomKey||key==='i'||key==='c'){
     e.preventDefault();
-    if(!hold){if(!e.repeat)toast('请先按住右键或 F 举镜');return}
+    if(!hold){if(!e.repeat)toast('请先按 Q 或按住右键举镜');return}
     if(key==='c'&&CameraKit.mode==='dot'){if(!e.repeat)toast('切换到 EVF 取景器后可调整对焦点');return}
     if(zoomKey&&CameraKit.optic.mm){if(!e.repeat)toast('当前为定焦镜头，无法变焦');return}
   }
-  if(e.key==='+'||e.key==='=')return setZoom(tele+30);
-  if(e.key==='-')return setZoom(tele-30);
+  if(zoomKey)return setZoom(tele+(key==='-'?-30:30));
+  if(key===' '||key==='q'||key==='f')e.preventDefault();
   if(e.repeat)return;
-  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();Waypoint.home()},' ':()=>hold?Pursuit.press('key'):jump.click(),f:()=>lift('key',lastMouse?.x,lastMouse?.y),h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[e.key.toLowerCase()];
+  const action={t:AutoShot.toggle,c:third,i:CameraKit.cycleAperture,n:()=>$('minimap').click(),k:CameraKit.open,g:toggleTrees,r:()=>{releaseAll();Waypoint.home()},
+    ' ':()=>hold?Pursuit.press('key'):jump.click(),
+    f:()=>lift('key',lastMouse?.x,lastMouse?.y),
+    q:()=>hold?lower():lift('toggle',lastMouse?.x,lastMouse?.y),
+    h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[key];
   if(action){e.preventDefault();action()}
 };
 
@@ -1863,7 +1925,7 @@ function gallery(series){
     (entries.length?'<div class="gallery">'+entries.map(({cover:p,count},i)=>
       '<button data-shot="'+i+'"><img loading="lazy" decoding="async" alt="" src="'+validImage(p.thumb)+'"><span>'+
       (p.bird===null?'风景':birds[p.bird].name)+'<b>'+(count>1?'连拍 '+count+' 张 ›':p.bird===null?habitats[p.place][0]:(+p.score)+' 分')+'</b></span></button>').join('')+'</div>':
-      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜后可随时拍风景，锁定鸟眼后拍摄可记录鸟种。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
+      '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜后可随时拍风景，锁定鸟眼后拍摄可记录鸟种。':'按 Q 或按住右键举镜，合焦后按左键或空格拍照。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>','',series!=null?album:null);
   if(BirdWalk.available()){
     $('albumWalk').hidden=false;
@@ -1973,21 +2035,21 @@ function help(){
     ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
-    ['drag','步行','W / S 前进、后退，A / D 左右侧移，方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 导航回入口。'],
+    ['drag','步行','W / S 前进、后退，A / D 左右侧移，未举镜时方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 导航回入口。'],
     ['pin','找鸟','单击画面或按 V 环视，点「听声」或按 H 找 60 米内的近鸟。点鸟卡可指定鸟种，也可点刚听到的鸟名。左侧箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
-    ['focus','举镜','用中央白点或鼠标指向鸟，按住右键或 F 举镜，松开回到观察。焦距越长，转向越细。'],
-    ['plus','跟焦','举镜时移动鼠标跟拍，按住 Shift 微调鸟眼。举镜后可用滚轮或 + / − 变焦（定焦镜头除外）。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
-    ['camera','快门','按左键或空格拍摄。鸟会自行换位置，跟上飞行中的鸟，还能记录飞行抓拍。'],
+    ['focus','举镜','用中央白点或鼠标指向鸟，按 Q 举镜，再按一次收镜。也可按住右键或 F，松开收镜。'],
+    ['plus','跟焦','滑动触控板、移动鼠标或按方向键跟拍，按住 Shift 微调。双指上下滑、捏合、滚轮或 + / − 变焦（定焦除外），双指横滑平移。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
+    ['camera','快门','轻按左键或空格拍一张，按住连拍，松开即停。鸟会自行换位置，跟上飞行中的鸟，还能记录飞行抓拍。'],
     ['meter','G 键',cam.aboard?'收镜后按 G 停船或续航。':cam.place===6?'按 G 打开本岸导览。乘船时按 G 停船或续航。':
       cam.place>=3?'按 G 打开选站地图。'+(cam.place===4||cam.place===5?'驾驶时按 G 自动上山，再按停止。':''):
       TrailGS.active?'按 G 或点左上角 3DGS 切换高清和流畅。':'按 G 切换远景树冠的渲染方式。'],
     ['book','收藏','按 B 查看图鉴或导出备份，按 P 翻相册。灰色鸟种拍到后会点亮。']
   ];
-  if(!desktopApp&&!phone)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
+  if(!desktopApp&&!phone&&matchMedia('(any-pointer:coarse)').matches)steps.splice(6,0,['pointer','触屏','横握手机，左手推摇杆行走，右手滑动转向。点金色按钮举镜，绿框时点白色快门。']);
   const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
   steps.splice(1,0,['pin','地图',(phone?'点左上角地名换地图，点小地图展开。':'按 M 选地图，按 N 展开实时地图。')+
-    '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「观光车直达」约 3 秒到附近路边，跟箭头步行到目的地；每次乘车后冷却 30 秒。选「沿路骑行」会沿缓坡绕行，禁骑区停在附近。停车后点「下车」。推摇杆或按方向键可接管。')+
+    '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「观光车直达」约 3 秒到附近路边，跟箭头步行到目的地；每次乘车后冷却 30 秒。选「沿路骑行」会沿缓坡绕行，禁骑区停在附近。停车后点「下车」。'+(phone?'推摇杆可接管。':'按 WASD 可接管。'))+
     (cam.place===6?'岛岸、山体与站点按公开数据 1:1 重构，仅作游戏导览，不用于实地导航。':cam.place===4||cam.place===5?'地图按 5.0 目标坐标 1:1 精确对位，仅作游戏导览，不用于实地导航。':'地图为游戏内尺度改编，不是现实等比地图，不能用于实地导航。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'举镜后，在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
@@ -1999,7 +2061,7 @@ function help(){
   else if(cam.place===7)steps.push(['drag','分流岛观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
   if(bikeMap)steps.push(['drag','载具','点「载具」召唤小电驴，走近黄色共享单车点「骑单车」。'+(phone?'用左摇杆驾驶，滑屏环顾。':'W/S 前后，A/D 转向，空格停车，U 下车。')+'点「自动上山」沿路登顶，下车后举镜拍鸟。']);
   else if(!LiveRoom.self)steps.push(['drag','小电驴','点「载具」可召唤小电驴，或选「地图导航」标记目的地。点「沿路骑行」上车，途中可接管或下车。'+(cam.place===6?'过湖请先下车乘船。':'')]);
-  else if(cam.place>=4)steps.push(['drag','载具',phone?'走到小电驴旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。左摇杆或 W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
+  else if(cam.place>=4)steps.push(['drag','载具',phone?'走到小电驴旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每次出发可拍 400 张。每拍 50 张掉一格，200 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);
   panel('操作指南','旷野之翼 · 自然摄影手记',

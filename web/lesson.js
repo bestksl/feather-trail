@@ -48,7 +48,7 @@
     if(stage===1){
       instructions('listen','听声找鸟',phone()?'左手推摇杆行走，右手滑屏转向。先点「听声」，看看鸟在哪个方向。':'用 WASD 行走，按住左键拖动画面。先点「听声」或按 H 找到鸟的方向。','仙八色鸫');
     }else if(stage===2){
-      if(near)instructions('ready','举起相机',phone()?'白点已对准鸟眼。点金色的「举镜」，放大观察。':'点「举镜」放大观察。实拍时也可以按住鼠标右键举镜。','已对准');
+      if(near)instructions('ready','举起相机',phone()?'白点已对准鸟眼。点金色的「举镜」，放大观察。':'按 Q 或点「举镜」放大观察。实拍时也可以按住右键或 F。','已对准');
       else instructions('find','对准鸟眼',phone()?'在左侧画面上顺着金色箭头滑动，把白点对准鸟眼。也可以轻点鸟眼。':'按住左键，把鸟眼拖到白点上。也可以用方向键微调。','仙八色鸫');
     }else if(stage===3){
       if(!near){
@@ -164,7 +164,16 @@
     if(stage===1&&e.key.toLowerCase()==='h'){listen.click();return}
     if(!practicing())return;
     const dir={ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[1,0],ArrowRight:[-1,0]}[e.key];
-    if(dir){e.preventDefault();move(dir[0]*10,dir[1]*10)}
+    if(dir){
+      e.preventDefault();
+      const speed=e.shiftKey?3:10;
+      move(dir[0]*speed,dir[1]*speed);
+    }
+    if(e.code==='KeyQ'||e.key.toLowerCase()==='q'){
+      e.preventDefault();
+      if(!e.repeat){if(stage===2)raise.click();else step(2)}
+      return;
+    }
     if(e.target===field&&!e.repeat&&['Enter',' ','f','F'].includes(e.key)){
       e.preventDefault();(stage===2?raise:shoot).click();
     }

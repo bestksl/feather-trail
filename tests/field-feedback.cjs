@@ -78,7 +78,7 @@ async function check(p){
   assert.match(await p.innerText('#enterSite'),/已拍满/);
   assert.deepEqual(await pack(),[5,400,0]);
   assert.equal(await p.evaluate(async()=>{
-    for(const item of photos){const img=new Image();img.src=item.src;await img.decode()}
+    for(const item of photos){const img=new Image();img.src=(await db.original(item.id)).src;await img.decode()}
     return photos.filter(p=>p.trigger==='manual'&&p.bird===null).length;
   }),5);
   await p.click('#newOuting');await p.click('#resetPack');
