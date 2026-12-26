@@ -85,8 +85,8 @@ const Fishing=(()=>{
     const fish=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
     // Anchor the grip at x=0. Only the free tail can bend, including its fins.
     const p=g.attributes.position;
-    fish.userData.flex=t=>{
-      const wave=.115*sin(23*t)+.046*sin(34*t);
+    fish.userData.flex=(t,strength=1)=>{
+      const wave=strength*(.115*sin(23*t)+.046*sin(34*t));
       for(let i=0;i<p.count;i++){
         const x=vertices[i*3],y=vertices[i*3+1];
         if(x>=0)continue;
@@ -263,7 +263,7 @@ const Fishing=(()=>{
         p.x+=m.x*c-m.z*s;p.z+=m.x*s+m.z*c;p.y=m.y;
         p.fish=m.prey;
         const flapping=age> -m.lead&&age<m.end;
-        p.action={stage:m.stage,feeding:true};
+        p.action={stage:m.stage,feeding:true,swallow:hit?fade(age,m.end+1.27,m.end+1.6):0};
         if(flapping){
           const enter=fade(age,-m.lead,-m.lead+.095),leave=1-fade(age,m.end-.115,m.end);
           p.mode='flight';p.air=max(0,m.y-line);
@@ -294,7 +294,7 @@ const Fishing=(()=>{
           return {x:a.at[0]+c*at*step-s*side,y:a.at[1]+.105*lift,z:a.at[2]+s*at*step+c*side,lift};
         });
         p.fish=hit?pulse(age,.04,.093,.91,1.08):0;
-        p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel>0?'涉水':'守候',feeding:true};
+        p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel>0?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
       }
       const splash=age+(fly?.028:.036);
       if(splash>=0&&splash<1.36)p.spray={age:splash,x,y:line,z,king:!!fly};

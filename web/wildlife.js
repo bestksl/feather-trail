@@ -597,7 +597,8 @@ const Wildlife=(()=>{
     actors.push(a);
     return true;
   }
-  function reset(id,reduce,season=-1,trunks=[],life=null,members=[]){
+  function reset(id,reduce,season=-1,trunks=[],life=null,members=[],space=null){
+    airspace=space;plans=new WeakMap();tops=new WeakMap();
     reserveRoost(members);
     feeding=!reduce&&life?.feeding?Fishing.grounds(life):null;
     // Keep woodpeckers on the path-facing flank of an actual bole.
@@ -669,7 +670,7 @@ const Wildlife=(()=>{
     }
     return true;
   }
-  function start(a,to,t,type){
+  function start(a,to,t,type,optional=false){
     let from=a.at;
     if(!low&&type==='flight'&&a.at.soil&&!a.trip){
       const p=sample(a.id,t,a);
@@ -681,6 +682,9 @@ const Wildlife=(()=>{
     a.trip={from,to,type,start:t,duration,height:swim?0:range(1.1,2.2)+Math.min(3,d*.14),
       bend:swim||!d?0:range(-1,1)*Math.min(.135,1.55/d),
       rate:frequency(a.id)*range(.90,1.10),glide:Math.random()<.66};
+    if(optional&&!swim&&!flightAllowed(a,a.trip)){
+      a.trip=null;a.due=t+range(1.4,3.2);return;
+    }
     // Retain the arrival tangent while floating. The camera projects it
     // onto the screen for each view, including the saved photograph.
     if(duck(a.id)){
@@ -855,7 +859,7 @@ const Wildlife=(()=>{
     const crossesPier=site===7?(a.at[2]+48)*(to[2]+48)<0:site===3&&[-48,48].some(x=>(a.at[0]-x)*(to[0]-x)<0);
     const swimming=water&&!a.at.bank&&!crossesPier&&(site>=3||!Trail.bridgesAt(site).some(b=>(a.at[2]-b)*(to[2]-b)<0))
       &&(!a.swims||a.swims<3&&Math.random()<.86)&&openPassage(a.at,to);
-    start(a,to,t,swimming?'swim':'flight');
+    start(a,to,t,swimming?'swim':'flight',true);
   }
   function visit(t){
     const choices=visitors.filter(i=>i!==lastGuest);
@@ -1103,17 +1107,92 @@ const Wildlife=(()=>{
     const stage=sec<open*1.5?'起飞':left<approach?'收翼落地':glide>.68?'滑翔':pull>.08?'收翼':'展翅';
     return {wing,stroke,pull,shoulder,tip,bank,pitch,bob,enter,leave,brake,stage,glide};
   }
+  // One plan per leg, shared by the display, autofocus and photo samples.
+  // Sweep the actual curve through the walking grid. Never raycast the
+  // render meshes or change a route as the observer turns.
+  let airspace,plans,tops;
+  // On voluntary hops wait for a better perch when all candidate
+  // curves would require a near-vertical climb out of dense cover.
+  function flightAllowed(a,tr){
+    if(!airspace)return true;
+    const route=planFlight(a,tr);
+    if(route.lift>1.6+.42*dist(tr.from,tr.to))return false;
+    plans.set(tr,route);
+    return true;
+  }
+  function planFlight(a,tr){
+    const {from=a.at,to,pass}=tr,vx=to[0]-from[0],vz=to[2]-from[2];
+    const span=Math.hypot(vx,vz);
+    const length=pass?Math.abs(pass.sweep)*Math.max(pass.r,pass.end)+Math.abs(pass.end-pass.r)+2*Math.abs(pass.bow):span;
+    const steps=Math.min(64,Math.max(8,Math.ceil(length/.95)));
+    const clearance=Math.min(.52,.13+.37*(airspace.birds?.[a.id]?.length||.28));
+    const p={},last={},angle=pass?pass.yaw+pass.sweep*.5:Math.atan2(vz,vx);
+    let dx,dz,k,need,shift,score=Infinity,best;
+    function raise(t,y,top){
+      const q=4*t*(1-t);
+      // Ramp clearance in at contact. A trunk next to a low perch should
+      // not turn a short hop into an enormous parabola.
+      if(q>1e-5)need=Math.max(need,(top+(clearance+.08)*Math.min(1,q*4)-y)*(.24+.76*q)/q);
+    }
+    function hit(o){
+      const r=o.r+clearance,ox=o.x-last.x,oz=o.z-last.z;
+      const f=Math.max(0,Math.min(1,(ox*dx+oz*dz)/(dx*dx+dz*dz||1)));
+      if((ox-dx*f)**2+(oz-dz*f)**2>=r*r)return false;
+      // A takeoff or landing may itself touch the supporting trunk.
+      // Permit contact only while moving out of / into that footprint.
+      const t=k+(f-1)/steps;
+      if(t<.5&&(o.x-from[0])**2+(o.z-from[2])**2<=r*r&&ox*dx+oz*dz<=0||
+         t>=.5&&(o.x-to[0])**2+(o.z-to[2])**2<=r*r&&(ox-dx)*dx+(oz-dz)*dz>=0)return false;
+      let top=o.top??tops.get(o);
+      if(top==null){
+        top=airspace.floor(o.x,o.z,site)+(o.bayRail?1.15:o.r>=1?5.5:o.r<.37?4.1:2.15);
+        tops.set(o,top);
+      }
+      const dy=p.y-last.y;
+      const margin=Math.sqrt(Math.max(0,r*r-(ox-dx*f)**2-(oz-dz*f)**2)/(dx*dx+dz*dz||1));
+      const enter=Math.max(0,f-margin),exit=Math.min(1,f+margin);
+      raise(k+(enter-1)/steps,last.y+enter*dy,top);
+      raise(k+(exit-1)/steps,last.y+exit*dy,top);
+      raise(t,last.y+f*dy,top);
+      return false;
+    }
+    function check(side){
+      shift={x:-Math.sin(angle)*side,z:Math.cos(angle)*side,lift:0};
+      need=0;
+      flightPath(a,tr,0,shift,last);
+      for(let i=1;i<=steps;i++){
+        k=i/steps;
+        flightPath(a,tr,k,shift,p);
+        if(i!==steps)raise(k,p.y,airspace.floor(p.x,p.z,site));
+        dx=p.x-last.x;dz=p.z-last.z;
+        // Shared rooms use common terrain only. Procedural tree locations
+        // can differ between devices and must not desynchronise a flight.
+        if(!a.path)airspace.someInBox(last.x,last.z,p.x,p.z,hit);
+        if(need+Math.abs(side)*.52>=score)return;
+        last.x=p.x;last.y=p.y;last.z=p.z;
+      }
+      score=need+Math.abs(side)*.52;
+      best=shift;best.lift=need;
+    }
+    check(0);
+    if(score>.4){
+      const side=Math.min(3.8,Math.max(.68,length*.19));
+      check(side);check(-side);
+      if(score>2&&length>7){check(1.75*side);check(-1.75*side)}
+    }
+    return best;
+  }
   // One continuous curve supplies position, flight direction and roll.
   // Use derivatives rather than the last frame so AF, photos and late
   // joiners all see exactly the same turn at the same simulation time.
-  function flightPath(a,tr,u){
+  function flightPath(a,tr,u,shift,probe){
     const m=flightModel(a.id),{from=a.at,to,duration,pass}=tr;
     // Hermite progress. Depart with a push, slow before touching down.
     // Practising a pan gets a gentler start for manual focus acquisition.
     // Owls push away from the branch before settling into a glide.
     // Keep a gentler lead-in for waterbirds and quick short-winged fliers.
     const push=pass?(m===27||m===28?.56:duck(a.id)?.16:tr.rate>6?.26:.2):duck(a.id)?.46:.86,land=.16;
-    const k=u*u*(3-2*u)+u*(1-u)*(push*(1-u)-land*u);
+    const k=probe?u:u*u*(3-2*u)+u*(1-u)*(push*(1-u)-land*u);
     const speed=(6*u*(1-u)+push*(1-u)*(1-3*u)+land*u*(3*u-2))/duration;
     const q=4*k*(1-k),s=1-2*k;
     let x,z,dx,dz,ddx,ddz;
@@ -1135,6 +1214,10 @@ const Wildlife=(()=>{
       x=from[0]+vx*k-vz*bend;z=from[2]+vz*k+vx*bend;
       dx=vx-vz*d;dz=vz+vx*d;ddx=-vz*dd;ddz=vx*dd;
     }
+    if(shift){
+      x+=shift.x*q;z+=shift.z*q;
+      dx+=4*shift.x*s;dz+=4*shift.z*s;ddx-=8*shift.x;ddz-=8*shift.z;
+    }
     const run=Math.max(.01,Math.hypot(dx,dz));
     // Signed lateral acceleration. Account for the slowed practice clock.
     const turn=(dx*ddz-dz*ddx)/run*speed*speed/(pass?1.55:4.5);
@@ -1148,9 +1231,13 @@ const Wildlife=(()=>{
     // Terns descend steeply mid-pass. Leave enough clearance at the
     // launch waterline even when the feeding shoal is very shallow.
     const plunge=tr.hunt==='tern'?.94*Math.exp(-(((k-.58)/.093)**2)):0;
-    const arc=height*q*(1+lead*s+q*sine)*(1-plunge);
+    const lift=shift?.lift||0,profile=.24+.76*q,arc=height*q*(1+lead*s+q*sine)*(1-plunge)+lift*q/profile;
+    if(probe){
+      probe.x=x;probe.y=from[1]+(to[1]-from[1])*k+arc;probe.z=z;
+      return;
+    }
     const rise=height*(4*s*(1+lead*s+2*q*sine)+q*(4*Math.PI*bounce*q*Math.cos(phase)-2*lead));
-    const slope=Math.atan2(to[1]-from[1]+rise*(1-plunge)+height*q*(1+lead*s+q*sine)*plunge*2*(k-.58)/.093**2,run);
+    const slope=Math.atan2(to[1]-from[1]+4*s*lift*.24/(profile*profile)+rise*(1-plunge)+height*q*(1+lead*s+q*sine)*plunge*2*(k-.58)/.093**2,run);
     const action=stroke(a,tr,u,m,slope,turn),air=arc+action.bob;
     if(tr.hunt&&u>.13&&u<.88)action.stage=tr.hunt==='sally'?(u<.5?'扑虫':'折返'):tr.hunt==='aerial'?'追虫':
       tr.hunt==='tern'&&plunge>.22?'俯冲':tr.hunt==='quarter'?'低空巡猎':'盘旋';
@@ -1165,7 +1252,9 @@ const Wildlife=(()=>{
       mode=tr.type;
       const u=Math.max(0,Math.min(1,(t-tr.start)/tr.duration));
       if(mode==='flight'){
-        ({x,y,z,air,dx,dz,wing,action}=flightPath(a,tr,u));
+        let shift=airspace&&plans.get(tr);
+        if(airspace&&!shift){shift=planFlight(a,tr);plans.set(tr,shift)}
+        ({x,y,z,air,dx,dz,wing,action}=flightPath(a,tr,u,shift));
       }else{
         [dx,dz]=swimTangent(tr,ease(u));
         [x,y,z]=swimmer(tr,t);
@@ -1333,6 +1422,6 @@ const Wildlife=(()=>{
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
-  return {stride,grove,behavior,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

@@ -461,7 +461,7 @@ const Dashu5Scene=(()=>{
         batch.leaves.push([x,y+h*(pine?.64:.73),z,width*1.6,h*(pine?.7:slim?1.09:.88),width,hue,a]);
         if(pine)batch.leaves.push([x,y+h*.96,z,width*.94,h*.6,width,hue,a+.56]);
       }
-      const o={x,z,r:r*1.12};
+      const o={x,z,r:r*1.12,top:y+h*.7};
       if(h>6&&S.trail(x,z)<9)o.bark=[x,y+2.5,z,r*.9];
       obstacles.push(o);
       return [x,y,z,h];

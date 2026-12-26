@@ -22,7 +22,7 @@
     if (!belongs(value) || !Number.isInteger(value.bird) || value.bird < 0) return;
     const current = best.get(value.bird);
     if (!current || current.score < value.score) {
-      const { src, ...entry } = value;
+      const { src, srcLength, ...entry } = value;
       best.set(value.bird, entry);
     }
   }
@@ -63,6 +63,82 @@
     });
   }
 
+  // Keep p: rows compatible with older builds. i: is disposable and is
+  // committed in the same transaction. Never copy an original into i:.
+  function previewOf({src,...item}){
+    return {...item,srcLength:src?.length||0};
+  }
+  function readDirectory(store,load,legacy){
+    const ids=store.getAllKeys(IDBKeyRange.bound('p:','p;'));
+    const rows=store.getAll(IDBKeyRange.bound('i:','i;'));
+    rows.onsuccess=()=>{
+      const index=new Map(rows.result.map(p=>['p:'+p.id,p]));
+      const missing=[];
+      for(const key of ids.result){
+        if(index.has(key))load(key,index.get(key));
+        else missing.push(key);
+      }
+      if(!missing.length)return;
+      // First launch after upgrade. Seek only to missing originals,
+      // releasing each JPEG before asking for the next one.
+      let i=0;
+      store.openCursor(IDBKeyRange.bound(missing[0],missing.at(-1))).onsuccess=e=>{
+        const row=e.target.result;
+        if(!row)return;
+        const item=previewOf(row.value);
+        load(row.key,item);legacy.push(item);
+        if(++i<missing.length)row.continue(missing[i]);
+      };
+    };
+    store.openCursor(IDBKeyRange.upperBound('i:',true)).onsuccess=e=>{
+      const row=e.target.result;
+      if(row){load(row.key,row.value);row.continue()}
+    };
+    store.getAll(IDBKeyRange.bound('j:','j;')).onsuccess=e=>{
+      for(const value of e.target.result)load('j:'+value.bird,value);
+    };
+  }
+  function backfill(connection,legacy){
+    if(!legacy.length)return;
+    const next=async()=>{
+      try{
+        const batch=legacy.splice(-12);
+        await transaction(connection,'readwrite',store=>{
+          for(const item of batch){
+            const key='i:'+item.id;
+            store.getKey(key).onsuccess=e=>{
+              if(e.target.result!==undefined)return;
+              store.getKey('p:'+item.id).onsuccess=p=>{
+                if(p.target.result!==undefined)store.put(item,key);
+              };
+            };
+          }
+        });
+        if(legacy.length)schedule();
+      }catch{} // Cache quota is optional. Never change the source album.
+    };
+    const schedule=()=>window.requestIdleCallback?window.requestIdleCallback(next,{timeout:700}):setTimeout(next,45);
+    schedule();
+  }
+  async function original(id){
+    const row=photos.get(id);
+    if(!row)return null;
+    if(row.src)return {...row};
+    let value;
+    await transaction(db,'readonly',s=>{s.get('p:'+id).onsuccess=e=>{value=e.target.result}});
+    if(!value?.src)throw Error('未找到这张照片的原片，请刷新相册。');
+    return value;
+  }
+  const directory=()=>Array.from(photos.values(),p=>({...p})).sort((a,b)=>b.time-a.time);
+  async function hydrate(rows){
+    for(let i=0;i<rows.length;i+=8){
+      await Promise.all(rows.slice(i,i+8).map(async(p,j)=>{
+        if(!p.src)rows[i+j]=await original(p.id);
+      }));
+    }
+    return rows;
+  }
+
   async function init() {
     await window.FieldAccount?.ready;
     const account=window.FieldAccount?.user;
@@ -79,15 +155,10 @@
     }
     try {
       const connection = await openDB();
-      await transaction(connection, 'readonly', store => {
-        store.openCursor().onsuccess = e => {
-          const cursor = e.target.result;
-          if (!cursor) return;
-          load(cursor.key, cursor.value);
-          cursor.continue();
-        };
-      });
+      const legacy=[];
+      await transaction(connection,'readonly',store=>readDirectory(store,load,legacy));
       db = connection;
+      backfill(connection,legacy);
     } catch {}
     // Earlier quota failures can leave a few photos in the fallback store.
     try {
@@ -224,6 +295,7 @@
       try {
         await transaction(db, 'readwrite', store => {
           store.put(photo, key);
+          store.put(previewOf(photo),'i:'+photo.id);
           if (winner !== previous) {
             // Check the latest record inside this transaction in case another tab won.
             store.get(entryKey).onsuccess = e => {
@@ -233,6 +305,7 @@
             };
           }
         },5000);
+        photos.set(photo.id,previewOf(photo));
         try {
           local?.removeItem(prefix + key);
           if (winner !== previous) local?.removeItem(prefix + entryKey);
@@ -270,18 +343,18 @@
 
   async function remove(id) {
     const key = 'p:' + id;
-    if (db) await transaction(db, 'readwrite', store => store.delete(key));
+    if (db) await transaction(db, 'readwrite', store => {store.delete(key);store.delete('i:'+id)});
     if (local) local.removeItem(prefix + key);
     generation++;photos.delete(id);
   }
 
   // An import is prepared against one snapshot. Reject a stale preview
   // instead of overwriting a newer shot, a deletion or a change of round.
-  function snapshot(){
+  async function snapshot(full=true){
     return {
       generation,collection:round.id,
       journal:[...best.values()].map(p=>({...p})),
-      photos:[...photos.values()].map(p=>({...p}))
+      photos:full?await hydrate(directory()):directory()
     };
   }
 
@@ -342,6 +415,7 @@
                 const item=reconcile(key,value,e.target.result);
                 if(!item)return;
                 writes.set(key,item);store.put(item,key);
+                if(key.startsWith('p:'))store.put(previewOf(item),'i:'+item.id);
               }catch(err){fail(err)}
             };
           }
@@ -360,6 +434,7 @@
               while(at<originals.length&&bytes<4*1024*1024){
                 const [key,value]=originals[at++];
                 request=store.add(value,key);
+                store.put(previewOf(value),'i:'+value.id);
                 bytes+=value.src.length;
               }
               if(at<originals.length)request.onsuccess=enqueue;
@@ -400,7 +475,7 @@
       }
     }
     if(fromPeer)merged=true;
-    for(const [key,item] of writes)remember(key,item);
+    for(const [key,item] of writes)remember(key,db&&key.startsWith('p:')?previewOf(item):item);
     generation++;
   }
 
@@ -420,7 +495,10 @@
     },
     belongs,
     importedSites:()=>belongs(importedSites)?importedSites:null,
-    snapshot:()=>queue(snapshot),
+    snapshot:full=>queue(()=>snapshot(full)),
+    original:id=>queue(()=>original(id)),
+    directory:()=>queue(directory),
+    record:id=>queue(()=>best.has(id)?{...best.get(id)}:null),
     previousAlbum:()=>queue(()=>previousAlbum()),
     guestSummary:()=>previousAlbum(true,true),
     guestAlbum:()=>queue(()=>previousAlbum(true)),
@@ -431,7 +509,7 @@
     mode: () => queue(() => storage),
     put: photo => queue(() => put({ ...photo })),
     remove: id => queue(() => remove(id)),
-    list: () => queue(() => Array.from(photos.values(), p => ({ ...p })).sort((a, b) => b.time - a.time)),
+    list: () => queue(() => hydrate(directory())),
     journal: () => queue(() => Object.fromEntries(Array.from(best, ([id, p]) => [id, { ...p }])))
   };
 })();

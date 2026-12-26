@@ -8,9 +8,10 @@ const ParkRoute=(()=>{
   let obstacles=[],bins,network;
   const networks=new Map();
   const cell=(x,z)=>floor(x/4)*1024+floor(z/4);
-  function reset(list){
+  function reset(list,prepare=false){
     obstacles=list||[];
     bins=network=null;networks.clear();
+    if(prepare&&obstacles.length)index();
   }
   // Insert whole footprints, with room for a bicycle and for the space
   // between two probes. The normal walk test needs just one bucket.

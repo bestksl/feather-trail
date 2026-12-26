@@ -335,7 +335,7 @@ const World = (() => {
       }
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
-      if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles);
+      if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles,true);
       scene.updateMatrixWorld(true);
       // Index the dense polder, mountain, island and dam during loading.
       if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
@@ -357,7 +357,8 @@ const World = (() => {
       land.localBirds=[...new Set(seats.map(a=>a.id))];
       preload(land.localBirds,'low').catch(()=>{});
     }
-    Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife,land.roost?.members);
+    Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife,land.roost?.members,
+      typeof ParkRoute==='undefined'?null:{birds,floor:place===7?Heng.flightFloor:Trail.floor,someInBox:ParkRoute.someInBox});
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
   }
@@ -724,6 +725,7 @@ const World = (() => {
     });
     if(cam.place===6)Ferry.flock(group,t,pose,birds);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
+    if(notify)for(const b of group)if(b.spray&&b.spray.age<=.13)BirdSound.splash?.(cam,b.spray);
     return separate(group).sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
@@ -1137,7 +1139,8 @@ const World = (() => {
     let prey=mesh.userData.prey;
     if(!b.fish){if(prey)prey.visible=false;return}
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
-    prey.visible=true;prey.userData.flex(t);
+    const swallow=b.action?.swallow??0;
+    prey.visible=true;prey.userData.flex(t,1-swallow);
     if(b.rig){
       const bill=b.rig.bill;
       prey.position.set(bill.cx,bill.cy,0);
@@ -1145,12 +1148,15 @@ const World = (() => {
       prey.scale.setScalar(.22*b.fish);
     }else{
       const [u,v,throatX,throatY]=b.egretRight?breedingBill:Fishing.bills.get(b.id);
-      const k=b.stage==='吞鱼'?1-b.fish:0;
-      // The opaque bill must cover the middle of the fish. Put the whole
-      // midsection behind the cutout, even at maximum tail deflection.
-      const size=(Wildlife.behavior(b.id).key==='stalk'?.18:.235)*b.fish;
+      // Turn the minnow head first, then draw it behind the opaque bill.
+      // Use the plate's aspect ratio and facing, including mirrored egrets.
+      const k=Math.max(0,(swallow-.38)/.62),turn=Math.min(1,swallow/.58);
+      const direction=throatX>u?1:-1;
+      const angle=Math.atan2((v-throatY)*b.height/b.width,Math.abs(throatX-u));
+      const size=(Wildlife.behavior(b.id).key==='stalk'?.18:.235)*(swallow?1:b.fish);
       prey.position.set(u+(throatX-u)*k-.5,.5-v-(throatY-v)*k,-.11*size*b.width);
-      prey.rotation.set(0,0,-1.12+.035*Math.sin(t*9)+k);
+      const pitch=(-1.12+.035*Math.sin(t*9))*(1-turn)+angle*turn;
+      prey.rotation.set(0,0,direction>0?pitch:Math.PI-pitch);
       prey.scale.set(size,size*b.width/b.height,size*b.width);
     }
   }

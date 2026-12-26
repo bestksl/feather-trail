@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['横排头沿渠有了捕鱼的翠鸟，林间也能遇见停栖的小鸟。','东岸公路和步道重新铺设，村落、沙洲和水面倒影更丰富。','导航图可放大到 10 倍，19 个站点更好选。修复坝头偶尔悬空的问题。'];
+  const notes=['飞鸟会绕开树干，越过山坡再落枝。','靠近湖岸、闸口时可以听到不同方向的水声，翠鸟入水也有轻响。','连拍照片自动成组，点开可逐张查看。相册按需读取原片，减少内存占用。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

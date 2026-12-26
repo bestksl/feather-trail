@@ -91,6 +91,13 @@ async function checkVideo(p,selector){
     await p.setViewportSize({width:390,height:844});await p.waitForFunction(()=>turned);
     await p.waitForTimeout(300);await pinch(p,'#photoZoom');
     await p.tap('#close');
+    // The walking camera can be away from the macro patch after rotation.
+    // Start the macro recording leg beside an actual plant on this map.
+    await p.evaluate(()=>{
+      const point=InsectSites.layout(cam.place)[0];
+      cam.x=point.x+1.65;cam.z=point.z-1.35;cam.y=Trail.floor(cam.x,cam.z,cam.place)+1.62;
+      World.project();
+    });
     await require('./find-insect.cjs')(p);
     await p.keyboard.press('z');
     await p.waitForFunction(()=>Macro.active&&!KitSwap.busy&&$('microAf').className==='locked',null,{timeout:20000});

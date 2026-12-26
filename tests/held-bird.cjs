@@ -87,9 +87,14 @@ async function exercise(browser,touch,auto){
     await p.waitForFunction(()=>!shooting&&!Pursuit.bursting);
     const count=await p.evaluate(()=>photos.length);
     await p.waitForTimeout(460);
-    assert.deepEqual(await p.evaluate(()=>[photos.length,CameraPower.left,
-      photos.filter(o=>o.trigger==='auto').length,photos.every(o=>o.bird===6&&o.src.length>5000)]),
-      [count,200-count,initial,true]);
+    assert.deepEqual(await p.evaluate(async()=>{
+      const stored=await db.list();
+      const recent=photos.filter(o=>o.src);
+      return [photos.length,CameraPower.left,photos.filter(o=>o.trigger==='auto').length,
+        stored.length,stored.every((o,i)=>o.bird===6&&o.src.length>5000&&o.id===photos[i].id),
+        recent.length<=16&&recent.reduce((n,o)=>n+o.src.length,0)<=6*1024*1024,
+        new Set(stored.slice(0,5).map(p=>p.series)).size,!!stored[0].series];
+    }),[count,200-count,initial,count,true,true,1,true]);
     const [raw,queued]=await p.evaluate(()=>busyFrames);
     assert.ok(raw>0&&raw<=3&&queued<=15);
     if(touch&&auto)assert.ok(queued>3,'slow storage should use the compressed frame buffer');
@@ -110,6 +115,19 @@ async function exercise(browser,touch,auto){
       assert.equal(q,i===0||i===initial ? .955 : .89);
     }
     if(!touch)await p.mouse.up({button:'right'});
+    if(touch&&auto){
+      // Re-open with only the index, then expand this exact press.
+      await p.evaluate(async()=>{photos=await db.directory();album()});
+      const batch=p.locator('[data-shot]').filter({hasText:'连拍'});
+      assert.equal(await batch.count(),1);
+      await batch.tap();
+      assert.equal(await p.locator('[data-shot]').count(),count-initial);
+      await p.locator('[data-shot]').first().tap();
+      await p.waitForSelector('#download:enabled');
+      assert.ok(await p.evaluate(async()=>$('photoZoom').querySelector('img').src===(await db.original(photos[0].id)).src));
+      await p.tap('#continue');
+      assert.equal(await p.locator('[data-shot]').count(),count-initial);
+    }
     assert.deepEqual(errors,[]);
     console.log('PASS held egret',touch?'touch':'mouse','automatic',initial,'manual',count-initial,'peak raw',raw,'pending',queued);
   }finally{await p.close()}

@@ -91,6 +91,7 @@ const Backup=(()=>{
     check(typeof speed==='string'&&/^1\/[1-9]\d{0,5}$/.test(speed));
     check(typeof fstop==='string'&&/^F\d{1,2}(?:\.\d)?$/.test(fstop));
     const p={id,bird,place,time,score,sharp,compose,size,mm,speed,fstop,iso,thumb:jpeg(row.thumb,512,MB)};
+    if(row.series!=null){check(timestamp(row.series)&&row.series<=time);p.series=row.series}
     if(row.season!=null)check(integer(row.season,3));
     p.season=row.season??null;
     const cameraBody=typeof Shelf!=='undefined'&&Shelf.bodies.find(b=>b.id===row.body);
@@ -115,12 +116,12 @@ const Backup=(()=>{
   }
 
   function estimate(full){
-    const size=p=>(p.thumb?.length||0)+(p.src?.length||0)+380;
+    const size=p=>(p.thumb?.length||0)+(p.src?.length||p.srcLength||0)+380;
     return 256+(db.localJournalBytes??Object.values(journal).reduce((n,p)=>n+size(p),0))+
       (full?photos.reduce((n,p)=>n+size(p),0):0);
   }
   async function exportFile(full=false){
-    const state=await db.snapshot(),created=Date.now(),parts=[];
+    const state=await db.snapshot(false),created=Date.now(),parts=[];
     const header={format,version:1,created,full:!!full,sites:{}};
     // localStorage can lose its map keys independently of the photo store.
     // Recover missing locations from the active round, excluding visitors.
@@ -145,7 +146,7 @@ const Backup=(()=>{
     if(full)for(const [i,item] of state.photos.entries()){
       const p=metadata(item,true);
       p.active=(item.collection??0)===state.collection;
-      p.src=jpeg(item.src,4096,10*MB);
+      p.src=jpeg(item.src??(await db.original(item.id))?.src,4096,10*MB);
       add((i?',':'')+JSON.stringify(p));
       if(dirty>=4*MB){dirty=0;await wait()}
     }
@@ -307,7 +308,7 @@ const Backup=(()=>{
     plans.delete(plan);
     await db.commitImport(batch);
     journal=await db.journal();
-    photos=await db.list();
+    photos=await db.directory();
     restoreSites();persistSites();
     window.FieldAccount?.changed();
     return plan;

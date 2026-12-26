@@ -107,7 +107,7 @@ const Pursuit=(()=>{
     const now=performance.now();
     if(driveFull()||now<burst.next)return;
     const before=lastCapture,owner=burst;
-    const result=shoot(false,owner.n>0);
+    const result=shoot(false,owner.n>0,owner);
     // A storage error should stop this press, never a later one.
     result?.then(saved=>{if(saved===false&&burst===owner)burst=null});
     if(burst!==owner)return;

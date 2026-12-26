@@ -479,7 +479,7 @@ const Lowlands=(()=>{
         const lean=wild?.104*sin(x*1.53-z*.69):0,w=h*(orchard?1.01:.94)+(wild?h*.14*cos(z*.81+x):0);
         add(id===7?'trunk':'beam',x-lean*h*.23,h*.23,z,r*1.5,h*.91,r*1.5,
           lean>.05?0x51432f:lean<-.05?0x493c2e:0x5a4029,0,0,lean);
-        obstacles.push({x,z,r,crown:w});
+        obstacles.push({x,z,r,crown:w,top:base+h*.69});
         // Three intersecting crowns, including a high-angle card visible
         // from the pagoda and hill. No per-frame billboard rotations.
         for(let k=0;k<3;k++){
@@ -491,7 +491,7 @@ const Lowlands=(()=>{
       }
       if(grove){
         add(id===7?'trunk':'beam',x,h*.31,z,r*1.6,h*.65,r*1.6,0x5a3927);
-        obstacles.push({x,z,r,crown:h*.73});
+        obstacles.push({x,z,r,crown:h*.73,top:base+h*.64});
         for(let j=0;j<3;j++){
           const a=x+2.1*j;
           crowns.push([new V(x+cos(a)*h*.14,base+h*(j?.66:.86),z+sin(a)*h*.14),tint,h*.69,a]);
@@ -499,7 +499,7 @@ const Lowlands=(()=>{
         return;
       }
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
-      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');obstacles.push({x,z,r,bark:[x+.14,h*.28+base,z-.12,r*.92]});
+      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');obstacles.push({x,z,r,top:base+h*.68,bark:[x+.14,h*.28+base,z-.12,r*.92]});
       for(let j=0;j<7;j++){
         // Preserve the trunk and bark seats. Vary only the tips of the
         // riparian trees, with a stable bearing even after a season change.

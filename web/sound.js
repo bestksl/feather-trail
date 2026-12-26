@@ -53,7 +53,7 @@
     chorus.start(ctx.currentTime);
   }
 
-  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .029]];
+  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .023], [510, .017]];
   let season=1;
   function scene(i, period=season) {
     stop();
@@ -64,7 +64,10 @@
     if (!bus) return;
     const t = ctx.currentTime, [hz, stream] = weather[habitat];
     air.frequency.setTargetAtTime(hz, t, .6);
-    water.gain.setTargetAtTime(stream, t, .6);
+    bank=null;nextBank=0;
+    water.gain.setTargetAtTime(stream*.12, t, .6);
+    rapids.gain.setTargetAtTime(0,t,.38);
+    waterPan?.pan.setTargetAtTime(0,t,.23);
     // Fade any in-progress calls and wingbeats with the old habitat.
     if (field) field.gain.setTargetAtTime(0, t, .023);
     if (chorus) { chorus.stop(t + .14); chorus = null; }
@@ -87,7 +90,11 @@
     loop.buffer = white;
     loop.loop = true;
     air = filter('lowpass', 500, .53, gain(.08, bus));
-    water = gain(.006, bus);
+    waterPan = ctx.createStereoPanner?.();
+    waterPan?.connect(bus);
+    water = gain(.002, waterPan||bus);
+    rapids = gain(0, waterPan||bus);
+    loop.connect(filter('bandpass', 535, .72, rapids));
     loop.connect(air);
     loop.connect(filter('bandpass', 2300, 1.4, water));
     breeze = ctx.createOscillator();
@@ -361,9 +368,74 @@
     }
     job.resolve(reason);
   }
+  // Positive on shore, negative over water. Use the same banks as the
+  // landscape, including the separate island and mainland coordinate sets.
+  function bankDistance(x,z){
+    if(habitat===7)return Heng.waterDist(x,z);
+    if(habitat===6)return z<144-Laoshan.gap?
+      Math.min((1-Laoshan.radius(x,z))*438,(Laoshan.pondD(x,z)-1)*9):z-Laoshan.coast(x);
+    if(habitat>=4){
+      if(!Shushan.lakes)return (Shushan.lakeD(x,z)-1)*30;
+      let best=Infinity;
+      for(const l of Shushan.lakes){
+        const dx=x-l.x,dz=z-l.z;
+        const gap=l.radial?Math.hypot(dx,dz)-l.edge(Math.atan2(dz,dx)):
+          (Math.hypot(dx/l.rx,dz/l.rz)-l.edge(Math.atan2(dz/l.rz,dx/l.rx)))*Math.min(l.rx,l.rz);
+        best=Math.min(best,gap);
+      }
+      return best;
+    }
+    if(habitat===3)return (Trail.lake3D(x,z)-1)*32;
+    const brook=Math.max(Trail.shore(z)-x,x-Trail.far(z,habitat));
+    return habitat===2?Math.min((Trail.lake2D(x,z)-1)*36,Math.max(brook,z-163)):brook;
+  }
+
+  let nextBank=0,bank,waterPan,rapids,lastSplash=-1;
+  function listen(cam,t){
+    if(t<nextBank||cam.place!==habitat)return;
+    nextBank=t+.14;
+    const {x,z,yaw}=cam;
+    if(!bank||(x-bank.x)**2+(z-bank.z)**2>.36){
+      const d=bankDistance(x,z);
+      const dx=bankDistance(x-1,z)-bankDistance(x+1,z),dz=bankDistance(x,z-1)-bankDistance(x,z+1);
+      const scale=Math.max(1,Math.hypot(dx,dz));
+      const near=1/(1+(Math.max(0,d)/(habitat===6?23:12))**2);
+      bank={x,z,dx:dx/scale,dz:dz/scale,near,fall:0};
+      // The low roar belongs to the foot of the weir and the intake,
+      // not to the entire canal or every lake in the park.
+      if(habitat===7){
+        let u=Math.max(-497,Math.min(5,x))-x,v=12-z;
+        if(u*u+v*v>(43-x)**2+(16-z)**2){u=43-x;v=16-z}
+        const distance=Math.hypot(u,v);
+        bank.fall=1/(1+(distance/31)**2);
+        const blend=bank.fall*.87;
+        bank.dx+=(u/Math.max(5,distance)-bank.dx)*blend;
+        bank.dz+=(v/Math.max(5,distance)-bank.dz)*blend;
+      }
+      rapids.gain.setTargetAtTime(.076*bank.fall,t,.47);
+    }
+    const movement=1+.095*Math.sin(t*.87)+.055*Math.sin(t*1.73+1.7);
+    const volume=(weather[habitat][1]*(.06+bank.near)+bank.fall*.014)*movement;
+    water.gain.setTargetAtTime(volume,t,.39);
+    const pan=.68*(bank.dx*Math.cos(yaw)+bank.dz*Math.sin(yaw));
+    waterPan?.pan.setTargetAtTime(pan,t,.16);
+  }
+
+  // Fired by the live flock, never by a second render for a saved photo.
+  function splash(cam,event){
+    if(!audible()||event.age<0||event.age>.13||ctx.currentTime-lastSplash<.32)return;
+    const dx=event.x-cam.x,dz=event.z-cam.z,d=Math.hypot(dx,dz,event.y-cam.y);
+    if(d>30)return;
+    const pan=(dx*Math.cos(cam.yaw)+dz*Math.sin(cam.yaw))/Math.max(d,1);
+    const volume=(event.king?.042:.021)/(1+(d/8)**2);
+    lastSplash=ctx.currentTime;
+    noise(lastSplash,.3,volume,1350,1.1,.024,position(pan),510);
+  }
+
   // Only update the sound already in the world. Changing a bearing cue
   // must never seek, amplify or cancel a field recording.
-  function updateField() {
+  function updateField(cam) {
+    if(cam&&audible())listen(cam,ctx.currentTime);
     const job = current;
     if (!job?.spatial || ctx.currentTime < job.nextUpdate) return;
     const t = ctx.currentTime;
@@ -430,5 +502,5 @@
     }};
   }
   window.BirdSound = { shuttle, unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
-    record, call, stop, updateField };
+    record, call, stop, splash, updateField };
 })();

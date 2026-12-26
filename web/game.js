@@ -868,7 +868,7 @@ function render(now){
   // Bound walking physics separately so slow frames do not stretch the crossing.
   const elapsed=Math.max(0,(now-frameTime)/1000),dt=Math.min(.08,elapsed);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now,elapsed);group=World.flock(clock,approachHint);audio.updateField();drawCaller();Pursuit.step(dt);track(dt);
+  advance(dt,now,elapsed);group=World.flock(clock,approachHint);audio.updateField(cam);drawCaller();Pursuit.step(dt);track(dt);
   // The upcoming preview already restores the live lens. Pointer events
   // outside this loop still need their own immediate restore.
   previewDue=true;
@@ -1129,6 +1129,17 @@ showDrive(0);
 function photoTime(){
   return lastPhotoTime=Math.max(Date.now(),lastPhotoTime+1);
 }
+// saveInOrder serializes exposures. Keep a small recent window for
+// instant replay, without retaining all the originals from a long burst.
+function showExposure(p){
+  const row={...p,collection:db.collection,srcLength:p.src.length};
+  photos.unshift(row);
+  let budget=6*1024*1024;
+  for(let i=0;i<photos.length&&photos[i].src;i++){
+    budget-=photos[i].src.length;
+    if(i>=16||budget<0)delete photos[i].src;
+  }
+}
 function beginExposure(){
   inFlight++;shooting=true;$('forget').disabled=true;
 }
@@ -1165,7 +1176,7 @@ function saveInOrder(image,commit){
   saveTail=saved.catch(()=>{});
   return saved;
 }
-async function scenePhoto(pressedAt,continuous){
+async function scenePhoto(pressedAt,continuous,press){
   beginExposure();
   try{
     const walk=BirdWalk.frame();
@@ -1173,11 +1184,12 @@ async function scenePhoto(pressedAt,continuous){
     const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
+    if(press)p.series=press.series??=time;
     lastCapture=pressedAt;CameraPower.spend();shutterEffect(continuous);
     return await saveInOrder(image,async pixels=>{
       Object.assign(p,pixels);
       const stored=await db.put(p);
-      photos=await db.list();updateGoal();
+      showExposure(p);updateGoal();
       if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',!stored);
       if(stored)BirdWalk.record(walk,p);
       return stored;
@@ -1185,7 +1197,7 @@ async function scenePhoto(pressedAt,continuous){
   }catch{toast('没有保存成功，请检查设备空间。');return false}
   finally{endExposure()}
 }
-async function shoot(auto=false,continuous=false){
+async function shoot(auto=false,continuous=false,press=null){
   if(!ready || document.hidden || dialog.open || travel || driveFull())return;
   const pressedAt=performance.now();
   if(!hold){toast(touchDisplay.matches?'先点举镜，再按快门。':'先按住右键或 F 举镜，再按快门。');return}
@@ -1208,7 +1220,7 @@ async function shoot(auto=false,continuous=false){
       Macro.switchToMacro({x,y});return;
     }
     if(AutoShot.active)return;
-    return scenePhoto(pressedAt,continuous);
+    return scenePhoto(pressedAt,continuous,press);
   }
   beginExposure();
   try{
@@ -1224,12 +1236,15 @@ async function shoot(auto=false,continuous=false){
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const time=photoTime();
     const p={...shot,trigger:auto===true?'auto':'manual',id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
+    if(press)p.series=press.series??=time;
     return await saveInOrder(image,async pixels=>{
       const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
       Object.assign(p,pixels);
       const stored=await db.put(p);
       Guide.collect(p);
-      journal=await db.journal();photos=await db.list();
+      const entry=await db.record(b.id);
+      if(entry&&(!journal[b.id]||journal[b.id].score<=entry.score))journal[b.id]=entry;
+      showExposure(p);
       $('toast').hidden=true;
       if(p.place===3&&!p.guest){
         lakeRecords.add(p.bird);persistSites();
@@ -1826,25 +1841,49 @@ function book(){Guide.open()}
 function detail(id){Guide.detail(id)}
 $('homeGuide').onclick=book;
 function album(){
-  panel('我的相册',photos.length+' 张',
-    (photos.length?'<div class="gallery">'+photos.map((p,i)=>
-      '<button data-shot="'+i+'"><img alt="" src="'+validImage(p.thumb)+'"><span>'+(p.bird===null?'风景<b>'+habitats[p.place][0]+'</b>':birds[p.bird].name+'<b>'+(+p.score)+' 分</b>')+'</span></button>').join('')+'</div>':
+  gallery();
+}
+function gallery(series){
+  const entries=[],groups=new Map();
+  for(const p of photos){
+    if(series!=null&&p.series!==series)continue;
+    const batch=series==null&&p.series!=null?groups.get(p.series):null;
+    if(batch){
+      batch.count++;
+      if((p.sharp??-1)>(batch.cover.sharp??-1)||
+         p.sharp===batch.cover.sharp&&p.score>batch.cover.score)batch.cover=p;
+    }else{
+      const entry={cover:p,count:1};
+      if(p.series!=null)groups.set(p.series,entry);
+      entries.push(entry);
+    }
+  }
+  if(series!=null&&!entries.length)return album();
+  panel(series!=null?'连拍照片':'我的相册',(series!=null?entries.length:photos.length)+' 张',
+    (entries.length?'<div class="gallery">'+entries.map(({cover:p,count},i)=>
+      '<button data-shot="'+i+'"><img loading="lazy" decoding="async" alt="" src="'+validImage(p.thumb)+'"><span>'+
+      (p.bird===null?'风景':birds[p.bird].name)+'<b>'+(count>1?'连拍 '+count+' 张 ›':p.bird===null?habitats[p.place][0]:(+p.score)+' 分')+'</b></span></button>').join('')+'</div>':
       '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜后可随时拍风景，锁定鸟眼后拍摄可记录鸟种。':desktopApp?'按住右键或 F 举镜，合焦后按左键或空格拍照。':'按住右键或长按画面，等合焦后按下快门。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
-    '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>');
+    '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>','',series!=null?album:null);
   if(BirdWalk.available()){
     $('albumWalk').hidden=false;
     $('albumWalk').textContent=BirdWalk.label();
     $('albumWalk').onclick=()=>BirdWalk.open();
   }
   if(!photos.length)$('resume').onclick=()=>dialog.close();
-  dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>showPhoto(photos[+el.dataset.shot]));
+  dialog.querySelectorAll('[data-shot]').forEach(el=>el.onclick=()=>{
+    const {cover,count}=entries[+el.dataset.shot];
+    if(count>1)gallery(cover.series);
+    else showPhoto(cover,'',false,series);
+  });
 }
 function download(p){
   const link=document.createElement('a');
   link.href=validImage(p.src);link.download='旷野之翼-'+(p.bird===null?'风景':birds[p.bird].name)+'-'+Number(p.time)+'.jpg';
   document.body.append(link);link.click();link.remove();
 }
-function showPhoto(p,status='',transient=false){
+function showPhoto(p,status='',transient=false,series){
+  const back=()=>gallery(series);
   const scene=p.bird===null,b=scene?{name:'风景照片'}:birds[p.bird],done=!scene&&b.id<30&&residentGoal(p.place)==null;
   const other=habitats.slice(1).map((_,n)=>(p.place+n+1)%habitats.length).find(i=>residentGoal(i)!=null);
   const nextPlace=done && other!=null && !!status;
@@ -1852,28 +1891,40 @@ function showPhoto(p,status='',transient=false){
   const meta=habitats[p.place][0]+(p.trigger==='auto'?' · 自动拍摄':p.trigger==='manual'?' · 手动拍摄':'')+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
   const scores=[['对焦',+p.sharp,45],['构图',+p.compose,30],[p.habitat?'生境':'占比',+p.size,25]];
   panel(b.name,meta,
-    '<div class="resultGrid"><div class="photo"><button id="photoZoom" aria-label="双指缩放或点击放大，再点还原"><img src="'+validImage(p.src)+'" alt="'+b.name+'的照片"><small>双指缩放</small></button><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
+    '<div class="resultGrid"><div class="photo"><button id="photoZoom" aria-label="双指缩放或点击放大，再点还原"><img src="'+validImage(p.src||p.thumb)+'" alt="'+b.name+'的照片"><small>双指缩放</small></button><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
     '<div class="score">'+(scene?'<h3>'+habitats[p.place][0]+'</h3>':'<div class="points"><strong>'+Number(p.score)+'</strong> / 100 分</div>'+
     scores.map(([label,n,max])=>'<div class="rating"><span>'+label+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join(''))+
     '<p id="critique"></p><div class="resultBtns"><button class="primary" id="continue">'+
-      (status?(nextPlace?'下一站 · '+habitats[other][0]:'继续拍摄'):'回到相册')+
+      (status?(nextPlace?'下一站 · '+habitats[other][0]:'继续拍摄'):series!=null?'回到连拍':'回到相册')+
       '</button><button class="secondary" id="download" title="下载照片" aria-label="下载照片">'+icon('download')+'下载原图</button></div>'+
     (status?'':'<button id="remove" class="textBtn">'+icon('trash')+'删除照片</button>')+
-    '</div></div>','result',status?null:album);
+    '</div></div>','result',status?null:back);
   $('critique').textContent=transient?'本地存储空间不足或已禁用，照片仅本次可见，请下载。':scene?'自由拍摄 · '+when+'，不计入图鉴或鸟赛。':p.note;
-  $('download').onclick=()=>download(p);
+  const save=$('download'),image=$('photoZoom').querySelector('img');
+  save.onclick=()=>download(p);
+  if(!p.src){
+    save.disabled=true;
+    const caption=save.innerHTML;
+    save.textContent='读取原图中…';
+    db.original(p.id).then(full=>{
+      if(!save.isConnected||!dialog.open)return;
+      if(!full?.src)throw Error('原图不可用');
+      p=full;image.src=validImage(full.src);
+      save.innerHTML=caption;save.disabled=false;
+    }).catch(()=>{if(save.isConnected)save.textContent='原图读取失败'});
+  }
   FieldMedia.zoom($('photoZoom'));
   $('continue').onclick=()=>{
-    if(!status)return album();
+    if(!status)return back();
     dialog.close();
     if(nextPlace)locationChange(other);
   };
   if(!status)$('remove').onclick=()=>{
     panel('删除这张照片？','',
       '<p>这张照片将从相册移除。图鉴记录不受影响。</p><div class="resultBtns confirm"><button id="cancel" class="secondary">取消</button><button class="primary" id="delete">确认删除</button></div>','compact');
-    $('cancel').onclick=()=>showPhoto(p);
+    $('cancel').onclick=()=>showPhoto(p,'',false,series);
     $('delete').onclick=async()=>{
-      try{await db.remove(p.id);photos=await db.list();updateGoal();album()}
+      try{await db.remove(p.id);photos=await db.directory();updateGoal();back()}
       catch{$('delete').textContent='删除失败'}
     };
   };
@@ -1993,7 +2044,8 @@ async function init(){
     $('memoryStatus').textContent='组队存档合并未完成，记录已保留。请检查空间后重试。';
   }
   window.FieldLoad?.startup(1,'正在打开相册');
-  journal=await db.journal();photos=await db.list();
+  journal=await db.journal();photos=await db.directory();
+  lastPhotoTime=Math.max(lastPhotoTime,photos[0]?.time||0);
   World.setSplats(new URLSearchParams(location.search).get('splat')==='1');
   restoreSites();
   window.FieldLoad?.startup(2,'正在确认登录状态');

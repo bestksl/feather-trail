@@ -157,6 +157,12 @@ const Guide=(()=>{
       (clip?'<button id="hear" class="secondary" aria-pressed="false">'+icon('waves')+'<span aria-live="polite"></span></button>':'')+'</div>'+
       '<div class="voiceCredit" id="voiceCredit">'+(clip?'':'暂无可用的同种实录 · 野外仅提示方位和距离')+'</div>'+
       '<span class="sourceNote">AI 示意图 · 游戏分布含异地访客 · 行为与羽色仅保存在本机</span></div></div>','species',show);
+    if(shot&&!shot.src){
+      const image=$('panel').querySelector('.detailImg img');
+      db.original(shot.id).then(full=>{
+        if(image?.isConnected&&full?.src)image.src=validImage(full.src);
+      }).catch(()=>{}); // Retain the journal thumbnail if the original is gone.
+    }
     if($('guideLogin'))$('guideLogin').onclick=()=>FieldAccount.loginGuide(
       navigation({...(fromGuide?filter:{site:selection}),bird:id}));
     $('follow').onclick=()=>chooseBird(id,selection>=0?selection:undefined);

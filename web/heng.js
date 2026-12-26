@@ -1986,7 +1986,7 @@ const Heng=(()=>{
       add('petal',x,y+h+.12,z,.26,.3,.26,0xf3e7b8);
       add('petal',x,y+h+.34,z,.3,.11,.3,0x3a4a4c);
       add('petal',x,y+h+.44,z,.09,.16,.09,gold);
-      if(ob)obstacles.push({x,z,r:.18});
+      if(ob)obstacles.push({x,z,r:.18,top:y+h+.5});
     };
     const benchR=(x,z,ry=0)=>{
       const y=floor(x,z),C=cos(ry),S=sin(ry),at=(u,v)=>[x+u*C+v*S,z-u*S+v*C];
@@ -2680,7 +2680,7 @@ const Heng=(()=>{
       box(tx,8.1,tz,4.9,.28,.54,tile);
       add('pole',tx,8.55,tz,.045,1.2,.045,0xcaa24e);
       add('petal',tx,9.15,tz,.22,.34,.22,0xd8ae4e);
-      obstacles.push({x:tx,z:tz,r:2.7});
+      obstacles.push({x:tx,z:tz,r:2.7,top:9.4});
       level(floor(25.2,134.6));sign(25.2,134.6,'望湖阁',0);
     }
     level(0);
@@ -3340,7 +3340,14 @@ const Heng=(()=>{
       tick(t,camera,reduce){time.value=t;apron.tick(t,reduce);froth.position.y=.044*sin(7*t);lakeLife.update(reduce?0:t,camera);town.tick(camera)},
       dispose(){town.dispose();textures.forEach(t=>t.dispose())}};
   }
-  return {plan,chart,rideLane,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+  // The overhead intake and tower must not block walkers on the road.
+  function flightFloor(x,z){
+    if(abs(x-tower.x)<5.6&&abs(z-tower.z)<5.6)return tower.y+tower.height;
+    if(x>22&&x<72&&abs(z-18.4-abs(x-40)*3.5/(x<40?16:30))<2.12)
+      return abs(x-40)<2?17.2:15.5;
+    return max(floor(x,z),waterAt(x,z));
+  }
+  return {plan,chart,rideLane,flightFloor,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
     lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
     cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};

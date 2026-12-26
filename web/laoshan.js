@@ -3095,7 +3095,7 @@ const Laoshan=(()=>{
         bar(stems,[x+.14,y+h*(.42+k*.067),z],aim,r*.45,0xd2bba2,true);
         put(crowns,leafcard,...aim,h*.64,h*.64,1,shade,az+1.23,.83,-.12);
       }
-      obstacles.push({x,z,r});
+      obstacles.push({x,z,r,top:y+h*.73});
     }
     // Keep tree stems away from waypoints and bird-foot positions. Put
     // the trunk on the uphill side if either side would cross the trail.
@@ -3151,7 +3151,7 @@ const Laoshan=(()=>{
         put(copse,smallTrunk,x,y+.307*h,z,r,.828*h,r,0xc0ae98,angle);
         for(let j=0;j<3;j++)put(crowns,leafcard,x,y+h*(.659+.08*j),z,w,h,1,
           color,angle+PI*j/3,.81+random()*.45,(random()-.5)*.63);
-        if(!edge)obstacles.push({x,z,r});
+        if(!edge)obstacles.push({x,z,r,top:y+h*.72});
       }
     }
     grove(-520,-923,1308,1032,11.4);

@@ -650,19 +650,26 @@ const ShushanLocal=(()=>{
       }
       const to=a.away?a.home:a.refuge;
       const p=sample(a,t);
-      if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
-      a.at=[p.x,p.y,p.z];
-      a.trip={from:a.at,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
+      const from=[p.x,p.y,p.z];
+      const trip={from,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
-      a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
       if(a.rests){
         // Clear the front edge of an eave when arriving or departing.
-        const rise=abs(a.trip.from[1]-to[1]);
-        a.trip.height=max(a.trip.height,.45*rise+.72);
-        a.trip.duration=max(a.trip.duration,rise/5+.55);
+        const rise=abs(from[1]-to[1]);
+        trip.height=max(trip.height,.45*rise+.72);
+        trip.duration=max(trip.duration,rise/5+.55);
       }
       a.depart=null;
+      if(!practice&&lastViewer&&(p.x-lastViewer.x)**2+(p.z-lastViewer.z)**2<80**2&&
+         Wildlife.flightAllowed?.(a,trip)===false){
+        a.retryAfter=t+2.6;
+        if(a.branches)chooseBranch(a,lastViewer);
+        return;
+      }
+      if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
+      a.at=from;a.trip=trip;
+      a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
     }
     function launch(key,t,emit){
       const a=members.find(b=>b.key===key);
@@ -675,17 +682,18 @@ const ShushanLocal=(()=>{
       if(t===last)return;
       if(last<0||t<last)for(const a of members){
         a.inPatch=false;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
-        a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=0;
+        a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=a.retryAfter=0;
       }
       last=t;lastViewer=cam;
       const startled=new Set();
       // One feeding sparrow flushing alerts neighbours in the same patch.
       for(const a of members){
-        if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||!cam||
+        if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||t<a.retryAfter||!cam||
           Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
         if(alarmAt(a,a.at,cam,screened,true)===2)startled.add(a.stop);
       }
       for(const a of members){
+        if(t<a.retryAfter)continue;
         if(a.flock&&cam&&!a.trip){
           const d2=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
           if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
@@ -775,7 +783,7 @@ const ShushanLocal=(()=>{
         }
       }
       members.forEach((a,i)=>{
-        if(a.trip)return;
+        if(a.trip||t<a.retryAfter)return;
         // One alarm, several waves. Avoid flying straight back at the player.
         if(a.feeding||a.towerSeat||a.waterside||a.canopy||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
         if(startled.has(a.stop)&&!a.away&&a.depart==null&&alarmAt(a,a.refuge,cam,screened)!==2)
@@ -1760,7 +1768,7 @@ const ShushanLocal=(()=>{
       const bole=base.clone().lerp(mid,.49);
       plantStem(base,r);
       branch(base,mid,r);branch(mid,top,r*.63);rootFlare(x,z,r);
-      obstacles.push({x,z,r:r*1.14,bark:seat?[bole.x,bole.y,bole.z,r*.81]:null});
+      obstacles.push({x,z,r:r*1.14,top:top.y,bark:seat?[bole.x,bole.y,bole.z,r*.81]:null});
       for(let j=0;j<(deep?3:6);j++){
         const a=j*2.39+x+z,s=h*(.13+.16*rnd()),p=mid.clone().lerp(top,rnd()*.88);
         const q=p.clone().add(new V(cos(a)*s,h*(.1+.2*rnd()),sin(a)*s));
