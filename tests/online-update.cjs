@@ -12,6 +12,13 @@ assert.equal((html.match(/<article class="entry">/g)||[]).length,3);
 const resources=html.match(/data-resources="([^"]+)"/)[1].split(' ');
 assert.deepEqual(resources,[...html.matchAll(/(?:href|src)="([^"?]+\.(?:js|css))\?/g)]
   .map(m=>m[1]).filter(name=>name!=='web-update.js'));
+const scenes=html.match(/data-scenes="([^"]+)"/)[1].split(' ').map(url=>url.split('?')[0]);
+assert.deepEqual(scenes,['boot-mountain.js','boot-island.js','heng.js']);
+assert.ok(scenes.every(name=>!resources.includes(name)));
+for(const name of fs.readdirSync(root).filter(n=>n.endsWith('.gz'))){
+  assert.deepEqual(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,name))),
+    fs.readFileSync(path.join(root,name.slice(0,-3))));
+}
 const prior='aaaaaaaaaaaaaaaa',host='https://wild.test/';
 const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp','.m4a':'audio/mp4'};
 (async()=>{
@@ -60,7 +67,13 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
       }
       if(file.startsWith('api/'))return route.fulfill({json:{enabled:false}});
       if(file==='live/status')return route.fulfill({json:{capacity:6,count:0}});
-      if(/\.(js|css)$/.test(file))assert.equal(url.searchParams.get('v'),loads===1?prior:build);
+      if(/\.(js|css)$/.test(file)){
+        const tied=/^(session|files|game|web-update|forest-mesh)\.js$/.test(file);
+        const expected=tied?(loads===1?prior:build):require('node:crypto').createHash('sha256')
+          .update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,20);
+        assert.equal(url.searchParams.get('v'),expected,file);
+        if(!tied)assert.ok(nginx.includes('"/'+file+':'+expected+'" 1;'));
+      }
       return route.fulfill({path:path.join(root,file),contentType:mime[path.extname(file)]||'application/octet-stream'});
     });
     await p.goto(host+'?map=woods&v=138ef4d#trail');
@@ -144,6 +157,7 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     await p.tap('#enterSite');await p.tap('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4);
     assert.equal(models.length,count);
+    assert.equal(await p.evaluate(()=>document.getElementById('loadView').dataset.cover),'dashutrip');
     assert.deepEqual(await p.evaluate(()=>[SceneQuality.level,Array.from(GREEN,Boolean)]),['high',[false,false,true]]);
     await p.evaluate(()=>locationChange(0));
     assert.ok(await p.evaluate(()=>ready&&cam.place===0&&TrailGS.active&&Array.from(GREEN).every(Boolean)));

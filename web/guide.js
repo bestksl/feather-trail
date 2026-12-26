@@ -6,7 +6,7 @@ const Guide=(()=>{
   const number=b=>String(b.id+1).padStart(3,'0');
   const tier=b=>b.tier==null?'常驻':rarity[b.tier];
   const locationText=(b,site)=>[habitats[site][0],seasonText(b,site)].filter(Boolean).join(' · ');
-  const localHint=(id,site)=>site===7?Heng.hint(id):site===6?Ferry.hint(id):mountain(site)?FieldMap.hint(id):'';
+  const localHint=(id,site)=>site===7?Wildlife.riverHint(id):site===6?Wildlife.islandHint(id):mountain(site)?FieldMap.hint(id):'';
   // These birds also appear in Shushan. Keep their guide IDs and sounds but
   // point photographers to the lakeshore instead of a different map.
   const islandClues={

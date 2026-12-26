@@ -258,6 +258,7 @@ const Atlas=(()=>{
     enterGoal=(place,id)=>{if(place!==6)follow(id);draft=season;go(place)};
     enterSelected=()=>go(selected);
     function chooseGame(host){
+      window.XY_BOOT?.scene?.(selected).catch(()=>{});
       draftGate=selected===4||selected===5
         ?(current===selected&&draft===season&&cam.entrance||gates[0][0]):null;
       PeerDemo.chooseGame(()=>go(selected,draftGate),host);
@@ -283,19 +284,23 @@ const Atlas=(()=>{
     el('loadTech').textContent=i===7?'淠河 · 分流岛观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     el('loadState').textContent='加载中…';
-    const image=cover(i,season),panel=el('loadView');
+    const coverView=el('atlasView'),panel=el('loadView');
+    // Random season already has a full-width four-season plate in the
+    // picker. Reuse it instead of fetching a second temporary background.
+    const reuse=i===4&&i===selected&&draft===-1&&coverView.dataset.cover==='dashutrip'&&
+      !coverView.dataset.failed&&coverView.getAttribute('src');
+    const image=reuse?'dashutrip':cover(i,season);
     panel.style.backgroundImage='none';
     panel.dataset.cover=image;
     const art=new Image();
     art.onload=()=>{
       if(panel.dataset.cover===image)panel.style.backgroundImage='url("'+art.src+'")';
     };
-    const coverView=el('atlasView');
-    // A random season can differ from the cover already decoded in the picker.
+    // A direct link or explicit season still uses the requested artwork.
     if(navigator.onLine===false&&!window.XUNYU_ASSETS){
       // An unfinished cover is optional. Do not start another request offline.
       if(i===selected&&coverView.naturalWidth)panel.style.backgroundImage='url("'+coverView.src+'")';
-    }else art.src=path(image);
+    }else art.src=reuse||path(image);
     document.querySelector('.loadArt').hidden=i!==0;
     showNote(i);
     el('loading').hidden=false;

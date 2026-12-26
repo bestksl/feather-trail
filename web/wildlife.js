@@ -46,7 +46,10 @@ const Wildlife=(()=>{
   const present=(id,season)=>!(season>=0)||!periods(id)||periods(id).includes(season);
   // The first suggested night subject lives on the shore below the climb.
   // Keep the compact multiplayer roster and its numeric keys intact.
-  const rotatingPitta=(site,id)=>site===4&&id===18&&typeof Shushan!=='undefined'&&Shushan.big;
+  // Both online mountain editions use the rotating pitta. The selection
+  // screen and first texture batch can run before their code arrives.
+  const rotatingPitta=(site,id)=>site===4&&id===18&&(typeof Shushan!=='undefined'?Shushan.big:
+    typeof document!=='undefined'&&!!document.documentElement?.dataset?.scenes);
   function lineup(site,season){
     const ids=residents[site].filter(id=>present(id,season)&&!rotatingPitta(site,id));
     if(site===5)ids.sort((a,b)=>Number(owlSites.has(a))-Number(owlSites.has(b)));
@@ -1422,6 +1425,17 @@ const Wildlife=(()=>{
     return {at:n-.5+2*f*f*(3-2*f),lift:4*f*(1-f)};
   }
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
-  return {stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  // Clues are available before the player downloads the destination.
+  function islandHint(id){
+    const model=Wildlife.model(id);
+    if(model===7||model===8)return '湖湾 · 水面';
+    if([6,15,26,29].includes(model))return '航道 · 木桩';
+    if(model<=2||[9,16,17,24,25].includes(model))return '码头 · 浅滩';
+    return '塔下 · 林间';
+  }
+  const riverHint=id=>id===174||id===160?'分流岛与千米长堤上空 · 河谷上空':id===7||id===8?'丰源湖湖心、总干渠与芦苇浅湾':
+    id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥与总干渠木桩，沿西岸留意俯冲捕鱼':
+    id===273||id===4?'西岸栏杆与居民楼前，留意渠坡觅食的小鸟':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
+  return {islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,get shared(){return !!room},get roomTime(){return room?.time}};
 })();

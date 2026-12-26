@@ -28,6 +28,30 @@
       return ['woods-small.webp','grove.gs','soil-small.webp','leaves-small.webp','moss-small.webp','trunk-small.webp'];
     return [];
   }
+  // Offline distributions already contain every script. In online builds
+  // wait for core dependencies on direct links, and share in-flight loads.
+  const scenes=document.documentElement.dataset.scenes?.split(' ');
+  const pending=new Map();
+  function part(url){
+    if(!pending.has(url))pending.set(url,new Promise((resolve,reject)=>{
+      const script=document.createElement('script');
+      script.src=url;
+      script.onload=()=>resolve();
+      script.onerror=()=>{
+        script.remove();pending.delete(url);
+        reject(Error('地图脚本未载入'));
+      };
+      document.head.append(script);
+    }));
+    return pending.get(url);
+  }
+  async function scene(id){
+    if(!scenes||(id<4&&id!==2))return;
+    if(document.readyState==='loading')
+      await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
+    // Niujiao shares Heng's egret. Heng also uses the mountain flock.
+    await Promise.all((id===7?[0,2]:id===6?[1]:id===2?[2]:[0]).map(i=>part(scenes[i])));
+  }
   let mesh;
   function forest(id){
     if(id!==0||!info.forest||!terrain(id,-1).includes('grove.gs'))return;
@@ -134,8 +158,9 @@
   select(site);
   let notify;
   const terrainReady=new Promise(resolve=>{notify=resolve});
-  const boot=window.XY_BOOT={urls,path,read,fmt,select,prepare,forest,terrainReady};
+  const boot=window.XY_BOOT={urls,path,read,fmt,select,prepare,forest,scene,terrainReady};
   boot.ready=Atlas.first.then(async site=>{
+    scene(site).catch(()=>{});
     const lake=site===3;
     // Start concurrently with textures. locationChange checks again before use.
     forest(site)?.catch(()=>{});

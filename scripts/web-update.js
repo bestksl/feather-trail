@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['飞鸟会绕开树干，越过山坡再落枝。','靠近湖岸、闸口时可以听到不同方向的水声，翠鸟入水也有轻响。','连拍照片自动成组，点开可逐张查看。相册按需读取原片，减少内存占用。'];
+  const notes=['选好地图再加载对应场景，减少首页等待。','更新后可复用未变化的资源，画质和原片分辨率不变。','修复本地游客活跃漏记。加载与活跃统计可在设置中关闭。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
@@ -141,54 +141,69 @@
   check();
 })(new URL(document.currentScript.src).searchParams.get('v'));
 
-// Only the online build installs this listener. No RAF, polling or startup
-// request. Disarm input handlers during the cooldown, including during bursts.
+// No frame-loop work. Batch the first milestones and disarm trusted
+// input listeners during cooldown, including during a burst.
 (function playerActivity(){
   'use strict';
   if(document.documentElement.hasAttribute('data-offline')||location.protocol!=='https:'||
      navigator.webdriver||navigator.globalPrivacyControl||navigator.doNotTrack==='1')return;
   const opt='xy:activityOff',key='xy:guestCounter';
   const types=['pointerdown','keydown','wheel'];
-  let timer=0,idle=0,cooldown=0,interacted=false,journalPending=false;
+  const milestones={open:1,home:2,choose:4,enter:8,operate:16,shot:32};
+  let mask=0,acked=0,active=false,interacted=false,journalPending=false;
+  let cooldown=0,timer=0,idle=0,wakeup=0,request=null,retries=0,backoff=0;
   function allowed(){
     try{return localStorage.getItem(opt)!=='1'}catch{return false}
   }
+  function inGame(){
+    const account=window.FieldAccount;
+    return window.XY_ENTERED&&(account?.enabled||account?.canLogin)&&typeof ready!=='undefined'&&ready;
+  }
+  function stopInput(){
+    clearTimeout(wakeup);wakeup=0;
+    for(const type of types)window.removeEventListener(type,interact,true);
+  }
   function arm(){
-    if(document.hidden||timer)return;
+    stopInput();
+    if(document.hidden||active||!allowed())return;
+    const delay=cooldown-performance.now();
+    if(delay>0){wakeup=setTimeout(arm,delay);return}
+    if(journalPending&&inGame()&&!window.FieldAccount.user){
+      active=true;schedule(0);return;
+    }
     for(const type of types)window.addEventListener(type,interact,{capture:true,passive:true});
   }
-  function stop(){
+  function cancel(){
     clearTimeout(timer);timer=0;
     if(idle)window.cancelIdleCallback(idle);
     idle=0;
-    for(const type of types)window.removeEventListener(type,interact,true);
   }
-  function inGame(){
-    return window.XY_ENTERED&&window.FieldAccount?.enabled&&typeof ready!=='undefined'&&ready;
+  function reset(){
+    stopInput();cancel();
+    request?.abort();request=null;
+    mask=acked=cooldown=retries=backoff=0;
+    active=interacted=journalPending=false;
   }
-  function schedule(delay){
+  function schedule(delay=1200){
+    if(timer||idle||request||document.hidden||navigator.onLine===false||(!active&&mask===acked))return;
     timer=setTimeout(()=>{
       timer=0;
-      if(window.requestIdleCallback)idle=window.requestIdleCallback(send,{timeout:3000});
+      if(window.requestIdleCallback)idle=window.requestIdleCallback(()=>send(),{timeout:1800});
       else send();
-    },delay);
+    },Math.max(delay,backoff-performance.now()));
   }
-  function resume(){
-    stop();
-    if(document.hidden||!allowed())return;
-    const delay=cooldown-performance.now();
-    if(journalPending&&inGame()&&!window.FieldAccount.user){
-      schedule(Math.max(1200,delay));
-      return;
-    }
-    if(delay>0)timer=setTimeout(()=>{timer=0;arm()},delay);
-    else arm();
+  function stage(name){
+    const bit=milestones[name];
+    if(!bit||(mask&bit)||!allowed())return;
+    mask|=bit;
+    schedule();
   }
   function interact(event){
     if(!event.isTrusted||!inGame()||document.hidden||event.repeat||document.getElementById('dialog')?.open)return;
-    interacted=true;
-    stop();
-    schedule(1200);
+    active=interacted=true;
+    stopInput();
+    stage('operate');
+    schedule();
   }
   function guestBirds(){
     if(typeof journal==='undefined')return;
@@ -201,49 +216,85 @@
     }
     return Array.from(bits,n=>n.toString(16).padStart(2,'0')).join('');
   }
-  function send(){
+  async function send(leaving=false){
     idle=0;
-    journalPending=false;
-    cooldown=performance.now()+60000;
-    resume();
+    if(request||(!active&&mask===acked)||(!leaving&&document.hidden)||navigator.onLine===false||!allowed())return;
+    // Send only new stages. A session running past midnight must not
+    // generate another page open on each active heartbeat.
+    const playing=active,sent=(mask&~acked)|(playing?milestones.operate:0),controller=new AbortController();
+    request=controller;
+    const end=setTimeout(()=>controller.abort(),3500);
+    let success=false;
     try{
-      if(!allowed()){stop();return}
-      if(document.hidden||navigator.onLine===false)return;
-      const signed=!!window.FieldAccount.user;
+      const account=window.FieldAccount,signed=!!account?.user;
       let id=localStorage.getItem(key);
       if(!signed&&!/^[a-f0-9]{32}$/.test(id)){
         id=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
         localStorage.setItem(key,id);
       }
-      const headers={'X-Activity-Mode':signed?'account':'guest'};
+      const mode=!playing?'progress':signed?'account':account?.enabled?'guest':'local';
+      const headers={'X-Activity-Mode':mode,'X-Flow':String(sent)};
       if(id&&/^[a-f0-9]{32}$/.test(id))headers['X-Guest-Key']=id;
-      if(!signed){
+      if(playing&&!signed){
         const species=guestBirds();
         if(species)headers['X-Guest-Birds']=species;
       }
-      const controller=new AbortController(),end=setTimeout(()=>controller.abort(),2500);
-      fetch('/api/activity',{method:'POST',headers,credentials:'same-origin',cache:'no-store',
-        redirect:'error',priority:'low',referrerPolicy:'origin',signal:controller.signal})
-        .catch(()=>{}).finally(()=>clearTimeout(end));
-    }catch{} // Restricted storage and network failures never block play.
+      if(playing)journalPending=false;
+      const response=await fetch('/api/activity',{method:'POST',headers,credentials:'same-origin',
+        cache:'no-store',redirect:'error',priority:'low',keepalive:true,referrerPolicy:'origin',signal:controller.signal});
+      success=response.status===204;
+    }catch{}finally{
+      clearTimeout(end);
+      if(request===controller){
+        request=null;
+        if(success){
+          acked|=sent;retries=backoff=0;
+          if(playing){active=false;cooldown=performance.now()+60000;arm()}
+          schedule();
+        }else if(retries<2){
+          backoff=performance.now()+[2000,8000][retries++];
+          schedule();
+        }else{
+          // No continuous retries on a failing network. A subsequent real
+          // interaction, new milestone or reconnection can resume delivery.
+          retries=backoff=0;active=false;
+          cooldown=performance.now()+60000;arm();
+        }
+      }
+    }
+  }
+  function resume(){
+    if(!allowed()||document.hidden)return;
+    arm();schedule();
+  }
+  function hide(){
+    stopInput();cancel();
+    if(performance.now()>=backoff)send(true);
+  }
+  function enable(){
+    if(!allowed())return;
+    stage('open');resume();
   }
   window.PlayerActivity={
+    stage,
     get enabled(){return allowed()},
     journalChanged(){
       if(!interacted||journalPending||!allowed()||!inGame()||window.FieldAccount.user)return;
       journalPending=true;
-      resume();
+      if(!active)arm();
     },
     set(value){
       try{
         localStorage.setItem(opt,value?'0':'1');
         if(!value)localStorage.removeItem(key);
       }catch{}
-      if(value)resume();
-      else {journalPending=false;stop()}
+      if(value)enable();else reset();
     }
   };
-  window.addEventListener('storage',e=>{if(e.key===opt){if(e.newValue==='1')stop();else resume()}});
-  document.addEventListener('visibilitychange',resume);
-  resume();
+  window.addEventListener('storage',e=>{if(e.key===opt){if(e.newValue==='1')reset();else enable()}});
+  window.addEventListener('online',resume);
+  window.addEventListener('pagehide',hide);
+  window.addEventListener('pageshow',resume);
+  document.addEventListener('visibilitychange',()=>document.hidden?hide():resume());
+  enable();
 })();

@@ -99,8 +99,8 @@ const FieldSettings=(()=>{
       ${window.WebRelease?'<details class="activityPrefs" id="releaseNotes"><summary>近期更新</summary></details>':''}
       ${window.PlayerActivity?`<details class="activityPrefs">
         <summary>活跃统计与隐私</summary>
-        <label class="prefsRow"><input type="checkbox" id="activityOpt" ${window.PlayerActivity.enabled?'checked':''}>允许活跃和游客鸟种统计</label>
-        <p>进入地图并操作后才统计。游客使用本浏览器的随机编号，仅上传图鉴鸟种编号用于汇总。统计记录最多保留 90 天，不含照片、位置和操作内容。可在此关闭本浏览器后续上报。</p>
+        <label class="prefsRow"><input type="checkbox" id="activityOpt" ${window.PlayerActivity.enabled?'checked':''}>允许加载、活跃和游客鸟种统计</label>
+        <p>统计打开、首页就绪、选图、进图、首次操作和首次拍摄。进图并操作才计为活跃。游客使用浏览器随机编号，另汇总图鉴鸟种编号。统计记录最多保留 90 天，不含照片、位置和操作内容。可在此关闭本浏览器后续上报。</p>
       </details>`:''}`,'fieldPrefs');
     const activity=$('activityOpt');
     const records=window.FieldLoad?.history;
@@ -149,7 +149,7 @@ const FieldSettings=(()=>{
     if(LiveRoom.self)LiveRoom.leave();
     AutoShot.endOuting();
     BirdRace.prepare(false);
-    FieldDrive.reset();Ferry.visit(cam.place);
+    FieldDrive.reset();if(typeof Ferry!=='undefined')Ferry.visit(cam.place);
     FieldInsects.search(false);
     leaveFieldInput();dismissReceipt();hideTips();Atlas.hideNote();
     ready=false;queuedGoal=undefined;pause();
