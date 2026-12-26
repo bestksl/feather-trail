@@ -101,7 +101,8 @@ try{
         .replace('id="launchBuild">本地版','id="launchBuild">'+build.slice(0,8))
         .replace('</head>','<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n</head>')
         .replace(/(<script src="(?:files|boot-picker)\.js\?[^"]+")/g,'$1 fetchpriority="high"')
-        .replace(/(<script src="(?:three|boot-(?:woods|world|party|field))\.js\?[^"]+")/g,'$1 fetchpriority="low"')
+        // Keep required engine downloads ahead of unselected card images.
+        .replace(/(<script src="boot-woods\.js\?[^"]+")/g,'$1 fetchpriority="low"')
         .replace(session,session+'\n<script src="web-update.js?v='+build+'"></script>');
       writeFileSync(path.join(temp,'web-update.js'),watch);
       writeFileSync(path.join(temp,'web-reload.js'),reload.replace('__BUILD__',build));

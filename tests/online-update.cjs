@@ -157,6 +157,7 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     await p.tap('#enterSite');await p.tap('#startGame');
     await p.waitForFunction(()=>ready&&cam.place===4);
     assert.equal(models.length,count);
+    assert.equal(await p.evaluate(()=>document.getElementById('loadView').dataset.cover),'dashutrip');
     assert.deepEqual(await p.evaluate(()=>[SceneQuality.level,Array.from(GREEN,Boolean)]),['high',[false,false,true]]);
     await p.evaluate(()=>locationChange(0));
     assert.ok(await p.evaluate(()=>ready&&cam.place===0&&TrailGS.active&&Array.from(GREEN).every(Boolean)));

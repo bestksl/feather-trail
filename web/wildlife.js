@@ -46,7 +46,10 @@ const Wildlife=(()=>{
   const present=(id,season)=>!(season>=0)||!periods(id)||periods(id).includes(season);
   // The first suggested night subject lives on the shore below the climb.
   // Keep the compact multiplayer roster and its numeric keys intact.
-  const rotatingPitta=(site,id)=>site===4&&id===18&&typeof Shushan!=='undefined'&&Shushan.big;
+  // Both online mountain editions use the rotating pitta. The selection
+  // screen and first texture batch can run before their code arrives.
+  const rotatingPitta=(site,id)=>site===4&&id===18&&(typeof Shushan!=='undefined'?Shushan.big:
+    typeof document!=='undefined'&&!!document.documentElement?.dataset?.scenes);
   function lineup(site,season){
     const ids=residents[site].filter(id=>present(id,season)&&!rotatingPitta(site,id));
     if(site===5)ids.sort((a,b)=>Number(owlSites.has(a))-Number(owlSites.has(b)));

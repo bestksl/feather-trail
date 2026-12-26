@@ -9,11 +9,12 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
     const sites=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou'];
     for(const [id,site] of sites.entries()){
       const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},serviceWorkers:'block'});
-      const errors=[],parts=[],pings=[];
+      const errors=[],parts=[],pings=[],plates=[];
       p.on('pageerror',e=>errors.push(e.message));
       await p.route('**/*',r=>{
         const q=r.request(),url=new URL(q.url()),f=url.pathname;
         if(url.origin!=='https://wild.test')return r.abort();
+        if(f==='/assets/18.webp')plates.push(f);
         if(f==='/api/me')return site==='shushan'?r.fulfill({status:503,json:{error:'busy'}}):
           r.fulfill({json:{enabled:true,user:null,birds:[]}});
         if(f==='/api/activity'){
@@ -38,6 +39,7 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
       if(id===2||id===7)expected.push('/heng.js');
       assert.deepEqual(parts.sort(),expected);
       assert.ok(pings.every(h=>h['x-activity-mode']==='progress'));
+      if(site==='shushan')assert.equal(plates.length,0);
       await p.tap('#af');
       await p.waitForFunction(()=>hold&&!travel);
       if(site==='shushan'){
