@@ -603,7 +603,7 @@ const World = (() => {
       if(!rig){rig=BirdFlight.rearOwl(id);rigs.set(rigKey,rig)}
       const frame=rig.project(a,camera,cam,scale(),base,glance);
       return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
-        rig,rigKey,length:base,maskKey:id,glance,...frame};
+        rig,rigKey,length:base,maskKey:id,glance,tree:a.tree,...frame};
     }
     let [ex,ey]=glance?.eye||eye;
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
@@ -627,7 +627,7 @@ const World = (() => {
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     return {id,key,x,y,z,mode,air,visible,water,egretRight,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
-      action:a.action,stage:a.action?.stage,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
+      action:a.action,stage:a.action?.stage,tree:a.tree,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
   }
   // Independent routes (family flocks, shared rooms, swimmers) can
@@ -1165,7 +1165,7 @@ const World = (() => {
     return new T.MeshBasicMaterial({map,side:T.DoubleSide,color:light[cam.place],
       alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true});
   }
-  function prepare(t,group,lens=camera,output=null){
+  function prepare(t,group,lens=camera,output=null,locked=cam.focusKey,capture=false){
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
       if(!b.visible)continue;
@@ -1230,11 +1230,11 @@ const World = (() => {
       mesh.userData.stepLegs?.(b);
     }
     window.PeerDemo?.update(scene,cam,t,group);
-    land.tick(t,lens,reduce,group,output);
+    land.tick(t,lens,reduce,group,output,locked,capture);
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){
-    prepare(t,group,camera,output);
+    prepare(t,group,camera,output,locked,capture);
     if(typeof FieldInsects!=='undefined')FieldInsects.step(cam,t);
     viewfinder(t,group,locked,settling,capture,eyecup,lift,output);
   }

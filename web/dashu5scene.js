@@ -390,10 +390,10 @@ const Dashu5Scene=(()=>{
     lanes.clear();
     const leaf=texture('bough'),leaves=lambert({map:leaf,alphaTest:.41,side:T.DoubleSide});
     const wood=lambert({map:bark});
-    // Distant trees use one camera-facing leaf card per crown and a small
-    // number of sector batches. The same tile decision hides close cards.
+    // Keep the original material for decks and buildings. Only forest
+    // meshes participate in the per-tree distance test.
     const crown=new T.MeshBasicMaterial({map:leaf,alphaTest:.29,side:T.DoubleSide,color:night?0x506387:0xffffff});
-    const nearRange={value:0};
+    const perchRoots=new Map();
     function foliageShader(shader){
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         vec4 leafTex=texture2D(map,vMapUv);
@@ -402,21 +402,18 @@ const Dashu5Scene=(()=>{
         diffuseColor*=leafTex;`);
     }
     leaves.onBeforeCompile=foliageShader;
-    crown.onBeforeCompile=shader=>{
-      foliageShader(shader);
-      shader.uniforms.nearRange=nearRange;
-      shader.vertexShader='uniform float nearRange;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-        vec3 centre=instanceMatrix[3].xyz;
-        vec2 tile=floor(centre.xz/128.)*128.+64.;
-        vec4 mvPosition=modelViewMatrix*vec4(centre,1.);
-        mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
-        gl_Position=distance(cameraPosition.xz,tile)<nearRange?vec4(2.,2.,2.,1.):projectionMatrix*mvPosition;`);
-    };
+    crown.onBeforeCompile=foliageShader;
     const palette=[[0x83ad47,0x668931,0x466b2c],[0x426534,0x7e9336,0x395929],[0x9e5b22,0xd49332,0x73632f],[0xc9d6de,0xe1ebef,0x81939e]][season];
     function cell(x,z){
       const a=floor(x/128),b=floor(z/128),id=a*256+b;
       if(!clusters.has(id))clusters.set(id,{x:a*128+64,z:b*128+64,near:[],leaves:[],far:[]});
       return clusters.get(id);
+    }
+    // The original planting coordinates also drive close roots. Don't infer
+    // ground level from the different trunk offsets of saplings and orchards.
+    function addTrunk(batch,transform,y,h,kind){
+      batch.near.push(transform);
+      (batch.forms??=[]).push(y,h,kind);
     }
     function bush(x,y,z,r,n=2,bloom=false){
       const batch=cell(x,z),tint=bloom?0xffbcb4:winter?0xe4efff:0x91ad62;
@@ -454,8 +451,8 @@ const Dashu5Scene=(()=>{
         [0xd78659,0xf1bb65,0xb6bd6c][floor(angle*.95)]:
         [0x97bd7f,0xd1d980,0x8fb490][floor(angle*.95)];
       shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+1920-h*.21)*.4,(z+1920+h*.19)*.4,width*.31,0,2*PI);shade.fill();
-      batch.near.push([x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388]);
-      batch.far.push([x,y+h*.68,z,width*2.17,h*(pine?1.56:slim?1.42:1.24),1,wild?hue:winter?tint:season===2?0xffac59:0xc6d891]);
+      addTrunk(batch,[x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388],y,h,pine?2:slim?3:1);
+      batch.far.push([x,y+h*(pine?.67:.63),z,width*1.78,h*(pine?1.36:slim?1.32:1.24),1,hue]);
       for(let i=0;i<2;i++){
         const a=angle+i*PI/2;
         batch.leaves.push([x,y+h*(pine?.64:.73),z,width*1.6,h*(pine?.7:slim?1.09:.88),width,hue,a]);
@@ -478,8 +475,8 @@ const Dashu5Scene=(()=>{
       [.21,.12,.55,.33,.19],[.38,.49,.74,.19,.06],
       [.23,.28,.69,-.1,-.2],[.31,.35,.56,.25,-.08]
     ];
-    function limb(batch,points,radii){
-      const {p,uv,ix}=batch.wood??={p:[],uv:[],ix:[]};
+    function limb(batch,points,radii,root=points[0]){
+      const {p,uv,ix,roots}=batch.wood??={p:[],uv:[],ix:[],roots:[]};
       const sides=6,base=p.length/3;
       for(let i=0;i<points.length;i++){
         const [x,y,z]=points[i],a=points[max(0,i-1)],b=points[min(points.length-1,i+1)];
@@ -487,6 +484,7 @@ const Dashu5Scene=(()=>{
         for(let j=0;j<sides;j++){
           const q=j*PI/3,r=radii[i],d=sin(q)*r/n;
           p.push(x-dz*d,y+r*cos(q),z+dx*d);
+          roots.push(root[0],root[2]);
           uv.push(j/sides,i*.52);
           if(i){
             const k=base+i*sides+j,h=base+i*sides+(j+1)%sides;
@@ -518,7 +516,7 @@ const Dashu5Scene=(()=>{
         const q=Math.atan2(dz,dx)+angle;
         const b=[from[0]+length*cos(q),from[1]+rise,from[2]+length*sin(q)];
         const m=[(from[0]+b[0])*.5+.09*sin(q),(from[1]+b[1])*.5-.11,(from[2]+b[2])*.5-.09*cos(q)];
-        limb(batch,[from,m,b],[thick,thick*.64,.006]);
+        limb(batch,[from,m,b],[thick,thick*.64,.006],start);
         return b;
       };
       const bud=sprout(fork===1?elbow:knee,side*(.48+.8*rand()),s*(.32+.38*rand()),(.14+.34*rand())*s,.052);
@@ -530,6 +528,12 @@ const Dashu5Scene=(()=>{
       tip.style=style;
       tip.layer=a-y<2.5?'low':a-y<5?'fork':a-y<h*.84?'crown':'top';
       tip.tree=treeKey(x,z);
+      // Index by the same float32 coordinates later read from the mesh.
+      // The wildlife key stays unchanged even next to a rounding boundary.
+      const key=treeKey(Math.fround(x),Math.fround(z));
+      const root=perchRoots.get(key)||{x,z,bud};
+      perchRoots.set(key,root);
+      if(key!==tip.tree)perchRoots.set(tip.tree,root);
       return tip;
     }
     // Extend a real branch from the trunk, beyond the crown cards.
@@ -548,7 +552,7 @@ const Dashu5Scene=(()=>{
     const entriesByStop=new Map([22,23,24,36].map(i=>[i,[]]));
     const street=[],temple=[],gateTrees=[];
     let templeTick=()=>{},districtTick=()=>{};
-    let ridge;
+    let ridge,orchard;
     yield 78;
     templeTick=KaifuPark.create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
     const kaifuGroup=scene.getObjectByName('开福寺 · 五进院落');
@@ -862,7 +866,7 @@ const Dashu5Scene=(()=>{
       const patch=cell(x,z);
       if(depth>4&&margin>3.2&&!near&&pick()<.26){
         const h=5.1+5.6*pick(),r=.068+.085*pick();
-        patch.near.push([x,y+h*.31-.23,z,r,h*.62+.62,r,0x9e8263]);
+        addTrunk(patch,[x,y+h*.31-.23,z,r,h*.62+.62,r,0x9e8263],y,h,0);
         obstacles.push({x,z,r:r+.02});
         for(let k=0;k<2;k++)patch.leaves.push([x,y+h*.68,z,h*.98,h*.73,1,tone,k*1.56+sin(x)]);
         shade.fillStyle='rgba(16,36,16,.48)';shade.beginPath();
@@ -1142,25 +1146,27 @@ const Dashu5Scene=(()=>{
       // Forked orchard trees. Use the same bark and cutout boughs as
       // the woodland, with flatter, asymmetric fans on the branch tips.
       {
-        const st=stations[27],sprays=[];
+        const st=stations[27],sprays=[],roots=[];
         const colours=[[0xffbcce,0xf595ab,0xffdfdc],[0xb1ca68,0x99b762,0x759449],
           [0xd9ac51,0xca7738,0xc98746],[0xc4cfce,0x94a4a5,0xdadede]][season];
         for(let k=0;k<90;k++){
           const a=k*2.399,rr=7.2+14*((k*13)%23)/22,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
           if(S.trail(x,z,true)<1.3||!S.walkable(x,z)||S.board(x,z))continue;
           const y=ground(x,z),h=2.8+1.0*((k*5)%6)/5,batch=cell(x,z);
-          batch.near.push([x,y+h*.25-.09,z,.16,h*.54+.24,.16,0x99735c]);
+          addTrunk(batch,[x,y+h*.25-.09,z,.16,h*.54+.24,.16,0x99735c],y,h,4);
           batch.far.push([x,y+h*.68,z,4.9,h*1.3,1,colours[k%3]]);
           for(let j=0;j<4;j++){
             const aa=j*1.571+k*.4,rd=.82+.45*((k+j)%3)/2;
             const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.72+.22*sin(aa*3));
             limb(batch,[[x,y+h*.4,z],[x+.36*(u-x),y*.48+t*.52+.28,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
+            roots.push(x,z,x,z);
             for(let l=0;l<2;l++)sprays.push([u,t+.14,v,2.14,1.48,1,colours[(k+j+l)%3],aa+l*1.57,.26*sin(k+j)]);
           }
         }
         // Retain the cutout and fine leaf shading without multiplying
         // the pink blossom colour by the source texture's green channel.
-        const bloom=season===0?lambert({map:leaf,alphaTest:.41,side:T.DoubleSide}):leaves;
+        const bloom=leaves.clone();
+        bloom.onBeforeCompile=foliageShader;
         if(season===0)bloom.onBeforeCompile=shader=>{
           shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             vec4 flower=texture2D(map,vMapUv);
@@ -1168,7 +1174,9 @@ const Dashu5Scene=(()=>{
             diffuseColor*=vec4(vec3(.43+1.55*shade),flower.a);
           `);
         };
-        instances(sprays,new T.PlaneGeometry(),bloom,'桃花岛 · 花冠');
+        const flowers=new T.PlaneGeometry();
+        flowers.setAttribute('trunkXZ',new T.InstancedBufferAttribute(new Float32Array(roots),2));
+        orchard=instances(sprays,flowers,bloom,'桃花岛 · 花冠');
       }
       // Natural drifts along the shoulders of the south trail. A local
       // sequence keeps the route, wildlife and forest seeds unchanged.
@@ -1597,19 +1605,32 @@ const Dashu5Scene=(()=>{
         }
       }
     }
+    const trunk=lambert({map:bark}),branches=lambert({map:bark}),tips=leaves.clone();
+    tips.onBeforeCompile=foliageShader;
+    const forest=ForestLOD.create({scene,clusters,ground,mobile,bark,season,treeKey,perchRoots,fronds:bracken,canopy:tips});
+    forest.install(leaves,'leaves');
+    forest.install(crown,'far');
+    forest.install(trunk,'trunk');
+    forest.install(branches,'limb');
+    if(orchard)forest.install(orchard.material,'orchard');
     const regions=new Map();
     for(const a of clusters.values()){
       const id=floor(a.x/512)*32+floor(a.z/512);
       if(!regions.has(id))regions.set(id,[]);
       regions.get(id).push(...a.far);
-      a.trunks=instances(a.near,cylinder,wood,'乔木',true);
+      if(a.forms)a.forms=new Float32Array(a.forms);
+      a.trunks=instances(a.near,cylinder,trunk,'乔木',true);
       if(a.wood){
-        const {p,uv,ix}=a.wood;
-        a.limbs=mesh(geometry(p,uv,ix),wood,'栖枝',true);
+        const {p,uv,ix,roots}=a.wood;
+        const sticks=geometry(p,uv,ix);
+        sticks.setAttribute('trunkXZ',new T.Float32BufferAttribute(roots,2));
+        a.limbs=mesh(sticks,branches,'栖枝',true);
         a.wood=null;
       }
       a.cards=instances(a.leaves,plane,leaves,'林冠');
 
+      a.parts=[a.trunks,a.limbs,a.cards].filter(Boolean);
+      for(const m of a.parts)m.visible=false;
       a.near=a.leaves=a.far=null;
     }
     for(const list of regions.values())instances(list,plane,crown,'远林');
@@ -1666,9 +1687,9 @@ const Dashu5Scene=(()=>{
     // Publish the new perch sets together. An older scene can finish disposing later.
     Object.assign(anchors,A);
     return {obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
-      tick(t,camera,reduce){
+      tick(t,camera,reduce,group,output,locked,capture){
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
-        const {x,z,y}=camera.position,range=mobile?174:218;
+        const {x,z,y}=camera.position;
         districtTick(x-S.zooDx,z-S.zooDz,uniforms.time.value);
         templeTick(x,z);
         const altitude=y-ground(x,z);
@@ -1677,20 +1698,14 @@ const Dashu5Scene=(()=>{
         const far=430+scenic*3570;
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
         scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;
-        nearRange.value=altitude<96?range:0;
+        const bird=group?.find(b=>b.visible&&(locked==null?b.afSubject:b.key===locked));
+        forest.update(camera,altitude,bird,capture||(typeof Pursuit!=='undefined'&&Pursuit.bursting));
         // Fine geometry is occluded by the forest from the path. Tower
         // views and elevated cameras still see all the way to the horizon.
         const reach=altitude>8||y>255?Infinity:300;
         for(const {piece,box} of roadTiles)piece.visible=box.distanceToPoint(camera.position)<reach;
         for(const m of bankTiles)m.visible=altitude<42&&m.boundingBox.distanceToPoint(camera.position)<(m.material===bracken?50:106);
         for(const a of patches)a.part.visible=(x-a.x)**2+(z-a.z)**2<325**2;
-        for(const a of clusters.values()){
-          const d=(x-a.x)**2+(z-a.z)**2,close=d<range*range&&altitude<96;
-          if(a.cards)a.cards.visible=close;
-          if(a.trunks)a.trunks.visible=close;
-          if(a.limbs)a.limbs.visible=close;
-
-        }
       },
       dispose(){ridge.dispose();owned.forEach(t=>t.dispose());if(anchors.tree===A.tree)for(const k of Object.keys(A))delete anchors[k]}};
   }

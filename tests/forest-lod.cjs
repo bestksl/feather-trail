@@ -1,0 +1,87 @@
+// node tests/isolated.cjs tests/forest-lod.cjs [optional capture directory]
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),server=require('../preview/server.cjs').createServer();
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL,args:['--mute-audio']});
+  const out=process.argv[2];
+  try{
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,
+      isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST/.test(m.text()))errors.push(m.text().slice(-600))});
+    await page.addInitScript(()=>{
+      localStorage.setItem('xy:quality','high');
+      let seed=10871;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    });
+    await page.goto('http://127.0.0.1:'+server.address().port+'/?map=shushan&season=summer&v=5',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:60000});
+    const result=await page.evaluate(async()=>{
+      FramePace.frame=()=>false;
+      const {scene,renderer,camera,prepare}=World.field;
+      const parts=scene.children.filter(m=>m.name.startsWith('近林 · '));
+      const roots=scene.getObjectByName('近林 · 根与枝'),branches=scene.children.filter(m=>m.name==='栖枝');
+      const move=(s,yaw=s.yaw)=>Object.assign(cam,{x:s.x,z:s.z,y:Shushan.floor(s.x,s.z)+1.62,
+        pitch:.05,yaw,frame:1,mm:World.wide});
+      const version=()=>parts.map(o=>o.instanceMatrix.version).join('-');
+      const check=(value,msg)=>{if(!value)throw Error(msg)};
+      check(parts.length===3&&roots&&branches.length,'missing forest batches');
+      for(const m of branches)check(m.geometry.getAttribute('trunkXZ').count===m.geometry.getAttribute('position').count,'detached branch');
+      let peak=0;
+      for(const s of Shushan.stations.filter(s=>/环山路|登山石阶|桃花岛|野生动物园|蜀山之巅/.test(s.name))){
+        for(let i=0;i<8;i++){
+          move(s,s.yaw+Math.PI*i/4);
+          const g=World.flock(0);prepare(0,g);renderer.render(scene,camera);
+          const v=version();prepare(0,g);
+          check(v===version(),'stationary rebuild');
+          for(const m of parts)check(m.count<=m.instanceMatrix.count&&m.instanceMatrix.array.every(Number.isFinite),'bad buffer');
+          check(roots.count<=6*27+24*4,'unbounded near forest');
+          peak=Math.max(peak,roots.count);
+        }
+      }
+      check(peak>0,'no near detail');
+      cam.y+=120;cam.pitch=-1;prepare(0,World.flock(0));renderer.render(scene,camera);
+      check(parts.every(m=>!m.visible)&&branches.every(m=>!m.visible),'aerial close geometry');
+      check(scene.children.some(m=>m.name==='远林'&&m.visible),'missing distant stands');
+      // Find a real resident rather than assuming a particular bird or perch.
+      let shot,subject;
+      for(const s of Shushan.stations){
+        for(let i=0;i<4&&!subject;i++){
+          move(s,s.yaw+i*Math.PI/2);
+          const g=World.flock(0);
+          for(const candidate of g){
+            if(!candidate.visible||candidate.tree==null||candidate.flight||candidate.depth<5||candidate.depth>45)continue;
+            const dx=candidate.x-cam.x,dz=candidate.z-cam.z;
+            cam.yaw=Math.atan2(dx,-dz);
+            cam.pitch=Math.atan2(candidate.y+.4*(candidate.height||.3)-cam.y,Math.hypot(dx,dz));
+            cam.mm=400;
+            const birds=World.flock(0),b=birds.find(o=>o.key===candidate.key);
+            if(!b||!World.eyeVisible(b,birds))continue;
+            World.draw(0,birds,b.key,1,false,true);
+            check(World.eyeVisible(b,birds),'lost eye during detail pass');
+            subject=b;break;
+          }
+        }
+        if(subject)break;
+      }
+      check(subject,'no visible bird on a real perch');
+      const v=version(),start=performance.now();
+      let n=0;
+      for(;n<25;n++){
+        const exposure=World.expose(0,subject.key,400,false,()=>({}),n>0);
+        check(exposure,'failed exposure '+n);
+        const frame=await exposure.image;
+        check(frame.src&&frame.thumb&&version()===v,'changed detail or missing frame '+n);
+        if(!n)shot=frame.src;
+        await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+(n+1)*200-performance.now())));
+      }
+      return {peak,n,ms:Math.round(performance.now()-start),bird:subject.id,depth:subject.depth,shot};
+    });
+    const {shot,...stats}=result;
+    assert.deepEqual(errors,[]);
+    if(out){fs.mkdirSync(out,{recursive:true});fs.writeFileSync(path.join(out,'tele.jpg'),Buffer.from(shot.split(',')[1],'base64'))}
+    console.log('PASS Dashu 5.0 forest, aerial culling, eye focus and stable burst',stats);
+  }finally{server.close();await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

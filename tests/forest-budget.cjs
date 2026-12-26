@@ -1,0 +1,66 @@
+// Real Three instance transforms, independent of asset loading and the outing seed.
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const THREE=require('../web/three.js'),SceneQuality={level:'high'},FramePace={scale:1};
+const ForestLOD=vm.runInNewContext(fs.readFileSync(require.resolve('../web/forestlod.js'),'utf8')+'\nForestLOD',
+  {THREE,SceneQuality,FramePace});
+const treeKey=(x,z)=>Math.round(x*100)*1e6+Math.round(z*100);
+function nursery(season=1,n=1){
+  const scene=new THREE.Scene(),clusters=new Map(),perchRoots=new Map();
+  const root={x:1,z:-155,bud:[1.6,3,-155]},key=treeKey(root.x,root.z);
+  perchRoots.set(key,root);
+  function patch(id,z,k){
+    const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(),new THREE.MeshLambertMaterial(),k);
+    const forms=[];
+    for(let i=0;i<k;i++){
+      const x=1+i*.5;
+      trunks.setMatrixAt(i,new THREE.Matrix4().makeScale(.23,8,.23).setPosition(x,2.7,z));
+      forms.push(0,10,1);
+    }
+    trunks.visible=false;
+    clusters.set(id,{trunks,forms,parts:[trunks]});
+    return trunks;
+  }
+  patch(-1,-8,n);
+  const remote=patch(-2,-155,1);
+  const forest=ForestLOD.create({scene,clusters,mobile:true,season,treeKey,bark:null,ground:()=>0,perchRoots,
+    fronds:new THREE.MeshBasicMaterial(),canopy:new THREE.MeshBasicMaterial()});
+  const camera=new THREE.PerspectiveCamera(58,2,.04,500);
+  const twigs=scene.getObjectByName('近林 · 根与枝'),fans=scene.getObjectByName('近林 · 透光枝梢');
+  function frame(z=0,target=false,freeze=false,altitude=1.6){
+    camera.position.set(1,altitude,z);camera.updateMatrixWorld(true);
+    const bird=target?{key:0,tree:key,x:2,y:4,z:-155,height:.25}:null;
+    forest.update(camera,altitude,bird,freeze);
+    return twigs.count;
+  }
+  return {frame,twigs,remote,fans};
+}
+const {frame,twigs,remote}=nursery();
+const full=frame(),stable=twigs.instanceMatrix.version;
+assert.equal(full,25);
+frame(.1);
+assert.equal(twigs.instanceMatrix.version,stable);
+assert.equal(frame(5),full,'hold detail while backing away to 13m');
+assert.equal(frame(9),4,'simplify beyond 16m');
+assert.equal(frame(5),4,'do not pop back at 13m');
+assert.equal(frame(3),full,'restore inside 12m');
+assert.equal(frame(35),0);
+assert.equal(frame(),full);
+assert.equal(remote.visible,false);
+assert.ok(frame(0,true)>full,'a distant focused tree gains detail');
+assert.ok(remote.visible,'remote perch sector retained');
+assert.equal(frame(0,false),full);
+assert.equal(remote.visible,false);
+assert.equal(frame(0,false,false,110),0);
+const dense=nursery(1,12);
+assert.equal(dense.frame(),6*25+6*4);
+SceneQuality.level='low';
+assert.equal(dense.frame(0,false,true),6*25+6*4,'exposure freezes the preview choice');
+assert.equal(dense.frame(),3*7+9*4);
+SceneQuality.level='high';FramePace.scale=.8;
+assert.equal(dense.frame(),3*7+9*4);
+FramePace.scale=1;
+const snow=nursery(3);
+assert.ok(snow.frame()>0);
+assert.equal(snow.fans.count,0,'no new deciduous leaf sprays in winter');
+console.log('PASS forest budget, hysteresis, distant focus, freeze, altitude and winter');
