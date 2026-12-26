@@ -925,7 +925,7 @@ function lakeClue(id){
 async function locationChange(id,goal,staged){
   FieldMedia.stop();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
-  Waypoint.clear();FieldDrive.visit(id);Ferry.visit(id);
+  Waypoint.clear();FieldDrive.visit(id);
   const ticket=++placeTicket;
   if(cam.heatKit)KitSwap.heat(false);
   CallTrail.reset();nextHint=0;callCue.hidden=true;
@@ -937,10 +937,11 @@ async function locationChange(id,goal,staged){
   // Atlas.first already opened the first transition while the engine loaded.
   if(ticket>1)Atlas.loading(id);
   try{
-    if(ticket>1&&window.XY_BOOT){
-      await window.XY_BOOT.prepare(id);
+    if(window.XY_BOOT){
+      await Promise.all([window.XY_BOOT.scene?.(id),ticket>1&&window.XY_BOOT.prepare(id)]);
       if(ticket!==placeTicket)return;
     }
+    if(typeof Ferry!=='undefined')Ferry.visit(id);
     World.beginOuting(Atlas.seasonal(id)?Atlas.season:-1);
     const first=Wildlife.starters(id,Atlas.season);
     const scenery=id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
@@ -1015,7 +1016,7 @@ async function locationChange(id,goal,staged){
     $('observe').hidden=false;
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
-  PanGyro.reset();ready=true;defaultGyro();window.XY_ENTERED=true;Atlas.arrived();BirdRace.arrive();
+  PanGyro.reset();ready=true;defaultGyro();window.XY_ENTERED=true;window.PlayerActivity?.stage?.('enter');Atlas.arrived();BirdRace.arrive();
   CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
   setTimeout(()=>{
@@ -1185,7 +1186,7 @@ async function scenePhoto(pressedAt,continuous,press){
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
     if(press)p.series=press.series??=time;
-    lastCapture=pressedAt;CameraPower.spend();shutterEffect(continuous);
+    lastCapture=pressedAt;CameraPower.spend();window.PlayerActivity?.stage?.('shot');shutterEffect(continuous);
     return await saveInOrder(image,async pixels=>{
       Object.assign(p,pixels);
       const stored=await db.put(p);
@@ -1230,7 +1231,7 @@ async function shoot(auto=false,continuous=false,press=null){
     if(!exposure){toast('主体被遮挡或已出画，请重新瞄准');return}
     const walk=BirdWalk.frame();
     const {image,...shot}=exposure;
-    lastCapture=pressedAt;CameraPower.spend();shutterEffect(continuous);
+    lastCapture=pressedAt;CameraPower.spend();window.PlayerActivity?.stage?.('shot');shutterEffect(continuous);
     if(!auto)AutoShot.manual(b.key);
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
@@ -2054,7 +2055,9 @@ async function init(){
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   if(window.FieldLoad)window.FieldLoad.playable();
   else $('launch')?.remove();
+  window.PlayerActivity?.stage?.('home');
   const start=await Atlas.first;
+  window.PlayerActivity?.stage?.('choose');
   const boot=window.XY_BOOT,mountain=start===4||start===5;
   let staged,downloaded=false;
   if(boot){
@@ -2067,7 +2070,9 @@ async function init(){
     });
     if(mountain){
       await Promise.race([boot.terrainReady,transfer]);
-      staged=await World.stageMountain(start,n=>{
+      // If the download fails, locationChange owns retry and error UI.
+      const loaded=await boot.scene?.(start).then(()=>true,()=>false);
+      if(loaded!==false)staged=await World.stageMountain(start,n=>{
         if(downloaded)window.FieldLoad?.field(1,n<77?'正在铺设山路':n<80?'正在生成山林':'正在布置观鸟点');
       });
     }

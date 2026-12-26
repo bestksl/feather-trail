@@ -258,6 +258,7 @@ const Atlas=(()=>{
     enterGoal=(place,id)=>{if(place!==6)follow(id);draft=season;go(place)};
     enterSelected=()=>go(selected);
     function chooseGame(host){
+      window.XY_BOOT?.scene?.(selected).catch(()=>{});
       draftGate=selected===4||selected===5
         ?(current===selected&&draft===season&&cam.entrance||gates[0][0]):null;
       PeerDemo.chooseGame(()=>go(selected,draftGate),host);

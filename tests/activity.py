@@ -80,6 +80,27 @@ with tempfile.TemporaryDirectory() as directory:
     c.purge(end+DAY*90)
     assert not c.db.execute('SELECT * FROM activity').fetchall()
     assert not c.db.execute('SELECT * FROM guest_journal').fetchall()
+    # A progress-only phone is distinct from an active player. Stages
+    # coalesce across retries, sign-in and subsequent devices.
+    t=end+100*DAY
+    record(t,'progress','a'*32,'',flow='3')
+    record(t,'progress','b'*32,'',flow='1')
+    record(t,'progress','c'*32,'',flow='15')
+    record(t,'progress','f'*32,'',flow='999')
+    assert report(c.db,t,1)['last_5m']==dict(account=0,guest=0)
+    record(t,'local','a'*32,'f'*64,flow='31')
+    record(t,'local','a'*32,'',flow='31')
+    record(t,'progress','a'*32,'',flow='63')
+    db.execute("UPDATE sessions SET expires=?", (t+DAY,))
+    db.commit()
+    record(t,'progress','c'*32,'1'*64,flow='31')
+    record(t,'progress','a'*32,'2'*64,flow='3')
+    record(t,'progress','','3'*64,flow='15')
+    report_now=report(c.db,t,1)
+    assert report_now['days'][0]['flow']==dict(open=2,home=1,choose=1,enter=1,operate=1,shot=1)
+    assert report_now['last_5m']==dict(account=1,guest=0)
+    c.purge(t+91*DAY)
+    assert not c.db.execute('SELECT * FROM flow').fetchall()
     print('PASS owner rename, duplicate name, session validation, dedup, sign-in, midnight, D1, rolling windows, expiry')
     for conn in (c.db,reader,db):
         conn.close()

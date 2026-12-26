@@ -2,9 +2,9 @@
 // network. Off-road search is local to the access leg, never a shortcut
 // between bends of the summit road.
 const ParkRoute=(()=>{
-  const S=Shushan,{hypot,min,max,abs,ceil,floor,cos,sin,PI}=Math;
+  const {hypot,min,max,abs,ceil,floor,cos,sin,PI}=Math;
   const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
-  const station=i=>[S.stations[i].x,S.stations[i].z];
+  const station=i=>[Shushan.stations[i].x,Shushan.stations[i].z];
   let obstacles=[],bins,network;
   const networks=new Map();
   const cell=(x,z)=>floor(x/4)*1024+floor(z/4);
@@ -41,7 +41,7 @@ const ParkRoute=(()=>{
     return false;
   }
   function clear(x,z,r=.24){
-    return S.walkable(x,z)&&clearOfObstacles(x,z,r);
+    return Shushan.walkable(x,z)&&clearOfObstacles(x,z,r);
   }
   // Other parks supply their own ground test. Share the obstacle buckets
   // so a long route does not scan every tree and railing on every sample.
@@ -60,10 +60,10 @@ const ParkRoute=(()=>{
     if(list)for(const o of list)if((x-o.x)**2+(z-o.z)**2<(o.r+r)**2)return false;
     return true;
   }
-  const yard=(x,z)=>S.yard?S.yard(x,z):typeof Kaifu!=='undefined'&&Kaifu.yard(x,z);
+  const yard=(x,z)=>Shushan.yard?Shushan.yard(x,z):typeof Kaifu!=='undefined'&&Kaifu.yard(x,z);
   function walkOnly(x,z){
-    const t=S.tower;
-    return hypot(x-t.x,z-t.z)<t.stairOut+.5||S.pierAt(x,z)||
+    const t=Shushan.tower;
+    return hypot(x-t.x,z-t.z)<t.stairOut+.5||Shushan.pierAt(x,z)||
       yard(x,z);
   }
   // Classify the ground along the actual direction of travel. A fixed
@@ -76,7 +76,7 @@ const ParkRoute=(()=>{
     if(place===3)return RIDE; // Flat lake path and 13 cm pier lips.
     const dx=u-x,dz=v-z,d=Math.sqrt(dx*dx+dz*dz);
     if(d<1e-8)return RIDE;
-    const mountain=place===4||place===5,ground=mountain?S.floor:Trail.floor;
+    const mountain=place===4||place===5,ground=mountain?Shushan.floor:Trail.floor;
     // Check cross-slope on natural hills. The mainland quay has a
     // vertical side next to the riding surface, not a slanted road.
     const hillside=mountain||(place===6&&z<144-Laoshan.gap);
@@ -92,7 +92,7 @@ const ParkRoute=(()=>{
       if(riding)return FOOT;
       // The inner edge of the TV tower's helical stairs reaches 79%.
       if(rise>.4*walkGrade&&!(mountain&&rise<=.4*towerGrade&&
-          hypot(cx-S.tower.x,cz-S.tower.z)<=S.tower.stairOut))return BLOCKED;
+          hypot(cx-Shushan.tower.x,cz-Shushan.tower.z)<=Shushan.tower.stairOut))return BLOCKED;
       mode=FOOT;
     }
     return mode;
@@ -112,10 +112,10 @@ const ParkRoute=(()=>{
     const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
     for(let i=0;i<=n;i++){
       const u=x+dx*i/n,v=z+dz*i/n;
-      if(!S.walkable(u,v))return false;
+      if(!Shushan.walkable(u,v))return false;
       // Keep grid diagonals from shaving a wall corner at the gate.
-      if(temple&&i&&i<n&&(!S.walkable(u+dz*.025/d,v-dx*.025/d)||
-          !S.walkable(u-dz*.025/d,v+dx*.025/d)))return false;
+      if(temple&&i&&i<n&&(!Shushan.walkable(u+dz*.025/d,v-dx*.025/d)||
+          !Shushan.walkable(u-dz*.025/d,v+dx*.025/d)))return false;
       const list=bins.get(cell(u,v));
       if(list)for(const o of list){
         const ox=o.x-x,oz=o.z-z,t=max(0,min(1,(ox*dx+oz*dz)/d2));
@@ -125,22 +125,22 @@ const ParkRoute=(()=>{
     return true;
   }
   function lines(){
-    const steps=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n)),l=S.lake,t=S.tower;
+    const steps=(n,fn)=>Array.from({length:n+1},(_,j)=>fn(j/n)),l=Shushan.lake,t=Shushan.tower;
     const polar=(a,r=t.mid)=>[t.x+r*cos(t.start+a),t.z+r*sin(t.start+a)];
     const stair=[station(11),polar(-.09,t.stairOut+.5),...steps(58,f=>polar(t.turn*f)),
       ...steps(56,f=>polar(t.turn+.02+f*PI*2,3.65))];
     // Keep the shortcut stairs for walkers. The road reaches every landing.
-    if(S.big)return network.riding?S.bikePaths:[...S.network,stair];
+    if(Shushan.big)return network.riding?Shushan.bikePaths:[...Shushan.network,stair];
     const result=[
-      [...S.route,S.route[0]],...S.mapTrails,
-      steps(427,f=>[-48-f*427,S.ridgePath(-48-f*427)]),
+      [...Shushan.route,Shushan.route[0]],...Shushan.mapTrails,
+      steps(427,f=>[-48-f*427,Shushan.ridgePath(-48-f*427)]),
       // The dry, outer edge of the lake circuit meets both the south fork
       // and the north jetty without climbing the steep face of the bank.
       steps(160,f=>[l.x+l.rx*.99*cos(f*PI*2),l.z+l.rz*.99*sin(f*PI*2)]),
       [[-30,128],[l.x,l.z+l.rz*.99]],
       [station(4),[-25,-59],[-42,-89],station(9),[-52,-103]],
       [station(6),[-18,54],station(7),[-20,89.8]],
-      [station(0),...steps(40,f=>[-20*f,S.spur(-20*f)])],
+      [station(0),...steps(40,f=>[-20*f,Shushan.spur(-20*f)])],
       [station(0),[0,11],station(2),[11.75,-4],station(3)],
       [station(5),[-48,0],station(11)],
       // A walker on the gallery exits through its bridge, then follows
@@ -326,7 +326,7 @@ const ParkRoute=(()=>{
   // A* on the road graph. Distances along the drawn curves, with a
   // penalty for walking-only links, keep through traffic out of temples.
   function plan(x,z,index){
-    if(!Number.isInteger(index)||!S.stations[index])return null;
+    if(!Number.isInteger(index)||!Shushan.stations[index])return null;
     return planTo(x,z,station(index),index);
   }
   // Start on the connected road network. Refine the final parking
@@ -366,7 +366,7 @@ const ParkRoute=(()=>{
   }
   function rideTo(x,z,goal,index){return planTo(x,z,goal,index,true)}
   function planTo(x,z,goal,index,riding=false){
-    if(![x,z,...goal].every(Number.isFinite)||S.westBound()===-64||!clear(x,z))return null;
+    if(![x,z,...goal].every(Number.isFinite)||Shushan.westBound()===-64||!clear(x,z))return null;
     if(riding&&walkOnly(x,z))return null;
     const start=[x,z];
     if(distance(start,goal)<1e-7)return [start];
@@ -378,12 +378,12 @@ const ParkRoute=(()=>{
     // Only exact station connections are reversible. Projected parking
     // is a destination, never an origin on the other side of a barrier.
     function cached(p,id){
-      const stop=S.stations[id];
+      const stop=Shushan.stations[id];
       if(!stop||stop.x!==p[0]||stop.z!==p[1])return entry(p);
       if(!stops.has(id))stops.set(id,entry(p));
       return stops.get(id);
     }
-    const origin=S.stations.findIndex(s=>s.x===x&&s.z===z);
+    const origin=Shushan.stations.findIndex(s=>s.x===x&&s.z===z);
     const from=cached(start,origin);
     if(!from)return null;
     const to=cached(goal,index)||(riding&&parking(goal));

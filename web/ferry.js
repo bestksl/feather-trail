@@ -167,13 +167,7 @@ const Ferry=(()=>{
   let service=null,port=0,voyage=null,last='',marker=new T.Vector3();
   let tagX,tagY,lastPaint=-Infinity,lastProgress=-1;
   const near=()=>port?hypot(cam.x,cam.z-docks[1].z)<8.5:Laoshan.board(cam.x,cam.z)&&cam.x>=-41&&Math.abs(cam.z-27)<=4.5;
-  function hint(id){
-    const model=Wildlife.model(id);
-    if(model===7||model===8)return '湖湾 · 水面';
-    if([6,15,26,29].includes(model))return '航道 · 木桩';
-    if(model<=2||[9,16,17,24,25].includes(model))return '码头 · 浅滩';
-    return '塔下 · 林间';
-  }
+  const hint=id=>Wildlife.islandHint(id);
   function create(scene,images){
     const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images,docks);
     service=craft;service.select(choice===1);

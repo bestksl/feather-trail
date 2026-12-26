@@ -7,7 +7,7 @@ const FieldMap=(()=>{
   let layer=null,lastZone=-1,westEdge=null;
   function hint(code){
     const owl=Wildlife.owlStop(code);
-    if(owl!=null)return Shushan.stations[owl].name+' · 深林横枝';
+    if(owl!=null)return typeof Shushan==='undefined'?'大蜀山 · 深林横枝':Shushan.stations[owl].name+' · 深林横枝';
     if(code===4)return '入口 · 路肩 · 桃花岛';
     if(code===0||code===178)return '桃花岛 · 蜀峰湾水岸';
     if(code===245)return '湖岸南侧 · 芦苇丛';
@@ -444,7 +444,7 @@ const FieldMap=(()=>{
     const nearest=stations.reduce((best,s,i)=>dist(s)<dist(stations[best])?i:best,0);
     // Show the nearest stop for every map (new far-flung Shushan stops included);
     // keep the old 西脊林道 label on the first stretch of the western ridge.
-    const zone=Shushan.zone(cam.x,cam.z);
+    const zone=Trail.parks[cam.place]?null:Shushan.zone(cam.x,cam.z);
     const ridge=!Trail.parks[cam.place]&&zone===5&&cam.x<-52&&Math.abs(cam.z)<10;
     const name=ridge?'西脊林道':stations[nearest].name;
     if(force||lastZone!==name)mini.nextElementSibling.textContent=name;
@@ -792,7 +792,7 @@ const FieldMap=(()=>{
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
       sheet.querySelector('.mapScale').textContent=cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
         cam.place===6?'岛区 · © OpenStreetMap contributors':
-        Shushan.v5&&[4,5].includes(cam.place)?'大蜀山 0.75× · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
+        [4,5].includes(cam.place)&&Shushan.v5?'大蜀山 0.75× · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);

@@ -18,6 +18,7 @@ TZ = dt.timezone(dt.timedelta(hours=8))
 DAY = 86400
 HISTORY = 90
 BIRD_BYTES = 128
+STAGES = ('open', 'home', 'choose', 'enter', 'operate', 'shot')
 
 
 def day(t):
@@ -63,6 +64,10 @@ class Counter:
             actor BLOB PRIMARY KEY NOT NULL, updated_day INTEGER NOT NULL,
             birds BLOB NOT NULL CHECK(length(birds)=128)
         )""")
+        self.db.execute("""CREATE TABLE IF NOT EXISTS flow (
+            day INTEGER NOT NULL, actor BLOB NOT NULL, mask INTEGER NOT NULL,
+            PRIMARY KEY(day,actor)
+        )""")
         self.next_purge = 0
 
     def key(self, value):
@@ -72,34 +77,49 @@ class Counter:
         if now >= self.next_purge:
             with self.db:
                 self.db.execute('DELETE FROM activity WHERE day<=?', (day(now)-HISTORY,))
+                self.db.execute('DELETE FROM flow WHERE day<=?', (day(now)-HISTORY,))
                 self.db.execute('DELETE FROM guest_journal WHERE updated_day<=?', (day(now)-HISTORY,))
             self.next_purge = (day(now)+1)*DAY - 8*3600
 
-    def record(self, now, mode, guest, cookie, guest_birds=''):
+    def record(self, now, mode, guest, cookie, guest_birds='', flow=''):
         if guest and not re.fullmatch('[0-9a-f]{32}', guest):
+            return
+        if mode not in ('account', 'guest', 'local', 'progress'):
+            return
+        mask = int(flow) if re.fullmatch('[0-9]{1,2}', flow) else 0
+        if mask >= 1 << len(STAGES) or (not mask and mode == 'progress'):
             return
         d = day(now)
         device = self.key('guest:' + guest) if guest else None
+        uid = None
         if cookie:
             if not re.fullmatch('[0-9a-f]{64}', cookie):
                 return
-            # Use the same opaque session lookup as the game. Neither
-            # credentials nor account IDs are retained in the daily rows.
             digest = hashlib.sha256(cookie.encode('ascii')).digest()
             row = self.accounts.execute('SELECT uid FROM sessions WHERE token=? AND expires>?',
                                         (digest, now)).fetchone()
-            if not row or mode != 'account':
+            if row:
+                uid = row[0]
+            # Keep strict validation for legacy pings. Only an explicit
+            # offline guest choice may outlive an expired session.
+            if mode == 'guest':
                 return
-            uid = row[0]
-            actor = self.key('account:' + str(uid))
-        elif mode == 'guest' and device:
-            uid, actor = None, device
-        else:
+        if uid is None and (mode == 'account' or not device):
             return
+        actor = device if uid is None else self.key('account:' + str(uid))
         with self.db:
             if uid is not None and device:
-                # Suppress a guest who signed in on this browser today.
-                # No cross-reference to the account is stored.
+                # Merge a guest's daily stages and any real activity on
+                # sign-in, even if no further in-game action is taken.
+                prior = self.db.execute('SELECT mask FROM flow WHERE day=? AND actor=?',
+                                        (d, device)).fetchone()
+                if prior:
+                    mask |= prior[0]
+                    self.db.execute('DELETE FROM flow WHERE day=? AND actor=?', (d, device))
+                if uid != self.owner:
+                    self.db.execute("""INSERT OR IGNORE INTO activity
+                        SELECT day,?,'account',last_at FROM activity
+                        WHERE day=? AND actor=? AND kind='guest'""", (actor, d, device))
                 self.db.execute("INSERT OR REPLACE INTO activity VALUES(?,?,'merged',0)", (d, device))
             if uid == self.owner:
                 return
@@ -107,6 +127,15 @@ class Counter:
                                    (d, actor)).fetchone()
             if prev and prev[0] == 'merged':
                 return
+            if mask:
+                # One bit per stage. Duplicate, batched and reordered pings
+                # commute and can never resurrect a previous day's activity.
+                self.db.execute("""INSERT OR REPLACE INTO flow VALUES(?,?,? |
+                    coalesce((SELECT mask FROM flow WHERE day=? AND actor=?),0))""",
+                    (d, actor, mask, d, actor))
+            if mode == 'progress':
+                return
+            mode = 'account' if uid is not None else 'guest'
             if uid is None and re.fullmatch('[0-9a-f]{%d}' % (2 * BIRD_BYTES), guest_birds):
                 self.store_guest_journal(actor, d, bytes.fromhex(guest_birds))
             if prev and now-prev[1] < 30:
@@ -144,6 +173,7 @@ def report(db, now, days):
     out = {'as_of': dt.datetime.fromtimestamp(now, TZ).isoformat(),
            'started': dt.datetime.fromtimestamp(started, TZ).isoformat(), 'days': []}
     today = day(now)
+    has_flow = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='flow'").fetchone()
     for seconds in (300, 1800):
         rows = db.execute("""SELECT kind,count(DISTINCT actor) FROM activity
           WHERE day>=? AND last_at>? AND kind!='merged' GROUP BY kind""", (day(now-seconds), now-seconds))
@@ -151,6 +181,11 @@ def report(db, now, days):
     for d in range(today, max(today-days, day(started)-1), -1):
         item = {'date': str(dt.date(1970, 1, 1) + dt.timedelta(days=d)),
                 'partial': d == today or started > d*DAY-8*3600}
+        if has_flow:
+            columns = ','.join('count(CASE WHEN mask & %d THEN 1 END)' % (1 << i)
+                               for i in range(len(STAGES)))
+            values = db.execute('SELECT '+columns+' FROM flow WHERE day=?', (d,)).fetchone()
+            item['flow'] = dict(zip(STAGES, values))
         for kind in ('account', 'guest'):
             active, new, returning, kept = db.execute("""
               SELECT count(*),coalesce(sum(fresh),0),coalesce(sum(back),0),coalesce(sum(fresh*back),0)
@@ -179,10 +214,12 @@ class Ping(BaseHTTPRequestHandler):
             if self.path == '/api/activity' and self.headers.get('X-Activity') == '1':
                 self.server.counter.record(int(time.time()), self.headers.get('X-Mode'),
                                            self.headers.get('X-Guest', ''), self.headers.get('X-Session', ''),
-                                           self.headers.get('X-Guest-Birds', ''))
+                                           self.headers.get('X-Guest-Birds', ''), self.headers.get('X-Flow', ''))
         except sqlite3.Error:
             print('Activity write unavailable', file=sys.stderr)
-        self.send_response(204)
+            self.send_response(503)
+        else:
+            self.send_response(204)
         self.end_headers()
 
 

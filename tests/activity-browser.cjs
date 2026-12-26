@@ -15,7 +15,7 @@ const {build}=require(base+'/version.json');
       if(file==='/api/me')return route.fulfill({json:{enabled:true,user:null}});
       if(file==='/api/activity'){
         requests.push(req.headers());
-        return route.fulfill({status:503,body:''});
+        return route.fulfill({status:requests.filter(r=>r['x-activity-mode']==='guest').length===1?503:204,body:''});
       }
       if(file==='/web-update.js'){
         // Local fixture only. Exercise the non-automation branch without
@@ -27,7 +27,7 @@ const {build}=require(base+'/version.json');
     });
     await p.goto('https://wild.test/?map=shushan&season=summer&v='+build,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:90000});
-    assert.equal(requests.length,0);
+    assert.ok(requests.every(r=>r['x-activity-mode']==='progress'));
     const rate=()=>p.evaluate(()=>new Promise(resolve=>{
       let frames=0,first=performance.now();
       function tick(t){
@@ -41,10 +41,14 @@ const {build}=require(base+'/version.json');
     await p.keyboard.press('w');
     const during=await rate();
     await p.waitForTimeout(2500);
-    assert.equal(requests.length,1);
-    assert.equal(requests[0]['x-activity-mode'],'guest');
-    assert.match(requests[0]['x-guest-key'],/^[a-f0-9]{32}$/);
-    assert.equal(requests[0]['x-guest-birds'],'0008'+'00'.repeat(126));
+    const active=requests.filter(r=>r['x-activity-mode']==='guest');
+    assert.equal(active.length,2);
+    assert.equal(requests.reduce((bits,r)=>bits|Number(r['x-flow']),0),31);
+    assert.equal(active[1]['x-flow'],active[0]['x-flow']);
+    assert.equal(active[1]['x-guest-key'],active[0]['x-guest-key']);
+    assert.equal(active[0]['x-activity-mode'],'guest');
+    assert.match(active[0]['x-guest-key'],/^[a-f0-9]{32}$/);
+    assert.equal(active[0]['x-guest-birds'],'0008'+'00'.repeat(126));
     await p.tap('#settingsBtn');
     await p.tap('#releaseNotes summary');
     assert.equal(await p.locator('#releaseNotes p:visible').count(),3);
