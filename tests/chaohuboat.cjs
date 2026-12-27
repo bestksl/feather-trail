@@ -84,6 +84,23 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
         }
         if(Math.abs(h-want)>1.1)throw Error('Bad bathymetry at '+x+','+z+' got '+h+' want '+want);
       }
+      // A patch of open water off the pier. A spurious coast in the height
+      // mip chain produces isolated dark streaks between smooth waves.
+      {
+        const gl=renderer.getContext(),w=220,h=92,pixels=new Uint8Array(w*h*4);
+        camera.position.set(0,2.7,196);camera.rotation.set(-.08,.49,0,'YXZ');
+        lake.layers.set(2);camera.layers.set(2);
+        lake.material.uniforms.time.value=12;
+        renderer.render(scene,camera);
+        gl.readPixels(568,110,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        lake.layers.set(0);camera.layers.set(0);
+        let dark=0;
+        for(let i=w*4+1;i<pixels.length-w*4;i+=4){
+          const d=(pixels[i-4*w]+pixels[i+4*w])*.5-pixels[i];
+          if(d>12)dark++;
+        }
+        if(pixels[2]<=pixels[0]||dark>w*h*.01)throw Error('Broken water reflections at pier: '+dark);
+      }
       kit.boat.position.set(3.4,0,196);
       for(const [x,h,z,yaw,pitch,speed,t,bx=3.4,bz=196] of [
         [-.35,2.72,199.9,.13,-.06,0,0],[.9,2.72,196.4,1.05,-.29,0,2],[0,2.72,194.2,2.12,-.25,0,3],

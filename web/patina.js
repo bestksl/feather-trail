@@ -27,6 +27,23 @@ const Patina=(()=>{
     }
     return field;
   }
+  // Two lengths of limewash in a single atlas. Bake soft blooms in
+  // the plaster and vertical wash below the coping, leaving the base damp.
+  function limewash(g){
+    const w=1024,h=128,img=g.createImageData(w,h);
+    if(!img?.data?.length)return;
+    const f=pigments(),p=img.data;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      const i=4*(((y+(x>>8)*37)&255)*N+(x&255)),j=4*((y+114)*N+(x>>2));
+      const t=y/(h-1),cloud=(f[j]+f[i]-255)/155,run=f[i+2]/255;
+      const fleck=(f[i+1]-127)*.15+(f[i+3]-127)*.072;
+      const shade=49*Math.exp(-24*t)+run*42*Math.exp(-5*t);
+      const wet=Math.max(0,Math.min(1,(t-.71+.12*cloud+.07*run)*5));
+      const v=228+cloud*27+fleck-shade-wet*(22+run*14),k=4*(y*w+x);
+      p[k]=v;p[k+1]=v+6*cloud;p[k+2]=v+5*wet;p[k+3]=255;
+    }
+    g.putImageData(img,0,0);
+  }
   function texture(T,owned){
     const t=new T.DataTexture(pigments(),N,N,T.RGBAFormat);
     t.wrapS=t.wrapT=T.RepeatWrapping;
@@ -128,5 +145,5 @@ const Patina=(()=>{
     for(let i=0;i<uv.count;i++)if(Math.abs(n.getZ(i))<.5)uv.setY(i,.018+.017*uv.getY(i));
     return geo;
   }
-  return {texture,sign,panel,board};
+  return {texture,sign,panel,board,limewash};
 })();

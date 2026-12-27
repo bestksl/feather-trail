@@ -49,9 +49,12 @@ if(direct)url.searchParams.set('map','laoshan');
      if(mobile){
        const b=await p.locator('#shutter').boundingBox();
        await touch('touchStart',f,{id:2,x:b.x+b.width/2,y:b.y+b.height/2});
+       // Single exposure: release on the tap. Holding the second finger
+       // until the camera is idle keeps burst mode running.
+       await touch('touchEnd');
      }else await p.keyboard.press('Space');
      await p.waitForFunction(n=>!shooting&&photos.length===n+1,eye.n);
-     if(mobile)await touch('touchEnd');else await p.mouse.up({button:'right'});
+     if(!mobile)await p.mouse.up({button:'right'});
      await p.waitForFunction(()=>!hold&&!travel);
      const pic=await p.evaluate(()=>{const s=photos[0];return {bird:birds[s.bird].name,site:s.place,score:s.score,src:s.src,credited:islandRecords.has(s.bird)&&!mountainRecords.has(s.bird)}});
      assert.ok(pic.site===6&&pic.score&&pic.credited);

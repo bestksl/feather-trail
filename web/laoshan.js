@@ -418,6 +418,8 @@ const Laoshan=(()=>{
   const moon={x:-247.09,z:-285.45};
   const visitor=(x,z)=>abs(x+120.65)<12&&abs(z-23.6)<10;
   const moonD=(x,z)=>hypot(x-moon.x,z-moon.z);
+  // A low shoulder just inside the eastern hairpin, above the waterline.
+  const lakeRest={x:780,z:-516,y:10.47};
   const rests=[
     [moon.x,moon.z,21.48,3.46,'月 亮 亭','渔 村    /    北 船 塘',1],
     [471.41,-567.64,82.1,3.45,'望 姑 亭','山 脊    /    文 峰 塔',2],
@@ -425,7 +427,8 @@ const Laoshan=(()=>{
     [-8.1,-806.8,15,2.92,'组 合 亭','南 岸    /    环 岛 路',1]
   ];
   function inRest(x,z,r=6){
-    if(x< -265||x>488||z< -825||z> -134)return false;
+    if(x>488)return abs(x-lakeRest.x)<r&&abs(z-lakeRest.z)<r;
+    if(x< -265||z< -825||z> -134)return false;
     return rests.some(([u,v])=>abs(x-u)<r&&abs(z-v)<r);
   }
   const lanes=[
@@ -640,6 +643,13 @@ const Laoshan=(()=>{
         const k=fade((1.35-hypot((x+170)/13,(z-241)/9.5))/.45);
         y=mix(y,16.4+.42*(z-238),k);
       }
+      // Keep the gateway and the stone lions on a common landing. The
+      // old hillside rose through the panels and buried half the masonry.
+      if(abs(x+170)<19&&z>245&&z<278){
+        const k=fade((19-abs(x+170))/7)*fade((z-245)/4)*fade((278-z)/15);
+        const grade=21.02+.16*(z-249)+.38*max(0,z-251);
+        y=mix(y,min(y,grade),k);
+      }
       if(abs(x)<20&&z>290&&z<318){
         const k=fade((1.4-hypot(x/14,(z-304)/7))/.5);
         y=mix(y,33.0,k);
@@ -725,7 +735,10 @@ const Laoshan=(()=>{
       const t=fade((9-abs(verge(x,z)))/4)*fade((sd-1)/5);
       y+=t*(1.1-y);
     }
-    return sd>3&&y>0?roadBed(x,z,y):y;
+    if(sd>3&&y>0)y=roadBed(x,z,y);
+    if(abs(x-lakeRest.x)<6&&abs(z-lakeRest.z)<6)
+      y=mix(y,lakeRest.y,fade((6-hypot(x-lakeRest.x,z-lakeRest.z))/2.2));
+    return y;
   }
   fitContour();
   // Quays and fingers are shared by the visible deck and movement checks.
@@ -1992,17 +2005,53 @@ const Laoshan=(()=>{
     }
     plaque('中 庙 古 街','巢 湖    /    Z H O N G M I A O',-3.42,bed(-3.42,221.94)+1.93,221.94,.47,1.68,.625);
     for(const g of windows)g.dispose();
+    // Use the existing harbour flagstones at metre scale. The treads
+    // and plinths have normals already, unlike the continuous quay mesh.
+    const flagstones=canvas(512,512),dressed=batch(texture(flagstones.canvas),true);
+    function dressedStone(g,x,y,z,w,h,d,tint,angle=0,k=1){
+      put(dressed,g,x,y,z,w,h,d,tint,angle,k);
+      const b=z<144?dressed.island:dressed;
+      for(let i=b.p.length/3-g.attributes.position.count;i<b.p.length/3;i++){
+        const j=i*3;
+        if(abs(b.n[j+1])>.5){
+          b.u[i*2]=b.p[j]/5.6;
+          b.u[i*2+1]=b.p[j+2]/5.6;
+        }else{
+          b.u[i*2]*=g===ring?4:(abs(b.n[j])>.5?d:w)/5.6;
+          b.u[i*2+1]=b.p[j+1]/5.6;
+        }
+      }
+    }
+    // Turn the grain along the post, with the end grain hidden under
+    // the beam and the stone shoe. Keep the existing timber draw.
+    function paintedPost(g,x,y,z,w,h,tint){
+      put(timber,g,x,y,z,w,h,w,tint);
+      const b=z<144?timber.island:timber;
+      for(let i=b.u.length-g.attributes.uv.count*2;i<b.u.length;i+=2){
+        const u=b.u[i];
+        b.u[i]=b.u[i+1];b.u[i+1]=u;
+      }
+    }
     function pavilion(x,z,r,tiers,y=bed(x,z)){
-      put(stones,ring,x,y-.78,z,r,1.96,r,0xf0e6d3,0,1.45);
+      const lakeside=x===lakeRest.x&&z===lakeRest.z;
+      if(lakeside)dressedStone(ring,x,y-.86,z,r,1.96,r,0xe1e1da);
+      else put(stones,ring,x,y-.78,z,r,1.96,r,0xf0e6d3,0,1.45);
       for(let i=0;i<8;i++){
         // The ridge switchback passes directly through this shelter.
         const a=x===471.41?PI*[.071,.25,.5,.75,1,1.23,1.39,1.7][i]:
           PI*.25*(i+.5)-(x===-450.57?.27:0);
         const u=x+r*.78*cos(a),v=z+r*.78*sin(a);
-        put(solids,cyl,u,y+1.61,v,.134,3.05,.134,0xb8371c);
+        if(lakeside){
+          put(stones,ring,u,y+.205,v,.235,.18,.235,0xdad1bb);
+          put(trim,ring,u,y+.317,v,.193,.058,.193,0x846e57);
+          paintedPost(cyl,u,y+1.61,v,.134,3.05,0xe98161);
+        }else put(solids,cyl,u,y+1.61,v,.134,3.05,.134,0xb8371c);
         put(trim,cyl,u,y+2.87,v,.172,.24,.172,0xe8b64f);
         obstacles.push({x:u,z:v,r:.16});
-        if(i%2===0)lantern(u,y+2.53,v+.3);
+        if(i%2===0){
+          bar(trim,[u,y+2.73,v+.3],[u,y+2.96,v+.3],.013,0x593817);
+          lantern(u,y+2.53,v+.3);
+        }
       }
       for(let i=0;i<tiers;i++){
         const final=i===tiers-1,rad=r*(1-i*.24);
@@ -2014,11 +2063,13 @@ const Laoshan=(()=>{
     }
     for(const [x,z,title] of [[-268,230,'西 湾 亭'],[268,237,'芦 湾 亭'],[-254,367,'松 涛 亭'],
       [180,365,'东 岭 亭'],[355,-410,'望 塔 亭'],[137,-174,'观 澜 亭'],[513,-675,'听 风 亭'],
-      [-371,-328,'落 日 亭'],[699,-402,'临 湖 亭']]){
+      [-371,-328,'落 日 亭'],[lakeRest.x,lakeRest.z,'临 湖 亭']]){
       pavilion(x,z,3.68,2);
-      // Offset the west bay board toward the clearing beside its pavilion.
-      const px=x===-268?x-6.9:x-4.6;
-      plaque(title,'巢 湖    /    观 景 步 道',px,bed(px,z+4.5)+1.5,z+4.5,.24,1.65,.56);
+      // The lakeside board faces the turn, clear of both the road
+      // and the diagonal approach between the pavilion columns.
+      const lakeside=x===lakeRest.x&&z===lakeRest.z;
+      const px=x===-268?x-6.9:x-4.6,pz=z+(lakeside?-1.35:4.5);
+      plaque(title,'巢 湖    /    观 景 步 道',px,bed(px,pz)+1.5,pz,lakeside?-.98:.24,1.65,.56);
     }
     for(const side of [-1,1]){
       for(let j=0;j<7;j++)house(side*(155+j*13),235+3*sin(j),9,7,4+j%2);
@@ -3109,38 +3160,85 @@ const Laoshan=(()=>{
       house(x,237.4,10.5,5.8,4.6,true);
       house(-179.5,238.2,4.6,4.2,3.4,true);
       house(-160.5,238.2,4.6,4.2,3.4,true);
-      // 三级青石月台
-      for(const [cz,cd] of [[242.4,2.4],[244.8,2.4],[247.2,2.4]])
-        box(stones,x,16.4+.42*(cz-238)+.06,cz,18.6,.14,cd,0xf1e4cd);
+      // 按实际坡度分级铺设青石台阶
+      for(let i=0;i<18;i++){
+        const cz=241.4+i*.4;
+        dressedStone(cube,x,bed(x,cz+.2)-.115,cz,18.6,.29,.4,0xe7dfcf,0,.97+.03*cos(i*3));
+      }
+      const lime=canvas(1024,128);
+      Patina.limewash(lime);
+      const ochre=batch(texture(lime.canvas),true);
+      function wall(x,y,z,w,d,side){
+        const start=ochre.u.length;
+        box(ochre,x,y,z,w,2.2,d,0xbf513b);
+        // Use a different run of plaster on each side of the arch.
+        const u=side<0?0:.5,span=max(w,d)/13.6;
+        for(let i=start;i<ochre.u.length;i+=2)ochre.u[i]=u+ochre.u[i]*span;
+      }
       // 院墙：北低南高，下砌条石
       for(const s of [-1,1]){
         const wx=x+s*11.4;
         for(const [cz,gy] of [[242.9,18.5],[247.3,20.3]]){
           box(stones,wx,gy-.2,cz,.58,2.2,cz<245?4.2:4.4,0xdfd3bd);
-          box(plaster,wx,gy+1.05,cz,.27,2.1,cz<245?4.0:4.2,0xb73f27);
+          wall(wx,gy+1.05,cz,.27,cz<245?4.0:4.2,cz<245?s:-s);
           box(trim,wx,gy+2.18,cz,.56,.18,cz<245?4.4:4.6,0x3c4243);
         }
-        box(stones,x+s*8,by-.84,249.4,6.9,2.1,.54,0xdfd3bd);
-        box(plaster,x+s*8,by+1.07,249.4,6.8,2.2,.27,0xb73f27);
+        dressedStone(cube,x+s*8,by-.84,249.4,6.9,2.1,.54,0xbdb2a4);
+        wall(x+s*8,by+1.07,249.4,6.8,.27,s);
         box(trim,x+s*8,by+2.26,249.4,7.0,.18,.56,0x3c4243);
         // 山门朱柱、石础与瓦顶
-        box(stones,x+s*4.6,by+.42,249.4,.98,.82,.98,0xe8dcc6);
-        box(plaster,x+s*4.6,by+2.12,249.4,.54,4.12,.54,0xa63822);
+        dressedStone(cube,x+s*4.6,by+.38,249.4,.98,.91,.98,0xc9c4b6);
+        paintedPost(cube,x+s*4.6,by+2.12,249.4,.54,4.12,0xe7795d);
         box(trim,x+s*4.6,by+4.16,249.4,.72,.2,.72,0x3c4243);
-        for(const lx of [s*4.6])lantern(x+lx,by+3.0,250.1);
+        const post=x+s*4.6;
+        box(timber,post,by+3.71,249.88,.084,.084,.64,0x8e6540);
+        bar(trim,[post,by+3.71,250.1],[post,by+3.2,250.1],.014,0x54371c);
+        lantern(post,by+3,250.1);
         obstacles.push({x:x+s*4.6,z:249.4,r:.38});
         // 山门石狮
         const lx=x+s*4.8,lz=250.9,ly=bed(lx,lz);
-        box(stones,lx,ly+.4,lz,.95,.8,.95,0xe8dcc6);
-        put(stones,stone,lx,ly+1.1,lz,.76,.96,.66,0xdfd3ba,.4);
-        box(trim,lx,ly+1.24,lz,.5,.26,.3,0xd8c8a7,.4);
+        dressedStone(cube,lx,ly+.25,lz,.86,.88,.86,0xb0ada2);
+        box(trim,lx,ly+.72,lz,.96,.12,.96,0x8e887a);
+        // A seated pair facing down the approach, paws on the capstones.
+        function carve(u,v,w,a,b,c,tone){
+          put(plaster,stone,lx+u,ly+v,lz+w,a,b,c,tone);
+        }
+        carve(0,1.09,-.06,.65,.82,.69,0x8d8b7f);
+        carve(0,1.49,.04,.81,.77,.65,0x747569);
+        for(let j=0;j<12;j++){
+          const a=j*PI/6;
+          put(plaster,boulder,lx+.335*cos(a),ly+1.51+.37*sin(a),lz+.14,.205,.22,.22,j%2?0x858578:0x959388);
+        }
+        carve(0,1.53,.19,.62,.58,.51,0xa6a297);
+        carve(0,1.33,.37,.44,.18,.23,0x919183);
+        carve(0,1.388,.401,.37,.077,.18,0x505248);
+        carve(0,1.51,.47,.195,.1,.08,0x67685e);
+        put(trim,cyl,lx,ly+1.19,lz,.326,.067,.31,0x787567);
+        carve(0,1.14,.325,.16,.166,.1,0x938f80);
+        for(const a of [-1,1]){
+          carve(a*.103,1.456,.388,.285,.146,.222,0xa7a698);
+          carve(a*.135,1.596,.386,.064,.052,.055,0x4b4c42);
+          const u=lx+a*.134;
+          bar(trim,[u-a*.11,ly+1.625,lz+.411],[u+a*.085,ly+1.689,lz+.35],.047,0x939184);
+          carve(a*.18,1.06,.2,.2,.55,.21,0x969288);
+          carve(a*.18,.87,.29,.235,.24,.32,0xa7a18f);
+        }
         obstacles.push({x:lx,z:lz,r:.44});
       }
-      box(trim,x,by+4.16,249.4,9.9,.36,.58,0x8d3523);
+      box(timber,x,by+4.16,249.4,9.9,.36,.58,0xc7674d);
+      box(timber,x,by+4.43,249.4,9.85,.21,.56,0x95634c);
+      box(timber,x,by+4.83,249.4,10.35,.57,1.33,0x79483b);
       box(trim,x,by+4.52,249.4,10.4,.16,.68,0x3c4243);
-      for(const s of [-1,1])box(solids,x,by+5.06,249.4+s*.72,11.2,.22,1.68,0x424647,0,1,s*.36);
+      for(const s of [-1,1]){
+        const start=slates.u.length;
+        box(slates,x,by+5.06,249.4+s*.72,11.2,.22,1.68,0xd4d9db,0,1,s*.36);
+        for(let i=start;i<slates.u.length;i+=2){
+          slates.u[i]*=4;
+          if(abs(slates.n[i/2*3+1])<.5)slates.u[i+1]*=.105;
+        }
+      }
       box(trim,x,by+5.46,249.4,11.4,.14,.24,0x55575a);
-      plaque('昭 忠 祠','淮 军 总 祠    /    红 石 矶',x,by+3.86,249.76,0,2.56,.94,false);
+      plaque('昭 忠 祠','淮 军 总 祠    /    红 石 矶',x,by+3.86,249.738,0,2.56,.94,false);
       // 香炉、旗杆与碑
       const cy=19.34;
       put(trim,cyl,x,cy+.8,245.2,.64,.92,.64,0x665437);
@@ -3160,11 +3258,15 @@ const Laoshan=(()=>{
         box(trim,fx,fy+5.1,fz,.035,1.3,.72,0xc23a28,s*.06);
         obstacles.push({x:fx,z:fz,r:.12});
       }
-      plaque('淮 军 忠 魂','光 绪 十 八 年    /    一 八 九 二',-178.4,bed(-178.4,249.9)+1.34,249.9,.7,1.5,.55);
+      plaque('淮 军 忠 魂','光 绪 十 八 年    /    一 八 九 二',x-8,by+1.31,249.588,0,2.17,.8,false);
       // 石阶从山门直至中庙后山林道
-      for(let i=0;i<12;i++){
-        const sz=250.2+i*.78,sy=Math.max(bed(x,sz-.32),bed(x,sz+.32));
-        box(stones,x,sy-.1,sz,3.8,.24,.86,0xf1e4cd);
+      for(let i=0;i<4;i++){
+        const sz=248.56+i*.32;
+        dressedStone(cube,x,bed(x,sz+.16)-.1,sz,8.2,.26,.32,0xd8d1c4);
+      }
+      for(let i=0;i<28;i++){
+        const sz=249.86+i*.35,sy=bed(x,sz+.175);
+        dressedStone(cube,x,sy-.10,sz,3.8,.26,.35,0xeee7db,0,.95+.04*cos(i*5));
       }
       for(const s of [-1,1])for(const zz of [241.6,243.4,245.2,247,248.8])obstacles.push({x:x+s*11.4,z:zz,r:.24});
       for(const s of [-1,1])for(const xx of s<0?[-180.6,-179.2,-177.8,-176.4,-175.2]:[-164.8,-163.6,-162.2,-160.8,-159.4])obstacles.push({x:xx,z:249.4,r:.22});
@@ -3824,7 +3926,6 @@ const Laoshan=(()=>{
       streetSeed=(Math.imul(streetSeed,1664525)+1013904223)>>>0;
       return streetSeed/4294967296;
     }
-    const flagstones=canvas(512,512);
     flagstones.fillStyle='#5e5a51';flagstones.fillRect(0,0,512,512);
     for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
       const x=64*i+j%2*32,y=32*j,l=158+Math.floor(variation()*23);
@@ -4039,7 +4140,7 @@ const Laoshan=(()=>{
       }
     }
 
-    const paving=batch(texture(flagstones.canvas),true);
+    const paving=batch(dressed.map,true);
     // Bake only the small shade patches on the paving. This keeps contact
     // shadows on phones without adding any geometry or extra shadow passes.
     const shade=canvas(512,1024);
@@ -4737,7 +4838,7 @@ const Laoshan=(()=>{
     }
     // Preserve index order and share the existing vertex buffers. Neighbouring
     // visible ranges can still be submitted in a single draw.
-    function patch(mesh,split=false,ridgeTest=true){
+    function patch(mesh,split=false,ridgeTest=true,landGap=45000){
       const g=mesh.geometry;
       g.computeBoundingBox();
       if(!split){patches.push({mesh,ridgeTest});return}
@@ -4750,7 +4851,7 @@ const Laoshan=(()=>{
         }while(i<ids.length&&box.max.x-box.min.x<80&&box.max.z-box.min.z<80);
         runs.push({start,count:i-start,box});
       }
-      patches.push({mesh,ridgeTest,runs,materials:[mesh.material],groups:[],original:g.groups});
+      patches.push({mesh,ridgeTest,runs,landGap,materials:[mesh.material],groups:[],original:g.groups});
     }
     const details=[],streetDetails=[];
     let fishingGear;
@@ -4779,7 +4880,11 @@ const Laoshan=(()=>{
       if(b.source===tackle)fishingGear=mesh;
       // Low shoreline stones can still contribute silhouettes from the
       // far end of the crossing. Clip those by the lens frustum only.
-      patch(mesh,b.i.length>=27000,(b.source||b)!==stones);
+      // The eastern pavilion shares its wood and plaster with distant
+      // villages. A view of its posts need not submit every house. Keep
+      // the dense trim runs separate across longer out-of-view intervals.
+      const split=b.i.length>=27000||b.source===timber||b.source===plaster;
+      patch(mesh,split,(b.source||b)!==stones,b.source===trim?22500:45000);
       // Three has copied these arrays into typed attributes. Live scene
       // callbacks can retain the batch records for the whole visit.
       b.p=b.n=b.c=b.u=b.i=null;
@@ -4820,11 +4925,11 @@ const Laoshan=(()=>{
       for(const plane of frustum.planes)plane.constant+=26;
       // Wide views from the island intersect many small runs. Coalesce
       // them aggressively on land, retain fine clipping for boat telephotos.
-      const splitGap=sailing?2700:45000;
       for(const patch of patches){
         const {mesh,runs,groups,ridgeTest}=patch;
         patch.skip=outside(mesh.geometry.boundingBox,ridgeTest);
         if(patch.skip||!runs)continue;
+        const splitGap=sailing?2700:patch.landGap;
         let last=null;
         groups.length=0;
         for(const {start,count,box} of runs){

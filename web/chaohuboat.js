@@ -617,7 +617,15 @@ const ChaohuBoat=(()=>{
       vec2 edge=min(uv,1.-uv);
       // Only periodic wave samples may wrap. Fade terrain back to deep lake
       // at the chart margins, even at telephoto focal lengths.
-      float h=texture2D(lake,clamp(uv,.006,.994),-2.).b*${chart.depth}.;
+      // Blue is a height field, not a tiling wave. Derivatives of the
+      // reflected ray jump across cells and otherwise pull the distant
+      // coast into open water through coarse mip levels.
+      #if __VERSION__ >= 300
+        float h=textureLod(lake,clamp(uv,.006,.994),0.).b;
+      #else
+        float h=texture2D(lake,clamp(uv,.006,.994),-9.).b;
+      #endif
+      h*=${chart.depth}.;
       return h*smoothstep(.003,.041,min(edge.x,edge.y))-4.;
     }
     void main(){

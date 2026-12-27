@@ -157,6 +157,35 @@ for(const [x,z] of [[0,296],[0,300],[0,309.6]])assert.ok(Laoshan.walkable(x,z)&&
 
 // 4. Scene: landmarks, blockers and the lakeside ecology.
 const scene=new T.Scene(),land=Laoshan.create(scene,images);scene.updateMatrixWorld(true);
+// The lakeside shelter used to stand offshore. Walk from the bend
+// through the open pair of columns, and keep the board off the paving.
+{
+  const sign=scene.getObjectByName('姥山岛 · 临 湖 亭').position;
+  assert(Laoshan.walkable(sign.x,sign.z)&&Laoshan.path(sign.x,sign.z)>3.2);
+  assert(Math.abs(sign.y-Laoshan.floor(sign.x,sign.z)-1.5)<.08);
+  assert(Math.hypot(sign.x-780,sign.z-Z(-516))<5);
+  for(let j=0;j<=20;j++){
+    const x=775+j*.25,z=Z(-511-j*.25);
+    assert(land.openGround(x,z,.35),'临湖亭 entrance blocked '+[x,z]);
+  }
+  const posts=land.obstacles.filter(o=>Math.abs(Math.hypot(o.x-780,o.z-Z(-516))-3.68*.78)<.03);
+  assert.equal(posts.length,8);
+  for(const o of posts)assert(Math.abs(Laoshan.floor(o.x,o.z)-10.47)<.05,'临湖亭 plinth is not level');
+}
+// The Huai Army inscription should sit parallel to the gate wall,
+// clear of the coping at the top and the slope in front of the plaque.
+{
+  const sign=scene.getObjectByName('姥山岛 · 淮 军 忠 魂');
+  const {x,y,z}=sign.position;
+  assert(Math.abs(sign.rotation.y)<.01&&z>249.535&&z<249.68);
+  assert(y+.43<23.36&&y-.43>Laoshan.floor(x,z+.5));
+  let last=Laoshan.floor(-170,249);
+  for(let v=249;v<=262;v+=.45){
+    const h=Laoshan.floor(-170,v);
+    assert(land.openGround(-170,v,.35)&&Math.abs(h-last)<.288,'昭忠祠 landing blocked at '+v);
+    last=h;
+  }
+}
 for(const [port,list] of stops.entries())for(const [i,[name,x,z]] of list.entries()){
   const hit=land.obstacles.filter(o=>(o.x-x)**2+(o.z-z)**2<(o.r+.24)**2);
   assert.equal(hit.length,0,'station '+name+' overlaps an obstacle');
