@@ -43,7 +43,10 @@ url.search='?map=hengpaitou&season=summer';
       const sample=Wildlife.sample,actor={size:1,phase:1,landed:0,face:-1};
       let views=0;
       for(const id of [7,8,49]){
-        actor.id=id;Wildlife.ids=()=>[id]; Wildlife.sample=(key,t)=>sample(key,t,actor);
+        actor.id=id;Wildlife.ids=()=>[id];
+        // Keep secondary flock members on their own routes. Forcing them
+        // onto our swim track makes the real overlap filter remove the duck.
+        Wildlife.sample=(key,t,other)=>sample(key,t,other??(key===id?actor:undefined));
         for(const reverse of [false,true])for(const side of [1,-1]){
           const from=[reverse?3:-3,5.73,45],to=[-from[0],5.73,45];
           actor.at=from;actor.trip={from,to,type:'swim',start:0,duration:9};
@@ -55,7 +58,9 @@ url.search='?map=hengpaitou&season=summer';
               if(b.visible||World.eyeVisible(b,birds))throw Error('underwater AF');
               continue;
             }
-            const heading=Wildlife.facing(id)*(b.flip?-1:1);
+            // Inspect the projected eye, including the actual seasonal
+            // plate. Its source direction may differ from the base sprite.
+            const heading=Math.sign(b.eye[0]-.5);
             if(!b.visible||heading!==side*(reverse?-1:1))throw Error('reverse '+[id,t,side,reverse,heading,b.visible,b.cx,b.cy]);
             if(World.onBird(b,b.cx,b.water.cut+2))throw Error('AF below surface');
             views++;

@@ -322,7 +322,8 @@ const Lowlands=(()=>{
     // Codes shared with Heng.finishBanks. Stems use the same bark as
     // distant trunks but keep their original tapered pole geometry.
     const finishes={lane:1,walk:2,pavers:3,road:4,verge:5,trunk:6,stem:6,
-      revetment:7,plaster:8,pane:9,concrete:10,glazing:11,ashlar:12,deckRoad:13,deckWalk:14};
+      revetment:7,plaster:8,pane:9,concrete:10,glazing:11,ashlar:12,deckRoad:13,deckWalk:14,
+      pantile:15,joinery:16,flagstone:17,slat:18};
     function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0,dx=0){
       const finish=id===7&&finishes[kind]||0;
       if(finish)kind=kind==='stem'?'pole':'beam';
@@ -332,7 +333,11 @@ const Lowlands=(()=>{
       obj.updateMatrix();
       // Fit a diamond cross section under both roof slopes. The lower
       // half sits inside the wall, so this shares the ordinary box batch.
-      if(kind==='gable'){
+      if(kind==='endWall'){
+        // Same diamond section across X for canal houses with a north-south ridge.
+        kind='beam';
+        obj.matrix.set(w/2,-w/2,0,x, h/2,h/2,0,y+base, 0,0,d,z, 0,0,0,1);
+      }else if(kind==='gable'){
         kind='beam';
         obj.matrix.set(w,0,0,x, 0,h/2,-h/2,y+base, 0,d/2,d/2,z, 0,0,0,1);
       }
@@ -352,12 +357,14 @@ const Lowlands=(()=>{
     function roof(x,z,y,w,d,c){
       const rise=w*.21;
       for(const s of [-1,1]){
-        box(x,y+rise/2,z+s*d*.25,w,.15,hypot(d/2,rise),c,0,s*Math.atan2(rise,d/2));
+        add(id===7?'pantile':'beam',x,y+rise/2,z+s*d*.25,w,.15,hypot(d/2,rise),c,0,s*Math.atan2(rise,d/2));
         box(x,y,z+s*d*.5,w,.17,.16,wood);
         for(const u of [-1,1])stick(new V(x+u*w*.42,y,z+s*d/2),new V(x+u*w*.42,y+rise,z),.096);
       }
       box(x,y+rise+.06,z,w+.4,.19,.23,c);
-      for(let k=-w/2;k<w/2;k+=id===7?.39:.26)for(const s of [-1,1])
+      // On the canal the pantile material already follows both pitches.
+      // Only the eaves and ridge need their own geometry in that scene.
+      if(id!==7)for(let k=-w/2;k<w/2;k+=.26)for(const s of [-1,1])
         stick(new V(x+k,y+.064,z+s*d*.5),new V(x+k,y+rise+.08,z),.043,0x515456);
     }
     function shelter(x,z,w=6,d=5){
@@ -377,12 +384,13 @@ const Lowlands=(()=>{
     function lodge(x,z,w,c){
       if(id===7){
         add('plaster',x,1.38,z,w,3.44,4,c);
-        add('gable',x,3.1,z,w-.06,2*(w+1)*.21,4.02,c);
+        add('gable',x,3.1,z,w-.06,2*(w+1)*.21,5,c);
+        add('ashlar',x,.018,z,w+.116,.87,4.09,0x766d59);
       }else box(x,1.55,z,w,3.1,4,c);
       roof(x,z,3.1,w+1,5,tile);
       for(const s of [-1,1]){
-        box(x,.25,z+s*2,w,.5,.14,0x766d59);
-        box(x,1.13,z+s*2.04,1.18,2.26,.16,wood);
+        if(id!==7)box(x,.25,z+s*2,w,.5,.14,0x766d59);
+        add(id===7?'joinery':'beam',x,1.13,z+s*2.04,1.18,2.26,.16,wood);
         for(const side of [-1,1]){
           const a=x+side*w*.31;
           if(id===7){
@@ -396,10 +404,10 @@ const Lowlands=(()=>{
       }
       for(let i=-w/2+.38;i<w/2;i+=.67)for(const v of [-1.68,-.56,.56,1.68])obstacles.push({x:x+i,z:z+v,r:.56});
     }
-    function sign(x,z,text,angle){
+    function sign(x,z,text,angle,style){
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
       const g=canvas.getContext('2d');
-      if(id===7)Patina.sign(g,text,'trail');
+      if(id===7)Patina.sign(g,text,style?.kind||'trail','',0,style);
       else{
         g.fillStyle=lake?'#533120':'#214033';g.fillRect(0,0,512,144);
         g.strokeStyle='#d9ad66';g.lineWidth=4;g.strokeRect(7,7,498,130);
@@ -407,9 +415,16 @@ const Lowlands=(()=>{
       }
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;assets.push(map);
       const mesh=new T.Mesh(id===7?Patina.board(T,1.88,.53,.085):new T.BoxGeometry(1.88,.53,.085),new T.MeshBasicMaterial({map}));
-      if(id===7)mesh.name='横排头 · '+text;
+      if(id===7){
+        mesh.name='横排头 · '+text;map.anisotropy=2;
+        if(style?.shoe){
+          add('ashlar',x,.08,z,.29,.28,.29,0x948e7e);
+          add('pole',x,.26,z,.112,.18,.112,0x3f4a45);
+          box(x,1.235,z,1.07,.066,.114,0x524334,angle);
+        }
+      }
       mesh.position.set(x,1.51+base,z);mesh.rotation.y=angle;scene.add(mesh);occluders.push(mesh);
-      post(x,z,1.31,.08);
+      post(x,z,id===7?1.26:1.31,id===7?.053:.08);
     }
     function bench(x,z,ry=0){
       const C=cos(ry),S=sin(ry),at=(u,v)=>[x+u*C+v*S,z-u*S+v*C];
@@ -747,8 +762,10 @@ const Lowlands=(()=>{
       const x=rand(lake?-73:id===7?Heng.bounds.x0+9:-58,lake?73:id===7?127:58),z=lake?rand(-1,80):id===7?rand(-177,147):rand(-68,68);
       if(id===7){
         // The widened river, the 总干渠 and the lake are excluded by dry().
-        if(Heng.road(x,z)>1.65&&Heng.dry(x,z,.85))
-          add('grass',x,Heng.floor(x,z)+.12,z,.075,rand(.23,.61),.064,0x8c983d,i,.3);
+        if(Heng.road(x,z)>1.65&&Heng.dry(x,z,.85)){
+          const h=rand(.23,.61);
+          if(!Heng.onForecourt(x,z))add('grass',x,Heng.floor(x,z)+.12,z,.075,h,.064,0x8c983d,i,.3);
+        }
       }else if(lake){
         if(abs(x)<17&&z<20)continue;
         const flower=x>31&&x<55&&z>29&&z<49;

@@ -85,7 +85,7 @@ const pagoda=scene.getObjectByName('清源楼');
 assert.ok(pagoda&&land.occluders.includes(pagoda)&&pagoda.position.z>65);
 // Test the actual gallery, including off-centre fasteners. A plaque
 // aligned to the axes instead of the angled wall floats at one end.
-for(const title of ['横排头水利枢纽','进水闸','清源楼']){
+for(const title of ['横排头水利枢纽','进水闸','清源楼','淠史杭工程展览馆']){
   const sign=scene.getObjectByName('横排头 · '+title);
   const {width,height,depth}=sign.geometry.parameters;
   assert.ok(depth>0&&depth<.25,title+' thickness');
@@ -134,6 +134,51 @@ for(const s of [-1,1]){
 const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
 const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
 const down=new T.Vector3(0,-1,0);
+// The east-bank terrace used to end in the middle of a row of houses.
+// Check the visible ground at the downhill corners, not just floor().
+for(const [x,z] of [[118,-16],[124,-25],[130,-34],[129,-43],[129,-52],[127,-62],[123,-74],[128,-85]]){
+  for(const dx of [-3,3])for(const dz of [-2,2]){
+    const hit=new T.Raycaster(new T.Vector3(x+dx,10,z+dz),down).intersectObject(soil)[0];
+    assert.ok(hit&&Math.abs(hit.point.y-Heng.floor(x,z))<.1,'unsupported home '+[x,z,dx,dz]);
+  }
+}
+{
+  const labels=scene.getObjectByName('东岸村口 · 搪瓷门牌');
+  const {position,uv}=labels.geometry.attributes;
+  assert.equal(position.count,12);
+  assert.ok(uv.array.every(q=>q>0&&q<1));
+  const bands=new Set();
+  for(let i=0;i<position.count;i+=4){
+    bands.add(uv.getY(i));
+    const p=j=>new T.Vector3().fromBufferAttribute(position,i+j);
+    const centre=p(0).lerp(p(2),.5);
+    assert.ok(Math.abs(centre.y-Heng.floor(centre.x,centre.z)-1.795)<.01);
+    const ray=new T.Raycaster(centre.clone().add(new T.Vector3(1,0,0)),new T.Vector3(-1,0,0));
+    assert.ok(ray.intersectObject(labels).length,'missing outward face '+i);
+    assert.ok(Math.abs(ray.intersectObjects(timber)[0]?.distance-1.002)<.001,'exposed or detached number '+i);
+  }
+  assert.equal(bands.size,3);
+}
+// The original museum stairs faced into the plinth. Follow the central
+// aisle and compare collision height with the actual individual treads.
+{
+  let last=Heng.floor(58,-120),rises=0;
+  for(let i=0;i<=30;i++){
+    const z=-123.13-.09*i,x=58.28,h=Heng.floor(x,z);
+    const ray=new T.Raycaster(new T.Vector3(x,1.4,z),down);
+    assert.ok(Heng.walkable(x,z)&&Math.abs(ray.intersectObjects(timber)[0]?.point.y-h)<.002,'museum paving '+z);
+    assert.ok(ray.intersectObject(soil)[0]?.point.y<h-.02,'earth through landing '+z);
+    assert.ok(h>=last&&h-last<.15);
+    if(h>last)rises++;
+    last=h;
+  }
+  assert.equal(rises,4);
+  assert.ok(!Heng.walkable(58,-126.7),'closed doors');
+  for(const x of [45,51,55,61,68,71])for(const z of [-110.5,-112.5,-119,-123.5,-125,-140]){
+    const surface=new T.Raycaster(new T.Vector3(x,10,z),down).intersectObject(soil)[0];
+    assert.ok(surface&&surface.point.y<Heng.floor(x,z)-.002,'soil over forecourt '+[x,z]);
+  }
+}
 // The north grid follows the floodplain. Its junction with the south
 // grid must not expose lake water through the dry ground at the hide.
 for(let z=-199;z<=-181;z+=1.5)for(let x=-484;x< -465;x+=2){
@@ -186,7 +231,12 @@ for(const [x,z] of [[0,-112],[0,-164],[-52,-101.2],[-52,-86.5],[-52,-100]]){
 // The lamp bases are on the rails, outside the collision band. The old
 // floor lookup put the lights partly under the boards or in the river.
 const poles=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='CylinderGeometry');
-for(const [x,z,deck,h] of [[16,16.2,20,2.6],[16,23.8,20,2.6]]){
+for(const z of [-92,-108]){
+  const x=35.1,y=Heng.floor(x,z);
+  const seat=new T.Raycaster(new T.Vector3(x,y+1.2,z),down).intersectObjects(timber)[0];
+  assert.ok(Math.abs(seat?.point.y-y-.499)<.002,'levee seat at twice ground height '+z);
+}
+for(const [x,z,deck,h] of [[16,16.2,20,2.6],[16,23.8,20,2.6],[35,-82,-82,2.5],[35,-97,-97,2.5],[35,-111,-111,2.5]]){
   const y=Heng.floor(x,deck)+h;
   const pole=new T.Raycaster(new T.Vector3(x,y+.1,z),down,0,.2).intersectObjects(poles)[0];
   assert.ok(pole&&Math.abs(pole.point.y-y)<.002,'lamp off deck '+[x,z]);

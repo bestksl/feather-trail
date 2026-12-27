@@ -35,18 +35,18 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-// Two court markers, each with a three-piece plinth and five foot blockers.
-// Intake drip courses, backings, deduplicated centre pier, column shoes
-// and capitals, light fixtures with hangers and one service conduit.
-const gallery=8+2-3+20*2+10*3+1;
-for(const [id,instances,obstacles] of [[7,17582+2*3+gallery,8129+2*5],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+// Exact totals include the gate, the gallery, the museum and levee,
+// plus the homes with material-based tiles in place of individual rods.
+// The 20 extra obstacles are the four benches and two planting beds.
+const damInstances=16305,damObstacles=8139+4*3+2*4;
+for(const [id,instances,obstacles] of [[7,damInstances,damObstacles],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
   const ground=id===3?[]:checkGround(scene,land,id);
   const mat=land.occluders.find(o=>o.isInstancedMesh&&o.geometry.parameters?.radiusTop===.82).material;
   const solids=land.occluders.filter(o=>o.isInstancedMesh&&o.material===mat);
-  let towerDisposed=false,finishDisposed=false,coverDisposed=false,pavingDisposed=false,shoreDisposed=false,walkSegments=0;
+  let labelsDisposed=false,towerDisposed=false,finishDisposed=false,coverDisposed=false,pavingDisposed=false,shoreDisposed=false,walkSegments=0;
   if(id===7){
     const maps=scene.children.map(o=>o.material?.uniforms?.shore?.value).filter(Boolean);
     assert.ok(maps.length>=3&&new Set(maps).size===1,'share shoreline mask across river and canal');
@@ -65,6 +65,9 @@ for(const [id,instances,obstacles] of [[7,17582+2*3+gallery,8129+2*5],[2,5549,70
     mat.onBeforeCompile(bank);
     assert.equal(bank.uniforms.valleyCover.value,cover);
     const finish=bank.uniforms.finishMap.value;
+    const labels=scene.getObjectByName('东岸村口 · 搪瓷门牌').material.map;
+    assert.deepEqual([labels.image.width,labels.image.height],[256,512]);
+    labels.addEventListener('dispose',()=>{labelsDisposed=true});
     const gallery=scene.getObjectByName('清源楼').material.map;
     assert.deepEqual([finish.image.width,finish.image.height],[256,256]);
     assert.deepEqual([gallery.image.width,gallery.image.height],[512,512]);
@@ -101,7 +104,9 @@ for(const [id,instances,obstacles] of [[7,17582+2*3+gallery,8129+2*5],[2,5549,70
   }
   const indexed=SightIndex.build(land.occluders);
   const cam=new T.PerspectiveCamera(58,844/390,.046,id===7?790:165),frustum=new T.Frustum();
-  const meshes=solids.concat(ground),cost=o=>o.geometry.index.count/3*(o.count||1);
+  const meshes=solids.concat(ground);
+  if(id===7)meshes.push(scene.getObjectByName('东岸村口 · 搪瓷门牌'));
+  const cost=o=>o.geometry.index.count/3*(o.count||1);
   const full=meshes.reduce((n,o)=>n+cost(o),0);
   const canopy=id===7?scene.children.filter(o=>o.isInstancedMesh&&o.material.alphaTest>.1):[];
   const stats=[];
@@ -144,6 +149,6 @@ for(const [id,instances,obstacles] of [[7,17582+2*3+gallery,8129+2*5],[2,5549,70
   }
   console.log('PASS lowland',id,{views:stats.length,full,averageTriangles:average(1),averageCells:average(0)});
   land.dispose();
-  if(id===7)assert.ok(towerDisposed&&finishDisposed,'release gallery and gate textures on change of map');
+  if(id===7)assert.ok(labelsDisposed&&towerDisposed&&finishDisposed,'release plates, gallery and gate textures on change of map');
   if(id===7)assert.ok(coverDisposed&&pavingDisposed&&shoreDisposed,'release farm, shore and pavement textures on change of map');
 }

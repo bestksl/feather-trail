@@ -187,6 +187,7 @@ const Heng=(()=>{
   // The waterline is inset from the railing, not at the edge of the road.
   const shelf=feedWater+1.25,run=3.65,court=5.72;
   const village=[[44.6,-53,2],[44.6,-43,3],[44.6,-33,2]];
+  const numberPlate={x:2.814,y:1.795,z:-.984,w:.402,h:.278,depth:.036};
   const waterEdge=(x,z)=>canalEdge(x,z)+(z>=roadStart&&z<=16?run:0);
   function slopeY(d){
     if(d<1.55)return crest-(crest-shelf)*d/1.55;
@@ -272,7 +273,22 @@ const Heng=(()=>{
     const rim=blend((x-418)/110)*(8*sin(z*.036)+6*cos(z*.053-x*.025));
     return south+rise*(41+7*sin(z*.012+x*.009)+4*cos(z*.016-x*.012)+rim);
   }
+  // The exhibition square lies between the two high banks. Keep the
+  // terrain under its paving separate from the height of the actual steps.
+  const forecourt={x:58,half:13.7,front:-110,landing:-124.8,back:-141.2,
+    paving:.065,rise:.135,tread:.4,steps:3,stairHalf:3.8};
+  const onForecourt=(x,z)=>z<=forecourt.front&&z>=forecourt.back&&abs(x-forecourt.x)<=forecourt.half;
   function floor(x,z){
+    const f=forecourt;
+    if(onForecourt(x,z)){
+      if(z<=f.landing)return f.paving+(f.steps+1)*f.rise;
+      if(abs(x-f.x)<=f.stairHalf)
+        return f.paving+max(0,f.steps-Math.floor((z-f.landing)/f.tread))*f.rise;
+      return f.paving;
+    }
+    return terrainHeight(x,z);
+  }
+  function terrainHeight(x,z){
     if(overfall(x,z))return weirY(z)-.26;
     if(pavilionAt(x,z))return pavilionY(z);
     if(crossing(x,z))return crest;
@@ -296,6 +312,14 @@ const Heng=(()=>{
       const high=blend((21+9*blend((-z-160)/50)+19*terrace-d)/10);
       if(z<crossZ+100)y=max(y,crest*blend(x< -350?(-875-z)/72:(crossZ+100-z)/95));
       y+=(crest-y)*high;
+      // The bend undercut the back row of homes by up to six metres.
+      // Carry the residential terrace to the far gables before falling
+      // away to the fields. The canal section and OSM road stay put.
+      if(x>98&&x<153&&z> -104&&z<3){
+        const toe=136-10*blend((z+29)/15);
+        const yard=blend((x-98)/9)*blend((toe+17-x)/17)*blend((z+104)/12)*blend((3-z)/13);
+        y=max(y,crest*yard);
+      }
       y+=(6+gateRise(x,z)-y)*blend((z+4)/20);
       // The little residential court sits on a terrace below the road.
       if(z>-64&&z< -23&&x>37&&x<spine(z)-4.65){
@@ -317,6 +341,11 @@ const Heng=(()=>{
       }
       if(z< -95)y=max(y,(feedWater+.6)*blend((13-d)/10));
       if(x>145&&x>outlet(z))y=max(y,eastGrade(z)*blend((x-145)/43));
+      if(z< -104&&z> -148&&x>39&&x<76){
+        // Retain the crest and canal road heights. Ease only the toe of
+        // each slope onto a level pad, one terrain sample beyond the kerb.
+        y*=1-blend((x-39)/4)*blend((76-x)/3)*blend((z+148)/5)*blend((-104-z)/4);
+      }
       return y+upland(x,z);
     }
     let y=6+gateRise(x,z)+.75*blend((z-68)/9)+.35*blend((z-96)/25);
@@ -383,6 +412,7 @@ const Heng=(()=>{
     }
     if(z>8.4&&z<24.02&&x>faceWest-.72&&x<faceEast+.72)return false;
     if(crossing(x,z,true))return false;
+    if(z< -126.06&&z> -139.59&&abs(x-forecourt.x)<12.54)return false;
     if(z>=-23.15&&z<=-10.05&&abs(x-41.47)<.29)return false;
     if(z<15&&z>roadStart&&!crossing(x,z)&&canalEdge(x,z)<1.04)return false;
     if(rail(33.5,44.8,64,1.08)||rail(50,49,canalRailEnd(50)+.25,1.36)||
@@ -1541,6 +1571,11 @@ const Heng=(()=>{
         if(finish==9.&&abs(instanceMatrix[2].z)<.5)vPave.x=position.x;
         if(finish>=10.)vPave.x=abs(normal.z)>.5?position.x:position.z;
         if(finish==10.&&abs(normal.y)>.5)vPave.y=1.;
+        if(finish==15.)vPave.xy=abs(instanceMatrix[2].y)>.01?vSite.xz:vSite.zx;
+        if(finish==16.&&abs(normal.x)*length(instanceMatrix[2].xyz)+abs(normal.z)*length(instanceMatrix[0].xyz)<.48)
+          vPave.x=.5;
+        if(finish==17.&&abs(normal.y)<.5)vPave.z=12.;
+        if(finish==18.)vPave.xy=vec2(position.x,abs(normal.y)>.5?position.z:position.y);
         if(finish==12.&&abs(normal.y)>.5)
           vPave.x=length(instanceMatrix[0].xyz)<length(instanceMatrix[2].xyz)?position.x:position.z;`);
       shader.fragmentShader=vars+`uniform sampler2D valleyCover,pavingMap,gritMap,vergeMap,finishMap;
@@ -1566,8 +1601,11 @@ const Heng=(()=>{
           diffuseColor.rgb*=mix(vec3(.99,.98,.94),vec3(.32,.48,.37),moss)
             *(.72+.26*stain+.22*grit-.24*seam);
         }else if(kind==8.){
-          float lintel=smoothstep(.39,.50,vPave.y);
-          diffuseColor.rgb*=.72+.30*grit-.36*lintel;
+          vec4 chalk=texture2D(finishMap,vec2(ground.x+.91*ground.y,vSite.y)*.31);
+          float lintel=smoothstep(.28,.50,vPave.y);
+          float damp=1.-smoothstep(-.46,-.32,vPave.y+.056*chalk.r);
+          diffuseColor.rgb*=.50+.07*grit+.46*chalk.r+.31*chalk.g+.12*chalk.a
+            -(.23+.21*chalk.b)*lintel-(.12+.18*chalk.b)*damp;
         }else if(kind==9.){
           float frame=max(abs(vPave.x),abs(vPave.y));
           float bar=min(abs(vPave.y-.19),abs(vPave.x));
@@ -1613,6 +1651,36 @@ const Heng=(()=>{
             vec2 grout=smoothstep(vec2(.47)-aa*.5,vec2(.50)+aa*.5,d);
             diffuseColor.rgb*=1.-.31*max(grout.x,grout.y)*(1.-smoothstep(.12,.48,aa.y));
           }
+        }else if(kind==15.){
+          // Glazed tile channels aligned to the roof slope. Fade each
+          // course before it becomes subpixel through the long lens.
+          vec2 q=vPave.xy*vec2(5.4,3.25),aa=fwidth(q);
+          vec2 d=abs(fract(q)-.5);
+          vec2 seam=smoothstep(vec2(.36,.40),vec2(.5),d)*(1.-smoothstep(.15,.55,aa));
+          diffuseColor.rgb*=(.71+.49*grit+.45*seam.x-.42*seam.y);
+        }else if(kind==16.){
+          vec2 q=abs(vPave.xy);
+          vec4 grain=texture2D(finishMap,vec2(ground.x+ground.y,vSite.y)*vec2(.46,.28));
+          float stile=max(smoothstep(.39,.43,q.x),1.-smoothstep(.025,.052,q.x));
+          float rail=max(smoothstep(.41,.445,q.y),1.-smoothstep(.027,.05,abs(q.y-.13)));
+          float seam=1.-smoothstep(.004,.016,q.x);
+          float latch=1.-smoothstep(.018,.029,length((vec2(q.x,vPave.y)-vec2(.096,-.035))*vec2(.7,1.)));
+          diffuseColor.rgb*=.12+.47*grain.r+.66*grain.b+.15*grain.g+.42*max(stile,rail)-.45*seam;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.57,.38,.14),latch);
+        }else if(kind==17.){
+          vec2 q=ground*vec2(1.25,2.0);
+          vec2 aa=fwidth(q);
+          q.x+=.5*mod(floor(q.y),2.);
+          vec2 d=abs(fract(q)-.5);
+          vec2 seam=smoothstep(vec2(.477)-aa*.45,vec2(.50)+aa*.45,d)*(1.-smoothstep(.14,.52,aa));
+          vec4 chips=texture2D(finishMap,ground*.42);
+          diffuseColor.rgb*=.43+.46*chips.g+.36*chips.r+.19*chips.a-.34*max(seam.x,seam.y);
+        }else if(kind==18.){
+          vec2 uv=vPave.xy;
+          vec4 wood=texture2D(finishMap,vec2(uv.y*.54,uv.x*.84)+vec2(vSite.y*.164,ground.x+ground.y)*.64);
+          float screw=1.-smoothstep(.004,.009,length(vec2(abs(uv.x)-.378,uv.y*.087)));
+          diffuseColor.rgb*=.29+.80*wood.b+.38*wood.r+.32*wood.a;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.066,.047),screw);
         }else if(kind>.5){
           float u=kind==2.?.645+.266*vPave.x:kind==3.?.895+.189*vPave.x:.25+.467*vPave.x;
           vec3 p=texture2D(pavingMap,vec2(u,vPave.y)).rgb;
@@ -1927,6 +1995,13 @@ const Heng=(()=>{
         hedge(x,floor(x,z)-.055,z,h*(.61+rand()*.72),j%3?hedges[season]:0x716f42);
       }
     }
+    // Break up the cut behind the exhibition building, leaving the path
+    // and the uphill view from the centre of the square clear.
+    for(let i=0;i<24;i++){
+      const z=-110-i*.77,x=73.36+i*.13+rand()*.8;
+      hedge(x,floor(x,z)-.35,z,1.26+rand()*1.5);
+      if(i%4!==1)hedge(x+1.34,floor(x+1.34,z)-.3,z-.4,1.6+rand()*1.46);
+    }
     level(0);
     return shrubShadows;
   }
@@ -1967,16 +2042,33 @@ const Heng=(()=>{
   function furnish({box,add,post,lodge,tree,shelter,sign,obstacles,rand,random,level,season}){
     const brick=0xa6452b,stone=0xbeb8a6,trim=0xe2cc9d,iron=0x35454a,tile=0x344047,gold=0xd2a94e;
     const conc=0xd3ccb6,conc2=0xc4bda8,dark=0x3f5f68;
-    for(const [x,z] of houses){level(floor(x,z));lodge(x,z,rand(6,9),random()<.5?0xfff6dc:0xe6dec9)}
+    for(const [x,z] of houses){
+      level(floor(x,z));
+      const w=rand(6,9);
+      lodge(x,z,w,random()<.5?0xfff6dc:0xe6dec9);
+      // One shuttered gable toward the alley, one plain wall with a
+      // high vent. Vary the side facing the yard without new RNG calls.
+      const s=sin(z)>.2?1:-1;
+      for(const side of [-1,1]){
+        const end=x+side*(w/2+.033),front=side===s;
+        add('pane',end,front?1.62:2.32,z,.105,front?1.16:.48,front?1.35:.78,0x405055);
+        add('ashlar',end+side*.046,front?.985:2.041,z,.31,.091,front?1.58:.98,0xa49b87);
+        box(end,1.53,z+side*1.8,.11,3.18,.11,0x676964);
+        add('ashlar',x,.047,z+side*2.306,1.61,.186,.581,0x928b7c);
+        box(x,2.34,z+side*2.137,1.56,.152,.32,0x573e2a);
+      }
+    }
     // The far bank has longer, canal-facing blocks, with tile ridges,
     // recessed stairs and window bays. Reuse the village instancing batches.
     for(const [x,z,levels] of eastHomes){
       level(crest);
       const h=levels*2.95,roof=levels===4?0x505e66:sin(z)>.12?0x814c3e:0x734037;
       add('plaster',x,h/2-.32,z,6.7,h+.64,10.5,sin(x)>.27?0xcac8ba:0xd8d3c0);
-      box(x,.25,z,6.85,.5,10.6,0x99978d);
+      add('ashlar',x,.22,z,6.85,.56,10.6,0x99978d);
+      add('endWall',x,h,z,7.35,2.15,10.43,0xbdb4a5);
       for(const side of [-1,1]){
-        box(x+side*1.85,h+.48,z,3.91,.22,11.25,roof,0,0,-side*.29);
+        add('pantile',x+side*1.85,h+.48,z,3.91,.22,11.25,roof,0,0,-side*.29);
+        box(x+side*3.43,h-.1,z,.24,.2,11.17,0x584d44);
         for(let i=0;i<levels;i++){
           const y=1.59+i*2.95;
           for(let j=-2;j<=2;j++){
@@ -1986,14 +2078,18 @@ const Heng=(()=>{
             box(u+side*.065,y,v,.065,1.58,.077,0xe7dfc9);
             if(j&&side===-1)box(u-.22,y-.84,v,.6,.11,1.62,0xd0c5ac);
           }
-          for(const k of [-1,1])box(x+k*1.52,y,z+side*5.29,1.37,1.55,.12,0x536c7a);
+          for(const k of [-1,1])add('pane',x+k*1.52,y,z+side*5.29,1.37,1.55,.12,0x455d68);
         }
         for(let j=-4;j<=4;j++)obstacles.push({x:x+side*2.7,z:z+j*1.15,r:.84});
         for(let j=-1;j<=1;j++)obstacles.push({x:x+j*1.31,z:z+side*4.64,r:.8});
       }
       box(x,h+1.08,z,.34,.24,11.48,roof);
-      add('pane',x-3.49,1.22,z,.38,2.44,1.64,0x3a4948);
-      box(x-3.92,2.54,z,1.44,.13,2.36,roof);
+      add('joinery',x-3.49,1.22,z,.38,2.44,1.64,sin(x)>.05?0x73432c:0x354b43);
+      add('pantile',x-3.92,2.67,z,1.44,.13,2.36,roof,0,0,.154);
+      for(const s of [-1,1]){
+        box(x-3.763,2.41,z+s*.87,.84,.09,.087,0x493831,0,0,-.485);
+        box(x-3.63,1.29,z+s*.85,.19,2.51,.096,0x513827);
+      }
       const door=x-3.67,entry=outlet(z)+half(z)+5.5;
       add('pavers',(entry+door)*.5,-.034,z,1.38,.12,door-entry,0x968b77,PI/2);
       box(door-.31,.067,z,.66,.13,1.91,0x989386);
@@ -2003,25 +2099,48 @@ const Heng=(()=>{
     level(court);
     for(const [x,z,floors] of village){
       const h=floors*2.86,wall=floors===3?0xeee2c9:0xe2e0cf;
-      box(x,h/2-.12,z,5.6,h+.24,7.6,wall);
+      add('plaster',x,h/2-.12,z,5.6,h+.24,7.6,wall);
+      add('ashlar',x,.133,z,5.69,.56,7.72,0x89887b);
+      add('endWall',x,h+.081,z,6.11,1.51,7.56,0xbab3a0);
       box(x,h+.06,z,6.08,.23,8.16,tile);
+      box(x,h+.904,z,.265,.187,8.32,0x2d363d);
       for(const s of [-1,1]){
-        box(x+s*1.53,h+.47,z,3.25,.16,8.12,0x535b61,0,0,-s*.24);
+        box(x+2.85,1.32,z+s*.685,.177,2.54,.12,0x574939);
+        add('ashlar',x+3.099,.078,z+s*2.24,.96,.283,2.76,0x878476);
+        box(x+2.919,h*.5,z+s*3.684,.117,h,.124,0x61685f);
+      }
+      add('ashlar',x+3.2,.061,z,1.04,.164,1.32,0xa39a88);
+      add('flagstone',x+4.08,.001,z,.72,.082,1.24,0xbcaf97);
+      add('pantile',x+3.26,2.585,z,1.34,.114,1.97,0x484a49,0,0,-.16);
+      box(x+2.97,2.478,z,.27,.19,1.56,0x513b2b);
+      const p=numberPlate;
+      box(x+p.x,p.y,z+p.z,p.depth,p.h,p.w,0x303e49);
+      for(let i=0;i<floors;i++){
+        for(const k of [-1,1])add('pane',x-2.818,i*2.86+1.61,z+k*1.92,.103,1.52,1.48,0x44555d);
+        box(x-2.87,i*2.86+.778,z,.23,.106,7.5,0xacaa9b);
+      }
+      for(const s of [-1,1]){
+        add('pantile',x+s*1.53,h+.47,z,3.25,.16,8.12,0x535b61,0,0,-s*.24);
         for(let k=-1;k<=1;k++)for(let j=0;j<floors;j++)
-          box(x+k*1.65,j*2.86+1.67,z+s*3.82,1.12,1.39,.09,0x536977);
+          add('pane',x+k*1.65,j*2.86+1.67,z+s*3.82,1.12,1.39,.09,0x536977);
       }
       for(let j=0;j<floors;j++){
         const y=j*2.86;
-        box(x+2.85,y+1.12,z,.15,2.24,1.15,j?0x536977:0x594438);
+        if(j)add('pane',x+2.85,y+1.52,z,.15,1.62,1.15,0x45575d);
+        else add('joinery',x+2.85,1.241,z,.15,2.405,1.31,floors===3?0x794835:0x39564f);
         for(const s of [-1,1]){
           const u=z+s*2.27;
-          box(x+2.84,y+1.53,u,.12,1.66,2.1,0x465e68);
+          add('glazing',x+2.84,y+1.53,u,.12,1.66,2.1,0x465e68);
           box(x+2.93,y+1.53,u,.07,1.68,.085,wall);
           box(x+3.21,y+.07,u,.95,.14,2.73,wall);
-          box(x+3.63,y+.47,u,.13,.78,2.73,0xbaa393);
-          box(x+3.63,y+.93,u,.17,.08,2.78,wall);
-          box(x+3.34,y+1.04,u+s*.55,.34,.23,.68,0xad6545);
-          add('petal',x+3.34,y+1.27,u+s*.55,.21,.23,.39,0x5d823b);
+          add('plaster',x+3.63,y+.48,u,.13,.82,2.73,0xb5a692);
+          add('ashlar',x+3.63,y+.93,u,.17,.10,2.78,wall);
+          for(const v of [-1.314,1.314])box(x+3.2,y+.526,u+v,.833,.862,.093,0xac9e88);
+          // Seat planters on the parapet instead of suspending them over the slab.
+          const v=u+s*.55;
+          box(x+3.617,y+1.092,v,.294,.234,.68,0xa36245);
+          add('petal',x+3.612,y+1.264,v,.207,.216,.373,0x546f39);
+          add('petal',x+3.72,y+1.403,v+.062,.108,.095,.159,(s+j)%2?0xc07d43:0x9e4436);
         }
       }
       for(let k=-3;k<=3;k++){
@@ -2029,6 +2148,7 @@ const Heng=(()=>{
         if(abs(k)===3)for(let a=-1;a<=1;a++)obstacles.push({x:x+a,z:z+k,r:.77});
       }
     }
+    add('flagstone',49.38,-.099,-43,1.71,.25,28.4,0xb7ad9e);
     for(const z of [-55,-49,-39,-32])tree(53.6,z,6.7+.7*sin(z),0x749049);
     level(floor(-115,123));shelter(-115,123,6,5);
     level(floor(-492,40));shelter(-492,40,5,5);
@@ -2794,43 +2914,131 @@ const Heng=(()=>{
       level(floor(25.2,134.6));sign(25.2,134.6,'望湖阁',0);
     }
     level(0);
-    // ── 千米长堤 ─────────────────────────────────────────────────
+    // 千米长堤. The top of the levee is level from -126 to -76.
+    // Keep the continuous walking line open between the lamps and signs.
+    add('pavers',38,1.178,-101,2.15,.172,50,0xb6a58f);
     for(let z=-112;z<=-76;z+=4){
-      const y=floor(33.2,z+2);level(y);
-      post(33.2,z+2,.68,.14,0xb0a891);
-      box(33.2,.76,z+2,.13,.13,4.02,0xa8a28b);
+      level(floor(33.2,z));
+      post(33.2,z,.85,.12,0x989686);
+      add('ashlar',33.2,.08,z,.37,.31,.34,0x87887b);
+      if(z===-76)break;
+      add('ashlar',33.2,.83,z+2,.155,.12,4,0xc0b69e);
+      box(33.2,.43,z+2,.073,.075,4,0x545e57);
     }
-    for(const z of [-92,-108]){
-      const x=35.1,y=floor(x,z);level(y);
-      box(x,y+.45,z,.5,.09,1.9,wood2);
-      box(x+.28,y+.78,z,.07,.44,1.9,woodDark);
-      for(const u of [-.78,.78])box(x,y+.23,z+u,.46,.46,.1,woodDark);
+    // Set local heights only once. Using floor() both here and in box()
+    // used to lift the entire seat and its feet by a second metre.
+    const furniture=[];
+    function seat(x,z,angle){
+      level(floor(x,z));
+      const at=(u,v,y,w,h,d,c)=>add(w>1?'slat':'beam',x+u*cos(angle)+v*sin(angle),y,z-u*sin(angle)+v*cos(angle),w,h,d,c,angle);
+      for(const u of [-.68,0,.68])furniture.push({x:x+u*cos(angle),z:z-u*sin(angle),r:.31,top:floor(x,z)+.96});
+      for(const k of [-1,0,1])at(0,k*.174,.46,1.88,.078,.158,k?0x956643:0x835639);
+      for(const k of [-1,1]){
+        at(0,-.26,.79+k*.09,1.88,.148,.06,k<0?0x805037:0x966547);
+        at(.71*k,0,.151,.116,.56,.405,0x454c47);
+        at(.71*k,-.319,.645,.077,.626,.07,iron);
+        at(.71*k,-.075,.39,.107,.08,.56,iron);
+      }
+      level(0);
     }
-    level(floor(40.8,-101.5));sign(40.8,-101.5,'千米长堤',0);
-    for(const [x,z,h,c] of [[30.3,-76,8.2,0x8aa653],[30.4,-85,8.8,0x8aa653],[30.2,-92,8.4,0x8aa653],[30.2,-118,8.9,0x8aa653],[45,-82,7.2,0x7a9b4a],[45,-100,7.6,0x7a9b4a],[45,-112,7.4,0x7a9b4a]]){
+    for(const z of [-92,-108])seat(35.1,z,-PI/2);
+    level(floor(40.8,-101.5));sign(40.8,-101.5,'千米长堤',.84,{shoe:true,kind:'lake'});
+    for(const [x,z,h,c] of [[31.49,-80.2,8.2,0x778f50],[30.4,-85,8.8,0x8aa653],[30.2,-92,8.4,0x8aa653],[32.98,-120,8.9,0x738747],[45,-82,7.2,0x7a9b4a],[45,-100,7.6,0x7a9b4a],[45,-112,7.4,0x7a9b4a]]){
       level(floor(x,z));tree(x,z,h,c);
     }
-    lampAt(35.0,-82,2.5);lampAt(35.0,-97,2.5);lampAt(35.0,-111,2.5);
-    // ── 淠史杭工程展览馆 ─────────────────────────────────────────
     level(0);
+    lampAt(35.0,-82,2.5);lampAt(35.0,-97,2.5);lampAt(35.0,-111,2.5);
+    // 淠史杭工程展览馆. The doors, bays, main beam and roof all meet
+    // the same landing. The sign bears on the beam, clear of the eaves.
     {
-      box(58,.3,-133,27.4,.6,16.4,0xb5ad98);
-      box(58,3.1,-133,24.4,5.2,12.4,0xe9e1cd);
-      box(58,6.1,-133,25.2,.9,13.2,0xb1492f);
-      box(58,6.6,-133,25.8,.14,13.8,trim);
-      box(58,3,-126.7,19.4,3.9,.22,0x2f5160);
-      for(let i=0;i<8;i++)box(49.2+i*2.5,3,-126.55,.1,3.95,.1,0xcfc7b3);
-      box(58,1.86,-126.45,3.4,3.12,.18,0x223c47);
-      box(58,3.5,-126.4,3.4,.1,.1,0xd8c48d);
-      for(const x of [47.5,51.5,64.5,68.5]){box(x,2.65,-125.2,.42,5.3,.42,0xd5cdb9);obstacles.push({x,z:-125.2,r:.42})}
-      for(const s of [-1,1])box(58,8.2,-133+s*3.4,25.8,.3,7.7,tile,0,s*.44);
-      box(58,9.72,-133,26.4,.4,.72,0x2b3a40);
-      for(let i=0;i<3;i++)box(58,.45-i*.15,-124.7-i*.36,7.6,.32-i*.1,.4,0xb5ad98);
-      box(58,.035,-118.2,40,.07,16.4,0xc7c0a9);
-      for(const x of [41.6,44.2,46.8]){add('pole',x,2.5,-122.5,.055,5,.055,0xd0d0c8);box(x+.48,4.35,-122.5,.92,.58,.05,0xc3442c);obstacles.push({x,z:-122.5,r:.12})}
-      for(const x of [45.5,70.5]){box(x,.36,-115.4,3.8,.72,1.3,0x8a8471);box(x,.79,-115.4,3.4,.18,.95,0x5f7d3e)}
-      bench(41.5,-117.2,1);bench(74.5,-117.2,1);
-      level(floor(53.5,-115.6));sign(53.5,-115.6,'淠史杭展览馆',0);
+      const f=forecourt,top=f.paving+(1+f.steps)*f.rise;
+      const stone=0xb2ad9c,frame=0x656f6b,glass=0x45626a;
+      const length=f.front-f.landing;
+      add('flagstone',f.x,f.paving-.125,f.front-length/2,2*f.half,.25,length,0xbdb7a8);
+      add('ashlar',f.x,top/2-.085,(f.landing+f.back)/2,2*f.half,top+.03,f.landing-f.back,stone);
+      add('flagstone',f.x,top-.035,(f.landing+f.back)/2,2*f.half,.07,f.landing-f.back,0xc3bdac);
+      for(let i=0;i<f.steps;i++){
+        const h=f.rise*(f.steps-i),z=f.landing+(i+.5)*f.tread;
+        add('ashlar',f.x,f.paving+h*.5,z,2*f.stairHalf,h,f.tread,0xb3b0a4);
+        for(const s of [-1,1])add('ashlar',f.x+s*(f.stairHalf+.16),f.paving+h*.5+.08,z,.32,h+.16,f.tread,0x898b83);
+      }
+      add('plaster',58,3.06,-133,24.4,5.06,12.4,0xede6d4);
+      add('ashlar',58,.875,-133,24.62,.57,12.58,0x98988f);
+      add('plaster',58,5.95,-133,25,1.04,13.16,0x924734);
+      add('ashlar',58,6.51,-133,25.68,.18,13.72,0xd7d0be);
+      add('gable',58,6.50,-133,24.31,6.46,13.53,0xbfb59f);
+      for(const s of [-1,1]){
+        add('pantile',58,8.12,-133+s*3.48,26.1,.24,7.82,0x415059,0,s*.44);
+        box(58,6.44,-133+s*7.04,26.16,.18,.19,0x2c3a41);
+        for(let i=-1;i<=1;i++){
+          add('glazing',58+s*12.22,3.16,-133+3.47*i,.14,2.85,2.04,glass);
+          add('ashlar',58+s*12.32,1.705,-133+3.47*i,.38,.12,2.23,stone);
+        }
+        box(58+s*11.62,3.45,-126.69,.16,5.72,.24,frame);
+      }
+      box(58,9.78,-133,26.4,.31,.64,0x27373c);
+      for(let i=-4;i<=4;i++){
+        add('glazing',58+i*2.5,3.22,-139.23,1.73,2.74,.14,glass);
+        add('ashlar',58+i*2.5,1.81,-139.32,1.97,.14,.36,stone);
+      }
+      // A deep, supported porch, with a dark shadow line above the glazing.
+      add('ashlar',58,5.04,-125.96,23.58,.23,2.35,0xc9c1a6);
+      box(58,5.23,-125.15,23.35,.18,.55,0x623b2e);
+      add('plaster',58,5.86,-125.32,23.27,1.11,.94,0x8a3f32);
+      add('ashlar',58,6.48,-125.69,23.78,.17,1.98,0xd6cab1);
+      for(const x of [47.5,51.5,64.5,68.5]){
+        add('ashlar',x,2.87,-125.26,.49,4.29,.49,0xe3dac4);
+        add('ashlar',x,.85,-125.26,.68,.54,.68,0x8b8b80);
+        add('ashlar',x,4.8,-125.26,.78,.31,.8,0xc1b295);
+        obstacles.push({x,z:-125.26,r:.43});
+      }
+      for(const s of [-1,1]){
+        for(let i=0;i<5;i++)
+          add('glazing',58+s*(2.54+1.71*i),3.03,-126.72,1.67,3.55,.2,0x506e78);
+        add('ashlar',58+s*5.97,1.195,-126.56,8.65,.145,.48,stone);
+        add('glazing',58+s*.8,1.995,-126.54,1.58,2.76,.22,0x334b4e);
+        box(58+s*1.61,2,-126.42,.098,2.81,.25,frame);
+        box(58+s*.80,.855,-126.40,1.51,.41,.075,frame);
+        box(58+s*.149,1.89,-126.38,.061,.66,.16,0xc09b61);
+        box(58+s*4.3,4.845,-125.92,1.37,.17,.47,0xe6dfba);
+      }
+      add('glazing',58,4.15,-126.56,3.22,1.3,.18,glass);
+      box(58,3.444,-126.435,3.52,.13,.36,0x9e8351);
+      // Flags and garden beds sit on the paving, away from the batter
+      // that previously covered their bases. Leave the route from the west open.
+      for(const x of [45.3,47.53,49.76]){
+        add('ashlar',x,.21,-122.5,.53,.3,.53,0x858786);
+        add('pole',x,2.71,-122.5,.052,4.81,.052,0xb6b8b2);
+        add('petal',x,5.12,-122.5,.09,.09,.09,gold);
+        for(let j=0;j<3;j++){
+          const t=(j===1?-1:1)*.19;
+          box(x+.195+.31*j,4.64-.028*j,-122.53,.32,.61,.024,j===1?0xa52821:0xb73728,t,0,-.087);
+        }
+        obstacles.push({x,z:-122.5,r:.12});
+      }
+      for(const s of [-1,1]){
+        const x=58+s*8.23;
+        for(const u of [-1.29,-.43,.43,1.29])furniture.push({x:x+u,z:-115.4,r:.64,top:1.23});
+        add('ashlar',x,.359,-115.4,3.63,.62,1.17,0x918c81);
+        add('ashlar',x,.698,-115.4,3.78,.122,1.31,0xb6ad9b);
+        box(x,.763,-115.4,3.49,.069,1.04,0x584436);
+        for(let k=-3;k<=3;k++){
+          const h=.32+.09*sin(11*k+s);
+          add('petal',x+k*.46,.818,-115.4,.43,h,.56,k%2?0x617638:0x556d39,k*.7);
+          add('petal',x+k*.46,.819+h*.82,-115.18,.103,.084,.11,k%3?0xc59749:0xa06139);
+        }
+        seat(58+s*8.23,-117.35,PI);
+      }
+      // Stone tree well and a low retaining course below the canal road.
+      add('ashlar',45,.121,-112,1.12,.15,1.12,0x868578);
+      box(45,.2,-112,.91,.027,.91,0x514435);
+      for(let k=0;k<7;k++){
+        const x=72+.29*k,z=-111.3-2.25*k,h=1.27-.107*k;
+        add('ashlar',x,h*.5-.14,z,.74,h+.32,2.28,0x8e897b,-.128);
+        add('ashlar',x,h+.039,z,.91,.12,2.28,0xbcb4a1,-.128);
+      }
+      level(floor(53.5,-115.6));
+      sign(53.5,-115.6,'淠史杭展览馆',0,{shoe:true,bg:'#2a4540',bd:'#baa978'});
     }
     level(0);
     // 新民居
@@ -2972,7 +3180,9 @@ const Heng=(()=>{
     level(0);
     for(const [x,y,z] of lakeRocks.concat(bayRocks,plazaRocks,rimRocks))
       rock(x,y,z,.72+random()*.45,.48+random()*.26,.6+random()*.3,random()*6);
-    return countryside({box,add,tree,obstacles,level},season);
+    const shrubs=countryside({box,add,tree,obstacles,level},season);
+    obstacles.push(...furniture);
+    return shrubs;
   }
   // Five small swatches in one texture. Keep the tower a single draw
   // and do not disturb the seed used by the forest and the birds.
@@ -3195,6 +3405,58 @@ const Heng=(()=>{
     }
     return new T.CanvasTexture(canvas);
   }
+  // Local game numbers in order along the walk, not postal addresses.
+  // One small enamel sheet for all three houses. Each face is inset
+  // from the lip of its own metal backing in the ordinary solid batch.
+  function houseNumbers(scene,tex){
+    const c=document.createElement('canvas');c.width=256;c.height=512;
+    const g=c.getContext('2d'),p=numberPlate,positions=[],uv=[],index=[];
+    let state=819;
+    const random=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
+    village.forEach(([x,z],i)=>{
+      const offset=i*168;
+      g.save();g.translate(0,offset);
+      const blue=g.createLinearGradient(0,0,0,168);
+      blue.addColorStop(0,'#142c3b');blue.addColorStop(.17,'#416783');
+      blue.addColorStop(.72,'#234564');blue.addColorStop(1,'#122c39');
+      g.fillStyle=blue;g.fillRect(0,0,256,168);
+      for(let k=0;k<560;k++){
+        g.fillStyle=k%2?'#ffffff19':'#061a1e32';
+        g.fillRect(random()*255,random()*166,1+random()*2,1.5);
+      }
+      for(let k=0;k<26;k++){
+        const v=random()*242+7;
+        g.fillStyle='#8b582556';
+        g.fillRect(v,k%3===0?9:153,random()*4+1,random()*8);
+      }
+      g.strokeStyle='#dedecb';g.lineWidth=3;g.strokeRect(14,11,228,146);
+      g.fillStyle='#e5e6d7';g.textAlign='center';g.textBaseline='middle';
+      g.font='bold 34px "PingFang SC","Microsoft YaHei",sans-serif';
+      g.fillText('东岸村口',128,41,176);
+      g.fillRect(38,65,180,2);
+      g.font='bold 88px Arial,sans-serif';
+      g.fillStyle='#142433';g.fillText('0'+(i+1),129,117);
+      g.fillStyle='#f6f2dc';g.fillText('0'+(i+1),128,115);
+      for(const a of [30,226]){
+        for(const [r,dy,color] of [[7,1,'#0c202f'],[5,-1,'#a3a59b'],[2,-3,'#e9e5cb']]){
+          g.fillStyle=color;g.beginPath();g.arc(a,85+dy,r,0,2*PI);g.fill();
+        }
+      }
+      g.restore();
+      for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+        positions.push(x+p.x+p.depth/2+.002,court+p.y+(v-.5)*(p.h-.009),z+p.z-(u-.5)*(p.w-.009));
+        uv.push((7+u*242)/256,1-(offset+4+(1-v)*160)/512);
+      }
+      const j=4*i;
+      index.push(j,j+1,j+2,j,j+2,j+3);
+    });
+    const geo=new T.BufferGeometry(),map=tex(c);
+    map.wrapS=map.wrapT=T.ClampToEdgeWrapping;map.anisotropy=2;
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(index);
+    const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map}));
+    mesh.name='东岸村口 · 搪瓷门牌';scene.add(mesh);
+  }
   function create(scene,images,season=1){
     const obstacles=[],occluders=[],textures=[];
     const tex=(source,n=1,m=n)=>{
@@ -3289,13 +3551,15 @@ const Heng=(()=>{
       m.name='横排头 · '+text;m.position.set(px_,py,pz);m.rotation.y=ry;scene.add(m);occluders.push(m);return m;
     };
     const stoneStyle={bg:'#d8d1bb',fg:'#353b33',bd:'#9d937a'};
-    nameplate('淠史杭工程展览馆',11,1.72,58,6.08,-126.36,0,112);
+    nameplate('淠史杭工程展览馆',10.8,1.45,58,5.765,-124.765,0,88,
+      {kind:'stone',bg:'#dbd5c2',bd:'#887753',fg:'#772e20',depth:.18});
     nameplate('横排头',5.54,1.28,113.35,13.02,20,PI/2,188,{bg:'#dfd6b8',fg:'#783521',bd:'#96835b'});
     nameplate('横排头',5.54,1.28,112.65,13.02,20,-PI/2,188,stoneStyle);
     for(const side of [-1,1])nameplate('横排头',4.1,1.02,spine(archZ),crest+5.47,archZ+side*.231,
       side<0?PI:0,196,{bg:'#ded7bc',fg:'#8d3826',bd:'#a18e6a'});
     const finishMap=Patina.texture(T,textures);
     qingyuan(scene,occluders,tex,finishMap.image.data);
+    houseNumbers(scene,tex);
     nameplate('清源楼',2.96,.75,tower.x-5.91,tower.y+3.57,tower.z,-PI/2,162,{kind:'temple',depth:.15});
     nameplate('望湖阁',2.5,.8,22,floor(22,137.8)+4.02,135.74,PI,150);
     for(const {side,text,w,h,font} of intakeBoards){
@@ -3320,6 +3584,8 @@ const Heng=(()=>{
     // The expanded west side used 29 m triangles right across the two
     // bird hides. Follow the west gravel bar and reservoir promontory.
     columns.push(5,5.5,6.5,7,7.5,28.5,29,29.5,30.5);
+    // Refine the sloping toes below the village terraces.
+    columns.push(116.5,117.5,130,131,133,134,136,137,139,140,142,143,145,146,148,149);
     columns.sort((a,b)=>a-b);
     columns.unshift(-24,-17,-11,-6);
     columns.push(164.5,165,165.5,166,166.5,167,168);
@@ -3342,7 +3608,9 @@ const Heng=(()=>{
     northRows.add(-194);
     const rows=[...northRows].filter(z=>z< -184).sort((a,b)=>a-b);
     for(let z=-184;z<=152;z+=2)
-      if((z>=-92&&z<=94)||z===130||z%4===0||abs(z+112)<=4||abs(z+164)<=4)rows.push(z);
+      if((z>=-92&&z<=94)||z===130||z%4===0||abs(z+112)<=16||abs(z+164)<=4)rows.push(z);
+    rows.push(-107,-105,-9,-7);
+    rows.sort((a,b)=>a-b);
     rows.push(170,190,210,230,250,270,290,330,470,680,850);
     const nx=columns.length-1,nz=rows.length-1;
     const groundMat=new T.MeshLambertMaterial({map:soil,vertexColors:true,side:T.DoubleSide});
@@ -3395,7 +3663,7 @@ const Heng=(()=>{
         }
         // Never draw soil on the walking plane of a bridge. Expose the
         // submerged bed below its span and recess dry abutments below wood.
-        const wd=waterDist(x,z),top=floor(x,z);
+        const wd=waterDist(x,z),top=terrainHeight(x,z);
         let y=!deckAt(x,z)?top:wd<0?(z<19?-1.5:4.13):top-.18;
         // A sandbar masks swimming water but must never lift the terrain
         // up to the deck. Use the raw river bed under the crossing.
@@ -3674,7 +3942,7 @@ const Heng=(()=>{
       return abs(x-40)<2?17.2:15.5;
     return max(floor(x,z),waterAt(x,z));
   }
-  return {plan,chart,rideLane,flightFloor,reedTexture,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+  return {plan,chart,rideLane,flightFloor,reedTexture,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,onForecourt,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
     lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
     cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};
