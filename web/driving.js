@@ -13,8 +13,7 @@ window.FieldDrive=(()=>{
   const walkOnly=(x,z)=>mountain()&&ParkRoute.walkOnly(x,z);
   const atPeak=()=>mountain()&&Shushan.summitDeck(cam.x,cam.z);
   function surface(x,z){
-    if(!mountain())return Trail.floor(x,z,cam.place);
-    return Shushan.floor(x,z)+(Shushan.summitDeck(x,z) ? .04 : 0);
+    return World.footing(x,z)+(mountain()&&Shushan.summitDeck(x,z) ? .04 : 0);
   }
   function nearest(){
     let distance=Infinity,index=0;
@@ -202,7 +201,7 @@ window.FieldDrive=(()=>{
     cam.ride={kind:p.kind,driver:p.driver,seat:p.seat};
     Object.assign(cam,{crouched:false,stance:0,pitch:0,bob:0,sway:0,blocked:false});
     if(p.seat)Object.assign(cam,{x:p.x,z:p.z,yaw:p.yaw});
-    cam.y=Trail.floor(cam.x,cam.z,cam.place)+1.62;
+    cam.y=World.footing(cam.x,cam.z)+1.62;
     camera.classList.add('riding');
     hud.hidden=false;button.hidden=true;
     by('tripBrake').hidden=!!p.seat;by('summitRide').hidden=!!p.seat||!mountain();
@@ -257,9 +256,9 @@ window.FieldDrive=(()=>{
     if(stepAside){
       for(const a of [Math.PI/2,-Math.PI/2,Math.PI,0]){
         const x=cam.x+1.18*Math.sin(cam.yaw+a),z=cam.z-1.18*Math.cos(cam.yaw+a);
-        if(!World.clear(x,z)||Math.abs(Trail.floor(x,z,cam.place)+1.62-cam.y)>.4||
+        if(!World.clear(x,z)||Math.abs(World.footing(x,z)+1.62-cam.y)>.4||
             ParkRoute.passage(cam.x,cam.z,x,z,cam.place)===ParkRoute.BLOCKED)continue;
-        Object.assign(cam,{x,z,y:1.62+Trail.floor(x,z,cam.place)});break;
+        Object.assign(cam,{x,z,y:1.62+World.footing(x,z)});break;
       }
     }
     if(atPeak()){cam.yaw=Math.PI/2;cam.pitch=-.16}
@@ -272,7 +271,7 @@ window.FieldDrive=(()=>{
     borrowed=nearCycle=null;
     cam.ride=null;speed=tilt=orbit=0;guide=null;localSeats=0;
     releaseAll();stopScan();PanGyro.reset();
-    cam.y=Trail.floor(cam.x,cam.z,cam.place)+1.62;
+    cam.y=World.footing(cam.x,cam.z)+1.62;
     Object.assign(cam,{pitch:-.025,blocked:false,flushRadius:5.2,velocityX:0,velocityZ:0});
     camera.classList.remove('riding','passenger');
     by('stick').setAttribute('aria-label','步行摇杆');
@@ -318,7 +317,8 @@ window.FieldDrive=(()=>{
   // Substeps are at most 16 cm. Permit deck lips (up to 18 cm), but
   // never step from the deck to the riverbed, even on a stale route.
   function continuous(x,z){
-    return Math.abs(surface(x,z)-surface(cam.x,cam.z))<=.20;
+    // Navigation works on the road grade, independent of decorative paving.
+    return Math.abs(Trail.floor(x,z,cam.place)-Trail.floor(cam.x,cam.z,cam.place))<=.20;
   }
   function rideable(x,z){
     return continuous(x,z)&&ParkRoute.bikeLane(cam.x,cam.z,x,z,cam.place);
@@ -556,7 +556,7 @@ window.FieldDrive=(()=>{
     if(Math.abs(speed)>.5&&performance.now()>resetAt){
       const k=-Math.expm1(-dt*3);orbit*=1-k;tilt*=1-k;
     }
-    cam.y=Trail.floor(cam.x,cam.z,cam.place)+1.62;cam.walked+=distance;
+    cam.y=World.footing(cam.x,cam.z)+1.62;cam.walked+=distance;
     cam.velocityX=(cam.x-x)/dt;cam.velocityZ=(cam.z-z)/dt;
     cam.flushRadius=5.2+Math.min(4,Math.abs(speed)*.45);
     const count=LiveRoom.self?LiveRoom.players.filter(p=>p.driver===driver).length:1+localSeats;

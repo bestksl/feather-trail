@@ -67,7 +67,7 @@ async function check(browser,origin,offline){
   p.on('console',e=>{if(e.type()==='error'||/Shader Error|CONTEXT_LOST|GL_INVALID/.test(e.text()))errors.push(e.text().slice(0,190))});
   p.on('websocket',ws=>errors.push('Unexpected WebSocket '+ws.url()));
   if(single)p.on('request',r=>{if(/^https?:/.test(r.url()))errors.push('Unexpected connection '+r.url())});
-  await p.goto((single?pathToFileURL(path.resolve(single)).href:origin+'/')+'?map=shushan&v=4&season=summer',
+  await p.goto((single?pathToFileURL(path.resolve(single)).href:origin+'/')+'?map=shushan&v='+(offline?'4':'5')+'&season=summer',
     {waitUntil:'domcontentloaded',timeout:45000});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&cam.season===1);
   assert.equal(await p.evaluate(()=>PeerDemo.stats().players),1);
@@ -87,7 +87,7 @@ async function check(browser,origin,offline){
   await p.evaluate(()=>{
     const {x,z}=PeerDemo.poses().find(q=>Math.hypot(q.x-cam.x,q.z-cam.z)>1.5);
     cam.yaw=Math.atan2(x-cam.x,cam.z-z);
-    cam.pitch=Math.atan2(Shushan.floor(x,z)+.88-cam.y,Math.hypot(x-cam.x,z-cam.z));
+    cam.pitch=Math.atan2(World.footing(x,z)+.88-cam.y,Math.hypot(x-cam.x,z-cam.z));
     World.project();
   });
   await p.tap('#peerPhoto');
@@ -115,7 +115,9 @@ async function check(browser,origin,offline){
   await require('./finish-ride.cjs').visit(p,0,q=>p.tap(q));
   assert.ok(await p.evaluate(()=>{
     const parked=JSON.parse(store.get(Shushan.big?'dashuBike':'shushanBike','null'));
-    return parked&&World.clear(parked.x,parked.z)&&Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01;
+    return parked&&World.clear(parked.x,parked.z)&&(Shushan.big?parked.layout===3:parked.z>cam.z)&&
+      Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01&&
+      Math.abs(World.footing(parked.x,parked.z)-World.footing(cam.x,cam.z))<=.49;
   }));
   await p.tap('#rideBike');
   await p.waitForFunction(()=>cam.ride?.kind==='bike'&&$('tripDetail').textContent.includes('2/2'));

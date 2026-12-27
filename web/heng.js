@@ -3734,6 +3734,31 @@ const Heng=(()=>{
     rows.sort((a,b)=>a-b);
     rows.push(170,190,210,230,250,270,290,330,470,680,850);
     const nx=columns.length-1,nz=rows.length-1;
+    // Rows stay horizontal but the columns bend with both banks. At this
+    // Z, cut each trapezoid along PlaneGeometry's SW-to-NE diagonal.
+    // Keep raised decks, stairs and the recessed towpath at their own level.
+    let soilVertices;
+    function terrainAt(x,z){
+      let y=floor(x,z);
+      const p=soilVertices,stride=3*(nx+1);
+      if(z<p[2]||z>p[nz*stride+2])return y;
+      let lo=0,hi=nz;
+      while(hi-lo>1){
+        const mid=(lo+hi)>>1;
+        if(p[mid*stride+2]<=z)lo=mid;else hi=mid;
+      }
+      const start=lo*stride,t=(z-p[start+2])/(p[start+stride+2]-p[start+2]),s=1-t;
+      for(let a=start;a<start+3*nx;a+=3){
+        const b=a+stride;
+        if(x<min(p[a],p[b],p[a+3],p[b+3])||x>max(p[a],p[b],p[a+3],p[b+3]))continue;
+        const u=x-s*p[a+3]-t*p[b];
+        const k=u<0?a:b,w=p[k+3]-p[k];
+        if(!w)continue;
+        const r=u/w;
+        if(r>=-s&&r<=t)y=max(y,s*p[a+4]+t*p[b+1]+r*(p[k+4]-p[k+1]));
+      }
+      return y;
+    }
     const groundMat=new T.MeshLambertMaterial({map:soil,vertexColors:true,side:T.DoubleSide});
     const groundColor=(x,z,wd)=>{
       if(wd<-.08)return new T.Color(0x5d6a58);
@@ -3815,6 +3840,7 @@ const Heng=(()=>{
       }
       geo.setAttribute('bankDistance',new T.Float32BufferAttribute(edgeDistance,1));
       geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+      soilVertices=p.array;
       Lowlands.ground(scene,geo,groundMat,occluders,3,4);
     }
     // ── water: downstream 淠河, upstream pool + 丰源湖, spillway sheets ────
@@ -4050,7 +4076,7 @@ const Heng=(()=>{
         float debris=dryLeaves.a*(1.-.82*parcel.a)*(1.-damp)*(.18+.73*clumps);
         diffuseColor.rgb=mix(land,dryLeaves.rgb,debris);`);
     };
-    return {obstacles,occluders,lakeLife,apron,setSplats:()=>0,
+    return {terrainAt,obstacles,occluders,lakeLife,apron,setSplats:()=>0,
       tick(t,camera,reduce){time.value=t;apron.tick(t,reduce);froth.position.y=.044*sin(7*t);lakeLife.update(reduce?0:t,camera);town.tick(camera)},
       dispose(){town.dispose();textures.forEach(t=>t.dispose())}};
   }

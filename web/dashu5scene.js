@@ -157,7 +157,30 @@ const Dashu5Scene=(()=>{
     // 5.0 draws the entrance paths right up to each gate; the old 4.0
     // apron paving is gone, so do not punch a hole in those road ribbons.
     const onApron=()=>false;
-    const patches=[],cells=new Map();
+    const patches=[],cells=new Map(),walkPaths=[];
+    // The coarse cell diagonal runs NW to SE. Steps replace a subset of
+    // cells with one-metre cuts. Sample those exact vertices on both LODs.
+    function terrainAt(x,z){
+      const deck=S.deckHeight(x,z);
+      if(deck!=null)return deck;
+      const i=floor(x/160),j=floor(z/160),cell=cells.get(i*64+j);
+      if(!cell)return S.ground(x,z);
+      const {p,n,sub}=cell,span=160/n;
+      let u=(x-i*160)/span,v=(z-j*160)/span;
+      const a=min(n-1,floor(u)),b=min(n-1,floor(v));
+      let start=a+b*(n+1),w=n+1;
+      u-=a;v-=b;
+      const first=sub?.[a+b*n];
+      if(first){
+        u*=span;v*=span;w=span+1;
+        const col=min(span-1,floor(u)),row=min(span-1,floor(v));
+        start=first+row*w+col;u-=col;v-=row;
+      }
+      const k=3*start+1;
+      const y=(1-max(u,v))*p[k]+min(u,v)*p[k+3*(w+1)]+abs(u-v)*p[k+(u>v?3:3*w)];
+      // The temple cuts the soil below its raised paving and stone steps.
+      return S.yard(x,z)?max(y,S.ground(x,z)):y;
+    }
     // The short flight at the south gate is built in the entrance frame,
     // not tagged as steps in the route data. Refine just its approach with
     // the same one-metre samples as the longer mountain flights.
@@ -198,7 +221,9 @@ const Dashu5Scene=(()=>{
       for(let i=0;i<zs.length;i++)for(let j=0;j<w;j++){
         const x=xs[j],z=zs[i],k=i*w+j;
         const rim=i<2||j<2||i>=zs.length-2||j>=w-2;
-        p.push(x,rim?5:ground(x,z)-5.2,z);uv.push(x/7,z/7);
+        // The coarse backfill used to protrude through the zoo's cut banks.
+        const zoo=x> -820&&x< -370&&z> -44&&z<450;
+        p.push(x,rim?5:ground(x,z)-(zoo?9:5.2),z);uv.push(x/7,z/7);
         if(i*j)ix.push(k-w-1,k-1,k,k-w-1,k,k-w);
       }
       mesh(geometry(p,uv,ix),terrain,'远山');
@@ -232,6 +257,7 @@ const Dashu5Scene=(()=>{
       // The 8 m base grid misses a 2.5 m cut. Subdivide only intercepted
       // cells; taper to their original triangles outside the shoulder.
       const span=160/n;
+      let sub;
       for(let i=1;i<=n;i++)for(let j=1;j<=n;j++){
         const a=x+j*span,b=z+i*span,k=i*(n+1)+j;
         if(gardenPatch||stairGap(a-span*.5,b-span*.5)>span*.72+9){
@@ -239,6 +265,7 @@ const Dashu5Scene=(()=>{
           continue;
         }
         const first=p.length/3;
+        (sub??=new Uint32Array(n*n))[(i-1)*n+j-1]=first;
         for(let l=0;l<=span;l++)for(let m=0;m<=span;m++){
           const u=a-span+m,v=b-span+l,t=first+l*(span+1)+m;
           const raw=((span-max(l,m))*p[(k-n-2)*3+1]+min(l,m)*p[k*3+1]+abs(l-m)*p[(l>m?k-1:k-n-1)*3+1])/span;
@@ -251,8 +278,8 @@ const Dashu5Scene=(()=>{
           if(l*m)ix.push(t-span-2,t-1,t,t-span-2,t,t-span-1);
         }
       }
-      cells.set((x/160)*64+z/160,{n,p});
       const patch=geometry(p,uv,ix);
+      cells.set((x/160)*64+z/160,{n,p:patch.attributes.position.array,sub});
       if(gardenPatch)patch.setAttribute('color',new T.Float32BufferAttribute(tint,3));
       patches.push({x:x+80,z:z+80,part:mesh(patch,gardenPatch?grass:terrain,'林地',true)});
     }
@@ -525,7 +552,7 @@ const Dashu5Scene=(()=>{
       if(colors.length)g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       const piece=mesh(g,material,name);
       g.computeBoundingBox();
-      roadTiles.push({piece,box:g.boundingBox});
+      roadTiles.push({piece,box:g.boundingBox});walkPaths.push(piece);
     }
     lanes.clear();
     const leaf=texture('bough'),leaves=lambert({map:leaf,alphaTest:.41,side:T.DoubleSide});
@@ -1288,8 +1315,7 @@ const Dashu5Scene=(()=>{
     // 5.0 entrance architecture rebuilt from real entrance photos: north's
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;
     // south and west are the actual compact road entries with booths/barriers.
-    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites});
-    cells.clear();
+    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths});
     // 5.0 动物园 1:1 轮廓：按完整园区边界每 3 m 一根木桩、两道横栏。
     // 步道穿过的位置自动留出豁口；这是外轮廓，不参与碰撞。
     if(typeof Dashu5Data!=='undefined'&&Dashu5Data.zooBoundary){
@@ -1365,6 +1391,7 @@ const Dashu5Scene=(()=>{
         const st=stations[25],cy=ground(st.x,st.z);
         const pad=mesh(new T.CylinderGeometry(5.2,5.38,.13,40),stonePath(null,true),'祥云广场 · 石台',false);pad.position.set(st.x,cy+.065,st.z);
         const step=mesh(new T.CylinderGeometry(5.7,5.92,.07,40),cream,'祥云广场 · 台阶',false);step.position.set(st.x,cy-.025,st.z);
+        walkPaths.push(pad,step);
         const ringMat=lambert({color:0xc2a66e});
         const rim=mesh(new T.TorusGeometry(5.2,.085,6,40),ringMat,'祥云广场 · 石缘',false);rim.rotation.x=PI/2;rim.position.set(st.x,cy+.142,st.z);
         for(const r of [1.6,3.5]){const rr=mesh(new T.TorusGeometry(r,.035,5,36),ringMat,'祥云广场 · 铺装环',false);rr.rotation.x=PI/2;rr.position.set(st.x,cy+.137,st.z);}
@@ -2063,7 +2090,7 @@ const Dashu5Scene=(()=>{
     const localBirds=[...new Set(seats.map(a=>a.id))];
     // Publish the new perch sets together. An older scene can finish disposing later.
     Object.assign(anchors,A);
-    return {obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
+    return {terrainAt,walkPaths,obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
       tick(t,camera,reduce,group,output,locked,capture){
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
         const {x,z,y}=camera.position;

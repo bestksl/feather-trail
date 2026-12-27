@@ -250,20 +250,26 @@ const World = (() => {
   // Longer sightlines on the mountain and riverbanks. Keep the walking
   // speed bonus and crouch multiplier identical for both input methods.
   const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?6.2:5.2;
+  // The route graph keeps its smooth design grade. Render people and
+  // their contact shadows on the actual layer beneath their feet.
+  function footing(x,z){
+    const h=land?.terrainAt?.(x,z)??Trail.floor(x,z,cam.place);
+    return land?.pathAt?land.pathAt(x,z,h):h;
+  }
   function home(){
     attention?.clear();
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7){
       const {x,z,yaw,pitch}=Heng.plan.spawn;
-      Object.assign(cam,{x,z,yaw,pitch,y:1.62+Heng.floor(x,z)});
+      Object.assign(cam,{x,z,yaw,pitch,y:1.62+footing(x,z)});
     }else if(cam.place===6){
       Ferry.home(cam);
     }else if(cam.place>=4){
       const entry=Shushan.big?Shushan.stations[cam.entrance||22]:cam.entrance&&Shushan.stations[cam.entrance];
       const spawn=Shushan.big&&Shushan.entranceSpawn?.(cam.entrance||22);
       const {x,z,pitch,yaw}=spawn||entry||{x:0,z:16,pitch:cam.place===5?.079:-.012,yaw:0};
-      Object.assign(cam,{x,z,yaw,pitch,y:1.62+Shushan.floor(x,z)});
+      Object.assign(cam,{x,z,yaw,pitch,y:1.62+footing(x,z)});
     }
     project();
   }
@@ -337,6 +343,7 @@ const World = (() => {
       else land=Habitat.create(scene,place,images);
       if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles,true);
       scene.updateMatrixWorld(true);
+      if(land.walkPaths)land.pathAt=Trail.pathIndex(T,land.walkPaths);
       // Index the dense polder, mountain, island and dam during loading.
       if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
@@ -429,7 +436,7 @@ const World = (() => {
     const moved=Math.hypot(cam.x-oldX,cam.z-oldZ);
     cam.blocked=!vault&&effort>.53&&moved<step*.1;
     cam.walked+=moved;cam.stride+=moved*3.98;
-    cam.y=1.62-.62*cam.stance+Trail.floor(cam.x,cam.z,cam.place);
+    cam.y=1.62-.62*cam.stance+footing(cam.x,cam.z);
     if(cam.jumpTime>0){
       cam.jumpTime=Math.max(0,cam.jumpTime-dt);
       const arc=vault?4*vault.height/(.62*.62):4.905;
@@ -738,7 +745,7 @@ const World = (() => {
     return land.blockedRay?land.blockedRay(probe):land.occluders.some(o=>probe.intersectObject(o,false).length);
   }
   function peerSight(p,b){
-    const eye=new T.Vector3(p.x,Trail.floor(p.x,p.z,cam.place)+1.6-.56*(p.stance||0),p.z);
+    const eye=new T.Vector3(p.x,footing(p.x,p.z)+1.6-.56*(p.stance||0),p.z);
     const ray=new T.Vector3(b.x,b.y,b.z).sub(eye),limit=ray.length()-.06;
     const probe=new T.Raycaster(eye,ray.normalize(),.02,limit);
     return !blocked(probe);
@@ -1457,7 +1464,7 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
+  return {footing,cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
     bearing,walk,clear,screened,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};

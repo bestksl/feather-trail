@@ -329,7 +329,7 @@ const Waypoint=(()=>{
       if(cam.ride)FieldDrive.parkForShuttle();
       const dx=target.x-point.x,dz=target.z-point.z,gap=Math.hypot(dx,dz);
       const yaw=gap>1.8?Math.atan2(dx,-dz):target.yaw??cam.yaw;
-      Object.assign(cam,point,{yaw,pitch:gap>1.8?-.045:target.pitch??-.035,stance:0,crouched:false,
+      Object.assign(cam,point,{y:World.footing(point.x,point.z)+1.62,yaw,pitch:gap>1.8?-.045:target.pitch??-.035,stance:0,crouched:false,
         velocityX:0,velocityZ:0,bob:0,sway:0,flushRadius:5.2,blocked:false,steep:false});
       CallTrail.reset();clearFocus();PanGyro.reset();World.project();
       if(gap<=1.8)clear();

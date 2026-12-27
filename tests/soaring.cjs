@@ -9,7 +9,7 @@ const sim=vm.createContext({
   THREE:{...require('../web/three.js'),WebGLRenderer:class{shadowMap={};setPixelRatio(){}setSize(){}setDrawingBufferSize(){}}},
   SceneQuality:{},location:{protocol:'file:'},devicePixelRatio:1,matchMedia:()=>({matches:false}),Atlas:{season:1},
   Image:class{width=300;height=320;set src(url){queueMicrotask(()=>this.onload())}},
-  Shushan:{peak:56,create:()=>({occluders:[],setSplats:noop}),floor:()=>1},
+  Shushan:{peak:56,create:()=>({occluders:[],setSplats:noop,terrainAt:()=>1}),floor:()=>1},
   camera:{classList:{toggle:noop}},$:()=>({setAttribute:noop}),toast:noop,lens:noop,
   acquire:null,ready:true,dialog:{open:false},tele:380,roomSeconds:undefined
 });

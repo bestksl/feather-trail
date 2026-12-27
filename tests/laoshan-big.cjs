@@ -404,12 +404,15 @@ walkLine('环岛路',Laoshan.ringRoad);
 // shoreline tiles or paths submerged by coarse height interpolation.
 const terrainTiles=scene.children.filter(o=>o.material?.customProgramCacheKey?.()?.startsWith('chaohu-relief'));
 const pathRay=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,180);
-for(const [x,z] of Laoshan.ringRoad){
+for(const [x,z] of [...Laoshan.ringRoad,[148.685,24.027],[-97.693,58]]){
   pathRay.ray.origin.set(x,160,Z(z));
   const hit=pathRay.intersectObjects(terrainTiles,false)[0];
   assert(hit&&hit.point.y>.08,'环岛路缺地面或被淹 '+[x,z]);
   assert(Math.abs(hit.point.y-Laoshan.floor(x,Z(z)))<1,'环岛路地面错位 '+[x,z]);
+  assert(Math.abs(hit.point.y-land.terrainAt(x,Z(z)))<.002,'环岛路落脚错位 '+[x,z]);
 }
+for(const [x,z] of [[-20,27],[-2.06,27],[0,Z(90)],[-176,Z(-100)]])
+  assert.equal(land.terrainAt(x,z),Laoshan.floor(x,z),'码头高度 '+[x,z]);
 // The southern terraces used to cross the lake plane and a bank that
 // rose 13 m across one house. Check actual rendered ground at each wall,
 // threshold and awning, including the coarser grid west of the lane.

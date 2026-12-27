@@ -5,7 +5,7 @@
 // 大蜀山西出入口 road gate with its blue tree sign, round kiosk and guard
 // booth. Only north has a forecourt; the other two are compact road entries.
 const Dashu5Gates=(()=>{
-  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites}){
+  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites,walkPaths}){
     const {cos,sin,PI,abs,hypot,min,max}=Math;
     const site=i=>gateSites.find(s=>s.i===i);
     const N=site(22),S=site(23),W=site(24);
@@ -24,22 +24,6 @@ const Dashu5Gates=(()=>{
       const q=place(s,u,d),pg=new T.Group();
       pg.position.set(u,surface(s,u,d)+dy-gateY(s),d);g.add(pg);return pg;
     }
-    // The entry paving is above the terrain mesh. Retain its three small
-    // height grids for feet and contact shadows, without per-frame raycasts.
-    const plazas=[];
-    scene.userData.plazaHeight=(x,z)=>{
-      for(const g of plazas){
-        const dx=x-g.x,dz=z-g.z;
-        if(abs(dx)>36||abs(dz)>36)continue;
-        const u=(dx*g.c+dz*g.s-g.u0)*g.du,d=(dz*g.c-dx*g.s-g.d0)*g.dd;
-        if(u<0||u>g.nu||d<0||d>g.nd)continue;
-        const i=min(g.nu-1,Math.floor(u)),j=min(g.nd-1,Math.floor(d));
-        const a=u-i,b=d-j,k=j*(g.nu+1)+i,h=g.heights;
-        return a+b<=1 ? (1-a-b)*h[k]+a*h[k+1]+b*h[k+g.nu+1] :
-          (a+b-1)*h[k+g.nu+2]+(1-b)*h[k+1]+(1-a)*h[k+g.nu+1];
-      }
-      return null;
-    };
     function pave(s,name,u0,u1,d0,d1,mat,dy=.08,nu,nd){
       nu=nu||max(2,Math.ceil((u1-u0)/2.2));
       nd=nd||max(2,Math.ceil((d1-d0)/2.2));
@@ -56,12 +40,8 @@ const Dashu5Gates=(()=>{
       for(let j=0;j<nd;j++)for(let k=0;k<nu;k++){
         const a=j*(nu+1)+k;ix.push(a,a+1,a+nu+1,a+1,a+nu+2,a+nu+1);
       }
-      if(mat===northPath||mat===entryPath){
-        const heights=new Float32Array(p.length/3);
-        for(let i=0;i<heights.length;i++)heights[i]=p[i*3+1];
-        plazas.push({x:s.x,z:s.z,c:cos(s.yaw),s:sin(s.yaw),nu,nd,u0,d0,du:nu/(u1-u0),dd:nd/(d1-d0),heights});
-      }
-      return mesh(geometry(p,uv,ix),mat,name,false,scene);
+      const slab=mesh(geometry(p,uv,ix),mat,name,false,scene);
+      walkPaths.push(slab);return slab;
     }
     function labelTexture(text,color,w,h){
       const key=[text,color,w,h].join('|');
@@ -684,6 +664,7 @@ const Dashu5Gates=(()=>{
         function run(name,mat,w,h,d,count){
           const item=new T.InstancedMesh(new T.BoxGeometry(w,h,d),mat,count);
           item.name=name;g.add(item);
+          if(name.startsWith('南门登山石阶'))walkPaths.push(item);
           return (j,x,y,z,rx=0,rz=0,length=1)=>{
             part.position.set(x,y,z);part.rotation.set(rx,0,rz);part.scale.set(1,1,length);
             part.updateMatrix();item.setMatrixAt(j,part.matrix);

@@ -20,11 +20,11 @@ const PeerPhoto=(()=>{
       :{x:-34,z:27,yaw:Math.PI/2,name:'中庙码头'};
     return null;
   }
-  function stage(list,shot,solo,action,spot,plaza){
-    const floor=(x,z)=>Trail.floor(x,z,cam.place),ordered=[...list].sort((a,b)=>a.team-b.team);
+  function stage(list,shot,solo,action,spot){
+    const floor=World.footing,ordered=[...list].sort((a,b)=>a.team-b.team);
     const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
     const {x:cx,z:cz,yaw:ang}=spot||{x:.25,z:12.6,yaw:.07},dist=solo?3.45:6.1;
-    const targetY=(plaza?.(cx,cz)??floor(cx,cz))+(action?1.05:.96);
+    const targetY=floor(cx,cz)+(action?1.05:.96);
     const rx=cx-Math.sin(ang)*dist,rz=cz+Math.cos(ang)*dist;
     shot.position.set(rx,targetY+.36,rz);
     shot.lookAt(cx,targetY,cz);
@@ -47,7 +47,7 @@ const PeerPhoto=(()=>{
   function render(scene,camera,renderer,flock,list,mode,kind){
     const shot=camera.clone(),staged=mode!=='view',root=new T.Group();
     const spot=staged&&backdrop();
-    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind,spot):staged?stage(list,shot,mode==='solo',mode==='action',spot,scene.userData.plazaHeight):list;
+    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind,spot):staged?stage(list,shot,mode==='solo',mode==='action',spot):list;
     shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
     const previous=renderer.getSize(new T.Vector2());
     const oldRatio=renderer.getPixelRatio(),hidden=[];
@@ -60,7 +60,7 @@ const PeerPhoto=(()=>{
       if(staged)for(const bird of flock.values()){
         if(bird.visible){bird.visible=false;hidden.push(bird)}
       }
-      PeerBody.create(root,scene).update(people,mode==='vehicle'?FieldDrive.surface:(x,z)=>Trail.floor(x,z,cam.place));
+      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:World.footing);
       // Give the backlit group a gentle fill without changing the forest.
       if(staged)root.getObjectByName('Photographers').material.color.setRGB(1.39,1.36,1.30);
       renderer.setDrawingBufferSize(w,h,1);

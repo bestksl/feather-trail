@@ -29,8 +29,19 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const c=Math.cos(gate.yaw),s=Math.sin(gate.yaw);
         const x=gate.x+u*c-d*s,z=gate.z+u*s+d*c;
         const hit=new THREE.Raycaster(new THREE.Vector3(x,S.floor(x,z)+3,z),down,0,6).intersectObjects(pads)[0];
-        const y=scene.userData.plazaHeight(x,z);
+        const y=World.footing(x,z);
         if(!hit||y==null||Math.abs(hit.point.y-y)>.001)throw Error('detached shoe at gate '+gate.i+' '+[x,z,y,hit?.point.y]);
+      }
+      const surfaces=[];
+      scene.traverse(o=>{
+        if(o.isMesh&&/^(林地|远山|山路|山径石阶|入口前场|南门登山石阶|北门林荫道|望江西路)/.test(o.name))surfaces.push(o);
+      });
+      // Compare feet with actual geometry, independently of the grade used for routing.
+      for(const [x,z] of [[459.107,-772.464],[-51.505,564.002],[-76.402,551.151],[-1800.302,-889.151],
+                          [-664.659,236.823],[527.4,473]]){
+        const h=World.footing(x,z),probe=new THREE.Raycaster(new THREE.Vector3(x,h+4,z),down,0,8);
+        const hit=probe.intersectObjects(surfaces,false)[0];
+        if(!hit||Math.abs(hit.point.y-h)>.025)throw Error('walking surface '+[x,z,h,hit?.point.y,hit?.object.name]);
       }
       // The 5.0 exhibits sit at different elevations. Aim back through
       // the rendered lettering, including the rotated giraffe enclosure.
