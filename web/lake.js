@@ -178,6 +178,18 @@ const LakePark=(()=>{
       mesh.rotation.y=rnd()*6.28;mesh.castShadow=mesh.receiveShadow=true;
       scene.add(mesh);occluders.push(mesh);obstacles.push({x,z,r:r*1.25});
     }
+    // Use the same rock as the north bank. Its top vertex is at +1, so
+    // changing the shoreline depth never moves a bird's landing point.
+    const outcrops=new T.InstancedMesh(stone,rockMat,Trail.lake3Bank.length),rock=new T.Object3D();
+    outcrops.name='镜秋湖 · 岸石';
+    Trail.lake3Bank.forEach(([x,y,z],i)=>{
+      const r=(y-Trail.water)*.76;
+      rock.position.set(x,y-r,z);rock.scale.set(r*(1.27+.24*Math.cos(i)),r,r*1.12);
+      rock.rotation.y=i*2.4;rock.updateMatrix();outcrops.setMatrixAt(i,rock.matrix);
+      outcrops.setColorAt(i,new T.Color(i%3===0?0xc2ccd0:0xf4efde));
+    });
+    outcrops.castShadow=outcrops.receiveShadow=true;
+    scene.add(outcrops);occluders.push(outcrops);
     const bench=LakeBench.create(scene,images,obstacles,occluders);
     const trees=LakeTrees.create(scene,images,[],obstacles,occluders);
     // Loose leaf litter, curved blades along the waterline and a few windblown leaves.

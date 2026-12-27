@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山开福寺朱墙、半边街店招添了旧纹理，动物园步道和骑行路线重新接通。','横排头修整了进水闸和丰源湖栈桥，沿四面石阶都能登上望湖阁。','姥山岛船塘步道通到湖边，渔村店招和老酒店入口指引更清楚了。'];
+  const notes=['金秋湖畔补上了 28 处栖枝和 16 块岸石，林荫步道和春樱花径多了落叶与花瓣。','大蜀山祥云广场的石碑和服务牌不再被挡住，牛角大圩和金秋湖畔的路牌也更好认了。','横排头东岸村口沿着巷子望去就能找鸟。优化了大蜀山远眺和姥山岛取景时的绘制。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

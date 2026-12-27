@@ -196,6 +196,27 @@ const Habitat=(()=>{
         diffuseColor.rgb*=shadow*(.18+2.8*sand);
       `);
     };
+    // The two small trails share the park's seeded grain and litter.
+    // Sample in metres, with no network assets or extra ground passes.
+    const groundMaps=[];
+    if(!marsh){
+      const grit=Patina.texture(T,groundMaps);
+      const leaves=groundLitter(cherry?0:1,tile=>new T.CanvasTexture(tile),cherry);
+      leaves.wrapS=leaves.wrapT=T.RepeatWrapping;
+      groundMaps.push(leaves);
+      groundMaterial.onBeforeCompile=shader=>{
+        Object.assign(shader.uniforms,{grit:{value:grit},duff:{value:leaves}});
+        shader.vertexShader='varying vec2 trailXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          trailXZ=position.xz;`);
+        shader.fragmentShader='varying vec2 trailXZ; uniform sampler2D grit,duff;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec4 grain=texture2D(grit,trailXZ*.31);
+          vec4 leaf=texture2D(duff,trailXZ*mat2(.132,.087,-.087,.132));
+          diffuseColor.rgb*=.59+dot(grain,vec4(.36,.29,.13,.03));
+          diffuseColor.rgb=mix(diffuseColor.rgb,leaf.rgb,leaf.a*(.46+.48*grain.g));`);
+      };
+    }
     if(marsh)Lowlands.ground(scene,terrain,groundMaterial);
     else{const floor=new T.Mesh(terrain,groundMaterial);floor.receiveShadow=true;scene.add(floor)}
     const waterGeo=(marsh?new T.PlaneGeometry(340,474):new T.PlaneGeometry(78,84)).rotateX(-PI/2);
@@ -627,7 +648,7 @@ const Habitat=(()=>{
       if(splats?.mesh.visible)splats.update(camera);
     }
     return {tick,obstacles,occluders,lakeLife:expansion?.lakeLife,setSplats,
-      dispose(){if(expansion)expansion.dispose();panorama?.dispose();soil?.dispose()}};
+      dispose(){if(expansion)expansion.dispose();panorama?.dispose();soil?.dispose();for(const t of groundMaps)t.dispose()}};
   }
   return {create};
 })();

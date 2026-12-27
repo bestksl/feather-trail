@@ -222,6 +222,25 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const frame=o.parent.children.find(c=>c.name==='入口须知框');
         if(!frame||Math.abs(o.position.y-frame.position.y)>.01)throw Error('notice off its frame');
       });
+      // The circular paving and the service kiosk need a wider pad than
+      // the ordinary station pin. Check both legs, including on slopes.
+      const visitor=S.stations[25];
+      for(let i=0;i<36;i++)for(const r of [3,5.38,8,11]){
+        const angle=i*Math.PI/18;
+        if(Math.abs(S.ground(visitor.x+r*Math.cos(angle),visitor.z+r*Math.sin(angle))-visitor.H)>.01)
+          throw Error('uneven visitor plaza');
+      }
+      const monument=new THREE.Box3().setFromObject(scene.getObjectByName('祥云广场 · 石碑'));
+      let legs=0;
+      scene.traverse(o=>{
+        if(o.name==='祥云广场 · 长凳'&&monument.intersectsBox(new THREE.Box3().setFromObject(o)))
+          throw Error('seat intersects plaza monument');
+        if(!/^西扩 · .* · 牌柱$/.test(o.name))return;
+        const foot=o.localToWorld(new THREE.Vector3(0,-o.geometry.parameters.height/2,0));
+        if(foot.y>S.ground(foot.x,foot.z))throw Error(o.name+' suspended above verge');
+        legs++;
+      });
+      if(legs!==16)throw Error('missing western sign supports');
       const features={};
       for(const n of ['入口前场铺装','入口须知','入口花境','入口灯座','入口主标识','入口服务亭牌',
         '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',

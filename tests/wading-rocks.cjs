@@ -10,7 +10,7 @@ const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 let seed,force,steer;
 const math=Object.create(Math);
 math.random=()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return force??seed/4294967296};
-const code=['trail','lowlands','lakebench','laketrees','lake','heng','catalog','wildlife'].map(src).join('\n')
+const code=['patina','groundcover','fishing','trail','lowlands','lakebench','laketrees','lake','heng','catalog','wildlife'].map(src).join('\n')
   .replace('const pick=a=>a[Math.floor(Math.random()*a.length)];','const pick=a=>select(a,Math.random());')
   .replace('ids:()=>actors.map', 'actors:()=>actors,depart,ids:()=>actors.map');
 const {Heng:H,Wildlife:w,Trail,LakePark}=vm.runInNewContext(code+'\n({Wildlife,Heng,Trail,LakePark})',
@@ -22,7 +22,7 @@ const rockMeshes=scene.children.filter(o=>o.isInstancedMesh&&o.geometry.type==='
 const down=new THREE.Vector3(0,-1,0);
 const riverY=H.waterAt;
 const rock=([x,,z])=>z<=-74&&z>=-138&&(z+74)%8===0&&Math.abs(H.waterDist(x,z)+1.9)<1e-5||
-  [-152,-166,-158].includes(z)&&H.waterDist(x,z)<0||z>=34.9&&H.inCanal(x,z);
+  [-166,-183,-191,-276,-291,-181,-192,-198].includes(z)&&H.waterDist(x,z)<0;
 const data=[],errors=[];
 function observe(id,phase,p){
   const {x,y,z,mode}=p,bed=H.floor(x,z),surface=H.waterDist(x,z)<=0?riverY(x,z):null;
@@ -33,7 +33,7 @@ function observe(id,phase,p){
   if(surface!=null&&y<surface-.01||mode==='rest'&&support==null)errors.push(row);
 }
 const rocks=H.birds(16).filter(rock);
-assert.equal(rocks.length,22);
+assert.equal(rocks.length,17); // Nine shallows and eight on the two banks of the expanded river.
 for(const [x,y,z] of H.birds(16))observe(16,'rock',{x,y,z,mode:'rest'});
 const camera=({x,z,yaw,pitch})=>({x,z,y:H.floor(x,z)+1.62,yaw,pitch,w:1280,h:800,mm:62,walked:1});
 const trunks=land.obstacles.filter(o=>o.bark).map(o=>o.bark);
@@ -78,7 +78,7 @@ for(const id of [6,15,25,29,74]){
 // the northern water mesh it is unsuitable for a terrestrial bird.
 const stone=LakePark.bankSpots().find(p=>p[0]===11.9);
 assert.ok(stone&&!Trail.pier(stone[0],stone[2])&&stone[1]>Trail.water);
-console.log(JSON.stringify({data,errors,stone,land:Trail.dryPerch(stone,3)}));
+console.log("Checked",data.length,"wader samples and",rocks.length,"bay rocks");
 assert.equal(Trail.dryPerch(stone,3),false);
 assert.deepEqual(errors,[]);
 land.dispose();

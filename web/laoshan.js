@@ -5319,14 +5319,23 @@ const Laoshan=(()=>{
       }
       return false;
     }
-    const outside=(box,ridgeTest)=>!frustum.intersectsBox(box)||(ridgeTest&&behindRidge(box));
+    function outside(box,ridgeTest){
+      // Reuse the frustum over a 2 m step or .004 radians of pan. Bound
+      // the resulting shift using the farthest corner of this particular
+      // box. A constant 26 m skirt drew whole streets behind the camera.
+      const {min:a,max:b}=box;
+      const dx=max(eye.x-a.x,b.x-eye.x),dy=max(eye.y-a.y,b.y-eye.y),dz=max(eye.z-a.z,b.z-eye.z);
+      const margin=2.01+.004*sqrt(dx*dx+dy*dy+dz*dz);
+      for(const plane of frustum.planes){
+        const {x,y,z}=plane.normal;
+        if(x*(x>0?b.x:a.x)+y*(y>0?b.y:a.y)+z*(z>0?b.z:a.z)+plane.constant< -margin)return true;
+      }
+      return ridgeTest&&behindRidge(box);
+    }
     function refresh(camera){
       projection.copy(camera.projectionMatrix);
       eye.copy(camera.position);rotation.copy(camera.quaternion);
       frustum.setFromProjectionMatrix(view.multiplyMatrices(projection,camera.matrixWorldInverse));
-      // At most 2 m translation and .004 radians of pan. All static
-      // scenery is within 6 km of either sailing route (2 + .004 * 6000).
-      for(const plane of frustum.planes)plane.constant+=26;
       // Wide views from the island intersect many small runs. Coalesce
       // them aggressively on land, retain fine clipping for boat telephotos.
       for(const patch of patches){

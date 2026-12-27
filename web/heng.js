@@ -95,7 +95,7 @@ const Heng=(()=>{
     station('西岸人家',-509,-21,2.86,.035,'沿着白墙黛瓦的小巷散步，听树麻雀的叫声。',-72,-11),
     station('白鹭洲',36,-177,-1.46,-.08,'在东岸朝西看浅滩，留意白鹭、苍鹭和鸬鹚。',-70,-14),
     station('芦苇浅湾',21,-280,-1.68,-.07,'在芦苇旁向西南望，沿着沙洲边缘找觅食的白鹡鸰。',-68,-16),
-    station('东岸村口',51,-44,-1.28,.06,'顺着楼前的树影找鹊鸲，留意空地上跳着觅食的树麻雀。',60,8),
+    station('东岸村口',51,-44,-2.76,.08,'顺着楼前的树影找鹊鸲，留意空地上跳着觅食的树麻雀。',60,8),
     station('丰源湖栈桥',-12,86.5,PI,-.07,'沿木栈桥走进湖心，看鱼群、睡莲和俯冲叼鱼的普通翠鸟。',8,48),
     station('丰源湖南堤',-12,135.3,0,-.05,'在观湖亭前回望湖心，小白鹭常在浅水里低头啄鱼。',-104,-12),
     station('千米长堤',38,-104,-PI/2,.02,'站在长堤上看加宽的河面，等苍鹭、鸬鹚在对岸落脚。',-16,48),
@@ -2872,7 +2872,8 @@ const Heng=(()=>{
       box(97,-.04,47,6.0,.14,5.2,0xcfc8b2);
       level(0);
       benchR(92.2,49.4,-PI/2);
-      level(floor(93.2,43.4));sign(93.2,43.4,'九公寨',0);level(0);
+      // Keep the board clear of the pavilion post and the sightline to the sluice.
+      level(floor(92.5,43.4));sign(92.5,43.4,'九公寨',Math.atan2(3.5,4.1));level(0);
       // Hill forest: dense mixed trees on the slopes, clear of trail & summit.
       for(let i=0;i<340;i++){
         const a=rand(0,2*PI),r=rand(.16,1.04),x=HILL.x+cos(a)*HILL.rx*r,z=HILL.z+sin(a)*HILL.rz*r;

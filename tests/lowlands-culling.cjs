@@ -40,7 +40,12 @@ function checkGround(scene,land,id){
 // Six benches and two planting beds. The pavilion now has four real
 // piers without a solid centre, and just one sign attached to the beam.
 const damInstances=16388,damObstacles=8139+6*3+2*4-2;
-for(const [id,instances,obstacles] of [[7,damInstances,damObstacles],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+// Three fittings per sign, one gable and two seven-piece entries per house.
+const fittings=(boards,houses)=>3*boards+15*houses;
+const ringTrees=Trail.lake3Branches.length-8;
+const ringLimbs=ringTrees*8+Trail.lake3Branches.length*4;
+for(const [id,instances,obstacles] of [[7,damInstances,damObstacles],[2,5549+fittings(15,3),707],
+  [3,2650+fittings(10,1)+Trail.lake3Posts.length+ringLimbs,403+Trail.lake3Posts.length+ringTrees]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);

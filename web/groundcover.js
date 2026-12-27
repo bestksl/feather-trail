@@ -1,6 +1,6 @@
 // Bake clusters of leaves and twigs once on the map's independent seed.
 // No individual leaf meshes, texture transfers or per-frame generation.
-function groundLitter(season,texture){
+function groundLitter(season,texture,blossom=false){
   const {floor,min,PI}=Math;
   const tile=document.createElement('canvas'),n=512;
   tile.width=tile.height=n;
@@ -18,6 +18,16 @@ function groundLitter(season,texture){
       const u=(x+rand()*58)%n,v=(y+rand()*58)%n;
       if(min(u,v,n-u,n-v)<l*.63)continue;
       c.save();c.translate(u,v);c.rotate(rand()*2*PI);
+      if(blossom&&i%4){
+        // Paired lobes at the tip and a translucent folded base.
+        const d=l*.32;
+        c.beginPath();c.moveTo(-d,0);
+        c.bezierCurveTo(-d*.18,-d*.75,d*1.32,-d*.8,d*.72,0);
+        c.bezierCurveTo(d*1.3,d*.78,-d*.11,d*.73,-d,0);
+        c.fillStyle=i%3?'#ffccd6':'#fff1e9';c.fill();
+        c.strokeStyle='rgba(152,73,65,.48)';c.lineWidth=.8;c.stroke();
+        c.restore();continue;
+      }
       c.strokeStyle='rgba(39,26,12,.69)';c.lineWidth=.9;
       c.beginPath();c.moveTo(-.61*l,0);c.lineTo(0,.65);c.lineTo(l*.45,-.55);c.stroke();
       if(i%9){

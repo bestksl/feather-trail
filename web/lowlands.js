@@ -392,11 +392,23 @@ const Lowlands=(()=>{
         add('plaster',x,1.38,z,w,3.44,4,c);
         add('gable',x,3.1,z,w-.06,2*(w+1)*.21,5,c);
         add('ashlar',x,.018,z,w+.116,.87,4.09,0x766d59);
-      }else box(x,1.55,z,w,3.1,4,c);
+      }else{
+        box(x,1.55,z,w,3.1,4,c);
+        // The gable follows the two roof pitches. Keep its lower half
+        // inside the walls, and leave the overhang clear at each end.
+        add('gable',x,3.1,z,w-.04,2*(w+1)*.21,5,c);
+      }
       roof(x,z,3.1,w+1,5,tile);
       for(const s of [-1,1]){
         if(id!==7)box(x,.25,z+s*2,w,.5,.14,0x766d59);
         add(id===7?'joinery':'beam',x,1.13,z+s*2.04,1.18,2.26,.16,wood);
+        if(id!==7){
+          for(const u of [-.61,.61])box(x+u,1.15,z+s*2.125,.09,2.3,.12,0x473328);
+          box(x,2.32,z+s*2.125,1.51,.14,.26,0x4a3628);
+          box(x,1.14,z+s*2.121,.019,2.26,.009,0x37291f);
+          for(const u of [-.104,.104])box(x+u,1.09,z+s*2.15,.04,.18,.064,0xc29d61);
+          box(x,.04,z+s*2.28,1.53,.10,.42,0x84786a);
+        }
         for(const side of [-1,1]){
           const a=x+side*w*.31;
           if(id===7){
@@ -413,24 +425,26 @@ const Lowlands=(()=>{
     function sign(x,z,text,angle,style){
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
       const g=canvas.getContext('2d');
-      if(id===7)Patina.sign(g,text,style?.kind||'trail','',0,style);
-      else{
-        g.fillStyle=lake?'#533120':'#214033';g.fillRect(0,0,512,144);
-        g.strokeStyle='#d9ad66';g.lineWidth=4;g.strokeRect(7,7,498,130);
-        g.fillStyle='#fff3c6';g.font='bold '+Math.min(68,Math.floor(430/text.length))+'px sans-serif';g.textAlign='center';g.fillText(text,256,96);
-      }
-      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;assets.push(map);
-      const mesh=new T.Mesh(id===7?Patina.board(T,1.88,.53,.085):new T.BoxGeometry(1.88,.53,.085),new T.MeshBasicMaterial({map}));
+      const finish=style||(lake?{bg:'#633e2c',bd:'#d6b572'}:id===2?{bg:'#25473e',enamel:true}:{});
+      Patina.sign(g,text,finish.kind||(lake?'lake':'trail'),'',id===7?0:76,finish);
+      const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=2;assets.push(map);
+      const mesh=new T.Mesh(Patina.board(T,1.88,.53,.085),new T.MeshBasicMaterial({map}));
+      mesh.name=(id===7?'横排头':Trail.parks[id].title)+' · '+text;
       if(id===7){
-        mesh.name='横排头 · '+text;map.anisotropy=2;
         if(style?.shoe){
           add('ashlar',x,.08,z,.29,.28,.29,0x948e7e);
           add('pole',x,.26,z,.112,.18,.112,0x3f4a45);
           box(x,1.235,z,1.07,.066,.114,0x524334,angle);
         }
+      }else{
+        // The old post poked through the writing on both sides. Sit the
+        // board on a crosspiece and pin it into a low stone or iron shoe.
+        box(x,1.212,z,1.19,.072,.126,lake?0x533c2a:0x36433b,angle);
+        box(x,.075,z,.255,.23,.255,0x776f5f,angle);
+        add('pole',x,.239,z,.089,.136,.089,lake?0x49372b:0x41473e);
       }
       mesh.position.set(x,1.51+base,z);mesh.rotation.y=angle;scene.add(mesh);occluders.push(mesh);
-      post(x,z,id===7?1.26:1.31,id===7?.053:.08);
+      post(x,z,id===7?1.26:1.21,id===7?.053:.08);
     }
     function bench(x,z,ry=0){
       const C=cos(ry),S=sin(ry),at=(u,v)=>[x+u*C+v*S,z-u*S+v*C];
@@ -568,7 +582,7 @@ const Lowlands=(()=>{
           obstacles.some(o=>hypot(x-o.x,z-o.z)<4.2))continue;
         tree(x,z,rand(5,10.8),random()<.3?0xdf8a1c:color(x));
       }
-      for(const [x,z,i] of [[-51,35,3],[4,46,4],[50,37,5],[-28,65,6],[-45,-.5,1],[44,3,2]]){
+      for(const [x,z,i] of [[-51,35,3],[3.05,46.2,4],[50,37,5],[-28,65,6],[-45,-.5,1],[44,3,2]]){
         sign(x,z,Trail.parks[id].stations[i].name,i===4?PI:0);
       }
       // ── 金秋湖畔扩建：银杏林道、红枫岗、芦苇湾与镜秋湖 ─────────────────
@@ -615,6 +629,25 @@ const Lowlands=(()=>{
         if(nearStop(x,z,5))continue;
         tree(x,z,rand(4.8,8.6),color(x));
       }
+      // Anchor the ring perches after both density variants have planted
+      // their groves. The first eight forks belong to the existing avenue.
+      const roots=[[4.3,85.6],[-4.3,91.2],[4.3,96.8],[-4.3,96.8],
+        [4.3,102.4],[-4.3,85.6],[4.3,108],[-4.3,108],
+        [49.1,132.1],[30.8,119.5],[48.4,148.8],[-30.7,119.8],[-45.7,132.1],
+        [-45.7,151.9],[-30.7,164.2],[-7.1,170.6],[18.8,169.3],[40.3,160.6],
+        [-106.2,133.3],[-113.4,140.2],[-102.9,146],[-112.9,152.9],[-107.6,158.7],
+        [-119,142.6],[-102.6,130.4],[-113.5,160.8],[-99.9,168.4],[-110.3,178.9]];
+      Trail.lake3Branches.forEach(([x,y,z],i)=>{
+        const [u,v]=roots[i];
+        if(i>=8)tree(u,v,6.6+1.14*sin(i*2.13),i>=18?maples[i%5]:color(x));
+        const a=Math.atan2(z-v,x-u),dx=cos(a),dz=sin(a),bend=.19*sin(i*4.13);
+        const elbow=new V((x+u)*.5-bend*dz,y-.21+.09*cos(i),(z+v)*.5+bend*dx);
+        stick(new V(u+.1,y-.48,v-.08),elbow,.077,0x594030);
+        stick(elbow,new V(x-.16*dx,y-.068,z-.16*dz),.056,0x684730);
+        // Both feet sit on the level last span, even on the slanted forks.
+        box(x,y-.043,z,.51,.086,.116,0x65432e,-a);
+        stick(elbow,new V(elbow.x-.31*dz,y+.18,elbow.z+.31*dx),.022,0x694836);
+      });
       // 芦苇湾的芦苇和南岸香蒲：沿镜秋湖浅水边缘成丛。
       for(let n=0;n<(touch?420:760);n++){
         const a=(n%3===0?-0.75:0.4)+rand(0,3.4),D=rand(.86,1.02);
@@ -800,6 +833,24 @@ const Lowlands=(()=>{
     }
     const basic=new T.MeshLambertMaterial(),leaf=new T.MeshLambertMaterial({map:leaves,alphaTest:.39,side:T.DoubleSide}),
       shadowMat=new T.MeshBasicMaterial({map:shadow,transparent:true,depthWrite:false});
+    if(id===2||id===3){
+      // One shared tile for the wood and plaster. Project in local metres
+      // so long posts and short planks don't stretch the same UV rectangle.
+      const grain=Patina.texture(T,assets);
+      basic.onBeforeCompile=shader=>{
+        shader.uniforms.grainTile={value:grain};
+        shader.vertexShader='varying vec2 grainUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+          vec3 local=position*size;
+          vec2 face=abs(normal.y)>.7 ? local.xz : vec2(local.x+local.z,local.y);
+          grainUV=face*(size.y>size.x&&size.y>size.z?vec2(1.6,.26):vec2(.32,1.18))+instanceMatrix[3].xz*.17;`);
+        shader.fragmentShader='uniform sampler2D grainTile; varying vec2 grainUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec4 dye=texture2D(grainTile,grainUV);
+          diffuseColor.rgb*=.64+dot(dye,vec4(.34,.17,.26,.08));`);
+      };
+    }
     const kinds={beam:new T.BoxGeometry(),pole:new T.CylinderGeometry(.82,1,1,id===7&&touch?6:9),
       spray:new T.PlaneGeometry(),shade:new T.PlaneGeometry(),pad:new T.CylinderGeometry(1,1,1,9),
       petal:new T.IcosahedronGeometry(1),grass:new T.ConeGeometry(1,1,4)};

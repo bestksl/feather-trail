@@ -204,6 +204,11 @@ const Dashu5=(()=>{
     }
     for(const s of stations){
       if(s===stations[43])continue; // its natural height is already 65.77 (H=65.8)
+      if(s===stations[25]){
+        // Cover the full visitor cabin, circular paving and their ground mesh vertices.
+        if(abs(x-s.x)<20&&abs(z-s.z)<20)h+=(s.H-h)*smooth((20-hypot(x-s.x,z-s.z))/7);
+        continue;
+      }
       if(abs(x-s.x)>9||abs(z-s.z)>9)continue;
       const d=hypot(x-s.x,z-s.z);
       if(d<7.2)h+=(s.H-h)*smooth((7.2-d)/4.6);
