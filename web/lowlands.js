@@ -323,10 +323,10 @@ const Lowlands=(()=>{
     // distant trunks but keep their original tapered pole geometry.
     const finishes={lane:1,walk:2,pavers:3,road:4,verge:5,trunk:6,stem:6,
       revetment:7,plaster:8,pane:9,concrete:10,glazing:11,ashlar:12,deckRoad:13,deckWalk:14,
-      pantile:15,joinery:16,flagstone:17,slat:18};
+      pantile:15,joinery:16,flagstone:17,slat:18,planking:19,lacquer:20};
     function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0,dx=0){
       const finish=id===7&&finishes[kind]||0;
-      if(finish)kind=kind==='stem'?'pole':'beam';
+      if(finish)kind=kind==='stem'||kind==='lacquer'?'pole':'beam';
       obj.position.set(x,y+base,z);obj.scale.set(w,h,d);
       if(ry?.isQuaternion)obj.quaternion.copy(ry);
       else obj.rotation.set(rx,ry,rz,'YXZ');
@@ -350,8 +350,8 @@ const Lowlands=(()=>{
       const v=b.clone().sub(a),mid=b.clone().lerp(a,.5);
       add(kind,mid.x,mid.y,mid.z,r,v.length(),r,c,new T.Quaternion().setFromUnitVectors(up,v.normalize()));
     }
-    function post(x,z,h,r=.105,c=wood){
-      add('pole',x,h*.5-.15,z,r,h+.3,r,c);
+    function post(x,z,h,r=.105,c=wood,kind='pole'){
+      add(kind,x,h*.5-.15,z,r,h+.3,r,c);
       obstacles.push({x,z,r});
     }
     function roof(x,z,y,w,d,c){
@@ -370,7 +370,7 @@ const Lowlands=(()=>{
     function shelter(x,z,w=6,d=5){
       for(const u of [-1,1])for(const v of [-1,1]){
         const a=x+u*(w/2-.67),b=z+v*(d/2-.63);
-        post(a,b,3,.14,0x773724);
+        post(a,b,3,.14,0x773724,id===7?'lacquer':'pole');
         for(const y of [.3,2.57])add('pole',a,y,b,.175,.13,.175,trim);
         stick(new V(a,2.14,b),new V(a-u*.86,2.96,b),.09);
         stick(new V(a,2.14,b),new V(a,2.96,b-v*.82),.09);
@@ -378,6 +378,12 @@ const Lowlands=(()=>{
       for(const v of [-1,1]){
         box(x,2.85,z+v*(d/2-.63),w-.28,.24,.22,0x843825);
         box(x+v*(w/2-.67),2.86,z,.2,.25,d-.32,trim);
+        if(id===7){
+          // Meet the roof at the actual inset of the post, not at the
+          // lower edge of the eaves beyond it.
+          const rise=w*.21*1.26/d;
+          box(x,2.955+rise/2,z+v*(d/2-.63),w-.55,rise,.19,0x653d2b);
+        }
       }
       roof(x,z,3,w,d,tile);
     }
@@ -837,8 +843,10 @@ const Lowlands=(()=>{
         // All five small reed beds share one inexpensive cutout draw.
         if(kind==='rush')k=0;
         else if(id===7&&solid){
-          const beam=kind==='beam',x=m[12]-(beam?40:0),z=m[14]-(beam?20:60);
-          const core=abs(x)<120&&abs(z)<120,size=core?80:beam?175:190;
+          // Centre the thin post batches on the footbridges. Wider
+          // outlying cells join isolated poles without inflating beam bounds.
+          const beam=kind==='beam',x=m[12]-(beam?40:0),z=m[14]-(beam?20:50);
+          const core=abs(x)<120&&abs(z)<120,size=core?80:beam?175:200;
           k=Math.round(x/size)+65536*Math.round(z/size)+(core?0:1e7);
         }else if(solid||canopy){
           k=Math.round(m[12]/span)+65536*Math.round((m[14]-(canopy?20:0))/span);

@@ -15,7 +15,7 @@ const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
 // Check the actual sign faces, not the separate map pins. These used to
 // stay at the old ground level when the intake and bridge landings rose.
-for(const name of ['溢流坝','淠河总干渠','思源桥','清渠桥','湖东桥','望河台','九公寨']){
+for(const name of ['溢流坝','淠河总干渠','思源桥','清渠桥','湖东桥','望河台','九公寨','丰源湖南堤']){
   const signs=[];
   scene.traverse(o=>{if(o.name==='横排头 · '+name)signs.push(o)});
   assert.equal(signs.length,name==='九公寨'?2:1,'missing sign '+name);
@@ -85,7 +85,7 @@ const pagoda=scene.getObjectByName('清源楼');
 assert.ok(pagoda&&land.occluders.includes(pagoda)&&pagoda.position.z>65);
 // Test the actual gallery, including off-centre fasteners. A plaque
 // aligned to the axes instead of the angled wall floats at one end.
-for(const title of ['横排头水利枢纽','进水闸','清源楼','淠史杭工程展览馆']){
+for(const title of ['横排头水利枢纽','进水闸','清源楼','淠史杭工程展览馆','望湖阁','观湖亭']){
   const sign=scene.getObjectByName('横排头 · '+title);
   const {width,height,depth}=sign.geometry.parameters;
   assert.ok(depth>0&&depth<.25,title+' thickness');
@@ -255,6 +255,49 @@ for(const x of [-27.5,4.5]){
   const y=Heng.floor(x,138.4);
   const seat=new T.Raycaster(new T.Vector3(x,y+1,138.4),down,0,1).intersectObjects(timber)[0];
   assert.ok(seat&&Math.abs(seat.point.y-y-.505)<.01,'detached bench '+x);
+}
+
+// The signpost sits on the rail outside the walking line, not on
+// the submerged river bed returned by floor() on the far side of it.
+{
+  const {x,y,z}=scene.getObjectByName('横排头 · 丰源湖栈桥').position;
+  assert.ok(!Heng.walkable(x,z)&&Math.abs(y-Heng.floor(x,81.2)-1.51)<.002);
+  const deck=new T.Raycaster(new T.Vector3(x,y-1.3,z+.14),down,0,.25).intersectObjects(timber)[0];
+  assert.ok(Math.abs(deck?.point.y+1.51-y)<.002,'pier sign is not above deck');
+}
+// Check both shores of the inlet. At the eastern landing the bank
+// used to drop 79 cm below the walking surface just outside the deck.
+for(const x of [-27.51,3.51,-27.89,3.89])for(const z of [80.1,81.2,82.3]){
+  const y=Heng.floor(x,z),ray=new T.Raycaster(new T.Vector3(x,y+.3,z),down,0,1);
+  const surface=ray.intersectObjects([soil,...timber])[0];
+  assert.ok(surface&&Math.abs(surface.point.y-y)<.045,'gap at bridgehead '+[x,z]);
+}
+for(const z of [135.3,135.61,136.26,137.53]){
+  const y=Heng.floor(-12,z);
+  const surface=new T.Raycaster(new T.Vector3(-12,y+.4,z),down).intersectObject(soil)[0];
+  assert.ok(Math.abs(surface.point.y-y)<.14,'南堤 above the bank '+z);
+}
+// Walk every entrance, through the cross aisle and out the other side.
+// Sample the same 40 cm grade window as ParkRoute, including the turns
+// at which two too-short stair treads would be treated as one cliff.
+const pavilion=scene.getObjectByName('望湖阁');
+assert.ok(land.occluders.includes(pavilion)&&pavilion.geometry.attributes.uv.array.every(v=>v>0&&v<1));
+for(const [u,v] of [[1,0],[0,1],[-1,0],[0,-1]]){
+  let last=Heng.floor(22,137.8),steps=0;
+  for(let i=0;i<=88;i++){
+    const x=22+u*i*.043,z=137.8+v*i*.043,y=Heng.floor(x,z);
+    assert.ok(Heng.walkable(x,z)&&!land.obstacles.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+.24),'blocked pavilion bay '+[x,z]);
+    assert.ok(Math.abs(Heng.floor(x+.2*u,z+.2*v)-Heng.floor(x-.2*u,z-.2*v))<.4*.72,'step too high '+[x,z]);
+    if(y<last-.1)steps++;
+    last=y;
+    if(y>7.16&&i%4===0){
+      const hit=new T.Raycaster(new T.Vector3(x,y+.28,z),down,0,.4).intersectObjects(timber)[0];
+      assert.ok(Math.abs(hit?.point.y-y)<.002,'visible landing height '+[x,z]);
+    }
+  }
+  assert.equal(steps,3,'stone steps on each side');
+  const eave=new T.Raycaster(new T.Vector3(22+u*3,18,137.8+v*3),down).intersectObject(pavilion)[0];
+  assert.ok(eave&&eave.point.y>11.2,'roof overhang');
 }
 
 // Longitudinal walking lines must cross the dry ends of all three
@@ -516,9 +559,14 @@ const fishMesh=scene.getObjectByName('heng-fish'),padMesh=scene.getObjectByName(
 assert.equal(fishMesh.count,land.lakeLife.fish.length);
 assert.equal(padMesh.count,land.lakeLife.pads.length);
 assert.ok(fishMesh&&padMesh,'lake life meshes are not in the scene');
-let stakes=0;
-scene.traverse(o=>{if(o.isMesh&&o.geometry?.type==='CylinderGeometry'&&o.geometry.parameters.height===2.4)stakes++});
-assert.ok(stakes>=6,'lake stakes missing');
+// Trace the contact actually used by the birds, including the top of
+// the batched wood. Counting cylinders missed a cap suspended in midair.
+assert.equal(land.lakeLife.feeding.posts.length,6);
+for(const [x,y,z] of land.lakeLife.feeding.posts){
+  const ray=new T.Raycaster(new T.Vector3(x,y+.4,z),down,0,1);
+  const contact=ray.intersectObjects(poles)[0];
+  assert.ok(Math.abs(contact?.point.y-y)<.001,'unsupported kingfisher at '+[x,z]);
+}
 assert.ok(land.obstacles.some(o=>o.x<-90)&&land.obstacles.some(o=>o.z>120),'new outer areas have no vegetation blockers');
 assert.ok(land.obstacles.length>=1500,'scene lost its vegetation blockers');
 

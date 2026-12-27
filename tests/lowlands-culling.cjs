@@ -37,8 +37,9 @@ function checkGround(scene,land,id){
 
 // Exact totals include the gate, the gallery, the museum and levee,
 // plus the homes with material-based tiles in place of individual rods.
-// The 20 extra obstacles are the four benches and two planting beds.
-const damInstances=16305,damObstacles=8139+4*3+2*4;
+// Six benches and two planting beds. The pavilion now has four real
+// piers without a solid centre, and just one sign attached to the beam.
+const damInstances=16388,damObstacles=8139+6*3+2*4-2;
 for(const [id,instances,obstacles] of [[7,damInstances,damObstacles],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
@@ -71,6 +72,7 @@ for(const [id,instances,obstacles] of [[7,damInstances,damObstacles],[2,5549,707
     const gallery=scene.getObjectByName('清源楼').material.map;
     assert.deepEqual([finish.image.width,finish.image.height],[256,256]);
     assert.deepEqual([gallery.image.width,gallery.image.height],[512,512]);
+    assert.equal(scene.getObjectByName('望湖阁').material.map,gallery,'share timber and tile atlas');
     finish.addEventListener('dispose',()=>{finishDisposed=true});
     gallery.addEventListener('dispose',()=>{towerDisposed=true});
     const paving=bank.uniforms.pavingMap.value;
@@ -105,8 +107,8 @@ for(const [id,instances,obstacles] of [[7,damInstances,damObstacles],[2,5549,707
   const indexed=SightIndex.build(land.occluders);
   const cam=new T.PerspectiveCamera(58,844/390,.046,id===7?790:165),frustum=new T.Frustum();
   const meshes=solids.concat(ground);
-  if(id===7)meshes.push(scene.getObjectByName('东岸村口 · 搪瓷门牌'));
-  const cost=o=>o.geometry.index.count/3*(o.count||1);
+  if(id===7)meshes.push(scene.getObjectByName('东岸村口 · 搪瓷门牌'),scene.getObjectByName('望湖阁'));
+  const cost=o=>(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count||1);
   const full=meshes.reduce((n,o)=>n+cost(o),0);
   const canopy=id===7?scene.children.filter(o=>o.isInstancedMesh&&o.material.alphaTest>.1):[];
   const stats=[];
