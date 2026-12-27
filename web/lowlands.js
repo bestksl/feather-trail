@@ -399,11 +399,15 @@ const Lowlands=(()=>{
     function sign(x,z,text,angle){
       const canvas=document.createElement('canvas');canvas.width=512;canvas.height=144;
       const g=canvas.getContext('2d');
-      g.fillStyle=lake?'#533120':'#214033';g.fillRect(0,0,512,144);
-      g.strokeStyle='#d9ad66';g.lineWidth=4;g.strokeRect(7,7,498,130);
-      g.fillStyle='#fff3c6';g.font='bold '+Math.min(68,Math.floor(430/text.length))+'px sans-serif';g.textAlign='center';g.fillText(text,256,96);
+      if(id===7)Patina.sign(g,text,'trail');
+      else{
+        g.fillStyle=lake?'#533120':'#214033';g.fillRect(0,0,512,144);
+        g.strokeStyle='#d9ad66';g.lineWidth=4;g.strokeRect(7,7,498,130);
+        g.fillStyle='#fff3c6';g.font='bold '+Math.min(68,Math.floor(430/text.length))+'px sans-serif';g.textAlign='center';g.fillText(text,256,96);
+      }
       const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;assets.push(map);
-      const mesh=new T.Mesh(new T.BoxGeometry(1.88,.53,.085),new T.MeshBasicMaterial({map}));
+      const mesh=new T.Mesh(id===7?Patina.board(T,1.88,.53,.085):new T.BoxGeometry(1.88,.53,.085),new T.MeshBasicMaterial({map}));
+      if(id===7)mesh.name='横排头 · '+text;
       mesh.position.set(x,1.51+base,z);mesh.rotation.y=angle;scene.add(mesh);occluders.push(mesh);
       post(x,z,1.31,.08);
     }

@@ -199,7 +199,7 @@ const Dashu5Polish=(()=>{
         mesh(new T.BoxGeometry(2.0,.9,.07),lambert({color:0x263a35}),'山顶小卖铺 · 窗口',false,kg).position.set(0,1.65,.88);
         for(const sd of [-1,1]){const rf=mesh(new T.BoxGeometry(3.35,.15,1.45),lambert({color:0x46534a}),'山顶小卖铺 · 瓦顶',false,kg);rf.position.set(0,2.95,sd*.62);rf.rotation.x=sd*.4;}
         mesh(new T.BoxGeometry(3.45,.18,.25),lambert({color:0x33403a}),'山顶小卖铺 · 脊',false,kg).position.y=3.24;
-        const c=document.createElement('canvas');c.width=512;c.height=150;const q=c.getContext('2d');q.fillStyle='#173a2f';q.fillRect(0,0,512,150);q.strokeStyle='#c4a361';q.lineWidth=5;q.strokeRect(5,5,502,140);q.fillStyle='#f4e1a9';q.textAlign='center';q.textBaseline='middle';q.font='bold 68px sans-serif';q.fillText('山顶小卖铺',256,75,470);
+        const c=document.createElement('canvas');c.width=512;c.height=150;const q=c.getContext('2d');Patina.sign(q,'山顶小卖铺','trail','',68);
         const pl=mesh(new T.PlaneGeometry(1.78,.49),new T.MeshBasicMaterial({map:texture(c)}),'山顶小卖铺 · 招牌',false,kg);pl.position.set(0,2.39,.87);
         // wish-tag rack beside the stall
         for(const x of [-2.1,-3.4])mesh(new T.BoxGeometry(.12,2.1,.12),wood,'山顶许愿架 · 柱',false,kg).position.set(x,.6,.6);
@@ -233,7 +233,7 @@ const Dashu5Polish=(()=>{
         const nx=-tz/tl,nz=tx/tl,px=bp[i][0]+nx*(zh-.1),pz=bp[i][1]+nz*(zh-.1);
         const grp=new T.Group();grp.position.set(px,by[i]+1.42,pz);grp.rotation.y=Math.atan2(tx,tz);scene.add(grp);
         const c=document.createElement('canvas');c.width=640;c.height=300;const q=c.getContext('2d');
-        q.fillStyle='#15382c';q.fillRect(0,0,640,300);q.strokeStyle='#c7a968';q.lineWidth=6;q.strokeRect(5,5,630,290);
+        Patina.panel(q,title,'trail');
         q.fillStyle='#f8e5ae';q.font='bold 41px sans-serif';q.textAlign='left';q.fillText(title,28,56,586);q.fillStyle='#c7a968';q.fillRect(26,70,588,2);
         q.fillStyle='#d8e1cb';q.font='22px sans-serif';lines.forEach((l,j)=>q.fillText(l,28,112+j*47,584));
         const mat=new T.MeshBasicMaterial({map:texture(c)});
@@ -277,7 +277,7 @@ const Dashu5Polish=(()=>{
       const g=new T.Group();g.position.set(sp.x,ground(sp.x,sp.z),sp.z);g.rotation.y=Math.atan2(st.x-sp.x,st.z-sp.z);scene.add(g);
       for(const x of [-1.05,1.05])mesh(new T.BoxGeometry(.12,1.8,.12),wood,name+' · 柱',false,g).position.set(x,.9,0);
       mesh(new T.BoxGeometry(2.5,.9,.14),lambert({color:0x173a2f}),name+' · 框',false,g).position.y=1.85;
-      const c=document.createElement('canvas');c.width=768;c.height=276;const q=c.getContext('2d');q.fillStyle='#173a2f';q.fillRect(0,0,768,276);q.strokeStyle='#c4a361';q.lineWidth=6;q.strokeRect(6,6,756,264);q.fillStyle='#f4e1a9';q.textAlign='left';q.font='bold 58px sans-serif';q.fillText(title,34,72,690);q.fillStyle='#c4a361';q.fillRect(30,92,708,2);q.fillStyle='#d6e0ce';q.font='28px sans-serif';lines.forEach((l,j)=>q.fillText(l,34,134+j*38,690));
+      const c=document.createElement('canvas');c.width=768;c.height=276;const q=c.getContext('2d');Patina.panel(q,title,'trail');q.fillStyle='#f4e1a9';q.textAlign='left';q.font='bold 58px sans-serif';q.fillText(title,34,72,690);q.fillStyle='#c4a361';q.fillRect(30,92,708,2);q.fillStyle='#d6e0ce';q.font='28px sans-serif';lines.forEach((l,j)=>q.fillText(l,34,134+j*38,690));
       const bd=mesh(new T.PlaneGeometry(2.3,.83),new T.MeshBasicMaterial({map:texture(c)}),name,false,g);bd.position.set(0,1.85,.073);const bk=bd.clone();bk.rotation.y=PI;bk.position.z=-.073;g.add(bk);
     }
     {
@@ -297,7 +297,7 @@ const Dashu5Polish=(()=>{
         const r2=mesh(new T.ConeGeometry(2.25,.8,4),gold,'孔雀园 · 屋顶',false,g);r2.rotation.y=PI/4;r2.position.y=4.13;
         mesh(new T.SphereGeometry(.18,8,6),gold,'孔雀园 · 顶珠',false,g).position.y=4.7;
         for(const z of [-.98,.98])mesh(new T.BoxGeometry(3.3,.35,.12),lambert({color:0xb24a30}),'孔雀园 · 栏板',false,g).position.set(0,.55,z);
-        const c=document.createElement('canvas');c.width=768;c.height=190;const q=c.getContext('2d');q.fillStyle='#173a2f';q.fillRect(0,0,768,190);q.strokeStyle='#c4a361';q.lineWidth=6;q.strokeRect(5,5,758,180);q.fillStyle='#f6e4ad';q.textAlign='center';q.textBaseline='middle';q.font='bold 82px "Kaiti SC","STKaiti","Songti SC",serif';q.fillText('孔 雀 园',384,77,700);q.font='33px sans-serif';q.fillStyle='#cddac6';q.fillText('蓝孔雀 · 白孔雀 · 泰国风格孔雀园',384,148,700);
+        const c=document.createElement('canvas');c.width=768;c.height=190;const q=c.getContext('2d');Patina.sign(q,'孔 雀 园','trail','蓝孔雀 · 白孔雀 · 泰国风格孔雀园',82);
         const pl=mesh(new T.PlaneGeometry(2.7,.67),new T.MeshBasicMaterial({map:texture(c)}),'孔雀园 · 招牌',false,g);pl.position.set(0,2.73,1.03);
         obstacles.push({x:pc.x,z:pc.z,r:2.6});
         const oyaw=Math.atan2(zs.x-pc.x,zs.z-pc.z);

@@ -85,7 +85,7 @@ const Kaifu=(()=>{
   const range=(x,z)=>blend((z-162)/75)*blend((160-abs(x+65))/78);
   function create(scene,season,night,texture,soilY,obstacles,occluders,owned,mobile,trail){
     const T=THREE,winter=season===3;
-    const halls=KaifuHalls.build(T,winter);
+    const halls=KaifuHalls.build(T,winter,undefined,Patina.texture(T,owned));
     halls.name='Kaifu Temple';halls.position.set(cx,base,cz);halls.rotation.y=-yaw;halls.scale.set(scale,heightScale,depth);
     scene.add(halls);halls.updateMatrixWorld(true);
     halls.traverse(o=>{
@@ -284,6 +284,7 @@ const KaifuPark=(()=>{
     }
     // The two building batches share the hall builder. Keep the distant
     // silhouette cheap and turn off ornament and interior work on other trails.
+    const finish=Patina.texture(T,owned);
     function build(far){
       return KaifuHalls.build(T,winter,parts=>{
         const {at,pt,face,pave,box,ring,roof,columns,lintel,doors,balustrade,label,
@@ -377,7 +378,7 @@ const KaifuPark=(()=>{
           for(const a of [-1,1])for(let j=-4.5;j<=4.5;j++){
             hit(j*5,266-a*16.5,.52);
           }
-          for(let j=-4;j<=4;j++)lantern(5*j,9.65,17.3,1.62);
+          for(let j=-4;j<=4;j++)if(j)lantern(5*j,9.65,17.3,1.62);
           // The three seated figures are visible from the open central bay.
           box(shade,0,0,-6.5,15,1.6,5,4);box(gold,0,1.6,-6.5,15.4,.18,5.4);
           for(const u of [-5,0,5]){
@@ -398,7 +399,7 @@ const KaifuPark=(()=>{
           box(0x943721,0,0,-2.9,11,1.35,1.05,4);
           box(gold,0,1.35,-2.9,11.3,.14,1.24);
           for(let i=-3;i<=3;i++)box(beam,0,9.57,i*4.9,46,.68,.5,3);
-          label('大雄宝殿',10.25,17.48,9);
+          label('大雄宝殿',10.25,17.72,9);
           label('万德庄严',8.5,13.45,6.6);
         }
         lintel(46.4,34.5,10.17);cap(52,40,11,5.25,.64);
@@ -418,7 +419,7 @@ const KaifuPark=(()=>{
           }
           lintel(w,d,y+5.55);cap(w+4,d+4,y+6.3,j===2?6.6:3.6);
         }
-        if(!far)label('藏经楼',5.89,10.31,6.6);
+        if(!far)label('藏经楼',5.89,10.76,6.6);
         for(const [u,q,w,h,t] of walls){
           here(u,q,t);
           if(abs(u)>90)box(shade,0,-6,0,w,6,.82);
@@ -600,7 +601,7 @@ const KaifuPark=(()=>{
           for(let j=3;j<=5;j++)box(0x604333,a*j,.52,-4,.12,1,.12);
           box(0x795334,a*4,1,-4,2.25,.09,.14);
         }
-      });
+      },finish);
     }
     const near=build(false),far=build(true);
     for(const m of [near,far]){

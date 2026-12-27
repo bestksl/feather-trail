@@ -3,7 +3,7 @@ const T=require('../web/three.js'),fs=require('node:fs'),vm=require('node:vm'),a
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
-const sources=['fishing','green','woodland','ridge','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','monkeypark','foothills','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
+const sources=['fishing','green','woodland','ridge','patina','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','monkeypark','foothills','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
 const {S,P,K,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,K:KaifuPark,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,
   Wildlife:{sample:(_,t,a)=>({x:a.at[0],y:a.at[1],z:a.at[2]}),alarm:()=>0,frequency:()=>6,hunting:()=>false},matchMedia:()=>({matches:false})});
 assert.equal(S.stations.length,44);

@@ -29,7 +29,7 @@ const KaifuHalls=(()=>{
     if(d(a-21)<4.1&&wings.some(([u,w])=>d(z-u)<w/2-.48))return true;
     return pines.some(([u,v])=>(a-u)**2+(z-v)**2<.24);
   }
-  function build(T,winter,precinct){
+  function build(T,winter,precinct,finish){
     const group=new T.Group();
     group.name='开福禅寺';
     const pos=[],col=[],uv=[],idx=[],color=new T.Color(),palette=new Map();
@@ -50,11 +50,19 @@ const KaifuHalls=(()=>{
     }
     // Individual quads keep the masonry corners sharp. The entire precinct
     // shares one indexed batch; motifs on the roof and doors use local UVs.
+    // Carry height above the plinth and distance below the eave in metres.
+    // Original door lattice and stud coordinates remain normalised.
+    const masonry=new Set([stone,basalt,0xb5b3aa,0xc2beb6,0xa9a59a,0x89887f,0x948e85,0xe4ded0]);
+    const plaster=new Set([0x873323,0x7c2324,0xa52b26,0xa52b25,0xa4392a,0x9b3226,0xb3402c]);
+    function vertical(c,a,b,d,e,kind,h){
+      face(c,a,b,d,e,kind,kind>=7?[0,h,0,h,h,0,h,0]:undefined);
+    }
     function box(c,u,y,v,w,h,r,style=0){
       const l=u-w/2,b=u+w/2,o=v-r/2,f=v+r/2,t=y+h;
-      for(const j of [o,f])face(c,pt(l,y,j),pt(b,y,j),pt(b,t,j),pt(l,t,j),style);
-      for(const i of [l,b])face(c,pt(i,y,o),pt(i,y,f),pt(i,t,f),pt(i,t,o));
-      face(c,pt(l,t,f),pt(b,t,f),pt(b,t,o),pt(l,t,o));
+      const kind=masonry.has(c)?8:plaster.has(c)?7:c===red?(Math.max(w,r)>1?7:9):0;
+      for(const j of [o,f])vertical(c,pt(l,y,j),pt(b,y,j),pt(b,t,j),pt(l,t,j),style||kind,h);
+      for(const i of [l,b])vertical(c,pt(i,y,o),pt(i,y,f),pt(i,t,f),pt(i,t,o),kind,h);
+      face(c,pt(l,t,f),pt(b,t,f),pt(b,t,o),pt(l,t,o),kind===8?10:0);
       if(y>.12)face(c,pt(l,y,f),pt(b,y,f),pt(b,y,o),pt(l,y,o));
     }
     function ring(c,u,y,v,r,h,r2,N=7,sway=0){
@@ -62,7 +70,7 @@ const KaifuHalls=(()=>{
         const a=i*2*Math.PI/N,b=top?r2:r;
         return pt(u+Math.cos(a)*b,y+(top?h:0)+(i%N%2)*sway,v+Math.sin(a)*b);
       };
-      for(let i=0;i<N;i++)face(c,point(i,0),point(i+1,0),point(i+1,1),point(i,1));
+      for(let i=0;i<N;i++)vertical(c,point(i,0),point(i+1,0),point(i+1,1),point(i,1),c===red?9:0,h);
     }
     function roof(w,d,y,h,crest=.61,col=tile){
       const W=w/2,D=d/2,H=h*.22,R=W*crest;
@@ -135,16 +143,12 @@ const KaifuHalls=(()=>{
     function label(text,y,v,w){
       if(typeof document==='undefined')return;
       const canvas=document.createElement('canvas');
-      canvas.width=384;canvas.height=96;
-      const ctx=canvas.getContext('2d');
-      ctx.fillStyle='#291f29';ctx.fillRect(0,0,384,96);
-      ctx.strokeStyle=ctx.fillStyle='#ffd674';ctx.lineWidth=4;ctx.strokeRect(4,4,376,88);
-      ctx.font='bold 72px STKaiti, KaiTi, serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(text,192,51);
+      canvas.width=512;canvas.height=128;
+      Patina.sign(canvas.getContext('2d'),text,'temple');
       const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
       const mat=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide});
       const plaque=new T.Mesh(new T.PlaneGeometry(w,w/4),mat);
-      plaque.position.set(...pt(0,y,v));group.add(plaque);
+      plaque.name='开福寺 · '+text;plaque.rotation.y=sn*Math.PI/2;plaque.position.set(...pt(0,y,v));group.add(plaque);
     }
     // Courtyard and axial paving. A pale border separates the walkway from
     // the winter snow cover, and remains visible when looking down from above.
@@ -286,20 +290,54 @@ const KaifuHalls=(()=>{
     m.customProgramCacheKey=()=> 'kaifu-'+Number(winter)+'-'+Number(!!precinct);
     m.extensions={derivatives:true};
     m.onBeforeCompile=s=>{
+      s.uniforms.kWear={value:finish};
       s.vertexShader='attribute vec3 ornament; varying vec3 kStyle; varying vec2 kGround;\n'+s.vertexShader
         .replace('#include <begin_vertex>','#include <begin_vertex>\nkStyle=ornament;kGround=position.xz;');
-      s.fragmentShader='varying vec3 kStyle; varying vec2 kGround;\n'+s.fragmentShader
+      s.fragmentShader='uniform sampler2D kWear; varying vec3 kStyle; varying vec2 kGround;\n'+s.fragmentShader
         .replace('#include <color_fragment>',`#include <color_fragment>
           vec2 st=kStyle.xy;
           float kind=floor(kStyle.z+.5);
           vec3 gilt=vec3(.98,.56,.14);
-          if(kind==1.){
+          if(kind>=7.){
+            vec2 wall=vec2(kGround.x+kGround.y,st.x);
+            vec2 coord=kind==10.?kGround:wall;
+            vec4 age=texture2D(kWear,coord*vec2(.093,.17));
+            vec4 grit=texture2D(kWear,coord*mat2(.67,.21,-.21,.67));
+            float patina=age.r-.5;
+            float fleck=grit.g-.5;
+            if(kind==7.){
+              float foot=1.-smoothstep(.04,1.42,st.x+patina*.98+fleck*.34);
+              float drip=smoothstep(.48,.94,age.b)*(1.-smoothstep(.12,2.84,st.y+patina));
+              float eave=1.-smoothstep(.035,1.44,st.y);
+              float fade=smoothstep(.64,.85,age.r*.7+grit.r*.3+fleck*.19);
+              vec3 paint=diffuseColor.rgb;
+              paint*=.98+.45*patina+.25*fleck+.15*(age.g-.5)+.19*(grit.r-.5);
+              paint=mix(paint,vec3(.71,.32,.18),.23*fade+.05*smoothstep(.87,1.,grit.a));
+              paint*=1.-.29*eave-.17*drip-.38*foot;
+              paint+=vec3(.021,.028,.012)*foot;
+              // A narrow stone skirting, worn away unevenly at its top edge.
+              float seam=abs(fract(wall.x*.86)-.5);
+              vec3 plinth=vec3(.235,.204,.171)*(.84+patina*.52+fleck*.48-.27*smoothstep(.47,.5,seam));
+              diffuseColor.rgb=mix(paint,plinth,1.-smoothstep(.29,.32,st.x+.035*fleck));
+            }else if(kind==9.){
+              float varnish=.91+.27*(age.b-.5)+.16*patina+.14*fleck;
+              diffuseColor.rgb*=varnish*(.72+.28*smoothstep(0.,.67,min(st.x,st.y)));
+            }else{
+              diffuseColor.rgb*=.93+.32*patina+.32*fleck+.14*(grit.r-.5);
+              if(kind==8.){
+                vec2 joints=abs(fract(wall*vec2(.84,2.45)+vec2(.5*floor(st.x*2.45),0.))-.5);
+                diffuseColor.rgb*=.78+.22*smoothstep(0.,.31,st.x)-.19*smoothstep(.47,.5,max(joints.x,joints.y));
+              }
+            }
+          }else if(kind==1.){
             float rib=cos(st.x*35.);
             #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
             float f=1.-smoothstep(.35,1.9,fwidth(st.x)*5.6);
             #else
             float f=1.-smoothstep(12.,65.,length(vViewPosition));
             #endif
+            vec4 clay=texture2D(kWear,kGround*.32);
+            diffuseColor.rgb*=.98+.28*(clay.r-.5)+.14*(clay.g-.5);
             diffuseColor.rgb*=.87+f*(.21*rib+.11*sin(st.y*85.))+.13*st.y;
             ${winter?`
             vec2 drift=kGround+st;
@@ -319,6 +357,8 @@ const KaifuHalls=(()=>{
             vec2 stud=fract(st*vec2(6.,3.))-.5;
             diffuseColor.rgb=mix(diffuseColor.rgb,gilt,1.-smoothstep(.04,.115,length(stud)));
           }else if(kind==5.){
+            vec4 dust=texture2D(kWear,kGround*.42);
+            diffuseColor.rgb*=.96+.22*(dust.r-.5)+.23*(dust.g-.5);
             vec2 row=abs(fract(st*vec2(.81,1.22))-.5);
             diffuseColor.rgb*=1.-.24*smoothstep(.471,.499,max(row.x,row.y));
             ${precinct?`

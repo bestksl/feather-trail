@@ -4,7 +4,7 @@ const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['groundcover','fishing','grove','green','woodland','ridge','shushan','laoshanheight','laoshan','lakebench','laketrees',
+const sources=['patina','groundcover','fishing','grove','green','woodland','ridge','shushan','laoshanheight','laoshan','lakebench','laketrees',
   'lake','trail','lowlands','heng','habitat','occlusion'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Trail,Heng,Habitat,LakePark,SightIndex}=vm.runInNewContext(sources+
@@ -35,7 +35,8 @@ function checkGround(scene,land,id){
   return patches;
 }
 
-for(const [id,instances,obstacles] of [[7,17582,8129],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+// Two court markers, each with a three-piece plinth and five foot blockers.
+for(const [id,instances,obstacles] of [[7,17582+2*3,8129+2*5],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);

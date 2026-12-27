@@ -318,6 +318,8 @@ const Laoshan=(()=>{
     return [...path,path[0]];
   }
   const ringRoad=shoreRoad();
+  const walkKm=(ringRoad.slice(1).reduce((sum,[x,z],i)=>
+    sum+hypot(x-ringRoad[i][0],z-ringRoad[i][1]),0)/1000).toFixed(1);
   const hotel={x:-297,z:-475,w:211,d:127.23};
   const hotelBase=8.5;
   // Rounded lake terrace and the apron seen below the abandoned wings.
@@ -1675,18 +1677,11 @@ const Laoshan=(()=>{
     const timber=batch(texture(grain.canvas),true);
     function plaque(text,sub,x,y,z,angle,w,h,post=true){
       const g=canvas(768,288),c=cos(angle),s=sin(angle);
-      g.drawImage(grain.canvas,0,0,768,288);
-      g.fillStyle='#123b3beb';g.fillRect(0,0,768,288);
-      g.lineWidth=4;g.strokeStyle='#e7c988';g.strokeRect(10,10,748,268);
-      g.fillStyle='#ffeac1';g.textAlign='center';g.textBaseline='middle';
-      g.font='bold 121px "Songti SC","SimSun","Noto Serif CJK SC",serif';
-      g.fillText(text,384,110,694);
-      g.font='600 34px "PingFang SC","Microsoft YaHei",sans-serif';
-      g.fillStyle='#efcb8c';g.fillText(sub,384,219,710);
+      Patina.sign(g,text,'lake',sub);
       const m=texture(g.canvas);
       box(timber,x,y,z,w+.066,h+.06,.098,0x826557,angle);
       const label=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:0x979797}));
-      label.rotation.y=angle;label.position.set(x+offsetX+s*.051,y,(onCape?z:worldZ(z+offsetZ))+c*.051);scene.add(label);
+      label.name='姥山岛 · '+text;label.rotation.y=angle;label.position.set(x+offsetX+s*.051,y,(onCape?z:worldZ(z+offsetZ))+c*.051);scene.add(label);
       if(post){
         bar(wood,[x-s*.08,bed(x,z)<0?.04:bed(x,z)-.5,z-c*.08],[x-s*.08,y+h*.33,z-c*.08],.068,0xb49374);
         obstacles.push({x,z,r:.094});
@@ -2021,7 +2016,9 @@ const Laoshan=(()=>{
       [180,365,'东 岭 亭'],[355,-410,'望 塔 亭'],[137,-174,'观 澜 亭'],[513,-675,'听 风 亭'],
       [-371,-328,'落 日 亭'],[699,-402,'临 湖 亭']]){
       pavilion(x,z,3.68,2);
-      plaque(title,'巢 湖    /    观 景 步 道',x-4.6,bed(x-4.6,z+4.5)+1.5,z+4.5,.24,1.65,.56);
+      // Offset the west bay board toward the clearing beside its pavilion.
+      const px=x===-268?x-6.9:x-4.6;
+      plaque(title,'巢 湖    /    观 景 步 道',px,bed(px,z+4.5)+1.5,z+4.5,.24,1.65,.56);
     }
     for(const side of [-1,1]){
       for(let j=0;j<7;j++)house(side*(155+j*13),235+3*sin(j),9,7,4+j%2);
@@ -3059,7 +3056,7 @@ const Laoshan=(()=>{
     pavilion(11,270,4.1,2);
     pavilion(-94,coast(-94)+11.42,3.35,1);
     pavilion(461,-332,3.25,1);
-    plaque('望 湖 亭','环岛西径    /    ←',457,bed(457,-327)+1.53,-327,PI-.5,1.47,.56);
+    plaque('望 湖 亭','环岛西径    /    ←',455.6,bed(455.6,-327)+1.53,-327,PI-.5,1.47,.56);
 
     // 华藏净寺（圣妃庙）的旧红墙院落原在酒店地块里，1:1 地形并入酒店
     // 台地后已拆除；在新站旁立一块石碑指认旧址与山门方向。
@@ -3104,7 +3101,7 @@ const Laoshan=(()=>{
       put(stones,cyl,-69.2,bed(-69.2,58.4)+.24,58.4,.62,.46,.42,0xe6dac3,.3);
       plaque('南 塘 遗 址','古 船 塘    /    元 末 水 师 屯 寨',-69.2,bed(-69.2,58.4)+1.36,58.4,1.15,1.84,.7);
       // 环岛步道指路牌
-      plaque('环 岛 步 道','5 km    /    南 塘 遗 址 ←',-47.2,bed(-47.2,59.6)+1.36,59.6,-1.15,1.72,.6);
+      plaque('环 岛 步 道','约 '+walkKm+' km    /    南 塘 遗 址 ←',-47.2,bed(-47.2,59.6)+1.36,59.6,-1.15,1.72,.6);
     });
     // 昭忠祠：红石矶上的淮军总祠，石阶、山门、享堂与配殿。
     {
@@ -3610,9 +3607,12 @@ const Laoshan=(()=>{
       seed=saved;
       // Open on all four axes, with short bench seats in the diagonal bays.
       for(const [x,z,y,r,label,sub,levels] of [...rests,[-450.57,-131.22,1.1,2.86,'观 音 亭','湖 岸    /    华 藏 净 寺',1]]){
-        const a=x===moon.x||x===-450.57?PI/2:PI;
+        // The lakeside pavilion has a rotated post ring. Centre the plaque
+        // on its actual bay, beyond the lantern on the first column.
+        const a=x===moon.x?PI/2:x===-450.57?PI/2+.27:PI;
+        const lip=r*(x===-450.57?.88:.75);
         pavilion(x,z,r,levels,y);
-        plaque(label,sub,x+sin(a)*r*.75,y+2.5,z+cos(a)*r*.75,a,1.66,.57,false);
+        plaque(label,sub,x+sin(a)*lip,y+2.5,z+cos(a)*lip,a,1.66,.57,false);
         for(let j=0;j<4;j++){
           if(x===471.41)continue;
           const t=PI*(.25+j*.5),u=x+r*.676*sin(t),v=z+r*.676*cos(t);

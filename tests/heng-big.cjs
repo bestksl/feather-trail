@@ -8,11 +8,22 @@ const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['groundcover','fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+const sources=['patina','groundcover','fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const hengContext={THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}};
 const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
   'return {hamlets,cottage,fields,paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',hengContext);
 const scene=new T.Scene(),land=Heng.create(scene,images);scene.updateMatrixWorld(true);
+// Check the actual sign faces, not the separate map pins. These used to
+// stay at the old ground level when the intake and bridge landings rose.
+for(const name of ['溢流坝','淠河总干渠','思源桥','清渠桥','湖东桥','望河台','九公寨']){
+  const signs=[];
+  scene.traverse(o=>{if(o.name==='横排头 · '+name)signs.push(o)});
+  assert.equal(signs.length,name==='九公寨'?2:1,'missing sign '+name);
+  for(const sign of signs){
+    const {x,y,z}=sign.getWorldPosition(new T.Vector3()),clearance=y-Heng.floor(x,z);
+    assert.ok(clearance>.8&&clearance<1.85,name+' at '+clearance+' m');
+  }
+}
 // The 2.0 shoreline formula (before the river was widened) for before/after checks.
 const oldBank=z=>z<7?19.7+Math.sin(z*.16)*1.2+Math.cos(z*.27)*.62:z<=22?21:21+Math.min(10,(z-22)*.42)+2*Math.sin((z-22)*.19);
 

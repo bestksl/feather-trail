@@ -40,20 +40,29 @@ const Dashu5Gates=(()=>{
       }
       return mesh(geometry(p,uv,ix),mat,name,false,scene);
     }
-    function labelTexture(text,color){
-      const key=text+'|'+color;
+    function labelTexture(text,color,w,h){
+      const key=[text,color,w,h].join('|');
       if(labelCache.has(key))return labelCache.get(key);
-      const c=document.createElement('canvas');c.width=1024;c.height=180;
+      const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
       const q=c.getContext('2d');
-      q.fillStyle=color;q.textAlign='center';q.textBaseline='middle';
-      const chars=[...text],size=Math.min(145,Math.floor(980/chars.length));
-      q.font=`bold ${size}px "Kaiti SC","STKaiti","Songti SC","Noto Serif CJK SC",serif`;
-      chars.forEach((ch,i)=>q.fillText(ch,c.width*(i+.5)/chars.length,c.height*.53,size*1.15));
+      if(text==='蜀山森林公园'){
+        // The north gate inscription is cut directly into the stone lintel.
+        q.textAlign='center';q.textBaseline='middle';
+        q.font='bold 144px "Kaiti SC","STKaiti","Songti SC","Noto Serif CJK SC",serif';
+        const pigment=q.createLinearGradient(0,0,0,c.height);
+        pigment.addColorStop(0,'#561e18');pigment.addColorStop(.57,color);pigment.addColorStop(1,'#8b3426');
+        [...text].forEach((ch,i)=>{
+          const x=c.width*(i+.5)/text.length,y=c.height*.52;
+          q.fillStyle='#f8f1d8';q.fillText(ch,x+1,y+3);
+          q.fillStyle='#50251d';q.fillText(ch,x-1,y-2);
+          q.fillStyle=pigment;q.fillText(ch,x,y);
+        });
+      }else Patina.sign(q,text,text==='值班室'?'trail':'temple','',0,{fg:color});
       const tex=texture(c);labelCache.set(key,tex);return tex;
     }
     const labelCache=new Map();
     function textPlane(g,name,text,u,y,d,w,h,color='#ffe8a6',back=false){
-      const part=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:labelTexture(text,color),transparent:true,alphaTest:.16,side:T.DoubleSide,depthWrite:false}),name,false,g);
+      const part=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:labelTexture(text,color,w,h),transparent:true,alphaTest:.16,side:T.DoubleSide,depthWrite:false}),name,false,g);
       part.position.set(u,y+h/2,d+(back?-.008:.008));
       if(back)part.rotation.y=PI;
       return part;
@@ -64,8 +73,7 @@ const Dashu5Gates=(()=>{
       const pg=prop(s,g,u,d);
       const board=new T.Group();board.scale.setScalar(scale);pg.add(board);
       const c=document.createElement('canvas');c.width=640;c.height=420;
-      const q=c.getContext('2d');q.fillStyle='#1a392d';q.fillRect(0,0,640,420);
-      q.strokeStyle='#c8a96b';q.lineWidth=6;q.strokeRect(6,6,628,408);
+      const q=c.getContext('2d');Patina.panel(q,'入园须知','trail');
       q.fillStyle='#f8e5b0';q.textAlign='center';q.font='bold 54px sans-serif';q.fillText('入园须知',320,66);
       q.fillStyle='#d4dfca';q.font='30px sans-serif';q.textAlign='left';
       ['开放时间  6:00–18:00','森林防火  请勿携带火种','文明观鸟  不投喂 · 不惊扰','需要帮助  请联系值班人员'].forEach((t,k)=>q.fillText(t,58,132+k*62,540));
@@ -287,7 +295,7 @@ const Dashu5Gates=(()=>{
         for(const x of [-3.3,-1.1,1.1,3.3])for(const z of [-2.02,2.02])mesh(new T.BoxGeometry(.19,4.4,.19),wood,'雪霁山庄木柱',false,lodge).position.set(x,3.0,z);
         const signX=.1;
         mesh(new T.BoxGeometry(3.4,.74,.17),dark,'雪霁山庄匾',false,lodge).position.set(signX,3.42,2.09);
-        textPlane(lodge,'雪霁山庄匾','雪霁山庄',signX,3.43,2.19,3.0,.63,'#ead39a');
+        textPlane(lodge,'雪霁山庄匾','雪霁山庄',signX,3.105,2.19,3.0,.63,'#ead39a');
         for(const x of [-2.3,.8,2.5]){
           mesh(new T.BoxGeometry(1.28,1.0,.08),dark,'雪霁山庄窗',false,lodge).position.set(x,2.15,2.055);
           for(let k=-1;k<=1;k++)mesh(new T.BoxGeometry(.055,1.0,.055),wood,'雪霁山庄窗棂',false,lodge).position.set(x+k*.38,2.15,2.11);
@@ -386,7 +394,7 @@ const Dashu5Gates=(()=>{
         }
         mesh(new T.BoxGeometry(3.62,.2,.28),lambert({color:0x2a322e}),'南门岗亭屋脊',false,booth).position.y=3.67;
         mesh(new T.BoxGeometry(1.25,.42,.12),lambert({color:0x26372f}),'南门岗亭牌框',false,booth).position.set(-.43,2.95,1.18);
-        textPlane(booth,'南门岗亭牌','值班室',-.43,2.97,1.25,1.12,.36,'#f1dfad');
+        textPlane(booth,'南门岗亭牌','值班室',-.43,2.77,1.25,1.12,.36,'#f1dfad');
         addObstacle(s,5.05,4.45,2.05);
       }
       // Rustic overhead name sign across the lane: the clear 招牌
@@ -402,10 +410,7 @@ const Dashu5Gates=(()=>{
         mesh(new T.BoxGeometry(5.1,.98,.16),board,'南门标识牌',false,sign).position.y=3.48;
         mesh(new T.BoxGeometry(5.28,.12,.24),wood2,'南门标识牌檐',false,sign).position.y=4.02;
         const c=document.createElement('canvas');c.width=1024;c.height=208;const q=c.getContext('2d');
-        q.fillStyle='#173a2f';q.fillRect(0,0,1024,208);q.strokeStyle='#c4a361';q.lineWidth=7;q.strokeRect(9,9,1006,190);
-        q.textAlign='center';q.textBaseline='middle';q.fillStyle='#f4e1a9';
-        q.font='bold 92px "Kaiti SC","STKaiti","Songti SC",serif';q.fillText('大蜀山国家森林公园',512,86,945);
-        q.font='bold 46px sans-serif';q.fillStyle='#d2dcc8';q.fillText('南 门  ·  望 江 西 路',512,162,800);
+        Patina.sign(q,'大蜀山国家森林公园','trail','南 门  ·  望 江 西 路',92);
         const mat=new T.MeshBasicMaterial({map:texture(c)});
         const pl=mesh(new T.PlaneGeometry(4.92,.90),mat,'南门标识牌面',false,sign);pl.position.set(0,3.48,.086);
         const bk=pl.clone();bk.rotation.y=PI;bk.position.z=-.086;sign.add(bk);
@@ -487,7 +492,7 @@ const Dashu5Gates=(()=>{
       const guard=prop(s,g,-4.0,4.6,.078);
       {
         const pale=lambert({color:0xb8b9b0}),dark=lambert({color:0x253235}),roofM=lambert({color:0x3b4540});
-        const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');q.fillStyle='#20372f';q.fillRect(0,0,512,96);q.fillStyle='#f5e5b3';q.font='bold 64px sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('西入口门亭',256,49,460);
+        const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');Patina.sign(q,'西入口门亭','trail');
         mesh(new T.BoxGeometry(2.35,.24,2.12),lambert({color:0x83857d}),'西入口门亭台基',false,guard).position.y=.12;
         mesh(new T.BoxGeometry(2.05,2.38,1.84),pale,'西入口门亭',false,guard).position.y=1.43;
         mesh(new T.BoxGeometry(1.15,.82,.07),dark,'西入口门亭窗',false,guard).position.set(-.32,1.96,.95);
@@ -495,8 +500,8 @@ const Dashu5Gates=(()=>{
         for(const y of [1.52,2.4])mesh(new T.BoxGeometry(1.32,.07,.09),pale,'西入口门亭窗框',false,guard).position.set(-.32,y,.99);
         mesh(new T.BoxGeometry(.6,1.95,.07),dark,'西入口门亭门',false,guard).position.set(.68,1.35,.95);
         mesh(new T.BoxGeometry(2.5,.16,2.26),roofM,'西入口门亭平顶',false,guard).position.y=2.71;
-        mesh(new T.BoxGeometry(1.62,.3,.09),lambert({color:0x183a30}),'西入口门亭牌框',false,guard).position.set(0,2.87,1.07);
-        const plate=mesh(new T.PlaneGeometry(1.52,.25),new T.MeshBasicMaterial({map:texture(c)}),'西入口门亭牌',false,guard);plate.position.set(0,2.87,1.125);
+        mesh(new T.BoxGeometry(1.62,.3,.09),lambert({color:0x183a30}),'西入口门亭牌框',false,guard).position.set(0,2.87,1.12);
+        const plate=mesh(new T.PlaneGeometry(1.52,.25),new T.MeshBasicMaterial({map:texture(c)}),'西入口门亭牌',false,guard);plate.position.set(0,2.87,1.18);
         addObstacle(s,-4.0,4.6,1.42);
       }
       // Yellow barrier arm (raised) in its cabinet at the right of the lane.

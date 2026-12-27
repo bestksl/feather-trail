@@ -1279,24 +1279,23 @@ const Dashu5Scene=(()=>{
         let sx=st.x+rt[0]*2.5+fw[0]*2.2,sz=st.z+rt[1]*2.5+fw[1]*2.2,placed=false;
         // Find a verge spot that satisfies the actual 18–22 m major-road widths.
         for(const d of [2.5,4.5,6.5,8.5,11,14,17,20]){
-          for(const side of [1,-1]){
+          // The first verge at 滨水林 is under a low bough.
+          if(i===26&&d<4.5)continue;
+          for(const side of i===26?[-1,1]:[1,-1]){
             const xx=st.x+rt[0]*d*side+fw[0]*2.2,zz=st.z+rt[1]*d*side+fw[1]*2.2;
-            if(S.trail(xx,zz,true)>1.0&&S.walkable(xx,zz)&&!S.board(xx,zz)){sx=xx;sz=zz;placed=true;break}
+            if(S.trail(xx,zz,true)>1.0&&S.walkable(xx,zz)&&!S.board(xx,zz)&&
+               !obstacles.some(o=>hypot(o.x-xx,o.z-zz)<o.r+1.4)){sx=xx;sz=zz;placed=true;break}
           }
           if(placed)break;
         }
         const sy=ground(sx,sz),g=new T.Group();g.position.set(sx,sy,sz);g.rotation.y=Math.atan2(st.x-sx,st.z-sz);scene.add(g);
         for(const px of [-.82,.82]){const post=mesh(new T.BoxGeometry(.11,1.62,.11),wood,'西扩 · '+capitals[k]+' · 牌柱',false,g);post.position.set(px,.81,0);}
         const c=document.createElement('canvas');c.width=512;c.height=220;const q=c.getContext('2d');
-        q.fillStyle='#203e31';q.fillRect(0,0,512,220);q.strokeStyle='#c7a968';q.lineWidth=6;q.strokeRect(5,5,502,210);
-        q.fillStyle='#f7e5ac';q.textAlign='center';q.font='bold 62px sans-serif';q.fillText(capitals[k],256,88);
-        q.fillStyle='#c1d1c0';q.font='28px sans-serif';q.fillText(subs[k],256,150);
-        q.fillStyle='#c7a968';q.fillRect(72,170,368,2);
-        const b=mesh(new T.PlaneGeometry(2.15,.93),new T.MeshBasicMaterial({map:texture(c)}),'西扩 · '+capitals[k]+' · 站牌',false,g);
+        Patina.sign(q,capitals[k],'trail',subs[k]);
+        const b=mesh(Patina.board(T,2.15,.93,.13),new T.MeshBasicMaterial({map:texture(c)}),'西扩 · '+capitals[k]+' · 站牌',false,g);
         b.position.set(0,1.31,0);
-        const bback=b.clone();bback.rotation.y=Math.PI;g.add(bback);
         // A small approach panel tells the target H, reinforcing the same scale.
-        const hc=document.createElement('canvas');hc.width=128;hc.height=128;const hq=hc.getContext('2d');hq.fillStyle='#1e3328';hq.fillRect(0,0,128,128);hq.fillStyle='#e0c57d';hq.font='bold 56px sans-serif';hq.textAlign='center';hq.textBaseline='middle';hq.fillText(Math.round(st.H),64,67);
+        const hc=document.createElement('canvas');hc.width=128;hc.height=128;const hq=hc.getContext('2d');Patina.sign(hq,String(Math.round(st.H)),'trail','',56);
         const hp=mesh(new T.PlaneGeometry(.42,.42),new T.MeshBasicMaterial({map:texture(hc)}),'西扩 · 高程牌',false,g);hp.position.set(1.28,1.72,0);
         const hback=hp.clone();hback.rotation.y=Math.PI;g.add(hback);
       }
@@ -1313,7 +1312,7 @@ const Dashu5Scene=(()=>{
         const sxx=st.x+4.25,szz=st.z+.85,sy0=cy+.13,sg=new T.Group();sg.position.set(sxx,sy0,szz);sg.rotation.y=Math.atan2(st.x-sxx,st.z-szz);scene.add(sg);
         mesh(new T.BoxGeometry(1.05,1.95,.42),lambert({color:0xc6bfa7}),'祥云广场 · 石碑',false,sg).position.y=1.0;
         mesh(new T.BoxGeometry(1.3,.22,.62),slate,'祥云广场 · 石碑座',false,sg).position.y=.11;
-        const sc=document.createElement('canvas');sc.width=128;sc.height=420;const sq=sc.getContext('2d');sq.fillStyle='#f2e5bc';sq.fillRect(0,0,128,420);sq.fillStyle='#3d2d22';sq.font='bold 62px serif';sq.textAlign='center';sq.textBaseline='middle';['祥','云','广','场'].forEach((ch,j)=>sq.fillText(ch,64,70+j*91));
+        const sc=document.createElement('canvas');sc.width=128;sc.height=420;const sq=sc.getContext('2d');Patina.panel(sq,'祥云广场','stone',{bg:'#e4d7b9'});sq.fillStyle='#3d2d22';sq.font='bold 62px serif';sq.textAlign='center';sq.textBaseline='middle';['祥','云','广','场'].forEach((ch,j)=>sq.fillText(ch,64,70+j*91));
         const sp=mesh(new T.PlaneGeometry(.61,1.72),new T.MeshBasicMaterial({map:texture(sc)}),'祥云广场 · 石碑字',false,sg);sp.position.set(0,1.02,.217);
         const sb=sp.clone();sb.position.z=-.217;sb.rotation.y=Math.PI;sg.add(sb);
         for(const a of [.2,1.55,2.75,3.9,5.15]){
@@ -1356,8 +1355,8 @@ const Dashu5Scene=(()=>{
           mesh(new T.BoxGeometry(.86,1.95,.07),trimM,'祥云广场 · 木屋门',false,cg).position.set(0,1.28,1.37);
           for(const sd of [-1,1]){const sl=mesh(new T.BoxGeometry(4.75,.18,1.95),roofM,'祥云广场 · 服务木屋瓦顶',false,cg);sl.position.set(0,3.33,sd*.79);sl.rotation.x=sd*.42;}
           mesh(new T.BoxGeometry(4.85,.22,.3),roofM,'祥云广场 · 服务木屋屋脊',false,cg).position.y=3.85;
-          const bc=document.createElement('canvas');bc.width=768;bc.height=190;const bq=bc.getContext('2d');bq.fillStyle='#173a2f';bq.fillRect(0,0,768,190);bq.strokeStyle='#c4a361';bq.lineWidth=6;bq.strokeRect(5,5,758,180);bq.textAlign='center';bq.textBaseline='middle';bq.fillStyle='#f4e1a9';bq.font='bold 72px sans-serif';bq.fillText('西扩景区 · 游客服务',384,76,710);bq.font='35px sans-serif';bq.fillStyle='#c5d3bf';bq.fillText('祥云广场  ·  咨询 / 导览 / 饮水',384,145,700);
-          const bm=mesh(new T.PlaneGeometry(2.75,.68),new T.MeshBasicMaterial({map:texture(bc)}),'祥云广场 · 服务木屋招牌',false,cg);bm.position.set(0,2.93,1.42);
+          const bc=document.createElement('canvas');bc.width=768;bc.height=190;const bq=bc.getContext('2d');Patina.sign(bq,'西扩景区 · 游客服务','trail','祥云广场  ·  咨询 / 导览 / 饮水',72);
+          const bm=mesh(Patina.board(T,2.42,.56,.11),new T.MeshBasicMaterial({map:texture(bc)}),'祥云广场 · 服务木屋招牌',false,cg);bm.position.set(0,2.61,1.47);
           obstacles.push({x:cab.x,z:cab.z,r:2.7});
         }
       }
@@ -1588,24 +1587,24 @@ const Dashu5Scene=(()=>{
         for(let k=0;k<10;k++){const a=k*.628,rx=poolX+cos(a)*4.0,rz=poolZ+sin(a)*2.55;const rk=mesh(new T.IcosahedronGeometry(.45+(k%3)*.18,0),lambert({color:k%2?0x8f8b7c:0x9f9987}),'动物园 · 黑熊水池石',false);rk.position.set(rx,ground(rx,rz)+.25,rz);rk.scale.set(1,.7,1);}
       }
 
-      // 两面的看板：总导览 + 桥头说明。写字朝游客来路，背面翻 180° 不镜像。
+      // 双面看板的立柱收进木框，正反两面都能读全正文。
       function zooSign(px,pz,facex,facez,title,lines,w,h){
         const gy=ground(px,pz),grp=new T.Group();grp.position.set(px,gy,pz);grp.rotation.y=Math.atan2(facex-px,facez-pz);scene.add(grp);
         const cw=1024,ch=Math.max(420,Math.round(cw*h/w));const cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const zc=cv.getContext('2d');
-        zc.fillStyle='#15382c';zc.fillRect(0,0,cw,ch);zc.strokeStyle='#c7a968';zc.lineWidth=8;zc.strokeRect(7,7,cw-14,ch-14);
+        Patina.panel(zc,title,'trail');
         zc.fillStyle='#f8e5ae';zc.textAlign='left';zc.font='bold 58px sans-serif';zc.fillText(title,46,81);
         zc.fillStyle='#c7a968';zc.fillRect(42,100,cw-84,3);
         zc.fillStyle='#d8e1cb';zc.font='30px sans-serif';
         const gap=Math.min(72,(ch-160)/Math.max(1,lines.length));
         lines.forEach((ln,j)=>zc.fillText(ln,44,151+j*gap, cw-88));
         const mat=new T.MeshBasicMaterial({map:texture(cv)});
-        const board=mesh(new T.PlaneGeometry(w,h),mat,'动物园 · 导览牌 · '+title,false,grp);board.position.set(0,h*.5+1.05,0);
-        const backb=board.clone();backb.rotation.y=Math.PI;grp.add(backb);
+        const board=mesh(Patina.board(T,w,h,.19),mat,'动物园 · 导览牌 · '+title,false,grp);board.position.set(0,h*.5+1.05,0);
         for(const px2 of [-w*.34,w*.34]){const pole=mesh(new T.BoxGeometry(.16,2.25,.16),lambert({color:0x5c4a38}),'动物园 · 导览牌柱',false,grp);pole.position.set(px2,1.115,0)}
         return grp;
       }
       // 桥头说明（起点外侧）
-      const bpt=bp[2],bn=nrm[2];
+      // Put the panel between rail posts (which occupy even stations).
+      const bpt=bp[1],bn=nrm[1];
       let bsx=bpt[0]+bn[0]*5.0,bsz=bpt[1]+bn[1]*5.0;
       if(S.trail(bsx,bsz,true)<1.0||!S.walkable(bsx,bsz)){bsx=bpt[0]-bn[0]*5.0;bsz=bpt[1]-bn[1]*5.0}
       zooSign(bsx,bsz,bpt[0],bpt[1],'诺亚方舟 · 观景桥',[
@@ -1761,14 +1760,13 @@ const Dashu5Scene=(()=>{
       // Red-billed, black-legged lookalikes around the pond add the rest of the
       // official species list on a compact name board at the south entrance.
       const birdC=document.createElement('canvas');birdC.width=1024;birdC.height=640;const bq=birdC.getContext('2d');
-      bq.fillStyle='#14372c';bq.fillRect(0,0,1024,640);bq.strokeStyle='#c7aa67';bq.lineWidth=8;bq.strokeRect(7,7,1010,626);
+      Patina.panel(bq,'百鸟园','trail');
       bq.fillStyle='#f8e5ae';bq.font='bold 56px sans-serif';bq.fillText('百鸟园 · 天网鸟园',44,78);bq.fillStyle='#c7a968';bq.fillRect(42,98,940,3);
       bq.fillStyle='#d6e2cf';bq.font='28px sans-serif';
       ['官方资料：约 40 种 · 200 余只；天鹅湖、湿地、山林与上方笼养区。','水禽：黑天鹅 · 疣鼻天鹅 · 斑头雁 · 鸬鹚 · 鸳鸯 · 白鹈鹕','涉禽：小白鹭 · 丹顶鹤 · 白鹤 · 东方白鹳','林鸟 · 陆禽：画眉 · 白鹇 · 红腹锦鸡 · 鹦鹉 · 孔雀　猛禽：秃鹫','沿木栈道到池心廊桥；请不要投喂，飞鸟会自己落在枝头。'].forEach((ln,i)=>bq.fillText(ln,44,152+i*82,940));
       const bmat=new T.MeshBasicMaterial({map:texture(birdC)});
-      const bsign=mesh(new T.PlaneGeometry(4.0,2.5),bmat,'百鸟园 · 物种导览牌',false);bsign.position.set(cx-2.0,ground(cx-2.0,cz+28)+2.0,cz+28);
+      const bsign=mesh(Patina.board(T,4,2.5,.2),bmat,'百鸟园 · 物种导览牌',false);bsign.position.set(cx-2.0,ground(cx-2.0,cz+28)+2.0,cz+28);
       bsign.rotation.y=0; // front (+z) faces south towards arriving visitors
-      const bsignBack=bsign.clone();bsignBack.rotation.y=Math.PI;bsignBack.position.z=cz+28.02;scene.add(bsignBack);
       // 木柱收在牌面两侧略后方，不压在文字上。
       for(const dx of [-2.16,2.16]){const p=mesh(new T.BoxGeometry(.16,2.4,.16),woodA,'百鸟园 · 导览牌柱',false);p.position.set(cx-2.0+dx,ground(cx-2.0,cz+28)+1.2,cz+27.95)}
     }
@@ -1799,11 +1797,8 @@ const Dashu5Scene=(()=>{
         const gy=ground(sx,sz),g=new T.Group();g.position.set(sx,gy,sz);g.rotation.y=Math.atan2(st.x-sx,st.z-sz);scene.add(g);
         for(const px of [-.61,.61]){const p=mesh(new T.BoxGeometry(.09,1.28,.09),postMat,'站点牌 · '+st.name+' · 柱',false,g);p.position.set(px,.64,0);}
         const c=document.createElement('canvas');c.width=512;c.height=196;const q=c.getContext('2d');
-        q.fillStyle='#203c30';q.fillRect(0,0,512,196);q.strokeStyle='#c6a761';q.lineWidth=5;q.strokeRect(4,4,504,188);
-        q.fillStyle='#f8e5ae';q.textAlign='center';q.font='bold 62px sans-serif';q.fillText(st.name,256,87,460);
-        q.fillStyle='#b9cbb9';q.font='28px sans-serif';q.fillText('海拔 '+st.H.toFixed(1)+' m',256,144);
-        const b=mesh(new T.PlaneGeometry(1.5,.575),new T.MeshBasicMaterial({map:texture(c)}),'站点牌 · '+st.name,false,g);b.position.set(0,1.34,.054);
-        const bk=b.clone();bk.position.z=-.054;bk.rotation.y=Math.PI;g.add(bk);
+        Patina.sign(q,st.name,'trail','海拔 '+st.H.toFixed(1)+' m');
+        const b=mesh(Patina.board(T,1.5,.575,.108),new T.MeshBasicMaterial({map:texture(c)}),'站点牌 · '+st.name,false,g);b.position.set(0,1.34,0);
       }
     }
     const cylinder=new T.CylinderGeometry(.65,1,1,6),plane=new T.PlaneGeometry(1,1),ico=new T.IcosahedronGeometry(1,0);
@@ -1837,11 +1832,7 @@ const Dashu5Scene=(()=>{
           const y=ground(x,z),rise=Math.round(S.peak-y);
           const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
           const g=canvas.getContext('2d');
-          g.fillStyle='#243f32';g.fillRect(0,0,512,256);
-          g.fillStyle='#fff1c8';g.textAlign='center';g.font='bold 72px sans-serif';
-          g.fillText(st.ascent+' ↑',256,104,470);
-          g.fillRect(26,133,460,3);g.font='56px sans-serif';
-          g.fillText('距山顶高差 '+rise+' 米',256,212,465);
+          Patina.sign(g,st.ascent+' ↑','trail','距山顶高差 '+rise+' 米',72);
           box(x,y+.53,z,.14,1.78,.14,0x563e2b,-st.yaw);
           box(x,y+1.65,z,1.5,.78,.12,0x906e47,-st.yaw);
           const face=mesh(new T.PlaneGeometry(1.4,.7),new T.MeshBasicMaterial({map:texture(canvas)}),'登山路标');

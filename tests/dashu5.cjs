@@ -64,6 +64,23 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         scatter.add(duff.value);
       }
       if(scatter.size!==1)throw Error('paths and forest must share leaf litter');
+      // Both side halls face into the courtyard. A world-aligned sign
+      // will clip through a beam when the wing turns a quarter circle.
+      for(const [name,side] of [['弥陀殿',1],['药师殿',-1]]){
+        const plaque=scene.getObjectByName('开福寺 · '+name);
+        if(!plaque||Math.abs(plaque.rotation.y-side*Math.PI/2)>.001)throw Error(name+' plaque turned away');
+      }
+      const stonework=new Set();
+      scene.getObjectByName('开福寺 · 五进院落').traverse(o=>{
+        if(!o.geometry?.getAttribute('ornament'))return;
+        const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
+          fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+        o.material.onBeforeCompile(shader);
+        const texture=shader.uniforms.kWear?.value;
+        if(!texture?.generateMipmaps||texture.image.width>256)throw Error('temple surface tile');
+        stonework.add(texture);
+      });
+      if(stonework.size!==1)throw Error('the two temple models must share one surface tile');
       const features={};
       for(const n of ['入口前场铺装','入口须知','入口花境','入口灯座','入口主标识','入口服务亭牌',
         '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',

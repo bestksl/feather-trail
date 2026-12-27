@@ -1908,6 +1908,12 @@ const Heng=(()=>{
     t.colorSpace=T.SRGBColorSpace;
     return t;
   }
+  // Place the inscriptions on the two raised courts. Their masonry and
+  // letter faces share a position so a change to the crest moves both.
+  const markers=[
+    ['溢流坝',41.68,-13.6,2.9,1],
+    ['淠河总干渠',76.4,29.93,2.48,-1]
+  ];
   function furnish({box,add,post,lodge,tree,shelter,sign,obstacles,rand,random,level,season}){
     const brick=0xa6452b,stone=0xbeb8a6,trim=0xe2cc9d,iron=0x35454a,tile=0x344047,gold=0xd2a94e;
     const conc=0xd3ccb6,conc2=0xc4bda8,dark=0x3f5f68;
@@ -2511,6 +2517,12 @@ const Heng=(()=>{
       for(let i=1;i<5;i++)box(74.62,crest+.036,23.96+i*1.49,8.74,.01,.045,0xb9ae99);
       ramp(79,86,27.68,7.44,6.002,0xcabea5);
       box(96,6.013,28.3,20,.085,8.5,0xc7bba7);
+      for(const [,x,z,w] of markers){
+        box(x,crest+.12,z,.62,.23,w+.4,0xaca694);
+        box(x,crest+.91,z,.36,1.37,w+.22,0xd6ceb9);
+        box(x,crest+1.64,z,.48,.12,w+.34,trim);
+        for(let i=-2;i<=2;i++)obstacles.push({x,z:z+i*w/5,r:.42});
+      }
       // Separate court on the far bank by 清渠桥. Keep the canal path open.
       const {x:tx,y:ty,z:tz}=tower;
       box(tx,ty-.09,tz,26,.21,20,0xc4bdb0);
@@ -2567,7 +2579,7 @@ const Heng=(()=>{
         const mc=canalC(z);
         box(mc,4.85,z,.95,2.7,3.0,0xa8a18e);box(mc,6.19,z,1.25,.2,3.3,0xd5ceb9);
         for(const x of [x0+.9,canalRailEnd(z)-.35])for(const s of [-1,1])bollard(x,z+s*1.5,6.45);
-        sign(sx0,sx1,name,0);
+        level(floor(sx0,sx1));sign(sx0,sx1,name,0);level(0);
       };
       canalBridge(50,49,70.5,'思源桥',48.0,52.6);
       canalBridge(72,48.5,70.8,'清渠桥',47.4,74.4);
@@ -2593,7 +2605,7 @@ const Heng=(()=>{
       }
       for(const [x,z] of [[54.4,41.8],[65.9,59.2],[54.8,79.3],[65.6,91.8],[56.2,119.4],[68.6,135.2],[68.6,29.4]])
         add('petal',x,5.9,z,.62,.42,.56,0x8b867c,rand(0,6));
-      lampAt(73.5,29.25,2.7);
+      lampAt(73.5,25.26,2.7);
       for(const z of [38,58,78,94,110,126,142])lampAt(canalC(z)+canalW(z)+5.0,z,2.7);
       benchR(70.6,61.5,-PI/2);benchR(70.8,88.0,-PI/2);benchR(72.4,119.4,-PI/2);
     }
@@ -2618,7 +2630,7 @@ const Heng=(()=>{
         box(x,floor(x,z)+.82,z,.1,.1,.6,0x89603a);
       box(73.2,floor(73.2,43.0)+.76,43.0,4.0,.1,.1,0x89603a);
       benchR(74.0,43.8,PI);
-      sign(71.0,47.0,'望河台',PI/2);
+      level(floor(71,47));sign(71,47,'望河台',PI/2);level(0);
       // Trail furniture: posts on the outside of the bends, boulders and lamps.
       for(const [x,z] of [[77.4,54.4],[87.6,60.8],[105.8,54.2],[105.2,39.4],[86.4,35.6],[78.4,47.2],[94.4,62.4],[73.6,62.6]]){
         add('pole',x,floor(x,z)+.42,z,.09,.92,.09,0x6b4528);
@@ -2634,7 +2646,7 @@ const Heng=(()=>{
       box(97,-.04,47,6.0,.14,5.2,0xcfc8b2);
       level(0);
       benchR(92.2,49.4,-PI/2);
-      sign(93.2,43.4,'九公寨',0);
+      level(floor(93.2,43.4));sign(93.2,43.4,'九公寨',0);level(0);
       // Hill forest: dense mixed trees on the slopes, clear of trail & summit.
       for(let i=0;i<340;i++){
         const a=rand(0,2*PI),r=rand(.16,1.04),x=HILL.x+cos(a)*HILL.rx*r,z=HILL.z+sin(a)*HILL.rz*r;
@@ -3064,15 +3076,10 @@ const Heng=(()=>{
     const duff=groundLitter(season,tex);
     // ── sign plates (canvas text) ──────────────────────────────────────────
     const nameplate=(text,w,h,px_,py,pz,ry=0,font=118,style={})=>{
-      const bg=style.bg||'#1f3838',fg=style.fg||'#f8df9c',bd=style.bd||'#dcb977';
       const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
-      const q=c.getContext('2d');
-      q.fillStyle=bg;q.fillRect(0,0,c.width,c.height);
-      q.lineWidth=8;q.strokeStyle=bd;q.strokeRect(9,9,c.width-18,c.height-18);
-      q.font='bold '+font+'px serif';q.fillStyle=fg;q.textAlign='center';q.textBaseline='middle';
-      q.fillText(text,c.width/2,c.height/2+font*.03);
+      Patina.sign(c.getContext('2d'),text,style.bg?'stone':'trail','',Math.min(font,c.height*.67),style);
       const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex(c),side:T.DoubleSide}));
-      m.position.set(px_,py,pz);m.rotation.y=ry;scene.add(m);occluders.push(m);return m;
+      m.name='横排头 · '+text;m.position.set(px_,py,pz);m.rotation.y=ry;scene.add(m);occluders.push(m);return m;
     };
     const stoneStyle={bg:'#d8d1bb',fg:'#353b33',bd:'#9d937a'};
     nameplate('淠史杭工程展览馆',11,1.72,58,6.08,-126.36,0,112);
@@ -3081,12 +3088,12 @@ const Heng=(()=>{
     for(const side of [-1,1])nameplate('横排头',4.1,1.02,spine(archZ),crest+5.47,archZ+side*.231,
       side<0?PI:0,196,{bg:'#ded7bc',fg:'#8d3826',bd:'#a18e6a'});
     qingyuan(scene,occluders);
-    nameplate('清源楼',2.96,.75,tower.x-5.64,tower.y+4.05,tower.z,-PI/2,162);
+    nameplate('清源楼',2.96,.75,tower.x-5.86,tower.y+3.57,tower.z,-PI/2,162);
     nameplate('望湖阁',2.5,.8,22,floor(22,137.8)+4.02,135.74,PI,150);
     nameplate('横排头水利枢纽',9.45,.91,55.23,crest+7.93,18.13,PI-Math.atan2(3.5,30),88,stoneStyle);
     nameplate('进水闸',3.24,.76,54.77,crest+7.93,22.1,-Math.atan2(3.5,30),192,stoneStyle);
-    nameplate('溢流坝',2.9,.92,40.71,bankCrest(-12.5)+.42,-12.5,-PI/2,116,stoneStyle);
-    nameplate('淠河总干渠',3.3,.88,71.34,7.42,31.0,-PI/2,124,stoneStyle);
+    for(const [name,x,z,w,s] of markers)
+      nameplate(name,w,.92,x+s*.191,crest+1.01,z,s*PI/2,Math.min(174,826/name.length),stoneStyle);
     nameplate('九公寨',2.7,.84,72.14,7.36,49.4,-PI/2,134,stoneStyle);
     nameplate('翠微亭',2.3,.7,93.98,18.2,47.0,-PI/2,138);
     // ── unify the terrain: one heightfield built from floor() ────────────
