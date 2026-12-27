@@ -14,7 +14,7 @@ const PeerPhoto=(()=>{
     return null;
   }
   function stage(list,shot,solo,action,spot){
-    const floor=(x,z)=>Trail.floor(x,z,cam.place),ordered=[...list].sort((a,b)=>a.team-b.team);
+    const floor=World.footing,ordered=[...list].sort((a,b)=>a.team-b.team);
     const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
     const {x:cx,z:cz,yaw:ang}=spot||{x:.25,z:12.6,yaw:.07},dist=solo?3.45:6.1;
     const targetY=floor(cx,cz)+(action?1.05:.96);
@@ -53,7 +53,7 @@ const PeerPhoto=(()=>{
       if(staged)for(const bird of flock.values()){
         if(bird.visible){bird.visible=false;hidden.push(bird)}
       }
-      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:(x,z)=>Trail.floor(x,z,cam.place));
+      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:World.footing);
       // Give the backlit group a gentle fill without changing the forest.
       if(staged)root.getObjectByName('Photographers').material.color.setRGB(1.39,1.36,1.30);
       renderer.setDrawingBufferSize(w,h,1);

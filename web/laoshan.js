@@ -360,14 +360,14 @@ const Laoshan=(()=>{
     const run=start=>max(0,min(1,(d-start)/lobby.run));
     return mix(hotelBase,court.top,(run(lobby.back)+run(upperStart))/2);
   }
-  function hotelFloor(x,z){
+  function hotelFloor(x,z,fallback=bed){
     const [r,d]=courtPlan(x,z),a=abs(r),u=a-court.half,v=court.bend-d;
     if(u<=0&&d>=lobby.back&&d<=56.35)
       return a<lobby.half&&d<lobbyTop?stairHeight(d):court.top;
     if(u>=0&&v>=0&&abs(hypot(u,v)-court.radius)<=court.width)
       return laneHeight(Math.atan2(u,v)*2/PI);
     if(a<=(d<71?33.3:42)&&d>=55&&d<=courtRim(r))return court.base;
-    return bed(x,z);
+    return fallback(x,z);
   }
   // [first bay, count, offset, depth, floors, stair end] in local metres.
   // OSM relation 20586674. Fit the six-metre guest bays around its three
@@ -1292,6 +1292,26 @@ const Laoshan=(()=>{
     const southBay=(x,z)=>z===-738&&(x===-420||x===-280);
     const fineBank=(x,z)=>southBay(x,z)||
       x===-280&&z===-258||x===-140&&z===-498||x===0&&(z===-378||z===-498||z===-978);
+    // The ring road is painted directly on the terrain. Follow the
+    // rendered SW–NE triangle split, including welded 2 m / 4 m seams.
+    const walkTiles=new Map();
+    function terrainBed(x,local){
+      const z=worldZ(local);
+      const group=walkTiles.get(Math.floor(x/128)*1024+Math.floor(z/128));
+      if(group)for(const {p,x0,z0,nx,nz,dx,dz} of group){
+        const u=(x-x0)/dx,v=(z-z0)/dz;
+        if(u<0||v<0||u>nx||v>nz)continue;
+        const i=min(nx-1,Math.floor(u)),j=min(nz-1,Math.floor(v)),a=u-i,b=v-j;
+        const k=(j*(nx+1)+i)*3+1,h=p[k],east=p[k+3],south=p[k+3*(nx+1)];
+        const y=a+b<=1?h*(1-a-b)+east*a+south*b:
+          east*(1-b)+south*(1-a)+p[k+3*(nx+2)]*(a+b-1);
+        // Retain the narrow dry edge at the waterline.
+        return y<=0?max(y,bed(x,local)):y;
+      }
+      return bed(x,local);
+    }
+    const terrainAt=surface((x,z)=>harbourSteps(x,z)?jettyY(x):board(x,z)?1.1:
+      abs(x-hotel.x)<100&&abs(z-hotel.z)<105?hotelFloor(x,z,terrainBed):terrainBed(x,z),-5,paved,pierY);
     function terrain(x0,z0,nx,nz,dx,dz){
       const bay=southBay(x0,z0),fine=fineBank(x0,z0);
       const b={p:[],u:[],c:[],i:[]},stride=nx+1,roadUV=[];
@@ -1417,6 +1437,13 @@ const Laoshan=(()=>{
       const mesh=install(geometry(b),m,false);
       if(road)mesh.geometry.setAttribute('setback',new T.Float32BufferAttribute(roadUV,1));
       if(z0<144)mesh.geometry.translate(0,0,-gap);
+      const p=mesh.geometry.attributes.position.array,tile={p,x0,z0:p[2],nx,nz,dx,dz};
+      for(let i=Math.floor(x0/128);i<=Math.floor((x0+nx*dx)/128);i++)
+        for(let j=Math.floor(tile.z0/128);j<=Math.floor((tile.z0+nz*dz)/128);j++){
+          const key=i*1024+j;
+          if(!walkTiles.has(key))walkTiles.set(key,[]);
+          walkTiles.get(key).push(tile);
+        }
       (z0<144?isletMeshes:inlandMeshes).push(mesh);
       patch(mesh);
     }
@@ -5392,7 +5419,7 @@ const Laoshan=(()=>{
       return !occupiedGround(x,z,r);
     }
 
-    return {obstacles,occluders,lakeLife,openGround,setSplats:()=>0,
+    return {terrainAt,obstacles,occluders,lakeLife,openGround,setSplats:()=>0,
       tick(t,camera,reduce,aboard=false){
         if(sailing!==aboard)cached=false;
         sailing=aboard;

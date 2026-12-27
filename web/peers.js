@@ -69,7 +69,7 @@ window.PeerDemo=(()=>{
     lineup(blue.length>2||red.length>3?blue.slice(0,1).concat(red.slice(0,2)):ids);
     if(ids.length!==chosen.length)store.set('aiSquad',chosen.join(','));
   }
-  const ground=(x,z)=>Trail.floor(x,z,World.cam.place);
+  const ground=(x,z)=>World.footing(x,z);
   function outfit(){
     // Sample once per new companion, without duplicating another coat.
     const used=new Set([skin?.id,...people.map(p=>p.skin)]);

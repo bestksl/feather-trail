@@ -227,11 +227,11 @@ const Ferry=(()=>{
     voyage=null;status();
     dockSelected();
     const [,x,z,yaw,pitch]=stops[port][0];
-    Object.assign(view,{x,z,y:Laoshan.floor(x,z)+1.62,yaw,pitch});
+    Object.assign(view,{x,z,y:World.footing(x,z)+1.62,yaw,pitch});
   }
   function settle(x,z,yaw,pitch){
     releaseAll();stopScan();clearFocus();PanGyro.reset();hideTips();
-    Object.assign(cam,{x,z,yaw,pitch,y:Laoshan.floor(x,z)+1.62,blocked:false,
+    Object.assign(cam,{x,z,yaw,pitch,y:World.footing(x,z)+1.62,blocked:false,
       velocityX:0,velocityZ:0,sway:0,bob:0,crouched:false,stance:0,flushRadius:5.2});
     World.project();paint(true);
   }

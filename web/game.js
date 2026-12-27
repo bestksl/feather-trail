@@ -1851,7 +1851,7 @@ function locations(){
   showProgress();
 }
 function spawnPhotoView(station){
-  Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+Trail.floor(station.x,station.z,cam.place),
+  Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+World.footing(station.x,station.z),
     yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
 }
 function openFieldMap(){

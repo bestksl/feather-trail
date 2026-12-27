@@ -371,7 +371,57 @@ const Trail=(()=>{
     return [-16,-12,-8,-2,1,4,7,10,13,19].map((z,i)=>
       [shore(z)+(lane?5.8:2.2)+sin(1.74*i)*.88,water+.019,z]);
   }
-  return {parks,dike,pond,pier,lakeRoad,parkRoad,avenue,inland,parkPath,lakeBranches,lakePosts,lake3Branches,lake3Posts,lake3Bank,
+  // Only geometry explicitly marked as walkable belongs here. Roofs, cars,
+  // shrubs and railings can occlude a bird without becoming a floor.
+  function pathIndex(T,paths){
+    const buckets=new Map(),point=new T.Vector3(),matrix=new T.Matrix4(),identity=new T.Matrix4();
+    const key=(i,j)=>i*1024+j;
+    function insert(p,ix){
+      // Store contiguous index ranges in 8 m cells, reusing GPU buffers.
+      // Long thin ribbons are usually only one or two ranges per bucket.
+      for(let i=0;i<ix.length;i+=3){
+        const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;
+        const x=p[a],z=p[a+2],u=p[b],v=p[b+2],s=p[c],t=p[c+2];
+        if(abs((u-x)*(t-z)-(v-z)*(s-x))<1e-8)continue;
+        const j0=Math.floor(min(x,u,s)/8),j1=Math.floor(max(x,u,s)/8);
+        const k0=Math.floor(min(z,v,t)/8),k1=Math.floor(max(z,v,t)/8);
+        for(let j=j0;j<=j1;j++)for(let k=k0;k<=k1;k++){
+          const id=key(j,k);
+          let batch=buckets.get(id);
+          if(!batch)buckets.set(id,batch=[]);
+          const last=batch[batch.length-1];
+          if(last&&last.p===p&&last.end===i)last.end=i+3;
+          else batch.push({p,ix,start:i,end:i+3});
+        }
+      }
+    }
+    for(const mesh of paths){
+      const g=mesh.geometry,attr=g.attributes.position;
+      mesh.updateWorldMatrix(true,false);
+      if(!mesh.isInstancedMesh&&mesh.matrixWorld.equals(identity)){insert(attr.array,g.index.array);continue}
+      for(let j=0;j<(mesh.isInstancedMesh?mesh.count:1);j++){
+        if(mesh.isInstancedMesh){mesh.getMatrixAt(j,matrix);matrix.premultiply(mesh.matrixWorld)}
+        else matrix.copy(mesh.matrixWorld);
+        const p=new Float64Array(attr.count*3);
+        for(let i=0;i<attr.count;i++)point.fromBufferAttribute(attr,i).applyMatrix4(matrix).toArray(p,i*3);
+        insert(p,g.index.array);
+      }
+    }
+    return (x,z,h)=>{
+      const batch=buckets.get(key(Math.floor(x/8),Math.floor(z/8)));
+      if(!batch)return h;
+      for(const {p,ix,start,end} of batch)for(let i=start;i<end;i+=3){
+        const a=ix[i]*3,b=ix[i+1]*3,c=ix[i+2]*3;
+        const u=x-p[a],v=z-p[a+2],bx=p[b]-p[a],bz=p[b+2]-p[a+2],cx=p[c]-p[a],cz=p[c+2]-p[a+2];
+        const det=bx*cz-bz*cx,r=(u*cz-v*cx)/det;
+        if(r< -1e-6||r>1.000001)continue;
+        const s=(v*bx-u*bz)/det;
+        if(s>=-1e-6&&s+r<=1.000001)h=max(h,p[a+1]*(1-s-r)+r*p[b+1]+s*p[c+1]);
+      }
+      return h;
+    };
+  }
+  return {pathIndex,parks,dike,pond,pier,lakeRoad,parkRoad,avenue,inland,parkPath,lakeBranches,lakePosts,lake3Branches,lake3Posts,lake3Bank,
     redTrail,outerPaths2,outerPaths3,outerBridges,shore,far,path,water,board,walkable,elevation,floor,limbs,perches,dryPerch,pools,
     bridges,bridgesAt,halfBridge,paiWalk,paiDistance,islets,archAt,archY,bounds2,bounds3,lake2,lake2D,ring2,pier2At,lake3,lake3D,ring3,pier3At,lakeWaterEdge,lakeWaterScale};
 })();

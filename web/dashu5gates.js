@@ -5,7 +5,7 @@
 // 大蜀山西出入口 road gate with its blue tree sign, round kiosk and guard
 // booth. Only north has a forecourt; the other two are compact road entries.
 const Dashu5Gates=(()=>{
-  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites}){
+  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites,walkPaths}){
     const {cos,sin,PI,abs,hypot,min,max}=Math;
     const site=i=>gateSites.find(s=>s.i===i);
     const N=site(22),S=site(23),W=site(24);
@@ -40,7 +40,8 @@ const Dashu5Gates=(()=>{
       for(let j=0;j<nd;j++)for(let k=0;k<nu;k++){
         const a=j*(nu+1)+k;ix.push(a,a+1,a+nu+1,a+1,a+nu+2,a+nu+1);
       }
-      return mesh(geometry(p,uv,ix),mat,name,false,scene);
+      const slab=mesh(geometry(p,uv,ix),mat,name,false,scene);
+      walkPaths.push(slab);return slab;
     }
     function labelTexture(text,color,w,h){
       const key=[text,color,w,h].join('|');
@@ -663,6 +664,7 @@ const Dashu5Gates=(()=>{
         function run(name,mat,w,h,d,count){
           const item=new T.InstancedMesh(new T.BoxGeometry(w,h,d),mat,count);
           item.name=name;g.add(item);
+          if(name.startsWith('南门登山石阶'))walkPaths.push(item);
           return (j,x,y,z,rx=0,rz=0,length=1)=>{
             part.position.set(x,y,z);part.rotation.set(rx,0,rz);part.scale.set(1,1,length);
             part.updateMatrix();item.setMatrixAt(j,part.matrix);

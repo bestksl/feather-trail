@@ -65,7 +65,7 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
       const [x,z]=await coords();
       assert.ok(Math.hypot(x-stop.x,z-stop.z)<.02,dest.name);
       assert.ok(await p.evaluate(()=>!cam.ride&&!FieldDrive.cruise&&!Waypoint.planning&&
-        Math.abs(cam.y-Trail.floor(cam.x,cam.z,cam.place)-1.62)<.01));
+        Math.abs(cam.y-World.footing(cam.x,cam.z)-1.62)<.01));
       assert.equal(await p.evaluate(()=>!!Waypoint.goal),Math.hypot(x-dest.x,z-dest.z)>1.8);
       if(id===4||id===5)await shot('arrival'+id);
       const cooling=await p.evaluate(()=>Waypoint.shuttleCooldown);

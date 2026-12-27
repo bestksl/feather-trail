@@ -46,6 +46,19 @@ for(const outside of [8,-15,NaN]){
   check(p,x=>x<-.05?outside:1);
   assert.ok(leftFoot().distanceTo(new THREE.Vector3(0,1,-.093))<1e-5,'keep the step along the edge');
 }
+// Check rendered vertices, including the leading toe at full stride.
+for(const lod of [1,2])for(const yaw of [0,.75,Math.PI/2,Math.PI,4.3])
+  for(const step of [0,.6,1.5,3.9])for(const hop of [0,.31]){
+    const floor=(x,z)=>3+.27*x-.39*z;
+    model.update([{...p,id:1,lod,yaw,step,gait:step?1:0,hop}],floor);
+    const {index,attributes:{position},drawRange}=mesh.geometry;
+    let low=Infinity;
+    for(let j=0;j<drawRange.count;j++){
+      const i=index.getX(j);
+      low=Math.min(low,position.getY(i)-floor(position.getX(i),position.getZ(i))-hop);
+    }
+    assert.ok(low>-.01&&low<.025,'sole clearance '+[lod,yaw,step,hop,low]);
+  }
 model.update([{...p,rider:{base:1,height:.813,bike:true,pilot:true}}],()=>assert.fail('rider must use footrests'));
 assert.ok(leftFoot().y>1.2);
 assert.equal(shadow.count,0);

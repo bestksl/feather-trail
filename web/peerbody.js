@@ -556,6 +556,29 @@ const PeerBody=(()=>{
       foot.x=foot.z=0;
       return 0;
     }
+    // A planted ankle alone leaves the toe inside uphill paths. Fit the
+    // visible boot to its footprint, ignoring drops over a pier or a kerb.
+    function bootSupport(foot,tx,floor,ankle){
+      const x=X+C*foot.x-S*foot.z,z=Z+S*foot.x+C*foot.z;
+      function height(u,v){
+        const d=floor(x+C*u-S*v,z+S*u+C*v)-ankle;
+        return Math.abs(d)<=maxStep?d:0;
+      }
+      const left=height(-.068,0),right=height(.068,0);
+      const heel=height(0,.07),tip=height(tx,-.186);
+      let dx=Math.max(-.9,Math.min(.9,(right-left)/.136));
+      let dz=Math.max(-.9,Math.min(.9,(heel-tip+dx*tx)/.256));
+      // A discontinuous kerb is not a steep ramp. Put the whole foot
+      // on the upper tread, lifting the ankle and knee with the shoe.
+      if(Math.abs(left+right)>.05||Math.abs(heel-.07*dz)>.025)dx=dz=0;
+      const lift=Math.max(0,left+.068*dx,right-.068*dx,heel-.07*dz,tip-tx*dx+.186*dz);
+      return {x,z,sx:C*dx-S*dz,sz:S*dx+C*dz,lift:lift/H};
+    }
+    function fitBoot(start,foot,{x,z,sx,sz},near){
+      const sole=Y+H*(foot.y-.079),offset=near?0:.019*H;
+      for(let i=start*3+1;i<at*3;i+=3)
+        pos[i]=Math.max(sole,pos[i]-offset)+sx*(pos[i-1]-x)+sz*(pos[i+1]-z);
+    }
     function tilt(a,b,base){
       return Math.abs(a-base)<=maxStep&&Math.abs(b-base)<=maxStep?Math.atan2(a-b,.30):0;
     }
@@ -602,7 +625,9 @@ const PeerBody=(()=>{
         const swing=Math.max(0,-s*Math.cos(phase));
         const rise=.112*swing*swing*walk;
         const foot=v(x,.081+rise,z);
-        const ground=rider?0:plant(foot,floor,base);
+        const ankle=rider?0:plant(foot,floor,base),tx=(posed?.034:.016)*s;
+        const contact=mid&&!rider?bootSupport(foot,tx,floor,base+H*ankle):null;
+        const ground=ankle+(contact?.lift??0);
         foot.y+=ground;
         const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.30*low);
         const hip=v(s*.083,.877+b,.03);
@@ -628,22 +653,23 @@ const PeerBody=(()=>{
           solid(foot,knee,near?[[0,.055,.058,.59],[.14,.073,.068],[.21,.061,.064,.78],
             [.31,.07,.073],[.63,.077,.083],[.85,.071,.076,.8],[1,.075,.079]]:
             [[0,.059],[.55,.077],[1,.074,.078,.8]],pant,limb);
-          const bootStart=at;
-          const back=foot.clone().add(v(0,-.023,.07)),toe=foot.clone().add(v((posed?.034:.016)*s,-.037,-.186));
-          solid(back,toe,[[0,.051,.036],[.34,.069,.053],[.82,.065,.029],[1,.047,.018]],boot,limb);
-          const soleY=Y+H*(foot.y-.057);
-          for(let i=bootStart*3+1;i<at*3;i+=3)pos[i]=Math.max(soleY,pos[i]);
           if(kit?.gear==='plush'){
             solid(toward(foot,knee,.11),toward(foot,knee,.37),
               [[0,.076],[.26,.089],[.81,.09],[1,.076]],kit.collar,limb);
-            if(near)for(const side of [-1,0,1]){
-              const tip=toe.clone().add(v(side*.039,0,.017));
-              tube(tip,tip.clone().add(v(0,-.009,side?-.044:-.062)),.026,.016,kit.accent,6);
-            }
           }else if(near){
             const pocket=t=>toward(knee,hip,t).add(v(.083*s,0,-.005));
             solid(pocket(.29),pocket(.61),[[0,.012,.055,.55],[.16,.021,.069],[1,.021,.067]],pant,6);
             solid(pocket(.54),pocket(.62),[[0,.026,.069,.77],[1,.025,.068]],panel,6);
+          }
+          const bootStart=at;
+          const back=foot.clone().add(v(0,-.023,.07)),toe=foot.clone().add(v(tx,-.037,-.186));
+          solid(back,toe,[[0,.051,.036],[.34,.069,.053],[.82,.065,.029],[1,.047,.018]],boot,limb);
+          for(let i=bootStart*3+1;i<at*3;i+=3)pos[i]=Math.max(Y+H*(foot.y-.057),pos[i]);
+          if(near&&kit?.gear==='plush'){
+            for(const side of [-1,0,1]){
+              const tip=toe.clone().add(v(side*.039,0,.017));
+              tube(tip,tip.clone().add(v(0,-.009,side?-.044:-.062)),.026,.016,kit.accent,6);
+            }
           }
           if(near){
             const heel=back.clone().add(v(0,-.044,0)),tip=toe.clone().add(v(0,-.024,0));
@@ -654,6 +680,7 @@ const PeerBody=(()=>{
               tube(pt.clone().add(v(-.046,-.006,.008)),pt.add(v(.046,-.006,-.008)),.004,.004,0x90846c,4);
             }
           }
+          if(contact)fitBoot(bootStart,foot,contact,near);
         }else{
           foot.y-=.081;
           solid(foot,hip,[[0,.065],[.5,.08],[1,.11]],pant,4);

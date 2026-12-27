@@ -132,6 +132,11 @@ for(const s of [-1,1]){
   assert.ok(!Heng.walkable(bankX(41,11),11)&&Heng.walkable(bankX(41.6,11),11),'wing footprint');
 }
 const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
+for(const [x,z] of [[39,-14],[37.41,-46],[-8,134.3],[56,-49],[49,36.5],[-112,129]]){
+  const probe=new T.Raycaster(new T.Vector3(x,80,z),new T.Vector3(0,-1,0));
+  const hit=probe.intersectObject(soil)[0];
+  assert(hit&&Math.abs(land.terrainAt(x,z)-hit.point.y)<.002,'河岸落脚错位 '+[x,z]);
+}
 const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
 const down=new T.Vector3(0,-1,0);
 // The east-bank terrace used to end in the middle of a row of houses.

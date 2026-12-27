@@ -234,7 +234,10 @@ const Dashu5=(()=>{
     return h;
   }
   const naturalGround=ground;
-  function floor(x,z){const cy=crossingY(x,z);if(cy!==undefined)return cy;const ty=towerFloor(x,z);if(ty!==undefined)return ty;if(zooBridge){const by=zooBridge.heightAt(x,z);if(by!==null)return by;}return ground(x,z);}
+  function deckHeight(x,z){
+    return crossingY(x,z)??towerFloor(x,z)??zooBridge?.heightAt(x,z);
+  }
+  function floor(x,z){return deckHeight(x,z)??ground(x,z)}
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
@@ -432,7 +435,7 @@ const Dashu5=(()=>{
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
   const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    lookouts,crossing,ground,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
+    lookouts,crossing,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,
