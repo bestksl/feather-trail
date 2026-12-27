@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山远林按距离简化，近处能看到沿坡伸展的树根和细枝。','长焦取景时，优先保留鸟停靠的枝条。','电脑按 Q 举镜或收镜，方向键跟拍，按住 Shift 微调。空格轻按单拍，长按连拍。'];
+  const notes=['大蜀山开福寺朱墙、半边街店招添了旧纹理，动物园步道和骑行路线重新接通。','横排头修整了进水闸和丰源湖栈桥，沿四面石阶都能登上望湖阁。','姥山岛船塘步道通到湖边，渔村店招和老酒店入口指引更清楚了。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
