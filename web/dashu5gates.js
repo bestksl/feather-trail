@@ -13,6 +13,56 @@ const Dashu5Gates=(()=>{
     const place=(s,u,d)=>[s.x+u*cos(s.yaw)-d*sin(s.yaw),s.z+u*sin(s.yaw)+d*cos(s.yaw)];
     const surface=(s,u,d)=>{const q=place(s,u,d);return max(ground(q[0],q[1]),paving(q[0],q[1]));};
     const addObstacle=(s,u,d,r)=>{const q=place(s,u,d);obstacles.push({x:q[0],z:q[1],r});};
+    // Sample whole runs, including their joints. These footprints go into
+    // the same spatial bins for walking, vehicles and route planning.
+    function blockRun(s,u,d,x,z,r=.24){
+      const n=Math.ceil(hypot(x-u,z-d)/(2*r));
+      for(let j=0;j<=n;j++)addObstacle(s,u+(x-u)*j/n,d+(z-d)*j/n,r);
+    }
+    // One static batch per entrance. Uprights stay vertical while the
+    // sill, coping and rails follow the grade between consecutive posts.
+    function boundary(s,g,name,lines){
+      const parts=[],temp=new T.Object3D(),stone=s===N,iron=stone?0x394746:0x2c5144;
+      const cap=season===3?0xe6ecee:stone?0xb1b7b3:0x546962;
+      function box(x,y,z,w,h,t,c,yaw,slope=0){
+        temp.position.set(x,y,z);temp.scale.set(w,h,t);
+        temp.rotation.set(0,yaw,slope,'YXZ');temp.updateMatrix();
+        parts.push([temp.matrix.clone(),c]);
+      }
+      for(const line of lines){
+        let prev;
+        for(let j=1;j<line.length;j++){
+          const [a,b]=line[j-1],[x,z]=line[j],dx=x-a,dz=z-b;
+          const n=Math.ceil(hypot(dx,dz)/2.42),yaw=Math.atan2(-dz,dx);
+          blockRun(s,a,b,x,z);
+          for(let k=prev?1:0;k<=n;k++){
+            const u=a+dx*k/n,d=b+dz*k/n,y=surface(s,u,d)-gateY(s)+.05;
+            const pier=stone&&(k%3===0||k===n),w=pier?.39:.13;
+            box(u,y+.61,d,w,1.67,w,pier?0x919994:iron,yaw);
+            box(u,y+1.46,d,w+.06,.09,w+.06,cap,yaw);
+            box(u,y+.14,d,w+.07,.44,w+.07,pier?0x747f80:0x81867d,yaw);
+            if(prev){
+              const [l,m,h]=prev,X=(l+u)/2,Z=(m+d)/2,Y=(h+y)/2;
+              const length=hypot(u-l,d-m),slope=Math.atan2(y-h,length);
+              const beam=(at,height,t,c)=>box(X,Y+at,Z,hypot(length,y-h)+.02,height,t,c,yaw,slope);
+              beam(.02,.47,.24,stone?0x858d89:0x797e72);
+              beam(.27,.075,.27,cap);
+              beam(.43,.065,.08,iron);beam(1.31,.074,.095,iron);
+              const count=Math.ceil(length/.215);
+              for(let i=1;i<count;i++){
+                const f=i/count;
+                box(l+(u-l)*f,h+(y-h)*f+.88,m+(d-m)*f,.034,1.01,.042,iron,yaw);
+              }
+            }
+            prev=[u,d,y];
+          }
+        }
+      }
+      const fence=new T.InstancedMesh(new T.BoxGeometry(),lambert({}),parts.length);
+      const tint=new T.Color();
+      parts.forEach(([matrix,c],i)=>{fence.setMatrixAt(i,matrix);fence.setColorAt(i,tint.setHex(c))});
+      fence.name=name;g.add(fence);
+    }
     const gateY=s=>ground(s.x,s.z);
     function gateGroup(s){
       const q=place(s,0,0),g=new T.Group();
@@ -478,12 +528,12 @@ const Dashu5Gates=(()=>{
         slab(light,x,5.11,0,5.52,.33,.93,5.75);
         slab(cap,x,5.44,0,5.81,.12,1.02);
         for(let i=-3;i<=3;i++)slab(0xa09f95,x+i*.4,4.13,-.2,.23,.68,.07);
-        for(const u of [5.54,7.74]){
+        for(const u of [5.54,7.98]){
           slab(iron,s*u,0,-.36,.23,1,.26);slab(0xf2aa2e,s*u,.16,-.36,.24,.64,.28);
-          stop(s*u,-.36,.18);
         }
-        for(let i=0;i<8;i++)slab(0xebac2b,s*(5.63+i*.29),.21,-.36,.043,.61,.055);
-        for(const y of [.23,.79])slab(0xf5b832,s*6.64,y,-.36,2.21,.06,.12);
+        blockRun(N,s*5.54,.36,s*7.98,.36);
+        for(let i=0;i<8;i++)slab(0xebac2b,s*(5.74+i*.29),.21,-.36,.043,.61,.055);
+        for(const y of [.23,.79])slab(0xf5b832,s*6.76,y,-.36,2.45,.06,.12);
       }
       slab(ash,0,4.89,0,10.42,.5,.78);
       slab(0x787973,0,5.37,0,10.33,.14,.87);
@@ -537,6 +587,11 @@ const Dashu5Gates=(()=>{
       // Keep the original footprint and collision envelope.
       northBuilding(prop(s,g,-14.6,2.6,.078),facades,true);
       addObstacle(s,-14.6,2.6,4.4);
+      // Return behind the two buildings, keeping their front steps open.
+      boundary(s,g,'北门石基铁艺护栏',[
+        [[-9.4,0],[-10.9,-.52],[-18.7,-.52],[-22,1],[-26,15],[-25,32],[-29,45]],
+        [[9.4,0],[16.8,0],[21,2],[24,14],[24,30],[28,44]]
+      ]);
       // A handful of trees just beyond the paving, replacing the cleared lawn
       // edges while keeping the arch view open.
       for(const [u,d,h,r] of [[-18.2,9.5,10.5,.24],[-18.4,17,11.5,.24],[-17.7,27,11,.24],[17.6,12.5,10.5,.24],[17.8,24.5,11.5,.24],[17.8,35,10.5,.24],[-8.0,37,10,.22],[8.0,37,10,.22],[-8.8,46,9.5,.22],[8.8,46,10,.22]]){
@@ -587,11 +642,12 @@ const Dashu5Gates=(()=>{
         // Collision: block both ends of the walls so the only way in is the
         // open centre lane. Nothing is added inside |u|<2.35.
         const outer=outerAt(wallD1);
-        for(let u=lane+.42;u<outer;u+=1.02)addObstacle(s,side*u,wallD1+.04,.58);
-        for(let d=.3;d<wallD1;d+=1.2){
-          addObstacle(s,side*(lane+.48),d,.58);
-          if(side<0)addObstacle(s,-outerAt(d)+.45,d,.58);
-        }
+        // Close all four sides of each stepped wall, including the
+        // uphill face, where a walker could previously enter the masonry.
+        const lip=side*(lane+.31);
+        blockRun(s,lip,wallD0,lip,wallD1,.32);
+        for(const d of [wallD0,wallD1])blockRun(s,lip,d,side*(outerAt(d)-.3),d,.32);
+        blockRun(s,side*(outerAt(wallD0)-.38),wallD0,side*(outer-.38),wallD1,.38);
         if(side<0)continue;
         // Both the retaining wall and its coping climb the same hill.
         const wing=60,mid=(outer+wing)/2;
@@ -607,6 +663,9 @@ const Dashu5Gates=(()=>{
         bank('南门沿路石挡墙',stone,wallH+.55,.55,(wallH-.55)/2);
         bank('南门沿路石挡墙压顶',stoneCap,.18,.72,wallH+.09);
       }
+      // Follow the oblique edge of 望江西路. The opposite stone wing
+      // already continues sixty metres along the other side of the lane.
+      boundary(s,g,'南门沿坡护栏',[[[-5.42,0],[-8.2,-6],[-13.45,-17],[-20.9,-33],[-26.4,-45]]]);
       // Brown timber booth sitting on the right-hand retaining wall.
       const booth=prop(s,g,5.05,4.45,.078);
       booth.position.y+=wallH;
@@ -765,15 +824,12 @@ const Dashu5Gates=(()=>{
         for(const y of [1.6,2.45,3.25])mesh(new T.BoxGeometry(.167,.28,.137),dark,'西入口道闸反光条',false,barrier).position.set(-.46,y,0);
         addObstacle(s,3.25,5.0,.6);
       }
-      // Green fence along the right-hand boundary of the lane.
-      const fence=prop(s,g,4.62,4.9,.078);
-      {
-        const green=lambert({color:0x2e5743});
-        for(const z of [-4.0,-2.0,0,2.0,4.0])mesh(new T.BoxGeometry(.09,1.65,.09),green,'西入口绿色围栏柱',false,fence).position.set(0,.83,z);
-        for(const y of [.28,.94,1.58])mesh(new T.BoxGeometry(.07,.065,8.1),green,'西入口绿色围栏横梁',false,fence).position.y=y;
-        for(let k=0;k<9;k++)mesh(new T.BoxGeometry(.045,1.45,.045),green,'西入口绿色围栏栅条',false,fence).position.set(0,.83,-3.6+k*.9);
-        addObstacle(s,4.62,4.9,1.0);
-      }
+      // Join the raised boom to the existing green rail, and the booth
+      // to the round kiosk. Leave the service road and its bend clear.
+      boundary(s,g,'西入口林缘护栏',[
+        [[3.25,5],[4.62,5]],[[4.62,8.9],[4.62,5],[4.62,.9],[10,.4],[18,2],[29,6],[38,8]],
+        [[-4.1,4.6],[-5.25,1.4],[-9.5,.4],[-19,.4],[-28,5],[-39,8]]
+      ]);
       notice(s,g,3.35,7.85,.72);
       bench(s,g,3.25,2.1,-PI/2);bin(s,g,3.15,6.45);
       lamp(s,g,-6.2,7.8);lamp(s,g,6.15,7.95);

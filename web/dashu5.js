@@ -107,7 +107,11 @@ const Dashu5=(()=>{
     const n=gateSites.find(g=>g.i===22);
     const ox=-sin(n.yaw),oz=cos(n.yaw),lx=cos(n.yaw),lz=sin(n.yaw);
     const P=(d,u=0)=>[n.x+ox*d+lx*u,n.z+oz*d+lz*u];
-    for(const r of roads)if(r.kind==='approach'&&hypot(r.points[0][0]-n.x,r.points[0][1]-n.z)<1.5)r.width=6.4;
+    for(const r of roads)if(r.kind==='approach'&&hypot(r.points[0][0]-n.x,r.points[0][1]-n.z)<1.5){
+      // The avenue and the uphill service road meet under the arch.
+      // Omitting this link makes short rides double back through the ring.
+      r.width=6.4;bikePaths.push(r.points);
+    }
     const avenue={name:'北门入口大道',kind:'paving',width:8.4,points:[0,10,22,34,46,62].map(d=>P(d))};
     const loop=[];
     for(let k=0;k<20;k++){const a=k/20*2*PI;loop.push(P(52+10.5*cos(a),19*sin(a)));}
@@ -428,9 +432,14 @@ const Dashu5=(()=>{
   const anchors={},empty=Object.freeze([]);
   const forest=()=>anchors.deep??empty;
   const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
+  function defaultBike(){
+    const g=gateSites[0],c=cos(g.yaw),s=sin(g.yaw);
+    // Left edge of the forecourt, clear of the central arrival lane.
+    return {x:g.x-5.35*c-7.2*s,z:g.z-5.35*s+7.2*c,yaw:g.yaw};
+  }
   function relocateBike({x,z,yaw,layout}={}){
     if(![x,z,yaw].every(Number.isFinite))return null;
-    if(x<westEdge||x>east||z<north||z>limit)return {x:stations[22].x,z:stations[22].z,yaw};
+    if(x<westEdge||x>east||z<north||z>limit)return defaultBike();
     return {x,z,yaw};
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
@@ -438,7 +447,7 @@ const Dashu5=(()=>{
     lookouts,crossing,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
-    spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,relocateBike,cycleBay,
+    spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,
     get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}
   };

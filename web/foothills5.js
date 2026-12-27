@@ -279,7 +279,9 @@ const Foothills5=(()=>{
       }
       for(let j=0;j<16;j++){
         const u=-570+f*(10+j*1.22);
-        box(u,38.06,577,.17,2.12,.17,ebony);solid(u,577,.14);
+        box(u,38.06,577,.17,2.12,.17,ebony);
+        // Cover the span between posts, including the last half rail.
+        for(const offset of [-.39,0,.39])solid(u+offset,577,.235);
         for(const y of [37.44,38.32,38.96])box(u,y,577,1.23,.12,.14,0x554833);
       }
       const desk=x+f*7;
@@ -339,6 +341,7 @@ const Foothills5=(()=>{
         rod([u,37,z],[u,37.91,z],.065,0x454447);
         ball(u,37.95,z,.1,.1,.1,brass);solid(u,z,.12);
         if(i<3){
+          for(let j=1;j<4;j++)solid(u,z+1.75*j/4,.12);
           rod([u,37.84,z],[u,37.67,z+.875],.035,0xa94c31);
           rod([u,37.67,z+.875],[u,37.84,z+1.75],.035,0xa94c31);
         }

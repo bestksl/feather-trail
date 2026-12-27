@@ -267,7 +267,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',
         '南门岗亭墙','南门蓝色遮阳棚','南门绿色铁栅','南门石挡墙','南门登山石阶','南门登山扶手',
         '南门标识牌面','南门岗亭牌',
-        '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
+        '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口林缘护栏',
         '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','南坡花谷 · 林下花带','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
       scene.traverse(o=>{
         if(!(o.name in features))return;
@@ -442,7 +442,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.features['西入口圆岗亭']>=1);
     assert.ok(data.features['西入口门亭']>=1);
     assert.ok(data.features['西入口道闸']>=1);
-    assert.ok(data.features['西入口绿色围栏柱']>=4);
+    assert.equal(data.features['西入口林缘护栏'],1,'one instanced western fence');
     // West-expansion upgrades: 祥云广场 visitor cabin/planters, rose garden,
     // peach blossom grove and the reed-wetland viewing deck.
     assert.ok(data.features['祥云广场 · 服务木屋']>=1,'祥云广场 visitor cabin');
@@ -460,6 +460,59 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.features['入口花境']>=1,'entrance flower beds');
     assert.equal(data.features['入口主标识'],0,'invented main sign removed');
     assert.equal(data.features['入口服务亭牌'],0,'invented kiosk removed');
+    // Test the occupied spans between posts, not just the obvious pillars.
+    // Place the player at each approach and advance the same control loop
+    // as the joystick. Keep these after the checks of the initial camera.
+    await page.evaluate(()=>{
+      const S=Shushan,scene=World.field.scene,avenue=scene.children.filter(o=>o.name==='望江西路');
+      const wall=scene.getObjectByName('南门沿坡护栏'),matrix=new THREE.Matrix4(),down=new THREE.Vector3(0,-1,0);
+      for(const name of ['北门石基铁艺护栏','南门沿坡护栏','西入口林缘护栏']){
+        const rail=scene.getObjectByName(name);
+        if(!rail?.isInstancedMesh||rail.count<100||rail.count>1300)throw Error('gate batch '+name+' '+rail?.count);
+      }
+      for(let k=0;k<wall.count;k++){
+        wall.getMatrixAt(k,matrix);
+        const pos=new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(wall.matrixWorld);
+        pos.y+=4;
+        if(new THREE.Raycaster(pos,down,0,10).intersectObjects(avenue)[0])throw Error('south rail on avenue');
+      }
+      const bike=S.defaultBike();
+      if(!World.clear(bike.x,bike.z,.65)||S.carriageGap(bike.x,bike.z)<.65)throw Error('bike blocks north gate');
+      for(const [i,threshold,sideU,sideD] of [[22,0,6.67,3],[23,0,4.5,13],[24,1,8,5],[36,-19,20.37,-15]]){
+        const g=S.gateSites.find(g=>g.i===i)??{...S.stations[i],yaw:0,spawn:0};
+        const c=Math.cos(g.yaw),s=Math.sin(g.yaw);
+        const point=(u,d)=>({x:g.x+c*u-s*d,z:g.z+s*u+c*d});
+        const depth=()=>c*(cam.z-g.z)-s*(cam.x-g.x);
+        const place=(u,d)=>{
+          const {x,z}=point(u,d);
+          if(!World.clear(x,z))throw Error('test approach blocked '+[i,u,d]);
+          Object.assign(cam,{x,z,yaw:g.yaw,y:World.footing(x,z)+1.62,blocked:false});
+        };
+        // The narrow centre stays open in both directions, even on slopes.
+        for(let d=g.spawn;d>=threshold-4;d-=.15){
+          const {x,z}=point(0,d);
+          if(!World.clear(x,z,.52))throw Error('gate lane blocked '+[i,d]);
+        }
+        for(const sign of [-1,1]){
+          place(sign*sideU,sideD);
+          for(let k=0;k<50;k++)World.walk(0,1,.05,false);
+          if(depth()<threshold-.2)throw Error('walked through rail '+[i,sign,depth()]);
+        }
+        place(0,g.spawn);
+        for(let k=0;k<(g.spawn-threshold+3)*7;k++)World.walk(0,1,.05,false);
+        if(depth()>threshold-2)throw Error('walk stopped short '+i);
+        place(0,g.spawn);
+        FieldDrive.navigate({...point(0,threshold-5),name:'门内'});
+        let frames=0;
+        while(FieldDrive.cruise&&++frames<110)FieldDrive.step(0,0,.05);
+        if(!frames||FieldDrive.cruise||!cam.ride||cam.blocked||Math.abs(depth()-threshold+5)>.05)
+          throw Error('gate detour '+[i,frames,depth()]);
+        place(sideU,sideD);
+        for(let k=0;k<62&&!cam.blocked;k++)FieldDrive.step(0,1,.05);
+        if(!cam.blocked||depth()<threshold-.2)throw Error('rode through rail '+[i,depth()]);
+        $('tripWalk').click();
+      }
+    });
     await page.evaluate(()=>document.getElementById('minimap').click());
     await page.waitForSelector('#walkMap',{timeout:5000});
     assert.ok(await page.locator('#walkChart').isVisible());

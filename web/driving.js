@@ -63,7 +63,7 @@ window.FieldDrive=(()=>{
       try{saved=JSON.parse(store.get(Shushan.big?'dashuBike':'shushanBike','null'))}catch{}
       if(Shushan.big&&saved&&(!saved.layout||saved.layout===2))saved=Shushan.relocateBike(saved);
       const valid=saved&&[saved.x,saved.z,saved.yaw].every(Number.isFinite)&&safe(saved.x,saved.z,saved.yaw,'bike');
-      parked=valid?{x:saved.x,z:saved.z,yaw:saved.yaw}:Shushan.v5?{x:Shushan.stations[22].x,z:Shushan.stations[22].z,yaw:Shushan.stations[22].yaw}:Shushan.big?{x:145,z:-1254,yaw:Math.PI}:{x:-4.05,z:11.9,yaw:.52};
+      parked=valid?{x:saved.x,z:saved.z,yaw:saved.yaw}:Shushan.v5?Shushan.defaultBike():Shushan.big?{x:145,z:-1254,yaw:Math.PI}:{x:-4.05,z:11.9,yaw:.52};
     }
     return parked;
   }
