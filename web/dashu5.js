@@ -36,6 +36,7 @@ const Dashu5=(()=>{
     '开福寺山门':'穿过山门进入寺院，回望玉兰大道和远处的主峰。',
     '开福寺观景台':'向西看主峰和电视塔，山下的道路与寺院的屋脊同框。',
     '合肥野生动物园':'动物园的山门广场接着望江西路，沿路向东可到南门和开福寺。',
+    '松鼠猴园':'从路口沿石板步道往南走，到木栏边看松鼠猴在绳索间跳跃。',
     '大蜀山电视塔':'塔立在主峰南侧，沿塔外螺旋梯可上环形瞭望台；塔顶环廊外沿能看见整片森林和城市的屋顶。'
   };
   const ascentNames=new Set(['北山口','南坡花谷','西峰云台','大蜀山电视塔','西岭远眺','登山石阶']);
@@ -45,7 +46,7 @@ const Dashu5=(()=>{
   // 南门是望江西路边的窄道口，不设牌楼也不向园内退。原门位仍在 4 m
   // 服务路上：5.0 高程栅格此处为 57.5 m，与 southGate.y 一致。
   const southGate={x:-60.6,z:557.5,y:57.5,dir:-1.13};
-  const gateYaw={22:-Math.PI/4,23:Math.atan2(southGate.x-stations[23].x,-(southGate.z-stations[23].z)),24:2.6770152447639575,36:0,41:0,42:-.28,43:2.80};
+  const gateYaw={22:-Math.PI/4,23:Math.atan2(southGate.x-stations[23].x,-(southGate.z-stations[23].z)),24:2.6770152447639575,36:0,41:0,42:Foothills5.deerYaw,43:3.07};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
@@ -81,7 +82,15 @@ const Dashu5=(()=>{
     const x=g.x-sin(g.yaw)*g.spawn,z=g.z+cos(g.yaw)*g.spawn;
     return {x,z,yaw:g.yaw,pitch:.035};
   }
-  const rawRoads=D.roads.map(r=>({...r,points:r.pts}));
+  // The generated entrance spur used to cut through the east ticket
+  // window. Route only that connector under the arch. Join the fork to
+  // the surveyed service road west of it, past the last flower bed.
+  const plaza=stations[36],fork=[plaza.x,plaza.z-32.55];
+  const rawRoads=D.roads.map(r=>{
+    const points=r.kind==='spur'&&hypot(r.pts[0][0]-plaza.x,r.pts[0][1]-plaza.z)<.2?
+      [r.pts[0],[plaza.x,plaza.z-27],fork,[plaza.x+6,fork[1]],r.pts.at(-1)]:r.pts;
+    return points===r.pts?{...r,points}:{...r,points,kind:'paving',name:'动物园门下石径'};
+  });
   const ring0=rawRoads.find(r=>r.kind==='ring');
   // ParkRoute grows its main graph by walking out from node zero; the ring
   // must seed that BFS so the whole connected park joins it.
@@ -171,7 +180,7 @@ const Dashu5=(()=>{
       const dd=min(rd(-506.6,135,80,73),rd(-552.6,222,90,45));
       if(dd<26){
         const mdist=hypot(x+568.6,z-303);
-        let leave=smooth((65-mdist)/20);
+        let leave=smooth((65-mdist)/20)*smooth((z-242)/12);
         // 松鼠猴园站在老停车场台地的南坎下：给入园步道留一条 20 m 的缓坡
         // 走廊（61.0 m 高处的站心到 241 m 处的台面），其余台地仍整平到 75.7 m.
         const d43=hypot(x-stations[43].x,z-stations[43].z);
@@ -185,7 +194,10 @@ const Dashu5=(()=>{
       const d=hypot(x-southGate.x,z-southGate.z);
       if(d<12)h+=(southGate.y-h)*smooth((12-d)/5);
     }
-    // Keep only the 百鸟园 pond basin at the relocated exhibit centre.
+    // Make room for the full enclosures, not just their station pins.
+    if(x> -760&&x< -426&&z>28&&z<386)
+      h=Foothills5.grade(x-zooDx,z-zooDz,h,stations);
+    // Cut the wet basin below the level rim after grading the aviary.
     {
       const pp=hypot((x-stations[41].x)/17.2,(z-(stations[41].z-26))/15.2);
       if(pp<1.1)h-=min(2.0,max(0,1.1-pp)*7);
@@ -253,7 +265,7 @@ const Dashu5=(()=>{
   const frontage=(along,out=58)=>[tox+tca*along+tsa*out,toz-tsa*along+tca*out];
   const court=(x,z)=>{const c=campus(x,z);return abs(c[0])<170&&c[1]>-90&&c[1]<390;};
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
-  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||Foothills5.board(x-zooDx,z-zooDz);
+  const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z));
   for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
   // Paved access to the central walk and the two parking aisles.
   // The existing avenue surface takes precedence across the crossing.
@@ -265,6 +277,21 @@ const Dashu5=(()=>{
   const pierAt=()=>false;
   const zooStation=stations.find(s=>s.name==='合肥野生动物园');
   const zooDx=zooStation.x+855,zooDz=zooStation.z-1200,zooLift=zooStation.H-37;
+  // Give the gate a two-way connection to the south service road. The
+  // forecourt is paved already. Skirt the planted island on the west and
+  // start the visible connector at the outer edge of the paving.
+  const exit=[[plaza.x,plaza.z],[plaza.x,212],[-509.25,220],[-509.25,231],[-514,238],[-516,246],
+    [-517,254],[-523.6,265],[-519,276],[-518,283],[-518,289.24]];
+  roads.push({name:'动物园南接道',kind:'paving',width:2.65,points:exit.slice(5)});
+  network.push(exit);bikePaths.push(exit);
+  const westLink=[fork,[plaza.x-8,fork[1]],[plaza.x-28,157],[-554,152],[-578,155],[-595.28,154]];
+  roads.push({name:'园内石径',kind:'paving',width:2.55,points:westLink});
+  network.push(westLink);
+  // Continue from the surveyed monkey stop to the west visitor rail.
+  const monkey=stations[43];
+  const viewingPath=[[monkey.x,monkey.z],[monkey.x,monkey.z+14],[monkey.x-.4,monkey.z+24],[monkey.x,monkey.z+31]];
+  roads.push({name:'松鼠猴园观赏步道',kind:'trail',width:2.4,points:viewingPath});
+  network.push(viewingPath);
   const zone=(x,z)=>{
     let k=0,d=Infinity;
     for(let i=0;i<stations.length;i++){const a=(x-stations[i].x)**2+(z-stations[i].z)**2;if(a<d){d=a;k=i}}

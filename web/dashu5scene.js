@@ -464,7 +464,9 @@ const Dashu5Scene=(()=>{
             (u-x)/len+(j?(prev[0]-u):(x-prev[0]))/hypot(prev[0]-a,prev[1]-b));
           // Test the centre of each strip so both approaches stop at the deck.
           const slab=stairs&&j*len/n>3&&j*len/n<len-3&&S.carriageGap(a,b)>3;
-          const paved=j&&!onApron(a,b)&&!S.yard(a,b)&&(forecourt||!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n)));
+          const underGate=abs(a-stations[36].x)<6.3&&b>stations[36].z-31.3&&b<stations[36].z+6;
+          const throughLot=kind==='service'&&Foothills5.inLot(a-(u-x)/(2*n)-S.zooDx,b-(v-z)/(2*n)-S.zooDz);
+          const paved=j&&!underGate&&!throughLot&&!onApron(a,b)&&!S.yard(a,b)&&(forecourt||!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n)));
           const inside=avenue?median[i-1]+(median[i]-median[i-1])*j/n:width*.5;
           for(let k=0;k<=4;k++){
             const r=(inside+(avenue?width*.32:width*.5))*k*.25-inside,xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
@@ -967,36 +969,32 @@ const Dashu5Scene=(()=>{
     }
     {
       const zooGroup=new T.Group();zooGroup.position.set(S.zooDx,S.zooLift,S.zooDz);scene.add(zooGroup);
+      // Bake the shade cast by the arch and kiosks into the terrain's
+      // existing canopy mask, shared with the paving under the arch.
+      shade.save();
+      shade.scale(.384,.384);
+      shade.translate(2480+stations[36].x,2000+stations[36].z-19);
+      for(const [x,z,w,d] of [[-1,1.4,12,4.4],[-8.6,0,5,5],[8.6,0,5,5],[-14,6,7,5],[14,6,7,5]]){
+        shade.save();shade.translate(x,z);shade.scale(w,d);
+        const shadow=shade.createRadialGradient(0,0,0,0,0,1);
+        shadow.addColorStop(0,'rgba(19,24,16,.84)');shadow.addColorStop(.68,'rgba(19,24,16,.57)');
+        shadow.addColorStop(1,'rgba(19,24,16,0)');
+        shade.fillStyle=shadow;shade.fillRect(-1,-1,2,2);shade.restore();
+      }
+      shade.restore();
       const localObstacles=[];
       districtTick=Foothills5.build({
-        T,scene:zooGroup,texture,
+        T,scene:zooGroup,texture,finish,canopy,duff,
         grow:(x,z,...args)=>grow(x+S.zooDx,z+S.zooDz,...args),
         bush:(x,y,z,...args)=>bush(x+S.zooDx,y+S.zooLift,z+S.zooDz,...args),
         twig,singer,water,obstacles:localObstacles,occluders,seats,night,winter,season,
-        worldS:{ground:(x,z)=>S.ground(x+S.zooDx,z+S.zooDz)-S.zooLift,trail:(x,z,m)=>S.trail(x+S.zooDx,z+S.zooDz,m)}
+        worldS:{lift:i=>stations[i].H-37-S.zooLift,world:(x,y,z)=>[x+S.zooDx,y+S.zooLift,z+S.zooDz],
+          ground:(x,z)=>S.ground(x+S.zooDx,z+S.zooDz)-S.zooLift,trail:(x,z,m)=>S.trail(x+S.zooDx,z+S.zooDz,m)}
       });
-      let blockedZooTrail=0;
       for(const o of localObstacles){
         const ox=o.x+S.zooDx,oz=o.z+S.zooDz;
-        // Old 4.0 parking bays and props must not block the official 5.0
-        // paths through the enlarged zoo. Drop only colliders whose circle
-        // overlaps a trail centreline; leave the rest of the set intact.
-        if(ox<-760||ox>-430||oz<30||oz>390)continue; // old street/ridge leftovers
-        if(S.trail(ox,oz,true)<o.r+.08){blockedZooTrail++;continue}
+        if(S.trail(ox,oz,true)<o.r+.08)continue;
         obstacles.push({x:ox,z:oz,r:o.r});
-      }
-      // The three relocated exhibits now stand at their own 5.0 heights, not
-      // at the old gate datum. Builders use a local 37 m ground datum; lower
-      // each child group by the difference so it lands on its target station.
-      const keepZoo=new Set(['-285,604','-486,810','-358,591','-400,801']);
-      for(const g of zooGroup.children){
-        // Hide the non-zoo 4.0 street/ridge/volcano set that the copy still
-        // builds; its old coordinates were chosen for a different world.
-        if(g.children.length&&!keepZoo.has(Math.round(g.position.x)+','+Math.round(g.position.z)))g.visible=false;
-      }
-      for(const [ox,oz,i] of [[-486,810,41],[-358,591,42],[-400,801,43]]){
-        const ex=zooGroup.children.find(g=>Math.abs(g.position.x-ox)<.01&&Math.abs(g.position.z-oz)<.01);
-        if(ex)ex.position.y=stations[i].H-37-S.zooLift;
       }
     }
     // Restore the three layers missing under the tall, widely spaced crowns.
@@ -1259,7 +1257,8 @@ const Dashu5Scene=(()=>{
         const [ax,az]=b[i-1],[bx,bz]=b[i],L=hypot(bx-ax,bz-az),n=max(1,Math.round(L/3.1));
         for(let k=(i===1?0:1);k<=n;k++){
           const t=k/n,x=ax+(bx-ax)*t,z=az+(bz-az)*t;
-          chain.push({x,z,ok:S.trail(x,z,true)>1.35&&!S.basin(x,z,1.02)});
+          chain.push({x,z,ok:S.trail(x,z,true)>1.35&&!S.basin(x,z,1.02)&&
+            !Foothills5.reserved(x-S.zooDx,z-S.zooDz)});
         }
       }
       const posts=chain.filter(p=>p.ok);
@@ -1611,12 +1610,16 @@ const Dashu5Scene=(()=>{
         Patina.panel(zc,title,'trail');
         zc.fillStyle='#f8e5ae';zc.textAlign='left';zc.font='bold 58px sans-serif';zc.fillText(title,46,81);
         zc.fillStyle='#c7a968';zc.fillRect(42,100,cw-84,3);
-        zc.fillStyle='#d8e1cb';zc.font='30px sans-serif';
+        zc.fillStyle='#d8e1cb';zc.font='36px sans-serif';
         const gap=Math.min(72,(ch-160)/Math.max(1,lines.length));
         lines.forEach((ln,j)=>zc.fillText(ln,44,151+j*gap, cw-88));
         const mat=new T.MeshBasicMaterial({map:texture(cv)});
         const board=mesh(Patina.board(T,w,h,.19),mat,'动物园 · 导览牌 · '+title,false,grp);board.position.set(0,h*.5+1.05,0);
-        for(const px2 of [-w*.34,w*.34]){const pole=mesh(new T.BoxGeometry(.16,2.25,.16),lambert({color:0x5c4a38}),'动物园 · 导览牌柱',false,grp);pole.position.set(px2,1.115,0)}
+        for(const u of [-w*.34,w*.34]){
+          const y=ground(px+u*cos(grp.rotation.y),pz-u*sin(grp.rotation.y))-gy-.15;
+          const pole=mesh(new T.BoxGeometry(.16,2.25-y,.16),lambert({color:0x5c4a38}),'动物园 · 导览牌柱',false,grp);
+          pole.position.set(u,(2.25+y)/2,0);
+        }
         return grp;
       }
       // 桥头说明（起点外侧）
@@ -1630,72 +1633,75 @@ const Dashu5Scene=(()=>{
         '桥下猛兽散放区：东北虎 · 非洲狮 · 豹 · 羊',
         '在桥上可俯瞰猛兽在林中穿行。'
       ],3.8,1.9);
-      // 入口大厅的园区总导览牌：只是“有这回事”，其余展区不建模。
-      const zs=stations[36],zf=[sin(zs.yaw),-cos(zs.yaw)],zr=[cos(zs.yaw),sin(zs.yaw)];
-      let zpx=zs.x+zr[0]*4.6+zf[0]*2.4,zpz=zs.z+zr[1]*4.6+zf[1]*2.4;
-      for(let d=4.6;d<=11;d+=1.8){
-        if(S.trail(zpx,zpz,true)>1.0&&S.walkable(zpx,zpz)&&!S.board(zpx,zpz))break;
-        zpx=zs.x-zr[0]*d+zf[0]*2.4;zpz=zs.z-zr[1]*d+zf[1]*2.4;
-      }
-      zooSign(zpx,zpz,zs.x,zs.z,'合肥野生动物园 · 园区导览',[
-        '猛兽散放区　东北虎 · 非洲狮 · 白虎 · 豹 · 黑熊 · 狼',
-        '草食动物　长颈鹿 · 斑马 · 羊驼 · 梅花鹿 · 欧洲盘羊 · 骆驼',
-        '灵长类　松鼠猴 · 日本猴 · 黑猩猩 · 白眉长臂猿 · 环尾狐猴岛',
-        '鸟禽 · 水禽　百鸟园 · 孔雀园 · 金刚鹦鹉 · 火烈鸟',
-        '大象 · 海狮　亚洲象 · 海狮表演馆',
-        '小动物　小熊猫 · 河马 · 马来貘 · 黑麂',
-        '其余展区以园区导览为准。'
-      ],4.8,2.8);
+      // Read from the west side of the plaza. Keep the main arch and
+      // the ticket queue visible when approaching from the station.
+      const zs=stations[36];
+      zooSign(zs.x-7.8,zs.z+1.4,zs.x,zs.z+9.5,'合肥野生动物园 · 园区导览',[
+        '穿过石门向左，沿林间石径走到分岔口。',
+        '向北　长颈鹿园　看长颈鹿从高架上取食',
+        '向南　松鼠猴园　沿步道走到木栏边看索桥',
+        '向西　百鸟园　沿水边找黑天鹅与白鹈鹕',
+        '诺亚方舟观景桥　从高处俯瞰猛兽区',
+        '请在护栏外观察，保持安静，请勿投喂。'
+      ],4.14,2.35);
     }
     // 5.0 百鸟园扩展：官方介绍是「40 种 200 余只」，由天鹅湖、湿地区、
     // 山林和上方笼养区组成。网棚/水池已在 Foothills5 放大到 30×26 / 17×15 m；
     // 这里补池中假山、廊桥、池亭、栖枝、小窝、游禽与飞鸟。
     {
       const st=stations[41],cx=st.x,cz=st.z-26,wy=st.H-.23;
+      const pond=new T.Group();
       const rockA=lambert({color:0x8f8e80}),rockB=lambert({color:0x777a6f}),rockC=lambert({color:0xa39e8b});
       const woodA=lambert({color:0x6f5238}),woodB=lambert({color:0x98774e}),roofA=lambert({color:0x4c5b50}),roofB=lambert({color:0x73806e});
       // 池西北的假山：多块叠石从水里长出来，岸上一段小石坡。
       for(const [dx,dz,rx,hh,rz,ry] of [[-4,-11,3.5,2.4,2.7,.4],[-7,-10,2.4,1.6,2.1,1.2],[-2,-12,2.0,1.4,1.8,2.0],[-6,-12,1.9,1.2,1.7,2.4],[-1,-9,1.4,1.0,1.3,3.2],[1,-11,1.1,.8,1.0,2.8]]){
         const r=new T.Mesh(new T.DodecahedronGeometry(1,0),[-1,1,2][Math.round(dx)%3+1]?rockA:rockB);
-        r.name='百鸟园 · 池中假山';r.position.set(cx+dx,wy+hh*.28,cz+dz);r.scale.set(rx,hh,rz);r.rotation.set(.2*dx,ry,ry*.6);scene.add(r);
+        r.name='百鸟园 · 池中假山';r.position.set(cx+dx,wy+hh*.28,cz+dz);r.scale.set(rx,hh,rz);r.rotation.set(.2*dx,ry,ry*.6);pond.add(r);
       }
       // 池心小岛 + 亭。
       const ix=cx+6,iz=cz+4;
-      const isle=mesh(new T.CylinderGeometry(2.5,2.9,.28,18),lambert({color:0x81955f}),'百鸟园 · 池心岛',false);isle.position.set(ix,wy+.17,iz);
-      const rim=mesh(new T.TorusGeometry(2.55,.16,5,20),rockA,'百鸟园 · 池心岛沿',false);rim.rotation.x=PI/2;rim.position.set(ix,wy+.29,iz);
+      const isle=mesh(new T.CylinderGeometry(2.5,2.9,.28,18),lambert({color:0x81955f}),'百鸟园 · 池心岛',false,pond);isle.position.set(ix,wy+.17,iz);
+      const rim=mesh(new T.TorusGeometry(2.55,.16,5,20),rockA,'百鸟园 · 池心岛沿',false,pond);rim.rotation.x=PI/2;rim.position.set(ix,wy+.29,iz);
       const pavY=wy+.33;
       for(const [dx,dz] of [[-1.05,-1.05],[1.05,-1.05],[-1.05,1.05],[1.05,1.05]]){
-        const p=mesh(new T.CylinderGeometry(.075,.085,2.25,6),woodA,'百鸟园 · 池亭柱',false);p.position.set(ix+dx,pavY+1.125,iz+dz);
+        const p=mesh(new T.CylinderGeometry(.075,.085,2.25,6),woodA,'百鸟园 · 池亭柱',false,pond);p.position.set(ix+dx,pavY+1.125,iz+dz);
       }
-      const pavRoof=new T.Mesh(new T.ConeGeometry(2.1,.85,6),lambert({color:0x4f5f52}));pavRoof.name='百鸟园 · 池中亭';pavRoof.position.set(ix,pavY+2.65,iz);scene.add(pavRoof);
+      const pavRoof=new T.Mesh(new T.ConeGeometry(2.1,.85,6),lambert({color:0x4f5f52}));pavRoof.name='百鸟园 · 池中亭';pavRoof.position.set(ix,pavY+2.65,iz);pond.add(pavRoof);
       // 夏木塘上有名的池中廊桥：小屋脊、木栏、四对廊柱。
       const bx0=ix+2.0,bx1=cx+17.0,bw=bx1-bx0,bxm=(bx0+bx1)/2,bz=iz;
       const deckY=wy+.22;
-      mesh(new T.BoxGeometry(bw,.2,2.25),woodB,'百鸟园 · 廊桥 · 桥板',false).position.set(bxm,deckY,bz);
+      for(const f of [-1,1]){
+        mesh(new T.BoxGeometry(bw,.21,.16),woodA,'百鸟园 · 廊桥 · 纵梁',false,pond)
+          .position.set(bxm,deckY-.19,bz+f*.91);
+        for(const k of [-.36,0,.36])
+          mesh(new T.CylinderGeometry(.12,.14,.81,7),woodA,'百鸟园 · 廊桥 · 木桩',false,pond)
+            .position.set(bxm+k*bw,deckY-.59,bz+f*.91);
+      }
+      mesh(new T.BoxGeometry(bw,.2,2.25),woodB,'百鸟园 · 廊桥 · 桥板',false,pond).position.set(bxm,deckY,bz);
       for(const zz of [-1.08,1.08]){
-        mesh(new T.BoxGeometry(bw,.11,.1),woodA,'百鸟园 · 廊桥 · 木栏',false).position.set(bxm,deckY+.72,bz+zz);
-        for(const k of [-1,1])mesh(new T.BoxGeometry(.12,.72,.12),woodA,'百鸟园 · 廊桥 · 栏柱',false).position.set(bxm+k*(bw/2-.08),deckY+.38,bz+zz);
+        mesh(new T.BoxGeometry(bw,.11,.1),woodA,'百鸟园 · 廊桥 · 木栏',false,pond).position.set(bxm,deckY+.72,bz+zz);
+        for(const k of [-1,1])mesh(new T.BoxGeometry(.12,.72,.12),woodA,'百鸟园 · 廊桥 · 栏柱',false,pond).position.set(bxm+k*(bw/2-.08),deckY+.38,bz+zz);
       }
       for(const k of [-.36,0,.36]){
         for(const zz of [-.95,.95]){
-          const p=mesh(new T.CylinderGeometry(.075,.09,2.25,6),woodA,'百鸟园 · 廊桥 · 廊柱',false);p.position.set(bxm+k*bw,deckY+1.1,bz+zz);
+          const p=mesh(new T.CylinderGeometry(.075,.09,2.25,6),woodA,'百鸟园 · 廊桥 · 廊柱',false,pond);p.position.set(bxm+k*bw,deckY+1.1,bz+zz);
         }
       }
       for(const sd of [-1,1]){
-        const rs=mesh(new T.BoxGeometry(bw+.8,.16,1.45),roofA,'百鸟园 · 廊桥 · 瓦顶',false);
+        const rs=mesh(new T.BoxGeometry(bw+.8,.16,1.45),roofA,'百鸟园 · 廊桥 · 瓦顶',false,pond);
         rs.position.set(bxm,deckY+2.55,bz+sd*.66);rs.rotation.x=sd*.38;
-        const eave=mesh(new T.BoxGeometry(bw+1.0,.08,.13),woodA,'百鸟园 · 廊桥 · 檐口',false);eave.position.set(bxm,deckY+2.29,bz+sd*1.28);
+        const eave=mesh(new T.BoxGeometry(bw+1.0,.08,.13),woodA,'百鸟园 · 廊桥 · 檐口',false,pond);eave.position.set(bxm,deckY+2.29,bz+sd*1.28);
       }
-      mesh(new T.BoxGeometry(bw+1.0,.16,.24),roofB,'百鸟园 · 廊桥 · 屋脊',false).position.set(bxm,deckY+2.84,bz);
+      mesh(new T.BoxGeometry(bw+1.0,.16,.24),roofB,'百鸟园 · 廊桥 · 屋脊',false,pond).position.set(bxm,deckY+2.84,bz);
 
       // Small helper: woven nest with eggs.
       const straw=lambert({color:0xb59a63});
       function nest(x,y,z,s=1){
-        const n=mesh(new T.CylinderGeometry(.34*s,.18*s,.24*s,10,1,true),straw,'百鸟园 · 小窝',false);n.position.set(x,y,z);
-        const rimn=mesh(new T.TorusGeometry(.33*s,.055*s,5,12),lambert({color:0x8b6d3f}),'百鸟园 · 窝沿',false);rimn.rotation.x=PI/2;rimn.position.set(x,y+.12*s,z);
-        for(let i=0;i<3;i++){const egg=new T.Mesh(new T.SphereGeometry(.085*s,8,6),lambert({color:0xf0e7d1}));egg.name='百鸟园 · 蛋';egg.position.set(x+(i-1)*.15*s,y+.13*s,z+(i%2?.08:-.04));egg.scale.set(1,.8,.9);scene.add(egg)}
+        const n=mesh(new T.CylinderGeometry(.34*s,.18*s,.24*s,10,1,true),straw,'百鸟园 · 小窝',false,pond);n.position.set(x,y,z);
+        const rimn=mesh(new T.TorusGeometry(.33*s,.055*s,5,12),lambert({color:0x8b6d3f}),'百鸟园 · 窝沿',false,pond);rimn.rotation.x=PI/2;rimn.position.set(x,y+.12*s,z);
+        for(let i=0;i<3;i++){const egg=new T.Mesh(new T.SphereGeometry(.085*s,8,6),lambert({color:0xf0e7d1}));egg.name='百鸟园 · 蛋';egg.position.set(x+(i-1)*.15*s,y+.13*s,z+(i%2?.08:-.04));egg.scale.set(1,.8,.9);pond.add(egg)}
       }
-      nest(bxm+1.2,deckY+3.02,bz);nest(bxm-1.3,deckY+3.02,bz);nest(ix+.1,pavY+3.02,iz);
+      nest(bxm+1.2,deckY+3.02,bz);nest(bxm-1.3,deckY+3.02,bz);nest(ix+.1,pavY+3.17,iz);
 
       // Low-poly birds: small silhouettes but readable colors.
       const white=lambert({color:0xefede2}),dark=lambert({color:0x1e2321}),gold=lambert({color:0xe3a62e}),redcap=lambert({color:0xcf3e2e}),blue=lambert({color:0x326a8b});
@@ -1703,7 +1709,7 @@ const Dashu5Scene=(()=>{
       function bill(g,mat,x,y,z,sx,sy,sz,ry=0){const b=new T.Mesh(new T.ConeGeometry(.5,1,5),mat);b.name='百鸟园 · 鸟喙';b.rotation.z=-PI/2;b.rotation.y=ry;b.position.set(x,y,z);b.scale.set(sx,sy,sz);g.add(b);return b}
       function leg(g,mat,x,y,z,h){const l=mesh(new T.CylinderGeometry(.025,.032,h,5),mat,'百鸟园 · 鸟腿',false,g);l.position.set(x,y,z);return l}
       function wader(kind,x,z,yaw,s=1){
-        const g=new T.Group();g.position.set(x,ground(x,z),z);g.rotation.y=yaw;scene.add(g);
+        const g=new T.Group();g.position.set(x,ground(x,z),z);g.rotation.y=yaw;pond.add(g);
         const coat=kind==='crane'?white:kind==='stork'?white:white;
         body(g,coat,.38*s,.25*s,.24*s,0,1.05*s,0);
         // S neck: 3 tapered segments
@@ -1721,9 +1727,23 @@ const Dashu5Scene=(()=>{
         return g;
       }
       function swimmer(kind,x,z,yaw,s=1){
-        const g=new T.Group();g.position.set(x,wy,z);g.rotation.y=yaw;scene.add(g);
+        const g=new T.Group();g.position.set(x,wy,z);g.rotation.y=yaw;pond.add(g);
         const coat=kind==='blackswan'?dark:white;
-        body(g,coat,.78*s,.37*s,.48*s,0,.36*s,0);
+        if(kind==='mandarin'){
+          body(g,coat,.54*s,.26*s,.32*s,0,.16*s,0);
+          body(g,dark,.26*s,.3*s,.24*s,.34*s,.31*s,0);
+          body(g,blue,.18*s,.17*s,.17*s,.43*s,.51*s,0);
+          for(const f of [-1,1]){
+            const fan=body(g,gold,.19*s,.18*s,.055*s,-.23*s,.39*s,f*.18*s);
+            fan.rotation.z=-.52;
+            body(g,redcap,.21*s,.09*s,.067*s,.32*s,.43*s,f*.156*s);
+            body(g,white,.12*s,.036*s,.037*s,.48*s,.55*s,f*.139*s);
+            body(g,dark,.025*s,.025*s,.022*s,.497*s,.55*s,f*.173*s);
+          }
+          bill(g,redcap,.67*s,.485*s,0,.08*s,.25*s,.13*s);
+          return g;
+        }
+        body(g,coat,.78*s,.37*s,.48*s,0,.22*s,0);
         if(kind==='blackswan'||kind==='swan'){
           const pts=[[.53*s,.45*s,0],[.7*s,.78*s,0],[.7*s,1.1*s,0],[.58*s,1.35*s,0],[.72*s,1.42*s,0]];
           const curve=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p)));
@@ -1735,9 +1755,6 @@ const Dashu5Scene=(()=>{
           body(g,coat,.17*s,.16*s,.16*s,.7*s,1.15*s,0);
           const pouch=body(g,gold,.48*s,.16*s,.16*s,1.02*s,1.02*s,0);pouch.rotation.z=-.12;
           bill(g,lambert({color:0xdb8f30}),1.4*s,1.02*s,0,.13*s,.78*s,.16*s);
-        }else if(kind==='mandarin'){
-          const w=body(g,gold,.26*s,.12*s,.16*s,-.46*s,.52*s,0);w.rotation.z=-.2;
-          body(g,redcap,.25*s,.14*s,.13*s,-.3*s,.55*s,0);body(g,blue,.1*s,.09*s,.1*s,.58*s,.58*s,0);bill(g,gold,.75*s,.58*s,0,.04*s,.24*s,.06*s);
         }
         return g;
       }
@@ -1746,46 +1763,95 @@ const Dashu5Scene=(()=>{
       wader('egret',cx-17.5,cz-2.4,1.1,.88);wader('egret',cx+10,cz+15.2,2.5,.82);wader('crane',cx+13.5,cz-10,-.7,.95);
       // 栖在廊桥屋脊/栏杆上的小鸟 + 小窝
       function percher(x,y,z,yaw,coat,sc=1){
-        const g=new T.Group();g.position.set(x,y,z);g.rotation.y=yaw;scene.add(g);
+        const g=new T.Group();g.position.set(x,y,z);g.rotation.y=yaw;pond.add(g);
         body(g,coat,.15*sc,.12*sc,.11*sc,0,.12*sc,0);body(g,coat,.07*sc,.07*sc,.07*sc,.14*sc,.23*sc,0);bill(g,gold,.23*sc,.22*sc,0,.025*sc,.15*sc,.03*sc);
         const tail=mesh(new T.BoxGeometry(.24*sc,.035*sc,.07*sc),coat,'百鸟园 · 尾羽',false,g);tail.position.set(-.19*sc,.15*sc,0);
       }
-      percher(bxm-2.6,deckY+2.95,bz,1.4,white);percher(bxm+.2,deckY+2.95,bz-1,2.1,blue);percher(bxm+2.1,deckY+1.85,bz+1.08,-1.1,white);percher(ix-1.05,pavY+2.9,iz,1.6,white);
+      percher(bxm-2.6,deckY+2.95,bz,1.4,white);percher(bxm+.2,deckY+2.33,bz-1.28,2.1,blue);percher(bxm+2.1,deckY+.775,bz+1.08,-1.1,white);percher(ix-1.05,pavY+2.65,iz,1.6,white);
 
+      // Static, opaque pond ornaments share vertex colours. This avoids
+      // separate submissions for every egg, column and silhouette. Keep
+      // live birds, the sign and the flock out of this batch.
+      {
+        const p=[],n=[],rgb=[],ix=[];
+        pond.updateMatrixWorld(true);
+        pond.traverse(o=>{
+          if(!o.isMesh)return;
+          const geo=o.geometry.applyMatrix4(o.matrixWorld);
+          const {position,normal}=geo.attributes,base=p.length/3;
+          p.push(...position.array);n.push(...normal.array);
+          const {r,g,b}=o.material.color;
+          for(let i=0;i<position.count;i++)rgb.push(r,g,b);
+          for(let i=0;i<(geo.index?.count??position.count);i++)ix.push(base+(geo.index?geo.index.getX(i):i));
+          geo.dispose();
+        });
+        const pool=new T.BufferGeometry();
+        for(const [key,data] of [['position',p],['normal',n],['color',rgb]])
+          pool.setAttribute(key,new T.Float32BufferAttribute(data,3));
+        pool.setIndex(ix);
+        mesh(pool,lambert({vertexColors:true}),'百鸟园 · 岛亭与廊桥');
+      }
       // 飞鸟群：10 只绕网棚盘旋，翅膀会扇动，位置也随时间变化。
-      const flock=[];
-      for(let i=0;i<10;i++){
-        const fg=new T.Group();scene.add(fg);
-        const mats=[white,white,dark,white,lambert({color:0xe5d7ac}),white,dark,white][i%8];
-        const bdy=new T.Mesh(new T.SphereGeometry(.16,8,5),mats);bdy.name='百鸟园 · 飞鸟';bdy.scale.set(1.9,.55,.55);fg.add(bdy);
-        const head=new T.Mesh(new T.SphereGeometry(.09,6,5),mats);head.position.set(.25,0,0);fg.add(head);
-        const wl=new T.Mesh(new T.BoxGeometry(.95,.035,.28),mats);wl.name='百鸟园 · 飞鸟翼';wl.position.x=-.16;fg.add(wl);
-        const wr=new T.Mesh(new T.BoxGeometry(.95,.035,.28),mats);wr.position.x=.16;fg.add(wr);
-        flock.push({fg,wl,wr,phase:i*1.37,speed:.28+(i%4)*.045,rx:11+(i%5)*3.5,rz:9+(i%3)*4.5,h:wy+9+(i%5)*2.8,off:i*.47});
+      // The model faces +X, with wings spreading along Z. Orbit along
+      // the ellipse tangent and lower the widest loops below the net.
+      const count=10,plumage=lambert({}),pose=new T.Object3D(),flock=[];
+      function batch(shape,name,n){
+        const m=new T.InstancedMesh(shape,plumage,n);m.name='百鸟园 · '+name;
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+        m.boundingSphere=new T.Sphere(new T.Vector3(cx,wy+12,cz),29);
+        scene.add(m);return m;
+      }
+      const bodies=batch(new T.SphereGeometry(1,8,5),'飞鸟',count);
+      const heads=batch(new T.SphereGeometry(.09,6,5),'飞鸟头',count);
+      const wings=batch(new T.BoxGeometry(.28,.035,.74),'飞鸟翼',count*2);
+      for(let i=0;i<count;i++){
+        const color=i%8===4?new T.Color(0xe5d7ac):(i%8===2||i%8===6?dark:white).color;
+        bodies.setColorAt(i,color);heads.setColorAt(i,color);
+        wings.setColorAt(i*2,color);wings.setColorAt(i*2+1,color);
+        const rx=11+(i%5)*3.5,rz=9+(i%3)*4.5;
+        const roof=18*Math.sqrt(1-Math.max((rx+1)/30,(rz+1)/26)**2);
+        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,h:wy+min(9+(i%5)*2.8,roof+2.4),off:i*.47});
       }
       const prevTick=districtTick;
       districtTick=(lx,lz,t)=>{
         prevTick(lx,lz,t);
-        for(const f of flock){
-          const a=f.phase+t*f.speed, y=f.h+Math.sin(t*.8+f.phase)*.8;
-          f.fg.position.set(cx+Math.cos(a)*f.rx,y,cz+Math.sin(a)*f.rz);
-          f.fg.rotation.y=-a; // tangent
-          const flap=Math.sin(t*6+f.off)*.48;
-          f.wl.rotation.z=flap;f.wr.rotation.z=-flap;
+        const show=hypot(lx+S.zooDx-cx,lz+S.zooDz-cz)<175;
+        bodies.visible=heads.visible=wings.visible=show;
+        if(!show)return;
+        for(let i=0;i<count;i++){
+          const f=flock[i],a=f.phase+t*f.speed,y=f.h+sin(t*.8+f.phase)*.8;
+          const x=cx+cos(a)*f.rx,z=cz+sin(a)*f.rz,angle=Math.atan2(-cos(a)*f.rz,-sin(a)*f.rx);
+          pose.position.set(x,y,z);pose.rotation.set(0,angle,0,'YXZ');pose.scale.set(.304,.088,.088);
+          pose.updateMatrix();bodies.setMatrixAt(i,pose.matrix);
+          pose.position.set(x+.25*cos(angle),y,z-.25*sin(angle));pose.scale.setScalar(1);
+          pose.updateMatrix();heads.setMatrixAt(i,pose.matrix);
+          const flap=sin(t*6+f.off)*.48;
+          for(let j=0;j<2;j++){
+            const side=j*2-1,w=side*.37*cos(flap);
+            pose.position.set(x+w*sin(angle),y+.37*sin(flap),z+w*cos(angle));
+            pose.rotation.x=-side*flap;pose.updateMatrix();wings.setMatrixAt(i*2+j,pose.matrix);
+          }
         }
+        bodies.instanceMatrix.needsUpdate=heads.instanceMatrix.needsUpdate=wings.instanceMatrix.needsUpdate=true;
       };
-      // Red-billed, black-legged lookalikes around the pond add the rest of the
-      // official species list on a compact name board at the south entrance.
+      // Species guide at the south entrance.
       const birdC=document.createElement('canvas');birdC.width=1024;birdC.height=640;const bq=birdC.getContext('2d');
       Patina.panel(bq,'百鸟园','trail');
       bq.fillStyle='#f8e5ae';bq.font='bold 56px sans-serif';bq.fillText('百鸟园 · 天网鸟园',44,78);bq.fillStyle='#c7a968';bq.fillRect(42,98,940,3);
-      bq.fillStyle='#d6e2cf';bq.font='28px sans-serif';
-      ['官方资料：约 40 种 · 200 余只；天鹅湖、湿地、山林与上方笼养区。','水禽：黑天鹅 · 疣鼻天鹅 · 斑头雁 · 鸬鹚 · 鸳鸯 · 白鹈鹕','涉禽：小白鹭 · 丹顶鹤 · 白鹤 · 东方白鹳','林鸟 · 陆禽：画眉 · 白鹇 · 红腹锦鸡 · 鹦鹉 · 孔雀　猛禽：秃鹫','沿木栈道到池心廊桥；请不要投喂，飞鸟会自己落在枝头。'].forEach((ln,i)=>bq.fillText(ln,44,152+i*82,940));
+      bq.fillStyle='#d6e2cf';bq.font='38px sans-serif';
+      ['先看水面，再抬头看看树梢。','水禽　黑天鹅 · 疣鼻天鹅 · 鸳鸯 · 白鹈鹕','涉禽　小白鹭 · 丹顶鹤','岸边的石头、芦苇和树枝都是观察的好地方。','请留在步道上，安静拍摄，请勿投喂。'].forEach((ln,i)=>bq.fillText(ln,44,162+i*90,914));
       const bmat=new T.MeshBasicMaterial({map:texture(birdC)});
-      const bsign=mesh(Patina.board(T,4,2.5,.2),bmat,'百鸟园 · 物种导览牌',false);bsign.position.set(cx-2.0,ground(cx-2.0,cz+28)+2.0,cz+28);
-      bsign.rotation.y=0; // front (+z) faces south towards arriving visitors
-      // 木柱收在牌面两侧略后方，不压在文字上。
-      for(const dx of [-2.16,2.16]){const p=mesh(new T.BoxGeometry(.16,2.4,.16),woodA,'百鸟园 · 导览牌柱',false);p.position.set(cx-2.0+dx,ground(cx-2.0,cz+28)+1.2,cz+27.95)}
+      // Keep the reading bay to one side of the cage entrance. Each
+      // post follows the slope up to the same rail at the back of the sign.
+      const bx=cx+6.55,bz0=cz+27.8,base=ground(bx,bz0);
+      const bsign=mesh(Patina.board(T,4,2.5,.2),bmat,'百鸟园 · 物种导览牌',false);
+      bsign.position.set(bx,base+2,bz0);
+      for(const dx of [-1.48,1.48]){
+        const floor=ground(bx+dx,bz0-.16),height=base+2.89-floor;
+        const p=mesh(new T.BoxGeometry(.16,height+.12,.16),woodA,'百鸟园 · 导览牌柱',false);
+        p.position.set(bx+dx,floor+height*.5-.06,bz0-.16);
+        obstacles.push({x:p.position.x,z:p.position.z,r:.15});
+      }
     }
     // 5.0 scenic polish: summit square, bridge lookouts/interpretation, zoo
     // peacock garden + info boards, and light trailside flowers. Kept off the

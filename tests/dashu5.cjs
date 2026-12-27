@@ -22,6 +22,60 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       // flag used to hide an empty rock list on the 5.0 grid.
       const {scene}=World.field,flow=scene.getObjectByName('火山瀑');
       const matrix=new THREE.Matrix4(),down=new THREE.Vector3(0,-1,0),station=S.stations[1];
+      // The 5.0 exhibits sit at different elevations. Aim back through
+      // the rendered lettering, including the rotated giraffe enclosure.
+      const signs=scene.getObjectByName('山麓牌匾'),labels=signs.userData.labels;
+      const faces=signs.geometry.attributes.position;
+      if(faces.count!==4*labels.length||signs.material.map.image.height>512)throw Error('zoo atlas');
+      signs.parent.updateWorldMatrix(true,true);
+      const boxes=signs.parent.children.flatMap(g=>g.children)
+        .filter(o=>o.isInstancedMesh&&o.geometry.type==='BoxGeometry');
+      const corner=i=>signs.localToWorld(new THREE.Vector3().fromBufferAttribute(faces,i));
+      const heights=new Map();
+      labels.forEach((label,i)=>{
+        const a=corner(i*4),b=corner(i*4+1),d=corner(i*4+3);
+        const normal=b.sub(a).cross(d.sub(a)).normalize(),center=a.lerp(corner(i*4+2),.5);
+        const origin=center.clone().addScaledVector(normal,.45);
+        const hit=new THREE.Raycaster(origin,normal.negate(),0,.5).intersectObjects(boxes,false)[0];
+        if(!hit||Math.abs(hit.distance-.453)>.005)throw Error('unseated zoo sign '+[label,hit?.distance]);
+        heights.set(label,center.y-S.floor(center.x,center.z));
+      });
+      for(const [name,height] of [['松鼠猴园',2.12],['长颈鹿园',1.09],['百鸟园',3.53],['请勿投喂',1.36]])
+        if(!heights.has(name)||Math.abs(heights.get(name)-height)>.08)throw Error(name+' wrong datum');
+      const rail=S.stations[43],platform=scene.getObjectByName('松鼠猴园 · 林间索桥').parent;
+      const deck=new THREE.Raycaster(new THREE.Vector3(rail.x,rail.H+1,rail.z+42),down,0,1.1)
+        .intersectObjects(platform.children,false)[0];
+      if(!deck||Math.abs(deck.point.y-S.floor(rail.x,rail.z+42))>.04||
+        S.walkable(rail.x+8,rail.z+42))throw Error('floating or unguarded monkey viewing deck');
+      const birds=S.stations[41],deer=S.stations[42];
+      if(S.ground(birds.x,birds.z-26)>=birds.H-.23||
+        S.walkable(deer.x+8*Math.sin(deer.yaw),deer.z-8*Math.cos(deer.yaw)))throw Error('zoo enclosure');
+      // Fly under the ellipsoid at the real render times. Compare the
+      // head direction with the ellipse tangent and both tips to the net.
+      {
+        const camera=World.field.camera.clone();
+        camera.position.set(birds.x,birds.H+1.62,birds.z);
+        const body=scene.getObjectByName('百鸟园 · 飞鸟'),head=scene.getObjectByName('百鸟园 · 飞鸟头');
+        const wings=scene.getObjectByName('百鸟园 · 飞鸟翼');
+        if(!body.isInstancedMesh||wings.count!==2*body.count)throw Error('aviary batches');
+        const at=(m,i,z=0)=>{
+          m.getMatrixAt(i,matrix);
+          return new THREE.Vector3(0,0,z).applyMatrix4(matrix);
+        };
+        for(const t of [0,4,7,11,15,18,23]){
+          World.field.prepare(t,[],camera);
+          if(!wings.visible||!body.visible)throw Error('aviary hidden near entrance');
+          for(let i=0;i<body.count;i++){
+            const c=at(body,i),v=at(head,i).sub(c);
+            if((c.x-birds.x)*v.z-(c.z-birds.z+26)*v.x<1)throw Error('backwards aviary bird');
+            for(const side of [-1,1]){
+              const p=at(wings,2*i+(side>0?1:0),side*.37);
+              const d=Math.hypot((p.x-birds.x)/30,(p.y-birds.H-4)/18,(p.z-birds.z+26)/26);
+              if(!(d<1))throw Error('wing through net '+[i,t,d]);
+            }
+          }
+        }
+      }
       if(!flow?.isInstancedMesh||!S.anchors.rock.length)throw Error('empty lava field');
       let inView=0;
       for(let i=0;i<flow.count;i++){
@@ -134,16 +188,19 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
         '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','南坡花谷 · 林下花带','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
       World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
-      // Walk both landings into the 3-way crossing, including the turn.
-      for(const road of S.roads.filter(r=>r.name==='北麓林廊')){
+      // Walk both landings, the zoo connectors and the fork under the arch.
+      const footpaths=['北麓林廊','动物园南接道','动物园门下石径','园内石径','松鼠猴园观赏步道'];
+      const paths=S.roads.filter(r=>footpaths.includes(r.name));
+      if(new Set(paths.map(r=>r.name)).size!==footpaths.length)throw Error('missing park path');
+      for(const road of paths){
         let prev;
         for(let i=1;i<road.points.length;i++){
           const [x,z]=road.points[i-1],[u,v]=road.points[i];
           const n=Math.ceil(Math.hypot(u-x,v-z)/.2);
           for(let j=0;j<=n;j++){
             const a=x+(u-x)*j/n,b=z+(v-z)*j/n,y=S.floor(a,b);
-            if(!S.walkable(a,b)||!World.clear(a,b,.35))throw Error('北麓林廊 blocked '+[a,b,road.id]);
-            if(prev!==undefined&&Math.abs(prev-y)>.18)throw Error('北麓林廊 ledge '+[a,b,prev,y]);
+            if(!S.walkable(a,b)||!World.clear(a,b,.35))throw Error(road.name+' blocked '+[a,b,road.id]);
+            if(prev!==undefined&&Math.abs(prev-y)>.18)throw Error(road.name+' ledge '+[a,b,prev,y]);
             prev=y;
           }
         }
@@ -186,6 +243,14 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const st=S.stations[i],h=Waypoint.shuttleStop(st);
         if(!h||Math.hypot(h.x-st.x,h.z-st.z)>128)shuttleBad.push(i);
         if(!ParkRoute.rideTo(from.x,from.z,[st.x,st.z],i))rideBad.push(i);
+      }
+      for(const i of [41,42,43]){
+        for(const [a,b] of [[36,i],[i,36]]){
+          const src=S.stations[a],dst=S.stations[b];
+          const ride=ParkRoute.rideTo(src.x,src.z,[dst.x,dst.z],b);
+          if(!ride||Math.hypot(ride.at(-1)[0]-dst.x,ride.at(-1)[1]-dst.z)>.6)
+            throw Error('zoo ride stops short '+[a,b,ride?.at(-1)]);
+        }
       }
       // A single total tree count misses large empty stretches in the west park.
       // Sample an 8 m grid, excluding roads, water, plazas and summit viewpoints.

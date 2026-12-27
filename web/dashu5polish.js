@@ -259,7 +259,7 @@ const Dashu5Polish=(()=>{
       const panels=[
         [13,'桥下 · 猛兽散放区',['东北虎 · 非洲狮 · 豹 · 羊','在桥上俯瞰林间行进的猛兽。','请留在栏杆内，不投喂、不喧哗。']],
         [29,'林下 · 黑熊与狼',['黑熊、狼和白虎也在这片林子安家。','黑熊偶尔会爬树、在水池里嬉水。']],
-        [42,'诺亚方舟 · 观景桥',['492 m × 0.75 = 365 m 长的 S 形单臂斜拉桥','主塔 38.25 m · 帐篷遮阳篷 4 顶']]
+        [42,'诺亚方舟 · 观景桥',['沿着弯曲的桥面，可以俯瞰林下的猛兽。','步道全长约 365 米，沿途有四处遮阳篷。']]
       ];
       for(const [i,title,lines] of panels){
         const a=bp[max(0,i-1)],b=bp[min(zn,i+1)],tx=b[0]-a[0],tz=b[1]-a[1],tl=hypot(tx,tz)||1;
@@ -308,7 +308,10 @@ const Dashu5Polish=(()=>{
     function infoBoard(st,title,lines,name){
       const sp=findSpot(st,[5.5,6.5,7.5,8.5,9.5],1.8,1.0);if(!sp)return;
       const g=new T.Group();g.position.set(sp.x,ground(sp.x,sp.z),sp.z);g.rotation.y=Math.atan2(st.x-sp.x,st.z-sp.z);scene.add(g);
-      for(const x of [-1.05,1.05])mesh(new T.BoxGeometry(.12,1.8,.12),wood,name+' · 柱',false,g).position.set(x,.9,0);
+      for(const x of [-1.05,1.05]){
+        const y=ground(sp.x+x*cos(g.rotation.y),sp.z-x*sin(g.rotation.y))-g.position.y-.15;
+        mesh(new T.BoxGeometry(.12,1.8-y,.12),wood,name+' · 柱',false,g).position.set(x,(1.8+y)/2,0);
+      }
       mesh(new T.BoxGeometry(2.5,.9,.14),lambert({color:0x173a2f}),name+' · 框',false,g).position.y=1.85;
       const c=document.createElement('canvas');c.width=768;c.height=276;const q=c.getContext('2d');Patina.panel(q,title,'trail');q.fillStyle='#f4e1a9';q.textAlign='left';q.font='bold 58px sans-serif';q.fillText(title,34,72,690);q.fillStyle='#c4a361';q.fillRect(30,92,708,2);q.fillStyle='#d6e0ce';q.font='28px sans-serif';lines.forEach((l,j)=>q.fillText(l,34,134+j*38,690));
       const bd=mesh(new T.PlaneGeometry(2.3,.83),new T.MeshBasicMaterial({map:texture(c)}),name,false,g);bd.position.set(0,1.85,.073);const bk=bd.clone();bk.rotation.y=PI;bk.position.z=-.073;g.add(bk);
@@ -316,22 +319,23 @@ const Dashu5Polish=(()=>{
     {
       const zs=stations[36];
       let pc=null;
-      for(const rr of [12,13.5,15,16.5,18,19.5,21]){for(const da of [0,.35,-.35,.7,-.7,1.05,-1.05,1.4,-1.4,1.75,-1.75]){
+      for(const rr of [22,23,24,25.5,27]){for(const da of [0,.35,-.35,.7,-.7,1.05,-1.05,1.4,-1.4,1.75,-1.75]){
         const a=-PI/2+da,x=zs.x+cos(a)*rr,z=zs.z+sin(a)*rr;
+        if(Math.abs(x-zs.x)<21&&z>zs.z-21)continue;
         if(clear(x,z,3.0)&&!obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+3.2)){pc={x,z,a};break}
       }if(pc)break;}
       if(pc){
         const g=new T.Group();g.position.set(pc.x,ground(pc.x,pc.z),pc.z);g.rotation.y=Math.atan2(zs.x-pc.x,zs.z-pc.z);scene.add(g);
         // Thai-inspired open pavilion: four posts, two red-gold roofs, teal trim.
-        mesh(new T.BoxGeometry(4.4,3.18,.24),stone,'孔雀园 · 台基',false,g).position.set(0,.12,0);
+        mesh(new T.BoxGeometry(4.4,.24,3.18),stone,'孔雀园 · 台基',false,g).position.set(0,.12,0);
         for(const x of [-1.5,1.5])for(const z of [-.9,.9])mesh(new T.BoxGeometry(.18,2.8,.18),lambert({color:0xd8c28e}),'孔雀园 · 柱',false,g).position.set(x,1.55,z);
-        for(const y of [2.82,2.54])mesh(new T.BoxGeometry(3.6,.11,.2),lambert({color:0x9b3a2e}),'孔雀园 · 檐梁',false,g).position.y=y;
+        for(const y of [2.82,2.54])for(const side of [-1,1])mesh(new T.BoxGeometry(3.6,.11,.2),lambert({color:0x9b3a2e}),'孔雀园 · 檐梁',false,g).position.set(0,y,side*.9);
         const r1=mesh(new T.ConeGeometry(3.2,.9,4),lambert({color:0x9e3a2d}),'孔雀园 · 屋顶',false,g);r1.rotation.y=PI/4;r1.position.y=3.45;
         const r2=mesh(new T.ConeGeometry(2.25,.8,4),gold,'孔雀园 · 屋顶',false,g);r2.rotation.y=PI/4;r2.position.y=4.13;
         mesh(new T.SphereGeometry(.18,8,6),gold,'孔雀园 · 顶珠',false,g).position.y=4.7;
         for(const z of [-.98,.98])mesh(new T.BoxGeometry(3.3,.35,.12),lambert({color:0xb24a30}),'孔雀园 · 栏板',false,g).position.set(0,.55,z);
         const c=document.createElement('canvas');c.width=768;c.height=190;const q=c.getContext('2d');Patina.sign(q,'孔 雀 园','trail','蓝孔雀 · 白孔雀 · 泰国风格孔雀园',82);
-        const pl=mesh(new T.PlaneGeometry(2.7,.67),new T.MeshBasicMaterial({map:texture(c)}),'孔雀园 · 招牌',false,g);pl.position.set(0,2.73,1.03);
+        const pl=mesh(Patina.board(T,2.7,.67,.102),new T.MeshBasicMaterial({map:texture(c)}),'孔雀园 · 招牌',false,g);pl.position.set(0,2.73,1.04);
         obstacles.push({x:pc.x,z:pc.z,r:2.6});
         const oyaw=Math.atan2(zs.x-pc.x,zs.z-pc.z);
         for(const [lx,lz,ry,ss] of [[3.1,1.3,.7,.95],[-2.4,1.8,-.4,.82],[2.9,-2.1,2.0,.78],[-2.6,-2.2,2.7,.9]]){
