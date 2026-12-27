@@ -18,6 +18,12 @@ const Heng=(()=>{
     canal:[[120,-74],[128,-139],[172,-289],[237,-526],[266,-623],[332,-739]]
   };
   // Local game elevations. The weir crest is 7.75 m above the tailwater.
+  // Keep both title boards in the frame of the long, angled gallery.
+  const intakeYaw=-Math.atan2(3.5,30);
+  const intakeBoards=[
+    {side:-1,text:'横排头水利枢纽',w:9.45,h:.91,font:88},
+    {side:1,text:'进水闸',w:3.24,h:.76,font:192}
+  ];
   // The intake feeds a separate, higher canal with a west service lane and a branching east road.
   const lowerWater=-.27,upperWater=5.73,canalWater=5.744,feedWater=4.24;
   const crest=lowerWater+7.75,crossZ=survey.canalBridge[0][1],eastZ=survey.east[0][1],entryZ=crossZ+9,archZ=entryZ+16;
@@ -1521,9 +1527,9 @@ const Heng=(()=>{
   }
   // All solids retain the same instanced opaque pass. World-space weathering
   // continues across seams, while road markings follow local cross sections.
-  function finishBanks(material,tiles,cover,field,soil){
+  function finishBanks(material,tiles,cover,field,soil,finishMap){
     material.onBeforeCompile=shader=>{
-      Object.assign(shader.uniforms,{valleyCover:{value:cover},pavingMap:{value:tiles},gritMap:{value:field},vergeMap:{value:soil}});
+      Object.assign(shader.uniforms,{valleyCover:{value:cover},pavingMap:{value:tiles},gritMap:{value:field},vergeMap:{value:soil},finishMap:{value:finishMap}});
       const vars='varying vec3 vSite; varying vec3 vPave;\n';
       shader.vertexShader=vars+'attribute float finish;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
         vSite=(instanceMatrix*vec4(position,1.)).xyz;
@@ -1532,8 +1538,12 @@ const Heng=(()=>{
         if(finish==3.&&abs(instanceMatrix[2].z)<.01)along=vSite.x;
         vPave=vec3(across,along/14.,finish);
         if(finish>=6.)vPave.xy=position.zy;
-        if(finish==9.&&abs(instanceMatrix[2].z)<.5)vPave.x=position.x;`);
-      shader.fragmentShader=vars+`uniform sampler2D valleyCover,pavingMap,gritMap,vergeMap;
+        if(finish==9.&&abs(instanceMatrix[2].z)<.5)vPave.x=position.x;
+        if(finish>=10.)vPave.x=abs(normal.z)>.5?position.x:position.z;
+        if(finish==10.&&abs(normal.y)>.5)vPave.y=1.;
+        if(finish==12.&&abs(normal.y)>.5)
+          vPave.x=length(instanceMatrix[0].xyz)<length(instanceMatrix[2].xyz)?position.x:position.z;`);
+      shader.fragmentShader=vars+`uniform sampler2D valleyCover,pavingMap,gritMap,vergeMap,finishMap;
         `+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         vec2 ground=vSite.xz;
         float patches=texture2D(gritMap,ground*.0025).r;
@@ -1563,6 +1573,46 @@ const Heng=(()=>{
           float bar=min(abs(vPave.y-.19),abs(vPave.x));
           float trim=max(smoothstep(.445,.47,frame),1.-smoothstep(.009,.026,bar));
           diffuseColor.rgb=mix(diffuseColor.rgb*(.64+.68*grit+.48*vPave.y),vec3(.32,.31,.26),trim);
+        }else if(kind==10.){
+          // Drip lines under copings and a darker splash zone at the pier
+          // feet. World coordinates keep the grain continuous across bays.
+          bool slab=vPave.y>.5;
+          vec2 uv=slab?ground:vec2(ground.x+ground.y*.87,vSite.y);
+          vec4 wash=texture2D(finishMap,uv*.25);
+          float runoff=slab?0.:smoothstep(.03,.5,vPave.y)*(.1+.19*wash.b);
+          float base=1.-smoothstep(-.49,-.31,vPave.y+.08*(wash.r-.5));
+          float lichen=1.-smoothstep(5.72,6.95,vSite.y-.4*wash.r);
+          diffuseColor.rgb*=vec3(.75+.29*wash.r+.18*wash.g+.106*wash.a-runoff-.21*base)
+            *mix(vec3(1.),vec3(.48,.56,.43),lichen);
+        }else if(kind==11.){
+          // Window rebates, metal transoms and softly varying reflected sky.
+          vec2 q=vPave.xy;
+          float frame=max(abs(q.x),abs(q.y)),m=abs(q.y-.19);
+          float w=min(.025,fwidth(q.y));
+          float rim=max(smoothstep(.448,.469,frame),1.-smoothstep(.012,.019+w,m));
+          vec4 haze=texture2D(finishMap,vec2(ground.x+ground.y,vSite.y)*.10);
+          float sky=smoothstep(-.49,.32,q.y+.25*(haze.r-.5));
+          vec3 pane=diffuseColor.rgb*(.57+.57*sky+.17*haze.b+.12*grit);
+          pane+=vec3(.12,.127,.12)*smoothstep(.22,.43,q.y);
+          diffuseColor.rgb=mix(pane,vec3(.077,.104,.116)*(.86+.26*haze.g),rim);
+        }else if(kind==12.){
+          vec2 q=vPave.y>.499?ground:vec2(ground.x+ground.y,vSite.y);
+          vec4 stone=texture2D(finishMap,q*.64);
+          float edge=smoothstep(.405,.5,abs(vPave.x));
+          diffuseColor.rgb*=.52+.35*stone.r+.46*stone.g+.25*stone.a-.23*edge;
+        }else if(kind==13.||kind==14.){
+          vec4 chips=texture2D(finishMap,ground*.57);
+          float sun=smoothstep(1.08,2.26,abs(ground.y-19.94))*.24+.76;
+          sun=mix(1.,sun,smoothstep(21.,25.,ground.x));
+          diffuseColor.rgb*=sun*(.44+.52*chips.g+.27*chips.r+.20*chips.a);
+          if(kind==14.){
+            vec2 q=ground*vec2(2.32,4.6);
+            q.x+=.5*mod(floor(q.y),2.);
+            vec2 d=abs(fract(q)-.5);
+            vec2 aa=min(fwidth(ground*vec2(2.32,4.6)),vec2(.5));
+            vec2 grout=smoothstep(vec2(.47)-aa*.5,vec2(.50)+aa*.5,d);
+            diffuseColor.rgb*=1.-.31*max(grout.x,grout.y)*(1.-smoothstep(.12,.48,aa.y));
+          }
         }else if(kind>.5){
           float u=kind==2.?.645+.266*vPave.x:kind==3.?.895+.189*vPave.x:.25+.467*vPave.x;
           vec3 p=texture2D(pavingMap,vec2(u,vPave.y)).rgb;
@@ -2066,12 +2116,12 @@ const Heng=(()=>{
       level(crest-6);
       const length=73.4-faceEast,mid=faceEast+length/2;
       box(mid,5.78,20,length,.44,7.88,conc2);
-      box(mid,5.99,20,length,.035,3.42,0x848887);
+      add('deckRoad',mid,6.002,20,length,.044,3.42,0x777a77);
       box(faceWest-1,5.78,20,2,.44,7.88,conc2);
       for(const s of [-1,1]){
-        box(mid,6.005,20+s*1.68,length,.025,.105,0xf8f1d7);
+        box(mid,6.029,20+s*1.68,length,.02,.105,0xe0dbc6);
         for(let i=0;i<23;i++){
-          box(faceEast+(i+.5)*length/23,6,20+s*2.75,length/23-.012,.036,1.99,i%2?0xb8795a:0xc88b68);
+          add('deckWalk',faceEast+(i+.5)*length/23,6.01,20+s*2.75,length/23-.012,.06,1.99,i%2?0xad846b:0xb98b70);
         }
         level(0);
         // The east wall is the continuous mesh in buildApron().
@@ -2110,25 +2160,41 @@ const Heng=(()=>{
       // reveals and parapets. The corner stair tower faces the downstream fork.
       const wing=(end,bays)=>{
         const run=end-40,rise=3.5,w=hypot(run,rise),c=run/w,s=rise/w,step=w/bays;
-        const part=(u,y,v,l,h,d,color)=>box(40+c*u-s*v,y,18.4+s*u+c*v,l,h,d,color,-Math.atan2(s,c));
+        const part=(u,y,v,l,h,d,color,kind='concrete')=>add(kind,40+c*u-s*v,y,18.4+s*u+c*v,l,h,d,color,-Math.atan2(s,c));
         part(w/2,9.24,0,w,.48,3.63,band);
         part(w/2,11.84,0,w,5.1,3.17,white);
         part(w/2,14.45,0,w,.22,3.82,band);
         part(w/2,14.63,0,w,.14,3.95,white);
         for(const side of [-1,1]){
           for(const y of [10.48,12.66]){
-            part(w/2,y,side*1.6,w,1.54,.08,glass);
+            part(w/2,y,side*1.6,w,1.54,.08,0x263d44,'beam');
             for(let i=0;i<bays*3;i++){
-              part((i+.5)*step/3,y+.21,side*1.654,step/3-.13,.85,.04,0x638493);
+              const pane=[0x53737e,0x63818a,0x587680,0x486874][(i+(y>11?2:0))%4];
+              part((i+.5)*step/3,y,side*1.654,step/3-.085,1.47,.04,pane,'glazing');
             }
             part(w/2,y-.81,side*1.67,w,.12,.24,band);
           }
           for(let i=0;i<=bays;i++)part(step*i,11.78,side*1.64,.29,5.04,.31,white);
+          // Cast drip course above the two window bands.
+          for(const y of [11.29,13.46])part(w/2,y,side*1.66,w,.086,.26,0x929694);
+          if(end===70){
+            const board=intakeBoards.find(b=>b.side===side);
+            part(w/2,13.9,side*1.647,board.w+.16,board.h+.05,.15,0x716e66);
+          }
         }
         for(let i=0;i<=bays;i++){
           const x=40+run*i/bays;
-          box(x,2.6,20,.65,6.7,7.94,conc);
-          for(const side of [-1,1])box(x,7.56,20+side*2.32,.43,3.13,.54,white);
+          // The two wings share their middle pier. Duplicate coplanar
+          // surfaces there used to shimmer when seen along the crossing.
+          if(i||end===24){
+            add('concrete',x,2.6,20,.65,6.7,7.94,conc);
+            for(const side of [-1,1]){
+              const pz=20+side*2.32;
+              add('concrete',x,7.56,pz,.43,3.13,.54,white);
+              add('concrete',x,6.2,pz,.50,.34,.596,0x969990);
+              box(x,8.696,pz,.56,.132,.68,band);
+            }
+          }
           if(i===bays)continue;
           const bx=x+run/(2*bays);
           box(bx,4.37,16.25,abs(run)/bays-.62,2.62,.2,0x364c51);
@@ -2137,11 +2203,11 @@ const Heng=(()=>{
       };
       wing(24,4);wing(70,5);
       for(const [x,z,h] of [[24,21.9,15.5],[40,18.4,17.2],[70,21.9,15.5]]){
-        box(x,(9+h)/2,z,3.24,h-9,4.02,white);
+        add('concrete',x,(9+h)/2,z,3.24,h-9,4.02,white);
         for(const s of [-1,1]){
-          box(x,(9.6+h)/2,z+s*2.02,1.86,h-10.28,.09,glass);
+          add('glazing',x,(9.6+h)/2,z+s*2.02,1.86,h-10.28,.09,glass);
           for(const y of [10.52,12.73]){
-            box(x+s*1.632,y,z, .08,1.48,2.66,glass);
+            add('glazing',x+s*1.632,y,z,.08,1.48,2.66,glass);
             for(const dz of [-.7,0,.7])box(x+s*1.69,y,z+dz,.08,1.5,.11,band);
             box(x+s*1.68,y-.78,z,.3,.14,2.8,white);
           }
@@ -2157,8 +2223,14 @@ const Heng=(()=>{
         }
       }
       // High cross beams above the walking lane, not across the openings.
-      for(const x of [24,28,32,36,40,46,52,58,64,70])
-        box(x,8.9,20,.54,.29,5.47,band);
+      for(const x of [24,28,32,36,40,46,52,58,64,70]){
+        add('concrete',x,8.9,20,.54,.29,5.47,band);
+        // Conduit brackets run along the covered crossing, above the rail.
+        box(x,8.675,18.32,.12,.17,.32,0x505753);
+        box(x,8.68,20,.25,.17,1.14,0x596363);
+        box(x,8.582,20,.176,.042,.96,0xe3dfc8);
+      }
+      box(47,8.615,18.32,46.1,.094,.094,0x666d68);
       level(0);
     }
     // Keep each cross section perpendicular to Z so adjacent strips
@@ -2528,12 +2600,12 @@ const Heng=(()=>{
       box(tx,ty-.09,tz,26,.21,20,0xc4bdb0);
       for(let i=-5;i<=5;i++)box(tx+i*2.4,ty+.02,tz,.034,.012,20,0xa59e91);
       for(let i=-4;i<=4;i++)box(tx,ty+.02,tz+i*2.4,26,.012,.034,0xa59e91);
-      box(tx,ty+.69,tz,12.9,1.35,12.9,0xb2afa1);
+      add('concrete',tx,ty+.69,tz,12.9,1.35,12.9,0xaaa698);
       for(let i=0;i<8;i++){
         const a=6.5+i*.37,h=1.39-i*.166;
         for(const side of [-1,1]){
-          box(tx+side*a,ty+h/2,tz,.4,h,3.8,ivory);
-          box(tx,ty+h/2,tz+side*a,3.8,h,.4,ivory);
+          add('ashlar',tx+side*a,ty+h/2,tz,.4,h,3.8,i%2?0xd7d1c0:0xccc6b6);
+          add('ashlar',tx,ty+h/2,tz+side*a,3.8,h,.4,i%2?0xd7d1c0:0xccc6b6);
         }
       }
       for(let i=-6;i<=6;i++)for(const s of [-1,1]){
@@ -2902,49 +2974,162 @@ const Heng=(()=>{
       rock(x,y,z,.72+random()*.45,.48+random()*.26,.6+random()*.3,random()*6);
     return countryside({box,add,tree,obstacles,level},season);
   }
+  // Five small swatches in one texture. Keep the tower a single draw
+  // and do not disturb the seed used by the forest and the birds.
+  function galleryAtlas(tex,grain){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+    const g=canvas.getContext('2d');
+    let seed=7351;
+    const rng=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296;
+    const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+    const fade=(x,y,a,b,...colors)=>{
+      const grad=g.createLinearGradient(x,y,a,b);
+      colors.forEach((c,i)=>grad.addColorStop(i/(colors.length-1),c));
+      return grad;
+    };
+    // Long cedar fibres. Turn the same swatch through 90° on uprights.
+    rect(0,0,256,128,'#f6f3ed');
+    for(let i=0;i<475;i++){
+      const y=rng()*122+3,x=rng()*310-100;
+      g.strokeStyle=i%4?'#7843271d':'#ffffff5c';g.lineWidth=.38+rng()*1.56;
+      g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+89,y+rng()*5-2.5,x+180,y);g.stroke();
+    }
+    // The bottom half of this quadrant is cut stone. Reuse the bank
+    // texture's dry aggregate, without the vertical water tracks.
+    const slab=g.createImageData(256,128);
+    if(slab?.data?.length){
+      for(let k=0;k<slab.data.length;k+=4){
+        const v=222+.24*(grain[k]-127)+.32*(grain[k+1]-127)+.09*(grain[k+3]-127);
+        slab.data[k]=slab.data[k+1]=v;slab.data[k+2]=v-4;slab.data[k+3]=255;
+      }
+      g.putImageData(slab,0,128);
+    }
+    // Each eave segment has a run of overlapping pans and raised rolls.
+    rect(256,0,256,256,'#85817c');
+    for(let j=0;j<8;j++){
+      const x=256+j*32;
+      for(let k=0;k<8;k++){
+        const y=k*32,b=197+Math.floor(rng()*50);
+        rect(x,y,32,30,fade(x,y,x+32,y,'#989089','rgb('+b+','+(b-6)+','+(b-14)+')','#cfc7b9'));
+        rect(x,y+28,32,1,'#fff6d1');
+      }
+      rect(x+12,0,8,256,fade(x+12,0,x+20,0,'#817972','#fff8ef','#b9ad9d'));
+    }
+    // Dark reflected sky behind the red lattice, deep transom above it.
+    rect(0,256,256,256,fade(0,256,0,512,'#243238','#53696c','#354747','#283539'));
+    for(let i=0;i<115;i++)rect(rng()*230,300+rng()*204,24,rng()*2,'#c9e3d508');
+    for(let j=0;j<=8;j++){
+      rect(j*32-2,256,5,256,'#552620');
+      rect(j*32,256,2,254,'#a0553c');
+    }
+    for(const y of [264,285,308,418,454,497])rect(0,y,256,5,'#7c402e');
+    for(let j=0;j<4;j++){
+      const x=j*64+4;
+      rect(x,459,56,38,'#603124');rect(x+3,462,50,32,'#8d5138');rect(x+6,465,44,26,'#63382e');
+      rect(x+12,266,3,21,'#a76340');rect(x+47,289,3,21,'#a76340');
+    }
+    // Studded paired entrance doors and bronze ring pulls.
+    rect(256,256,256,256,'#3a211a');
+    for(const s of [0,1]){
+      const x=260+125*s;
+      rect(x,256,121,256,fade(x,256,x,512,'#471e1a','#a44a30','#843226','#502a22'));
+      for(const y of [287,373,466]){
+        rect(x,y,121,12,'#581e18');rect(x,y,121,2,'#b57042');
+        for(let i=0;i<5;i++){
+          const u=x+13+i*23;
+          rect(u-3,y+4,6,6,'#4b2e20');rect(u-2,y+3,5,5,'#c19857');
+        }
+      }
+      for(let i=0;i<190;i++)rect(x+rng()*118,261+rng()*202,rng()*1.65,15+rng()*30,'#40161121');
+      const u=x+(s?20:101);
+      rect(u-9,386,18,23,'#472a1f');rect(u-7,387,14,18,'#b18850');
+      g.strokeStyle='#251612';g.lineWidth=5;g.beginPath();g.arc(u,410,10,0,PI*2);g.stroke();
+      g.strokeStyle='#c49559';g.lineWidth=3;g.beginPath();g.arc(u,408,10,0,PI*2);g.stroke();
+    }
+    const map=tex(canvas);
+    map.anisotropy=2;map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+    return map;
+  }
   // 清源楼. One static mesh including tiled roofs, turned eaves, recessed
   // galleries and their shaded soffits. Local +Z faces the viewer.
-  function qingyuan(scene,occluders){
-    const pos=[],rgb=[],tints=new Map();
-    function quad(a,b,c,d,hex,shade=1,top=shade){
+  function qingyuan(scene,occluders,tex,grain){
+    const pos=[],rgb=[],uv=[],tints=new Map();
+    const beam=0,tile=1,pane=2,door=3,post=4,stone=5;
+    function quad(a,b,c,d,hex,shade=1,top=shade,part=beam,low=0,high=1){
       if(!tints.has(hex))tints.set(hex,new T.Color(hex));
       const {r,g,b:blue}=tints.get(hex);
       for(const v of [a,b,c,a,c,d]){
         const f=v===a||v===b?shade:top;
         pos.push(...v);rgb.push(r*f,g*f,blue*f);
+        const u=v===a||v===d?0:1,q=v===a||v===b?low:high;
+        const col=part===tile||part===door?1:0,row=part===pane||part===door?1:0;
+        const span=part===beam||part===post||part===stone?122:250;
+        const y=row*256+(part===stone?128:0)+3+(part===post?u:1-q)*span;
+        uv.push((col*256+3+(part===post?q:u)*250)/512,1-y/512);
       }
     }
-    const wood=0x924430,slate=0x414b4c,clay=0xa8674e,trim=0xb99768;
+    const wood=0x9f4e36,slate=0x414b4c,clay=0xa8674e,trim=0xb99768;
     for(let side=0;side<4;side++){
       const C=cos(side*PI/2),S=sin(side*PI/2);
       const point=(u,y,d)=>[C*u+S*d,y,C*d-S*u];
-      const face=(a,b,y,h,d,c,f=1,t=f)=>quad(point(a,y,d),point(b,y,d),point(b,y+h,d),point(a,y+h,d),c,f,t);
+      const face=(a,b,y,h,d,c,f=1,t=f,part=beam)=>
+        quad(point(a,y,d),point(b,y,d),point(b,y+h,d),point(a,y+h,d),c,f,t,part);
+      // Close the exposed edges of the joists and brackets. A flat face
+      // disappears when looking up from the stairs or along the rail.
+      const member=(a,b,y,h,back,front,c,part=h>b-a?post:beam)=>{
+        face(a,b,y,h,front,c,1,.85,part);
+        if(part===stone)face(b,a,y,h,back,c,.84,.76,stone);
+        for(const u of [a,b])
+          quad(point(u,y,back),point(u,y,front),point(u,y+h,front),point(u,y+h,back),c,.74,.67,part===stone?stone:post);
+        for(const v of [y,y+h])
+          quad(point(a,v,back),point(b,v,back),point(b,v,front),point(a,v,front),c,v===y?.56:1.05,undefined,part===stone?stone:beam);
+      };
       for(let i=0;i<tower.tiers;i++){
         const base=1.38+i*3.74,w=i===0?5.61:4.88-.15*i;
         const lip=w+(i===0?2.39:1.68),last=i===tower.tiers-1;
         face(-w,w,base,3.8,w,wood,.82,.42);
-        face(-w-.12,w+.12,base,.25,w+.12,i?wood:0xd7d3c4);
+        face(-w-.12,w+.12,base,.25,w+.12,i?wood:0xd7d3c4,1,1,i?beam:stone);
         face(-w,w,base+2.6,.3,w+.12,slate,.83);
         face(-w,w,base+2.89,.065,w+.13,trim);
         const step=2*w/5;
         for(let j=0;j<5;j++){
           const a=-w+step*j;
-          face(a+.14,a+step-.14,base+(i?.51:.07),i?1.98:2.41,w+.022,0x28383c,1.13,.53);
-          face(a+step/2-.034,a+step/2+.034,base+.31,2.2,w+.056,wood);
+          const entry=!i&&j===2;
+          face(a+.115,a+step-.115,base+(i?.51:.045),i?1.98:2.45,w+.032,
+            0xffffff,1.18-(j%3)*.07,.83,entry?door:pane);
+          if(!entry)face(a+step/2-.033,a+step/2+.033,base+.31,2.2,w+.056,wood,1,.72,post);
           face(a+.11,a+step-.11,base+1.93,.055,w+.06,wood);
         }
         for(let j=0;j<=5;j++){
           const x=step*j-w;
-          face(x-.12,x+.12,base,2.74,w+.15,wood,1.22,.73);
+          if(i===0){
+            member(x-.12,x+.12,base,2.74,w-.1,w+.15,wood);
+            member(x-.17,x+.17,base,.19,w-.1,w+.2,0x959284,stone);
+            const behindSign=side===3&&(j===2||j===3);
+            member(x-.22,x+.22,base+2.43,.19,w,w+(behindSign?.20:.44),0x584234);
+            member(x-.32,x+.32,base+2.62,.12,w,w+(behindSign?.22:.63),0x63807a);
+          }else face(x-.12,x+.12,base,2.74,w+.15,wood,1.22,.73,post);
           face(x-.2,x+.2,base+2.55,.18,w+.17,0x496060);
         }
         if(!i){
-          face(-6.45,6.45,.17,.14,6.47,0xdfddd0);
+          face(-6.45,6.45,.17,.14,6.47,0xdfddd0,1,1,stone);
+          if(side===3)member(-1.57,1.57,3.14,.86,w+.03,w+.233,0x533125);
+          for(let j=0;j<12;j++){
+            const u=-6.45+1.075*j;
+            const a=u+.01,b=u+1.065;
+            face(j%2?a:b,j%2?b:a,.315,1.025,6.466,j%3?0xbab9ae:0xc5c2b4,.75,1.09,stone);
+          }
           for(const edge of [-1,1]){
-            face(edge*2.1,edge*6.46,1.97,.12,6.4,0xeee7d6);
-            for(let j=0;j<9;j++){
-              const v=edge*(2.14+.52*j);
-              face(v-.059,v+.059,1.36,.67,6.4,0xd8d4c9);
+            member(edge*4.27-2.16,edge*4.27+2.16,1.97,.12,6.33,6.47,0xe9e4d7,stone);
+            // Each joint has only one corner post and one cap.
+            for(let j=0;j<8;j++){
+              const v=edge*(2.14+.53*j);
+              member(v-.059,v+.059,1.36,.67,6.34,6.46,0xd8d4c9,stone);
+              if(!j)member(v-.10,v+.10,2.075,.11,6.30,6.50,0xaca998,stone);
+            }
+            if(edge>0){
+              member(6.33,6.47,1.36,.67,6.33,6.47,0xd8d4c9,stone);
+              member(6.30,6.50,2.075,.11,6.30,6.50,0xaca998,stone);
             }
           }
         }
@@ -2963,8 +3148,8 @@ const Heng=(()=>{
           const a=j/5-1,b=(j+1)/5-1;
           const A=roof(a,0),B=roof(b,0),D=roof(a,.56),E=roof(b,.56);
           const lower=([x,y,z])=>[x,y-.15,z];
-          quad(A,B,E,D,clay,1,j%2?.81:.88);
-          quad(D,E,roof(b,1),roof(a,1),clay,.84,last?1:.47);
+          quad(A,B,E,D,clay,1.18,1.04,tile,0,.56);
+          quad(D,E,roof(b,1),roof(a,1),clay,1.04,last?1.16:.57,tile,.56,1);
           quad(lower(A),lower(B),B,A,slate);
           quad(point(w*a,base+2.74,w),point(w*b,base+2.74,w),lower(B),lower(A),0x55372c);
         }
@@ -2974,7 +3159,8 @@ const Heng=(()=>{
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
-    const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({map:galleryAtlas(tex,grain),vertexColors:true,side:T.DoubleSide}));
     mesh.name='清源楼';mesh.position.set(tower.x,tower.y,tower.z);
     mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);occluders.push(mesh);
   }
@@ -3077,8 +3263,29 @@ const Heng=(()=>{
     // ── sign plates (canvas text) ──────────────────────────────────────────
     const nameplate=(text,w,h,px_,py,pz,ry=0,font=118,style={})=>{
       const c=document.createElement('canvas');c.width=1024;c.height=Math.round(1024*h/w);
-      Patina.sign(c.getContext('2d'),text,style.bg?'stone':'trail','',Math.min(font,c.height*.67),style);
-      const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex(c),side:T.DoubleSide}));
+      const kind=style.kind||(style.bg?'stone':'trail');
+      Patina.sign(c.getContext('2d'),text,kind,'',Math.min(font,c.height*.67),style);
+      const plate=style.depth?new T.BoxGeometry(w,h,style.depth):new T.PlaneGeometry(w,h);
+      const map=tex(c);
+      if(style.depth){
+        map.anisotropy=2;
+        map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+        // Sample a strip just inside the frame. Compressing the whole
+        // inscription onto the edge bleeds gold at oblique angles.
+        const {uv,normal}=plate.attributes;
+        const tint=new Float32Array(uv.count*3);
+        for(let i=0;i<uv.count;i++){
+          const front=normal.getZ(i)>.5;
+          if(!front){
+            const end=Math.abs(normal.getX(i))>.5;
+            const x=uv.getX(i),y=uv.getY(i);
+            uv.setXY(i,end?.32+.08*y:.11+.78*x,.098+.042*(end?x:y));
+          }
+          tint.fill(front?1:normal.getY(i)>.5?.86:.57,i*3,i*3+3);
+        }
+        plate.setAttribute('color',new T.BufferAttribute(tint,3));
+      }
+      const m=new T.Mesh(plate,new T.MeshBasicMaterial({map,vertexColors:!!style.depth,side:style.depth?T.FrontSide:T.DoubleSide}));
       m.name='横排头 · '+text;m.position.set(px_,py,pz);m.rotation.y=ry;scene.add(m);occluders.push(m);return m;
     };
     const stoneStyle={bg:'#d8d1bb',fg:'#353b33',bd:'#9d937a'};
@@ -3087,11 +3294,15 @@ const Heng=(()=>{
     nameplate('横排头',5.54,1.28,112.65,13.02,20,-PI/2,188,stoneStyle);
     for(const side of [-1,1])nameplate('横排头',4.1,1.02,spine(archZ),crest+5.47,archZ+side*.231,
       side<0?PI:0,196,{bg:'#ded7bc',fg:'#8d3826',bd:'#a18e6a'});
-    qingyuan(scene,occluders);
-    nameplate('清源楼',2.96,.75,tower.x-5.86,tower.y+3.57,tower.z,-PI/2,162);
+    const finishMap=Patina.texture(T,textures);
+    qingyuan(scene,occluders,tex,finishMap.image.data);
+    nameplate('清源楼',2.96,.75,tower.x-5.91,tower.y+3.57,tower.z,-PI/2,162,{kind:'temple',depth:.15});
     nameplate('望湖阁',2.5,.8,22,floor(22,137.8)+4.02,135.74,PI,150);
-    nameplate('横排头水利枢纽',9.45,.91,55.23,crest+7.93,18.13,PI-Math.atan2(3.5,30),88,stoneStyle);
-    nameplate('进水闸',3.24,.76,54.77,crest+7.93,22.1,-Math.atan2(3.5,30),192,stoneStyle);
+    for(const {side,text,w,h,font} of intakeBoards){
+      const d=side*1.782;
+      nameplate(text,w,h,55+d*sin(intakeYaw),crest+7.9,20.15+d*cos(intakeYaw),
+        intakeYaw+(side<0?PI:0),font,{...stoneStyle,depth:.15});
+    }
     for(const [name,x,z,w,s] of markers)
       nameplate(name,w,.92,x+s*.191,crest+1.01,z,s*PI/2,Math.min(174,826/name.length),stoneStyle);
     nameplate('九公寨',2.7,.84,72.14,7.36,49.4,-PI/2,134,stoneStyle);
@@ -3426,7 +3637,7 @@ const Heng=(()=>{
     reflectionMap.value=waterMask(obstacles);textures.push(reflectionMap.value);
     const tiles=paving(season);
     textures.push(cover,tiles);
-    finishBanks(town.basic,tiles,cover,field,soil);
+    finishBanks(town.basic,tiles,cover,field,soil,finishMap);
     // Share the baked understorey with the roads and shoulders.
     groundMat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{valleyCover:{value:cover},duff:{value:duff},grit:{value:field}});

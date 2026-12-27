@@ -322,7 +322,7 @@ const Lowlands=(()=>{
     // Codes shared with Heng.finishBanks. Stems use the same bark as
     // distant trunks but keep their original tapered pole geometry.
     const finishes={lane:1,walk:2,pavers:3,road:4,verge:5,trunk:6,stem:6,
-      revetment:7,plaster:8,pane:9};
+      revetment:7,plaster:8,pane:9,concrete:10,glazing:11,ashlar:12,deckRoad:13,deckWalk:14};
     function add(kind,x,y,z,w,h,d,c,ry=0,rx=0,rz=0,dx=0){
       const finish=id===7&&finishes[kind]||0;
       if(finish)kind=kind==='stem'?'pole':'beam';

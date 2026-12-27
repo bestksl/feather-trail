@@ -36,14 +36,17 @@ function checkGround(scene,land,id){
 }
 
 // Two court markers, each with a three-piece plinth and five foot blockers.
-for(const [id,instances,obstacles] of [[7,17582+2*3,8129+2*5],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
+// Intake drip courses, backings, deduplicated centre pier, column shoes
+// and capitals, light fixtures with hangers and one service conduit.
+const gallery=8+2-3+20*2+10*3+1;
+for(const [id,instances,obstacles] of [[7,17582+2*3+gallery,8129+2*5],[2,5549,707],[3,2650+Trail.lake3Posts.length,403+Trail.lake3Posts.length]]){
   const scene=new T.Scene(),land=id===7?Heng.create(scene,images):
     id===2?Habitat.create(scene,2,images):LakePark.create(scene,images);
   scene.updateMatrixWorld(true);
   const ground=id===3?[]:checkGround(scene,land,id);
   const mat=land.occluders.find(o=>o.isInstancedMesh&&o.geometry.parameters?.radiusTop===.82).material;
   const solids=land.occluders.filter(o=>o.isInstancedMesh&&o.material===mat);
-  let coverDisposed=false,pavingDisposed=false,shoreDisposed=false,walkSegments=0;
+  let towerDisposed=false,finishDisposed=false,coverDisposed=false,pavingDisposed=false,shoreDisposed=false,walkSegments=0;
   if(id===7){
     const maps=scene.children.map(o=>o.material?.uniforms?.shore?.value).filter(Boolean);
     assert.ok(maps.length>=3&&new Set(maps).size===1,'share shoreline mask across river and canal');
@@ -61,6 +64,12 @@ for(const [id,instances,obstacles] of [[7,17582+2*3,8129+2*5],[2,5549,707],[3,26
     const bank={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
     mat.onBeforeCompile(bank);
     assert.equal(bank.uniforms.valleyCover.value,cover);
+    const finish=bank.uniforms.finishMap.value;
+    const gallery=scene.getObjectByName('清源楼').material.map;
+    assert.deepEqual([finish.image.width,finish.image.height],[256,256]);
+    assert.deepEqual([gallery.image.width,gallery.image.height],[512,512]);
+    finish.addEventListener('dispose',()=>{finishDisposed=true});
+    gallery.addEventListener('dispose',()=>{towerDisposed=true});
     const paving=bank.uniforms.pavingMap.value;
     assert.deepEqual([paving.image.width,paving.image.height],[512,1024]);
     paving.addEventListener('dispose',()=>{pavingDisposed=true});
@@ -135,5 +144,6 @@ for(const [id,instances,obstacles] of [[7,17582+2*3,8129+2*5],[2,5549,707],[3,26
   }
   console.log('PASS lowland',id,{views:stats.length,full,averageTriangles:average(1),averageCells:average(0)});
   land.dispose();
+  if(id===7)assert.ok(towerDisposed&&finishDisposed,'release gallery and gate textures on change of map');
   if(id===7)assert.ok(coverDisposed&&pavingDisposed&&shoreDisposed,'release farm, shore and pavement textures on change of map');
 }

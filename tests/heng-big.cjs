@@ -83,6 +83,26 @@ assert.ok(width(60)>80&&width(60)<width(20),'wide pool tapers towards lake');
 assert.equal(Heng.tower.tiers,7);
 const pagoda=scene.getObjectByName('清源楼');
 assert.ok(pagoda&&land.occluders.includes(pagoda)&&pagoda.position.z>65);
+// Test the actual gallery, including off-centre fasteners. A plaque
+// aligned to the axes instead of the angled wall floats at one end.
+for(const title of ['横排头水利枢纽','进水闸','清源楼']){
+  const sign=scene.getObjectByName('横排头 · '+title);
+  const {width,height,depth}=sign.geometry.parameters;
+  assert.ok(depth>0&&depth<.25,title+' thickness');
+  const normal=sign.getWorldDirection(new T.Vector3()).negate();
+  for(const edge of [-1,1]){
+    const x=edge*width*.38;
+    const start=sign.localToWorld(new T.Vector3(x,0,-depth/2+.04));
+    const back=new T.Raycaster(start,normal,0,.08);
+    assert.ok(back.intersectObjects(land.occluders.filter(o=>o!==sign),false).length,title+' backing at '+edge);
+    const rim=sign.localToWorld(new T.Vector3(x,height*.43,depth/2+.32));
+    const front=new T.Raycaster(rim,normal,0,.34);
+    assert.equal(front.intersectObjects(land.occluders,false)[0]?.object.name,sign.name,title+' exposed rim at '+edge);
+  }
+}
+const {position,uv}=pagoda.geometry.attributes;
+assert.equal(uv.count,position.count);
+assert.ok(uv.array.every(f=>f>0&&f<1),'tower atlas bounds');
 const size=new T.Box3().setFromObject(pagoda);
 assert.ok(Math.abs(size.max.y-Heng.tower.y-30)<.02);
 assert.ok(Heng.tower.x>Heng.canalC(76)+Heng.canalW(76));
