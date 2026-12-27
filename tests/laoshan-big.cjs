@@ -384,7 +384,53 @@ for(const [x,z] of Laoshan.ringRoad){
   assert(hit&&hit.point.y>.08,'环岛路缺地面或被淹 '+[x,z]);
   assert(Math.abs(hit.point.y-Laoshan.floor(x,Z(z)))<1,'环岛路地面错位 '+[x,z]);
 }
+// On the north spit the DEM formerly came up through half the deck,
+// and two courses of overlapping boards flickered at its outer end.
+{
+  const lane=Laoshan.lanes.find(line=>line.at(-1)[0]===-431&&line.at(-1)[1]===-292);
+  assert(lane&&Laoshan.ringRoad.some(p=>Math.hypot(p[0]-lane[0][0],p[1]-lane[0][1])<.1));
+  walkLine('北船塘接环岛路',lane);
+  for(let i=0;i<67;i++)for(const dz of [-1.56,0,1.56]){
+    const x=-399-(i+.5)*32/67,z=Z(-292+dz);
+    pathRay.ray.origin.set(x,4,z);
+    const surface=pathRay.intersectObjects(terrainTiles,false)[0];
+    assert(surface&&surface.point.y<1.1,'sand covers board '+[i,dz,surface?.point.y]);
+  }
+  for(const x of [-399.21,-412.01,-427.1,-429.49,-430.84]){
+    pathRay.ray.origin.set(x,3,Z(-291.75));
+    const tops=pathRay.intersectObjects(land.occluders,false).filter(h=>h.point.y>1.06);
+    assert.equal(tops.length,1,'duplicate or missing decking '+x);
+    assert(Math.abs(tops[0].point.y-1.1)<.005,'timber above walk height '+x);
+  }
+  for(const [x,z] of [[-405.8,-296.24],[-414.9,-296.65],[-424.4,-296.32],
+    [-431.83,-286.85],[-445,-291],[-419.5,-278.25],[-406,-312.7]])
+    assert(Laoshan.bed(x,Z(z))<=0&&!Laoshan.walkable(x,Z(z)),'grounded skiff '+[x,z]);
+}
 walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
+// Twenty projecting signs, both faces on a shared, padded sheet. Check
+// their actual UVs, viewing directions and backing at the steepest shops.
+{
+  const signs=scene.getObjectByName('姥山岛渔村 · 双面店招');
+  const {position,normal,uv}=signs.geometry.attributes;
+  const point=(attribute,i)=>new T.Vector3().fromBufferAttribute(attribute,i);
+  const panels=new Set();
+  assert.equal(position.count,20*2*4);
+  for(let i=0;i<position.count;i+=4){
+    const centre=point(position,i).lerp(point(position,i+3),.5);
+    const n=point(normal,i),width=point(position,i).distanceTo(point(position,i+1));
+    const height=point(position,i).distanceTo(point(position,i+2));
+    assert(Math.abs(width/height-78/248)<.005,'distorted lettering');
+    assert(centre.y-height/2>Laoshan.floor(centre.x,centre.z)+.5,'buried shop sign '+i);
+    assert(n.dot(point(normal,i%8?i-4:i+4))<-.999);
+    const u=uv.getX(i),v=uv.getY(i);
+    panels.add([u,v].join());
+    assert(u>0&&v<1&&uv.getX(i+1)<1&&uv.getY(i+2)>0);
+    const probe=new T.Raycaster(centre.clone().addScaledVector(n,.16),n.negate(),0,.26);
+    const backing=probe.intersectObjects(land.occluders,false)[0];
+    assert(backing&&Math.abs(backing.distance-.165)<.005,'sign backing '+i);
+  }
+  assert.equal(panels.size,8);
+}
 walkLine('新酒店前庭',Laoshan.lanes[14]);
 // 1:1 OSM village streets, ridge steps, footways and the temple approach.
 for(const i of [18,21,27,28,29,32,33,39,41])walkLine('1:1 OSM 路网 '+i,Laoshan.lanes[i]);
