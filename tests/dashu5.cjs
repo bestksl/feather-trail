@@ -125,6 +125,30 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         if(!h||Math.hypot(h.x-st.x,h.z-st.z)>128)shuttleBad.push(i);
         if(!ParkRoute.rideTo(from.x,from.z,[st.x,st.z],i))rideBad.push(i);
       }
+      // A single total tree count misses large empty stretches in the west park.
+      // Sample an 8 m grid, excluding roads, water, plazas and summit viewpoints.
+      // This measures proximity to rendered trunks, not botanical canopy cover.
+      const coverage=(()=>{
+        const x0=-2456,z0=-1152,nx=485,nz=256,near=new Uint8Array(nx*nz);
+        const matrix=new THREE.Matrix4();
+        for(const o of World.field.scene.children)if(o.name==='乔木')for(let i=0;i<o.count;i++){
+          o.getMatrixAt(i,matrix);
+          const m=matrix.elements;
+          if(Math.hypot(m[4],m[5],m[6])<=2.4)continue;
+          const a=(m[12]-x0)/8,b=(m[14]-z0)/8;
+          for(let u=Math.max(0,Math.ceil(a-1.2));u<nx&&u<=a+1.2;u++)
+            for(let v=Math.max(0,Math.ceil(b-1.2));v<nz&&v<=b+1.2;v++)
+              if(Math.hypot(a-u,b-v)*8<9.5)near[u+v*nx]=1;
+        }
+        const park=[0,0],slope=[0,0];
+        for(let u=0;u<nx;u++)for(let v=0;v<nz;v++){
+          const x=x0+8*u,z=z0+8*v,h=S.floor(x,z);
+          const area=x< -980&&h<=52?park:h>80&&h<=185?slope:null;
+          if(!area||S.basin(x,z,1.02)||S.yard(x,z)||S.board(x,z)||S.trail(x,z,true)<1||S.entranceYard(x,z))continue;
+          area[0]++;area[1]+=near[u+v*nx];
+        }
+        return {park,slope};
+      })();
       let ntree=0,canopy=0,ferns=0;
       for(const o of World.field.scene.children){if(o.name==='乔木')ntree+=o.count;if(o.name==='林冠')canopy+=o.count;if(o.name==='林下蕨丛')ferns+=o.count;}
       const c=World.cam;Object.assign(c,{x:from.x,z:from.z,y:1.62+S.floor(from.x,from.z)});
@@ -143,7 +167,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const tg=[tt.x+Math.cos(ta)*(tt.stairOut+.5),tt.z+Math.sin(ta)*(tt.stairOut+.5)];
       const td=[tt.x+Math.cos(tb)*3.6,tt.z+Math.sin(tb)*3.6];
       const towerClimb={gate:S.walkable(tg[0],tg[1]),gateFloor:+S.floor(tg[0],tg[1]).toFixed(1),top:S.walkable(td[0],td[1]),topFloor:+S.floor(td[0],td[1]).toFixed(1),topY:tt.top};
-      return {plaza,crossing,lava:[flow.count,S.anchors.rock.length,inView],n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
+      return {coverage,plaza,crossing,lava:[flow.count,S.anchors.rock.length,inView],n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
@@ -158,6 +182,9 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.equal(data.n,44);assert.equal(data.peak,213);assert.equal(data.floorPeak,213);
     assert.deepEqual(data.names,['西岭远眺','山塝','北山塝','月季园','山冲','银杏路','塘稍小郢','苇荡渔音']);
     assert.deepEqual(data.range,[29.4,213]);assert.deepEqual(data.bad,[]);assert.equal(data.route,3059);
+    const {park,slope}=data.coverage;
+    console.log('Dashu trunk proximity [total, near]',data.coverage);
+    assert.ok(park[1]>.82*park[0]&&slope[1]>.89*slope[0],'large gaps between forest stands');
     assert.ok(data.ntree>=20000&&data.canopy>=80000&&data.ferns>=4000,'forest density');
     assert.ok(data.walked.steps>30&&data.walked.stalled===0,'walk '+JSON.stringify(data.walked));
     assert.deepEqual(data.shuttleBad,[],'shuttle stops');assert.deepEqual(data.rideBad,[],'bike routes');

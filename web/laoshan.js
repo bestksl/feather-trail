@@ -6,8 +6,10 @@ const Laoshan=(()=>{
   const mix=(a,b,k)=>a+(b-a)*k;
   const fade=t=>(t=min(1,max(0,t)),t*t*(3-2*t));
   // Local coordinates in metres. The harbour stays at its legacy spawn.
-  // Outline traced from the supplied oblique aerial, rotated for the jetty
-  // approach and normalised to 0.86 km². This is not a surveyed parcel map.
+  // Forest rings in local metres, outer then clearing. © OpenStreetMap
+  // contributors, relations 7241720 / 7241721 (ODbL, see SOURCES.md).
+  const forestRings=[[[[-223,-562],[-219,-550],[-221,-539],[-224,-491],[-237,-467],[-275,-381],[-257,-279],[-211,-246],[-163,-255],[-146,-233],[-147,-229],[-162,-215],[-165,-206],[-164,-192],[-180,-179],[-182,-66],[-200,-30],[-231,14],[-221,12],[-212,19],[-198,51],[-189,78],[-184,87],[-178,111],[-176,122],[-162,128],[-141,127],[-135,118],[-127,115],[-121,113],[-117,112],[-113,100],[-116,82],[-149,52],[-162,36],[-113,-27],[-103,-37],[-100,-38],[-93,-39],[-86,-36],[-54,-8],[-49,40],[-30,41],[-29,51],[-29,57],[-16,65],[-7,74],[-4,85],[2,94],[16,102],[28,110],[51,108],[76,97],[86,82],[102,75],[129,53],[139,40],[154,41],[160,31],[179,-29],[206,-57],[227,-72],[237,-68],[239,-80],[254,-99],[278,-111],[297,-110],[317,-125],[341,-122],[352,-120],[382,-159],[397,-176],[409,-181],[438,-193],[458,-196],[481,-183],[493,-207],[523,-249],[535,-280],[538,-309],[548,-322],[567,-335],[582,-371],[619,-425],[650,-456],[685,-461],[704,-472],[721,-493],[737,-508],[757,-515],[764,-505],[774,-485],[782,-486],[791,-491],[798,-501],[814,-539],[834,-602],[837,-659],[822,-705],[816,-745],[786,-777],[734,-755],[702,-773],[636,-798],[580,-799],[575,-835],[565,-869],[523,-903],[483,-899],[423,-875],[421,-857],[379,-842],[340,-870],[311,-879],[282,-872],[226,-850],[196,-859],[164,-885],[109,-893],[62,-885],[42,-865],[-5,-864],[-61,-852],[-117,-823],[-147,-801],[-163,-807],[-189,-793],[-201,-761],[-246,-711],[-247,-689],[-263,-665],[-265,-606]],[[-219,-458],[-210,-455],[-197,-439],[-196,-428],[-197,-423],[-201,-419],[-210,-415],[-219,-414],[-228,-433],[-228,-452],[-224,-456]]],
+    [[[-522,-110],[-512,-85],[-488,-34],[-488,-17],[-480,-2],[-472,3],[-464,18],[-449,18],[-419,17],[-372,1],[-352,-22],[-342,-40],[-330,-43],[-323,-82],[-320,-101],[-328,-122],[-338,-134],[-359,-158],[-423,-204],[-443,-212],[-466,-221],[-484,-215],[-527,-219],[-537,-209],[-545,-188],[-545,-146]],[[-384,-25],[-381,-81],[-384,-124],[-386,-129],[-388,-132],[-391,-134],[-440,-139],[-450,-135],[-459,-130],[-464,-121],[-466,-111],[-462,-92],[-443,-54],[-426,-18],[-422,-15],[-417,-13],[-411,-12],[-405,-13],[-399,-14],[-395,-16],[-391,-18],[-389,-20],[-386,-23]]]];
   const gap=3395,centre=-458,towerX=230,towerY=103;
   const worldZ=z=>z<144?z-gap:z;
   const islandZ=centre-gap;
@@ -235,33 +237,85 @@ const Laoshan=(()=>{
     return (a[i]*(1-fx)+a[i+1]*fx)*(1-fy)+(b[i]*(1-fx)+b[i+1]*fx)*fy;
   }
   // Swing outside the hotel retaining wall and its parapet on the north coast.
-  const roadDepth=(x,z)=>z< -862?13-5.4*fade((56-abs(x-94))/34):13;
-  // Offset the shoreline at its *joins*. Offsetting independent edges
-  // left diagonal shortcuts across the lake on the old navigation chart.
+  function roadDepth(x,z){
+    if(z< -849)return 13-5.4*fade((-849-z)/10)*fade((56-abs(x-94))/34);
+    if(z>32)return 13+7*fade((z-32)/24)*fade((51-abs(x-12))/28);
+    return 13+7.5*fade((37-abs(z+329))/26)*fade((-338-x)/22);
+  }
+  // Follow the inland contour rather than offsetting each individual
+  // coast segment. Narrow spits cannot carry two lanes. At the fishing
+  // cove follow the back of the sandy beach and leave the harbour open.
+  function verge(x,z){
+    const d=(1-radius(x,z))*438-roadDepth(x,z);
+    if(x< -365||x> -140||z> -570)return d;
+    const u=max(0,abs(x+255)-48),v=max(0,z+646);
+    return min(d,sqrt(u*u+v*v)-15);
+  }
   function shoreRoad(){
-    const n=shore.length;
-    const inward=shore.map(([x,z],i)=>{
-      const [u,v]=shore[(i+1)%n],d=hypot(u-x,v-z);
-      return [(v-z)/d,(x-u)/d];
-    });
-    const joints=shore.map(([x,z],i)=>{
-      const [a,b]=inward[(i+n-1)%n],[c,d]=inward[i],s=13/max(.52,1+a*c+b*d);
-      return [x+(a+c)*s,z+(b+d)*s];
-    });
-    let points=[];
-    for(const [i,[x,z]] of joints.entries()){
-      const [u,v]=joints[(i+1)%n],k=Math.ceil(hypot(u-x,v-z)/3.8);
-      for(let j=0;j<k;j++)points.push([mix(x,u,j/k),mix(z,v,j/k)]);
+    // March the two-metre distance grid. Each crossing belongs to two
+    // adjoining cells. Use the longest closed loop, skipping isolated coves.
+    const sides=new Map(),nodes=new Map(),values=new Float32Array(704*552);
+    values.set(field??=distances());
+    for(let j=0;j<552;j++)for(let i=0;i<704;i++){
+      const raw=values[j*704+i];
+      if(raw<5||raw>22&&(i<90||i>211||j>190)){values[j*704+i]=raw-13;continue}
+      const d=verge(i*2-560,j*2-970);
+      values[j*704+i]=abs(d)<.001?.001:d;
     }
-    for(let pass=0;pass<4;pass++)points=points.map(([x,z],i)=>{
-      const [a,b]=points[(i+points.length-1)%points.length],[c,d]=points[(i+1)%points.length];
-      x=(a+2*x+c)*.25;z=(b+2*z+d)*.25;
-      const depth=(1-radius(x,z))*438;
-      const dx=radius(x-1,z)-radius(x+1,z),dz=radius(x,z-1)-radius(x,z+1);
-      const shift=(roadDepth(x,z)-depth)/max(.001,hypot(dx,dz));
-      return [x+dx*shift,z+dz*shift];
-    });
-    return [...points,points[0]];
+    function edge(k,step){
+      const id=k*2+(step===704?1:0);
+      if(!nodes.has(id)){
+        const t=values[k]/(values[k]-values[k+step]);
+        nodes.set(id,[2*(k%704+(step===1?t:0))-560,2*(Math.floor(k/704)+(step===704?t:0))-970]);
+        sides.set(id,[]);
+      }
+      return id;
+    }
+    function join(a,b){sides.get(a).push(b);sides.get(b).push(a)}
+    for(let j=0;j<551;j++)for(let i=0;i<703;i++){
+      const k=j*704+i,a=values[k]>0,b=values[k+1]>0,c=values[k+705]>0,d=values[k+704]>0;
+      if(a===b&&b===c&&c===d)continue;
+      const ends=[];
+      if(a!==b)ends.push(edge(k,1));
+      if(b!==c)ends.push(edge(k+1,704));
+      if(c!==d)ends.push(edge(k+704,1));
+      if(d!==a)ends.push(edge(k,704));
+      if(ends.length===4&&a)ends.unshift(ends.pop());
+      join(ends[0],ends[1]);if(ends.length===4)join(ends[2],ends[3]);
+    }
+    let loop=[];
+    for(const start of sides.keys()){
+      let i=start;
+      const part=[];
+      while(sides.has(i)){
+        part.push(nodes.get(i));const links=sides.get(i);sides.delete(i);
+        i=sides.has(links[0])?links[0]:links[1];
+      }
+      if(part.length>loop.length)loop=part;
+    }
+    // About one sample per 3 m, clockwise for the outer guard rail.
+    const out=[];
+    for(const p of loop){
+      const a=out.at(-1);
+      if(!a||hypot(p[0]-a[0],p[1]-a[1])>2.28)out.push(p);
+    }
+    if(hypot(out[0][0]-out.at(-1)[0],out[0][1]-out.at(-1)[1])<1.5)out.pop();
+    if(out.reduce((s,[x,z],i)=>s+(out[(i+1)%out.length][0]-x)*z,0)<0)out.reverse();
+    const path=[];
+    for(let j=0;j<out.length;j++){
+      const [x,z]=out[j],[u,v]=out[(j+1)%out.length];
+      path.push(out[j]);
+      const a=(x+u)/2,b=(z+v)/2;
+      if(abs(verge(a,b))>.38){
+        let near=loop[0],best=Infinity;
+        for(const p of loop){
+          const d=(a-p[0])**2+(b-p[1])**2;
+          if(d<best){best=d;near=p}
+        }
+        if(near!==out[j]&&near!==out[(j+1)%out.length])path.push(near);
+      }
+    }
+    return [...path,path[0]];
   }
   const ringRoad=shoreRoad();
   const hotel={x:-297,z:-475,w:211,d:127.23};
@@ -509,7 +563,7 @@ const Laoshan=(()=>{
     if(z>144)return min(abs(x),abs(abs(x)-260),abs(z-372-12*sin(x*.024)),abs(abs(x)-88),abs(z-coast(x)-4.5),abs(z-225),abs(z-259-5*cos(x*.041)),
       westLoop(x,z),ridgeLoop(x,z),seg(x,z,-170,259,-170,248.6),
       seg(x,z,-207,coast(-207)+4.5,-207,coast(-207)+10.8),seg(x,z,-212,246,-207,246));
-    let best=min(abs((1-radius(x,z))*438-roadDepth(x,z)),pondLoop(x,z),seg(x,z,-367.6,-406.6,-367.6,-410.6));
+    let best=min(abs(verge(x,z)),pondLoop(x,z),seg(x,z,-367.6,-406.6,-367.6,-410.6));
     const lines=nearby?laneGrid.get(laneCell(x,z)):laneSegments;
     if(lines)for(let i=0;i<lines.length;i++){
       const line=lines[i],u=line[0],v=line[1],a=line[2],b=line[3];
@@ -527,7 +581,9 @@ const Laoshan=(()=>{
   function gradeRoad(points){
     for(let i=1;i<points.length;i++){
       const [x,z,y]=points[i-1],[u,v,h]=points[i],dx=u-x,dz=v-z;
-      const section={x,z,y,dx,dz,dh:h-y,len2:dx*dx+dz*dz};
+      const start=points[i-1][3],end=points[i][3];
+      if(!(start||end))continue;
+      const section={x,z,y,dx,dz,dh:h-y,len2:dx*dx+dz*dz,start,end};
       for(let a=Math.floor((min(x,u)-13)/24);a<=Math.floor((max(x,u)+13)/24);a++)
         for(let b=Math.floor((min(z,v)-13)/24);b<=Math.floor((max(z,v)+13)/24);b++){
           const key=a*128+b;
@@ -536,11 +592,26 @@ const Laoshan=(()=>{
         }
     }
   }
-  gradeRoad([[-76,-600,42],[-56.38,-655,46],[-42,-693,36],[-5,-716,26],[10,-755,13],[107,-751,14],[107,-768,14]]);
-  gradeRoad([[15,-533,46],[-16,-625,54],[-42,-693,36]]);
-  gradeRoad([[-216,-386,5],[-297,-410,24],[-367.6,-406.6,10.2]]);
-  gradeRoad([[470,-309,68],[607,-394,66],[707,-399,26]]);
-  gradeRoad([[534,-512,87],[508,-687,43],[408,-762,21]]);
+  // Local smoothing only on steep sections of the contour. Run the
+  // grade limit in both directions, then index just the altered spans.
+  function fitContour(){
+    const line=ringRoad.map(([x,z])=>[x,z,bed(x,z)]);
+    const raw=line.map(p=>p[2]);
+    for(let n=0;n<2;n++){
+      line.reverse();
+      for(let j=1;j<line.length;j++){
+        const [x,z,h]=line[j-1],p=line[j];
+        p[2]=min(p[2],h+.52*hypot(p[0]-x,p[1]-z));
+      }
+    }
+    for(let j=0;j<line.length;j++){
+      let weight=0;
+      for(let k=max(0,j-5);k<=min(line.length-1,j+5);k++)
+        if(raw[k]-line[k][2]>.01)weight=max(weight,fade((5-abs(k-j))/3));
+      line[j].push(weight);
+    }
+    gradeRoad(line);
+  }
   function roadBed(x,z,y){
     const nearby=grades.get(Math.floor(x/24)*128+Math.floor(z/24));
     if(!nearby)return y;
@@ -548,9 +619,9 @@ const Laoshan=(()=>{
     for(const s of nearby){
       const a=x-s.x,b=z-s.z,t=min(1,max(0,(a*s.dx+b*s.dz)/s.len2));
       const d=(a-s.dx*t)**2+(b-s.dz*t)**2;
-      if(d<dist){dist=d;height=s.y+s.dh*t}
+      if(d<dist){dist=d;height=mix(y,s.y+s.dh*t,mix(s.start,s.end,t))}
     }
-    return mix(y,height,fade((13-sqrt(dist))/10));
+    return mix(y,height,fade((8-sqrt(dist))/5));
   }
   function bed(x,z){
     if(z>144){
@@ -645,8 +716,16 @@ const Laoshan=(()=>{
     // reads a >.288 m step as a wall).
     if(z>62&&z<78&&abs(x)<10)
       y=mix(y,1.1,fade((78-z)/3)*fade((z-62)/4)*fade((10-abs(x))/5));
-    return y;
+    // Lake pixels in the height raster frequently read as zero under
+    // the footway. Raise just the existing land corridor and feather
+    // the berm back down before the waterline.
+    if(y<1.1&&sd>1){
+      const t=fade((9-abs(verge(x,z)))/4)*fade((sd-1)/5);
+      y+=t*(1.1-y);
+    }
+    return sd>3&&y>0?roadBed(x,z,y):y;
   }
+  fitContour();
   // Quays and fingers are shared by the visible deck and movement checks.
   // The 1:1 DEM lifts the shore into a 15 m hill at z=9, but the old 67 m
   // landing deck (z 9.5..76.5) stayed at 1.1 m: walkers sank under the
@@ -670,8 +749,7 @@ const Laoshan=(()=>{
     if(z>=205&&z<=214&&x>=-342&&x<=-48)return true;
     if(z>144)return z>coast(x)+.45&&z<=430&&x>-353&&x<300;
     const r=radius(x,z);
-    // Keep the graded ring road walkable where the low DEM shore is < .16 m.
-    return r<.995&&(bed(x,z)>.16||abs((1-r)*438-roadDepth(x,z))<4.5);
+    return r<.995&&bed(x,z)>.16;
   }
   // The first perches are framed by the departure pier. Further out there
   // are landing groups on both banks and along the route around the island.
@@ -1073,7 +1151,32 @@ const Laoshan=(()=>{
     // Only short distances are needed to paint paths and clear vegetation.
     const nearPath=(x,z,throughOnly)=>min(10,path(x,z,throughOnly,true));
     // Moss, mineral shore, stone paths and a small switchback ring trail.
-    const groundMap=texture(images['moss-small']);
+    const groundMap=texture(images['moss-small']),duff=groundLitter(1,texture);
+    // Red holds mapped woodland, green the shade of actual trees. One
+    // static lookup spans the island, with no shadow cameras or tile seams.
+    const cover=canvas(1024,768);
+    cover.fillStyle='#000';cover.fillRect(0,0,1024,768);
+    cover.setTransform(1024/1440,0,0,768/1120,560*1024/1440,970*768/1120);
+    for(const rings of forestRings){
+      cover.beginPath();
+      for(const ring of rings){
+        cover.moveTo(...ring[0]);
+        for(const p of ring)cover.lineTo(...p);
+        cover.closePath();
+      }
+      cover.fillStyle='#ff0000';cover.fill('evenodd');
+      cover.lineWidth=5;cover.strokeStyle='#800000';cover.stroke();
+    }
+    const penumbra=canvas(32,32),shadeFall=penumbra.createRadialGradient(16,16,0,16,16,16);
+    shadeFall.addColorStop(0,'#00ff00');shadeFall.addColorStop(.5,'#009000');shadeFall.addColorStop(1,'#000000');
+    penumbra.fillStyle=shadeFall;penumbra.fillRect(0,0,32,32);
+    cover.globalCompositeOperation='lighter';
+    const stampCanopy=(x,z,h)=>{
+      if(z<144)cover.drawImage(penumbra.canvas,x-.8*h,z-.4*h,h*1.25,h*1.31);
+    };
+    const islandCover=texture(cover.canvas);
+    islandCover.colorSpace=T.NoColorSpace;islandCover.flipY=false;islandCover.anisotropy=1;
+    islandCover.wrapS=islandCover.wrapT=T.ClampToEdgeWrapping;
     // A skirt of wooded ridges continues beyond the two walking boundaries.
     // Only the region outside the navigable strip is lifted past bed(x,z).
     function relief(x,z){
@@ -1143,7 +1246,7 @@ const Laoshan=(()=>{
     `;
     const southBay=(x,z)=>z===-738&&(x===-420||x===-280);
     const fineBank=(x,z)=>southBay(x,z)||
-      x===-280&&z===-258||x===-140&&z===-498||x===0&&(z===-378||z===-498);
+      x===-280&&z===-258||x===-140&&z===-498||x===0&&(z===-378||z===-498||z===-978);
     function terrain(x0,z0,nx,nz,dx,dz){
       const bay=southBay(x0,z0),fine=fineBank(x0,z0);
       const b={p:[],u:[],c:[],i:[]},stride=nx+1,roadUV=[];
@@ -1155,10 +1258,10 @@ const Laoshan=(()=>{
           if((i===0||i===nx)&&j%2)y=(terrainRelief(x,z-2)+terrainRelief(x,z+2))/2;
           if((j===0||j===nz)&&i%2)y=(terrainRelief(x-2,z)+terrainRelief(x+2,z))/2;
         }
-        if(z0<144)roadUV.push((1-radius(x,z))*438-roadDepth(x,z));
+        if(z0<144)roadUV.push(verge(x,z));
         const p=nearPath(x,z);
         // The finer quay grid must not reseed the cottages or the forest.
-        const extra=fine&&(i%2||j%2);
+        const extra=fine&&(i%2||j%2)||x0===-280&&z0===102;
         const wear=extra?.5+.5*cos(idx*41):random();
         let trail=max(fade((2.45-p-.19*wear)/1.36),fade((5.3-hypot(x-towerX,z-centre))/1.44));
         let meadow=fade((1.99-y)/1.35)*(1-trail);
@@ -1192,8 +1295,9 @@ const Laoshan=(()=>{
       }
       const village=x0<56&&(x0>=-280||x0===-420)&&z0< -70&&z0+nz*dz> -710;
       const road=roadUV.some(d=>abs(d)<8);
+      const island=z0<144;
       const m=new T.MeshLambertMaterial({vertexColors:true,map:groundMap});
-      m.customProgramCacheKey=()=>'chaohu-relief-'+village+'-'+road+'-'+bay;
+      m.customProgramCacheKey=()=>'chaohu-relief-'+island+'-'+village+'-'+road+'-'+bay;
       m.onBeforeCompile=shader=>{
         shader.uniforms.earth={value:soil};shader.uniforms.basalt={value:rock};
         shader.fragmentShader='uniform sampler2D earth,basalt;\n'+shader.fragmentShader
@@ -1203,6 +1307,29 @@ const Laoshan=(()=>{
             vec3 path=texture2D(earth,vMapUv*1.7).rgb*vec3(1.71,1.56,1.46);
             diffuseColor.rgb=vColor.b*mix(mix(base,grit,vColor.g),path,vColor.r);
           `).replace('#include <color_fragment>','');
+        if(island){
+          shader.uniforms.islandCover={value:islandCover};
+          shader.uniforms.duff={value:duff};
+          shader.vertexShader='varying vec2 bankSlope;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+            bankSlope=vec2(position.y,1.-abs(normal.y));`);
+          shader.fragmentShader='varying vec2 bankSlope; uniform sampler2D islandCover,duff;\n'+shader.fragmentShader
+            .replace('#include <lights_lambert_fragment>',`
+              vec2 land=vMapUv/.28;
+              vec2 woods=texture2D(islandCover,(land+vec2(560.,970.))/vec2(1440.,1120.)).rg;
+              float mottling=texture2D(map,mat2(.049,.017,-.017,.049)*land).g;
+              float stand=woods.r*.38+woods.g*.62;
+              float steep=smoothstep(.026,.19,bankSlope.y+.08*(mottling-.16));
+              float strand=1.-smoothstep(.31,2.95,bankSlope.x+grit.r*1.34);
+              vec3 leafbed=mix(base*vec3(.58,.82,.58),path*vec3(.49,.48,.38),.48+.37*woods.g);
+              vec3 soilColor=mix(base*vec3(.89,.92,.73),leafbed,stand);
+              vec3 gravel=grit*vec3(.76,.79,.74)+path*.12;
+              soilColor=mix(soilColor,gravel,steep*.82);
+              soilColor=mix(soilColor,mix(gravel,path*.62,.35),max(strand,vColor.g));
+              float tread=smoothstep(.075,.89,vColor.r+(grit.g-.22)*.32);
+              diffuseColor.rgb=vColor.b*mix(soilColor,path*vec3(.70,.68,.59)+grit*.16,tread);
+              diffuseColor.rgb*=.82+.66*mottling;
+              #include <lights_lambert_fragment>`);
+        }
         if(village||road){
           shader.uniforms.flagging={value:paving.map};
           shader.fragmentShader='uniform sampler2D flagging;\n'+shader.fragmentShader;
@@ -1220,7 +1347,10 @@ const Laoshan=(()=>{
           shader.fragmentShader='varying float edge;\n'+shader.fragmentShader
             .replace('#include <lights_lambert_fragment>',`
               if(abs(edge)<3.32){
-                vec3 brick=texture2D(flagging,vMapUv*.69).rgb*vec3(1.22,1.19,1.12);
+                vec3 brick=texture2D(flagging,vMapUv*.69).rgb*vec3(.91,.94,.94);
+                float shoulder=smoothstep(1.72,3.4,abs(edge)+mottling*.78);
+                brick*=.71+grit.r*.45+.52*mottling;
+                brick=mix(brick,gravel*.68,shoulder*.41);
                 float band=1.-smoothstep(.081,.135,abs(abs(edge)-2.42));
                 brick*=mix(vec3(1.),vec3(.52,.31,.24),band)*(.65+.44*vColor.b);
                 ${village?'brick*=1.-lot.g*.74;':''}
@@ -1229,6 +1359,15 @@ const Laoshan=(()=>{
               #include <lights_lambert_fragment>
             `);
         }
+        if(island)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_fragment>',`
+          vec4 litter=texture2D(duff,mat2(.193,.102,-.102,.193)*land);
+          float leaves=.18+stand*.89+.8*mottling;
+          ${road?'leaves*=.11+.89*smoothstep(1.22,2.88,abs(edge));':''}
+          ${village?'leaves*=1.-lot.r*.82;':''}
+          diffuseColor.rgb=mix(diffuseColor.rgb,litter.rgb,min(.88,litter.a*leaves)*(1.-strand));
+          float sun=1.-woods.g*(.67-.34*smoothstep(.064,.35,mottling+grit.r*.42));
+          diffuseColor.rgb*=sun;
+          #include <lights_lambert_fragment>`);
       };
       const mesh=install(geometry(b),m,false);
       if(road)mesh.geometry.setAttribute('setback',new T.Float32BufferAttribute(roadUV,1));
@@ -1243,7 +1382,8 @@ const Laoshan=(()=>{
         ((x===-420||x===-560)&&(z===-378||z===-258))||(x===-420&&z===-138)||(x===-280&&z===-138);
       terrain(x,z,dense?70:35,dense?60:30,dense?2:4,dense?2:4);
     }
-    // Include the eastern headland beyond the pier.
+    // The two headlands extend past z=102 on both sides of the pier.
+    terrain(-280,102,70,10,4,4);
     terrain(0,102,105,10,4,4);
     for(let x=-420;x<380;x+=160)for(let z=181;z<481;z+=150)terrain(x,z,80,75,2,2);
     // Continue the distant mainland on either side of the harbour.
@@ -3071,6 +3211,7 @@ const Laoshan=(()=>{
       }
     }
     function tree(x,z,h,r,tip){
+      stampCanopy(x,z,h);
       h*=.71+.29*fade((hypot(x-towerX,z-centre)-7)/13);
       const y=bed(x,z),mid=[x+.14,y+h*.55,z-.04],high=[x-.22,y+h*.81,z+.27];
       bar(wood,[x,y-.45,z],mid,r,0xb69d8a,true);
@@ -3148,6 +3289,7 @@ const Laoshan=(()=>{
         if(z>195&&z<235)h*=.7;
         const w=h*(1.50+random()*.58),r=.122+h*.014;
         const color=canopies[Math.floor(random()*canopies.length)],angle=random()*PI;
+        stampCanopy(x,z,h);
         put(copse,smallTrunk,x,y+.307*h,z,r,.828*h,r,0xc0ae98,angle);
         for(let j=0;j<3;j++)put(crowns,leafcard,x,y+h*(.659+.08*j),z,w,h,1,
           color,angle+PI*j/3,.81+random()*.45,(random()-.5)*.63);
@@ -3156,6 +3298,38 @@ const Laoshan=(()=>{
     }
     grove(-520,-923,1308,1032,11.4);
     grove(-370,195,702,265,8.7);
+    // Follow the contours around 茶园坡. Keep the path, plots, temple,
+    // pier and lookout openings clear. These low shrubs are decoration.
+    {
+      let seedling=71532;
+      const draw=()=>((seedling=(Math.imul(1664525,seedling)+1013904223)>>>0)/4294967296);
+      const hedge=(x,z,h,color)=>{
+        const y=bed(x,z);
+        for(let i=0;i<2;i++)put(shrubs,leafcard,x,y+.34*h,z,1.83*h,h*1.28,1,color,i*1.53+draw()*.68);
+        stampCanopy(x,z,h*1.56);
+      };
+      for(let j=-5;j<=5;j++)for(let k=-25;k<=25;k++){
+        const x=191+k*1.26,z=-543+3.65*j+2.5*sin(x*.068)+k*.19;
+        if(.0012*(k*k)+.036*(j*j)>1||path(x,z,false,true)<2.32||roots(x,z,.85))continue;
+        hedge(x,z,1.12+draw()*.25,j%2?0x78954e:0x8ca45b);
+      }
+      for(let i=0;i<1150;i++){
+        const x=-530+draw()*1360,z=-910+draw()*1020;
+        if(!clear(x,z,.45)||roots(x,z,.48)||hypot(x-189,z+543)<39)continue;
+        let inside=false;
+        for(const rings of forestRings)for(const ring of rings){
+          for(let a=0,b=ring.length-1;a<ring.length;b=a++){
+            const [u,v]=ring[a],[m,n]=ring[b];
+            if((v>z)!==(n>z)&&x<u+(z-v)*(m-u)/(n-v))inside=!inside;
+          }
+        }
+        if(!inside)continue;
+        for(let j=0;j<3;j++){
+          const a=x+draw()*4-2,b=z+draw()*3-1.5;
+          if(nearPath(a,b)>1.63)hedge(a,b,.58+draw()*.92,j?0x758c57:0x92a255);
+        }
+      }
+    }
     // Cover the ridgelines with several rows of wind-bent trees. Leave
     // a broad gap in front of the lookout facing the island.
     for(let i=0;i<270;i++){
@@ -4563,10 +4737,10 @@ const Laoshan=(()=>{
     }
     // Preserve index order and share the existing vertex buffers. Neighbouring
     // visible ranges can still be submitted in a single draw.
-    function patch(mesh,split=false){
+    function patch(mesh,split=false,ridgeTest=true){
       const g=mesh.geometry;
       g.computeBoundingBox();
-      if(!split){patches.push({mesh});return}
+      if(!split){patches.push({mesh,ridgeTest});return}
       const ids=g.index.array,positions=g.attributes.position,point=new V(),runs=[];
       for(let i=0;i<ids.length;){
         const start=i,box=new T.Box3();
@@ -4576,7 +4750,7 @@ const Laoshan=(()=>{
         }while(i<ids.length&&box.max.x-box.min.x<80&&box.max.z-box.min.z<80);
         runs.push({start,count:i-start,box});
       }
-      patches.push({mesh,runs,materials:[mesh.material],groups:[],original:g.groups});
+      patches.push({mesh,ridgeTest,runs,materials:[mesh.material],groups:[],original:g.groups});
     }
     const details=[],streetDetails=[];
     let fishingGear;
@@ -4603,7 +4777,9 @@ const Laoshan=(()=>{
         isletMeshes.push(mesh);
       }
       if(b.source===tackle)fishingGear=mesh;
-      patch(mesh,b.i.length>=27000);
+      // Low shoreline stones can still contribute silhouettes from the
+      // far end of the crossing. Clip those by the lens frustum only.
+      patch(mesh,b.i.length>=27000,(b.source||b)!==stones);
       // Three has copied these arrays into typed attributes. Live scene
       // callbacks can retain the batch records for the whole visit.
       b.p=b.n=b.c=b.u=b.i=null;
@@ -4611,8 +4787,8 @@ const Laoshan=(()=>{
       if([grass,trim,shrubs,stems,copse,glow].includes(b.source||b))
         details.push([mesh,b.source?islandZ:141]);
     }
-    // Cull static batches only for a telephoto view from the boat. Keep
-    // their full buffers for focus rays, shadows and all other cameras.
+    // Filter static batches in the island view and boat telephoto pass.
+    // Keep full buffers for focus rays, shadow updates and other cameras.
     const frustum=new T.Frustum(),projection=new T.Matrix4(),view=new T.Matrix4();
     const eye=new V(),rotation=new T.Quaternion(),hidden=[],grouped=[];
     let sailing=false,cached=false;
@@ -4634,7 +4810,7 @@ const Laoshan=(()=>{
       }
       return false;
     }
-    const outside=box=>!frustum.intersectsBox(box)||behindRidge(box);
+    const outside=(box,ridgeTest)=>!frustum.intersectsBox(box)||(ridgeTest&&behindRidge(box));
     function refresh(camera){
       projection.copy(camera.projectionMatrix);
       eye.copy(camera.position);rotation.copy(camera.quaternion);
@@ -4642,16 +4818,18 @@ const Laoshan=(()=>{
       // At most 2 m translation and .004 radians of pan. All static
       // scenery is within 6 km of either sailing route (2 + .004 * 6000).
       for(const plane of frustum.planes)plane.constant+=26;
+      // Wide views from the island intersect many small runs. Coalesce
+      // them aggressively on land, retain fine clipping for boat telephotos.
+      const splitGap=sailing?2700:45000;
       for(const patch of patches){
-        const {mesh,runs,groups}=patch;
-        patch.skip=outside(mesh.geometry.boundingBox);
+        const {mesh,runs,groups,ridgeTest}=patch;
+        patch.skip=outside(mesh.geometry.boundingBox,ridgeTest);
         if(patch.skip||!runs)continue;
         let last=null;
         groups.length=0;
         for(const {start,count,box} of runs){
-          if(outside(box))continue;
-          // Don't add another draw call to save fewer than 900 triangles.
-          if(last&&start-last.start-last.count<2700)last.count=start+count-last.start;
+          if(outside(box,ridgeTest))continue;
+          if(last&&start-last.start-last.count<splitGap)last.count=start+count-last.start;
           else{
             last={start,count,materialIndex:0};groups.push(last);
           }
@@ -4661,7 +4839,7 @@ const Laoshan=(()=>{
       cached=true;
     }
     scene.onBeforeRender=(renderer,scene,camera)=>{
-      if(!sailing||camera.zoom<3.5||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
+      if((sailing?camera.zoom<3.5:camera.position.z> -3200)||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
       if(!cached||!projection.equals(camera.projectionMatrix)||eye.distanceToSquared(camera.position)>4||
           abs(eye.y-camera.position.y)>.4||rotation.angleTo(camera.quaternion)>.004)refresh(camera);
       for(const patch of patches){
@@ -4698,6 +4876,7 @@ const Laoshan=(()=>{
 
     return {obstacles,occluders,lakeLife,openGround,setSplats:()=>0,
       tick(t,camera,reduce,aboard=false){
+        if(sailing!==aboard)cached=false;
         sailing=aboard;
         const z=camera.position.z,zoom=camera.zoom||1;
         const distantIsland=z-islandZ>1680&&zoom<3.5;

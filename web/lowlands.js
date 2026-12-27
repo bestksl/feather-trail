@@ -793,6 +793,13 @@ const Lowlands=(()=>{
       }
       g.setIndex(indices);
     }
+    let reeds;
+    if(batches.rush){
+      const map=Heng.reedTexture();
+      assets.push(map);
+      reeds=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.33});
+      kinds.rush=kinds.spray;
+    }
     const cells=[];
     for(const [kind,list] of Object.entries(batches)){
       const solid=kind==='beam'||kind==='pole',groups=new Map();
@@ -806,7 +813,9 @@ const Lowlands=(()=>{
       for(const item of list){
         const m=item[0].elements;
         let k;
-        if(id===7&&solid){
+        // All five small reed beds share one inexpensive cutout draw.
+        if(kind==='rush')k=0;
+        else if(id===7&&solid){
           const beam=kind==='beam',x=m[12]-(beam?40:0),z=m[14]-(beam?20:60);
           const core=abs(x)<120&&abs(z)<120,size=core?80:beam?175:190;
           k=Math.round(x/size)+65536*Math.round(z/size)+(core?0:1e7);
@@ -817,7 +826,7 @@ const Lowlands=(()=>{
         groups.get(k).push(item);
       }
       for(const items of groups.values()){
-        const material=kind==='spray'?leaf:kind==='shade'?shadowMat:basic;
+        const material=kind==='spray'?leaf:kind==='rush'?reeds:kind==='shade'?shadowMat:basic;
         let shape=kinds[kind];
         // Keep the pavement in the existing solid batches. Each cell has
         // its own one-byte finish per instance; other parks share shapes.

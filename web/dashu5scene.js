@@ -19,41 +19,7 @@ const Dashu5Scene=(()=>{
     // Split ground on grid lines. Spend the small cells only along shores
     // with pedestrian walkways and around the nested temple courtyards.
     const terrain=lambert({map:litter});
-    // Bake clusters of leaves and twigs once on the map's independent seed.
-    // No individual leaf meshes, texture transfers or per-frame generation.
-    function duffMap(){
-      const tile=document.createElement('canvas'),n=512;
-      tile.width=tile.height=n;
-      const c=tile.getContext('2d');
-      let state=167;
-      const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
-      const colors=[['#947040','#795334','#bca866','#737338','#ceaf70'],
-        ['#91623a','#b38549','#785839','#bca25d','#8c8239'],
-        ['#c97028','#a45125','#eeb848','#c59647','#994927'],
-        ['#a17c56','#a79076','#997353','#855939','#a57248']][season];
-      for(let i=0;i<180;i++){
-        const x=rand()*n,y=rand()*n,count=i<82?1:3+floor(rand()*6);
-        for(let j=0;j<count;j++){
-          const l=5+rand()*13,w=l*(.17+.26*rand());
-          const u=(x+rand()*58)%n,v=(y+rand()*58)%n;
-          if(min(u,v,n-u,n-v)<l*.63)continue;
-          c.save();c.translate(u,v);c.rotate(rand()*2*PI);
-          c.strokeStyle='rgba(39,26,12,.69)';c.lineWidth=.9;
-          c.beginPath();c.moveTo(-.61*l,0);c.lineTo(0,.65);c.lineTo(l*.45,-.55);c.stroke();
-          if(i%9){
-            c.beginPath();c.moveTo(-l*.4,0);
-            c.bezierCurveTo(-l*.17,w,l*.13,w*.55,l*.51,-.55);
-            c.quadraticCurveTo(0,-w,-l*.4,0);
-            c.fillStyle=colors[floor(rand()*colors.length)];c.fill();c.stroke();
-            c.strokeStyle='rgba(255,229,161,.51)';c.lineWidth=.65;
-            c.beginPath();c.moveTo(-l*.4,.2);c.lineTo(l*.35,-.5);c.stroke();
-          }
-          c.restore();
-        }
-      }
-      return texture(tile);
-    }
-    const duff=duffMap();
+    const duff=groundLitter(season,texture);
     // One static shadow mask covers the park, including the western lakes.
     const sheet=document.createElement('canvas');sheet.width=sheet.height=1536;
     const shade=sheet.getContext('2d');shade.fillStyle='#ffffff';shade.fillRect(0,0,1536,1536);
@@ -76,12 +42,19 @@ const Dashu5Scene=(()=>{
           vec3 humus=texture2D(map,terrainXZ*.315).rgb;
           vec3 mossy=texture2D(mossMap,terrainXZ*mat2(.143,.073,-.073,.143)).rgb;
           vec3 strata=texture2D(rockMap,terrainXZ*.27).rgb;
-          float wet=smoothstep(.13,.35,mossy.g*.56+mosaic*.145+mask*.058);
+          // Open lakeside glades stay grassy. Leaf litter and moss dominate
+          // progressively under the denser crowns, rather than one brown mat.
+          float park=1.-smoothstep(-1150.,-830.,terrainXZ.x+45.*mosaic);
+          float clearing=1.-smoothstep(.04,.72,mask);
+          float wet=smoothstep(.065,.32,mossy.g*.54+mosaic*.16+mask*.052);
+          float grassland=clearing*(.26+.55*park);
           float faceWeight=smoothstep(.025,.162,incline+.034*(mosaic-.48));
           float exposed=faceWeight*smoothstep(.18,.66,mosaic+.47*strata.r);
           vec3 loam=humus*vec3(.76,.80,.72);
-          vec3 turf=mossy*vec3(.39,.62,.38)+vec3(.009,.012,.008);
-          vec3 carpet=mix(loam,turf,wet*${season===2?'.34':'.78'});
+          vec3 turf=mossy*vec3(.42,.63,.36)+vec3(.015,.019,.006);
+          vec3 turfBase=mix(vec3(.066,.088,.026),vec3(.126,.16,.049),mosaic);
+          turf=mix(turf,turf*.54+turfBase,grassland);
+          vec3 carpet=mix(loam,turf,max(wet,grassland)*${season===2?'.43':'.91'});
           vec3 scree=strata*vec3(.71,.76,.72)+vec3(.026);
           carpet=mix(carpet,scree,exposed);
           ${winter?'carpet=mix(vec3(.67,.72,.77)*(.82+.31*mosaic+.36*humus.r),carpet,smoothstep(.15,.83,faceWeight+.35*mask+.11*(mosaic-.4)));':''}
@@ -1201,6 +1174,56 @@ const Dashu5Scene=(()=>{
         bank(a,b).stone.push([a,paving(a,b)-.03,b,size*1.32,size*.95,size,color,b]);
         if(!winter&&size>.27)sprig(a+.13,b-.16,.51+size*.49,x,hues[1]);
       }
+    }
+    // Fill isolated holes between stands, keeping the lake views and
+    // volcanic ridge clear. Index the established trunks just for this pass.
+    {
+      const saved=seed;
+      seed=174491;
+      const grid=new Map();
+      function mark(x,z){
+        const key=floor(x/12)*1024+floor(z/12);
+        if(!grid.has(key))grid.set(key,[]);
+        grid.get(key).push(x,z);
+      }
+      for(const o of obstacles)mark(o.x,o.z);
+      function gap(x,z,r){
+        const key=floor(x/12)*1024+floor(z/12);
+        for(let a=-1024;a<=1024;a+=1024)for(let b=-1;b<=1;b++){
+          const p=grid.get(key+a+b);
+          if(!p)continue;
+          for(let k=0;k<p.length;k+=2)if((x-p[k])**2+(z-p[k+1])**2<r*r)return false;
+        }
+        return true;
+      }
+      for(let row=S.north+8;row<S.limit-20;row+=15){
+        if((row-S.north-8)%360===0)yield 82;
+        for(let col=S.westEdge+8;col<S.bank(row)-20;col+=15){
+          const x=col+13*random(),z=row+13*random(),west=x< -980;
+          if(!gap(x,z,west?9.6:10.1))continue;
+          const y=ground(x,z);
+          if(y>=182||(!west&&y<56&&random()<.67)||S.trail(x,z,true)<3.2||
+             openView(x,z)||S.court(x,z)||!S.walkable(x,z)||
+             stations.some(st=>abs(st.x-x)<17&&abs(st.z-z)<17))continue;
+          // Leave scalloped meadow edges and occasional low coppices.
+          const stand=sin(x*.037+cos(z*.068))+cos(z*.046+x*.015);
+          if(stand<-.73)continue;
+          grow(x,z,(west?6.2:8.4)+random()*4.7,.125+random()*.083,false,true);
+          mark(x,z);
+          const angle=2*PI*random();
+          for(let j=0;j<3;j++){
+            const u=x+cos(angle+j*.98)*(1.3+j*.8),v=z+sin(angle+j*.98)*(1.3+j*.8);
+            if(S.trail(u,v,true)<1.5||S.basin(u,v,1.04)||S.board(u,v))continue;
+            if(j===0||stand>1)bush(u,ground(u,v),v,.95+random()*1.47);
+            else{
+              // Keep the planted trunks in the same places in winter.
+              const h=.41+random()*.56;
+              if(!winter)bank(u,v).fern.push([u,ground(u,v)+h*.38,v,1.72*h,h,1,hues[j],angle+j]);
+            }
+          }
+        }
+      }
+      seed=saved;
     }
     canopy.needsUpdate=true;
     ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,summitOnly:true});

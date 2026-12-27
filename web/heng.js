@@ -1880,6 +1880,34 @@ const Heng=(()=>{
     level(0);
     return shrubShadows;
   }
+  // A shared cutout of a tuft of reeds. Each crossing pair replaces
+  // several independent cone stems and their geometry for the seed heads.
+  function reedTexture(){
+    const canvas=document.createElement('canvas');
+    canvas.width=192;canvas.height=256;
+    const g=canvas.getContext('2d');
+    for(let i=0;i<24;i++){
+      const u=67+58*sin(9*i),x=96+76*cos(i*2.4),y=21+132*((i*13)%24)/24;
+      const c=127+Math.round(51*(1+sin(i*3.7)));
+      g.fillStyle='rgb('+c+','+c+','+(c-20)+')';
+      g.beginPath();g.moveTo(u,256);
+      g.quadraticCurveTo((u+x)*.5,y+13,x,y);
+      g.quadraticCurveTo((u+x)*.5+9,y+25,u+7,256);
+      g.fill();
+      if(i%7===0){
+        const v=55+i*4,h=23+18*sin(i*.7);
+        g.strokeStyle='#d5cba7';g.lineWidth=2.1;
+        g.beginPath();g.moveTo(v,256);g.quadraticCurveTo(v,h+31,v+9,h);g.stroke();
+        g.fillStyle='#ffdbad';
+        for(let j=0;j<13;j++){
+          g.beginPath();g.ellipse(v+9+2*cos(j*5)-j*.28,h+j*1.3,2.1,5.9,.7*sin(j*4),0,2*PI);g.fill();
+        }
+      }
+    }
+    const t=new T.CanvasTexture(canvas);
+    t.colorSpace=T.SRGBColorSpace;
+    return t;
+  }
   function furnish({box,add,post,lodge,tree,shelter,sign,obstacles,rand,random,level,season}){
     const brick=0xa6452b,stone=0xbeb8a6,trim=0xe2cc9d,iron=0x35454a,tile=0x344047,gold=0xd2a94e;
     const conc=0xd3ccb6,conc2=0xc4bda8,dark=0x3f5f68;
@@ -2735,6 +2763,54 @@ const Heng=(()=>{
       level(floor(x,z));tree(x,z,h,c);
     }
     level(0);
+    // Broken strips of gravel and reeds at the natural margins. Leave the
+    // fishing ledges, masonry walls, feeding rocks and trails open. Use the
+    // existing instanced grasses and low rocks, with a local placement seed.
+    {
+      let state=37512;
+      const pick=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
+      const straw=[0xc6d97a,0xc4c882,0xdab16e,0xb9a379][season];
+      const stoneColors=[0x81796c,0x918778,0x737168,0x676860];
+      function tuft(x,y,z,h){
+        const a=pick()*PI,lean=.26*sin(z*2.6);
+        for(const angle of [a,a+1.57])add('rush',x,y+h*.384,z,h*(.72+.32*sin(x*3)),h,1,straw,angle,lean);
+      }
+      function fringe(edge,z,side,depth){
+        const x=edge+side*depth;
+        if(road(x,z)<1.55||waterDist(x,z)<.05||deckAt(x,z))return;
+        const stony=depth<1.15||pick()<.21;
+        const size=.46+.56*pick();
+        for(let j=0;j<(stony?4:3);j++){
+          const u=x+1.31*(pick()-.5),v=z+2.18*(pick()-.5),d=waterDist(u,v);
+          if(d<.08||d>7.6||road(u,v)<1.28||deckAt(u,v))continue;
+          const y=floor(u,v),angle=pick()*PI*2;
+          if(stony){
+            const r=(.08+.37*pick())*size;
+            add('petal',u,y-.05,v,r*1.5,r*.76,r,stoneColors[Math.floor(pick()*4)],angle,.28*pick());
+          }else{
+            const h=(.44+pick()*.81)*size;
+            tuft(u,y,v,h*1.28);
+          }
+        }
+      }
+      // Below the reservoir bluff the bank drops over a metre. Seed the
+      // toe in the water rather than suspending stems at footpath height.
+      for(let j=0;j<87;j++){
+        const z=106+pick()*42,x=riverRight(z)-.6-pick()*1.14;
+        if(abs(z-125)<.8)continue;
+        const r=.21+.48*pick();
+        add('petal',x,upperWater-.07,z,r*.94,r*.72,r*1.65,stoneColors[j%4],j,.17);
+        if(j%3)tuft(x+.1,upperWater,z,.84+pick()*.69);
+      }
+      for(const [center,side] of [[-280,1],[-177,1],[-104,1],[-190,-1],[124,1]]){
+        for(let j=0;j<60;j++){
+          const z=center+(pick()-.5)*48;
+          if(center>0&&z<108)continue;
+          const x=center>0?riverRight(z):side>0?bank(z):riverLeft(z);
+          fringe(x,z,side,.38+pick()*(1.25+3.7*(.5+.5*sin(z*.61))));
+        }
+      }
+    }
     // 湖岸与入水口芦苇
     for(let i=0;i<230;i++){
       const a=rand(0,2*PI),k=rand(.925,1.02);
@@ -2985,6 +3061,7 @@ const Heng=(()=>{
     sky.frustumCulled=false;sky.renderOrder=4;scene.add(sky);
     const soil=tex(images['soil-small'],29,35);
     soil.colorSpace=T.NoColorSpace;
+    const duff=groundLitter(season,tex);
     // ── sign plates (canvas text) ──────────────────────────────────────────
     const nameplate=(text,w,h,px_,py,pz,ry=0,font=118,style={})=>{
       const bg=style.bg||'#1f3838',fg=style.fg||'#f8df9c',bd=style.bd||'#dcb977';
@@ -3022,13 +3099,17 @@ const Heng=(()=>{
       (i<33?i%2===0:i<92?i%5===0:i%3===0));
     // Sample both toes of the outer hills. Interpolating directly from
     // the valley to the far ridge buried houses and broke the eastern road.
+    // The expanded west side used 29 m triangles right across the two
+    // bird hides. Follow the west gravel bar and reservoir promontory.
+    columns.push(5,5.5,6.5,7,7.5,28.5,29,29.5,30.5);
+    columns.sort((a,b)=>a-b);
     columns.unshift(-24,-17,-11,-6);
     columns.push(164.5,165,165.5,166,166.5,167,168);
     // Re-use the southern grid. In the north pin the same columns to each
     // bank instead of extending a dense rectangular mesh across the valley.
     function northX(u,z){
       const w=riverLeft(z),e=bank(z),a=spine(z)+5.5,b=a+2*half(z);
-      const knots=[[-24,-900],[-17,-795],[-11,-710],[0,w-75],[9,w-2],[10,w+.8],[82,e-.8],[83,e+2],
+      const knots=[[-24,-900],[-17,-795],[-11,-710],[0,w-75],[5,w-6],[6,w-1.5],[6.5,w+.8],[9,w+12],[82,e-21],[83,e-12],[92,e-.8],[93,e+2],
         [119,a-8],[124,a-1.5],[125,a],[127,a+3.8],[153,b-3.8],[155,b],
         [156,b+1.5],[158,b+8],[161,b+41],[164,max(288,b+69)],
         [165,max(328,b+101)],[166,max(384,b+152)],[167,b+270],[168,max(720,b+360)]];
@@ -3039,6 +3120,8 @@ const Heng=(()=>{
     }
     const northRows=new Set([-1304,-947,-933,-921,-908,-895,-883,-875,...bend.map(p=>p[0]),...survey.levee.map(p=>p[1]),...shore.map(p=>p[1])]);
     for(let z=-1100;z< -184;z+=32)if(z< -947||z> -875)northRows.add(z);
+    for(let z=-300;z< -260;z+=4)northRows.add(z);
+    northRows.add(-194);
     const rows=[...northRows].filter(z=>z< -184).sort((a,b)=>a-b);
     for(let z=-184;z<=152;z+=2)
       if((z>=-92&&z<=94)||z===130||z%4===0||abs(z+112)<=4||abs(z+164)<=4)rows.push(z);
@@ -3065,7 +3148,7 @@ const Heng=(()=>{
       return out;
     };
     {
-      const geo=new T.PlaneGeometry(1,1,nx,nz),p=geo.attributes.position,colors=[];
+      const geo=new T.PlaneGeometry(1,1,nx,nz),p=geo.attributes.position,colors=[],edgeDistance=[];
       // Run two grid columns behind the coping along the bend. An ordinary
       // rectangular cell would poke a triangle through the retaining wall.
       const dx=(GX1-GX0)/152,foot=Math.floor((33-GX0)/dx),join=Math.floor((46-GX0)/dx);
@@ -3077,6 +3160,16 @@ const Heng=(()=>{
         if(x< -79)x+=(415/60)*(x+79);
         if(z<=-194)x=northX(u,z);
         else if(u<0)x=u===-24?-900:u===-17?-795:u===-11?-710:-638;
+        // Pin the same two columns on either side of each bank. Joining
+        // unrelated columns along a diagonal could cut a slit into dry land.
+        if(z> -194&&z< -80&&u>=6&&u<=8){
+          const edge=riverLeft(z);
+          x=u===6?edge-1.5:edge+.8+(u-6.5)*3;
+        }
+        // Column 31 is the level ground sample for the macro site above the bank.
+        if(z>=94&&z<=152&&u>=29&&u<=30.5){
+          x=riverRight(z)+(u-30)*3.6+.7;
+        }
         const wall=z>=-27&&z<=16&&u>=foot&&u<join;
         if(wall){
           const lip=bank(z)+.81;
@@ -3098,9 +3191,11 @@ const Heng=(()=>{
         if(abs(x-tower.x)<=13&&abs(z-tower.z)<=10)y=min(y,tower.y-.08);
         p.setXYZ(i,x,y,z);
         geo.attributes.uv.setXY(i,x/278,-z/336);
+        edgeDistance.push(max(-6,min(14,wd)));
         const c=groundColor(x,z,wd);
         colors.push(c.r,c.g,c.b);
       }
+      geo.setAttribute('bankDistance',new T.Float32BufferAttribute(edgeDistance,1));
       geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
       Lowlands.ground(scene,geo,groundMat,occluders,3,4);
     }
@@ -3327,12 +3422,28 @@ const Heng=(()=>{
     finishBanks(town.basic,tiles,cover,field,soil);
     // Share the baked understorey with the roads and shoulders.
     groundMat.onBeforeCompile=shader=>{
-      shader.uniforms.valleyCover={value:cover};
-      shader.fragmentShader='uniform sampler2D valleyCover;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-        vec2 parcelUV=(vMapUv*vec2(278./29.,336./35.)+vec2(900.,360.))/1536.;
-        vec4 parcel=texture2D(valleyCover,parcelUV);
-        vec3 surface=diffuseColor.rgb*parcel.rgb*1.54+parcel.rgb*parcel.rgb*.29;
-        diffuseColor.rgb=mix(diffuseColor.rgb,surface,parcel.a);`);
+      Object.assign(shader.uniforms,{valleyCover:{value:cover},duff:{value:duff},grit:{value:field}});
+      shader.vertexShader='attribute float bankDistance; varying float marginD;\n'+shader.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+        marginD=bankDistance;`);
+      shader.fragmentShader='uniform sampler2D valleyCover,duff,grit; varying float marginD;\n'+shader.fragmentShader.replace(
+        '#include <color_fragment>',`#include <color_fragment>
+        vec2 groundXZ=vMapUv*vec2(278./29.,336./35.);
+        vec4 parcel=texture2D(valleyCover,(groundXZ+vec2(900.,360.))/1536.);
+        vec2 turn=groundXZ*mat2(.13,.067,-.067,.13);
+        float clumps=texture2D(grit,groundXZ*.003).r;
+        float grain=texture2D(map,turn*.59).g;
+        float edge=marginD+2.8*(clumps-.5)+1.3*(grain-.53);
+        float damp=1.-smoothstep(-.4,2.1,edge);
+        float strand=1.-smoothstep(.68,5.7,edge);
+        vec3 base=diffuseColor.rgb;
+        vec3 silt=mix(vec3(.27,.207,.129),vec3(.082,.076,.055),damp);
+        vec3 bankMix=mix(base*vec3(.91,1.06,.89),silt*(.33+1.15*grain),strand*.91);
+        vec4 dryLeaves=texture2D(duff,turn*1.48);
+        vec3 surface=base*parcel.rgb*1.54+parcel.rgb*parcel.rgb*.29;
+        vec3 land=mix(bankMix*(.73+.38*clumps+.18*grain),surface,parcel.a);
+        float debris=dryLeaves.a*(1.-.82*parcel.a)*(1.-damp)*(.18+.73*clumps);
+        diffuseColor.rgb=mix(land,dryLeaves.rgb,debris);`);
     };
     return {obstacles,occluders,lakeLife,apron,setSplats:()=>0,
       tick(t,camera,reduce){time.value=t;apron.tick(t,reduce);froth.position.y=.044*sin(7*t);lakeLife.update(reduce?0:t,camera);town.tick(camera)},
@@ -3345,7 +3456,7 @@ const Heng=(()=>{
       return abs(x-40)<2?17.2:15.5;
     return max(floor(x,z),waterAt(x,z));
   }
-  return {plan,chart,rideLane,flightFloor,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+  return {plan,chart,rideLane,flightFloor,reedTexture,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
     lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
     cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};

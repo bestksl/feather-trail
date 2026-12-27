@@ -4,7 +4,7 @@ const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['fishing','grove','green','woodland','ridge','shushan','laoshanheight','laoshan','lakebench','laketrees',
+const sources=['groundcover','fishing','grove','green','woodland','ridge','shushan','laoshanheight','laoshan','lakebench','laketrees',
   'lake','trail','lowlands','heng','habitat','occlusion'].map(name=>
   fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const {Trail,Heng,Habitat,LakePark,SightIndex}=vm.runInNewContext(sources+
@@ -48,8 +48,11 @@ for(const [id,instances,obstacles] of [[7,17582,8129],[2,5549,707],[3,2650+Trail
     assert.ok(maps.length>=3&&new Set(maps).size===1,'share shoreline mask across river and canal');
     assert.deepEqual([maps[0].image.width,maps[0].image.height],[512,512]);
     maps[0].addEventListener('dispose',()=>{shoreDisposed=true});
-    const shader={uniforms:{},fragmentShader:'#include <map_fragment>'};
+    const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'};
+    assert(ground.every(o=>o.geometry.hasAttribute('bankDistance')));
     ground[0].material.onBeforeCompile(shader);
+    assert.match(shader.vertexShader,/marginD=bankDistance/);
+    assert.match(shader.fragmentShader,/texture2D\(duff/);
     const cover=shader.uniforms.valleyCover.value;
     assert.equal(cover.image.width,1024);
     assert.equal(cover.image.height,1024);

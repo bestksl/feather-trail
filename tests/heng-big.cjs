@@ -8,7 +8,7 @@ const T=require('../web/three.js');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
-const sources=['fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+const sources=['groundcover','fishing','lowlands','heng'].map(name=>fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
 const hengContext={THREE:T,document,atob,matchMedia:()=>({matches:false}),Math,setTimeout,Trail:{water:-.27}};
 const Heng=vm.runInNewContext(sources.replace('return {plan,chart,',
   'return {hamlets,cottage,fields,paths:[EAST_CANAL,EAST_LOW,HILL_LOOP,HILL_SPUR,...NORTH_CONN,...SOUTH_CONN],plan,chart,')+'\nHeng',hengContext);
@@ -103,6 +103,13 @@ for(const s of [-1,1]){
 const soil=scene.children.find(m=>m.geometry?.type==='PlaneGeometry'&&m.geometry.attributes.color);
 const timber=scene.children.filter(m=>m.isInstancedMesh&&m.geometry.type==='BoxGeometry');
 const down=new T.Vector3(0,-1,0);
+// The north grid follows the floodplain. Its junction with the south
+// grid must not expose lake water through the dry ground at the hide.
+for(let z=-199;z<=-181;z+=1.5)for(let x=-484;x< -465;x+=2){
+  if(Heng.waterDist(x,z)<2.5)continue;
+  const hit=new T.Raycaster(new T.Vector3(x,20,z),down).intersectObject(soil)[0];
+  assert(hit&&hit.point.y>Heng.waterAt(x,z),'淠河西滩地形裂缝 '+[x,z]);
+}
 // Sample the actual coarse triangles. A high vertex outside the boundary
 // used to lift the entire western plain through the village roofs.
 {

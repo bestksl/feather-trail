@@ -5,7 +5,7 @@ const draw=new Proxy({canvas:{width:64,height:64}},{get:(o,k)=>o[k]??(()=>draw)}
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const read=name=>fs.readFileSync(path.join(__dirname,'../web',name),'utf8');
-const Laoshan=vm.runInNewContext(read('fishing.js')+'\n'+read('laoshanheight.js')+'\n'+read('laoshan.js')+'\nLaoshan',
+const Laoshan=vm.runInNewContext(read('groundcover.js')+'\n'+read('fishing.js')+'\n'+read('laoshanheight.js')+'\n'+read('laoshan.js')+'\nLaoshan',
   {THREE:T,document,atob,matchMedia:()=>({matches:false}),Math});
 const ferry=read('ferry.js');
 const PI=Math.PI;
@@ -344,11 +344,17 @@ const walkLine=(name,line)=>{
   }
 };
 assert.deepEqual(Laoshan.ringRoad[0],Laoshan.ringRoad.at(-1));
-// 1:1 DEM leaves the lowest shoreline arcs of the old ring road below the
-// walkable threshold; its charted corridor is still the island trail spine.
-let ringTrail=0;
-for(const [x,z] of Laoshan.ringRoad)if(Laoshan.path(x,Z(z))<.6)ringTrail++;
-assert.ok(ringTrail>Laoshan.ringRoad.length*.9,'环岛路 leaves the trail corridor');
+walkLine('环岛路',Laoshan.ringRoad);
+// Check the actual mesh too. Collision height alone cannot catch missing
+// shoreline tiles or paths submerged by coarse height interpolation.
+const terrainTiles=scene.children.filter(o=>o.material?.customProgramCacheKey?.()?.startsWith('chaohu-relief'));
+const pathRay=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,180);
+for(const [x,z] of Laoshan.ringRoad){
+  pathRay.ray.origin.set(x,160,Z(z));
+  const hit=pathRay.intersectObjects(terrainTiles,false)[0];
+  assert(hit&&hit.point.y>.08,'环岛路缺地面或被淹 '+[x,z]);
+  assert(Math.abs(hit.point.y-Laoshan.floor(x,Z(z)))<1,'环岛路地面错位 '+[x,z]);
+}
 walkLine('小渔村',Laoshan.lanes[5].slice(1,4));
 walkLine('新酒店前庭',Laoshan.lanes[14]);
 // 1:1 OSM village streets, ridge steps, footways and the temple approach.

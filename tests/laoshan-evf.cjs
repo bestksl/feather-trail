@@ -15,7 +15,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     await p.tap('#ferryOpen');await p.tap('[data-sail="0"]');
     await p.waitForFunction(()=>Ferry.voyage?.distance>0);
     await p.keyboard.down('f');await p.waitForFunction(()=>!!hold&&!travel);
-    const results=await p.evaluate(()=>{
+    const {results,towerX}=await p.evaluate(()=>{
       const {renderer:r,scene:s}=World.field,gl=r.getContext();
       // Lake reflections vary even on repeated unfiltered draws. Keep the
       // full island, villages, trees, sky and boat in the exact pixel test.
@@ -64,7 +64,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
         compare(380,-40,85,4);
       }
       compare(62,0,Laoshan.islandZ,45,1);
-      return samples;
+      return {results:samples,towerX:Laoshan.towerX};
     });
     console.table(results);
     assert.deepEqual(errors,[]);
@@ -73,7 +73,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       if(s.frame===1)assert.equal(s.clipped,0);
       else assert.ok(s.clipped>0);
       if(s.mm===62)assert.equal(s.full,s.triangles);
-      else if(s.x===295)assert.ok(s.triangles<s.full*.8,'insufficient culling');
+      else if(s.x===towerX)assert.ok(s.triangles<s.full*.8,'insufficient culling');
     }
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

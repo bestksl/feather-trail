@@ -63,6 +63,8 @@
 
 ### 姥山岛 1:1 重构数据（2026-12-24）
 
+- 林地范围来自 © OpenStreetMap contributors（[ODbL](https://www.openstreetmap.org/copyright)）的 [7241720](https://www.openstreetmap.org/relation/7241720) 和 [7241721](https://www.openstreetmap.org/relation/7241721)。转为岛上局部米制坐标，保留内环空地，用于地表和林下植被分布。茶垄、近岸步道的微调为游戏表现。
+
 - 岸线：[OpenStreetMap relation 9657093](https://www.openstreetmap.org/relation/9657093)（`name=姥山岛景区`，外环 way 493245443）经 [Overpass API](https://overpass-api.de/) 于 2026-12-24 获取（`timestamp_osm_base` 2026-12-24T15:12:05Z）。原始 171 个节点，去掉首尾闭合重复 1 点后为 170 点，作为 `web/laoshan.js` 的 `shore`。数据 © OpenStreetMap contributors，按 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/) 使用。
 - 岛内路径：同批 Overpass 查询的岛内 `highway` 路径 25 条、592 点（service、steps、footway 与 pedestrian），并入 `lanes`（`osmRoutes`）。含村道 405675200、1503289824、405675205，以及环岛路 1503282351、1503282458。只取线位与节点；路上标注的名称、设施等未进入游戏。
 - 高程：[Tilezen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium z15 瓦片，x 27072–27075、y 13352–13354 共 12 块（例如 `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/15/27072/13352.png`），每 14 米采样为 101×80 网格，按 `max(0,(dem−5)×1.04)` 换算后写入 `web/laoshanheight.js`。署名和来源见 [Tilezen joerd attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)；SRTM data courtesy of the U.S. Geological Survey.
