@@ -29,7 +29,7 @@ const AiFlock=(()=>{
       white:id%3!==1,long:id%3!==2,focus:null,focusKey:null,activity:'找鸟',
       anchorX:cam.x,anchorZ:cam.z,heading:cam.yaw,homeX:spot.x,homeZ:spot.z,dx:0,dz:0,
       lastX:cam.x,lastZ:cam.z,watch:null,cycle:0,since:null,turnedFor:0,stance:0,hop:0,cheer:null,
-      low:false,steady:0,exposed:false,discovery:null,scout:false};
+      look:0,review:0,low:false,steady:0,exposed:false,discovery:null,scout:false};
   }
   // In a race one ally watches our selected bird until it is recorded.
   // The others look for species missing from their own team's list.
@@ -139,6 +139,27 @@ const AiFlock=(()=>{
     if(roll<(special?.42:.24))p.cheer=t;
     if(!p.team&&roll<(special?.16:.08))p.discovery={id:bird.id,key:bird.key,t};
   }
+  // Visual attention is local. Keep the optical bearing used by the race
+  // separate from the head's lead and the occasional glance at the LCD.
+  const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  function attend(p,bearing,elapsed,period,dt){
+    if(!dt)return;
+    let lead=0;
+    if(bearing!=null){
+      const turn=World.angle(bearing-p.yaw);
+      // Look ahead into a turn, but avoid snapping between the two sides
+      // when a moving subject is directly behind a walking photographer.
+      lead=clamp(turn,-.67,.67)*ease((Math.PI-Math.abs(turn))/.65);
+    }else{
+      const slot=p.id*1.63+p.cycle*2.4;
+      const u=elapsed-.34-.2*(p.id%3);
+      const glance=ease(u/.48)-ease((u-1.44)/.67);
+      lead=Math.sin(slot)*.78*glance;
+    }
+    const review=p.exposed&&p.cheer==null&&!p.speed&&(p.id+p.cycle)%3===1&&elapsed>period-.73;
+    p.look+=(lead*(1-p.lift)-p.look)*(-Math.expm1(-dt*12));
+    p.review+=clamp((review?1:0)-p.review,-dt*3.6,dt*3);
+  }
   function step(people,cam,group,target,t,dt){
     dt=clamp(dt||0,0,.1);
     for(const p of people){
@@ -180,10 +201,12 @@ const AiFlock=(()=>{
       const bend=excited?(age<.4?.34*Math.sin(Math.PI*age/.4):age>.86?.25*Math.sin(Math.PI*(age-.86)/.24):0)
         :tracking&&p.low&&!bird.flight?1:0;
       p.stance+=clamp(bend-p.stance,-dt*4,dt*3);
-      const yaw=speed?p.course:bird?Math.atan2(bird.x-p.x,p.z-bird.z):cam.yaw+Math.sin(t+p.id)*.4;
+      const bearing=bird?Math.atan2(bird.x-p.x,p.z-bird.z):null;
+      const yaw=speed?p.course:bearing??(p.heading+.23*Math.sin(p.id*2.51+p.cycle));
       const pitch=!speed&&bird?Math.atan2(bird.y-Trail.floor(p.x,p.z,cam.place)-1.6+.56*p.stance,distance(p,bird)):0;
       p.yaw+=clamp(World.angle(yaw-p.yaw)*k,-4.6*dt,4.6*dt);
       p.pitch+=(clamp(pitch,-.78,.78)-p.pitch)*k;
+      attend(p,bearing,elapsed,period,dt);
       if(speed){
         const last=Math.atan2(p.strafe,p.forward);
         const dir=p.course-p.yaw;

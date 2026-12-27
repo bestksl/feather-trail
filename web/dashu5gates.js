@@ -24,6 +24,22 @@ const Dashu5Gates=(()=>{
       const q=place(s,u,d),pg=new T.Group();
       pg.position.set(u,surface(s,u,d)+dy-gateY(s),d);g.add(pg);return pg;
     }
+    // The entry paving is above the terrain mesh. Retain its three small
+    // height grids for feet and contact shadows, without per-frame raycasts.
+    const plazas=[];
+    scene.userData.plazaHeight=(x,z)=>{
+      for(const g of plazas){
+        const dx=x-g.x,dz=z-g.z;
+        if(abs(dx)>36||abs(dz)>36)continue;
+        const u=(dx*g.c+dz*g.s-g.u0)*g.du,d=(dz*g.c-dx*g.s-g.d0)*g.dd;
+        if(u<0||u>g.nu||d<0||d>g.nd)continue;
+        const i=min(g.nu-1,Math.floor(u)),j=min(g.nd-1,Math.floor(d));
+        const a=u-i,b=d-j,k=j*(g.nu+1)+i,h=g.heights;
+        return a+b<=1 ? (1-a-b)*h[k]+a*h[k+1]+b*h[k+g.nu+1] :
+          (a+b-1)*h[k+g.nu+2]+(1-b)*h[k+1]+(1-a)*h[k+g.nu+1];
+      }
+      return null;
+    };
     function pave(s,name,u0,u1,d0,d1,mat,dy=.08,nu,nd){
       nu=nu||max(2,Math.ceil((u1-u0)/2.2));
       nd=nd||max(2,Math.ceil((d1-d0)/2.2));
@@ -39,6 +55,11 @@ const Dashu5Gates=(()=>{
       }
       for(let j=0;j<nd;j++)for(let k=0;k<nu;k++){
         const a=j*(nu+1)+k;ix.push(a,a+1,a+nu+1,a+1,a+nu+2,a+nu+1);
+      }
+      if(mat===northPath||mat===entryPath){
+        const heights=new Float32Array(p.length/3);
+        for(let i=0;i<heights.length;i++)heights[i]=p[i*3+1];
+        plazas.push({x:s.x,z:s.z,c:cos(s.yaw),s:sin(s.yaw),nu,nd,u0,d0,du:nu/(u1-u0),dd:nd/(d1-d0),heights});
       }
       return mesh(geometry(p,uv,ix),mat,name,false,scene);
     }

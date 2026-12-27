@@ -187,7 +187,7 @@ window.PeerDemo=(()=>{
     // geometry upload. Re-evaluate visibility and name tags on every frame.
     const q=v=>Math.round((v||0)*1000);
     const pose=visible.map(p=>[p.id,p.team,p.lod,p.skin,p.rig,p.wrap,p.long,p.white,q(p.x),q(p.z),q(p.yaw),
-      q(p.pitch),q(p.hop),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
+      q(p.pitch),q(p.look),q(p.review),q(p.hop),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
     if(pose===lastPose)return;
     lastPose=pose;
     if(!model&&visible.length)model=PeerBody.create(scene);

@@ -22,6 +22,16 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       // flag used to hide an empty rock list on the 5.0 grid.
       const {scene}=World.field,flow=scene.getObjectByName('火山瀑');
       const matrix=new THREE.Matrix4(),down=new THREE.Vector3(0,-1,0),station=S.stations[1];
+      // Foot contacts should use the same diagonal as the raised paving,
+      // including where the road underneath has a different elevation.
+      const pads=scene.children.filter(m=>m.name==='入口前场铺装');
+      for(const gate of S.gateSites)for(const u of [-1.24,.03,1.05])for(const d of [5.17,7.36]){
+        const c=Math.cos(gate.yaw),s=Math.sin(gate.yaw);
+        const x=gate.x+u*c-d*s,z=gate.z+u*s+d*c;
+        const hit=new THREE.Raycaster(new THREE.Vector3(x,S.floor(x,z)+3,z),down,0,6).intersectObjects(pads)[0];
+        const y=scene.userData.plazaHeight(x,z);
+        if(!hit||y==null||Math.abs(hit.point.y-y)>.001)throw Error('detached shoe at gate '+gate.i+' '+[x,z,y,hit?.point.y]);
+      }
       // The 5.0 exhibits sit at different elevations. Aim back through
       // the rendered lettering, including the rotated giraffe enclosure.
       const signs=scene.getObjectByName('山麓牌匾'),labels=signs.userData.labels;

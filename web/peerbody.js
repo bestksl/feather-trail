@@ -15,6 +15,8 @@ const PeerBody=(()=>{
     [0x526773,0x87a1a8,0x465457,0xeabb94,0x674d37,1.036,-.24,-.41,-.55]
   ];
   const palette=new Map(),rings=new Map();
+  // Chamfered cross section for the magnesium body, display and finder.
+  const housing=[[1,.73],[.85,1],[-.85,1],[-1,.73],[-1,-.73],[-.85,-1],[.85,-1],[1,-.73]];
   function paint(hex){
     if(!palette.has(hex))palette.set(hex,new T.Color(hex));
     return palette.get(hex);
@@ -26,6 +28,7 @@ const PeerBody=(()=>{
   // Local coordinates are metres. +Y up, -Z ahead and +X on the right.
   const v=(x,y,z)=>new T.Vector3(x,y,z);
   const toward=(a,b,u)=>a.clone().lerp(b,u);
+  const ease=u=>u*u*(3-2*u);
   // One optional wire number, independent of catalogue ordering. Four
   // 2-bit classes: body, accent, physical length and diameter. Zero means
   // a legacy peer (or local AI) with only the white/long flags.
@@ -47,12 +50,12 @@ const PeerBody=(()=>{
       const ring=[0xc5cacf,0xf32819,0xf4b93e,0xfd7326][(code>>4)&3];
       const scale=shape==='compact'?.82:shape==='vertical'?1.06:shape==='bridge'?.94:1;
       const mount=.097*scale;
-      designs.set(key,{L,R,barrel:p.white?0xe7e3d7:0x34373a,ring,shape,scale,mount,
+      designs.set(key,{key,L,R,barrel:p.white?0xe7e3d7:0x34373a,ring,shape,scale,mount,
         hood:L-(L-mount)*.253,support:mount+(L-mount)*.423});
     }
     return designs.get(key);
   }
-  function create(scene){
+  function create(scene,land=scene){
     let geo,pos,norm,colors,ix;
     const attr=(raw,step,normalized=false)=>new T.BufferAttribute(raw,step,normalized).setUsage(T.DynamicDrawUsage);
     function buffers(vertices,triangles){
@@ -78,14 +81,14 @@ const PeerBody=(()=>{
     }),cap);
     shadow.frustumCulled=false;shadow.count=0;shadow.visible=false;scene.add(shadow);
     const stamp=new T.Object3D();
-    let at=0,count=0,C=1,S=0,X=0,Y=0,Z=0,H=1;
+    let at=0,count=0,C=1,S=0,X=0,Y=0,Z=0,H=1,lean=0,waist=0;
     const ax=v(0,0,0),right=v(0,0,0),out=v(0,0,0);
     // A tapered solid with elliptical rings and capped ends. The silhouette
     // is articulated in metres even at the lowest level of detail.
-    function solid(a,b,shape,hex,n,open=false){
-      const tone=paint(hex),c=circle(n);
+    function solid(a,b,shape,hex,n,open=false,c=circle(n)){
+      const tone=paint(hex);
       ax.subVectors(b,a);
-      const len=ax.length();if(len<.0001)return;
+      const len=ax.length();if(len<.0001){degenerate=true;return}
       ax.multiplyScalar(1/len);
       right.set(1,0,0).addScaledVector(ax,-ax.x);
       if(right.lengthSq()<.002)right.set(0,0,1);
@@ -101,7 +104,7 @@ const PeerBody=(()=>{
         const bx=a.x+u*len*ax.x,by=a.y+u*len*ax.y,bz=a.z+u*len*ax.z;
         for(let j=0;j<n;j++){
           const cs=c[j][0],sn=c[j][1],s=cs*rx,t=sn*rz;
-          const x=bx+s*right.x+t*out.x,y=by+s*right.y+t*out.y,z=bz+s*right.z+t*out.z;
+          const x=bx+s*right.x+t*out.x,y=by+s*right.y+t*out.y,z=bz+s*right.z+t*out.z-lean*(y-waist);
           const k=at++*3;
           pos[k]=X+C*x-S*z;pos[k+1]=Y+H*y;pos[k+2]=Z+S*x+C*z;
           const side=cs*aspect;
@@ -209,8 +212,8 @@ const PeerBody=(()=>{
           tube(f(0,.085,.172),f(0,.085,.176),.024,.023,0xfff4c5,12);
           tube(f(-.041,.085,.16),f(-.041,.085,.166),.005,.005,0xe87648,6);
         }else{
-          for(let i=0;i<16;i++){
-            const a=i*Math.PI/8,x=Math.cos(a),z=Math.sin(a);
+          for(let i=0;i<12;i++){
+            const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a);
             const fold=f(.117*x,.098,.126*z-.01);
             tube(f(.117*x,.089,.127*z-.009),fold,.0025,.0025,trim,4);
             tube(fold,f(.091*x,.143,.095*z-.018),.0025,.0018,trim,4);
@@ -277,14 +280,8 @@ const PeerBody=(()=>{
     }
     // Face and cap use the same local pivot. A posed photographer can turn
     // their shoulders but still look at the group camera.
-    function face(p,hy,hz,team,skin,hair,kit){
-      const k=(p.pose??p.id+1)&7,oldX=X,oldZ=Z,oldC=C,oldS=S;
-      if(p.posed){
-        C=Math.cos(p.yaw);S=Math.sin(p.yaw);
-        X+=(S-oldS)*hz;Z+=(oldC-C)*hz;
-      }
-      // Tilt around the base of the skull. The eye comes down to the finder.
-      const tilt=p.posed||p.rider?0:(p.pitch||0)*.46-.046*(p.gait||0);
+    function face(p,hy,hz,team,skin,hair,kit,tilt){
+      const k=(p.pose??p.id+1)&7;
       const ct=Math.cos(tilt),st=Math.sin(tilt),width=1+((k*3)%5-2)*.023;
       const f=(x,y,d)=>v(x*width,hy+y*ct+d*st,hz-d*ct+y*st);
       const shades=kit?!!kit.glasses:k===1||k===4||k===7;
@@ -334,7 +331,6 @@ const PeerBody=(()=>{
       if(shades)tube(f(-.014,.008,.121),f(.014,.008,.121),.004,.004,rim,6);
       if(kit){
         locks(f,kit);headwear(f,kit,team);
-        X=oldX;Z=oldZ;C=oldC;S=oldS;
         return;
       }
       // Two-tone curved peak and embroidered mountain badge.
@@ -344,7 +340,6 @@ const PeerBody=(()=>{
       tube(f(-.023,.072,.126),f(0,.1,.12),.004,.004,cream,5);
       tube(f(0,.1,.12),f(.023,.072,.126),.004,.004,cream,5);
       tube(f(.005,.082,.125),f(.014,.089,.124),.003,.003,cream,5);
-      X=oldX;Z=oldZ;C=oldC;S=oldS;
     }
     const sunset=[0x863a2e,0x9c422e,0xaf4b2d,0xc05c35,0xd07142,0xdb864f];
     function winterCoat(at,kit,team,detail){
@@ -473,59 +468,98 @@ const PeerBody=(()=>{
       tube(at(-.09,1.278,-.177),at(-.055,1.284,-.186),.007,.005,team,5);
       solid(at(0,.794,.038),at(0,.856,.032),[[0,.202,.157,.68],[.28,.209,.16],[1,.203,.154]],jacket,12,true);
     }
-    function cameraDetail(point,h,lift,gear,ink,kit){
-      // Grip, raised viewfinder, hot shoe and two controls. Local offsets
-      // follow the lens axis from waist carry all the way to eye level.
-      solid(point(0),point(.105),[[0,.086,.053],[.18,.099,.069],[.86,.101,.068],[1,.089,.056]],ink,10);
-      if(gear.shape==='vertical'){
-        // Built-in portrait grip, visible below the mount.
-        solid(point(0,0,-.074),point(.097,0,-.074),[[0,.086,.028],[.4,.102,.04],[1,.085,.033]],0x1e2023,10);
-        tube(point(.07,.078,-.078),point(.084,.078,-.078),.011,.012,0x63696b,6);
-      }else if(gear.shape==='bridge'){
-        tube(point(.092),point(.157),.068,.064,ink,10);
-      }
-      tube(point(.056,.079,-.067),point(.056,.079,.062),.036,.038,0x171a1f,8);
-      solid(point(-.009,0,.06),point(.084,0,.06),
-        [[0,.037,.024],[.25,.042,.035],[.75,.042,.033],[1,.036,.018]],0x17191d,8);
-      tube(point(.025,0,.095),point(.054,0,.095),.012,.012,0x8e979b,6);
-      tube(point(.04,-.06,.052),point(.04,-.06,.067),.024,.024,0x474a4c,10);
-      tube(point(.063,.077,.06),point(.063,.077,.069),.014,.014,0xa9aba9,8);
+    function straps(point,h,lift,kit,shoulderZ){
       for(const s of [-1,1]){
-        const loop=v(s*.097,h+.064,-.139);
-        const joint=v(s*.11,h-.124-.056*lift,-.225-.058*lift);
-        const strap=kit?kit.trim:0x242529;
-        tube(loop,joint,.013,.011,strap,6);
-        tube(joint,point(.031,s*.096,.031),.011,.009,strap,6);
-        if(kit)tube(toward(loop,joint,.65),toward(loop,joint,.76),.014,.014,kit.accent,8);
-        tube(point(.031,s*.096,.031),point(.038,s*.101,.025),.011,.009,0x898782,6);
+        const loop=v(s*.097,h+.064,shoulderZ-.093),end=point(.031,s*.096,.031);
+        const joint=toward(loop,end,.62),strap=kit?.trim??0x242529;
+        joint.y-=.038+.224*lift;joint.z-=.038+.064*lift;
+        const mid=toward(loop,joint,.68),pull=toward(joint,end,.27);
+        mid.z-=.026;mid.x+=.01*s;pull.z-=.028*lift;
+        solid(loop,mid,[[0,.013],[1,.011]],strap,5,true);
+        solid(mid,joint,[[0,.011],[1,.01]],strap,5,true);
+        solid(joint,pull,[[0,.011],[1,.009]],strap,5,true);
+        tube(pull,end,.009,.007,strap,5);
+        if(kit)tube(mid,toward(mid,joint,.25),.013,.012,kit.accent,6);
+        tube(end,point(.038,s*.101,.025),.009,.008,0x898782,5);
       }
-      // Rear screen, in the same local frame as the EVF and grip.
-      solid(point(-.004,-.015),point(.003,-.015),[[0,.062,.044],[1,.064,.046]],0x111722,8);
+    }
+    function chassis(point,gear,detail){
+      const box=(a,b,x,y,w,h,color)=>solid(point(a,x,y),point(b,x,y),
+        [[0,w,h],[1,w,h]],color,8,false,housing);
+      const metal=0x3b4146,rubber=0x171a1f;
+      solid(point(0),point(.097),detail?
+        [[0,.086,.051,.62],[.09,.097,.059],[.84,.097,.059],[1,.079,.049,.83]]:
+        [[0,.092,.055],[1,.087,.052]],0x292d31,8,false,housing);
+      box(-.019,.078,0,.062,.036,.024,rubber);
+      tube(point(.06,.079,-.056),point(.06,.079,.057),.032,.034,rubber,detail?8:5);
+      if(gear.shape==='vertical'){
+        box(.002,.094,0,-.079,.094,.031,0x1e2023);
+        if(detail)tube(point(.07,.078,-.078),point(.084,.078,-.078),.011,.012,metal,6);
+      }else if(gear.shape==='bridge'){
+        tube(point(.092),point(.129),.059,.052,rubber,8);
+      }
+      if(!detail)return;
+      box(-.023,-.018,0,.062,.03,.019,0x0e1319);
+      box(-.024,-.022,0,.062,.018,.011,0x36454e);
+      box(.017,.056,0,.087,.016,.002,0x8e979b);
+      box(-.005,.001,-.018,-.004,.059,.042,0x15191e);
+      box(-.006,-.004,-.018,-.004,.053,.035,0x354b53);
+      tube(point(.036,-.06,.056),point(.036,-.06,.071),.024,.022,metal,10);
+      tube(point(.076,.077,.055),point(.076,.077,.066),.013,.012,0xb1b5b0,8);
+      tube(point(-.006,.066,-.013),point(.004,.066,-.013),.016,.016,metal,8);
+      for(const x of [.052,.078])tube(point(-.006,x,.027),point(.002,x,.027),.006,.006,0x858987,5);
+    }
+    // The lip rolls inwards. The rear of the shade and the glass are
+    // physically recessed, so the reflection disappears from grazing angles.
+    function frontGlass(point,gear,detail){
+      const {L,R,hood}=gear,n=detail?12:7,depth=Math.min(.64*(L-hood),R*.56);
+      const glass=L-depth;
+      solid(point(L-.011),point(L+.002),[[0,R*1.124],[.84,R*1.128],[1,R*1.092]],0x1c2126,n,true);
+      // Reverse the winding on the interior of the shade.
+      const first=count;
+      solid(point(glass-.002),point(L+.002),[[0,R*.92],[.94,R*.99],[1,R*1.092]],0x10161d,n,true);
+      for(let i=first;i<count;i+=3){const t=ix[i];ix[i]=ix[i+1];ix[i+1]=t}
+      for(let i=3*(at-n*3);i<at*3;i++)norm[i]=-norm[i];
+      solid(point(glass),point(glass+.008),detail?
+        [[0,R*.99],[.2,R*.85,R*.85,1,0x34444b],[.4,R*.795,R*.795,1,0x111d2e],
+          [.56,R*.72,R*.72,1,0x28626a],[.75,R*.57,R*.57,1,0x253856],[1,R*.40,R*.40,1,0x101629]]:
+        [[0,R*.99],[.6,R*.77,R*.77,1,0x375e6a],[1,R*.45,R*.45,1,0x101a2c]],0x191e26,n);
+      if(!detail)return;
+      for(const [x,y,r,col] of [[-.29,.38,.10,0xb3d8d9],[-.09,.48,.041,0x87aebf],[.35,-.32,.055,0x527395]]){
+        solid(point(glass+.007,R*x,R*y),point(glass+.009,R*x,R*y),
+          [[0,r*R,r*.68*R],[1,r*R,r*.68*R]],col,6);
+      }
     }
     function lensDetail(point,gear){
-      const {mount,hood,L,R}=gear;
-      const span=hood-mount;
+      const {mount,hood,L,R}=gear,span=hood-mount;
       tube(point(mount),point(mount+.009),R*.85,R*.86,0xa5a7a6,12);
-      for(const f of [.29,.36,.43]){
+      for(const f of [.285,.335,.385,.435]){
         const d=mount+f*span;
-        tube(point(d),point(d+.003),R*.942,R*.942,0x545557,12);
+        solid(point(d),point(d+.003),[[0,R*.946],[1,R*.946]],0x44484a,12,true);
       }
       if(L>.48){
-        const d=mount+span*.19;
-        tube(point(d,0,-R*.71),point(d,0,-R*1.38),.018,.021,gear.barrel,8);
-        tube(point(d-.045,0,-R*1.38),point(d+.024,0,-R*1.38),.015,.016,gear.barrel,8);
+        const d=mount+span*.154;
+        solid(point(d-.015),point(d+.016),[[0,R*.87],[1,R*.89]],gear.barrel,12,true);
+        tube(point(d,0,-R*.71),point(d,0,-R*1.38),.016,.019,gear.barrel,7);
+        solid(point(d-.054,0,-R*1.38),point(d+.023,0,-R*1.38),[[0,.023,.009],[1,.023,.011]],gear.barrel,8,false,housing);
+        // AF switch panel ahead of the supporting hand.
+        const x=-R*.919,z=mount+span*.675;
+        solid(point(z-.024,x),point(z+.024,x),[[0,.008,.022],[1,.008,.022]],0x252a2f,8,false,housing);
+        for(const y of [-.009,.009])tube(point(z-.013,x-.008,y),point(z+.006,x-.008,y),.004,.004,0xaaaeb0,5);
       }
-      tube(point(L+.002),point(L+.006),R*.89,R*.87,0x294959,12);
-      tube(point(L+.006),point(L+.008),R*.72,R*.7,0x111a2a,12);
-      tube(point(L+.008,-R*.33,R*.36),point(L+.01,-R*.33,R*.36),R*.137,R*.124,0x95bdbe,8);
     }
     function fingers(s,point,d,R,skin){
       if(s===1){
         // Index finger on the shutter; lower fingers wrap the camera grip.
-        tube(point(.029,.108,.024),point(.065,.081,.071),.014,.011,skin,6);
+        solid(point(.012,.109,-.021),point(.057,.112,.029),
+          [[0,.023,.018],[.46,.032,.025],[1,.022,.017]],skin,7);
+        tube(point(.024,.109,.014),point(-.003,.073,.026),.016,.012,skin,6);
+        const knuckle=point(.074,.11,.058);
+        tube(point(.045,.117,.022),knuckle,.014,.011,skin,6);
+        tube(knuckle,point(.078,.08,.072),.012,.01,skin,6);
         for(let i=0;i<3;i++){
-          const y=.019-i*.021;
-          tube(point(.063,.107,y),point(.094,.078,y-.003),.013,.011,skin,6);
+          const y=.022-i*.021;
+          tube(point(.049,.117,y),point(.092,.099,y-.003),.0125,.011,skin,6);
         }
       }else{
         tube(point(d,-.046,-R),point(d,-R-.003,-.013),.018,.013,skin,6);
@@ -579,14 +613,90 @@ const PeerBody=(()=>{
       patterns.set(id,layout);
       return layout;
     }
-    function body(p,lod,floor,base,style,kit){
+    const cameras=new Map();
+    function camera(gear,fabric,near,side,up,axis,rear,wrap){
+      const key=gear.key*16+(near?8:0)+(fabric?Number(wrap):0);
+      let part=cameras.get(key);
+      if(!part){
+        // Assemble once in the shared scratch space. Store only rigid parts.
+        const start=at,firstIndex=count;
+        const ox=X,oy=Y,oz=Z,c=C,s=S,height=H;
+        X=Y=Z=S=0;C=H=1;
+        const {mount,hood,ring,L,R,scale}=gear,sides=near?12:7;
+        const barrel=fabric?fabric[0]:gear.barrel,ink=0x202329;
+        const point=(d,x=0,y=0)=>v(x,y,-d),lens=d=>point(d);
+        chassis((d,x=0,y=0)=>point(d*scale,x*scale,y*scale),gear,near);
+        const span=hood-mount;
+        // Dye only exposed sections. Vertex colours follow the optic, including in photos.
+        function sleeve(a,b,ra,rb,offset){
+          const first=count,baseVertex=at;
+          const radius=u=>ra+(rb-ra)*u;
+          const cuts=offset?[0,.4,.68,1]:[0,.17,.48,.6,.75,.86,1];
+          solid(lens(a),lens(b),cuts.map(u=>[u,radius(u)]),barrel,sides,true);
+          // Split only colour seams. Reuse the same index layout on every frame.
+          const layout=pattern(first,baseVertex,sides,offset);
+          for(let i=0;i<layout.indices.length;i++)ix[first+i]=baseVertex+layout.indices[i];
+          for(let i=0;i<layout.inks.length;i++){
+            const a=(baseVertex+layout.sources[i])*3,b=(baseVertex+i)*3;
+            if(a!==b){
+              pos[b]=pos[a];pos[b+1]=pos[a+1];pos[b+2]=pos[a+2];
+              norm[b]=norm[a];norm[b+1]=norm[a+1];norm[b+2]=norm[a+2];
+            }
+            const c=paint(fabric[layout.inks[i]]);
+            colors[b]=c.r*255;colors[b+1]=c.g*255;colors[b+2]=c.b*255;
+          }
+          at=baseVertex+layout.inks.length;
+        }
+        if(fabric&&near)sleeve(mount,hood,R*.73,R,0);
+        else solid(lens(mount),lens(hood),[[0,R*.73],[.42,R*.87],[1,R]],barrel,sides,true);
+        tube(lens(mount+.24*span),lens(mount+.48*span),R*.93,R*.93,ink,sides);
+        tube(lens(hood-.11*span),lens(hood+.003),R*1.02,R*1.04,ink,sides);
+        if(fabric&&near)sleeve(hood,L,R*1.055,R*1.11,2);
+        else solid(lens(hood),lens(L),[[0,R*1.055],[1,R*1.11]],barrel,sides,true);
+        const band=hood+.105*(L-hood);
+        solid(lens(band),lens(band+Math.min(.011,(L-hood)*.15)),[[0,R*1.082],[1,R*1.09]],ring,sides,true);
+        frontGlass(point,gear,near);
+        if(near)lensDetail(point,gear);
+        part={xyz:pos.slice(3*start,3*at),normal:norm.slice(3*start,3*at),
+          color:colors.slice(3*start,3*at),indices:ix.slice(firstIndex,count)};
+        for(let i=0;i<part.indices.length;i++)part.indices[i]-=start;
+        if(cameras.size>=16)cameras.delete(cameras.keys().next().value);
+        cameras.set(key,part);
+        X=ox;Y=oy;Z=oz;C=c;S=s;H=height;at=start;count=firstIndex;
+      }
+      const {xyz,normal,color,indices}=part;
+      const x0=X+C*rear.x-S*rear.z,y0=Y+H*rear.y,z0=Z+S*rear.x+C*rear.z;
+      const xx=C*side.x-S*side.z,xz=S*side.x+C*side.z;
+      const yx=C*up.x-S*up.z,yz=S*up.x+C*up.z;
+      const zx=S*axis.z-C*axis.x,zz=-S*axis.x-C*axis.z;
+      for(let i=0,j=at*3;i<xyz.length;i+=3,j+=3){
+        let x=xyz[i],y=xyz[i+1],z=xyz[i+2];
+        pos[j]=x0+xx*x+yx*y+zx*z;
+        pos[j+1]=y0+H*(up.y*y-axis.y*z);
+        pos[j+2]=z0+xz*x+yz*y+zz*z;
+        x=normal[i];y=normal[i+1];z=normal[i+2];
+        norm[j]=xx*x+yx*y+zx*z;
+        norm[j+1]=up.y*y-axis.y*z;
+        norm[j+2]=xz*x+yz*y+zz*z;
+      }
+      colors.set(color,3*at);
+      for(let i=0;i<indices.length;i++)ix[count++]=at+indices[i];
+      at+=xyz.length/3;
+    }
+    function body(p,lod,floor,base,style,kit,gear){
       const near=lod===2,mid=lod>0;
       const sides=style?12:near?8:mid?6:4,limb=near?7:mid?5:4;
       const posed=style&&p.posed,k=(p.pose??p.id+1)&7;
       const rider=p.rider,phase=p.step||0;
-      const lift=posed?0:p.lift||0,walk=posed||rider?0:p.gait||0,step=Math.sin(phase);
-      const low=posed?0:(p.stance||0);
-      const b=rider?rider.height-.813:-.033*lift-.026*walk*step*step-.56*low;
+      const active=!posed&&!rider,walk=active?p.gait||0:0,step=Math.sin(phase);
+      const lift=active?ease(p.lift||0):0,low=active?ease(p.stance||0):0;
+      const rest=(1-lift)*(1-walk),look=active?(p.look||0)*(1-lift):0;
+      const review=active?ease(p.review||0)*rest:0;
+      const weight=active?rest*((k%2?1:-1)*.024+.032*look):0;
+      // Bend at the hips on low shots. Keep the sole on its terrain sample
+      // and let the elbows settle towards the knees as the pelvis moves back.
+      const seat=.175*low;
+      const b=rider?rider.height-.813:-.041*lift-.032*walk*step*step-.542*low-.012*review;
       // Step phase is measured in radians per metre. Approximate a planted
       // foot's constant speed relative to the torso, rounding the reversals.
       const stride=Math.asin(.965*step)/(.965*4.6)*walk;
@@ -604,8 +714,8 @@ const PeerBody=(()=>{
         const foot=v(x,.081+rise,z);
         const ground=rider?0:plant(foot,floor,base);
         foot.y+=ground;
-        const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.30*low);
-        const hip=v(s*.083,.877+b,.03);
+        const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.21*low);
+        const hip=v(s*.083+weight,.877+b,.03+seat);
         if(rider?.pedalPhase!=null){
           // The ankle tracks the crank. Bend the knee forwards in the
           // sagittal plane so both legs keep their length on each stroke.
@@ -645,7 +755,7 @@ const PeerBody=(()=>{
             solid(pocket(.29),pocket(.61),[[0,.012,.055,.55],[.16,.021,.069],[1,.021,.067]],pant,6);
             solid(pocket(.54),pocket(.62),[[0,.026,.069,.77],[1,.025,.068]],panel,6);
           }
-          if(near){
+          if(near&&kit?.gear!=='plush'){
             const heel=back.clone().add(v(0,-.044,0)),tip=toe.clone().add(v(0,-.024,0));
             solid(heel,tip,[[0,.056,.013],[.4,.074,.014],[.84,.069,.014],[1,.049,.012]],0x796b56,8);
             tube(toward(foot,knee,.03),toward(foot,knee,.1),.065,.067,boot,7);
@@ -661,14 +771,19 @@ const PeerBody=(()=>{
       }
       // Transfer weight to the planted foot, then counter-rotate the torso.
       // Feet and contact shadows stay in the original frame.
-      const sway=.022*walk*Math.cos(phase)*(1-low),twist=.092*walk*step*(1-lift);
-      X+=C*sway;Z+=S*sway;
+      const sway=.027*walk*Math.cos(phase)*(1-low)+weight;
+      const twist=.112*walk*step*(1-lift)+.21*lift+.20*look;
+      X+=C*sway-S*seat;Z+=S*sway+C*seat;
+      const slope=active ? .054*walk+.126*lift+.237*low+.055*review : 0;
+      waist=.877+b;
+      lean=slope;
       if(twist){
         const c=C,ct=Math.cos(twist),st=Math.sin(twist);
         C=c*ct-S*st;S=S*ct+c*st;
       }
       const h=1.39+b;
-      solid(v(0,.818+b,.038),v(0,h+.095,-.058),
+      // Insulated coats already supply a full torso, including their lining.
+      if(!kit?.signature)solid(v(0,.818+b,.038),v(0,h+.095,-.058),
         near?[[0,.179,.131,.63],[.052,.195,.146],[.11,.203,.153],[.21,.183,.135,.82],
           [.29,.189,.138],[.42,.173,.136,.89],[.72,.21,.149],[.83,.219,.142],
           [.85,.221,.14,.95,light],[.91,.209,.128,1,light],[1,.105,.09,.62,light]]:
@@ -694,36 +809,56 @@ const PeerBody=(()=>{
           tube(v(.146*s,h+.047,-.138),v(.114*s,1.047+b,-.123),.036,.029,bag,5);
         }
       }
-      const hy=1.605+b,hz=-.064-.064*lift-.014*walk;
-      if(mid)tube(v(0,h+.03,-.038),v(0,hy-.042,hz),.077,.067,skin,7);
+      const hy=1.605+b,hz=-.064-slope*(hy-waist)-.023*lift;
+      const aimPitch=Math.max(-.78,Math.min(.78,p.pitch||0));
+      const tilt=active?aimPitch*(.67+.17*lift)-.055*walk-.50*review:0;
+      // Clothing follows the spine. Keep the head and all camera parts rigid.
+      if(style)clothing(b,jacket,light,team,bag,k,kit);
+      lean=0;
+      const shoulderZ=-.047-slope*(h-waist);
+      if(mid)tube(v(0,h+.03,shoulderZ),v(0,hy-.042,hz),.077,.067,skin,7);
+      const oldX=X,oldZ=Z,oldC=C,oldS=S;
+      const faceYaw=p.yaw+look-.032*walk*step*(1-lift);
+      C=Math.cos(faceYaw);S=Math.sin(faceYaw);
+      X+=(S-oldS)*hz;Z+=(oldC-C)*hz;
       if(style){
-        clothing(b,jacket,light,team,bag,k,kit);
-        face(p,hy,hz,team,skin,kit?kit.hair:style[4],kit);
+        face(p,hy,hz,team,skin,kit?kit.hair:style[4],kit,tilt);
       }else{
-        solid(v(0,hy-.117,hz-.018),v(0,hy+.105,hz),
+        const ct=Math.cos(tilt),st=Math.sin(tilt);
+        const f=(x,y,d)=>v(x,hy+y*ct+d*st,hz-d*ct+y*st);
+        solid(f(0,-.117,.018),f(0,.105,0),
           mid?[[0,.054,.063],[.29,.094,.108],[.75,.098,.115],[1,.077,.075]]:[[0,.075],[1,.12]],skin,sides);
         if(mid){
-          solid(v(0,hy-.071,hz+.045),v(0,hy+.08,hz+.05),[[0,.09,.052],[.53,.104,.081],[1,.077,.064]],kit?.hair??0x2c261e,sides);
-          tube(v(0,hy-.028,hz-.113),v(0,hy-.022,hz-.144),.021,.012,skin,4);
+          solid(f(0,-.071,-.045),f(0,.08,-.05),[[0,.09,.052],[.53,.104,.081],[1,.077,.064]],kit?.hair??0x2c261e,sides);
+          tube(f(0,-.028,.113),f(0,-.022,.144),.021,.012,skin,4);
         }
         if(kit?.signature){
-          winterHat((x,y,d)=>v(x,hy+y,hz-d),kit,false);
-          winterCoat((x,y,z)=>v(x,y+b,z),kit,team,false);
+          winterHat(f,kit,false);
         }else{
           const wide=kit?.hat==='safari'||kit?.hat==='bucket',crown=kit?.crown??team;
-          solid(v(0,hy+.04,hz),v(0,hy+.146,hz+.007),mid?[[0,.112,.135],[.7,.104,.116],[1,.065,.079]]:[[0,.12],[1,.076]],crown,sides);
+          solid(f(0,.04,0),f(0,.146,-.007),mid?[[0,.112,.135],[.7,.104,.116],[1,.065,.079]]:[[0,.12],[1,.076]],crown,sides);
           if(wide||mid&&kit?.hat!=='knit'){
             const r=wide?(kit.hat==='safari'?.206:.165):.099,d=wide?0:.11;
-            solid(v(0,hy+.04,hz-d),v(0,hy+.057,hz-d),[[0,r,r,.65],[1,r*.95,r]],crown,mid?8:5);
-          }else tube(v(0,hy+.052,hz-.063),v(0,hy+.047,hz-.16),.024,.014,crown,4);
+            solid(f(0,.04,d),f(0,.057,d),[[0,r,r,.65],[1,r*.95,r]],crown,mid?8:5);
+          }else tube(f(0,.052,.063),f(0,.047,.16),.024,.014,crown,4);
           if(mid&&kit){
-            tube(v(0,h-.015,-.052),v(0,h+.102,-.052),.149,.109,kit.collar,6);
-            for(const s of [-1,1]){
-              tube(v(.138*s,h+.047,-.077),v(.116*s,h-.24,-.146),.022,.018,kit.strap,4);
-              tube(v(.015*s,hy,hz-.109),v(.052*s,hy+.003,hz-.095),.006,.004,kit.hair,4);
-            }
+            for(const s of [-1,1])
+              tube(f(.015*s,0,.109),f(.052*s,.003,.095),.006,.004,kit.hair,4);
           }
         }
+      }
+      X=oldX;Z=oldZ;C=oldC;S=oldS;
+      if(!style&&kit){
+        lean=slope;
+        if(kit.signature)winterCoat((x,y,z)=>v(x,y+b,z),kit,team,false);
+        else if(mid){
+          tube(v(0,h-.015,-.052),v(0,h+.102,-.052),.149,.109,kit.collar,6);
+          for(const s of [-1,1]){
+            tube(v(.12*s,h+.053,.093),v(.136*s,h+.064,-.145),.028,.027,kit.strap,5);
+            tube(v(.136*s,h+.064,-.145),v(.118*s,h-.255,-.153),.027,.018,kit.strap,5);
+          }
+        }
+        lean=0;
       }
       if(rider){
         // Seated observers stow gear. The driver's hands meet the controls.
@@ -740,59 +875,44 @@ const PeerBody=(()=>{
       }
       // A single optic axis. Both hands follow the body and the support
       // point on the lens. Long lenses change length and support position.
-      const carry=styles[k];
-      const pitch=carry[8]*(1-lift)+lift*Math.max(-.78,Math.min(.78,p.pitch||0));
-      const aim=posed?style[7]:(.042*walk*step+carry[7]*.68)*(1-lift),ca=aim?Math.cos(aim):1,sa=aim?Math.sin(aim):0;
-      const axis=v(sa*Math.cos(pitch),Math.sin(pitch),-ca*Math.cos(pitch)),up=v(-sa*Math.sin(pitch),Math.cos(pitch),ca*Math.sin(pitch));
-      const rear=v(posed?-.09*aim:.036+sway*.56-aim*.11,1.137+b+.468*lift+(.017*walk*Math.cos(phase*2)+((k%3)-1)*.044)*(1-lift),-.308+(style ? .045 : .097)*lift);
+      const {L,R,scale,mount,support}=gear;
+      const carry=styles[k],arc=4*lift*(1-lift);
+      const dip=.042*walk*Math.sin(phase*2-.7);
+      const pitch=(carry[8]+dip)*(1-lift)+lift*aimPitch-(.31+carry[8])*review+.095*arc;
+      const aim=posed?style[7]:(.057*walk*step+carry[7]*.68)*(1-lift)*(1-review)-twist*lift;
+      const ca=Math.cos(aim),sa=Math.sin(aim),cp=Math.cos(pitch),sp=Math.sin(pitch);
+      const axis=v(sa*cp,sp,-ca*cp),up=v(-sa*sp,cp,ca*sp);
+      // Seat the eyecup on the right eye, not the optical axis on the nose.
+      // The lift arcs out past the jacket before the last pull to the face.
+      const rear=v(posed?-.09*aim:.032-aim*.107+.016*step*walk,
+        1.137+b+.017*walk*Math.cos(phase*2-.63)+((k%3)-1)*.044+.135*review,
+        -.308-slope*.29-.108*arc-.154*review);
+      if(lift){
+        const relief=kit?.hat==='hood' ? .174 : kit?.glasses ? .136 : .119;
+        const d=relief*Math.cos(tilt),sn=Math.sin(twist),cs=Math.cos(twist);
+        const eye=v(.032*cs-d*sn,hy+relief*Math.sin(tilt),hz-d*cs-.032*sn);
+        eye.addScaledVector(axis,.021*scale).addScaledVector(up,-.061*scale);
+        rear.lerp(eye,lift);
+      }
       const lens=d=>rear.clone().addScaledVector(axis,d);
-      const gear=optics(p),{L,R,ring,scale,mount,hood,support}=gear;
       const fabric=p.wrap&&typeof Wardrobe!=='undefined'?Wardrobe.wraps?.[p.wrap]?.tones:null;
       const barrel=fabric?fabric[0]:gear.barrel;
-      const side=style?v(ca,0,sa):null;
-      const point=style?((d,x=0,y=0)=>lens(d).addScaledVector(side,x).addScaledVector(up,y)):null;
-      const grip=style&&scale!==1?((d,x=0,y=0)=>point(d*scale,x*scale,y*scale)):point;
-      if(style)cameraDetail(grip,h,lift,gear,ink,kit);
-      else tube(rear,lens(mount),.106*scale,.098*scale,ink,sides);
+      const side=mid?v(ca,0,sa):null;
+      const point=mid?((d,x=0,y=0)=>lens(d).addScaledVector(side,x).addScaledVector(up,y)):null;
+      const grip=mid&&scale!==1?((d,x=0,y=0)=>point(d*scale,x*scale,y*scale)):point;
       if(mid){
-        const span=hood-mount;
-        // Dye only exposed sections. Vertex colours follow the optic, including in photos.
-        function sleeve(a,b,ra,rb,offset){
-          const first=count,baseVertex=at;
-          const radius=u=>ra+(rb-ra)*u;
-          const cuts=offset?[0,.4,.68,1]:[0,.17,.48,.6,.75,.86,1];
-          solid(lens(a),lens(b),cuts.map(u=>[u,radius(u)]),barrel,sides,true);
-          // Split only colour seams. Reuse the same index layout on every frame.
-          const layout=pattern(first,baseVertex,sides,offset);
-          for(let i=0;i<layout.indices.length;i++)ix[first+i]=baseVertex+layout.indices[i];
-          for(let i=0;i<layout.inks.length;i++){
-            const a=(baseVertex+layout.sources[i])*3,b=(baseVertex+i)*3;
-            if(a!==b){
-              pos[b]=pos[a];pos[b+1]=pos[a+1];pos[b+2]=pos[a+2];
-              norm[b]=norm[a];norm[b+1]=norm[a+1];norm[b+2]=norm[a+2];
-            }
-            const c=paint(fabric[layout.inks[i]]);
-            colors[b]=c.r*255;colors[b+1]=c.g*255;colors[b+2]=c.b*255;
-          }
-          at=baseVertex+layout.inks.length;
-        }
-        if(fabric&&near)sleeve(mount,hood,R*.73,R,0);
-        else solid(lens(mount),lens(hood),[[0,R*.73],[.42,R*.87],[1,R]],barrel,sides,true);
-        tube(lens(mount+.24*span),lens(mount+.48*span),R*.93,R*.93,ink,sides);
-        tube(lens(hood-.11*span),lens(hood+.003),R*1.02,R*1.04,ink,sides);
-        if(fabric&&near)sleeve(hood,L,R*1.055,R*1.11,2);
-        else tube(lens(hood),lens(L),R*1.055,R*1.11,barrel,sides);
-        const band=hood+.16*(L-hood);
-        tube(lens(band),lens(band+Math.max(.017,.21*(L-hood))),R*1.10,R*1.11,ring,sides);
-        tube(lens(L-.009),lens(L+.003),R*1.124,R*1.12,0x151a20,sides);
-        if(style)lensDetail(point,gear);
-      }else tube(lens(mount),lens(L),R*.75,R*1.1,barrel,5);
+        camera(gear,fabric,near,side,up,axis,rear,p.wrap);
+        if(style)straps(grip,h,lift,kit,shoulderZ);
+      }else{
+        tube(rear,lens(mount),.106*scale,.098*scale,ink,sides);
+        tube(lens(mount),lens(L),R*.75,R*1.1,barrel,5);
+      }
       for(const s of [-1,1]){
-        const shoulder=v(s*.196,h,-.047);
-        const hand=style?(s===1?grip(.048,.096,0):point(support,-.044,-R)):
+        const shoulder=v(s*.196,h+.036*lift+(s*.018*step*walk),shoulderZ-.023*lift);
+        const hand=mid?(s===1?grip(.048,.096,0):point(support,-.044,-R)):
           s===1?lens(.047).add(v(.09*scale,0,0)):lens(support).addScaledVector(up,-R).add(v(-.046,0,0));
         const dir=hand.clone().sub(shoulder),d=dir.length();dir.normalize();
-        const bend=v(.47*s,-1,.028);
+        const bend=v(s*(.42+.17*arc+.12*walk-(s<0?.17:.08)*lift),-1,.08+.13*lift);
         bend.addScaledVector(dir,-dir.dot(bend)).normalize();
         const elbow=toward(shoulder,hand,.52).addScaledVector(bend,Math.sqrt(Math.max(.002,.307**2-d*d*.25)));
         const padded=kit?.gear==='puffer';
@@ -802,7 +922,7 @@ const PeerBody=(()=>{
         }else if(mid){
           // Shape the shoulder, elbow and sleeve folds as continuous sections.
           const seam=kit?.signature?jacket:light;
-          solid(v(s*.163,h+.069,-.043),toward(shoulder,elbow,1.04),
+          solid(v(s*.163,shoulder.y+.069,shoulder.z+.004),toward(shoulder,elbow,1.04),
             near?[[0,.038,.043,.82,seam],[.13,.075,.082,1,seam],[.29,.09,.094,1,seam],
               [.41,.089,.09,.83,seam],[.43,.088,.087],[.72,.078,.079],
               [.84,.071,.075,.76],[.9,.077,.078],[1,.059,.066,.7]]:
@@ -818,15 +938,16 @@ const PeerBody=(()=>{
         if(mid){
           // One woven team band; keep the opposite sleeve free for the shoulder panel.
           if(s<0){
-            const a=padded?shoulder:v(s*.163,h+.069,-.043);
+            const a=padded?shoulder:v(s*.163,shoulder.y+.069,shoulder.z+.004);
             const stop=toward(shoulder,elbow,1.04);
             const r=padded?.109:near?.092:.097;
             solid(toward(a,stop,.46),toward(a,stop,.59),
               [[0,r,r,1,team],[.79,r-.004,r-.004,1,team],[.81,r-.004,r-.004],[1,r-.005,r-.005]],
               kit?.collar??light,limb,true);
           }
-          tube(toward(elbow,hand,.86),toward(elbow,hand,.96),.052,.049,bag,limb);
-          tube(toward(elbow,hand,.93),hand.clone().addScaledVector(dir,.044),.048,.04,skin,limb);
+          tube(toward(elbow,hand,.845),toward(elbow,hand,.919),.052,.048,bag,limb);
+          solid(toward(elbow,hand,.90),hand.clone().addScaledVector(dir,.026),
+            [[0,.042],[.69,.041],[1,.026]],skin,limb);
           if(style){
             tube(toward(elbow,hand,.79),toward(elbow,hand,.867),.058,.053,trim,7);
             fingers(s,s===1?grip:point,support,R,skin);
@@ -845,18 +966,36 @@ const PeerBody=(()=>{
     // Bound each moving body and lens in world units. Avoid rescanning
     // every vertex in the eight-person buffer for each autofocus test.
     const bounds=new T.Sphere(),individual=new T.Sphere(new T.Vector3(),1.65);
-    function update(list,floor){
+    // Vertex colours and indices stay on the GPU during motion. Re-upload
+    // them only when a slot changes appearance, detail level or topology.
+    const slots=Array.from({length:cap},()=>({}));
+    let degenerate=false,previous=-1;
+    const plaza=land.userData.plazaHeight;
+    let terrain;
+    const contact=(x,z)=>plaza(x,z)??terrain(x,z);
+    function update(list,surface){
+      terrain=surface;
+      const floor=plaza?contact:terrain;
+      let changed=previous!==list.length||degenerate,slot=0;
+      degenerate=false;
       bounds.makeEmpty();
       count=at=0;shadow.count=0;
       if(list.length>cap)throw new RangeError('At most eight photographers per frame');
-      // Expand only when a photo needs it. Every capped solid has 2V-4
+      // Expand only for a close view or a photo. Every capped solid has 2V-4
       // triangles and all eight slots together fit a Uint16 index buffer.
-      if(pos.length<cap*portraitVerts*3&&list.some(p=>p.portrait||(p.mine&&p.skin)||(p.skin&&p.lod===2)))
+      if(pos.length<cap*portraitVerts*3&&list.some(p=>p.portrait||(p.mine&&p.skin)||p.lod===2))
         mesh.geometry=buffers(portraitVerts,portraitVerts*2);
       for(const p of list){
         const selected=p.skin&&typeof Wardrobe!=='undefined'?Wardrobe.skins.find(s=>s.id===p.skin):null;
         const style=(p.portrait||selected&&(p.mine||p.lod===2))?styles[(p.pose??p.id+1)&7]:null;
         const kit=selected;
+        const entry=slots[slot++],lod=style?2:p.lod,pose=(p.pose??p.id+1)&7;
+        const gear=optics(p),seated=!!p.rider;
+        if(entry.kit!==kit||entry.lod!==lod||entry.pose!==pose||entry.style!==style||
+           entry.gear!==gear||entry.wrap!==p.wrap||entry.team!==p.team||entry.seated!==seated){
+          changed=true;
+          Object.assign(entry,{kit,lod,pose,style,gear,wrap:p.wrap,team:p.team,seated});
+        }
         const turn=p.yaw+(style&&p.posed?style[6]:0);
         H=style&&p.posed?style[5]:1;
         X=p.x;Z=p.z;Y=p.rider?.base??floor(X,Z);C=Math.cos(turn);S=Math.sin(turn);
@@ -868,7 +1007,7 @@ const PeerBody=(()=>{
         Y+=p.hop||0;
         individual.center.set(X,Y+1,Z);
         bounds.union(individual);
-        body(p,style?2:p.lod,floor,base,style,kit);
+        body(p,lod,floor,base,style,kit,gear);
         Y=base;
         if(p.rider)continue;
         stamp.position.set(X,Y+.022,Z);
@@ -880,9 +1019,15 @@ const PeerBody=(()=>{
       if(at*3>pos.length||count>ix.length)throw new Error('Photographer geometry capacity exceeded');
       mesh.visible=shadow.visible=!!at;geo.setDrawRange(0,count);
       geo.boundingSphere=bounds;
+      previous=list.length;
       if(at){
-        for(const a of Object.values(geo.attributes))upload(a,at*3);
-        upload(geo.index,count);shadow.instanceMatrix.needsUpdate=true;
+        upload(geo.attributes.position,at*3);
+        upload(geo.attributes.normal,at*3);
+        if(changed||degenerate){
+          upload(geo.attributes.color,at*3);
+          upload(geo.index,count);
+        }
+        shadow.instanceMatrix.needsUpdate=true;
       }
       return count/3+shadow.count*2;
     }

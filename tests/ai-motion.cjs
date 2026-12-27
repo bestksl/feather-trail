@@ -106,4 +106,22 @@ for(const fps of [15,24,30,60,90,120]){
   assert.equal(p.focusKey,'north','follow the nearby individual even with a distant namesake');
   assert.equal(p.activity,'跟拍');
 }
+{
+  race.running=false;roll=.95;
+  const {p,people,cam}=setup();
+  for(let i=0;i<66;i++)AI.step(people,cam,[],6,i/60,1/60);
+  assert.ok(Math.abs(p.look)>.35&&Math.abs(p.yaw)<.24,'scan without spinning the torso');
+}
+{
+  const {p,people,cam}=setup();
+  const birds=[{id:6,key:'tree',x:p.x+7,y:2,z:p.z-6}];
+  let aimed=false,reviewed=false;
+  for(let i=0;i<360;i++){
+    AI.step(people,cam,birds,6,1.1+i/60,1/60);
+    aimed ||= p.lift===1&&Math.abs(p.look)<.005;
+    reviewed ||= p.review>.8&&p.lift<.1;
+    assert.ok(Math.abs(p.look)<=.78);
+  }
+  assert.ok(aimed&&reviewed,'head settles at the finder, then checks the rear display');
+}
 console.log('PASS AI walking, detours, parked poses, station changes and race tracking');

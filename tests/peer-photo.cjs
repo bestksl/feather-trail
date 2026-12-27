@@ -114,8 +114,8 @@ async function check(browser,origin,offline){
   // Riding from the gate to the ring road parks the bike at the destination.
   await require('./finish-ride.cjs').visit(p,0,q=>p.tap(q));
   assert.ok(await p.evaluate(()=>{
-    const parked=JSON.parse(store.get('shushanBike','null'));
-    return parked&&parked.z>cam.z&&Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01;
+    const parked=JSON.parse(store.get(Shushan.big?'dashuBike':'shushanBike','null'));
+    return parked&&World.clear(parked.x,parked.z)&&Math.abs(Math.hypot(parked.x-cam.x,parked.z-cam.z)-1.83)<.01;
   }));
   await p.tap('#rideBike');
   await p.waitForFunction(()=>cam.ride?.kind==='bike'&&$('tripDetail').textContent.includes('2/2'));

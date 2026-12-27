@@ -6,6 +6,13 @@ const PeerPhoto=(()=>{
   // on the player's shore and keep the same backdrop when changing poses.
   function backdrop(){
     if((cam.place===0&&!TrailGS.active)||cam.place===1)return {x:-1.8,z:0,yaw:0};
+    // The old compact-map portrait spot now falls on a steep hillside.
+    // Match the deck used for summit vehicle shots in the previous layout.
+    if((cam.place===4||cam.place===5)&&Shushan.big){
+      if(FieldDrive.atPeak()&&!Shushan.v5)return {x:-44.6,z:0,yaw:Math.PI/2,name:'蜀山之巅'};
+      const gate=Shushan.v5?Shushan.entranceSpawn(22):Shushan.stations[22];
+      return {x:gate.x,z:gate.z,yaw:gate.yaw,name:Shushan.stations[22].name};
+    }
     if(cam.place===2)return {x:0,z:9,yaw:0};
     if(cam.place===7)return {...Heng.plan.spawn,yaw:Math.PI};
     if(cam.place===6)return Ferry.port
@@ -13,11 +20,11 @@ const PeerPhoto=(()=>{
       :{x:-34,z:27,yaw:Math.PI/2,name:'中庙码头'};
     return null;
   }
-  function stage(list,shot,solo,action,spot){
+  function stage(list,shot,solo,action,spot,plaza){
     const floor=(x,z)=>Trail.floor(x,z,cam.place),ordered=[...list].sort((a,b)=>a.team-b.team);
     const count=ordered.length,teams=ordered[0].team!==ordered[count-1].team;
     const {x:cx,z:cz,yaw:ang}=spot||{x:.25,z:12.6,yaw:.07},dist=solo?3.45:6.1;
-    const targetY=floor(cx,cz)+(action?1.05:.96);
+    const targetY=(plaza?.(cx,cz)??floor(cx,cz))+(action?1.05:.96);
     const rx=cx-Math.sin(ang)*dist,rz=cz+Math.cos(ang)*dist;
     shot.position.set(rx,targetY+.36,rz);
     shot.lookAt(cx,targetY,cz);
@@ -40,7 +47,7 @@ const PeerPhoto=(()=>{
   function render(scene,camera,renderer,flock,list,mode,kind){
     const shot=camera.clone(),staged=mode!=='view',root=new T.Group();
     const spot=staged&&backdrop();
-    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind,spot):staged?stage(list,shot,mode==='solo',mode==='action',spot):list;
+    const people=mode==='vehicle'?FieldDrive.stageCar(root,shot,list,kind,spot):staged?stage(list,shot,mode==='solo',mode==='action',spot,scene.userData.plazaHeight):list;
     shot.updateProjectionMatrix();shot.updateMatrixWorld(true);
     const previous=renderer.getSize(new T.Vector2());
     const oldRatio=renderer.getPixelRatio(),hidden=[];
@@ -53,7 +60,7 @@ const PeerPhoto=(()=>{
       if(staged)for(const bird of flock.values()){
         if(bird.visible){bird.visible=false;hidden.push(bird)}
       }
-      PeerBody.create(root).update(people,mode==='vehicle'?FieldDrive.surface:(x,z)=>Trail.floor(x,z,cam.place));
+      PeerBody.create(root,scene).update(people,mode==='vehicle'?FieldDrive.surface:(x,z)=>Trail.floor(x,z,cam.place));
       // Give the backlit group a gentle fill without changing the forest.
       if(staged)root.getObjectByName('Photographers').material.color.setRGB(1.39,1.36,1.30);
       renderer.setDrawingBufferSize(w,h,1);
