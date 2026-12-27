@@ -81,6 +81,51 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         stonework.add(texture);
       });
       if(stonework.size!==1)throw Error('the two temple models must share one surface tile');
+      const arch=scene.getObjectByName('北门牌坊');
+      const gateShader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
+        fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+      arch.material.onBeforeCompile(gateShader);
+      if(!stonework.has(gateShader.uniforms.gateGrain?.value))throw Error('gate and temple should share stone grain');
+      // The inn used to have a window sill across its front door and
+      // floating lanterns across the sign. Check the rendered solids.
+      const finishes=new Set();
+      for(const [name,sign] of [['雪霁山庄','雪霁山庄匾'],['半边街 · 街口铺面','半边街牌']]){
+        const shell=scene.getObjectByName(name);
+        const board=shell.parent.children.find(o=>o.name===sign&&o.geometry.type==='PlaneGeometry');
+        const map=shell.material.map;
+        if(!board||!map||map.image.width>512||map.image.height>512)throw Error(name+' finish atlas');
+        finishes.add(map);
+        const attrs=shell.geometry.attributes;
+        if(attrs.position.count!==attrs.uv.count||!attrs.uv.array.every(q=>q>0&&q<1))
+          throw Error(name+' missing or invalid UVs');
+        const front=board.getWorldDirection(new THREE.Vector3()).negate();
+        for(const u of [-.4,.4]){
+          const local=new THREE.Vector3(u*board.geometry.parameters.width,0,.6);
+          const ray=new THREE.Raycaster(board.localToWorld(local),front,0,.7);
+          const hits=ray.intersectObjects(shell.parent.children,false);
+          if(hits[0]?.object!==board||!hits.some(h=>h.object!==board&&Math.abs(h.distance-.6)<.014))
+            throw Error(sign+' hidden or floating at '+u);
+        }
+        // At handle height, look just outside either pull. No sill or
+        // horizontal bar should jut out through the glass.
+        for(const x of [-.3,.3]){
+          const eye=shell.localToWorld(new THREE.Vector3(x,name==='雪霁山庄'?1.72:1.48,3.4));
+          const hit=new THREE.Raycaster(eye,front,0,2).intersectObject(shell,false)[0];
+          const d=name==='雪霁山庄'?2:2.26;
+          if(!hit||Math.abs(shell.worldToLocal(hit.point).z-d-.093)>.005)throw Error(name+' door blocked');
+        }
+      }
+      if(finishes.size!==1)throw Error('north gate facades must share one atlas');
+      const wildflowers=scene.getObjectByName('山路花境');
+      for(let i=0;i<wildflowers.count;i++){
+        wildflowers.getMatrixAt(i,matrix);
+        if(S.entranceYard(matrix.elements[12],matrix.elements[14]))throw Error('wildflowers in paved gate');
+      }
+      scene.traverse(o=>{
+        if(o.name!=='入口须知')return;
+        const frame=o.parent.children.find(c=>c.name==='入口须知框');
+        if(!frame||Math.abs(o.position.y-frame.position.y)>.01)throw Error('notice off its frame');
+      });
       const features={};
       for(const n of ['入口前场铺装','入口须知','入口花境','入口灯座','入口主标识','入口服务亭牌',
         '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',
@@ -270,6 +315,10 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     await page.click('#mapStops');
     await page.waitForSelector('[data-stop]',{timeout:5000});
     assert.equal(await page.locator('[data-stop]').count(),44,'station picker list');
+    await page.goto(new URL('/?map=night&season=winter&v=5',site).href,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:90000});
+    assert.ok(await page.evaluate(()=>cam.place===5&&!!World.field.scene.getObjectByName('入口暖光')),'winter night entrance');
+    assert.deepEqual(errors,[]);
     console.log('PASS Dashu 5.0 live: 44 stations, routes, walk, forest density, minimap',JSON.stringify({lava:data.lava,trees:data.ntree,canopy:data.canopy,ferns:data.ferns,route:data.route}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;});

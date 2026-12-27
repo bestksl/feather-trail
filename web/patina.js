@@ -145,5 +145,5 @@ const Patina=(()=>{
     for(let i=0;i<uv.count;i++)if(Math.abs(n.getZ(i))<.5)uv.setY(i,.018+.017*uv.getY(i));
     return geo;
   }
-  return {texture,sign,panel,board,limewash};
+  return {texture,sign,panel,board,limewash,grainMap};
 })();

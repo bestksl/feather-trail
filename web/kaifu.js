@@ -264,7 +264,7 @@ const KaifuPark=(()=>{
       const a=t?d:w,b=t?w:d;g.fillRect(u-a/2,-q-b/2,a,b);
     }
   }
-  function create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees}){
+  function create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees,finish=Patina.texture(T,owned)}){
     const winter=season===3,group=new T.Group(),[x,z]=S.axis(0,0);
     group.position.set(x,0,z);group.rotation.y=S.bearing;
     group.name='开福寺 · 五进院落';scene.add(group);
@@ -284,7 +284,6 @@ const KaifuPark=(()=>{
     }
     // The two building batches share the hall builder. Keep the distant
     // silhouette cheap and turn off ornament and interior work on other trails.
-    const finish=Patina.texture(T,owned);
     function build(far){
       return KaifuHalls.build(T,winter,parts=>{
         const {at,pt,face,pave,box,ring,roof,columns,lintel,doors,balustrade,label,

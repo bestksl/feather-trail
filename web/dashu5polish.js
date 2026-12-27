@@ -3,6 +3,39 @@
 // Everything is placed from the real 5.0 station/bridge coordinates and is
 // tested against S.trail / S.walkable / S.board so the walk graph stays clear.
 const Dashu5Polish=(()=>{
+  // One rooted sprig per instance, replacing the 20-triangle floating
+  // icosahedron. A slight lean and the varying leaf heights break up rows.
+  function flowerPatch(T,spots,season,name){
+    const p=[],rgb=[],tint=new T.Color(),winter=season===3;
+    const tri=(a,b,c,col)=>{
+      tint.setHex(col);p.push(...a,...b,...c);
+      for(let i=0;i<3;i++)rgb.push(tint.r,tint.g,tint.b);
+    };
+    const head=[.18,1.72,0],leaf=winter?0x968357:0x609748;
+    tri([-.067,-1,0],[.085,-1,0],head,leaf);
+    tri([0,-1,-.088],[0,-1,.088],head,leaf);
+    for(let j=0;j<5;j++){
+      const a=j*2*Math.PI/5,x=Math.cos(a),z=Math.sin(a),k=j*.13;
+      const root=[k*.093,-.21+k,0],tip=[x*1.16,.47+k,z*1.16];
+      const l=[.59*x-.28*z,.51+k,.59*z+.28*x],r=[.59*x+.28*z,.51+k,.59*z-.28*x];
+      tri(root,l,r,leaf);
+      tri(l,tip,r,winter?0xb7a773:0x769f4b);
+      const f=winter?.19:.5;
+      tri(head,[.18+x*f-.27*z,1.87,z*f+.27*x],[.18+x*f+.27*z,1.87,z*f-.27*x],winter?0xb78e68:0xffdfbd);
+    }
+    tri([-.016,1.795,-.096],[.36,1.795,-.12],[.19,1.795,.195],0xffbf48);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geo.computeVertexNormals();
+    const patch=new T.InstancedMesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),spots.length);
+    const o=new T.Object3D();patch.name=name;
+    spots.forEach(([x,y,z,size,col],i)=>{
+      o.position.set(x,y,z);o.scale.set(size,size*(.68+.21*Math.sin(i*14.1)),size);
+      o.rotation.y=i*2.4;o.updateMatrix();
+      patch.setMatrixAt(i,o.matrix);patch.setColorAt(i,tint.setHex(winter?0xfff1e1:col));
+    });
+    return patch;
+  }
   function build({T,scene,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush}){
     const {sin,cos,PI,abs,hypot,min,max}=Math;
     const wood=lambert({color:0x56412f}),wood2=lambert({color:0x6b5038}),stone=lambert({color:0xb3aa95}),stone2=lambert({color:0xc6bea8}),gold=lambert({color:0xba9a5d});
@@ -345,9 +378,9 @@ const Dashu5Polish=(()=>{
 
     // ── 4. 环山路/登顶路：低矮路肩野花、少量长凳与灯 ───────────────
     {
-      const flowerCols=[0xf1c74d,0xefa0b0,0xf6edf0,0xd594c4,0xe88c5d];
+      const flowerCols=[0xffdf9c,0xfab0b5,0xf6edf0,0xd5a8d3,0xf6ae7d];
       const flowers=[];let bi=0,li=0;
-      function plantFlower(x,z){flowers.push([x,ground(x,z)+.24,z,.16+(flowers.length%3)*.05,flowerCols[flowers.length%flowerCols.length]]);}
+      function plantFlower(x,z){flowers.push([x,ground(x,z),z,.16+(flowers.length%3)*.05,flowerCols[flowers.length%flowerCols.length]]);}
       for(const rd of S.roads){
         if(!(rd.kind==='ring'||rd.kind==='summit'||rd.kind==='north'||rd.name==='北门入口大道'))continue;
         const pts=rd.points,off=rd.width*.5+1.25;let run=0;
@@ -358,7 +391,7 @@ const Dashu5Polish=(()=>{
               const x=ax+dx*t-dz*off*side,z=az+dz*t+dx*off*side;
               if(S.trail(x,z,true)<.9||!S.walkable(x,z)||S.board(x,z))continue;
               if(obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+.5))continue;
-              if(flowers.length<760){plantFlower(x,z);plantFlower(x+.3,z+.22);plantFlower(x-.27,z-.2);if(flowers.length%3===0)plantFlower(x+.12,z-.28);}
+              if(flowers.length<760&&!S.entranceYard(x,z)){plantFlower(x,z);plantFlower(x+.3,z+.22);plantFlower(x-.27,z-.2);if(flowers.length%3===0)plantFlower(x+.12,z-.28);}
               if((bi++%119)===0)addBench(x+dx*1.2,z+dz*1.2,Math.atan2(-dz,dx),'环山路');
               if((li++%173)===0)addLamp(x-dx*1.2,z-dz*1.2,'环山路',2.3);
             }
@@ -367,11 +400,8 @@ const Dashu5Polish=(()=>{
           if(run===0)run=6;
         }
       }
-      if(flowers.length){
-        const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0xffffff}),flowers.length);im.name='山路花境';const dm=new T.Object3D(),col=new T.Color();
-        flowers.forEach((f,i)=>{dm.position.set(f[0],f[1],f[2]);dm.scale.setScalar(f[3]);dm.rotation.set(0,i*.8,0);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(f[4]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
-      }
+      if(flowers.length)scene.add(flowerPatch(T,flowers,season,'山路花境'));
     }
   }
-  return {build};
+  return {build,flowerPatch};
 })();

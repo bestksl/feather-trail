@@ -85,30 +85,46 @@ const Dashu5Scene=(()=>{
     dapple(terrain,'forest');dapple(detail,'path');
     const grass=lambert({map:litter,color:0x9ea579,vertexColors:true});
     dapple(grass,'garden');
-    const entryPath=lambert({map:soil,color:winter?0xe3e7eb:0xaaa69d,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
-    dapple(entryPath,'paving');
-    const shadePath=entryPath.onBeforeCompile;
-    entryPath.customProgramCacheKey=()=> 'dashuPaved-'+seasonKey;
-    entryPath.extensions={derivatives:true};
-    entryPath.onBeforeCompile=shader=>{
-      shadePath(shader);
-      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        diffuseColor.rgb=mix(diffuse, diffuseColor.rgb,.22);
-        vec2 q=terrainXZ*vec2(.9,1.8);
-        #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
-        float filterWidth=max(fwidth(q.x),fwidth(q.y));
-        #else
-        float filterWidth=clamp(length(vViewPosition)*.003,0.,1.);
-        #endif
-        q.x+=.5*mod(floor(q.y),2.);
-        vec2 seam=.5-abs(fract(q)-.5);
-        float joint=1.-smoothstep(.005,.017+filterWidth,min(seam.x,seam.y));
-        diffuseColor.rgb*=1.+(.14*(fract(dot(floor(q),vec2(.5,.373)))-.5)-.34*joint)*(1.-smoothstep(.06,.8,filterWidth));
-        float vergeLine=abs(vMapUv.x-.5);
-        if(abs(vergeLine-.433)<.015)diffuseColor.rgb*=.45;
-      `);
-    };
+    function stonePath(court){
+      const mat=lambert({map:soil,color:winter?0xe3e7eb:0xaaa69d,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
+      dapple(mat,'paving');
+      const shadePath=mat.onBeforeCompile;
+      mat.customProgramCacheKey=()=> 'dashuPaved-'+(court?'court-':'')+seasonKey;
+      mat.extensions={derivatives:true};
+      mat.onBeforeCompile=shader=>{
+        shadePath(shader);
+        // North forecourt UVs follow the gate, not the world axes. The
+        // walk, edging and paving joints all lie on one continuous surface.
+        const bands=court?`
+          vec2 local=vec2((vMapUv.x-.5)*${(2*court.halfW).toFixed(2)},vMapUv.y*${(court.d1-court.d0).toFixed(2)});
+          float side=abs(local.x);
+          float edge=min(${court.halfW.toFixed(2)}-side,${(court.d1-court.d0).toFixed(2)}-local.y);
+          float centre=1.-smoothstep(2.94,3.,side);
+          float trim=1.-smoothstep(.06,.10,abs(side-3.07));
+          float border=1.-smoothstep(.24,.27,edge);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.73,.82,.89),centre);
+          diffuseColor.rgb*=1.-.42*max(trim,border);
+          vec2 q=local*mix(vec2(1.25,2.5),vec2(1.,1.65),centre);
+        `:'vec2 q=terrainXZ*vec2(.9,1.8);';
+        shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          diffuseColor.rgb=mix(diffuse, diffuseColor.rgb,.22);
+          ${bands}
+          #if __VERSION__ >= 300 || defined(GL_OES_standard_derivatives)
+          float filterWidth=max(fwidth(q.x),fwidth(q.y));
+          #else
+          float filterWidth=clamp(length(vViewPosition)*.003,0.,1.);
+          #endif
+          q.x+=.5*mod(floor(q.y),2.);
+          vec2 seam=.5-abs(fract(q)-.5);
+          float joint=1.-smoothstep(.005,.017+filterWidth,min(seam.x,seam.y));
+          diffuseColor.rgb*=1.+(.14*(fract(dot(floor(q),vec2(.5,.373)))-.5)-.34*joint)*(1.-smoothstep(.06,.8,filterWidth));
+          ${court?'':'if(abs(abs(vMapUv.x-.5)-.433)<.015)diffuseColor.rgb*=.45;'}
+        `);
+      };
+      return mat;
+    }
+    const entryPath=stonePath(),northPath=stonePath(S.gateSites.find(s=>s.i===22));
     function geometry(p,uv,ix){
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(p,3));
@@ -641,7 +657,8 @@ const Dashu5Scene=(()=>{
     let templeTick=()=>{},districtTick=()=>{};
     let ridge,orchard;
     yield 78;
-    templeTick=KaifuPark.create({T,scene,S,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
+    const finish=Patina.texture(T,owned);
+    templeTick=KaifuPark.create({T,scene,S,finish,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
     const kaifuGroup=scene.getObjectByName('开福寺 · 五进院落');
     if(kaifuGroup)kaifuGroup.position.y=S.templeLift;
     // Shade the edges without moving bird trees when adding avenue planting.
@@ -1231,7 +1248,7 @@ const Dashu5Scene=(()=>{
     // 5.0 entrance architecture rebuilt from real entrance photos: north's
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;
     // south and west are the actual compact road entries with booths/barriers.
-    Dashu5Gates.build({T,scene,night,season,texture,mesh,lambert,geometry,entryPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites});
+    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites});
     cells.clear();
     // 5.0 动物园 1:1 轮廓：按完整园区边界每 3 m 一根木桩、两道横栏。
     // 步道穿过的位置自动留出豁口；这是外轮廓，不参与碰撞。
