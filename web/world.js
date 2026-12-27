@@ -377,7 +377,7 @@ const World = (() => {
   // Substeps prevent tunnelling through trunks after a long animation frame.
   function clear(x,z,radius=.24){
     if(land.openGround)return land.openGround(x,z,radius);
-    if(!Trail.walkable(x,z,cam.place))return false;
+    if(!Trail.walkable(x,z,cam.place,radius))return false;
     if(typeof ParkRoute!=='undefined')return ParkRoute.clearOfObstacles(x,z,radius);
     return !land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+radius)**2);
   }

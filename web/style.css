@@ -169,6 +169,9 @@ dialog.result{width:min(996px,94vw)}
 .resultBtns .primary{flex:1}
 #remove{min-height:26px}
 .compact{width:min(580px,94vw)}
+.fieldGuide{border-top:1px solid #fff2}
+.fieldGuide summary{padding:.9em 0;cursor:pointer;font-weight:600;color:var(--accent)}
+.fieldGuide .steps{padding-bottom:1.2em}
 .steps{display:grid;gap:16px}
 .steps>div{display:flex;align-items:flex-start;gap:12px}
 .steps svg{color:var(--accent);margin-top:2px}
@@ -1770,6 +1773,38 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 @media(pointer:fine) and (orientation:portrait) and (max-width:680px){
   #lesson[open]{grid-template-columns:1fr;grid-template-rows:45% 55%;height:min(720px,94dvh)}
   .lessonSide{padding:1em 1.4em;gap:.55em}
+}
+
+#lessonCue{--arrow:#ffda84;left:4%;top:8%;display:flex;align-items:center;gap:.7em;padding:.55em .9em .55em .62em;background:#102a23ed;border:1px solid #ffe09a99;border-radius:2em;font-size:.92em}
+#lessonCue small{display:block;color:var(--arrow);margin-top:.1em}
+#lessonCue.centered{--arrow:#a4ffbc}
+#lessonShoot{touch-action:none;-webkit-touch-callout:none}
+#lessonCenter{color:#ffdb80;text-decoration:underline}
+#lessonField :is(#lessonMap,#lessonReview,#lessonRoutes){pointer-events:auto}
+#lessonReview,#lessonRoutes{inset:0;overflow:hidden;background:#0c211c;touch-action:none;cursor:default}
+#lessonReview{cursor:zoom-in}
+#lessonReview.zoomed{cursor:zoom-out}
+#lessonReview img,#lessonRoutes>svg{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#lessonMap,#lessonRoutes button{position:absolute;background:#112c21f5;min-height:42px;padding:.6em 1em;gap:.4em;border:1px solid #d4e3c08c;border-radius:2em;box-shadow:0 2px 9px #0003}
+#lessonMap{left:4%;top:6%;color:#ffe09a;border-color:#ffe09a99}
+#lessonRoutes button{transform:translate(-50%,-50%)}
+#lessonRoutes [data-to=Hill]{top:26%;left:42.4%}
+#lessonRoutes [data-to=Lake]{top:63%;left:71%}
+#lessonRoutes span{position:absolute;top:62%;left:12%;text-shadow:0 1px 4px #000}
+#lessonModes{display:grid;grid-template-columns:1.15fr 1fr;gap:.4em}
+#lessonModes button{min-height:40px;background:#ffffff12;border:1px solid #fff5;border-radius:1.6em}
+#lessonModes button:first-child{grid-column:span 2}
+#lessonModes button[aria-pressed=true],#lessonRoutes button[aria-pressed=true]{background:#ffdb80;color:#132e23;border-color:#ffe7ab}
+#lessonRoutes[data-to=Hill] #lessonHill,#lessonRoutes[data-to=Lake] #lessonLake{stroke:#ffdb80;stroke-width:7}
+#lesson[data-step="5"] .lessonSide{gap:.55em}
+#lesson[data-step="5"] :is(.lessonProgress,#lessonCount,#lessonSight){display:none}
+#lesson[data-step="5"] #lessonTitle{font-size:1.42em}
+#lesson[data-step="5"] #lessonText{line-height:1.45}
+@media(max-height:360px),(pointer:coarse) and (max-width:360px){
+  #lessonModes button{min-height:34px;font-size:.95em}
+  #lesson[data-step="5"] .lessonSide{gap:.32em}
+  #lesson[data-step="5"] #lessonTitle{margin:.15em 0}
+  #lessonMap{top:4%;min-height:36px;padding:.45em .8em}
 }
 
 /* Use the space reserved for the two play actions until they can be used. */

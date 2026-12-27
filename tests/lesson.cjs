@@ -68,10 +68,23 @@ async function check(browser,base,width,height,touch){
     const keys=replay&&!touch;
     if(keys)await p.keyboard.press('h');else await click('#lessonListen');
     assert.equal(await p.innerText('#lessonRaise'),'帮我对准');
+    assert.match(await p.innerText('#lessonCue'),/右前方/);
     if(replay&&touch)await click('#lessonRaise');
     else await aim(p,touch);
     assert.equal(await p.innerText('#lessonRaise'),'举镜');
+    assert.ok(await p.isVisible('#lessonCue.centered'));
     if(keys){
+      await p.keyboard.down('f');
+      await p.waitForSelector('#lessonShoot:enabled');
+      await p.keyboard.up('f');
+      assert.equal(await p.getAttribute('#lesson','data-step'),'2','F lowers without taking a photo');
+      await p.mouse.move(...await p.locator('#lessonField').evaluate(el=>{
+        const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];
+      }));
+      await p.mouse.down({button:'right'});
+      await p.waitForSelector('#lessonShoot:enabled');
+      await p.mouse.up({button:'right'});
+      await p.waitForSelector('#lessonRaise:visible');
       await p.keyboard.press('q');
       await p.waitForSelector('#lessonShoot:enabled');
       await p.keyboard.press('q');
@@ -83,12 +96,52 @@ async function check(browser,base,width,height,touch){
       await p.waitForSelector('#lessonShoot:disabled');
       for(let n=0;n<15;n++)await p.keyboard.press('ArrowLeft');
       await p.waitForSelector('#lessonShoot:enabled');
-      await p.keyboard.press('Space');
+      await p.keyboard.down('Space');
+      await p.waitForFunction(()=>document.querySelector('#lessonSignal').textContent.includes('3 张'));
+      await p.keyboard.up('Space');
     }else{
       await click('#lessonRaise');
-      await click('#lessonShoot:enabled');
+      if(!replay)await click('#lessonShoot:enabled');
+      else{
+        await p.waitForSelector('#lessonShoot:enabled');
+        const b=await p.locator('#lessonShoot').boundingBox(),cdp=await p.context().newCDPSession(p);
+        try{
+          await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2,id:1}]});
+          await p.waitForFunction(()=>document.querySelector('#lessonSignal').textContent.includes('3 张'));
+          await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+        }finally{await cdp.detach()}
+      }
     }
     await p.waitForSelector('#lessonAgain');
+    const count=Number((await p.innerText('#lessonTitle')).match(/\d+/)[0]);
+    assert.ok(replay?count>=3:count===1,'one photo per tap, burst while held');
+    await p.waitForTimeout(220);
+    assert.equal(await p.innerText('#lessonTitle'),'拍到了 '+count+' 张');
+    assert.equal(await p.isVisible('#lesson'),true,'release must not activate Enter');
+    await p.locator('#lessonReview img').evaluate(img=>img.decode());
+    if(touch){
+      const box=await p.locator('#lessonReview').boundingBox(),cdp=await p.context().newCDPSession(p);
+      const send=(type,d)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:d?[-d,d].map((u,id)=>({
+        id:id+1,x:box.x+box.width/2+u,y:box.y+box.height/2})):[]});
+      try{
+        await send('touchStart',18);await send('touchMove',36);await send('touchMove',54);await send('touchEnd');
+      }finally{await cdp.detach()}
+    }else await click('#lessonReview');
+    await p.waitForSelector('#lessonReview.zoomed');
+    await click('#lessonReview');
+    await p.waitForSelector('#lessonReview:not(.zoomed)');
+    await click('#lessonMap');
+    assert.ok(await p.isHidden('#lessonModes'));
+    for(const dest of ['Hill','Lake']){
+      await click('#lessonRoutes [data-to="'+dest+'"]');
+      for(let i=1;i<=3;i++){
+        const selector='#lessonModes button:nth-child('+i+')';
+        await click(selector);
+        assert.equal(await p.innerText('#lessonTitle'),await p.innerText(selector));
+        assert.equal(await p.locator('#lessonModes button[aria-pressed=true]').count(),1);
+      }
+    }
+    await click('#lessonMap');
   };
   try{
     await p.goto(base,{waitUntil:'domcontentloaded',timeout:120000});
@@ -125,7 +178,7 @@ async function check(browser,base,width,height,touch){
     assert.deepEqual(await state(),before,'regular entry uses the original map');
     assert.deepEqual(unexpected,[]);
     assert.deepEqual(errors,[]);
-    console.log('PASS lesson',width,height,'exit, Esc, aim, shutter, retry, mode picker and guest save');
+    console.log('PASS lesson',width,height,'exit, Esc, aim, shutter, burst, zoom, routes, retry, mode picker and guest save');
   }catch(e){
     console.error(width,height,errors,await p.locator('body').innerText().then(t=>t.slice(-320)));
     throw e;

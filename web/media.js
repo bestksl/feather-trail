@@ -218,8 +218,9 @@ window.FieldMedia=(()=>{
       if(dragged&&e.detail){e.preventDefault();e.stopImmediatePropagation();return}
       if(scale>1){reset();e.stopImmediatePropagation()}
     },true);
-    if(view.id==='photoZoom')view.onclick=()=>{if(img.naturalWidth)apply(2,0,0)};
+    if(view.id==='photoZoom'||view.id==='lessonReview')view.onclick=()=>{if(img.naturalWidth)apply(2,0,0)};
     if(window.ResizeObserver)new ResizeObserver(()=>{if(scale>1)reset()}).observe(view);
+    return ()=>{points.clear();dragged=false;reset()};
   }
   return {init,zoom,stop,frame,get busy(){return !!clip},get pending(){return !!url}};
 })();

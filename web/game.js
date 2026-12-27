@@ -2031,13 +2031,13 @@ function help(){
   const phone=touchDisplay.matches;
   const steps=phone?[
     ['drag','行走','横握手机，左手推摇杆，右手滑屏转向。轻推缓步。向前推满是行走，再上推到「跳跃」就能边走边跳。回拉进圈可再跳。左下蹲下。把摇杆滑到「下蹲」，拉回再滑过去就起身。也可以直接点按。竖屏锁定时，手机顶端朝左。'],
-    ['waves','找鸟','点「听声」找 60 米内的近鸟，点鸟卡可指定鸟种。左侧箭头显示方向和距离。点刚听到的鸟名可切换目标，点「停止」收起指引。靠太近会惊飞鸟儿，点「下蹲」慢走，惊飞距离减半。'],
-    ['focus','举镜','白点对准鸟，点金色按钮举镜。慢拖微调，快滑追拍。双指捏合或滑动焦距条变焦。'],
-    ['camera','拍摄','轻点拍一张，按住连拍，松开停止，未锁定鸟时按对焦点拍风景。点快门右下方的「自动拍摄」，推右摇杆跟鸟，合焦自动连拍，数字表示当前电池可拍张数。点「收镜」回到观察。松开摇杆后，长按画面上的鸟可临时举镜。'],
+    ['waves','找鸟','点「听声」找 60 米内的鸟。看左侧箭头和距离，慢慢转向，箭头朝上时看前方。没提示就换个地方听。靠近时点「下蹲」慢走。'],
+    ['focus','举镜','白点对准鸟，点金色「举镜」。慢拖微调，快滑追拍。变焦镜头可双指缩放或滑动焦距条。'],
+    ['camera','拍摄','等绿框锁住鸟眼，轻点白色快门拍一张，按住连拍，松开停止。点「收镜」回到观察。没锁定鸟时也能拍风景。'],
     ['book','收藏','图鉴可导出和恢复存档。灰色鸟种拍到后会点亮，点相册可查看原图。']
   ]:[
     ['drag','步行','W / S 前进、后退，A / D 左右侧移，未举镜时方向键也能走。空格跳跃，举镜时空格拍摄。按住 Shift 缓步，轻按 Ctrl 蹲下或起身。按 R 导航回入口。'],
-    ['pin','找鸟','单击画面或按 V 环视，点「听声」或按 H 找 60 米内的近鸟。点鸟卡可指定鸟种，也可点刚听到的鸟名。左侧箭头指方向并显示距离，再按一次收起。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
+    ['pin','找鸟','单击画面或按 V 环视，点「听声」或按 H 找 60 米内的近鸟。看左侧箭头和距离，箭头朝上就看前方。没提示就换个地方听。靠太近会惊飞鸟儿，轻按 Ctrl 蹲走，惊飞距离减半。'],
     ['meter','鼠标','按 Esc 退出环视，光标可自由点菜单。按住左键可拖动画面，松开即停。'],
     ['focus','举镜','用中央白点或鼠标指向鸟，按 Q 举镜，再按一次收镜。也可按住右键或 F，松开收镜。'],
     ['plus','跟焦','滑动触控板、移动鼠标或按方向键跟拍，按住 Shift 微调。双指上下滑、捏合、滚轮或 + / − 变焦（定焦除外），双指横滑平移。把框对准鸟身，停稳等框变绿，焦点越靠近鸟眼得分越高。'],
@@ -2051,12 +2051,15 @@ function help(){
   const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
   steps.splice(1,0,['pin','地图',(phone?'点左上角地名换地图，点小地图展开。':'按 M 选地图，按 N 展开实时地图。')+
     '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「观光车直达」约 3 秒到附近路边，跟箭头步行到目的地；每次乘车后冷却 30 秒。选「沿路骑行」会沿缓坡绕行，禁骑区停在附近。停车后点「下车」。'+(phone?'推摇杆可接管。':'按 WASD 可接管。'))+
-    (cam.place===6?'岛岸、山体与站点按公开数据 1:1 重构，仅作游戏导览，不用于实地导航。':cam.place===4||cam.place===5?'地图按 5.0 目标坐标 1:1 精确对位，仅作游戏导览，不用于实地导航。':'地图为游戏内尺度改编，不是现实等比地图，不能用于实地导航。')]);
+    (cam.place===6?'岛岸、山体与站点按公开数据 1:1 重构，仅作游戏导览，不用于实地导航。':cam.place===4||cam.place===5?'大蜀山按游戏比例缩放，请走门洞或路口，沿路围栏不可穿越。':'地图为游戏内尺度改编，不是现实等比地图，不能用于实地导航。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'举镜后，在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
-  steps.splice(5,0,['waves','切换鸟声','左侧最多显示两只刚叫过的鸟。'+(phone?'点鸟名':'点鸟名或按 1、2')+'切换听声方向。举镜时只显示一个对焦框，自动对准离对焦点最近的鸟眼。']);
+  steps.push(['waves','切换目标','左侧最多显示两只刚叫过的鸟。'+(phone?'点鸟名':'点鸟名或按 1、2')+'切换目标，点「停止」收起。骑车时也可'+(phone?'点「听声锁定」':'按 H 听声')+'，停好车再下车拍。']);
+  steps.push(['focus','自动拍摄',(phone?'点「自动拍摄」，推右摇杆跟鸟':'按 T 切换自动拍摄，移动鼠标跟鸟')+'，鸟合焦后自动连拍。数字是这块电池还能拍的张数。']);
+  steps.push(['image','看照片',(phone?'打开相册，选一张照片，双指张开放大，拖动看细节。':'按 P 打开相册，选一张照片，点图放大。')+'再点还原。选「下载原图」保存到本机。']);
+  steps.push(['camera','录像','点红点开始录制游戏画面和游戏声音，再点停止。每段最长 60 秒，结束时尝试自动下载。浏览器拦截时，30 秒内点「下载录像」。']);
   if(hasGyro)steps.splice(6,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
   else if(cam.place===7)steps.push(['drag','分流岛观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
@@ -2065,12 +2068,24 @@ function help(){
   else if(cam.place>=4)steps.push(['drag','载具',phone?'走到小电驴旁点「骑车」，也可点「载具」选车。左摇杆控制方向和速度，停车下车后举镜拍鸟。':'点「载具」或按 U 选车。W/S 前进倒车，A/D 转向。空格停车，U 下车。真人队友在 8 米内可搭乘，停车下车后举镜拍鸟。']);
   steps.push(['meter','电池','两套相机共用 2 块电池和 1 张卡。每次出发可拍 400 张。每拍 50 张掉一格，200 张后点「换电池」或按 E。两块用完后退出到首页再出发。点「装备」查看余量。']);
   steps.push(['meter','战术赛','10 分钟鸟赛会锁定器材。蹲姿更省力，收镜静止可恢复体力。']);
+  // Keep the everyday actions in playing order regardless of device.
+  const sections=[
+    ['第一张鸟照',['行走','步行','鼠标','找鸟','切换目标','举镜','跟焦','拍摄','快门']],
+    ['地图与出行',['地图','小电驴','载具','湖上观鸟','分流岛观鹰','G 键']],
+    ['照片、录像与图鉴',['看照片','录像','收藏','电池']],
+    ['进阶拍摄与鸟赛',['自动拍摄','抓拍飞行','摇拍','触屏','生境构图','器材','战术赛']]
+  ];
+  const guide=sections.map(([title,labels],i)=>{
+    const items=labels.map(label=>steps.find(row=>row[1]===label)).filter(Boolean);
+    return '<details class="fieldGuide"'+(i?'':' open')+'><summary>'+title+'</summary><div class="steps">'+
+      items.map(([ic,label,desc])=>'<div>'+icon(ic)+'<strong>'+label+'</strong><p>'+desc+'</p></div>').join('')+'</div></details>';
+  }).join('');
   panel('操作指南','旷野之翼 · 自然摄影手记',
     '<div class="fieldOptions"><button id="home" class="secondary">导航回起点</button><button id="trees" class="secondary"></button></div>'+
     '<div id="'+(phone?'touchGain':'mouseGain')+'" role="group" aria-label="'+(phone?'滑动灵敏度':'鼠标灵敏度')+'"><strong>'+(phone?'滑动灵敏度':'鼠标灵敏度')+'</strong><button data-gain="fine">精细</button><button data-gain="standard">标准</button><button data-gain="fast">灵敏</button></div>'+
     (phone&&navigator.vibrate&&!reduced.matches?'<div id="haptic" role="group" aria-label="快门振动"><strong>快门振动</strong><button data-gain="off">关闭</button><button data-gain="on">开启</button></div>':'')+
     (hasGyro?'<div id="gyroGain" role="group" aria-label="陀螺仪水平快转"><strong>陀螺仪快转</strong><button data-gain="off">关闭</button><button data-gain="standard">标准</button><button data-gain="sensitive">灵敏</button></div>':'')+
-    '<div class="steps">'+steps.map(([ic,label,desc])=>'<div>'+icon(ic)+'<strong>'+label+'</strong><p>'+desc+'</p></div>').join('')+'</div><p class="muted">林荫步道长约 12 米。点左上角 3DGS 切换高清和流畅。近景由三维扫描生成高斯点，远景使用森林全景。大蜀山和牛角大圩按生境缩景创作，鸟点为游戏模拟，不能用于实地导航。鸟和相机使用生成图像，鸟声来自同种野外实录，缺录音时只提示方位。</p><button class="primary" id="resume">继续找鸟</button>','compact');
+    guide+'<p class="muted">地图和鸟点为游戏模拟，请勿用于实地导航。鸟声取自同种野外录音，缺录音时只提示方位。</p><button class="primary" id="resume">继续找鸟</button>','compact');
   const refresh=()=>{
     $('trees').hidden=cam.place>=3;
     if(TrailGS.active){

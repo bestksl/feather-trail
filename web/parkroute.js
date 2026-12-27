@@ -41,7 +41,7 @@ const ParkRoute=(()=>{
     return false;
   }
   function clear(x,z,r=.24){
-    return Shushan.walkable(x,z)&&clearOfObstacles(x,z,r);
+    return Shushan.walkable(x,z,r)&&clearOfObstacles(x,z,r);
   }
   // Other parks supply their own ground test. Share the obstacle buckets
   // so a long route does not scan every tree and railing on every sample.
@@ -112,7 +112,7 @@ const ParkRoute=(()=>{
     const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
     for(let i=0;i<=n;i++){
       const u=x+dx*i/n,v=z+dz*i/n;
-      if(!Shushan.walkable(u,v))return false;
+      if(!Shushan.walkable(u,v,r))return false;
       // Keep grid diagonals from shaving a wall corner at the gate.
       if(temple&&i&&i<n&&(!Shushan.walkable(u+dz*.025/d,v-dx*.025/d)||
           !Shushan.walkable(u-dz*.025/d,v+dx*.025/d)))return false;

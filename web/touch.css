@@ -168,7 +168,7 @@
 #soundDock strong{display:block;max-width:7em;text-overflow:ellipsis;overflow:hidden;margin-bottom:2px}
 #soundDock small{display:block;color:#ffde96;font-size:.91em;font-variant-numeric:tabular-nums}
 #callCue{border-color:#ffe09a99;background:#102a23eb}
-#soundDock .songDial{
+:is(#soundDock,#lessonCue) .songDial{
   width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;
   color:var(--arrow);background:linear-gradient(currentColor,currentColor) center top/2px 3px no-repeat,#fff1;
   border:1px solid #fff5;pointer-events:none

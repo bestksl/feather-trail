@@ -1316,6 +1316,45 @@ const Dashu5Scene=(()=>{
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;
     // south and west are the actual compact road entries with booths/barriers.
     Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths});
+    const verge=[];
+    {
+      // One shared box and material, batched by locality. No per-post nodes
+      // or raycasts. Anchor posts to the same tessellated slope people see.
+      const batches=new Map(),box=new T.BoxGeometry(),painted=lambert({});
+      for(const e of S.perimeter){
+        const span=Math.sqrt(e.d),n=Math.ceil(span/3),yaw=-Math.atan2(e.b,e.a);
+        let y0;
+        for(let k=0;k<=n;k++){
+          const x=e.x+e.a*k/n,z=e.z+e.b*k/n,y=terrainAt(x,z);
+          const id=floor(x/128)*64+floor(z/128);
+          if(!batches.has(id))batches.set(id,[]);
+          const parts=batches.get(id);
+          if(!k||k===n||k%4===0)parts.push([x,y+.08,z,.22,.47,.22,0x81867d,yaw,0]);
+          parts.push([x,y+.6,z,.13,1.62,.13,0x38534a,yaw,0]);
+          if(k){
+            const a=x-e.a/(2*n),b=z-e.b/(2*n),h=(y+y0)/2;
+            const pitch=Math.atan2(y-y0,span/n),len=hypot(span/n,y-y0)+.015;
+            parts.push([a,h+1.29,b,len,.105,.128,winter?0xe0e5df:0x496358,yaw,pitch],
+                       [a,h+.74,b,len,.067,.078,0x2d4b40,yaw,pitch],
+                       [a,h+.23,b,len,.095,.095,0x38534a,yaw,pitch]);
+          }
+          y0=y;
+        }
+      }
+      const post=new T.Object3D(),tint=new T.Color();
+      for(const parts of batches.values()){
+        const fence=new T.InstancedMesh(box,painted,parts.length);
+        fence.name='大蜀山 · 林缘围栏';
+        parts.forEach(([x,y,z,w,h,d,c,yaw,pitch],i)=>{
+          post.position.set(x,y,z);post.scale.set(w,h,d);
+          post.rotation.set(0,yaw,pitch,'YXZ');post.updateMatrix();
+          fence.setMatrixAt(i,post.matrix);fence.setColorAt(i,tint.setHex(c));
+        });
+        fence.computeBoundingSphere();
+        scene.add(fence);verge.push(fence);
+      }
+      batches.clear();
+    }
     // 5.0 动物园 1:1 轮廓：按完整园区边界每 3 m 一根木桩、两道横栏。
     // 步道穿过的位置自动留出豁口；这是外轮廓，不参与碰撞。
     if(typeof Dashu5Data!=='undefined'&&Dashu5Data.zooBoundary){
@@ -2101,6 +2140,10 @@ const Dashu5Scene=(()=>{
         const scenic=max(0,min(1,max(1-hypot(x-stations[20].x,z-stations[20].z)/86,(y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
         const far=430+scenic*3570;
         const zoom2=max(1,camera.zoom||1)**2;
+        for(const fence of verge){
+          const {center,radius}=fence.boundingSphere;
+          fence.visible=camera.position.distanceToSquared(center)<(radius+min(far,185*Math.sqrt(zoom2)))**2;
+        }
         for(const {part,center,range} of smallProps)
           part.visible=camera.position.distanceToSquared(center)<min(far*far,range*zoom2);
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}

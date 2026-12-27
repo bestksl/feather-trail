@@ -109,9 +109,9 @@
     </div>
     <div class="journal" aria-label="最近三次更新">
       <div class="head"><b>近期更新</b><span>当前版本 · <code id="launchBuild">本地版</code></span></div>
-      <article class="entry"><div><time datetime="2026-12-27">2026.12.27</time>本次更新</div><p>大蜀山正门两侧补了护栏，北门骑行可直接穿过牌坊。队友会转头找鸟、举镜跟拍，长焦镜头更细致。调整了合影构图和三地人物的落脚高度。</p></article>
+      <article class="entry"><div><time datetime="2026-12-27">2026.12.27</time>本次更新</div><p>大蜀山补齐主山与西扩园的林缘围栏和北侧长江西路。新手教程可练听声找鸟、长按连拍、放大回看和地图导航。</p></article>
+      <article class="entry"><div><time datetime="2026-12-27">2026.12.27</time><code>27105fc2</code></div><p>大蜀山正门两侧补了护栏，北门骑行可直接穿过牌坊。队友会转头找鸟、举镜跟拍，长焦镜头更细致。调整了合影构图和三地人物的落脚高度。</p></article>
       <article class="entry"><div><time datetime="2026-12-27">2026.12.27</time><code>f804ffb5</code></div><p>金秋湖畔的鸟有了落脚的树枝和岸石。大蜀山西扩路牌更清楚，横排头村口视线更开阔。优化了山顶远眺和姥山岛取景时的绘制。</p></article>
-      <article class="entry"><div><time datetime="2026-12-27">2026.12.27</time><code>0f46baca</code></div><p>开福寺朱墙和半边街店招添了岁月痕迹，动物园观赏步道重新接通。横排头望湖阁四面都能登阁，姥山岛沿着船塘步道就能走到湖边。</p></article>
     </div>
     <div id="launchMeter">
       <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime"></span><b id="launchPercent"></b></div>
@@ -358,7 +358,32 @@
     <div class="lessonShade"></div>
     <button id="lessonRetry" type="button" hidden>画面加载失败，点此重试</button>
     <span id="lessonTag">大蜀山　/　试拍</span>
+    <div id="lessonCue" hidden><i class="songDial"></i><span>仙八色鸫<small></small></span></div>
     <div id="lessonSight"><i id="lessonArrow"></i></div>
+    <div id="lessonReview" hidden><img alt="仙八色鸫练习照"></div>
+    <div id="lessonRoutes" role="group" aria-label="导航练习示意图" hidden>
+      <svg viewBox="0 0 500 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <pattern id="lessonGroves" width="36" height="32" patternUnits="userSpaceOnUse">
+            <path d="M5 21l5-10 5 10zM22 11l3-7 3 7z" fill="#add388" opacity=".17"/>
+          </pattern>
+        </defs>
+        <path fill="#264934" d="M0 0H500V300H0z"/>
+        <path fill="#315a3c" d="M0 120Q60 75 140 115T245 110T335 20L330 0H0zM50 300Q220 150 308 190T500 230V300z"/>
+        <path fill="url(#lessonGroves)" d="M0 0H500V300H0z"/>
+        <path fill="#327481" stroke="#6ba8a3" stroke-width="3" d="M510 47Q326 23 399 131Q419 163 361 175Q272 196 364 231T510 252z"/>
+        <g fill="none" stroke-linecap="round" stroke-width="5" stroke="#a4b49d">
+          <path d="M-5 207Q59 183 110 210T266 229Q327 223 339 310M205 160Q271 110 350 145Q400 167 392 94"/>
+          <path id="lessonHill" d="M110 210Q126 156 205 160Q247 119 212 78"/>
+          <path id="lessonLake" d="M110 210Q126 156 205 160T355 190"/>
+        </g>
+        <circle cx="110" cy="210" r="8" fill="#8ef1dd" stroke="white" stroke-width="3"/>
+      </svg>
+      <span>起点</span>
+      <button data-to="Hill" aria-pressed="false"><i data-icon="pin"></i>山亭</button>
+      <button data-to="Lake" aria-pressed="false"><i data-icon="pin"></i>湖畔</button>
+    </div>
+    <button id="lessonMap" hidden><i data-icon="pin"></i><span>试试导航</span></button>
     <div id="lessonSignal" aria-hidden="true"></div>
   </div>
   <div class="lessonSide">
@@ -367,10 +392,14 @@
     <div class="lessonLabel" role="status" aria-atomic="true">
       <span id="lessonCount"></span><h2 id="lessonTitle"></h2><p id="lessonText"></p>
     </div>
+    <div id="lessonModes" role="group" aria-label="出行方式" hidden>
+      <button>观光车直达</button><button>沿路骑行</button><button>自己走</button>
+    </div>
     <div class="lessonActions">
       <button id="lessonListen" autofocus><i data-icon="waves"></i>听声</button>
       <button id="lessonRaise" hidden><i data-icon="camera"></i><span>举镜</span></button>
       <button id="lessonShoot" hidden aria-label="快门"><i data-icon="camera"></i>快门</button>
+      <button id="lessonCenter" hidden>帮我对准</button>
       <button id="lessonAgain" hidden>再练一次</button>
       <button id="lessonGo" hidden><span>进入游戏</span><i data-icon="next"></i></button>
     </div>
@@ -390,6 +419,7 @@
 <script src="sound.js"></script>
 <script src="album.js"></script>
 <script src="icons.js"></script>
+<script src="media.js"></script>
 <script src="lesson.js"></script>
 <script src="three.js"></script>
 <script src="grove.js"></script>
@@ -475,7 +505,6 @@
 <script src="macroalbum.js"></script>
 <script src="macro.js"></script>
 <script src="settings.js"></script>
-<script src="media.js"></script>
 <script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>

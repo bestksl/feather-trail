@@ -476,6 +476,32 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         pos.y+=4;
         if(new THREE.Raycaster(pos,down,0,10).intersectObjects(avenue)[0])throw Error('south rail on avenue');
       }
+      // Exercise both sides of Fenglin and all four outer roads. Every
+      // break away from the three authored gates must land on a real path.
+      const fences=scene.children.filter(o=>o.name==='大蜀山 · 林缘围栏');
+      if(!fences.length||fences.length>145||fences.some(o=>!o.isInstancedMesh)||
+         fences.reduce((n,o)=>n+o.count,0)>22000)throw Error('perimeter batch budget');
+      let length=0,prev,gates=0;
+      for(const {x,z,a,b,d} of S.perimeter){
+        if(prev){
+          const gap=Math.hypot(x-prev[0],z-prev[1]);
+          if(gap>50)gates++;
+          else if(gap>11||gap>.05&&S.trail((x+prev[0])/2,(z+prev[1])/2,true)>.8)
+            throw Error('unmapped fence break '+[x,z,gap]);
+        }
+        prev=[x+a,z+b];
+        const len=Math.sqrt(d);
+        length+=len;
+        for(let k=0;k<len;k+=.75){
+          const u=x+a*k/len,v=z+b*k/len;
+          if(S.trail(u,v)<1.8||S.basin(u,v,1.01)||World.clear(u,v)||ParkRoute.clear(u,v,.5))
+            throw Error('perimeter on water, blocks path or missing collision '+[u,v]);
+        }
+      }
+      if(gates!==2||length<12000||length>12600)throw Error('incomplete park perimeter '+[gates,length]);
+      for(const name of ['望江西路','枫林路','玉兰大道','长江西路']){
+        if(!scene.children.some(o=>o.name===name))throw Error('missing perimeter road '+name);
+      }
       const bike=S.defaultBike();
       if(!World.clear(bike.x,bike.z,.65)||S.carriageGap(bike.x,bike.z)<.65)throw Error('bike blocks north gate');
       for(const [i,threshold,sideU,sideD] of [[22,0,6.67,3],[23,0,4.5,13],[24,1,8,5],[36,-19,20.37,-15]]){

@@ -250,10 +250,10 @@ const Trail=(()=>{
     if(p<3&&!(p===0&&TrailGS.active))return bridgesAt(p).some(b=>abs(b-z)<halfBridge)&&x>shore(z)-1.55&&x<far(z,p)+1.55;
     return false;
   };
-  const walkable=(x,z,p)=>{
+  const walkable=(x,z,p,r)=>{
     if(p===7)return Heng.walkable(x,z);
     if(p===6)return Laoshan.walkable(x,z);
-    if(p>=4)return Shushan.walkable(x,z);
+    if(p>=4)return Shushan.walkable(x,z,r);
     if(p===3)return pier(x,z)||pier3At(x,z)||(x>bounds3.x0&&x<bounds3.x1&&z>-1.7&&z<bounds3.z1&&lake3D(x,z)>=1.005);
     if(p===0&&TrailGS.active)return abs(x)<1.48&&z>2.35&&z<14.1;
     if(p===2){

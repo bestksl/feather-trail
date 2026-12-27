@@ -140,6 +140,10 @@
 
 [北门石牌坊实拍](https://www.sohu.com/a/486719914_121124436)和[林道照片](https://ameblo.jp/jh9irl/entry-12508490301.html)用于核对门头、竹林与进山铺装。[半边街游记](https://cj.sina.com.cn/articles/view/7247916532/1b0026df400100syg1)用于核对水景、亭廊与铁画。游戏里的山水铁画和楹联为原创。[动物园实拍](https://www.sohu.com/picture/312791279)和[展区照片](https://gs.ctrip.com/html5/you/sight/hefei196/66990.html)用于参考松鼠猴体色、木桩和悬索。地图宽和长各扩大到前版的 1.5 倍，使用游戏距离，边界和游览路线不作实地导航依据。
 
+### 大蜀山 5.0 的道路和林缘围栏
+
+大蜀山与西扩园的外缘参考[仓库内的 5.0 目标图](docs/dashushan-5-target/)、[大蜀山国家森林公园范围](https://www.openstreetmap.org/way/558931547)与[环山路](https://www.openstreetmap.org/way/195687409)。长江西路参考[西段](https://www.openstreetmap.org/way/37004152)和[东段](https://www.openstreetmap.org/way/526613136)之间的走向插值，北麓天桥下按游戏地形衔接。© OpenStreetMap contributors，派生路网和轮廓数据按 [ODbL](https://www.openstreetmap.org/copyright) 提供，见 `web/dashu5.js`。外围四条道路的相对位置另据[合肥公交环山旅游专线](https://m.thepaper.cn/newsDetail_forward_30347630)核对。围栏位置、材质、退距与通行口为游戏设计，未实测现实围栏。
+
 ### 大蜀山西脊、湖城远景和来访鸟
 
 单人和 AI 地图的山体采用 [Mapzen Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/) 的 Terrarium 高程数据，参见 [Tilezen 数据来源与署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。SRTM data courtesy of the U.S. Geological Survey.

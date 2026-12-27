@@ -91,6 +91,13 @@ const Dashu5=(()=>{
       [r.pts[0],[plaza.x,plaza.z-27],fork,[plaza.x+6,fork[1]],r.pts.at(-1)]:r.pts;
     return points===r.pts?{...r,points}:{...r,points,kind:'paving',name:'动物园门下石径'};
   });
+  // The northern leg of the city loop runs under the pedestrian bridge.
+  // Interpolate between the surveyed western and eastern road fragments.
+  rawRoads.push({name:'长江西路',kind:'avenue',width:22,points:[
+    [-2460,-1024],[-2226,-1028],[-1522,-1040],[-1170.62,-1039.52],
+    [-815,-1050],[-310,-1059],[193,-1067],[400,-1073],[450,-1079],
+    [490,-1087],[705,-1130],[852,-1160]
+  ]});
   const ring0=rawRoads.find(r=>r.kind==='ring');
   // ParkRoute grows its main graph by walking out from node zero; the ring
   // must seed that BFS so the whole connected park joins it.
@@ -242,9 +249,9 @@ const Dashu5=(()=>{
     return crossingY(x,z)??towerFloor(x,z)??zooBridge?.heightAt(x,z);
   }
   function floor(x,z){return deckHeight(x,z)??ground(x,z)}
-  function walkable(x,z){
+  function walkable(x,z,r=.24){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
-    if(basin(x,z,1.012))return false;
+    if(fenced(x,z,r)||basin(x,z,1.012))return false;
     if(court(x,z)){
       const [u,q]=campus(x,z);
       // The mapped trail crosses both entrance ponds. Its footprint must
@@ -429,6 +436,80 @@ const Dashu5=(()=>{
     return gap;
   }
   function carriageGap(x,z){const l=trailGrid.get(bucket(x,z));return l?roadClearance(l,x,z):10;}
+  // Park and western extension, separated by the open Fenglin corridor.
+  // Adapted from the 5.0 map outline (OSM way 558931547, © OpenStreetMap
+  // contributors, ODbL). These setbacks and gates are game design.
+  function gateEnd(i,u,d){
+    const g=gateSites[i];
+    return [g.x+u*cos(g.yaw)-d*sin(g.yaw),g.z+u*sin(g.yaw)+d*cos(g.yaw)];
+  }
+  const margins=[
+    // North forecourt to the eastern frontage, around Kaifu to the south gate.
+    [gateEnd(0,28,44),[552,-755],[608,-733],[694,-662],[721,-648],[751,-642],
+     [771,-545],[808,-401],[675,-378],[598,-337],[610,-227],[601,-215],[625,-139],
+     [712,-155],[712,-124],[880,-139],[917,-3],[912,63],[896,95],[781,93],
+     [758,237],[739,289],[665,372],[641,403],[615,465],[604,513],[602,554],
+     [307,555],[24,554],[-4,547],gateEnd(1,60,10.3)],
+    // Wangjiang, Fenglin, north woods and the inner side of the ring road.
+    [gateEnd(1,-26.4,-45),[-115,555],[-137,554],[-426,555],[-645,557],[-971,583],[-1104,594],
+     [-1116,544],[-1132,490],[-1166,398],[-1208,319],[-1235,273],[-1276,219],
+     [-1345,147],[-1390,92],[-1429,10],[-1443,-32],[-1453,-104],[-1451,-146],
+     [-1436,-206],[-1383,-276],[-1279,-427],[-1245,-484],[-1217,-551],
+     [-1199,-663],[-1148,-1012],[-699,-1022],[-697,-918],[-614,-916],
+     [-597,-844],[-550,-883],[-488,-913],[-181,-990],[-125,-995],[-29,-990],
+     [31,-979],[171,-922],[303,-855],[369,-829],[357,-787],[390,-752],[424,-738],gateEnd(0,-29,45)],
+    // Western gate around the wooded bank, past the lakes, back to its other wing.
+    [gateEnd(2,38,8),[-1858,-922],[-1916,-986],[-2014,-995],[-2210,-995],
+     [-2104,-635],[-1998,-322],[-1922,-149],[-1755,192],[-1698,329],[-1482,625],
+     [-1143,596],[-1153,544],[-1186,437],[-1238,337],[-1292,253],[-1376,169],
+     [-1428,95],[-1439,63],[-1464,22],[-1486,-63],[-1487,-145],[-1477,-191],[-1449,-264],
+     [-1408,-328],[-1310,-445],[-1278,-498],[-1252,-560],[-1188,-1010],
+     [-1411,-1009],[-1501,-987],[-1537,-987],[-1662,-1006],[-1796,-1003],
+     [-1795,-967],gateEnd(2,-39,8)]
+  ];
+  // Trim only at mapped paths. Keep the short shoulder joint to the south
+  // retaining wall (the road mask extends past the edge of its asphalt).
+  // Fragments end exactly at posts used by both the renderer and movement.
+  function makePerimeter(){
+    const grid=new Map(),runs=[];
+    function add(x,z,u,v){
+      const a=u-x,b=v-z,d=a*a+b*b;
+      if(d<.0001)return;
+      const e={x,z,a,b,d};
+      runs.push(e);
+      for(let k=(min(x,u)-2)>>5;k<=((max(x,u)+2)>>5);k++)
+        for(let j=(min(z,v)-2)>>5;j<=((max(z,v)+2)>>5);j++){
+          const id=k*256+j;
+          if(!grid.has(id))grid.set(id,[]);
+          grid.get(id).push(e);
+        }
+    }
+    for(const line of margins)for(let i=1;i<line.length;i++){
+      const [x,z]=line[i-1],[u,v]=line[i],a=u-x,b=v-z;
+      const n=Math.ceil(hypot(a,b)/.8);
+      let start=0;
+      for(let k=0;k<=n;k++){
+        const f=k/n;
+        if(!(line===margins[1]&&i===1)&&trail(x+a*f,z+b*f,true)<.7){
+          const t=(k-1)/n;
+          if(k-1>start)add(x+a*start/n,z+b*start/n,x+a*t,z+b*t);
+          start=k+1;
+        }
+      }
+      if(start<n)add(x+a*start/n,z+b*start/n,u,v);
+    }
+    return {grid,runs};
+  }
+  let perimeter;
+  function fenced(x,z,r){
+    const list=(perimeter??=makePerimeter()).grid.get(bucket(x,z));
+    if(!list)return false;
+    for(const e of list){
+      const u=x-e.x,v=z-e.z,t=clamp((u*e.a+v*e.b)/e.d);
+      if((u-t*e.a)**2+(v-t*e.b)**2<(.15+r)**2)return true;
+    }
+    return false;
+  }
   const anchors={},empty=Object.freeze([]);
   const forest=()=>anchors.deep??empty;
   const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
@@ -446,6 +527,7 @@ const Dashu5=(()=>{
   const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
     lookouts,crossing,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,
+    get perimeter(){return (perimeter??=makePerimeter()).runs},
     stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,

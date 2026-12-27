@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山入口两侧补齐护栏。北门电瓶车停到广场一侧，骑车从牌坊下进山更顺。','队友会转头找鸟、贴眼举镜，跟拍低处的鸟时会屈膝俯身。相机和长焦镜头也有了更多细节。','调整了合影取景。大蜀山、姥山岛和横排头的人物落脚更贴合路面。'];
+  const notes=['大蜀山主山与西扩园沿林缘加了围栏，北侧补上长江西路。从门洞或步道路口进山。','新版新手教程可以看箭头找鸟、等绿框对焦、长按连拍。练习不消耗电量。','拍完可放大看图，试选三种出行方式。游戏里的操作指南也按玩法重新整理了。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
