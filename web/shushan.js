@@ -1056,7 +1056,7 @@ const ShushanLocal=(()=>{
         }`
     }));
     skyMesh.renderOrder=99;skyMesh.frustumCulled=false;scene.add(skyMesh);
-    if(!compact&&Shushan.big)return yield* (SHUSHAN5&&typeof Dashu5Scene!=='undefined'?Dashu5Scene:DashuScene).assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter});
+    if(!compact&&Shushan.big)return yield* (SHUSHAN5&&typeof Dashu5Scene!=='undefined'?Dashu5Scene:DashuScene).assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter,moss});
     // Keep forest and fern culling at 165 m. Only the bay and its backdrop
     // share this depth curve. Subdivide the large surfaces so interpolation
     // follows the curve and a distant roof cannot sink behind the water.

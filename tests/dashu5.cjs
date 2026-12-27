@@ -5,6 +5,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
   const browser=await chromium.launch();
   const page=await browser.newPage({viewport:{width:1100,height:720},serviceWorkers:'block'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(/Shader Error|GL_INVALID|CONTEXT_LOST|VALIDATE_STATUS/.test(m.text()))errors.push(m.text().slice(-800))});
   try{
     await page.goto(new URL('/?map=shushan&season=summer&v=5',site).href,{waitUntil:'domcontentloaded',timeout:120000});
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:120000});
@@ -17,6 +18,52 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         return {i:g.i,walk:S.walkable(sp.x,sp.z),clear:World.clear(sp.x,sp.z,.35),
           plan:!!ParkRoute.plan(sp.x,sp.z,g.i),x:+sp.x.toFixed(2),z:+sp.z.toFixed(2)};
       });
+      // Check the actual rendered flow. A placeholder with a visibility
+      // flag used to hide an empty rock list on the 5.0 grid.
+      const {scene}=World.field,flow=scene.getObjectByName('火山瀑');
+      const matrix=new THREE.Matrix4(),down=new THREE.Vector3(0,-1,0),station=S.stations[1];
+      if(!flow?.isInstancedMesh||!S.anchors.rock.length)throw Error('empty lava field');
+      let inView=0;
+      for(let i=0;i<flow.count;i++){
+        flow.getMatrixAt(i,matrix);
+        const [x,,z]=matrix.elements.slice(12),dx=x-station.x,dz=z-station.z,d=Math.hypot(dx,dz);
+        if(d<35&&dx*Math.sin(station.yaw)-dz*Math.cos(station.yaw)>.82*d)inView++;
+        if(S.trail(x,z,true)<Math.hypot(...matrix.elements.slice(0,3))*.86)
+          throw Error('lava over trail '+[x,z]);
+      }
+      if(inView<18)throw Error('火山瀑 faces away from the flow');
+      for(const [x,y,z] of S.anchors.rock){
+        const hit=new THREE.Raycaster(new THREE.Vector3(x,y+1,z),down,0,1.1).intersectObject(flow,false)[0];
+        if(!hit||Math.abs(hit.point.y-y)>.004)throw Error('invalid basalt perch '+[x,y,z]);
+      }
+      // Use the rendered lane triangles to catch double-width avenues
+      // and parking on the carriageway, regardless of the road centreline.
+      const lanes=scene.children.filter(o=>o.name==='玉兰大道');
+      if(!lanes.length)throw Error('missing avenue');
+      const gate=S.stations[21];
+      const aboveLane=(x,z)=>new THREE.Raycaster(new THREE.Vector3(x,gate.H+9,z),down,0,18)
+        .intersectObjects(lanes,false).length>0;
+      if(aboveLane(gate.x,gate.z))throw Error('temple stop in traffic');
+      for(const side of [-1,1])for(const u of [9,19,31])for(const q of [-13,-7]){
+        const [x,z]=S.axis(side*u,q);
+        if(aboveLane(x,z)||Math.abs(S.floor(x,z)-gate.H)>.02)throw Error('invalid temple parking slab');
+      }
+      for(let q=-20;q<=54;q+=.5){
+        const [x,z]=S.axis(0,q);
+        if(!World.clear(x,z,.35)||!S.walkable(x,z))throw Error('blocked temple approach at '+q);
+      }
+      const materials=scene.children.filter(m=>['林地','山径石阶','山路'].includes(m.name));
+      const scatter=new Set();
+      for(const mat of new Set(materials.map(o=>o.material))){
+        const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
+          fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+        mat.onBeforeCompile(shader);
+        const {mossMap,duff,canopy:mask}=shader.uniforms;
+        if(!mossMap?.value?.image||!duff?.value?.image||!mask?.value?.image)
+          throw Error('ground lost its shaded surface');
+        scatter.add(duff.value);
+      }
+      if(scatter.size!==1)throw Error('paths and forest must share leaf litter');
       const features={};
       for(const n of ['入口前场铺装','入口须知','入口花境','入口灯座','入口主标识','入口服务亭牌',
         '北门牌坊','北门牌坊题字','雪霁山庄匾','半边街牌','北门石球',
@@ -96,7 +143,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const tg=[tt.x+Math.cos(ta)*(tt.stairOut+.5),tt.z+Math.sin(ta)*(tt.stairOut+.5)];
       const td=[tt.x+Math.cos(tb)*3.6,tt.z+Math.sin(tb)*3.6];
       const towerClimb={gate:S.walkable(tg[0],tg[1]),gateFloor:+S.floor(tg[0],tg[1]).toFixed(1),top:S.walkable(td[0],td[1]),topFloor:+S.floor(td[0],td[1]).toFixed(1),topY:tt.top};
-      return {plaza,crossing,n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
+      return {plaza,crossing,lava:[flow.count,S.anchors.rock.length,inView],n:S.stations.length,peak:S.peak,floorPeak:S.floor(S.stations[5].x,S.stations[5].z),out,bridge,towerClimb,xiangyun:[S.stations[25].x,S.stations[25].z,S.stations[25].H],
         range:[Math.min(...S.stations.map(s=>s.H)),Math.max(...S.stations.map(s=>s.H))],
         names:S.stations.slice(12,20).map(s=>s.name),bad,ntree,canopy,ferns,
         route:+S.roadMetres.toFixed(0),bounds:[S.westEdge,S.bank(0),S.north,S.limit],tower:S.tower.x+','+S.tower.z,
@@ -179,6 +226,6 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     await page.click('#mapStops');
     await page.waitForSelector('[data-stop]',{timeout:5000});
     assert.equal(await page.locator('[data-stop]').count(),44,'station picker list');
-    console.log('PASS Dashu 5.0 live: 44 stations, routes, walk, forest density, minimap',JSON.stringify({trees:data.ntree,canopy:data.canopy,ferns:data.ferns,route:data.route}));
+    console.log('PASS Dashu 5.0 live: 44 stations, routes, walk, forest density, minimap',JSON.stringify({lava:data.lava,trees:data.ntree,canopy:data.canopy,ferns:data.ferns,route:data.route}));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1;});

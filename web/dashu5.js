@@ -22,7 +22,7 @@ const Dashu5=(()=>{
   });
   const stations=D.stations.map((s,i)=>{
     const down=Math.atan2(-38.56-s.x,s.z-1.03);
-    return {...s,no:i+1,yaw:i===5?-.95:i===11?-.1:i===23?Math.PI:down,pitch:.045,
+    return {...s,no:i+1,yaw:i===1?Math.atan2(1,.38):i===5?-.95:i===11?-.1:i===23?Math.PI:down,pitch:i===1?-.21:.045,
       offset:[0,i%2?-21:38],old:s.old||s.name};
   });
   const note={
@@ -156,6 +156,10 @@ const Dashu5=(()=>{
       h=KaifuPark.grade(u,q,h);
       const lift=smooth((440-q)/88)*smooth((242-abs(u))/104)*smooth((q+42)/32);
       h+=templeLift*lift;
+      // The level parking slab extends 21 m in front of the gate.
+      // Blend back to the DEM only beyond its edges.
+      if(q<0&&q> -38&&abs(u)<49)
+        h+=(kGate.H-h)*smooth((q+38)/14)*smooth((49-abs(u))/10);
     }
     // 5.0 target DEM already carries the real 0.75x relief; the 4.0 zoo
     // grade forced a fixed 37 m datum and no longer applies after relocation.
@@ -231,13 +235,17 @@ const Dashu5=(()=>{
     }
     return true;
   }
-  // 4.0 开福寺 local frame, moved to the 5.0 target gate. The old local
-  // q axis points uphill: q=-20 is the target 山门 station, q=0 is the real gate.
+  // The source marker for 开福寺山门 falls on the outer 玉兰大道 lane.
+  // Set the model threshold (q=0) 45 m uphill from that marker.
+  // The playable stop (q=-20) clears parking and both carriageways.
+  // Keep the measured source coordinates unchanged.
   const kGate=stations.find(s=>s.name==='开福寺山门');
   const kSummit=stations.find(s=>s.name==='蜀山之巅');
   const kdx=kGate.x-kSummit.x,kdz=kGate.z-kSummit.z,kl=hypot(kdx,kdz);
   const tBx=kdx/kl,tBz=kdz/kl;
   const bearing=Math.atan2(tBx,tBz),tca=cos(bearing),tsa=sin(bearing);
+  const setback=25;
+  kGate.x-=setback*tBx;kGate.z-=setback*tBz;
   const tox=kGate.x-45*tBx,toz=kGate.z-45*tBz;
   const templeLift=kGate.H-20;
   const campus=(x,z)=>{const rx=x-tox,rz=z-toz;return [rx*tca-rz*tsa,25-(rx*tsa+rz*tca)];};
@@ -247,6 +255,13 @@ const Dashu5=(()=>{
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
   const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z))||Foothills5.board(x-zooDx,z-zooDz);
   for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
+  // Paved access to the central walk and the two parking aisles.
+  // The existing avenue surface takes precedence across the crossing.
+  for(const [u,end,width] of [[0,-68,6],[-30,-40,5.5],[30,-26,5.5]]){
+    const points=[axis(u,-20),axis(u,end)];
+    roads.push({name:'山门前场',kind:'paving',width,points});
+    if(!u)network.push(points);
+  }
   const pierAt=()=>false;
   const zooStation=stations.find(s=>s.name==='合肥野生动物园');
   const zooDx=zooStation.x+855,zooDz=zooStation.z-1200,zooLift=zooStation.H-37;
