@@ -16,6 +16,28 @@ const Dashu5Scene=(()=>{
       if(solid)occluders.push(part);
       return part;
     }
+    // Bake a detached group of untextured, opaque props with private
+    // geometries. Keep separate bounds for each animal, not a single
+    // zoo-sized mesh visible from every path and from the temple.
+    function bakePaint(source,name,parent=scene){
+      const p=[],n=[],rgb=[],ix=[];
+      source.updateMatrixWorld(true);
+      source.traverse(o=>{
+        if(!o.isMesh)return;
+        const geo=o.geometry.applyMatrix4(o.matrixWorld);
+        const {position,normal}=geo.attributes,base=p.length/3;
+        p.push(...position.array);n.push(...normal.array);
+        const {r,g,b}=o.material.color;
+        for(let i=0;i<position.count;i++)rgb.push(r,g,b);
+        for(let i=0;i<(geo.index?.count??position.count);i++)ix.push(base+(geo.index?geo.index.getX(i):i));
+        geo.dispose();
+      });
+      const pool=new T.BufferGeometry();
+      for(const [key,data] of [['position',p],['normal',n],['color',rgb]])
+        pool.setAttribute(key,new T.Float32BufferAttribute(data,3));
+      pool.setIndex(ix);
+      return mesh(pool,lambert({vertexColors:true}),name,false,parent);
+    }
     // Split ground on grid lines. Spend the small cells only along shores
     // with pedestrian walkways and around the nested temple courtyards.
     const terrain=lambert({map:litter});
@@ -136,6 +158,17 @@ const Dashu5Scene=(()=>{
     // apron paving is gone, so do not punch a hole in those road ribbons.
     const onApron=()=>false;
     const patches=[],cells=new Map();
+    // The short flight at the south gate is built in the entrance frame,
+    // not tagged as steps in the route data. Refine just its approach with
+    // the same one-metre samples as the longer mountain flights.
+    const south=S.gateSites.find(s=>s.i===23),sc=cos(south.yaw),ss=sin(south.yaw);
+    function southSteps(x,z){
+      const a=x-south.x,b=z-south.z;
+      if(abs(a)>36||abs(b)>36)return Infinity;
+      const d=b*sc-a*ss;
+      return hypot(a*sc+b*ss,max(0,d+3,-17.5-d));
+    }
+    const stairGap=(x,z)=>min(S.trail(x,z,false,true),southSteps(x,z));
     // Match the road to both the walk surface and the actual terrain
     // triangles, including the diagonal across each coarse grid square.
     function paving(x,z){
@@ -146,7 +179,9 @@ const Dashu5Scene=(()=>{
       const a=floor(u),b=floor(v),s=u-a,t=v-b;
       const k=3*(a+b*(n+1))+1;
       const f=p[k],g=p[k+3*(n+2)];
-      return max(h,(1-max(s,t))*f+min(s,t)*g+abs(s-t)*p[k+(s>t?3:3*(n+1))]);
+      const coarse=(1-max(s,t))*f+min(s,t)*g+abs(s-t)*p[k+(s>t?3:3*(n+1))];
+      const southGap=southSteps(x,z);
+      return h+max(0,coarse-h)*min(1,max(0,(southGap-6)/3));
     }
     // A single continuous bed lies below the detailed cells. Only nearby
     // cells submit fine shoreline triangles. The overlap hides seams.
@@ -199,7 +234,7 @@ const Dashu5Scene=(()=>{
       const span=160/n;
       for(let i=1;i<=n;i++)for(let j=1;j<=n;j++){
         const a=x+j*span,b=z+i*span,k=i*(n+1)+j;
-        if(gardenPatch||S.trail(a-span*.5,b-span*.5,false,true)>span*.72+9){
+        if(gardenPatch||stairGap(a-span*.5,b-span*.5)>span*.72+9){
           ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
           continue;
         }
@@ -207,7 +242,7 @@ const Dashu5Scene=(()=>{
         for(let l=0;l<=span;l++)for(let m=0;m<=span;m++){
           const u=a-span+m,v=b-span+l,t=first+l*(span+1)+m;
           const raw=((span-max(l,m))*p[(k-n-2)*3+1]+min(l,m)*p[k*3+1]+abs(l-m)*p[(l>m?k-1:k-n-1)*3+1])/span;
-          const d=S.trail(u,v,false,true),bed=ground(u,v)-.005;
+          const d=stairGap(u,v),bed=ground(u,v)-.005;
           // Keep the render mesh under both ribbons where paths cross.
           const cut=max(0,min(1,(2.45-d)*1.45));
           const apron=max(0,min(1,1-S.carriageGap(u,v)))*max(0,min(1,(9-d)*.5));
@@ -475,7 +510,8 @@ const Dashu5Scene=(()=>{
             const deck=S.lookouts.some(o=>abs(o.x-xx)<3.9&&abs(o.z-zz)<3.9);
             const surfaceY=deck?ground(xx,zz)+.018:stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift;
             const underDeck=S.summitDeck(xx,zz,.25)||hypot(xx-stations[5].x,zz-stations[5].z)<5.4;
-            p.push(xx,underDeck?min(surfaceY,S.peak-.03):surfaceY,zz);
+            const recess=.155*min(1,max(0,(2.15-southSteps(xx,zz))*1.26));
+            p.push(xx,underDeck?min(surfaceY,S.peak-.03):surfaceY-recess,zz);
             uv.push(k/4,(dist+len*j/n)/width);
             if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
@@ -1575,7 +1611,7 @@ const Dashu5Scene=(()=>{
 
       // 低多边形猛兽：有辨识度即可，不逐只做细。它们都在桥下的草地。
       function zooBeast(kind,x,z,yaw){
-        const bg=new T.Group();bg.position.set(x,ground(x,z),z);bg.rotation.y=yaw;scene.add(bg);
+        const bg=new T.Group();bg.position.set(x,ground(x,z),z);bg.rotation.y=yaw;
         const colors={tiger:0xce8030,lion:0xc7a05d,leopard:0xd9b56c,sheep:0xe7dfcf,bear:0x3d352c,wolf:0x7d8388,whitetiger:0xf0ede4};
         const coat=lambert({color:colors[kind]||0xce8030}),dark=lambert({color:kind==='tiger'?0x2e241b:kind==='whitetiger'?0x66635e:kind==='bear'?0x1c1a17:kind==='wolf'?0x555b5e:0x4a4036});
         const body=new T.Mesh(new T.SphereGeometry(1,12,8),coat);body.name='动物园 · '+kind;body.scale.set(1.12,.5,.46);body.position.y=.86;bg.add(body);
@@ -1589,7 +1625,7 @@ const Dashu5Scene=(()=>{
         if(kind==='tiger'||kind==='whitetiger')for(let k=-3;k<=3;k++){const sp=mesh(new T.BoxGeometry(.06,.42,.86),dark,'动物园 · 虎纹',false,bg);sp.position.set(k*.27,1.05,0)}
         if(kind==='leopard')for(let k=0;k<7;k++){const sp=new T.Mesh(new T.SphereGeometry(.075,5,4),dark);sp.name='动物园 · 豹斑';sp.position.set(-.72+k*.25,1.02,(k%2?.32:-.32));bg.add(sp)}
         if(kind==='sheep'){head.scale.set(.78,.75,.8);head.position.y=1.0;body.scale.set(1.0,.48,.42)}
-        return bg;
+        return bakePaint(bg,body.name);
       }
       zooBeast('tiger',-741,145,.8);zooBeast('tiger',-796,86,-1.5);
       zooBeast('lion',-792,32,2.4);zooBeast('leopard',-839,12,-.4);zooBeast('sheep',-802,-20,.7);
@@ -1772,25 +1808,7 @@ const Dashu5Scene=(()=>{
       // Static, opaque pond ornaments share vertex colours. This avoids
       // separate submissions for every egg, column and silhouette. Keep
       // live birds, the sign and the flock out of this batch.
-      {
-        const p=[],n=[],rgb=[],ix=[];
-        pond.updateMatrixWorld(true);
-        pond.traverse(o=>{
-          if(!o.isMesh)return;
-          const geo=o.geometry.applyMatrix4(o.matrixWorld);
-          const {position,normal}=geo.attributes,base=p.length/3;
-          p.push(...position.array);n.push(...normal.array);
-          const {r,g,b}=o.material.color;
-          for(let i=0;i<position.count;i++)rgb.push(r,g,b);
-          for(let i=0;i<(geo.index?.count??position.count);i++)ix.push(base+(geo.index?geo.index.getX(i):i));
-          geo.dispose();
-        });
-        const pool=new T.BufferGeometry();
-        for(const [key,data] of [['position',p],['normal',n],['color',rgb]])
-          pool.setAttribute(key,new T.Float32BufferAttribute(data,3));
-        pool.setIndex(ix);
-        mesh(pool,lambert({vertexColors:true}),'百鸟园 · 岛亭与廊桥');
-      }
+      bakePaint(pond,'百鸟园 · 岛亭与廊桥');
       // 飞鸟群：10 只绕网棚盘旋，翅膀会扇动，位置也随时间变化。
       // The model faces +X, with wings spreading along Z. Orbit along
       // the ellipse tangent and lower the widest loops below the net.
@@ -1856,7 +1874,7 @@ const Dashu5Scene=(()=>{
     // 5.0 scenic polish: summit square, bridge lookouts/interpretation, zoo
     // peacock garden + info boards, and light trailside flowers. Kept off the
     // mapped trails; no height/grid or route changes.
-    Dashu5Polish.build({T,scene,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush});
+    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush});
     yield 83;
     // 全山定位：其余还没有站牌的站，各立一块小木牌（站名 + 海拔）。
     // 西扩、山门、开福寺、动物园已有设计过的牌，不重复；6 个登山路标站沿用原路标。

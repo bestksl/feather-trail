@@ -168,6 +168,7 @@ const KaifuPark=(()=>{
   const inside=(u,q)=>q> -4&&q<351&&u> -124&&u<137;
   const deck=(u,q)=>abs(u)<6&&q< -65&&q> -78;
   const pools=[[-42,28,36,18],[44,28,38,18],[105,32,18,36]];
+  const bridgeStart=8,bridgeEnd=48,parapet=4.6;
   // Bend the banks away from the causeway. Use the same deformation
   // for their water mesh, collision test and the ground under the water.
   const bend=(x,t)=>x===105?4.6*sin(3.2*t):0;
@@ -218,7 +219,7 @@ const KaifuPark=(()=>{
       [a*59,89,29,9,0],[a*59,143,31,10,0],
       [a*40,167,57,16,t],[a*67,184,23,23,t],
       [a*60,260,46,14,t],[a*51,327,47,15,0]);
-    walls.push([a*29,0,30,4.7,0],[a*30,80,27,6,0],
+    walls.push([a*23.75,0,19.6,4.7,0],[a*30,80,27,6,0],
       [a*61,115,30,2.9,0],[a*63,234.6,36,3.5,0],
       [a*78,267,48,3,t],[a*80,327,32,3,t]);
   }
@@ -245,6 +246,7 @@ const KaifuPark=(()=>{
   rect(0,108,2.7,2.7);rect(0,184,3,3);rect(116,264,7,7);
   function blocked(u,q){
     if(!inside(u,q)&&!(u>90&&u<143&&q>240&&q<310))return false;
+    if(q>bridgeStart-.2&&q<bridgeEnd+.2&&abs(abs(u)-parapet)<.42)return true;
     // Solid edges of retaining terraces. Their treads remain accessible
     // from the centre, with a passage on the far side of either wall.
     if(q>199.45&&q<214.4&&abs(u)<13.5)return true;
@@ -287,16 +289,19 @@ const KaifuPark=(()=>{
     function build(far){
       return KaifuHalls.build(T,winter,parts=>{
         const {at,pt,face,pave,box,ring,roof,columns,lintel,doors,balustrade,label,
-          stone,red,beam,teal,gold,china,snow,basalt}=parts;
+          stone,red,beam,teal,gold,china,snow,basalt,cedar}=parts;
         const tile=0xd46b39,shade=0x873323,rail=winter?snow:0xe4ded0,granite=0x948e85;
         const here=(u,q,t=0,y=level(q))=>at(u,-q,t,y);
         const cap=(w,d,y,h,k=.63,col=tile)=>roof(w,d,y,h,k,col);
-        const lantern=(u,y,v,r)=>{
-          ring(gold,u,y-.14,v,.22*r,.18,.24*r);
-          ring(0xba2021,u,y-.64*r,v,.54*r,.52*r,.32*r,10);
-          ring(0xf33818,u,y-1.06*r,v,.29*r,.44*r,.54*r,10);
-          ring(gold,u,y-1.15*r,v,.28*r,.11*r,.29*r);
-          ring(0xd03c20,u,y-1.55*r,v,.07*r,.42*r,.09*r);
+        const lantern=(u,y,v,r,ceiling)=>{
+          const brass=0xb78b49;
+          ring(0x4a3424,u,y,v,.036,ceiling-y+.035,.042,5);
+          ring(brass,u,y-.15*r,v,.31*r,.16*r,.19*r);
+          ring(0xab2020,u,y-.64*r,v,.54*r,.5*r,.31*r,12);
+          ring(0xd33017,u,y-1.06*r,v,.29*r,.42*r,.54*r,12);
+          ring(brass,u,y-1.15*r,v,.22*r,.1*r,.29*r);
+          ring(0x8c4123,u,y-1.21*r,v,.068*r,.064*r,.22*r);
+          ring(0xa91e12,u,y-1.55*r,v,.095*r,.35*r,.059*r);
         };
         // Gate halls with three open bays and narrow passing aisles.
         function portal(q,w,d,h,tiers,title){
@@ -320,8 +325,8 @@ const KaifuPark=(()=>{
               box(gold,a*u,h-.7,v,1.45,.11,1.8);
               hit(a*u,q-v,.41);
             }
-            for(const u of [-5.35,0,5.35])lantern(u,h-.32,d*.47,1.37);
-            label(title,h+.38,d/2+1.58,6.6);
+            for(const u of [-5.35,0,5.35])lantern(u,h-.48,d*.47,1.37,h);
+            label(title,h+.38,d/2+1.78,6.6,{v:d/2-.04,y:h+.38});
           }
           lintel(w,d,h);cap(w+3,d+3,h+.9,tiers===2?4.3:5);
           if(tiers===2){
@@ -347,7 +352,7 @@ const KaifuPark=(()=>{
             cap(w+4,w+4,y+5.1,j===2?5:3,.19);
           }
           ring(gold,0,20.65,0,.43,1.9,.06);
-          if(!far)label(a>0?'钟楼':'鼓楼',4.31,7.18,3.5);
+          if(!far)label(a>0?'钟楼':'鼓楼',4.18,6.86,3.5,{top:5.24,paint:{bg:'#273d38',bd:'#d5a759'}});
         }
         // The two lateral ranges and outlying courts have distinct spans.
         for(const [u,q,w,d,t] of wings){
@@ -359,7 +364,8 @@ const KaifuPark=(()=>{
           if(!far)columns(w-1.8,d-1,.55,high-.48,Math.ceil(w/4),.22);
           lintel(w-.8,d-.9,high);
           cap(w+1,d+1,high+.79,d*.37,.69,u<0?0xc96036:tile);
-          if(!far&&abs(u)===41)label(u<0?'弥陀殿':'药师殿',high+.2,d/2,4);
+          if(!far&&abs(u)===41)label(u<0?'弥陀殿':'药师殿',high+.2,d/2+.65,4,
+            {v:d/2-.51,y:high+.25,paint:{bg:'#462522'}});
         }
         // Stone podium, three roofs and a deep colonnade facing the lower court.
         here(0,266);
@@ -377,7 +383,7 @@ const KaifuPark=(()=>{
           for(const a of [-1,1])for(let j=-4.5;j<=4.5;j++){
             hit(j*5,266-a*16.5,.52);
           }
-          for(let j=-4;j<=4;j++)if(j)lantern(5*j,9.65,17.3,1.62);
+          for(let j=-4;j<=4;j++)if(j)lantern(5*j,9.65,17.18,1.62,10.17);
           // The three seated figures are visible from the open central bay.
           box(shade,0,0,-6.5,15,1.6,5,4);box(gold,0,1.6,-6.5,15.4,.18,5.4);
           for(const u of [-5,0,5]){
@@ -398,8 +404,8 @@ const KaifuPark=(()=>{
           box(0x943721,0,0,-2.9,11,1.35,1.05,4);
           box(gold,0,1.35,-2.9,11.3,.14,1.24);
           for(let i=-3;i<=3;i++)box(beam,0,9.57,i*4.9,46,.68,.5,3);
-          label('大雄宝殿',10.25,17.72,9);
-          label('万德庄严',8.5,13.45,6.6);
+          label('大雄宝殿',10.71,20.37,9,{v:17.16,y:10.46,paint:{bg:'#352123',fg:'#fbd783'}});
+          label('万德庄严',8.5,13.45,6.6,{top:10.22});
         }
         lintel(46.4,34.5,10.17);cap(52,40,11,5.25,.64);
         doors(42,30,14,3.5,11);lintel(43,31,17);
@@ -418,14 +424,43 @@ const KaifuPark=(()=>{
           }
           lintel(w,d,y+5.55);cap(w+4,d+4,y+6.3,j===2?6.6:3.6);
         }
-        if(!far)label('藏经楼',5.89,10.76,6.6);
+        if(!far)label('藏经楼',5.89,12.28,6.6,{v:9.96,y:5.87});
         for(const [u,q,w,h,t] of walls){
           here(u,q,t);
           if(abs(u)>90)box(shade,0,-6,0,w,6,.82);
           box(shade,0,-.15,0,w,h,.82);
           box(stone,0,-.04,0,w,.44,.89);
-          if(h>4)cap(w+.5,7.2,h,2.4,.82);
+          if(h>4)cap(w+.7,7.2,h,2.4,.82);
           else box(tile,0,h-.18,0,w+.4,.4,1.24);
+        }
+        // The lower returns share their footing and coping between LODs.
+        // The previous high wall and two roofs overlapped these end panels.
+        for(const a of [-1,1]){
+          here(a*41,0);
+          box(shade,0,0,0,15,3.6,1.2);cap(16,3.4,3.6,1.26,.88);
+          box(granite,0,0,0,15,.44,1.32);
+          if(far)continue;
+          box(cedar,0,3.15,0,15,.21,1.41);
+          box(stone,0,.43,0,15,.09,1.42);
+          // Shallow octagonal lattice panels. The raised stone moulding
+          // catches side light, leaving the red plaster visible between bays.
+          for(let j=-2;j<=2;j++){
+            const u=j*2.72,y=1.86;
+            const node=(i,r,z)=>pt(u+r*cos((i+.5)*PI/4),y+r*sin((i+.5)*PI/4),z);
+            for(let i=0;i<8;i++){
+              const band=(c,r,z,s,v)=>face(c,node(i,r,z),node(i+1,r,z),node(i+1,s,v),node(i,s,v));
+              band(granite,.94,.59,.92,.72);
+              band(stone,.92,.72,.785,.73);
+              band(basalt,.785,.73,.76,.636);
+              band(0x292421,.76,.636,0,.636);
+            }
+            for(let k=-1;k<=1;k++){
+              const l=k?1.36:1.45;
+              box(cedar,u+k*.35,y-l/2,.657,.063,l,.056);
+              box(cedar,u,y+k*.35-.032,.67,l,.064,.051);
+            }
+            box(granite,u,.92,.68,1.39,.12,.32);
+          }
         }
         // Roofed galleries are open underneath, with clear cross passages.
         function gallery(u,q,w,t=0){
@@ -476,6 +511,24 @@ const KaifuPark=(()=>{
             if(w>20)slab(j*(w/2-1.3),a,b,2.6,0x95887b,level(a)+.086);
           }
         }
+        // Carve the lotus petals in the plane of the retaining wall.
+        // Each folded petal returns to the slab at the perimeter.
+        function lotus(u,y,v,r){
+          const relief=(color,...points)=>face(color,...points,12,points.flatMap(([x,y])=>[x,y]));
+          for(let j=0;j<8;j++){
+            const t=j*PI/4;
+            const p=(a,s,z)=>pt(u+r*s*cos(t+a),y+r*s*sin(t+a),v+r*z);
+            const tip=p(0,1,-.01),fold=p(0,.62,.16),base=p(0,.12,.035);
+            for(const a of [-1,1]){
+              const shoulder=p(a*.31,.66,.018);
+              relief(0xbfb7a4,fold,base,shoulder,tip);
+              relief(granite,base,shoulder,tip,p(a*.32,.6,-.025));
+            }
+            // Eight facets of the central boss, with a darker bronze patina.
+            face(0xae8547,p(-PI/8,.21,.01),p(PI/8,.21,.01),p(PI/8,.095,.165),p(-PI/8,.095,.165));
+            face(0xc39c56,p(-PI/8,.095,.165),p(PI/8,.095,.165),p(0,0,.175),p(0,0,.175));
+          }
+        }
         for(const [a,b,h] of rises){
           const n=Math.round(h/.16),d=(b-a)/n,bottom=level(a),main=a===200,w=main?46:a===218?28:22;
           if(main){
@@ -488,11 +541,7 @@ const KaifuPark=(()=>{
             for(let k=-4;k<=4;k++){
               const x=k*2.7;
               box(0x89887f,x,.98,.43,2.52,h-2,.17);
-              for(let j=0;j<8;j++){
-                const t=j*PI/4;
-                ring(rail,x+.76*cos(t),h*.5-.17+.86*sin(t),.52,.28,.32,.145,6);
-              }
-              ring(gold,x,h*.5-.31,.55,.41,.58,.36);
+              lotus(x,h*.5,.515,1.04);
             }
             balustrade(26,0,h+.06,14);
           }
@@ -505,10 +554,18 @@ const KaifuPark=(()=>{
             for(const k of [-1,1]){
               box(rail,k*w/2,y-.28,0,.64,.59,d+.02);
               if(j%5===0)box(rail,k*w/2,y,0,.26,1.18,.26);
-              box(rail,k*w/2,y+.86,0,.22,.22,d+.04);
             }
           }
           for(const k of [-1,1]){
+            // One inclined stone handrail instead of a disconnected stack
+            // of short horizontal blocks, with a support at the top landing.
+            here(k*w/2,a,0,bottom);
+            box(rail,0,h,a-b,.26,1.18,.26);
+            const railPoint=(i,end)=>pt(i<2?-.11:.11,(end?h:0)+(i===0||i===3?.94:1.13),end?a-b:0);
+            for(let i=0;i<4;i++){
+              const j=(i+1)%4;
+              face(rail,railPoint(i,0),railPoint(j,0),railPoint(j,1),railPoint(i,1));
+            }
             const span=64-w*.5;
             here(k*(w*.5+span/2),a,0,bottom);
             box(0xa4392a,0,-.16,0,span,h,.86);
@@ -519,7 +576,7 @@ const KaifuPark=(()=>{
             box(granite,0,h-.1,-(b-a)/2,span,.15,b-a);
             if(main){
               box(basalt,0,.38,.45,span-1.4,h-1.12,.3);
-              for(let j=0;j<18;j++)ring(rail,(j-8.5)*1.91,h*.5+sin(j*.64),.62,.28,1.14,.64,7);
+              for(let j=-3;j<=3;j++)lotus(j*5.2,h*.5,.6,1.18);
             }
           }
         }
@@ -533,8 +590,10 @@ const KaifuPark=(()=>{
         here(0,0,0,20);
         for(const rim of banks)for(let i=0;i<rim.length;i++){
           const [x,q,u,v]=rim[i],[b,c,d,e]=rim[(i+1)%rim.length];
-          face(granite,pt(x,-1.5,-q),pt(b,-1.5,-c),pt(b,.2,-c),pt(x,.2,-q));
-          face(stone,pt(x,.2,-q),pt(b,.2,-c),pt(d,.2,-e),pt(u,.2,-v));
+          face(granite,pt(x,-1.5,-q),pt(b,-1.5,-c),pt(b,.2,-c),pt(x,.2,-q),8,[0,1.7,0,1.7,1.7,0,1.7,0]);
+          face(stone,pt(x,.2,-q),pt(b,.2,-c),pt(d,.2,-e),pt(u,.2,-v),10);
+          // Close the backs of the coping where the ground falls towards the pond.
+          face(granite,pt(u,-.84,-v),pt(d,-.84,-e),pt(d,.2,-e),pt(u,.2,-v),8,[0,1.04,0,1.04,1.04,0,1.04,0]);
         }
         // Small courtyard pavilion on the eastern pool, with a planted island.
         here(106,22);
@@ -547,11 +606,23 @@ const KaifuPark=(()=>{
         for(let j=0;j<4;j++)ring(red,3*cos(j*PI/2),0,3*sin(j*PI/2),.26,4.6,.21);
         cap(9,9,4.51,4.1,.12);
         for(const a of [-1,1]){
-          here(a*4.6,28,a);
-          box(stone,0,-1.4,0,40,1.54,.65);balustrade(40,0,.15,23);
-          here(a*24,0);cap(23,7,4.61,2.6,.81);
-          here(a*41,0);box(shade,0,0,0,15,3.6,1.2);cap(16,3.4,3.6,1.26,.88);
-          for(let j=-2;j<=2;j++)ring(gold,j*2.7,1.62,.63,.49,.79,.48,8);
+          const span=bridgeEnd-bridgeStart,bays=18;
+          here(a*parapet,(bridgeStart+bridgeEnd)/2,a);
+          box(granite,0,-1.4,0,span,1.55,.65);
+          box(stone,0,.14,0,span,.17,.4);
+          box(stone,0,.78,0,span,.13,.21);
+          for(let j=0;j<=bays;j++){
+            const x=span*(j/bays-.5);
+            box(granite,x,.295,0,.36,.105,.37);
+            box(stone,x,.38,0,.245,.66,.245);
+            box(stone,x,1.02,0,.33,.09,.33);
+            box(stone,x,1.1,0,.238,.07,.238);
+            if(j===bays)continue;
+            const mid=x+span/bays*.5;
+            // Preserve the view of the water for crouching photographers.
+            box(granite,mid,.31,0,span/bays-.22,.135,.176);
+            box(stone,mid,.435,0,.141,.356,.158);
+          }
           here(a*31,35,a);
           for(let j=0;j<48;j++){
             const f=j*2.4,r=1.2+Math.sqrt(j)*.93;
@@ -621,6 +692,13 @@ const KaifuPark=(()=>{
         const [x,z]=line[i-1],dx=line[i][0]-x,dz=line[i][1]-z;
         const f=unit(((u-x)*dx+(q-z)*dz)/(dx*dx+dz*dz));
         if((x+dx*f-u)**2+(z+dz*f-q)**2<4)return;
+      }
+      // The entrance returns overhang their walls by several metres. Keep
+      // both gate perches, but remove trunks passing through the tiles.
+      // grow(skip) consumes the same forest seed as a full-size planting.
+      if(abs(u)<51&&abs(q)<(abs(u)<35?6:4)){
+        grow(a,b,h,r,true);
+        return;
       }
       const tree=grow(a,b,h,r);
       if(q===6&&abs(u)===13)gateTrees.push(tree);

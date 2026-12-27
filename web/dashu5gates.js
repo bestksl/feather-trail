@@ -560,17 +560,20 @@ const Dashu5Gates=(()=>{
       pave(s,'入口前场边线',lane-.26,lane,.2,9.92,trim,.16,1,8);
       // "Dam" banks: tall stone retaining walls with planted tops on both
       // sides of the lane. Only the centre lane is open to walk through.
-      const wallH=1.95,wallD0=-.15,wallD1=10.25,segs=5,segL=(wallD1-wallD0)/segs;
-      const stone=lambert({color:0x888678}),stoneCap=lambert({color:0xb0a892});
+      const wallH=1.95,wallD0=-.15,segs=5;
+      const stone=weathered(0x888678),stoneCap=weathered(0xb0a892);
       const hedgeMat=lambert({color:0x526a3d});
       for(const side of [-1,1]){
-        const outer=side>0?8.15:7.6;
-        const u0=side*lane,u1=side*outer,uMid=(u0+u1)/2,w=Math.abs(u1-u0);
+        // The asphalt crosses this frontage diagonally, very close to
+        // the left post. Step back along the kerb and end before the bend.
+        const wallD1=side>0?10.25:6.15,segL=(wallD1-wallD0)/segs;
+        const outerAt=d=>side>0?8.15:6.25-.48*d;
         for(let k=0;k<segs;k++){
+          const outer=outerAt(wallD0+(k+1)*segL),uMid=side*(lane+outer)/2,w=outer-lane;
           const dMid=wallD0+(k+.5)*segL,wg=prop(s,g,uMid,dMid,.078);
-          mesh(new T.BoxGeometry(w,wallH,segL+.10),stone,'南门石挡墙',false,wg).position.y=wallH/2;
+          mesh(new T.BoxGeometry(w,wallH+.63,segL+.10),stone,'南门石挡墙',false,wg).position.y=wallH/2-.315;
           mesh(new T.BoxGeometry(w+.12,.18,segL+.18),stoneCap,'南门石挡墙压顶',false,wg).position.y=wallH+.09;
-          for(const yy of [.45,.93,1.41])mesh(new T.BoxGeometry(w+.03,.06,.06),stoneCap,'南门石挡墙缝',false,wg).position.y=yy;
+          for(const yy of [.45,.93,1.41])mesh(new T.BoxGeometry(w+.03,.045,segL+.12),stoneCap,'南门石挡墙缝',false,wg).position.y=yy;
           for(const off of [-segL*.32,0,segL*.32])mesh(new T.BoxGeometry(.12,wallH*.86,.7),stoneCap,'南门石挡墙垛',false,wg).position.set(-side*(w/2-.02),wallH*.43,off);
           if(!(side>0&&k===2)){
             mesh(new T.BoxGeometry(w*.9,.4,segL*.86),hedgeMat,'南门挡墙绿篱',false,wg).position.y=wallH+.35;
@@ -582,15 +585,26 @@ const Dashu5Gates=(()=>{
         }
         // Collision: block both ends of the walls so the only way in is the
         // open centre lane. Nothing is added inside |u|<2.35.
-        for(let u=lane+.42;u<outer+.75;u+=1.02)addObstacle(s,side*u,10.55,.7);
-        for(let d=.3;d<wallD1;d+=1.42)addObstacle(s,side*(lane+.48),d,.58);
-        // Continue the stone bank as a roadside boundary wall so the lane is
-        // the only gap in this frontage (no other mapped trail crosses it).
-        const wing=60;
-        for(let u=outer+.7;u<wing;u+=1.0)addObstacle(s,side*u,10.55,.7);
-        const wg=prop(s,g,side*(outer+wing)/2,10.3,.078);
-        mesh(new T.BoxGeometry(wing-outer,wallH,.55),stone,'南门沿路石挡墙',false,wg).position.y=wallH/2;
-        mesh(new T.BoxGeometry(wing-outer+.1,.18,.72),stoneCap,'南门沿路石挡墙压顶',false,wg).position.y=wallH+.09;
+        const outer=outerAt(wallD1);
+        for(let u=lane+.42;u<outer;u+=1.02)addObstacle(s,side*u,wallD1+.04,.58);
+        for(let d=.3;d<wallD1;d+=1.2){
+          addObstacle(s,side*(lane+.48),d,.58);
+          if(side<0)addObstacle(s,-outerAt(d)+.45,d,.58);
+        }
+        if(side<0)continue;
+        // Both the retaining wall and its coping climb the same hill.
+        const wing=60,mid=(outer+wing)/2;
+        for(let u=outer+.45;u<wing;u+=1)addObstacle(s,u,10.3,.58);
+        function bank(name,mat,h,depth,y){
+          const geo=new T.BoxGeometry(wing-outer,h,depth,26),p=geo.attributes.position;
+          for(let i=0;i<p.count;i++){
+            p.setY(i,p.getY(i)+surface(s,mid+p.getX(i),10.3)-gateY(s)+.078);
+          }
+          geo.computeVertexNormals();
+          mesh(geo,mat,name,false,g).position.set(mid,y,10.3);
+        }
+        bank('南门沿路石挡墙',stone,wallH+.55,.55,(wallH-.55)/2);
+        bank('南门沿路石挡墙压顶',stoneCap,.18,.72,wallH+.09);
       }
       // Brown timber booth sitting on the right-hand retaining wall.
       const booth=prop(s,g,5.05,4.45,.078);
@@ -636,28 +650,43 @@ const Dashu5Gates=(()=>{
         const bk=pl.clone();bk.rotation.y=PI;bk.position.z=-.086;sign.add(bk);
         for(const x of [-2.34,2.34])addObstacle(s,x,3.7,.38);
       }
-      // Dense tree edge rising above the banks (trunks hidden by the walls).
-      for(const [u,d,h,r] of [[-7.3,2.1,10.5,.24],[7.5,10.5,11,.24],[-7.5,10.9,10.5,.24],[6.9,12.2,11,.24],[-7.8,13.0,11,.24],[8.0,3.8,9.7,.21]]){
+      // Keep the trunks on the verge, clear of the street and stonework.
+      for(const [u,d,h,r] of [[-6,-2,10.5,.24],[9.5,12,11,.24],[-6.6,-6.2,10.5,.24],[6.9,12.2,11,.24],[-7.7,-10.7,11,.24],[9.25,3.8,9.7,.21]]){
         const q=place(s,u,d);grow(q[0],q[1],h,r);
       }
       // Real south gate immediately climbs: stone steps follow the 5.0 uphill
       // road (data elevation stays untouched), with simple metal rails.
       {
-        const stepMat=lambert({color:0xb6ab93}),stepEdge=lambert({color:0x7f796c}),railMat=lambert({color:0x2d3b36});
+        // Keep the stone and the edge at the same cross slope. The old
+        // centre-only height buried half the steps under the road.
+        const part=new T.Object3D();
+        function run(name,mat,w,h,d,count){
+          const item=new T.InstancedMesh(new T.BoxGeometry(w,h,d),mat,count);
+          item.name=name;g.add(item);
+          return (j,x,y,z,rx=0,rz=0,length=1)=>{
+            part.position.set(x,y,z);part.rotation.set(rx,0,rz);part.scale.set(1,1,length);
+            part.updateMatrix();item.setMatrixAt(j,part.matrix);
+          };
+        }
+        const tread=run('南门登山石阶',weathered(0xb6ab93),3.55,.28,.56,28);
+        const edge=run('南门登山石阶沿',weathered(0x8e8779),3.55,.046,.075,28);
+        const railMat=lambert({color:0x2d3b36});
+        const upright=run('南门登山扶手柱',railMat,.075,1.11,.075,20);
+        const handrail=run('南门登山扶手',railMat,.055,.055,1,18);
         for(let k=0;k<28;k++){
-          const d=-2.7-k*.56,u=max(0,(k*.56-5.6)*.052),q=place(s,u,d),rel=ground(q[0],q[1])-gateY(s);
-          mesh(new T.BoxGeometry(3.55,.16,.60),stepMat,'南门登山石阶',false,g).position.set(u,rel+.045,d);
-          mesh(new T.BoxGeometry(3.55,.07,.10),stepEdge,'南门登山石阶沿',false,g).position.set(u,rel+.14,d-.27);
+          const d=-2.7-k*.56,rel=ground(...place(s,0,d))-gateY(s);
+          const tilt=Math.atan2(ground(...place(s,1.6,d))-ground(...place(s,-1.6,d)),3.2);
+          tread(k,0,rel-.028,d,0,tilt);
+          edge(k,0,rel+.103,d+.24,0,tilt);
         }
         for(const side of [-1,1]){
           let prev=null;
           for(let k=0;k<10;k++){
             const d=-3.0-k*1.72,u=side*1.86,q=place(s,u,d),rel=ground(q[0],q[1])-gateY(s);
-            mesh(new T.BoxGeometry(.075,.95,.075),railMat,'南门登山扶手柱',false,g).position.set(u,rel+.48,d);
+            upright((side>0?10:0)+k,u,rel+.4,d);
             if(prev){
               const dy=rel-prev.rel,dz=d-prev.d,L=Math.hypot(dy,dz);
-              const rail=mesh(new T.BoxGeometry(.055,.055,L+.12),railMat,'南门登山扶手',false,g);
-              rail.position.set(u,(prev.rel+rel)/2+.83,(prev.d+d)/2);rail.rotation.x=Math.atan2(-dy,dz);
+              handrail((side>0?9:0)+k-1,u,(prev.rel+rel)/2+.88,(prev.d+d)/2,Math.atan2(-dy,dz),0,L+.07);
             }
             prev={d,rel};
           }

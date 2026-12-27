@@ -36,7 +36,7 @@ const Dashu5Polish=(()=>{
     });
     return patch;
   }
-  function build({T,scene,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush}){
+  function build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush}){
     const {sin,cos,PI,abs,hypot,min,max}=Math;
     const wood=lambert({color:0x56412f}),wood2=lambert({color:0x6b5038}),stone=lambert({color:0xb3aa95}),stone2=lambert({color:0xc6bea8}),gold=lambert({color:0xba9a5d});
     const metal=lambert({color:0x2e3835});
@@ -291,19 +291,58 @@ const Dashu5Polish=(()=>{
     }
 
     // ── 3. 动物园：入口孔雀园 + 长颈鹿/松鼠猴科普牌 ────────────────
+
+    // The old eyespots were back-facing behind a translucent disc. One
+    // alpha-tested fan serves all four ornamental birds from either side.
+    let fanMaterial;
+    function plumage(){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+      const ctx=canvas.getContext('2d');
+      ctx.translate(128,182);ctx.scale(1,1.4);
+      function oval(y,w,h,fill){
+        ctx.fillStyle=fill;ctx.beginPath();ctx.ellipse(0,-y,w,h,0,0,PI*2);ctx.fill();
+      }
+      for(const [r,n] of [[116,23],[84,17],[53,11]]){
+        for(let i=0;i<n;i++){
+          ctx.save();ctx.rotate(1.72*(2*i/(n-1)-1));
+          const length=r+2.1*sin(i*7.3);
+          oval(length/2,11,length/2,['#21543b','#27624a','#376e4d'][i%3]);
+          oval(length*.66,9,length*.34,'#337555');
+          oval(length*.45,.87,length*.45,'#a4ae62');
+          oval(length-11,7.5,9,'#be8839');oval(length-11,6.1,7.1,'#acc85e');
+          oval(length-10,5.7,5.6,'#149790');oval(length-9,4.1,4.2,'#173d70');
+          oval(length-8,2.7,2.6,'#191b38');
+          ctx.restore();
+        }
+      }
+      const map=texture(canvas);map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
+      return lambert({map,alphaTest:.48,side:T.DoubleSide});
+    }
     function peacock(px,pz,yaw,s){
-      const g=new T.Group();g.position.set(px,ground(px,pz),pz);g.rotation.y=yaw;g.scale.setScalar(s);scene.add(g);
+      const perch=new T.Group(),g=new T.Group();
+      perch.position.set(px,ground(px,pz),pz);perch.rotation.y=yaw;perch.scale.setScalar(s);scene.add(perch);
       const blue=lambert({color:0x1e5fa3}),deep=lambert({color:0x173e6c}),teal=lambert({color:0x2e8b83}),pale=lambert({color:0x9bd6ce}),goldb=lambert({color:0xd3ae5d});
       mesh(new T.SphereGeometry(.30,10,7),blue,'孔雀园 · 孔雀身',false,g).position.set(0,.78,0);g.children.at(-1).scale.set(1,1.05,1.55);
       mesh(new T.SphereGeometry(.13,8,6),blue,'孔雀园 · 孔雀头',false,g).position.set(0,1.29,.25);
       mesh(new T.CylinderGeometry(.075,.1,.38,7),teal,'孔雀园 · 孔雀颈',false,g).position.set(0,1.06,.14);
       mesh(new T.ConeGeometry(.045,.16,6),goldb,'孔雀园 · 孔雀喙',false,g).position.set(0,1.27,.42);g.children.at(-1).rotation.x=PI/2;
-      for(const z of [.12,-.15])mesh(new T.BoxGeometry(.035,.3,.035),wood2,'孔雀园 · 孔雀腿',false,g).position.set(0,.18,z);
-      // tail fan
-      const fan=mesh(new T.CircleGeometry(1.05,18),teal,'孔雀园 · 尾屏',false,g);fan.position.set(0,1.02,-.65);fan.rotation.y=Math.PI;fan.scale.set(1,1.15,1);
-      fan.material=new T.MeshLambertMaterial({color:0x2c8884,side:T.DoubleSide,transparent:true,opacity:.93});
-      for(let j=0;j<7;j++){const a=-1.2+j*.4,ex=sin(a)*.82,ey=1.02+cos(a)*.85;mesh(new T.CircleGeometry(.09,8),j%2?pale:goldb,'孔雀园 · 尾屏眼斑',false,g).position.set(ex,ey,-.61);g.children.at(-1).rotation.y=Math.PI;}
-      return g;
+
+      for(const a of [-1,1]){
+        mesh(new T.BoxGeometry(.04,.55,.045),wood2,'腿',false,g).position.set(.115*a,.25,0);
+        mesh(new T.BoxGeometry(.063,.05,.19),wood2,'趾',false,g).position.set(.115*a,.025,.06);
+        const wing=mesh(new T.SphereGeometry(1,8,5),deep,'翼',false,g);
+        wing.scale.set(.115,.18,.33);wing.position.set(.226*a,.79,-.06);
+        mesh(new T.SphereGeometry(.045,7,5),pale,'眼周',false,g).position.set(.107*a,1.3,.288);
+        mesh(new T.SphereGeometry(.023,6,4),deep,'眼',false,g).position.set(.137*a,1.305,.303);
+      }
+      for(const a of [-1,0,1]){
+        const stalk=mesh(new T.CylinderGeometry(.009,.006,.15,4),deep,'羽冠',false,g);
+        stalk.position.set(a*.027,1.466,.23);stalk.rotation.z=-a*.38;
+        mesh(new T.SphereGeometry(.031,5,4),teal,'羽尖',false,g).position.set(a*.055,1.54,.23);
+      }
+      bakePaint(g,'孔雀园 · 孔雀身',perch);
+      const fan=mesh(new T.PlaneGeometry(2.32,2.32),fanMaterial??=plumage(),'孔雀园 · 尾屏',false,perch);
+      fan.position.set(0,1.14,-.482);fan.rotation.x=-.21;
     }
     function infoBoard(st,title,lines,name){
       const sp=findSpot(st,[5.5,6.5,7.5,8.5,9.5],1.8,1.0);if(!sp)return;

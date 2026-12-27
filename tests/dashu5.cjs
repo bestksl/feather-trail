@@ -106,7 +106,40 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const [x,z]=S.axis(0,q);
         if(!World.clear(x,z,.35)||!S.walkable(x,z))throw Error('blocked temple approach at '+q);
       }
+      for(const side of [-1,1])for(const [u,q] of [[4.6,9],[4.6,28],[4.6,47],[15,28]]){
+        const [x,z]=S.axis(side*u,q);
+        if(World.clear(x,z,.25)||S.walkable(x,z))throw Error('open causeway edge '+[side*u,q]);
+      }
       const materials=scene.children.filter(m=>['林地','山径石阶','山路'].includes(m.name));
+      // Look for buried stone at the centre and both sides of every tread.
+      const treads=scene.getObjectByName('南门登山石阶');
+      treads.updateWorldMatrix(true,false);
+      for(let i=0;i<treads.count;i++){
+        treads.getMatrixAt(i,matrix);
+        matrix.premultiply(treads.matrixWorld);
+        for(const u of [-1.6,0,1.6]){
+          const origin=new THREE.Vector3(u,2,0).applyMatrix4(matrix);
+          const ray=new THREE.Raycaster(origin,down,0,4);
+          const foot=ray.intersectObject(treads,false)[0],bed=ray.intersectObjects(materials,false)[0];
+          if(!foot||foot.instanceId!==i||!bed||foot.distance>=bed.distance)
+            throw Error('missing or buried stone tread '+[i,u]);
+        }
+      }
+      // The south wall once spanned the adjacent carriageway.
+      const avenue=scene.children.filter(o=>o.name==='望江西路');
+      const walls=[];
+      scene.traverse(o=>{if(o.name==='南门沿路石挡墙'||o.name==='南门石挡墙')walls.push(o)});
+      if(!avenue.length||!walls.length)throw Error('missing gate or road');
+      for(const wall of walls){
+        wall.updateWorldMatrix(true,false);
+        const p=wall.geometry.attributes.position;
+        for(let i=0;i<p.count;i++){
+          const v=new THREE.Vector3().fromBufferAttribute(p,i).applyMatrix4(wall.matrixWorld);
+          v.y+=5;
+          if(new THREE.Raycaster(v,down,0,10).intersectObjects(avenue,false).length)
+            throw Error('south wall on asphalt '+[v.x,v.z]);
+        }
+      }
       const scatter=new Set();
       for(const mat of new Set(materials.map(o=>o.material))){
         const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
@@ -125,7 +158,15 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         if(!plaque||Math.abs(plaque.rotation.y-side*Math.PI/2)>.001)throw Error(name+' plaque turned away');
       }
       const stonework=new Set();
+      let boards=0;
       scene.getObjectByName('开福寺 · 五进院落').traverse(o=>{
+        if(o.name.startsWith('开福寺 · ')&&o.material?.map&&o.geometry?.parameters?.width){
+          if(!(o.geometry.parameters.depth>.08))throw Error('flat temple sign '+o.name);
+          const {normal,uv}=o.geometry.attributes;
+          for(let i=0;i<normal.count;i++)if(normal.getZ(i)<-.5&&uv.getY(i)>.14)
+            throw Error('mirrored title behind '+o.name);
+          boards++;
+        }
         if(!o.geometry?.getAttribute('ornament'))return;
         const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
           fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
@@ -135,6 +176,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         stonework.add(texture);
       });
       if(stonework.size!==1)throw Error('the two temple models must share one surface tile');
+      if(boards!==10)throw Error('expected ten mounted temple signs, got '+boards);
       const arch=scene.getObjectByName('北门牌坊');
       const gateShader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
         fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
@@ -187,7 +229,11 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         '南门标识牌面','南门岗亭牌',
         '西入口蓝牌','西入口蓝牌背板','西入口圆岗亭','西入口门亭','西入口道闸','西入口门亭牌','西入口绿色围栏柱',
         '祥云广场 · 服务木屋','祥云广场 · 花池','月季园 · 月季花丛','桃花岛 · 花冠','南坡花谷 · 林下花带','苇荡渔音 · 芦苇','苇荡渔音 · 观鸟木台'])features[n]=0;
-      World.field.scene.traverse(o=>{if(o.name in features)features[o.name]++});
+      scene.traverse(o=>{
+        if(!(o.name in features))return;
+        const stairPart=o.name==='南门登山石阶'||o.name==='南门登山扶手';
+        features[o.name]+=stairPart&&o.isInstancedMesh?o.count:1;
+      });
       // Walk both landings, the zoo connectors and the fork under the arch.
       const footpaths=['北麓林廊','动物园南接道','动物园门下石径','园内石径','松鼠猴园观赏步道'];
       const paths=S.roads.filter(r=>footpaths.includes(r.name));

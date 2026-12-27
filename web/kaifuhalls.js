@@ -57,9 +57,10 @@ const KaifuHalls=(()=>{
     function vertical(c,a,b,d,e,kind,h){
       face(c,a,b,d,e,kind,kind>=7?[0,h,0,h,h,0,h,0]:undefined);
     }
+    const cedar=0x66392a;
     function box(c,u,y,v,w,h,r,style=0){
       const l=u-w/2,b=u+w/2,o=v-r/2,f=v+r/2,t=y+h;
-      const kind=masonry.has(c)?8:plaster.has(c)?7:c===red?(Math.max(w,r)>1?7:9):0;
+      const kind=c===cedar?11:masonry.has(c)?8:plaster.has(c)?7:c===red?(Math.max(w,r)>1?7:9):0;
       for(const j of [o,f])vertical(c,pt(l,y,j),pt(b,y,j),pt(b,t,j),pt(l,t,j),style||kind,h);
       for(const i of [l,b])vertical(c,pt(i,y,o),pt(i,y,f),pt(i,t,f),pt(i,t,o),kind,h);
       face(c,pt(l,t,f),pt(b,t,f),pt(b,t,o),pt(l,t,o),kind===8?10:0);
@@ -140,15 +141,42 @@ const KaifuHalls=(()=>{
       box(china,0,y+.51,v,w,.12,.16);
       for(let i=0;i<=n;i++)box(stone,w*(i/n-.5),y,v,.14,.8,.18);
     }
-    function label(text,y,v,w){
+    // The sign face sits proud of a timber back. Keep the old face position
+    // in the compact park, whose hall dimensions are different. In the full
+    // courtyard each pair of brackets meets the actual lintel or soffit.
+    function label(text,y,v,w,seat){
       if(typeof document==='undefined')return;
       const canvas=document.createElement('canvas');
       canvas.width=512;canvas.height=128;
-      Patina.sign(canvas.getContext('2d'),text,'temple');
+      Patina.sign(canvas.getContext('2d'),text,'temple','',0,seat?.paint);
       const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;
-      const mat=new T.MeshLambertMaterial({map:tex,side:T.DoubleSide});
-      const plaque=new T.Mesh(new T.PlaneGeometry(w,w/4),mat);
-      plaque.name='开福寺 · '+text;plaque.rotation.y=sn*Math.PI/2;plaque.position.set(...pt(0,y,v));group.add(plaque);
+      const mat=new T.MeshLambertMaterial({map:tex});
+      const d=w*.026,h=w*.25,geo=Patina.board(T,w,h,d);
+      // The rear has no writing. Sample plain wood inside the lower rim.
+      const {normal,uv}=geo.attributes;
+      for(let j=0;j<uv.count;j++)if(normal.getZ(j)<-.5)
+        uv.setXY(j,.12+.76*uv.getX(j),.097+.032*uv.getY(j));
+      const plaque=new T.Mesh(geo,mat);
+      plaque.name='开福寺 · '+text;plaque.rotation.y=sn*Math.PI/2;
+      plaque.position.set(...pt(0,y,v-d/2));group.add(plaque);
+      if(!seat)return;
+      const back=v-d,brass=0xb18a4c;
+      for(const a of [-1,1]){
+        const x=a*w*.341;
+        box(cedar,x,y-h*.46,back-d*.39,d*1.32,h*.92,d*.82);
+        for(const j of [-1,1])box(brass,x,y+j*h*.32-.036,back-d*.83,d*1.33,.072,d*.11);
+        // Through-tenons reach back to the beam. The inner and tower
+        // plaques hang below it on vertical straps instead.
+        if(seat.top){
+          box(cedar,x,y,back-.07,.135,seat.top-y,.15);
+          box(brass,x,seat.top-.14,back-.07,.163,.08,.177);
+        }else{
+          const span=back-seat.v;
+          box(cedar,x,seat.y-.11,back-span/2,.24,.22,span);
+        }
+        box(cedar,0,y+a*(h/2+.022)-.033,v-d*.55,w+.16,.066,d*1.28);
+        box(0x955d2e,a*(w/2+.018),y-h/2,v-d*.52,.048,h,d*1.11);
+      }
     }
     // Courtyard and axial paving. A pale border separates the walkway from
     // the winter snow cover, and remains visible when looking down from above.
@@ -156,7 +184,7 @@ const KaifuHalls=(()=>{
       pt(u+w/2,y,v+d/2),pt(u-w/2,y,v+d/2),5,[0,0,w,0,w,d,0,d]);
     if(precinct){
       precinct({at,pt,face,pave,box,ring,roof,columns,lintel,doors,balustrade,label,
-        stone,red,beam,teal,gold,china,snow,basalt});
+        stone,red,beam,teal,gold,china,snow,basalt,cedar});
     }else compact();
     function compact(){
     pave(winter?0xd9e6f1:0xa6a298,0,-1,54,76,.025);
@@ -300,12 +328,16 @@ const KaifuHalls=(()=>{
           vec3 gilt=vec3(.98,.56,.14);
           if(kind>=7.){
             vec2 wall=vec2(kGround.x+kGround.y,st.x);
-            vec2 coord=kind==10.?kGround:wall;
+            vec2 coord=kind==12.?st:kind==10.?kGround:wall;
             vec4 age=texture2D(kWear,coord*vec2(.093,.17));
             vec4 grit=texture2D(kWear,coord*mat2(.67,.21,-.21,.67));
             float patina=age.r-.5;
             float fleck=grit.g-.5;
-            if(kind==7.){
+            if(kind==11.){
+              vec4 streak=texture2D(kWear,wall.yx*vec2(.81,.091));
+              diffuseColor.rgb*=(.94+.68*(streak.b-.5)+.41*patina+.19*fleck)
+                *(.69+.31*smoothstep(.0,.078,min(st.x,st.y)));
+            }else if(kind==7.){
               float foot=1.-smoothstep(.04,1.42,st.x+patina*.98+fleck*.34);
               float drip=smoothstep(.48,.94,age.b)*(1.-smoothstep(.12,2.84,st.y+patina));
               float eave=1.-smoothstep(.035,1.44,st.y);

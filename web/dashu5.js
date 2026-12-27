@@ -233,7 +233,12 @@ const Dashu5=(()=>{
   function walkable(x,z){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
     if(basin(x,z,1.012))return false;
-    if(court(x,z)&&KaifuPark.blocked(...campus(x,z))&&trail(x,z,true)>-.05)return false;
+    if(court(x,z)){
+      const [u,q]=campus(x,z);
+      // The mapped trail crosses both entrance ponds. Its footprint must
+      // not punch holes through the causeway parapets or open the water.
+      if(KaifuPark.blocked(u,q)&&(q<49||trail(x,z,true)>-.05))return false;
+    }
     if(Foothills5.blocked(x-zooDx,z-zooDz)&&trail(x,z,true)>-.05)return false;
     if(hypot(x-tower.x,z-tower.z)<tower.stairOut+.32){
       if(towerFloor(x,z)!==undefined)return true;
