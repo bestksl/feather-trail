@@ -4,6 +4,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/version.json');
 (async()=>{
+  // Fresh island visits don't load the mountain bundle. Both need these materials.
+  const world=fs.readFileSync(path.join(base,'boot-world.js'),'utf8');
+  assert.match(world,/\bconst Patina\s*=/);
+  assert.match(world,/\bfunction groundLitter\s*\(/);
   const browser=await chromium.launch();
   try{
     const sites=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou'];
@@ -31,7 +35,10 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
       });
       await p.goto('https://wild.test/?map='+site+'&season=summer&v='+build,{waitUntil:'domcontentloaded'});
       if(site==='shushan')await p.tap('#continueGuest');
-      await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open);
+      await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open).catch(e=>{
+        if(errors.length)throw Error(site+' failed to load: '+errors.join(', '));
+        throw e;
+      });
       assert.equal(await p.evaluate(()=>cam.place),id);
       const expected=[];
       if([4,5,7].includes(id))expected.push('/boot-mountain.js');
