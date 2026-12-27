@@ -317,6 +317,9 @@ window.FieldDrive=(()=>{
   // Substeps are at most 16 cm. Permit deck lips (up to 18 cm), but
   // never step from the deck to the riverbed, even on a stale route.
   function continuous(x,z){
+    // Only the roadway below the footbridge accepts vehicles.
+    if(mountain()&&Shushan.underpass?.(x,z))
+      return Math.abs(Shushan.ground(x,z)-Shushan.ground(cam.x,cam.z))<=.20;
     // Navigation works on the road grade, independent of decorative paving.
     return Math.abs(Trail.floor(x,z,cam.place)-Trail.floor(cam.x,cam.z,cam.place))<=.20;
   }
@@ -469,7 +472,7 @@ window.FieldDrive=(()=>{
   // A look-ahead target rounds the heading without cutting across obstacles.
   function followPath(dt){
     const {path,remaining}=guide;
-    const clear=mountain()?ParkRoute.clear:World.clear;
+    const clear=World.clear;
     let left=dt*Math.max(0,speed);
     while(left>0){
       const i=guide.index,[x,z]=path[i],dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);

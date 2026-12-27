@@ -86,18 +86,56 @@ const Dashu5=(()=>{
   // window. Route only that connector under the arch. Join the fork to
   // the surveyed service road west of it, past the last flower bed.
   const plaza=stations[36],fork=[plaza.x,plaza.z-32.55];
-  const rawRoads=D.roads.map(r=>{
+  // Keep the survey intact. Resolve gaps here, before building the map,
+  // walk graph, drive graph, planting clearance and road surfaces.
+  const corrections=new Map([
+    // Take the curve outside the pavilion posts, on the uphill side.
+    [870616145,pts=>pts.flatMap(p=>p[0]===-274.04?[[-300,-193],[-290,-196.5],[-283,-196.8],p]:[p])],
+    // Keep the east bank walk back from the water at the inside bend.
+    [1528058092,pts=>[...pts.slice(0,-1),[1029,7],[1038,6],[1043,7.5],pts.at(-1)]],
+    // Two sides of the missing landing between the north climb and ridge.
+    [1461778352,pts=>[[-4.49,-267.77],[-19,-271],...pts]],
+    // Bare earth between parallel paths in the eastern grove.
+    [266277303,pts=>[...pts,[482.71,-165.26]]],
+    [266277304,pts=>[...pts,[478.01,-30.7]]],
+    [266277306,pts=>[...pts,[486.22,-36.95]]],
+    // Go around the narrow northern inlet, keeping both sides on dry land.
+    [266277302,pts=>[...pts.slice(0,3),[788,-83],[787,-90],[785,-95]]],
+    [266277299,()=>[[785,-95],[780,-95.5],[775,-95],[772.56,-91.91]]],
+    // Join the split western lake path and the two forest roads.
+    [909023202,pts=>[...pts,[-1383,-682],[-1395.23,-685.15]]],
+    [909019201,pts=>[...pts,[-1545.76,-61.6]]],
+    [1505608746,pts=>[[-1962.19,-851.99],...pts]]
+  ]);
+  const rawRoads=D.roads.flatMap(r=>{
+    // The obsolete drive lies inside both Kaifu ponds. The temple
+    // supplies the actual east-west walk via the head of the causeway.
+    if(r.id===437580097)return [];
+    // The short apron opposite the arch meets this pedestrian loop.
+    if(r.id===1468238747)return {...r,points:r.pts,kind:'paving',name:'北门林下小径'};
+    const adjust=corrections.get(r.id);
+    if(adjust)return {...r,points:adjust(r.pts)};
+    // Use the opening in the north railing of the summit boardwalk.
+    if(r.kind==='spur'&&hypot(r.pts[0][0]-stations[5].x,r.pts[0][1]-stations[5].z)<.2)
+      return {...r,points:[r.pts[0],[-46,-5],[-48,-10],r.pts.at(-1)]};
+    // The original direct line ran straight across the tower stairwell.
+    if(r.kind==='spur'&&hypot(r.pts[0][0]-stations[11].x,r.pts[0][1]-stations[11].z)<.2)
+      return {...r,points:[r.pts[0],[-63,26],[-65,22],[-71,19],r.pts.at(-1)]};
     const points=r.kind==='spur'&&hypot(r.pts[0][0]-plaza.x,r.pts[0][1]-plaza.z)<.2?
       [r.pts[0],[plaza.x,plaza.z-27],fork,[plaza.x+6,fork[1]],r.pts.at(-1)]:r.pts;
     return points===r.pts?{...r,points}:{...r,points,kind:'paving',name:'动物园门下石径'};
   });
   // The northern leg of the city loop runs under the pedestrian bridge.
   // Interpolate between the surveyed western and eastern road fragments.
-  rawRoads.push({name:'长江西路',kind:'avenue',width:22,points:[
+  const northRoad=[
     [-2460,-1024],[-2226,-1028],[-1522,-1040],[-1170.62,-1039.52],
     [-815,-1050],[-310,-1059],[193,-1067],[400,-1073],[450,-1079],
     [490,-1087],[705,-1130],[852,-1160]
-  ]});
+  ];
+  rawRoads.push({name:'长江西路',kind:'avenue',width:22,points:northRoad});
+  // Both layers occupy the same plan coordinates. Only the lower street
+  // passes between the piers. Bridge walkers enter via the raised paths.
+  const underpass=(x,z)=>x>186&&x<200&&z> -1080&&z< -1054;
   const ring0=rawRoads.find(r=>r.kind==='ring');
   // ParkRoute grows its main graph by walking out from node zero; the ring
   // must seed that BFS so the whole connected park joins it.
@@ -128,6 +166,10 @@ const Dashu5=(()=>{
   }
   const lakeData=D.lakes.map(l=>{const o={...l,radial:l.edge,outline:[]};o.edge=a=>edgeOf(o,a);return o});
   for(const l of lakeData)l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
+  // On slender inlets a relative bank width can flood the path even
+  // several metres inland. These shores use a short, metre-based toe.
+  const trailLakes=new Set([[784,-54],[1036,41],[1080,-72],[-1482,-404],[-1346,-750]].map(
+    ([x,z])=>lakeData.find(l=>hypot(l.x-x,l.z-z)<1)));
   const mainLakeStation=stations[2];
   const lake=(lakeData.slice().sort((a,b)=>hypot(a.x-mainLakeStation.x,a.z-mainLakeStation.z)-hypot(b.x-mainLakeStation.x,b.z-mainLakeStation.z))[0])||{x:0,z:0,rx:1,rz:1,radial:Array(96).fill(1),y:0};
   const peachLake=lakeData.find(l=>hypot(l.x-stations[27].x,l.z-stations[27].z)<45);
@@ -147,6 +189,9 @@ const Dashu5=(()=>{
   // moving it away from its target coordinate. Lake beds sit below the water.
   function ground(x,z){
     let h=elevation(x,z);
+    // Provide headroom for the chase camera as well as the rider.
+    if(abs(x-193)<42&&abs(z+1067)<19)
+      h-=2.32*smooth((42-abs(x-193))/31)*smooth((19-abs(z+1067))/7);
     // Blend the full union of the two decks into the approach. A hard
     // edge on the old oval left the east half of the circular pad in air.
     if(abs(x+45)<22&&abs(z)<19){
@@ -157,7 +202,13 @@ const Dashu5=(()=>{
     for(const l of lakeData){
       if(abs(x-l.x)>140||abs(z-l.z)>140)continue;
       const r=radius(l,x,z);
-      if(l===peachLake&&r<1.5){
+      if(trailLakes.has(l)){
+        if(r<1)h=l.y-.22-.73*smooth((1-r)*10);
+        else if(r<1.5){
+          const edge=hypot(x-l.x,z-l.z)*(1-1/r);
+          h+=(l.y-.22-h)*smooth(1-edge/2);
+        }
+      }else if(l===peachLake&&r<1.5){
         // The lakeside path is only 5.6 m from the water. A percentage
         // of the long radius cut into the path on its long side. Measure
         // this bank in metres, with a shallow toe below the waterline.
@@ -173,9 +224,12 @@ const Dashu5=(()=>{
     }
     if(court(x,z)){
       const [u,q]=campus(x,z);
+      const outside=h;
       h=KaifuPark.grade(u,q,h);
       const lift=smooth((440-q)/88)*smooth((242-abs(u))/104)*smooth((q+42)/32);
-      h+=templeLift*lift;
+      // Both Wangjiang carriageways cross this cut. Blend out before
+      // the edge of the temple patch instead of leaving a vertical lip.
+      h=outside+(h+templeLift*lift-outside)*smooth((170-abs(u))/14)*smooth((q+90)/7)*smooth((390-q)/14);
       // The level parking slab extends 21 m in front of the gate.
       // Blend back to the DEM only beyond its edges.
       if(q<0&&q> -38&&abs(u)<49)
@@ -191,7 +245,7 @@ const Dashu5=(()=>{
       const dd=min(rd(-506.6,135,80,73),rd(-552.6,222,90,45));
       if(dd<26){
         const mdist=hypot(x+568.6,z-303);
-        let leave=smooth((65-mdist)/20)*smooth((z-242)/12);
+        let leave=smooth((65-mdist)/20)*smooth((z-233)/23);
         // 松鼠猴园站在老停车场台地的南坎下：给入园步道留一条 20 m 的缓坡
         // 走廊（61.0 m 高处的站心到 241 m 处的台面），其余台地仍整平到 75.7 m.
         const d43=hypot(x-stations[43].x,z-stations[43].z);
@@ -208,6 +262,13 @@ const Dashu5=(()=>{
     // Make room for the full enclosures, not just their station pins.
     if(x> -760&&x< -426&&z>28&&z<386)
       h=Foothills5.grade(x-zooDx,z-zooDz,h,stations);
+    // A single ramp replaces the two intersecting cut banks between the
+    // parking apron and the monkey walk. Keep its ends on their own pads.
+    if(x> -600&&x< -551&&z>237&&z<267){
+      const across=smooth((24-abs(x+575))/9);
+      const grade=75.7+(stations[43].H-75.7)*clamp((z-241)/20);
+      h+=(grade-h)*across*smooth((z-237)/4)*smooth((267-z)/6);
+    }
     // Cut the wet basin below the level rim after grading the aviary.
     {
       const pp=hypot((x-stations[41].x)/17.2,(z-(stations[41].z-26))/15.2);
@@ -215,6 +276,16 @@ const Dashu5=(()=>{
     }
     for(const s of stations){
       if(s===stations[43])continue; // its natural height is already 65.77 (H=65.8)
+      if(s===stations[20]){
+        // The west lookout stands 5.3 m above the temple path. Ease its
+        // landward slope out over 15 m, keeping the pond side undisturbed.
+        if(abs(x-s.x)<15&&abs(z-s.z)<15){
+          const d=hypot(x-s.x,z-s.z),[u,q]=campus(x,z);
+          const run=7.2+7.8*smooth((q-40)/4)*smooth((-u-78)/4);
+          if(d<run)h+=(s.H-h)*smooth((run-d)/(run-2.6));
+        }
+        continue;
+      }
       if(s===stations[25]){
         // Cover the full visitor cabin, circular paving and their ground mesh vertices.
         if(abs(x-s.x)<20&&abs(z-s.z)<20)h+=(s.H-h)*smooth((20-hypot(x-s.x,z-s.z))/7);
@@ -222,6 +293,9 @@ const Dashu5=(()=>{
       }
       if(abs(x-s.x)>9||abs(z-s.z)>9)continue;
       const d=hypot(x-s.x,z-s.z);
+      // Keep the landing on the stair grade. A level seven-metre
+      // pad made both ends steeper than the walking limit.
+      if(s===stations[39]){if(d<7.2)h+=(s.H-h)*smooth((7.2-d)/7.2);continue;}
       if(d<7.2)h+=(s.H-h)*smooth((7.2-d)/4.6);
     }
     // 4.0 电视塔的塔基在 262 m 山顶；5.0 DEM 在塔心与发射台大厅一带只有
@@ -237,7 +311,7 @@ const Dashu5=(()=>{
     }
     if(x> -134&&x<4&&z> -22&&z<59)for(const p of lookouts){
       const d=hypot(x-p.x,z-p.z);
-      if(d<10)h+=(p.y-h)*smooth((10-d)/5);
+      if(d<11)h+=(p.y-h)*smooth((11-d)/7);
     }
     if(x>172&&x<215&&z> -1096&&z< -1040)for(const [u,v,y] of [[179.6,-1087.7,30.48],[207.59,-1087.91,30.02],[204.38,-1047.78,30.46]]){
       h+=(y-h)*smooth((6-hypot(x-u,z-v))/4);
@@ -291,6 +365,13 @@ const Dashu5=(()=>{
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
   const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z));
   for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
+  // Short walk-in links, kept out of the bike graph. Approach the
+  // pavilion between its posts and reach the lookout via the dry bank.
+  for(const [i,name,end] of [[10,'蜀峰亭小径',[-286.6,-196.65]],[20,'开福寺观景坡道',axis(-84,55.51)]]){
+    const points=[[stations[i].x,stations[i].z],end];
+    roads.push({name,points,kind:'paving',width:i===20?3.2:2.3,templeRamp:i===20});
+    network.push(points);
+  }
   // Paved access to the central walk and the two parking aisles.
   // The existing avenue surface takes precedence across the crossing.
   for(const [u,end,width] of [[0,-68,6],[-30,-40,5.5],[30,-26,5.5]]){
@@ -413,7 +494,7 @@ const Dashu5=(()=>{
   for(const r of roads)for(let i=1;i<r.points.length;i++){
     const [x,z]=r.points[i-1],[u,v]=r.points[i],a=u-x,b=v-z,d=a*a+b*b;
     if(!d)continue;
-    const e={x,z,a,b,d,width:r.width,stairs:r.kind==='steps'};
+    const e={x,z,a,b,d,width:r.width,stairs:r.kind==='steps',road:r};
     edges.push(e);
     for(let k=(min(x,u)-14)>>5;k<=((max(x,u)+14)>>5);k++)for(let j=(min(z,v)-14)>>5;j<=((max(z,v)+14)>>5);j++){
       const id=k*256+j;if(!trailGrid.has(id))trailGrid.set(id,[]);trailGrid.get(id).push(e);
@@ -429,6 +510,18 @@ const Dashu5=(()=>{
       d=min(d,hypot(qx,qz)-(margin?e.width*.5:0));
     }
     return d;
+  }
+  // Called only at construction time, at the two kerbs of each strip.
+  // A road joining another road opens the kerb on that side only.
+  function joined(x,z,road){
+    const list=trailGrid.get(bucket(x,z));
+    if(!list)return false;
+    for(const e of list){
+      if(e.road===road||e.road.raised||e.road.kind==='trail'||e.road.kind==='spur')continue;
+      const t=clamp(((x-e.x)*e.a+(z-e.z)*e.b)/e.d);
+      if((x-e.x-e.a*t)**2+(z-e.z-e.b*t)**2<(e.width*.5+.55)**2)return true;
+    }
+    return false;
   }
   function roadClearance(list,x,z){
     let gap=10;
@@ -525,10 +618,10 @@ const Dashu5=(()=>{
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
   const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    lookouts,crossing,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
+    lookouts,crossing,northRoad,underpass,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,
     get perimeter(){return (perimeter??=makePerimeter()).runs},
-    stations,network,bikePaths,roads,route,trail,road:trail,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
+    stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,
     get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}

@@ -252,8 +252,13 @@ const World = (() => {
   const flushBase=()=>cam.place===4||cam.place===5||cam.place===7?6.2:5.2;
   // The route graph keeps its smooth design grade. Render people and
   // their contact shadows on the actual layer beneath their feet.
+  // In the north underpass, keep the current level until clear of the
+  // span. The street is recessed enough to separate even a jumping walker.
+  function belowBridge(x,z){
+    return (cam.place===4||cam.place===5)&&Shushan.underpass?.(x,z)&&cam.y<33;
+  }
   function footing(x,z){
-    const h=land?.terrainAt?.(x,z)??Trail.floor(x,z,cam.place);
+    const h=belowBridge(x,z)?Shushan.ground(x,z):land?.terrainAt?.(x,z)??Trail.floor(x,z,cam.place);
     return land?.pathAt?land.pathAt(x,z,h):h;
   }
   function home(){
@@ -378,7 +383,7 @@ const World = (() => {
   function clear(x,z,radius=.24){
     if(land.openGround)return land.openGround(x,z,radius);
     if(!Trail.walkable(x,z,cam.place,radius))return false;
-    if(typeof ParkRoute!=='undefined')return ParkRoute.clearOfObstacles(x,z,radius);
+    if(typeof ParkRoute!=='undefined')return ParkRoute.clearOfObstacles(x,z,radius,belowBridge(x,z));
     return !land.obstacles.some(o=>(o.x-x)**2+(o.z-z)**2<(o.r+radius)**2);
   }
   // Check the short segment to a nearby perch against trunk footprints.
@@ -397,7 +402,7 @@ const World = (() => {
   function advance(dx,dz){
     const x=cam.x+dx,z=cam.z+dz;
     if(!clear(x,z))return false;
-    if(ParkRoute.passage(cam.x,cam.z,x,z,cam.place)===ParkRoute.BLOCKED){
+    if(ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,belowBridge(x,z))===ParkRoute.BLOCKED){
       cam.steep=true;
       return false;
     }

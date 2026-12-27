@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山主山与西扩园沿林缘加了围栏，北侧补上长江西路。从门洞或步道路口进山。','新版新手教程可以看箭头找鸟、等绿框对焦、长按连拍。练习不消耗电量。','拍完可放大看图，试选三种出行方式。游戏里的操作指南也按玩法重新整理了。'];
+  const notes=['大蜀山北门进山后，左转走登山路，右转接环山路。南门和西入口也补齐了铺装。','补上登山石阶与西扩园断开的路段，湖边步道绕开水面，动物园坡道更平缓。','长江西路天桥上下分层通行，步行可过桥，骑车走桥下。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

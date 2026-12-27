@@ -539,6 +539,63 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         $('tripWalk').click();
       }
     });
+    // The first fork used to look like the end of the road even when
+    // routing succeeded. Verify the top surface beyond all three gates.
+    const survey=await page.evaluate(()=>{
+      const S=Shushan,drive=[],other=[];
+      World.field.scene.traverse(o=>{
+        if(!o.isMesh||!/^(山路|林地|远山)$/.test(o.name))return;
+        (o.material.customProgramCacheKey().startsWith('summitRoad-')?drive:other).push(o);
+      });
+      const pavement=Trail.pathIndex(THREE,drive),bed=Trail.pathIndex(THREE,other);
+      function walk(points,surfaced=false){
+        const [x,z]=points[0];
+        Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,blocked:false});
+        let total=0;
+        for(const [u,v] of points.slice(1)){
+          const length=Math.hypot(u-cam.x,v-cam.z),n=Math.ceil(length/.8);
+          cam.yaw=Math.atan2(u-cam.x,cam.z-v);
+          // Same substeps, sliding, terrain and collider checks as the joystick.
+          for(let j=0;j<n;j++){
+            const y=cam.y;
+            World.walk(0,1,length/n/3.05,false);
+            if(Math.abs(cam.y-y)>.85)throw Error('abrupt height change '+[cam.x,cam.z,y,cam.y]);
+            if(surfaced&&pavement(cam.x,cam.z,-999)<=bed(cam.x,cam.z,-999))
+              throw Error('lost paved approach '+[cam.x,cam.z]);
+          }
+          if(Math.hypot(cam.x-u,cam.z-v)>.005)throw Error('stopped '+[cam.x,cam.z]+' towards '+[u,v]);
+          total+=length;
+        }
+        return total;
+      }
+      const north=S.roads.find(r=>r.kind==='approach').points;
+      for(const branch of [[[420.3,-773.7],[400.13,-736.8]],[[436.26,-801.61],[447.35,-818.67]]])
+        walk([...north,...branch],true);
+      walk([[-85.4,544.5],[-132.38,519.29]],true);
+      walk([[-1787.2,-867.8],[-1778.23,-852.52],[-1756.57,-828.47]],true);
+      // Keep the map bounds solid. Trim only points on the outer limit.
+      const inside=([x,z])=>x> -2460&&x<1420&&z> -1160&&z<900;
+      let metres=0;
+      for(const r of S.roads){
+        const points=r.points.filter(inside);
+        if(points.length<2)throw Error('empty path '+[r.id,r.name]);
+        try{metres+=walk(points)}catch(e){throw Error([r.id,r.name,r.kind]+' '+e.message)}
+      }
+      // Check both levels at the same coordinates, including auto-ride.
+      walk([[192.7,-1078],[192.9,-1057]]);
+      if(cam.y<34||World.clear(194,-1067))throw Error('lost upper deck or railing');
+      walk([[176,-1067],[210,-1067]]);
+      FieldDrive.navigate({name:'桥下',x:176,z:-1067});
+      let frames=0;
+      while(FieldDrive.cruise&&++frames<200){
+        FieldDrive.step(0,0,.05);
+        if(cam.y>33||cam.blocked)throw Error('ride jumped to bridge or blocked');
+      }
+      if(!frames||!cam.ride||Math.hypot(cam.x-176,cam.z+1067)>.25)throw Error('bridge underpass '+[frames,cam.x,cam.z]);
+      $('tripWalk').click();
+      return {roads:S.roads.length,metres:Math.round(metres),frames};
+    });
+    console.log('Dashu road walk',survey);
     await page.evaluate(()=>document.getElementById('minimap').click());
     await page.waitForSelector('#walkMap',{timeout:5000});
     assert.ok(await page.locator('#walkChart').isVisible());

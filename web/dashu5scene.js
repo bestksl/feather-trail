@@ -508,13 +508,15 @@ const Dashu5Scene=(()=>{
       if(points[0][1]===-1528)continue;
       const approach=points[0][0]===145&&points[0][1]===-1248;
       const stairs=kind==='steps';
-      const pavedLane=kind==='service'&&!!name;
+      // Surface follows road use. Most park drives have no name, including
+      // the continuations of the north, west and south gate approaches.
+      const pavedLane=kind==='service';
       const surface=avenue?asphalt:approach||kind==='paving'?entryPath:
         stairs||pavedLane||kind==='summit'||kind==='ring'||kind==='approach'?drive:detail;
       const title=avenue?name:approach?'北门林荫道':'山路';
       let dist=0;
       for(let i=1;i<points.length;i++){
-        const [x,z]=points[i-1],[u,v]=points[i],len=hypot(u-x,v-z),n=Math.ceil(len/(pavedLane||kind==='summit'?1.12:1.8));
+        const [x,z]=points[i-1],[u,v]=points[i],len=hypot(u-x,v-z),n=Math.ceil(len/(road.templeRamp?.65:pavedLane&&name||kind==='summit'?1.12:1.8));
         if(!n)continue;
         if(stairs)flight(x,z,u,v,width);
         const {p,uv,ix}=strip((x+u)*.5,(z+v)*.5,surface,title);
@@ -525,21 +527,22 @@ const Dashu5Scene=(()=>{
           if(prev)angle=Math.atan2((v-z)/len+(j?(prev[1]-v):(z-prev[1]))/hypot(prev[0]-a,prev[1]-b),
             (u-x)/len+(j?(prev[0]-u):(x-prev[0]))/hypot(prev[0]-a,prev[1]-b));
           // Test the centre of each strip so both approaches stop at the deck.
-          const slab=stairs&&j*len/n>3&&j*len/n<len-3&&S.carriageGap(a,b)>3;
+          const slab=stairs&&len>=9&&j*len/n>3&&j*len/n<len-3&&S.carriageGap(a,b)>3;
           const underGate=abs(a-stations[36].x)<6.3&&b>stations[36].z-31.3&&b<stations[36].z+6;
           const throughLot=kind==='service'&&Foothills5.inLot(a-(u-x)/(2*n)-S.zooDx,b-(v-z)/(2*n)-S.zooDz);
-          const paved=j&&!underGate&&!throughLot&&!onApron(a,b)&&!S.yard(a,b)&&(forecourt||!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n)));
+          const paved=j&&!underGate&&!throughLot&&!onApron(a,b)&&(road.templeRamp||!S.yard(a,b))&&(forecourt||!S.board(a-(u-x)/(2*n),b-(v-z)/(2*n)));
           const inside=avenue?median[i-1]+(median[i]-median[i-1])*j/n:width*.5;
           for(let k=0;k<=4;k++){
             const r=(inside+(avenue?width*.32:width*.5))*k*.25-inside,xx=a-r*sin(angle),zz=b+r*cos(angle),q=p.length/3;
             // Keep the paved switchback above unpaved spurs at crossings.
-            const lift=(avenue||surface===drive)?.083:surface===detail?.054:.043;
+            const lift=pavedLane?.062:(avenue||surface===drive)?.083:surface===detail?.054:.043;
             const deck=S.lookouts.some(o=>abs(o.x-xx)<3.9&&abs(o.z-zz)<3.9);
             const surfaceY=deck?ground(xx,zz)+.018:stairs?ground(xx,zz)+(slab?-.11:.046):paving(xx,zz)+lift;
             const underDeck=S.summitDeck(xx,zz,.25)||hypot(xx-stations[5].x,zz-stations[5].z)<5.4;
             const recess=.155*min(1,max(0,(2.15-southSteps(xx,zz))*1.26));
             p.push(xx,underDeck?min(surfaceY,S.peak-.03):surfaceY-recess,zz);
-            uv.push(k/4,(dist+len*j/n)/width);
+            const open=surface===drive&&(k===0||k===4)&&S.joined(xx,zz,road);
+            uv.push(open?(k?.81:.19):k/4,(dist+len*j/n)/width);
             if(k&&paved)ix.push(q-6,q-1,q,q-6,q,q-5);
           }
         }
@@ -1995,6 +1998,18 @@ const Dashu5Scene=(()=>{
       }
     }
     banks.clear();
+    // Face the incoming walk, beyond the far kerb and outside the loop.
+    // Both directions stay readable from the apron without a HUD overlay.
+    {
+      const x=423.1,z=-796.3,y=ground(x,z),yaw=1.13;
+      const board=document.createElement('canvas');board.width=512;board.height=144;
+      Patina.sign(board.getContext('2d'),'← 登山道    环山路 →','trail','',49);
+      for(const d of [-.72,.72])box(x+d*cos(yaw),y+.68,z-d*sin(yaw),.105,1.85,.105,0x53402e,yaw);
+      box(x,y+1.64,z,2.34,.69,.107,0x80664c,yaw);
+      const face=mesh(new T.PlaneGeometry(2.24,.63),new T.MeshBasicMaterial({map:texture(board)}),'站点牌 · 北门岔口');
+      face.position.set(x+.06*sin(yaw),y+1.64,z+.06*cos(yaw));face.rotation.y=yaw;
+      for(const d of [-.72,.72])obstacles.push({x:x+d*cos(yaw),z:z-d*sin(yaw),r:.08});
+    }
     // Sign heights use the playable summit datum. Keep signs clear of
     // intersecting roads, railings, the view up the steps and bike parking.
     for(const st of stations){

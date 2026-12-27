@@ -40,24 +40,24 @@ const ParkRoute=(()=>{
     }
     return false;
   }
-  function clear(x,z,r=.24){
-    return Shushan.walkable(x,z,r)&&clearOfObstacles(x,z,r);
+  function clear(x,z,r=.24,below=false){
+    return Shushan.walkable(x,z,r)&&clearOfObstacles(x,z,r,below);
   }
   // Other parks supply their own ground test. Share the obstacle buckets
   // so a long route does not scan every tree and railing on every sample.
-  function clearOfObstacles(x,z,r){
+  function clearOfObstacles(x,z,r,below=false){
     if(!bins)index();
     if(r>.65){
       // Wide bicycle / AI probes can straddle multiple obstacle cells.
       for(let i=floor((x-r)/4);i<=floor((x+r)/4);i++)
         for(let j=floor((z-r)/4);j<=floor((z+r)/4);j++){
           const bucket=bins.get(i*1024+j);
-          if(bucket)for(const o of bucket)if((o.x-x)**2+(o.z-z)**2<(o.r+r)**2)return false;
+          if(bucket)for(const o of bucket)if(!(below&&o.overhead)&&(o.x-x)**2+(o.z-z)**2<(o.r+r)**2)return false;
         }
       return true;
     }
     const list=bins.get(cell(x,z));
-    if(list)for(const o of list)if((x-o.x)**2+(z-o.z)**2<(o.r+r)**2)return false;
+    if(list)for(const o of list)if(!(below&&o.overhead)&&(x-o.x)**2+(z-o.z)**2<(o.r+r)**2)return false;
     return true;
   }
   const yard=(x,z)=>Shushan.yard?Shushan.yard(x,z):typeof Kaifu!=='undefined'&&Kaifu.yard(x,z);
@@ -72,11 +72,13 @@ const ParkRoute=(()=>{
   const RIDE=0,FOOT=1,BLOCKED=2;
   // Rise / horizontal run. The steepest signed road is just under 43%.
   const bikeGrade=.43,walkGrade=.72,towerGrade=.81,crossGrade=.9;
-  function passage(x,z,u,v,place=4,riding=false){
+  function passage(x,z,u,v,place=4,riding=false,below=false){
     if(place===3)return RIDE; // Flat lake path and 13 cm pier lips.
     const dx=u-x,dz=v-z,d=Math.sqrt(dx*dx+dz*dz);
     if(d<1e-8)return RIDE;
-    const mountain=place===4||place===5,ground=mountain?Shushan.floor:Trail.floor;
+    const mountain=place===4||place===5;
+    const street=mountain&&(below||riding&&Shushan.underpass?.((x+u)/2,(z+v)/2));
+    const ground=street?Shushan.ground:mountain?Shushan.floor:Trail.floor;
     // Check cross-slope on natural hills. The mainland quay has a
     // vertical side next to the riding surface, not a slanted road.
     const hillside=mountain||(place===6&&z<144-Laoshan.gap);
@@ -104,10 +106,11 @@ const ParkRoute=(()=>{
   // Check the swept footprint, not just waypoint centres. The circular
   // tree and fence collisions are exact. Terrain and doorways use the
   // actual walk surface. Every link must pass the same slope check.
-  function open(a,b,r=.24){
+  function open(a,b,r=.24,below=false){
     const [x,z]=a,dx=b[0]-x,dz=b[1]-z,d2=dx*dx+dz*dz;
-    if(!d2)return clear(x,z,r)&&(!network.riding||!walkOnly(x,z));
-    if(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1])===BLOCKED)return false;
+    if(network.riding&&Shushan.underpass?.(x+dx/2,z+dz/2))below=true;
+    if(!d2)return clear(x,z,r,below)&&(!network.riding||!walkOnly(x,z));
+    if(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1],4,false,below)===BLOCKED)return false;
     const temple=yard(x,z)||yard(...b);
     const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
     for(let i=0;i<=n;i++){
@@ -118,6 +121,7 @@ const ParkRoute=(()=>{
           !Shushan.walkable(u-dz*.025/d,v+dx*.025/d)))return false;
       const list=bins.get(cell(u,v));
       if(list)for(const o of list){
+        if(below&&o.overhead)continue;
         const ox=o.x-x,oz=o.z-z,t=max(0,min(1,(ox*dx+oz*dz)/d2));
         if((ox-dx*t)**2+(oz-dz*t)**2<(o.r+r)**2)return false;
       }
@@ -157,13 +161,16 @@ const ParkRoute=(()=>{
   function build(){
     if(!bins)index();
     const nodes=[],grid=new Map();
+    const routes=lines(),street=routes.indexOf(Shushan.northRoad);
     function link(i,j,d){
       const a=nodes[i],b=nodes[j];
-      if(!open(a.p,b.p))return;
+      const below=(a.id===street||b.id===street)&&Shushan.underpass(...a.p);
+      if(below&&a.id!==b.id)return; // no turn from road to bridge above
+      if(!open(a.p,b.p,.24,below))return;
       const weight=d*(a.walk||b.walk?3:1);
       a.edges.push([j,weight]);b.edges.push([i,weight]);
     }
-    lines().forEach((line,id)=>{
+    routes.forEach((line,id)=>{
       let previous;
       function add(p){
         const [x,z]=p,k=cell(x,z),i=nodes.length;
@@ -366,7 +373,7 @@ const ParkRoute=(()=>{
   }
   function rideTo(x,z,goal,index){return planTo(x,z,goal,index,true)}
   function planTo(x,z,goal,index,riding=false){
-    if(![x,z,...goal].every(Number.isFinite)||Shushan.westBound()===-64||!clear(x,z))return null;
+    if(![x,z,...goal].every(Number.isFinite)||Shushan.westBound()===-64||!clear(x,z,.24,riding&&Shushan.underpass?.(x,z)))return null;
     if(riding&&walkOnly(x,z))return null;
     const start=[x,z];
     if(distance(start,goal)<1e-7)return [start];

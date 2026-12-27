@@ -87,7 +87,7 @@ const Dashu5Polish=(()=>{
         for(let i=0;i<=n*3;i++){
           const t=i/(n*3),px=x+(u-x)*t,pz=z+(v-z)*t;
           if(i%3===0)part(px,a+(b-a)*t+.5,pz,.087,1.08,.087,iron);
-          obstacles.push({x:px,z:pz,r:.105});
+          obstacles.push({x:px,z:pz,r:.105,overhead:S.underpass(px,pz)});
         }
       }
       for(const f of S.crossing){
@@ -116,7 +116,8 @@ const Dashu5Polish=(()=>{
       rail(191.4,-1086.62,191.84,-1046.6,h,h);
       rail(193.74,-1086.62,194.17,-1048.95,h,h);
       rail(191.84,-1046.6,194.18,-1046.6,h,h);
-      for(const [x,z] of [[186,-1087.79],[200.7,-1087.79],[192.57,-1087.79],...[0,1,2,3,4,5].map(i=>[192.65+i*.07,-1081+i*6.5])]){
+      for(const [x,z] of [[186,-1087.79],[200.7,-1087.79],[192.57,-1087.79],...[0,5].map(i=>[192.65+i*.07,-1081+i*6.5])]){
+        // Keep the entire avenue clear, with supports at both abutments.
         const y=ground(x,z)-.52;
         part(x,(h+y)/2-.2,z,.64,h-y-.38,.64,0x8b8b80);
         part(x,y+.52,z,1.04,.53,1.04,0x666a61);
