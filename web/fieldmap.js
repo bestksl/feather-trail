@@ -54,7 +54,7 @@ const FieldMap=(()=>{
       g.lineWidth=w/Math.sqrt(factor);g.strokeStyle=color;g.stroke();
     };
     const route=points=>{line(points,place===7?12:sc*2.65,'#392917');line(points,place===7?7:sc*1.55,'#e4c38b')};
-    const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(a+i));
+    const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(Math.min(a+i,b)));
     const lakeBlue='#285968';
     if(place===7)Heng.chart({g,line,route,samples,px,pz,dots:false});
     else if(place<2){
@@ -76,8 +76,7 @@ const FieldMap=(()=>{
         g.beginPath();
         for(const [x,z] of [...left,...right.reverse()])g.lineTo(px(x),pz(z));
         g.fillStyle=lakeBlue;g.fill();
-        route(samples(-21,21,z=>[Trail.path(z),z]));
-        for(const z of Trail.bridges)route([[Trail.shore(z)-1.55,z],[Trail.far(z,place)+1.55,z]]);
+        for(const points of Trail.creekLines(place,samples))route(points);
       }
     }else if(lake){
       for(let j=0;j<2800;j++){
@@ -94,16 +93,16 @@ const FieldMap=(()=>{
         const a=rnd()*6.283,k=.2+rnd()*.6;g.fillStyle='#9bded637';
         g.fillRect(px(Trail.lake3.x+Math.cos(a)*Trail.lake3.rx*k),pz(Trail.lake3.z+Math.sin(a)*Trail.lake3.rz*k),6+rnd()*20,2);
       }
-      for(const f of [Trail.lakeRoad,Trail.parkRoad,Trail.inland])route(samples(-128,128,x=>[x,f(x)]));
+      for(const f of [Trail.lakeRoad,Trail.parkRoad,Trail.inland])route(samples(-122,122,x=>[x,f(x)]));
       for(const s of [-1,1]){
-        route(samples(10,192,z=>[s*Trail.avenue(z),z]));
-        route([[26*s,10],[26*s,104]]);
+        route(samples(9.7,196,z=>[s*Trail.avenue(z),z]));
+        route([[26*s,9.7],[26*s,104]]);
         route([[48*s,10],[48*s,-17]]);
         g.fillStyle='#e9a66b';g.fillRect(px(s*48)-18,pz(-18),36,30);
       }
-      route([[0,20],[0,116]]);route([[0,167.5],[0,192]]);
+      route([[0,9.7],[0,116]]);route([[0,167.5],[0,196]]);
       for(const pts of Trail.outerPaths3)route(pts);
-      route(samples(104,192,z=>[Trail.redTrail(z),z]));
+      route(samples(104,196,z=>[Trail.redTrail(z),z]));
       // 镜秋湖环湖步道与荷风栈道
       g.beginPath();for(const [x,z] of Trail.lake3.outline(1.12))g.lineTo(px(x),pz(z));g.closePath();
       g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
@@ -144,8 +143,8 @@ const FieldMap=(()=>{
       g.beginPath();for(const [x,z] of Trail.lake2.outline(1.1))g.lineTo(px(x),pz(z));g.closePath();
       g.lineWidth=sc*2.5;g.strokeStyle='#392917';g.stroke();
       g.lineWidth=sc*1.5;g.strokeStyle='#e4c38b';g.stroke();
-      route([[0,100.2],[0,114.6]]);
-      g.fillStyle='#e9a66b';g.fillRect(px(0)-7,pz(100.2),14,(114.6-100.2)*sc);
+      route([[0,100.2],[0,118.4]]);
+      g.fillStyle='#e9a66b';g.fillRect(px(0)-7,pz(100.2),14,(118.4-100.2)*sc);
       for(const z of Trail.bridgesAt(2)){
         route([[-49,z],[z===-5?21.4:49,z]]);
         line([[Trail.shore(z)-1,z],[Trail.far(z,2)+1,z]],Math.max(5,sc*2.1),'#ff944d');

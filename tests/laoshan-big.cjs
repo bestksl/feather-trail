@@ -411,8 +411,15 @@ for(const [x,z] of [...Laoshan.ringRoad,[148.685,24.027],[-97.693,58]]){
   assert(Math.abs(hit.point.y-Laoshan.floor(x,Z(z)))<1,'环岛路地面错位 '+[x,z]);
   assert(Math.abs(hit.point.y-land.terrainAt(x,Z(z)))<.002,'环岛路落脚错位 '+[x,z]);
 }
-for(const [x,z] of [[-20,27],[-2.06,27],[0,Z(90)],[-176,Z(-100)]])
+for(const [x,z] of [[-20,27],[-2.06,27],[0,Z(90)],[-418,Z(-292)]])
   assert.equal(land.terrainAt(x,z),Laoshan.floor(x,z),'码头高度 '+[x,z]);
+// The old village pier was buried by the surveyed terrain. Both ends and
+// the former crosspiece must now follow the hillside, not a 1.1 m deck.
+for(const [x,z] of [[-176,-100],[-169,-120],[-169,-140]]){
+  const v=Z(z);
+  assert(!Laoshan.board(x,v)&&Laoshan.floor(x,v)>15);
+  assert(Math.abs(land.terrainAt(x,v)-Laoshan.floor(x,v))<.35);
+}
 // The southern terraces used to cross the lake plane and a bank that
 // rose 13 m across one house. Check actual rendered ground at each wall,
 // threshold and awning, including the coarser grid west of the lane.

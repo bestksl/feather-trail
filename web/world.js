@@ -463,7 +463,7 @@ const World = (() => {
     if(cam.jumpTime>0)lastFoot=cam.walked;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
-      const material=cam.place===7?(Heng.woodAt(cam.x,cam.z)?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Math.abs(cam.x-Trail.path(cam.z)))<1.37?'gravel':'grass';
+      const material=cam.place===7?(Heng.woodAt(cam.x,cam.z)?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Trail.creekPath(cam.x,cam.z,cam.place))<1.37?'gravel':'grass';
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;

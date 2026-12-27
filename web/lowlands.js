@@ -574,7 +574,7 @@ const Lowlands=(()=>{
         }
       }
       shelter(48,-15,6.2,5.75);lodge(-48,27,6.8,0xcc9e64);
-      for(let z=28;z<75;z+=5.6)for(const x of [-4.3,4.3])tree(x,z,rand(7,11),0xffd531);
+      for(let z=28;z<75;z+=5.6)for(const x of [-4.3,4.3])tree(x,abs(z-Trail.inland(x))<2?z-2.35:z,rand(7,11),0xffd531);
       for(let i=0;i<330;i++){
         const x=rand(-77,77),z=rand(.65,86);
         if((abs(x)<19&&z<26)||abs(x)<6||abs(abs(x)-48)<5&&z<12||
@@ -589,8 +589,8 @@ const Lowlands=(()=>{
       // 荷风栈道：从环湖步道北端伸进镜秋湖的木栈道（pier3At / floor .13）。
       for(let i=0,z=115.2;z<132.6;z+=.25,i++)box(0,.058,z,3.46,.125,.238,i%3?0xba8150:0xb6753e);
       for(const s of [-1,1]){
-        for(let z=116.3;z<132.8;z+=3.3)post(s*1.68,z,1.02,.1);
-        for(const h of [.42,.9])box(s*1.68,h,123.9,.07,.075,16.9,wood);
+        for(let z=117.9;z<132.8;z+=3.3)post(s*1.68,z,1.02,.1);
+        for(const h of [.42,.9])box(s*1.68,h,125.1,.07,.075,14.4,wood);
         box(s*1.66,.14,123.9,.1,.16,17,trim);
       }
       // 红枫岗观景亭、四个新站点木牌。
@@ -668,14 +668,14 @@ const Lowlands=(()=>{
       bench(3.6,170.9,0);bench(48.4,138,-PI/2);bench(-48.4,142,PI/2);bench(40,125.9,-1.95);
     }else{
       lodge(-40,-61,7,0xfff6de);lodge(-30,-58,6,0xe9dcc3);lodge(-42,-44,6,0xf0e6d1);
-      shelter(-4,-57,6.6,5);
+      shelter(-5.5,-57,6.6,5);
       for(const s of [-1,1]){
-        for(let i=0;i<8;i++)box(-4+s*2.61,.16+i*.18,-57,.13,.17,3.8,i%2?wood:trim);
-        box(-4+s*2.61,2.44,-57,.12,.66,3.8,wood);
+        for(let i=0;i<8;i++)box(-5.5+s*2.61,.16+i*.18,-57,.13,.17,3.8,i%2?wood:trim);
+        box(-5.5+s*2.61,2.44,-57,.12,.66,3.8,wood);
       }
-      for(let i=0;i<7;i++)box(-4,.1+i*.15,-58.87,5.2,.14,.12,wood);
-      for(let i=-2;i<=2;i++)obstacles.push({x:-4+i,z:-58.87,r:.49});
-      for(const x of [-6.61,-1.39])for(let i=-1.5;i<=1.5;i+=.75)obstacles.push({x,z:-57+i,r:.34});
+      for(let i=0;i<7;i++)box(-5.5,.1+i*.15,-58.87,5.2,.14,.12,wood);
+      for(let i=-2;i<=2;i++)obstacles.push({x:-5.5+i,z:-58.87,r:.49});
+      for(const x of [-8.11,-2.89])for(let i=-1.5;i<=1.5;i+=.75)obstacles.push({x,z:-57+i,r:.34});
       // The wheel dips into the side of the channel.
       const x=Trail.far(34,2)-.95,z=34,y=2.1;
       for(let j=0;j<24;j++){
@@ -687,7 +687,7 @@ const Lowlands=(()=>{
         }
         box(x,y+2.48*cos(a),z+2.48*sin(a),1.5,.55,.12,trim,0,a);
       }
-      box(x+1.35,y,z,4.5,.21,.24,wood);post(x+3.36,z,2.25,.19);
+      box(x+.78,y,z,3.3,.21,.24,wood);post(x+2.1,z,2.25,.19);
       for(const [sx,sz,i] of [[-42,-56,2],[-.6,-55.8,3],[39,9,4],[21,39,5],[-15,49,6]])sign(sx,sz,Trail.parks[id].stations[i].name,0);
       for(let n=0;n<112;n++){
         const x=rand(-56,56),z=rand(-70,70);

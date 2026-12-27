@@ -504,12 +504,7 @@ const Ferry=(()=>{
       }
     }
     if(kind!==1){
-      line(series(70,t=>[-178+34*cos(t*2*PI),246+28*sin(t*2*PI)]),track,3.2);
-      line(series(50,t=>[50*cos(t*2*PI),300+11*sin(t*2*PI)]),track,3.2);
-      for(const x of [-260,-88,0,88,260])line([[x,Laoshan.coast(x)+4.5],[x,380]],track,3);
-      for(const f of [x=>Laoshan.coast(x)+4.5,x=>225,x=>259+5*cos(x*.041),x=>372+12*sin(x*.024)]){
-        line(series(120,t=>{const x=-350+650*t;return [x,f(x)]}),track,2.3);
-      }
+      for(const points of Laoshan.shoreRoutes())line(points,track,2.8);
     }
     for(const [z,dir,w] of [[204,-1,57],[79,1,43]]){
       const v=Laoshan.worldZ(z);

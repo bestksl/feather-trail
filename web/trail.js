@@ -46,7 +46,7 @@ const Trail=(()=>{
   const outerBridges=[-98,100,110];
   const outerPaths2=[
     [[-108,-98],[108,-98]],[[-108,192],[108,192]],
-    [[-108,-98],[-108,192]],[[108,-98],[108,192]],
+    [[-108,-98],[-108,200]],[[108,-98],[108,200]],
     [[-80,-98],[-80,192]],[[80,-98],[80,192]],
     [[-49,-98],[-49,192]],[[49,-98],[49,192]],
     [[-108,100],[108,100]],
@@ -83,6 +83,21 @@ const Trail=(()=>{
     }
     return d;
   };
+  // Separate returns keep both banks open without inventing ford crossings.
+  const creekLoops=[0,1].map(p=>[
+    [[path(-19),-19],[-5,-18.6],[-7.6,-14],[-7.1,-7],[-8.7,-1],[-6.7,6],[-6.2,11],[-5.1,16],[path(16),16]],
+    [[far(-19,p)+2.45,-19],[13.3,-18],[13.5,-14.3],[12,-8],[12.25,-5],[12.1,2],[11.5,9],[13.3,15],[12,18.5],[far(18.5,p)+2.45,18.5]]
+  ]);
+  function creekPath(x,z,p){
+    const bank=far(z,p)+2.45;
+    let d=min(max(-19-z,z-16,abs(x-path(z))),max(-19-z,z-18.5,abs(x-bank)*1.28));
+    for(const b of bridges)d=min(d,abs(b-z)*1.2+max(0,path(z)-x,x-bank));
+    return d<.8?d:min(d,polyDist(x,z,creekLoops[p]));
+  }
+  function creekLines(p,samples){
+    return [...creekLoops[p],samples(-19,16,z=>[path(z),z]),samples(-19,18.5,z=>[far(z,p)+2.45,z]),
+      ...bridges.map(z=>[[path(z),z],[far(z,p)+2.45,z]])];
+  }
   function dike(x,z){
     // Old dikes remain exact in the core and continue through the north and
     // south polders; they stop at the outer loop and at the lake promenade.
@@ -100,10 +115,10 @@ const Trail=(()=>{
   const avenue=z=>55+3*sin(z*.15);
   const inland=x=>68+2*sin(x*.11);
   function parkPath(x,z){
-    return min(abs(z-lakeRoad(x)),abs(z-parkRoad(x)),abs(z-inland(x)),
+    return min(max(abs(x)-122,min(abs(z-lakeRoad(x)),abs(z-parkRoad(x)),abs(z-inland(x)))),
       max(0,9.7-z,z-196,abs(abs(x)-avenue(z))),
-      max(0,9.7-z,z-106,abs(abs(x)-26)),
-      max(0,20-z,z-116,abs(x)),
+      max(0,9.7-z,z-104,abs(abs(x)-26)),
+      max(0,9.7-z,z-116,abs(x)),
       max(0,167.5-z,z-196,abs(x)),
       max(0,z-10,abs(abs(x)-48)),
       max(0,9.7-z,z-196,abs(abs(x)-122)),
@@ -201,7 +216,7 @@ const Trail=(()=>{
     // Shore rocks around 横城湖 (D≈0.98), including a close group by the pier.
     ...[[-70,.44],[-55,.36],[-38,.5],[-20,.4],[-5,.34],[-110,.38],[-125,.5],[-142,.42],[-158,.36],[-174,.46],
       [44,.42],[52,.48],[125,.38],[142,.46],[160,.36],[20,.42]]
-      .map(([deg,h])=>{const a=deg*Math.PI/180;return [46*.98*cos(a),h,138+26*.98*sin(a)]}),
+      .map(([deg,h])=>{const [x,z]=lake2.point(deg*Math.PI/180,.98);return [x,h,z]}),
     // Mudflat stones just above the water line at D≈0.86 (h<0).
     ...[-40,-65,-115,-140,40,65,115,140,0,180,25,205].map(a=>
       [46*.86*cos(a*Math.PI/180),-.15-(a>0?.02:0),138+26*.86*sin(a*Math.PI/180)]),
@@ -235,8 +250,8 @@ const Trail=(()=>{
   for(const z of [-63,-58,-45,-39,37,42,48,56,62]){
     marshOuter.push([shore(z)-.7,.41,z],[far(z,2)+.25,1.15,z-1.3],[shore(z)+.43,-.17,z+1.4]);
   }
-  for(const [x,z] of [[-44,-56],[-33,-48],[-32,-28],[-47,-11],[-35,8],[-45,22],[-32,36],[-24,49],[-9,43],
-      [37,-56],[29,-44],[39,-32],[44,16],[30,32],[41,48],[24,56]]){
+  for(const [x,z] of [[-44,-56],[-33,-48],[-32,-28],[-47,-11],[-35,8],[-45,22],[-32,36],[-26,47],[-9,43],
+      [37,-56],[29,-44],[39,-32],[42,10.5],[30,32],[41,48],[24,56]]){
     marshOuter.push([x,1.17,z],[x+4,.39,z+2]);
   }
   for(let n=0;n<12;n++){
@@ -318,10 +333,10 @@ const Trail=(()=>{
   const limbs=[
     [2.52,4.82,.62,1.61,5.46],[-4.16,2.98,-.96,2.11,3.86],
     [1.54,.74,.94,1.46,-.51],[-4.84,9.2,-3.03,1.88,8.12],
-    [-5.83,-2.56,-3.62,2.5,-1.85],[1.08,-8.75,-.63,1.67,-8.14],
+    [-5.83,-2.56,-3.62,2.5,-1.85],[1.08,-8.75,-.63,2.17,-8.14],
     [-4.89,-12,-2.98,2.19,-11.35],[1.94,-15.6,.21,1.22,-15.33],
     [-9.16,5.41,-7.64,1.94,4.34],[-8,15.5,-5.83,2.75,14.53],
-    [-3.09,18.5,-1.35,1.56,17.65],[1.66,13.8,.12,1.21,13.93],
+    [-3.69,18.9,-1.35,1.96,17.65],[1.66,13.8,.12,1.21,13.93],
     [14.69,8.7,13.52,1.71,7.73],[14.42,-.08,13.26,2.1,-.68],
     [15.46,-11.77,13.71,1.33,-11.38],[-12,-8.7,-10.24,1.39,-7.55]
   ];
@@ -421,7 +436,7 @@ const Trail=(()=>{
       return h;
     };
   }
-  return {pathIndex,parks,dike,pond,pier,lakeRoad,parkRoad,avenue,inland,parkPath,lakeBranches,lakePosts,lake3Branches,lake3Posts,lake3Bank,
+  return {creekPath,creekLines,pathIndex,parks,dike,pond,pier,lakeRoad,parkRoad,avenue,inland,parkPath,lakeBranches,lakePosts,lake3Branches,lake3Posts,lake3Bank,
     redTrail,outerPaths2,outerPaths3,outerBridges,shore,far,path,water,board,walkable,elevation,floor,limbs,perches,dryPerch,pools,
     bridges,bridgesAt,halfBridge,paiWalk,paiDistance,islets,archAt,archY,bounds2,bounds3,lake2,lake2D,ring2,pier2At,lake3,lake3D,ring3,pier3At,lakeWaterEdge,lakeWaterScale};
 })();

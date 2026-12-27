@@ -141,7 +141,7 @@ const Habitat=(()=>{
     // The trail and riverbed are cut into the same continuous mesh.
     function trailDistance(x,z){
       if(marsh)return Trail.dike(x,z);
-      return min(abs(x-path(z)),abs(x-far(z)-2.45)*1.28,...bridges.map(b=>abs(b-z)*1.2+max(0,path(z)-x,x-far(z)-2.6)));
+      return Trail.creekPath(x,z,cherry?1:0);
     }
     const terrain=new T.PlaneGeometry(marsh?264:88,marsh?330*292/236:88,marsh?330:412,marsh?292:236).rotateX(-PI/2);
     if(marsh)terrain.translate(0,0,47+330*28/236);
@@ -402,7 +402,7 @@ const Habitat=(()=>{
     }
     if(!marsh)for(let j=0;j<84;j++){
       const x=r(-18,17),z=r(-22,22);
-      if(x>-5.3&&x<14.6||abs(x-path(z))<2.85||bridges.some(b=>abs(b-z)<1.74))continue;
+      if(x>-5.3&&x<14.6||trailDistance(x,z)<1.85||bridges.some(b=>abs(b-z)<1.74))continue;
       if(obstacles.some(o=>o.r>.1&&hypot(o.x-x,o.z-z)<3.04))continue;
       tree(x,z,r(4.5,9.2),true);
     }

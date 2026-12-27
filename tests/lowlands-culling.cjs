@@ -39,7 +39,8 @@ function checkGround(scene,land,id){
 // plus the homes with material-based tiles in place of individual rods.
 // Six benches and two planting beds. The pavilion now has four real
 // piers without a solid centre, and just one sign attached to the beam.
-const damInstances=16388,damObstacles=8139+6*3+2*4-2;
+// Reconnecting the village paths changes the deterministic roadside placement.
+const damInstances=16376,damObstacles=8169;
 // Three fittings per sign, one gable and two seven-piece entries per house.
 const fittings=(boards,houses)=>3*boards+15*houses;
 const ringTrees=Trail.lake3Branches.length-8;

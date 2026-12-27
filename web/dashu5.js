@@ -364,7 +364,16 @@ const Dashu5=(()=>{
   const court=(x,z)=>{const c=campus(x,z);return abs(c[0])<170&&c[1]>-90&&c[1]<390;};
   const yard=(x,z)=>court(x,z)&&KaifuPark.inside(...campus(x,z));
   const board=(x,z)=>court(x,z)&&KaifuPark.deck(...campus(x,z));
-  for(const route of KaifuPark.paths){const line=route.map(([u,q])=>axis(u,q));network.push(line);bikePaths.push(line);}
+  for(const route of KaifuPark.paths){
+    const points=route.map(([u,q])=>axis(u,q));
+    network.push(points);bikePaths.push(points);
+    // The halls have tiled floors. Only the two outdoor paths need
+    // separate ribbons through the gardens and a line on the map.
+    if(route===KaifuPark.paths[1]||route===KaifuPark.paths[2]){
+      roads.push({name:route===KaifuPark.paths[1]?'开福寺绕池步道':'开福寺西廊步道',
+        points,kind:'paving',width:2.4,templeRamp:true});
+    }
+  }
   // Short walk-in links, kept out of the bike graph. Approach the
   // pavilion between its posts and reach the lookout via the dry bank.
   for(const [i,name,end] of [[10,'蜀峰亭小径',[-286.6,-196.65]],[20,'开福寺观景坡道',axis(-84,55.51)]]){
@@ -375,7 +384,7 @@ const Dashu5=(()=>{
   // Paved access to the central walk and the two parking aisles.
   // The existing avenue surface takes precedence across the crossing.
   for(const [u,end,width] of [[0,-68,6],[-30,-40,5.5],[30,-26,5.5]]){
-    const points=[axis(u,-20),axis(u,end)];
+    const points=[axis(u,u<0?-16:u>0?-15:-20),axis(u,end)];
     roads.push({name:'山门前场',kind:'paving',width,points});
     if(!u)network.push(points);
   }
@@ -482,6 +491,50 @@ const Dashu5=(()=>{
   foot('north-link',[[204.38,-1047.78],[205.95,-1047.78],[205.95,-1044.6],[198,-1023],[201,-981],[190,-957],[171.4,-935.16]]);
   roads.push({name:'东眺台小径',kind:'trail',width:1.9,points:[[-5.04,-5.98],[-7.21,-10.77]]});
   network.push(roads[roads.length-1].points);
+  // Game footpaths linking interrupted survey tracks. Include these before
+  // building surface, planting, fence openings and walking indices.
+  const links=[
+    [[-48.5,65.31],[-39,74],[-23.9,91.94]],
+    [[-706.96,-80.49],[-691.46,-88.71]],
+    [[1036.69,376.48],[1017,373],[986,378],[973.02,381.85]],
+    [[708.02,-1143.96],[710.63,-1131.15]],
+    [[612.78,-1047.26],[614,-1072],[608,-1089],[600.42,-1109.08]],
+    [[-1779.99,-948.03],[-1819.27,-947.25]],
+    [[1211.5,-320.06],[1236,-323],[1268.3,-319.46]],
+    [[1196.45,-319.93],[1165,-314],[1120,-303],[1094,-292],[1049.86,-283.74]],
+    [[591.19,-124.98],[591.46,-117.24]],
+    [[685.22,-1000.38],[683.11,-999.33]],
+    [[-536.22,84.23],[-524,97],[-516.43,119.54]],
+    [[-326.92,533.28],[-326.83,571.56]],
+    [[-30.26,637.3],[-35.96,608.68]],
+    [[-35.96,608.68],[-35.96,581.18]],
+    [[31.88,609.08],[31.88,581.18]],
+    [[51.75,639.69],[50,617],[31.88,609.08]],
+    [[1006.98,105.77],[1006.02,91.21]],
+    [[941.01,118.63],[920.55,105.12]],
+    [[1108.93,83.19],[1097.44,97.03]],
+    [[1049.86,-283.74],[1042.67,-259.45]],
+    [[-1942.07,-759],[-1930,-776],[-1918.65,-797.91]],
+    [[-1905.37,-211.74],[-1914.33,-218.65]],
+    [[-1868.13,-193.88],[-1883,-199],[-1905.37,-211.74]],
+    [[-1748.89,-31.05],[-1739.25,-34.07]],
+    [[-1930.46,-954.55],[-1940.24,-927.02]],
+    [[-1686.84,176.8],[-1667,179],[-1643.47,190.56]],
+    [[-1845.49,131.63],[-1817,144],[-1790.36,147.32]],
+    [[-1731.38,42.6],[-1706.81,46.06]],
+    [[-1382.36,-284.81],[-1404.52,-301.14]],
+    [[-1940.24,-927.02],[-1930.78,-911.54]],
+    [[-1997.48,-140.61],[-2012,-169],[-1994,-195],[-1956,-216],[-1919.49,-224.83]],
+    [[-1915.39,-290.45],[-1908.07,-310.5]],
+    [[-1908.07,-310.5],[-1909.26,-314.58]],
+    [[-1901.82,-312.93],[-1903.32,-316.45]],
+    [[-583.6,292],[-590.49,283.87]],
+    [[-7.21,-10.77],[-3.73,-7.3]]
+  ];
+  for(const points of links){
+    roads.push({name:'林间连通步道',kind:'trail',width:2.35,points});
+    network.push(points);
+  }
   function crossingY(x,z){
     if(x<178||x>209||z< -1089.2||z> -1046.45)return;
     for(const f of crossing)if(abs(z-f.z)<=1.21&&x>=f.x&&x<=f.u)
@@ -541,7 +594,10 @@ const Dashu5=(()=>{
     [gateEnd(0,28,44),[552,-755],[608,-733],[694,-662],[721,-648],[751,-642],
      [771,-545],[808,-401],[675,-378],[598,-337],[610,-227],[601,-215],[625,-139],
      [712,-155],[712,-124],[880,-139],[917,-3],[912,63],[896,95],[781,93],
-     [758,237],[739,289],[665,372],[641,403],[615,465],[604,513],[602,554],
+     [758,237],[739,289],
+     // Stay outside the Kaifu return walk and cross the three gate
+     // aisles at right angles so they only open their actual width.
+     axis(120,-21),axis(68,-16.5),axis(42,-16.5),axis(24,-17.85),axis(0,-19.65),axis(-27,-24),[604,513],[602,554],
      [307,555],[24,554],[-4,547],gateEnd(1,60,10.3)],
     // Wangjiang, Fenglin, north woods and the inner side of the ring road.
     [gateEnd(1,-26.4,-45),[-115,555],[-137,554],[-426,555],[-645,557],[-971,583],[-1104,594],

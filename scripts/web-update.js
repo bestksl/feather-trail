@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山北门进山后，左转走登山路，右转接环山路。南门和西入口也补齐了铺装。','补上登山石阶与西扩园断开的路段，湖边步道绕开水面，动物园坡道更平缓。','长江西路天桥上下分层通行，步行可过桥，骑车走桥下。'];
+  const notes=['大蜀山接通了 36 段步道，进山后多了几条回环路线。','横排头村道绕开民房，姥山岛修正了岸边步道和坡道。','春樱花径两岸新增回路，牛角大圩和金秋湖畔接通了外圈。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

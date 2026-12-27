@@ -3,6 +3,8 @@ import {readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import outlines from './focus.cjs';
+import gradeRoads from './laoshan-grades.cjs';
+gradeRoads();
 const web=new URL('../web/',import.meta.url),read=f=>readFileSync(new URL(f,web));
 const js=[...read('index.html').toString().matchAll(/<script src="(\w+\.js)"/g)].map(m=>m[1]).filter(k=>k!=='files.js'&&k!=='start.js');
 const sizes={},rev={};

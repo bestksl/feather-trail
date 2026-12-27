@@ -275,7 +275,7 @@ const Waypoint=(()=>{
     if(Trail.board(x,z,p))return true;
     if(p===3)return Trail.parkPath(x,z)<1.1;
     if(p===2)return Trail.dike(x,z)<1.1;
-    return Math.abs(x-(!p&&TrailGS.active?0:Trail.path(z)))<1;
+    return !p&&TrailGS.active?Math.abs(x)<1:Trail.creekPath(x,z,p)<1;
   }
   function landing(x,z){
     const p=cam.place;

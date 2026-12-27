@@ -460,7 +460,7 @@ const Heng=(()=>{
   const towWidth=2.36;
   const eastGrade=z=>crest+(6-crest)*blend((z+90)/70);
   const ENTRY=[[260,15],[175,20],[135,20],[114,20],[94,20],[73,20]];
-  const HILL_LOOP=[[70.5,51],[76,53.5],[84,58],[94,61],[104,58],[109,50],[107,41],[100,35],[90,34],[82,39],[80,46],[86,50],[80,55],[74,62],[69,67]];
+  const HILL_LOOP=[[70.5,51],[76,53.5],[84,58],[94,61],[104,58],[109,50],[107,41],[100,35],[90,34],[82,39],[80,46],[84.91,49.27],[82.91,53.27],[81.91,53.27],[81.91,54.27],[80.91,54.27],[80.91,55.27],[78.91,55.27],[74,62],[69,67]];
   const HILL_SPUR=[[86,50],[91,52],[96.5,49.9],[96.5,47.3]];
   const EAST_CANAL=[];
   for(let z=24;z<=148;z+=2){
@@ -468,38 +468,52 @@ const Heng=(()=>{
     // Go around the last gatehouse pier rather than through the gate rail.
     EAST_CANAL.push([z<34?72.7-(z-24)*.45:z===34?68.25:x,z]);
   }
-  const EAST_LOW=[];for(let z=-68;z<=22.5;z+=2)EAST_LOW.push([bank(z)+4,z]);
+  const EAST_LOW=[];for(let z=-68;z<=-34;z+=2)EAST_LOW.push([bank(z)+4,z]);
+  EAST_LOW.push([39.82,-32.67],[37.8,-21.33],[37.8,-4],[38.8,1],[39.8,0],[41.2,4],[44,8],[44,17]);
   const farRoad=[survey.riverBridge[0],[-626,-921],[-586,-817],[-501,-600]];
   const link=survey.levee.slice().reverse().concat(farRoad);
-  for(let z=-594;z<=0;z+=6)farRoad.push([min(-501,riverLeft(z)-10),z]);
+  for(let z=-594;z<=-48;z+=6)farRoad.push([min(-501,riverLeft(z)-10),z]);
+  // The road bends around the last three houses and returns via the village lane.
+  farRoad.push([-495,-41],[-493,-30],[-493,-8],[-502,-6],[-510,-7],[-510,-19],[-509,-21]);
   const eastRim=[];
-  for(let z=71;z<=bounds.z1;z+=4)eastRim.push([riverRight(z)+6,z]);
-  const STRIP=[];for(let z=33;z<=68;z+=2)STRIP.push([bank(z)+4,z]);
+  for(let z=80;z<=240;z+=4)eastRim.push([riverRight(z)+6,z]);
+  // The broad southern terrace connects the two banks without fording
+  // the irrigation canal. Follow the inside of the east bank on the return.
+  const southBank=[eastRim[0],[-96,78],[-70,73],[-46.1,68]];
+  const southReturn=[eastRim.at(-1),[-83,249],[-46,238],[7,207],[25,165],[24.18,146],[27,143],[27,133],[22,134.4]];
+  const canalReturn=[EAST_CANAL.at(-1),[88,157],[104,174],[109,194],[116,183],[136,182],[139,201],[138,218],[150,220],[154,253],[183,262],eastRoad.at(-1)];
+  const STRIP=[[44.8,33.5],[42.26,37.67]];for(let z=39;z<=68;z+=2)STRIP.push([bank(z)+4,z]);
   const SOUTH_CONN=[
     [[-46.1,68],[-46.5,74],[-43,81],[-38.4,86.4]],
     [[46.1,68],[46,70],[44,76],[38,82],[29,85],[21,90.5]],
-    [[30.6,104.2],[39,104.5],[48.5,104],[70.8,104],[72.6,105]],
-    [[20.9,125.4],[22,134.4]],[[-12,135.3],[-12,140.2]],
+    [lake.point(-.13,.975),[30.6,104.2],[39,104.5],[48.5,104],[70.8,104],EAST_CANAL[40]],
+    [lake.point(.55,.975),[20.9,125.4],[22,134.4]],[[-12,135.3],[-12,140.2],[2,142],[24.18,146]],
+    southBank,southReturn,canalReturn,
     [[-38.4,86.4],[-54,96],[-60,108],[-54,120],[-40,130],[-29,135.3]]
   ];
   const NORTH_CONN=[
     [[35.7,-68],[36.5,-71],[38,-74]],
     [[38,-112],[52,-114]],
-    [[39,-127],[35,-130],[31,-134],[28,-140],[27.5,-150],[31,-158],[32.5,-164],[34,-172],[36,-178]],
+    [[36,-127],[35,-130],[31,-134],[28,-140],[27.5,-150],[31,-158],[32.5,-164],[34,-172],[36,-178]],
   ];
-  const FOREDECK=[[42,22.6],[72.7,22.6],[72.7,25],[68.2,34]];
+  const FOREDECK=[[47,16],[47,17],[73,17],[73,23],[72.7,25],[68.2,34]];
   const WANGHE=[[71.0,48.6],[71.6,46.6],[73.2,45.4]];
   // Mark the connections from the lower embankment up to the main
   // road, the two bridge exits and the lakeside pier on the same surface as the map.
   const access=[
     [[-501,-195],[-481,-190]],[[-501,-113],[-509,-102],[-509,-21]],
     [[21,-280],[21,-239],[25,-220],[32,-190],[36,-177]],
-    [[36,-177],[36,-126],[38,-104],[38,-93],[42,-81],[48,-80],[spine(-83),-83]],
+    [[36,-177],[36,-126],[38,-104],[38,-93],[41.16,-83.53],[43.16,-82.53],[44.16,-79.53],[48.16,-82.53],[49.16,-79.53],[51.16,-79.53],[54.43,-82.14],[spine(-83),-83]],
     [[42,-81],[50,-90],[58,-100],[58,-112]],[[38,-93],[38,-74]],
-    [[37,-15],[38,-4],[43,-2],[47,4]],
-    [[47,15],[47,20],[47,33.5],[44,35],[44,50],[44,68]],
+    [[37,-15],[37.63,-8.13],[39.63,-.13],[40.63,-1.13],[41.63,-.13],[43.63,-.13],[47,4]],
+    [[43,33.5],[44,36],[44,50],[45.9,56],[45.9,68],[46.1,68]],
     [[-27.5,81.2],[3.5,81.2],[21,90.5]],[[-12,81.2],[-12,94]],
-    [[-29,135.3],[-90,135.3],[-118,124]],[[104,35],[110,32],[123,20]]
+    [[-29,135.3],[-34,137],[-87,137],[-92,132],[-100,130],[-118,124],[riverRight(124)+6,124]],
+    [[100,35],[102,35],[115,28],[117,23],[123,20]],
+    [[6,17],[6,23]],[[14,17],[14,23]],[[49,17],[49,13],[46,10],[44,8],[spine(8),8]],
+    [[44,-16],[44,-13.33],[50,-15.33],[spine(-16),-16],[44,-16]],[[50,-54],[50,-44],[57.4,-44],[58.4,-45],[62.94,-44],[spine(-44),-44],[spine(-54),-54],[56.94,-49],[50,-54]],
+    [[58,-112],[52,-114]],[[38,-112],[38,-114]],[[73.2,45.4],[70.2,49.4],[70.5,51]],
+    [[21,-280],[32,-289],[48,-285],[58,-257],[51,-217],[36,-177]]
   ];
   const SEGS=[];
   const addPoly=pts=>{for(let i=0;i<pts.length-1;i++){
@@ -537,9 +551,9 @@ const Heng=(()=>{
     if(x>0&&z>=-68&&z<=23)d=min(d,abs(x-(bank(z)+4)));
     if(x>0&&z>=33&&z<=68)d=min(d,abs(x-(bank(z)+4)));
     if(z<20&&(!riding||z>16||z<roadStart))d=min(d,abs(canalEdge(x,z)-3.2));
-    if(z>=roadStart&&z<=16){
+    if(z>=crossZ&&z<=16){
       d=min(d,abs(x-spine(z))-(riding?.85:2.9));
-      if(!riding||z<=forkZ)d=min(d,abs(x-outlet(z)-half(z)-5.5)-(riding?.85:2.9));
+      if(z>=eastZ&&(!riding||z<=forkZ))d=min(d,abs(x-outlet(z)-half(z)-5.5)-(riding?.85:2.9));
     }
     if(crossing(x,z))d=-2.8;
     if(z>=20&&z<=34)d=min(d,segDist(x,z,72.7,24,68.2,34));
@@ -1345,14 +1359,13 @@ const Heng=(()=>{
     const ring=[];for(let i=0;i<=96;i++){const a=i*PI/48;ring.push(lake.point(a,.975))}
     route(ring);
     for(const pts of SOUTH_CONN)route(pts);
-    route([[-27.5,81.2],[3.5,81.2]]);route([[-12,81.2],[-12,94.2]]);
+    route([[-27.5,81.2],[3.5,81.2]]);route([[-12,81.2],[-12,93.8]]);
     // Bank walks, street, canal promenade, forebay path and the hill trail.
     route(farRoad);route(eastRim);route(EAST_LOW);route(STRIP);route(EAST_CANAL);route(FOREDECK);
-    route(samples(bounds.z0,16,z=>[spine(z),z]));
+    route(samples(crossZ,16,z=>[spine(z),z]));
     const eastLane=z=>[outlet(z)+half(z)+5.5,z];
-    route(samples(bounds.z0,forkZ,eastLane));
+    route(samples(eastZ,forkZ,eastLane));
     line(samples(forkZ,16,eastLane),2.6,'#c4bb99');
-    route([[50,-54],[50,-44],[spine(-44),-44]]);
     for(const [x,z] of courts)rect(x-6.5,x+6.5,z-4,z+4,'#d4b394');
     for(const [x,z] of eastHomes)rect(x-3.6,x+3.6,z-5.2,z+5.2,'#e4a18a');
     for(const [x,z] of village)rect(x-3,x+3,z-4,z+4,'#dfaa84');
@@ -1362,7 +1375,6 @@ const Heng=(()=>{
     }
     rect(spine(archZ)-4,spine(archZ)+4,archZ-1,archZ+1,'#f1e5cb');
     rect(41,49,-23,-10,'#e1d5b4');
-    route([[44,-16],[spine(-16),-16]]);
     rect(70,107,24,33,'#d0c6aa');
     rect(84,109,9,15,'#92999a');
     route(ENTRY);route(eastRoad);
@@ -1405,14 +1417,13 @@ const Heng=(()=>{
       g.fillStyle='#899957';g.fill();
     }
     line([[13.7,-4],[10.4,-15]],2,'#d5d3c1');
-    route([[14,20],[14,37]]);
+    route([[14,23],[14,37]]);
     rect(11.5,16.5,34,40,'#90563a');
     rect(sill.left,sill.right,sill.toe,sill.lip,'#9bd7d7');
     rect(sill.left,sill.right,sill.toe-.7,sill.toe+.3,'#fbf1cf');
-    route([[49,20],[49,13],[46,10],[42,8]]);
-    route([[43,33.5],[66.5,33.5]]);
-    for(const z of [50,72,104])route([[48.5,z],[70.8,z]]);
-    route(samples(-114,-68,z=>[38,z]));
+    route([[43,33.5],[68.4,33.5]]);
+    for(const z of [50,72])route([[z===50?44:45.5,z],[EAST_CANAL[(z-24)/2][0],z]]);
+    route([[38,-114],[38,-93],[38,-74],[bank(-68)+4,-68]]);
     rect(38,78,-126,-110,'#b6ad90');
     rect(46,70,-140,-126,'#8a7a62');
     rect(16,28,133,142,'#a58d6a');
