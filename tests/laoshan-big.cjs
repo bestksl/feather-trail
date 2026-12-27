@@ -384,7 +384,63 @@ for(const [x,z] of Laoshan.ringRoad){
   assert(hit&&hit.point.y>.08,'环岛路缺地面或被淹 '+[x,z]);
   assert(Math.abs(hit.point.y-Laoshan.floor(x,Z(z)))<1,'环岛路地面错位 '+[x,z]);
 }
-// On the north spit the DEM formerly came up through half the deck,
+// The southern terraces used to cross the lake plane and a bank that
+// rose 13 m across one house. Check actual rendered ground at each wall,
+// threshold and awning, including the coarser grid west of the lane.
+{
+  const signs=scene.getObjectByName('南船塘 · 搪瓷门牌和春联');
+  const {position,normal,uv}=signs.geometry.attributes;
+  const point=(attr,i)=>new T.Vector3().fromBufferAttribute(attr,i);
+  const numbers=new Set();
+  assert.equal(Laoshan.strandHomes.length,12);
+  assert.equal(position.count,12*4*4);
+  for(const [i,[x,z,w,d,,angle]] of Laoshan.strandHomes.entries()){
+    const c=Math.cos(angle),s=Math.sin(angle),h=Laoshan.floor(x,Z(z))+.18;
+    for(const u of [-w*.5,0,w*.5])for(const v of [-d*.5,0,d*.5]){
+      const a=x-u*c-v*s,b=Z(z+u*s-v*c);
+      pathRay.ray.origin.set(a,50,b);
+      const surface=pathRay.intersectObjects(terrainTiles,false)[0];
+      assert(surface&&Math.abs(surface.point.y-h)<.56,'渔舍墙脚 '+[i,a,b,h,surface?.point.y]);
+    }
+    for(let v=d*.5+.58;v<d*.5+3.05;v+=.2){
+      const a=x-v*s,b=Z(z-v*c);
+      assert(land.openGround(a,b,.25),'blocked doorstep '+i);
+      const y=Laoshan.floor(a,b);
+      if(v<=d*.5+1.14)assert(Math.abs(y-h)<.29,'渔舍门槛 '+i);
+      pathRay.ray.origin.set(a,50,b);
+      const ground=pathRay.intersectObjects(terrainTiles,false)[0];
+      assert(ground&&Math.abs(ground.point.y-y)<.32,'门前地面错位 '+[i,ground?.point.y,y]);
+    }
+    const j=i*16,face=point(position,j).lerp(point(position,j+3),.5);
+    const n=point(normal,j);
+    assert(n.dot(new T.Vector3(-s,0,-c))>.999&&Math.abs(face.y-h-1.79)<.015);
+    const start=face.clone().addScaledVector(n,1.2);
+    assert(land.openGround(start.x,start.z,.24),'门牌前不可站立 '+i);
+    const probe=new T.Raycaster(start,n.negate(),0,1.42);
+    const hit=probe.intersectObjects(land.occluders,false)[0];
+    assert(hit&&Math.abs(hit.distance-1.266)<.01,'门牌遮挡或未贴墙 '+[i,hit?.distance]);
+    numbers.add([uv.getX(j),uv.getY(j)].join());
+  }
+  assert.equal(numbers.size,12);
+  const [,x,z]=stops[1][7],dock=Laoshan.lanes.find(line=>line.at(-1)[0]===-234&&line.at(-1)[1]===-672);
+  const spur=Laoshan.lanes.find(line=>line.some(([u,v])=>x===u&&z===Z(v)));
+  assert(spur&&dock);
+  walkLine('古船塘晒网架',spur);
+  walkLine('渔舍至南堤',dock);
+  walkLine('南船塘下滩',Laoshan.lanes.find(line=>line.at(-1)[0]===-235&&line.at(-1)[1]===-632));
+  const sign=scene.getObjectByName('姥山岛 · 南 塘 遗 址');
+  const eye=new T.Vector3(x,Laoshan.floor(x,z)+1.62,z);
+  const ray=new T.Raycaster(eye,sign.position.clone().sub(eye).normalize(),0,eye.distanceTo(sign.position)-.05);
+  assert(!ray.intersectObjects(land.occluders,false).length,'古船塘标牌被挡住');
+  // A ray down the open centre catches the inside planking, rather
+  // than looking through the raised boat to the grass under its keel.
+  const boatZ=Z(-582),deck=Laoshan.floor(-258.7,boatZ);
+  pathRay.ray.origin.set(-258.7,deck+1.34,boatZ);
+  const floor=pathRay.intersectObjects(land.occluders,false)[0];
+  assert(floor&&Math.abs(floor.point.y-deck-.68)<.03,'旧木船缺底或埋入坡里');
+  assert(!land.openGround(-258.7,boatZ,.24));
+}
+// On the north spit the DEM formerly came up through half the deck.
 // and two courses of overlapping boards flickered at its outer end.
 {
   const lane=Laoshan.lanes.find(line=>line.at(-1)[0]===-431&&line.at(-1)[1]===-292);
