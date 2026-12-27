@@ -157,6 +157,14 @@ for(const [x,z] of [[0,296],[0,300],[0,309.6]])assert.ok(Laoshan.walkable(x,z)&&
 
 // 4. Scene: landmarks, blockers and the lakeside ecology.
 const scene=new T.Scene(),land=Laoshan.create(scene,images);scene.updateMatrixWorld(true);
+// Both arrival signs share a rope post. A second foot would either
+// straddle the edge of the jetty or pass straight through the railing.
+for(const [title,z] of [['中 庙 码 头',196.212],['姥 山 岛',Z(87.75)]]){
+  const sign=scene.getObjectByName('姥山岛 · '+title);
+  const axis=sign.localToWorld(new T.Vector3(0,0,-.192));
+  assert(Math.hypot(axis.x+1.415,axis.z-z)<.005,'sign not on rope post '+title);
+  assert(land.openGround(0,z,.35),'blocked jetty '+title);
+}
 // The lakeside shelter used to stand offshore. Walk from the bend
 // through the open pair of columns, and keep the board off the paving.
 {
@@ -251,6 +259,24 @@ function checkCourt(r,d,probe=false){
     assert(hit&&Math.abs(hit.point.y-y)<.04,'hotel deck mismatch '+[r,d,hit?.point.y,y]);
   }
   return y;
+}
+// See the sign on arrival, with solid stone immediately behind it.
+// The broad podium used to stretch a single texture over 34 metres.
+{
+  const board=scene.getObjectByName('姥山岛 · 酒 店 前 广 场');
+  const [x,z]=Laoshan.courtView,eye=new T.Vector3(x,Laoshan.floor(x,z)+1.62,z);
+  const dir=board.position.clone().sub(eye).normalize();
+  const ray=new T.Raycaster(eye,dir,0,24),face=ray.intersectObject(board,false)[0];
+  const wall=ray.intersectObjects(land.occluders,false)[0];
+  assert(face&&wall&&wall.distance>face.distance&&wall.distance<face.distance+.14,'hidden or floating hotel sign');
+  const {position,uv}=wall.object.geometry.attributes;
+  const {a,b,c}=wall.face;
+  const width=(attr,i,j)=>Math.hypot(...Array.from({length:attr.itemSize},(_,k)=>
+    attr.array[i*attr.itemSize+k]-attr.array[j*attr.itemSize+k]));
+  for(const i of [b,c]){
+    const repeat=width(position,a,i)/width(uv,a,i);
+    assert(repeat>4.7&&repeat<4.9,'stretched concrete '+repeat);
+  }
 }
 for(const side of [-1,1]){
   for(const offset of [-2.5,0,2.5]){

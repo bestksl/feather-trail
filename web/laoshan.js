@@ -1820,16 +1820,48 @@ const Laoshan=(()=>{
     for(let i=0;i<3800;i++){
       grain.fillStyle=i%2?'#f5e7c537':'#28171641';grain.fillRect(random()*512,random()*128,random()*18,random()*1.3);
     }
-    function plaque(text,sub,x,y,z,angle,w,h,post=true){
-      const g=canvas(768,288),c=cos(angle),s=sin(angle);
-      Patina.sign(g,text,'lake',sub);
+    function plaque(text,sub,x,y,z,angle,w,h,post=true,finish='lake'){
+      // Match each face to its physical aspect. The long harbour titles
+      // otherwise stretch the lettering horizontally by almost a factor of two.
+      const g=canvas(768,min(304,Math.round(768*h/w))),c=cos(angle),s=sin(angle);
+      const stone=finish==='stone',iron=finish==='iron';
+      const style=iron?{bg:'#33444a',fg:'#f0e8ca',bd:'#b6b4a1',enamel:true}:
+        finish==='village'?{bg:'#603b29',bd:'#d8aa70'}:{};
+      Patina.sign(g,text,stone?'stone':'lake',sub,0,style);
       const m=texture(g.canvas);
-      box(timber,x,y,z,w+.066,h+.06,.098,0x826557,angle);
+      if(stone)dressedStone(cube,x,y,z,w+.095,h+.097,.165,0x89867d,angle);
+      else box(iron?trim:timber,x,y,z,w+.066,h+.06,.098,iron?0x513d32:0x826557,angle);
       const label=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map:m,emissiveMap:m,emissive:0x979797}));
-      label.name='姥山岛 · '+text;label.rotation.y=angle;label.position.set(x+s*.051,y,(onCape?z:worldZ(z))+c*.051);scene.add(label);
+      const faceZ=stone?.086:.052;
+      label.name='姥山岛 · '+text;label.rotation.y=angle;label.position.set(x+s*faceZ,y,(onCape?z:worldZ(z))+c*faceZ);scene.add(label);
       if(post){
-        bar(wood,[x-s*.08,bed(x,z)<0?.04:bed(x,z)-.5,z-c*.08],[x-s*.08,y+h*.33,z-c*.08],.068,0xb49374);
-        obstacles.push({x,z,r:.094});
+        const rail=finish==='rail',deck=board(x,z),base=rail?2.1:floor(x,z);
+        if(stone){
+          // A compact stepped socket stays clear of the climbing path.
+          dressedStone(cube,x,base-.085,z,.69,.55,.49,0x888478,angle);
+          dressedStone(cube,x,(base+y-h/2)/2,z,.39,y-h/2-base,.29,0xc0b7a2,angle);
+          dressedStone(cube,x,y-h/2-.099,z,w*.72,.13,.29,0xa69c8b,angle);
+          obstacles.push({x,z,r:.32});
+          return;
+        }
+        // Use the same batches for flanges, bolts and wooden brackets.
+        // On the piers the fixing belongs on the deck, not on the lake bed.
+        const u=x-s*.14,v=z-c*.14,top=y+h*.39;
+        if(!deck)dressedStone(cube,u,base-.102,v,.32,.51,.32,0xaea596,angle);
+        paintedPost(cube,u,(top+base)/2,v,.133,top-base,iron?0x695c50:0x987255,angle);
+        const foot=base+(deck?.018:.157);
+        box(trim,u,foot,v,rail?.18:.273,.042,rail?.18:.273,0x4f4c42,angle);
+        box(trim,u,foot+.098,v,.161,.18,.161,0x394040,angle);
+        for(const dy of [-.27,.25]){
+          box(trim,x-s*.063,y+dy*h,z-c*.063,w*.74,.055,.033,0x564635,angle);
+          box(trim,u,y+dy*h,v,.16,.06,.167,0x775f46,angle);
+        }
+        for(const side of [-1,1]){
+          const end=w*.31*side;
+          bar(trim,[u,y-h*.5-.163,v],[x+c*end-s*.078,y-h*.28,z-s*end-c*.078],.028,0x534d41);
+          if(!rail)put(trim,cyl,u+c*side*.106,foot+.027,v-s*side*.106,.016,.016,.016,0xb89867);
+        }
+        obstacles.push({x:u,z:v,r:.115});
       }
     }
     function lantern(x,y,z){
@@ -1837,7 +1869,7 @@ const Laoshan=(()=>{
       for(const sign of [-1,1])put(trim,cyl,x,y+sign*.18,z,.086,.065,.086,0xb16921);
       put(glow,cyl,x,y-.29,z,.026,.19,.026,0xd34314);
     }
-    function jetty(start,end){
+    function jetty(start,end,title,sub,index,y,angle,w,h){
       const length=end-start,count=Math.round(length/.24);
       box(solids,0,.955,(start+end)*.5,2.97,.12,length,0x4d3629);
       for(let i=0;i<count;i++){
@@ -1855,6 +1887,10 @@ const Laoshan=(()=>{
           put(wood,cyl,x,1.64,z,.091,.842,.091,0xbeb4a9);
           put(trim,cyl,x,2.061,z,.103,.071,.103,0x5f4932);
           put(trim,cyl,x,2.10,z,.081,.019,.081,0xc6a257);
+          // Socket the sign directly onto the rope post. A separate foot
+          // here clipped the bollard and projected over the edge of the deck.
+          if(side<0&&j===index)
+            plaque(title,sub,x+.14*sin(angle),y,z+.14*cos(angle),angle,w,h,true,'rail');
           for(let i=-2;i<=2;i++)put(trim,cyl,x,1.84+i*.034,z,.103,.032,.103,0xd2b578);
           if(j===6||side>0&&z>83&&z<94)continue;
           let prev=[x,1.843,z];
@@ -1874,13 +1910,23 @@ const Laoshan=(()=>{
       }
     }
     // Keep the original passenger gangways centred on the captain.
-    jetty(193,202.5);jetty(81.5,94);
+    jetty(193,202.5,'中 庙 码 头','巢 湖    /    Z H O N G M I A O',2,3.04,.46,1.15,.451);
+    jetty(81.5,94,'姥 山 岛','巢 湖    /    L A O S H A N',3,2.90,.41,1.27,.49);
     for(const [x,z,w,d] of decks){
       box(solids,x,.76,z,w,.53,d,0x635f54);
       const along=d>w, count=Math.ceil((along?d:w)/.52);
       for(let i=0;i<count;i++){
         const t=(i+.5)/count-.5;
-        box(timber,x+(along?0:t*w),1.06,z+(along?t*d:0),along?w:w/count-.008,.08,along?d/count-.008:d,0xddbf93,along?0:PI,.86+random()*.3);
+        // Local X follows the long grain. Offset successive courses so
+        // the same knot does not line up all the way across the landing.
+        const span=along?w:d;
+        box(timber,x+(along?0:t*w),1.06,z+(along?t*d:0),span,.08,(along?d:w)/count-.008,
+          0xd4b68f,along?0:PI/2,.86+random()*.3);
+        const b=z<144?timber.island:timber;
+        for(let j=b.u.length-cube.attributes.uv.count*2;j<b.u.length;j+=2){
+          b.u[j]=b.u[j]*span/3.3+(i*.618)%2;
+          b.u[j+1]=b.u[j+1]*.64+(i*.37)%1;
+        }
       }
       for(const side of [-1,1])for(let k=-.47;k<.5;k+=4/(along?d:w)){
         const u=x+(along?side*(w/2-.24):w*k),v=z+(along?k*d:side*(d/2-.24));
@@ -1903,8 +1949,9 @@ const Laoshan=(()=>{
           box(trim,u,4.45,z+j,.55,.26,.65,0xd7a543);
           obstacles.push({x:u,z:z+j,r:.18});
           if(j!==9){
-            box(wood,u,1.59,z+j+2.25,.62,.14,3.75,0xde9b51);
-            for(const k of [.8,3.7])box(solids,u,1.33,z+j+k,.45,.48,.22,0x935637);
+            for(const offset of [-.155,.155])
+              box(timber,u+offset,1.59,z+j+2.25,3.75,.14,.299,0xc59976,PI/2);
+            for(const k of [.8,3.7])paintedPost(cube,u,1.31,z+j+k,.32,.43,0x9c6547);
             for(let k=1;k<=3.6;k+=.8)obstacles.push({x:u,z:z+j+k,r:.31});
           }
         }
@@ -1912,7 +1959,11 @@ const Laoshan=(()=>{
         box(solids,x+sign*2.1,5.16,z,21,.28,4.53,0x394f58,PI/2,1,sign*.34);
         for(let j=-10.3;j<=10.3;j+=.49)
           bar(trim,[x,6.05,z+j],[x+sign*4.24,4.56,z+j],.078,0x577078);
-        for(const j of [-9,0,9])lantern(x+sign*3.85,4.02,z+j);
+        for(const j of [-9,0,9]){
+          const a=x+sign*3.85;
+          bar(trim,[a,4.19,z+j],[a,4.74,z+j],.018,0x593817);
+          lantern(a,4.02,z+j);
+        }
         // Twin-hull launches lie alongside, outside the walking footprint.
         for(const n of (dir<0?[-7,7]:[21])){
           const bx=x+sign*7.1,bz=z+n;
@@ -1928,10 +1979,14 @@ const Laoshan=(()=>{
           box(trim,bx,2.76,bz,1.02,.2,2.4,0xffe9be);
         }
       }
-      plaque(dir<0?'中 庙 游 船':'姥 山 客 渡','巢 湖    /    湖 上 观 鸟',x,4.12,z-dir*9.7,dir<0?0:PI,4.4,.96,false);
+      const lintel=z-dir*9.54;
+      box(timber,x,4.69,lintel,6.56,.23,.21,0x834e37);
+      for(const a of [-1.63,1.63]){
+        paintedPost(cube,x+a,4.36,lintel,.14,.88,0x93563d);
+        box(trim,x+a,4.47,lintel,.154,.09,.16,0x806445);
+      }
+      plaque(dir<0?'中 庙 游 船':'姥 山 客 渡','巢 湖    /    湖 上 观 鸟',x,4.12,z-dir*9.66,dir<0?0:PI,4.4,.96,false);
     }
-    plaque('中 庙 码 头','巢 湖    /    Z H O N G M I A O',-1.485,3.04,196.1,.46,1.15,.451);
-    plaque('姥 山 岛','巢 湖    /    L A O S H A N',-1.45,2.90,87.96,.41,1.27,.49);
     plaque('文 峰 塔','沿石径登高    /    ↑',-2.35,2.55,76,.24,1.28,.49);
 
     // A small tiled village, and the seven octagonal stages of Wenfeng.
@@ -2831,8 +2886,8 @@ const Laoshan=(()=>{
         wall.fillRect(pick()*256,pick()*256,1+pick()*8,1+pick()*4);
       }
       for(let i=0;i<120;i++){
-        wall.fillStyle=i%4?'#38372b11':'#63442b1d';
-        wall.fillRect(pick()*256,0,1+pick()*4,7+pick()**3*173);
+        wall.fillStyle=i%4?'#38372b0b':'#63442b12';
+        wall.fillRect(pick()*256,(i*67)%231,1+pick()*3,7+pick()**3*66);
       }
       wall.fillStyle='#32343333';
       for(let j=0;j<256;j+=64)wall.fillRect(0,j,256,1);
@@ -3000,8 +3055,8 @@ const Laoshan=(()=>{
           x:mix(a[0],b[0],j/count),z:mix(a[2],b[2],j/count),r
         });
       }
-      // Quads match the exact crossfall of each road section. Give the
-      // outer wall its own vertical normals and the deck continuous UVs.
+      // Quads match the crossfall. The final masonry pass projects all
+      // slabs and curved sections into the same building coordinates.
       function strip(a,b,c,d,tint,upward=false){
         const mesh=concrete.island,idx=mesh.p.length/3;
         const normal=new V().subVectors(new V(...b),new V(...a))
@@ -3012,7 +3067,7 @@ const Laoshan=(()=>{
         for(const p of [a,b,c,d]){
           mesh.p.push(...p);mesh.n.push(normal.x,normal.y,normal.z);
           mesh.c.push(rgb.r,rgb.g,rgb.b);
-          mesh.u.push((p[0]*angle+p[2])/5,(p[0]-p[1]+.02*p[2])/5);
+          mesh.u.push(0,0);
         }
         for(const i of reverse?[0,2,1,0,3,2]:[0,1,2,0,2,3])mesh.i.push(idx+i);
       }
@@ -3279,8 +3334,18 @@ const Laoshan=(()=>{
       }
       // Abandoned fit-out. Torn counter, missing tiles, exposed hanging
       // conduit and masonry stay off the line from the drive to the court.
-      face(-10,37,top+.47,5.5,1.05,.94,0x775b46);
-      slab(axis-10.4,top+.98,-37,5.05,.1,1.3,0xb5ac9b,.06);
+      face(-10,37,top+.47,5.5,1.05,.94,0x4e3a2c);
+      // Broken wood facing exposes the mounting rails. Keep the open
+      // end inside the footprint of the old desk beside the lobby stair.
+      const [deskX,deskZ]=courtPoint(-10,37.54);
+      for(const h of [.19,.76])box(timber,deskX,top+h,deskZ,5.42,.093,.06,0x90715c,angle);
+      for(let i=0;i<17;i++){
+        if(i===5||i===15)continue;
+        const [a,b]=courtPoint(-10+(i-8)*.318,37.586),h=i===6?.57:.818;
+        box(timber,a,top+.079+h/2,b,.29,h,.048,i%3?0xab7950:0x906348,angle);
+      }
+      face(-10,37.61,top+.089,5.46,.082,.16,0x423d35);
+      slab(axis-10.22,top+.98,-37,5.22,.105,1.3,0xb5ac9b,.037);
       barrier(here(-12.7,37,0),here(-7.3,37,0),.62);
       for(const r of [-11.9,-8.4,8.6,12.6]){
         const h=15+pick()*2;
@@ -3405,19 +3470,39 @@ const Laoshan=(()=>{
         put(concrete,cyl,a,floor(a,b)+.94,b,.14,1.96,.14,0x938475);
         obstacles.push({x:a,z:b,r:.14});
       }
-      plaque('旧 酒 店','湖 西    /    林 间 遗 迹',x-6,10.2,z+49,0,2.25,.7);
-      plaque('小 渔 村','巢 湖    /    南 塘 巷',-85,bed(-85,-208)+1.75,-208,0,2.2,.73);
+      // The visitor approaches from the low court. The two side ramps
+      // are easy to miss when the only sign sits behind the guest wing.
+      const [px,pz]=courtPoint(0,57.376);
+      face(0,57.282,9.67,4.57,.077,1.227,0x564941);
+      for(const side of [-1,1]){
+        face(side*2.2,57.326,9.67,.083,.067,1.2,0x655247);
+        for(const y of [9.23,10.11])face(side*2.2,57.364,y,.044,.037,.044,0xb39a6e);
+      }
+      plaque('酒 店 前 广 场','←   两侧坡道通往大堂   →',px,9.67,pz,angle+PI,4.18,1.08,false,'iron');
+      plaque('旧 酒 店','巢 湖    /    林 间 遗 迹',x-6,10.2,z+49,0,2.25,.7,true,'iron');
+      plaque('小 渔 村','巢 湖    /    南 塘 巷',-85,bed(-85,-208)+1.75,-208,0,2.2,.73,true,'village');
+
+      // One 4.8 metre tile across the whole hotel. Stretching one tile
+      // over each box used to produce metre-wide drips on the portico
+      // and tiny identical patches on every stair. Do this once at load.
+      const {p,n,u}=concrete.island;
+      for(let j=0,k=0;j<p.length;j+=3,k+=2){
+        const dx=p[j]-x,dz=p[j+2]-z,r=dx*c-dz*s,v=dx*s+dz*c;
+        const flat=abs(n[j+1])>.7,side=abs(n[j]*c-n[j+2]*s)>.7071;
+        u[k]=(flat||!side?r:v)/4.8;
+        u[k+1]=(flat?v:p[j+1]-ground)/4.8;
+      }
     }
 
     pavilion(-23,212.9,4.52,2);
     pavilion(11,270,4.1,2);
     pavilion(-94,coast(-94)+11.42,3.35,1);
     pavilion(461,-332,3.25,1);
-    plaque('望 湖 亭','环岛西径    /    ←',455.6,bed(455.6,-327)+1.53,-327,PI-.5,1.47,.56);
+    plaque('望 湖 亭','环 岛 步 道    /    亭 边 观 湖',455.6,bed(455.6,-327)+1.53,-327,PI-.5,1.47,.56);
 
     // 华藏净寺（圣妃庙）的旧红墙院落原在酒店地块里，1:1 地形并入酒店
     // 台地后已拆除；在新站旁立一块石碑指认旧址与山门方向。
-    plaque('华 藏 净 寺','圣 妃 庙    /    羊 子 峰',-413.5,bed(-413.5,-82.5)+1.35,-82.5,0,2.34,.86);
+    plaque('华 藏 净 寺','圣 妃 庙    /    羊 子 峰',-413.5,bed(-413.5,-82.5)+1.35,-82.5,0,2.34,.86,true,'stone');
     // The old south pond is now dry on the surveyed terrain. Keep its
     // signs out in the light with the boat instead of under the hotel.
     for(const [x,z,a,w,h,name,note] of [

@@ -81,7 +81,7 @@ const Patina=(()=>{
     const rand=generator([...title].reduce((v,k)=>Math.imul(v,31)+k.codePointAt(0),67));
     const bg=style.bg||(temple?'#42241e':lake?'#224944':'#2f4939');
     g.save();g.fillStyle=bg;g.fillRect(0,0,w,h);
-    const tile=grainMap(stone);
+    const tile=grainMap(stone||!!style.enamel);
     if(tile){
       g.save();g.globalCompositeOperation='overlay';g.globalAlpha=temple?.76:.61;
       if(rand()<.5){g.translate(w,0);g.scale(-1,1)}
@@ -102,6 +102,20 @@ const Patina=(()=>{
     rim(9.7,1.8,style.bd||(temple?'#edbd69':'#bda36a'));
     if(temple)rim(14,1.1,'#ca9147');
     if(!stone){
+      // The steel is exposed at the fixing holes and along the rolled
+      // lower lip. Reserve the middle for the original high-contrast type.
+      if(style.enamel){
+        for(const x of [22*unit,w-22*unit])for(const y of [22*unit,h-22*unit]){
+          for(let i=0;i<22;i++){
+            g.fillStyle=i%4?'#a55e313c':'#d6986233';
+            g.fillRect(x+(rand()-.5)*13*unit,y-unit*3,unit*(.2+rand()*1.7),unit*(2+rand()**3*18));
+          }
+        }
+        for(let i=0;i<42;i++){
+          g.fillStyle=i%3?'#803d25bc':'#ddd3b592';
+          g.fillRect(rand()*w,h-unit*(6+rand()*5),unit*(.5+rand()**3*18),unit*(1+rand()*2));
+        }
+      }
       // Nicks follow the exposed rails, away from the letters.
       for(let i=0;i<105;i++){
         const x=rand()*w,y=(1+rand()**2*16)*unit;
