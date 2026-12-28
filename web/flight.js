@@ -586,12 +586,16 @@ const BirdFlight=(()=>{
   function rearOwl(id){
     const {eyeY,foot,size,eyes,skull,mantle,tail}=owlProfile(id);
     const tuft=id===27,vertices=[],uv=[],colour=[],indices=[];
+    // The plates show a stretched posture. At rest the folded wings sit
+    // lower, and the ruff overlaps the shoulders even at full extension.
+    const crouch=tuft?.91:.94,headScale=tuft?1.115:1.09;
     // Fixed body in perch coordinates. The neck and its landmarks rotate
     // together about the head joint. One indexed mesh and one material.
-    function vertex(x,y,z,u,v,light){
+    function vertex(x,y,z,u,v,light,rim=0){
       vertices.push(x/size,y/size,z/size);
       uv.push(u/1024,1-v/1024);
-      colour.push(light,light,light);
+      // Warm shafts in the plumage, cool grazing light at the silhouette.
+      colour.push(light*1.19+rim*.78,light*1.05+rim,light*.92+rim*1.32);
     }
     function surface(rows,n,fn){
       const start=vertices.length/3;
@@ -603,22 +607,33 @@ const BirdFlight=(()=>{
     }
     // Tapered feather tips break the hard silhouette at seams. Their
     // roots and UVs stay on the same shell even when the head turns.
-    function fringe(index,dx,dy,dz,w){
+    function fringe(index,dx,dy,dz,w,angle=0){
       const x=vertices[index*3]*size,y=vertices[index*3+1]*size,z=vertices[index*3+2]*size;
-      const u=uv[2*index]*1024,v=(1-uv[2*index+1])*1024,light=colour[index*3];
+      const u=uv[2*index]*1024,v=(1-uv[2*index+1])*1024,light=colour[index*3+1];
       const k=vertices.length/3;
-      vertex(x-w,y,z-w,u-w,v,light);
-      vertex(x+w,y,z+w,u+w,v,light);
-      vertex(x+dx,y+dy,z+dz,u,v+5,light*.86);
+      const tx=w*cos(angle),tz=-w*sin(angle);
+      vertex(x-tx,y,z-tz,u-w,v,light);
+      vertex(x+tx,y,z+tz,u+w,v,light);
+      vertex(x+dx,y+dy,z+dz,u,v+9,light*.81);
       indices.push(k,k+1,k+2);
     }
     const centre=244;
-    for(const part of [mantle,tail])surface(part,40,([y,l,r,z,d],u,j,i)=>{
-      const h=u*2*PI,side=sin(h),back=cos(h),x=(l+r+(r-l)*side)/2;
-      const fringeOffset=sin(i*17+j*45)*sin(j*13-i)*min(2,d*.1);
-      const ao=part===tail?.67+.19*ease((y-foot+32)/105):.73+.32*ease((y-eyeY-86)/78);
-      vertex(x-centre+fringeOffset,foot-y,z+d*back,x,y,ao*(.73+.28*abs(back)-.09*side));
-    });
+    for(const part of [mantle,tail]){
+      const body=part===mantle,start=vertices.length/3;
+      surface(part,40,([y,l,r,z,d],u,j,i)=>{
+        const h=u*2*PI,side=sin(h),back=cos(h),x=(l+r+(r-l)*side)/2;
+        const edge=sin(i*17+j*45)*sin(j*13-i)*min(2,d*.1);
+        const shoulder=body?1-ease((y-eyeY-92)/175):0;
+        const ao=body?.45+.65*ease((y-eyeY-123)/110):.59+.28*ease((y-foot+32)/105);
+        const rim=(1-ease(abs(back)/.46))*(.41-.22*side)*min(1,d/80);
+        vertex(x-centre+edge+side*shoulder*9,(foot-y)*(y>foot?1:crouch),z+d*back-shoulder*18,
+          body?x-4*side**3:x,y,ao*(.62+.37*abs(back)-.17*side),rim);
+      });
+      if(body)for(let j=5;j<part.length-3;j++)for(const side of [-1,1]){
+        const root=start+41*j+(side>0?10:30);
+        for(let i=-1;i<=1;i++)fringe(root+i,side*(3+2*sin(j*42+i)),-14+5*cos(j*9+i),4,2.2,side*PI/2);
+      }
+    }
     // Two feathered tarsi, each with a pair of hind toes curling around
     // the branch. The tail extends behind and below the claws.
     for(const side of [-1,1]){
@@ -650,28 +665,34 @@ const BirdFlight=(()=>{
     for(const rear of [0,1])surface(skull,40,([y,r,d],u,j,i)=>{
       const h=(u-.5+rear)*PI,x=sin(h)*r,c=cos(h),z=depth(x,y,c,d);
       const edge=sin(i*157+j*57)*sin(i*21-j)*ease(abs(x)/134)*min(1,r/12);
-      vertex(x+edge,-y,z,522+492*u,146+y+rear*344,
-        (1.02-.0013*y+.12*c-.08*sin(h))*(1-.37*ease((y-71)/65)));
+      const ruff=ease((y-50)/64)*ease((155-y)/32);
+      const drape=ruff*((tuft?28:15)*c*c-9+3.2*sin(19*h)+2*cos(31*h));
+      const face=rear?0:ease(c/.75)*ease((y+98)/66);
+      const rim=(1-ease(abs(c)/.48))*.32+.36*ease((-y-61)/43);
+      vertex(x+edge-9*sin(h)*ruff,-y-drape,z+c*ruff*17,522+492*u,146+y+rear*344,
+        (1.06-.002*y+.38*face-.11*sin(h))*(1-.43*ease((y-74)/68)),rim);
     });
     for(const rear of [0,1])for(let i=0;i<40;i++){
       const h=(i/40-.5+rear)*PI,start=crown+rear*skull.length*41+i;
-      const spread=3+2*sin(119*i+7);
-      fringe(start+41*11,sin(h)*spread,-10-5*cos(i*37),cos(h)*spread,1.7);
-      fringe(start+41*12,sin(h)*spread,-7-4*sin(i*17),cos(h)*spread,1.5);
-      if(i%2)fringe(start+41*2,sin(h)*4,2+3*cos(17*i),cos(h)*4,1.6);
+      const spread=4+2*sin(119*i+7);
+      for(let row=11;row<=14;row++){
+        const tip=spread+(row-11)*1.5;
+        fringe(start+41*row,sin(h)*tip,-10-5*sin(i*29+row*5),cos(h)*tip,2.2+(row-11)*.8,h);
+      }
+      if(i%2)fringe(start+41*2,sin(h)*4,2+3*cos(17*i),cos(h)*4,1.6,h);
     }
     if(tuft)for(const side of [-1,1]){
       // Swept, tapered ear feathers rooted behind the brow.
-      const plumes=[[-153,134,4,4],[-150,133,13,9],[-141,130,22,12],[-130,126,27,15],
-        [-116,119,30,18],[-94,109,34,21],[-75,101,35,22],[-51,88,26,17]];
+      const plumes=[[-144,143,2,3],[-140,139,9,7],[-133,132,17,11],[-121,125,26,15],
+        [-110,117,33,19],[-94,108,41,23],[-74,98,46,26],[-48,91,35,21]];
       const root=vertices.length/3;
       surface(plumes,14,([y,x,w,d],u,j,i)=>{
         const h=u*2*PI,k=x+w*sin(h);
-        vertex(side*k,-y+side*3+sin(i*16+j)*2,12+.38*(y+90)+d*cos(h),
-          272+side*(.61*x+31+.63*w*sin(h)),eyeY+y+10,.92+.23*cos(h));
+        vertex(side*k,-y+side*4+sin(i*16+j)*2,27+.62*(y+90)+d*cos(h),
+          272+side*(.68*x+23+.59*w*sin(h)),eyeY+y+4,1.03+.32*cos(h),.34*ease((-y-92)/46));
       });
       for(let j=1;j<5;j++)for(const i of [1,2,3,4,5,6,9,11,13]){
-        fringe(root+j*15+i,side*(8+sin(i*17+j)*4),15+9*cos(91*i-j),2*cos(i*7),1.6);
+        fringe(root+j*15+i,side*(9+sin(i*17+j)*4),10+7*cos(91*i-j),2*cos(i*7),1.8);
       }
     }
     // Narrow, curved upper mandible standing clear of the facial disc.
@@ -680,14 +701,34 @@ const BirdFlight=(()=>{
       [[18,129,7,15],[35,141,17,24],[48,147,18,35],[62,148,16,39],
       [75,159,12,28],[87,174,7,11],[98,171,.6,1]];
     surface(bill,16,([y,z,w,d],u)=>{
-      const h=u*2*PI;
-      vertex(w*sin(h),-y,z+d*cos(h),512+(tuft?287:290)+w*sin(h)*.78,700+eyeY+y,.69+.31*cos(h)-.14*sin(h));
+      const h=u*2*PI,shine=.47+.55*max(0,cos(h))**3-.19*sin(h);
+      vertex(w*sin(h),-y,z+d*cos(h),512+(tuft?287:290)+w*sin(h)*.78,700+eyeY+y,shine*(1-.46*ease((y-64)/37)));
     });
-    const pupils=eyes.map(([x,y])=>{
+    // Reuse the original iris markings on a curved cornea. Sample in
+    // angular atlas coordinates so the edge meets the orbit in profile.
+    function cornea(x,y,r){
       const k=skull.findIndex(row=>row[0]>=y),a=skull[k-1],b=skull[k],p=(y-a[0])/(b[0]-a[0]);
-      const c=Math.sqrt(1-(x/blend(a[1],b[1],p))**2);
-      return new T.Vector3(x,-y,depth(x,y,c,blend(a[2],b[2],p))).multiplyScalar(1/size);
+      const h=Math.asin(x/blend(a[1],b[1],p));
+      return {u:768+492*h/PI,z:depth(x,y,cos(h),blend(a[2],b[2],p))+7*(1-r*r)};
+    }
+    const pupils=eyes.map(([x,y])=>{
+      const radius=tuft?23:22;
+      surface([0,.43,.62,.8,1],20,(r,u)=>{
+        const h=u*2*PI,px=x+radius*r*sin(h),py=y+radius*r*cos(h);
+        const eye=cornea(px,py,r);
+        const iris=ease((r-.41)/.24)*(1-ease((r-.8)/.2));
+        vertex(px,-py,eye.z,eye.u,146+py,1.34+iris*(tuft?2.45:.86)*(.78+.36*cos(h)));
+      });
+      // Small reflection of the sky in the upper pupil. The top left of
+      // both plates is neutral white, so this still uses the one atlas.
+      surface([0,.56,1],10,(r,u)=>{
+        const dx=-5+3.8*r*sin(2*PI*u),dy=-7+2.9*r*cos(2*PI*u);
+        const eye=cornea(x+dx,y+dy,hypot(dx,dy)/radius);
+        vertex(x+dx,-y-dy,eye.z+.75,20,20,.13,.1+1.9*(1-r*r));
+      });
+      return new T.Vector3(x,-y,cornea(x,y,0).z).multiplyScalar(headScale/size);
     });
+    for(let i=neck*3;i<vertices.length;i++)vertices[i]*=headScale;
     const geometry=new T.BufferGeometry(),p=new T.Float32BufferAttribute(vertices,3);
     p.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',p);
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -695,6 +736,7 @@ const BirdFlight=(()=>{
     geometry.setIndex(indices);geometry.userData.species=id;
     const rig={geometry,neck,plumage:'owl'+id,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2)};
     const rotation=new T.Quaternion(),angles=new T.Euler(),v=new T.Vector3(),neckBase=new T.Vector3();
+    const lastRotation=new T.Quaternion(),lastBase=new T.Vector3();
     const toward=new T.Vector3(),axisY=new T.Vector3(0,1,0);
     let facing,landed;
     rig.project=(a,camera,cam,focal,length,look)=>{
@@ -710,14 +752,24 @@ const BirdFlight=(()=>{
         look.aim=clamp(Math.atan2(sin(angle),cos(angle)),-3.05,3.05);
       }
       const swing=sin(f*PI),tilt=look?.settle||0;
-      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.055*swing,
-        rest+(look?.aim||0)*f-.068*tilt,(look?.roll||0)*f-.058*swing+.092*tilt,'YXZ'));
-      neckBase.set(28+14*swing+7*f,foot-eyeY+8+11*swing+f*(6+(look?.lift||0)*56),-35+40*f).multiplyScalar(1/size);
-      for(let i=neck;i<p.count;i++){
-        v.fromArray(vertices,i*3).applyQuaternion(rotation).add(neckBase);
-        p.setXYZ(i,v.x,v.y,v.z);
+      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt,
+        rest+(look?.aim||0)*f-.052*tilt,(look?.roll||0)*f-.069*swing+.123*tilt,'YXZ'));
+      // Lean towards the near shoulder on the turn, then settle back
+      // into the ruff. Feet and folded wings remain planted on the perch.
+      const lean=f*ease((look?.pitch||0)/.36);
+      neckBase.set(23+24*swing+5*f,(foot-eyeY)*crouch+5+8*swing+f*(9+(look?.lift||0)*43)-5*tilt+19*lean,
+        -24+63*f+24*lean).multiplyScalar(1/size);
+      // AF and capture may project the same pose several times. Only
+      // upload the moving part, and skip the upload while the bird rests.
+      if(!rotation.equals(lastRotation)||!neckBase.equals(lastBase)){
+        lastRotation.copy(rotation);lastBase.copy(neckBase);
+        for(let i=neck;i<p.count;i++){
+          v.fromArray(vertices,i*3).applyQuaternion(rotation).add(neckBase);
+          p.setXYZ(i,v.x,v.y,v.z);
+        }
+        p.clearUpdateRanges();p.addUpdateRange(neck*3,(p.count-neck)*3);
+        p.needsUpdate=true;
       }
-      p.needsUpdate=true;
       const frame=projectMesh(rig,camera,cam,focal,length,0,.49,0);
       frame.body=frame.eye;
       // Focus at the mantle surface or at the chosen cornea. The origin
@@ -846,7 +898,8 @@ const BirdFlight=(()=>{
         const peek=random()<.26;
         s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
         s.roll=face*(random()-.5)*(owl?.105:.24);
-        s.pitch=clamp(Math.atan2(dy,hypot(dx,dz)),-.24,.24)*(owl?.48:.44);
+        const pitch=Math.atan2(dy,hypot(dx,dz));
+        s.pitch=a.rear?clamp(pitch,-.48,.48)*.84:clamp(pitch,-.24,.24)*(owl?.48:.44);
         s.lift=peek?.16:random()*.065;
         if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
         else s.rig??=headRig(id,eye,aspect,face);

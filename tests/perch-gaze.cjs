@@ -46,6 +46,10 @@ for(const id of [27,28]){
   for(let i=0;i<=100;i++){
     look.amount=Math.sin(i*Math.PI/100)**2;
     const b=rig.project(rest,camera,viewer,1700,.42,look);
+    const version=rig.geometry.attributes.position.version;
+    const repeat=rig.project(rest,camera,viewer,1700,.42,look);
+    assert.equal(rig.geometry.attributes.position.version,version,'stationary head uploaded twice');
+    assert.deepEqual(repeat.eye,b.eye,'AF drift on a second exposure');
     assert.ok(b.visible&&b.sw>0&&b.sh>0);
     if(stages.at(-1)!==b.pair.length)stages.push(b.pair.length);
     assert.deepEqual(p.slice(0,restBody.length),restBody);
@@ -56,6 +60,20 @@ for(const id of [27,28]){
     if(b.pair.length===2)assert.ok(b.eye[0]<b.pair[1][0]);
   }
   assert.deepEqual(stages,[0,1,2,1,0]);
+  // Looking down from an elevated roost, both AF points still lie on
+  // the corneas. Check against the actual mesh, including the new scale.
+  look.amount=1;look.pitch=.32;look.roll=-.09;look.settle=1;
+  camera.position.set(0,0,6);camera.lookAt(0,2.25,0);camera.updateMatrixWorld();
+  const face=rig.project(rest,camera,{...viewer,y:0},1700,.42,look);
+  assert.equal(face.pair.length,2);
+  for(const [u,v] of face.pair){
+    const x=face.left+u*face.sw,y=face.sy+v*face.sh;
+    let nearest=Infinity;
+    for(let j=rig.neck*2;j<rig.screen.length;j+=2){
+      nearest=Math.min(nearest,Math.hypot(x-rig.screen[j],y-rig.screen[j+1]));
+    }
+    assert.ok(nearest<.01,'pupil moved off cornea');
+  }
   rig.geometry.dispose();
 }
 const slow=timeline(30),fast=timeline(120);

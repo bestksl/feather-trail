@@ -22,12 +22,34 @@ function deep(x,z){
 }
 const scene=new THREE.Scene(),land=S.create(scene,images,true,1);
 scene.updateMatrixWorld(true);
+// Check the final instanced leaf planes, independently of trunk collisions.
+const leaves=[];
+if(expanded){
+  scene.traverse(o=>{
+    if(!o.isInstancedMesh||o.name!=='林冠')return;
+    const m=new THREE.Matrix4();
+    for(let i=0;i<o.count;i++){
+      o.getMatrixAt(i,m);m.premultiply(o.matrixWorld);
+      const centre=new THREE.Vector3().setFromMatrixPosition(m);
+      if([8,13].some(k=>Math.hypot(centre.x-S.stations[k].x,centre.z-S.stations[k].z)<40)){
+        leaves.push(m.clone().invert());
+      }
+    }
+  });
+  assert.ok(leaves.length);
+}
 const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.24);
 for(const id of [27,28]){
   const stand=S.spots(id,W.owlStop(id));
   assert.equal(stand.length,expanded?9:6);
   for(const [x,y,z] of stand){
     deep(x,z);
+    for(const inverse of leaves){
+      for(const height of [.12,.34,.49]){
+        const p=new THREE.Vector3(x,y+height,z).applyMatrix4(inverse);
+        assert.ok(Math.abs(p.x)>.5||Math.abs(p.y)>.5||Math.abs(p.z)>.05,'foliage through owl '+[x,y,z]);
+      }
+    }
     ray.ray.origin.set(x,y+.16,z);
     const hit=ray.intersectObjects(land.occluders,false)[0];
     assert(hit&&Math.abs(hit.point.y-y)<.005,'missing branch '+[x,y,z]);

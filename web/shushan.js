@@ -505,6 +505,33 @@ const ShushanLocal=(()=>{
   if(west)stations.push(...west.stations);
   const zone=(x,z)=>x<-80?8:z<-64?9:z>64?7:z<-36?4:z>36?6:x<-35?5:x>8?(z<-12?3:2):x<-9&&z<1?1:0;
   let anchors;
+  // A crossed leaf card can cut straight through a perched owl. Prune
+  // only the cards touching the roost, once, before batching the forest.
+  // Keep the treetop (or bush base) fixed and leave distant cover intact.
+  function trimRoosts(clusters,roosts){
+    let nearby;
+    function clearPerch(card){
+      const [x,,z,w,,,,yaw=0]=card;
+      for(const [u,foot,v] of nearby){
+        const dx=u-x,dz=v-z;
+        if(abs(dx)>w*.5+1.25||abs(dz)>w*.5+1.25)continue;
+        const lo=card[1]-card[4]*.5,hi=card[1]+card[4]*.5;
+        if(lo>=foot+.82||hi<=foot-.35)continue;
+        const t=max(-w*.5,min(w*.5,dx*cos(yaw)-dz*sin(yaw)));
+        if(hypot(dx-t*cos(yaw),dz+t*sin(yaw))>1.25)continue;
+        const crown=card[1]>foot+.24;
+        card[4]=crown?hi-foot-.82:foot-.35-lo;
+        if(card[4]<.35)return false;
+        card[1]=crown?hi-card[4]*.5:lo+card[4]*.5;
+      }
+      return true;
+    }
+    for(const tile of clusters.values()){
+      // Each 128 m cell stores crowns by the trunk, not the outer leaves.
+      nearby=roosts.filter(([x,,z])=>abs(x-tile.x)<96&&abs(z-tile.z)<96);
+      if(nearby.length)tile.leaves=tile.leaves.filter(clearPerch);
+    }
+  }
   function spots(id,owlStop){
     if(owlStop!=null)return anchors.owls[owlStop];
     if(id===18)return anchors.low;
@@ -1022,9 +1049,12 @@ const ShushanLocal=(()=>{
             c+=vec3(.17,.25,.34)*exp(-abs(q.x)*63.-abs(q.y)*9.)*smoothstep(0.,.6,-d.z);
           }
           c+=vec3(.18,.29,.41)*exp(-m*14.)+vec3(1.,.96,.8)*(1.-smoothstep(.029,.031,m));
-          vec2 p=floor(vec2(a,h)*360.);
+          // At telephoto magnification a star cell spans several pixels.
+          // Taper it before lens blur so the grid never appears as squares.
+          vec2 cell=vec2(a,h)*360.,p=floor(cell);
+          vec2 offset=fract(cell)-.5;
           float s=fract(sin(dot(p,vec2(12.98,78.23)))*43758.54);
-          c+=smoothstep(.996,1.,s)*smoothstep(.14,.5,h)*.55;
+          c+=smoothstep(.996,1.,s)*smoothstep(.14,.5,h)*.75*(1.-smoothstep(.008,.235,dot(offset,offset)));
         }
         if(!night && season==3 && south>0.){
           vec3 clearSky=mix(vec3(.236,.424,.72),vec3(.019,.243,.747),smoothstep(-.063,.154,d.y));
@@ -3174,7 +3204,7 @@ const ShushanLocal=(()=>{
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
   const perches=()=>anchors.tree;
-  return {create,assemble,dayFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
+  return {create,assemble,trimRoosts,dayFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
 
 const SHUSHAN5=(()=>{try{

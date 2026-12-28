@@ -226,8 +226,10 @@
 #camera #reticle > s:nth-child(3){border-width:0 0 2px 2px}
 #camera #reticle > s:nth-child(4){border-width:0 2px 2px 0}
 #camera #reticle:is(.waiting,.locked){--size:7px}
-#camera #reticle.locked[data-phase=eye]{box-shadow:inset 0 0 0 2px currentColor}
-#camera #reticle.locked[data-phase=eye] > s{display:none}
+#camera #reticle.locked[data-phase=eye]:not(.owlAF){box-shadow:inset 0 0 0 2px currentColor}
+#camera #reticle.locked[data-phase=eye]:not(.owlAF) > s{display:none}
+/* Leave the iris unobstructed in a close view of the facial disc. */
+#camera #reticle.owlAF.locked[data-phase=eye]{--size:6px;color:#a1ffd0;filter:drop-shadow(0 1px 1px #031a18a6)}
 #shutter,#manualShutter{-webkit-touch-callout:none}
 #camera #reticle:is(.waiting,.locked) div{display:none}
 /* Keep the action targets in the same positions when the finder opens.

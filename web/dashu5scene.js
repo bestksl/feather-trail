@@ -2133,6 +2133,7 @@ const Dashu5Scene=(()=>{
     forest.install(trunk,'trunk');
     forest.install(branches,'limb');
     if(orchard)forest.install(orchard.material,'orchard');
+    if(night)S.trimRoosts(clusters,[...A[8],...A[13]]);
     const regions=new Map();
     for(const a of clusters.values()){
       const id=floor(a.x/512)*32+floor(a.z/512);
