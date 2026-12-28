@@ -104,6 +104,8 @@ const FieldSettings=(()=>{
       </details>`:''}`,'fieldPrefs');
     const activity=$('activityOpt');
     const records=window.FieldLoad?.history;
+    const film=window.FieldLoad?.film;
+    if(film&&$('releaseNotes'))$('releaseNotes').append(film.cloneNode(true));
     const notes=records?.length?records.map(r=>r.date+' · '+r.version+'　'+r.note):window.WebRelease?.notes;
     for(const note of window.WebRelease?notes:[]){
       const line=document.createElement('p');

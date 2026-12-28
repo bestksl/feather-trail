@@ -1631,6 +1631,7 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 .fieldPrefs .prefsActions{margin-top:23px}
 .fieldPrefs .prefsActions button{height:45px;flex:1;background:#ffffff0d;border-radius:14px;border:1px solid #ffffff32;font-size:15px}
 #exitGame{color:#ffcebd}
+#releaseNotes .fieldFilm{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-underline-offset:.24em}
 .activityPrefs summary{padding:14px 0 4px;color:#c3d3c8;font-size:13px;cursor:pointer}
 .activityPrefs .prefsRow{min-height:44px;font-size:14px}
 #activityOpt{appearance:auto;width:18px;height:18px;accent-color:#ffdb87}

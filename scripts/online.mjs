@@ -16,7 +16,10 @@ const files=readdirSync(src,{recursive:true}).filter(f=>statSync(path.join(src,f
 const hash=data=>createHash('sha256').update(data).digest('hex');
 const license=readFileSync(path.join(base,'LICENSE'));
 const sources=files.map(f=>[f,hash(read(f))]);
-const build=hash(JSON.stringify([sources,watch,reload,http,routes,hash(readFileSync(fileURLToPath(import.meta.url))),hash(license)])).slice(0,16);
+// The trailer belongs only to the hosted site. Never prefetch it with the game.
+const filmName='together-1228.mp4';
+const film=readFileSync(path.join(base,'docs/media',filmName));
+const build=hash(JSON.stringify([sources,hash(film),watch,reload,http,routes,hash(readFileSync(fileURLToPath(import.meta.url))),hash(license)])).slice(0,16);
 mkdirSync(path.dirname(dest),{recursive:true});
 const temp=mkdtempSync(dest+'.stage-');
 // Preserve classic-script order, including the early session handshake, map
@@ -103,6 +106,7 @@ try{
       const resources=[...html.matchAll(/(?:<link rel="stylesheet" href|<script src)="([\w.-]+\.(?:js|css))\?/g)].map(m=>m[1]);
       if(!resources.includes('game.js')||!resources.includes('boot-ui.css'))throw Error('Invalid launch manifest');
       data=html.replace('id="launch"','id="launch" data-resources="'+resources.join(' ')+'"')
+        .replace('<!-- online-film -->','<a class="fieldFilm" href="'+filmName+'" target="_blank" rel="noopener noreferrer">▶ 同行篇 · 1分46秒</a>')
         .replace('id="launchBuild">本地版','id="launchBuild">'+build.slice(0,8))
         .replace('</head>','<link rel="preload" href="/api/me" as="fetch" crossorigin="anonymous" fetchpriority="high">\n</head>')
         .replace(/(<script src="(?:files|boot-picker)\.js\?[^"]+")/g,'$1 fetchpriority="high"')
@@ -116,6 +120,7 @@ try{
     mkdirSync(path.dirname(out),{recursive:true});
     writeFileSync(out,data);
   }
+  writeFileSync(path.join(temp,filmName),film);
   writeFileSync(path.join(temp,'version.json'),JSON.stringify({game:'feather-trail',build})+'\n');
   writeFileSync(path.join(temp,'LICENSE'),license);
   // nginx can serve these directly without spending CPU compressing

@@ -5,6 +5,7 @@ window.FieldLoad=(()=>{
   const shell=by('launch'),meter=by('launchMeter'),retry=by('launchRetry');
   const offline=document.documentElement.hasAttribute('data-offline');
   const plan=new Set(shell.dataset.resources?.split(' ')),loaded=new Set(),parts=new Set();
+  const film=shell.querySelector('a.fieldFilm');
   const history=Array.from(shell.querySelectorAll('.entry'),(item,i)=>({
     date:item.querySelector('time').textContent,version:(i?item.querySelector('code'):by('launchBuild')).textContent,
     note:item.querySelector('p').textContent
@@ -122,7 +123,7 @@ window.FieldLoad=(()=>{
     write(by('loadLeft'),'0 KB');
     window.WebRelease?.show();
   }
-  return {picker,playable,scene,download,finish,startup,field,fail,stop,history};
+  return {picker,playable,scene,download,finish,startup,field,fail,stop,history,film};
 })();
 
 // Arm fullscreen before the account check, stylesheets and map picker.

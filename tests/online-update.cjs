@@ -9,6 +9,10 @@ assert(nginx.includes(build)&&!nginx.includes('__BUILD__'));
 assert(fs.readFileSync(root+'-routes.conf','utf8').includes('web-reload.js'));
 assert.ok(html.includes('id="launchBuild">'+build.slice(0,8)));
 assert.equal((html.match(/<article class="entry">/g)||[]).length,3);
+const movie=html.match(/<a class="fieldFilm" href="([\w.-]+\.mp4)"/)?.[1];
+assert(movie&&fs.existsSync(path.join(root,movie)));
+assert(fs.readFileSync(root+'-routes.conf','utf8').includes('location = /'+movie+' {'));
+assert(!html.includes('src="'+movie+'"'));
 const resources=html.match(/data-resources="([^"]+)"/)[1].split(' ');
 assert.deepEqual(resources,[...html.matchAll(/(?:href|src)="([^"?]+\.(?:js|css))\?/g)]
   .map(m=>m[1]).filter(name=>name!=='web-update.js'));
@@ -145,6 +149,8 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     await p.evaluate(()=>localStorage.setItem('xy:lastRelease','old'));
     await p.goto(host+'?v='+build);
     await p.waitForSelector('#atlas:not([hidden]) #enterSite:enabled');
+    assert.equal(await p.evaluate(()=>FieldLoad.film?.getAttribute('href')),movie);
+    assert.equal(await p.evaluate(name=>performance.getEntriesByType('resource').some(e=>e.name.endsWith(name)),movie),false);
     await p.waitForSelector('#whatsNew');
     await p.tap('#whatsNew button');
     await p.reload();
