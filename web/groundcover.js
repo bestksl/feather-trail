@@ -57,11 +57,11 @@ function meadowAtlas(season,texture){
     g.beginPath();g.rect(8,6,240,116);g.clip();
     const colors=fall?['#91753d','#c59a4b','#e3bc67','#fae3a5']:
       ['#71984d','#93bb51','#bfdb75','#fffabf'];
-    const tilt=28*random()-7;
+    const tilt=34*random()-17;
     for(let j=0;j<88;j++){
       const x=10+random()*236,y=119-random()*8;
       const h=(26+random()*66)*Math.sin(Math.PI*x/256)**.44;
-      const w=1.15+random()*3.6,d=tilt+(random()-.49)*37;
+      const w=(.95+random()*3.2)*(k<2?.71:1),d=tilt+(random()-.5)*(k<2?21:32);
       const ink=g.createLinearGradient(x,y,x+d,y-h);
       ink.addColorStop(0,colors[0]);ink.addColorStop(.71,colors[j%3===0?1:2]);
       ink.addColorStop(1,colors[j%4?2:3]);g.fillStyle=ink;
@@ -70,18 +70,23 @@ function meadowAtlas(season,texture){
     }
     // Keep most tufts plain. The last three tiles appear in small colonies.
     for(let j=0;j<(k<5?0:k===7?9:6);j++){
-      const x=29+random()*184,y=16+random()*44,bend=tilt*.64;
+      const x=29+random()*184,y=17+random()*36,bend=tilt*.64;
       g.strokeStyle=fall?'#bc954a':'#8aab45';g.lineWidth=1.7;
       g.beginPath();g.moveTo(x-bend,112);g.quadraticCurveTo(x-bend,y+25,x,y);g.stroke();
       g.save();g.translate(x,y);g.rotate(random()-.55);
       if(fall||k===5){
-        g.fillStyle=fall?'#ffedc5':'#faf3aa';
-        g.beginPath();g.ellipse(0,1,2.15,7.8,.33,0,Math.PI*2);g.fill();
+        // Alternate grains along the curving stem.
+        for(let i=0;i<7;i++){
+          const side=i%2?-1:1;
+          g.fillStyle=i>3?'#fff9cc':fall?'#e6b766':'#dadd80';
+          g.beginPath();g.ellipse(.64*i+side*1.5,10-i*2.6,1.35,3.9,.18+side*.51,0,Math.PI*2);g.fill();
+        }
       }else{
         g.fillStyle=k===6?'#fffbea':season===0?'#ffb7d1':'#c0caff';
-        const size=3.2+random()*3.4;
+        const size=2.9+random()*3.2;
+        g.scale(1,.53+.41*random());
         for(let i=0;i<5;i++){
-          g.rotate(Math.PI*.4);g.beginPath();g.ellipse(0,size*.69,size*.48,size*.72,0,0,Math.PI*2);g.fill();
+          g.rotate(Math.PI*.4);g.beginPath();g.ellipse(0,size*.73,size*.46,size*.83,0,0,Math.PI*2);g.fill();
         }
         g.fillStyle='#ffcb4d';g.beginPath();g.arc(0,0,size*.43,0,Math.PI*2);g.fill();
       }
@@ -93,49 +98,79 @@ function meadowAtlas(season,texture){
   return map;
 }
 
-// Fixed-size circular grid, anchored to the world. Moving by a cell only
-// fills the newly exposed row/column. No rebuild for camera turns or zooms.
-function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,time,exclude}){
+// Wide patches of sun travel more slowly than the wind that ripples the
+// grass. Use world coordinates so the light passes over a path and the
+// plants beside it together. All moving terms share the scene clock.
+const gladeWindGLSL=`
+  vec2 gladeWind(vec2 p,float t){
+    float across=dot(p,vec2(.096,-.038));
+    float light=sin(across-.225*t)+.57*sin(p.y*.132+p.x*.038+.13*t);
+    float gust=sin(2.67*across+.33*light-.94*t);
+    return vec2(smoothstep(-1.08,.89,light),gust);
+  }
+`;
+// Both bands occupy a single fixed instance buffer. Each is a toroidal
+// grid: only refill its leading rows/columns as the player moves. One
+// wide spray replaces several fine tufts beyond the first few metres.
+function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,cloudField,time,exclude,seats,hardscape}){
   const {abs,floor,min,max}=Math,low=typeof SceneQuality!=='undefined'&&SceneQuality.level==='low';
-  const radius=low?12:19,n=radius*2+1,spacing=.76,reach=(radius-1)*spacing;
+  function band(radius,spacing,start){
+    const n=radius*2+1;
+    return {radius,n,spacing,start,end:start+n*n,reach:(radius-.75)*spacing,x:Infinity,z:Infinity};
+  }
+  const near=band(low?8:13,.76,0),far=band(low?8:12,2.14,near.end);
   const geo=new T.InstancedBufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute([
     -1,0,0, 1,0,0, 1,1,0, -1,1,0, 0,0,-1, 0,0,1, 0,1,1, 0,1,-1
   ],3));
-  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geo.instanceCount=n*n;
+  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geo.instanceCount=far.end;
   function buffer(name){
-    const attr=new T.InstancedBufferAttribute(new Float32Array(4*n*n),4);
+    const attr=new T.InstancedBufferAttribute(new Float32Array(4*far.end),4);
     attr.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,attr);return attr;
   }
   const anchor=buffer('anchor'),shape=buffer('shape'),grade=buffer('grade');
   const material=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:{blades:{value:meadowAtlas(season,texture)},shade:{value:canopy},
-      seconds:time,reach:{value:reach}},
+      sunPatches:cloudField,seconds:time,range2:{value:new T.Vector2(near.reach**2,far.reach**2)}},
     vertexShader:`
-      uniform float seconds,reach;
-      uniform sampler2D shade;
+      uniform float seconds;
+      uniform vec2 range2;
+      uniform sampler2D shade,sunPatches;
+      ${gladeWindGLSL}
       attribute vec4 anchor,shape,grade;
       varying vec2 tile;
       varying vec3 pigment;
       void main(){
         vec2 delta=cameraPosition.xz-anchor.xz;
         float d2=dot(delta,delta);
-        if(anchor.w<0.||d2>reach*reach){gl_Position=vec4(2.,2.,2.,1.);return;}
+        // The high bit of the tile number selects the wider band on
+        // both WebGL 1 (ANGLE instancing) and WebGL 2.
+        bool outer=anchor.w>=8.;
+        float r2=outer?range2.y:range2.x;
+        float handoff=smoothstep(.18,.97,d2/range2.x);
+        float fade=outer?smoothstep(.04,.68,d2/range2.x)*(1.-smoothstep(.29,.98,d2/r2)):1.-handoff;
+        if(anchor.w<0.||fade<.015){gl_Position=vec4(2.,2.,2.,1.);return;}
         vec2 u=position.xz;
         vec2 side=mat2(shape.x,shape.y,-shape.y,shape.x)*u;
         float tip=position.y;
-        float fade=1.-smoothstep(.105,.97,d2/(reach*reach));
-        float wind=sin(grade.w-1.53*seconds)*.18+sin(grade.w*2.6-2.76*seconds)*.066;
+        vec2 breeze=gladeWind(anchor.xz,seconds);
+        float ripple=sin(grade.w-2.14*seconds);
+        float wind=.09+.15*breeze.y+.105*ripple;
         vec3 p=anchor.xyz;
-        p.xz+=side+vec2(1.,-.38)*wind*tip*shape.z*fade;
-        p.y+=dot(grade.xy,u)+shape.z*(tip-.18)*fade-.032;
-        float index=position.z==0.?anchor.w:shape.w;
+        p.xz+=side+vec2(wind,-.38*wind+.046*ripple)*tip*shape.z*fade;
+        p.y+=dot(grade.xy,u)+shape.z*(tip-.16-.12*wind)*fade-.029;
+        float index=position.z==0.?mod(anchor.w,8.):shape.w;
         tile=vec2(.25*mod(index,4.)+.125+.124*(u.x+u.y),
                    .516-.5*floor(index*.25)+tip*.474);
         vec2 uv=(anchor.xz*vec2(1.,-1.)+vec2(2480.,2000.))/4000.;
+        vec2 patchUV=anchor.xz*mat2(.068,.087,-.132,.049);
+        float gap=texture2D(sunPatches,patchUV).r;
         float sky=texture2D(shade,uv).r;
-        pigment=mix(vec3(.34,.57,.72),vec3(1.22,1.12,1.),sky);
-        pigment*=mix(.76,1.28,tip)*mix(.72,grade.z,fade);
+        float sun=smoothstep(.18,.96,sky+.56*(gap-.46));
+        pigment=mix(vec3(.26,.47,.65),vec3(1.20,1.08,.79),sun);
+        pigment*=mix(.59,1.45,tip)*mix(.72,grade.z,fade);
+        pigment*=.84+.26*breeze.x+.073*breeze.y+.067*ripple;
+        if(outer)pigment=mix(pigment,vec3(.38,.53,.44),.24);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
@@ -143,7 +178,7 @@ function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,time,exclude}
       varying vec2 tile;
       varying vec3 pigment;
       void main(){
-        vec4 t=texture2D(blades,tile);
+        vec4 t=texture2D(blades,tile,-.54);
         if(t.a<.44)discard;
         // Restore edge light lost when transparent texels enter a mip.
         t.rgb*=1.+.83*(1.-t.a);
@@ -155,42 +190,142 @@ function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,time,exclude}
   mesh.name='林缘 · 风草';mesh.frustumCulled=false;mesh.renderOrder=2;scene.add(mesh);
   let count=0;
   anchor.array.fill(-1);
-  const water=S.lakes.map(l=>({l,r:Math.max(...l.radial)+2}));
-  function fill(a,b){
-    const key=((a%n+n)%n)+n*((b%n+n)%n);
+  const water=S.lakes.map(l=>({l,r:Math.max(...l.radial)+3}));
+  // Store both feeding patches on the ground, including the alternate
+  // hopping lanes. The short grass stays put when a bird leaves or AF moves.
+  const feeding=new Map();
+  const keyAt=(i,j)=>i*1024+j;
+  for(const seat of seats)if(seat.feeding){
+    for(const field of seat.fields??[seat.spots??[seat.home]]){
+      const [x,,z]=field[0];
+      for(let i=floor((x-7)/16);i<=floor((x+7)/16);i++)
+        for(let j=floor((z-7)/16);j<=floor((z+7)/16);j++){
+          const k=keyAt(i,j);
+          if(!feeding.has(k))feeding.set(k,[]);
+          feeding.get(k).push(field[0]);
+        }
+    }
+  }
+  function grazedHeight(x,z,w,height){
+    const sites=feeding.get(keyAt(floor(x/16),floor(z/16)));
+    if(!sites)return height;
+    let d2=49;
+    for(const [u,,v] of sites)d2=min(d2,(x-u-.26)**2+(z-v)**2);
+    const t=max(0,min(1,(Math.sqrt(d2)-w-1.65)/2.6));
+    return min(height,.115)+max(0,height-.115)*t*t*(3-2*t);
+  }
+  function fill(grid,a,b){
+    const {n,spacing,start}=grid,outer=grid===far;
+    const key=start+((a%n+n)%n)+n*((b%n+n)%n);
     if(anchor.getW(key)>=0)count--;
     anchor.setW(key,-1);
     let seed=Math.imul(a,73856093)^Math.imul(b,19349663);
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
     const x=(a+rand()*.74)*spacing,z=(b+rand()*.74)*spacing;
-    const gap=S.trail(x,z,true);
-    if(gap<.4||exclude(x,z)||S.deckHeight(x,z)!=null)return;
-    for(const {l,r} of water)if(abs(x-l.x)<r&&abs(z-l.z)<r&&
-      Math.hypot(x-l.x,z-l.z)<l.edge(Math.atan2(z-l.z,x-l.x))+.8)return;
+    let gap=S.trail(x,z,true);
+    for(const pad of hardscape)if(abs(x-pad.x)<pad.r+3&&abs(z-pad.z)<pad.r+3)
+      gap=min(gap,Math.hypot(x-pad.x,z-pad.z)-pad.r);
+    if(gap<(outer?.94:.4)||exclude(x,z)||S.deckHeight(x,z)!=null)return;
+    for(const {l,r} of water)if(abs(x-l.x)<r&&abs(z-l.z)<r){
+      gap=min(gap,Math.hypot(x-l.x,z-l.z)-l.edge(Math.atan2(z-l.z,x-l.x)));
+      if(gap<(outer?.94:.8))return;
+    }
     const y=terrainAt(x,z);
-    const w=min(.55+rand()*.32,gap-.15),a0=rand()*1.571;
+    const w=min(outer?1.40+rand()*.49:.55+rand()*.32,gap-.16),a0=rand()*1.571;
     const dx=w*Math.cos(a0),dz=w*Math.sin(a0);
     const slopeU=terrainAt(x+dx,z+dz)-y,slopeV=terrainAt(x-dz,z+dx)-y;
-    if(max(abs(slopeU),abs(slopeV))>w*.43)return;
+    if(max(abs(slopeU),abs(slopeV))>w*(outer?.31:.43))return;
+    // Don't span the drop at the downhill edge of a cut or bank.
+    if(outer&&(y-slopeU-terrainAt(x-dx,z-dz)>.09||y-slopeV-terrainAt(x+dz,z-dx)>.09))return;
     const wave=Math.sin(.62*x+.35*z)+Math.sin(.93*z-.16*x)+Math.sin(.24*x-.42*z);
-    const k=wave>1.07&&rand()<.78?(wave>1.82?7:6):floor(rand()*6);
-    const h=(.255+.20*rand()+.046*wave)*(gap<1?.7:1);
+    const k=outer?floor(rand()*2):wave>.92&&rand()<.84?(wave>1.68?7:6):floor(rand()*6);
+    const h=(outer?.376+.178*rand()+.054*wave:.26+.205*rand()+.045*wave)*(gap<1.1?.65:1);
     count++;
-    anchor.setXYZW(key,x,y,z,k);
-    shape.setXYZW(key,dx,dz,h,floor(rand()*5));
-    grade.setXYZW(key,slopeU,slopeV,.71+.37*rand(),x*.78+z*.48+rand()*.45);
+    anchor.setXYZW(key,x,y,z,outer?k+8:k);
+    shape.setXYZW(key,dx,dz,grazedHeight(x,z,w,h),floor(rand()*(outer?2:5)));
+    grade.setXYZW(key,slopeU,slopeV,.72+.30*rand(),x*.92-z*.36+rand()*.64);
   }
-  let prevX=Infinity,prevZ=Infinity;
-  return function update(x,z,altitude){
-    mesh.visible=altitude<7&&altitude>-.2;
-    if(!mesh.visible)return;
+  function refresh(grid,x,z){
+    const {spacing,radius,x:prevX,z:prevZ}=grid;
     const a=floor(x/spacing),b=floor(z/spacing);
-    if(a===prevX&&b===prevZ){mesh.visible=count>0;return}
+    if(a===prevX&&b===prevZ)return false;
     for(let j=b-radius;j<=b+radius;j++){
       const row=abs(j-prevZ)>radius;
-      for(let i=a-radius;i<=a+radius;i++)if(row||abs(i-prevX)>radius)fill(i,j);
+      for(let i=a-radius;i<=a+radius;i++)if(row||abs(i-prevX)>radius)fill(grid,i,j);
     }
-    anchor.needsUpdate=shape.needsUpdate=grade.needsUpdate=true;
-    mesh.visible=count>0;prevX=a;prevZ=b;
+    grid.x=a;grid.z=b;
+    return true;
+  }
+  return function update(x,z,altitude){
+    if(altitude>=7||altitude<=-.2){mesh.visible=false;return}
+    const nearChanged=refresh(near,x,z),farChanged=refresh(far,x,z);
+    if(nearChanged||farChanged)anchor.needsUpdate=shape.needsUpdate=grade.needsUpdate=true;
+    mesh.visible=count>0;
+  };
+}
+
+// A small batch of petals or leaves released from the actual peach boughs.
+// Each has a repeatable fall, with a pause between gusts. Never project
+// flecks over the viewfinder, a near face or a shot in progress.
+function orchardDrift(T,scene,starts,centre,season,time){
+  const autumn=season===2,geo=new T.InstancedBufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+  geo.setIndex([0,1,2,0,2,3]);
+  geo.setAttribute('origin',new T.InstancedBufferAttribute(new Float32Array(starts),4));
+  geo.instanceCount=starts.length/4;
+  const phases=Float32Array.from({length:geo.instanceCount},(_,i)=>i+1);
+  geo.setAttribute('seed',new T.InstancedBufferAttribute(phases,1));
+  geo.boundingSphere=new T.Sphere(new T.Vector3(centre.x,starts[1],centre.z),34);
+  const strength={value:1};
+  const material=new T.ShaderMaterial({
+    uniforms:{seconds:time,strength},transparent:true,depthWrite:false,
+    vertexShader:`
+      uniform float seconds,strength;
+      attribute vec4 origin;
+      attribute float seed;
+      varying vec2 local;
+      varying vec4 tint;
+      ${gladeWindGLSL}
+      void main(){
+        float phase=fract(seed*.618034);
+        float drift=seconds*(.084+.042*fract(seed*.4142))+phase;
+        float age=fract(drift)*1.54;
+        if(age>1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        float spin=seconds*(1.5+phase*2.1)+seed*2.1;
+        vec2 gust=gladeWind(origin.xz,seconds);
+        vec3 p=origin.xyz;
+        p.y-=origin.w*age;
+        p.xz+=vec2(1.,-.38)*(1.8+.37*gust.y)*age;
+        p.xz+=vec2(sin(spin*.74),cos(spin*.51))*.29;
+        vec4 eye=viewMatrix*vec4(p,1.);
+        float light=.78+.22*gust.x+.18*sin(spin);
+        float opacity=strength*smoothstep(1.,3.,-eye.z)*(1.-smoothstep(19.,31.,-eye.z));
+        opacity*=smoothstep(.0,.15,age)*(1.-smoothstep(.78,1.,age));
+        vec3 tone=${autumn?'mix(vec3(.83,.19,.024),vec3(1.,.72,.142),phase)':'mix(vec3(1.,.46,.54),vec3(1.,.91,.86),phase)'};
+        tint=vec4(tone*light,opacity);
+        local=position.xy;
+        float s=sin(spin*.6),c=cos(spin*.6);
+        vec2 turn=local*vec2(.30+.48*abs(cos(spin)),1.);
+        eye.xy+=mat2(c,s,-s,c)*turn*(.024+.016*phase)*${autumn?'1.45':'1.'};
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      varying vec2 local;
+      varying vec4 tint;
+      void main(){
+        vec2 uv=local;
+        uv.x*=1.-.24*uv.y;
+        float edge=dot(uv,uv);
+        gl_FragColor=vec4(tint.rgb,tint.a*(1.-smoothstep(.48,1.,edge)));
+        #include <colorspace_fragment>
+      }`
+  });
+  const drift=new T.Mesh(geo,material);
+  drift.name=autumn?'桃林 · 秋叶':'桃林 · 落英';
+  scene.add(drift);
+  return (x,z,zoom,still)=>{
+    const d2=(x-centre.x)**2+(z-centre.z)**2;
+    strength.value=Math.min(1,Math.max(0,2.15-zoom));
+    drift.visible=!still&&d2<57*57&&strength.value>0;
   };
 }

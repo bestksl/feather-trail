@@ -75,11 +75,13 @@ const Dashu5Scene=(()=>{
       material.onBeforeCompile=shader=>{
         woodlandAir(shader);
         Object.assign(shader.uniforms,{canopy:{value:canopy},duff:{value:duff},mossMap:{value:moss},
-          sunPatches:uniforms.cloudField??{value:null},
+          sunPatches:uniforms.cloudField??{value:null},gladeClock:uniforms.time,
           litterMap:{value:litter},rockMap:{value:basalt}});
-        const data='varying vec2 terrainXZ; varying float incline;\n';
+        const data='varying vec2 terrainXZ; varying float incline; varying vec2 breeze;\n';
+        shader.vertexShader='uniform float gladeClock;\n'+gladeWindGLSL+shader.vertexShader;
         shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-          terrainXZ=position.xz;incline=1.-abs(normal.y);`);
+          terrainXZ=position.xz;incline=1.-abs(normal.y);
+          breeze=gladeWind(position.xz,gladeClock);`);
         shader.fragmentShader=data+'uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches;\n'+shader.fragmentShader;
         // Replace the map and shading chunks together. Installing a second
         // onBeforeCompile used to erase the entire moss / litter mix.
@@ -109,6 +111,12 @@ const Dashu5Scene=(()=>{
           grass+=mossy*vec3(.13,.22,.18);
           carpet=mix(carpet*vec3(.63,1.3,1.15),grass,.36+.48*clearing);
           `}
+          ${night||winter?'':`
+          // The same two channels carry the larger islands of sunshine
+          // and the fine flicker of blades where the last tufts thin out.
+          float fleck=smoothstep(.54,.69,leafGap.y+.14*breeze.y+.18*(mosaic-.5));
+          carpet*=1.+clearing*(.19*fleck+.085*breeze.y);
+          `}
           vec3 scree=strata*vec3(.71,.76,.72)+vec3(.026);
           carpet=mix(carpet,scree,exposed*${night||winter?'1.':'(.61+.39*faceWeight)'});
           ${winter?'carpet=mix(vec3(.67,.72,.77)*(.82+.31*mosaic+.36*humus.r),carpet,smoothstep(.15,.83,faceWeight+.35*mask+.11*(mosaic-.4)));':''}
@@ -123,10 +131,11 @@ const Dashu5Scene=(()=>{
           ${winter?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.56)*(.68+.48*mosaic+earth.r),.46+.48*margin);':''}`;
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
           float mask=1.-texture2D(canopy,(terrainXZ*vec2(1.,-1.)+vec2(2480.,2000.))/4000.).r;
-          // Reuse the old broad-scale moss lookup slot for a static pattern
-          // of small sunlit gaps. Ground, steps and paths meet at the same UV.
+          // A slight sway opens gaps in the shadows. Ground, steps and
+          // paths share the same phase, even where their edges overlap.
           ${night?'float mosaic=smoothstep(.129,.31,texture2D(mossMap,terrainXZ*.037).g);':`
           vec2 patchUV=terrainXZ*mat2(.068,.087,-.132,.049);
+          patchUV+=vec2(.009,-.006)*breeze.y;
           // Sample independently of the canopy lookup on mobile GPUs.
           vec2 leafGap=texture2D(sunPatches,patchUV).rg;
           float mosaic=smoothstep(.22,.76,leafGap.x);`}
@@ -134,14 +143,21 @@ const Dashu5Scene=(()=>{
         shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
           vec2 leafUV=terrainXZ*mat2(.198,.117,-.117,.198);
           vec4 flecks=texture2D(duff,leafUV);
+          ${night||season!==0?'':`
+          vec2 toOrchard=terrainXZ-vec2(${stations[27].x.toFixed(2)},${stations[27].z.toFixed(2)});
+          float blossom=1.-smoothstep(330.,630.,dot(toOrchard,toOrchard));
+          flecks.rgb=mix(flecks.rgb,vec3(.89,.421,.535),blossom*.89);
+          flecks.a*=1.+blossom*(.93*mosaic-.53);
+          `}
           float rim=${floorMap?'1.':type==='steps'?'smoothstep(.06,.72,abs(vMapUv.x-.69))':'smoothstep(.18,.44,abs(vMapUv.x-.5))'};
           float scatter=(.12+rim*.88)*(.24+.79*mask+.68*mosaic)*${winter?'.18':season===2?'1.62':'.89'};
           diffuseColor.rgb=mix(diffuseColor.rgb,flecks.rgb,clamp(flecks.a*scatter*(1.-smoothstep(.15,.56,incline)),0.,.92));
           float sunbreak=smoothstep(.12,.63,mosaic+.24*(flecks.a-.5));
           ${night?'diffuseColor.rgb*=(.78+.34*mosaic)*(1.-mask*(.69-.33*sunbreak));':`
-          float gap=smoothstep(.61,.78,leafGap.x+.13*(leafGap.y-.5));
-          float shade=smoothstep(.08,.81,mask+.18*(.5-sunbreak))*(1.-.94*gap);
-          diffuseColor.rgb*=mix(vec3(1.12,1.055,1.),vec3(.41,.57,.83),shade)*(.89+.22*mosaic);
+          float gap=smoothstep(.54,.70,leafGap.x+.26*(leafGap.y-.5));
+          float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap);
+          vec3 warm=mix(vec3(.78,.88,.99),vec3(1.35,1.18,.96),breeze.x);
+          diffuseColor.rgb*=mix(warm,vec3(.34,.51,.82),shade)*(.89+.22*mosaic);
           `}`);
       };
     }
@@ -200,7 +216,7 @@ const Dashu5Scene=(()=>{
     // 5.0 draws the entrance paths right up to each gate; the old 4.0
     // apron paving is gone, so do not punch a hole in those road ribbons.
     const onApron=()=>false;
-    const patches=[],cells=new Map(),walkPaths=[];
+    const patches=[],cells=new Map(),walkPaths=[],hardscape=[];
     // The coarse cell diagonal runs NW to SE. Steps replace a subset of
     // cells with one-metre cuts. Sample those exact vertices on both LODs.
     function terrainAt(x,z){
@@ -680,7 +696,11 @@ const Dashu5Scene=(()=>{
         pine?(winter?0xacc7c4:0x68a7ae):winter?tint:season===2?
         [0xef6b32,0xffb132,0xb2bc6a][floor(angle*.95)]:
         [0x80d3ad,0xe0ed85,0x8bd5da][floor(angle*.95)];
-      shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+2480-h*.21)*.384,(z+2000+h*.19)*.384,width*.39,0,2*PI);shade.fill();
+      // Project the crown away from the sun and keep a small shadow at
+      // the stem. This stays in the park's existing baked canopy mask.
+      shade.fillStyle='rgba(14,22,15,.48)';shade.beginPath();
+      shade.ellipse((x+2480-h*.28)*.384,(z+2000+h*.61)*.384,width*.31,width*.43,.42,0,2*PI);
+      shade.fill();
       shade.fillRect((x+2480)*.384-.52,(z+2000)*.384-.52,1.04,1.04);
       addTrunk(batch,[x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388],y,h,pine?2:slim?3:1);
       batch.far.push([x,y+h*(pine?.67:.63),z,width*1.78,h*(pine?1.36:slim?1.32:1.24),1,hue]);
@@ -783,7 +803,7 @@ const Dashu5Scene=(()=>{
     const entriesByStop=new Map([22,23,24,36].map(i=>[i,[]]));
     const street=[],temple=[],gateTrees=[];
     let templeTick=()=>{},districtTick=()=>{};
-    let ridge,orchard;
+    let ridge,orchard,drift;
     yield 78;
     const finish=uniforms.cloudField?.value??Patina.texture(T,owned);
     templeTick=KaifuPark.create({T,scene,S,finish,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
@@ -1489,6 +1509,7 @@ const Dashu5Scene=(()=>{
         const pad=mesh(new T.CylinderGeometry(5.2,5.38,.13,40),stonePath(null,true),'祥云广场 · 石台',false);pad.position.set(st.x,cy+.065,st.z);
         const step=mesh(new T.CylinderGeometry(5.7,5.92,.07,40),cream,'祥云广场 · 台阶',false);step.position.set(st.x,cy-.025,st.z);
         walkPaths.push(pad,step);
+        hardscape.push({x:st.x,z:st.z,r:step.geometry.parameters.radiusBottom});
         const ringMat=lambert({color:0xc2a66e});
         const rim=mesh(new T.TorusGeometry(5.2,.085,6,40),ringMat,'祥云广场 · 石缘',false);rim.rotation.x=PI/2;rim.position.set(st.x,cy+.142,st.z);
         for(const r of [1.6,3.5]){const rr=mesh(new T.TorusGeometry(r,.035,5,36),ringMat,'祥云广场 · 铺装环',false);rr.rotation.x=PI/2;rr.position.set(st.x,cy+.137,st.z);}
@@ -1525,6 +1546,7 @@ const Dashu5Scene=(()=>{
           if(safe(px,pz,3.0)&&safe(st.x+cos(a)*(rad-2.7),st.z+sin(a)*(rad-2.7),1.2)){cab={x:px,z:pz,a};break outer}
         }
         if(cab){
+          hardscape.push({x:cab.x,z:cab.z,r:2.8});
           const cg=new T.Group();cg.position.set(cab.x,ground(cab.x,cab.z),cab.z);cg.rotation.y=Math.atan2(st.x-cab.x,st.z-cab.z);scene.add(cg);
           const wallM=lambert({color:0x594633}),trimM=lambert({color:0x3c2d22}),roofM=lambert({color:0x3b4a44}),glass=lambert({color:0x203234});
           mesh(new T.BoxGeometry(4.35,.35,3.05),slate,'祥云广场 · 服务木屋台基',false,cg).position.y=.175;
@@ -1581,13 +1603,16 @@ const Dashu5Scene=(()=>{
       // Forked orchard trees. Use the same bark and cutout boughs as
       // the woodland, with flatter, asymmetric fans on the branch tips.
       {
-        const st=stations[27],sprays=[],roots=[];
+        const st=stations[27],sprays=[],roots=[],settling=[];
         const colours=[[0xffbcce,0xf595ab,0xffdfdc],[0xb1ca68,0x99b762,0x759449],
           [0xd9ac51,0xca7738,0xc98746],[0xc4cfce,0x94a4a5,0xdadede]][season];
         for(let k=0;k<90;k++){
           const a=k*2.399,rr=7.2+14*((k*13)%23)/22,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
           if(S.trail(x,z,true)<1.3||!S.walkable(x,z)||S.board(x,z))continue;
-          const y=ground(x,z),h=2.8+1.0*((k*5)%6)/5,batch=cell(x,z);
+          const y=terrainAt(x,z),h=2.8+1.0*((k*5)%6)/5,batch=cell(x,z);
+          shade.fillStyle='rgba(17,24,19,.53)';shade.beginPath();
+          shade.ellipse((x+2480-h*.24)*.384,(z+2000+h*.47)*.384,.82,1.04,.42,0,PI*2);
+          shade.fill();
           addTrunk(batch,[x,y+h*.25-.09,z,.16,h*.54+.24,.16,0x99735c],y,h,4);
           batch.far.push([x,y+h*.68,z,4.9,h*1.3,1,colours[k%3]]);
           for(let j=0;j<4;j++){
@@ -1595,18 +1620,24 @@ const Dashu5Scene=(()=>{
             const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.72+.22*sin(aa*3));
             limb(batch,[[x,y+h*.4,z],[x+.36*(u-x),y*.48+t*.52+.28,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
             roots.push(x,z,x,z);
+            if(!night&&(season===0||season===2))settling.push(u,t,v,t-terrainAt(u+1.8,v-.68));
             for(let l=0;l<2;l++)sprays.push([u,t+.14,v,2.14,1.48,1,colours[(k+j+l)%3],aa+l*1.57,.26*sin(k+j)]);
           }
         }
+        canopy.needsUpdate=true;
+        if(settling.length)drift=orchardDrift(T,scene,settling,st,season,uniforms.time);
         // Retain the cutout and fine leaf shading without multiplying
         // the pink blossom colour by the source texture's green channel.
         const bloom=leaves.clone();
         bloom.onBeforeCompile=foliageShader;
         if(season===0)bloom.onBeforeCompile=shader=>{
+          woodlandAir(shader);
           shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             vec4 flower=texture2D(map,vMapUv);
             float shade=dot(flower.rgb,vec3(.26,.63,.11));
-            diffuseColor*=vec4(vec3(.43+1.55*shade),flower.a);
+            float petal=smoothstep(.01,.32,shade+.14*(vMapUv.y-.53));
+            vec3 blossom=mix(vec3(.46,.39,.59),vec3(1.36,1.26,1.18),petal);
+            diffuseColor*=vec4(blossom,flower.a);
           `);
         };
         const flowers=new T.PlaneGeometry();
@@ -2197,7 +2228,7 @@ const Dashu5Scene=(()=>{
       const {center,radius}=g.boundingSphere.clone().applyMatrix4(part.matrixWorld);
       if(radius<5)smallProps.push({part,center,range:max(300,radius*560)**2});
     });
-    const meadow=night||winter?null:mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,time:uniforms.time,
+    const meadow=night||winter?null:mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,seats,hardscape,cloudField:uniforms.cloudField,time:uniforms.time,
       // The north lawn starts just inside the arch. Keep the paved forecourt bare.
       exclude:(x,z)=>(S.entranceYard(x,z)&&
         (abs(x-north.x)>30||abs(z-north.z)>30||
@@ -2216,6 +2247,7 @@ const Dashu5Scene=(()=>{
         templeTick(x,z);
         const altitude=y-ground(x,z);
         meadow?.(x,z,altitude);
+        drift?.(x,z,camera.zoom,reduce||capture||altitude>7);
         lava.visible=abs(x-296)<364&&abs(z+280)<324||altitude>45;
         const scenic=max(0,min(1,max(1-hypot(x-stations[20].x,z-stations[20].z)/86,(y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
         const far=430+scenic*3570;

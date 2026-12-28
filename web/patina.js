@@ -170,21 +170,22 @@ const Patina=(()=>{
         float h=max(0.,ray.y);
         float facing=max(0.,dot(ray,solar));
         float glow=facing*facing;glow*=glow;
-        vec2 p=ray.xz*(.228/(.155+h));
-        p+=vec2(-.0019,.00058)*seconds;
+        vec2 p=ray.xz*(.222/(.146+h))+vec2(-.0018,.00055)*seconds;
         float bank=texture2D(cloudField,p).r;
-        float puff=texture2D(cloudField,p*3.97+vec2(.43,.22)).r;
-        float curl=texture2D(cloudField,p*12.8).r;
-        float cloud=.63*bank+.27*puff+.10*curl-.124*h;
-        float body=smoothstep(.535,.575,cloud);
-        float rim=smoothstep(.481,.559,cloud)-smoothstep(.567,.612,cloud);
-        // Sun-facing edges stay warm. Broad undersides pick up blue skylight.
-        float light=smoothstep(.45,.72,.56*puff+.37*bank+.07*curl+.15*h);
-        vec3 vapor=mix(vec3(.499,.679,.807),vec3(1.,.986,.89),light);
-        vapor+=vec3(.25,.155,.071)*rim*(.41+glow);
+        // Rotate the smaller puffs so the outlines of both scales never align.
+        float puff=texture2D(cloudField,mat2(3.82,-2.91,2.91,3.82)*p+vec2(.84,.56)).r;
+        // Spend the third tap on depth instead of fine noise. Compare the
+        // cloud to its sunward neighbour to shade the sheltered folds.
+        float lee=texture2D(cloudField,p+solar.xz*.039).r;
+        float cloud=.713*bank+.287*puff-.12*h;
+        float body=smoothstep(.528,.554,cloud);
+        float rim=smoothstep(.492,.547,cloud)-smoothstep(.547,.596,cloud);
+        float light=smoothstep(-.096,.157,bank-lee+.304*(puff-.51)+.04*h);
+        vec3 vapor=mix(vec3(.343,.539,.765),vec3(1.,.981,.881),light);
+        vapor+=vec3(.35,.273,.125)*rim*(.22+glow+.55*light);
         vec3 blue=mix(vec3(${low}),vec3(${high}),smoothstep(-.055,.575,h));
         blue=mix(blue,vec3(.034,.178,.436),.69*smoothstep(.48,1.,h));
-        vec3 day=mix(blue,vapor,.84*body+.13*rim);
+        vec3 day=mix(blue,vapor,(.93*body+.07*rim)*smoothstep(.057,.259,h));
         day=mix(day,vec3(1.,.903,.688),glow*(.16+.4*glow));
         vec3 edge=mix(vec3(.592,.812,.866),vec3(.997,.829,.58),glow);
         day=mix(edge,day,smoothstep(-.026,.135,h));

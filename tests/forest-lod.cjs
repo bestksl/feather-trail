@@ -35,13 +35,15 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
       const pond=Shushan.stations.find(s=>s.name==='西扩北塘');
       move(pond);prepare(0,World.flock(0));
       const patch=anchor.array.slice(),rev=anchor.version;
-      let tufts=0;
+      let tufts=0,outer=0;
       for(let i=0;i<anchor.count;i++)if(anchor.getW(i)>=0){
         const gap=Shushan.trail(anchor.getX(i),anchor.getZ(i),true);
         check(gap>Math.hypot(shape.getX(i),shape.getY(i))+.12,'meadow crosses path');
+        if(anchor.getW(i)>=8&&Math.hypot(anchor.getX(i)-cam.x,anchor.getZ(i)-cam.z)>16)outer++;
         tufts++;
       }
       check(grass.visible&&tufts>20&&patch.every(Number.isFinite),'empty meadow');
+      check(outer>20,'missing mid-distance meadow');
       cam.yaw+=1;prepare(0,World.flock(0));
       check(anchor.version===rev,'turning regenerated grass');
       cam.x+=1;prepare(0,World.flock(0));
@@ -49,6 +51,13 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
       check(anchor.version>rev&&changed<=78,'grass moved outside leading columns');
       move(pond);prepare(0,World.flock(0));
       check(patch.every((v,i)=>anchor.array[i]===v||anchor.getW(i>>2)<0),'grass shifted on return');
+      const square=Shushan.stations.find(s=>s.name==='祥云广场');
+      move(square);prepare(0,World.flock(0));
+      const radius=scene.getObjectByName('祥云广场 · 台阶').geometry.parameters.radiusBottom;
+      for(let i=0;i<anchor.count;i++)if(anchor.getW(i)>=0){
+        const gap=Math.hypot(anchor.getX(i)-square.x,anchor.getZ(i)-square.z)-radius;
+        check(gap>Math.hypot(shape.getX(i),shape.getY(i))+.12,'grass on plaza');
+      }
       let peak=0;
       for(const s of Shushan.stations.filter(s=>/环山路|登山石阶|桃花岛|野生动物园|蜀山之巅/.test(s.name))){
         for(let i=0;i<8;i++){
@@ -98,7 +107,26 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
         if(!n)shot=frame.src;
         await new Promise(resolve=>setTimeout(resolve,Math.max(0,start+(n+1)*200-performance.now())));
       }
-      return {peak,n,ms:Math.round(performance.now()-start),bird:subject.id,depth:subject.depth,shot};
+      const ms=Math.round(performance.now()-start);
+      // The same seed produces a changing set of ground feeders. Find a
+      // real patch away from paving without assuming a species or station.
+      let short=0;
+      for(const s of Shushan.stations){
+        move(s);
+        const b=World.flock(0).find(o=>String(o.key).startsWith('feed-')&&!o.flight&&
+          Math.abs(o.y-World.footing(o.x,o.z))<.2&&Shushan.trail(o.x,o.z,true)>2);
+        if(!b)continue;
+        move(b,0);prepare(0,World.flock(0));
+        for(let i=0;i<anchor.count;i++)if(anchor.getW(i)>=0){
+          const d=Math.hypot(anchor.getX(i)-b.x,anchor.getZ(i)-b.z);
+          if(d>1+Math.hypot(shape.getX(i),shape.getY(i)))continue;
+          check(shape.getZ(i)<.13,'tall grass at feeding patch');
+          short++;
+        }
+        if(short)break;
+      }
+      check(short>0,'no feeding patch tested');
+      return {peak,n,ms,short,bird:subject.id,depth:subject.depth,shot};
     });
     const {shot,...stats}=result;
     assert.deepEqual(errors,[]);
