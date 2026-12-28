@@ -860,7 +860,7 @@ function advance(dt,now,elapsed=dt){
   Wildlife.syncRoom(LiveRoom.self?LiveRoom.clock:null,LiveRoom.departures,environmentalSound);
   cam.aiming=!!(hold||travel);
   cam.focusKey=cam.aiming?(lock??acquire):null;
-  Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch,selectSong);
+  Wildlife.step(clock,environmentalSound,cam,World.screened,approachHint,LiveRoom.launch,selectSong,World.owlAlarm);
   if(!travel)Encounters.step();
   moveRate=Handling.motion(moveRate,panDistance,dt);panDistance=0;
 }

@@ -587,7 +587,7 @@ const BirdFlight=(()=>{
         [989,147,244,221,9],[1004,169,225,223,5]]
     };
   }
-  function rearOwl(id){
+  function rearOwl(id,airborne=false){
     const {eyeY,foot,size,eyes,skull,mantle,tail}=owlProfile(id);
     const tuft=id===27,vertices=[],uv=[],colour=[],indices=[];
     // The plates show a stretched posture. At rest the folded wings sit
@@ -655,6 +655,24 @@ const BirdFlight=(()=>{
             patch[0]+sin(a)*6,patch[1]+cos(a)*4,(j<3?.84:.12)*(.8+.2*cos(a)));
         });
       }
+    }
+    // The folded mantle, talons and facial disc continue into the first
+    // wingbeat. Only the airborne rig pays for the two feather fans.
+    const wingBase=vertices.length/3,fan=[];
+    if(airborne)for(const side of [-1,1]){
+      const span=Array.from({length:17},(_,i)=>i/16);
+      surface(span,32,(t,u,j,i)=>{
+        const hand=ease((t-.46)/.54),quill=i%4===0;
+        const edge=hand*(.17*(1-u)**4+.22*u*u+(quill?.056:.006));
+        const r=t*(1-edge)*(tuft?1.27:1.19);
+        // Banded mantle feathers on the upper arm, long barred primaries
+        // tapered and slightly slotted beyond the wrist.
+        const chord=(.39+.067*sin(t*PI)-.093*hand)*(.36-u);
+        fan.push({side,r,wrist:max(0,r-.49),chord,sweep:.25*t*t-.091*sin(t*PI),
+          camber:.053*sin(u*PI)*sin(t*PI)});
+        vertex(0,0,0,244+side*(44+109*u-20*hand)-32*hand,
+          301+332*t+24*u,(quill?.69:.97)*(1-.25*t)+.13*sin(i*PI/2));
+      });
     }
     const neck=vertices.length/3;
     // A broad facial plane with recessed eye sockets, raised corneas and
@@ -741,28 +759,49 @@ const BirdFlight=(()=>{
     const rig={geometry,neck,plumage:'owl'+id,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2)};
     const rotation=new T.Quaternion(),angles=new T.Euler(),v=new T.Vector3(),neckBase=new T.Vector3();
     const lastRotation=new T.Quaternion(),lastBase=new T.Vector3();
-    const toward=new T.Vector3(),axisY=new T.Vector3(0,1,0);
+    const toward=new T.Vector3(),axisY=new T.Vector3(0,1,0),inverseBody=new T.Quaternion();
     let facing,landed;
     rig.project=(a,camera,cam,focal,length,look)=>{
       rig.origin.set(a.x,a.y,a.z);
       if(facing==null||a.landed!==landed){
         facing=Math.atan2(cam.x-a.x,cam.z-a.z);
         landed=a.landed;
-        rig.q.setFromAxisAngle(axisY,facing);
+        rig.q.setFromAxisAngle(axisY,facing);rig.perchYaw=facing;
       }
+      const motion=airborne?a.action:null,load=look?.push||0;
+      const open=motion?motion.enter*motion.leave:0;
+      const tiltForward=motion?blend(.26,PI/2-motion.pitch,open):.26*load;
+      if(motion){
+        const launch=look?.perchYaw??facing;
+        const turn=Math.atan2(-a.dx,-a.dz)-launch;
+        const heading=launch+Math.atan2(sin(turn),cos(turn))*ease(motion.enter*1.4);
+        rig.q.setFromEuler(angles.set(-tiltForward,heading,0,'YXZ'));
+        rig.q.multiply(rotation.setFromAxisAngle(axisY,motion.bank*open));
+        rig.origin.y+=.29*length*open;
+        // Lead with the elbows, then let the primaries lag the wrist.
+        const spread=ease(Math.sqrt(open)*1.95),arm=.9*motion.shoulder+.11*motion.pull;
+        const wrist=clamp(1.18*motion.tip-.38*motion.pull,-1.24,1.24);
+        const c=cos(arm),s=sin(arm),cw=cos(wrist),sw=sin(wrist);
+        for(let j=0;j<fan.length;j++){
+          const f=fan[j],inner=f.r-f.wrist;
+          p.setXYZ(wingBase+j,f.side*(.10+spread*(inner*c+f.wrist*cw)),
+            .42+spread*(f.chord-f.sweep-.23*motion.pull*f.r),
+            .055+spread*(inner*s+f.wrist*sw+f.camber));
+        }
+      }else rig.q.setFromEuler(angles.set(-tiltForward,facing,0,'YXZ'));
       const f=look?.amount||0,rest=PI-.24;
       if(look&&look.aim==null){
         const angle=Math.atan2(cam.x-a.x,cam.z-a.z)-facing-rest;
         look.aim=clamp(Math.atan2(sin(angle),cos(angle)),-3.05,3.05);
       }
-      const swing=sin(f*PI),tilt=look?.settle||0;
-      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt,
-        rest+(look?.aim||0)*f-.052*tilt,(look?.roll||0)*f-.069*swing+.123*tilt,'YXZ'));
+      const swing=sin(f*PI),tilt=look?.settle||0,push=motion?1-open:load;
+      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt-tiltForward*.81,
+        rest+(look?.aim||0)*f-.052*tilt+.24*open,(look?.roll||0)*f-.069*swing+.123*tilt,'YXZ'));
       // Lean towards the near shoulder on the turn, then settle back
       // into the ruff. Feet and folded wings remain planted on the perch.
       const lean=f*ease((look?.pitch||0)/.36);
-      neckBase.set(23+24*swing+5*f,(foot-eyeY)*crouch+5+8*swing+f*(9+(look?.lift||0)*43)-5*tilt+19*lean,
-        -24+63*f+24*lean).multiplyScalar(1/size);
+      neckBase.set(23+24*swing+5*f,(foot-eyeY)*crouch+5+8*swing+f*(9+(look?.lift||0)*43)-5*tilt+19*lean-58*push,
+        -24+63*f+24*lean-62*push).multiplyScalar(1/size);
       // AF and capture may project the same pose several times. Only
       // upload the moving part, and skip the upload while the bird rests.
       if(!rotation.equals(lastRotation)||!neckBase.equals(lastBase)){
@@ -771,7 +810,11 @@ const BirdFlight=(()=>{
           v.fromArray(vertices,i*3).applyQuaternion(rotation).add(neckBase);
           p.setXYZ(i,v.x,v.y,v.z);
         }
-        p.clearUpdateRanges();p.addUpdateRange(neck*3,(p.count-neck)*3);
+        if(!motion){p.clearUpdateRanges();p.addUpdateRange(neck*3,(p.count-neck)*3)}
+        p.needsUpdate=true;
+      }
+      if(motion){
+        p.clearUpdateRanges();p.addUpdateRange(wingBase*3,(p.count-wingBase)*3);
         p.needsUpdate=true;
       }
       const frame=projectMesh(rig,camera,cam,focal,length,0,.49,0);
@@ -781,7 +824,7 @@ const BirdFlight=(()=>{
       frame.body.plane=frame.depth-.24*length;
       // Evaluate visibility in head space. The far eye disappears behind
       // the nasal bridge before the nearer one rounds the edge of the disc.
-      toward.copy(camera.position).sub(rig.origin).applyAxisAngle(axisY,-facing)
+      toward.copy(camera.position).sub(rig.origin).applyQuaternion(inverseBody.copy(rig.q).invert())
         .multiplyScalar(1/length).sub(neckBase).normalize();
       const visible=[];
       for(const pupil of pupils){
@@ -925,6 +968,10 @@ const BirdFlight=(()=>{
         s.start=t;s.turn=(a.rear?.54:owl?.21:.12)+random()*.11;
         s.hold=(a.rear?1.12:owl?.66:.28)+random()*(owl?1.02:.52);
         s.release=s.start+s.turn+s.hold;
+        // One response per sighting. Keep the original glance probability
+        // and random stream. Only a completed look can start a departure.
+        s.flush=owl&&distance<10.5?s.start+s.turn+.52+.15*s.hold:Infinity;
+        s.prepare=false;
         s.end=s.release+s.turn*1.54;
         s.next=max(s.next,s.end+1.4);
         const peek=random()<.26;
@@ -940,7 +987,10 @@ const BirdFlight=(()=>{
       const amount=ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5);
       const settle=ease((t-s.start-s.turn-.1)/.24);
       if(a.rear){
-        s.neck.amount=amount;
+        // Look back along the branch before pushing off. The foot
+        // vertices stay on the wood until the flight rig takes over.
+        s.neck.push=s.prepare?ease(1-(s.flush-t)/.19):0;
+        s.neck.amount=amount*(1-s.neck.push);
         s.neck.settle=amount*(settle-.56*ease((t-s.start-s.turn-.49)/.36));
         return s.neck;
       }
@@ -948,7 +998,21 @@ const BirdFlight=(()=>{
         s.lift*s.rig.radius*amount*(1-.33*settle));
       return s.rig;
     }
-    return {look,clear:()=>nearby.clear(),forget:key=>nearby.delete(key)};
+    // Polled by the simulation, never by autofocus or the shutter.
+    // A stale view, another individual or a new landing cannot inherit it.
+    function owlAlarm(a,t,cam,screened){
+      const s=nearby.get(a.key??a.id);
+      if(!s||!Number.isFinite(s.flush)||s.id!==a.id||s.landed!==a.landed||
+          t<s.start||t-s.last>.75||t>s.end||a.trip||!cam)return 0;
+      const [x,y,z]=a.at;
+      if(hypot(x-cam.x,y-cam.y,z-cam.z)>10.5||screened?.(x,z)){
+        s.prepare=false;s.flush=Infinity;
+        return 0;
+      }
+      s.prepare=true;
+      return t>=s.flush?2:1;
+    }
+    return {look,owlAlarm,clear:()=>nearby.clear(),forget:key=>nearby.delete(key)};
   }
   // Allocate only on a real glance. Once still, restore the original
   // four corners with a six-index draw, reusing the same GPU buffers.

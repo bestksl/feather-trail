@@ -528,6 +528,7 @@ const World = (() => {
   }
   const feathers=new Map();
   let flightCenter,attention;
+  function owlAlarm(a,t){return attention?.owlAlarm(a,t,cam,screened)??0}
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
     const plate=key==='mate7'?key:id,im=images[plate];
@@ -575,6 +576,15 @@ const World = (() => {
         flip:Math.cos(a.gait.heading-cam.yaw)<0,...frame};
     }
     if(flight){
+      if(a.fromRear&&images['owl'+id]?.naturalWidth){
+        const rigKey='owl-flight:'+key;
+        let rig=rigs.get(rigKey);
+        if(!rig){rig=BirdFlight.rearOwl(id,true);rigs.set(rigKey,rig)}
+        const perch=rigs.get('owl:'+key);
+        const frame=rig.project(a,camera,cam,scale(),base,{perchYaw:perch?.perchYaw});
+        return {id,key,x,y,z,mode,air,wing,flight,rig,rigKey,length:base,maskKey:id,
+          guest:a.guest,shared:a.shared,wait:a.wait,action:a.action,stage:a.action?.stage,...frame};
+      }
       const axis=b.plateMm?body:base*flightWidth[model];
       // Secondary birds only join the visible flock. Avoid skinning wings
       // and projecting every vertex when the entire bird (including the
@@ -740,7 +750,7 @@ const World = (() => {
     }
     const roost=land?.roost;
     if(roost){
-      if(!Wildlife.shared)roost.step(t,cam,screened,notify);
+      if(!Wildlife.shared)roost.step(t,cam,screened,notify,cam.place===5?owlAlarm:null);
       for(let i=0;i<roost.members.length;i++){
         const perch=roost.members[i],local=perch.west||perch.roam;
         const stop=local?null:Shushan.stations[perch.stop];
@@ -1551,5 +1561,5 @@ const World = (() => {
   return {footing,cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
-    bearing,walk,clear,screened,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
+    bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

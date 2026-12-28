@@ -188,7 +188,7 @@ const FieldFlock=(()=>{
       emit?.('wings',a.id,...a.at);
       return true;
     }
-    function step(t,cam,screened,notify){
+    function step(t,cam,screened,notify,owlAlarm){
       if(t===last)return;
       if(last<0||t<last)for(const a of members){
         a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
@@ -261,6 +261,18 @@ const FieldFlock=(()=>{
         }
         if(a.pond&&!a.away)a.at=glide(a,t);
         if(a.waterside&&Wildlife.hunting(a,t))continue;
+        // A second owl at the station has its own key and own glance.
+        if(owlAlarm&&Wildlife.owlStop(a.id)!=null){
+          const watch=owlAlarm(a,t);
+          if(watch===2){
+            const to=a.away?a.home:a.refuge;
+            if(alarmAt(a,to,cam,screened)!==2){
+              depart(a,t,false);
+              if(a.trip)notify?.(2,a.id);
+              continue;
+            }
+          }else if(watch===1&&hypot(a.at[0]-cam.x,a.at[2]-cam.z)>2.6)continue;
+        }
         // A selected foreground singer can still forage, hop and swim.
         // Don't send it across the park with an unrelated flock alarm.
         if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}

@@ -1130,7 +1130,7 @@ const Wildlife=(()=>{
     }
     return u>0&&u<span?ease(Math.min(u,span-u)/(dive?.72:.5)):0;
   }
-  function step(t,emit,viewer,screened,notify,launch,selectSong){
+  function step(t,emit,viewer,screened,notify,launch,selectSong,owlAlarm){
     now=t;
     // Some side perches are already close to the starting point. Let the
     // player look around while the rest of the local flock loads.
@@ -1186,6 +1186,12 @@ const Wildlife=(()=>{
       // An underwater bird has to surface before it can take off.
       if(diver(a.id)&&forage(a,t)>.12)continue;
       let level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
+      // A nearby owl can identify a stationary observer even when the
+      // photographer hasn't walked far enough to trigger the usual alarm.
+      // Keep the close-range safety response for someone rushing the tree.
+      const watch=site===5&&owlSites.has(a.id)&&viewer&&owlAlarm?.(a,t);
+      if(watch===1&&Math.hypot(at[0]-viewer.x,at[2]-viewer.z)>2.6)continue;
+      if(watch===2)level=2;
       if(a.callHome&&viewer){
         // One flush per approach. Don't endlessly restart an escape at
         // each landing while the observer is standing by this perch.
@@ -1503,8 +1509,9 @@ const Wildlife=(()=>{
       if(!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
     }
     // Stable throughout a landing, including repeated EVF and sensor reads.
-    const rear=(id===27||id===28)&&!tr&&!low&&Math.sin(a.phase*5.7+a.landed*2.19)>.48;
-    const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,tree:tr?undefined:a.at.tree,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
+    const rearPose=(id===27||id===28)&&!low&&Math.sin(a.phase*5.7+a.landed*2.19)>.48;
+    const rear=rearPose&&!tr;
+    const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,fromRear:rearPose&&!!tr,tree:tr?undefined:a.at.tree,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
     if(!tr)feeding?.pose(a,t,p);
     if(!low&&!a.path&&id===80&&water){
