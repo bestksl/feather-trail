@@ -23,7 +23,7 @@ function nursery(season=1,n=1){
   }
   patch(-1,-8,n);
   const remote=patch(-2,-155,1);
-  const forest=ForestLOD.create({scene,clusters,mobile:true,season,treeKey,bark:null,ground:()=>0,perchRoots,
+  const forest=ForestLOD.create({scene,clusters,mobile:true,season,treeKey,wood:new THREE.MeshLambertMaterial(),ground:()=>0,perchRoots,
     fronds:new THREE.MeshBasicMaterial(),canopy:new THREE.MeshBasicMaterial()});
   const camera=new THREE.PerspectiveCamera(58,2,.04,500);
   const twigs=scene.getObjectByName('近林 · 根与枝'),fans=scene.getObjectByName('近林 · 透光枝梢');

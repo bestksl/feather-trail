@@ -112,7 +112,7 @@ const gladeWindGLSL=`
 // Both bands occupy a single fixed instance buffer. Each is a toroidal
 // grid: only refill its leading rows/columns as the player moves. One
 // wide spray replaces several fine tufts beyond the first few metres.
-function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,cloudField,time,exclude,seats,hardscape}){
+function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudField,time,exclude,seats,hardscape}){
   const {abs,floor,min,max}=Math,low=typeof SceneQuality!=='undefined'&&SceneQuality.level==='low';
   function band(radius,spacing,start){
     const n=radius*2+1;
@@ -166,11 +166,17 @@ function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,cloudField,ti
         vec2 patchUV=anchor.xz*mat2(.068,.087,-.132,.049);
         float gap=texture2D(sunPatches,patchUV).r;
         float sky=texture2D(shade,uv).r;
+        ${night?`
+        float lit=smoothstep(.4,.73,gap+.18*(sky-.63));
+        pigment=mix(vec3(.043,.111,.134),vec3(.165,.41,.277),lit);
+        pigment*=mix(.39,1.17,tip)*mix(.72,grade.z,fade);
+        `:`
         float sun=smoothstep(.18,.96,sky+.56*(gap-.46));
         pigment=mix(vec3(.26,.47,.65),vec3(1.20,1.08,.79),sun);
         pigment*=mix(.59,1.45,tip)*mix(.72,grade.z,fade);
+        `}
         pigment*=.84+.26*breeze.x+.073*breeze.y+.067*ripple;
-        if(outer)pigment=mix(pigment,vec3(.38,.53,.44),.24);
+        ${night?'':'if(outer)pigment=mix(pigment,vec3(.38,.53,.44),.24);'}
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
@@ -182,6 +188,7 @@ function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,cloudField,ti
         if(t.a<.44)discard;
         // Restore edge light lost when transparent texels enter a mip.
         t.rgb*=1.+.83*(1.-t.a);
+        ${night?'t.rgb=mix(t.rgb,vec3(.61,1.,1.42)*dot(t.rgb,vec3(.26,.62,.12)),.61);':''}
         gl_FragColor=vec4(t.rgb*pigment,1.);
         #include <colorspace_fragment>
       }`
@@ -256,12 +263,66 @@ function mountainMeadow({T,scene,S,season,texture,terrainAt,canopy,cloudField,ti
     grid.x=a;grid.z=b;
     return true;
   }
-  return function update(x,z,altitude){
+  const lights=night&&season===1?fireflies(T,scene,anchor,far.end,time,far.reach):null;
+  return function update(x,z,altitude,lightLevel=1){
+    if(lights)lights.visible=false;
     if(altitude>=7||altitude<=-.2){mesh.visible=false;return}
     const nearChanged=refresh(near,x,z),farChanged=refresh(far,x,z);
     if(nearChanged||farChanged)anchor.needsUpdate=shape.needsUpdate=grade.needsUpdate=true;
     mesh.visible=count>0;
+    if(lights&&mesh.visible&&lightLevel>0){
+      lights.material.uniforms.level.value=lightLevel;
+      lights.visible=true;
+    }
   };
+}
+
+// Share the distant grass roots and their terrain/road/water exclusions.
+// A stable subset of each glade pulses independently in one depth-tested
+// batch. A root is already invisible by the time the grid recycles it.
+function fireflies(T,scene,anchor,count,time,reach){
+  const geo=new T.InstancedBufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
+  geo.setIndex([0,1,2,0,2,3]);
+  geo.setAttribute('anchor',anchor);geo.instanceCount=count;
+  const material=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{seconds:time,reach:{value:reach},level:{value:1}},
+    vertexShader:`
+      attribute vec4 anchor;
+      uniform float seconds,reach,level;
+      varying vec2 uvGlow;
+      varying float intensity;
+      void main(){
+        float seed=fract(dot(anchor.xz,vec2(.317,.731)));
+        vec2 delta=cameraPosition.xz-anchor.xz;
+        float dist=length(delta);
+        if(anchor.w<8.||seed>.28||dist>reach||dist<1.6){
+          gl_Position=vec4(2.,2.,2.,1.);return;
+        }
+        float phase=fract(dot(anchor.xz,vec2(.43,-.29)));
+        float t=seconds*(.59+.38*phase)+57.*seed;
+        vec3 p=anchor.xyz+vec3(.74*sin(t),.51+phase*1.38+.28*sin(1.73*t),.53*cos(t*1.29));
+        vec4 eye=modelViewMatrix*vec4(p,1.);
+        float flash=.5+.5*sin(2.65*t+2.4*sin(t*.43));
+        intensity=level*(.07+.93*flash*flash)*smoothstep(1.6,3.6,dist)*(1.-smoothstep(.63*reach,reach,dist));
+        uvGlow=position.xy;
+        eye.xy+=position.xy*(.116+.007*dist)*(.72+.49*flash);
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      varying vec2 uvGlow;
+      varying float intensity;
+      void main(){
+        float r=dot(uvGlow,uvGlow);
+        vec3 glow=vec3(.52,.91,.19)*exp(-5.8*r)*.57;
+        glow+=vec3(1.,.97,.56)*(1.-smoothstep(.001,.025,r));
+        gl_FragColor=vec4(glow,intensity);
+      }`
+  });
+  const lights=new T.Mesh(geo,material);
+  lights.name='夏夜 · 林缘流萤';lights.frustumCulled=false;scene.add(lights);
+  return lights;
 }
 
 // A small batch of petals or leaves released from the actual peach boughs.

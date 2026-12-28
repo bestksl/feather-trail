@@ -2,12 +2,12 @@
 // tree choose their LOD from the same root, including the off-centre sprays.
 const ForestLOD=(()=>{
   const T=THREE,{sin,cos,abs,min,max,floor}=Math;
-  function create({scene,clusters,ground,mobile,bark,season,treeKey,perchRoots,fronds,canopy}){
+  function create({scene,clusters,ground,mobile,wood,season,seasonKey=season,treeKey,perchRoots,fronds,canopy}){
     const radius=mobile?96:134,spread=18;
     const range={value:radius},focus={value:new T.Vector2(1e5,1e5)};
     function install(material,kind){
       const previous=material.onBeforeCompile;
-      material.customProgramCacheKey=()=> 'forest-'+kind+'-'+season;
+      material.customProgramCacheKey=()=> 'forest-'+kind+'-'+seasonKey;
       material.onBeforeCompile=shader=>{
         previous.call(material,shader);
         shader.uniforms.treeRange=range;shader.uniforms.treeFocus=focus;
@@ -42,8 +42,7 @@ const ForestLOD=(()=>{
     }
     // 6 detailed trees x (10 root pieces + 15 fork pieces + 2 shoots)
     // plus 24 middle-distance trees x 4. Each pool has spare headroom.
-    const twigs=pool('近林 · 根与枝',new T.CylinderGeometry(.33,1,1,5,1,true),
-      new T.MeshLambertMaterial({map:bark}),288);
+    const twigs=pool('近林 · 根与枝',new T.CylinderGeometry(.33,1,1,5,1,true),wood,288);
     const fans=pool('近林 · 透光枝梢',new T.PlaneGeometry(1,1),canopy,128);
     const ferns=pool('近林 · 根际',new T.PlaneGeometry(1,1),fronds,24);
     const pools=[twigs,fans,ferns],dummy=new T.Object3D(),ink=new T.Color();

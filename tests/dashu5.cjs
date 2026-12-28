@@ -602,9 +602,42 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     await page.click('#mapStops');
     await page.waitForSelector('[data-stop]',{timeout:5000});
     assert.equal(await page.locator('[data-stop]').count(),44,'station picker list');
+    assert.equal(await page.evaluate(()=>!!World.field.scene.getObjectByName('夏夜 · 林缘流萤')),false);
     await page.goto(new URL('/?map=night&season=winter&v=5',site).href,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:90000});
     assert.ok(await page.evaluate(()=>cam.place===5&&!!World.field.scene.getObjectByName('入口暖光')),'winter night entrance');
+    assert.equal(await page.evaluate(()=>!!World.field.scene.getObjectByName('夏夜 · 林缘流萤')),false);
+    for(const reduced of [false,true]){
+      await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'});
+      await page.goto(new URL('/?map=night&season=summer&v=5',site).href,{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:90000});
+      const report=await page.evaluate(async()=>{
+        const {scene}=World.field,grass=scene.getObjectByName('林缘 · 风草');
+        const lights=scene.getObjectByName('夏夜 · 林缘流萤');
+        const {x,z}=Shushan.stations.find(s=>s.name==='西扩北塘');
+        Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw:.415,pitch:.025,bob:0,sway:0});
+        const level=(frame,mm=World.wide,capture=false)=>{
+          Object.assign(cam,{frame,mm});
+          World.draw(6,World.flock(6),null,1,capture);
+          return lights.visible?lights.material.uniforms.level.value:0;
+        };
+        const outside=level(1),revision=grass.geometry.attributes.anchor.version;
+        const lifting=level(.84),finder=level(World.finderFrame,100),zoom=level(1,600);
+        const shutter=level(1,World.wide,true),back=level(1);
+        const stable=revision===grass.geometry.attributes.anchor.version;
+        const shared=grass.geometry.attributes.anchor===lights.geometry.attributes.anchor;
+        const time=lights.material.uniforms.seconds.value;
+        cam.y+=20;
+        const above=level(1);
+        cam.y-=20;
+        const shot=await World.expose(6,null,100,false,null).image;
+        return {outside,lifting,finder,zoom,shutter,back,above,stable,shared,time,jpeg:shot.src.startsWith('data:image/jpeg')};
+      });
+      const on=reduced?0:1;
+      assert.ok(Math.abs(report.lifting-.48*on)<1e-5);
+      assert.deepEqual(report,{outside:on,lifting:report.lifting,finder:0,zoom:0,shutter:0,back:on,above:0,stable:true,shared:true,time:6*on,jpeg:true});
+    }
+    console.log('PASS summer night meadow, lift, exposure, motion preference and seasonal limits');
     assert.deepEqual(errors,[]);
     console.log('PASS Dashu 5.0 live: 44 stations, routes, walk, forest density, minimap',JSON.stringify({lava:data.lava,trees:data.ntree,canopy:data.canopy,ferns:data.ferns,route:data.route}));
   }finally{await browser.close()}

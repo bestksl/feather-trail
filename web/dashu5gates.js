@@ -159,7 +159,7 @@ const Dashu5Gates=(()=>{
       return pg;
     }
     function lamp(s,g,u,d){
-      const pg=prop(s,g,u,d);const metal=lambert({color:0x2d342f}),glow=lambert({color:0xffe0a3,emissive:night?0x8a5a26:0x3e2e16});
+      const pg=prop(s,g,u,d);const metal=lambert({color:0x2d342f}),glow=lambert({color:0xffe0a3,emissive:night?0xffac50:0x3e2e16});
       mesh(new T.CylinderGeometry(.24,.31,.48,8),weathered(0x888982),'入口灯座',false,pg).position.y=.02;
       mesh(new T.CylinderGeometry(.055,.08,3.35,8),metal,'入口灯杆',false,pg).position.y=1.9;
       mesh(new T.BoxGeometry(.55,.07,.1),metal,'入口灯臂',false,pg).position.y=3.52;
@@ -476,11 +476,16 @@ const Dashu5Gates=(()=>{
     const gN=gateGroup(N);
     const facades=lambert({map:facadeSheet(),vertexColors:true,side:T.DoubleSide});
     if(night)facades.onBeforeCompile=shader=>{
-      // The silk swatch occupies the bottom right in canvas coordinates.
-      // Only the shades glow. No extra light or transparent pass per lamp.
-      shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+      // Both shops hang a pair of lamps at the same local offset. Warm
+      // the surrounding timber without four additional scene lights.
+      const data='varying vec3 shopPosition;\n';
+      shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nshopPosition=position;');
+      shader.fragmentShader=data+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
-        if(vMapUv.x>.5 && vMapUv.y<.25)totalEmissiveRadiance+=diffuseColor.rgb*.76;`);
+        vec3 lamp=vec3(abs(shopPosition.x),shopPosition.yz)-vec3(2.33,3.,2.65);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(2.8,1.06,.23)/(1.+dot(lamp,lamp)*2.3);
+        if(vMapUv.x>.5 && vMapUv.y<.25)totalEmissiveRadiance+=diffuseColor.rgb*vec3(.8,1.32,.91);`);
     };
     (function northArch(){
       const g=gN;
@@ -597,7 +602,7 @@ const Dashu5Gates=(()=>{
       for(const [u,d,h,r] of [[-18.2,9.5,10.5,.24],[-18.4,17,11.5,.24],[-17.7,27,11,.24],[17.6,12.5,10.5,.24],[17.8,24.5,11.5,.24],[17.8,35,10.5,.24],[-8.0,37,10,.22],[8.0,37,10,.22],[-8.8,46,9.5,.22],[8.8,46,10,.22]]){
         const q=place(s,u,d);grow(q[0],q[1],h,r);
       }
-      if(night){const warm=new T.PointLight(0xffc98a,38,26,1.8);warm.name='入口暖光';warm.position.set(0,4.4,start+6.6);g.add(warm);}
+      if(night){const warm=new T.PointLight(0xffb36e,55,26,1.8);warm.name='入口暖光';warm.position.set(0,4.4,start+6.6);g.add(warm);}
     })();
 
     // ── SOUTH: 望江西路 lane beside 新华学院 ─────────────────────────────
@@ -753,7 +758,7 @@ const Dashu5Gates=(()=>{
           }
         }
       }
-      if(night){const warm=new T.PointLight(0xffc98a,30,22,1.9);warm.name='入口暖光';warm.position.set(0,4.1,6.0);g.add(warm);}
+      if(night){const warm=new T.PointLight(0xffb36e,42,22,1.9);warm.name='入口暖光';warm.position.set(0,4.1,6.0);g.add(warm);}
     })();
 
     // ── WEST: 大蜀山西出入口 ─────────────────────────────────────────────
@@ -837,7 +842,7 @@ const Dashu5Gates=(()=>{
       for(const [u,d,h,r] of [[-7.4,2.0,10.5,.24],[7.5,2.4,10.5,.24],[-7.7,10.5,11,.24],[7.7,11.1,11,.24],[-7.8,14.0,11,.24],[7.8,15.0,10.5,.24]]){
         const q=place(s,u,d);grow(q[0],q[1],h,r);
       }
-      if(night){const warm=new T.PointLight(0xffc98a,30,22,1.9);warm.name='入口暖光';warm.position.set(0,4.1,5.8);g.add(warm);}
+      if(night){const warm=new T.PointLight(0xffb36e,42,22,1.9);warm.name='入口暖光';warm.position.set(0,4.1,5.8);g.add(warm);}
     })();
 
     return {north:true,south:true,west:true};

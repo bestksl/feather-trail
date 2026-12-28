@@ -192,5 +192,56 @@ const Patina=(()=>{
         return mix(source,day,.963*smoothstep(-.035,.097,ray.y));
       }`;
   }
-  return {texture,sign,panel,board,limewash,grainMap,daylight};
+  // Stereographic coordinates keep stars stationary across the panorama
+  // seam and at the zenith. Only the low cloud bank travels with the wind.
+  const moonSky=`
+    uniform sampler2D cloudField;
+    vec3 moonSky(vec3 source,vec3 ray,float seconds){
+      vec3 moon=normalize(vec3(.44,.31,-1.));
+      float h=max(0.,ray.y),m=distance(ray,moon);
+      float facing=max(0.,dot(ray,moon));
+      float east=facing*facing;east*=east;
+      vec3 sky=mix(vec3(.018,.083,.141),vec3(.004,.016,.063),smoothstep(.02,.56,h));
+      sky=mix(sky,vec3(.003,.005,.027),smoothstep(.45,1.,h));
+      vec2 dome=ray.xz/(1.+h);
+      float dust=texture2D(cloudField,dome*2.74).r;
+      float band=dot(ray,vec3(-.52,.48,.71))+.32*(dust-.5);
+      float milky=1.-smoothstep(.025,.34,abs(band));
+      sky+=vec3(.027,.036,.081)*milky*(.14+.86*dust)*smoothstep(.09,.52,h);
+      // One jittered candidate per cell. Feather the smaller ones at
+      // walking FOV, while retaining a round core in the long lens.
+      vec2 grid=dome*155.;
+      vec3 hash=fract(floor(grid).xyx*vec3(.1031,.103,.0973));
+      hash+=dot(hash,hash.yzx+33.33);
+      hash=fract((hash.xxy+hash.yzz)*hash.zyx);
+      vec2 delta=fract(grid)-.5-.68*(hash.xy-.5);
+      float r2=dot(delta,delta);
+      float star=smoothstep(.958-.046*milky,1.,hash.z);
+      float glint=star*(1.-smoothstep(0.,.013+.018*star,r2));
+      sky+=vec3(.78,.9,1.)*glint*smoothstep(.075,.285,h)*(.51+.57*star);
+      sky+=vec3(.057,.165,.205)*east*(1.-smoothstep(.07,.48,h));
+      vec2 p=ray.xz*(.173/(.091+h))+vec2(-.0014,.00047)*seconds;
+      float bank=texture2D(cloudField,p).r;
+      float curl=texture2D(cloudField,mat2(3.73,-2.03,2.03,3.73)*p+.33).r;
+      float wisp=texture2D(cloudField,10.4*p+.002*seconds).r;
+      float density=.64*bank+.27*curl+.09*wisp-.095*h;
+      float cloud=smoothstep(.491,.592,density);
+      float silver=smoothstep(.47,.536,density)*(1.-smoothstep(.54,.622,density));
+      vec3 vapor=mix(vec3(.014,.027,.071),vec3(.03,.095,.17),curl+east*.42);
+      sky=mix(sky,vapor,.85*cloud);
+      sky+=vec3(.025,.065,.091)*silver*(.21+1.28*east)*(.56+.9*wisp);
+      // Extinction protects the horizon while keeping the moon readable
+      // through thin cloud. Evaluate lunar detail only inside the disc.
+      float veil=1.-.59*cloud;
+      sky+=veil*(vec3(.045,.175,.28)*exp(-6.8*m)+vec3(.29,.55,.66)*exp(-29.*m));
+      if(m<.044){
+        vec2 uv=vec2(dot(ray,vec3(.915,0.,.403)),ray.y-moon.y)*10.;
+        float mare=texture2D(cloudField,uv+vec2(.11,.54)).r;
+        float albedo=.73+.32*smoothstep(.35,.66,mare)-.13*smoothstep(.031,.042,m);
+        sky=mix(sky,veil*albedo*vec3(.99,1.08,1.1),1.-smoothstep(.039,.041,m));
+      }
+      vec3 hills=vec3(.053,.174,.25)*(.26+.93*dot(source,vec3(.24,.6,.16)));
+      return mix(hills,sky,smoothstep(-.045,.092,ray.y));
+    }`;
+  return {texture,sign,panel,board,limewash,grainMap,daylight,moonSky};
 })();

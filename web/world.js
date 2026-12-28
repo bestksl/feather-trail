@@ -1242,7 +1242,7 @@ const World = (() => {
       mesh.userData.stepLegs?.(b);
     }
     window.PeerDemo?.update(scene,cam,t,group);
-    land.tick(t,lens,reduce,group,output,locked,capture);
+    land.tick(t,lens,reduce,group,output,locked,capture,cam.frame);
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){

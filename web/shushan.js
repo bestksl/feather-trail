@@ -972,13 +972,14 @@ const ShushanLocal=(()=>{
     const bark=swatch(0,0),basalt=swatch(1,0),litter=swatch(0,1),soil=swatch(1,1);
     const sky=texture('mountsky'),moss=texture('moss-small');
     sky.wrapS=sky.wrapT=T.ClampToEdgeWrapping;
-    const sun=new T.DirectionalLight(night?0xbad8ff:[0xfff1d3,0xffefc3,0xffd59a,0xffefdc][season],night?1.22:winter?2.42:3.92);
+    const sun=new T.DirectionalLight(night?0x9ee7ff:[0xfff1d3,0xffefc3,0xffd59a,0xffefdc][season],night?1.6:winter?2.42:3.92);
     sun.position.set(-56,32,-28);sun.target.position.set(-90,0,0);
+    if(night)sun.position.set(-68,15.5,-50);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-115,right:115,top:115,bottom:-115,near:1,far:260});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.028;
-    scene.add(sun,sun.target,new T.HemisphereLight(night?0x92b0e4:0xc4eaff,night?0x384862:0x8aa3b2,night?1.16:winter?1.96:2.02));
-    scene.fog=new T.FogExp2(night?0x213b58:[0xa0d4dc,0x83c5dc,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
+    scene.add(sun,sun.target,new T.HemisphereLight(night?0x78adfa:0xc4eaff,night?0x404278:0x8aa3b2,night?1.06:winter?1.96:2.02));
+    scene.fog=new T.FogExp2(night?0x326081:[0xa0d4dc,0x83c5dc,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
     const groundHaze=scene.fog.density;
     const uniforms={season:{value:season},sky:{value:sky},time:{value:0},south:{value:0},night:{value:night},strength:{value:1}};
     const panorama=`
@@ -1009,6 +1010,7 @@ const ShushanLocal=(()=>{
       uniform bool night;
       uniform float time,south;
       ${panorama}
+      ${night?Patina.moonSky:''}
       vec3 sampleSky(vec3 d,vec2 wave,bool onWater){
         float a=atan(d.x,-d.z);
         vec2 uv=vec2(.5+.159154943*a,.36+.79*asin(clamp(d.y,-1.,1.)))+wave;
@@ -1039,22 +1041,13 @@ const ShushanLocal=(()=>{
           c=mix(c,season==2?vec3(.47,.37,.27):vec3(.31,.41,.47),.19*fog);
         }
         if(night){
-          float h=max(0.,d.y);
-          c=vec3(.035,.092,.202)*dot(c,vec3(.24,.6,.16))*(1.-smoothstep(.11,.8,h)*.8);
+          ${night?'c=moonSky(c,d,time);':''}
           vec3 axis=normalize(vec3(.44,.31,-1.));
-          float m=distance(d,axis);
           // A moon path on the water, broken up by capillary waves.
           if(onWater&&d.y<0.){
             vec2 q=vec2(d.x-axis.x+wave.y*2.,d.y+axis.y);
             c+=vec3(.17,.25,.34)*exp(-abs(q.x)*63.-abs(q.y)*9.)*smoothstep(0.,.6,-d.z);
           }
-          c+=vec3(.18,.29,.41)*exp(-m*14.)+vec3(1.,.96,.8)*(1.-smoothstep(.029,.031,m));
-          // At telephoto magnification a star cell spans several pixels.
-          // Taper it before lens blur so the grid never appears as squares.
-          vec2 cell=vec2(a,h)*360.,p=floor(cell);
-          vec2 offset=fract(cell)-.5;
-          float s=fract(sin(dot(p,vec2(12.98,78.23)))*43758.54);
-          c+=smoothstep(.996,1.,s)*smoothstep(.14,.5,h)*.75*(1.-smoothstep(.008,.235,dot(offset,offset)));
         }
         if(!night && season==3 && south>0.){
           vec3 clearSky=mix(vec3(.236,.424,.72),vec3(.019,.243,.747),smoothstep(-.063,.154,d.y));
@@ -1065,7 +1058,7 @@ const ShushanLocal=(()=>{
     // Scatter light in the sky pass, never as an overlay on the forest,
     // lens or a bird. The panorama includes the far hills: mask those
     // by luminance and elevation before tinting the clear air above them.
-    if(!night)uniforms.cloudField={value:Patina.texture(T,owned)};
+    uniforms.cloudField={value:Patina.texture(T,owned)};
     const skyMesh=new T.Mesh(new T.BoxGeometry(4,4,4),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,uniforms,
       vertexShader:`varying vec3 ray;
