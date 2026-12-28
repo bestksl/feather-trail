@@ -26,23 +26,27 @@ const {chromium}=require('playwright');
       const {scene,renderer}=World.field;
       const heads=scene.children.filter(o=>o.name==='乌鸫雏鸟');
       const worm=scene.getObjectByName('亲鸟衔虫');
-      for(const n of nestList)for(const angle of [0,.36,-.36,.72,-.72]){
+      for(const n of nestList)for(const angle of [.42,-.42,0,.72,-.72]){
         const x=n.x+3*Math.sin(angle),z=n.z+3*Math.cos(angle);
         if(!Shushan.walkable(x,z)||!World.clear(x,z,.34))continue;
         const y=Shushan.floor(x,z)+1.62;
-        Object.assign(cam,{x,y,z,mm:135,frame:1,yaw:Math.atan2(n.x-.1-x,z-n.z),pitch:Math.atan2(n.y+.24-y,3)});
+        Object.assign(cam,{x,y,z,mm:225,frame:1,yaw:Math.atan2(n.x-.075-x,z-n.z),pitch:Math.atan2(n.y+.145-y,3)});
         const rows=[];
-        for(const phase of [2.28,3,4.08,4.33,6.9,7.72,14,28.08]){
+        for(const phase of [2.28,2.79,3,4.08,4.33,4.53,5.13,6.9,7.72,14,28.08,52.08,76.08]){
           const t=24+phase-n.offset,g=World.flock(t);
           const b=g.find(b=>String(b.key).startsWith('brood-'));
           const seen=b&&World.eyeVisible(b,g);
+          if(phase!==14&&!seen)break;
           World.draw(t,g,b?.key??null,1,true);
-          const gap=b?.gait&&heads[0].localToWorld(new THREE.Vector3(-.039,-.006,0)).distanceTo(b.rig.bill);
-          const image=capture&&[3,4.08,6.9].includes(phase)?renderer.domElement.toDataURL('image/jpeg',.92):undefined;
-          rows.push({phase,stage:b?.stage,seen,gap,gape:heads[0].children[0].scale.y,worm:worm.visible,image});
+          const chick=b?.action?.chick;
+          const gap=b?.gait&&heads[chick].children[0].localToWorld(new THREE.Vector3(-.039,-.006,0)).distanceTo(b.rig.bill);
+          const image=capture&&[2.79,3,4.08,4.53,5.13,6.9,28.08,52.08].includes(phase)?renderer.domElement.toDataURL('image/jpeg',.95):undefined;
+          const mouths=heads.map(h=>+h.children[0].scale.y.toFixed(3));
+          const rise=chick!=null?heads[chick].position.y-n.y:null;
+          rows.push({phase,stage:b?.stage,seen,chick,gap,mouths,rise,length:b?.length,worm:worm.visible,image});
         }
-        if(rows[2].seen&&rows[2].worm&&rows[0].stage&&rows[5].stage)
-          return {site:Shushan.stations[n.stop].name,count:nestList.length,x,y,z,rows};
+        if(rows.length===13&&[3,10,11,12].every(i=>rows[i].seen&&rows[i].worm)&&rows[0].stage&&rows[8].stage)
+          return {site:Shushan.stations[n.stop].name,count:nestList.length,cupScale:heads[0].scale.x,x,y,z,rows};
       }
       throw Error('no clear view across '+nestList.length+' broods');
     },{version,capture:!!process.argv[2]});
@@ -55,10 +59,20 @@ const {chromium}=require('playwright');
         delete row.image;
       }
     }
-    console.log(result);
-    assert.deepEqual(rows.map(r=>r.stage),['归巢','守巢','喂雏','喂雏','守巢','离巢',undefined,'喂雏']);
-    for(const i of [2,7])assert.ok(rows[i].seen&&rows[i].gap<.004&&rows[i].gape>.97&&rows[i].worm);
-    assert.ok(!rows[3].worm&&rows[4].gape<.3);
+    console.log(JSON.stringify(result));
+    assert.deepEqual(rows.map(r=>r.stage),['归巢','守巢','守巢','喂雏','喂雏','喂雏','守巢','守巢','离巢',undefined,'喂雏','喂雏','喂雏']);
+    const contacts=[3,10,11,12].map(i=>rows[i]);
+    for(const r of contacts){
+      assert.ok(Math.abs(r.length-.285)<.001,'calibrated adult length');
+      assert.ok(r.seen&&r.gap<.004&&r.mouths[r.chick]>.97&&r.worm);
+    }
+    assert.equal(new Set(contacts.slice(0,3).map(r=>r.chick)).size,3);
+    assert.equal(rows[3].chick,rows[12].chick);
+    assert.ok(Math.max(...rows[0].mouths)-Math.min(...rows[0].mouths)>.3);
+    assert.ok(!rows[4].worm&&rows[5].mouths.every((v,j)=>j===rows[5].chick?v<.3:v>.65));
+    assert.equal(result.cupScale,.62);
+    assert.ok(rows[5].rise-rows[6].rise>.045*result.cupScale&&rows[7].mouths.every(v=>v<.3));
+    if(process.argv[2])fs.writeFileSync(path.join(process.argv[2],'brood.json'),JSON.stringify(result,null,2));
     console.log('PASS v'+version+' summer parent, active gape, worm handoff, eye visibility and repeat exposure');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

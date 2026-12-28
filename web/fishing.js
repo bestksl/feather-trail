@@ -7,7 +7,7 @@ const Fishing=(()=>{
   const pulse=(s,a,b,c,d)=>fade(s,a,b)*(1-fade(s,c,d));
   // In local coordinates +X points from the post to the catch. Key velocities
   // are in metres per second. A sideways loop keeps the return off the dive line.
-  function plunge(perch,dive,d,rate,hit,hover=false){
+  function plunge(perch,dive,d,rate,hit,hover,second){
     const h=perch[1],w=dive[1],drop=h-w;
     const lead=hover?2.04:.33+.095*d,climb=.49+.115*d;
     const hold=max(w+2.13,h+.38);
@@ -38,10 +38,17 @@ const Fishing=(()=>{
       // into a shallower beat on approach and hold the landing flare.
       const phase=PI*2*rate*(s-.224),power=1-.22*fade(s,.46,end-.19);
       const flap=(power*cos(phase-.19*sin(phase))+.1)*(1-flare)+.92*flare;
-      const wiggle=hit&&pulse(s,end+.08,end+.31,end+1.22,end+1.53);
+      // Let the feet settle before handling the catch. Raise the bill
+      // slowly, snap down, then recoil. A second beat is optional.
+      const age=s-end;
+      const grip=hit&&pulse(age,.08,.31,1.22,1.53);
+      const beat=hit&&age>.56&&age<1.19?
+        pulse(age,.66,.749,.771,.895)+(second?.74*pulse(age,.956,1.037,1.059,1.18):0):0;
+      const lift=hit?pulse(age,.555,.65,.666,.735)+.52*pulse(age,.792,.891,.918,1.012):0;
+      const align=hit?fade(age,second?1.086:.934,1.351):0;
       const swallow=hit&&pulse(s,end+1.27,end+1.49,end+1.56,end+1.83);
       const nod=.045*sin(3*s)*(1-fade(Math.abs(s),3.6,4.4))-.48*pulse(s,-lead-1.16,-lead-.25,-lead,-lead+.08)
-        -.24*wiggle+.087*sin(s*24)*wiggle+.68*swallow;
+        -.19*grip+.054*sin(s*24)*grip+.44*lift-.84*beat+.71*swallow;
       let stage='守候';
       if(k>0){
         const a=keys[k-1],b=keys[k],dt=b[0]-a[0],u=(s-a[0])/dt;
@@ -69,9 +76,9 @@ const Fishing=(()=>{
         heading=PI+atan2(.12,.23)+(PI-atan2(.12,.23))*fade(t,.34,.56);
         pitch=.41*flare-.11*sin(t*32)*Math.exp(-t*13);
         y+=.046*jump-.016*pulse(t,0,.044,.044,.15);
-        stage=swallow>.2?'吞鱼':hit&&t<1.5?'衔鱼':'守候';
+        stage=swallow>.2?'吞鱼':beat>.18?'甩鱼':align>.1&&t<1.48?'调鱼':hit&&t<1.5?'衔鱼':'守候';
       }else y-=.022*crouch;
-      return {s,x,y,z,heading,pitch,flap,bank,spread,flare,nod,stage,phase,
+      return {s,x,y,z,heading,pitch,flap,bank,spread,flare,nod,stage,phase,beat,lift,align,
         lead,end,prey:hit?pulse(s,.092,.132,end+1.43,end+1.6):0,hide:y<w-.125};
     };
   }
@@ -153,20 +160,32 @@ const Fishing=(()=>{
       a[j]+=dx*panic;a[j+2]+=dz*panic;
     }
   }
+  // Sample the return trajectory only once. The last twelve droplets
+  // reuse the plume's particle slots after the initial splash subsides.
+  function runoff(fly,distance,line,c,s){
+    return Array.from({length:12},(_,i)=>{
+      const release=.246+.028*i,m=fly(release),prev=fly(release-.016);
+      const side=i%2?1:-1,offset=side*(.035+.097*m.spread);
+      const dx=m.x-distance,dz=m.z+offset;
+      const vx=(m.x-prev.x)*27,vz=(m.z-prev.z)*27+side*.43;
+      return {start:release+.028,x:c*dx-s*dz,y:m.y-line-.048,z:s*dx+c*dz,
+        vx:c*vx-s*vz,vy:(m.y-prev.y)*18-.34+.41*m.flap,vz:s*vx+c*vz};
+    });
+  }
   function effects(scene){
     const material=new T.MeshBasicMaterial({color:0xccf6fc,transparent:true,depthWrite:false,side:T.DoubleSide});
     const ring=new T.Mesh(new T.RingGeometry(.95,1,46),material);
     ring.rotation.x=-PI/2;
     const splash=new T.InstancedMesh(new T.SphereGeometry(1,5,4),material.clone(),30);
-    splash.boundingSphere=new T.Sphere(new T.Vector3(),1.35);
+    splash.boundingSphere=new T.Sphere(new T.Vector3(),4.5);
     const particle=new T.Object3D();
     scene.add(ring,splash);
     ring.visible=splash.visible=false;
-    function update(age,x,y,z,king){
+    function update(age,x,y,z,king,drops){
       splash.count=king?30:10;
       const power=king?1:.43;
       ring.visible=age>=0&&age<1.36;
-      splash.visible=age>=0&&age<(king?.77:.36);
+      splash.visible=age>=0&&age<(drops?1.24:king?.77:.36);
       if(ring.visible){
         ring.position.set(x,y+.021,z);
         ring.scale.setScalar((.055+.64*age)*power);
@@ -175,6 +194,16 @@ const Fishing=(()=>{
       if(!splash.visible)return;
       splash.position.set(x,y+.015,z);
       for(let i=0;i<splash.count;i++){
+        const drop=drops?.[i-18];
+        if(drop&&age>=drop.start){
+          const dt=age-drop.start,height=drop.y+dt*(drop.vy-4.905*dt);
+          const scale=height>0?.007*(1-fade(dt,.34,.58)):0;
+          particle.position.set(drop.x+drop.vx*dt,height,drop.z+drop.vz*dt);
+          particle.scale.set(scale,scale*(1.47+dt*2.9),scale);
+          particle.rotation.set(-drop.vz*.29,0,drop.vx*.29);
+          particle.updateMatrix();splash.setMatrixAt(i,particle.matrix);
+          continue;
+        }
         const a=i*2.39996,second=king&&i%3===0;
         const t=age-(second?.17:0)-.005*(i%6);
         const speed=(.48+.45*sin(i*21)**2)*power;
@@ -282,8 +311,9 @@ const Fishing=(()=>{
         const dx=dive[0]-a.at[0],dz=dive[2]-a.at[2],distance=hypot(dx,dz);
         const hit=roll(key+3)<.67;
         const hover=a.id===179&&roll(key+4)<.8;
-        const fly=king&&plunge(a.at,dive,distance,Wildlife.frequency(a.id),hit,hover);
+        const fly=king&&plunge(a.at,dive,distance,Wildlife.frequency(a.id),hit,hover,roll(key+6)<.46);
         event={time,hit,dive,fly,hover,c:dx/distance,s:dz/distance};
+        if(fly)event.drops=runoff(fly,distance,dive[1],event.c,event.s);
       }
       plans.set(a,{at:a.at,phase,cycle,event});
       return event;
@@ -326,6 +356,11 @@ const Fishing=(()=>{
           p.submerged=m.hide;
         }else{
           p.tilt=Wildlife.facing(a.id)*m.nod*.58;
+          if(hit&&age>=m.end){
+            p.poseY*=1-.125*m.beat+.042*m.lift+.047*pulse(age-m.end,1.36,1.53,1.62,1.84);
+            p.action.beat=m.beat;p.action.align=m.align;
+            p.action.twitch=1-.76*fade(age-m.end,.69,1.22);
+          }
           if(age>=m.end&&age<m.end+.45){p.dx=-c;p.dz=-s}
         }
       }else{
@@ -340,16 +375,32 @@ const Fishing=(()=>{
         p.tilt=Wildlife.facing(a.id)*(-.91*strike+.24*swallow);
         p.poseY*=1-compression*strike;
         p.water.strike=strike;
-        if(step)p.water.feet=[0,1].map(i=>{
-          const {at,lift}=Wildlife.stride(travel,i),side=i?.043:-.043;
-          return {x:a.at[0]+c*at*step-s*side,y:a.at[1]+.105*lift,z:a.at[2]+s*at*step+c*side,lift};
-        });
+        if(step){
+          function foot(progress,i){
+            const {at,lift}=Wildlife.stride(progress,i),side=i?.043:-.043;
+            return {x:a.at[0]+c*at*step-s*side,y:a.at[1]+.105*lift,z:a.at[2]+s*at*step+c*side,lift};
+          }
+          p.water.feet=[foot(travel,0),foot(travel,1)];
+          // Invert the four-step smoothstep once per contact. The footprint
+          // stays in the water as the next foot swings past it.
+          const returning=back>0,n=Math.floor((returning?back:walk)+.055);
+          if(n){
+            const f=.5-sin(Math.asin(1-(n-.055)*.5)/3);
+            const elapsed=age-(returning?1.31+1.55*f:-1.9+1.36*f);
+            if(elapsed>=0&&elapsed<.39){
+              const mark=foot(returning?4-n:n,returning?n&1:1-(n&1));
+              if(basin.feeding.wet(mark.x,mark.z)){
+                p.water.impact=mark;p.water.wavePhase=elapsed/.39;
+              }
+            }
+          }
+        }
         p.fish=hit?pulse(age,.04,.093,.91,1.08):0;
         p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel*step>0?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
       }
       const splash=age+(fly?.028:contactLead);
       if(splash>=0&&splash<1.36){
-        p.spray={age:splash,x,y:line,z,king:!!fly};
+        p.spray={age:splash,x,y:line,z,king:!!fly,drops:event.drops};
         if(!fly)p.water.contact=dive;
       }
     }
@@ -362,6 +413,11 @@ const Fishing=(()=>{
   // Two strips joined at the hip. Keep the lower legs planted, bow the
   // breast forward, and solve the last part of the stroke from bill
   // length. Adult and juvenile avocets have different ankle positions.
+  function billReach(id,fx,aspect,side){
+    const stilt=id===16,hip=stilt?.47:fx<.35?.57:.53,tip=stilt?.175:.158;
+    const angle=stilt?1.32:1.14;
+    return .052*side+(1-.31*side*side)*((.986-fx)*cos(angle)+(hip-tip)*aspect*sin(angle));
+  }
   function probe(id,fx,fy,[ex,ey],aspect){
     const stilt=id===16,hip=stilt?.47:fx<.35?.57:.53,tip=stilt?.175:.158;
     const angle=stilt?1.32:1.14;
@@ -443,5 +499,5 @@ const Fishing=(()=>{
     fish.material.depthWrite=false;scene.add(fish);
     return fish;
   }
-  return {grounds,effects,bills,alignStrike,catchMesh,school,scatter,probe,dry,minnow};
+  return {grounds,effects,bills,alignStrike,catchMesh,school,scatter,probe,billReach,dry,minnow};
 })();

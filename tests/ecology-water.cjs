@@ -13,7 +13,7 @@ const src=['patina','groundcover','fishing','trail','lowlands','lakebench','lake
 const {Heng,Wildlife:w,Fishing}=vm.runInNewContext(src+'\n({Heng,Wildlife,Fishing})',
   {THREE,Math:math,document,atob,matchMedia:()=>({matches:false}),setTimeout});
 const land=Heng.create(new THREE.Scene(),images),life=land.lakeLife;
-const counts={pairs:0,solo:0,swims:0,dived:0,surfaced:0,stillRings:0,fish:0,hover:0,missed:0,folded:0};
+const counts={pairs:0,solo:0,swims:0,dived:0,surfaced:0,stillRings:0,fish:0,hover:0,missed:0,folded:0,footprints:0,sweeps:0,dryPecks:0};
 const goals={6:['涉水','探颈啄鱼'],7:['结伴游弋'],8:['倒立取食'],16:['泥滩啄食'],25:['左右扫食'],
   26:['展翅晾羽'],29:['衔鱼'],60:['潜水','浮出换气'],179:['悬停寻鱼','扎水'],0:['叼鱼出水','衔鱼','吞鱼']};
 const seen={},fan=new THREE.Mesh();
@@ -54,7 +54,20 @@ for(let run=0;run<24;run++){
           assert.ok(!fan.userData.fan.visible);counts.folded++;
         }
       }
+      if(p.water?.wavePhase!=null){
+        const {wavePhase,impact,skim}=p.water;
+        assert.ok(p.water.wading&&wavePhase>=0&&wavePhase<1,'invalid contact wave');
+        if(id===6){
+          assert.ok(Number.isFinite(impact.x+impact.z)&&impact.lift<1e-6);
+          counts.footprints++;
+        }else if(id===25){
+          assert.ok(Math.abs(skim)<=1&&Math.abs(skim)>.05);
+          counts.sweeps++;
+        }else if(id===16)assert.equal(skim,0);
+      }
       if(id===16&&key==='泥滩啄食'){
+        counts.dryPecks++;
+        assert.equal(p.water?.wavePhase,undefined,'dry ground should not leave a ring');
         assert.ok(Math.abs(Heng.feedingY(p.x,p.z)+.013-p.y)<.001);
       }
       if(id===60&&p.water){

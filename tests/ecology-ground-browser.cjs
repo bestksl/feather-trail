@@ -31,6 +31,7 @@ assert.equal(base.hostname,'127.0.0.1');
               stages.add(b.stage);
               const row=times[b.key]??={};
               if(b.stage==='抬头警戒')row.warn??=args[0];
+              if(row.fly&&b.stage==='啄食')row.resumed??=args[0];
               if(b.flight)row.fly??=args[0];
               else if(row.fly)row.landed??=args[0];
               else if(b.stage==='啄食'&&World.eyeVisible(b,frame))row.peck??=args[0];
@@ -52,6 +53,15 @@ assert.equal(base.hostname,'127.0.0.1');
         assert.ok(start.v5&&walked>1&&seen.some(a=>a.peck>=0));
         assert.ok(seen.some(a=>a.warn<a.fly));
         assert.ok(new Set(seen.map(a=>a.fly).filter(Number.isFinite)).size>=2);
+        assert.ok(new Set(seen.map(a=>a.warn).filter(Number.isFinite)).size>=2);
+        assert.ok(!seen.some(a=>a.resumed),'returned while patch was still guarded');
+        await page.keyboard.down('ArrowDown');
+        await page.waitForTimeout(1900);
+        await page.keyboard.up('ArrowDown');
+        await page.waitForFunction(()=>Object.values(walkReport().times).some(r=>r.resumed>r.fly),null,{timeout:20000});
+        const resumed=await page.evaluate(()=>walkReport().times);
+        console.log('After the retreat',resumed);
+        if(proof)await page.screenshot({path:proof+'/north-return.jpg'});
       }else{
         const stats=await page.evaluate(()=>{
           FramePace.frame=()=>false;

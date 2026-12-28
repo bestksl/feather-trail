@@ -456,12 +456,12 @@ const BirdFlight=(()=>{
       b.position.set(x,y,0);b.rotation.z=Math.atan2(Y-y,X-x);b.scale.x=hypot(X-x,Y-y);
     }
     rig.project=(a,camera,cam,focal,length)=>{
-      const g=a.gait,{heading,dip,hop,swallow=0,alert=0}=g;
+      const g=a.gait,{heading,dip,hop,swallow=0,alert=0,load=0,husk=0,scan=0}=g;
       const unit=k*length;
       rig.origin.set(a.x,a.y-(g.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
       const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
       const bob=(g.feet?.[0].lift||0)+(g.feet?.[1].lift||0);
-      const hipY=f.foot-hy-f.knee*dip-16*hop+7*bob+5*alert;
+      const hipY=f.foot-hy-f.knee*dip-16*hop+7*bob+5*alert-13*load;
       for(let i=0;i<2;i++){
         const foot=g.feet?.[i],leg=legs[i];
         const x=foot?foot.x/unit:(i-.5)*35;
@@ -481,10 +481,11 @@ const BirdFlight=(()=>{
       torso.position.set(-f.pivot,0,0).applyQuaternion(torso.quaternion);
       torso.position.x+=f.pivot*(1-dip);torso.position.y+=hipY;
       tail.position.set(125-hx,hy-(id===9?239:id===4?186:172),0).applyQuaternion(torso.quaternion).add(torso.position);
-      tail.rotation.z=torso.rotation.z-.13*dip-.18*(a.action?.tail||0);
+      tail.rotation.z=torso.rotation.z-.13*dip-.18*(a.action?.tail||0)+.21*load;
       skull.position.set(cx-hx,hy-cy,0).applyQuaternion(torso.quaternion).add(torso.position);
       skull.position.x+=6*bob;skull.position.y+=7*swallow;
-      skull.rotation.z=(slope-f.probe)*dip+.34*swallow+.18*alert-.06*bob;
+      // These rotations also drive the pupil, bill and food contact below.
+      skull.rotation.set(.1*scan,.32*scan,(slope-f.probe)*dip+.34*swallow+.18*alert-.06*bob-.12*husk-.11*load);
       reachSoil(rig,g,skull,v.set(bx-cx,cy-by,0),unit);
       if(crest){
         crest.position.set(223-cx,cy-51,0).applyQuaternion(skull.quaternion).add(skull.position);
@@ -644,6 +645,63 @@ const BirdFlight=(()=>{
       return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
     };
     return rig;
+  }
+  // Only a close shot needs a food mesh. Work in body lengths so the
+  // mouth, bill and prey retain their scale on both the live and print pass.
+  function morsel(id){
+    const grain=id===4,fly=id===1;
+    const colour=grain?0xddad56:fly?0x363129:id===22?0xaa6650:0xd8b36d;
+    const material=new T.MeshBasicMaterial({color:colour,side:T.DoubleSide});
+    const geometry=new T.SphereGeometry(1,8,grain?5:10);
+    const food=new T.Mesh(geometry,material);
+    const attr=geometry.attributes.position,base=attr.array.slice();
+    if(!grain&&!fly){
+      const rgb=[],c=new T.Color();
+      for(let i=0;i<attr.count;i++){
+        const ring=Math.floor(i/9);
+        c.setScalar(ring%2?.77:1);
+        if(ring>=9)c.setRGB(.46,.28,.21);
+        rgb.push(c.r,c.g,c.b);
+      }
+      geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      geometry.boundingSphere=new T.Sphere(new T.Vector3(),.16);
+      attr.setUsage(T.DynamicDrawUsage);material.vertexColors=true;
+    }
+    food.name=grain?'草籽':fly?'小飞虫':id===22?'蚯蚓':'幼虫';
+    food.userData.hold=(bird,bite)=>{
+      const {gait,rig}=bird;
+      food.visible=true;
+      food.position.copy(rig.bill).sub(rig.origin).multiplyScalar(1/bird.length);
+      const x=food.position.x,z=food.position.z;
+      const c=cos(gait.heading),s=sin(gait.heading);
+      food.position.x=x*c+z*s;food.position.z=z*c-x*s;
+      const size=min(1,.3+bite*9,(1-bite)*5);
+      if(grain){
+        food.rotation.set(.36,.46+.72*(gait.husk||0),.58);
+        food.scale.set(.013,.009,.018).multiplyScalar(size);
+      }else if(fly){
+        food.rotation.set(.55,1.18,.36+.3*sin(24*bite));
+        food.scale.set(.009,.008,.03).multiplyScalar(size);
+      }else{
+        // A worm bends about the point pinched by the bill. Its free ends
+        // trail behind the pull, then hang down as the bird raises its head.
+        const length=id===22?.102:.061,phase=10*bite;
+        for(let i=0;i<base.length;i+=3){
+          const u=base[i+1],f=u*u,thick=.011*(1+.12*cos(26*u));
+          attr.array[i]=base[i]*thick+u*length*.58+.021*f*sin(phase+4*u);
+          attr.array[i+1]=base[i+2]*thick-f*length*(.38+.36*bite)*ease(bite*4)+.01*f*sin(phase-4*u);
+          attr.array[i+2]=u*length*.74;
+        }
+        attr.needsUpdate=true;food.scale.setScalar(size);
+        if(id===9){
+          const toss=clamp((bite-.54)/.34);
+          food.position.y+=.07*4*toss*(1-toss);
+          food.rotation.x=PI*toss;
+        }
+      }
+      food.position.lerp(rig.mouth,ease((bite-.76)/.24));
+    };
+    return food;
   }
   // The resting egret image includes both feet. Keep the trailing wing
   // and replace only the portion below the feathered thighs on the shoal.
@@ -1262,5 +1320,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
+  return {morsel,plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
 })();

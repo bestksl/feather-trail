@@ -16,6 +16,8 @@ console.log('Summer broods',S.nests().map(n=>S.stations[n.stop].name));
 const rig=BirdFlight.thrush(),camera=new THREE.PerspectiveCamera(18,16/9,.05,150);
 const heads=scene.children.filter(o=>o.name==='乌鸫雏鸟'),worm=scene.getObjectByName('亲鸟衔虫');
 assert.equal(heads.length,3,'all nurseries should share one rig');
+const scale=heads[0].scale.x;
+assert.ok(heads.every(h=>h.scale.x===.62));
 for(const n of S.nests()){
   assert.ok(n.y>S.ground(n.x,n.z)+1);
   const near=land.obstacles.filter(o=>Math.abs(o.x-n.x)<12+o.r&&Math.abs(o.z-n.z)<9+o.r);
@@ -36,24 +38,43 @@ for(const n of S.nests()){
     assert.ok(list.length<2);
     return list[0];
   };
-  for(const [s,stage] of [[1.55,'归巢'],[3,'守巢'],[4.08,'喂雏'],[8,'离巢'],[14,undefined],[28.08,'喂雏']]){
+  const turns=[];
+  for(const [s,stage] of [[1.55,'归巢'],[2.79,'守巢'],[3,'守巢'],[4.08,'喂雏'],[8,'离巢'],[14,undefined],[28.08,'喂雏'],[52.08,'喂雏'],[76.08,'喂雏']]){
     const p=read(s);
     assert.deepEqual(p,read(s));
     assert.equal(p?.action.stage,stage);
     if(!p?.gait)continue;
+    assert.equal(p.size,1);
     const frame=rig.project(p,camera,{w:960,h:540},1600,World.birds[22].length*p.size);
     assert.ok(frame.visible&&frame.eye.every(x=>x>0&&x<1));
     land.tend(clock(s),camera,[{...p,rig}],false);
-    assert.ok(heads.every(h=>h.visible&&h.children[0].scale.y>.97)&&worm.visible);
+    const target=p.action.chick;
+    assert.ok(heads.every(h=>h.visible&&h.children[0].scale.y>.66)&&worm.visible);
+    if(s===2.79)assert.ok(p.gait.cock>.6);
     if(stage==='喂雏'){
-      const gape=heads[0].localToWorld(new THREE.Vector3(-.039,-.006,0));
+      assert.equal(worm.scale.x,scale);
+      turns.push(target);
+      const gape=heads[target].children[0].localToWorld(new THREE.Vector3(-.039,-.006,0));
       assert.ok(gape.distanceTo(rig.bill)<.004,'missed open gape '+gape.distanceTo(rig.bill));
-      const after=read(4.28);
-      rig.project(after,camera,{w:960,h:540},1600,World.birds[22].length*after.size);
-      land.tend(clock(4.28),camera,[{...after,rig}],false);
-      assert.ok(!worm.visible);
+      const sample=dt=>{
+        const after=read(s+dt);
+        rig.project(after,camera,{w:960,h:540},1600,World.birds[22].length*after.size);
+        land.tend(clock(s+dt),camera,[{...after,rig}],false);
+      };
+      const mouth=heads[target].children[0];
+      assert.ok(mouth.scale.y>.97);
+      sample(.45);
+      assert.ok(!worm.visible&&mouth.scale.y<.3);
+      const lifted=heads[target].position.y;
+      assert.ok(heads.every((h,i)=>i===target||h.children[0].scale.y>.65));
+      sample(1.05);
+      assert.ok(lifted-heads[target].position.y>.045*scale);
+      sample(0);
+      assert.ok(worm.visible&&mouth.localToWorld(new THREE.Vector3(-.039,-.006,0)).distanceTo(rig.bill)<.004);
     }
   }
+  assert.equal(new Set(turns.slice(0,3)).size,3);
+  assert.equal(turns[0],turns[3]);
   land.tend(clock(14),camera,[],false);
   assert.ok(heads.every(h=>h.children[0].scale.y<.3));
   camera.position.z+=25;

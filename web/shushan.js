@@ -113,6 +113,21 @@ const FieldFlock=(()=>{
     }
     let last=-1,lastViewer;
     const startled=new Set(),flush=new Set(),guarded=new Set();
+    // Watch the first ground bird that notices an approach. Its neighbours
+    // look up in a ripple before a stronger approach causes a flight.
+    const parties=new Map(),sparrows=[];
+    for(const a of members)if(a.flock==='sparrow'){
+      if(!parties.has(a.stop))parties.set(a.stop,{signal:null,until:0,clear:-Infinity});
+      a.party=parties.get(a.stop);sparrows.push(a);
+    }
+    function warn(a,t){
+      if(!(t<a.alertUntil)){
+        a.warned=t;
+        // Only standing birds stop instantly. A bird mid-hop lands first.
+        a.pauseAt=t+Wildlife.seedLanding(a,t);
+      }
+      a.alertUntil=t+.72;
+    }
     // A first view, reframe or retreat is not an approach. The close
     // group in a narrow gate can be inside the full walking radius.
     function proximity(a,cam,screened){
@@ -200,22 +215,37 @@ const FieldFlock=(()=>{
     function step(t,cam,screened,notify,owlAlarm){
       if(t===last)return;
       if(last<0||t<last)for(const a of members){
+        if(a.party){
+          a.party.signal=null;a.party.until=0;a.party.clear=-Infinity;
+          a.paused=0;a.pauseAt=null;a.warned=-Infinity;
+        }
         a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
         a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=a.retryAfter=0;
       }
       last=t;lastViewer=cam;
       startled.clear();flush.clear();guarded.clear();
       // One feeding sparrow flushing alerts neighbours in the same patch.
-      for(const a of members){
-        if(a.flock!=='sparrow'||!cam)continue;
+      if(cam)for(const a of sparrows){
+        if(a.pauseAt!=null&&t>=a.alertUntil){
+          a.paused+=max(0,a.alertUntil-a.pauseAt);a.pauseAt=null;
+        }
         const gap=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
-        if(gap<((cam.flushRadius??5.2)+2.3)**2)guarded.add(a.stop);
+        if(gap<((cam.flushRadius??5.2)+2.3)**2){
+          guarded.add(a.stop);a.party.clear=t;
+        }
         if(a.away||a.trip||a.depart!=null||t<a.retryAfter||
           Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
         if(!a.inPatch&&cam.walked===0)a.arrival=hypot(cam.x-a.at[0],cam.z-a.at[2]);
         const level=proximity(a,cam,screened);
-        if(level===2)flush.add(a.stop);
-        if(level===1)a.alertUntil=t+.62;
+        if(level){
+          const party=a.party;
+          if(t>=party.until||!party.signal){
+            party.signal=a.at;party.onset=t;
+          }
+          party.until=t+.46;
+          warn(a,t);
+          if(level===2)flush.add(a.stop);
+        }
       }
       for(const a of members){
         if(t<a.retryAfter)continue;
@@ -224,6 +254,7 @@ const FieldFlock=(()=>{
           if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
           if(!a.inPatch){
             a.inPatch=true;a.firstVisit=true;a.landed=t;
+            if(a.party)a.paused=0;
             if(a.rests)a.stay=a.away?3+Math.random()*10:9+Math.random()*21;
             if(a.patch&&!a.patch.next)a.patch.next=t+22+Math.random()*13;
             // Give the photographer standing at an entrance time to look.
@@ -235,6 +266,7 @@ const FieldFlock=(()=>{
           if(t<a.trip.start+a.trip.duration)continue;
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
           a.alertUntil=a.arrival=0;
+          if(a.party){a.pauseAt=null;a.paused=0;a.warned=-Infinity}
           if(a.spots){
             if(a.away){
               if(a.patch){
@@ -290,13 +322,23 @@ const FieldFlock=(()=>{
           const to=a.away?a.home:a.refuge;
           let safe=alarmAt(a,to,cam,screened,a.feeding&&a.away)===0;
           const due=a.stay??(a.flock==='sparrow'?(a.away?14:32)+7*sin(a.landed+a.phase):a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
-          if(a.spots&&a.away&&!safe){a.landed=t;continue}
+          // Do not restart the perched animation every frame while the
+          // player stays on the feeding patch. Count quiet time separately.
+          if(a.spots&&a.away&&!safe){
+            if(a.party)a.party.clear=t;
+            else a.landed=t;
+            continue;
+          }
           if(a.flock==='sparrow'){
             // The first bird also waits a beat. A close approach used to
             // bypass every timer and launch the whole patch in one frame.
             if(!a.away){
+              const {signal,onset,until}=a.party;
+              const distance=signal&&t<until?hypot(a.at[0]-signal[0],a.at[2]-signal[2]):Infinity;
+              if(distance<8&&t>=onset+.055+.048*distance)warn(a,t);
               if(flush.has(a.stop)&&a.depart==null){
-                a.depart=t+.075+.041*a.wave+Math.random()*.028;
+                if(!(t<a.alertUntil))warn(a,t);
+                a.depart=t+.094+min(.14,.029*distance)+.019*a.wave+Math.random()*.021;
                 a.alertUntil=a.depart+.1;
                 notify?.(1,a.id);
               }
@@ -307,7 +349,7 @@ const FieldFlock=(()=>{
                 }
                 continue;
               }
-            }else if(t-a.landed<due||alarm||guarded.has(a.stop))continue;
+            }else if(t-max(a.landed,a.party.clear)<due||alarm||guarded.has(a.stop))continue;
           }
           if(alarm===1)notify?.(1,a.id);
           if(a.branches&&!safe){
@@ -344,6 +386,17 @@ const FieldFlock=(()=>{
     }
     function sample(a,t,viewer){
       const p=Wildlife.sample(a.id,t,a);
+      if(a.party&&a.away&&!a.trip&&!reduce){
+        const age=t-a.landed;
+        const settle=a.firstVisit?0:blend(age/.072)*blend((.28-age)/.208);
+        const look=(age+.38*a.phase)%(1.44+.27*cos(a.phase)),guard=age<2.4||t-a.party.clear<.8;
+        const flick=blend((look-.27)/.09)*blend((.59-look)/.23);
+        p.poseY*=1-.16*settle+(guard?.067:0);
+        p.feeding=false;
+        p.tilt=Wildlife.facing(4)*.11*settle;
+        p.action={stage:settle>.1?'落枝缓冲':guard?'高处回望':'歇脚',scan:flick};
+        return p;
+      }
       if(a.feeding&&!a.trip&&a.at===a.home){
         const soil=a.home.soil||soilY,liftY=.013;
         if(a.id===4){
@@ -360,9 +413,11 @@ const FieldFlock=(()=>{
           p.x=first[0]+dx*k;p.z=first[2]+dz*k;
           p.y=first[1]+(second[1]-first[1])*k+.34*lift;
           p.dx=cycle%2?-dx:dx;p.dz=cycle%2?-dz:dz;
-          p.gait={heading:Math.atan2(p.dz,p.dx),hop:lift,rise:.34*lift,dip,
+          const load=blend((u-.44)/.13)*blend((.69-u)/.12)+blend((u-.95)/.095)*blend((1.19-u)/.14);
+          p.gait={heading:Math.atan2(p.dz,p.dx),hop:lift,rise:.34*lift,dip,load,
             bite:(u-1.23)/.29,swallow:abs(u-1.52)<.17?cos((u-1.52)*Math.PI/.34)**2:0};
-          p.action={stage:lift>.02?'跨石短跳':dip>.1?'啄虫':u<1.24?'急停':'摆尾',tail:Wildlife.tailBeat(elapsed,a.phase)};
+          Wildlife.turnOnFoot(p.gait,u,span,cycle);
+          p.action={stage:lift>.02?'跨石短跳':dip>.1?'啄虫':u<1.24?'急停':'摆尾',tail:Wildlife.tailBeat(elapsed,a.phase)*(1-.78*lift)+.29*load};
           return p;
         }
         if(a.id===9||a.id===1){
@@ -2963,6 +3018,16 @@ const ShushanLocal=(()=>{
       // Expanded parks keep nests farther apart than twice the visibility
       // radius. Share one group of chicks and a single feeding rig.
       const broods=[],cupScale=.62;
+      const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const gape=new V();
+      // One delivery per trip, alternating siblings without a mutable
+      // counter. Different nests start at different points in the order.
+      function recipient(n,time){
+        return pooled?(Math.floor(time/24)+Math.floor(n.offset/8)+3)%3:0;
+      }
+      function pulse(t,centre,half){
+        return blend(1-abs(t-centre)/half);
+      }
       function nearby(pos){
         for(let i=0;i<nests.length;i++){
           const n=nests[i];
@@ -3043,7 +3108,9 @@ const ShushanLocal=(()=>{
         }
         const heads=[];
         if(young)for(let j=0;j<3;j++){
-          const x=j===0?.17/cupScale-.013-radius:-.026,z=j===0?0:j===1?-.065:.065;
+          // Keep the outside pair within neck reach of the turning adult.
+          const x=j===0?.17/cupScale-.013-radius:pooled?.04:-.026;
+          const lateral=pooled?.09:.065,z=j===0?0:j===1?-lateral:lateral;
           bits.push(oval(x+.012,.128,z,.052,.06,.043,0x735034),oval(x+.009,.16,z,.032,.044,.032,0x916448));
           down(bits,x+.012,.128,z,.052,.06,.043);
           const face=[oval(0,0,0,.041,.044,.039,0x705139),oval(-.009,-.028,0,.034,.023,.032,0xb48256)];
@@ -3075,11 +3142,17 @@ const ShushanLocal=(()=>{
         for(const {site,heads,key,offset} of broods){
           const n=pooled?nearby(viewer):site;
           if(!n||!heads.length||hypot(viewer.x-n.x,viewer.z-n.z)>21)continue;
-          const s=(t+(n.offset??offset))%24;
+          const time=t+(n.offset??offset),s=time%24;
           if(s>10)continue;
           const feeding=blend((s-3.34)/.67)*(1-blend((s-4.36)/.54));
+          const chick=recipient(n,time),side=chick===0?0:chick===1?-1:1;
+          // Turn on the rim towards the chosen mouth. The same skull bone
+          // drives the pupil, the insect and the bill throughout each glance.
+          const watch=still?0:.67*pulse(s,2.79,.33)-.72*pulse(s,5.53,.39)+.5*pulse(s,6.6,.32);
+          const heading=side*.34*blend((s-2.86)/.8)*(1-blend((s-4.72)/.61));
+          const dip=feeding+(still?0:.14*pulse(s,3.08,.23)+.19*pulse(s,5.57,.38));
           const a={x:n.x-n.radius,y:n.y+.155*cupScale,z:n.z,size:1,wing:-1,mode:'rest',
-            action:{stage:feeding>.5?'喂雏':'守巢'},gait:{nurse:true,dip:feeding,hop:0,heading:0}};
+            action:{stage:feeding>.5?'喂雏':'守巢',chick},gait:{nurse:true,dip,hop:0,heading,cock:watch}};
           if(s<2.4||s>7.6){
             const incoming=s<2.4,dir=incoming?-1:1,u=incoming?2.4-s:s-7.6;
             const lift=blend(u/.31),beat=s*36;
@@ -3099,30 +3172,49 @@ const ShushanLocal=(()=>{
           if(!near&&!bowl.visible)continue;
           bowl.visible=near;
           if(!heads.length)continue;
-          const s=near?(t+(n.offset??offset))%24:0;
+          if(!near){
+            worm.visible=false;
+            for(const row of heads)row.head.visible=false;
+            continue;
+          }
+          const time=t+(n.offset??offset),s=time%24;
+          const chosen=recipient(n,time);
           worm.visible=false;
-          const parent=near&&group?.find(b=>b.key===key);
+          const parent=group?.find(b=>b.key===key);
           if(parent?.rig&&s<4.19){
             const rig=parent.rig;
             if(parent.flight)worm.position.set(rig.head,-.014,0).multiplyScalar(parent.length).applyQuaternion(rig.q).add(rig.origin);
             else worm.position.copy(rig.bill);
+            worm.rotation.z=reduce?0:.14*sin(11*s)+.08*sin(18*s);
+            worm.scale.setScalar(cupScale*(1-.83*blend((s-4.08)/.11)));
             worm.visible=true;
           }
           for(const [j,{head,bill,x,z}] of heads.entries()){
-            head.visible=near;
-            if(!near)continue;
-            const call=night?0:blend((s-1.61-.17*j)/.86)*(1-blend((s-5-.36*j)/1.25));
-            const bob=reduce||night?0:.004*sin(4*s+j)+.005*call*sin(9*s+j);
-            head.position.set(x+.013,.153+call*(.042+.008*j)+bob,z).multiplyScalar(cupScale).add(n);
-            head.rotation.set(0,j===1?.46:j===2?-.77:0,-.23-(.63+.09*j)*call+bob*8);
-            bill.scale.y=.27+.73*call;
-            // The leading chick meets the adult's actual bill, including
-            // its plumage rig and the active body scale, then settles back.
-            if(j===0&&parent?.rig?.bill&&s>3.73&&s<4.65){
-              const reach=blend((s-3.73)/.28)*(1-blend((s-4.19)/.46));
-              const beak=parent.rig.bill;
-              head.position.x+=(beak.x+.03*cupScale-head.position.x)*reach;
-              head.position.y+=(beak.y-.025*cupScale-head.position.y)*reach;
+            head.visible=true;
+            const fed=j===chosen,rank=(j+3-chosen)%3;
+            // The hungriest chick starts first. Its siblings keep calling
+            // through the handoff while it tips up, swallows and tucks in.
+            const rise=night?0:blend((s-1.56-.29*rank)/(.74+.09*j));
+            const fall=fed?blend((s-4.59)/.74):blend((s-4.9-.38*rank)/1.02);
+            const call=rise*(1-fall),quiet=reduce||night;
+            const swallow=fed&&!quiet?pulse(s,4.53,.27):0;
+            const tuck=fed&&!quiet?pulse(s,5.13,.48):0;
+            const turn=quiet?0:sin((5.2+j)*s+j*2.7+rank);
+            const bob=quiet?0:.003*sin(4*s+j)+.006*call*sin((8+j)*s+2*rank);
+            head.position.set(x+.013+.005*turn*call,.153+call*(.042+.008*j)+bob+.017*swallow-.013*tuck,z)
+              .multiplyScalar(cupScale).add(n);
+            head.rotation.set(.09*turn*call,(j===1?.46:j===2?-.68:0)+.12*turn*call,
+              -.23-(.63+.09*j)*call+bob*8-.34*swallow+.19*tuck);
+            const close=fed?blend((s-4.19)/.18):0;
+            const peep=quiet||fed?1:.68+.32*(.5+.5*sin((11+j)*s+rank));
+            bill.scale.y=.27+.73*call*peep*(1-close);
+            if(fed&&parent?.rig?.bill&&s>3.67&&s<4.39){
+              const reach=blend((s-3.67)/.34)*(1-blend((s-4.19)/.2));
+              // Transform the centre of the open mouth through the chick's
+              // own yaw and roll. Align in depth as well as on the image.
+              gape.set(-.039,-.006*bill.scale.y,0).multiplyScalar(cupScale).applyQuaternion(head.quaternion);
+              gape.subVectors(parent.rig.bill,gape);
+              head.position.lerp(gape,reach);
             }
           }
         }
