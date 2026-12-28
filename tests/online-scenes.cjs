@@ -15,6 +15,11 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
       const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},serviceWorkers:'block'});
       const errors=[],parts=[],pings=[],plates=[];
       p.on('pageerror',e=>errors.push(e.message));
+      // WebGL compilation failures can leave just one material black while
+      // the map still loads, player input works and no pageerror fires.
+      p.on('console',m=>{
+        if(/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST/.test(m.text()))errors.push(m.text().slice(-600));
+      });
       await p.route('**/*',r=>{
         const q=r.request(),url=new URL(q.url()),f=url.pathname;
         if(url.origin!=='https://wild.test')return r.abort();

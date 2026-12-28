@@ -1831,7 +1831,7 @@ const Heng=(()=>{
     const key=(x,z)=>Math.floor(x/4)*1024+Math.floor(z/4);
     for(const o of obstacles)busy.add(key(o.x,o.z));
     const hedges=[0x6e943d,0x486923,0x99812f,0x898052];
-    const crowns=[0x43653c,0x315735,0x506c28,0x748b40,0x55793e];
+    const crowns=[0x427b53,0x265e4c,0x66923d,0x95ae4b,0x4b8b52];
     const shrubShadows=[];
     function hedge(x,y,z,h,tint=hedges[season]){
       const a=rand()*PI;
@@ -3592,14 +3592,14 @@ const Heng=(()=>{
     };
     // Spring haze, clear summer, amber autumn and cool winter air.
     const [air,skyTint,earth,light,alt,grass]=[
-      [0xc5d3c5,0xebf5ff,0xbeb691,0xffebc6,.69,0x90aa6c],
-      [0xbed2cd,0xe2f1ff,0xb4ab83,0xffedc8,.86,0x829964],
-      [0xdbcbb0,0xf0f3ff,0xbc9e7f,0xffdb9e,.54,0xa49b6c],
-      [0xcbd9e1,0xe2efff,0xb6b5b0,0xffe3ba,.42,0xaaa68c]
+      [0xa3d3dc,0xcdeaff,0xa4ad94,0xffefca,.69,0x91bf65],
+      [0x92c9dc,0xc9eaff,0x8fa6ad,0xffefc7,.86,0x70b356],
+      [0xe5c79e,0xdae8ff,0x9e9791,0xffd595,.54,0xba9851],
+      [0xb1d0e6,0xe2efff,0xa4b2c0,0xffe3ba,.42,0xaca886]
     ][season];
     scene.fog=new T.FogExp2(air,season===3?.0038:.00255);
-    scene.add(new T.HemisphereLight(skyTint,earth,1.58));
-    const sun=new T.DirectionalLight(light,2.64);sun.position.set(-192,alt*240,-115.2);
+    scene.add(new T.HemisphereLight(skyTint,earth,1.79));
+    const sun=new T.DirectionalLight(light,2.94);sun.position.set(-192,alt*240,-115.2);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches?1024:2048);
     Object.assign(sun.shadow.camera,{left:-225,right:225,top:158,bottom:-158,near:1,far:560});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00022;sun.shadow.normalBias=.038;scene.add(sun);
@@ -3611,16 +3611,17 @@ const Heng=(()=>{
     const field=new T.DataTexture(samples,128,128,T.RedFormat);
     field.minFilter=field.magFilter=T.LinearFilter;
     field.wrapS=field.wrapT=T.RepeatWrapping;field.needsUpdate=true;textures.push(field);
+    const finishMap=Patina.texture(T,textures);
     const pan=tex(images.mountsky),time={value:0};
     const sky=new T.Mesh(new T.SphereGeometry(148,32,16),new T.ShaderMaterial({
-      side:T.BackSide,depthWrite:false,uniforms:{grain:{value:field},pan:{value:pan},solar:{value:sun.position.clone().normalize()},air:{value:scene.fog.color}},
+      side:T.BackSide,depthWrite:false,uniforms:{grain:{value:field},pan:{value:pan},cloudField:{value:finishMap},solar:{value:sun.position.clone().normalize()},air:{value:scene.fog.color}},
       vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);gl_Position.z=gl_Position.w;}`,
       fragmentShader:`uniform sampler2D pan,grain;uniform vec3 solar,air;varying vec3 ray;
+        ${Patina.daylight(season)}
         void main(){
           vec3 v=normalize(ray);float a=atan(v.x,-v.z),h=v.y;
           vec3 c=texture2D(pan,vec2(.65+.3*sin(a),clamp(.616+h*.69,.61,.993))).rgb;
-          c=mix(c,vec3(.13,.34,.59),.79*smoothstep(.04,.62,h));
-          c=mix(vec3(.79,.84,.78),c,smoothstep(.01,.29,h));
+          c=daylight(mix(air,c,smoothstep(.01,.29,h)),v);
           // Paint light in the sky only. Opaque ridgelines and the terrain
           // depth buffer must be able to hide the entire disc and halo.
           float r=length(v-solar);
@@ -3636,10 +3637,10 @@ const Heng=(()=>{
               float k=float(i),u=a+k*1.27;
               float ridge=.105-.032*k+.028*sin((5.+k)*u)+.011*cos(12.*u)+.005*cos(31.*u)+detail*.008;
               float shoulder=smoothstep(-.012,.028,ridge-h);
-              vec3 land=mix(air,vec3(.045,.105,.083),.16+.199*k+.13*veil+detail*.057-.11*shoulder);
+              vec3 land=mix(air,vec3(.016,.144,.155),.26+.226*k+.15*veil+detail*.057-.14*shoulder);
               c=mix(c,land,1.-smoothstep(ridge-.0025,ridge+.002,h));
             }
-            c=mix(c,mix(air,vec3(.1,.19,.12),.49+.32*veil),1.-smoothstep(-.14,.014,h));
+            c=mix(c,mix(air,vec3(.038,.22,.19),.49+.32*veil),1.-smoothstep(-.14,.014,h));
           }
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
@@ -3684,7 +3685,6 @@ const Heng=(()=>{
     nameplate('横排头',5.54,1.28,112.65,13.02,20,-PI/2,188,stoneStyle);
     for(const side of [-1,1])nameplate('横排头',4.1,1.02,spine(archZ),crest+5.47,archZ+side*.231,
       side<0?PI:0,196,{bg:'#ded7bc',fg:'#8d3826',bd:'#a18e6a'});
-    const finishMap=Patina.texture(T,textures);
     galleries(scene,occluders,tex,finishMap.image.data);
     houseNumbers(scene,tex);
     nameplate('清源楼',2.96,.75,tower.x-5.91,tower.y+3.57,tower.z,-PI/2,162,{kind:'temple',depth:.15});
@@ -3887,8 +3887,8 @@ const Heng=(()=>{
             float w=noise(vec2(p.x*1.4,p.z*7.+t*2.))+noise(vec2(p.x*3.+t*.42,p.z*13.-t*1.6))*.55;
             float r=clamp(1.-abs(v.y)+.17*(w-.75),0.,1.);
             float depth=noise(p.xz*.068+vec2(.0,t*.036));
-            vec3 bed=mix(vec3(.036,.089,.079),vec3(.098,.147,.108),depth);
-            vec3 col=mix(bed,vec3(.39,.503,.52),r*r*r);
+            vec3 bed=mix(vec3(.013,.124,.134),vec3(.056,.24,.205),depth);
+            vec3 col=mix(bed,vec3(.215,.527,.677),r*r*r);
             col+=vec3(1.,.86,.53)*smoothstep(1.1,1.46,w)*(.067+.7*pow(max(dot(v.xz,vec2(.85,.52)),0.),32.));
             float foam=noise(vec2(p.x*3.,p.z*.9+t*5.))+.43*noise(vec2(p.x*12.,p.z*2.+t*8.));
             float edge=(1.-step(5.,p.x))*smoothstep(6.3,10.3,p.z+w*1.4)*(1.-step(19.,p.z))*(1.-smoothstep(.35,1.,p.y));
@@ -3958,7 +3958,7 @@ const Heng=(()=>{
             float edge=1.-smoothstep(0.,.19,min(bankUV,1.-bankUV));
             float bands=noise(p.xz*.16+vec2(.0,t*.07));
             float sky=clamp(fres*.76+.14*(ripple-.51)+bands*.14,0.,1.);
-            vec3 col=mix(vec3(.052,.099,.085),vec3(.40,.495,.51),sky);
+            vec3 col=mix(vec3(.016,.15,.16),vec3(.23,.535,.68),sky);
             col=mix(col,vec3(.04,.067,.043),edge*(.29+.53*bands));
             col=bankLight(col,p,v,ripple,streak);
             col+=vec3(.86,.93,.72)*smoothstep(.92,1.42,ripple)*(.06+.23*streak);

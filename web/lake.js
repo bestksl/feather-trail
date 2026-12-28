@@ -24,8 +24,8 @@ const LakePark=(()=>{
     sun.shadow.mapSize.setScalar(touch?1024:2048);
     Object.assign(sun.shadow.camera,{left:-150,right:150,top:150,bottom:-150,near:.2,far:360});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00023;sun.shadow.normalBias=.016;
-    scene.add(sun,sun.target,new T.HemisphereLight(0xffefde,0x8c775f,2.05));
-    scene.fog=new T.FogExp2(0xe3c699,.0125);
+    scene.add(sun,sun.target,new T.HemisphereLight(0xe1edff,0x8897a5,2.05));
+    scene.fog=new T.FogExp2(0xf5c888,.0117);
     const uniforms={light:{value:1},sky:{value:sky},time:{value:0}};
     const horizon=`
       uniform sampler2D sky;
@@ -60,7 +60,7 @@ const LakePark=(()=>{
           vec2 south=vec2(back*.159154943-.062*sin(back),uv.y);
           vec3 col=mix(texture2D(sky,uv).rgb,texture2D(sky,south).rgb,smoothstep(.1,.5,d.z));
           #endif
-          col=mix(col,vec3(.185,.383,.558),smoothstep(.79,1.21,uv.y));
+          col=mix(col,vec3(.056,.338,.642),smoothstep(.79,1.21,uv.y));
           // Keep scattering on clear sky pixels behind all scene geometry.
           float r=distance(d,normalize(vec3(.601,.308,-.799)));
           float air=smoothstep(.095,.24,d.y)*smoothstep(.13,.48,dot(col,vec3(.3,.6,.1)));
@@ -92,6 +92,7 @@ const LakePark=(()=>{
           uv.x+=f*.0011*b;
           vec3 col=texture2D(sky,uv).rgb;
           float highlight=pow(max(0.,1.-abs(uv.x-.638)*6.),6.);
+          col=mix(col,vec3(.024,.157,.185),.31*(1.-highlight)*smoothstep(.02,.5,-d.y));
           col+=vec3(1.,.73,.36)*smoothstep(1.6,2.56,a+b+c)*highlight*f;
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>

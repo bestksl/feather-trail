@@ -6,9 +6,9 @@ const Habitat=(()=>{
   const palettes=[
     {sky:0x63afcf,haze:0xfff2ce,fog:0xc0dfd5,light:0xffedbf,grass:0x719e4e,path:0xceac75,
       water:0x298a89,leaves:[0x2b7654,0x478740,0x619c40,0x92b945,0x3e915c],hill:0x54867a},
-    {sky:0x71b5e3,haze:0xffeddb,fog:0xe4d8de,light:0xffeedc,grass:0x8dbb61,path:0xdeb184,
-      water:0x52a3ab,leaves:[0xef8eaa,0xffb4bf,0xffd5d2,0xffb6bc,0xf3a4aa],hill:0x8787a4},
-    {sky:0x918db5,haze:0xffc372,fog:0xf4bf97,light:0xffcd90,grass:0x978035,path:0xb59773,
+    {sky:0x43a7eb,haze:0xffeddb,fog:0xdfdeeb,light:0xffefd9,grass:0x83c067,path:0xdeb184,
+      water:0x37b5b4,leaves:[0xf67c9f,0xffabc3,0xffd6cc,0xffacab,0xf596aa],hill:0x7e9bb9},
+    {sky:0x918db5,haze:0xffc372,fog:0xf7c595,light:0xffd794,grass:0xada63e,path:0xb59773,
       water:0x548797,leaves:[0x8b7932,0x99a04c,0xd88034,0xdfad43,0x62936a],hill:0x856883}
   ];
   function create(scene,place,images){
@@ -81,7 +81,7 @@ const Habitat=(()=>{
         float falloff=1.-smoothstep(9.,37.,length(v));
         vec3 refl=normalize(vec3(dir.x+a*.009*falloff,-dir.y+.023*f*falloff,dir.z));
         float sun=distance(refl,normalize(vec3(.385,.24,-.95)));
-        vec3 c=mix(dusk(refl),vec3(.026,.103,.098),.24-dir.y*.59);
+        vec3 c=mix(dusk(refl),vec3(.014,.148,.161),.27-dir.y*.59);
         float cover=100.;
         ${bridges.map(b=>'cover=min(cover,abs(p.y-('+b.toFixed(1)+')-.9));').join('\n')}
         float nearSide=3.25+sin(p.y*.28)*.72+sin(p.y*.56)*.24;
@@ -94,7 +94,7 @@ const Habitat=(()=>{
         // The Pai reach is open sky. End the canal's false bank shadow
         // south of the dike, keeping a narrow contact band at the edge.
         shelter=max(shelter,smoothstep(210.4,213.5,p.y+.12*f));
-        c=mix(c*.32+vec3(.025,.026,.012),c,shelter);
+        c=mix(c*.32+vec3(.012,.04,.049),c,shelter);
         c+=vec3(1.,.83,.48)*shelter*exp(-sun*7.)*(.26+smoothstep(1.,2.3,f)*falloff);
         gl_FragColor=vec4(c,1.);
         #include <colorspace_fragment>
@@ -122,7 +122,7 @@ const Habitat=(()=>{
     light.shadow.camera.updateProjectionMatrix();const mapSize=touch?1024:2048;
     light.shadow.mapSize.set(mapSize,mapSize);
     light.shadow.bias=-.00023;light.shadow.normalBias=.026;
-    scene.add(new T.HemisphereLight(0xfffaff,0xb1c793,marsh?1.18:1.94),light);
+    scene.add(new T.HemisphereLight(0xddecff,0x9bb4ac,marsh?1.35:2.03),light);
     // Ridge silhouettes stay visible above the fog.
     if(!marsh)for(let layer=0;layer<2;layer++){
       const pos=[],cols=[],n=108,rr=layer?52:77;

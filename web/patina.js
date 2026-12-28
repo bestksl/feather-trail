@@ -159,5 +159,27 @@ const Patina=(()=>{
     for(let i=0;i<uv.count;i++)if(Math.abs(n.getZ(i))<.5)uv.setY(i,.018+.017*uv.getY(i));
     return geo;
   }
-  return {texture,sign,panel,board,limewash,grainMap};
+  // Daylight only. A continuous dome keeps the cloud banks in world space
+  // when the camera turns. Reuse the two scales of the existing pigment
+  // field, sampled only in the sky pass, behind the landscape.
+  function daylight(season){
+    const high=['.046,.426,.835','.018,.342,.772','.054,.342,.68','.085,.355,.712'][season];
+    const low=['.685,.89,.95','.61,.873,.96','.995,.777,.481','.818,.913,.99'][season];
+    return `
+      uniform sampler2D cloudField;
+      vec3 daylight(vec3 source,vec3 ray){
+        float h=max(0.,ray.y);
+        vec2 p=ray.xz*(.175/(.19+h));
+        float bank=texture2D(cloudField,p).r;
+        float puff=texture2D(cloudField,p*3.71+vec2(.07,.24)).r;
+        float cloud=.74*bank+.26*puff-.12*h;
+        float fringe=smoothstep(.51,.6,cloud);
+        float top=smoothstep(.52,.68,cloud+.055*(puff-.5));
+        vec3 vapor=mix(vec3(.57,.767,.89),vec3(1.,.97,.855),top);
+        vec3 blue=mix(vec3(${low}),vec3(${high}),smoothstep(-.09,.55,h));
+        blue=mix(blue,vec3(.023,.156,.47),.72*smoothstep(.46,1.,h));
+        return mix(source,mix(blue,vapor,fringe),.89*smoothstep(.004,.175,h));
+      }`;
+  }
+  return {texture,sign,panel,board,limewash,grainMap,daylight};
 })();

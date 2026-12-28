@@ -47,17 +47,18 @@ const Dashu5Scene=(()=>{
     const shade=sheet.getContext('2d');shade.fillStyle='#ffffff';shade.fillRect(0,0,1536,1536);
     const canopy=texture(sheet);
     canopy.wrapS=canopy.wrapT=T.ClampToEdgeWrapping;
-    const seasonKey=winter?'snow':season===2?'fall':'green';
+    const seasonKey=(night?'night':'day')+season;
     function dapple(material,type){
       const floorMap=type==='forest'||type==='garden';
       material.customProgramCacheKey=()=> 'dashu5-'+type+'-'+seasonKey;
       material.onBeforeCompile=shader=>{
         Object.assign(shader.uniforms,{canopy:{value:canopy},duff:{value:duff},mossMap:{value:moss},
+          sunPatches:uniforms.cloudField??{value:null},
           litterMap:{value:litter},rockMap:{value:basalt}});
         const data='varying vec2 terrainXZ; varying float incline;\n';
         shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           terrainXZ=position.xz;incline=1.-abs(normal.y);`);
-        shader.fragmentShader=data+'uniform sampler2D canopy,duff,mossMap,rockMap,litterMap;\n'+shader.fragmentShader;
+        shader.fragmentShader=data+'uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches;\n'+shader.fragmentShader;
         // Replace the map and shading chunks together. Installing a second
         // onBeforeCompile used to erase the entire moss / litter mix.
         const forest=`
@@ -77,8 +78,17 @@ const Dashu5Scene=(()=>{
           vec3 turfBase=mix(vec3(.066,.088,.026),vec3(.126,.16,.049),mosaic);
           turf=mix(turf,turf*.54+turfBase,grassland);
           vec3 carpet=mix(loam,turf,max(wet,grassland)*${season===2?'.43':'.91'});
+          // Keep the photographic grain but let sunlit clearings read as
+          // meadows. Older growth, scree and shaded duff keep their own hues.
+          ${night||winter?'':season===2?`
+          carpet=mix(carpet,vec3(.28,.165,.052)+mossy*vec3(.49,.55,.37),.34*clearing);
+          `:`
+          vec3 grass=mix(vec3(.056,.165,.058),vec3(.229,.394,.072),mosaic);
+          grass+=mossy*vec3(.19,.31,.20);
+          carpet=mix(carpet*vec3(.63,1.3,1.15),grass,.25+.51*clearing);
+          `}
           vec3 scree=strata*vec3(.71,.76,.72)+vec3(.026);
-          carpet=mix(carpet,scree,exposed);
+          carpet=mix(carpet,scree,exposed*${night||winter?'1.':'(.61+.39*faceWeight)'});
           ${winter?'carpet=mix(vec3(.67,.72,.77)*(.82+.31*mosaic+.36*humus.r),carpet,smoothstep(.15,.83,faceWeight+.35*mask+.11*(mosaic-.4)));':''}
           diffuseColor.rgb*=carpet;`;
         const path=`
@@ -91,7 +101,13 @@ const Dashu5Scene=(()=>{
           ${winter?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.56)*(.68+.48*mosaic+earth.r),.46+.48*margin);':''}`;
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
           float mask=1.-texture2D(canopy,(terrainXZ*vec2(1.,-1.)+vec2(2480.,2000.))/4000.).r;
-          float mosaic=smoothstep(.129,.31,texture2D(mossMap,terrainXZ*.037).g);
+          // Reuse the old broad-scale moss lookup slot for a static pattern
+          // of small sunlit gaps. Ground, steps and paths meet at the same UV.
+          ${night?'float mosaic=smoothstep(.129,.31,texture2D(mossMap,terrainXZ*.037).g);':`
+          vec2 patchUV=terrainXZ*mat2(.068,.087,-.132,.049);
+          // Sample independently of the canopy lookup on mobile GPUs.
+          vec2 leafGap=texture2D(sunPatches,patchUV).rg;
+          float mosaic=smoothstep(.22,.76,leafGap.x);`}
           ${floorMap?forest:type==='path'?path:'#include <map_fragment>'}`);
         shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
           vec2 leafUV=terrainXZ*mat2(.198,.117,-.117,.198);
@@ -100,7 +116,11 @@ const Dashu5Scene=(()=>{
           float scatter=(.12+rim*.88)*(.24+.79*mask+.68*mosaic)*${winter?'.18':season===2?'1.62':'.89'};
           diffuseColor.rgb=mix(diffuseColor.rgb,flecks.rgb,clamp(flecks.a*scatter*(1.-smoothstep(.15,.56,incline)),0.,.92));
           float sunbreak=smoothstep(.12,.63,mosaic+.24*(flecks.a-.5));
-          diffuseColor.rgb*=(.78+.34*mosaic)*(1.-mask*(.69-.33*sunbreak));`);
+          ${night?'diffuseColor.rgb*=(.78+.34*mosaic)*(1.-mask*(.69-.33*sunbreak));':`
+          float gap=smoothstep(.61,.78,leafGap.x+.13*(leafGap.y-.5));
+          float shade=smoothstep(.08,.81,mask+.18*(.5-sunbreak))*(1.-.94*gap);
+          diffuseColor.rgb*=mix(vec3(1.11,1.04,.93),vec3(.39,.54,.69),shade)*(.87+.3*mosaic);
+          `}`);
       };
     }
     const detail=lambert({map:soil,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
@@ -307,8 +327,8 @@ const Dashu5Scene=(()=>{
     const water=new T.MeshBasicMaterial();
     water.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{sky:uniforms.sky,time:uniforms.time,waves:{value:ripples},
-        deep:{value:new T.Color(night?0x102639:[0x28565a,0x205352,0x394f49,0x345369][season])},
-        shallow:{value:new T.Color(night?0x1b3241:winter?0x68818a:0x4b7266)}});
+        deep:{value:new T.Color(night?0x102639:[0x148886,0x0f7886,0x356f74,0x376682][season])},
+        shallow:{value:new T.Color(night?0x1b3241:winter?0x6d99ae:0x54af98)}});
       // mvPosition includes the placement of instanced pools as well as the main lakes.
       const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -332,7 +352,8 @@ const Dashu5Scene=(()=>{
         float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
         float high=smoothstep(5.,40.,cameraPosition.y);
         vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
-        ${night?'reflection=vec3(.056,.128,.24)*dot(reflection,vec3(.26,.62,.12));':''}
+        ${night?'reflection=vec3(.056,.128,.24)*dot(reflection,vec3(.26,.62,.12));':
+          'reflection=mix(reflection,vec3(.14,.57,.81),.38);'}
         float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
         vec3 body=mix(deep,shallow,shallows)*(1.+.10*swell.z+.13*a.y);
         float fresnel=1.-clamp(abs(r.y)*.62+abs(d.y)*.38,0.,1.);
@@ -568,12 +589,22 @@ const Dashu5Scene=(()=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         vec4 leafTex=texture2D(map,vMapUv);
         float l=dot(leafTex.rgb,vec3(.26,.63,.11));
-        ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':'leafTex.rgb*=1.37;'}
+        ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':night?'leafTex.rgb*=1.37;':season===2?`
+        // Golden leaves should not inherit summer green from the texture.
+        leafTex.rgb=vec3(.026,.032,.046)+vec3(2.84,1.91,.94)*l;
+        `:`
+        // Broad planes of cool shadow and warm light keep distant crowns
+        // legible without relying on extra lights, meshes or shadow maps.
+        // The linear ramp rolls off before backlit yellow leaves clip in the lens.
+        float sunlit=clamp((l+.117*(vMapUv.y-.5)-.049)*5.32,0.,1.);
+        leafTex.rgb=leafTex.rgb*mix(vec3(.60,1.55,2.15),vec3(1.70,1.54,1.52),sunlit)
+          +mix(vec3(.008,.04,.068),vec3(.047,.051,.015),sunlit);
+        `}
         diffuseColor*=leafTex;`);
     }
     leaves.onBeforeCompile=foliageShader;
     crown.onBeforeCompile=foliageShader;
-    const palette=[[0x83ad47,0x668931,0x466b2c],[0x426534,0x7e9336,0x395929],[0x9e5b22,0xd49332,0x73632f],[0xc9d6de,0xe1ebef,0x81939e]][season];
+    const palette=[[0x83ad47,0x668931,0x466b2c],[0x388a62,0x8aba53,0x30695c],[0x9e5b22,0xd49332,0x73632f],[0xc9d6de,0xe1ebef,0x81939e]][season];
     function cell(x,z){
       const a=floor(x/128),b=floor(z/128),id=a*256+b;
       if(!clusters.has(id))clusters.set(id,{x:a*128+64,z:b*128+64,near:[],leaves:[],far:[]});
@@ -621,10 +652,10 @@ const Dashu5Scene=(()=>{
       const pine=wild&&y>48&&stand>.78;
       const slim=wild&&!pine&&stand<-.65;
       const width=w*(pine?.61:slim?.68:1);
-      const hue=!wild?(winter?0xfaffff:season===2?0xefaf54:0xbdd686):
-        pine?(winter?0xacc7c4:0x719980):winter?tint:season===2?
-        [0xd78659,0xf1bb65,0xb6bd6c][floor(angle*.95)]:
-        [0x97bd7f,0xd1d980,0x8fb490][floor(angle*.95)];
+      const hue=!wild?(winter?0xfaffff:season===2?0xffac43:0xbbeab6):
+        pine?(winter?0xacc7c4:0x68a7ae):winter?tint:season===2?
+        [0xef6b32,0xffb132,0xb2bc6a][floor(angle*.95)]:
+        [0x80d3ad,0xe0ed85,0x8bd5da][floor(angle*.95)];
       shade.fillStyle='rgba(14,22,15,.46)';shade.beginPath();shade.arc((x+2480-h*.21)*.384,(z+2000+h*.19)*.384,width*.39,0,2*PI);shade.fill();
       shade.fillRect((x+2480)*.384-.52,(z+2000)*.384-.52,1.04,1.04);
       addTrunk(batch,[x,y+h*.32-.5,z,r,h*.7+1,r,0xbba388],y,h,pine?2:slim?3:1);
@@ -730,7 +761,7 @@ const Dashu5Scene=(()=>{
     let templeTick=()=>{},districtTick=()=>{};
     let ridge,orchard;
     yield 78;
-    const finish=Patina.texture(T,owned);
+    const finish=uniforms.cloudField?.value??Patina.texture(T,owned);
     templeTick=KaifuPark.create({T,scene,S,finish,season,night,water,obstacles,occluders,owned,grow,bush,gateTrees});
     const kaifuGroup=scene.getObjectByName('开福寺 · 五进院落');
     if(kaifuGroup)kaifuGroup.position.y=S.templeLift;
@@ -1990,7 +2021,7 @@ const Dashu5Scene=(()=>{
       ctx.save();ctx.translate(96,124);ctx.rotate(angle);
       ctx.drawImage(fronds,i%4*fronds.width/4,0,fronds.width/4,fronds.height,-h*.13,-h,h*.26,h);ctx.restore();
     }
-    const bracken=lambert({map:texture(fernSheet),side:T.DoubleSide,alphaTest:.38,emissive:0x182107});
+    const bracken=lambert({map:texture(fernSheet),side:T.DoubleSide,alphaTest:.38,emissive:night?0x182107:0x274125});
     for(const {rail,stone,fern} of banks.values()){
       for(const part of [instances(rail,beam,rails,'登山木栏',true),
           instances(stone,ico,cliff,'坡岸碎岩',true),instances(fern,plane,bracken,'林下蕨丛')]){
@@ -2162,7 +2193,7 @@ const Dashu5Scene=(()=>{
         for(const {part,center,range} of smallProps)
           part.visible=camera.position.distanceToSquared(center)<min(far*far,range*zoom2);
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
-        scene.fog.density=(night?.008:.0056)*(1-scenic)+(night?.0013:.00052)*scenic;
+        scene.fog.density=(night?.008:.0046)*(1-scenic)+(night?.0013:.00049)*scenic;
         const bird=group?.find(b=>b.visible&&(locked==null?b.afSubject:b.key===locked));
         forest.update(camera,altitude,bird,capture||(typeof Pursuit!=='undefined'&&Pursuit.bursting));
         // Fine geometry is occluded by the forest from the path. Tower

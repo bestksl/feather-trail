@@ -1074,18 +1074,18 @@ const Laoshan=(()=>{
       g.drawImage(detail,-n*x-3,-n*y-3);return texture(g.canvas);
     }
     const rock=swatch(1,0),oak=swatch(0,0),soil=swatch(1,1),leaf=texture(images.bough);
-    const sun=new T.DirectionalLight(0xffddb0,3.08);
+    const sun=new T.DirectionalLight(0xffe8bf,3.42);
     sun.position.set(62,201,-232);sun.target.position.set(-90,0,32);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-260,right:260,top:192,bottom:-192,near:10,far:695});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00017;sun.shadow.normalBias=.025;
-    scene.add(sun,sun.target,new T.HemisphereLight(0xf0f6ff,0xb39571,1.99));
-    scene.fog=new T.FogExp2(0x89acbf,.000143);
+    scene.add(sun,sun.target,new T.HemisphereLight(0xcceaff,0x8ca7a6,2.08));
+    scene.fog=new T.FogExp2(0x85bfd3,.000138);
 
     // Keep the sky and distant hills at infinity. Only the upper, clouded
     // portion of the panorama is used. The coast below comes from this map.
     const sky=new T.Mesh(new T.SphereGeometry(120,36,18),new T.ShaderMaterial({
-      uniforms:{pan:{value:texture(images.mountsky)}},
+      uniforms:{pan:{value:texture(images.mountsky)},cloudField:{value:Patina.texture(T,maps)}},
       side:T.BackSide,depthWrite:false,
       vertexShader:`
         varying vec3 ray;
@@ -1098,6 +1098,7 @@ const Laoshan=(()=>{
       fragmentShader:`
         varying vec3 ray;
         uniform sampler2D pan;
+        ${Patina.daylight(1)}
         void main(){
           vec3 d=normalize(ray),sun=normalize(vec3(.47,.25,-.85));
           float angle=atan(d.x,-d.z),elevation=asin(d.y);
@@ -1105,12 +1106,12 @@ const Laoshan=(()=>{
           float a=length(d-sun);
           vec2 uv=vec2(.864+.19*sin(angle),clamp(.60+.73*elevation,.6,.998));
           vec3 c=texture2D(pan,uv).rgb;
-          c=mix(c,vec3(.15,.34,.53),smoothstep(.13,.7,elevation)*.88);
+          c=daylight(c,d);
           // A cooler tract of sky over the western shore; the warm light
           // is strongest around the sun, not a stripe around the horizon.
           float warm=exp(-2.95*a);
-          vec3 air=mix(vec3(.25,.48,.665),vec3(.99,.62,.265),min(1.,warm*2.3));
-          c=mix(c,air,.9*(1.-smoothstep(.0,.36,elevation)));
+          vec3 air=mix(vec3(.34,.68,.84),vec3(.99,.67,.295),min(1.,warm*2.3));
+          c=mix(c,air,.96*(1.-smoothstep(.0,.205,elevation)));
           c+=vec3(.31,.108,.014)*exp(-2.6*a);
           c+=vec3(1.23,.58,.31)*exp(-13.*a)+vec3(1.9,1.8,1.6)*(1.-smoothstep(.012,.014,a));
           // The highest possible crest including its soft edge is .0875.
@@ -1122,11 +1123,11 @@ const Laoshan=(()=>{
               float crest=.056-j*.015+.013*sin(s*8.)+.008*cos(s*17.)+
                 .005*sin(s*29.)+.003*sin(s*46.)+.0015*sin(s*108.);
               crest*=.21+.42*smoothstep(-.3,.9,d.z);
-              vec3 tint=mix(vec3(.65,.66,.65),vec3(.36,.47,.53),j/3.);
+              vec3 tint=mix(vec3(.52,.733,.83),vec3(.18,.396,.51),j/3.);
               c=mix(c,tint+glow,.82*(1.-smoothstep(crest-.002,crest+.001,h)));
             }
           }
-          c=mix(c,vec3(.32,.454,.52),.69*(1.-smoothstep(-.005,.02,h)));
+          c=mix(c,vec3(.32,.574,.685),.69*(1.-smoothstep(-.005,.02,h)));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }
@@ -1380,7 +1381,7 @@ const Laoshan=(()=>{
         shader.uniforms.earth={value:soil};shader.uniforms.basalt={value:rock};
         shader.fragmentShader='uniform sampler2D earth,basalt;\n'+shader.fragmentShader
           .replace('#include <map_fragment>',`
-            vec3 base=texture2D(map,vMapUv).rgb*vec3(.65,1.08,.54);
+            vec3 base=texture2D(map,vMapUv).rgb*vec3(.54,1.50,.86);
             vec3 grit=texture2D(basalt,vMapUv*1.43).rgb*vec3(1.72,1.54,1.33);
             vec3 path=texture2D(earth,vMapUv*1.7).rgb*vec3(1.71,1.56,1.46);
             diffuseColor.rgb=vColor.b*mix(mix(base,grit,vColor.g),path,vColor.r);
@@ -1398,7 +1399,7 @@ const Laoshan=(()=>{
               float stand=woods.r*.38+woods.g*.62;
               float steep=smoothstep(.026,.19,bankSlope.y+.08*(mottling-.16));
               float strand=1.-smoothstep(.31,2.95,bankSlope.x+grit.r*1.34);
-              vec3 leafbed=mix(base*vec3(.58,.82,.58),path*vec3(.49,.48,.38),.48+.37*woods.g);
+              vec3 leafbed=mix(base*vec3(.57,.94,.92),path*vec3(.51,.56,.57),.28+.32*woods.g);
               vec3 soilColor=mix(base*vec3(.89,.92,.73),leafbed,stand);
               vec3 gravel=grit*vec3(.76,.79,.74)+path*.12;
               soilColor=mix(soilColor,gravel,steep*.82);
@@ -5288,6 +5289,16 @@ const Laoshan=(()=>{
         new T.MeshBasicMaterial({vertexColors:true,map:b.map,alphaTest:.402,side:T.DoubleSide}):
         new T.MeshLambertMaterial({vertexColors:true,map:b.map||null,emissive:b.light,
           side:(b.source||b)===grass||(b.source||b)===solids||(b.source||b)===slates?T.DoubleSide:T.FrontSide});
+      // The bough atlas is used by unlit cutouts. Keep boats, signage and
+      // the other cutout materials out of the foliage colour adjustment.
+      if(b.map===leaf)material.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+          vec4 branch=texture2D(map,vMapUv);
+          float glow=smoothstep(.025,.24,branch.g+.09*(vMapUv.y-.5));
+          branch.rgb=branch.rgb*mix(vec3(.59,1.21,1.91),vec3(1.49,1.61,1.17),glow)
+            +mix(vec3(.004,.022,.051),vec3(.048,.036,.003),glow);
+          diffuseColor*=branch;`);
+      };
       if(b===paving){
         material.onBeforeCompile=shader=>{
           shader.uniforms.treeShade={value:shadeMap};

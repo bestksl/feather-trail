@@ -20,7 +20,8 @@ svg{display:block;width:22px;height:22px;flex-shrink:0}
 #camera{isolation:isolate;user-select:none;-webkit-user-select:none;touch-action:none;text-shadow:0 1px 8px #0008;overflow:clip}
 #scene{cursor:grab;touch-action:none;background:#16291c}
 #scene:active{cursor:grabbing}
-.shade{pointer-events:none;background:linear-gradient(180deg,rgba(4,12,11,.62),rgba(4,12,11,.14) 17%,transparent 30%,transparent 62%,rgba(4,11,10,.3) 77%,rgba(4,11,10,.89) 100%),radial-gradient(ellipse at center,transparent 45%,#04130935)}
+.shade{pointer-events:none;background:linear-gradient(180deg,#071e32a6,transparent 20%,transparent 77%,#0b231f9c)}
+@media(pointer:coarse){.shade{background:linear-gradient(180deg,#071e3275,transparent 17%,transparent 82%,#0b231f72)}}
 header,footer{position:absolute;left:var(--edge);right:var(--edge);display:flex;align-items:center;pointer-events:none}
 header button, footer button{pointer-events:auto;text-shadow:inherit}
 header{top:env(safe-area-inset-top);height:var(--header);gap:22px}

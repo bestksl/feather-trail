@@ -945,13 +945,13 @@ const ShushanLocal=(()=>{
     const bark=swatch(0,0),basalt=swatch(1,0),litter=swatch(0,1),soil=swatch(1,1);
     const sky=texture('mountsky'),moss=texture('moss-small');
     sky.wrapS=sky.wrapT=T.ClampToEdgeWrapping;
-    const sun=new T.DirectionalLight(night?0xbad8ff:[0xffeed6,0xffe6a8,0xffc276,0xfff3e6][season],night?1.22:winter?2.25:3.6);
+    const sun=new T.DirectionalLight(night?0xbad8ff:[0xfff1d3,0xffefc3,0xffd59a,0xffefdc][season],night?1.22:winter?2.42:3.92);
     sun.position.set(-56,32,-28);sun.target.position.set(-90,0,0);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-115,right:115,top:115,bottom:-115,near:1,far:260});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.028;
-    scene.add(sun,sun.target,new T.HemisphereLight(night?0x92b0e4:0xe2efff,night?0x384862:0x9d956d,night?1.16:winter?1.9:1.72));
-    scene.fog=new T.FogExp2(night?0x213b58:[0xa0b9b3,0x90aba7,0xd3ae88,0xb6cfe4][season],night?.018:winter?.016:.011);
+    scene.add(sun,sun.target,new T.HemisphereLight(night?0x92b0e4:0xc4eaff,night?0x384862:0x8aa3b2,night?1.16:winter?1.96:2.02));
+    scene.fog=new T.FogExp2(night?0x213b58:[0xa0d4dc,0x83c5dc,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
     const groundHaze=scene.fog.density;
     const uniforms={season:{value:season},sky:{value:sky},time:{value:0},south:{value:0},night:{value:night},strength:{value:1}};
     const panorama=`
@@ -1035,15 +1035,18 @@ const ShushanLocal=(()=>{
     // Scatter light in the sky pass, never as an overlay on the forest,
     // lens or a bird. The panorama includes the far hills: mask those
     // by luminance and elevation before tinting the clear air above them.
+    if(!night)uniforms.cloudField={value:Patina.texture(T,owned)};
     const skyMesh=new T.Mesh(new T.BoxGeometry(4,4,4),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,uniforms,
       vertexShader:`varying vec3 ray;
         void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);
           gl_Position.z=gl_Position.w;}`,
       fragmentShader:common+`
+        ${night?'':Patina.daylight(season)}
         uniform float strength;
         void main(){
           vec3 d=normalize(ray),c=sampleSky(d,vec2(0.),false);
+          ${night?'':'c=daylight(c,d);'}
           if(!night){
             vec3 axis=normalize(vec3(.45,season==3?.37:.45,-1.));
             float r=distance(d,axis);
