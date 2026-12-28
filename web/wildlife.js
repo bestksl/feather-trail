@@ -72,8 +72,8 @@ const Wildlife=(()=>{
     const m=flightModel(id),b=id>=30?Catalog[id]:null;
     const style=behavior(id).key;
     const base=falcon(id)?3.7:style==='aerial'?5.6:style==='glean'?7:style==='raptor'?2.45:rates[m];
-    if(!b?.length)return base;
-    const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.length)));
+    if(!b?.motionScale)return base;
+    const ratio=Math.min(1.39,Math.max(.8,Math.sqrt((base<3.2?.92:.56)/b.motionScale)));
     return base*ratio;
   }
   function grove(id){return id===224||id===3||id===4||id===9||id===13||id===245}
@@ -890,8 +890,8 @@ const Wildlife=(()=>{
     // so a complete glance can finish without focus artificially holding it.
     if(low||owlStop(id)!=null)return false;
     const b=typeof World!=='undefined'&&World.birds?World.birds[id]:null;
-    const length=b?.length??(typeof Catalog!=='undefined'?Catalog[id]?.length:undefined);
-    return length!=null&&length<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');
+    const weight=b?.motionScale??(typeof Catalog!=='undefined'?Catalog[id]?.motionScale:undefined);
+    return weight!=null&&weight<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');
   };
   function alarm(id,x,y,z,viewer,screened,feeding=false){
     if(!viewer)return 0;

@@ -99,7 +99,11 @@ const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
       const target=sim.group.find(o=>o.key===b.key);
       assert.ok(World.eyeVisible(target,sim.group));
       assert.equal(Pursuit.choose(null)?.key,b.key);
-      assert.ok(target.sw>cam.h*.095&&target.sw<cam.h*.4);
+      // Different species used to fill almost the same frame at 380 mm.
+      // Check the new bill-to-tail scales as well as projected framing.
+      const axis=target.id===164?.65*.92:.42;
+      assert.ok(Math.abs(target.length-axis*(target.id===164?.886:1.14))<1e-6);
+      assert.ok(target.sw>cam.h*.05&&target.sw<cam.h*.25);
     }
   }
   World.trim();
@@ -144,7 +148,8 @@ const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
         const subject=sim.group.find(o=>o.key===b.key);
         assert.ok(World.eyeVisible(subject,sim.group));
         assert.equal(Pursuit.choose(null)?.key,b.key);
-        assert.ok(Math.max(subject.sw,subject.sh)>cam.h*.07);
+        const extent=Math.max(subject.sw,subject.sh)/cam.h;
+        assert.ok(extent>(subject.id===164?.04:.06)&&extent<.35);
         cam.frame=1;
       }
     }

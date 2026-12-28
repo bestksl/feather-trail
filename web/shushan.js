@@ -1663,7 +1663,9 @@ const ShushanLocal=(()=>{
     const mainLimbs={p:[],uv:[],ix:[]},forkTiles=new Map();
     // Draw hollow cups from interwoven stems in the existing wood batch.
     // Independent draws never move trees, photo contacts or plant colliders.
-    const nests=anchors.nests=[];
+    // All cup details share one local scale. Keep the adult at its own
+    // species length, with its feet on the rim and bill over the first gape.
+    const nests=anchors.nests=[],cupScale=.62;
     let nestSeed=compact?70853:(Math.random()*4294967296)>>>0;
     const drawNest=()=>((nestSeed=(Math.imul(nestSeed,1664525)+1013904223)>>>0)/4294967296);
     let forks=0;
@@ -1690,20 +1692,20 @@ const ShushanLocal=(()=>{
         tip.y+=.085;
         branch(knot,tip,.025,.8);
       }
-      const r=p.radius=.145+.055*drawNest();
+      const r=p.radius=.108+.014*drawNest();
       for(let row=0;row<9;row++){
         const phase=drawNest()*6.28;
         const rim=r*(.39+.61*Math.sqrt(row/8));
         for(let j=0;j<12;j++){
           const angle=phase+j*Math.PI/6;
-          const end=(a,off)=>new V(p.x+cos(a)*rim+off,p.y+.016*row+.043*drawNest(),p.z+sin(a)*rim);
-          branch(end(angle-.045,0),end(angle+.61,(drawNest()-.48)*.037),.008+drawNest()*.01,1.25+2.65*drawNest());
+          const end=(a,off)=>new V(p.x+cos(a)*rim+off*cupScale,p.y+cupScale*(.016*row+.043*drawNest()),p.z+sin(a)*rim);
+          branch(end(angle-.045,0),end(angle+.61,(drawNest()-.48)*.037),cupScale*(.008+drawNest()*.01),1.25+2.65*drawNest());
         }
       }
       for(let i=0;i<16;i++){
         const a=i*2.4;
-        branch(new V(p.x-r*.55*cos(a),p.y+.02,p.z-r*.55*sin(a)),
-          new V(p.x+r*.92*cos(a+.3),p.y+.037,p.z+r*.92*sin(a+.3)),.012,1.04);
+        branch(new V(p.x-r*.55*cos(a),p.y+.02*cupScale,p.z-r*.55*sin(a)),
+          new V(p.x+r*.92*cos(a+.3),p.y+.037*cupScale,p.z+r*.92*sin(a+.3)),.012*cupScale,1.04);
       }
     }
 
@@ -2833,7 +2835,7 @@ const ShushanLocal=(()=>{
     yield 81;
     for(const [i,n] of nests.entries()){
       if(n.brood==='empty')continue;
-      const bits=[],radius=n.radius;
+      const bits=[],radius=n.radius/cupScale;
       const bed=new T.SphereGeometry(1,20,10).scale(radius*.79,.045,radius*.79).translate(0,.047,0);
       bits.push([bed,0x493827]);
       // Crossed grass lines the cup between the outer twigs and the eggs.
@@ -2849,20 +2851,20 @@ const ShushanLocal=(()=>{
           .translate(cos(a)*s,y,sin(a)*s),[0xb08e61,0x7d603e,0xd4ab6b,0x916e43][j%4]]);
       }
       if(n.brood==='eggs')for(let j=0;j<4;j++){
-        const a=j*1.63,x=.056*cos(a),z=.056*sin(a);
+        const a=j*1.63,x=.041*cos(a),z=.041*sin(a);
         const shell=new T.SphereGeometry(1,28,18),pos=shell.attributes.position;
         for(let k=0;k<pos.count;k++){
           const w=.033*(1-.16*pos.getY(k));
           pos.setXYZ(k,pos.getX(k)*w,.047*pos.getY(k),pos.getZ(k)*w);
         }
         const tilt=.7+.25*sin(j*4);
-        shell.computeVertexNormals();shell.rotateZ(tilt).rotateY(-a).translate(x,.122,z);
+        shell.computeVertexNormals();shell.scale(.54,.54,.54).rotateZ(tilt).rotateY(-a).translate(x,.109,z);
         bits.push([shell,[0x9ccbbb,0xafd8c8,0x9ec7b9,0xb5d4ba][j]]);
         for(let k=0;k<87;k++){
           const t=1-2*(k+.5)/87,r=.033*(1-.16*t)*Math.sqrt(1-t*t),b=k*2.4;
-          const v=new V(r*cos(b),.047*t,r*sin(b)).applyAxisAngle(new V(0,0,1),tilt).applyAxisAngle(new V(0,1,0),-a);
-          bits.push([new T.OctahedronGeometry(.0008+.00125*(1-t)*(.5+.5*sin(k*8.1)))
-            .translate(x+v.x,.122+v.y,z+v.z),k%3?0x896748:0x583e32]);
+          const v=new V(r*cos(b),.047*t,r*sin(b)).applyAxisAngle(new V(0,0,1),tilt).applyAxisAngle(new V(0,1,0),-a).multiplyScalar(.54);
+          bits.push([new T.OctahedronGeometry(.00045+.0007*(1-t)*(.5+.5*sin(k*8.1)))
+            .translate(x+v.x,.109+v.y,z+v.z),k%3?0x896748:0x583e32]);
         }
       }
       const young=n.brood==='young';
@@ -2880,7 +2882,9 @@ const ShushanLocal=(()=>{
       }
       const heads=[];
       if(young)for(let j=0;j<3;j++){
-        const x=j===0?.179-radius:.052,z=j===0?0:j===1?-.07:.07;
+        // A fully bent adult reaches 15.3 cm ahead of the rim. The
+        // raised open bill sits 1.7 cm behind the centre of the head.
+        const x=j===0?.17/cupScale-.013-radius:-.026,z=j===0?0:j===1?-.065:.065;
         bits.push(oval(x+.012,.128,z,.052,.06,.043,0x735034),oval(x+.009,.16,z,.032,.044,.032,0x916448));
         down(bits,x+.012,.128,z,.052,.06,.043);
         const face=[oval(0,0,0,.041,.044,.039,0x705139),oval(-.009,-.028,0,.034,.023,.032,0xb48256)];
@@ -2896,12 +2900,13 @@ const ShushanLocal=(()=>{
           mouth.push([new T.ConeGeometry(.025,.041,12).scale(1,.98,.34).rotateZ(1.57-s*.72)
             .translate(-.052,-.004+.013*s,0),0xce5940]);
         }
-        const head=detailMesh(face),bill=detailMesh(mouth);head.add(bill);bill.visible=true;
+        const head=detailMesh(face),bill=detailMesh(mouth);head.add(bill);head.scale.setScalar(cupScale);bill.visible=true;
         heads.push({x,z,head,bill});
       }
       const bowl=detailMesh(bits);
-      bowl.position.copy(n);
+      bowl.position.copy(n);bowl.scale.setScalar(cupScale);
       const worm=young?detailMesh(Array.from({length:9},(_,j)=>oval(.008*sin(.8*j),-.004*j,0,.004,.004,.004,0xc88e61))):null;
+      worm?.scale.setScalar(cupScale);
       broods.push({n,heads,bowl,worm,key:'brood-'+i,time:t=>(t+(i-1)*4.71)%24});
     }
     function parents(t,viewer,add){
@@ -2911,7 +2916,7 @@ const ShushanLocal=(()=>{
         const s=time(t);
         if(s>10)continue;
         const feeding=blend((s-3.34)/.67)*(1-blend((s-4.36)/.54));
-        const a={x:n.x-n.radius,y:n.y+.155,z:n.z,size:.72,wing:-1,mode:'rest',
+        const a={x:n.x-n.radius,y:n.y+.155*cupScale,z:n.z,size:1,wing:-1,mode:'rest',
           action:{stage:feeding>.5?'喂雏':'守巢'},gait:{nurse:true,dip:feeding,hop:0,heading:0}};
         if(s<2.4||s>7.6){
           const incoming=s<2.4,dir=incoming?-1:1,u=incoming?2.4-s:s-7.6;
@@ -2946,7 +2951,7 @@ const ShushanLocal=(()=>{
           if(!near)continue;
           const call=night?0:blend((s-1.61-.17*j)/.86)*(1-blend((s-5-.36*j)/1.25));
           const bob=reduce||night?0:.004*sin(4*s+j)+.005*call*sin(9*s+j);
-          head.position.set(n.x+x+.013,n.y+.153+call*(.042+.008*j)+bob,n.z+z);
+          head.position.set(x+.013,.153+call*(.042+.008*j)+bob,z).multiplyScalar(cupScale).add(n);
           head.rotation.set(0,j===1?.46:j===2?-.77:0,-.23-(.63+.09*j)*call+bob*8);
           bill.scale.y=.27+.73*call;
         }

@@ -12,6 +12,9 @@ const {chromium}=require('playwright');
     p.on('pageerror',e=>errors.push(e.message));
     await p.route('https://wild.test/**',r=>{
       const file=new URL(r.request().url()).pathname;
+      // This route tests the original room forest and its brood clock.
+      // v=4 selects the expanded map, which has no nests at these coordinates.
+      if(file==='/dashu.js')return r.fulfill({contentType:'application/javascript',body:'/* local forest */'});
       return file==='/api/me'?r.fulfill({json:{enabled:false}}):r.fulfill({path:path.join('web',file==='/'?'index.html':file)});
     });
     await p.goto('https://wild.test/?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
@@ -82,13 +85,15 @@ const {chromium}=require('playwright');
       if(nest?.brood!=='eggs'||brood?.brood!=='young')throw Error('missing summer broods');
       move(brood.x+.22,brood.z+2.62);
       cam.y=brood.y+.72;cam.mm=144;
-      cam.pitch=Math.atan2(brood.y+.2-cam.y,2.62);
+      cam.pitch=Math.atan2(brood.y+.135-cam.y,2.62);
       cam.yaw=Math.atan2(brood.x-.09-cam.x,cam.z-brood.z);
       for(const [t,stage] of [[2.22,'归巢'],[3,'守巢'],[4.07,'喂雏'],[7.72,'离巢'],[12,undefined],[28.07,'喂雏']]){
         const g=World.flock(t),parent=g.find(b=>b.key==='brood-1');
         if(parent?.stage!==stage)throw Error('brood clock '+t+' '+parent?.stage);
         if(stage==='喂雏'&&(!World.eyeVisible(parent,[parent])||
-           Math.abs(parent.rig.bill.y-brood.y-.21)>.03))throw Error('feeding missed gape or AF');
+           Math.abs(parent.length-.285)>.001||
+           Math.hypot(parent.rig.bill.x-brood.x+brood.radius-.153,
+             parent.rig.bill.y-brood.y-.135,parent.rig.bill.z-brood.z)>.012))throw Error('feeding missed gape or AF');
         World.draw(t,g,parent?.key??null,1,true);
       }
       return rows;

@@ -1922,33 +1922,37 @@ const Dashu5Scene=(()=>{
 
       // Small helper: woven nest with eggs.
       const straw=lambert({color:0xb59a63});
-      function nest(x,y,z,s=1){
+      function nest(x,y,z,s=.21){
+        y+=.12*s; // bottom of the cup rests on the ridge
         const n=mesh(new T.CylinderGeometry(.34*s,.18*s,.24*s,10,1,true),straw,'百鸟园 · 小窝',false,pond);n.position.set(x,y,z);
         const rimn=mesh(new T.TorusGeometry(.33*s,.055*s,5,12),lambert({color:0x8b6d3f}),'百鸟园 · 窝沿',false,pond);rimn.rotation.x=PI/2;rimn.position.set(x,y+.12*s,z);
-        for(let i=0;i<3;i++){const egg=new T.Mesh(new T.SphereGeometry(.085*s,8,6),lambert({color:0xf0e7d1}));egg.name='百鸟园 · 蛋';egg.position.set(x+(i-1)*.15*s,y+.13*s,z+(i%2?.08:-.04));egg.scale.set(1,.8,.9);pond.add(egg)}
+        for(let i=0;i<3;i++){const egg=new T.Mesh(new T.SphereGeometry(.062*s,8,6),lambert({color:0xf0e7d1}));egg.name='百鸟园 · 蛋';egg.position.set(x+(i-1)*.15*s,y+.096*s,z+(i%2?.08:-.04));egg.scale.set(1,.8,.9);pond.add(egg)}
       }
-      nest(bxm+1.2,deckY+3.02,bz);nest(bxm-1.3,deckY+3.02,bz);nest(ix+.1,pavY+3.17,iz);
+      nest(bxm+1.2,deckY+2.92,bz);nest(bxm-1.3,deckY+2.92,bz);nest(ix,pavY+3.065,iz);
 
       // Low-poly birds: small silhouettes but readable colors.
       const white=lambert({color:0xefede2}),dark=lambert({color:0x1e2321}),gold=lambert({color:0xe3a62e}),redcap=lambert({color:0xcf3e2e}),blue=lambert({color:0x326a8b});
       function body(g,mat,sx,sy,sz,x,y,z){const o=new T.Mesh(new T.SphereGeometry(1,9,6),mat);o.name='百鸟园 · 鸟';o.scale.set(sx,sy,sz);o.position.set(x,y,z);g.add(o);return o}
       function bill(g,mat,x,y,z,sx,sy,sz,ry=0){const b=new T.Mesh(new T.ConeGeometry(.5,1,5),mat);b.name='百鸟园 · 鸟喙';b.rotation.z=-PI/2;b.rotation.y=ry;b.position.set(x,y,z);b.scale.set(sx,sy,sz);g.add(b);return b}
       function leg(g,mat,x,y,z,h){const l=mesh(new T.CylinderGeometry(.025,.032,h,5),mat,'百鸟园 · 鸟腿',false,g);l.position.set(x,y,z);return l}
-      function wader(kind,x,z,yaw,s=1){
+      // Work in metres, scaling all joints about the feet. Scaling
+      // individual heights left beaks and toes behind on small birds.
+      function wader(kind,x,z,yaw,height){
         const g=new T.Group();g.position.set(x,ground(x,z),z);g.rotation.y=yaw;pond.add(g);
-        const coat=kind==='crane'?white:kind==='stork'?white:white;
-        body(g,coat,.38*s,.25*s,.24*s,0,1.05*s,0);
+        g.scale.setScalar(height/(kind==='crane'?2.17:2.06));
+        const coat=white;
+        body(g,coat,.38,.25,.24,0,1.05,0);
         // S neck: 3 tapered segments
-        const neck=mesh(new T.CylinderGeometry(.055*s,.075*s,.58*s,6),kind==='crane'||kind==='stork'?white:white,'百鸟园 · 鸟颈',false,g);neck.position.set(.02,1.42*s,.02);neck.rotation.z=-.3;
-        const neck2=mesh(new T.CylinderGeometry(.048*s,.06*s,.4*s,6),coat,'百鸟园 · 鸟颈',false,g);neck2.position.set(.17,1.72*s,.03);neck2.rotation.z=.45;
-        body(g,coat,.12*s,.12*s,.12*s,.29,1.94*s,0);
-        bill(g,gold,.46,1.92*s,0,.07*s,.32*s,.08*s);
+        const neck=mesh(new T.CylinderGeometry(.055,.075,.58,6),coat,'百鸟园 · 鸟颈',false,g);neck.position.set(.02,1.42,.02);neck.rotation.z=-.3;
+        const neck2=mesh(new T.CylinderGeometry(.048,.06,.4,6),coat,'百鸟园 · 鸟颈',false,g);neck2.position.set(.17,1.72,.03);neck2.rotation.z=.45;
+        body(g,coat,.12,.12,.12,.29,1.94,0);
+        bill(g,gold,.46,1.92,0,.07,.32,.08);
         // use wading legs without shadows
         const lm=kind==='egret'?dark:lambert({color:0x242622});
-        for(const zz of [-.1,.1]){const l=mesh(new T.CylinderGeometry(.024,.03,.95*s,5),lm,'百鸟园 · 鸟腿',false,g);l.position.set(0,.47*s,zz)}
-        if(kind==='crane'){const cap=new T.Mesh(new T.SphereGeometry(.1*s,8,6),redcap);cap.name='百鸟园 · 丹顶鹤红顶';cap.position.set(.29,2.07*s,0);g.add(cap);body(g,dark,.1*s,.16*s,.12*s,.07,1.35*s,0)}
+        for(const zz of [-.1,.1]){const l=mesh(new T.CylinderGeometry(.024,.03,.95,5),lm,'百鸟园 · 鸟腿',false,g);l.position.set(0,.47,zz)}
+        if(kind==='crane'){const cap=new T.Mesh(new T.SphereGeometry(.1,8,6),redcap);cap.name='百鸟园 · 丹顶鹤红顶';cap.position.set(.29,2.07,0);g.add(cap);body(g,dark,.1,.16,.12,.07,1.35,0)}
         if(kind==='stork'||kind==='crane'){ // black wing tips
-          const wt=body(g,dark,.28*s,.08*s,.19*s,-.08,1.14*s,0);wt.position.z=.13*s;
+          const wt=body(g,dark,.28,.08,.19,-.08,1.14,0);wt.position.z=.13;
         }
         return g;
       }
@@ -1985,15 +1989,21 @@ const Dashu5Scene=(()=>{
         return g;
       }
       // 黑天鹅、疣鼻天鹅、白鹈鹕、鸳鸯；小白鹭与丹顶鹤在岸边。
-      swimmer('blackswan',cx-8,cz-5,.3,1.05);swimmer('swan',cx-1,cz-4,-.5,.9);swimmer('pelican',cx-9,cz+7,2.6,.95);swimmer('mandarin',cx+1,cz+9,-.2,.9);
-      wader('egret',cx-17.5,cz-2.4,1.1,.88);wader('egret',cx+10,cz+15.2,2.5,.82);wader('crane',cx+13.5,cz-10,-.7,.95);
+      // Divide visible side lengths by the sculpted bill-to-tail span.
+      swimmer('blackswan',cx-8,cz-5,.3,1.16/1.79);
+      swimmer('swan',cx-1,cz-4,-.5,1.30/1.79);
+      swimmer('pelican',cx-9,cz+7,2.6,1.20/2.57);
+      swimmer('mandarin',cx+1,cz+9,-.2,.39/1.335);
+      wader('egret',cx-17.5,cz-2.4,1.1,.56);
+      wader('egret',cx+10,cz+15.2,2.5,.53);
+      wader('crane',cx+13.5,cz-10,-.7,1.45);
       // 栖在廊桥屋脊/栏杆上的小鸟 + 小窝
-      function percher(x,y,z,yaw,coat,sc=1){
+      function percher(x,y,z,yaw,coat,sc=.22){
         const g=new T.Group();g.position.set(x,y,z);g.rotation.y=yaw;pond.add(g);
         body(g,coat,.15*sc,.12*sc,.11*sc,0,.12*sc,0);body(g,coat,.07*sc,.07*sc,.07*sc,.14*sc,.23*sc,0);bill(g,gold,.23*sc,.22*sc,0,.025*sc,.15*sc,.03*sc);
         const tail=mesh(new T.BoxGeometry(.24*sc,.035*sc,.07*sc),coat,'百鸟园 · 尾羽',false,g);tail.position.set(-.19*sc,.15*sc,0);
       }
-      percher(bxm-2.6,deckY+2.95,bz,1.4,white);percher(bxm+.2,deckY+2.33,bz-1.28,2.1,blue);percher(bxm+2.1,deckY+.775,bz+1.08,-1.1,white);percher(ix-1.05,pavY+2.65,iz,1.6,white);
+      percher(bxm-2.6,deckY+2.92,bz,1.4,white);percher(bxm+.2,deckY+2.33,bz-1.28,2.1,blue);percher(bxm+2.1,deckY+.775,bz+1.08,-1.1,white);percher(ix-1.05,pavY+2.585,iz,1.6,white);
 
       // Static, opaque pond ornaments share vertex colours. This avoids
       // separate submissions for every egg, column and silhouette. Keep
@@ -2029,14 +2039,15 @@ const Dashu5Scene=(()=>{
         for(let i=0;i<count;i++){
           const f=flock[i],a=f.phase+t*f.speed,y=f.h+sin(t*.8+f.phase)*.8;
           const x=cx+cos(a)*f.rx,z=cz+sin(a)*f.rz,angle=Math.atan2(-cos(a)*f.rz,-sin(a)*f.rx);
-          pose.position.set(x,y,z);pose.rotation.set(0,angle,0,'YXZ');pose.scale.set(.304,.088,.088);
+          const size=.60+.045*(i%5);
+          pose.position.set(x,y,z);pose.rotation.set(0,angle,0,'YXZ');pose.scale.set(.304,.088,.088).multiplyScalar(size);
           pose.updateMatrix();bodies.setMatrixAt(i,pose.matrix);
-          pose.position.set(x+.25*cos(angle),y,z-.25*sin(angle));pose.scale.setScalar(1);
+          pose.position.set(x+.25*size*cos(angle),y,z-.25*size*sin(angle));pose.scale.setScalar(size);
           pose.updateMatrix();heads.setMatrixAt(i,pose.matrix);
           const flap=sin(t*6+f.off)*.48;
           for(let j=0;j<2;j++){
-            const side=j*2-1,w=side*.37*cos(flap);
-            pose.position.set(x+w*sin(angle),y+.37*sin(flap),z+w*cos(angle));
+            const side=j*2-1,w=side*.37*size*cos(flap);
+            pose.position.set(x+w*sin(angle),y+.37*size*sin(flap),z+w*cos(angle));
             pose.rotation.x=-side*flap;pose.updateMatrix();wings.setMatrixAt(i*2+j,pose.matrix);
           }
         }

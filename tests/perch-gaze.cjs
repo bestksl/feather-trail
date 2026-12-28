@@ -82,7 +82,7 @@ for(let i=0;i<slow.length;i++)assert.ok(Math.abs((slow[i]?.[0]??.7173)-(fast[i]?
  let count=0;
  for(const b of World.birds){
   const id=b.id,owl=Wildlife.owlStop(id)!=null;
-  if(!owl&&b.length>.6)continue;
+  if(!owl&&b.motionScale>.6&&b.length>.6)continue;
   const eye=World.eyes[id],face=Wildlife.facing(id);
   const {width,height}=await sharp(path.join(web,'assets',id+'.webp')).metadata();
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry());
