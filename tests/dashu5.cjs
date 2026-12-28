@@ -640,6 +640,15 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           return value;
         };
         const outside=level(1),revision=grass.geometry.attributes.anchor.version;
+        // The forest only submits the mist quad at night. The daylight
+        // shafts must not be drawn under the moon.
+        if(veil.geometry.index.count!==6)throw Error('visible shafts at night');
+        const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
+          fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
+        scene.getObjectByName('林地').material.onBeforeCompile(shader);
+        const map=shader.uniforms.trunkMatte.value,texels=map.image.data,revisionAtRest=map.version;
+        if(texels.length!==65536||!texels.some(k=>k>190))throw Error('missing tree contact shadows');
+        const original=texels.slice();
         const first=patches.array.slice(),initial=patches.version;
         const lifting=level(.84),finder=level(World.finderFrame,100),zoom=level(1,600);
         const shutter=level(1,World.wide,true),back=level(1);
@@ -647,10 +656,13 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const shared=grass.geometry.attributes.anchor===lights.geometry.attributes.anchor;
         const time=lights.material.uniforms.seconds.value;
         if(initial!==patches.version)throw Error('stationary player regenerated the mist grid');
+        if(map.version!==revisionAtRest)throw Error('tree shadows rebuilt while raising the lens');
         if(outside){
           cam.x+=36;cam.y=World.footing(cam.x,z)+1.62;level(1);
+          if(map.version===revisionAtRest||!texels.some((v,k)=>v!==original[k]))throw Error('stationary trunk shadows after walking');
           if(patches.version===initial)throw Error('mist grid failed to follow the walk');
           cam.x=x;cam.y=World.footing(x,z)+1.62;level(1);
+          if(texels.some((v,k)=>v!==original[k]))throw Error('trunk shadows moved on return');
           if(first.some((v,k)=>v!==patches.array[k]))throw Error('return to clearing moved the light');
         }
         cam.y+=20;

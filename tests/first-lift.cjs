@@ -122,6 +122,23 @@ async function check(browser){
     await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
   }
   console.log('PASS early touch release, cancellation and held shutter');
+  if(url.searchParams.get('v')==='5'){
+    // A walk reveals water, rushes and road tiles hidden at the entrance.
+    // The first lens frame here must not compile their offscreen variants.
+    await p.evaluate(async()=>{
+      const {x,z}=Shushan.stations[34];
+      Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw:.415,pitch:.021});
+      World.project();
+      for(let i=0;i<5;i++)await new Promise(requestAnimationFrame);
+      window.samples=[];window.cost.linkProgram=0;window.armed=true;
+    });
+    await p.tap('#af');
+    await p.waitForFunction(()=>!window.logLift&&hold&&!travel);
+    const shore=await p.evaluate(()=>[samples.length,cost.linkProgram]);
+    assert.ok(shore[0]>=2);
+    assert.equal(shore[1],0,'first lift by the pond compiled new shaders');
+    console.log('PASS first lift by the pond without linking');
+  }
   assert.deepEqual(errors,[]);
   await p.close();
 }

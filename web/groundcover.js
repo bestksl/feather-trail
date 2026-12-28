@@ -55,24 +55,37 @@ function meadowAtlas(season,texture){
   for(let k=0;k<8;k++){
     g.save();g.translate((k%4)*256,(k>>2)*128);
     g.beginPath();g.rect(8,6,240,116);g.clip();
-    const colors=fall?['#91753d','#c59a4b','#e3bc67','#fae3a5']:
-      ['#71984d','#93bb51','#bfdb75','#fffabf'];
-    const tilt=34*random()-17;
-    for(let j=0;j<88;j++){
-      const x=10+random()*236,y=119-random()*8;
-      const h=(26+random()*66)*Math.sin(Math.PI*x/256)**.44;
-      const w=(.95+random()*3.2)*(k<2?.71:1),d=tilt+(random()-.5)*(k<2?21:32);
-      const ink=g.createLinearGradient(x,y,x+d,y-h);
-      ink.addColorStop(0,colors[0]);ink.addColorStop(.71,colors[j%3===0?1:2]);
-      ink.addColorStop(1,colors[j%4?2:3]);g.fillStyle=ink;
-      g.beginPath();g.moveTo(x-w,y);g.quadraticCurveTo(x+d*.26-w,y-h*.61,x+d,y-h);
-      g.quadraticCurveTo(x+d*.34+w,y-h*.56,x+w,y);g.fill();
+    const colors=fall?['#654922','#a17a34','#d9a850','#f3d997']:
+      ['#698840','#86ac4d','#bcd968','#f2ebb1'];
+    const tilt=30*random()-15;
+    // Build fans from shared roots. Short leaves cross the stems of a
+    // taller row; both ends of the spray taper away before the atlas edge.
+    const fans=k<2?11:7+Math.floor(4*random());
+    for(let j=0;j<fans;j++){
+      const cx=29+(j+random())*198/fans;
+      const height=(69+random()*41)*Math.sin(Math.PI*cx/256)**.48;
+      const lean=tilt+(random()-.5)*19;
+      const blades=7+Math.floor(random()*6);
+      for(let l=0;l<blades;l++){
+        const x=cx+(random()-.5)*10,y=119-random()*8;
+        const arc=random()*2-1;
+        const h=height*(.68+.31*random())*(1-.32*Math.abs(arc));
+        const w=(1.04+random()*2.55)*(k<2?.87:1);
+        const d=Math.max(10-x,Math.min(246-x,lean+arc*(13+.162*h)));
+        const tip=x+d,knee=x+d*(.14+.18*random());
+        const ink=g.createLinearGradient(x,y,tip,y-h);
+        ink.addColorStop(0,colors[0]);ink.addColorStop(.51,colors[1]);
+        ink.addColorStop(1,colors[l%5?2:3]);g.fillStyle=ink;
+        g.beginPath();g.moveTo(x-w,y);
+        g.quadraticCurveTo(knee-w,y-h*.79,tip,y-h);
+        g.quadraticCurveTo(knee+w,y-h*.63,x+w,y);g.fill();
+      }
     }
     // Keep most tufts plain. The last three tiles appear in small colonies.
-    for(let j=0;j<(k<5?0:k===7?9:6);j++){
-      const x=29+random()*184,y=17+random()*36,bend=tilt*.64;
-      g.strokeStyle=fall?'#bc954a':'#8aab45';g.lineWidth=1.7;
-      g.beginPath();g.moveTo(x-bend,112);g.quadraticCurveTo(x-bend,y+25,x,y);g.stroke();
+    for(let j=0;j<(k<5?0:k===7?8:6);j++){
+      const x=46+(j%2)*99+random()*56,y=21+random()*32,bend=tilt*.67+(random()-.5)*16;
+      g.strokeStyle=fall?'#ba893c':'#839e3d';g.lineWidth=1.65;
+      g.beginPath();g.moveTo(x-bend,115);g.quadraticCurveTo(x-bend,y+25,x,y);g.stroke();
       g.save();g.translate(x,y);g.rotate(random()-.55);
       if(fall||k===5){
         // Alternate grains along the curving stem.
@@ -82,8 +95,8 @@ function meadowAtlas(season,texture){
           g.beginPath();g.ellipse(.64*i+side*1.5,10-i*2.6,1.35,3.9,.18+side*.51,0,Math.PI*2);g.fill();
         }
       }else{
-        g.fillStyle=k===6?'#fffbea':season===0?'#ffb7d1':'#c0caff';
-        const size=2.9+random()*3.2;
+        g.fillStyle=k===6?'#fff5cc':season===0?'#ffc9d9':'#dcdcff';
+        const size=3.2+random()*2.3;
         g.scale(1,.53+.41*random());
         for(let i=0;i<5;i++){
           g.rotate(Math.PI*.4);g.beginPath();g.ellipse(0,size*.73,size*.46,size*.83,0,0,Math.PI*2);g.fill();
@@ -155,10 +168,16 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         float tip=position.y;
         vec2 breeze=gladeWind(anchor.xz,seconds);
         float ripple=sin(grade.w-2.14*seconds);
-        float wind=.09+.15*breeze.y+.105*ripple;
+        float wind=.058+.126*breeze.y+.079*ripple;
+        // Vary both the pitch and height of the crossed sprays, keeping
+        // each root planted on its own slope as the sheaf bends downwind.
+        float plane=position.z==0.?1.:-1.;
+        float lift=(1.+plane*(grade.z-.88)*.64)*(1.-.11*abs(wind));
+        float blade=shape.z*fade;
         vec3 p=anchor.xyz;
-        p.xz+=side+vec2(wind,-.38*wind+.046*ripple)*tip*shape.z*fade;
-        p.y+=dot(grade.xy,u)+shape.z*(tip-.16-.12*wind)*fade-.029;
+        vec2 lean=vec2(wind,-.38*wind+.069*ripple)+plane*vec2(.058,.072);
+        p.xz+=side+lean*tip*blade;
+        p.y+=dot(grade.xy,u)+blade*(tip*lift-.12)-.027;
         float index=position.z==0.?mod(anchor.w,8.):shape.w;
         tile=vec2(.25*mod(index,4.)+.125+.124*(u.x+u.y),
                    .516-.5*floor(index*.25)+tip*.474);
@@ -167,19 +186,21 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         float gap=texture2D(sunPatches,patchUV).r;
         float sky=texture2D(shade,uv).r;
         ${night?`
-        float lit=smoothstep(.4,.73,gap+.18*(sky-.63));
-        pigment=mix(vec3(.026,.078,.186),vec3(.116,.447,.429),lit);
-        pigment*=mix(.39,1.17,tip)*mix(.72,grade.z,fade);
+        float lit=smoothstep(.44,.75,gap+.18*(sky-.63));
+        pigment=mix(vec3(.032,.052,.072),vec3(.124,.192,.2),lit);
+        pigment*=mix(.42,.89,tip)*mix(.72,grade.z,fade);
         `:`
-        float sun=smoothstep(.18,.96,sky+.56*(gap-.46));
-        pigment=mix(vec3(.19,.43,.81),vec3(1.28,1.14,.69),sun);
-        pigment*=mix(.59,1.45,tip)*mix(.72,grade.z,fade);
+        float sun=smoothstep(.18,.96,sky+.69*(gap-.49));
+        pigment=mix(vec3(.21,.427,.59),vec3(1.22,1.07,.736),sun);
+        pigment*=mix(.66,1.18,tip)*mix(.76,grade.z,fade);
         `}
-        pigment*=.78+.29*breeze.x+.086*breeze.y+.067*ripple;
-        // Tips flash together as a band of bent grass catches the light.
-        float glint=tip*tip*smoothstep(.44,.96,breeze.y+.12*ripple);
-        pigment+=vec3(${night?'.082,.27,.265':'.59,.463,.214'})*glint;
-        ${night?'':'if(outer)pigment=mix(pigment,vec3(.38,.53,.44),.24);'}
+        pigment*=.89+.16*breeze.x+.045*breeze.y+.043*ripple;
+        // Let tips catch the light only in open gaps between crowns.
+        float glint=tip*smoothstep(.52,.96,breeze.y+.12*ripple);
+        ${night?'pigment+=vec3(.032,.045,.048)*lit*glint;':`
+        pigment+=vec3(.31,.243,.115)*sun*glint;
+        if(outer)pigment=mix(pigment,vec3(.29,.43,.28),.22);
+        `}
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
@@ -187,11 +208,11 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
       varying vec2 tile;
       varying vec3 pigment;
       void main(){
-        vec4 t=texture2D(blades,tile,-.54);
-        if(t.a<.44)discard;
+        vec4 t=texture2D(blades,tile,-.68);
+        if(t.a<.43)discard;
         // Restore edge light lost when transparent texels enter a mip.
-        t.rgb*=1.+.83*(1.-t.a);
-        ${night?'t.rgb=mix(t.rgb,vec3(.61,1.,1.42)*dot(t.rgb,vec3(.26,.62,.12)),.61);':''}
+        t.rgb*=1.+.98*(1.-t.a);
+        ${night?'t.rgb=mix(t.rgb,vec3(.84,1.,1.03)*dot(t.rgb,vec3(.26,.62,.12)),.69);':''}
         gl_FragColor=vec4(t.rgb*pigment,1.);
         #include <colorspace_fragment>
       }`
@@ -230,8 +251,9 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
     if(anchor.getW(key)>=0)count--;
     anchor.setW(key,-1);
     let seed=Math.imul(a,73856093)^Math.imul(b,19349663);
+    seed=Math.imul(seed^(seed>>>16),0x85ebca6b);
     const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    const x=(a+rand()*.74)*spacing,z=(b+rand()*.74)*spacing;
+    const x=(a+rand()*.93)*spacing,z=(b+rand()*.93)*spacing;
     let gap=S.trail(x,z,true);
     for(const pad of hardscape)if(abs(x-pad.x)<pad.r+3&&abs(z-pad.z)<pad.r+3)
       gap=min(gap,Math.hypot(x-pad.x,z-pad.z)-pad.r);
@@ -241,15 +263,18 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
       if(gap<(outer?.94:.8))return;
     }
     const y=terrainAt(x,z);
-    const w=min(outer?1.40+rand()*.49:.55+rand()*.32,gap-.16),a0=rand()*1.571;
+    const w=min(outer?1.10+rand()*.57:.38+rand()*.34,gap-.16),a0=rand()*(2*Math.PI);
     const dx=w*Math.cos(a0),dz=w*Math.sin(a0);
     const slopeU=terrainAt(x+dx,z+dz)-y,slopeV=terrainAt(x-dz,z+dx)-y;
     if(max(abs(slopeU),abs(slopeV))>w*(outer?.31:.43))return;
     // Don't span the drop at the downhill edge of a cut or bank.
     if(outer&&(y-slopeU-terrainAt(x-dx,z-dz)>.09||y-slopeV-terrainAt(x+dz,z-dx)>.09))return;
     const wave=Math.sin(.62*x+.35*z)+Math.sin(.93*z-.16*x)+Math.sin(.24*x-.42*z);
-    const k=outer?floor(rand()*2):wave>.92&&rand()<.84?(wave>1.68?7:6):floor(rand()*6);
-    const h=(outer?.376+.178*rand()+.054*wave:.26+.205*rand()+.045*wave)*(gap<1.1?.65:1);
+    // Dense hummocks alternate with cropped clearings. Keep seed heads
+    // in small islands rather than raising every tuft to a common height.
+    const patch=max(0,min(1,.53+.235*wave+.25*(rand()-.5)));
+    const k=outer?floor(rand()*2):patch>.73&&rand()<.58?(patch>.93?7:6):floor(rand()*6);
+    const h=(outer?.33+.29*patch+.17*rand():.24+.29*patch+.16*rand())*(gap<1.1?.65:1);
     count++;
     anchor.setXYZW(key,x,y,z,outer?k+8:k);
     shape.setXYZW(key,dx,dz,grazedHeight(x,z,w,h),floor(rand()*(outer?2:5)));
@@ -300,23 +325,23 @@ function meadowLights(T,scene,anchor,count,time,reach,night){
         float seed=fract(dot(anchor.xz,vec2(.317,.731)));
         vec2 delta=cameraPosition.xz-anchor.xz;
         float dist=length(delta);
-        if(anchor.w<8.||seed>${night?'.37':'.59'}||dist>reach||dist<1.6){
+        if(anchor.w<8.||seed>${night?'.308':'.414'}||dist>reach||dist<1.6){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         float phase=fract(dot(anchor.xz,vec2(.43,-.29)));
         hue=phase;
         float t=seconds*(.59+.38*phase)+57.*seed;
         ${night?`
-        vec3 p=anchor.xyz+vec3(.74*sin(t),.47+phase*1.43+.31*sin(1.73*t),.53*cos(t*1.29));
+        vec3 p=anchor.xyz+vec3(.74*sin(t),.39+phase*.986+.215*sin(1.73*t),.53*cos(t*1.29));
         `: `
         // Sunlit pollen drifts in the same direction as the moving grass.
         vec3 p=anchor.xyz+vec3(1.62*sin(t*.64),.57+phase*2.55+.38*sin(1.3*t),-.65*sin(t*.64));
         `}
         vec4 eye=modelViewMatrix*vec4(p,1.);
-        float flash=.5+.5*sin(${night?'2.65*t+2.4*sin(t*.43)':'1.45*t'});
-        intensity=level*(.07+.93*flash*flash)*smoothstep(1.6,3.6,dist)*(1.-smoothstep(.63*reach,reach,dist));
+        float flash=.5+.5*sin(${night?'2.17*t+1.6*sin(t*.48)':'1.45*t'});
+        intensity=level*(.018+.982*flash*flash)*smoothstep(1.6,3.6,dist)*(1.-smoothstep(.63*reach,reach,dist));
         uvGlow=position.xy;
-        eye.xy+=position.xy*(${night?'.128+.007*dist':'.05+.003*dist'})*(.72+.49*flash);
+        eye.xy+=position.xy*(${night?'.096+.005*dist':'.038+.0015*dist'})*(.72+.49*flash);
         gl_Position=projectionMatrix*eye;
       }`,
     fragmentShader:`
@@ -325,10 +350,10 @@ function meadowLights(T,scene,anchor,count,time,reach,night){
       void main(){
         float r=dot(uvGlow,uvGlow);
         ${night?`
-        vec3 glow=mix(vec3(.22,.92,.49),vec3(1.,.793,.124),hue)*exp(-5.4*r)*.55;
-        glow+=vec3(1.,.97,.56)*(1.-smoothstep(.001,.025,r));
+        vec3 glow=mix(vec3(.688,.94,.22),vec3(1.,.628,.14),hue)*exp(-5.1*r)*.419;
+        glow+=vec3(1.,.929,.541)*(1.-smoothstep(.001,.017,r));
         `: `
-        vec3 glow=vec3(1.,.889,.539)*(.32*exp(-4.6*r)+.85*(1.-smoothstep(.005,.095,r)));
+        vec3 glow=vec3(1.,.889,.539)*(.17*exp(-4.6*r)+.68*(1.-smoothstep(.005,.07,r)));
         `}
         gl_FragColor=vec4(glow,intensity);
       }`
@@ -407,7 +432,7 @@ function orchardDrift(T,scene,starts,centre,season,time){
 // A fixed grid of clearings shared by sun shafts and banks of mist. One
 // transparent draw. Billboard axes follow the light or the horizontal, so
 // trees and birds can pass between the observer and individual layers.
-function woodlandLight({T,scene,S,night,winter,uniforms}){
+function woodlandLight({T,scene,S,night,winter,uniforms,canopy}){
   const low=typeof SceneQuality!=='undefined'&&SceneQuality.level==='low';
   const radius=low?3:4,spacing=low?21:16,n=radius*2+1;
   const geo=new T.InstancedBufferGeometry();
@@ -415,16 +440,18 @@ function woodlandLight({T,scene,S,night,winter,uniforms}){
     -1,0,0, 1,0,0, 1,1,0,-1,1,0,
     -1,0,1, 1,0,1, 1,1,1,-1,1,1
   ],3));
-  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  // Moonlit forest gets only low, drifting vapour. No cones of light.
+  geo.setIndex(night?[4,5,6,4,6,7]:[0,1,2,0,2,3,4,5,6,4,6,7]);
   geo.instanceCount=n*n;
   const root=new T.InstancedBufferAttribute(new Float32Array(4*n*n),4);
   root.setUsage(T.DynamicDrawUsage);geo.setAttribute('root',root);
   const level={value:0};
   const mat=new T.ShaderMaterial({
     transparent:true,blending:T.AdditiveBlending,depthTest:true,depthWrite:false,
-    uniforms:{level,clock:uniforms.time,pattern:uniforms.cloudField},
+    uniforms:{level,clock:uniforms.time,pattern:uniforms.cloudField,shade:{value:canopy}},
     vertexShader:`
       attribute vec4 root;
+      uniform sampler2D shade;
       uniform float clock,level;
       varying vec4 patchData;
       varying vec2 tex;
@@ -445,10 +472,14 @@ function woodlandLight({T,scene,S,night,winter,uniforms}){
           float len=length(side);
           float across=len/max(1.,range);
           light*=smoothstep(6.,15.,length(nearRay))*smoothstep(.08,.33,across);
-          if(root.w<0.||seed<.27)light=0.;
+          // Only the edges of clearings scatter visible sunlight.
+          vec2 maskUV=(root.xz*vec2(1.,-1.)+vec2(2480.,2000.))/4000.;
+          float gap=texture2D(shade,maskUV).r;
+          light*=smoothstep(.15,.72,gap)*(1.-smoothstep(.79,1.,gap));
+          if(root.w<0.||seed<.19)light=0.;
           vec2 wind=gladeWind(p.xz,clock);
           light*=(.36+.54*wind.x)*(.91+.09*wind.y);
-          float width=(2.7+seed*2.75)*(1.-uv.y*.46);
+          float width=(3.3+seed*3.75)*(1.-uv.y*.25);
           p.y-=.65;
           p+=sun*(span*uv.y)+side*(width*uv.x/max(.01,len));
           tex=vec2(uv.x*.48+seed*4.+.017*wind.y,seed+.043*uv.y);
@@ -457,9 +488,9 @@ function woodlandLight({T,scene,S,night,winter,uniforms}){
           vec3 side=vec3(eye.z,0.,-eye.x);
           float away=length(side);
           light*=smoothstep(8.,19.,away)*(1.-smoothstep(4.,16.,abs(eye.y)));
-          light*=root.w<0.?1.:.74;
+          light*=root.w<0.?.81:.28;
           p+=side*((13.+5.*seed)*uv.x/max(.01,away));
-          p.y+=(uv.y-.31)*(2.2+seed*2.65);
+          p.y+=(uv.y-.31)*(1.2+seed*2.33);
           tex=vec2(.84*uv.x+2.*seed-.019*clock,uv.y*.42+3.*seed+.003*clock);
         }
         patchData=vec4(uv,position.z,light);
@@ -478,13 +509,12 @@ function woodlandLight({T,scene,S,night,winter,uniforms}){
         if(patchData.z<.5){
           float reaches=smoothstep(.0,.35,uv.y)*(1.-smoothstep(.46,1.,uv.y));
           float slit=smoothstep(.43,.67,pigment);
-          float shaft=1.-smoothstep(.004,.076,abs(uv.x-.17));
-          alpha*=reaches*(.063+.55*slit+.12*shaft);
-          tint=vec3(${night?'.118,.205,.301':'.412,.31,.159'});
+          alpha*=reaches*(.057+.402*slit);
+          tint=vec3(.372,.293,.192);
         }else{
           float y=abs(uv.y-.44+(pigment-.49)*.39);
           alpha*=smoothstep(.29,.69,pigment)*(1.-smoothstep(.016,.39,y));
-          tint=vec3(${night?'.062,.121,.19':'.129,.152,.142'});
+          tint=vec3(${night?'.088,.096,.109':'.12,.141,.127'});
         }
         gl_FragColor=vec4(tint,alpha);
       }`

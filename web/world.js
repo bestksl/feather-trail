@@ -1140,6 +1140,11 @@ const World = (() => {
         }
       }
       if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
+      // A material encountered while walking has only its screen program.
+      // Prepare the lens variant with the actual offscreen target bound.
+      if(!warmed&&land.lensSamples){
+        for(const sample of land.lensSamples)renderer.compile(sample,camera,scene);
+      }
       renderer.render(scene,camera)
     }finally{
       if(thermal)target.texture.generateMipmaps=true;
