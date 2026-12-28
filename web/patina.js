@@ -159,26 +159,36 @@ const Patina=(()=>{
     for(let i=0;i<uv.count;i++)if(Math.abs(n.getZ(i))<.5)uv.setY(i,.018+.017*uv.getY(i));
     return geo;
   }
-  // Daylight only. A continuous dome keeps the cloud banks in world space
-  // when the camera turns. Reuse the two scales of the existing pigment
-  // field, sampled only in the sky pass, behind the landscape.
+  // The sky is behind the depth-tested landscape. Project the cloud deck in
+  // world space so the horizon wraps continuously, even at telephoto fields.
   function daylight(season){
-    const high=['.046,.426,.835','.018,.342,.772','.054,.342,.68','.085,.355,.712'][season];
-    const low=['.685,.89,.95','.61,.873,.96','.995,.777,.481','.818,.913,.99'][season];
+    const high=['.069,.43,.735','.048,.375,.736','.09,.354,.595','.155,.414,.714'][season];
+    const low=['.8,.935,.896','.701,.908,.92','.998,.739,.427','.856,.927,.992'][season];
     return `
       uniform sampler2D cloudField;
-      vec3 daylight(vec3 source,vec3 ray){
+      vec3 daylight(vec3 source,vec3 ray,vec3 solar,float seconds){
         float h=max(0.,ray.y);
-        vec2 p=ray.xz*(.175/(.19+h));
+        float facing=max(0.,dot(ray,solar));
+        float glow=facing*facing;glow*=glow;
+        vec2 p=ray.xz*(.228/(.155+h));
+        p+=vec2(-.0019,.00058)*seconds;
         float bank=texture2D(cloudField,p).r;
-        float puff=texture2D(cloudField,p*3.71+vec2(.07,.24)).r;
-        float cloud=.74*bank+.26*puff-.12*h;
-        float fringe=smoothstep(.51,.6,cloud);
-        float top=smoothstep(.52,.68,cloud+.055*(puff-.5));
-        vec3 vapor=mix(vec3(.57,.767,.89),vec3(1.,.97,.855),top);
-        vec3 blue=mix(vec3(${low}),vec3(${high}),smoothstep(-.09,.55,h));
-        blue=mix(blue,vec3(.023,.156,.47),.72*smoothstep(.46,1.,h));
-        return mix(source,mix(blue,vapor,fringe),.89*smoothstep(.004,.175,h));
+        float puff=texture2D(cloudField,p*3.97+vec2(.43,.22)).r;
+        float curl=texture2D(cloudField,p*12.8).r;
+        float cloud=.63*bank+.27*puff+.10*curl-.124*h;
+        float body=smoothstep(.535,.575,cloud);
+        float rim=smoothstep(.481,.559,cloud)-smoothstep(.567,.612,cloud);
+        // Sun-facing edges stay warm. Broad undersides pick up blue skylight.
+        float light=smoothstep(.45,.72,.56*puff+.37*bank+.07*curl+.15*h);
+        vec3 vapor=mix(vec3(.499,.679,.807),vec3(1.,.986,.89),light);
+        vapor+=vec3(.25,.155,.071)*rim*(.41+glow);
+        vec3 blue=mix(vec3(${low}),vec3(${high}),smoothstep(-.055,.575,h));
+        blue=mix(blue,vec3(.034,.178,.436),.69*smoothstep(.48,1.,h));
+        vec3 day=mix(blue,vapor,.84*body+.13*rim);
+        day=mix(day,vec3(1.,.903,.688),glow*(.16+.4*glow));
+        vec3 edge=mix(vec3(.592,.812,.866),vec3(.997,.829,.58),glow);
+        day=mix(edge,day,smoothstep(-.026,.135,h));
+        return mix(source,day,.963*smoothstep(-.035,.097,ray.y));
       }`;
   }
   return {texture,sign,panel,board,limewash,grainMap,daylight};

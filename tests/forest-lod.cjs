@@ -29,6 +29,26 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
       const check=(value,msg)=>{if(!value)throw Error(msg)};
       check(parts.length===3&&roots&&branches.length,'missing forest batches');
       for(const m of branches)check(m.geometry.getAttribute('trunkXZ').count===m.geometry.getAttribute('position').count,'detached branch');
+      const grass=scene.getObjectByName('林缘 · 风草');
+      check(grass?.geometry.isInstancedBufferGeometry&&grass.geometry.instanceCount<=39*39,'unbounded meadow');
+      const {anchor,shape}=grass.geometry.attributes;
+      const pond=Shushan.stations.find(s=>s.name==='西扩北塘');
+      move(pond);prepare(0,World.flock(0));
+      const patch=anchor.array.slice(),rev=anchor.version;
+      let tufts=0;
+      for(let i=0;i<anchor.count;i++)if(anchor.getW(i)>=0){
+        const gap=Shushan.trail(anchor.getX(i),anchor.getZ(i),true);
+        check(gap>Math.hypot(shape.getX(i),shape.getY(i))+.12,'meadow crosses path');
+        tufts++;
+      }
+      check(grass.visible&&tufts>20&&patch.every(Number.isFinite),'empty meadow');
+      cam.yaw+=1;prepare(0,World.flock(0));
+      check(anchor.version===rev,'turning regenerated grass');
+      cam.x+=1;prepare(0,World.flock(0));
+      const changed=patch.reduce((n,v,i)=>n+(i%4===0&&v!==anchor.array[i]?1:0),0);
+      check(anchor.version>rev&&changed<=78,'grass moved outside leading columns');
+      move(pond);prepare(0,World.flock(0));
+      check(patch.every((v,i)=>anchor.array[i]===v||anchor.getW(i>>2)<0),'grass shifted on return');
       let peak=0;
       for(const s of Shushan.stations.filter(s=>/环山路|登山石阶|桃花岛|野生动物园|蜀山之巅/.test(s.name))){
         for(let i=0;i<8;i++){
@@ -44,6 +64,7 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
       check(peak>0,'no near detail');
       cam.y+=120;cam.pitch=-1;prepare(0,World.flock(0));renderer.render(scene,camera);
       check(parts.every(m=>!m.visible)&&branches.every(m=>!m.visible),'aerial close geometry');
+      check(!grass.visible,'grass drawn from above');
       check(scene.children.some(m=>m.name==='远林'&&m.visible),'missing distant stands');
       // Find a real resident rather than assuming a particular bird or perch.
       let shot,subject;

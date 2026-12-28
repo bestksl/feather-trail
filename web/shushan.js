@@ -1046,9 +1046,9 @@ const ShushanLocal=(()=>{
         uniform float strength;
         void main(){
           vec3 d=normalize(ray),c=sampleSky(d,vec2(0.),false);
-          ${night?'':'c=daylight(c,d);'}
           if(!night){
             vec3 axis=normalize(vec3(.45,season==3?.37:.45,-1.));
+            ${night?'':'c=daylight(c,d,axis,time);'}
             float r=distance(d,axis);
             float air=smoothstep(.13,.31,d.y)*smoothstep(.13,.54,dot(c,vec3(.3,.6,.1)));
             float glow=.24*exp(-r*5.)+.43*exp(-r*21.)+.66*exp(-r*64.);

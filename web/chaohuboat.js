@@ -607,6 +607,7 @@ const ChaohuBoat=(()=>{
   const fragmentShader=`
     uniform float time;
     uniform float throttle,cruise,astern;
+    uniform vec3 sun;
     uniform vec4 course,moored;
     uniform sampler2D lake;
     varying vec3 world;
@@ -633,7 +634,6 @@ const ChaohuBoat=(()=>{
       vec3 ray=world-cameraPosition;
       float dist=length(ray);
       vec3 view=-ray/dist;
-      vec3 sun=normalize(vec3(.47,.25,-.85));
       // Long wavelets crossed by two fields of shorter wind wrinkles.
       // Break the regular sampling grid in distant oblique views.
       vec2 swell=texture2D(lake,mat2(.0013,-.0021,.0017,.0023)*p+time*.002).rg-.5;
@@ -654,31 +654,38 @@ const ChaohuBoat=(()=>{
       vec3 normal=normalize(vec3(tilt.x,1.,tilt.y));
       vec3 reflected=reflect(-view,normal);
       vec2 dir=normalize(ray.xz+vec2(.00001));
-      float slope=max(.011,view.y/max(.001,length(view.xz))+tilt.y*1.19+tilt.x*.51);
+      float pitch=view.y/max(.001,length(view.xz));
+      float slope=max(.011,pitch+(tilt.y*1.19+tilt.x*.51)*clamp(pitch*7.,.19,1.));
       float fresnel=pow(1.-clamp(dot(normal,view),.0,1.),3.);
-      vec3 sky=mix(vec3(.302,.598,.732),vec3(.064,.319,.573),smoothstep(.01,.36,reflected.y));
-      float beam=max(0.,dot(reflected,sun));
-      sky+=vec3(.30,.15,.045)*pow(beam,12.);
+      vec3 sky=mix(vec3(.406,.734,.814),vec3(.059,.307,.551),smoothstep(.015,.41,reflected.y));
+      float beam=clamp(dot(reflected,sun),0.,1.);
+      float gold=pow(beam,12.);
+      sky+=vec3(.44,.192,.046)*gold;
       // March only three fixed heights against a low-res island silhouette.
       // Sampling reciprocal elevation also works from high up on the island.
       vec2 stepXZ=(dir+tilt*.72)/slope;
       float tree=bed(p+stepXZ*2.1);
       float land=max(tree+.51,max(bed(p+stepXZ*10.5)-7.3,bed(p+stepXZ*22.)-18.6));
-      float mirror=smoothstep(-1.28,1.8,land+noise.z*2.2);
+      float mirror=smoothstep(-1.38,2.52,land+noise.z*2.2);
+      // A nearly horizontal ray can leap a kilometre between adjacent
+      // pixels. Soften those probes to prevent flicker at the waterline.
+      mirror*=smoothstep(.006,.081,slope)*(1.-.61*smoothstep(64.,320.,dist));
       vec2 toTower=vec2(${Laoshan.towerX}.,${Laoshan.islandZ}.)-p;
       float towerY=dot(toTower,dir)*slope;
       float towerX=abs(dot(toTower,vec2(-dir.y,dir.x))+tilt.x*25.);
       float tower=(1.-smoothstep(3.8,6.1,towerX))*smoothstep(99.,105.,towerY)*(1.-smoothstep(144.,150.,towerY));
       vec3 trees=mix(vec3(.041,.146,.143),vec3(.169,.307,.183),clamp(.38+noise.z*.67-tree*.06,0.,1.));
-      sky=mix(sky,trees,mirror*.85);
+      sky=mix(sky,trees,mirror*.71);
       sky=mix(sky,vec3(.53,.45,.38),tower*.82);
-      vec3 base=mix(vec3(.008,.132,.178),vec3(.064,.305,.236),shallows);
-      vec3 col=mix(base,sky,.085+.35*fresnel);
-      col+=noise.y*.059+chop.y*.042;
-      col+=vec3(.24,.167,.063)*pow(beam,12.)*fresnel*(.48+noise.y);
-      col*=1.-.21*mirror;
-      // Warm, broken sun path, visible at glancing angles.
-      col+=vec3(1.,.655,.276)*(pow(beam,80.)*.18+pow(beam,790.)*.70+pow(beam,2600.)*3.0)*(1.-.88*mirror);
+      vec3 base=mix(vec3(.012,.176,.248),vec3(.068,.367,.282),shallows);
+      vec3 col=mix(base,sky,.068+.388*fresnel);
+      col+=noise.y*.066+chop.y*.053;
+      col+=vec3(.23,.159,.062)*gold*fresnel*(.48+noise.y);
+      // Wide sky flecks and narrow gold facets ride the same filtered
+      // ripple field as the hull reflections. No extra noise or textures.
+      float fleck=smoothstep(.312,.528,noise.z+.58*chop.y+.29*noise.y);
+      float gleam=.32*fleck*(.38+.62*fresnel)+pow(beam,80.)*.16+pow(beam,740.)*.65+pow(beam,2310.)*1.84;
+      col+=mix(vec3(.53,.834,.885),vec3(1.,.791,.435),gold)*gleam*(1.-.89*mirror);
       vec2 dock=p+stepXZ*1.05;
       float d=max(abs(dock.x)-1.5,abs(dock.y+${Laoshan.gap}.-86.5)-7.5);
       d=min(d,max(abs(dock.x+21.5)-19.5,abs(dock.y-27.)-4.5));
@@ -718,8 +725,8 @@ const ChaohuBoat=(()=>{
         col=mix(col,vec3(.74,.835,.78),clamp((foam*throttle+.55*reverse)*(.23+m),0.,.87));
       }
       // Match the adjacent terrain's exponential fog at long distances.
-      float haze=dist*.000143;
-      col=mix(vec3(.32,.454,.52),col,exp(-haze*haze));
+      float haze=dist*.000177;
+      col=mix(vec3(.341,.622,.714)+vec3(.112,.071,.023)*gold,col,exp(-haze*haze));
       gl_FragColor=vec4(max(vec3(.001),col),1.);
       #include <colorspace_fragment>
     }`;
@@ -780,7 +787,7 @@ const ChaohuBoat=(()=>{
     let last=null,greeting=0;
     boat.userData.captain=captain;
     boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
-    const uniforms={time:{value:0},throttle:{value:0},astern:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
+    const uniforms={time:{value:0},sun:{value:Laoshan.sunDirection()},throttle:{value:0},astern:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
     // At the 14 km far plane an ultrawide landscape view can see 31.6 km
     // diagonally. Keep that footprint, but use short triangles over the
     // harbours. Clipping one lake-sized triangle on mobile GPUs can put

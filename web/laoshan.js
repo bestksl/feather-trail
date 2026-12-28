@@ -13,6 +13,8 @@ const Laoshan=(()=>{
   const gap=3395,centre=-458,towerX=230,towerY=103;
   const worldZ=z=>z<144?z-gap:z;
   const islandZ=centre-gap;
+  // One morning bearing for shadow casting, cloud edges and the sun path.
+  const sunDirection=()=>new V(152,86,-264).normalize();
   const shore=[
     [785.66,-777.27],
     [734.12,-754.8],
@@ -1075,17 +1077,20 @@ const Laoshan=(()=>{
     }
     const rock=swatch(1,0),oak=swatch(0,0),soil=swatch(1,1),leaf=texture(images.bough);
     const sun=new T.DirectionalLight(0xffe8bf,3.42);
-    sun.position.set(62,201,-232);sun.target.position.set(-90,0,32);
+    const solar=sunDirection(),rippleTime={value:0};
+    sun.target.position.set(-90,0,32);
+    sun.position.copy(sun.target.position).addScaledVector(solar,365);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-260,right:260,top:192,bottom:-192,near:10,far:695});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00017;sun.shadow.normalBias=.025;
     scene.add(sun,sun.target,new T.HemisphereLight(0xcceaff,0x8ca7a6,2.08));
-    scene.fog=new T.FogExp2(0x85bfd3,.000138);
+    scene.fog=new T.FogExp2(0x8cc5d4,.000177);
 
     // Keep the sky and distant hills at infinity. Only the upper, clouded
     // portion of the panorama is used. The coast below comes from this map.
     const sky=new T.Mesh(new T.SphereGeometry(120,36,18),new T.ShaderMaterial({
-      uniforms:{pan:{value:texture(images.mountsky)},cloudField:{value:Patina.texture(T,maps)}},
+      uniforms:{pan:{value:texture(images.mountsky)},cloudField:{value:Patina.texture(T,maps)},
+        sun:{value:solar},clock:rippleTime},
       side:T.BackSide,depthWrite:false,
       vertexShader:`
         varying vec3 ray;
@@ -1098,36 +1103,39 @@ const Laoshan=(()=>{
       fragmentShader:`
         varying vec3 ray;
         uniform sampler2D pan;
+        uniform vec3 sun;
+        uniform float clock;
         ${Patina.daylight(1)}
         void main(){
-          vec3 d=normalize(ray),sun=normalize(vec3(.47,.25,-.85));
+          vec3 d=normalize(ray);
           float angle=atan(d.x,-d.z),elevation=asin(d.y);
           float h=elevation+cameraPosition.y*.000084;
           float a=length(d-sun);
           vec2 uv=vec2(.864+.19*sin(angle),clamp(.60+.73*elevation,.6,.998));
           vec3 c=texture2D(pan,uv).rgb;
-          c=daylight(c,d);
+          c=daylight(c,d,sun,clock);
           // A cooler tract of sky over the western shore; the warm light
           // is strongest around the sun, not a stripe around the horizon.
-          float warm=exp(-2.95*a);
-          vec3 air=mix(vec3(.34,.68,.84),vec3(.99,.67,.295),min(1.,warm*2.3));
-          c=mix(c,air,.96*(1.-smoothstep(.0,.205,elevation)));
-          c+=vec3(.31,.108,.014)*exp(-2.6*a);
-          c+=vec3(1.23,.58,.31)*exp(-13.*a)+vec3(1.9,1.8,1.6)*(1.-smoothstep(.012,.014,a));
-          // The highest possible crest including its soft edge is .0875.
+          float warm=exp(-2.74*a);
+          vec3 air=mix(vec3(.53,.812,.847),vec3(1.,.786,.442),min(1.,warm*2.04));
+          c=mix(c,air,.98*(1.-smoothstep(.002,.136,elevation)));
+          c=mix(c,vec3(1.,.926,.715),.76*exp(-9.*a));
+          c+=vec3(.33,.231,.115)*exp(-28.*a)+vec3(1.,.969,.891)*(1.-smoothstep(.011,.013,a));
           if(h<.088){
-            vec3 glow=vec3(.3,.13,.03)*exp(-3.*a);
+            vec3 glow=vec3(.347,.176,.045)*warm;
             for(int i=0;i<4;++i){
               float j=float(i);
               float s=angle+j*1.91;
               float crest=.056-j*.015+.013*sin(s*8.)+.008*cos(s*17.)+
                 .005*sin(s*29.)+.003*sin(s*46.)+.0015*sin(s*108.);
-              crest*=.21+.42*smoothstep(-.3,.9,d.z);
-              vec3 tint=mix(vec3(.52,.733,.83),vec3(.18,.396,.51),j/3.);
-              c=mix(c,tint+glow,.82*(1.-smoothstep(crest-.002,crest+.001,h)));
+              crest*=.39+.49*smoothstep(-.3,.9,d.z);
+              vec3 tint=mix(vec3(.413,.656,.752),vec3(.125,.361,.464),j/3.);
+              // Leave luminous lake mist between the foothills.
+              float mist=smoothstep(.002,.037,crest-h);
+              c=mix(c,mix(tint+glow,air,.39*mist),.82*(1.-smoothstep(crest-.001,crest+.0008,h)));
             }
           }
-          c=mix(c,vec3(.32,.574,.685),.69*(1.-smoothstep(-.005,.02,h)));
+          c=mix(c,vec3(.341,.622,.714)+vec3(.197,.1,.026)*warm,.76*(1.-smoothstep(-.005,.013,h)));
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }
@@ -1136,6 +1144,16 @@ const Laoshan=(()=>{
     // Draw at the far plane after land and the opaque lake surface.
     sky.frustumCulled=false;sky.renderOrder=3;scene.add(sky);
 
+    // Dense, low lake air fades the opposite bank before the distant
+    // mountains. Reuse the vertex fog varying so the arch, trees and land
+    // agree at both levels of detail. The first 60 metres stay untouched.
+    function lakeAir(shader){
+      shader.vertexShader=shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
+        #ifdef USE_FOG
+          float shoreMist=.8*vFogDepth+clamp(5.*vFogDepth-300.,0.,1620.);
+          vFogDepth=max(vFogDepth,min(2630.,shoreMist));
+        #endif`);
+    }
     // Static meshes are batched by material instead of uploading a draw for
     // each plank, roof tile or twig. Keep aiming raycasts off the decoration.
     function geometry(b){
@@ -1378,6 +1396,7 @@ const Laoshan=(()=>{
       const m=new T.MeshLambertMaterial({vertexColors:true,map:groundMap});
       m.customProgramCacheKey=()=>'chaohu-relief-'+island+'-'+village+'-'+road+'-'+bay;
       m.onBeforeCompile=shader=>{
+        lakeAir(shader);
         shader.uniforms.earth={value:soil};shader.uniforms.basalt={value:rock};
         shader.fragmentShader='uniform sampler2D earth,basalt;\n'+shader.fragmentShader
           .replace('#include <map_fragment>',`
@@ -1489,11 +1508,22 @@ const Laoshan=(()=>{
       }
       if(isle)g.translate(0,0,-gap);
       g.computeVertexNormals();
-      return install(g,new T.MeshLambertMaterial({color:isle?0x1e3638:0x345546}),false,false);
+      // Bake the light and fog gradient into the existing low-detail coast.
+      // At 3 km this reads as a wooded ridge rising out of a pale waterline.
+      const tint=new T.Uint8BufferAttribute(a.count*3,3,true);
+      const normals=g.attributes.normal;
+      for(let i=0;i<a.count;i++){
+        const facing=max(0,normals.getX(i)*solar.x+normals.getY(i)*solar.y+normals.getZ(i)*solar.z);
+        const light=.04+.56*facing,mist=.085*(1-fade(a.getY(i)/39));
+        tint.setXYZ(i,.022+light*.129+mist,.113+light*.189+mist,.135+light*.055+mist*.94);
+      }
+      g.setAttribute('color',tint);
+      return install(g,new T.MeshBasicMaterial({vertexColors:true}),false,false);
     }
     const farIsland=skyline(true),farMainland=skyline(false);
     const farTower=install(new T.CylinderGeometry(3.1,7.3,50,8),new T.MeshLambertMaterial({color:0x4c4341}),false,false);
     farTower.position.set(towerX,128,islandZ);
+    for(const mesh of [farTower,farIsland,farMainland])mesh.material.onBeforeCompile=lakeAir;
     // Trace the *actual* island margin including coves. Keep the pier
     // approaches exposed from both the lake and the long lens.
     const boulder=new T.IcosahedronGeometry(.5,0);
@@ -3933,7 +3963,6 @@ const Laoshan=(()=>{
       pondSurface.scale.set(9.95,1,6.45);scene.add(pondSurface);
       // A short broken highlight with cross ripples, no second scene
       // render or reflection target. Freeze it with the reduced-motion clock.
-      const rippleTime={value:0};
       const pondFinish=shader=>{
         shader.uniforms.pondTime=rippleTime;
         shader.vertexShader='varying vec2 pondUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',
@@ -5291,16 +5320,19 @@ const Laoshan=(()=>{
           side:(b.source||b)===grass||(b.source||b)===solids||(b.source||b)===slates?T.DoubleSide:T.FrontSide});
       // The bough atlas is used by unlit cutouts. Keep boats, signage and
       // the other cutout materials out of the foliage colour adjustment.
+      material.onBeforeCompile=lakeAir;
       if(b.map===leaf)material.onBeforeCompile=shader=>{
+        lakeAir(shader);
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
           vec4 branch=texture2D(map,vMapUv);
           float glow=smoothstep(.025,.24,branch.g+.09*(vMapUv.y-.5));
-          branch.rgb=branch.rgb*mix(vec3(.59,1.21,1.91),vec3(1.49,1.61,1.17),glow)
-            +mix(vec3(.004,.022,.051),vec3(.048,.036,.003),glow);
+          branch.rgb=branch.rgb*mix(vec3(.532,1.21,1.97),vec3(1.37,1.59,1.21),glow)
+            +mix(vec3(.004,.025,.063),vec3(.04,.039,.012),glow);
           diffuseColor*=branch;`);
       };
       if(b===paving){
         material.onBeforeCompile=shader=>{
+          lakeAir(shader);
           shader.uniforms.treeShade={value:shadeMap};
           shader.fragmentShader='uniform sampler2D treeShade;\n'+shader.fragmentShader
             .replace('#include <map_fragment>',`#include <map_fragment>
@@ -5447,7 +5479,7 @@ const Laoshan=(()=>{
       },
       dispose(){for(const t of maps)t.dispose()}};
   }
-  return {create,shoreRoutes,towerX,promenadeX,courtView:[courtView[0],worldZ(courtView[1])],moon,rests,lanes:[...lanes,boatWalk,beachLane,southLane,quay,northLane,...restPaths],moles,southArm,strandHomes,carParks,ringRoad,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z),yaw:hotelYaw},gap,islandZ,worldZ,coast,resources,
+  return {create,shoreRoutes,sunDirection,towerX,promenadeX,courtView:[courtView[0],worldZ(courtView[1])],moon,rests,lanes:[...lanes,boatWalk,beachLane,southLane,quay,northLane,...restPaths],moles,southArm,strandHomes,carParks,ringRoad,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z),yaw:hotelYaw},gap,islandZ,worldZ,coast,resources,
     bed:surface(bed,-5,paved,()=>-5),floor:surface(floor,-5,paved,pierY),board:surface(board,false,()=>false,()=>true),walkable:surfaceWalk,
     path:surface(path,Infinity,()=>0),radius:(x,z)=>radius(x,z+gap),
     islandPoint:(a,d)=>{const [x,z]=islandPoint(a,d);return [x,z-gap]},

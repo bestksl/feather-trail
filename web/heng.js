@@ -907,7 +907,7 @@ const Heng=(()=>{
       const emit=pt=>{
         const [px,h,pz]=pt;
         const patch=sin(px*.17+z)+.68*cos(pz*.11+px*.05)+.36*cos(px*.53+pz*.08);
-        color.setHex(h<0?0x776753:sand?0xd8c18f:0xa08e70);
+        color.setHex(h<0?0x8e7861:sand?0xf0d9a1:0xccac85);
         if(h>0){
           const veg=sand&&d>36&&h>.02?.67+.2*cos(px*.09+pz*.08):0;
           color.lerp(grassTone,max(veg,blend((patch+(sand?.1:.6))/1.6)));
@@ -915,7 +915,7 @@ const Heng=(()=>{
         pos.push(...pt);
         colors.push(color.r,color.g,color.b);
       };
-      const grassTone=new T.Color([0x71974b,0x66863c,0xa68c42,0x918467][season]);
+      const grassTone=new T.Color([0x8bc865,0x6ab964,0xd8a450,0x918467][season]);
       const centre=[x,.035,z];
       for(let i=0;i<n;i++){
         const a=vertex(i,.63,.035),b=vertex(i+1,.63,.035);
@@ -1830,7 +1830,7 @@ const Heng=(()=>{
     const busy=new Set();
     const key=(x,z)=>Math.floor(x/4)*1024+Math.floor(z/4);
     for(const o of obstacles)busy.add(key(o.x,o.z));
-    const hedges=[0x6e943d,0x486923,0x99812f,0x898052];
+    const hedges=[0x8bbf56,0x609957,0xd09c41,0x898052];
     const crowns=[0x427b53,0x265e4c,0x66923d,0x95ae4b,0x4b8b52];
     const shrubShadows=[];
     function hedge(x,y,z,h,tint=hedges[season]){
@@ -2061,17 +2061,22 @@ const Heng=(()=>{
     const g=canvas.getContext('2d');
     for(let i=0;i<24;i++){
       const u=67+58*sin(9*i),x=96+76*cos(i*2.4),y=21+132*((i*13)%24)/24;
-      const c=127+Math.round(51*(1+sin(i*3.7)));
-      g.fillStyle='rgb('+c+','+c+','+(c-20)+')';
+      // Bake pale, sun-catching tips and cool stems into the same cutout.
+      const c=156+Math.round(44*(1+sin(i*3.7)));
+      const blade=g.createLinearGradient(0,y,0,256);
+      blade.addColorStop(0,'#fffbdc');
+      blade.addColorStop(.39,'rgb('+c+','+(c+11)+','+(c-18)+')');
+      blade.addColorStop(1,'#617575');
+      g.fillStyle=blade;
       g.beginPath();g.moveTo(u,256);
       g.quadraticCurveTo((u+x)*.5,y+13,x,y);
       g.quadraticCurveTo((u+x)*.5+9,y+25,u+7,256);
       g.fill();
       if(i%7===0){
         const v=55+i*4,h=23+18*sin(i*.7);
-        g.strokeStyle='#d5cba7';g.lineWidth=2.1;
+        g.strokeStyle='#fff8c8';g.lineWidth=2.5;
         g.beginPath();g.moveTo(v,256);g.quadraticCurveTo(v,h+31,v+9,h);g.stroke();
-        g.fillStyle='#ffdbad';
+        g.fillStyle='#fff5d8';
         for(let j=0;j<13;j++){
           g.beginPath();g.ellipse(v+9+2*cos(j*5)-j*.28,h+j*1.3,2.1,5.9,.7*sin(j*4),0,2*PI);g.fill();
         }
@@ -3137,7 +3142,7 @@ const Heng=(()=>{
     {
       let state=37512;
       const pick=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296);
-      const straw=[0xc6d97a,0xc4c882,0xdab16e,0xb9a379][season];
+      const straw=[0xeaff9e,0xe8f19c,0xffcb86,0xe1cc9d][season];
       const stoneColors=[0x81796c,0x918778,0x737168,0x676860];
       function tuft(x,y,z,h){
         const a=pick()*PI,lean=.26*sin(z*2.6);
@@ -3593,11 +3598,11 @@ const Heng=(()=>{
     // Spring haze, clear summer, amber autumn and cool winter air.
     const [air,skyTint,earth,light,alt,grass]=[
       [0xa3d3dc,0xcdeaff,0xa4ad94,0xffefca,.69,0x91bf65],
-      [0x92c9dc,0xc9eaff,0x8fa6ad,0xffefc7,.86,0x70b356],
-      [0xe5c79e,0xdae8ff,0x9e9791,0xffd595,.54,0xba9851],
+      [0xb6dcd9,0xc9eaff,0x8fa6ad,0xffefc7,.86,0x6aba78],
+      [0xf2d3aa,0xdae8ff,0x9e9791,0xffd595,.54,0xba9851],
       [0xb1d0e6,0xe2efff,0xa4b2c0,0xffe3ba,.42,0xaca886]
     ][season];
-    scene.fog=new T.FogExp2(air,season===3?.0038:.00255);
+    scene.fog=new T.FogExp2(air,season===3?.00335:.00217);
     scene.add(new T.HemisphereLight(skyTint,earth,1.79));
     const sun=new T.DirectionalLight(light,2.94);sun.position.set(-192,alt*240,-115.2);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches?1024:2048);
@@ -3612,35 +3617,60 @@ const Heng=(()=>{
     field.minFilter=field.magFilter=T.LinearFilter;
     field.wrapS=field.wrapT=T.RepeatWrapping;field.needsUpdate=true;textures.push(field);
     const finishMap=Patina.texture(T,textures);
+    // An 8 KiB circular profile holds all three ridges. The original
+    // harmonics are evaluated once here instead of at every horizon pixel.
+    // A fourth channel holds broad, irregular pockets of valley mist.
+    const ridgeCount=2048,ridges=new Uint8Array(ridgeCount*4);
+    for(let i=0;i<ridgeCount;i++){
+      const a=((i+.5)/ridgeCount-.5)*2*PI;
+      for(let k=0;k<3;k++){
+        const u=a+k*1.27;
+        const h=.105-.032*k+.028*sin((5+k)*u)+.011*cos(12*u)+.005*cos(31*u);
+        ridges[4*i+k]=Math.round((h+.02)*1275);
+      }
+      ridges[4*i+3]=Math.round(128+62*sin(4*a)+36*cos(10*a)+16*cos(26*a));
+    }
+    const profile=new T.DataTexture(ridges,ridgeCount,1,T.RGBAFormat);
+    profile.minFilter=profile.magFilter=T.LinearFilter;profile.wrapS=T.RepeatWrapping;
+    profile.needsUpdate=true;textures.push(profile);
     const pan=tex(images.mountsky),time={value:0};
     const sky=new T.Mesh(new T.SphereGeometry(148,32,16),new T.ShaderMaterial({
-      side:T.BackSide,depthWrite:false,uniforms:{grain:{value:field},pan:{value:pan},cloudField:{value:finishMap},solar:{value:sun.position.clone().normalize()},air:{value:scene.fog.color}},
+      side:T.BackSide,depthWrite:false,uniforms:{grain:{value:field},pan:{value:pan},cloudField:{value:finishMap},
+        solar:{value:sun.position.clone().normalize()},air:{value:scene.fog.color},ridges:{value:profile},t:time},
       vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*ray,1.);gl_Position.z=gl_Position.w;}`,
-      fragmentShader:`uniform sampler2D pan,grain;uniform vec3 solar,air;varying vec3 ray;
+      fragmentShader:`uniform sampler2D pan,grain,ridges;uniform float t;uniform vec3 solar,air;varying vec3 ray;
         ${Patina.daylight(season)}
         void main(){
-          vec3 v=normalize(ray);float a=atan(v.x,-v.z),h=v.y;
-          vec3 c=texture2D(pan,vec2(.65+.3*sin(a),clamp(.616+h*.69,.61,.993))).rgb;
-          c=daylight(mix(air,c,smoothstep(.01,.29,h)),v);
+          vec3 v=normalize(ray);float h=v.y;
+          vec2 bearing=normalize(v.xz+vec2(.00001));
+          vec3 c=texture2D(pan,vec2(.65+.3*bearing.x,clamp(.616+h*.69,.61,.993))).rgb;
+          c=daylight(mix(air,c,smoothstep(.01,.29,h)),v,solar,t);
           // Paint light in the sky only. Opaque ridgelines and the terrain
           // depth buffer must be able to hide the entire disc and halo.
           float r=length(v-solar);
           c+=vec3(1.,.77,.46)*(.48*exp(-r*6.)+.64*exp(-r*35.)+1.-smoothstep(.011,.013,r));
-          // All bearings are periodic. Blend shadows into the valley haze
-          // instead of stacking identical flat silhouettes behind the trees.
+          // Slant the pools of light down the flanks. The profile and
+          // grain repeat at the same bearing on both sides of the seam.
           if(h<.206){
-            vec2 bearing=normalize(v.xz+vec2(.00001));
-            vec2 slope=bearing*vec2(.9,1.)+vec2(.0,h*1.4);
-            float detail=texture2D(grain,slope*1.6).r-.5;
-            float veil=texture2D(grain,slope*.24).r;
+            float u=.5+.15915494*atan(bearing.x,-bearing.y);
+            vec4 crests=texture2D(ridges,vec2(u,.5));
+            vec4 folds=texture2D(ridges,vec2(u+.004-.018*h,.5));
+            float bristle=texture2D(grain,vec2(u*17.,h*2.4)).r-.5;
+            float warm=smoothstep(.3,1.,dot(bearing,vec2(-.85749,-.5145)));
+            vec3 mist=mix(air,vec3(1.,.787,.483),.07+.53*warm);
+            c=mix(c,mist,(1.-smoothstep(.021,.179,h))*(.38+.21*warm));
             for(int i=0;i<3;i++){
-              float k=float(i),u=a+k*1.27;
-              float ridge=.105-.032*k+.028*sin((5.+k)*u)+.011*cos(12.*u)+.005*cos(31.*u)+detail*.008;
-              float shoulder=smoothstep(-.012,.028,ridge-h);
-              vec3 land=mix(air,vec3(.016,.144,.155),.26+.226*k+.15*veil+detail*.057-.14*shoulder);
-              c=mix(c,land,1.-smoothstep(ridge-.0025,ridge+.002,h));
+              float k=float(i);
+              float below=crests[i]*.2-.02-h+(.002+.0016*k)*bristle;
+              float light=clamp(.42+6.*(folds[i]-crests[i])+.14*bristle,0.,1.);
+              vec3 stone=mix(vec3(.011,.071,.108),vec3(.067,.270,.201),light);
+              vec3 land=mix(air,stone,.49+.235*k-.05*warm);
+              float basin=smoothstep(.001,.054,below+.028*(folds.a-.5));
+              float valley=(.076-.036*k)+(.47+.24*crests.a)*basin;
+              land=mix(land,mist,valley);
+              c=mix(c,land,smoothstep(-.0013,.0013,below));
             }
-            c=mix(c,mix(air,vec3(.038,.22,.19),.49+.32*veil),1.-smoothstep(-.14,.014,h));
+            c=mix(c,air,.52*(1.-smoothstep(-.01,.032,h)));
           }
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
@@ -3884,18 +3914,35 @@ const Heng=(()=>{
           ${reflected}
           void main(){
             vec3 v=normalize(cameraPosition-p);
-            float w=noise(vec2(p.x*1.4,p.z*7.+t*2.))+noise(vec2(p.x*3.+t*.42,p.z*13.-t*1.6))*.55;
-            float r=clamp(1.-abs(v.y)+.17*(w-.75),0.,1.);
+            // Crest lines run across the sun path. Fade the finest
+            // wavelets as their projected width drops below one pixel.
+            vec2 wind=p.xz*mat2(.5145,-.85749,.85749,.5145);
+            float chop=noise(wind*vec2(1.42,5.6)+vec2(0.,t*1.43));
+            float fine=noise(wind*vec2(2.7,11.)+vec2(t*.3,-t*1.13));
+            float spread=fwidth(wind.y);
+            float detail=1.-smoothstep(.035,.37,spread);
+            float w=.775+(chop-.5)*(.27+.73*detail)+(fine-.5)*(.55*detail);
+            float r=clamp(1.-abs(v.y)+.14*(w-.775),0.,1.);
             float depth=noise(p.xz*.068+vec2(.0,t*.036));
-            vec3 bed=mix(vec3(.013,.124,.134),vec3(.056,.24,.205),depth);
-            vec3 col=mix(bed,vec3(.215,.527,.677),r*r*r);
-            col+=vec3(1.,.86,.53)*smoothstep(1.1,1.46,w)*(.067+.7*pow(max(dot(v.xz,vec2(.85,.52)),0.),32.));
-            float foam=noise(vec2(p.x*3.,p.z*.9+t*5.))+.43*noise(vec2(p.x*12.,p.z*2.+t*8.));
+            vec3 bed=mix(vec3(.005,.085,.096),vec3(.04,.26,.214),depth);
+            float facing=max(0.,dot(v.xz,vec2(.85749,.5145)));
+            float path=smoothstep(.943,1.,facing);
+            vec3 sky=mix(vec3(.102,.382,.476),vec3(.41,.686,.702),depth);
+            sky=mix(sky,vec3(.98,.72,.367),.36*path);
+            vec3 col=mix(bed,sky,r*r*r);
             float edge=(1.-step(5.,p.x))*smoothstep(6.3,10.3,p.z+w*1.4)*(1.-step(19.,p.z))*(1.-smoothstep(.35,1.,p.y));
-            float streak=noise(vec2(p.x*6.,p.z*.4+t*2.4));
-            if(rush<.5)col=bankLight(col,p,v,w,streak);
-            float stream=clamp(rush*(.08+.44*foam+.32*streak)+edge*(.21+.48*foam),0.,1.);
-            if(rush>.5){
+            float foam=0.,stream=0.;
+            if(rush>.5||edge>0.)foam=noise(vec2(p.x*3.,p.z*.9+t*5.))+.43*noise(vec2(p.x*12.,p.z*2.+t*8.));
+            if(rush<.5){
+              // Use the same longer swells for reflections and the broken
+              // path of sunlight beyond the finest ripples.
+              float streak=noise(wind*vec2(.32,1.28)+vec2(t*.029,t*.54));
+              float band=smoothstep(.718,.965,streak+.31*(w-.775)+.16*(depth-.5));
+              float glint=smoothstep(.994,1.33,w)+.58*band*(1.-smoothstep(.45,2.,spread));
+              col+=vec3(1.,.665,.246)*glint*(.045+1.32*path*path);
+              col=bankLight(col,p,v,w,streak);
+              stream=edge*(.21+.48*foam);
+            }else{
               // Thin translucent lip, accelerating rivulets, then whitewater.
               float drop=19.5-p.z;
               float run=sqrt(.7+drop)*4.-t*4.;
@@ -3909,7 +3956,7 @@ const Heng=(()=>{
             col=mix(col,vec3(.78,.852,.837)*(.66+.34*w),stream);
             // Keep the white spillway readable through a telephoto from the far bank.
             float haze=smoothstep(140.,625.,length(cameraPosition-p));
-            col=mix(col,vec3(.26,.359,.36),haze*(1.-.72*max(rush,edge)));
+            col=mix(col,vec3(.417,.605,.60),haze*(1.-.72*max(rush,edge)));
             gl_FragColor=vec4(col,1.);
             #include <colorspace_fragment>
           }`});
