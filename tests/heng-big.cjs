@@ -811,7 +811,7 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
     for(let i=0;i<100;i++){
       const t=i*.05,p=flock.sample(a,t,far);
       assert.deepEqual(p,flock.sample(a,t,far));
-      hop||=p.y>home[1]+.05;peck||=Math.abs(p.tilt)>.72;
+      hop||=p.y>home[1]+.05;peck||=(p.gait?.dip??Math.abs(p.tilt))>.72;
     }
     assert.ok(hop&&peck,'foraging animation');
     flock.step(5,{x:home[0]+.85,z:home[2],y:home[1]+1.62});

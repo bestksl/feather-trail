@@ -204,6 +204,32 @@ const Fishing=(()=>{
     [75,[.922,.066,.744,.048]],[76,[.896,.087,.688,.053]],
     [78,[.899,.038,.673,.049]],[403,[.915,.118,.713,.070]]
   ]);
+  // The shoal gives us a direction, not the final contact point. A wader
+  // takes several steps and its resting plate faces the lens. Solve the
+  // strike about the planted feet, using the very same grip as the fish.
+  const impacts=new WeakMap();
+  const compression=.28,contactLead=.036;
+  function alignStrike(p,profile,width,height,[u,v],m){
+    const {strike,contact,landed,compress=compression}=p.water;
+    let point=contact&&impacts.get(contact);
+    if(point&&point.landed!==landed)point=null;
+    if(strike||!point){
+      const x=(u-profile.fx)*width,y=(profile.fy-v)*height*(1-compress)/(1-compress*strike);
+      const reach=hypot(x,y);
+      if(!reach)return;
+      const up=max(-reach,min(reach,(p.water.line-p.y)/max(.01,m[5])));
+      if(strike)p.tilt=Math.sign(x)*(Math.asin(up/reach)-atan2(y,Math.abs(x)))*strike;
+      if(!point&&contact){
+        const right=(p.flip?-1:1)*Math.sign(x)*Math.sqrt(max(0,reach*reach-up*up));
+        point={landed,x:p.x+right*m[0]+up*m[4],z:p.z+right*m[2]+up*m[6]};
+        // The ring stays in the lake after the head rises or the lens pans.
+        impacts.set(contact,point);
+      }
+    }
+    if(!point)return;
+    if(p.spray){p.spray.x=point.x;p.spray.z=point.z}
+    else p.water.impact=point;
+  }
   const kind=id=>!bills.has(id)?null:id===0||id>=178&&id<=181?'posts':'shoals';
   const roll=x=>{const v=sin(x*12.9898+78.233)*43758.5453;return v-Math.floor(v)};
   // Predict the positions from the same orbits as the lake's instanced fish.
@@ -305,14 +331,15 @@ const Fishing=(()=>{
       }else{
         // Keep the feet on the shoal. Egrets use the same stepped legs as
         // their river visitors. Night herons retain their own shorter legs.
-        const strike=pulse(age,-.26,.012,.085,.4);
+        const strike=pulse(age,-.26,-contactLead,.085,.4);
         const swallow=hit?pulse(age,.72,.94,1,1.27):0;
         const walk=4*fade(age,-1.9,-.54),back=4*fade(age,1.31,2.86);
         const travel=walk-back,step=a.id===6?.093:0;
         p.x+=travel*step*c;p.z+=travel*step*s;
         if(back>0&&back<4){p.dx=-c;p.dz=-s}
         p.tilt=Wildlife.facing(a.id)*(-.91*strike+.24*swallow);
-        p.poseY*=1-.28*strike;
+        p.poseY*=1-compression*strike;
+        p.water.strike=strike;
         if(step)p.water.feet=[0,1].map(i=>{
           const {at,lift}=Wildlife.stride(travel,i),side=i?.043:-.043;
           return {x:a.at[0]+c*at*step-s*side,y:a.at[1]+.105*lift,z:a.at[2]+s*at*step+c*side,lift};
@@ -320,8 +347,11 @@ const Fishing=(()=>{
         p.fish=hit?pulse(age,.04,.093,.91,1.08):0;
         p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel*step>0?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
       }
-      const splash=age+(fly?.028:.036);
-      if(splash>=0&&splash<1.36)p.spray={age:splash,x,y:line,z,king:!!fly};
+      const splash=age+(fly?.028:contactLead);
+      if(splash>=0&&splash<1.36){
+        p.spray={age:splash,x,y:line,z,king:!!fly};
+        if(!fly)p.water.contact=dive;
+      }
     }
     return {pose,busy,spots:id=>id===179?posts:life.feeding[kind(id)],visitor:(id,viewer)=>{
       if(id===178)for(const pool of life.basins||[]){
@@ -413,5 +443,5 @@ const Fishing=(()=>{
     fish.material.depthWrite=false;scene.add(fish);
     return fish;
   }
-  return {grounds,effects,bills,catchMesh,school,scatter,probe,dry,minnow};
+  return {grounds,effects,bills,alignStrike,catchMesh,school,scatter,probe,dry,minnow};
 })();

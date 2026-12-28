@@ -56,13 +56,13 @@ const pending=i=>{
 };
 const validImage=s=>typeof s==='string' && /^data:image\/jpeg;base64,[a-zA-Z0-9+\/=]+$/.test(s)?s:'';
 const fstop=()=>'F'+CameraKit.aperture(tele);
-const speed=()=>Pursuit.flying?'1/80':habitats[cam.place][3];
+const speed=()=>Pursuit.shutterRate?'1/'+Pursuit.shutterRate:habitats[cam.place][3];
 const iso=()=>{
   const f=CameraKit.aperture(tele);
   const base=habitats[cam.place][4];
-  if(Pursuit.flying)return Math.max(100,Math.round(base*80/Number(habitats[cam.place][3].slice(2))*(f/5.6)**2/10)*10);
-  // Round to a third-stop ISO dial at the site's fixed shutter speed.
-  const value=base*(f/5.6)**2;
+  // Use the same exposure for the finder, motion integration and album.
+  const ratio=Pursuit.shutterRate?Pursuit.shutterRate/Number(habitats[cam.place][3].slice(2)):1;
+  const value=base*ratio*(f/5.6)**2;
   return [100,125,160,200,250,320,400,500,640,800,1000,1250,1600,2000,2500,3200,4000,5000,6400].reduce((a,b)=>
     Math.abs(a-value)<=Math.abs(b-value)?a:b);
 };
@@ -646,7 +646,7 @@ function track(dt){
   }
   const subject=!travel&&(FieldInsects.searching?subjectAt(x,y):Pursuit.choose());
   const chasing=!!subject?.flight;
-  Pursuit.observe(chasing);
+  Pursuit.observe(chasing,subject?.id);
   const motion=(chasing?Pursuit.slip*28:moveRate+panDistance)+Endurance.blur*10;
   const el=$('reticle'), meter=$('focusMeter');
   if(!subject || subject.key!==acquire || motion>(subject.flight?190:80)){
@@ -1080,8 +1080,8 @@ function evaluateShot(b,frameBirds=[]){
   const [x,y]=World.sight();
   const [ex,ey]=b.focusAnchor||b.eye;
   const miss=Math.hypot((x-b.left)/b.sw-ex,(y-b.sy)/b.sh-ey);
-  const pan=b.flight;
-  let sharp=pan?clamp(Math.round(46-Pursuit.slip*24-distance(b)*4),20,45):
+  const pan=b.flight&&Pursuit.shutterRate===80;
+  let sharp=b.flight?clamp(Math.round(46-Pursuit.slip*24-distance(b)*4),20,45):
     clamp(Math.round(47-miss*26-moveRate*(b.flight?.039:.38)),20,45);
   sharp=clamp(sharp-Math.round(Endurance.blur*4),20,45);
   const compose=clamp(Math.round(31-37*error)-(safe?0:16),0,30);
@@ -1108,9 +1108,9 @@ function evaluateShot(b,frameBirds=[]){
     size=clamp(Math.round(25-68*Math.max(.38-frame,frame-.55,0)),0,25);
     note=!safe?'鸟儿被裁切了，稍微拉远一点。':sharp<40?'试着把焦点移到鸟眼上，镜头停稳再拍。':frame<.34?'再拉近一点，让鸟儿填满更多画面。':frame>.6?'拉远一点，给鸟儿留些空间。':compose<24?'让主体靠近中心或三分线交点。':'焦点清晰，构图也很舒服。';
   }
-  if(pan&&safe){
+  if(b.flight&&safe){
     if(frame<.34)note=(sharp>=40?'对焦稳定，':'')+'主体偏小。再拉近一点，给飞行方向留出空间。';
-    else if(frame<=.6)note=sharp<40?'跟着鸟眼匀速转动，按下快门后继续摇拍。':compose<24?'往飞行方向多留一点空间。':'鸟眼跟得很稳，飞行姿态清晰。';
+    else if(frame<=.6)note=sharp<40?(pan?'跟着鸟眼匀速转动，按下快门后继续摇拍。':'保持鸟眼合焦，顺着飞行方向跟拍。'):compose<24?'往飞行方向多留一点空间。':'鸟眼跟得很稳，飞行姿态清晰。';
   }
   if(CameraKit.optic.mm)note=note.replace('拉远一点','往后退几步').replace('再拉近一点','再靠近一点');
   return {sharp,compose,size,note,pan,habitat,gyro:PanGyro.active,flight:b.flight,guest:b.guest,score:sharp+compose+size};

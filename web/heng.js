@@ -605,6 +605,7 @@ const Heng=(()=>{
     // A 55 cm standing egret takes shorter steps on the same shoal.
     // An even count keeps each foot planted through both turnarounds.
     const steps=reach?44:58,pace=(right-left)/steps,hz=reach?3.45:4.45,walk=(steps+1)/hz,legTime=walk+2.1;
+    const billContact={},compress=.24;
     let start=null,last=-1,rest=0,run=0,strike=0,away=0,dx=-1,travel=steps;
     function foot(wildlife,i,reduce){
       const {at,lift}=wildlife.stride(travel,i),x=left+pace*at;
@@ -657,14 +658,16 @@ const Heng=(()=>{
       const dip=reduce?0:strike;
       p.dx=dx;p.dz=dx*(.3243*cos(p.x*.69)-.2856*sin(p.x*1.68));
       p.flip=cos(cam.yaw)*dx+sin(cam.yaw)*p.dz>0;
-      p.poseY*=1-.24*dip-.035*run+.026*bob;
+      p.poseY*=1-compress*dip-.035*run+.026*bob;
       p.tilt=.095*run+.88*dip;
       const done=Math.floor(dx<0?steps-travel:travel);
       const lastStep=done===steps?walk:done?(done+.5)/hz:0;
       const contact=feet[dx<0?done%2:1-done%2];
-      p.water={wading:true,line:lowerWater,feet,feed:0,dive:false,
-        impact:rest>.43?null:contact,landed:rest>.43?t-rest+.43:t-rest-walk+lastStep};
-      p.fish=rest>.53&&sin(a.phase+Math.floor((t-start)/legTime)*2.4)>.04?1-blend((rest-1.47)/.41):0;
+      const leg=Math.floor((t-start)/legTime),stab=rest>=.44&&!reduce;
+      p.water={wading:true,line:lowerWater,feet,feed:0,dive:false,strike:dip,compress,
+        impact:stab?null:contact,contact:stab&&rest<1.74?billContact:null,
+        landed:stab?start+leg*legTime+walk+.44:t-rest-walk+lastStep};
+      p.fish=rest>.53&&sin(a.phase+leg*2.4)>.04?1-blend((rest-1.47)/.41):0;
       return p;
     }
     return {key:a.key,step,sample,launch};
@@ -1184,6 +1187,7 @@ const Heng=(()=>{
     const rail=()=>[rand(24.8,38.2),crest+railHeight,damRails[2][2]];
     const far=()=>[rand(57,73),rand(17,23),rand(-124,-107)];
     const watch=rng()<.24;
+    const billContact={},compress=.32;
     let seat=watch?rail():channel(),next=0,attempt=0,hit=false,state='waiting',last=-1;
     const initial=rng()<.58,delay=initial?0:rand(3,19);
     function settle(t){
@@ -1234,8 +1238,9 @@ const Heng=(()=>{
       if(state==='sill'){
         const dt=t-attempt;
         const dip=reduce?0:blend((dt+.43)/.43)*(1-blend((dt-.075)/.43));
-        p.tilt=.907*dip;p.poseY*=1-.32*dip;
-        p.water={line:feedWater,landed:dt>=0?attempt:a.landed,feed:0,dive:false,wading:true};
+        p.tilt=.907*dip;p.poseY*=1-compress*dip;
+        p.water={line:feedWater,landed:dt>=0?attempt:a.landed,feed:0,dive:false,wading:true,
+          strike:dip,compress,contact:dt>=0&&dt<1.3&&!reduce?billContact:null};
         p.fish=hit&&!reduce&&dt>.04&&dt<1.76?1-blend((dt-1.38)/.38):0;
         p.dx=0;p.dz=1;
       }

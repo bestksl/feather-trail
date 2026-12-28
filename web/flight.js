@@ -347,6 +347,135 @@ const BirdFlight=(()=>{
     }
     return false;
   }
+  // Folded-wing profile rings in the native plumage plate, normalized to 370
+  // pixels wide and facing right. Axes are hip, cheek, pupil and bill tip.
+  // Only the landmarks are shared; every bird uses its own texture and scale.
+  const forageProfiles={
+    4:{height:341,hip:[215,216],foot:300,knee:20,pivot:37,pitch:.99,cheek:[277,65],eye:[290,53,52],bill:[366,65],probe:1.25,
+      body:[[69,218,254],[95,164,240],[125,131,238],[165,89,255],[195,67,261],[225,66,257],[255,75,245],[285,89,224],[315,90,194],[331,116,164],[340,143,150]],
+      tail:[[6,285,292],[25,262,297],[45,243,282],[75,206,252],[105,162,236],[138,155,226]],
+      head:[[200,62,86],[215,40,102],[235,20,113],[255,9,123],[275,5,126],[291,5,127],[307,8,123],[325,22,113],[337,37,83],[344,49,72],[355,56,69],[366,64,66]]},
+    9:{height:339,hip:[184,240],foot:317,knee:18,pivot:14,pitch:.89,cheek:[237,76],eye:[247,73,42],bill:[367,96],probe:1.02,
+      body:[[65,271,306],[95,229,285],[125,194,277],[155,154,279],[185,128,280],[205,100,270],[225,94,257],[255,95,230],[272,126,208],[283,155,177]],
+      tail:[[5,325,330],[25,307,330],[65,271,306],[95,231,282],[135,189,272]],
+      head:[[193,42,74],[201,30,104],[222,18,123],[244,23,130],[265,38,125],[275,54,104],[283,72,87],[305,75,84],[325,79,85],[345,85,90],[363,94,96],[367,95,97]],
+      crest:[[144,35,57],[165,13,75],[188,10,74],[210,11,70],[227,8,52],[239,20,40]]},
+    1:{height:281,hip:[223,157],foot:258,knee:32,pivot:41,pitch:1.02,cheek:[292,35],eye:[303,30,34],bill:[366,30],probe:1.2,
+      body:[[110,184,196],[135,151,190],[165,119,185],[195,96,190],[225,69,196],[255,62,195],[285,61,181],[305,62,164],[324,82,138],[332,103,114]],
+      tail:[[6,250,253],[25,236,245],[65,209,221],[105,184,198],[145,151,181],[173,135,163]],
+      head:[[240,51,67],[251,30,81],[267,12,86],[287,5,87],[305,5,82],[321,10,76],[331,19,52],[342,24,36],[356,27,32],[366,29,31]]}
+  };
+  // The ground contact point comes from the beak, including yaw and the
+  // slope a few centimetres ahead of the bird. The feet never move to solve it.
+  function reachSoil(r,g,head,tip,unit){
+    if(g.dip<=.54)return;
+    tip.applyQuaternion(head.quaternion).add(head.position).multiplyScalar(unit).applyQuaternion(r.q);
+    const h=g.soil?g.soil(r.origin.x+tip.x,r.origin.z+tip.z):r.origin.y;
+    head.position.y+=ease((g.dip-.54)/.46)*(h-r.origin.y-tip.y)/unit;
+  }
+  function forager(id,form,plateRatio){
+    const f=forageProfiles[id],juvenile=form?.key==='plume432';
+    const [hx,hy]=f.hip,[cx,cy]=f.cheek,[bx,by]=juvenile?[366,37]:f.bill;
+    const [ex,ey,ez]=juvenile?[305,34,31]:f.eye;
+    const pos=[],uv=[],rgb=[],ix=[],bones=[],k=plateRatio/370;
+    function joint(){
+      const b=new T.Object3D();b.userData.first=pos.length/3;bones.push(b);return b;
+    }
+    function ring(x,y,z,u,v,c,j,n,i){
+      const a=pos.length/3;
+      pos.push(x,y,z);
+      uv.push(id===4?1-u/370:u/370,1-v/f.height);
+      rgb.push(c,c,c);
+      if(i){const d=j===0?n-1:-1;ix.push(a-n,a-n+d,a,a,a-n+d,a+d)}
+    }
+    function shell(rows,ox,oy,width,n){
+      const b=joint();
+      for(let i=0;i<rows.length;i++){
+        const [x,top,bottom]=rows[i],r=(bottom-top)/2;
+        for(let j=0;j<n;j++){
+          const a=j*2*PI/n,y=top+r*(1-cos(a));
+          ring(x-ox,oy-y,r*sin(a)*width,x,y,.94+.14*cos(a)+.08*abs(sin(a)),j,n,i);
+        }
+      }
+      return b;
+    }
+    // A four-sided tapered link is enough for toes and shanks even in macro.
+    function link(x,y,z,r,c){
+      const b=joint();
+      for(let i=0;i<=1;i++)for(let j=0;j<4;j++){
+        const angle=j*PI/2,rad=r*(1-.32*i);
+        ring(i*x,i*y+rad*cos(angle),z+rad*sin(angle),hx,hy-14,c*(1+.18*cos(angle)),j,4,i);
+      }
+      return b;
+    }
+    const legs=[-1,1].map(s=>{
+      const z=s*19,shade=(id===1?.21:id===4?.74:.58);
+      return {lower:link(1,0,z,4.1,shade),upper:link(1,0,z,6.4,.65),
+        toes:[link(29,-1,z-5,2.9,shade),link(34,-2,z+2,3,shade),link(-18,-2,z,3.2,shade)]};
+    });
+    const torso=shell(f.body,hx,hy,.85,12),tail=shell(f.tail,125,id===9?239:id===4?186:172,.84,8);
+    const skull=shell(juvenile?[[240,53,67],[251,32,82],[267,15,87],[287,7,87],[305,7,79],[320,13,72],[329,23,54],[342,31,42],[356,34,40],[366,36,38]]:f.head,cx,cy,.92,16);
+    const crest=f.crest&&shell(f.crest,223,51,.46,8);
+    const geometry=new T.BufferGeometry(),p=new T.Float32BufferAttribute(pos,3);
+    p.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',p);
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geometry.setIndex(ix);
+    const rig={geometry,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2),bill:new T.Vector3()};
+    rig.mouth=new T.Vector3();
+    const v=new T.Vector3(),vertical=new T.Vector3(0,1,0);
+    function span(b,x,y,X,Y){
+      b.position.set(x,y,0);b.rotation.z=Math.atan2(Y-y,X-x);b.scale.x=hypot(X-x,Y-y);
+    }
+    rig.project=(a,camera,cam,focal,length)=>{
+      const g=a.gait,{heading,dip,hop,swallow=0,alert=0}=g;
+      const unit=k*length;
+      rig.origin.set(a.x,a.y-(g.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
+      const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
+      const bob=(g.feet?.[0].lift||0)+(g.feet?.[1].lift||0);
+      const hipY=f.foot-hy-f.knee*dip-16*hop+7*bob+5*alert;
+      for(let i=0;i<2;i++){
+        const foot=g.feet?.[i],leg=legs[i];
+        const x=foot?foot.x/unit:(i-.5)*35;
+        const y=(foot?.y||0)/unit+4+hop*19;
+        const ankleX=x*.6-18-16*dip,ankleY=y+.51*(hipY-y);
+        for(const toe of leg.toes){toe.position.set(x,y,0);toe.rotation.z=-.39*hop-.29*(foot?.lift||0)}
+        span(leg.lower,x,y,ankleX,ankleY);
+        span(leg.upper,ankleX,ankleY,8,hipY);
+      }
+      // The sternum pivots around the seated hip. Tail and cheek inherit
+      // this rotation; the last centimetres are neck extension, not sliding.
+      // The crouch shifts the weight over the planted feet. On an incline,
+      // pitch relative to the ground to keep breast and tail clear of it.
+      const reach=length*.4;
+      const slope=dip&&g.soil?clamp(Math.atan2(g.soil(a.x+reach*cos(heading),a.z+reach*sin(heading))-rig.origin.y,reach),-.3,.3):0;
+      torso.rotation.z=(slope-f.pitch)*dip+.097*swallow+.088*hop-.045*bob+.06*alert;
+      torso.position.set(-f.pivot,0,0).applyQuaternion(torso.quaternion);
+      torso.position.x+=f.pivot*(1-dip);torso.position.y+=hipY;
+      tail.position.set(125-hx,hy-(id===9?239:id===4?186:172),0).applyQuaternion(torso.quaternion).add(torso.position);
+      tail.rotation.z=torso.rotation.z-.13*dip-.18*(a.action?.tail||0);
+      skull.position.set(cx-hx,hy-cy,0).applyQuaternion(torso.quaternion).add(torso.position);
+      skull.position.x+=6*bob;skull.position.y+=7*swallow;
+      skull.rotation.z=(slope-f.probe)*dip+.34*swallow+.18*alert-.06*bob;
+      reachSoil(rig,g,skull,v.set(bx-cx,cy-by,0),unit);
+      if(crest){
+        crest.position.set(223-cx,cy-51,0).applyQuaternion(skull.quaternion).add(skull.position);
+        crest.rotation.z=skull.rotation.z-.93*(a.action?.crest||0);
+      }
+      for(let j=0;j<bones.length;j++){
+        const o=bones[j];o.updateMatrix();
+        const end=bones[j+1]?.userData.first??p.count;
+        for(let i=o.userData.first;i<end;i++){
+          v.fromArray(pos,i*3).applyMatrix4(o.matrix);p.setXYZ(i,v.x*k,v.y*k,v.z*k);
+        }
+      }
+      p.needsUpdate=true;
+      rig.mouth.set((bx-cx)*.45,(cy-by)*.45,0).applyMatrix4(skull.matrix).multiplyScalar(k);
+      rig.bill.set(bx-cx,cy-by,0).applyMatrix4(skull.matrix).multiplyScalar(unit).applyQuaternion(rig.q).add(rig.origin);
+      v.set(ex-cx,cy-ey,ez*side).applyMatrix4(skull.matrix).multiplyScalar(k);
+      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
+    };
+    return rig;
+  }
   // Local axes in resting body lengths. Separate bones keep the toes planted
   // as the hips compress. The head and bill share the final neck transform.
   function thrush(form){
@@ -385,7 +514,9 @@ const BirdFlight=(()=>{
       oval(-.028,.009,s*.059,.04,.006,.006,skin,0,9,5);
       const shin=joint();
       oval(0,.111,s*.059,.013,.123,.013,skin,0,10,6);
-      legs.push({foot,shin});
+      const thigh=joint();
+      oval(0,.056,s*.059,.018,.07,.017,skin,0,8,4);
+      legs.push({foot,shin,thigh});
     }
     const torso=joint();
     oval(0,0,0,.277,.161,.144,(_,v,dx,dy)=>[.619+dx*.676-dy*.18,.437-dy*.90-dx*.52,1.16]);
@@ -422,25 +553,35 @@ const BirdFlight=(()=>{
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geometry.setIndex(ix);
     const rig={geometry,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2),bill:new T.Vector3()};
+    rig.mouth=new T.Vector3();
     const v=new T.Vector3(),vertical=new T.Vector3(0,1,0);
     rig.project=(a,camera,cam,focal,length)=>{
-      const {dip,hop,heading,nurse}=a.gait;
-      rig.origin.set(a.x,a.y,a.z);rig.q.setFromAxisAngle(vertical,-heading);
+      const {dip,hop,heading,nurse,swallow=0}=a.gait;
+      rig.origin.set(a.x,a.y-(a.gait.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
       const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
       const bob=(a.gait.feet?.reduce((v,f)=>v+f.y,0)||0)/length;
-      const angle=.62-.715*dip+.13*hop-.33*bob;
+      const angle=.62-(nurse?.715:1.01)*dip+.13*hop-.33*bob+.09*swallow;
       torso.position.set(-.019+.04*dip,.343-.104*dip-.032*hop+.19*bob,0);
       torso.rotation.z=angle;
+      if(!nurse)torso.position.set(.073,.051,0).applyQuaternion(torso.quaternion)
+        .add(v.set(-.049+.014*dip,.259-.062*dip-.032*hop+.19*bob,0));
       for(let i=0;i<legs.length;i++){
-        const {foot,shin}=legs[i],step=a.gait.feet?.[i];
+        const {foot,shin,thigh}=legs[i],step=a.gait.feet?.[i];
         foot.position.set((step?.x||0)/length-.04*hop,(step?.y||0)/length+.064*hop,0);
         foot.rotation.z=-.5*hop-.29*(step?.lift||0);
         shin.position.copy(foot.position);
         // Solve from the toes up to the compressed hip, not a shared
         // pivot: the support foot stays put while the other passes it.
         const x=-.077+.064*dip-foot.position.x,y=.211-.071*dip-.04*hop-foot.position.y;
-        shin.rotation.z=Math.atan2(-x,y);
-        shin.scale.y=hypot(x,y)/.222;
+        // Fold each hock back as the hip descends. Keep the original
+        // nest stance intact when reaching out to feed the chicks.
+        const hockX=nurse?x:x*.68-.036*dip,hockY=nurse?y:y*.68;
+        shin.rotation.z=Math.atan2(-hockX,hockY);
+        shin.scale.y=hypot(hockX,hockY)/.222;
+        thigh.position.copy(foot.position).add(v.set(hockX,hockY,0));
+        const upperX=x-hockX+.036,upperY=y-hockY+.047;
+        thigh.rotation.z=Math.atan2(-upperX,upperY);
+        thigh.scale.setScalar(nurse?0:1);thigh.scale.y=nurse?0:hypot(upperX,upperY)/.112;
       }
       tail.position.set(-.198,.008,0).applyQuaternion(torso.quaternion).add(torso.position);
       tail.rotation.z=angle+.07-.21*dip-.17*hop;
@@ -453,6 +594,10 @@ const BirdFlight=(()=>{
       // Keep the mandible on the food at full extension.
       v.set(.231,-.003,0).multiplyScalar(.16*dip).applyQuaternion(skull.quaternion);
       skull.position.add(v);
+      if(!nurse){
+        skull.position.y+=.025*swallow;skull.rotation.z+=.33*swallow;
+        reachSoil(rig,a.gait,skull,v.set(.231,-.003,0).multiply(skull.scale),length);
+      }
       neck.position.set(.112,.026,0).applyQuaternion(torso.quaternion).add(torso.position);
       v.copy(skull.position).sub(neck.position);
       neck.rotation.z=Math.atan2(v.y,v.x);neck.scale.x=v.length();
@@ -464,6 +609,7 @@ const BirdFlight=(()=>{
         }
       }
       p.needsUpdate=true;
+      rig.mouth.set(.098,.006,0).applyMatrix4(skull.matrix);
       rig.bill.set(.231,-.003,0).applyMatrix4(skull.matrix).multiplyScalar(length).applyQuaternion(rig.q).add(rig.origin);
       v.set(.03,.025,.11*side).applyMatrix4(skull.matrix);
       return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
@@ -1040,5 +1186,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,thrush,egretBody,waderBody,waderLegs};
+  return {plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
 })();

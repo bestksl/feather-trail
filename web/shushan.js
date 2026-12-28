@@ -352,8 +352,8 @@ const FieldFlock=(()=>{
           const dip=reduce||alert?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
           p.x+=x;p.z+=.092*sin(x*5.61)*a.face;
           p.y=soil(p.x,p.z)+liftY+.064*lift;
-          p.tilt=Wildlife.facing(4)*((alert?.14:0)-.99*dip);
-          p.poseY*=1+(alert?.085:0)-.23*dip;
+          p.gait={soil,clearance:liftY,rise:.064*lift,dip,hop:lift,heading:back?Math.PI:0,alert:alert?1:0,
+            bite:reduce||alert?-1:(u-1.7-.2*sin(a.phase))/.31,swallow:reduce||alert?0:peck(2.01+.2*sin(a.phase))};
           p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
           p.action={stage:alert?'抬头警戒':lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
           return p;
@@ -368,7 +368,8 @@ const FieldFlock=(()=>{
           p.x=first[0]+dx*k;p.z=first[2]+dz*k;
           p.y=first[1]+(second[1]-first[1])*k+.34*lift;
           p.dx=cycle%2?-dx:dx;p.dz=cycle%2?-dz:dz;
-          p.tilt=-.94*dip-.14*lift;p.poseY*=1-.17*dip;
+          p.gait={heading:Math.atan2(p.dz,p.dx),hop:lift,rise:.34*lift,dip,
+            bite:(u-1.23)/.29,swallow:abs(u-1.52)<.17?cos((u-1.52)*Math.PI/.34)**2:0};
           p.action={stage:lift>.02?'跨石短跳':dip>.1?'啄虫':u<1.24?'急停':'摆尾',tail:Wildlife.tailBeat(elapsed,a.phase)};
           return p;
         }
@@ -400,9 +401,12 @@ const FieldFlock=(()=>{
             const dy=soil(p.x+(cycle%2?-x:x),p.z)-ground;
             return {x,y:dy+(reduce?.01:.027)*f.lift,lift:f.lift};
           });
-          p.gait={feet,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
+          p.gait={feet,soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
           p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
           if(!reduce)Wildlife.listen(a,p,u,1.39,cycle%2);
+        }else if(a.id===4){
+          p.gait={soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two),
+            bite:reduce?-1:(u-1.39)/.28,swallow:reduce?0:peck(1.67)};
         }else{
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;

@@ -1637,8 +1637,15 @@ const Wildlife=(()=>{
     const lift=4*leap*(1-leap),feet=Math.sin(walk*Math.PI*4);
     const distance=hoopoe?.45*walk:.32*walk+.19*leap;
     p.x+=sign*(back?(hoopoe?.45:.51)-distance:distance);
-    p.y=soil(p.x,p.z)+.013+.011*feet*feet+.091*lift;
+    const ground=soil(p.x,p.z);
+    p.y=ground+.013+.091*lift;
     p.dx=sign*(back?-1:1);p.flip=p.dx!==restFace[a.id];
+    const steps=hoopoe?6:8,travel=steps*walk,pace=(hoopoe?.45:.32)/steps;
+    p.gait={heading:p.dx>0?0:Math.PI,soil,clearance:.013,hop:lift,rise:.091*lift,
+      feet:[0,1].map(i=>{
+        const f=stride(travel,i),x=(f.at-travel)*pace;
+        return {x,y:soil(p.x+p.dx*x,p.z)-ground+(hoopoe?.023:.017)*f.lift,lift:f.lift};
+      })};
     if(hoopoe){
       const probe=c=>ease((u-c)/.24)*ease((c+.72-u)/.26);
       const twice=Math.cos(a.phase+cycle*7.3)>-.3;
@@ -1646,13 +1653,12 @@ const Wildlife=(()=>{
       const finish=twice?2.9:1.96;
       const swallow=pulse(finish+.21,.24)+.42*pulse(finish+.48,.105);
       const crest=Math.sin(a.phase*8.21+cycle*3.9+a.landed)>.36?pulse(finish+.67,.36):0;
-      p.tilt=.24*swallow-.89*dip-.041*feet;
-      p.poseY*=1-.17*dip+.062*swallow;
+      p.gait.dip=dip;p.gait.swallow=swallow;p.gait.bite=(u-finish+.255)/.47;
       p.action={stage:walk<1?'迈步':dip>.15?'探土':swallow>.14?'仰头吞咽':crest>.08?'开冠':'观察',crest,feet};
     }else{
       const dip=pulse(1.09,.14)+(Math.sin(a.phase+cycle)>.12?pulse(1.53,.115):0);
-      p.tilt=-.98*dip-.043*feet;
-      p.poseY*=1-.19*dip;
+      const last=Math.sin(a.phase+cycle)>.12?1.53:1.09;
+      p.gait.dip=dip;p.gait.swallow=.69*pulse(last+.27,.16);p.gait.bite=(u-last)/.27;
       p.action={stage:walk<1?'快跑':lift>.03?'短跳':dip>.12?'啄虫':u<1.09?'急停':'摆尾',
         tail:tailBeat(elapsed,a.phase)*(1-.75*dip),feet};
     }
@@ -1665,6 +1671,7 @@ const Wildlife=(()=>{
     const cock=pulse(when-.335,.19),flick=pulse(when+.17,.107);
     p.gait.cock=cock*(turn?-1:1);p.gait.flick=flick;
     p.gait.rake=(t-when-.06)/.36;
+    p.gait.swallow=pulse(when+.35,.14);p.gait.bite=(t-when)/.35;
     if(cock>.16)p.action.stage='歪头听虫';
     if(flick>.2)p.action.stage='翻找落叶';
   }
@@ -1704,7 +1711,9 @@ const Wildlife=(()=>{
         const phase=stride(walk,i),x=.068*(phase.at-walk)*(1-lift);
         return {x,y:soil(p.x+forward*x,p.z)-soil(p.x,p.z)+.026*phase.lift,lift:phase.lift};
       });
-      p.gait={feet,dip:peck,hop:lift,heading:Math.PI*((forward===1?0:1)+turn)};
+      p.gait={feet,soil,clearance:.013,rise:.082*lift,dip:peck,hop:lift,heading:Math.PI*((forward===1?0:1)+turn)};
+    }else if(a.id===4){
+      p.gait={soil,clearance:.013,rise:.082*lift,dip:peck,hop:lift,heading:Math.PI*((forward===1?0:1)+turn),swallow:dip(3.06),bite:(u-2.81)/.25};
     }else{
       p.tilt=-restFace[a.id]*.62*peck;
       p.poseY*=1-.12*peck;

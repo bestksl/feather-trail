@@ -67,8 +67,7 @@ const host=new URL(process.argv[2]);assert.equal(host.hostname,'127.0.0.1');
                     id===4&&bird.stage==='啄食'?'树麻雀':bird.stage;
                   if(!stages.includes(stage)||sightings[stage]||!World.eyeVisible(bird,g)||bird.bodyFocus)continue;
                   if(night&&!(bird.eye===bird.pair[0]&&bird.eye[0]<bird.pair[1][0]))continue;
-                  if(stage==='探土'&&Math.abs(bird.tilt)<.83||stage==='树麻雀'&&Math.abs(bird.tilt)<.91||
-                    stage==='啄虫'&&Math.abs(bird.tilt)<.80)continue;
+                  if(['探土','树麻雀','啄虫'].includes(stage)&&!(bird.gait?.dip>=.92))continue;
                   if(stage==='开冠'&&bird.action.crest<.94||stage==='翻找落叶'&&bird.gait.flick<.7)continue;
                   if(stage==='跨石短跳'&&bird.y<.27)continue;
                   const {yaw,pitch,mm}=cam;

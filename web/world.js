@@ -566,10 +566,19 @@ const World = (() => {
     const body=(form?.length??b.length??lengths[id])*a.size;
     const restH=base*im.height/im.width;
     if(flight||a.gait)attention?.forget(key);
+    // An off-screen walker still needs a world position for audio and
+    // detection. Skip skinning and projecting its entire articulated mesh.
+    if((flight||a.gait)&&key!==id){
+      const p=(flightCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+      const d=-p.z,r=4*Math.max(base,body,restH);
+      const tx=cam.w/(2*scale()),ty=cam.h/(2*scale());
+      if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
+        return {id,key,x,y,z,mode,flight,visible:false,inFrame:false,depth:d};
+    }
     if(a.gait){
       const rigKey='ground:'+(form?.key??id)+':'+key;
       let rig=rigs.get(rigKey);
-      if(!rig){rig=BirdFlight.thrush(form);rigs.set(rigKey,rig)}
+      if(!rig){rig=id===22?BirdFlight.thrush(form):BirdFlight.forager(id,form,base/body);rigs.set(rigKey,rig)}
       const frame=rig.project(a,camera,cam,scale(),body);
       return {id,key,x,y,z,mode,air:0,wing:-1,flight:false,rig,rigKey,length:body,
         guest:false,gait:a.gait,shared:a.shared,wait:a.wait,maskKey:id,action:a.action,stage:a.action?.stage,
@@ -586,18 +595,6 @@ const World = (() => {
           guest:a.guest,shared:a.shared,wait:a.wait,action:a.action,stage:a.action?.stage,...frame};
       }
       const axis=b.plateMm?body:base*flightWidth[model];
-      // Secondary birds only join the visible flock. Avoid skinning wings
-      // and projecting every vertex when the entire bird (including the
-      // foot-to-flight transition) is safely outside a frustum plane.
-      if(key!==id){
-        const p=(flightCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
-        const d=-p.z,r=4*Math.max(base,axis,restH);
-        const tx=cam.w/(2*scale()),ty=cam.h/(2*scale());
-        if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
-          // A local singer that takes flight still has a world position
-          // behind the camera. Skip its wing mesh but retain the bearing.
-          return {id,key,x,y,z,mode,flight:true,visible:false,inFrame:false,depth:d};
-      }
       const rigKey='flight:'+(form?.key??id)+':'+key;
       let rig=rigs.get(rigKey);
       const right=facing>0;
@@ -640,6 +637,8 @@ const World = (() => {
     const plumage=a.action?.tail!=null||a.action?.crest!=null;
     if(plumage&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
+    if(water?.wading&&(water.strike||water.contact))
+      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     let glance=null;
     if(!reduce&&!water&&!a.action?.feeding&&(x-cam.x)**2+(z-cam.z)**2<169){
@@ -1204,7 +1203,7 @@ const World = (() => {
         ring.visible=true;
         const foot=b.water.impact;
         if(foot)ring.position.set(foot.x,line+.019,foot.z);
-        else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d+(wading?.47:0));
+        else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
         const radius=rippleAge!=null?r*.81:foot?r*.44:r;
         ring.scale.set(radius,1,radius*.8);
@@ -1219,6 +1218,10 @@ const World = (() => {
   // bill space. The parent's transform handles bank, mirroring and pitch.
   const breedingBill=[.936,.129,.79,.091];
   const youngHeronBill=[.928,.164,.765,.116];
+  function gripFor(id,egretRight){
+    return egretRight?breedingBill:
+      id===29&&images[29].form?.label==='幼鸟'?youngHeronBill:Fishing.bills.get(id);
+  }
   function catchInBill(mesh,b,t){
     if(b.action?.talons)return Soaring.grip(mesh,b);
     if(b.action?.gnat!=null)return Soaring.gnat(mesh,b);
@@ -1233,8 +1236,7 @@ const World = (() => {
       prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
       prey.scale.setScalar(.22*b.fish);
     }else{
-      const [u,v,throatX,throatY]=b.egretRight?breedingBill:
-        b.id===29&&images[29].form?.label==='幼鸟'?youngHeronBill:Fishing.bills.get(b.id);
+      const [u,v,throatX,throatY]=gripFor(b.id,b.egretRight);
       // Turn the minnow head first, then draw it behind the opaque bill.
       // Use the plate's aspect ratio and facing, including mirrored egrets.
       const k=Math.max(0,(swallow-.38)/.62),turn=Math.min(1,swallow/.58);
@@ -1275,8 +1277,26 @@ const World = (() => {
         mesh.position.copy(b.rig.origin);mesh.quaternion.copy(b.rig.q);
         if(b.gait&&mesh.children.length){
           const shadow=mesh.children[0];
-          shadow.position.y=(-.008-.084*b.gait.hop)/b.length;
+          shadow.position.y=(.003-(b.gait.rise||0))/b.length;
           shadow.scale.set(.63,.38,1);
+          // The last successful probe lifts a grain or grub at the actual
+          // tip. Only a visible close-up needs these few triangles.
+          const bite=b.gait.bite;
+          let food=mesh.userData.food;
+          if(bite>=0&&bite<1&&b.depth<26){
+            const grain=b.id===4;
+            if(!food){
+              food=mesh.userData.food=new T.Mesh(new T.SphereGeometry(1,8,4),
+                new T.MeshBasicMaterial({color:grain?0xc39b53:b.id===22?0x88543d:0x9b873e}));
+              mesh.add(food);
+            }
+            food.visible=true;
+            mesh.worldToLocal(food.position.copy(b.rig.bill));
+            food.rotation.set(.36,.54*Math.sin(6*bite),.46);
+            const size=Math.min(1,.2+bite*12,(1-bite)*4);
+            food.scale.set(.013,.009,grain?.016:.042).multiplyScalar(size);
+            food.position.lerp(b.rig.mouth,Math.max(0,bite*4-3));
+          }else if(food)food.visible=false;
           // Only allocate the dislodged leaf for a visible foraging bird.
           const u=b.gait.rake;
           let leaf=mesh.userData.leaf;

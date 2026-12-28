@@ -1,19 +1,26 @@
 // Manual panning. The camera focuses within the field chosen by the player.
 const Pursuit=(()=>{
   let flying=false,previous=null,slip=0,burst=null;
-  let vx=0,vy=0,lostUntil=0;
+  let vx=0,vy=0,lostUntil=0,shutterRate=0;
+  // Swallows and swifts cross a telephoto frame in a fraction of a
+  // second. Meter for a frozen wingbeat. Other birds retain slow panning.
+  function flightRate(id){
+    const model=id==null?null:Wildlife.flightModel(id);
+    return model===31||model===32?3200:80;
+  }
   const eye=b=>[b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh];
   function clearMotion(){
     previous=null;cam.streak=null;slip=vx=vy=0;
   }
   // The HUD reflects the subject in the player's focus area. Observation
   // never schedules a departure or turns the lens toward a moving bird.
-  function observe(active){
-    if(flying===active)return;
-    flying=active;
+  function observe(active,id){
+    const rate=active?flightRate(id):0;
+    if(flying===active&&shutterRate===rate)return;
+    if(flying&&shutterRate!==rate)clearMotion();
+    flying=active;shutterRate=rate;
     camera.classList.toggle('pursuit',active);
     $('driveMode').textContent=active?'飞行 · 连拍':'JPEG';
-    if(!active)clearMotion();
     lens();
   }
   function reset(){
@@ -62,7 +69,8 @@ const Pursuit=(()=>{
       slip+=(Math.min(drift,4)-slip)*gain;
       vx+=(World.angle(cam.yaw-previous.yaw)*Math.cos(cam.pitch)/dt-vx)*gain;
       vy+=((cam.pitch-previous.pitch)/dt-vy)*gain;
-      cam.streak=[vx*f/80,vy*f/80];
+      const exposure=f/flightRate(b.id);
+      cam.streak=[vx*exposure,vy*exposure];
     }
     previous={key:b.key,yaw:cam.yaw,pitch:cam.pitch,x,y};
   }
@@ -132,5 +140,5 @@ const Pursuit=(()=>{
   }
   return {observe,reset,choose,step,refine,frame,status,press,release,repeat,
     get bursting(){return !!burst},get frames(){return burst?.n||0},
-    get lost(){return clock<lostUntil},get flying(){return flying},get slip(){return slip}};
+    get lost(){return clock<lostUntil},get shutterRate(){return shutterRate},get flying(){return flying},get slip(){return slip}};
 })();
