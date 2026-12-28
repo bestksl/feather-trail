@@ -158,7 +158,7 @@ const FieldFlock=(()=>{
       const p=sample(a,t);
       const from=[p.x,p.y,p.z];
       const trip={from,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
-        rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
+        rate:Wildlife.routePace(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
       if(a.rests){
         // Clear the front edge of an eave when arriving or departing.
@@ -346,25 +346,8 @@ const FieldFlock=(()=>{
       const p=Wildlife.sample(a.id,t,a);
       if(a.feeding&&!a.trip&&a.at===a.home){
         const soil=a.home.soil||soilY,liftY=.013;
-        if(a.id===4&&!a.roam){
-          // A short flurry of three hops, then a pause to look up or peck.
-          // Reverse at the far contact and always land on the rendered soil.
-          const span=3.3+.54*cos(a.phase);
-          const elapsed=t-a.landed+(a.firstVisit?a.phase*.74:0);
-          const back=(Math.floor(elapsed/span)+(a.face<0?1:0))%2,u=elapsed%span;
-          const one=blend(u/.18),two=blend((u-.25)/.19),three=blend((u-.54)/.17);
-          const stride=.19*one+.22*two+.15*three;
-          const x=back?hopLength-stride:stride;
-          const lift=reduce?0:4*(one*(1-one)+two*(1-two)+three*(1-three));
-          const peck=c=>abs(u-c)<.18?cos((u-c)*Math.PI/.36)**2:0;
-          const alert=t<a.alertUntil;
-          const dip=reduce||alert?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
-          p.x+=x;p.z+=hopSway*sin(x*5.61)*a.face;
-          p.y=soil(p.x,p.z)+liftY+.064*lift;
-          p.gait={soil,clearance:liftY,rise:.064*lift,dip,hop:lift,heading:back?Math.PI:0,alert:alert?1:0,
-            bite:reduce||alert?-1:(u-1.7-.2*sin(a.phase))/.31,swallow:reduce||alert?0:peck(2.01+.2*sin(a.phase))};
-          p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
-          p.action={stage:alert?'抬头警戒':lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
+        if(a.id===4){
+          Wildlife.seedHops(a,p,t,soil,a.roam?.275:hopLength,a.roam?.044:hopSway,reduce);
           return p;
         }
         if(a.stones&&!reduce){
@@ -413,9 +396,6 @@ const FieldFlock=(()=>{
           p.gait={feet,soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
           p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
           if(!reduce)Wildlife.listen(a,p,u,1.39,cycle%2);
-        }else if(a.id===4){
-          p.gait={soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two),
-            bite:reduce?-1:(u-1.39)/.28,swallow:reduce?0:peck(1.67)};
         }else{
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;
@@ -2062,8 +2042,8 @@ const ShushanLocal=(()=>{
         }
         seats.push([.27,.69,1.18,1.56].map(d=>[a.x+d,a.y+.015,a.z]));
       }
-      pair(224,'crown-red',[...seats[0].slice(0,2),...seats[1].slice(0,2).reverse()],0,4.9,.143,.65,.56);
-      pair(3,'crown-eye',[...seats[0].slice(2),...seats[1].slice(2).reverse()],.74,6.4,.189,.8,.54);
+      pair(224,'crown-red',[...seats[0].slice(0,2),...seats[1].slice(0,2).reverse()],0,4.9,.122,.65,.97);
+      pair(3,'crown-eye',[...seats[0].slice(2),...seats[1].slice(2).reverse()],.74,6.4,.136,.8,.98);
       const stalks=[];
       for(let j=0;j<12;j++){
         const z=16.85+.212*j+.042*sin(j*3.8),x=bank(z)-.22+.15*sin(j*2);
@@ -2085,8 +2065,8 @@ const ShushanLocal=(()=>{
         add(leaves,end.x,end.y,end.z,.031,.23,.24,1.88,.3,-.36,1.24);
         stalks.push([fork.x-.078,fork.y+.009,fork.z+.048]);
       }
-      pair(245,'reed-a',stalks.slice(2,6),0,5.3,.21,.85,.58);
-      pair(245,'reed-b',stalks.slice(7,11),1.6,7.3,.23,.87,.56);
+      pair(245,'reed-a',stalks.slice(2,6),0,5.3,.157,.85,1.02);
+      pair(245,'reed-b',stalks.slice(7,11),1.6,7.3,.174,.87,.96);
     }
     const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
     function thicket(t,viewer,emit){
@@ -2102,14 +2082,19 @@ const ShushanLocal=(()=>{
         const face=(first>.5&&back<.5?1:-1)*dir;
         let p;
         if(u>=stay){
-          const trip={from,to,start:t-(u-stay),duration,type:'flight',rate:Wildlife.frequency(id),
+          const trip={from,to,start:t-(u-stay),duration,type:'flight',rate:Wildlife.routePace(id),
             height:.36,bend:.17,departFace:-dir};
           p=Wildlife.sample(id,t,{id,at:from,phase,trip,size,face:dir});
         }else{
           const [x,y,z]=from.map((v,i)=>v+(next[i]-v)*step);
-          const tilt=quiet?0:sin(u*4+phase)*.035+.11*Math.pow(max(0,sin(u*6.7+phase)),6);
-          p={x,y:y+.097*lift,z,mode:'rest',wing:-1,air:0,size,face,flip:face!==Wildlife.facing(id),
-            poseX:1-.04*lift,poseY:1+.024*lift,tilt:-face*tilt,action:{stage:lift>.02?'跳枝':'停栖'}};
+          // A short probe and a head turn in between the two real contacts.
+          const rest=quiet?0:blend((u-.51-beat)/.17)*blend((stay*.65-u)/.17);
+          const v=(u-.51-beat)%(beat*8);
+          const tilt=rest&&v<beat*2?.24*rest*sin(Math.PI*v/(beat*2))**2:0;
+          const scan=rest*blend((v/beat-3)/.9)*blend((6.45-v/beat)/1.1);
+          p={x,y:y+.067*lift,z,mode:'rest',wing:-1,air:0,size,face,flip:face!==Wildlife.facing(id),
+            poseX:1-.04*lift,poseY:1+.024*lift,tilt:-face*tilt,
+            action:{stage:lift>.02?'跳枝':tilt>.1?'探啄':'停栖',scan}};
         }
         emit(id,p,key);
       }

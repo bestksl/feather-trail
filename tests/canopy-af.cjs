@@ -16,10 +16,15 @@ const {chromium}=require('playwright');
     });
     await p.goto('https://wild.test/?map=shushan&v=4&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4);
-    await p.evaluate(()=>World.preload([224,3,245]));
+    // The crown and reed pairs live in the compact room. v=4 alone
+    // selects the expanded park. Exercise room coordinates offline.
     await p.evaluate(()=>{
-      // Freeze the field tick, leaving real DOM touch events and WebGL active.
       FramePace.frame=()=>false;
+      Object.defineProperty(LiveRoom,'self',{get:()=>({id:1})});
+      World.center(4);
+    });
+    await p.evaluate(()=>World.preload([224,3,245,...Wildlife.ids()]));
+    await p.evaluate(()=>{
       window.sampleAt=t=>{
         clock=t;group=World.flock(t);
         for(let i=0;i<24;i++)track(1/30);

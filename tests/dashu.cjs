@@ -5,7 +5,7 @@ const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64})});
 const sources=['fishing','green','woodland','ridge','patina','kaifuhalls','kaifuforest','kaifu','shushangates','westpark','dashuheight','monkeypark','foothills','dashu','dashuscene','shushan','parkroute'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
 const {S,P,K,room}=vm.runInNewContext(sources+';({S:Shushan,P:ParkRoute,K:KaifuPark,room:LiveRoom})',{LiveRoom:{self:null},THREE:T,document,atob,
-  Wildlife:{sample:(_,t,a)=>({x:a.at[0],y:a.at[1],z:a.at[2]}),alarm:()=>0,frequency:()=>6,hunting:()=>false},matchMedia:()=>({matches:false})});
+  Wildlife:{sample:(_,t,a)=>({x:a.at[0],y:a.at[1],z:a.at[2]}),alarm:()=>0,frequency:()=>6,routePace:()=>6,hunting:()=>false},matchMedia:()=>({matches:false})});
 assert.equal(S.stations.length,44);
 assert.deepEqual([S.bank(0)-S.westEdge,S.limit-S.north],[3480,3180]);
 assert.equal(S.stations[22].z-S.stations[29].z,280);

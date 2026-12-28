@@ -2037,7 +2037,9 @@ const Dashu5Scene=(()=>{
         wings.setColorAt(i*2,color);wings.setColorAt(i*2+1,color);
         const rx=11+(i%5)*3.5,rz=9+(i%3)*4.5;
         const roof=18*Math.sqrt(1-Math.max((rx+1)/30,(rz+1)/26)**2);
-        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,h:wy+min(9+(i%5)*2.8,roof+2.4),off:i*.47});
+        const size=.60+.045*(i%5);
+        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,h:wy+min(9+(i%5)*2.8,roof+2.4),
+          size,beat:2.72/size,period:7+i%3,off:i*.47});
       }
       const prevTick=districtTick;
       districtTick=(lx,lz,t)=>{
@@ -2048,12 +2050,15 @@ const Dashu5Scene=(()=>{
         for(let i=0;i<count;i++){
           const f=flock[i],a=f.phase+t*f.speed,y=f.h+sin(t*.8+f.phase)*.8;
           const x=cx+cos(a)*f.rx,z=cz+sin(a)*f.rz,angle=Math.atan2(-cos(a)*f.rz,-sin(a)*f.rx);
-          const size=.60+.045*(i%5);
+          const size=f.size;
           pose.position.set(x,y,z);pose.rotation.set(0,angle,0,'YXZ');pose.scale.set(.304,.088,.088).multiplyScalar(size);
           pose.updateMatrix();bodies.setMatrixAt(i,pose.matrix);
           pose.position.set(x+.25*size*cos(angle),y,z-.25*size*sin(angle));pose.scale.setScalar(size);
           pose.updateMatrix();heads.setMatrixAt(i,pose.matrix);
-          const flap=sin(t*6+f.off)*.48;
+          // Short glides between bouts, without changing the orbit.
+          const cycles=t*f.beat+f.off;
+          const power=min(1,max(0,abs(cycles%f.period-2)-.54));
+          const flap=sin(cycles*2*PI)*.48*power+.09*(1-power);
           for(let j=0;j<2;j++){
             const side=j*2-1,w=side*.37*size*cos(flap);
             pose.position.set(x+w*sin(angle),y+.37*size*sin(flap),z+w*cos(angle));

@@ -83,6 +83,17 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           m.getMatrixAt(i,matrix);
           return new THREE.Vector3(0,0,z).applyMatrix4(matrix);
         };
+        // Measure the two size extremes at 30 fps through a few glides.
+        const beats=[0,0],prev=[0,0];
+        for(let j=0;j<=120;j++){
+          World.field.prepare(j/30,[],camera);
+          for(const [k,i] of [0,4].entries()){
+            const height=at(wings,2*i).y-at(body,i).y;
+            if(prev[k]<0&&height>=0)beats[k]++;
+            prev[k]=height;
+          }
+        }
+        if(!(beats[0]>beats[1]&&beats[1]>=8))throw Error('aviary beat counts '+beats);
         for(const t of [0,4,7,11,15,18,23]){
           World.field.prepare(t,[],camera);
           if(!wings.visible||!body.visible)throw Error('aviary hidden near entrance');

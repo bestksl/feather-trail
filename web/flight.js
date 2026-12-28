@@ -1127,11 +1127,26 @@ const BirdFlight=(()=>{
     function look(key,id,a,t,cam,eye,aspect,face,owl,screened,eyeHeight){
       const dx=cam.x-a.x,dz=cam.z-a.z,dy=a.y+eyeHeight-cam.y;
       const distance=hypot(dx,dy,dz),limit=owl?12:8.8;
-      if(distance>=limit||a.mode!=='rest'||a.feeding||a.tilt||a.trunk||a.water||a.gait||a.action){
+      const scan=a.action?.scan;
+      if(distance>=limit||a.mode!=='rest'||a.feeding||a.trunk||a.water||a.gait||
+         (a.action&&(scan==null||owl||a.rear))){
         nearby.delete(key);return null;
       }
       let s=nearby.get(key);
-      if(!s||s.id!==id||s.rear!==a.rear||s.landed!==a.landed||t<s.last||t-s.last>.75){
+      if(scan!=null){
+        // Only turn the head between bouts. Reuse the same small mesh for
+        // the finder, AF and shutter, including after a hop or a lean.
+        if(!scan||a.tilt)return null;
+        if(!s||s.id!==id||s.anchor!==eye){
+          s={id,anchor:eye,rig:headRig(id,eye,aspect,face)};
+          nearby.set(key,s);
+        }
+        const k=scan*ease((limit-distance)/1.5);
+        s.rig.project(.21*face*k,.083*k,.093*face*k,.065*s.rig.radius*abs(k));
+        return s.rig;
+      }
+      if(a.tilt){nearby.delete(key);return null}
+      if(!s||s.anchor||s.id!==id||s.rear!==a.rear||s.landed!==a.landed||t<s.last||t-s.last>.75){
         s={id,rear:a.rear,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
         nearby.set(key,s);
       }
