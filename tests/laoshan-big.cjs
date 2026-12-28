@@ -157,6 +157,54 @@ for(const [x,z] of [[0,296],[0,300],[0,309.6]])assert.ok(Laoshan.walkable(x,z)&&
 
 // 4. Scene: landmarks, blockers and the lakeside ecology.
 const scene=new T.Scene(),land=Laoshan.create(scene,images);scene.updateMatrixWorld(true);
+// Both shores share a single texture, but the pagoda must not repeat
+// one front door and inscription on all 56 faces.
+{
+  const tower=scene.getObjectByName('文峰塔 · 七层八面');
+  const atlas=tower.material.map,uv=tower.geometry.attributes.uv;
+  assert.equal(uv.count,7*8*6);
+  let doors=0;
+  for(let j=0;j<7;j++){
+    const row=new Set();
+    for(let side=0;side<8;side++){
+      const tiles=new Set();
+      for(let i=0;i<6;i++){
+        const k=48*j+side*6+i,u=uv.getX(k),v=uv.getY(k);
+        assert(u>0&&u<1&&v>0&&v<.5,'tower samples the temple atlas strip');
+        tiles.add(Math.floor(u*4)+4*Math.floor((.5-v)*4));
+      }
+      assert.equal(tiles.size,1,'tower UV crosses an octagon seam');
+      if(tiles.has(0)){assert.equal(j,0);doors++}
+      row.add([...tiles][0]);
+    }
+    assert(row.size>=3,'identical tower faces on stage '+(j+1));
+  }
+  assert.equal(doors,1);
+  for(const name of ['中庙 · 红墙','圣妃庙 · 红墙']){
+    const mesh=scene.getObjectByName(name);
+    assert.equal(mesh.material.map,atlas);
+    const uv=mesh.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)assert(uv.getY(i)>.5&&uv.getY(i)<1,name+' atlas bleed');
+  }
+  assert(!land.openGround(-416.5,Z(-94.5),.29),'shrine has no footprint');
+  for(let z=-82;z>=-101;z-=.5){
+    const x=z>=-92?-412+(-79-z)*2/13:-410+(-92-z)*5/12;
+    assert(land.openGround(x,Z(z),.45),'blocked temple approach '+z);
+  }
+}
+// Scooter arrival at 东岭林缘 used to fail within 2 m of the station.
+// Test the rendered triangles, not just the smoother DEM centreline.
+{
+  const [,x,z]=stops[1].find(([name])=>name==='东岭林缘');
+  for(let i=0;i<8;i++){
+    const dx=Math.cos(i*PI/4),dz=Math.sin(i*PI/4);
+    for(let j=0;j<=10;j++){
+      const u=x+dx*.2*j,v=z+dz*.2*j;
+      const rise=land.terrainAt(u+dx*.2,v+dz*.2)-land.terrainAt(u-dx*.2,v-dz*.2);
+      assert(land.openGround(u,v,.4)&&Math.abs(rise)<=.4*.43,'unsafe approach to 东岭林缘 '+[i,j]);
+    }
+  }
+}
 // Both arrival signs share a rope post. A second foot would either
 // straddle the edge of the jetty or pass straight through the railing.
 for(const [title,z] of [['中 庙 码 头',196.212],['姥 山 岛',Z(87.75)]]){
