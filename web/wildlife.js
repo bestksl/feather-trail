@@ -889,6 +889,9 @@ const Wildlife=(()=>{
         if(site===7?Heng.deckAt(u,v)||(z-20)*(v-20)<0:site===6?Laoshan.board(u,v):Trail.board(u,v,site))break;
         if(!map.walkable(u,v,site))continue;
         const h=map.floor(u,v,site),p=[u,h,v];
+        // The autumn lake overlaps the walkable bank. Keep probing until
+        // the feet clear the same water footprint used by land birds.
+        if(site===3&&!Trail.dryPerch(p,site))continue;
         if(d>2&&h>=y+.075&&h<y+.9&&available(a,p)&&
           (typeof World==='undefined'||!World.clear||World.clear(u,v,.4))){
           p.bank=true;

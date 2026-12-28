@@ -13,7 +13,7 @@ const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const TrailGS={active:false};
 const files=['patina','groundcover','fishing','grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshanheight','laoshan','heng','catalog','soaring','wildlife'];
 const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('stride,grove,behavior,',
- 'territory,visit,depart,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,behavior,');
+ 'territory,visit,depart,bankSeat,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,behavior,');
 const world=src('world');
 const registry=world.slice(world.indexOf('const habitats ='),world.indexOf('const flightWidth='));
 const maps=vm.runInNewContext(code+'\n'+registry+'\n({habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Lowlands,Wildlife,Soaring})',
@@ -174,4 +174,12 @@ if(process.argv[2])fs.writeFileSync(process.argv[2],['site\tmap\tid\tspecies\tha
 console.log('map/species pairs',rows.length,'species',new Set(rows.map(r=>r[2])).size,'failed',faults.length);
 assert.equal(new Set(rows.map(r=>r[2])).size,Catalog.length);
 for(const i of [2,3,6,7])assert.ok(rows.some(r=>r[0]===i&&r[9]>0),'missing swimmers at '+i);
+// The first walkable half-metre sample can still be covered by the
+// autumn lake's water mesh. Follow the same approach to dry ground.
+sim.reset(3,false);
+const rim=[17.758,0,161.32];
+assert.ok(Trail.walkable(rim[0],rim[2],3)&&wet(3,rim));
+const bank=sim.bankSeat({id:57,at:[rim[0],Trail.water,rim[2]-3],phase:Math.PI/2});
+assert.ok(bank?.bank&&!wet(3,bank),'spot-billed duck must land beyond the water lip');
+assert.ok(Math.abs(bank[2]-rim[2]-.5)<.001,'use the next dry step on the same approach');
 if(faults.length){console.error(faults.join('\n'));process.exitCode=1}
