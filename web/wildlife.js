@@ -1513,20 +1513,32 @@ const Wildlife=(()=>{
       const u=elapsed%4.6-.84-roll*.7;
       const strike=u>=0&&u<.225*(3+Math.floor(roll*5))&&!low&&roll<.78;
       const f=u/.225%1;
-      const tap=strike?Math.exp(-(((f-.42)/.16)**2)):0;
-      tilt=restFace[id]*(.409+.019*Math.sin(t*2.7+a.phase)-.196*tap);
-      poseY=1-.035*tap;
+      // A fast push to the bark and a slower recoil, with a little less
+      // swing on the second and following strikes. Pivot stays on the toes.
+      const tap=strike?ease((f-.18)/.24)*(1-ease((f-.42)/.41))*(.94+.06*Math.cos(Math.floor(u/.225)*2.3)):0;
+      tilt=restFace[id]*(.409+.016*Math.sin(t*2.7+a.phase)-.15*tap);
+      poseY=1-.018*tap;
       if(!low&&!a.path&&a.at.bole){
-        // Two short sideways climbs after the volley. Turn about the
-        // actual trunk axis; a new drumming bout holds both feet fixed.
+        // Hold each grip between short bounds. Spread the climb over
+        // three separate pushes instead of skating or bobbing in place.
+        // The first push follows even the longest possible volley.
         const local=elapsed%4.6;
-        const first=ease((local-3.1)/.23),second=ease((local-3.61)/.24);
-        const along=(first+second)*.5,offset=cycle%2?1-along:along;
-        const angle=offset*(.83+.24*Math.cos(a.phase))*(a.face||1);
-        const c=Math.cos(angle),s=Math.sin(angle),u=x-trunk[0],v=z-trunk[1];
+        const t1=3.06+.16*roll,t2=3.53+.19*(1-roll),t3=4.01+.16*roll;
+        const first=ease((local-t1)/.108),second=ease((local-t2)/.121),third=ease((local-t3)/.098);
+        const along=.32*first+.4*second+.28*third,step=first+second+third;
+        const offset=cycle%2?1-along:along;
+        const u=x-trunk[0],v=z-trunk[1];
+        // A large trunk must not turn one stride into a long lateral slide.
+        const angle=offset*Math.min(1.04,.13/Math.hypot(u,v))*(a.face||1);
+        const c=Math.cos(angle),s=Math.sin(angle);
         x=trunk[0]+u*c-v*s;z=trunk[1]+u*s+v*c;
-        y+=offset*.224+.057*4*(first*(1-first)+second*(1-second));
-        action={stage:strike?'叩击':along>0&&along<1?'绕干':'贴干观察'};
+        const reach=4*(first*(1-first)+second*(1-second)+third*(1-third));
+        const grip=local<t1+.21?t1:local<t2+.23?t2:t3;
+        const brace=ease((local-grip+.096)/.096)*(1-ease((local-grip)/.068));
+        y+=offset*.166+.008*reach;
+        tilt+=restFace[id]*(.045*brace-.032*reach);
+        poseY+=.025*reach-.048*brace;
+        action={stage:strike?'叩击':step%1?'绕干':'贴干观察'};
       }
     }
     let water;
@@ -1574,6 +1586,18 @@ const Wildlife=(()=>{
     }
     return p;
   }
+  // Feet stay on the twig during preload and recoil. Between those
+  // contacts, use a ballistic arc independent of the screen refresh rate.
+  function branchHop(f){
+    if(f<=-.64||f>=1.58)return null;
+    const load=ease((f+.64)/.37)*ease(-f/.27);
+    const push=ease((f+.25)/.29)*ease((.34-f)/.30);
+    const tuck=ease(f/.31)*ease((.83-f)/.31);
+    const reach=ease((f-.54)/.27)*ease((1-f)/.19);
+    const land=ease((f-1)/.16)*ease((1.58-f)/.42);
+    return {load,push,tuck,reach,land};
+  }
+  const hopArc=f=>f>0&&f<1?4*f*(1-f):0;
   // Resting postures are analytic: sampling twice for the shutter cannot
   // advance a feeding cycle or draw a second random motion.
   function stationary(a,p,t){
@@ -1595,7 +1619,7 @@ const Wildlife=(()=>{
       scan=ease(rest*4)*ease((.89-rest)*3);
     }
     const pulse=(c,d)=>Math.abs(u-c)<d?Math.cos((u-c)*Math.PI/(2*d))**2:0;
-    let stage,dip=0;
+    let stage,dip=0,hop;
     if(p.water&&!p.water.wading){
       if(p.water.feed>.12)stage=p.water.dive?'潜水':'倒立取食';
       else if(key==='graze'||key==='paddle'||key==='scoop'){
@@ -1641,11 +1665,13 @@ const Wildlife=(()=>{
     }else if(key==='glean'&&a.at.tangent!=null){
       // Two hops along the real saddle, the second back to the contact.
       // Compensate for the taper, then lean under the twig for insects.
-      const out=ease((u-.09)/.135),back=ease((u-.57)/.15);
+      const first=(u-.104)/.146,second=(u-.57)/.15;
+      const out=Math.max(0,Math.min(1,first)),back=Math.max(0,Math.min(1,second));
+      hop=branchHop(first)||branchHop(second);
       const along=out-back,travel=.091*along;
-      const lift=4*(out*(1-out)+back*(1-back));
+      const lift=hopArc(first)+hopArc(second);
       p.x+=Math.cos(a.at.tangent)*travel;p.z+=Math.sin(a.at.tangent)*travel;
-      p.y+=.076*lift-(a.at.radius||0)*.15*travel/.1;
+      p.y+=.049*lift-(a.at.radius||0)*.15*travel/.1;
       dip=(id===3?.67:.91)*pulse(.39,.135);
       stage=lift>.08?'跳枝':dip>.24?'探枝觅虫':'观察';
     }else if(id===13){
@@ -1654,9 +1680,11 @@ const Wildlife=(()=>{
       dip=.52*reach-.26*swallow;
       stage=swallow>.1?'仰头吞咽':reach>.15?'探啄':'观察';
     }else if(fast||key==='fruit'||key==='canopy'||key==='seed'||key==='thrush'||key==='wag'){
-      const lift=pulse(.21,.102)+(busy?.72*pulse(.47,.084):0);
+      const first=(u-.14)/.14,second=(u-.422)/.112;
+      const lift=hopArc(first)+(busy?.72*hopArc(second):0);
+      if(a.at.layer!=='ground')hop=branchHop(first)||(busy&&branchHop(second));
       // Only hop vertically at a narrow twig contact, never off its end.
-      p.y+=lift*(fast?.071:.045);
+      p.y+=lift*(fast?.043:.032);
       dip=(key==='nectar'?.56:key==='fruit'?.39:fast?.33:.18)*(busy?pulse(.671,.098):pulse(.75,.15));
       if(key==='wag')dip+=.13*Math.sin(4*Math.PI*u);
       stage=lift>.15?'跳跃':dip>.23?'探啄':'观察';
@@ -1671,6 +1699,7 @@ const Wildlife=(()=>{
     if(stage){
       p.tilt-=restFace[id]*dip;p.poseY*=1-.18*dip;
       p.action={stage};
+      if(hop)p.action.hop=hop;
       if(busy)p.action.scan=(scan-pulse(.88,.105))*(variation<0?-1:1);
     }
   }
@@ -1835,6 +1864,6 @@ const Wildlife=(()=>{
   const riverHint=id=>id===174||id===160?'分流岛与千米长堤上空 · 河谷上空':id===7||id===8?'丰源湖湖心、总干渠与芦苇浅湾':
     id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥与总干渠木桩，沿西岸留意俯冲捕鱼':
     id===273||id===4?'西岸栏杆与居民楼前，留意渠坡觅食的小鸟':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
-  return {seedHops,onFoot,listen,tailBeat,islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,routePace,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {branchHop,seedHops,onFoot,listen,tailBeat,islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,routePace,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,mate,get paired(){return !!mandarin},get shared(){return !!room},get roomTime(){return room?.time}};
 })();

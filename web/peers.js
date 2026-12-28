@@ -32,6 +32,7 @@ window.PeerDemo=(()=>{
       // A distant or vanished subject must not consume the team's cooldown.
       if(!CallTrail.local(CallTrail.find(flock,d)))continue;
       report={...d,from:p};
+      p.signalAt=t;
       find.querySelector('strong').textContent=p.name+' · 我拍到了'+birds[d.id].name+'！';
       nextReport=t+45;reported.add(d.id);
     }
@@ -162,6 +163,24 @@ window.PeerDemo=(()=>{
     }
     if(cam.place===4||cam.place===5||cam.ride||FieldDrive.parked||FieldDrive.fleet?.visible||people.some(p=>p.kind))FieldDrive.update(scene,t,people,live,quality);
     if(!people.length)return;
+    // Convert the same distance clock for live and local photographers.
+    // Integrate the change in stride, so speeding up cannot reset the feet.
+    if(dt>0)for(const p of people){
+      const angle=p.step||0,delta=angle-(p.lastStride??angle);
+      p.lastStride=angle;
+      if(p.kind||dt>.4||delta<0){
+        p.sprint=p.strideOffset=p.signal=0;
+        p.signalAt=undefined;
+        continue;
+      }
+      const speed=delta/(4.6*dt);
+      const target=Math.min(1,Math.max(0,(speed-2.32)/1.2))*Math.max(0,p.forward??1);
+      const sprint=p.sprint||0;
+      p.sprint=sprint+(target-sprint)*(-Math.expm1(-dt*10));
+      p.strideOffset=(p.strideOffset||0)+delta*(2.05/4.6)*(p.sprint+sprint)*.5;
+      const cue=t-p.signalAt;
+      p.signal=!live&&cue>0&&cue<1.28?Math.sin(Math.PI*cue/1.28)**2:0;
+    }
     // The map and AI race checks need fewer samples than a walking body.
     if(!Number.isFinite(dt)||dt<0||t-lastMap>=.05-.001){
       lastMap=t;
@@ -187,7 +206,7 @@ window.PeerDemo=(()=>{
     // geometry upload. Re-evaluate visibility and name tags on every frame.
     const q=v=>Math.round((v||0)*1000);
     const pose=visible.map(p=>[p.id,p.team,p.lod,p.skin,p.rig,p.wrap,p.long,p.white,q(p.x),q(p.z),q(p.yaw),
-      q(p.pitch),q(p.look),q(p.review),q(p.hop),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.forward),q(p.strafe)].join('/')).join(';');
+      q(p.pitch),q(p.look),q(p.review),q(p.hop),q(p.stance),q(p.lift),q(p.gait),q(p.step),q(p.strideOffset),q(p.sprint),q(p.signal),q(p.forward),q(p.strafe)].join('/')).join(';');
     if(pose===lastPose)return;
     lastPose=pose;
     if(!model&&visible.length)model=PeerBody.create(scene);

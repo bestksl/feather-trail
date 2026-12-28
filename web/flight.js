@@ -1061,7 +1061,7 @@ const BirdFlight=(()=>{
     const source=(u,v)=>inverse(u,v,pos,indices,uv);
     return {project,source,eye,pos,uv,indices,edge:n-1};
   }
-  function headRig(id,eye,aspect,face){
+  function headRig(id,eye,aspect,face,foot){
     const [ex,ey]=eye,other=otherPupil(id),disc=!!other;
     const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
     const cx=disc?.708:ex-face*radius*.29;
@@ -1074,6 +1074,13 @@ const BirdFlight=(()=>{
         .map(x=>[x,radius*max(0,1-((x-cx)/(1.8*radius))**2)]);
     const n=section.length,throat=disc?ey+.264:min(.65,ey+1.52*radius/aspect);
     const rows=[0,ey*.58,ey,...[.2,.4,.6,.8,1].map(f=>blend(ey,throat,f)),1];
+    // Split the legs from the trunk of the body. The ankle row stays
+    // locked to the branch while the torso rotates above bent legs.
+    const ankle=foot?.fy??.9,hip=ankle-.21;
+    if(foot&&!disc){
+      for(const y of [hip,ankle-.123,ankle-.058,ankle])
+        if(y>rows.at(-2)+.005&&y<1)rows.splice(-1,0,y);
+    }
     const pos=new Float32Array(n*rows.length*3),uv=[],indices=[];
     const anchor=2*n+section.findIndex(([x])=>x===ex);
     for(let j=0;j<rows.length;j++)for(let i=0;i<n;i++){
@@ -1083,7 +1090,9 @@ const BirdFlight=(()=>{
     }
     const eyeOut=[ex,ey],far=other?.slice();
     const farAnchor=disc?2*n+section.findIndex(([x])=>x===other[0]):0;
-    function project(yaw,pitch,roll,lift){
+    let spring=false;
+    function project(yaw,pitch,roll,lift,hop){
+      spring=!!hop;
       const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch),cr=cos(roll),sr=sin(roll);
       let k=0;
       for(const v of rows){
@@ -1102,6 +1111,28 @@ const BirdFlight=(()=>{
           k++;
         }
       }
+      if(hop){
+        const {load,push,tuck,reach,land}=hop;
+        const compress=load+.74*land;
+        const angle=face*(.123*compress-.078*push-.049*tuck+.044*reach);
+        const c=cos(angle),s=sin(angle),px=foot.fx;
+        // Crouch, drive, draw in the toes, reach for the landing and
+        // yield under the new weight. The tail counters the pitch.
+        for(let j=0;j<rows.length;j++){
+          const v=rows[j],shin=ease((v-hip)/.164);
+          for(let i=0;i<n;i++){
+            const k=3*(j*n+i),x=pos[k]+.5-px,y=(.5-pos[k+1]-hip)*aspect;
+            const tail=ease((-face*x-.13)/.31),leg=shin*(1-tail);
+            const body=1-leg;
+            const shift=.024*compress+.012*push;
+            const knee=4*leg*body;
+            pos[k]+=body*(x*(c-1)-y*s+face*shift)
+              +face*(leg*(.041*reach-.033*tuck)-.025*compress*knee);
+            pos[k+1]-=body*((x*s+y*(c-1))/aspect+.071*compress-.028*push)
+              -.052*leg*tuck+tail*(.043*push-.045*land);
+          }
+        }
+      }
       eyeOut[0]=pos[anchor*3]+.5;eyeOut[1]=.5-pos[anchor*3+1];
       if(far){
         // Interpolate on the same meridian as the second pupil, just
@@ -1114,7 +1145,7 @@ const BirdFlight=(()=>{
     // Recover texture coordinates from exactly the triangle hit in the
     // viewfinder. No readback, extra draw or second silhouette at the bill.
     function source(u,v){
-      if(v>throat)return [u,v];
+      if(!spring&&v>throat)return [u,v];
       return inverse(u,v,pos,indices,uv);
     }
     return {project,source,eye:eyeOut,far,pos,uv,indices,radius,edge:n-1};
@@ -1124,10 +1155,11 @@ const BirdFlight=(()=>{
   // autofocus retries and the second pass used for full-size photos.
   function attention(random=Math.random){
     const nearby=new Map();
-    function look(key,id,a,t,cam,eye,aspect,face,owl,screened,eyeHeight){
+    function look(key,id,a,t,cam,eye,aspect,face,owl,screened,eyeHeight,foot){
       const dx=cam.x-a.x,dz=cam.z-a.z,dy=a.y+eyeHeight-cam.y;
       const distance=hypot(dx,dy,dz),limit=owl?12:8.8;
-      const scan=a.action?.scan;
+      const hop=foot&&a.action?.hop;
+      const scan=a.action?.scan??(hop?0:undefined);
       if(distance>=limit||a.mode!=='rest'||a.feeding||a.trunk||a.water||a.gait||
          (a.action&&(scan==null||owl||a.rear))){
         nearby.delete(key);return null;
@@ -1136,13 +1168,13 @@ const BirdFlight=(()=>{
       if(scan!=null){
         // Only turn the head between bouts. Reuse the same small mesh for
         // the finder, AF and shutter, including after a hop or a lean.
-        if(!scan||a.tilt)return null;
+        if(!hop&&(!scan||a.tilt))return null;
         if(!s||s.id!==id||s.anchor!==eye){
-          s={id,anchor:eye,rig:headRig(id,eye,aspect,face)};
+          s={id,anchor:eye,rig:headRig(id,eye,aspect,face,foot)};
           nearby.set(key,s);
         }
         const k=scan*ease((limit-distance)/1.5);
-        s.rig.project(.21*face*k,.083*k,.093*face*k,.065*s.rig.radius*abs(k));
+        s.rig.project(.21*face*k,.083*k,.093*face*k,.065*s.rig.radius*abs(k),hop);
         return s.rig;
       }
       if(a.tilt){nearby.delete(key);return null}

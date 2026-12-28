@@ -649,7 +649,7 @@ const World = (() => {
       const owl=Wildlife.owlStop(id)!=null;
       if(owl||b.motionScale<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
         attention??=BirdFlight.attention();
-        glance=attention.look(key,id,a,t,cam,eye,restH/base,facing,owl,screened,(b.fy-eye[1])*restH);
+        glance=attention.look(key,id,a,t,cam,eye,restH/base,facing,owl,screened,(b.fy-eye[1])*restH,b);
       }
     }else attention?.forget(key);
     if(a.rear&&!reduce){
@@ -1342,7 +1342,7 @@ const World = (() => {
       const shadow=mesh.children[0];
       catchInBill(mesh,b,t);
       if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
-      shadow.visible=!b.flight&&!b.clinging&&!b.water;
+      shadow.visible=!b.flight&&!b.clinging&&!b.water&&!b.action?.hop?.tuck&&!b.action?.hop?.reach;
       if(shadow.visible){
         const duck=Wildlife.duck(b.id);
         shadow.scale.set(duck?1.02:.46,duck?.19:.08,1);

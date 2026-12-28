@@ -2076,10 +2076,12 @@ const ShushanLocal=(()=>{
         const start=n%2?2:0,dir=n%2?-1:1;
         // Two quick hops with a scanning pause, then a short flight.
         const quiet=calm&&!Wildlife.shared;
-        const first=quiet?0:blend((u-.51)/beat),back=quiet?0:blend((u-stay*.65)/beat);
+        const out=(u-.51)/beat,home=(u-stay*.65)/beat;
+        const first=quiet?0:Math.min(1,Math.max(0,out)),back=quiet?0:Math.min(1,Math.max(0,home));
         const lift=4*(first*(1-first)+back*(1-back));
         const step=first-back,from=points[start],next=points[start+1],to=points[2-start];
-        const face=(first>.5&&back<.5?1:-1)*dir;
+        // Step sideways on the way back. Never mirror the bird at the apex.
+        const face=-dir;
         let p;
         if(u>=stay){
           const trip={from,to,start:t-(u-stay),duration,type:'flight',rate:Wildlife.routePace(id),
@@ -2093,8 +2095,9 @@ const ShushanLocal=(()=>{
           const tilt=rest&&v<beat*2?.24*rest*sin(Math.PI*v/(beat*2))**2:0;
           const scan=rest*blend((v/beat-3)/.9)*blend((6.45-v/beat)/1.1);
           p={x,y:y+.067*lift,z,mode:'rest',wing:-1,air:0,size,face,flip:face!==Wildlife.facing(id),
-            poseX:1-.04*lift,poseY:1+.024*lift,tilt:-face*tilt,
-            action:{stage:lift>.02?'跳枝':tilt>.1?'探啄':'停栖',scan}};
+            poseX:1,poseY:1,tilt:-Wildlife.facing(id)*tilt,
+            action:{stage:lift>.02?'跳枝':tilt>.1?'探啄':'停栖',scan,
+              hop:quiet?null:Wildlife.branchHop(out)||Wildlife.branchHop(home)}};
         }
         emit(id,p,key);
       }

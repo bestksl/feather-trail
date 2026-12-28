@@ -25,6 +25,7 @@ const AiFlock=(()=>{
       }
     }
     return {id,team,name,x:spot.x,z:spot.z,yaw:cam.yaw,pitch:0,lift:0,step:0,gait:0,
+      signalAt:undefined,signal:0,lastStride:0,strideOffset:0,sprint:0,
       speed:0,course:cam.yaw,forward:1,strafe:0,detour:0,parked:null,
       white:id%3!==1,long:id%3!==2,focus:null,focusKey:null,activity:'找鸟',
       anchorX:cam.x,anchorZ:cam.z,heading:cam.yaw,homeX:spot.x,homeZ:spot.z,dx:0,dz:0,

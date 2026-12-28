@@ -1,12 +1,13 @@
 // Count actual geometry submissions, including on repeated exposure passes.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),THREE=require('../web/three.js');
-const element=()=>({dataset:{},querySelector:()=>({}),setAttribute(){}});
+const element=()=>({dataset:{},querySelector:()=>({style:{}}),setAttribute(){}});
 const cam={w:844,h:390,x:0,y:1.6,z:0,yaw:0,pitch:0,place:4};
 const env={window:{},THREE,document:{getElementById:element},$:element,store:{get:()=>''},
   World:{cam,scale:()=>390,footing:()=>0},cam,raised:0,hold:null,
   FieldDrive:{update(){}},LiveTags:{hide(){},frame(){}},LiveRoom:{step(){}},
   Trail:{floor:()=>0},habitats:[[],[],[],[],['大蜀山'],['夜观']],Atlas:{modeLabel(){}}};
-vm.runInNewContext(['wardrobe','peerbody','peers'].map(f=>fs.readFileSync('web/'+f+'.js','utf8')).join('\n'),env);
+const {PeerBody,AiFlock}=vm.runInNewContext(['wardrobe','peerbody','aiflock','peers']
+  .map(f=>fs.readFileSync('web/'+f+'.js','utf8')).join('\n')+'\n;({PeerBody,AiFlock})',env);
 const demo=env.window.PeerDemo;
 demo.init();demo.online(true);
 for(const hz of [30,60,120])for(const mode of ['lite','field']){
@@ -23,6 +24,8 @@ for(const hz of [30,60,120])for(const mode of ['lite','field']){
     p.x=i*2/hz;p.step=p.x*4.6;
     frame(i/hz);
     assert.equal(pos.version,++previous,mode+' at '+hz+' Hz frame '+i);
+    assert.equal(p.sprint,0,'ordinary walking must not blend into sprint');
+    assert.equal(p.strideOffset,0,'walk keeps the recorded distance phase');
     frame(i/hz);
     assert.equal(pos.version,previous);
   }
@@ -38,3 +41,122 @@ for(const hz of [30,60,120])for(const mode of ['lite','field']){
   demo.realtime([]);frame(6);assert.equal(mesh.visible,false);
 }
 console.log('PASS field and lite gait at 30, 60 and 120 Hz, still pose reuse and camera transitions');
+
+// Stream real distance ticks for two live photographers. The reverse walker
+// travels just as fast, but should not switch to a forward running pose.
+const near=(a,b,eps=1e-9)=>assert.ok(Math.abs(a-b)<=eps,a+' != '+b);
+for(const hz of [30,60,120]){
+  const scene=new THREE.Scene(),frame=t=>demo.update(scene,cam,t,[]);
+  const runner={id:1,live:true,x:-1.9,z:-4,yaw:Math.PI/2,pitch:0,team:0,gait:1,lift:0,
+    step:0,forward:1,strafe:0,signalAt:0};
+  const other={...runner,id:2,z:-6,yaw:-Math.PI/2,forward:-1};
+  demo.realtime([runner,other]);frame(0);
+  const pos=scene.getObjectByName('Photographers').geometry.attributes.position;
+  const speed=3.8,dx=speed/hz;
+  let phase=0;
+  for(let i=1;i<=hz;i++){
+    for(const a of [runner,other]){a.x+=dx;a.step+=dx*4.6}
+    const last=runner.sprint;
+    frame(i/hz);
+    assert.equal(other.sprint,0);assert.equal(other.strideOffset,0);
+    assert.equal(runner.signal,0,'a live pose cannot trigger a local discovery');
+    assert.ok(runner.sprint>last&&runner.sprint-last<.3,'ease into a run');
+    const next=runner.step-runner.strideOffset;
+    const radians=(next-phase)/dx;
+    assert.ok(radians>=2.55&&radians<=4.6,'no step reversal, reset or double advance');
+    if(i===hz)near(radians,2.55,.001);
+    phase=next;
+    const before=[pos.version,runner.sprint,runner.strideOffset];
+    frame(i/hz);
+    assert.deepEqual([pos.version,runner.sprint,runner.strideOffset],before);
+  }
+  const offset=runner.strideOffset;
+  runner.gait=other.gait=0;
+  for(let i=1;i<=hz;i++){
+    const previous=runner.sprint;
+    frame(1+i/hz);
+    assert.ok(runner.sprint>=0&&runner.sprint<=previous);
+    near(runner.strideOffset,offset);
+  }
+  assert.ok(runner.sprint<.0001&&!demo.moving);
+  runner.gait=1;runner.step+=4.6/hz;frame(2+1/hz);
+  near(runner.step-runner.strideOffset-phase,4.6/hz,.00001);
+  runner.step=0;frame(2+2/hz);
+  assert.equal(runner.strideOffset,0);assert.equal(runner.sprint,0);
+  runner.step=.5;frame(2+3/hz);assert.ok(runner.sprint>0);
+  frame(3);assert.equal(runner.sprint,0);assert.equal(runner.strideOffset,0);
+  demo.realtime([]);
+}
+
+// Check actual vertices, not only the animation flags. On level ground an
+// ordinary stride has a planted boot. Mid-run there is a short aerial phase.
+const actor={id:0,x:0,z:0,yaw:0,pitch:0,lod:0,gait:1,forward:1,step:Math.PI/2};
+const stage=new THREE.Scene(),model=PeerBody.create(stage);
+function pose(p){
+  model.update([p],()=>0);
+  const a=stage.getObjectByName('Photographers').geometry.attributes.position;
+  return a.array.slice(0,a.updateRanges[0].count);
+}
+const foot=(v,n,axis)=>[0,1,2,3].reduce((h,j)=>h+v[(12*n+j)*3+axis],0)/4;
+const walk=pose(actor),run=pose({...actor,sprint:1});
+for(const leg of [0,1]){
+  near(foot(walk,leg,1),0,.0001);
+  near(foot(walk,leg,2),(leg?1:-1)*Math.asin(.965)/(.965*4.6),.0001);
+  assert.ok(foot(run,leg,1)>.02&&Math.abs(foot(run,leg,2))>.35,'airborne with a longer stride');
+}
+assert.deepEqual(walk,pose({...actor,step:actor.step+1,strideOffset:1}));
+assert.deepEqual(pose({...actor,gait:0,sprint:1}),pose({...actor,gait:0}));
+const kit={...actor,lod:2,skin:'ember',rig:32,gait:0};
+assert.notDeepEqual(pose(kit),pose({...kit,signal:1}));
+assert.deepEqual(pose({...kit,lift:1}),pose({...kit,lift:1,signal:1}),'both hands on the raised camera');
+
+// Exercise the actual local follow and discovery paths, with no socket.
+let crew;
+Object.assign(env,{ready:true,target:null,BirdRace:{running:false},dialog:{open:false},
+  Math:Object.assign(Object.create(Math),{random:()=>0}),
+  camera:{classList:{contains:()=>false}},FieldInsects:{searching:false},Macro:{active:false},
+  birds:[{name:'翠鸟'}],CallTrail:{local:b=>!!b,find:(group,d)=>group.find(b=>b.key===d.key)}});
+Object.assign(env.World,{wide:62,clear:()=>true,peerSight:()=>true,angle:a=>Math.atan2(Math.sin(a),Math.cos(a)),
+  bearing:()=>({az:.5,range:8})});
+env.FieldDrive.update=(_scene,_t,people)=>{crew=people};
+env.store.get=k=>k==='aiSquad'?'0,3':'';
+cam.mm=62;
+demo.online(false);demo.init();
+const field=new THREE.Scene(),step=(t,birds=[])=>demo.update(field,cam,t,birds);
+step(0);
+const [ally,rival]=crew;
+for(let i=1;i<=90;i++){cam.z-=3.4/60;step(i/60)}
+assert.ok(ally.sprint>.7&&ally.strideOffset>0,'AI catches up on foot');
+for(let i=91;i<=330;i++)step(i/60);
+assert.ok(ally.sprint<.001&&ally.gait<.001,'AI stops after catching up');
+const bird={id:0,key:'local',x:ally.x,y:3,z:ally.z-6};
+AiFlock.celebrate(ally,bird,5.6);
+AiFlock.celebrate(rival,bird,5.6);
+assert.equal(ally.discovery.key,bird.key);assert.equal(rival.discovery,null);
+step(5.6,[bird]);assert.equal(ally.signalAt,5.6);
+assert.equal(rival.signalAt,undefined);
+for(let i=1;i<=32;i++)step(5.6+i/50,[bird]);
+near(ally.signal,1);assert.equal(rival.signal,0);
+for(let i=33;i<=66;i++)step(5.6+i/50,[bird]);
+assert.equal(ally.signal,0,'return hand to the lens after the discovery cue');
+
+// A station change reuses the same photographer object. Even when both
+// stride counters are zero, the old cue must not rebound on the next tick.
+function checkReset(t){
+  for(const at of [t,t+.02]){
+    step(at);
+    assert.equal(ally.signal,0,'do not point at a bird from the previous station');
+    assert.equal(ally.signalAt,undefined);
+    assert.equal(ally.strideOffset,0);assert.equal(ally.sprint,0);
+  }
+}
+cam.z-=15;step(7);
+ally.signalAt=7;
+step(7.32);step(7.64);
+near(ally.signal,1);assert.equal(ally.step,0);assert.equal(ally.lastStride,0);
+cam.z-=15;checkReset(7.66);
+// A long pause resets the animation without replacing the actor or
+// changing station. Its elapsed cue time is still within the 1.28s window.
+ally.signalAt=7.68;step(7.84);assert.ok(ally.signal>0);
+checkReset(8.34);
+console.log('PASS live and local sprint, stride continuity, stopping and ally-only discovery gesture');
