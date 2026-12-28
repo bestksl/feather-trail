@@ -20,10 +20,18 @@ const FieldFlock=(()=>{
     }
     // Sampling in camera space keeps the first patch in the arrival view.
     // Reserve the entire hopping lane, not just the first foot position.
-    function strip(row,col){
-      const d=depth+row*1.85+rand(-.29,.29);
+    // Urban sparrows will also feed along the near edges of a broad
+    // approach. Keep the middle free for feet. Prefer a side-on view of
+    // the hopping lane, with the same actual scale as the distant birds.
+    const edge=s*c>0?-1:1;
+    function strip(row,col,near=0){
+      const d=(near===1?3.89+.38*row:near===2?6.44+1.08*row:depth+row*1.85)+rand(-.29,.29);
       let r=centre+col*1.29+rand(-.12,.12);
-      if(station.depth!=null&&d<8.65)return;
+      if(near===1){
+        const side=seats.length===0?edge:col<0?-1:1;
+        r=side*(1.43+.68*abs(col))+.18*offset;
+      }else if(near===2)r*=.81;
+      if(!near&&station.depth!=null&&d<8.65)return;
       if(station.halfW>10&&row<2){
         // Leave a clear viewing angle between parallel feeding strips on
         // broad forecourts. Test the adjusted strip against the paving too.
@@ -32,7 +40,8 @@ const FieldFlock=(()=>{
           return abs(q-d*(dx*c+dz*s)/(dx*s-dz*c))>.58;
         });
         if(!clear(r)){
-          const open=[.72,-.72,1.44,-1.44,2.16,-2.16].map(v=>r+v).find(v=>abs(v)<4.7&&clear(v));
+          const open=[.72,-.72,1.44,-1.44,2.16,-2.16].map(v=>r+v)
+            .find(v=>abs(v)<(near===1?2.86:4.7)&&(!(near===1)||abs(v)>1)&&clear(v));
           if(open==null)return;
           r=open;
         }
@@ -57,13 +66,14 @@ const FieldFlock=(()=>{
     // gate may reject several candidates along the edge of the path.
     for(let i=0;i<64&&seats.length<count&&places.length;i++){
       const row=rand(-.5,1.95),col=rand(-1.86,1.86);
-      const spots=strip(row,col);
+      const near=flock&&i<26?(seats.length<min(3,count-1)&&i<13?1:2):0;
+      const spots=strip(row,col,near);
       if(!spots)continue;
       const alt=strip(row+3,-col)??strip(row+3,col);
       const id=flock?4:other;
       const refuge=places.pop(),rests=[refuge];
       seats.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,
-        spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],refuge,rests,
+        tolerance:near?.395+.061*abs(offset):1,spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],refuge,rests,
         startHigh:seats.length>0&&rng()<.26,phase:rand(0,6.28),size:rand(.94,1.06),face:rng()<.5?-1:1});
     }
     for(const bird of seats)if(places.length)bird.rests.push(places.pop());
@@ -96,8 +106,8 @@ const FieldFlock=(()=>{
   }
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,stones,startHigh},i)=>({
-      rests,stones,startHigh,
+    const members=seats.map(({home,refuge,tolerance=1,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,stones,startHigh},i)=>({
+      rests,stones,startHigh,tolerance,
       wave:i%8,id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
@@ -141,7 +151,7 @@ const FieldFlock=(()=>{
     // Called for both current and potential perches every frame. Avoid
     // constructing argument arrays for each bird in a large flock.
     function alarmAt(a,point,cam,screened,feeding){
-      return Wildlife.alarm(a.id,point[0],point[1],point[2],cam,screened,feeding);
+      return Wildlife.alarm(a.id,point[0],point[1],point[2],cam,screened,feeding,feeding?a.tolerance:1);
     }
     // Keep the current feet fixed. Only reassign the *next* branch, avoiding
     // an immediate return unless all other contacts are unsafe.
@@ -230,7 +240,7 @@ const FieldFlock=(()=>{
           a.paused+=max(0,a.alertUntil-a.pauseAt);a.pauseAt=null;
         }
         const gap=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
-        if(gap<((cam.flushRadius??5.2)+2.3)**2){
+        if(gap<(((cam.flushRadius??5.2)+2.3)*a.tolerance)**2){
           guarded.add(a.stop);a.party.clear=t;
         }
         if(a.away||a.trip||a.depart!=null||t<a.retryAfter||
@@ -415,9 +425,10 @@ const FieldFlock=(()=>{
           p.dx=cycle%2?-dx:dx;p.dz=cycle%2?-dz:dz;
           const load=blend((u-.44)/.13)*blend((.69-u)/.12)+blend((u-.95)/.095)*blend((1.19-u)/.14);
           p.gait={heading:Math.atan2(p.dz,p.dx),hop:lift,rise:.34*lift,dip,load,
-            bite:(u-1.23)/.29,swallow:abs(u-1.52)<.17?cos((u-1.52)*Math.PI/.34)**2:0};
-          Wildlife.turnOnFoot(p.gait,u,span,cycle);
+            feet:[{x:-.016,y:0,lift:0},{x:.016,y:0,lift:0}]};
           p.action={stage:lift>.02?'跨石短跳':dip>.1?'啄虫':u<1.24?'急停':'摆尾',tail:Wildlife.tailBeat(elapsed,a.phase)*(1-.78*lift)+.29*load};
+          Wildlife.chaseFly(a,p,u-1.23,cycle);
+          Wildlife.turnOnFoot(p.gait,u,span,cycle);
           return p;
         }
         if(a.id===9||a.id===1){
@@ -450,7 +461,7 @@ const FieldFlock=(()=>{
           });
           p.gait={feet,soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
           p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
-          if(!reduce)Wildlife.listen(a,p,u,1.39,cycle%2);
+          if(!reduce)Wildlife.listen(a,p,u,1.39,cycle);
         }else{
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;
@@ -3148,11 +3159,22 @@ const ShushanLocal=(()=>{
           const chick=recipient(n,time),side=chick===0?0:chick===1?-1:1;
           // Turn on the rim towards the chosen mouth. The same skull bone
           // drives the pupil, the insect and the bill throughout each glance.
-          const watch=still?0:.67*pulse(s,2.79,.33)-.72*pulse(s,5.53,.39)+.5*pulse(s,6.6,.32);
-          const heading=side*.34*blend((s-2.86)/.8)*(1-blend((s-4.72)/.61));
-          const dip=feeding+(still?0:.14*pulse(s,3.08,.23)+.19*pulse(s,5.57,.38));
+          // A fast closing footstep during the post-feed check makes the
+          // adult stand tall and the brood fall silent. One window per visit,
+          // clear of the handoff, and no local reactions on the shared clock.
+          let guard=0,look=0;
+          if(pooled&&!still&&s>5.28&&s<6.64){
+            const dx=viewer.x-n.x,dz=viewer.z-n.z,d=max(.1,hypot(dx,dz));
+            const closing=-(dx*(viewer.velocityX||0)+dz*(viewer.velocityZ||0))/d;
+            const audible=blend(((viewer.flushRadius??5.2)-d)/1.6);
+            guard=audible*blend((closing-.32)/.72)*blend((s-5.28)/.36)*blend((6.64-s)/.51);
+            look=guard*dz/d;
+          }
+          const watch=still?0:.67*pulse(s,2.79,.33)-.72*pulse(s,5.53,.39)*(1-guard)+.5*pulse(s,6.6,.32)-.38*look;
+          const heading=side*.34*blend((s-2.86)/.8)*(1-blend((s-4.72)/.61))+.55*look;
+          const dip=feeding+(still?0:.14*pulse(s,3.08,.23)+.19*pulse(s,5.57,.38)*(1-guard)-.16*guard);
           const a={x:n.x-n.radius,y:n.y+.155*cupScale,z:n.z,size:1,wing:-1,mode:'rest',
-            action:{stage:feeding>.5?'喂雏':'守巢',chick},gait:{nurse:true,dip,hop:0,heading,cock:watch}};
+            action:{stage:feeding>.5?'喂雏':guard>.4?'护巢警戒':'守巢',chick,guard},gait:{nurse:true,dip,hop:0,heading,cock:watch}};
           if(s<2.4||s>7.6){
             const incoming=s<2.4,dir=incoming?-1:1,u=incoming?2.4-s:s-7.6;
             const lift=blend(u/.31),beat=s*36;
@@ -3189,6 +3211,8 @@ const ShushanLocal=(()=>{
             worm.scale.setScalar(cupScale*(1-.83*blend((s-4.08)/.11)));
             worm.visible=true;
           }
+          const quiet=reduce||night,guard=quiet?0:parent?.action?.guard||0;
+          const tip=!quiet&&s>2.4&&s<5.8&&parent?.rig?.bill;
           for(const [j,{head,bill,x,z}] of heads.entries()){
             head.visible=true;
             const fed=j===chosen,rank=(j+3-chosen)%3;
@@ -3196,15 +3220,29 @@ const ShushanLocal=(()=>{
             // through the handoff while it tips up, swallows and tucks in.
             const rise=night?0:blend((s-1.56-.29*rank)/(.74+.09*j));
             const fall=fed?blend((s-4.59)/.74):blend((s-4.9-.38*rank)/1.02);
-            const call=rise*(1-fall),quiet=reduce||night;
+            const call=rise*(1-fall)*(1-guard);
+            // Listen first with a closed gape. Between visits one chick
+            // peeks out twice while its recently fed sibling nods off.
+            const listen=quiet?0:pulse(s,1.22+.24*rank,.42);
+            const peek=!quiet&&rank===1?pulse(s,11.9,.91)+.69*pulse(s,13.23,.59):0;
+            const doze=!quiet&&fed?pulse(s,14.2,2.5)+.62*pulse(s,17.5,1.23):0;
             const swallow=fed&&!quiet?pulse(s,4.53,.27):0;
-            const tuck=fed&&!quiet?pulse(s,5.13,.48):0;
+            const tuck=fed&&!quiet?pulse(s,5.13,.48)+.39*pulse(s,5.79,.31):0;
             const turn=quiet?0:sin((5.2+j)*s+j*2.7+rank);
             const bob=quiet?0:.003*sin(4*s+j)+.006*call*sin((8+j)*s+2*rank);
-            head.position.set(x+.013+.005*turn*call,.153+call*(.042+.008*j)+bob+.017*swallow-.013*tuck,z)
+            const lift=.027*listen+.034*peek-.018*doze-.014*guard;
+            head.position.set(x+.013+.005*turn*call,.153+call*(.042+.008*j)+bob+.017*swallow-.013*tuck+lift,z)
               .multiplyScalar(cupScale).add(n);
-            head.rotation.set(.09*turn*call,(j===1?.46:j===2?-.68:0)+.12*turn*call,
-              -.23-(.63+.09*j)*call+bob*8-.34*swallow+.19*tuck);
+            const yaw=(j===1?.46:j===2?-.68:0)+.12*turn*call;
+            head.rotation.set(.09*turn*call+.29*listen-.34*doze,yaw+.74*peek*sin(3*s)+.24*doze,
+              -.23-(.63+.09*j)*call+bob*8-.34*swallow+.19*tuck-.31*listen-.37*peek+.52*doze+.24*guard);
+            // Track the actual insect across the nest. Stop short of twisting
+            // backwards when the tip reaches a sibling on the opposite side.
+            if(!fed&&tip){
+              const follow=.83*call*blend((s-2.4)/.52)*blend((5.8-s)/.6);
+              const angle=Math.atan2(tip.z-head.position.z,max(.014,head.position.x-tip.x));
+              head.rotation.y+=follow*(max(-1.1,min(1.1,angle))-yaw);
+            }
             const close=fed?blend((s-4.19)/.18):0;
             const peep=quiet||fed?1:.68+.32*(.5+.5*sin((11+j)*s+rank));
             bill.scale.y=.27+.73*call*peep*(1-close);

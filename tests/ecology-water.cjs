@@ -10,13 +10,14 @@ const math=Object.create(Math);
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const src=['patina','groundcover','fishing','trail','lowlands','lakebench','laketrees','lake','heng','catalog','wildlife']
   .map(n=>fs.readFileSync(__dirname+'/../web/'+n+'.js','utf8')).join('\n');
-const {Heng,Wildlife:w,Fishing}=vm.runInNewContext(src+'\n({Heng,Wildlife,Fishing})',
+const {Trail,Heng,Wildlife:w,Fishing}=vm.runInNewContext(src+'\n({Trail,Heng,Wildlife,Fishing})',
   {THREE,Math:math,document,atob,matchMedia:()=>({matches:false}),setTimeout});
 const land=Heng.create(new THREE.Scene(),images),life=land.lakeLife;
 const counts={pairs:0,solo:0,swims:0,dived:0,surfaced:0,stillRings:0,fish:0,hover:0,missed:0,folded:0,footprints:0,sweeps:0,dryPecks:0};
-const goals={6:['涉水','探颈啄鱼'],7:['结伴游弋'],8:['倒立取食'],16:['泥滩啄食'],25:['左右扫食'],
+const goals={6:['涉水','探颈啄鱼'],7:['结伴游弋','伴侣对望','向伴点头','点头回应'],8:['倒立取食','抖水抬喙'],16:['泥滩啄食'],25:['左右扫食'],
   26:['展翅晾羽'],29:['衔鱼'],60:['潜水','浮出换气'],179:['悬停寻鱼','扎水'],0:['叼鱼出水','衔鱼','吞鱼']};
 const seen={},fan=new THREE.Mesh();
+let bends=0,exchanges=0,shakes=0,minimumGap=Infinity;
 for(let run=0;run<24;run++){
   seed=run+1;
   const stop=Heng.plan.stations[[8,9,0,6,5,8][run%6]];
@@ -25,7 +26,7 @@ for(let run=0;run<24;run++){
   w.populate(w.lineup(7,1));w.step(0,null,view);
   for(const id of [60,179])w.exchange(id,null,view);
   counts[w.paired?'pairs':'solo']++;
-  let ring,hover;
+  let ring,hover,stroke,hello,lastTip;
   for(let i=1;i<340;i++){
     const t=i/10;
     w.step(t,null,view);
@@ -34,7 +35,30 @@ for(let run=0;run<24;run++){
       if(m.mode!=='flight'){
         assert.ok(Heng.swimmingWater(m.x,m.z),'partner off water '+[run,t,m.x,m.z]);
         assert.ok(Math.abs(m.water.line-Heng.waterAt(m.x,m.z))<.05);
-        if(m.mode==='swim')counts.swims++;
+        const lead=w.sample(7,t);
+        if(lead.water){
+          const gap=Math.hypot(m.x-lead.x,m.z-lead.z);
+          minimumGap=Math.min(minimumGap,gap);
+          assert.ok(gap>.90,'pair overlap '+[run,t,gap]);
+        }
+        if(m.mode==='swim'){
+          counts.swims++;
+          const angle=Math.atan2(m.dz,m.dx);
+          if(stroke&&t-stroke.start>.8&&t-stroke.t<.15&&Math.abs(Math.sin(stroke.angle-angle))>.002)bends++;
+          stroke={angle,t,start:stroke?.start??t};
+        }else stroke=null;
+        for(const [bird,other] of [[lead,m],[m,lead]]){
+          if(!(bird.action?.bow>.6))continue;
+          const dot=bird.dx*(other.x-bird.x)+bird.dz*(other.z-bird.z);
+          assert.ok(dot>.87&&bird.tilt<-.13&&bird.poseY<.98,'missed facing or bow');
+          assert.equal(bird.water.feed,0);
+          assert.deepEqual(w.mate(t),m,'second exposure changed partner pose');
+          if(bird.action.stage==='向伴点头')hello={t,mate:bird===m};
+          if(bird.action.stage==='点头回应'&&hello){
+            assert.ok(hello.mate!==(bird===m)&&t-hello.t>.09&&t-hello.t<.56);
+            exchanges++;hello=null;
+          }
+        }
       }
     }
     for(const id of w.ids()){
@@ -43,6 +67,13 @@ for(let run=0;run<24;run++){
       if(goals[id].includes(key)&&!seen[id+' '+key]){
         assert.deepEqual(w.sample(id,t),p,'resampling moved '+id);
         seen[id+' '+key]=[stop.name,run+1,t,+p.x.toFixed(2),+p.z.toFixed(2)];
+      }
+      if(id===8){
+        if(p.water?.feed>.8)lastTip=t;
+        if(p.water?.shake>.65){
+          assert.ok(t-lastTip<1.2&&p.water.feed===0&&p.poseY>.98&&p.tilt<-.035);
+          shakes++;
+        }
       }
       if(id===26&&p.mode==='rest'){
         Fishing.dry(fan,p.action);
@@ -120,4 +151,32 @@ for(const [id,fx,fy,ex,ey,aspect] of [[16,.4953,.9537,.7297,.0638,799/640],
 }
 w.reset(7,true,1,[],life);w.populate(w.lineup(7,1));
 assert.ok(!w.paired&&!w.sample(26,2).action?.spread);
-console.log('PASS Heng, station/seed/seconds/x/z',seen,counts);
+assert.ok(bends&&exchanges&&shakes);
+console.log('PASS Heng, station/seed/seconds/x/z',seen,counts,{bends,exchanges,shakes,minimumGap});
+// The trail river and lake have different banks and raised walkways.
+for(const site of [2,3]){
+  let pairs=0,swims=0,replies=0,minGap=Infinity;
+  for(let run=1;run<=32;run++){
+    seed=run;
+    w.reset(site,false,1);w.populate(w.lineup(site,1));w.step(0);
+    if(!w.paired)continue;
+    pairs++;
+    for(let i=1;i<600;i++){
+      const t=i*.1;
+      w.step(t);
+      const m=w.mate(t);
+      if(!m.water)continue;
+      const {x,z}=m,p=w.sample(7,t);
+      if(p.water)minGap=Math.min(minGap,Math.hypot(x-p.x,z-p.z));
+      if(m.mode==='swim')swims++;
+      if(m.action?.stage==='点头回应')replies++;
+      assert.ok(!Trail.board(x,z,site),'partner on boardwalk');
+      if(site===3)assert.ok(z< -2.9||Trail.lake3D(x,z)<.96);
+      else if(z>210)assert.ok(!Trail.islets.some(([u,v,w,d])=>Math.hypot((x-u)/w,(z-v)/d)<1.08));
+      else if(z>100)assert.ok(Trail.lake2D(x,z)<.96);
+      else assert.ok(x>Trail.shore(z)+.45&&x<Trail.far(z,2)-.45);
+    }
+  }
+  assert.ok(swims&&replies&&minGap>.90);
+  console.log('PASS pair routes',{site,pairs,swims,replies,minGap});
+}

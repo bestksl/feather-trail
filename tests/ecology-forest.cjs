@@ -75,6 +75,41 @@ for(const n of S.nests()){
   }
   assert.equal(new Set(turns.slice(0,3)).size,3);
   assert.equal(turns[0],turns[3]);
+  // Run the same camera path forwards and backwards. A fast footstep
+  // should only affect the post-feed check, even at very close range.
+  function detail(s,velocityZ=0,flushRadius=5.2,reduce=false){
+    const group=[];
+    land.parents(clock(s),{...camera.position,velocityZ,flushRadius},(a,key)=>{
+      if(!a.gait)return;
+      rig.project(a,camera,{w:960,h:540},1600,World.birds[22].length*a.size);
+      group.push({...a,key,rig});
+    });
+    land.tend(clock(s),camera,group,reduce);
+    return {p:group[0],ys:heads.map(h=>(h.position.y-n.y)/scale),
+      mouths:heads.map(h=>h.children[0].scale.y),yaw:heads.map(h=>h.rotation.y)};
+  }
+  for(let k=0;k<3;k++){
+    const meal=k*24,index=turns[k],other=(index+1)%3;
+    const first=detail(meal+1.22),last=detail(meal+1.7);
+    assert.ok(first.ys[index]-last.ys[index]>.018&&first.mouths.every(v=>v<.3));
+    assert.ok(last.ys[(index+2)%3]-first.ys[(index+2)%3]>.018);
+    const track=detail(meal+4.08,-2);
+    assert.equal(track.p.action.guard,0);
+    for(const [j,h] of heads.entries())if(j!==index){
+      const angle=Math.atan2(rig.bill.z-h.position.z,Math.max(.014,h.position.x-rig.bill.x));
+      assert.ok(Math.abs(track.yaw[j]-Math.max(-1.1,Math.min(1.1,angle)))<.24);
+    }
+    const watch=detail(meal+5.7,-1.6);
+    assert.equal(watch.p.action.stage,'护巢警戒');
+    assert.ok(watch.p.gait.heading>.45&&watch.p.gait.dip<0&&watch.mouths.every(v=>v<.3));
+    const leave=detail(meal+5.7,1.6),soft=detail(meal+5.7,-1.6,2.6);
+    assert.equal(leave.p.action.guard,0);
+    assert.equal(soft.p.action.guard,0);
+    assert.ok(Math.max(...leave.mouths)>.68);
+    const peek=detail(meal+11.9),rest=detail(meal+14.2),low=detail(meal+11.9,0,5.2,true);
+    assert.ok(peek.ys[other]-low.ys[other]>.027&&low.ys[index]-rest.ys[index]>.013);
+    assert.ok(peek.mouths.every(v=>v<.3)&&rest.mouths.every(v=>v<.3));
+  }
   land.tend(clock(14),camera,[],false);
   assert.ok(heads.every(h=>h.children[0].scale.y<.3));
   camera.position.z+=25;

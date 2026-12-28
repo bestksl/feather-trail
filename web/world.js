@@ -353,7 +353,7 @@ const World = (() => {
       else land=Habitat.create(scene,place,images);
       if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles,true);
       scene.updateMatrixWorld(true);
-      if(land.walkPaths)land.pathAt=Trail.pathIndex(T,land.walkPaths);
+      if(land.walkPaths&&!land.pathAt)land.pathAt=Trail.pathIndex(T,land.walkPaths);
       // Index the dense polder, mountain, island and dam during loading.
       if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
@@ -548,7 +548,7 @@ const World = (() => {
         a.tilt=-a.tilt;
       }else{
         a.flip=a.face!==1;
-        if(a.water?.feed&&Wildlife.facing(id)<0)a.tilt=-a.tilt;
+        if((a.water?.feed||a.water?.shake)&&Wildlife.facing(id)<0)a.tilt=-a.tilt;
       }
     }
     // Secondary actors are dropped from the render list out of frame.
@@ -1291,28 +1291,25 @@ const World = (() => {
         if(b.gait&&mesh.children.length){
           const shadow=mesh.children[0];
           shadow.position.y=(.003-(b.gait.rise||0))/b.length;
-          shadow.scale.set(.63,.38,1);
+          // Keep the shadow broader than the planted toes, including
+          // during a short hop. It shares the existing contact pass.
+          if(b.id===4)shadow.scale.set(.91,.57,1);
+          else shadow.scale.set(.63,.38,1);
           // The last successful probe lifts a grain or grub at the actual
           // tip. Only a visible close-up needs these few triangles.
           const bite=b.gait.bite;
           let food=mesh.userData.food;
-          if(bite>=0&&bite<1&&b.depth<26&&(b.sw>22||capture)){
+          const close=b.depth<26&&(b.sw>22||capture);
+          if(bite>=0&&bite<1&&close){
             if(!food){food=mesh.userData.food=BirdFlight.morsel(b.id);mesh.add(food)}
             food.userData.hold(b,bite);
           }else if(food)food.visible=false;
-          // Only allocate the dislodged leaf for a visible foraging bird.
-          const u=b.gait.rake;
-          let leaf=mesh.userData.leaf;
-          if(u>0&&u<1){
-            if(!leaf){
-              leaf=mesh.userData.leaf=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xa86d33}));
-              mesh.add(leaf);
-            }
-            leaf.visible=true;
-            leaf.scale.set(.103,.012,.055).multiplyScalar(Math.min(1,u*10,(1-u)*7));
-            leaf.position.set(.47-.31*u,.015+.62*u*(1-u),.04+.16*u);
-            leaf.rotation.set(4*u,.8*u,-5*u);
-          }else if(leaf)leaf.visible=false;
+          const {rake,midge,shell}=b.gait;
+          let trace=mesh.userData.trace;
+          if(close&&(rake>-.49&&rake<1||midge!=null||shell>=0)){
+            if(!trace){trace=mesh.userData.trace=BirdFlight.forageTrace(b.id);mesh.add(trace)}
+            trace.userData.pose(b);
+          }else if(trace)trace.visible=false;
         }
         continue;
       }

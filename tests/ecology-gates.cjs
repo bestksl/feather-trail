@@ -23,7 +23,7 @@ scene.traverse(o=>{if(o.isMesh&&/入口|南门|北门|栖枝|枝杈|林枝|树�
 const ray=new THREE.Raycaster(new THREE.Vector3(),new THREE.Vector3(0,-1,0),0,.09);
 for(const g of S.gateSites){
   const args=gates.get(g.i),st=S.entranceSpawn(g.i),layers=new Set();
-  const rejected={};let empty=0,groups=0,escaped=0,total=0;
+  const rejected={};let empty=0,groups=0,escaped=0,total=0,near=0;
   for(const p of args[2]){
     layers.add(p.layer);
     ray.ray.origin.set(p[0],p[1]+.045,p[2]);
@@ -38,6 +38,7 @@ for(const g of S.gateSites){
     const roost=S.dayFlock(draw,S.ground),birds=roost.members;
     const c={...st,y:S.floor(st.x,st.z)+1.62,walked:0,flushRadius:6.2};
     const feeding=birds.filter(a=>!a.startHigh);
+    if(feeding.some(a=>Math.hypot(st.x-a.home[0],st.z-a.home[2])<6.4))near++;
     for(let i=0;i<=20;i++){
       const t=i*.2;roost.step(t,c);
       for(const a of feeding){
@@ -69,7 +70,7 @@ for(const g of S.gateSites){
     escaped+=lifted.size;total+=feeding.length;
     assert.equal(new Set(birds.map(a=>a.refuge)).size,birds.length);
   }
-  console.log(g.i,{empty,groups,escaped,total,rejected,layers:[...layers]});
+  console.log(g.i,{empty,groups,near,escaped,total,rejected,layers:[...layers]});
   assert.ok(groups>65&&groups<100&&empty>0&&escaped>.9*total);
 }
 land.dispose();

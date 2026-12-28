@@ -111,6 +111,22 @@ const Soaring=(()=>{
     [17.43,1.63,.54,.04,4,1.55,.2],[19,10,4,.9,7,3,1],
     [22,39,17,6,12,4,2],[33,225,53,23,15,2,0]
   ];
+  // A miss allows a banking turn back across the pool. The lateral
+  // offset and its first two derivatives vanish at both ends.
+  function huntPath(s,bend){
+    const i=hunt.findIndex(k=>k[0]>s),a=hunt[i-1],b=hunt[i],dt=b[0]-a[0],f=(s-a[0])/dt;
+    const h=f*f*(3-2*f),g=f*(1-f),dh=6*g/dt;
+    const v=k=>a[k]+(b[k]-a[k])*h+dt*g*((1-f)*a[k+3]-f*b[k+3]);
+    const d=k=>(b[k]-a[k])*dh+(1-f)*(1-3*f)*a[k+3]+f*(3*f-2)*b[k+3];
+    let side=v(3),cross=d(3),roll=0;
+    if(bend&&s>18.1&&s<21.1){
+      const w=PI/3,u=(s-18.1)*w,k=sin(u),c=cos(u);
+      side+=bend*k*k*k;
+      cross+=3*w*bend*k*k*c;
+      roll=Math.atan(3*w*w*bend*k*(2*c*c-k*k)/9.81);
+    }
+    return {run:v(1),height:v(2),side,speed:d(1),rise:d(2),cross,roll};
+  }
   // Commit to a fish's position at expected contact. Favour a long run
   // out over water. A narrow or obstructed channel can lose a whole pass.
   function strike(school,time,lap){
@@ -136,7 +152,24 @@ const Soaring=(()=>{
       best=d;school.plan={x,z,c,s,yaw,caught:sin(phase*13.73)<.54,length:f.size};
       if(d>=32)break;
     }
-    return school.plan;
+    // Probe only once per missed strike. Keep the original climb where
+    // a pier or a narrow inlet blocks the turn.
+    const plan=school.plan;
+    if(plan&&!plan.caught){
+      const side=plan.yaw>0?1:-1;
+      for(const bend of [3.65*side,-3.65*side]){
+        let clear=true;
+        for(let i=0;i<=12;i++){
+          const p=huntPath(18.1+i*.25,bend);
+          const px=x+p.run*plan.c-p.side*plan.s,pz=z+p.run*plan.s+p.side*plan.c;
+          if(!wet(px,pz)||!wet(px-plan.s,pz+plan.c)||!wet(px+plan.s,pz-plan.c)){
+            clear=false;break;
+          }
+        }
+        if(clear){plan.bend=bend;break}
+      }
+    }
+    return plan;
   }
   function fishing(t,bay,shared,school){
     const period=school?.period??(bay?41:37),offset=school?.offset??(bay?6:10);
@@ -144,19 +177,16 @@ const Soaring=(()=>{
     if(s>=33)return;
     const target=school&&strike(school,lap*period+17-offset,lap);
     if(school&&!target)return;
-    const i=hunt.findIndex(k=>k[0]>s),a=hunt[i-1],b=hunt[i],dt=b[0]-a[0],f=(s-a[0])/dt;
-    const h=f*f*(3-2*f),g=f*(1-f),dh=6*g/dt;
-    const v=k=>a[k]+(b[k]-a[k])*h+dt*g*((1-f)*a[k+3]-f*b[k+3]);
-    const d=k=>(b[k]-a[k])*dh+(1-f)*(1-3*f)*a[k+3]+f*(3*f-2)*b[k+3];
+    const path=huntPath(s,target?.bend);
     const dir=lap%2?1:-1,drift=1.6*sin(lap*4.13);
     const cx=target?.x??(bay?24+drift:-27),cz=target?.z??(bay?2:103+drift);
     const surface=school?.lake.y??-.24;
     const ux=target?.c??(bay?0:dir),uz=target?.s??(bay?dir:0);
     const vx=target?-uz:bay?1:0,vz=target?ux:bay?0:1;
-    const x=cx+ux*v(1)+vx*v(3),z=cz+uz*v(1)+vz*v(3);
-    const da=ux*d(1)+vx*d(3),dc=uz*d(1)+vz*d(3);
+    const x=cx+ux*path.run+vx*path.side,z=cz+uz*path.run+vz*path.side;
+    const da=ux*path.speed+vx*path.cross,dc=uz*path.speed+vz*path.cross;
     const age=s-17,caught=(target?.caught??lap%3!==1)&&age>=0;
-    const p=glide(t,true,shared,s,x,v(2)+surface,z,da,dc,d(2));
+    const p=glide(t,true,shared,s,x,path.height+surface,z,da,dc,path.rise);
     const ramp=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
     const tuck=ramp((s-15)/.62)*ramp((16.94-s)/.52);
     const flare=ramp((s-16.56)/.41)*ramp((17.59-s)/.53);
@@ -167,7 +197,7 @@ const Soaring=(()=>{
     m.reach=reach;
     m.bank=.12*cos(s*.32)*(1-flare)-.29*tuck+.115*flare;
     m.sweep=.25*tuck+.29*reach;
-    m.pitch=Math.atan2(d(2),hypot(da,dc))*.93*(1-flare)+.14*flare;
+    m.pitch=Math.atan2(path.rise,hypot(da,dc))*.93*(1-flare)+.14*flare;
     m.shoulder=.83*power*cos(beat)+flare*.69+.35*reach;
     m.tip=.99*power*cos(beat-.55)+flare*.66+.075*reach;
     m.tuck=tuck;m.brake=flare;m.glide=1-power;m.pull=.4*tuck+power*Math.max(0,-sin(beat));
@@ -182,6 +212,26 @@ const Soaring=(()=>{
       m.brake+=check*(.58+.08*cos(beat));
       m.bank+=check*.063*sin(s*6+lap);
       m.sweep-=.082*check;
+      // Drop the feet to brake, sight down the approach, then fold the
+      // legs against the belly before committing to the plunge.
+      const aim=ramp((age+3.85)/.62)*ramp((-1.89-age)/.59);
+      m.pitch-=.24*aim;
+      m.grip=Math.max(m.grip,.75*aim);
+      m.foldLeg=-.72*aim;
+      if(!caught&&age>=0){
+        // Toes reopen after closing on water. Staggered empty kicks
+        // trail the body before the legs tuck away for the next patrol.
+        const open=ramp((age-.13)/.23),fold=ramp((age-.95)/.49);
+        const kick=open*(1-fold);
+        m.closeGrip=1-kick;
+        m.ankleYaw+=(-m.leadFoot*PI/2-m.ankleYaw)*open;
+        m.grip=Math.max(m.grip,(.87+.083*sin(age*17))*(1-fold));
+        m.foldLeg=-open*(.53+.26*cos(17*age)+.47*fold);
+        m.kick=.081*kick*sin(17*age)*m.leadFoot;
+        m.bank+=path.roll;
+        m.brake+=.35*Math.abs(path.roll);
+        m.sweep+=.19*Math.abs(path.roll);
+      }
       if(age>0&&age<1.6){
         const shake=ramp((age-.34)/.26)*ramp((1.6-age)/.65);
         m.bank+=shake*(.121*sin(21*age)+.042*sin(32*age));
@@ -197,7 +247,8 @@ const Soaring=(()=>{
       }
     }
     m.stage=age>=0?(caught?'携鱼爬升':'拉起'):s>15?'俯冲':s>13?'悬停':'巡水';
-    p.y=v(2)+surface+.024*power*sin(beat);p.size=1.1;
+    if(target&&!caught&&age>.45)m.stage=age<1.44?'空爪甩水':target.bend&&age<4.1?'回旋巡水':'巡水';
+    p.y=path.height+surface+.024*power*sin(beat);p.size=1.1;
     p.wing=m.wing=m.tip>.28?0:m.tip<-.32?2:1;
     return p;
   }
@@ -260,7 +311,7 @@ const Soaring=(()=>{
     }
     feet.visible=true;feet.scale.y=grip;
     feet.position.set(-.325,-.128,0);
-    feet.rotation.z=reach*(1.01-Math.min(0,pitch)*.68);
+    feet.rotation.z=reach*(1.01-Math.min(0,pitch)*.68)+b.action.foldLeg;
     const {dummy,down,up,inv,along,across}=feet.userData;
     const yaw=b.action.ankleYaw;
     if(b.fish){
@@ -291,7 +342,8 @@ const Soaring=(()=>{
       dummy.updateMatrix();feet.setMatrixAt(index++,dummy.matrix);
     }
     for(const side of [-1,1]){
-      const x=side*along.x,y=side*along.y-.213,z=side*along.z;
+      const kick=side*(b.action.kick||0);
+      const x=side*along.x+kick,y=side*along.y-.213+Math.abs(kick)*.24,z=side*along.z;
       const pad=b.fish?.081*size:.027;
       bone(0,0,.042*side,x,y+pad,z,.018);
       for(const toe of [-1,1]){

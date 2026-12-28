@@ -415,7 +415,7 @@ const Wildlife=(()=>{
     if(z>210)return !Trail.islets.some(([u,v,w,d])=>Math.hypot((x-u)/w,(z-v)/d)<1.08);
     return z>100?Trail.lake2D(x,z)<.96:x>Trail.shore(z)+.45&&x<Trail.far(z,2)-.45;
   }
-  function partnerPoint(target,phase,from,leader){
+  function partnerPoint(target,phase,from,leader,lag){
     const [x,y,z]=target;
     for(let i=0;i<10;i++){
       const angle=phase+i*2.4,r=1.25+.23*Math.sin(i+phase);
@@ -423,13 +423,24 @@ const Wildlife=(()=>{
       if(!openWater(...to))continue;
       if(actors.some(b=>b.id!==7&&dist(b.trip?.to||b.at,to)<1.1))continue;
       if(from){
-        const n=Math.ceil(dist(from,to)*2),path={from,to};
-        let clear=true;
-        for(let j=1;j<n;j++){
-          const q=swimPoint(path,j/n);
-          if(!openWater(...q)||dist(q,swimPoint(leader,j/n))<.93){clear=false;break}
+        const d=dist(from,to);
+        if(d<.42)continue;
+        // Paddle out a little before drawing alongside. Try the straight
+        // line too in narrow channels. Compare both birds at the same
+        // instant, including the follower's delayed first stroke.
+        const cross=(to[0]-from[0])*(to[2]-z)-(to[2]-from[2])*(to[0]-x);
+        const bow=Math.sign(cross)*Math.min(.105,.34/d);
+        const n=Math.ceil(Math.max(d,dist(leader.from,target))*5);
+        for(const arc of [bow,0]){
+          const path={from,to,arc};
+          let clear=true;
+          for(let j=1;j<n;j++){
+            const f=j/n,q=swimPoint(path,ease((f-lag)/(1-lag)));
+            if(!openWater(...q)||dist(q,swimPoint(leader,ease(f)))<.96){clear=false;break}
+          }
+          if(clear)return path;
         }
-        if(!clear)continue;
+        continue;
       }
       return to;
     }
@@ -442,13 +453,19 @@ const Wildlife=(()=>{
     if(m.next===tr&&m.origin===a.at)return;
     const arrival=m.next?.to===a.at&&!tr;
     m.next=tr;m.origin=a.at;
-    if(arrival)return;
+    m.meet=null;
     if(!tr){
       // A survey only relocates the primary off camera. A shortened
       // swim after an audio lock instead stops both birds where they are.
       if(m.trip?.type==='swim')m.at=swimmer(m.trip,t);
-      if(dist(m.at,a.at)>5)m.at=partnerPoint(a.at,a.phase+t)||m.at;
+      if(!arrival&&dist(m.at,a.at)>5)m.at=partnerPoint(a.at,a.phase+t)||m.at;
       m.trip=null;m.landed=t;m.due=t+3.2;
+      // Occasionally pause to face one another instead of feeding. Both
+      // birds use the same clock even when only one is in the viewfinder.
+      const cue=Math.sin(a.phase*4.1+a.landed*.83);
+      if(!a.at.bank&&dist(a.at,m.at)<1.85&&a.due-t>2.48&&cue>-.32){
+        m.meet={start:t+.16,mateFirst:cue>.55,lag:.34+.12*Math.cos(a.phase+t)};
+      }
       return;
     }
     if(m.trip?.type==='swim')m.at=swimmer(m.trip,t);
@@ -456,23 +473,56 @@ const Wildlife=(()=>{
     if(tr.to.bank)return;
     const swim=tr.type==='swim'&&dist(m.at,tr.from)<2.5;
     const phase=Math.atan2(m.at[2]-tr.from[2],m.at[0]-tr.from[0])+.32*Math.sin(t);
-    let to=swim&&partnerPoint(tr.to,phase,m.at,tr);
-    const flying=!to;
-    if(!to)to=partnerPoint(tr.to,phase);
+    const lag=Math.min(swim?.26+.08*Math.sin(a.phase+t):.18,tr.duration*.11);
+    const path=swim&&partnerPoint(tr.to,phase,m.at,tr,lag/tr.duration);
+    const flying=!path;
+    const to=path?path.to:partnerPoint(tr.to,phase);
     if(!to||dist(m.at,to)<.42)return;
-    const lag=Math.min(.18,tr.duration*.11);
     const trip={from:m.at,to,start:t+lag,duration:tr.duration-lag,type:flying?'flight':'swim',
       height:flying?Math.max(1.2,tr.height*.88):0,rate:routePace(7),bend:0,departFace:m.face};
     if(flying&&!flightAllowed(m,trip))return;
+    if(!flying){
+      trip.arc=path.arc;
+      trip.turnFrom=m.heading||[m.face,0];
+      trip.turnAt=t;
+    }
     m.trip=trip;
     m.heading=flying?[to[0]-m.at[0],to[2]-m.at[2]]:swimTangent(trip,1);
     m.face=m.heading[0]>0?1:-1;
   }
   function mate(t){
     if(!mandarin)return;
-    const p=sample(7,t,mandarin);
-    if(p.mode==='swim')p.action={stage:'结伴游弋'};
-    return p;
+    return sample(7,t,mandarin);
+  }
+  function faceWater(p,x,z,k){
+    const start=Math.atan2(p.dz,p.dx),delta=Math.atan2(z,x)-start;
+    const angle=start+k*Math.atan2(Math.sin(delta),Math.cos(delta));
+    p.dx=Math.cos(angle);p.dz=Math.sin(angle);
+  }
+  function accompany(a,p,t){
+    const m=mandarin,tr=a.trip;
+    if(tr){
+      if(tr.turnFrom&&t<tr.turnAt+.62){
+        const {dx,dz}=p;
+        [p.dx,p.dz]=tr.turnFrom;
+        faceWater(p,dx,dz,ease((t-tr.turnAt)/.62));
+      }
+      p.action={stage:'结伴游弋'};
+      return;
+    }
+    if(!m.meet||t<m.meet.start||t>=m.meet.start+2.06)return;
+    const other=a===m?m.leader:m;
+    const age=t-m.meet.start,first=m.meet.mateFirst===(a===m);
+    const glance=ease(age/.54)*ease((2.06-age)/.57);
+    const f=age-.61-(first?0:m.meet.lag);
+    const bow=ease(f/.14)*ease((.33-f)/.16);
+    const lift=ease((f-.25)/.13)*ease((.67-f)/.25);
+    if(!p.dx&&!p.dz)p.dx=p.face;
+    faceWater(p,other.at[0]-p.x,other.at[2]-p.z,glance);
+    p.tilt+=.115*lift-.247*bow;
+    p.poseY*=1+.061*lift-.10*bow;
+    p.y+=.009*lift-.008*bow;
+    p.action={stage:bow>.09||lift>.1?(first?'向伴点头':'点头回应'):'伴侣对望',bow};
   }
   function leafEdges(life){
     if(!life?.pads?.length)return [];
@@ -1073,7 +1123,7 @@ const Wildlife=(()=>{
     const weight=b?.motionScale??(typeof Catalog!=='undefined'?Catalog[id]?.motionScale:undefined);
     return weight!=null&&weight<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');
   };
-  function alarm(id,x,y,z,viewer,screened,feeding=false){
+  function alarm(id,x,y,z,viewer,screened,feeding=false,tolerance=1){
     if(!viewer)return 0;
     const stance=viewer.stance??(viewer.crouched?1:0),scale=1-.5*stance;
     const dx=x-viewer.x,dz=z-viewer.z,d=Math.hypot(dx,dz);
@@ -1083,7 +1133,7 @@ const Wildlife=(()=>{
     if(height>=5)return 0;
     const closing=(dx*(viewer.velocityX||0)+dz*(viewer.velocityZ||0))/Math.max(.01,d);
     const pace=Math.max(-1,Math.min(1,closing/(3.05*(1-.44*stance))));
-    let radius=(base+scale*((wary.has(model(id))?.14:0)+.2*pace))*Math.min(1,(5-height)/2.5);
+    let radius=(base+scale*((wary.has(model(id))?.14:0)+.2*pace))*tolerance*Math.min(1,(5-height)/2.5);
     if(d<radius*.77)return 2;
     if(d>=radius&&(closing<=.05||d>radius+2.4))return 0;
     if(screened?.(x,z))radius*=.77;
@@ -1113,7 +1163,8 @@ const Wildlife=(()=>{
   }
   function swimPoint(tr,k){
     const [x,y,z]=tr.from;
-    const px=x+(tr.to[0]-x)*k,pz=z+(tr.to[2]-z)*k;
+    const dx=tr.to[0]-x,dz=tr.to[2]-z,arc=tr.arc?4*k*(1-k)*tr.arc:0;
+    const px=x+dx*k-dz*arc,pz=z+dz*k+dx*arc;
     // The Heng spillway has a curved water profile, unlike the flat lake.
     if(site===7)return [px,Heng.waterAt(px,pz),pz];
     // Keep a swimmer's lateral distance from the changing shoreline.
@@ -1132,6 +1183,7 @@ const Wildlife=(()=>{
     if(low||a.at.bank||a.trip?.type==='flight')return 0;
     const dive=diver(a.id),tr=a.trip;
     if(!dive&&!dabble(a.id)||tr&&!dive)return 0;
+    if(a.id===7&&mandarin?.meet&&(a===mandarin||a===mandarin.leader))return 0;
     const elapsed=t-(tr?tr.start:a.landed),offset=.55+.42*(1+Math.sin(a.phase));
     let u=elapsed-offset,span=dive?2.9:1.48;
     if(a.pond||a.path){
@@ -1154,6 +1206,10 @@ const Wildlife=(()=>{
         const [x,,z]=swimmer(tr,t-age);
         water.impact={x,z};
       }
+    }
+    if(water&&a.id===8&&u>=span&&u<span+.62&&span>1){
+      const f=u-span;
+      water.shake=ease(f/.12)*ease((.62-f)/.23)*ease(((a.due??Infinity)-t)/.15);
     }
     return u>0&&u<span?ease(Math.min(u,span-u)/(dive?.72:.5)):0;
   }
@@ -1569,7 +1625,13 @@ const Wildlife=(()=>{
           poseY+=.07*lift;
           action={stage:'浮出换气'};
         }else if(feed>.12)action={stage:dive?'潜水':'倒立取食'};
-        else if(id===7&&mandarin?.leader===a&&mode==='swim')action={stage:'结伴游弋'};
+        else if(water.shake){
+          // Lift the bill and shake water free after a long tip-up.
+          const s=water.shake,wobble=Math.sin(31*(t-a.landed)+a.phase);
+          tilt+=restFace[id]*s*(.16+.102*wobble);
+          poseY+=s*(.067-.041*wobble);
+          action={stage:'抖水抬喙'};
+        }
       }
       if(!low)y+=Math.sin(t*2.25+a.phase)*.014*Math.max(0,1-3*air);
     }
@@ -1579,6 +1641,7 @@ const Wildlife=(()=>{
     const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,fromRear:rearPose&&!!tr,tree:tr?undefined:a.at.tree,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
     if(!tr)feeding?.pose(a,t,p);
+    if(id===7&&water&&mandarin&&(a===mandarin||a===mandarin.leader))accompany(a,p,t);
     if(!low&&!a.path&&id===80&&water){
       const u=t-a.landed,swimming=mode==='swim';
       const bob=Math.sin(u*(tr?.shelter?15:8.4)+a.phase);
@@ -1733,21 +1796,22 @@ const Wildlife=(()=>{
   // shutter, saved photo and AF. Leave the landing anchor at both ends.
   // Local flocks and solitary residents share one footfall clock. A strip
   // has positive X extent, while a solitary bird can start either way.
-  // A short two-step about-face at the same contact. A stationary camera
-  // must never see the bird mirror itself at the end of a strip.
+  // Turn in two beats. At each beat the inside foot steps first. The
+  // planted toes counter-rotate relative to the hip until their own lift.
   function turnOnFoot(g,u,span,cycle){
     const phase=(u-span+.52)/.46;
     if(phase<=0)return;
     const first=ease(phase*2.2),second=ease((phase-.53)*2.2);
-    g.heading+=Math.PI*(cycle%2?-1:1)*(.46*first+.54*second);
-    const left=4*first*(1-first),right=4*second*(1-second);
-    g.load=.37*(left+right);
-    if(g.feet){
-      for(let i=0;i<2;i++){
-        const foot=g.feet[i];
-        foot.lift=i?right:left;
-        foot.y+=.014*foot.lift;
-      }
+    const angle=Math.PI*(cycle%2?-1:1),turn=.46*first+.54*second;
+    g.heading+=angle*turn;
+    g.load=1.48*(first*(1-first)+second*(1-second));
+    if(!g.feet)return;
+    for(let i=0;i<2;i++){
+      const foot=g.feet[i],delay=(i+cycle)%2?.51:0;
+      const a=ease((phase*2.2-delay)/.49),b=ease(((phase-.53)*2.2-delay)/.49);
+      foot.pivot=angle*(.46*a+.54*b-turn);
+      foot.lift=4*(a*(1-a)+b*(1-b));
+      foot.y+=.014*foot.lift;
     }
   }
   function onFoot(a,p,t,soil,local=false){
@@ -1778,34 +1842,63 @@ const Wildlife=(()=>{
       const crest=Math.sin(a.phase*8.21+cycle*3.9+a.landed)>.36?pulse(finish+.67,.36):0;
       // Test the soil sideways while the tip is planted, then pull back.
       const success=Math.sin(a.phase*3.56+cycle*5.04)>-.74;
-      p.gait.scan=.39*dip*Math.sin(24*u+a.phase);
+      const look=pulse(finish+.46,.25),shake=pulse(finish+.68,.23);
+      // A failed probe is followed by a close side glance and a short
+      // bill shake. Keep the crest attached even at full head yaw.
+      p.gait.scan=.39*dip*Math.sin(24*u+a.phase)+(success?0:
+        (cycle%2?-.92:.92)*look+.71*shake*Math.sin((u-finish)*51));
+      p.gait.shake=success?0:shake;
+      p.gait.fanLag=crest*(u-finish-.67);
       p.gait.dip=dip;
       p.gait.swallow=success?swallow:0;
       p.gait.bite=success?(u-finish+.255)/.47:-1;
-      p.action={stage:walk<1?'迈步':dip>.15?'探土':p.gait.swallow>.14?'仰头吞咽':crest>.08?'开冠':'观察',crest,feet};
+      p.action={stage:walk<1?'迈步':dip>.15?'探土':p.gait.swallow>.14?'仰头吞咽':crest>.08?'开冠':!success&&shake>.2?'甩喙':'观察',crest,feet};
     }else{
       const dip=pulse(1.09,.14)+(Math.sin(a.phase+cycle)>.12?pulse(1.53,.115):0);
       const last=Math.sin(a.phase+cycle)>.12?1.53:1.09;
-      const caught=Math.sin(a.phase*4.2+cycle*3.71)>-.66;
       p.gait.load=.56*pulse(.605,.10)+.78*pulse(.91,.096);
-      p.gait.dip=dip;p.gait.swallow=caught?.69*pulse(last+.27,.16):0;
-      p.gait.bite=caught?(u-last)/.27:-1;
+      p.gait.dip=dip;
       p.action={stage:walk<1?'快跑':lift>.03?'短跳':dip>.12?'啄虫':u<1.09?'急停':'摆尾',
         tail:tailBeat(elapsed,a.phase)*(1-.75*dip),feet};
+      chaseFly(a,p,u-last,cycle);
     }
     turnOnFoot(p.gait,u,span,cycle);
+  }
+  // Both shoreline runs and stone crossings end at a real food contact.
+  // The midge can lift off a split second before the beak reaches it.
+  function chaseFly(a,p,age,cycle){
+    const g=p.gait,caught=Math.sin(a.phase*4.2+cycle*3.71)>-.66;
+    g.bite=caught?age/.27:-1;
+    const mid=(age-.27)/.16;
+    g.swallow=caught&&Math.abs(mid)<1?.69*Math.cos(mid*Math.PI/2)**2:0;
+    const side=Math.sin(a.phase+cycle*1.62)<0?-1:1;
+    if(age>-.17&&age<(caught?0:.52)){
+      g.midge=age;g.escape=caught?0:side;
+    }
+    if(!caught&&age>0&&age<.72){
+      const follow=ease(age/.25)*ease((.72-age)/.32);
+      g.scan=side*1.66*follow;g.alert=follow;
+      p.action.tail*=1-.81*follow;
+      if(follow>.22)p.action.stage='抬头追虫';
+    }
   }
   function tailBeat(t,phase){
     return Math.sin(10.7*t+phase+1.7*(1-Math.exp(-4*t)))*(.62+.38*Math.cos(2.4*t+phase));
   }
-  function listen(a,p,t,when,turn){
+  function listen(a,p,t,when,cycle){
     const pulse=(c,d)=>Math.abs(t-c)<d?Math.cos((t-c)*Math.PI/(2*d))**2:0;
     const cock=pulse(when-.335,.19),flick=pulse(when+.17,.107);
-    p.gait.cock=cock*(turn?-1:1);p.gait.flick=flick;
-    p.gait.rake=(t-when-.06)/.36;
-    p.gait.swallow=pulse(when+.35,.14);p.gait.bite=(t-when)/.35;
+    const got=Math.sin(a.phase*2.3+cycle*4.39)>-.63;
+    const retry=got?0:pulse(when+.31,.122);
+    p.gait.cock=(cock-.9*retry)*(cycle%2?-1:1);p.gait.flick=flick;
+    p.gait.rake=(t-when-.03)/.31;
+    p.gait.swallow=got?pulse(when+.35,.14):0;
+    p.gait.bite=got?(t-when)/.35:-1;
+    p.gait.pull=got?pulse(when+.238,.105):0;
+    if(retry>.26)p.action.stage='侧耳复听';
     if(cock>.16)p.action.stage='歪头听虫';
     if(flick>.2)p.action.stage='翻找落叶';
+    else if(p.gait.pull>.5)p.action.stage='拔出蚯蚓';
   }
   // An alarm can interrupt a feeding pass anywhere. Stop on the next
   // actual toe contact, including a turning hop, then resume this pass.
@@ -1863,17 +1956,22 @@ const Wildlife=(()=>{
       const long=choice>.12,age=u-last,duration=long?Math.min(.45,span-.27-last):.237;
       const bite=meal?age/duration:-1;
       const husk=long&&bite>.23&&bite<.76?Math.sin((bite-.23)*Math.PI*2/.53)**2:0;
+      const inspect=!meal&&!still?pulse(last+.21,.152):0;
       const look=Math.max(warning,watch*.8);
+      // One empty hull per tough seed. Keep it on the feeding clock so a
+      // second exposure cannot scatter another one.
+      const shell=long&&meal?(age-duration*.51)/.173:-1;
       const load=a.depart==null?0:ease((t-a.depart+.079)/.073);
       p.gait={soil,clearance:.013,rise,dip:peck,hop:lift,heading,alert:look,load,husk,
-        scan:look*Math.cos(phase+(alert?t:elapsed)*4.8),bite,
+        scan:look*Math.cos(phase+(alert?t:elapsed)*4.8)+.95*inspect*(back?-1:1),bite,inspect,
+        shell:shell>=0&&shell<1?shell:-1,
         swallow:meal?pulse(last+duration*.88,.095):0};
     }else{
       p.tilt=restFace[a.id]*(.1*watch-.62*peck);
       p.poseY*=1-.12*peck;
     }
     p.action={stage:alert?'抬头警戒':lift>.04?'跳跃':peck>.15?'啄食':
-      p.gait?.swallow>.26?'吞籽':p.gait?.husk>.05?'嗑籽':'警戒'};
+      p.gait?.inspect>.32?'找籽':p.gait?.swallow>.26?'吞籽':p.gait?.husk>.05?'嗑籽':'警戒'};
   }
   function groundForage(a,p,t){
     if(a.id===9||a.id===1)return onFoot(a,p,t,a.at.soil);
@@ -1918,7 +2016,7 @@ const Wildlife=(()=>{
       p.poseY*=1-.12*peck;
     }
     p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':peck>.16?'啄食':'警戒'};
-    if(black)listen(a,p,u,1.83,cycle%2);
+    if(black)listen(a,p,u,1.83,cycle);
   }
   function invite(ids){visitors=ids.filter(id=>guestLists[site].includes(id))}
   // Travel is measured in steps, independent of frame rate. At each
@@ -1942,6 +2040,6 @@ const Wildlife=(()=>{
   const riverHint=id=>id===174||id===160?'分流岛与千米长堤上空 · 河谷上空':id===7||id===8?'丰源湖湖心、总干渠与芦苇浅湾':
     id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥与总干渠木桩，沿西岸留意俯冲捕鱼':
     id===273||id===4?'西岸栏杆与居民楼前，留意渠坡觅食的小鸟':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
-  return {branchHop,turnOnFoot,seedLanding,seedHops,onFoot,listen,tailBeat,islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,routePace,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
+  return {branchHop,turnOnFoot,chaseFly,seedLanding,seedHops,onFoot,listen,tailBeat,islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,routePace,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
     alarm,checkShared,syncRoom,roomMember,mate,get paired(){return !!mandarin},get shared(){return !!room},get roomTime(){return room?.time}};
 })();

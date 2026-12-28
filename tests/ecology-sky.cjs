@@ -142,7 +142,7 @@ async function mountain(){
     assert.ok(near(station)<60);
     cam.y=S.floor(cam.x,cam.z)+1.62;
     const read=t=>at(cam,t).find(b=>b.key==='hunt-160');
-    let hits=0,miss=0,lowest=Infinity,dives=0,visible=0;
+    let hits=0,miss=0,lowest=Infinity,dives=0,visible=0,turns=0;
     for(let i=0;i<3000;i++){
       const t=i/10,p=read(t);
       if(!p)continue;
@@ -155,7 +155,9 @@ async function mountain(){
       const hit=t-p.action.impact,q=read(hit);
       if(dives===1&&process.argv.includes('--perf'))sampleCost(cam,hit-.5);
       assert.equal(read(hit-.7).action.stage,'俯冲');
-      assert.equal(read(hit-2.7).action.stage,'悬停');
+      const aim=read(hit-2.7);
+      assert.equal(aim.action.stage,'悬停');
+      assert.ok(aim.action.pitch<-.24&&aim.action.grip>.7&&aim.action.foldLeg<-.6);
       assert.equal(S.basin(q.x,q.z),lake);
       assert.ok(Math.abs(q.y-lake.y)<1e-5&&!S.pierAt(q.x,q.z));
       const prey=life.fish.find(f=>{
@@ -185,13 +187,36 @@ async function mountain(){
         assert.ok(Math.abs(tangent-q.action.ankleYaw)<1e-6,'wrong fish heading at contact');
         grip(read(hit+1.65));
         assert.ok(fish.visible&&Math.abs(fish.rotation.y)<.03&&!runoff.visible,'late grip');
-      }else{miss++;assert.ok(!mesh.userData.prey?.visible)}
+      }else{
+        miss++;assert.ok(!mesh.userData.prey?.visible);
+        const first=read(hit+.46),second=read(hit+.65),bank=read(hit+2.6);
+        assert.ok(first.action.kick*second.action.kick<-.005);
+        for(const kick of [first,second]){
+          grip(kick);
+          assert.equal(kick.action.stage,'空爪甩水');
+          assert.ok(mesh.userData.feet.visible&&runoff.visible&&!mesh.userData.prey?.visible);
+          assert.ok(mesh.userData.feet.instanceMatrix.array.every(Number.isFinite));
+        }
+        grip(bank);assert.ok(!mesh.userData.feet.visible&&!runoff.visible);
+        if(bank.action.stage==='回旋巡水'){
+          turns++;
+          assert.ok(Math.abs(bank.action.bank)>.65);
+          for(let i=0;i<=90;i++){
+            const t=hit+1.1+i/30,a=read(t),b=read(t+.0001);
+            assert.ok(S.basin(a.x,a.z)===lake&&!S.pierAt(a.x,a.z));
+            assert.ok(Math.hypot((b.x-a.x)*1e4-a.dx,(b.z-a.z)*1e4-a.dz)<.002);
+          }
+        }
+        assert.equal(read(hit+4.2).action.stage,'巡水');
+        assert.deepEqual(read(hit+.65),second);
+      }
+      grip(aim);assert.ok(mesh.userData.feet.visible&&!runoff.visible&&!mesh.userData.prey?.visible);
       grip(read(hit-1));
       assert.ok(!mesh.userData.feet.visible&&!mesh.userData.prey?.visible&&!runoff.visible);
       grip(pull);
       assert.deepEqual(runoff.instanceMatrix.array.slice(0,16*runoff.count),drops);
     }
-    console.log(station.name,near(station),[lake.x,lake.y,lake.z],{dives,hits,miss,lowest,visible});
+    console.log(station.name,near(station),[lake.x,lake.y,lake.z],{dives,hits,miss,turns,lowest,visible});
     assert.ok(dives>=4&&hits>0&&miss>0&&visible>0&&lowest>=0);
   }
   land.dispose?.();

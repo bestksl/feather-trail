@@ -388,7 +388,7 @@ const BirdFlight=(()=>{
       body:[[65,271,306],[95,229,285],[125,194,277],[155,154,279],[185,128,280],[205,100,270],[225,94,257],[255,95,230],[272,126,208],[283,155,177]],
       tail:[[5,325,330],[25,307,330],[65,271,306],[95,231,282],[135,189,272]],
       head:[[193,42,74],[201,30,104],[222,18,123],[244,23,130],[265,38,125],[275,54,104],[283,72,87],[305,75,84],[325,79,85],[345,85,90],[363,94,96],[367,95,97]],
-      crest:[[144,35,57],[165,13,75],[188,10,74],[210,11,70],[227,8,52],[239,20,40]]},
+      crest:true},
     1:{height:281,hip:[223,157],foot:258,knee:32,pivot:41,pitch:1.02,cheek:[292,35],eye:[303,30,34],bill:[366,30],probe:1.2,
       body:[[110,184,196],[135,151,190],[165,119,185],[195,96,190],[225,69,196],[255,62,195],[285,61,181],[305,62,164],[324,82,138],[332,103,114]],
       tail:[[6,250,253],[25,236,245],[65,209,221],[105,184,198],[145,151,181],[173,135,163]],
@@ -439,21 +439,39 @@ const BirdFlight=(()=>{
     }
     const legs=[-1,1].map(s=>{
       const z=s*19,shade=(id===1?.21:id===4?.74:.58);
-      return {lower:link(1,0,z,4.1,shade),upper:link(1,0,z,6.4,.65),
-        toes:[link(29,-1,z-5,2.9,shade),link(34,-2,z+2,3,shade),link(-18,-2,z,3.2,shade)]};
+      return {z,lower:link(1,0,0,4.1,shade),upper:link(1,0,0,6.4,.65),
+        toes:[link(29,-1,-5,2.9,shade),link(34,-2,2,3,shade),link(-18,-2,0,3.2,shade)]};
     });
     const torso=shell(f.body,hx,hy,.85,12),tail=shell(f.tail,125,id===9?239:id===4?186:172,.84,8);
     const skull=shell(juvenile?[[240,53,67],[251,32,82],[267,15,87],[287,7,87],[305,7,79],[320,13,72],[329,23,54],[342,31,42],[356,34,40],[366,36,38]]:f.head,cx,cy,.92,16);
-    const crest=f.crest&&shell(f.crest,223,51,.46,8);
+    // A fan of overlapping vanes. Read the buff bar and black tip from
+    // the bird's own crest. The keel gives each vane thickness edge-on.
+    const crest=f.crest&&Array.from({length:11},(_,i)=>{
+      const feather=joint(),u=i/10,shade=.88+.1*sin(i*7.6);
+      const shape=[[0,3],[.36,7],[.7,9],[.86,8.5],[.96,6],[1,1.3]];
+      const length=80+15*sin(u*PI)+3*cos(i*3);
+      for(let j=0;j<shape.length;j++){
+        const [t,w]=shape[j],x=-t*length;
+        for(let h=0;h<4;h++){
+          const y=[-w,.4,w,0][h],z=[0,2,0,-2][h];
+          ring(x,y+t*t*3,z,223-77*t,49-9*t-y*.65,shade+(h===1?.14:.03),h,4,j);
+        }
+      }
+      return feather;
+    });
     const geometry=new T.BufferGeometry(),p=new T.Float32BufferAttribute(pos,3);
     p.setUsage(T.DynamicDrawUsage);geometry.setAttribute('position',p);
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setAttribute('color',new T.Float32BufferAttribute(rgb,3));geometry.setIndex(ix);
     const rig={geometry,q:new T.Quaternion(),origin:new T.Vector3(),screen:new Float32Array(p.count*2),bill:new T.Vector3()};
     rig.mouth=new T.Vector3();
+    rig.plateUnit=k;
     const v=new T.Vector3(),vertical=new T.Vector3(0,1,0);
-    function span(b,x,y,X,Y){
-      b.position.set(x,y,0);b.rotation.z=Math.atan2(Y-y,X-x);b.scale.x=hypot(X-x,Y-y);
+    const axis=new T.Vector3(1,0,0);
+    function span(b,x,y,z,X,Y,Z){
+      b.position.set(x,y,z);
+      v.set(X-x,Y-y,Z-z);
+      b.scale.x=v.length();b.quaternion.setFromUnitVectors(axis,v.normalize());
     }
     rig.project=(a,camera,cam,focal,length)=>{
       const g=a.gait,{heading,dip,hop,swallow=0,alert=0,load=0,husk=0,scan=0}=g;
@@ -464,12 +482,21 @@ const BirdFlight=(()=>{
       const hipY=f.foot-hy-f.knee*dip-16*hop+7*bob+5*alert-13*load;
       for(let i=0;i<2;i++){
         const foot=g.feet?.[i],leg=legs[i];
-        const x=foot?foot.x/unit:(i-.5)*35;
-        const y=(foot?.y||0)/unit+4+hop*19;
-        const ankleX=x*.6-18-16*dip,ankleY=y+.51*(hipY-y);
-        for(const toe of leg.toes){toe.position.set(x,y,0);toe.rotation.z=-.39*hop-.29*(foot?.lift||0)}
-        span(leg.lower,x,y,ankleX,ankleY);
-        span(leg.upper,ankleX,ankleY,8,hipY);
+        const pivot=foot?.pivot||0,X=foot?foot.x/unit:(i-.5)*35;
+        const x=pivot?X*cos(pivot)-leg.z*sin(pivot):X;
+        const z=pivot?X*sin(pivot)+leg.z*cos(pivot):leg.z;
+        let y=(foot?.y||0)/unit+4+hop*19;
+        if(foot?.pivot!=null&&g.soil){
+          const c=cos(heading),s=sin(heading);
+          // Sample height at the planted toe, including the lateral
+          // displacement as the other ankle passes it on a bank.
+          const h=g.soil(a.x+(x*c-z*s)*unit,a.z+(x*s+z*c)*unit);
+          y=4+(h-rig.origin.y+.014*foot.lift)/unit;
+        }
+        const ankleX=x*.6-18-16*dip,ankleY=y+.51*(hipY-y),ankleZ=(z+leg.z)*.5;
+        for(const toe of leg.toes){toe.position.set(x,y,z);toe.rotation.set(0,-pivot,-.39*hop-.29*(foot?.lift||0))}
+        span(leg.lower,x,y,z,ankleX,ankleY,ankleZ);
+        span(leg.upper,ankleX,ankleY,ankleZ,8,hipY,leg.z);
       }
       // The sternum pivots around the seated hip. Tail and cheek inherit
       // this rotation; the last centimetres are neck extension, not sliding.
@@ -483,13 +510,19 @@ const BirdFlight=(()=>{
       tail.position.set(125-hx,hy-(id===9?239:id===4?186:172),0).applyQuaternion(torso.quaternion).add(torso.position);
       tail.rotation.z=torso.rotation.z-.13*dip-.18*(a.action?.tail||0)+.21*load;
       skull.position.set(cx-hx,hy-cy,0).applyQuaternion(torso.quaternion).add(torso.position);
-      skull.position.x+=6*bob;skull.position.y+=7*swallow;
+      skull.position.x+=6*bob+11*(g.inspect||0);skull.position.y+=7*swallow-18*(g.inspect||0);
       // These rotations also drive the pupil, bill and food contact below.
-      skull.rotation.set(.1*scan,.32*scan,(slope-f.probe)*dip+.34*swallow+.18*alert-.06*bob-.12*husk-.11*load);
+      skull.rotation.set(.1*scan,.32*scan,(slope-f.probe)*dip+.34*swallow+.18*alert-.06*bob-.12*husk-.11*load-.23*(g.inspect||0)+.09*(g.shake||0));
       reachSoil(rig,g,skull,v.set(bx-cx,cy-by,0),unit);
       if(crest){
-        crest.position.set(223-cx,cy-51,0).applyQuaternion(skull.quaternion).add(skull.position);
-        crest.rotation.z=skull.rotation.z-.93*(a.action?.crest||0);
+        for(let j=0;j<crest.length;j++){
+          const vane=crest[j],u=j/10;
+          const lift=clamp((a.action?.crest||0)+(g.fanLag||0)*(u-.5)*3.8);
+          const angle=-.07+.67*u+lift*(.25+1.25*u);
+          vane.position.set(221+27*u-cx,cy-52,3*sin(7*j)).applyQuaternion(skull.quaternion).add(skull.position);
+          // Start from a fresh orientation even on repeated shutter reads.
+          vane.quaternion.setFromAxisAngle(v.set(0,0,1),-angle).premultiply(skull.quaternion);
+        }
       }
       for(let j=0;j<bones.length;j++){
         const o=bones[j];o.updateMatrix();
@@ -499,6 +532,15 @@ const BirdFlight=(()=>{
         }
       }
       p.needsUpdate=true;
+      if(g.midge!=null){
+        // Predict the stop on the same slope and with the same bird size
+        // as the eventual full probe, independently of the current dip.
+        const grade=g.soil?clamp(Math.atan2(g.soil(a.x+reach*cos(heading),a.z+reach*sin(heading))-rig.origin.y,reach),-.3,.3):0;
+        const theta=grade-f.pitch,beta=grade-f.probe;
+        const x=((cx-hx-f.pivot)*cos(theta)-(hy-cy)*sin(theta)+(bx-cx)*cos(beta)-(cy-by)*sin(beta))*k;
+        const ground=g.soil?g.soil(a.x+x*length*cos(heading),a.z+x*length*sin(heading)):rig.origin.y;
+        (rig.target??=new T.Vector3()).set(x,(ground-rig.origin.y)/length,0);
+      }
       rig.mouth.set((bx-cx)*.45,(cy-by)*.45,0).applyMatrix4(skull.matrix).multiplyScalar(k);
       rig.bill.set(bx-cx,cy-by,0).applyMatrix4(skull.matrix).multiplyScalar(unit).applyQuaternion(rig.q).add(rig.origin);
       v.set(ex-cx,cy-ey,ez*side).applyMatrix4(skull.matrix).multiplyScalar(k);
@@ -561,6 +603,7 @@ const BirdFlight=(()=>{
     const skull=joint();skull.scale.setScalar(.84);
     oval(0,0,0,.125,.109,.105,(u,v)=>[.749+.045*u,.157-.068*v,1.18],0,30,22);
     // Taper two mandibles separately. UVs stay inside the orange bill.
+    const lower=pos.length/3;
     for(const s of [-1,1]){
       const first=pos.length/3;
       for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){
@@ -614,18 +657,21 @@ const BirdFlight=(()=>{
         thigh.scale.setScalar(nurse?0:1);thigh.scale.y=nurse?0:hypot(upperX,upperY)/.112;
       }
       tail.position.set(-.198,.008,0).applyQuaternion(torso.quaternion).add(torso.position);
-      tail.rotation.z=angle+.07-.21*dip-.17*hop;
+      const pull=a.gait.pull||0;
+      tail.rotation.z=angle+.07-.21*dip-.17*hop+.17*pull;
       skull.position.set(.157+.193*dip+.036*sin(PI*dip),.607-(nurse?.281:.401)*dip+.018*hop+.13*bob,0);
       // Listen with one side of the head, then rake backwards with the
       // bill. The eye and beak below are sampled from this same bone.
       const {cock=0,flick=0}=a.gait;
       skull.rotation.set(.41*cock,.22*cock-.29*flick,.03-(nurse?.827:1.126)*dip-.18*abs(cock)+.12*flick);
-      skull.position.x-=.096*flick;skull.position.y-=.064*abs(cock)+.15*flick;
+      // Keep the cheek ahead of the breast when pulling back a leaf.
+      skull.position.x-=.041*flick;skull.position.y-=.064*abs(cock)+.076*flick;
       // Keep the mandible on the food at full extension.
       v.set(.231,-.003,0).multiplyScalar(.16*dip).applyQuaternion(skull.quaternion);
       skull.position.add(v);
       if(!nurse){
-        skull.position.y+=.025*swallow;skull.rotation.z+=.33*swallow;
+        skull.position.y+=.025*swallow+.039*pull;
+        skull.position.x-=.034*pull;skull.rotation.z+=.33*swallow+.13*pull;
         reachSoil(rig,a.gait,skull,v.set(.231,-.003,0).multiply(skull.scale),length);
       }
       neck.position.set(.112,.026,0).applyQuaternion(torso.quaternion).add(torso.position);
@@ -635,7 +681,12 @@ const BirdFlight=(()=>{
         const o=bones[j];o.updateMatrix();
         const end=bones[j+1]?.userData.start??p.count;
         for(let i=o.userData.start;i<end;i++){
-          v.fromArray(pos,i*3).applyMatrix4(o.matrix);p.setXYZ(i,v.x,v.y,v.z);
+          v.fromArray(pos,i*3);
+          if(i>=lower&&i<lower+121&&!nurse){
+            const open=.048*pull+.155*swallow;
+            v.y-=open*(v.x-.061);
+          }
+          v.applyMatrix4(o.matrix);p.setXYZ(i,v.x,v.y,v.z);
         }
       }
       p.needsUpdate=true;
@@ -645,6 +696,85 @@ const BirdFlight=(()=>{
       return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
     };
     return rig;
+  }
+  // One close-up mesh per visitor, in the same body axes as the bill.
+  // Sample analytically so reframing a shot cannot move a loose hull or bug.
+  function forageTrace(id){
+    const points=[],colors=[],faces=[],c=new T.Color();
+    function vertex(x,y,z,color){
+      points.push(x,y,z);c.setHex(color);colors.push(c.r,c.g,c.b);
+    }
+    if(id===1){
+      // Slim abdomen and a translucent-looking pair of pale swept wings.
+      for(const side of [-1,1]){
+        const start=points.length/3;
+        vertex(.012,.001,0,0x352b20);vertex(-.019,-.001,0,0x1c1b19);
+        vertex(.003,.008,.006*side,0x2b3026);vertex(.003,-.006,.006*side,0x2f291b);
+        vertex(-.017,.022,.019*side,0xa7a77b);
+        faces.push(start,start+1,start+2,start,start+3,start+1,start,start+2,start+3,
+          start,start+4,start+2,start+2,start+4,start+1);
+      }
+    }else{
+      // Raised midrib, curled halves, stem and a tapered tip.
+      const husk=id===4,w=husk?.009:.054,h=husk?.019:.118;
+      for(let j=0;j<=10;j++){
+        const u=j/10,x=h*(2*u-1),width=w*Math.pow(sin(PI*u),.7);
+        const ridge=w*(.25*sin(PI*u)+.21*u*u);
+        for(let k=-2;k<=2;k++){
+          const v=k/2;
+          const groove=abs(v)*width*(husk?.64:.26);
+          vertex(x,ridge-groove+.12*width*v*sin(6*u),v*width*(1+.17*v),
+            husk?(k?0xb47933:0xffdd82):!k?0xe7b759:abs(k)===2?0x784120:j%2?0xb26831:0xbd803a);
+          if(j&&k>-2){
+            const i=points.length/3-1;
+            faces.push(i-6,i-5,i,i-6,i,i-1);
+          }
+        }
+      }
+      if(!husk){
+        vertex(-h*1.51,.009,.005,0x785028);
+        faces.push(55,6,8);
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setIndex(faces);
+    const item=new T.Mesh(geometry,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true}));
+    item.name=id===4?'种壳':id===1?'飞虫':'卷叶';
+    item.userData.pose=b=>{
+      const {gait:g,length,rig}=b;
+      item.visible=true;
+      if(id===1){
+        const age=g.midge,side=g.escape;
+        // The same insect vanishes into the grip or veers away just
+        // before impact. A failed strike never shows food in the mouth.
+        const out=side?clamp((age+.057)/.577):0;
+        const close=ease(-age/.17);
+        item.position.copy(rig.target);
+        item.position.x+=.14*close+.76*out;
+        item.position.y+=.009+.039*close+out*(.86+.09*sin(14*out));
+        item.position.z+=.07*close-side*.57*out;
+        item.rotation.set(.66*sin(163*age),side*.74,.36*cos(56*age));
+        item.scale.setScalar(ease((age+.17)/.05)*(1-ease((out-.70)/.30)));
+      }else if(id===4){
+        const u=g.shell;
+        const f=forageProfiles[4],k=rig.plateUnit;
+        const x=(f.bill[0]-f.hip[0])*k,y=(f.foot-f.bill[1])*k;
+        item.position.set(x+.24*u,y*(1-u)+.147/length*u*(1-u),.13*u);
+        item.rotation.set(4*u,2*u,-8*u);
+        item.scale.setScalar(1-ease((u-.83)/.17));
+      }else{
+        const u=clamp(g.rake),air=4*u*(1-u);
+        // A dry leaf flips backwards and sideways as the bill rakes.
+        const x=.46-.31*u,z=.02+.175*u;
+        const s=sin(g.heading),c=cos(g.heading);
+        const soil=g.soil?g.soil(rig.origin.x+(c*x-s*z)*length,rig.origin.z+(s*x+c*z)*length):rig.origin.y;
+        item.position.set(x,(soil-rig.origin.y)/length+.016+.204*air,z);
+        item.rotation.set(PI*u,.53+2*u,-PI*u);
+        item.scale.setScalar(ease((g.rake+.49)/.23)*(1-ease((u-.82)/.18)));
+      }
+    };
+    return item;
   }
   // Only a close shot needs a food mesh. Work in body lengths so the
   // mouth, bill and prey retain their scale on both the live and print pass.
@@ -1320,5 +1450,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {morsel,plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
+  return {forageTrace,morsel,plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
 })();
