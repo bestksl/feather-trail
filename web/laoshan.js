@@ -766,6 +766,14 @@ const Laoshan=(()=>{
     }
     if(x> -323&&x< -202&&z> -628&&z< -564)y=strandBed(x,z,y);
     if(sd>1&&y>0)y=mix(y,roadBed(x,z,y),fade((sd-1)/2));
+    // East Ridge stop. The DEM falls 5 m across the width of this path.
+    // Ease the crossfall at the bend, following the centreline elevation.
+    // Use the same landing for the visible stones, walkers and scooter.
+    if(abs(x-372)<14&&abs(z+269)<16){
+      const dx=x-372,across=z+269+dx*(dx<0?45/106:40/98);
+      const landing=fade((14-abs(dx))/8)*fade((10-abs(across))/7);
+      y=mix(y,61.44+dx*.06,.84*landing);
+    }
     // The sand spit rises through the landward half of the timber deck.
     // Seat its bearers without moving the shoreline, and join the old lane
     // on the inside of the bend. The ground grid here is sampled every 2 m.
@@ -1297,7 +1305,9 @@ const Laoshan=(()=>{
       // Leave a worn dirt tread where the old boat track narrows over
       // the spit. Paving the whole strand made an abrupt white dead end.
       lot.r*=1.-(1.-smoothstep(-408.,-392.,m.x))*(1.-smoothstep(4.,11.,abs(m.y+288.)));
-      vec3 stone=texture2D(flagging,vMapUv*.54).rgb*vec3(.94,1.,1.02);
+      vec3 stone=texture2D(flagging,vMapUv*.54).rgb*vec3(.87,.95,1.);
+      stone*=.72+.56*mottling+.35*grit.g;
+      stone=mix(stone,gravel,.34*(1.-lot.r));
       if(lot.b>.01){
         float w=m.x+80.-(m.y+333.)*(m.y< -333.?16./129.:-8./129.);
         vec2 at=vec2((m.y+.125*w)*.117,w*.147);
@@ -1437,7 +1447,7 @@ const Laoshan=(()=>{
           shader.fragmentShader='uniform sampler2D yardMap;\n'+shader.fragmentShader
             .replace('#include <lights_lambert_fragment>',villageShader+(bay?sandShader:'')+'\n#include <lights_lambert_fragment>');
         }
-        // The same terrain triangles carry the paving and its red edge
+        // The same terrain triangles carry the paving and its brick edge
         // inlay, so no separate road mesh can float or flicker on slopes.
         if(road){
           shader.vertexShader='attribute float setback; varying float edge;\n'+shader.vertexShader
@@ -1446,11 +1456,11 @@ const Laoshan=(()=>{
             .replace('#include <lights_lambert_fragment>',`
               if(abs(edge)<3.32){
                 vec3 brick=texture2D(flagging,vMapUv*.69).rgb*vec3(.91,.94,.94);
-                float shoulder=smoothstep(1.72,3.4,abs(edge)+mottling*.78);
-                brick*=.71+grit.r*.45+.52*mottling;
-                brick=mix(brick,gravel*.68,shoulder*.41);
-                float band=1.-smoothstep(.081,.135,abs(abs(edge)-2.42));
-                brick*=mix(vec3(1.),vec3(.52,.31,.24),band)*(.65+.44*vColor.b);
+                float shoulder=smoothstep(1.78,3.4,abs(edge)+mottling*.69+grit.r*.28);
+                brick*=.59+grit.r*.46+.72*mottling;
+                brick=mix(brick,gravel*vec3(.58,.62,.44),shoulder*.72);
+                float band=1.-smoothstep(.082,.15,abs(abs(edge)-2.42)+.046*grit.g);
+                brick*=mix(vec3(1.),vec3(.56,.45,.35),band)*(.65+.44*vColor.b);
                 ${village?'brick*=1.-lot.g*.74;':''}
                 diffuseColor.rgb=mix(diffuseColor.rgb,brick,1.-smoothstep(3.,3.3,abs(edge)));
               }
@@ -1460,8 +1470,8 @@ const Laoshan=(()=>{
         if(island)shader.fragmentShader=shader.fragmentShader.replace('#include <lights_lambert_fragment>',`
           vec4 litter=texture2D(duff,mat2(.193,.102,-.102,.193)*land);
           float leaves=.18+stand*.89+.8*mottling;
-          ${road?'leaves*=.11+.89*smoothstep(1.22,2.88,abs(edge));':''}
-          ${village?'leaves*=1.-lot.r*.82;':''}
+          ${road?'leaves*=.13+1.28*smoothstep(1.18,2.78,abs(edge));':''}
+          ${village?'leaves*=1.-lot.r*.65;':''}
           diffuseColor.rgb=mix(diffuseColor.rgb,litter.rgb,min(.88,litter.a*leaves)*(1.-strand));
           float sun=1.-woods.g*(.67-.34*smoothstep(.064,.35,mottling+grit.r*.42));
           diffuseColor.rgb*=sun;
@@ -1554,10 +1564,12 @@ const Laoshan=(()=>{
     const grain=canvas(512,128),timber=batch(texture(grain.canvas),true);
     // Use the existing harbour flagstones at metre scale. The treads
     // and plinths have normals already, unlike the continuous quay mesh.
-    const flagstones=canvas(512,512),dressed=batch(texture(flagstones.canvas),true);
+    const flag=canvas(512,512),dressed=batch(texture(flag.canvas),true);
+    dressed.map.name='巢湖 · 青石板';
+    dressed.map.wrapS=dressed.map.wrapT=T.RepeatWrapping;
     function dressedStone(g,x,y,z,w,h,d,tint,angle=0,k=1,pitch=0){
       put(dressed,g,x,y,z,w,h,d,tint,angle,k,pitch);
-      const b=z<144?dressed.island:dressed;
+      const b=!onCape&&z<144?dressed.island:dressed;
       const start=b.p.length/3-g.attributes.position.count;
       for(let i=start;i<b.p.length/3;i++){
         const j=i*3;
@@ -2041,34 +2053,236 @@ const Laoshan=(()=>{
     }
     plaque('文 峰 塔','沿石径登高    /    ↑',-2.35,2.55,76,.24,1.28,.49);
 
-    // A small tiled village, and the seven octagonal stages of Wenfeng.
-    // Window recesses and weathered bricks repeat once per face.
+    // One atlas on both shores. A strip of limewash, eight folding screens
+    // and two rows of octagonal tower faces, all baked at scene creation.
+    const craft=canvas(1024,1024),heritage=batch(texture(craft.canvas),true);
+    heritage.map.name='巢湖 · 彩窗与塔砖';
+    const panTiles=canvas(256,256),slates=batch(texture(panTiles.canvas),true);
+    // Keep surface noise separate from the placement of trees and cottages.
+    let pigmentSeed=893120;
+    function pigment(){
+      return ((pigmentSeed=(Math.imul(pigmentSeed,1664525)+1013904223)>>>0)/4294967296);
+    }
+    function grainOverlay(g,stone,x,y,w,h,strength){
+      const tile=Patina.grainMap(stone);
+      if(!tile)return;
+      g.save();
+      g.globalCompositeOperation='overlay';g.globalAlpha=strength;
+      g.drawImage(tile,x,y,w,h);g.restore();
+    }
+    function toneWash(g,x,y,w,h,stops){
+      const grad=g.createLinearGradient(x,y,x,y+h);
+      for(const [at,tone] of stops)grad.addColorStop(at,tone);
+      g.fillStyle=grad;g.fillRect(x,y,w,h);
+    }
+    function paintScreens(g){
+      const lime=canvas(1024,128);
+      Patina.limewash(lime);
+      g.drawImage(lime.canvas,0,0,1024,192);
+      grainOverlay(g,true,0,0,1024,192,.66);
+      toneWash(g,0,0,1024,192,[[0,'#2a160bbc'],[.35,'#71362300'],[.66,'#59280900'],[1,'#3c30246d']]);
+      for(let i=0;i<920;i++){
+        g.fillStyle=i%3?'#3d221418':'#ffedb823';
+        g.fillRect(pigment()*1024,183-pigment()**2*38,1+pigment()*6,1+pigment()*3);
+      }
+      // Rebated, lacquered wood. The two vertical rails line up with the
+      // timber uprights in the model. Each leaf has its own worn highlights.
+      const fill=(color,...args)=>{g.fillStyle=color;g.fillRect(...args)};
+      const frame=(x,y,w,h,tone)=>{
+        fill('#230f0b',x,y,w,h);fill('#c4864b',x+2,y+1,w-4,h-4);
+        fill('#6d2818',x+4,y+3,w-8,h-7);fill(tone,x+8,y+8,w-16,h-16);
+      };
+      for(let i=0;i<8;i++){
+        g.save();g.translate(i*128,192);
+        fill('#361912',0,0,128,320);fill(i%3?'#934429':'#81351f',4,0,120,320);
+        frame(9,9,110,49,'#28504c');
+        frame(9,60,110,156,i%3?'#263331':'#352622');
+        frame(9,219,110,89,'#6a281b');
+        for(let k=0;k<4;k++){
+          const x=22+21*k;
+          fill('#a17037',x,22,15,21);fill('#24403b',x+3,25,9,15);
+          fill('#ca9b55',x+5,30,5,5);
+        }
+        for(let k=0;k<5;k++){
+          const x=16+23*k;
+          fill('#271810',x-1,68,6,140);fill('#ae6a39',x,68,3,140);
+        }
+        for(let j=0;j<7;j++){
+          const y=68+j*23;
+          fill('#341611',16,y,96,5);fill('#bc7848',16,y,96,2);
+          if(j===6)break;
+          for(let k=j%2;k<4;k+=2){
+            const x=22+23*k;
+            fill('#ca9155',x,y+6,14,14);fill('#36241c',x+3,y+9,8,8);
+          }
+        }
+        g.strokeStyle='#c18248';g.lineWidth=2;g.strokeRect(24,233,80,59);
+        g.translate(64,263);g.rotate(PI/4);
+        g.fillStyle='#3b190e';g.fillRect(-18,-18,36,36);g.strokeRect(-18,-18,36,36);
+        g.fillStyle='#c8914f';g.fillRect(-8,-8,16,16);
+        g.restore();
+      }
+      grainOverlay(g,false,0,192,1024,320,.53);
+      toneWash(g,0,192,1024,320,[[0,'#190c07ba'],[.24,'#00000000'],[.72,'#00000000'],[1,'#1f130e82']]);
+    }
+    paintScreens(craft);
+    // Reuse a single UV template. Inset all borders to protect mip levels.
+    const decorated=cube.clone();
+    function templeBox(x,y,z,w,h,d,tint,yaw=0,leaves=0){
+      const {normal,uv}=decorated.attributes,src=cube.attributes.uv;
+      const offset=leaves?0:pigment();
+      for(let i=0;i<uv.count;i++){
+        const width=abs(normal.getX(i))>.5?d:w;
+        const panel=leaves&&abs(normal.getZ(i))>.5;
+        if(leaves&&!panel){
+          // Return the recess in dark wood too, rather than sampling the white lime strip.
+          uv.setXY(i,128/1024,1-(200+src.getY(i)*300)/1024);
+          continue;
+        }
+        const span=panel?leaves*128:min(1024,64*width);
+        const left=panel?0:(1024-span)*offset;
+        uv.setXY(i,(left+3+src.getX(i)*(span-6))/1024,1-((panel?195:3)+(1-src.getY(i))*(panel?314:186))/1024);
+      }
+      put(heritage,decorated,x,y,z,w,h,d,tint,yaw);
+    }
+
+    // Sample both long eaves and both hips with the same spring curve.
+    // The lower storeys meet the next wall above their balcony, while
+    // the final roof tapers to a long horizontal ridge.
+    function hip(x,y,z,w,d,rise,colour,deck=false){
+      const x1=deck?w*.67:w*.48,z1=deck?d*.65:.1;
+      const points=[],tri=[],uv=[],steps=w>8?10:6,lift=min(1.83,d*.211);
+      const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
+      for(let j=0;j<4;j++){
+        const [u,v]=corners[j],[a,b]=corners[(j+1)%4];
+        let last;
+        for(let i=0;i<=steps;i++){
+          const t=i/steps,s=mix(u,a,t),q=mix(v,b,t),f=lift*abs(t*2-1)**4;
+          const p=[x+w*s,y+f,z+d*q],k=points.length/3;
+          const span=(j%2?d:w)/2.5;
+          uv.push(t*span,0,t*span,.67,t*span,1.72);
+          points.push(...p,x+mix(w,x1,.52)*s,y+rise*.34+f*.43,z+mix(d,z1,.52)*q,
+            x+x1*s,y+rise,z+z1*q);
+          if(last){
+            for(const n of [k,k+1])tri.push(n-3,n,n+1,n-3,n+1,n-2);
+            bar(trim,last,p,.108,0x566057);
+          }else{
+            const mid=points.slice(-6,-3);
+            bar(trim,p,mid,.125,0x68706a);
+            bar(trim,mid,points.slice(-3),.115,0x68706a);
+            bar(trim,p,[p[0]+u*.43,p[1]+lift*.66,p[2]+v*.52],.12,0x475054,true);
+            if(w>7)put(glow,cone,p[0],p[1]-.22,p[2],.109,.25,.109,0xc39642);
+          }
+          last=p;
+        }
+      }
+      const g=new T.BufferGeometry();
+      g.setAttribute('position',new T.Float32BufferAttribute(points,3));
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setIndex(tri);g.computeVertexNormals();
+      g.userData.roofZ=z;put(slates,g,0,0,0,1,1,1,colour===0x374443?0xc7d9cb:0xafbfc2);g.dispose();
+      if(!deck){
+        box(trim,x,y+rise,z,x1*2+.46,.35,.44,0x6f7569);
+        for(const a of [-1,1])bar(trim,[x+a*x1,y+rise,z],[x+a*(x1+.38),y+rise+.74,z],.19,0x545750,true);
+      }
+    }
+
+    // Brick courses keep the original random stream, so the village
+    // scatter that follows this block remains stable across map updates.
     const facade=canvas(384,512);
-    facade.fillStyle='#8d857d';facade.fillRect(0,0,384,512);
+    facade.fillStyle='#625e56';facade.fillRect(0,0,384,512);
     for(let i=0;i<32;i++)for(let j=0;j<11;j++){
-      const shade=167+Math.round(random()*63);
-      facade.fillStyle='rgb('+shade+','+(shade-4)+','+(shade-12)+')';
-      facade.fillRect(j*39-(i%2)*19,i*16,38,15);
+      const l=132+Math.round(random()*51);
+      facade.fillStyle='rgb('+(l+3)+','+l+','+(l-5)+')';
+      const x=j*39-(i%2)*19,y=i*16;
+      facade.fillRect(x,y,38,15);
+      facade.fillStyle='#fdf9dc4a';facade.fillRect(x+1,y,36,1.45);
+      facade.fillStyle='#292b2869';facade.fillRect(x,y+13,38,1.6);
     }
     for(let i=0;i<3600;i++){
       facade.fillStyle=i%2?'#ffeed737':'#543c3238';facade.fillRect(random()*384,random()*512,random()*5,random()*5);
     }
-    for(const [r,col] of [[83,'#8d806c'],[77,'#eee3ca'],[67,'#594132'],[58,'#201f1c']]){
-      facade.fillStyle=col;facade.beginPath();facade.arc(192,274,r,PI,2*PI);
-      facade.lineTo(192+r,430);facade.lineTo(192-r,430);facade.fill();
+    function towerFace(g,index,title){
+      g.save();g.translate(index%4*256,512+(index>>2)*256);
+      g.beginPath();g.rect(0,0,256,256);g.clip();
+      const shift=index*37%256;
+      g.drawImage(facade.canvas,shift-256,0,256,256);g.drawImage(facade.canvas,shift,0,256,256);
+      for(let i=0;i<86;i++){
+        const x=pigment()*256,h=pigment()**2*146;
+        g.fillStyle=i%3?'#302e231a':'#e8d8ae1f';g.fillRect(x,0,1+pigment()*9,h);
+        g.fillStyle='#4d4c2a21';g.fillRect(x,260-h*.28,2+pigment()*14,h);
+      }
+      const door=index===0,blind=index===7;
+      const y=door?124:132,end=door?250:209,r=door?57:42;
+      function arch(radius,bottom,tone){
+        g.fillStyle=tone;g.beginPath();g.arc(128,y,radius,PI,2*PI);
+        g.lineTo(128+radius,bottom);g.lineTo(128-radius,bottom);g.closePath();g.fill();
+      }
+      if(!blind){
+        arch(r+14,end+4,'#52483c');arch(r+12,end,'#d7c6aa');
+        for(let i=0;i<=14;i++){
+          const a=PI+i*PI/14;
+          g.strokeStyle='#665d4e';g.lineWidth=1.4;g.beginPath();
+          g.moveTo(128+r*cos(a),y+r*sin(a));g.lineTo(128+(r+13)*cos(a),y+(r+13)*sin(a));g.stroke();
+        }
+        for(let j=y+17;j<end;j+=18){
+          g.fillStyle='#84715a';g.fillRect(116-r,j,24+r*2,1);
+        }
+        arch(r+2,end,'#796957');arch(r-2,end,'#42382b');arch(r-8,end,'#181714');
+        g.save();g.clip();
+        if(door){
+          for(let j=-4;j<4;j++){
+            const x=129+j*13;
+            g.fillStyle=j%2?'#6e2b1a':'#813521';g.fillRect(x,68,12,182);
+            g.fillStyle='#b95d2e';g.fillRect(x,68,1,182);
+            for(let v=112;v<241;v+=27){
+              g.fillStyle='#3a1e17';g.fillRect(x+3,v,6,5);
+              g.fillStyle='#c09253';g.fillRect(x+4,v,4,3);
+            }
+          }
+          g.fillStyle='#281510';g.fillRect(126,70,4,188);
+          for(const x of [113,143]){
+            g.fillStyle='#3e2519';g.fillRect(x-9,154,18,20);
+            g.strokeStyle='#d4a153';g.lineWidth=2;g.beginPath();g.arc(x,166,6,0,PI*2);g.stroke();
+          }
+        }else{
+          for(let j=-2;j<=2;j++){
+            g.fillStyle='#783d26';g.fillRect(126+j*13,90,5,120);
+            g.fillStyle='#c08153';g.fillRect(126+j*13,90,1,120);
+          }
+          for(const v of [135,185]){g.fillStyle='#925537';g.fillRect(88,v,80,4)}
+        }
+        toneWash(g,64,68,128,185,[[0,'#100f0bea'],[.31,'#100f0b55'],[.77,'#100f0b00'],[1,'#100f0b77']]);
+        g.restore();
+        g.fillStyle='#332e25a6';g.fillRect(106-r,end,44+r*2,10);
+        g.fillStyle='#c4b596';g.fillRect(108-r,end,40+r*2,6);
+      }
+      toneWash(g,0,0,256,256,[[0,'#171714'],[.11,'#1f1f1dd6'],[.23,'#312c2200'],[.78,'#00000000'],[1,'#393327a6']]);
+      if(title){
+        const w=title.length*24+16,t=door?33:45;
+        g.fillStyle='#403e34';g.fillRect(126-w/2,t-2,w+4,31);
+        g.fillStyle='#d4c6ab';g.fillRect(128-w/2,t,w,26);
+        g.strokeStyle='#8e8068';g.lineWidth=1;g.strokeRect(130-w/2,t+2,w-4,22);
+        g.font='bold 20px "Kaiti SC","Songti SC",serif';g.textAlign='center';
+        g.fillStyle='#403a2e';g.fillText(title,128,t+20);
+      }
+      grainOverlay(g,true,0,0,256,256,.59);g.restore();
     }
-    facade.fillStyle='#8e3c27';
-    for(let i=-2;i<=2;i++)facade.fillRect(188+i*23,219+i*i*6,6,214-i*i*6);
-    for(let y=271;y<=430;y+=36)facade.fillRect(133,y,118,6);
-    facade.fillStyle='#d0c3a7';facade.fillRect(85,430,214,20);
-    facade.fillStyle='#665f52';facade.fillRect(85,450,214,6);
-    facade.fillStyle='#918377';facade.fillRect(127,105,130,56);
-    facade.fillStyle='#d9cdb5';facade.fillRect(131,109,122,48);
-    facade.fillStyle='#5f5441';facade.font='bold 34px "Songti SC",serif';facade.textAlign='center';
-    facade.fillText('文峰塔',192,146);
-    const masonry=texture(facade.canvas);masonry.wrapS=T.RepeatWrapping;masonry.repeat.set(8,1);
-    const wall=batch(masonry,true),oct=new T.CylinderGeometry(1,1,1,8,1,true,PI/8);
-    const verdigris=0x4b5c59,cream=0xe0d7bf;
+    ['梯云','文光射斗','擎天一柱','中流一柱','秀挺湖山','奎光映斗','',''].forEach((t,i)=>towerFace(craft,i,t));
+    const towerMasonry=batch(heritage.map,true);
+    const oct=new T.CylinderGeometry(1,1,1,8,1,true,PI/8).toNonIndexed();
+    const towerUv=oct.attributes.uv.clone();
+    function towerStage(level){
+      // Each pair of triangles needs independent UVs at the octagon seams.
+      for(let i=0;i<towerUv.count;i++){
+        const face=Math.floor(i/6),side=(face+1)%8;
+        const tile=level===0?(side===0?0:side%2?7:6):
+          (side+level)%2?6:1+(level+(side>>1))%5;
+        const u=towerUv.getX(i)*8-face,v=towerUv.getY(i);
+        oct.attributes.uv.setXY(i,(256*(tile%4)+3+250*u)/1024,1-(515+256*(tile>>2)+250*(1-v))/1024);
+      }
+    }
+    const verdigris=0xd2e4dc,cream=0xe0d7bf;
     function roof(x,y,z,r,high,top,n,shade,details=false){
       // Shaped corner ridges curl upwards to the copper bells.
       const corner=(i,d,h)=>{
@@ -2087,8 +2301,10 @@ const Laoshan=(()=>{
           if(last){
             const p=new T.BufferGeometry();
             p.setAttribute('position',new T.Float32BufferAttribute([...last,...bot,...apex,...base],3));
+            const span=a.distanceTo(b)/3.1,u0=(k-1/pieces)*span,u1=k*span,v=(r-top)/2.9;
+            p.setAttribute('uv',new T.Float32BufferAttribute([u0,0,u1,0,u1,v,u0,v],2));
             p.setIndex([0,1,2,0,2,3]);p.computeVertexNormals();
-            p.userData.roofZ=z;put(solids,p,0,0,0,1,1,1,shade,0,.86+.23*random());p.dispose();
+            p.userData.roofZ=z;put(slates,p,0,0,0,1,1,1,shade,0,.86+.23*random());p.dispose();
             if(r<3.1)bar(trim,[...last],[...bot],.043,0x636156);
           }
           if(j===0){
@@ -2105,14 +2321,17 @@ const Laoshan=(()=>{
       }
     }
     // Seven octagonal tiers. The spire ends 51 m above the plaza.
-    for(let j=0;j<3;j++)put(stones,ring,towerX,towerY+.12+.24*j,centre,7.1-.3*j,.24,7.1-.3*j,0xffffff,0,2);
+    for(let j=0;j<3;j++)dressedStone(ring,towerX,towerY+.12+.24*j,centre,7.1-.3*j,.24,7.1-.3*j,0xd5cfc1);
     obstacles.push({x:towerX,z:centre,r:6.35});
     let top=towerY+.72;
     for(let j=0;j<7;j++){
       const r=6.1-j*.36,h=7.32-j*.25;
-      put(wall,oct,towerX,top+h*.46,centre,r,h*.93,r,0xf6eee5,0,1.17);
+      towerStage(j);
+      put(towerMasonry,oct,towerX,top+h*.46,centre,r,h*.93,r,0xf6eee5,0,1.17);
       for(const [offset,dr,tint] of [[.18,.22,0xbab09a],[h-1.12,.38,0x746b5d],[h-.83,.62,cream]])
-        put(trim,ring,towerX,top+offset,centre,r+dr,.34,r+dr,tint);
+        dressedStone(ring,towerX,top+offset,centre,r+dr,.34,r+dr,tint,0,1.48);
+      // Recessed timber drum in the shadow under the upturned hips.
+      put(timber,ring,towerX,top+h-.26,centre,r+.11,.82,r+.11,0x613c29);
       roof(towerX,top+h-.88,centre,r+1.44,j===6?2.58:1.08,j===6?.35:r-.42,8,verdigris,true);
       top+=h;
     }
@@ -2277,7 +2496,7 @@ const Laoshan=(()=>{
       for(let i=0;i<tiers;i++){
         const final=i===tiers-1,rad=r*(1-i*.24);
         put(trim,ring,x,y+3.04+i*1.46,z,.926*rad,.25,.926*rad,0x743824);
-        roof(x,y+3.02+i*1.46,z,rad*1.28,1.54,final?.08:rad*.488,8,0x374849,true);
+        roof(x,y+3.02+i*1.46,z,rad*1.28,1.54,final?.08:rad*.488,8,0xb9cfce,true);
         if(!final)put(plaster,ring,x,y+4.28+i*1.46,z,.55*rad,.74,.55*rad,0xb9532a);
       }
       put(glow,cone,x,y+3.35+tiers*1.46,z,.163,.81,.163,0xcd9653);
@@ -2300,7 +2519,6 @@ const Laoshan=(()=>{
     }
     // Compact fishing village: staggered runs of blue, slate, red and
     // concrete roofs. Lanes and drainage ponds remain clear of foundations.
-    const panTiles=canvas(256,256),slates=batch(texture(panTiles.canvas),true);
     const roofColors=[0x547690,0x476074,0x2b5263,0x994a42,0x858679,0x547eba,0x383e44,0x62666a,0x424953,0x535853];
     const crowns=batch(leaf,false,true),shrubs=batch(leaf,false,false);
     // Four aged wall finishes, door surrounds and recessed wood windows.
@@ -3555,8 +3773,32 @@ const Laoshan=(()=>{
     pavilion(461,-332,3.25,1);
     plaque('望 湖 亭','环 岛 步 道    /    亭 边 观 湖',455.6,bed(455.6,-327)+1.53,-327,PI-.5,1.47,.56);
 
-    // 华藏净寺（圣妃庙）的旧红墙院落原在酒店地块里，1:1 地形并入酒店
-    // 台地后已拆除；在新站旁立一块石碑指认旧址与山门方向。
+    // A modest wayside hall at the crest beside the present approach.
+    // Keep the old hotel terrace clear. Only the plinth spans the grade.
+    {
+      const x=-416.5,z=-94.5,y=bed(x,z)+.92;
+      footing(x,y,z,8.4,6.4,0);
+      dressedStone(cube,x,y-.53,z,8.4,1.06,6.4,0xbbb5a3);
+      dressedStone(cube,x,y+.05,z,8.55,.19,6.55,0xe4d7bf);
+      templeBox(x,y+2.04,z,7.8,3.84,5.6,0xd04a31);
+      for(const side of [-1,1]){
+        templeBox(x+side*2.39,y+1.98,z+2.84,1.84,1.98,.12,0xffefcc,0,2);
+        templeBox(x+side*3.91,y+2.08,z,3.04,1.86,.12,0xffefcc,PI/2,4);
+        for(const u of [1.21,3.71]){
+          box(timber,x+u*side,y+1.99,z+3,.22,3.9,.25,0xb14221);
+          dressedStone(cube,x+u*side,y+.28,z+3,.33,.35,.35,0xeee2c7);
+        }
+        lantern(x+side*1.44,y+3.18,z+3.58);
+        box(trim,x+side*1.44,y+3.58,z+3.58,.021,.45,.021,0x6b3722);
+      }
+      templeBox(x,y+1.6,z+2.86,2.24,2.94,.15,0xffddac,0,2);
+      box(timber,x,y+3.71,z,8.61,.4,6.34,0x793520);
+      box(trim,x,y+3.55,z,8.65,.061,6.42,0xcf9d52);
+      hip(x,y+3.9,z,5.14,4.19,2.12,0x374443);
+      for(let i=-3;i<=3;i++)for(let j=-2;j<=2;j++)
+        obstacles.push({x:x+i*1.17,z:z+j*1.24,r:.84});
+      yards.fillStyle='#007000';yards.fillRect(x-4.6,z-3.6,9.2,7.2);
+    }
     plaque('华 藏 净 寺','圣 妃 庙    /    羊 子 峰',-413.5,bed(-413.5,-82.5)+1.35,-82.5,0,2.34,.86,true,'stone');
     // The old south pond is now dry on the surveyed terrain. Keep its
     // signs out in the light with the boat instead of under the hotel.
@@ -4382,23 +4624,52 @@ const Laoshan=(()=>{
       streetSeed=(Math.imul(streetSeed,1664525)+1013904223)>>>0;
       return streetSeed/4294967296;
     }
-    flagstones.fillStyle='#5e5a51';flagstones.fillRect(0,0,512,512);
-    for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
-      const x=64*i+j%2*32,y=32*j,l=158+Math.floor(variation()*23);
-      flagstones.fillStyle='rgb('+l+','+(l-2)+','+(l-9)+')';
-      flagstones.fillRect(x+.65,y+.65,62.7,30.7);
-      flagstones.fillStyle='#fdfae733';flagstones.fillRect(x+1,y+1,62,1);
+    // Stagger the joints and break corners. Draw the stone crossing the
+    // tile boundary twice with the same chips, so it wraps without a seam.
+    flag.fillStyle='#595c57';flag.fillRect(0,0,512,512);
+    for(let j=0;j<16;j++){
+      const start=-Math.floor(11+pigment()*39),y=j*32;
+      let x=start;
+      for(let i=0;i<9;i++){
+        const end=i===8?start+512:Math.round(start+(i+1)*512/9+pigment()*30-15);
+        const w=end-x,l=144+Math.floor(variation()*35),warm=Math.floor(pigment()*12)-6;
+        const a=1+pigment()**2*7,b=1+pigment()**2*4,cut=pigment()<.064;
+        for(const u of x<0?[x,x+512]:[x]){
+          flag.save();flag.translate(u,y);
+          flag.fillStyle='rgb('+(l+warm)+','+(l+1)+','+(l-3-warm)+')';
+          flag.beginPath();flag.moveTo(.6,a);flag.lineTo(1+a,.6);flag.lineTo(w-b,.6);
+          flag.lineTo(w-.6,b);flag.lineTo(w-.6,30);flag.lineTo(w-2,31.5);
+          flag.lineTo(b,31.5);flag.lineTo(.6,32-b);flag.closePath();flag.fill();
+          flag.fillStyle='#fff9d85b';flag.fillRect(a,1,w-a-b,1.3);flag.fillRect(1,a,1,28-a);
+          flag.fillStyle='#38382f69';flag.fillRect(b,30,w-b-2,1.2);flag.fillRect(w-1.8,b,1,29-b);
+          if(cut){
+            flag.strokeStyle='#292d2ab0';flag.lineWidth=.83;flag.beginPath();
+            flag.moveTo(w*.31,0);flag.lineTo(w*.47,a+6);flag.lineTo(w*.41,12);
+            flag.lineTo(w*.55,17+b);flag.lineTo(w*.53,24);flag.lineTo(w*.65,32);flag.stroke();
+          }
+          flag.restore();
+        }
+        x=end;
+      }
     }
     for(let i=0;i<19000;i++){
-      flagstones.fillStyle=i%2?'#45433a16':'#fff9e31c';
-      flagstones.fillRect(variation()*512,variation()*512,1+variation()*4,1);
+      flag.fillStyle=i%2?'#3039362a':'#fff9e334';
+      flag.fillRect(variation()*512,variation()*512,1+variation()*3,1);
     }
+    grainOverlay(flag,true,0,0,512,512,.32);
+    // Shade the round cover tiles across their width and where the next
+    // course overlaps. Same 256 px map on the gates, pagoda and village.
     for(let i=0;i<16;i++)for(let j=0;j<8;j++){
       const x=16*i,y=32*j;
-      panTiles.fillStyle=variation()<.5?'#545a5c':'#495053';panTiles.fillRect(x,y,16,32);
-      panTiles.fillStyle='#303637';panTiles.fillRect(x,y,4,32);panTiles.fillRect(x,y,16,3);
-      panTiles.fillStyle='#787d7b';panTiles.fillRect(x+4,y+3,2,29);
+      panTiles.fillStyle=variation()<.5?'#636a69':'#515c5b';panTiles.fillRect(x,y,16,32);
+      panTiles.fillStyle='#303637';panTiles.fillRect(x,y,3,32);
+      panTiles.fillStyle='#8b9187';panTiles.fillRect(x+3,y,2.5,32);
+      panTiles.fillStyle='#3a4442';panTiles.fillRect(x+6,y,2,32);
+      panTiles.fillStyle='#80847a';panTiles.fillRect(x+8,y+29,8,2);
     }
+    for(let j=0;j<8;j++)toneWash(panTiles,0,j*32,256,32,
+      [[0,'#0e1919c9'],[.32,'#171e210e'],[.85,'#00000000'],[1,'#f8ecd02d']]);
+    grainOverlay(panTiles,true,0,0,256,256,.43);
 
     const market=canvas(1536,1152),storefront=batch(texture(market.canvas),false,false,0x35312c);
     const signs=['巢湖鱼庄','手作锅巴','银鱼小馆','中庙茶社','虾饼铺','湖畔客栈',
@@ -4602,6 +4873,29 @@ const Laoshan=(()=>{
     const shade=canvas(512,1024);
     shade.fillStyle='#fff';shade.fillRect(0,0,512,1024);
     shade.setTransform(2.5,0,0,2.5,512,416);
+    // Worn kerbs and paired dark stone lines along the two market streets.
+    // Bake in world coordinates, so the pattern stops at the plazas.
+    function streetEdges(x,z,len,dx){
+      shade.save();shade.transform(1,0,dx,1,x,z);
+      for(const s of [-1,1]){
+        shade.save();shade.scale(s,1);
+        shade.fillStyle='#3a383235';shade.fillRect(3.68,0,2.7,len);
+        shade.fillStyle='#2728225e';shade.fillRect(2.85,0,.93,len);
+        for(const edge of [2.82,3.57]){
+          shade.fillStyle='#272822c2';shade.fillRect(edge,0,.24,len);
+        }
+        for(let j=0;j<len;j+=1.5){
+          shade.fillStyle=j%3?'#221b1655':'#201e1980';
+          shade.fillRect(2.85,j,.91,.25);
+          shade.fillStyle='#201e1924';
+          shade.fillRect(3.2,j,.38,.5+pigment());
+        }
+        shade.restore();
+      }
+      shade.restore();
+    }
+    streetEdges(-131,-66,205,0);
+    streetEdges(promenadeX(23),23,117,.194);
     function stain(x,z,rx,rz,alpha){
       if(x< -204)return;
       shade.fillStyle='rgba(17,25,34,'+alpha+')';
@@ -4631,7 +4925,8 @@ const Laoshan=(()=>{
         const dist=min(abs(abs(a+131)-11),abs(a-u-22),z<140?abs(a-v+26):Infinity);
         const rowShade=z< -9||z>140?1:.72+.28*fade((min(abs(a-v+5.8),abs(a-v+16.4)))/5);
         const ao=rowShade*(inside?.38+.62*fade((dist-3)/6):1);
-        const color=rgb.set(z< -71?0xdac9b3:0xe1dfdc).multiplyScalar(ao*(1.1+.057*sin(z*.4+a)));
+        const weather=.98+.087*sin(z*.36+a*.81)+.06*cos(z*.85-a*.26)+.085*pigment();
+        const color=rgb.set(z< -71?0xd5cebf:0xd9dcdd).multiplyScalar(ao*weather);
 
         paving.p.push(a,y,z);paving.c.push(color.r,color.g,color.b);paving.u.push(a/6,z/6);
       }
@@ -4655,27 +4950,25 @@ const Laoshan=(()=>{
         const normal=new V(...c).sub(new V(...a)).cross(new V(...d).sub(new V(...a))).normalize();
         for(const p of [a,c,d,e]){
           b.p.push(...p);
-          // The continuous pavement has computed vertex normals. Do not
-          // supply a partial normal attribute for only the new landing.
-          if(b!==paving)b.n.push(normal.x,normal.y,normal.z);
+          b.n.push(normal.x,normal.y,normal.z);
           b.c.push(rgb.r,rgb.g,rgb.b);
-          if(b.map)b.u.push(p[0]/4,p[2]/4);
+          if(b.map)b.u.push((p[0]-promenadeX(p[2]))/5.6,(abs(normal.y)>.5?p[2]:p[1])/5.6);
         }
         b.i.push(n,n+1,n+2,n,n+2,n+3);
       };
-      function course(l,r,z,v,y,h,tint,b=solids){
+      function course(l,r,z,v,y,h,tint,b=dressed){
         panel(b,[promenadeX(z)+l,y,z],[promenadeX(v)+l,h,v],
           [promenadeX(v)+r,h,v],[promenadeX(z)+r,y,z],tint);
       }
-      course(-divider,divider,140,150,base+.022,base+3.022,0x747472);
+      course(-divider,divider,140,150,base+.022,base+3.022,0xafaead);
 
       for(const side of [-1,1]){
         const l=side<0?-span:divider,r=side<0?-divider:span;
         for(let i=0;i<18;i++){
           const z=140+i*10/18,v=z+10/18,y=base+(i+1)/6+.02;
-          course(l,r,z,v,y,y,i%2?0xcabda6:0xd5cab4);
-          course(l,r,z,z,y-1/6-.01,y,0x958c78);
-          course(l,r,z,z+.06,y+.006,y+.006,0xeee4ce);
+          course(l,r,z,v,y,y,i%2?0xf7ecd8:0xfff6e4);
+          course(l,r,z,z,y-1/6-.01,y,0xafa797);
+          course(l,r,z,z+.06,y+.006,y+.006,0xd1c9b9,solids);
         }
         for(const u of [side*divider,side*span]){
           for(let j=0;j<=6;j++){
@@ -4707,7 +5000,7 @@ const Laoshan=(()=>{
       for(let j=0;j<36;j++){
         const x=-48+j/3,h=jettyY(x);
         box(stones,x+1/6,(h-.5)/2,203,.334,h+.5,4,0xa39b88);
-        box(trim,x+1/6,h+.006,203,.334,.035,4,0xe1d6c3);
+        dressedStone(cube,x+1/6,h+.006,203,.334,.035,4,0xfef6e4);
         if(j%4===0){
           box(trim,x,h+.41,201.1,.14,.94,.14,rail);
           bar(trim,[x,h+.84,201.1],[x+4/3,jettyY(x+4/3)+.84,201.1],.068,rail);
@@ -5101,50 +5394,15 @@ const Laoshan=(()=>{
     // Three courts of Zhongmiao, on the pier side of Phoenix Rock. Leave
     // the stone forecourt to the west open all the way to the lake steps.
     {
-      const base=capeY(-110),cinnabar=0xb52d1e,umber=0x522619,slate=0x374443;
-      // Sample both long eaves and both hips with the same spring curve.
-      // The lower storeys meet the next wall above their balcony, while
-      // the final roof tapers to a long horizontal ridge.
-      function hip(x,y,z,w,d,rise,colour,deck=false){
-        const x1=deck?w*.67:w*.48,z1=deck?d*.65:.1;
-        const points=[],tri=[],uv=[],steps=w>8?10:6,lift=min(1.83,d*.211);
-        const corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
-        for(let j=0;j<4;j++){
-          const [u,v]=corners[j],[a,b]=corners[(j+1)%4];
-          let last;
-          for(let i=0;i<=steps;i++){
-            const t=i/steps,s=mix(u,a,t),q=mix(v,b,t),f=lift*abs(t*2-1)**4;
-            const p=[x+w*s,y+f,z+d*q],k=points.length/3;
-            const span=(j%2?d:w)/2.5;
-            uv.push(t*span,0,t*span,.67,t*span,1.72);
-            points.push(...p,x+mix(w,x1,.52)*s,y+rise*.34+f*.43,z+mix(d,z1,.52)*q,
-              x+x1*s,y+rise,z+z1*q);
-            if(last){
-              for(const n of [k,k+1])tri.push(n-3,n,n+1,n-3,n+1,n-2);
-              bar(trim,last,p,.108,0x566057);
-            }else{
-              const mid=points.slice(-6,-3);
-              bar(trim,p,mid,.125,0x68706a);
-              bar(trim,mid,points.slice(-3),.115,0x68706a);
-              bar(trim,p,[p[0]+u*.43,p[1]+lift*.66,p[2]+v*.52],.12,0x475054,true);
-              if(w>7)put(glow,cone,p[0],p[1]-.22,p[2],.109,.25,.109,0xc39642);
-            }
-            last=p;
-          }
-        }
-        const g=new T.BufferGeometry();
-        g.setAttribute('position',new T.Float32BufferAttribute(points,3));
-        g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-        g.setIndex(tri);g.computeVertexNormals();
-        put(slates,g,0,0,0,1,1,1,colour===slate?0xacb9ae:0x839093);g.dispose();
-        if(!deck){
-          box(trim,x,y+rise,z,x1*2+.46,.35,.44,0x6f7569);
-          for(const a of [-1,1])bar(trim,[x+a*x1,y+rise,z],[x+a*(x1+.38),y+rise+.74,z],.19,0x545750,true);
-        }
-      }
+      const base=capeY(-110),cinnabar=0xcc4931,umber=0x65301d,slate=0x374443;
       // Small overlapping footprints seal the corners without projecting
       // a single oversized obstacle across a gate or side lane.
       function perimeter(x,z,w,d){
+        // Bake the contact shadow on the existing plaza shade map.
+        for(const pad of [.9,.52,.22]){
+          shade.fillStyle='#150f0c39';
+          shade.fillRect(x-w/2-pad,z-d/2-pad,w+2*pad,d+2*pad);
+        }
         const nx=Math.ceil(w/1.3),nz=Math.ceil(d/1.3);
         for(const a of [-1,1]){
           for(let i=0;i<nx;i++)obstacles.push({x:x+w*((i+.5)/nx-.5),z:z+a*(d/2-.45),r:.67});
@@ -5155,10 +5413,10 @@ const Laoshan=(()=>{
       // by open balconies, visibly distinct from the solid lower walls.
       function chamber(x,z,w,d,h,levels){
         perimeter(x,z,w*2+1.3,d*2+1.3);
-        box(stones,x,base+.33,z,2*w+1.4,.7,2*d+1.4,0xe6d9bb,0,2);
+        dressedStone(cube,x,base+.33,z,2*w+1.4,.7,2*d+1.4,0xdbd0b6);
         for(let floor=0;floor<levels;floor++){
           const y=base+h*floor,r=w-.52*floor,t=d-.42*floor;
-          box(plaster,x,y+h/2,z,2*r,h,2*t,cinnabar);
+          templeBox(x,y+h/2,z,2*r,h,2*t,cinnabar);
           box(trim,x,y+h-.36,z,2*r+1.3,.43,2*t+1.3,umber);
           box(trim,x,y+h-.65,z,2*r+1.32,.12,2*t+1.32,0xcf9a47);
           const balcony=floor>0;
@@ -5167,13 +5425,15 @@ const Laoshan=(()=>{
             const angle=j*PI/2,side=j%2?t:r,out=j%2?r:t,n=j%2?4:6;
             const border=(u,a,b,width,height,depth,colour)=>
               box(trim,x+u*cos(angle)+b*sin(angle),y+a,z-u*sin(angle)+b*cos(angle),width,height,depth,colour,angle);
-            border(0,h*.5,out+.08,2*side-.1,h*.5,.2,0x44281e);
-            border(0,h*.61,out+.21,2*side,.078,.095,0xbb6c35);
+            for(const sign of [-1,1])
+              templeBox(x+sign*side*.5*cos(angle)+(out+.08)*sin(angle),y+h*.5,
+                z-sign*side*.5*sin(angle)+(out+.08)*cos(angle),side,h*.53,.2,0xffffff,angle,n);
+            border(0,h*.23,out+.19,2*side,.129,.24,umber);
+            border(0,h*.77,out+.21,2*side,.11,.19,0xbb7843);
             for(let i=0;i<n;i++){
               const u=(2*i/n-1)*side;
               border(u,h*.51,out+.29,.29,h-.51,.45,0xad301d);
               border(u,h-.92,out+.38,.67,.25,.57,0x572c1b);
-              border(u+side/n,h*.50,out+.21,.085,h*.49,.1,0x9a4223);
               if(balcony){
                 border(u,.62,out+.97,.12,1.24,.12,cinnabar);
                 for(let k=1;k<5;k++)border(u+k*side/(n*2),.59,out+.97,.058,1.06,.06,0xd15b36);
@@ -5193,34 +5453,47 @@ const Laoshan=(()=>{
       // Lower side galleries surround the two courtyards.
       for(const [x,z,d] of [[-101,-112,42],[-137,-102,25],[-137,-132,11]]){
         perimeter(x,z,5,d);
-        box(plaster,x,base+2.19,z,5,4.4,d,0xb83721);
-        box(trim,x,base+.45,z,5.1,.95,d+.12,0x696157);
+        templeBox(x,base+2.19,z,5,4.4,d,0xc94b31);
+        dressedStone(cube,x,base+.45,z,5.1,.95,d+.12,0xb0a394);
         for(const a of [-1,1]){
-          box(solids,x+a*1.61,base+5.04,z,d+1.22,.32,3.71,slate,PI/2,1,a*.44);
-          for(let i=2;i<d;i+=3.65)box(trim,x+a*2.53,base+2.73,z-d/2+i,.14,1.56,1.22,0x58291c);
+          const start=slates.u.length;
+          box(slates,x+a*1.61,base+5.04,z,d+1.22,.32,3.71,0xc6d3ce,PI/2,1,a*.44);
+          for(let i=start;i<slates.u.length;i+=2)slates.u[i]*=d/4.6;
+          for(let i=2;i<d;i+=3.65)templeBox(x+a*2.53,base+2.73,z-d/2+i,1.38,1.63,.14,0xffffff,a*PI/2,2);
         }
         box(trim,x,base+5.94,z,.33,.38,d+1.55,0x555a51);
       }
+      const lamp=new T.SphereGeometry(.5,12,6);
       function gateway(x,z,w,t,front){
         const gap=front?2.1:3.25,h=front?6.4:4.9,face=front?-1:1;
         for(const s of [-1,1]){
           const u=x+s*(w+gap)/2;
           perimeter(u,z,w-gap,2*t);
-          box(plaster,u,base+h/2,z,w-gap,h,t*2,cinnabar);
-          box(trim,u,base+.28,z,w-gap+.04,.6,t*2+.13,0x695c4f);
-          box(trim,u,base+2.27,z+face*t,(w-gap)*.6,2.7,.21,umber);
+          templeBox(u,base+h/2,z,w-gap,h,t*2,cinnabar);
+          dressedStone(cube,u,base+.28,z,w-gap+.04,.6,t*2+.13,0xb9aa92);
+          const span=(w-gap)*.65;
+          templeBox(u,base+2.23,z+face*t,span,2.71,.21,0xffffff,0,6);
+          box(trim,u,base+3.65,z+face*t,span+.32,.154,.41,umber);
+          dressedStone(cube,u,base+.814,z+face*t,span+.27,.135,.53,0xede1c5);
           for(const v of [gap+.22,w-.48])box(trim,x+s*v,base+2.32,z+face*t,.34,4.6,.61,0x7f2315);
-          lantern(x+s*(gap+.24),base+3.74,z+face*(t+.58));
+          const lx=x+s*(gap+.42),lz=z+face*(t+.74),ly=base+h-1.41;
+          put(trim,cyl,lx,ly+.72,lz,.021,.92,.021,umber);
+          put(glow,lamp,lx,ly,lz,.73,.86,.73,0xe23b10);
+          for(const a of [-1,1])put(trim,cyl,lx,ly+a*.35,lz,.176,.075,.176,0xcb913c);
+          put(glow,cone,lx,ly-.58,lz,.046,.41,.046,0xc88927);
         }
-        box(plaster,x,base+h-1,z,w*2,2,t*2,cinnabar);
+        templeBox(x,base+h-1,z,gap*2,2,t*2,cinnabar);
+        box(trim,x,base+h-.52,z,w*2+.2,.084,2*t+.24,0xc59250);
         box(trim,x,base+h-.18,z,w*2+.74,.34,2*t+.72,umber);
         hip(x,base+h,z,w+1.4,t+1.42,front?3.64:2.76,slate);
       }
       gateway(-119,-137,13,3.7,true);
       gateway(-131,-78,11.4,2.2,false);
-      for(const x of [-141,-137,-125,-121]){
-        box(trim,x,base+1.97,-75.72,.28,3.94,.36,0x5a2822);
-        box(stones,x,base+.31,-75.7,.56,.62,.56,0xa69b87);
+      lamp.dispose();
+      for(const side of [-1,1])for(const offset of [4.56,9.97]){
+        const x=-131+side*offset;
+        box(timber,x,base+1.97,-75.72,.28,3.94,.36,0x984637);
+        dressedStone(cube,x,base+.31,-75.7,.56,.62,.56,0xb8ad94);
       }
       plaque('巢 湖 中 庙','凤 凰 矶',-119,base+5.23,-140.85,PI,4.32,1.31,false);
       plaque('中 庙','凤 凰 矶    /    巢 湖',-131,base+3.87,-75.56,0,4.2,1.37,false);
@@ -5346,6 +5619,8 @@ const Laoshan=(()=>{
         mesh.geometry.translate(0,0,-gap);
         isletMeshes.push(mesh);
       }
+      if(b.source===towerMasonry)mesh.name='文峰塔 · 七层八面';
+      if((b.source||b)===heritage)mesh.name=b.source?'圣妃庙 · 红墙':'中庙 · 红墙';
       if(b.source===doorSigns)mesh.name='南船塘 · 搪瓷门牌和春联';
       if(b.source===shopSigns)mesh.name='姥山岛渔村 · 双面店招';
       if(b.source===tackle)fishingGear=mesh;
@@ -5445,7 +5720,7 @@ const Laoshan=(()=>{
       }
       grouped.length=0;
     };
-    for(const g of [cube,cone,cyl,tube,leafcard,stone,boulder,oct,ring,blade,bud,smallTrunk])g.dispose();
+    for(const g of [cube,decorated,cone,cyl,tube,leafcard,stone,boulder,oct,ring,blade,bud,smallTrunk])g.dispose();
     if(typeof World!=='undefined'&&World.preload)setTimeout(()=>World.preload([0,6]).catch(()=>{}),0);
     const occupiedGround=footprints([...obstacles,...railFeet]);
     function openGround(x,z,r){
