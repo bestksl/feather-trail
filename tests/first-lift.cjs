@@ -4,10 +4,17 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const url=new URL(process.argv[2]);
 assert.equal(url.hostname,'127.0.0.1');
-url.search='?map=shushan&v=4&season=summer';
 (async()=>{
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true});
  try{
+  for(const [map,version] of [['shushan',5],['night',5],['shushan',4]]){
+    url.search=new URLSearchParams({map,v:version,season:'summer'});
+    console.log('First lift',map,version);
+    await check(browser);
+  }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
+async function check(browser){
   const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,
     hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
   const errors=[];
@@ -116,5 +123,5 @@ url.search='?map=shushan&v=4&season=summer';
   }
   console.log('PASS early touch release, cancellation and held shutter');
   assert.deepEqual(errors,[]);
- }finally{await browser.close()}
-})().catch(e=>{console.error(e);process.exitCode=1});
+  await p.close();
+}

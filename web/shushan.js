@@ -1073,14 +1073,14 @@ const ShushanLocal=(()=>{
     const bark=swatch(0,0),basalt=swatch(1,0),litter=swatch(0,1),soil=swatch(1,1);
     const sky=texture('mountsky'),moss=texture('moss-small');
     sky.wrapS=sky.wrapT=T.ClampToEdgeWrapping;
-    const sun=new T.DirectionalLight(night?0x9ee7ff:[0xfff1d3,0xffefc3,0xffd59a,0xffefdc][season],night?1.6:winter?2.42:3.92);
+    const sun=new T.DirectionalLight(night?0x9ee7ff:[0xffebb5,0xffe0a6,0xffd59a,0xffefdc][season],night?1.58:winter?2.42:4.31);
     sun.position.set(-56,32,-28);sun.target.position.set(-90,0,0);
     if(night)sun.position.set(-68,15.5,-50);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-115,right:115,top:115,bottom:-115,near:1,far:260});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.028;
-    scene.add(sun,sun.target,new T.HemisphereLight(night?0x78adfa:0xc4eaff,night?0x404278:0x8aa3b2,night?1.06:winter?1.96:2.02));
-    scene.fog=new T.FogExp2(night?0x326081:[0xa0d4dc,0x83c5dc,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
+    scene.add(sun,sun.target,new T.HemisphereLight(night?0x7099fa:0xb0daff,night?0x483a85:0x849bb3,night?1.04:winter?1.96:1.8));
+    scene.fog=new T.FogExp2(night?0x30567a:[0xa1d2dd,0x9dcade,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
     const groundHaze=scene.fog.density;
     const uniforms={season:{value:season},sky:{value:sky},time:{value:0},south:{value:0},night:{value:night},strength:{value:1}};
     const panorama=`
@@ -1160,6 +1160,7 @@ const ShushanLocal=(()=>{
     // lens or a bird. The panorama includes the far hills: mask those
     // by luminance and elevation before tinting the clear air above them.
     uniforms.cloudField={value:Patina.texture(T,owned)};
+    uniforms.ridgeMap={value:Patina.skyline(T,owned)};
     const skyMesh=new T.Mesh(new T.BoxGeometry(4,4,4),new T.ShaderMaterial({
       side:T.BackSide,depthWrite:false,uniforms,
       vertexShader:`varying vec3 ray;
@@ -1167,6 +1168,7 @@ const ShushanLocal=(()=>{
           gl_Position.z=gl_Position.w;}`,
       fragmentShader:common+`
         ${night?'':Patina.daylight(season)}
+        ${Patina.distantHills}
         uniform float strength;
         void main(){
           vec3 d=normalize(ray),c=sampleSky(d,vec2(0.),false);
@@ -1175,9 +1177,11 @@ const ShushanLocal=(()=>{
             ${night?'':'c=daylight(c,d,axis,time);'}
             float r=distance(d,axis);
             float air=smoothstep(.13,.31,d.y)*smoothstep(.13,.54,dot(c,vec3(.3,.6,.1)));
-            float glow=.24*exp(-r*5.)+.43*exp(-r*21.)+.66*exp(-r*64.);
-            c=mix(c,vec3(1.,.86,.59),min(.94,air*strength*glow));
+            float glow=.33*exp(-r*5.5)+.58*exp(-r*19.)+.74*exp(-r*64.);
+            c=mix(c,vec3(1.,.81,.396),min(.94,air*strength*glow));
+            c=mix(c,vec3(1.,1.,.924),air*(1.-smoothstep(.022,.026,r)));
           }
+          c=ridgeline(c,d,night);
           gl_FragColor=vec4(c,1.);
           #include <colorspace_fragment>
         }`

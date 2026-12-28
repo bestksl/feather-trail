@@ -168,14 +168,17 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         float sky=texture2D(shade,uv).r;
         ${night?`
         float lit=smoothstep(.4,.73,gap+.18*(sky-.63));
-        pigment=mix(vec3(.043,.111,.134),vec3(.165,.41,.277),lit);
+        pigment=mix(vec3(.026,.078,.186),vec3(.116,.447,.429),lit);
         pigment*=mix(.39,1.17,tip)*mix(.72,grade.z,fade);
         `:`
         float sun=smoothstep(.18,.96,sky+.56*(gap-.46));
-        pigment=mix(vec3(.26,.47,.65),vec3(1.20,1.08,.79),sun);
+        pigment=mix(vec3(.19,.43,.81),vec3(1.28,1.14,.69),sun);
         pigment*=mix(.59,1.45,tip)*mix(.72,grade.z,fade);
         `}
-        pigment*=.84+.26*breeze.x+.073*breeze.y+.067*ripple;
+        pigment*=.78+.29*breeze.x+.086*breeze.y+.067*ripple;
+        // Tips flash together as a band of bent grass catches the light.
+        float glint=tip*tip*smoothstep(.44,.96,breeze.y+.12*ripple);
+        pigment+=vec3(${night?'.082,.27,.265':'.59,.463,.214'})*glint;
         ${night?'':'if(outer)pigment=mix(pigment,vec3(.38,.53,.44),.24);'}
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
@@ -263,7 +266,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
     grid.x=a;grid.z=b;
     return true;
   }
-  const lights=night&&season===1?fireflies(T,scene,anchor,far.end,time,far.reach):null;
+  const lights=season===1&&(night||!low)?meadowLights(T,scene,anchor,far.end,time,far.reach,night):null;
   return function update(x,z,altitude,lightLevel=1){
     if(lights)lights.visible=false;
     if(altitude>=7||altitude<=-.2){mesh.visible=false;return}
@@ -280,7 +283,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
 // Share the distant grass roots and their terrain/road/water exclusions.
 // A stable subset of each glade pulses independently in one depth-tested
 // batch. A root is already invisible by the time the grid recycles it.
-function fireflies(T,scene,anchor,count,time,reach){
+function meadowLights(T,scene,anchor,count,time,reach,night){
   const geo=new T.InstancedBufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));
   geo.setIndex([0,1,2,0,2,3]);
@@ -292,36 +295,46 @@ function fireflies(T,scene,anchor,count,time,reach){
       attribute vec4 anchor;
       uniform float seconds,reach,level;
       varying vec2 uvGlow;
-      varying float intensity;
+      varying float intensity,hue;
       void main(){
         float seed=fract(dot(anchor.xz,vec2(.317,.731)));
         vec2 delta=cameraPosition.xz-anchor.xz;
         float dist=length(delta);
-        if(anchor.w<8.||seed>.28||dist>reach||dist<1.6){
+        if(anchor.w<8.||seed>${night?'.37':'.59'}||dist>reach||dist<1.6){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         float phase=fract(dot(anchor.xz,vec2(.43,-.29)));
+        hue=phase;
         float t=seconds*(.59+.38*phase)+57.*seed;
-        vec3 p=anchor.xyz+vec3(.74*sin(t),.51+phase*1.38+.28*sin(1.73*t),.53*cos(t*1.29));
+        ${night?`
+        vec3 p=anchor.xyz+vec3(.74*sin(t),.47+phase*1.43+.31*sin(1.73*t),.53*cos(t*1.29));
+        `: `
+        // Sunlit pollen drifts in the same direction as the moving grass.
+        vec3 p=anchor.xyz+vec3(1.62*sin(t*.64),.57+phase*2.55+.38*sin(1.3*t),-.65*sin(t*.64));
+        `}
         vec4 eye=modelViewMatrix*vec4(p,1.);
-        float flash=.5+.5*sin(2.65*t+2.4*sin(t*.43));
+        float flash=.5+.5*sin(${night?'2.65*t+2.4*sin(t*.43)':'1.45*t'});
         intensity=level*(.07+.93*flash*flash)*smoothstep(1.6,3.6,dist)*(1.-smoothstep(.63*reach,reach,dist));
         uvGlow=position.xy;
-        eye.xy+=position.xy*(.116+.007*dist)*(.72+.49*flash);
+        eye.xy+=position.xy*(${night?'.128+.007*dist':'.05+.003*dist'})*(.72+.49*flash);
         gl_Position=projectionMatrix*eye;
       }`,
     fragmentShader:`
       varying vec2 uvGlow;
-      varying float intensity;
+      varying float intensity,hue;
       void main(){
         float r=dot(uvGlow,uvGlow);
-        vec3 glow=vec3(.52,.91,.19)*exp(-5.8*r)*.57;
+        ${night?`
+        vec3 glow=mix(vec3(.22,.92,.49),vec3(1.,.793,.124),hue)*exp(-5.4*r)*.55;
         glow+=vec3(1.,.97,.56)*(1.-smoothstep(.001,.025,r));
+        `: `
+        vec3 glow=vec3(1.,.889,.539)*(.32*exp(-4.6*r)+.85*(1.-smoothstep(.005,.095,r)));
+        `}
         gl_FragColor=vec4(glow,intensity);
       }`
   });
   const lights=new T.Mesh(geo,material);
-  lights.name='夏夜 · 林缘流萤';lights.frustumCulled=false;scene.add(lights);
+  lights.name=night?'夏夜 · 林缘流萤':'林间 · 浮光';lights.frustumCulled=false;scene.add(lights);
   return lights;
 }
 
@@ -388,5 +401,112 @@ function orchardDrift(T,scene,starts,centre,season,time){
     const d2=(x-centre.x)**2+(z-centre.z)**2;
     strength.value=Math.min(1,Math.max(0,2.15-zoom));
     drift.visible=!still&&d2<57*57&&strength.value>0;
+  };
+}
+
+// A fixed grid of clearings shared by sun shafts and banks of mist. One
+// transparent draw. Billboard axes follow the light or the horizontal, so
+// trees and birds can pass between the observer and individual layers.
+function woodlandLight({T,scene,S,night,winter,uniforms}){
+  const low=typeof SceneQuality!=='undefined'&&SceneQuality.level==='low';
+  const radius=low?3:4,spacing=low?21:16,n=radius*2+1;
+  const geo=new T.InstancedBufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute([
+    -1,0,0, 1,0,0, 1,1,0,-1,1,0,
+    -1,0,1, 1,0,1, 1,1,1,-1,1,1
+  ],3));
+  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);
+  geo.instanceCount=n*n;
+  const root=new T.InstancedBufferAttribute(new Float32Array(4*n*n),4);
+  root.setUsage(T.DynamicDrawUsage);geo.setAttribute('root',root);
+  const level={value:0};
+  const mat=new T.ShaderMaterial({
+    transparent:true,blending:T.AdditiveBlending,depthTest:true,depthWrite:false,
+    uniforms:{level,clock:uniforms.time,pattern:uniforms.cloudField},
+    vertexShader:`
+      attribute vec4 root;
+      uniform float clock,level;
+      varying vec4 patchData;
+      varying vec2 tex;
+      ${gladeWindGLSL}
+      void main(){
+        float seed=abs(root.w);
+        vec3 eye=cameraPosition-root.xyz;
+        float range=length(eye);
+        float light=level*(1.-smoothstep(36.,60.,range));
+        vec3 sun=normalize(vec3(${night?'.44,.31':winter?'.45,.37':'.45,.45'},-1.));
+        vec3 p=root.xyz;
+        vec2 uv=position.xy;
+        if(position.z<.5){
+          // Fade the entire shaft before its nearest point reaches the eye.
+          float span=23.+10.*seed;
+          vec3 nearRay=eye-sun*clamp(dot(eye,sun),0.,span);
+          vec3 side=cross(sun,eye);
+          float len=length(side);
+          float across=len/max(1.,range);
+          light*=smoothstep(6.,15.,length(nearRay))*smoothstep(.08,.33,across);
+          if(root.w<0.||seed<.27)light=0.;
+          vec2 wind=gladeWind(p.xz,clock);
+          light*=(.36+.54*wind.x)*(.91+.09*wind.y);
+          float width=(2.7+seed*2.75)*(1.-uv.y*.46);
+          p.y-=.65;
+          p+=sun*(span*uv.y)+side*(width*uv.x/max(.01,len));
+          tex=vec2(uv.x*.48+seed*4.+.017*wind.y,seed+.043*uv.y);
+        }else{
+          // Cool air stays at water level and never tilts with the lens.
+          vec3 side=vec3(eye.z,0.,-eye.x);
+          float away=length(side);
+          light*=smoothstep(8.,19.,away)*(1.-smoothstep(4.,16.,abs(eye.y)));
+          light*=root.w<0.?1.:.74;
+          p+=side*((13.+5.*seed)*uv.x/max(.01,away));
+          p.y+=(uv.y-.31)*(2.2+seed*2.65);
+          tex=vec2(.84*uv.x+2.*seed-.019*clock,uv.y*.42+3.*seed+.003*clock);
+        }
+        patchData=vec4(uv,position.z,light);
+        gl_Position=light<.002?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D pattern;
+      varying vec4 patchData;
+      varying vec2 tex;
+      void main(){
+        vec2 uv=patchData.xy;
+        float pigment=texture2D(pattern,tex).r;
+        float edge=1.-smoothstep(.31,1.,abs(uv.x));
+        float alpha=patchData.w*edge;
+        vec3 tint;
+        if(patchData.z<.5){
+          float reaches=smoothstep(.0,.35,uv.y)*(1.-smoothstep(.46,1.,uv.y));
+          float slit=smoothstep(.43,.67,pigment);
+          float shaft=1.-smoothstep(.004,.076,abs(uv.x-.17));
+          alpha*=reaches*(.063+.55*slit+.12*shaft);
+          tint=vec3(${night?'.118,.205,.301':'.412,.31,.159'});
+        }else{
+          float y=abs(uv.y-.44+(pigment-.49)*.39);
+          alpha*=smoothstep(.29,.69,pigment)*(1.-smoothstep(.016,.39,y));
+          tint=vec3(${night?'.062,.121,.19':'.129,.152,.142'});
+        }
+        gl_FragColor=vec4(tint,alpha);
+      }`
+  });
+  const veil=new T.Mesh(geo,mat);
+  veil.name='林间 · 光束与流雾';veil.frustumCulled=false;scene.add(veil);
+  let oldA=Infinity,oldB=Infinity;
+  return (x,z,altitude,intensity)=>{
+    level.value=intensity*Math.max(0,Math.min(1,(10-altitude)/6));
+    veil.visible=level.value>0;
+    if(!veil.visible)return;
+    const a=Math.floor(x/spacing),b=Math.floor(z/spacing);
+    if(a===oldA&&b===oldB)return;
+    for(let i=a-radius;i<=a+radius;i++)for(let j=b-radius;j<=b+radius;j++){
+      if(Math.abs(i-oldA)<=radius&&Math.abs(j-oldB)<=radius)continue;
+      const k=(i%n+n)%n+n*((j%n+n)%n);
+      let seed=Math.imul(i,71975039)^Math.imul(j,12621527)^421;
+      const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+      const px=(i+.06+.88*rand())*spacing,pz=(j+.06+.88*rand())*spacing;
+      const lake=S.basin(px,pz);
+      root.setXYZW(k,px,lake?lake.y:S.ground(px,pz),pz,(lake?-1:1)*(.01+.98*rand()));
+    }
+    oldA=a;oldB=b;root.needsUpdate=true;
   };
 }

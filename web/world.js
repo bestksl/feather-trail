@@ -1129,12 +1129,17 @@ const World = (() => {
     if(thermal)target.texture.generateMipmaps=false;
     try{
       if(!warmed&&mobilePreview&&!restSample){
-        // The first visible bird may arrive only after the terrain. Compile
-        // its two materials in both colour spaces before the first lift.
+        // The first visible bird may arrive only after the terrain. Include
+        // the articulated bird and its occasional seed/leaf in both passes.
+        // These samples are compiled only, never drawn or added to the scene.
         restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
         restSample.add(footShadow());
-        renderer.compile(restSample,camera,scene);
+        if(cam.place===4||cam.place===5){
+          restSample.add(new T.Mesh(new T.PlaneGeometry(),rigMaterial(restSample.material.map)));
+          restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()));
+        }
       }
+      if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
       renderer.render(scene,camera)
     }finally{
       if(thermal)target.texture.generateMipmaps=true;
@@ -1255,6 +1260,10 @@ const World = (() => {
     }
   }
   let restSample;
+  function rigMaterial(map,aboveHaze=false){
+    return new T.MeshBasicMaterial({map,side:T.DoubleSide,color:light[cam.place],
+      fog:!aboveHaze,vertexColors:true,alphaTest:.08});
+  }
   function restMaterial(map){
     return new T.MeshBasicMaterial({map,side:T.DoubleSide,color:light[cam.place],
       alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true});
@@ -1268,8 +1277,7 @@ const World = (() => {
         if(!mesh){
           // A thermal permanently above the ridge stays out of the valley
           // fog, including in the telephoto view and the exported photo.
-          mesh=new T.Mesh(b.rig.geometry,new T.MeshBasicMaterial({map:texture(b),side:T.DoubleSide,
-            color:light[cam.place],fog:!b.action?.aboveHaze,vertexColors:true,alphaTest:.08}));
+          mesh=new T.Mesh(b.rig.geometry,rigMaterial(texture(b),b.action?.aboveHaze));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
           if(b.gait&&!b.gait.nurse){

@@ -627,17 +627,32 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
         const lights=scene.getObjectByName('夏夜 · 林缘流萤');
         const {x,z}=Shushan.stations.find(s=>s.name==='西扩北塘');
         Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw:.415,pitch:.025,bob:0,sway:0});
+        const veil=scene.getObjectByName('林间 · 光束与流雾');
+        const patches=veil.geometry.attributes.root;
+        if(veil.material.depthWrite||!veil.material.depthTest||patches.count>81)
+          throw Error('unbounded or opaque woodland light');
         const level=(frame,mm=World.wide,capture=false)=>{
           Object.assign(cam,{frame,mm});
           World.draw(6,World.flock(6),null,1,capture);
-          return lights.visible?lights.material.uniforms.level.value:0;
+          const value=lights.visible?lights.material.uniforms.level.value:0;
+          if(veil.visible!==lights.visible||veil.visible&&veil.material.uniforms.level.value!==value)
+            throw Error('woodland light leaked into the finder');
+          return value;
         };
         const outside=level(1),revision=grass.geometry.attributes.anchor.version;
+        const first=patches.array.slice(),initial=patches.version;
         const lifting=level(.84),finder=level(World.finderFrame,100),zoom=level(1,600);
         const shutter=level(1,World.wide,true),back=level(1);
         const stable=revision===grass.geometry.attributes.anchor.version;
         const shared=grass.geometry.attributes.anchor===lights.geometry.attributes.anchor;
         const time=lights.material.uniforms.seconds.value;
+        if(initial!==patches.version)throw Error('stationary player regenerated the mist grid');
+        if(outside){
+          cam.x+=36;cam.y=World.footing(cam.x,z)+1.62;level(1);
+          if(patches.version===initial)throw Error('mist grid failed to follow the walk');
+          cam.x=x;cam.y=World.footing(x,z)+1.62;level(1);
+          if(first.some((v,k)=>v!==patches.array[k]))throw Error('return to clearing moved the light');
+        }
         cam.y+=20;
         const above=level(1);
         cam.y-=20;

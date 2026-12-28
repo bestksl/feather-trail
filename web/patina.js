@@ -161,9 +161,57 @@ const Patina=(()=>{
   }
   // The sky is behind the depth-tested landscape. Project the cloud deck in
   // world space so the horizon wraps continuously, even at telephoto fields.
+  // A circular height profile for the foothills beyond the playable park.
+  // Three frequencies of folded slopes, one 8 KiB lookup and no extra pass.
+  function skyline(T,owned){
+    const n=2048,pixels=new Uint8Array(n*4),random=generator(46581);
+    for(let band=0;band<3;band++){
+      const profile=new Float32Array(n);
+      for(let cells=8;cells<=1024;cells*=2){
+        const weight=.42*(8/cells)**.595;
+        const knots=Float32Array.from({length:cells},random);
+        for(let i=0;i<n;i++){
+          const x=i*cells/n,a=Math.floor(x),u=x-a;
+          const t=u*(.72+.28*u*(3-2*u));
+          profile[i]+=weight*(knots[a]*(1-t)+knots[(a+1)%cells]*t);
+        }
+      }
+      for(let i=0;i<n;i++)pixels[i*4+band]=Math.min(255,Math.max(0,Math.round(380*profile[i]-75)));
+    }
+    const map=new T.DataTexture(pixels,n,1,T.RGBAFormat);
+    map.wrapS=T.RepeatWrapping;
+    map.magFilter=map.minFilter=T.LinearFilter;
+    map.needsUpdate=true;owned.push(map);
+    return map;
+  }
+  const distantHills=`
+    uniform sampler2D ridgeMap;
+    vec3 ridgeline(vec3 skyColor,vec3 d,bool nocturnal){
+      if(d.y<-.175||d.y>.205)return skyColor;
+      float u=.5+atan(d.x,-d.z)*.15915494;
+      vec3 samples=texture2D(ridgeMap,vec2(u,.5)).rgb;
+      vec3 heights=samples*vec3(.164,.122,.10)+vec3(.018,-.003,-.031);
+      heights-=clamp(cameraPosition.y,0.,510.)*vec3(.000081,.000127,.000207);
+      vec3 edge=smoothstep(vec3(-.0014),vec3(.0014),heights-d.y);
+      float facing=max(0.,.404*d.x-.915*d.z);
+      float wash=facing*facing;
+      vec3 light=nocturnal?mix(vec3(.066,.068,.213),vec3(.06,.271,.354),wash):
+        mix(vec3(.382,.708,.785),vec3(.921,.699,.486),wash);
+      vec3 shade=nocturnal?vec3(.006,.018,.057):vec3(.069,.242,.324);
+      // Pools of light collect between the crests and the next ridge.
+      vec3 edgeLight=1.-smoothstep(vec3(0.),vec3(.062,.047,.033),heights-d.y);
+      vec3 c=mix(skyColor,mix(light,shade,.21+.19*edgeLight.r),edge.r);
+      c=mix(c,mix(light,shade,.52+.18*edgeLight.g),edge.g);
+      c=mix(c,mix(light,shade,.79+.17*edgeLight.b),edge.b);
+      // The city and the ridges share a haze at their distant feet.
+      float base=d.y+cameraPosition.y*.00031;
+      vec3 haze=nocturnal?vec3(.029,.092,.178):vec3(.36,.591,.711);
+      c=mix(haze,c,smoothstep(-.016,.061,base));
+      return mix(skyColor,c,smoothstep(-.164,-.103,d.y)*.96);
+    }`;
   function daylight(season){
-    const high=['.069,.43,.735','.048,.375,.736','.09,.354,.595','.155,.414,.714'][season];
-    const low=['.8,.935,.896','.701,.908,.92','.998,.739,.427','.856,.927,.992'][season];
+    const high=['.038,.391,.713','.023,.286,.649','.062,.316,.583','.155,.414,.714'][season];
+    const low=['.81,.934,.83','.572,.894,.886','.998,.739,.427','.856,.927,.992'][season];
     return `
       uniform sampler2D cloudField;
       vec3 daylight(vec3 source,vec3 ray,vec3 solar,float seconds){
@@ -177,17 +225,17 @@ const Patina=(()=>{
         // Spend the third tap on depth instead of fine noise. Compare the
         // cloud to its sunward neighbour to shade the sheltered folds.
         float lee=texture2D(cloudField,p+solar.xz*.039).r;
-        float cloud=.713*bank+.287*puff-.12*h;
-        float body=smoothstep(.528,.554,cloud);
-        float rim=smoothstep(.492,.547,cloud)-smoothstep(.547,.596,cloud);
+        float cloud=.69*bank+.31*puff-.098*h;
+        float body=smoothstep(.512,.549,cloud);
+        float rim=smoothstep(.487,.533,cloud)-smoothstep(.533,.599,cloud);
         float light=smoothstep(-.096,.157,bank-lee+.304*(puff-.51)+.04*h);
-        vec3 vapor=mix(vec3(.343,.539,.765),vec3(1.,.981,.881),light);
-        vapor+=vec3(.35,.273,.125)*rim*(.22+glow+.55*light);
-        vec3 blue=mix(vec3(${low}),vec3(${high}),smoothstep(-.055,.575,h));
+        vec3 vapor=mix(vec3(.249,.414,.693),vec3(1.09,1.01,.837),light);
+        vapor+=vec3(.44,.325,.164)*rim*(.19+.66*glow+.73*light);
+        vec3 blue=mix(vec3(${low}),vec3(${high}),smoothstep(-.035,.452,h));
         blue=mix(blue,vec3(.034,.178,.436),.69*smoothstep(.48,1.,h));
         vec3 day=mix(blue,vapor,(.93*body+.07*rim)*smoothstep(.057,.259,h));
-        day=mix(day,vec3(1.,.903,.688),glow*(.16+.4*glow));
-        vec3 edge=mix(vec3(.592,.812,.866),vec3(.997,.829,.58),glow);
+        day=mix(day,vec3(1.,.791,.406),glow*(.045+.18*glow));
+        vec3 edge=mix(vec3(.62,.853,.884),vec3(1.,.777,.445),glow);
         day=mix(edge,day,smoothstep(-.026,.135,h));
         return mix(source,day,.963*smoothstep(-.035,.097,ray.y));
       }`;
@@ -201,13 +249,17 @@ const Patina=(()=>{
       float h=max(0.,ray.y),m=distance(ray,moon);
       float facing=max(0.,dot(ray,moon));
       float east=facing*facing;east*=east;
-      vec3 sky=mix(vec3(.018,.083,.141),vec3(.004,.016,.063),smoothstep(.02,.56,h));
-      sky=mix(sky,vec3(.003,.005,.027),smoothstep(.45,1.,h));
+      vec3 sky=mix(vec3(.015,.128,.206),vec3(.009,.016,.106),smoothstep(.025,.46,h));
+      sky=mix(sky,vec3(.002,.004,.033),smoothstep(.39,.96,h));
       vec2 dome=ray.xz/(1.+h);
       float dust=texture2D(cloudField,dome*2.74).r;
-      float band=dot(ray,vec3(-.52,.48,.71))+.32*(dust-.5);
+      float band=dot(ray,vec3(.57,.775,.275))+.213*(dust-.5);
       float milky=1.-smoothstep(.025,.34,abs(band));
-      sky+=vec3(.027,.036,.081)*milky*(.14+.86*dust)*smoothstep(.09,.52,h);
+
+      float filament=texture2D(cloudField,dome*9.1+vec2(.21,.6)).r;
+      float nebula=milky*smoothstep(.15,.38,h)*smoothstep(.26,.75,dust*.73+filament*.27);
+      sky+=mix(vec3(.063,.025,.143),vec3(.017,.15,.245),smoothstep(-.16,.11,band))*nebula;
+      sky+=vec3(.074,.103,.19)*nebula*nebula*(1.-smoothstep(.01,.11,abs(band+.052*filament)));
       // One jittered candidate per cell. Feather the smaller ones at
       // walking FOV, while retaining a round core in the long lens.
       vec2 grid=dome*155.;
@@ -216,32 +268,53 @@ const Patina=(()=>{
       hash=fract((hash.xxy+hash.yzz)*hash.zyx);
       vec2 delta=fract(grid)-.5-.68*(hash.xy-.5);
       float r2=dot(delta,delta);
-      float star=smoothstep(.958-.046*milky,1.,hash.z);
-      float glint=star*(1.-smoothstep(0.,.013+.018*star,r2));
-      sky+=vec3(.78,.9,1.)*glint*smoothstep(.075,.285,h)*(.51+.57*star);
-      sky+=vec3(.057,.165,.205)*east*(1.-smoothstep(.07,.48,h));
+      float star=smoothstep(.937-.102*milky,1.,hash.z);
+      float glint=star*(1.-smoothstep(.0,.013+.019*star,r2));
+      // Only the brightest few stars pick up a soft halo.
+      glint+=.14*smoothstep(.989,1.,hash.z)*(1.-smoothstep(.0,.22,r2));
+      sky+=mix(vec3(.54,.794,1.),vec3(1.,.878,.624),hash.x)*glint*smoothstep(.074,.257,h)*(.58+.52*star);
+      sky+=vec3(.035,.226,.232)*east*(1.-smoothstep(.09,.388,h));
+      // A brief, gently fading trail behind the clouds. With motion
+      // reduction the clock is zero and the sky stays still.
+      float beat=mod(seconds+10.,16.);
+      if(beat<1.35 && h>.12){
+        float arc=mod(floor((seconds+10.)/16.),4.);
+        vec2 plane=arc<.5?ray.xz:arc<1.5?vec2(-ray.z,ray.x):arc<2.5?-ray.xz:vec2(ray.z,-ray.x);
+        if(plane.y<-.35){
+          vec2 v=vec2(plane.x,ray.y)/(-plane.y);
+          float head=.55-beat*.65;
+          float streak=v.x-head;
+          float gap=abs(v.y-.375-.32*v.x);
+          float tail=smoothstep(-.005,.005,streak)*(1.-smoothstep(.0,.35,streak));
+          float flare=smoothstep(0.,.13,beat)*(1.-smoothstep(.61,1.22,beat));
+          sky+=flare*vec3(.59,.878,1.)*(tail*(1.-smoothstep(.0,.0036,gap))
+            +1.9*(1.-smoothstep(.0,.008,length(vec2(streak,gap)))));
+        }
+      }
       vec2 p=ray.xz*(.173/(.091+h))+vec2(-.0014,.00047)*seconds;
       float bank=texture2D(cloudField,p).r;
       float curl=texture2D(cloudField,mat2(3.73,-2.03,2.03,3.73)*p+.33).r;
       float wisp=texture2D(cloudField,10.4*p+.002*seconds).r;
-      float density=.64*bank+.27*curl+.09*wisp-.095*h;
-      float cloud=smoothstep(.491,.592,density);
-      float silver=smoothstep(.47,.536,density)*(1.-smoothstep(.54,.622,density));
-      vec3 vapor=mix(vec3(.014,.027,.071),vec3(.03,.095,.17),curl+east*.42);
-      sky=mix(sky,vapor,.85*cloud);
-      sky+=vec3(.025,.065,.091)*silver*(.21+1.28*east)*(.56+.9*wisp);
+      float density=.618*bank+.283*curl+.099*wisp-.158*h;
+      float cloud=smoothstep(.489,.574,density);
+      float silver=smoothstep(.46,.516,density)*(1.-smoothstep(.518,.607,density));
+      vec3 vapor=mix(vec3(.007,.009,.042),vec3(.022,.067,.156),curl+east*.22);
+      sky=mix(sky,vapor,.89*cloud);
+      sky+=vec3(.043,.112,.147)*silver*(.19+1.64*east)*(.47+.91*wisp);
       // Extinction protects the horizon while keeping the moon readable
       // through thin cloud. Evaluate lunar detail only inside the disc.
-      float veil=1.-.59*cloud;
-      sky+=veil*(vec3(.045,.175,.28)*exp(-6.8*m)+vec3(.29,.55,.66)*exp(-29.*m));
-      if(m<.044){
+      float veil=1.-.64*cloud;
+      sky+=veil*(vec3(.048,.189,.341)*exp(-7.9*m)+vec3(.29,.597,.642)*exp(-30.*m));
+      float corona=1.-smoothstep(.006,.058,abs(m-.108));
+      sky+=vec3(.054,.031,.042)*veil*corona*corona;
+      if(m<.048){
         vec2 uv=vec2(dot(ray,vec3(.915,0.,.403)),ray.y-moon.y)*10.;
         float mare=texture2D(cloudField,uv+vec2(.11,.54)).r;
-        float albedo=.73+.32*smoothstep(.35,.66,mare)-.13*smoothstep(.031,.042,m);
-        sky=mix(sky,veil*albedo*vec3(.99,1.08,1.1),1.-smoothstep(.039,.041,m));
+        float albedo=.64+.38*smoothstep(.38,.69,mare)+.14*smoothstep(.035,.046,m);
+        sky=mix(sky,veil*albedo*vec3(.99,1.08,1.1),1.-smoothstep(.043,.045,m));
       }
-      vec3 hills=vec3(.053,.174,.25)*(.26+.93*dot(source,vec3(.24,.6,.16)));
+      vec3 hills=vec3(.038,.152,.244)*(.26+.93*dot(source,vec3(.24,.6,.16)));
       return mix(hills,sky,smoothstep(-.045,.092,ray.y));
     }`;
-  return {texture,sign,panel,board,limewash,grainMap,daylight,moonSky};
+  return {texture,sign,panel,board,limewash,grainMap,daylight,moonSky,skyline,distantHills};
 })();

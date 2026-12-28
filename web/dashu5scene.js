@@ -63,16 +63,16 @@ const Dashu5Scene=(()=>{
         // Moonlit air between the trees is brightest near the forest
         // floor. At summit height, leave the foreground ridges in shadow.
         float dist=sqrt(range2);
-        float reach=smoothstep(3.,49.,dist);
+        float reach=smoothstep(5.,62.,dist);
         float low=1.-smoothstep(1.,12.,viewRay.y);
-        float veil=reach*(.086+.14*low+.147*amber)*belt;
-        vec3 air=mix(vec3(.027,.108,.212),vec3(.068,.27,.345),amber);
+        float veil=reach*(.049+.157*low+.135*amber)*belt;
+        vec3 air=mix(vec3(.031,.075,.246),vec3(.039,.266,.391),amber);
         airLight=vec4(air,veil*(1.-.72*smoothstep(90.,225.,cameraPosition.y)));
         `:`
         float reach=smoothstep(3.,62.,sqrt(range2));
         // A cool, airy gap between near branches and the next stand of trees.
-        vec3 air=mix(vec3(.33,.564,.748),vec3(.968,.837,.48),amber*amber);
-        airLight=vec4(air,reach*(.045+.094*belt+.12*amber*amber));
+        vec3 air=mix(vec3(.179,.466,.773),vec3(1.,.802,.368),amber*amber);
+        airLight=vec4(air,reach*(.027+.107*belt+.11*amber*amber));
         `}
       `);
       shader.fragmentShader=data+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -165,16 +165,16 @@ const Dashu5Scene=(()=>{
           ${night?`
           float lightPool=smoothstep(.46,.69,leafGap.x+.17*(leafGap.y-.5)-.083*mask);
           float openSky=(1.-mask)*.38+.69*lightPool;
-          vec3 pool=mix(vec3(.46,.61,.88),vec3(.93,1.61,1.48),openSky);
+          vec3 pool=mix(vec3(.42,.45,.99),vec3(.77,1.66,1.94),openSky);
           float value=dot(diffuseColor.rgb,vec3(.23,.61,.16));
           diffuseColor.rgb=mix(diffuseColor.rgb,value*vec3(.75,1.,1.1),.41)*pool;
-          diffuseColor.rgb+=vec3(.003,.024,.027)*lightPool;
-          ${floorMap?'diffuseColor.rgb*=vec3(.86,1.14,.79);':''}
+          diffuseColor.rgb+=vec3(.002,.032,.053)*lightPool;
+          ${floorMap?'diffuseColor.rgb*=vec3(.8,1.04,.91);':''}
           `:`
           float gap=smoothstep(.54,.70,leafGap.x+.26*(leafGap.y-.5));
           float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap);
-          vec3 warm=mix(vec3(.78,.88,.99),vec3(1.35,1.18,.96),breeze.x);
-          diffuseColor.rgb*=mix(warm,vec3(.34,.51,.82),shade)*(.89+.22*mosaic);
+          vec3 warm=mix(vec3(.68,.85,1.12),vec3(1.45,1.29,1.04),breeze.x);
+          diffuseColor.rgb*=mix(warm,vec3(.205,.452,1.09),shade)*(.89+.22*mosaic);
           `}`);
       };
     }
@@ -383,8 +383,8 @@ const Dashu5Scene=(()=>{
     const water=new T.MeshBasicMaterial();
     water.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{sky:uniforms.sky,time:uniforms.time,waves:{value:ripples},
-        deep:{value:new T.Color(night?0x0b273e:[0x148886,0x0f7886,0x356f74,0x376682][season])},
-        shallow:{value:new T.Color(night?0x185566:winter?0x6d99ae:0x54af98)}});
+        deep:{value:new T.Color(night?0x082343:[0x0c7886,0x086484,0x235e73,0x2f5c82][season])},
+        shallow:{value:new T.Color(night?0x0d6971:winter?0x77acc4:0x46bc9f)}});
       // mvPosition includes the placement of instanced pools as well as the main lakes.
       const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -401,31 +401,42 @@ const Dashu5Scene=(()=>{
         // Crosswind and fine capillary ripples ride a slower, irregular swell.
         vec2 wind=vec2(dot(p,vec2(.96,.28)),dot(p,vec2(-.28,.96)));
         vec3 swell=texture2D(waves,wind*vec2(.012,.005)-time*vec2(.006,.001)).rgb-.5;
-        vec2 a=texture2D(waves,wind*vec2(.067,.018)+swell.xy*.009-time*vec2(.018,.002)).rg-.5;
-        vec2 b=texture2D(waves,vec2(.165*p.x-.052*p.y,.023*p.x+.065*p.y)-time*vec2(.027,-.006)).rg-.5;
-        vec2 slope=(swell.xy*.076+a*.178+b*.156)*(.92+.48*swell.z);
+        // Long wave fronts across the light. Their heights share the
+        // filtered blue channel of each slope sample, even at the horizon.
+        vec3 a=texture2D(waves,wind*vec2(.009,.054)+swell.xy*.005-time*vec2(.001,.009)).rgb-.5;
+        vec3 b=texture2D(waves,vec2(.043*p.x-.016*p.y,.017*p.x+.113*p.y)-time*vec2(.008,-.018)).rgb-.5;
+        vec2 slope=(swell.xy*.078+a.xy*.144+b.xy*.134)*(.92+.48*swell.z);
         vec3 r=reflect(d,normalize(vec3(slope.x,1.,slope.y)));
         float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
         float high=smoothstep(5.,40.,cameraPosition.y);
         vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
-        ${night?'reflection=vec3(.064,.228,.36)*dot(reflection,vec3(.26,.62,.12));':
-          'reflection=mix(reflection,vec3(.14,.57,.81),.38);'}
+        ${night?'reflection=vec3(.055,.26,.49)*dot(reflection,vec3(.26,.62,.12));':
+          'reflection=mix(reflection,vec3(.072,.54,.84),.55);'}
         float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
-        vec3 body=mix(deep,shallow,shallows)*(1.+.10*swell.z+.13*a.y);
+        float pool=smoothstep(-.21,.28,swell.z+.26*a.z);
+        vec3 body=mix(deep,shallow,shallows+.16*pool*(1.-shallows))*(.87+.27*pool+.23*a.y);
         float fresnel=1.-clamp(abs(r.y)*.62+abs(d.y)*.38,0.,1.);
         fresnel*=fresnel;
         float gloss=.055+.66*fresnel*fresnel;
         gloss*=1.-.29*shallows;
         vec3 lake=mix(body,reflection,gloss);
         vec3 sunRay=normalize(vec3(${night?'.44,.31':winter?'.45,.37':'.45,.45'},-1.));
-        float shine=smoothstep(.994,.99995,dot(r,sunRay));
+        // A soft shaft in the water and broken, much brighter facets on
+        // its crests. Keep both tied to the sky, including when panning.
+        float crosswind=dot(r.xz,normalize(vec2(1.,${night?'.44':'.45'})));
+        float facing=max(0.,dot(d.xz,sunRay.xz));
+        float lane=facing*exp(-11.*abs(crosswind)-3.8*abs(abs(r.y)-sunRay.y));
+        float crest=smoothstep(.114,.24,a.z+.38*b.z+.24*swell.z);
+        float fleck=smoothstep(.23,.35,b.z+.29*a.z);
+        float shine=smoothstep(.992,.9998,dot(r,sunRay));
+        float spark=lane*(crest*.77+fleck*.88)+shine*shine*(.23+.77*crest);
         ${night?`
-        // The moon's path breaks into small glints on the cross ripples.
-        float crosswind=dot(r.xz,vec2(.915,.403));
-        float lane=max(0.,dot(-d.zx,vec2(.915,-.403)))*exp(-17.*abs(crosswind));
-        lake+=vec3(.072,.31,.4)*lane*(.47+1.7*abs(swell.x))*fresnel;
-        diffuseColor.rgb=lake+vec3(.66,.966,1.08)*shine*shine;
-        `:'diffuseColor.rgb=lake+vec3(.58,.42,.25)*shine*shine;'}
+        lake+=vec3(.042,.32,.49)*lane*(.28+.72*pool)+vec3(.01,.055,.086)*crest;
+        diffuseColor.rgb=lake+vec3(.71,1.04,1.19)*spark;
+        `:`
+        lake+=vec3(.4,.27,.083)*lane+vec3(.055,.123,.106)*crest;
+        diffuseColor.rgb=lake+vec3(1.06,.81,.415)*spark;
+        `}
       `);
     };
     water.customProgramCacheKey=()=>`dashu-water-${night?'night':winter?'winter':'day'}`;
@@ -655,7 +666,7 @@ const Dashu5Scene=(()=>{
         ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':night?`
         float silver=smoothstep(.065,.24,l+.13*(vMapUv.y-.57));
         leafTex.rgb=mix(leafTex.rgb*.93,vec3(.5,1.13,2.37)*l,.58)
-          +mix(vec3(.012,.034,.094),vec3(.076,.21,.245),silver);
+          +mix(vec3(.012,.024,.109),vec3(.068,.26,.362),silver);
         `:season===2?`
         // Golden leaves should not inherit summer green from the texture.
         leafTex.rgb=vec3(.026,.032,.046)+vec3(2.84,1.91,.94)*l;
@@ -664,8 +675,8 @@ const Dashu5Scene=(()=>{
         // legible without relying on extra lights, meshes or shadow maps.
         // The linear ramp rolls off before backlit yellow leaves clip in the lens.
         float sunlit=clamp((l+.117*(vMapUv.y-.5)-.049)*5.32,0.,1.);
-        leafTex.rgb=leafTex.rgb*mix(vec3(.85,1.55,2.54),vec3(1.85,1.66,1.48),sunlit)
-          +mix(vec3(.025,.042,.072),vec3(.057,.064,.021),sunlit);
+        leafTex.rgb=leafTex.rgb*mix(vec3(.67,1.38,2.61),vec3(2.04,1.74,1.21),sunlit)
+          +mix(vec3(.014,.032,.096),vec3(.106,.085,.015),sunlit);
         `}
         diffuseColor*=leafTex;`);
     }
@@ -880,7 +891,28 @@ const Dashu5Scene=(()=>{
     const windows=document.createElement('canvas');windows.width=64;windows.height=256;
     const pen=windows.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,64,256);
     for(let i=0;i<7;i++)for(let j=0;j<27;j++){pen.fillStyle=night&&random()<.35?'#ffd083':'#758994';pen.fillRect(2+i*9,3+j*9,6,5)}
-    instances(houses,new T.BoxGeometry(),lambert({map:texture(windows)}),'合肥天际线');
+    const city=lambert({map:texture(windows)});
+    if(night){
+      // Keep a few warm windows visible through the cool haze. Let the
+      // existing mip chain integrate them as the towers recede. The seed
+      // and the pattern belong to the building, independent of view angle.
+      city.onBeforeCompile=shader=>{
+        const data='varying vec3 cityLight;\n';
+        shader.vertexShader=data+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+          float block=fract(dot(instanceMatrix[3].xz,vec2(.159,.273)));
+          cityLight=vec3(block,1.-abs(normal.y),-mvPosition.z);`);
+        shader.fragmentShader=data+shader.fragmentShader.replace('#include <map_fragment>',`
+          vec4 pane=texture2D(map,vMapUv);
+          diffuseColor*=pane;
+          float lamp=max(0.,pane.r-pane.b-.06);
+        `).replace('#include <fog_fragment>',`#include <fog_fragment>
+          float lit=smoothstep(.19,.94,cityLight.x)*cityLight.y;
+          float row=.6+.4*cos(14.*vMapUv.y+57.*cityLight.x);
+          float extinction=1.-smoothstep(1700.,3050.,cityLight.z);
+          gl_FragColor.rgb+=vec3(1.,.681,.313)*lamp*lit*row*extinction*1.14;`);
+      };
+    }
+    instances(houses,new T.BoxGeometry(),city,'合肥天际线');
     Object.assign(A,{nests:[],tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
     // Each outing draws fresh residents. Occupancy and species never
     // affect the seeded terrain or the roosts used by nocturnal birds.
@@ -2282,6 +2314,7 @@ const Dashu5Scene=(()=>{
       const {center,radius}=g.boundingSphere.clone().applyMatrix4(part.matrixWorld);
       if(radius<5)smallProps.push({part,center,range:max(300,radius*560)**2});
     });
+    const forestLight=woodlandLight({T,scene,S,night,winter,uniforms});
     const meadow=winter?null:mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,seats,hardscape,cloudField:uniforms.cloudField,time:uniforms.time,
       // The north lawn starts just inside the arch. Keep the paved forecourt bare.
       exclude:(x,z)=>(S.entranceYard(x,z)&&
@@ -2302,7 +2335,9 @@ const Dashu5Scene=(()=>{
         templeTick(x,z);
         const altitude=y-ground(x,z);
         // Fade on the actual lift, including short lenses with little zoom.
-        meadow?.(x,z,altitude,reduce||capture?0:min(1,(frame-.72)*4,(1.45-camera.zoom)*2.5));
+        const level=reduce||capture?0:max(0,min(1,(frame-.72)*4,(1.45-camera.zoom)*2.5));
+        meadow?.(x,z,altitude,level);
+        forestLight(x,z,altitude,level);
         drift?.(x,z,camera.zoom,reduce||capture||altitude>7);
         lava.visible=abs(x-296)<364&&abs(z+280)<324||altitude>45;
         const scenic=max(0,min(1,max(1-hypot(x-stations[20].x,z-stations[20].z)/86,(y-85)/90,(altitude-2)/17,S.court(x,z)&&KaifuPark.clear(...S.campus(x,z),28)?1:0)));
@@ -2315,7 +2350,7 @@ const Dashu5Scene=(()=>{
         for(const {part,center,range} of smallProps)
           part.visible=camera.position.distanceToSquared(center)<min(far*far,range*zoom2);
         if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix()}
-        scene.fog.density=(night?.008:.0055)*(1-scenic)+(night?.0013:.00049)*scenic;
+        scene.fog.density=(night?.008:.0055)*(1-scenic)+(night?.00079:.00072)*scenic;
         const bird=group?.find(b=>b.visible&&(locked==null?b.afSubject:b.key===locked));
         forest.update(camera,altitude,bird,capture||(typeof Pursuit!=='undefined'&&Pursuit.bursting));
         // Fine geometry is occluded by the forest from the path. Tower
