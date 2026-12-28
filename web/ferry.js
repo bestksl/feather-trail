@@ -171,7 +171,8 @@ const Ferry=(()=>{
   function create(scene,images){
     const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images,docks);
     service=craft;service.select(choice===1);
-    return {...land,tick(t,lens,reduce){
+    gulls=gullRoutes();
+    return {...land,blocksBoat:craft.blocks,tick(t,lens,reduce){
       land.tick(t,lens,reduce,!!voyage);
       craft.tick(t,lens,reduce,voyage?.astern?-voyage.speed:voyage?.speed||0);
       if(!voyage&&!cam.ride&&!hold&&near()&&!dialog.open){
@@ -402,7 +403,76 @@ const Ferry=(()=>{
       trips.push([p.x-22,1.9,p.z-9,p.x+21,3.7,p.z+8]);
     }
   }
-  function flock(group,t,pose,birds){
+  // Loose parties over open water. Each circuit has a separate phase,
+  // altitude, direction and irregular shoreline turn. Offsets stay bounded
+  // so neighbouring birds never overtake one another on the same circuit.
+  function gullRoutes(random=Math.random){
+    const runs=[];
+    function flight(cx,cz,rx,rz,high,n,side=1){
+      const offset=random()*PI*2,pace=side*(6.8+random()*2.2)/Math.sqrt(rx*rz);
+      const rows=[],count=n+Math.floor(random()*3);
+      for(let j=0;j<count;j++){
+        const phase=random()*2*PI,large=j===0||random()<.18;
+        rows.push({id:large?138:136,key:'chaohu-gull-'+runs.length+'-'+j,
+          angle:offset+(j+.3*(random()-.5))*2*PI/count,phase,
+          height:high+random()*1.35,rate:(large?2.05:2.64)+random()*.51,
+          size:.951+random()*.097});
+      }
+      runs.push({cx,cz,rx,rz,pace,rows});
+    }
+    // Float and harbour mouth. Keep the closest low passes outside
+    // the roof of the launch. Only the high flock crosses the ship mast.
+    flight(-8,48,31,7,3.1,6);
+    flight(9,61,22,7,8.1,4,-1);
+    flight(-19,19,37,14,14.3,5,-1);
+    flight(-39,-16,26,12,3.4,4);
+    const pier=docks[1].z;
+    flight(16,pier+27,10,18,4,5,-1);
+    flight(-27,pier+34,10,16,4.7,4);
+    flight(-2,pier+18,41,12,14.2,5);
+    // Scattered feeding parties along the crossing. The ferry passes
+    // through them. Stopping or reversing it never moves any bird.
+    for(let z=-520;z>-2600;z-=490){
+      flight(15,z,10,31,4,3,-1);
+      flight(-27,z+12,10,29,7.8,3);
+      flight(-6,z+9,23,36,14.25,6,-1);
+    }
+    return runs;
+  }
+  let gulls=[];
+  function gullFlock(runs,t,viewer,emit){
+    for(const run of runs){
+      const {cx,cz,rx,rz,pace,rows}=run;
+      if(Math.abs(viewer.z-cz)>rz+175||Math.abs(viewer.x-cx)>rx+175){
+        if(!viewer.focusKey||!rows.some(b=>b.key===viewer.focusKey))continue;
+      }
+      for(const bird of rows){
+        const {phase,angle,rate,size,key,id,height}=bird;
+        const wobble=.41*t+phase,a=angle+t*pace+.076*sin(wobble);
+        const s=sin(a),c=cos(a),wave=2*a+.6;
+        const x=cx+rx*c,z=cz+rz*(s+.1*sin(wave));
+        const dx=-rx*s,dz=rz*(c+.2*cos(wave));
+        const lift=.39*t+phase*2.1;
+        const y=height+1.13*sin(lift)+.44*sin(a+phase);
+        const flap=min(1,max(0,.43+1.51*sin(1.43*t+phase)+.39*cos(wave)));
+        const beat=2*PI*rate*t+phase,shoulder=flap*cos(beat),tip=flap*cos(beat-.56);
+        const reach=.42*shoulder+.58*tip,turn=pace+.03116*cos(wobble);
+        const glide=1-flap;
+        const action={shoulder,tip,pull:max(0,-sin(beat))*flap,glide,
+          bank:-.57*Math.tanh(2.9*turn*rx*rz/(dx*dx+dz*dz)),
+          pitch:atan2(.44*cos(lift)+.44*turn*cos(a+phase),Math.abs(turn)*hypot(dx,dz)),
+          stage:flap>.38?'振翅':'滑翔'};
+        emit(id,key,{x,y:y-.022*shoulder,z,dx:dx*turn,dz:dz*turn,mode:'flight',air:1,action,
+          wing:reach>.24?0:reach<-.35?2:1,size});
+      }
+    }
+  }
+  function flock(group,t,pose,birds,ready){
+    if(ready)gullFlock(gulls,t,cam,(id,key,a)=>{
+      if(!ready(id))return;
+      const b=pose(birds[id],t,a,key);
+      if(b.visible)group.push(b);
+    });
     for(let i=0;i<trips.length;i++){
       const [x,y,z,X,Y,Z]=trips[i];
       if(hypot((X+x)*.5-cam.x,(Z+z)*.5-cam.z)>65)continue;

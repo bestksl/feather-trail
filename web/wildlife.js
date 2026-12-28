@@ -1733,6 +1733,7 @@ const Wildlife=(()=>{
   const fishingBank=viewer=>!!feeding?.spots(0)?.some(p=>Math.hypot(viewer.x-p[0],viewer.z-p[2])<31);
   // Clues are available before the player downloads the destination.
   function islandHint(id){
+    if(id===136||id===138)return '中庙与姥山岛码头 · 留意游船两侧和航道上方';
     const model=Wildlife.model(id);
     if(model===7||model===8)return '湖湾 · 水面';
     if([6,15,26,29].includes(model))return '航道 · 木桩';

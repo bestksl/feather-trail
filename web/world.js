@@ -375,6 +375,10 @@ const World = (() => {
       land.roost=seats.length?FieldFlock.dayFlock(seats,footing):null;
       if(seats.length)preload([4],'low').catch(()=>{});
     }
+    if(place===6){
+      land.localBirds=[...new Set([...(land.localBirds||[]),136,138])];
+      preload([136,138],'low').catch(()=>{});
+    }
     if(place===7){
       const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors(),Heng.entryBirds(),Heng.rockVisitors());
       land.roost=Shushan.dayFlock(seats,Heng.feedingY);
@@ -796,7 +800,7 @@ const World = (() => {
       b.grove=true;
       group.push(b);
     });
-    if(cam.place===6)Ferry.flock(group,t,pose,birds);
+    if(cam.place===6)Ferry.flock(group,t,pose,birds,id=>images[id]?.naturalWidth&&masks[id]);
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     if(notify)for(const b of group)if(b.spray&&b.spray.age<=.13)BirdSound.splash?.(cam,b.spray);
     return separate(group).sort((a,b)=>b.depth-a.depth);
@@ -809,6 +813,7 @@ const World = (() => {
     return b.key===b.id?Wildlife.launch(b.id,t,cam,emit):land.roost?.launch(b.key,t,emit);
   }
   function blocked(probe){
+    if(land.blocksBoat?.(probe))return true;
     return land.blockedRay?land.blockedRay(probe):land.occluders.some(o=>probe.intersectObject(o,false).length);
   }
   function peerSight(p,b){

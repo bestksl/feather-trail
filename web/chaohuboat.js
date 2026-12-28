@@ -873,7 +873,31 @@ const ChaohuBoat=(()=>{
       vessel.rotation.set(roll*(.006*sin(clock*1.52)+.015*uniforms.throttle.value),0,roll*.012*sin(clock*1.17));
     }
     function dispose(){map.dispose();lake.dispose()}
-    return {boat,tick,dispose,select};
+    // Each rigid hull, including its roof and railings, only needs one
+    // local-space index. The six spare launches reuse the fast boat's mesh.
+    const inverse=new T.Matrix4(),local=new T.Raycaster(),indices=new Map();
+    function hitsHull(mesh,probe){
+      if(!mesh.visible||!probe.layers.test(mesh.layers))return false;
+      const g=mesh.geometry;
+      if(!g.boundingBox)g.computeBoundingBox();
+      mesh.updateWorldMatrix(true,false);
+      local.ray.copy(probe.ray).applyMatrix4(inverse.copy(mesh.matrixWorld).invert());
+      if(!local.ray.intersectsBox(g.boundingBox)||g.boundingBox.distanceToPoint(local.ray.origin)>probe.far)return false;
+      local.near=probe.near;local.far=probe.far;
+      let test=indices.get(g);
+      if(!test){
+        const proxy=new T.Mesh(g,mesh.material);
+        test=typeof SightIndex==='undefined'?ray=>ray.intersectObject(proxy,false).length>0:SightIndex.build([proxy]);
+        indices.set(g,test);
+      }
+      return test(local);
+    }
+    function blocks(probe){
+      if(hitsHull(fast,probe)||hitsHull(cruise,probe))return true;
+      for(const m of exhibits)if(hitsHull(m,probe))return true;
+      return false;
+    }
+    return {boat,tick,dispose,select,blocks};
   }
   return {create,berth,walkDeck};
 })();
