@@ -9,7 +9,8 @@ const store={
 let journal={},photos=[],target=0,group=[],ready=false,shooting=false,clock=0;
 let lock=null,acquire=null,progress=0,frameTime=0,savedToast;
 let volume=store.get('volume','on')==='on',placeTicket=0;
-const pointers=new Map(),keys=new Set();
+const pointers=new Map(),keys=new Set(),shiftKeys=new Set();
+function clearFieldKeys(){keys.clear();shiftKeys.clear()}
 const residents=i=>Wildlife.lineup(i,Atlas.season).map(id=>birds[id]);
 const lakeRecords=new Set(),mountainRecords=new Set(),islandRecords=new Set();
 function restoreSites(){
@@ -174,6 +175,8 @@ function motionInput(dt){
 }
 function gripState(up){
   grip.setAttribute('aria-pressed',String(up));
+  // Accept a held thumb during the lift. Pursuit waits for the seated view.
+  $('shutter').disabled=!up||!CameraPower.canShoot();
   // Do not turn a held pan into an unintended step when lowering.
   for(const arrow of arrows)keys.delete(arrow);
   const label=up?'收镜':'举镜';
@@ -531,13 +534,13 @@ function animateLift(now){
   if(t>=1){
     travel=null;
     if(!hold&&cam.heatKit)KitSwap.viewHeat(true);
-    $('shutter').disabled=!hold||!CameraPower.canShoot();
     lens();
   }
 }
 function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(cam.ride)return;
   if(!ready||dialog.open||hold||document.hidden||!Endurance.canAim())return;
+  if(type==='key'||type==='toggle')focusScene();
   if(FieldInsects.searching){
     if(rig.free||type==='key'||type==='toggle'){x=cam.w/2;y=cam.h/2}
     // The macro prime can focus to infinity. A missed insect still raises
@@ -588,7 +591,6 @@ function lower(immediate=false){
   camera.classList.remove('rightHold');
   if(immediate)camera.classList.remove('aiming');
   gripState(false);
-  $('shutter').disabled=true;
   if(!shooting && performance.now()-lastCapture>500)$('toast').hidden=true;
   if(immediate){
     if(cam.heatKit)KitSwap.viewHeat(true);
@@ -600,7 +602,7 @@ function releaseAll(){
   if(Waypoint.planning)Waypoint.pause();
   if(cam.ride)FieldDrive.brake();
   Scouting.close();
-  lower(true);releaseRest();resetStick();pointers.clear();keys.clear();lastMouse=null;ctrlAlone=false;
+  lower(true);releaseRest();resetStick();pointers.clear();clearFieldKeys();lastMouse=null;ctrlAlone=false;
 }
 function setZoom(n){
   if(!ready||!hold||CameraKit.optic.mm)return;
@@ -1294,7 +1296,13 @@ async function shoot(auto=false,continuous=false,press=null){
 // only for the first press and last release. Handle mouse and touch separately.
 canvas.oncontextmenu=grip.oncontextmenu=e=>e.preventDefault();
 camera.addEventListener('contextmenu',e=>{if(hold)e.preventDefault()});
+function focusScene(){
+  // The canvas cancels native mouse focus to support button chords.
+  const control=document.activeElement;
+  if(camera.contains(control)&&control.matches('button,#zoomSlider'))control.blur();
+}
 canvas.addEventListener('pointerdown',e=>{
+  if(ready&&!dialog.open)focusScene();
   if(e.pointerType==='mouse' && e.button===2 && !rig.free && !e.ctrlKey && !e.metaKey)canvas.setPointerCapture(e.pointerId);
 });
 canvas.onmousedown=e=>{
@@ -1481,7 +1489,7 @@ function setAutoPan(enabled){
 shutter.onpointerdown=manualShutter.onpointerdown=e=>{
   const button=e.currentTarget;
   const pan=button===shutter&&shutter.classList.contains('panMode');
-  if(e.button!==0||!hold||travel)return;
+  if(e.button!==0||!hold||button.disabled)return;
   // A new primary touch cannot be the old thumb still holding the shutter.
   if(!pan&&manualGrip&&(e.pointerId===manualGrip.id||
       (e.pointerType==='touch'&&e.isPrimary&&manualGrip.type==='touch')))releaseManual();
@@ -1556,6 +1564,8 @@ canvas.onwheel=e=>{
 $('ruler').innerHTML='<i></i>'.repeat(31);
 const slider=$('zoomSlider'),rail=slider.parentElement;
 slider.oninput=e=>setZoom(+e.target.value);
+// End pointer editing with the drag. Tab users keep native range arrows.
+slider.onpointerup=slider.onpointercancel=slider.onlostpointercapture=()=>slider.blur();
 // A rotated native range may keep tracking the physical screen X axis.
 // The rail handles touch directly, the native input remains keyboard accessible.
 function scrub(e){
@@ -1600,7 +1610,7 @@ function fitView(){
   const latched=hold?.type==='button'||hold?.type==='toggle';
   const before=cam.w<cam.h;
   if(latched){
-    cancelShutterGrip();clearTimeout(holdTimer);releaseRest();resetStick();pointers.clear();keys.clear();ctrlAlone=false;
+    cancelShutterGrip();clearTimeout(holdTimer);releaseRest();resetStick();pointers.clear();clearFieldKeys();ctrlAlone=false;
     lastMouse=null;stopScan();Pursuit.reset();clearFocus();
   }else releaseAll();
   World.resize();
@@ -1646,7 +1656,10 @@ document.onkeyup=e=>{
     if(ctrlAlone)toggleCrouch();
     ctrlAlone=false;
   }
-  if(e.key==='Shift')keys.delete('slow');
+  if(e.key==='Shift'){
+    shiftKeys.delete(e.code||e.location);
+    if(!shiftKeys.size)keys.delete('slow');
+  }
   if(key===' ')Pursuit.release('key');
   keys.delete(walkKeys[key]||e.key);
   if(key==='f'&&hold?.type==='key')lower();
@@ -1660,20 +1673,22 @@ document.onkeydown=e=>{
   if(e.key==='Control'&&!e.repeat&&!e.metaKey&&!e.altKey&&!e.shiftKey)ctrlAlone=true;
   // macOS can swallow letter keyups while Command is down.
   if(e.key==='Meta'){
-    keys.clear();Pursuit.release('key');
+    clearFieldKeys();Pursuit.release('key');
     if(hold?.type==='key')lower();
   }
   if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
   const key=fieldKey(e);
+  // Let the browser activate the focused control exactly once.
+  if((key===' '||key==='enter')&&e.target.matches?.('button,summary'))return;
   Atlas.hideNote();
   if(!hold&&!e.repeat&&(e.key==='1'||e.key==='2')){
     const button=callers[+e.key-1];
     if(button.offsetWidth){e.preventDefault();selectCaller(button.source);return}
   }
-  if(e.key==='Escape'){if(FieldInsects.searching)FieldInsects.search(false);leaveFieldInput();return}
+  if(e.key==='Escape'){if(FieldInsects.searching)FieldInsects.search(false);focusScene();leaveFieldInput();return}
   if(key==='f'&&(hold?.type==='swap'||hold?.type==='toggle')&&!e.repeat){lower();return}
   if(key==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
-  if(e.key==='Shift'){keys.add('slow');return}
+  if(e.key==='Shift'){shiftKeys.add(e.code||e.location);keys.add('slow');return}
   if(cam.aboard&&key==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
   if(key==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&key==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}

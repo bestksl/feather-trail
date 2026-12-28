@@ -97,6 +97,15 @@ const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp
     assert.deepEqual(models,[1]);
     await p.waitForSelector('#whatsNew');
     assert.equal(await p.locator('#whatsNew p').count(),3);
+    // Before any pointerdown dismisses the notes, the whole album must be clear.
+    assert.ok(await p.evaluate(()=>{
+      const album=$('album').getBoundingClientRect(),note=$('whatsNew').getBoundingClientRect();
+      return note.top>=album.bottom&&$('album').contains(document.elementFromPoint(
+        album.left+album.width/2,album.top+album.height/2));
+    }));
+    await p.keyboard.press('q');await p.waitForFunction(()=>hold&&!travel);
+    assert.equal(await p.isVisible('#whatsNew'),false);
+    await p.keyboard.press('q');await p.waitForFunction(()=>!hold&&!travel);
     await p.locator('#whatsNew button').click();
     await p.evaluate(()=>window.WebRelease.show());
     assert.equal(await p.locator('#whatsNew').count(),0);

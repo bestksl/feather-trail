@@ -40,7 +40,7 @@ const CameraPower=(()=>{
       button.hidden=second||changing;
       panel.firstElementChild.textContent=message;
     }
-    $('shutter').disabled=!hold||!!travel||!canShoot();
+    $('shutter').disabled=!hold||!canShoot();
     $('microShoot').disabled=!canShoot();
     const display=$('packReadout');
     if(display){

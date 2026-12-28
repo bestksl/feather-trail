@@ -94,15 +94,16 @@ const Pursuit=(()=>{
   // Start on the down event. The only interval is between actual frames,
   // measured from exposure start so encoding time does not add a second delay.
   function press(source){
-    // A held desktop shutter can start as soon as the finder seats.
-    // Releasing it during the lift cancels the press without an exposure.
-    if(travel&&source!=='mouse'&&source!=='key')return;
-    if(burst||!hold||!ready||dialog.open||document.hidden||!CameraPower.canShoot(true))return;
-    burst={source,n:0,next:0};
+    // All inputs can arm during a lift. Only repeat() can expose a frame,
+    // and a release before the finder seats cancels the press.
+    if(!hold||!ready||dialog.open||document.hidden||!CameraPower.canShoot(true))return;
+    // Hand off without resetting the series, frame count or drive interval.
+    if(burst){burst.sources.add(source);return}
+    burst={sources:new Set([source]),n:0,next:0};
     repeat();
   }
   function release(source){
-    if(burst?.source===source)burst=null;
+    if(burst?.sources.delete(source)&&!burst.sources.size)burst=null;
   }
   function repeat(){
     if(!burst)return;
@@ -124,7 +125,7 @@ const Pursuit=(()=>{
     burst.next=Math.max(burst.n?burst.next:lastCapture,lastCapture-interval*.12)+interval;
     // A normal laptop click can outlast a frame at 15–20 fps. Give
     // stationary subjects a short tap window, keeping flight at full speed.
-    if(!burst.n&&!flying&&(burst.source==='key'||burst.source==='mouse')){
+    if(!burst.n&&!flying&&(burst.sources.has('key')||burst.sources.has('mouse'))){
       burst.next=Math.max(burst.next,lastCapture+135);
     }
     burst.n++;

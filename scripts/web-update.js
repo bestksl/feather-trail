@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山接通了 36 段步道，进山后多了几条回环路线。','横排头村道绕开民房，姥山岛修正了岸边步道和坡道。','春樱花径两岸新增回路，牛角大圩和金秋湖畔接通了外圈。'];
+  const notes=['举镜时按住快门，镜头到位就连拍。','左键和空格可接力，变焦后方向键能继续跟拍。','修复空格误拍、双 Shift 切换和相册被遮挡的问题。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

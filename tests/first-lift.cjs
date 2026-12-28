@@ -90,7 +90,31 @@ url.search='?map=shushan&v=4&season=summer';
     releaseAll();
     return state;
   });
-  assert.deepEqual(mid,['0',true,true,true]);
+  // The button accepts a hold, but a mid-lift exposure is still forbidden.
+  assert.deepEqual(mid,['0',false,true,true]);
+  const cdp=await p.context().newCDPSession(p);
+  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
+  const down=async selector=>{
+    const r=await p.locator(selector).boundingBox();
+    await touch('touchStart',{x:r.x+r.width/2,y:r.y+r.height/2,id:1});
+  };
+  for(const end of ['touchEnd','touchCancel','held']){
+    await down('#af');await touch('touchEnd');
+    await down('#shutter');
+    assert.ok(await p.evaluate(()=>travel&&Pursuit.bursting&&!Pursuit.frames&&!CameraPower.summary().used));
+    if(end==='held'){
+      await p.waitForFunction(()=>!travel&&Pursuit.frames>=2);
+      await touch('touchEnd');
+      await p.waitForFunction(()=>!shooting&&photos.length>=2);
+    }else{
+      await touch(end);
+      await p.waitForFunction(()=>!travel);
+      assert.equal(await p.evaluate(()=>CameraPower.summary().used),0);
+    }
+    assert.equal(await p.evaluate(()=>Pursuit.bursting),false);
+    await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+  }
+  console.log('PASS early touch release, cancellation and held shutter');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

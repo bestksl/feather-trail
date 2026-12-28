@@ -328,7 +328,7 @@ window.FieldDrive=(()=>{
   }
   function brake(){
     if(Waypoint.planning)Waypoint.pause();
-    speed=0;guide=null;resetStick();keys.clear();stopScan();
+    speed=0;guide=null;resetStick();clearFieldKeys();stopScan();
   }
   // On local outings the rider can call their one bike at the current
   // position. Never move the photographer to an old parking coordinate.

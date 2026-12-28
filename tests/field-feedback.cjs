@@ -26,6 +26,7 @@ async function check(p){
   await p.keyboard.press('r');
   assert.match(await p.innerText('#toast'),/导航回起点|已到达/);
   await p.keyboard.press('?');
+  await p.getByText('地图与出行',{exact:true}).click();
   assert.match(await p.innerText('#panel'),/按 G 打开选站/);
   await p.click('#close');
   const shots=await p.evaluate(()=>[.09,.12,.47,.49].map((ratio,i)=>{

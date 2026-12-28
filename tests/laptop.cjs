@@ -42,11 +42,36 @@ url.search='?map=hengpaitou&season=summer';
     assert.ok(ms>200&&ms<300);
     await aim();
     assert.ok(await page.evaluate(()=>hold.type==='toggle'&&!Pursuit.bursting&&lastCapture===-Infinity));
+    const tabTo=async id=>{
+      for(let i=0;i<30;i++){
+        await k.press('Tab');
+        if(await page.evaluate(()=>document.activeElement.id)===id)return;
+      }
+      assert.fail('Cannot reach '+id+' with Tab');
+    };
+    await tabTo('autoShot');
+    await k.press('Space');
+    assert.ok(await page.evaluate(()=>AutoShot.active&&CameraPower.summary().used===0));
+    await k.press('Enter');
+    assert.ok(await page.evaluate(()=>!AutoShot.active&&CameraPower.summary().used===0));
+    await tabTo('zoomSlider');
+    const mm=await page.evaluate(()=>tele);
+    await k.press('ArrowUp');
+    assert.notEqual(await page.evaluate(()=>tele),mm);
+    await page.click('#zoomSlider');
+    await m.move(640,360);
     const start=await page.evaluate(()=>[cam.x,cam.z,cam.yaw,tele]);
     await k.down('ArrowRight');
     await page.waitForFunction(y=>World.angle(cam.yaw-y)>.006,start[2]);
     await k.up('ArrowRight');
+    assert.equal(await page.evaluate(()=>tele),start[3]);
     assert.deepEqual(await page.evaluate(()=>[cam.x,cam.z]),start.slice(0,2));
+    for(const [first,last] of [['ShiftLeft','ShiftRight'],['ShiftRight','ShiftLeft']]){
+      await k.down(first);await k.down(last);await k.up(first);
+      assert.ok(await page.evaluate(()=>keys.has('slow')));
+      await k.up(last);
+      assert.ok(await page.evaluate(()=>!keys.has('slow')));
+    }
     assert.ok(await page.evaluate(()=>{
       const adjust=shift=>{
         const yaw=cam.yaw;
@@ -80,10 +105,22 @@ url.search='?map=hengpaitou&season=summer';
     await page.waitForFunction(()=>cam.w===760);
     assert.equal(await page.locator('#stick:visible,#af:visible,#jump:visible,#shutter:visible').count(),0);
     await m.move(380,225);
-    await k.press('q');await k.down('Space');
-    await page.waitForFunction(()=>Pursuit.frames>=2);
-    await k.up('Space');
-    await page.waitForFunction(()=>!shooting&&!Pursuit.bursting&&photos.length>=2);
+    await k.press('q');
+    for(const mouseFirst of [false,true]){
+      const n=await page.evaluate(()=>photos.length);
+      const mouse=action=>m[action](),space=action=>k[action]('Space');
+      const [first,last]=mouseFirst?[mouse,space]:[space,mouse];
+      await first('down');
+      await page.waitForFunction(()=>Pursuit.frames>=2);
+      await last('down');await first('up');
+      const frames=await page.evaluate(()=>Pursuit.frames);
+      assert.ok(frames>=2);
+      await page.waitForFunction(n=>Pursuit.frames>n,frames);
+      await last('up');
+      await page.waitForFunction(()=>!shooting&&!Pursuit.bursting);
+      const batch=await page.evaluate(n=>photos.slice(0,photos.length-n).map(p=>p.series),n);
+      assert.ok(batch.length>=3&&batch[0]!=null&&new Set(batch).size===1);
+    }
     await k.press('Escape');await wide();
     await k.down('f');await aim();await k.up('f');await wide();
     await m.down({button:'right'});await aim();
@@ -93,10 +130,12 @@ url.search='?map=hengpaitou&season=summer';
     assert.equal(await page.evaluate(()=>photos.length),count+1);
     await k.press('n');await page.waitForFunction(()=>FieldMap.visible);
     await k.press('n');await page.waitForFunction(()=>!FieldMap.visible);
-    await k.down('w');await k.press('q');await aim();await k.down('Space');
+    await k.down('w');await k.press('q');await aim();await k.down('Space');await m.down();
+    await k.down('ShiftLeft');await k.down('ShiftRight');
     await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
-    assert.ok(await page.evaluate(()=>!hold&&!travel&&!keys.size&&!Pursuit.bursting));
-    await k.up('w');await k.up('Space');
+    assert.ok(await page.evaluate(()=>!hold&&!travel&&!keys.size&&!shiftKeys.size&&!Pursuit.bursting));
+    await k.up('ShiftLeft');await k.up('ShiftRight');
+    await k.up('w');await k.up('Space');await m.up();
     await k.press('?');await page.waitForFunction(()=>dialog.open);
     assert.match(await page.innerText('#panel'),/按 Q 举镜/);
     assert.doesNotMatch(await page.innerText('#panel'),/横握手机|摇杆|陀螺仪/);
