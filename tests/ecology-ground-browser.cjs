@@ -60,7 +60,14 @@ assert.equal(base.hostname,'127.0.0.1');
             const birds=original(...args);
             if(birds.length){
               for(const b of birds){
-                if(!args[1].includes(b.refuge)||!World.clear(b.home[0],b.home[2],.28))throw Error('no contact');
+                if(!args[1].includes(b.refuge)||!World.clear(b.home[0],b.home[2],.28))throw Error('no contact '+b.home);
+                // Recheck every alternate landing strip, including both
+                // directions the sparrow may face after returning.
+                for(const strip of b.fields??[b.spots])for(const [x,,z] of strip){
+                  for(const [dx,dz] of [[0,0],[.28,-.092],[.28,.092],[.56,0]]){
+                    if(!args[3](x+dx,z+dz))throw Error('invalid hopping lane '+[x+dx,z+dz]);
+                  }
+                }
               }
               const [x,,z]=birds[0].home;
               const names=cam.place===6?Ferry.stops[0].map(([name,x,z])=>({name,x,z})):Trail.parks[cam.place].stations;

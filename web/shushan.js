@@ -3,6 +3,7 @@
 const FieldFlock=(()=>{
   const {abs,min,max,sin,cos,hypot}=Math;
   const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
+  const hopLength=.56,hopSway=.092;
   // Pick one encounter per entrance and outing. Each bird owns a strip of
   // pavement and its own set of take-off points, even while it is in flight.
   function entranceFlock(stop,station,contacts,paving,valid,other=22,rng=Math.random){
@@ -40,9 +41,17 @@ const FieldFlock=(()=>{
       for(const dx of [-.12,.28,.72]){
         if(!valid(u+dx,v)||abs(paving(u+dx,v)-paving(u,v))>.14)return;
       }
+      // A trail can end partway across the strip. Each return can use
+      // either offset and face either way at the widest part of a hop.
+      const offsets=[-.07,.07];
+      if(station.trail)for(const k of offsets){
+        const x=u+k,z=v+k;
+        if(!valid(x,z)||!valid(x+hopLength,z)||
+          !valid(x+hopLength/2,z-hopSway)||!valid(x+hopLength/2,z+hopSway))return;
+      }
       if(reserved.some(([a,b])=>abs(u-a)<1.04&&abs(v-b)<.69))return;
       reserved.push([u,v]);
-      return [-.07,.07].map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving}));
+      return offsets.map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving}));
     }
     // Scatter a loose group rather than lining up on a grid. A narrow
     // gate may reject several candidates along the edge of the path.
@@ -71,7 +80,7 @@ const FieldFlock=(()=>{
       if(local.length<3)continue;
       for(let i=0;i<5;i++){
         const yaw=st.yaw+(i===0?0:(rng()-.5)*Math.PI);
-        const origin={...st,yaw,depth:9.15};
+        const origin={...st,yaw,depth:9.15,trail:true};
         const u=st.x+9.15*sin(yaw),v=st.z-9.15*cos(yaw);
         if(!clear(u,v))continue;
         const contacts=local.filter(p=>hypot(u-p[0],v-p[2])<16)
@@ -345,12 +354,12 @@ const FieldFlock=(()=>{
           const back=(Math.floor(elapsed/span)+(a.face<0?1:0))%2,u=elapsed%span;
           const one=blend(u/.18),two=blend((u-.25)/.19),three=blend((u-.54)/.17);
           const stride=.19*one+.22*two+.15*three;
-          const x=back?.56-stride:stride;
+          const x=back?hopLength-stride:stride;
           const lift=reduce?0:4*(one*(1-one)+two*(1-two)+three*(1-three));
           const peck=c=>abs(u-c)<.18?cos((u-c)*Math.PI/.36)**2:0;
           const alert=t<a.alertUntil;
           const dip=reduce||alert?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
-          p.x+=x;p.z+=.092*sin(x*5.61)*a.face;
+          p.x+=x;p.z+=hopSway*sin(x*5.61)*a.face;
           p.y=soil(p.x,p.z)+liftY+.064*lift;
           p.gait={soil,clearance:liftY,rise:.064*lift,dip,hop:lift,heading:back?Math.PI:0,alert:alert?1:0,
             bite:reduce||alert?-1:(u-1.7-.2*sin(a.phase))/.31,swallow:reduce||alert?0:peck(2.01+.2*sin(a.phase))};
