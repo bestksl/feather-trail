@@ -58,6 +58,11 @@ function pack(html){
     emit('boot-ui.css',styles.map(f=>read(f).toString()).join('\n'));
     return '<link rel="stylesheet" href="boot-ui.css">\n';
   });
+  // Do not pull the mountain terrain into other maps just to run the
+  // ground flock. Keep one copy of the shared clock across map switches.
+  const mountain=read('shushan.js').toString(),split=mountain.indexOf('const ShushanLocal=');
+  if(split<1||!mountain.slice(0,split).includes('const FieldFlock='))throw Error('Missing shared flock');
+  const part=f=>f==='green.js'?shared:f==='shushan.js'?mountain.slice(split):read(f).toString();
   for(const [label,from,to] of [
     ['picker','catalog','rig'],['account','account','start'],['sound','recordings','lesson'],
     ['woods','grove','lake'],['mountain','ridge','shushan'],['island','laoshanheight','ferry'],
@@ -71,7 +76,7 @@ function pack(html){
     if(label==='world')names.unshift('fishing.js','parkroute.js');
     const name='boot-'+label+'.js';
     const masks=label==='world'?'window.XY_FILES.af='+JSON.stringify(af)+';\n':'';
-    emit(name,masks+names.map(f=>f==='green.js'?shared:read(f).toString()).join('\n;\n'));
+    emit(name,masks+(label==='world'?mountain.slice(0,split):'')+names.map(part).join('\n;\n'));
     html=html.replace(block,label==='mountain'||label==='island'?'':'<script src="'+name+'" data-parts="'+names.join(' ')+'"></script>');
   }
   const scenes=['boot-mountain.js','boot-island.js','heng.js'].map(resource);

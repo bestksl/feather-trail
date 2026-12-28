@@ -1,3 +1,453 @@
+// Shared by the lowland paths, island and mountain. The split build
+// loads this portion with World, before any optional scenery.
+const FieldFlock=(()=>{
+  const {abs,min,max,sin,cos,hypot}=Math;
+  const blend=t=>{t=min(1,max(0,t));return t*t*(3-2*t)};
+  // Pick one encounter per entrance and outing. Each bird owns a strip of
+  // pavement and its own set of take-off points, even while it is in flight.
+  function entranceFlock(stop,station,contacts,paving,valid,other=22,rng=Math.random){
+    if(rng()<.045)return [];
+    const {x,z,yaw}=station,c=cos(yaw),s=sin(yaw),rand=(a,b)=>a+(b-a)*rng();
+    const flock=rng()<.88,count=flock?4+Math.floor(rng()*5):1;
+    const patch={side:0,next:0},seats=[],reserved=[];
+    const offset=rand(-.75,.75),centre=offset+(station.halfW>10?Math.sign(offset)*1.82:0);
+    const depth=station.depth!=null?station.depth+rand(-.65,.32):rand(9.2,11.6);
+    const places=contacts.slice();
+    for(let i=places.length-1;i>0;i--){
+      const j=Math.floor(rng()*(i+1));
+      [places[i],places[j]]=[places[j],places[i]];
+    }
+    // Sampling in camera space keeps the first patch in the arrival view.
+    // Reserve the entire hopping lane, not just the first foot position.
+    function strip(row,col){
+      const d=depth+row*1.85+rand(-.29,.29);
+      let r=centre+col*1.29+rand(-.12,.12);
+      if(station.depth!=null&&d<8.65)return;
+      if(station.halfW>10&&row<2){
+        // Leave a clear viewing angle between parallel feeding strips on
+        // broad forecourts. Test the adjusted strip against the paving too.
+        const clear=q=>seats.every(a=>{
+          const dx=a.home[0]+.28-x,dz=a.home[2]-z;
+          return abs(q-d*(dx*c+dz*s)/(dx*s-dz*c))>.58;
+        });
+        if(!clear(r)){
+          const open=[.72,-.72,1.44,-1.44,2.16,-2.16].map(v=>r+v).find(v=>abs(v)<4.7&&clear(v));
+          if(open==null)return;
+          r=open;
+        }
+      }
+      const u=x+d*s+r*c-.28,v=z-d*c+r*s;
+      for(const dx of [-.12,.28,.72]){
+        if(!valid(u+dx,v)||abs(paving(u+dx,v)-paving(u,v))>.14)return;
+      }
+      if(reserved.some(([a,b])=>abs(u-a)<1.04&&abs(v-b)<.69))return;
+      reserved.push([u,v]);
+      return [-.07,.07].map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving}));
+    }
+    // Scatter a loose group rather than lining up on a grid. A narrow
+    // gate may reject several candidates along the edge of the path.
+    for(let i=0;i<64&&seats.length<count&&places.length;i++){
+      const row=rand(-.5,1.95),col=rand(-1.86,1.86);
+      const spots=strip(row,col);
+      if(!spots)continue;
+      const alt=strip(row+3,-col)??strip(row+3,col);
+      const id=flock?4:other;
+      const refuge=places.pop(),rests=[refuge];
+      seats.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,
+        spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],refuge,rests,
+        startHigh:seats.length>0&&rng()<.26,phase:rand(0,6.28),size:rand(.94,1.06),face:rng()<.5?-1:1});
+    }
+    for(const bird of seats)if(places.length)bird.rests.push(places.pop());
+    return seats;
+  }
+  // Small parks supply branch coordinates, not a dedicated gate model.
+  // Select a dry approach facing a cluster of actual nearby supports.
+  function trailFlock(starts,points,soil,clear,rng=Math.random){
+    if(!starts.length||rng()>.63)return [];
+    const candidates=starts.slice(),dist=(s,p)=>hypot(s.x-p[0],s.z-p[2]);
+    while(candidates.length){
+      const st=candidates.splice(Math.floor(rng()*candidates.length),1)[0];
+      const local=points.filter(p=>dist(st,p)<22&&dist(st,p)>4&&p[1]-soil(p[0],p[2])>.68);
+      if(local.length<3)continue;
+      for(let i=0;i<5;i++){
+        const yaw=st.yaw+(i===0?0:(rng()-.5)*Math.PI);
+        const origin={...st,yaw,depth:9.15};
+        const u=st.x+9.15*sin(yaw),v=st.z-9.15*cos(yaw);
+        if(!clear(u,v))continue;
+        const contacts=local.filter(p=>hypot(u-p[0],v-p[2])<16)
+          .sort((a,b)=>dist(st,b)-dist(st,a)).slice(0,4);
+        if(contacts.length<2)continue;
+        const group=entranceFlock(0,origin,contacts,soil,clear,4,rng);
+        if(group.length<2)return [];
+        for(const a of group){a.west=true;a.flock='sparrow'}
+        return group;
+      }
+    }
+    return [];
+  }
+  function dayFlock(seats,soilY){
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,stones,startHigh},i)=>({
+      rests,stones,startHigh,
+      wave:i%8,id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
+      look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
+    }));
+    // Waterfowl follow independent closed circuits. At landing the clock
+    // restarts at the home contact, with no discontinuity in the photo pose.
+    function glide(a,t){
+      const [x,z,rx,rz,rate,offset]=a.pond;
+      // Short feeding pauses between strokes give a photographer time to
+      // track the eye. The phase is continuous, including through each turn.
+      const phase=(t-a.landed)*rate+(a.landed?0:offset);
+      const u=phase-.105*sin(8*phase);
+      return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
+    }
+    let last=-1,lastViewer;
+    const startled=new Set(),flush=new Set(),guarded=new Set();
+    // A first view, reframe or retreat is not an approach. The close
+    // group in a narrow gate can be inside the full walking radius.
+    function proximity(a,cam,screened){
+      if(a.arrival){
+        const gap=(cam.x-a.at[0])**2+(cam.z-a.at[2])**2;
+        if(gap>100||gap<(a.arrival-.08)**2)a.arrival=0;
+        else return 0;
+      }
+      return alarmAt(a,a.at,cam,screened,true);
+    }
+    // Called for both current and potential perches every frame. Avoid
+    // constructing argument arrays for each bird in a large flock.
+    function alarmAt(a,point,cam,screened,feeding){
+      return Wildlife.alarm(a.id,point[0],point[1],point[2],cam,screened,feeding);
+    }
+    // Keep the current feet fixed. Only reassign the *next* branch, avoiding
+    // an immediate return unless all other contacts are unsafe.
+    function chooseBranch(a,cam,screened){
+      const field=a.away?'home':'refuge';
+      const safe=b=>b!==a.at&&(!cam||!Wildlife.alarm(a.id,...b,cam,screened));
+      const choices=a.branches.filter(b=>b!==a[field]&&safe(b));
+      if(!choices.length)return safe(a[field]);
+      const fresh=choices.filter(p=>!a.recent?.includes(p));
+      const pool=fresh.length?fresh:choices;
+      const other=pool.filter(p=>p.tree!=null&&p.tree!==a.at.tree);
+      const list=other.length?other:pool;
+      a[field]=Wildlife.chooseSeat?.(a.id,list)??list[Math.floor(Math.random()*list.length)];
+      return true;
+    }
+    function depart(a,t,practice){
+      if(a.spots&&!a.away){
+        // Stagger the return. The timer restarts while the food is guarded.
+        a.stay=a.flock==='sparrow'?1.1+Math.random()*3.6:4+Math.random()*7;
+        a.depart=null;
+      }
+      // A bird may have hopped to the other side of its twig. Start the
+      // trip at its current feet, not the original landing coordinate.
+      if(!a.away&&a.rests){
+        const safe=b=>(!b.cycle||b.active)&&(!lastViewer||!Wildlife.alarm(a.id,...b,lastViewer));
+        if(!safe(a.refuge))a.refuge=a.rests.find(safe)||a.rests[0];
+      }
+      let to=a.away?a.home:a.refuge;
+      const p=sample(a,t);
+      const from=[p.x,p.y,p.z];
+      const trip={from,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
+        rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
+        bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
+      if(a.rests){
+        // Clear the front edge of an eave when arriving or departing.
+        const rise=abs(from[1]-to[1]);
+        trip.height=max(trip.height,.45*rise+.72);
+        trip.duration=max(trip.duration,rise/5+.55);
+      }
+      a.depart=null;
+      if(!practice&&lastViewer&&(p.x-lastViewer.x)**2+(p.z-lastViewer.z)**2<80**2&&
+         Wildlife.flightAllowed?.(a,trip)===false){
+        // A kiosk can obstruct one side of a narrow gate. Test only
+        // this bird's other reserved contacts, never a neighbour's.
+        const fallback=!a.away&&a.rests?.find(q=>{
+          if(q===to||q.cycle&&!q.active)return false;
+          trip.to=q;
+          const rise=abs(from[1]-q[1]);
+          trip.height=1.28+.46*rise;
+          trip.duration=max(.74,rise/5+.55,hypot(q[0]-p.x,q[2]-p.z)/11);
+          return Wildlife.flightAllowed(a,trip);
+        });
+        if(!fallback){
+          a.retryAfter=t+2.6;
+          if(a.branches)chooseBranch(a,lastViewer);
+          return;
+        }
+        to=a.refuge=fallback;
+      }
+      if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
+      a.at=from;a.trip=trip;
+      a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
+    }
+    function launch(key,t,emit){
+      const a=members.find(b=>b.key===key);
+      if(!a||a.trip||Wildlife.hunting(a,t))return false;
+      depart(a,t,true);
+      emit?.('wings',a.id,...a.at);
+      return true;
+    }
+    function step(t,cam,screened,notify){
+      if(t===last)return;
+      if(last<0||t<last)for(const a of members){
+        a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
+        a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=a.retryAfter=0;
+      }
+      last=t;lastViewer=cam;
+      startled.clear();flush.clear();guarded.clear();
+      // One feeding sparrow flushing alerts neighbours in the same patch.
+      for(const a of members){
+        if(a.flock!=='sparrow'||!cam)continue;
+        const gap=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
+        if(gap<((cam.flushRadius??5.2)+2.3)**2)guarded.add(a.stop);
+        if(a.away||a.trip||a.depart!=null||t<a.retryAfter||
+          Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
+        if(!a.inPatch&&cam.walked===0)a.arrival=hypot(cam.x-a.at[0],cam.z-a.at[2]);
+        const level=proximity(a,cam,screened);
+        if(level===2)flush.add(a.stop);
+        if(level===1)a.alertUntil=t+.62;
+      }
+      for(const a of members){
+        if(t<a.retryAfter)continue;
+        if(a.flock&&cam&&!a.trip){
+          const d2=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
+          if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
+          if(!a.inPatch){
+            a.inPatch=true;a.firstVisit=true;a.landed=t;
+            if(a.rests)a.stay=a.away?3+Math.random()*10:9+Math.random()*21;
+            if(a.patch&&!a.patch.next)a.patch.next=t+22+Math.random()*13;
+            // Give the photographer standing at an entrance time to look.
+            a.arrival=d2<81&&d2>1&&cam.walked===0?Math.sqrt(d2):0;
+          }
+          if(a.arrival&&(d2<(a.arrival-.08)**2||d2>100))a.arrival=0;
+        }
+        if(a.trip){
+          if(t<a.trip.start+a.trip.duration)continue;
+          a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
+          a.alertUntil=a.arrival=0;
+          if(a.spots){
+            if(a.away){
+              if(a.patch){
+                if(a.patch.next&&t>=a.patch.next){
+                  a.patch.side=1-a.patch.side;
+                  a.patch.next=t+25+Math.random()*16;
+                }
+                a.spots=a.fields[a.patch.side];
+              }
+              const others=a.spots.filter(p=>p!==a.home);
+              if(others.length)a.home=others[Math.floor(Math.random()*others.length)];
+            }else{
+              a.stay=21+Math.random()*36;
+              if(a.rests){
+                const next=a.rests.filter(b=>b!==a.refuge&&(!b.cycle||b.active));
+                if(next.length)a.refuge=next[Math.floor(Math.random()*next.length)];
+              }
+            }
+          }
+          if(a.branches){
+            chooseBranch(a,cam,screened);
+            a.stay=(10+Math.random()*22)*(Wildlife.habit?.(a.id)?.[1]??1);
+          }
+          if(a.roam){
+            if(a.away)a.home=a.roam.land();
+            a.stay=a.roam.stay(a.away);
+          }
+        }
+        if(t>a.look+a.span){
+          a.look=t+2.8+1.2*sin(t+a.phase);
+          a.span=.95+.32*cos(t+a.phase);
+          a.stretch=.085*sin(1.9*t+a.phase);
+        }
+        if(a.pond&&!a.away)a.at=glide(a,t);
+        if(a.waterside&&Wildlife.hunting(a,t))continue;
+        // A selected foreground singer can still forage, hop and swim.
+        // Don't send it across the park with an unrelated flock alarm.
+        if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
+        const alarm=a.arrival?0:alarmAt(a,a.at,cam,screened,a.feeding&&!a.away);
+        if(a.feeding||a.towerSeat||a.waterside||a.canopy){
+          const to=a.away?a.home:a.refuge;
+          let safe=alarmAt(a,to,cam,screened,a.feeding&&a.away)===0;
+          const due=a.stay??(a.flock==='sparrow'?(a.away?14:32)+7*sin(a.landed+a.phase):a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
+          if(a.spots&&a.away&&!safe){a.landed=t;continue}
+          if(a.flock==='sparrow'){
+            // The first bird also waits a beat. A close approach used to
+            // bypass every timer and launch the whole patch in one frame.
+            if(!a.away){
+              if(flush.has(a.stop)&&a.depart==null){
+                a.depart=t+.075+.041*a.wave+Math.random()*.028;
+                a.alertUntil=a.depart+.1;
+                notify?.(1,a.id);
+              }
+              if(a.depart!=null){
+                if(t>=a.depart){
+                  depart(a,t,false);
+                  if(a.trip)notify?.(2,a.id);
+                }
+                continue;
+              }
+            }else if(t-a.landed<due||alarm||guarded.has(a.stop))continue;
+          }
+          if(alarm===1)notify?.(1,a.id);
+          if(a.branches&&!safe){
+            if(alarm!==2&&t-a.landed<=due)continue;
+            if(!chooseBranch(a,cam,screened))continue;
+            safe=true;
+          }
+          if((a.roam||a.waterside||a.flock)&&a.away&&!safe)continue;
+          if(alarm===2||safe&&cam?.focusKey!==a.key&&t-a.landed>due&&
+            !(typeof CallTrail!=='undefined'&&CallTrail.singing?.(a.id,a.key))){
+            if(alarm===2)notify?.(2,a.id);
+            depart(a,t,false);
+          }
+          continue;
+        }
+        if(alarm===1)notify?.(1,a.id);
+        if(!a.away&&alarm===2)startled.add(a.stop);
+        if(a.away&&(alarm===2||t-a.landed>8+3*sin(a.phase))&&alarmAt(a,a.home,cam,screened)!==2){
+          a.depart=t;
+          if(alarm===2)notify?.(2,a.id);
+        }
+      }
+      members.forEach((a,i)=>{
+        if(a.trip||t<a.retryAfter)return;
+        // One alarm, several waves. Avoid flying straight back at the player.
+        if(a.feeding||a.towerSeat||a.waterside||a.canopy||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
+        if(startled.has(a.stop)&&!a.away&&a.depart==null&&alarmAt(a,a.refuge,cam,screened)!==2)
+          a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
+        if(a.depart!=null&&t>=a.depart){
+          if(!a.away)notify?.(2,a.id);
+          depart(a,t,false);
+        }
+      });
+    }
+    function sample(a,t,viewer){
+      const p=Wildlife.sample(a.id,t,a);
+      if(a.feeding&&!a.trip&&a.at===a.home){
+        const soil=a.home.soil||soilY,liftY=.013;
+        if(a.id===4&&!a.roam){
+          // A short flurry of three hops, then a pause to look up or peck.
+          // Reverse at the far contact and always land on the rendered soil.
+          const span=3.3+.54*cos(a.phase);
+          const elapsed=t-a.landed+(a.firstVisit?a.phase*.74:0);
+          const back=(Math.floor(elapsed/span)+(a.face<0?1:0))%2,u=elapsed%span;
+          const one=blend(u/.18),two=blend((u-.25)/.19),three=blend((u-.54)/.17);
+          const stride=.19*one+.22*two+.15*three;
+          const x=back?.56-stride:stride;
+          const lift=reduce?0:4*(one*(1-one)+two*(1-two)+three*(1-three));
+          const peck=c=>abs(u-c)<.18?cos((u-c)*Math.PI/.36)**2:0;
+          const alert=t<a.alertUntil;
+          const dip=reduce||alert?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
+          p.x+=x;p.z+=.092*sin(x*5.61)*a.face;
+          p.y=soil(p.x,p.z)+liftY+.064*lift;
+          p.tilt=Wildlife.facing(4)*((alert?.14:0)-.99*dip);
+          p.poseY*=1+(alert?.085:0)-.23*dip;
+          p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
+          p.action={stage:alert?'抬头警戒':lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
+          return p;
+        }
+        if(a.stones&&!reduce){
+          const span=3.2+.33*sin(a.phase),elapsed=t-a.landed;
+          const cycle=Math.floor(elapsed/span),u=elapsed%span;
+          const launch=blend((u-.61)/.37),k=cycle%2?1-launch:launch;
+          const [first,second]=a.stones,dx=second[0]-first[0],dz=second[2]-first[2];
+          const dip=abs(u-1.23)<.15?cos((u-1.23)*Math.PI/.3)**2:0;
+          const lift=4*k*(1-k);
+          p.x=first[0]+dx*k;p.z=first[2]+dz*k;
+          p.y=first[1]+(second[1]-first[1])*k+.34*lift;
+          p.dx=cycle%2?-dx:dx;p.dz=cycle%2?-dz:dz;
+          p.tilt=-.94*dip-.14*lift;p.poseY*=1-.17*dip;
+          p.action={stage:lift>.02?'跨石短跳':dip>.1?'啄虫':u<1.24?'急停':'摆尾',tail:Wildlife.tailBeat(elapsed,a.phase)};
+          return p;
+        }
+        if(a.id===9||a.id===1){
+          if(!reduce)Wildlife.onFoot(a,p,t,soil,true);
+          return p;
+        }
+        // Thrushes take two short steps before probing, then hop and turn.
+        const span=3.9+.54*cos(a.phase);
+        const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
+        const cycle=Math.floor(elapsed/span),u=elapsed%span;
+        const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
+        const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
+        // Compress, push off, then settle. Change direction only on the
+        // short turning hop, never while probing the soil.
+        const one=blend((u-1.76)/.32),two=blend((u-span+.47)/.36);
+        const walk=a.id===22?2*blend(u/.62):0;
+        const stride=a.id===22?.065*walk+.09*one+.055*two:.16*one+.115*two;
+        const side=cycle%2?.275-stride:stride;
+        const lift=reduce?0:4*(one*(1-one)+two*(1-two));
+        p.x+=side;if(a.id!==22)p.z+=.044*sin(side*11.43);
+        const ground=soil(p.x,p.z);
+        p.y=ground+liftY+.084*lift;
+        p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
+        if(a.id===22){
+          const feet=[0,1].map(i=>{
+            const f=Wildlife.stride(walk,i);
+            const x=.065*(f.at-walk)*(1-lift);
+            const dy=soil(p.x+(cycle%2?-x:x),p.z)-ground;
+            return {x,y:dy+(reduce?.01:.027)*f.lift,lift:f.lift};
+          });
+          p.gait={feet,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
+          p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
+          if(!reduce)Wildlife.listen(a,p,u,1.39,cycle%2);
+        }else{
+          p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
+          p.poseY*=1-(a.roam?.19:.11)*lean;
+          if(a.roam)p.poseX*=1+.035*lean;
+        }
+        return p;
+      }
+      if(a.pond&&!a.trip&&!a.away){
+        const point=glide(a,t),next=glide(a,t+.04);
+        p.x=point[0];p.z=point[2];p.mode='swim';
+        p.dx=next[0]-p.x;p.dz=next[2]-p.z;
+        const yaw=viewer?.yaw||0;
+        p.flip=(p.dx*cos(yaw)+p.dz*sin(yaw)>0)!==(Wildlife.facing(a.id)>0);
+        return p;
+      }
+      if(!a.trip&&a.key.startsWith('lake-')){
+        const aspect=sin(a.phase-2.39),lean=cos(a.phase)*aspect;
+        p.tilt=.26*lean;
+        p.poseX*=1-.17*aspect**2;
+        if(reduce&&!p.shared)return p;
+        const nod=max(0,min(1,(t-a.look)/a.span));
+        p.tilt-=.25*sin(Math.PI*nod)**2*abs(aspect);
+        // Short hops between two contacts on the same landing. Only turn
+        // while airborne, with a separate clock for every bird.
+        const tempo=min(1.63,max(.77,Wildlife.frequency(a.id)/5));
+        const span=(8.3+2*cos(a.phase))/tempo,phase=(t-a.landed)/span+(a.landed?0:a.phase);
+        const hop=max(0,1-(1-phase%1)*span*tempo/.32);
+        const side=Math.floor(phase)%2?1-hop:hop;
+        p.z+=.094*side*a.face;
+        p.y+=.092*4*hop*(1-hop);
+        if(side>.5)p.flip=!p.flip;
+      }
+      return p;
+    }
+    // Parked bikes may be borrowed. Never leave a bird on the old saddle
+    // or change its position abruptly when the rider mounts mid-flight.
+    function cycleSeat(point,contact){
+      const a=members.find(b=>b.rests&&b.stop===point.station&&b.id===4&&!b.cycle);
+      if(!a||Math.random()>.48)return;
+      const seat=Object.assign(contact,{cycle:true,active:true,layer:'cycle'});
+      a.rests.push(seat);a.cycle=seat;
+      if(!a.away&&!a.trip)a.refuge=seat;
+      return ()=>{
+        seat.active=false;
+        if(a.at===seat||a.trip?.to===seat){
+          a.refuge=a.rests[0];
+          a.away=false;
+          depart(a,last,false);
+        }else if(a.refuge===seat)a.refuge=a.rests[0];
+        a.rests.pop();a.cycle=null;
+      };
+    }
+    return {step,launch,members,sample,cycleSeat};
+  }
+  return {entranceFlock,trailFlock,dayFlock};
+})();
+
 // A walkable interpretation of the mountain, not a georeferenced hiking map.
 // Metres, +X east and -Z north. Routes, terrain, plants and map use one surface.
 const ShushanLocal=(()=>{
@@ -585,361 +1035,7 @@ const ShushanLocal=(()=>{
     }
     return groups;
   }
-  // Pick one encounter per entrance and outing. Each bird owns a strip of
-  // pavement and its own set of take-off points, even while it is in flight.
-  function entranceFlock(stop,station,contacts,paving,valid,other=22,rng=Math.random){
-    if(rng()<.045)return [];
-    const {x,z,yaw}=station,c=cos(yaw),s=sin(yaw),rand=(a,b)=>a+(b-a)*rng();
-    const flock=rng()<.88,count=flock?4+Math.floor(rng()*5):1;
-    const patch={side:0,next:0},seats=[],reserved=[];
-    const centre=rand(-.75,.75),depth=rand(9.2,11.6);
-    const places=contacts.slice();
-    for(let i=places.length-1;i>0;i--){
-      const j=Math.floor(rng()*(i+1));
-      [places[i],places[j]]=[places[j],places[i]];
-    }
-    // Sampling in camera space keeps the first patch in the arrival view.
-    // Reserve the entire hopping lane, not just the first foot position.
-    function strip(row,col){
-      const d=depth+row*1.85+rand(-.29,.29),r=centre+col*1.29+rand(-.12,.12);
-      const u=x+d*s+r*c-.28,v=z-d*c+r*s;
-      for(const dx of [-.12,.28,.72]){
-        if(!valid(u+dx,v)||abs(paving(u+dx,v)-paving(u,v))>.14)return;
-      }
-      if(reserved.some(([a,b])=>abs(u-a)<1.04&&abs(v-b)<.69))return;
-      reserved.push([u,v]);
-      return [-.07,.07].map(k=>[u+k,paving(u+k,v+k)+.013,v+k]);
-    }
-    // Scatter a loose group rather than lining up on a grid. A narrow
-    // gate may reject several candidates along the edge of the path.
-    for(let i=0;i<64&&seats.length<count&&places.length;i++){
-      const row=rand(-.5,1.95),col=rand(-1.86,1.86);
-      const spots=strip(row,col);
-      if(!spots)continue;
-      const alt=strip(row+3,-col)??strip(row+3,col);
-      const id=flock?4:other;
-      const refuge=places.pop(),rests=[refuge];
-      seats.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,
-        spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],refuge,rests,
-        startHigh:seats.length>0&&rng()<.26,phase:rand(0,6.28),size:rand(.94,1.06),face:rng()<.5?-1:1});
-    }
-    for(const bird of seats)if(places.length)bird.rests.push(places.pop());
-    return seats;
-  }
-  function dayFlock(seats,soilY){
-    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const members=seats.map(({home,refuge,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,startHigh},i)=>({
-      rests,startHigh,
-      id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
-      look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
-    }));
-    // Waterfowl follow independent closed circuits. At landing the clock
-    // restarts at the home contact, with no discontinuity in the photo pose.
-    function glide(a,t){
-      const [x,z,rx,rz,rate,offset]=a.pond;
-      // Short feeding pauses between strokes give a photographer time to
-      // track the eye. The phase is continuous, including through each turn.
-      const phase=(t-a.landed)*rate+(a.landed?0:offset);
-      const u=phase-.105*sin(8*phase);
-      return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
-    }
-    let last=-1,lastViewer;
-    // Called for both current and potential perches every frame. Avoid
-    // constructing argument arrays for each bird in a large flock.
-    function alarmAt(a,point,cam,screened,feeding){
-      return Wildlife.alarm(a.id,point[0],point[1],point[2],cam,screened,feeding);
-    }
-    // Keep the current feet fixed. Only reassign the *next* branch, avoiding
-    // an immediate return unless all other contacts are unsafe.
-    function chooseBranch(a,cam,screened){
-      const field=a.away?'home':'refuge';
-      const safe=b=>b!==a.at&&(!cam||!Wildlife.alarm(a.id,...b,cam,screened));
-      const choices=a.branches.filter(b=>b!==a[field]&&safe(b));
-      if(!choices.length)return safe(a[field]);
-      const fresh=choices.filter(p=>!a.recent?.includes(p));
-      const pool=fresh.length?fresh:choices;
-      const other=pool.filter(p=>p.tree!=null&&p.tree!==a.at.tree);
-      const list=other.length?other:pool;
-      a[field]=Wildlife.chooseSeat?.(a.id,list)??list[Math.floor(Math.random()*list.length)];
-      return true;
-    }
-    function depart(a,t,practice){
-      if(a.spots&&!a.away){
-        // Stagger the return. The timer restarts while the food is guarded.
-        a.stay=a.flock==='sparrow'?1.1+Math.random()*3.6:4+Math.random()*7;
-        a.depart=null;
-      }
-      // A bird may have hopped to the other side of its twig. Start the
-      // trip at its current feet, not the original landing coordinate.
-      if(!a.away&&a.rests){
-        const safe=b=>(!b.cycle||b.active)&&(!lastViewer||!Wildlife.alarm(a.id,...b,lastViewer));
-        if(!safe(a.refuge))a.refuge=a.rests.find(safe)||a.rests[0];
-      }
-      const to=a.away?a.home:a.refuge;
-      const p=sample(a,t);
-      const from=[p.x,p.y,p.z];
-      const trip={from,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
-        rate:Wildlife.frequency(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
-        bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
-      if(a.rests){
-        // Clear the front edge of an eave when arriving or departing.
-        const rise=abs(from[1]-to[1]);
-        trip.height=max(trip.height,.45*rise+.72);
-        trip.duration=max(trip.duration,rise/5+.55);
-      }
-      a.depart=null;
-      if(!practice&&lastViewer&&(p.x-lastViewer.x)**2+(p.z-lastViewer.z)**2<80**2&&
-         Wildlife.flightAllowed?.(a,trip)===false){
-        a.retryAfter=t+2.6;
-        if(a.branches)chooseBranch(a,lastViewer);
-        return;
-      }
-      if(a.branches)a.recent=[a.at,...(a.recent||[]).slice(0,2)];
-      a.at=from;a.trip=trip;
-      a.face=Math.sign(to[2]-a.at[2]||to[0]-a.at[0])||1;
-    }
-    function launch(key,t,emit){
-      const a=members.find(b=>b.key===key);
-      if(!a||a.trip||Wildlife.hunting(a,t))return false;
-      depart(a,t,true);
-      emit?.('wings',a.id,...a.at);
-      return true;
-    }
-    function step(t,cam,screened,notify){
-      if(t===last)return;
-      if(last<0||t<last)for(const a of members){
-        a.inPatch=false;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
-        a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=a.retryAfter=0;
-      }
-      last=t;lastViewer=cam;
-      const startled=new Set();
-      // One feeding sparrow flushing alerts neighbours in the same patch.
-      for(const a of members){
-        if(a.flock!=='sparrow'||a.away||a.trip||a.depart!=null||t<a.retryAfter||!cam||
-          Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
-        if(alarmAt(a,a.at,cam,screened,true)===2)startled.add(a.stop);
-      }
-      for(const a of members){
-        if(t<a.retryAfter)continue;
-        if(a.flock&&cam&&!a.trip){
-          const d2=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
-          if(d2>48**2&&!a.inSight){a.inPatch=false;continue}
-          if(!a.inPatch){
-            a.inPatch=true;a.firstVisit=true;a.landed=t;
-            if(a.rests)a.stay=a.away?3+Math.random()*10:9+Math.random()*21;
-            if(a.patch&&!a.patch.next)a.patch.next=t+22+Math.random()*13;
-            // Give the photographer standing at an entrance time to look.
-            a.arrival=d2<49&&d2>1?Math.sqrt(d2):0;
-          }
-          if(a.arrival&&(d2<(a.arrival-.08)**2||d2>49||t-a.landed>4))a.arrival=0;
-        }
-        if(a.trip){
-          if(t<a.trip.start+a.trip.duration)continue;
-          a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
-          if(a.spots){
-            if(a.away){
-              if(a.patch){
-                if(a.patch.next&&t>=a.patch.next){
-                  a.patch.side=1-a.patch.side;
-                  a.patch.next=t+25+Math.random()*16;
-                }
-                a.spots=a.fields[a.patch.side];
-              }
-              const others=a.spots.filter(p=>p!==a.home);
-              if(others.length)a.home=others[Math.floor(Math.random()*others.length)];
-            }else{
-              a.stay=21+Math.random()*36;
-              if(a.rests){
-                const next=a.rests.filter(b=>b!==a.refuge&&(!b.cycle||b.active));
-                if(next.length)a.refuge=next[Math.floor(Math.random()*next.length)];
-              }
-            }
-          }
-          if(a.branches){
-            chooseBranch(a,cam,screened);
-            a.stay=(10+Math.random()*22)*(Wildlife.habit?.(a.id)?.[1]??1);
-          }
-          if(a.roam){
-            if(a.away)a.home=a.roam.land();
-            a.stay=a.roam.stay(a.away);
-          }
-        }
-        if(t>a.look+a.span){
-          a.look=t+2.8+1.2*sin(t+a.phase);
-          a.span=.95+.32*cos(t+a.phase);
-          a.stretch=.085*sin(1.9*t+a.phase);
-        }
-        if(a.pond&&!a.away)a.at=glide(a,t);
-        if(a.waterside&&Wildlife.hunting(a,t))continue;
-        // A selected foreground singer can still forage, hop and swim.
-        // Don't send it across the park with an unrelated flock alarm.
-        if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
-        const alarm=a.arrival?0:alarmAt(a,a.at,cam,screened,a.feeding&&!a.away);
-        if(a.feeding||a.towerSeat||a.waterside||a.canopy){
-          const to=a.away?a.home:a.refuge;
-          let safe=alarmAt(a,to,cam,screened,a.feeding&&a.away)===0;
-          const due=a.stay??(a.flock==='sparrow'?(a.away?14:32)+7*sin(a.landed+a.phase):a.flock?(a.away?23:14)+7*sin(a.landed+a.phase):a.canopy?15+6*sin(a.phase+a.landed):a.waterside?(a.away?9:16)+4*sin(a.phase+a.landed):a.away?13+4*cos(a.phase):a.towerSeat?24+5*cos(a.phase):32+7*sin(a.phase));
-          if(a.spots&&a.away&&!safe){a.landed=t;continue}
-          if(a.flock==='sparrow'&&!a.away){
-            if(startled.has(a.stop)&&a.depart==null)a.depart=t+.035+Math.random()*.32;
-            if(alarm===2||a.depart!=null&&t>=a.depart){
-              notify?.(2,a.id);
-              depart(a,t,false);
-              continue;
-            }
-          }
-          if(alarm===1)notify?.(1,a.id);
-          if(a.branches&&!safe){
-            if(alarm!==2&&t-a.landed<=due)continue;
-            if(!chooseBranch(a,cam,screened))continue;
-            safe=true;
-          }
-          if((a.roam||a.waterside||a.flock)&&a.away&&!safe)continue;
-          if(alarm===2||safe&&cam?.focusKey!==a.key&&t-a.landed>due&&
-            !(typeof CallTrail!=='undefined'&&CallTrail.singing?.(a.id,a.key))){
-            if(alarm===2)notify?.(2,a.id);
-            depart(a,t,false);
-          }
-          continue;
-        }
-        if(alarm===1)notify?.(1,a.id);
-        if(!a.away&&alarm===2)startled.add(a.stop);
-        if(a.away&&(alarm===2||t-a.landed>8+3*sin(a.phase))&&alarmAt(a,a.home,cam,screened)!==2){
-          a.depart=t;
-          if(alarm===2)notify?.(2,a.id);
-        }
-      }
-      members.forEach((a,i)=>{
-        if(a.trip||t<a.retryAfter)return;
-        // One alarm, several waves. Avoid flying straight back at the player.
-        if(a.feeding||a.towerSeat||a.waterside||a.canopy||typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key))return;
-        if(startled.has(a.stop)&&!a.away&&a.depart==null&&alarmAt(a,a.refuge,cam,screened)!==2)
-          a.depart=t+.05+.24*(i%4)+.08*(1+cos(a.phase));
-        if(a.depart!=null&&t>=a.depart){
-          if(!a.away)notify?.(2,a.id);
-          depart(a,t,false);
-        }
-      });
-    }
-    function sample(a,t,viewer){
-      const p=Wildlife.sample(a.id,t,a);
-      if(a.feeding&&!a.trip&&a.at===a.home){
-        const liftY=a.rests?a.home[1]-soilY(a.home[0],a.home[2]):.013;
-        if(a.id===4&&!a.roam){
-          // A short flurry of three hops, then a pause to look up or peck.
-          // Reverse at the far contact and always land on the rendered soil.
-          const span=3.3+.54*cos(a.phase);
-          const elapsed=t-a.landed+(a.firstVisit?a.phase*.74:0);
-          const back=(Math.floor(elapsed/span)+(a.face<0?1:0))%2,u=elapsed%span;
-          const one=blend(u/.18),two=blend((u-.25)/.19),three=blend((u-.54)/.17);
-          const stride=.19*one+.22*two+.15*three;
-          const x=back?.56-stride:stride;
-          const lift=reduce?0:4*(one*(1-one)+two*(1-two)+three*(1-three));
-          const peck=c=>abs(u-c)<.18?cos((u-c)*Math.PI/.36)**2:0;
-          const dip=reduce?0:peck(1.14)+peck(1.7+.2*sin(a.phase));
-          p.x+=x;p.z+=.092*sin(x*5.61)*a.face;
-          p.y=soilY(p.x,p.z)+liftY+.064*lift;
-          p.tilt=-Wildlife.facing(4)*.79*dip;p.poseY*=1-.16*dip;
-          p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(4)>0);
-          p.action={stage:lift>.04?'跳跃':dip>.15?'啄食':'警戒'};
-          return p;
-        }
-        if(a.id===9&&a.spots){
-          // Walk on short turf, pause and probe below the surface. The
-          // long bill stays down for longer than a seed-eater's peck.
-          const span=4.7+.5*sin(a.phase),elapsed=t-a.landed+a.phase*.53;
-          const cycle=Math.floor(elapsed/span),u=elapsed%span;
-          const walk=blend(u/1.05),back=(cycle+(a.face<0?1:0))%2;
-          const probe=start=>blend((u-start)/.24)*(1-blend((u-start-.46)/.26));
-          const dip=reduce?0:probe(1.23)+(cos(a.phase+cycle)>-.3?probe(2.28):0);
-          p.x+=.45*(back?1-walk:walk);
-          p.y=soilY(p.x,p.z)+liftY+(reduce?0:.012*sin(4*Math.PI*walk)**2);
-          p.tilt=-Wildlife.facing(9)*(.97*dip+.044*sin(8*Math.PI*walk));
-          p.poseY*=1-.16*dip;
-          p.flip=((back?-1:1)*cos(viewer?.yaw||0)>0)!==(Wildlife.facing(9)>0);
-          p.action={stage:walk<1?'行走':dip>.2?'探食':'警戒'};
-          return p;
-        }
-        // Thrushes take two short steps before probing, then hop and turn.
-        const span=3.9+.54*cos(a.phase);
-        const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
-        const cycle=Math.floor(elapsed/span),u=elapsed%span;
-        const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
-        const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
-        // Compress, push off, then settle. Change direction only on the
-        // short turning hop, never while probing the soil.
-        const one=blend((u-1.76)/.32),two=blend((u-span+.47)/.36);
-        const walk=a.id===22?2*blend(u/.62):0;
-        const stride=a.id===22?.065*walk+.09*one+.055*two:.16*one+.115*two;
-        const side=cycle%2?.275-stride:stride;
-        const lift=reduce?0:4*(one*(1-one)+two*(1-two));
-        p.x+=side;if(a.id!==22)p.z+=.044*sin(side*11.43);
-        const ground=soilY(p.x,p.z);
-        p.y=ground+liftY+.084*lift;
-        p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
-        if(a.id===22){
-          const feet=[0,1].map(i=>{
-            const f=Wildlife.stride(walk,i);
-            const x=.065*(f.at-walk)*(1-lift);
-            const dy=soilY(p.x+(cycle%2?-x:x),p.z)-ground;
-            return {x,y:dy+(reduce?.01:.027)*f.lift,lift:f.lift};
-          });
-          p.gait={feet,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
-          p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
-        }else{
-          p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
-          p.poseY*=1-(a.roam?.19:.11)*lean;
-          if(a.roam)p.poseX*=1+.035*lean;
-        }
-        return p;
-      }
-      if(a.pond&&!a.trip&&!a.away){
-        const point=glide(a,t),next=glide(a,t+.04);
-        p.x=point[0];p.z=point[2];p.mode='swim';
-        p.dx=next[0]-p.x;p.dz=next[2]-p.z;
-        const yaw=viewer?.yaw||0;
-        p.flip=(p.dx*cos(yaw)+p.dz*sin(yaw)>0)!==(Wildlife.facing(a.id)>0);
-        return p;
-      }
-      if(!a.trip&&a.key.startsWith('lake-')){
-        const aspect=sin(a.phase-2.39),lean=cos(a.phase)*aspect;
-        p.tilt=.26*lean;
-        p.poseX*=1-.17*aspect**2;
-        if(reduce&&!p.shared)return p;
-        const nod=max(0,min(1,(t-a.look)/a.span));
-        p.tilt-=.25*sin(Math.PI*nod)**2*abs(aspect);
-        // Short hops between two contacts on the same landing. Only turn
-        // while airborne, with a separate clock for every bird.
-        const tempo=min(1.63,max(.77,Wildlife.frequency(a.id)/5));
-        const span=(8.3+2*cos(a.phase))/tempo,phase=(t-a.landed)/span+(a.landed?0:a.phase);
-        const hop=max(0,1-(1-phase%1)*span*tempo/.32);
-        const side=Math.floor(phase)%2?1-hop:hop;
-        p.z+=.094*side*a.face;
-        p.y+=.092*4*hop*(1-hop);
-        if(side>.5)p.flip=!p.flip;
-      }
-      return p;
-    }
-    // Parked bikes may be borrowed. Never leave a bird on the old saddle
-    // or change its position abruptly when the rider mounts mid-flight.
-    function cycleSeat(point,contact){
-      const a=members.find(b=>b.rests&&b.stop===point.station&&b.id===4&&!b.cycle);
-      if(!a||Math.random()>.48)return;
-      const seat=Object.assign(contact,{cycle:true,active:true,layer:'cycle'});
-      a.rests.push(seat);a.cycle=seat;
-      if(!a.away&&!a.trip)a.refuge=seat;
-      return ()=>{
-        seat.active=false;
-        if(a.at===seat||a.trip?.to===seat){
-          a.refuge=a.rests[0];
-          a.away=false;
-          depart(a,last,false);
-        }else if(a.refuge===seat)a.refuge=a.rests[0];
-        a.rests.pop();a.cycle=null;
-      };
-    }
-    return {step,launch,members,sample,cycleSeat};
-  }
+  const {entranceFlock,trailFlock,dayFlock}=FieldFlock;
   // Synchronous callers and staged mobile entry consume exactly the same
   // geometry operations, in the same order, including the seeded planting.
   function create(...args){
@@ -1082,7 +1178,24 @@ const ShushanLocal=(()=>{
         }`
     }));
     skyMesh.renderOrder=99;skyMesh.frustumCulled=false;scene.add(skyMesh);
-    if(!compact&&Shushan.big)return yield* (SHUSHAN5&&typeof Dashu5Scene!=='undefined'?Dashu5Scene:DashuScene).assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter,moss});
+    if(!compact&&Shushan.big){
+      const park=yield* (SHUSHAN5&&typeof Dashu5Scene!=='undefined'?Dashu5Scene:DashuScene).assemble({scene,images,night,season,texture,owned,sun,uniforms,panorama,mobile,bark,basalt,soil,litter,moss});
+      // Probe completed scenery, including trees planted after the low
+      // forks. Do not keep a nest with a blocked arrival or departure.
+      const nests=park.nests;
+      for(let i=nests.length-1;i>=0;i--){
+        const n=nests[i];
+        const near=park.obstacles.filter(o=>abs(o.x-n.x)<12+o.r&&abs(o.z-n.z)<9+o.r);
+        n.inward=nestPass(n,-1,near);
+        n.outward=nestPass(n,1,near);
+        if(n.inward==null||n.outward==null)nests.splice(i,1);
+      }
+      if(park.nests.length){
+        if(!park.localBirds.includes(22))park.localBirds.push(22);
+        Object.assign(park,nursery(park.nests,true));
+      }
+      return park;
+    }
     // Keep forest and fern culling at 165 m. Only the bay and its backdrop
     // share this depth curve. Subdivide the large surfaces so interpolation
     // follows the curve and a distant roof cannot sink behind the water.
@@ -2826,131 +2939,181 @@ const ShushanLocal=(()=>{
       const m=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true}));
       m.visible=false;scene.add(m);return m;
     }
-    const oval=(x,y,z,w,h,d,c)=>[new T.SphereGeometry(1,14,9).scale(w,h,d).translate(x,y,z),c];
+    function oval(x,y,z,w,h,d,c){return [new T.SphereGeometry(1,14,9).scale(w,h,d).translate(x,y,z),c]}
     // The nest clock is sampled by both the flock and the scenery. No
     // timers or mutable feeding counters: viewfinder and export agree.
-    const broods=[];
     yield 81;
-    for(const [i,n] of nests.entries()){
-      if(n.brood==='empty')continue;
-      const bits=[],radius=n.radius;
-      const bed=new T.SphereGeometry(1,20,10).scale(radius*.79,.045,radius*.79).translate(0,.047,0);
-      bits.push([bed,0x493827]);
-      // Crossed grass lines the cup between the outer twigs and the eggs.
-      for(let j=0;j<138;j++){
-        const a=j*2.4,r=radius*.69*Math.sqrt((j+.5)/138);
-        bits.push([new T.CylinderGeometry(.0011,.002,.056,4).rotateX(1.56)
-          .rotateY(-a+.61*cos(j*9)).translate(r*cos(a),.094-.014*r/radius+.003*cos(j),r*sin(a)),
-          [0x785236,0x9a7650,0x533a25,0x886142][j%4]]);
-      }
-      for(let j=0;j<44;j++){
-        const a=j*2.4,s=radius*(.5+.23*sin(j*37)),y=.085+.01*sin(j*2.3);
-        bits.push([new T.CylinderGeometry(.001,.003,.088,4).rotateX(1.54).rotateY(-a+.34)
-          .translate(cos(a)*s,y,sin(a)*s),[0xb08e61,0x7d603e,0xd4ab6b,0x916e43][j%4]]);
-      }
-      if(n.brood==='eggs')for(let j=0;j<4;j++){
-        const a=j*1.63,x=.056*cos(a),z=.056*sin(a);
-        const shell=new T.SphereGeometry(1,28,18),pos=shell.attributes.position;
-        for(let k=0;k<pos.count;k++){
-          const w=.033*(1-.16*pos.getY(k));
-          pos.setXYZ(k,pos.getX(k)*w,.047*pos.getY(k),pos.getZ(k)*w);
-        }
-        const tilt=.7+.25*sin(j*4);
-        shell.computeVertexNormals();shell.rotateZ(tilt).rotateY(-a).translate(x,.122,z);
-        bits.push([shell,[0x9ccbbb,0xafd8c8,0x9ec7b9,0xb5d4ba][j]]);
-        for(let k=0;k<87;k++){
-          const t=1-2*(k+.5)/87,r=.033*(1-.16*t)*Math.sqrt(1-t*t),b=k*2.4;
-          const v=new V(r*cos(b),.047*t,r*sin(b)).applyAxisAngle(new V(0,0,1),tilt).applyAxisAngle(new V(0,1,0),-a);
-          bits.push([new T.OctahedronGeometry(.0008+.00125*(1-t)*(.5+.5*sin(k*8.1)))
-            .translate(x+v.x,.122+v.y,z+v.z),k%3?0x896748:0x583e32]);
+    const {parents,tend}=nursery(nests,false);
+    function nursery(nests,pooled){
+      // Expanded parks keep nests farther apart than twice the visibility
+      // radius. Share one group of chicks and a single feeding rig.
+      const broods=[];
+      function nearby(pos){
+        for(let i=0;i<nests.length;i++){
+          const n=nests[i];
+          if((n.x-pos.x)**2+(n.z-pos.z)**2<22**2)return n;
         }
       }
-      const young=n.brood==='young';
-      // Down follows the contour of each chick. Keep the gape, dark eye
-      // and facial stripe clear instead of putting quills through the beak.
-      function down(parts,x,y,z,w,h,d){
-        for(let k=0;k<205;k++){
-          const a=k*2.4,t=(k+.5)/102.5-1,r=Math.sqrt(1-t*t);
-          if(cos(a)<-.41&&t<.64)continue;
-          const tone=(t<-.45?[0x957453,0x917051,0x67422c]:[0x634832,0x836245,0x957551])[k%3];
-          parts.push([new T.ConeGeometry(.00155,.015+.004*sin(k),4)
-            .rotateZ(-1.07+.29*t).rotateY(-.26*sin(a))
-            .translate(x+w*r*cos(a),y+h*t,z+d*r*sin(a)),tone]);
+      for(const [i,n] of nests.entries()){
+        if(n.brood==='empty')continue;
+        const bits=[],radius=n.radius;
+        if(pooled){
+          // The compact park weaves its walls in the trunk batch.
+          const fibre=[0x503529,0x725239,0x654b33,0x96683e,0x876446];
+          for(let j=0;j<9;j++){
+            const r=radius*(.42+.58*Math.sqrt(j/8));
+            const rim=new T.TorusGeometry(r,.014,5,28).rotateX(1.57);
+            const pos=rim.attributes.position;
+            for(let k=0;k<pos.count;k++){
+              const a=Math.atan2(pos.getZ(k),pos.getX(k));
+              const f=1+.041*sin(5*a+j*.8)+.027*cos(8*a+j*.34);
+              pos.setXYZ(k,pos.getX(k)*f,pos.getY(k)+.014+.017*j+.009*cos(6*a+j*.72),pos.getZ(k)*f);
+            }
+            rim.computeVertexNormals();
+            bits.push([rim,fibre[j%3]]);
+            // Crossed stalks break up the silhouette of the woven wall.
+            for(let k=0;k<9;k++){
+              const a=k*2.4+1.34*j;
+              const twig=new T.CylinderGeometry(.002,.005,.083+.033*sin(7*a),4)
+                .rotateX(1.44+.45*cos(2*a)).rotateY(-a+.19*sin(a*8))
+                .translate((r+.012)*cos(a),.013+.017*j+.011*cos(7*a),(r+.012)*sin(a));
+              bits.push([twig,fibre[(j*3+k)%5]]);
+            }
+          }
+        }
+        const bed=new T.SphereGeometry(1,20,10).scale(radius*.79,.045,radius*.79).translate(0,.047,0);
+        bits.push([bed,0x493827]);
+        // Crossed grass lines the cup between the outer twigs and the eggs.
+        for(let j=0;j<138;j++){
+          const a=j*2.4,r=radius*.69*Math.sqrt((j+.5)/138);
+          bits.push([new T.CylinderGeometry(.0011,.002,.056,4).rotateX(1.56)
+            .rotateY(-a+.61*cos(j*9)).translate(r*cos(a),.094-.014*r/radius+.003*cos(j),r*sin(a)),
+            [0x785236,0x9a7650,0x533a25,0x886142][j%4]]);
+        }
+        for(let j=0;j<44;j++){
+          const a=j*2.4,s=radius*(.5+.23*sin(j*37)),y=.085+.01*sin(j*2.3);
+          bits.push([new T.CylinderGeometry(.001,.003,.088,4).rotateX(1.54).rotateY(-a+.34)
+            .translate(cos(a)*s,y,sin(a)*s),[0xb08e61,0x7d603e,0xd4ab6b,0x916e43][j%4]]);
+        }
+        if(n.brood==='eggs')for(let j=0;j<4;j++){
+          const a=j*1.63,x=.056*cos(a),z=.056*sin(a);
+          const shell=new T.SphereGeometry(1,28,18),pos=shell.attributes.position;
+          for(let k=0;k<pos.count;k++){
+            const w=.033*(1-.16*pos.getY(k));
+            pos.setXYZ(k,pos.getX(k)*w,.047*pos.getY(k),pos.getZ(k)*w);
+          }
+          const tilt=.7+.25*sin(j*4);
+          shell.computeVertexNormals();shell.rotateZ(tilt).rotateY(-a).translate(x,.122,z);
+          bits.push([shell,[0x9ccbbb,0xafd8c8,0x9ec7b9,0xb5d4ba][j]]);
+          for(let k=0;k<87;k++){
+            const t=1-2*(k+.5)/87,r=.033*(1-.16*t)*Math.sqrt(1-t*t),b=k*2.4;
+            const v=new V(r*cos(b),.047*t,r*sin(b)).applyAxisAngle(new V(0,0,1),tilt).applyAxisAngle(new V(0,1,0),-a);
+            bits.push([new T.OctahedronGeometry(.0008+.00125*(1-t)*(.5+.5*sin(k*8.1)))
+              .translate(x+v.x,.122+v.y,z+v.z),k%3?0x896748:0x583e32]);
+          }
+        }
+        const young=n.brood==='young';
+        // Down follows the contour of each chick. Keep the gape, dark eye
+        // and facial stripe clear instead of putting quills through the beak.
+        function down(parts,x,y,z,w,h,d){
+          const fibres=pooled?36:205;
+          for(let k=0;k<fibres;k++){
+            const a=k*2.4,t=2*(k+.5)/fibres-1,r=Math.sqrt(1-t*t);
+            if(cos(a)<-.41&&t<.64)continue;
+            const tone=(t<-.45?[0x957453,0x917051,0x67422c]:[0x634832,0x836245,0x957551])[k%3];
+            parts.push([new T.ConeGeometry(.00155,.015+.004*sin(k),4)
+              .rotateZ(-1.07+.29*t).rotateY(-.26*sin(a))
+              .translate(x+w*r*cos(a),y+h*t,z+d*r*sin(a)),tone]);
+          }
+        }
+        const heads=[];
+        if(young)for(let j=0;j<3;j++){
+          const x=j===0?.179-radius:.052,z=j===0?0:j===1?-.07:.07;
+          bits.push(oval(x+.012,.128,z,.052,.06,.043,0x735034),oval(x+.009,.16,z,.032,.044,.032,0x916448));
+          down(bits,x+.012,.128,z,.052,.06,.043);
+          const face=[oval(0,0,0,.041,.044,.039,0x705139),oval(-.009,-.028,0,.034,.023,.032,0xb48256)];
+          down(face,0,0,0,.041,.044,.039);
+          for(const s of [-1,1]){
+            face.push(oval(-.019,.009,s*.031,.017,.009,.006,0x493526),
+              oval(-.025,.009,s*.031,.0075,.008,.007,0x14100d),oval(-.028,.012,s*.037,.0016,.0016,.0016,0xfff7da));
+          }
+          const mouth=[oval(-.039,-.006,0,.014,.024,.026,0x722628)];
+          for(const s of [-1,1]){
+            mouth.push([new T.ConeGeometry(.029,.045,14).scale(1,.98,.34).rotateZ(1.57-s*.75)
+              .translate(-.051,-.004+.017*s,0),0xf6b442]);
+            mouth.push([new T.ConeGeometry(.025,.041,12).scale(1,.98,.34).rotateZ(1.57-s*.72)
+              .translate(-.052,-.004+.013*s,0),0xce5940]);
+          }
+          const head=detailMesh(face),bill=detailMesh(mouth);head.add(bill);bill.visible=true;
+          head.name='乌鸫雏鸟';
+          heads.push({x,z,head,bill});
+        }
+        const bowl=detailMesh(bits);
+        bowl.position.copy(n);
+        const worm=young?detailMesh(Array.from({length:9},(_,j)=>oval(.008*sin(.8*j),-.004*j,0,.004,.004,.004,0xc88e61))):null;
+        if(worm)worm.name='亲鸟衔虫';
+        broods.push({site:n,heads,bowl,worm,key:'brood-'+i,offset:(i-1)*4.71});
+        if(pooled)break;
+      }
+      function parents(t,viewer,add){
+        if(night)return;
+        for(const {site,heads,key,offset} of broods){
+          const n=pooled?nearby(viewer):site;
+          if(!n||!heads.length||hypot(viewer.x-n.x,viewer.z-n.z)>21)continue;
+          const s=(t+(n.offset??offset))%24;
+          if(s>10)continue;
+          const feeding=blend((s-3.34)/.67)*(1-blend((s-4.36)/.54));
+          const a={x:n.x-n.radius,y:n.y+.155,z:n.z,size:.72,wing:-1,mode:'rest',
+            action:{stage:feeding>.5?'喂雏':'守巢'},gait:{nurse:true,dip:feeding,hop:0,heading:0}};
+          if(s<2.4||s>7.6){
+            const incoming=s<2.4,dir=incoming?-1:1,u=incoming?2.4-s:s-7.6;
+            const lift=blend(u/.31),beat=s*36;
+            parentPath(a,n,dir,u,(incoming?n.inward:n.outward)??.63);
+            a.wing=1;a.mode='flight';a.air=lift;a.face=1;delete a.gait;
+            a.action={stage:incoming?'归巢':'离巢',enter:incoming?1:lift,leave:incoming?lift:1,
+              shoulder:cos(beat),tip:cos(beat-.52),pitch:incoming?-.13:.3,bank:.09*sin(3*u)};
+          }
+          add(a,key);
         }
       }
-      const heads=[];
-      if(young)for(let j=0;j<3;j++){
-        const x=j===0?.179-radius:.052,z=j===0?0:j===1?-.07:.07;
-        bits.push(oval(x+.012,.128,z,.052,.06,.043,0x735034),oval(x+.009,.16,z,.032,.044,.032,0x916448));
-        down(bits,x+.012,.128,z,.052,.06,.043);
-        const face=[oval(0,0,0,.041,.044,.039,0x705139),oval(-.009,-.028,0,.034,.023,.032,0xb48256)];
-        down(face,0,0,0,.041,.044,.039);
-        for(const s of [-1,1]){
-          face.push(oval(-.019,.009,s*.031,.017,.009,.006,0x493526),
-            oval(-.025,.009,s*.031,.0075,.008,.007,0x14100d),oval(-.028,.012,s*.037,.0016,.0016,.0016,0xfff7da));
-        }
-        const mouth=[oval(-.039,-.006,0,.014,.024,.026,0x722628)];
-        for(const s of [-1,1]){
-          mouth.push([new T.ConeGeometry(.029,.045,14).scale(1,.98,.34).rotateZ(1.57-s*.75)
-            .translate(-.051,-.004+.017*s,0),0xf6b442]);
-          mouth.push([new T.ConeGeometry(.025,.041,12).scale(1,.98,.34).rotateZ(1.57-s*.72)
-            .translate(-.052,-.004+.013*s,0),0xce5940]);
-        }
-        const head=detailMesh(face),bill=detailMesh(mouth);head.add(bill);bill.visible=true;
-        heads.push({x,z,head,bill});
-      }
-      const bowl=detailMesh(bits);
-      bowl.position.copy(n);
-      const worm=young?detailMesh(Array.from({length:9},(_,j)=>oval(.008*sin(.8*j),-.004*j,0,.004,.004,.004,0xc88e61))):null;
-      broods.push({n,heads,bowl,worm,key:'brood-'+i,time:t=>(t+(i-1)*4.71)%24});
-    }
-    function parents(t,viewer,add){
-      if(night)return;
-      for(const {n,heads,time,key} of broods){
-        if(!heads.length||hypot(viewer.x-n.x,viewer.z-n.z)>21)continue;
-        const s=time(t);
-        if(s>10)continue;
-        const feeding=blend((s-3.34)/.67)*(1-blend((s-4.36)/.54));
-        const a={x:n.x-n.radius,y:n.y+.155,z:n.z,size:.72,wing:-1,mode:'rest',
-          action:{stage:feeding>.5?'喂雏':'守巢'},gait:{nurse:true,dip:feeding,hop:0,heading:0}};
-        if(s<2.4||s>7.6){
-          const incoming=s<2.4,dir=incoming?-1:1,u=incoming?2.4-s:s-7.6;
-          const lift=blend(u/.31),beat=s*36;
-          a.x+=dir*(1.18*u+1.29*u*u);
-          a.z+=.63*u*u;
-          a.y+=.24*u+.35*u*u+.32*sin(u*1.31);
-          a.dx=1.18+2.58*u;a.dz=dir*1.26*u;
-          a.wing=1;a.mode='flight';a.air=lift;a.face=1;delete a.gait;
-          a.action={stage:incoming?'归巢':'离巢',enter:incoming?1:lift,leave:incoming?lift:1,
-            shoulder:cos(beat),tip:cos(beat-.52),pitch:incoming?-.13:.3,bank:.09*sin(3*u)};
-        }
-        add(a,key);
-      }
-    }
-    function tend(t,camera,group,reduce){
-      for(const {n,bowl,heads,worm,key,time} of broods){
-        const near=camera.position.distanceToSquared(n)<22*22;
-        bowl.visible=near;
-        if(!heads.length)continue;
-        const s=time(t);
-        worm.visible=false;
-        const parent=near&&group?.find(b=>b.key===key);
-        if(parent?.rig&&s<4.19){
-          const rig=parent.rig;
-          if(parent.flight)worm.position.set(rig.head,-.014,0).multiplyScalar(parent.length).applyQuaternion(rig.q).add(rig.origin);
-          else worm.position.copy(rig.bill);
-          worm.visible=true;
-        }
-        for(const [j,{head,bill,x,z}] of heads.entries()){
-          head.visible=near;
-          if(!near)continue;
-          const call=night?0:blend((s-1.61-.17*j)/.86)*(1-blend((s-5-.36*j)/1.25));
-          const bob=reduce||night?0:.004*sin(4*s+j)+.005*call*sin(9*s+j);
-          head.position.set(n.x+x+.013,n.y+.153+call*(.042+.008*j)+bob,n.z+z);
-          head.rotation.set(0,j===1?.46:j===2?-.77:0,-.23-(.63+.09*j)*call+bob*8);
-          bill.scale.y=.27+.73*call;
+      function tend(t,camera,group,reduce){
+        for(const {site,bowl,heads,worm,key,offset} of broods){
+          const n=pooled?nearby(camera.position):site;
+          const near=!!n&&camera.position.distanceToSquared(n)<22*22;
+          if(pooled&&near)bowl.position.copy(n);
+          if(!near&&!bowl.visible)continue;
+          bowl.visible=near;
+          if(!heads.length)continue;
+          const s=near?(t+(n.offset??offset))%24:0;
+          worm.visible=false;
+          const parent=near&&group?.find(b=>b.key===key);
+          if(parent?.rig&&s<4.19){
+            const rig=parent.rig;
+            if(parent.flight)worm.position.set(rig.head,-.014,0).multiplyScalar(parent.length).applyQuaternion(rig.q).add(rig.origin);
+            else worm.position.copy(rig.bill);
+            worm.visible=true;
+          }
+          for(const [j,{head,bill,x,z}] of heads.entries()){
+            head.visible=near;
+            if(!near)continue;
+            const call=night?0:blend((s-1.61-.17*j)/.86)*(1-blend((s-5-.36*j)/1.25));
+            const bob=reduce||night?0:.004*sin(4*s+j)+.005*call*sin(9*s+j);
+            head.position.set(n.x+x+.013,n.y+.153+call*(.042+.008*j)+bob,n.z+z);
+            head.rotation.set(0,j===1?.46:j===2?-.77:0,-.23-(.63+.09*j)*call+bob*8);
+            bill.scale.y=.27+.73*call;
+            // The leading chick meets the adult's actual bill, including
+            // its plumage rig and the active body scale, then settles back.
+            if(j===0&&parent?.rig?.bill&&s>3.73&&s<4.65){
+              const reach=blend((s-3.73)/.28)*(1-blend((s-4.19)/.46));
+              const beak=parent.rig.bill;
+              head.position.x+=(beak.x+.03-head.position.x)*reach;
+              head.position.y+=(beak.y-.025-head.position.y)*reach;
+            }
+          }
         }
       }
+
+      return {parents,tend};
     }
 
     function riverFish(){
@@ -3196,8 +3359,40 @@ const ShushanLocal=(()=>{
       },
       dispose(){ridge.dispose?.();owned.forEach(t=>t.dispose());anchors=null}};
   }
+  // Reserve a low saddle before the singers or ground flock choose
+  // escape branches. The parent approaches from the +Z side, so keep
+  // the supporting trunk behind the nest.
+  function nestFork(nests,stop,tree,tip,season){
+    if(season>1||nests.length>=7||tip[2]-tree[2]<.8||Math.random()>.36)return false;
+    const [x,y,z]=tip,h=y-Shushan.ground(x,z);
+    if(h<1.05||h>2.55||nests.some(n=>(n.x-x)**2+(n.z-z)**2<52**2))return false;
+    const n=new V(x,y,z);
+    Object.assign(n,{stop,radius:.174,brood:'young',offset:24*Math.random()});
+    nests.push(n);
+    return true;
+  }
+  function parentPath(p,n,dir,u,bend){
+    p.x=n.x-n.radius+dir*(1.18*u+1.29*u*u);
+    p.z=n.z+bend*u*u;
+    p.y=n.y+.155+.24*u+.35*u*u+.32*sin(u*1.31);
+    p.dx=1.18+2.58*u;p.dz=dir*2*bend*u;
+  }
+  function nestPass(n,dir,near){
+    const p={};
+    for(const bend of [.63,.12,1.04,-.38,1.42]){
+      let clear=true;
+      for(let j=0;j<=72;j++){
+        parentPath(p,n,dir,j/30,bend);
+        if(p.y<Shushan.ground(p.x,p.z)+.22||near.some(o=>
+          (o.top??Infinity)>p.y-.12&&(p.x-o.x)**2+(p.z-o.z)**2<(o.r+.24)**2)){
+          clear=false;break;
+        }
+      }
+      if(clear)return bend;
+    }
+  }
   const perches=()=>anchors.tree;
-  return {create,assemble,trimRoosts,dayFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
+  return {create,assemble,nestFork,trimRoosts,dayFlock,trailFlock,entranceFlock,cycleBay,sparrowFlocks,nests:()=>anchors?.nests||[],path,spur,bank,bayRail,peak,upland:()=>anchors.upland,forest:()=>anchors?.forest||[],westBound,ridgePath,westDecks,board,summitDeck,summitPits,tower,trail,route,road,get roadMetres(){return roadMetres},limit,floor,walkable,perches,spots,stations,zone,resources,lake,lakeD,pierAt,pavilion,westEdge,mapTrails:[midPath,northOuterPath,southOuterPath,westLoop,...(temple?.paths||[]),...(gates?.paths||[]),...(west?.paths||[])]};
 })();
 
 const SHUSHAN5=(()=>{try{

@@ -1140,6 +1140,30 @@ const Heng=(()=>{
     .filter(([x,,z])=>swimmingWater(x,z))
     .map(([x,,z])=>[x,waterAt(x,z),z]);
   const waderRocks=rocks.concat(lakeRocks,bayRocks,rimRocks).filter(([x,,z])=>waterDist(x,z)<=0);
+  // The irregular stone bar has close pairs. Use the very same cap
+  // coordinates as the instanced rocks, and reserve both while hopping.
+  function rockVisitors(rng=Math.random){
+    if(rng()>.68)return [];
+    const pairs=[];
+    for(let i=0;i<waderRocks.length;i++){
+      const a=waderRocks[i];
+      for(let j=i+1;j<waderRocks.length;j++){
+        const b=waderRocks[j];
+        if(abs(a[0]-b[0])>1.68||abs(a[2]-b[2])>1.68||abs(a[1]-b[1])>.22)continue;
+        const d=hypot(a[0]-b[0],a[2]-b[2]);
+        if(d>1.02&&d<1.68&&a[1]>waterAt(a[0],a[2])&&b[1]>waterAt(b[0],b[2]))pairs.push([a,b]);
+      }
+    }
+    if(!pairs.length)return [];
+    const [home,next]=pairs[Math.floor(rng()*pairs.length)];
+    const safe=waderRocks.filter(p=>{
+      const d=hypot(p[0]-home[0],p[2]-home[2]);
+      return d>6&&d<17&&abs(p[1]-home[1])<.65;
+    });
+    if(!safe.length)return [];
+    const refuge=safe[Math.floor(rng()*safe.length)];
+    return [{id:1,west:true,feeding:true,home,refuge,stones:[home,next],size:.96+.09*rng(),face:1,phase:rng()*6.28}];
+  }
   const birds=(id,wet=[0,6,7,8,15,16,17,24,25,26,29].includes(id))=>!wet?dryPosts:
     id===7||id===8?stillPools:id===26||id===0?wetPosts:waderRocks;
   // A cross-sill and a broken apron just downstream of the sluice.
@@ -4145,7 +4169,7 @@ const Heng=(()=>{
       return abs(x-40)<2?17.2:15.5;
     return max(floor(x,z),waterAt(x,z));
   }
-  return {plan,chart,rideLane,flightFloor,reedTexture,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,onForecourt,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
+  return {plan,chart,rideLane,flightFloor,reedTexture,survey,approachRoute,archZ,reachD,swimmingWater,bars,barVisitors,rockVisitors,feedingY,sill,island,spur,mainFace,apronVisit,sluiceVisit,foragers,entryBirds,spine,crossZ,crossing,waterAt,crest,create,bank,westBank,spill,tower,walkable,floor,onForecourt,road,bounds,lake,lakeD,pierAt,inletBridgeAt,deckAt,woodAt,
     lakeRing,birds,hint,furnish,outlet,half,edgePath,canalC,canalW,mouthC,mouthW,hillH,waterDist,dry,inCanal,atGate:gateAt,
     cuiBridgeAt,qingBridgeAt,huBridgeAt,damAt,oldBank0,
     spots:[...rocks,...posts,...lakeRocks,...bayRocks,...plazaRocks,...lakeStakes,...lakePools,...canalStakes]};

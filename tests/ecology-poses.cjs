@@ -1,0 +1,110 @@
+// Observe generated subjects from walkable camera positions. Never create
+// a test actor, assign a bird pose or override an AF result.
+const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
+const host=new URL(process.argv[2]);assert.equal(host.hostname,'127.0.0.1');
+(async()=>{
+  const browser=await chromium.launch({args:['--mute-audio'],headless:true});
+  try{
+    const out=process.env.ECOLOGY_PROOF;
+    if(out)fs.mkdirSync(out,{recursive:true});
+    for(const site of ['shushan','hengpaitou','night']){
+      const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+      const errors=[];p.on('pageerror',e=>errors.push(e.message));
+      await p.addInitScript(()=>{
+        let seed=10871;
+        Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      });
+      await p.goto(host.origin+'/?map='+site+'&season=summer',{waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:90000});
+      const result=await p.evaluate(async site=>{
+        FramePace.frame=()=>false;PeerDemo.mode('off');
+        const night=site==='night',river=site==='hengpaitou';
+        const ids=night?[28]:river?[1]:[4,9,22];
+        await World.preload(ids);
+        const stages=night?['转头左眼']:river?['快跑','啄虫','跨石短跳','摆尾']:['树麻雀','歪头听虫','翻找落叶','探土','仰头吞咽','开冠'];
+        const sightings={},stations=night?[Shushan.stations[8]]:river?Heng.plan.stations:[{...Shushan.entranceSpawn(22),name:'北门'},...Shushan.stations];
+        const all=g=>g.concat(g.offscreen||[]);
+        const log=[];
+        let t=1;
+        for(let run=0;run<(river?14:3)&&stages.some(s=>!sightings[s]);run++){
+          if(run){
+            World.center(cam.place,null,!river);t=1;
+            await World.preload(ids);
+          }
+          for(const st of stations){
+            if(!stages.some(s=>!sightings[s]))break;
+            Object.assign(cam,{x:st.x,z:st.z,y:World.footing(st.x,st.z)+1.62,mm:62,
+              pitch:0,yaw:st.yaw,frame:1,sway:0,bob:0,walked:0,crouched:true,stance:1,flushRadius:3.1});
+            t+=1;
+            const near=all(World.flock(t)).filter(b=>ids.includes(b.id)&&!b.flight&&
+              (night||String(b.key).startsWith('feed-')||String(b.key).startsWith('bank-')));
+            for(const a of near){
+              const id=a.id;
+              if(id===4&&sightings['树麻雀']||id===22&&sightings['翻找落叶']&&sightings['歪头听虫']||
+                id===9&&sightings['开冠']&&sightings['探土']&&sightings['仰头吞咽'])continue;
+              if(!stages.some(s=>!sightings[s]))break;
+              if(!night&&Math.hypot(a.x-st.x,a.z-st.z)>60)continue;
+              if(river&&a.key.startsWith('bank-')&&sightings['快跑']&&sightings['啄虫'])continue;
+              if(id===4&&!a.stage)continue;
+              log.push([id,a.key,st.name]);
+              for(let k=0;k<(river?60:18);k++){
+                const angle=k*2.4,d=night?6:river?8+(k%20)*1.4:8.6;
+                const gate=id===4&&st.name==='北门'&&k===0;
+                const x=gate?st.x:a.x+Math.sin(angle)*d,z=gate?st.z:a.z+Math.cos(angle)*d;
+                const gap=Math.hypot(a.x-x,a.z-z);
+                if(!World.clear(x,z,.35))continue;
+                const y=World.footing(x,z)+1.05;
+                Object.assign(cam,{x,y,z,mm:Math.min(800,(id===1?13:night?22:43)*d),yaw:Math.atan2(a.x-x,z-a.z),
+                  pitch:Math.atan2(a.y+.13-y,gap)});
+                const first=World.flock(t),b=first.find(o=>o.key===a.key);
+                if(!b||!World.focusPoint(b,first))continue;
+                for(let j=0;j<240;j++){
+                  t+=.055;
+                  const g=World.flock(t),bird=g.find(o=>o.key===a.key);
+                  if(!bird?.visible)continue;
+                  if(bird.flight)break;
+                  const stage=night?(bird.rig?.plumage==='owl28'&&bird.pair?.length===2?'转头左眼':null):
+                    id===4&&bird.stage==='啄食'?'树麻雀':bird.stage;
+                  if(!stages.includes(stage)||sightings[stage]||!World.eyeVisible(bird,g)||bird.bodyFocus)continue;
+                  if(night&&!(bird.eye===bird.pair[0]&&bird.eye[0]<bird.pair[1][0]))continue;
+                  if(stage==='探土'&&Math.abs(bird.tilt)<.83||stage==='树麻雀'&&Math.abs(bird.tilt)<.91||
+                    stage==='啄虫'&&Math.abs(bird.tilt)<.80)continue;
+                  if(stage==='开冠'&&bird.action.crest<.94||stage==='翻找落叶'&&bird.gait.flick<.7)continue;
+                  if(stage==='跨石短跳'&&bird.y<.27)continue;
+                  const {yaw,pitch,mm}=cam;
+                  if(!night){
+                    const d=Math.hypot(bird.x-x,bird.z-z);
+                    Object.assign(cam,{yaw:Math.atan2(bird.x-x,z-bird.z),pitch:Math.atan2(bird.y+(id===4?.05:.09)-y,d),
+                      mm:Math.min(800,(id===1||id===4?83:51)*d)});
+                  }
+                  const aimed=World.flock(t),subject=aimed.find(o=>o.key===a.key);
+                  let shot,frame;
+                  if(subject?.visible&&World.eyeVisible(subject,aimed)){
+                    World.draw(t,aimed,a.key,1,true);
+                    frame=World.field.renderer.domElement.toDataURL('image/jpeg',.94);
+                    shot=World.expose(t,a.key,cam.mm,false,evaluateShot,true);
+                  }
+                  Object.assign(cam,{yaw,pitch,mm});
+                  if(!shot)continue;
+                  await shot.image;
+                  sightings[stage]={id,run,station:st.name,t:+t.toFixed(2),x,z,pair:bird.pair,frame};
+                  if(night||id===4)break;
+                }
+                break;
+              }
+            }
+          }
+        }
+        return {sightings,log:log.slice(0,25),missing:stages.filter(s=>!sightings[s])};
+      },site);
+      for(const [name,{frame,...data}] of Object.entries(result.sightings)){
+        if(out)fs.writeFileSync(out+'/'+name+'.jpg',Buffer.from(frame.split(',')[1],'base64'));
+        console.log(name,data);
+      }
+      if(result.missing.length)console.log('missing',site,result.missing,result.log);
+      assert.deepEqual(errors,[]);
+      if(result.missing.length)process.exitCode=1;
+      await p.close();
+    }
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

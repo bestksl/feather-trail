@@ -86,13 +86,13 @@ const World = (() => {
     const fx=(x-b.left)/b.sw;
     let v=(y-b.sy)/b.sh,u=b.flip?1-fx:fx;
     if(b.tilt){
-      const {fx,fy}=images[b.id]?.profile??birds[b.id],c=Math.cos(b.tilt),s=Math.sin(b.tilt);
+      const {fx,fy}=images[b.plate??b.id]?.profile??birds[b.id],c=Math.cos(b.tilt),s=Math.sin(b.tilt);
       const dx=u-fx,dy=(fy-v)*b.sh/b.sw;
       u=fx+dx*c+dy*s;v=fy-(dy*c-dx*s)*b.sw/b.sh;
     }
     if(b.glance)[u,v]=b.glance.source(u,v);
     if(b.water?.feet&&!BirdFlight.egretBody(u,v,b.egretRight))return false;
-    const pixels=masks[b.id];
+    const pixels=masks[b.plate??b.id];
     if(!pixels)return Math.hypot(u-.5,v-.5)<.4;
     const channels=pixels.length===96*96?1:4;
     const tolerance=clamp(Math.round(5*96/Math.min(b.sw,b.sh)),1,7);
@@ -109,9 +109,13 @@ const World = (() => {
   }
   // Choose once per outing. The image, silhouette and flight rig always
   // come from the same plate. The menu continues to use the guide image.
-  let plumageSeason=-1;
+  let plumageSeason=-1,companionRequested=false;
   function beginOuting(season){
     plumageSeason=season;
+    companionRequested=false;
+    images.mate7?.cancel?.();
+    spriteTex.get('mate7')?.dispose();spriteTex.delete('mate7');
+    delete images.mate7;delete masks.mate7;
     for(const bird of birds){
       if(!bird.forms)continue;
       const id=bird.id;
@@ -144,6 +148,7 @@ const World = (() => {
     function image(k){
       if (images[k]) return images[k].ready;
       const im=new Image();
+      if(k==='mate7'&&!images[7]?.form)im.form=birds[7].forms[0];
       if(Number.isInteger(k)&&birds[k]?.forms)im.form=chooseForm(birds[k],plumageSeason);
       im.fetchPriority=priority;
       im.ready=new Promise((done,fail)=>{
@@ -154,11 +159,11 @@ const World = (() => {
         };
         im.onload=()=>{
           im.cancel=null;
-          if(Number.isInteger(k))done(masksFor(k,im));
+          if(Number.isInteger(k)||k==='mate7')done(masksFor(k,im));
           else done();
         };
         im.onerror=()=>{ delete images[k]; fail(new Error('资源载入失败')); };
-        im.src=file(im.form?.key??k);
+        im.src=file(im.form?.key??(k==='mate7'?7:k));
       });
       images[k]=im;
       return im.ready;
@@ -301,7 +306,7 @@ const World = (() => {
     }
     for(const copy of warmBirds.children)copy.material.dispose();
     warmBirds.clear();
-    rigs.clear();flockMeshes.clear();wakes.length=sprays.length=0;scene.clear();
+    feathers.clear();rigs.clear();flockMeshes.clear();wakes.length=sprays.length=minnows.length=0;scene.clear();
   }
   // Only stage the first mountain. Later switches retain the atomic path
   // because changing maps mid-build would invalidate global perch anchors.
@@ -361,8 +366,17 @@ const World = (() => {
         Heng.apronVisit(Math.random,{key:'reed-egret',x:39,z:245})];
       preload([6],'low').catch(()=>{});
     }
+    if(typeof FieldFlock!=='undefined'&&(place<4||place===6)){
+      const island=place===6;
+      const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):[cam];
+      const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place));
+      const supports=island?Laoshan.spots(4,false):Trail.perches(place);
+      const seats=FieldFlock.trailFlock(starts,supports,footing,dry);
+      land.roost=seats.length?FieldFlock.dayFlock(seats,footing):null;
+      if(seats.length)preload([4],'low').catch(()=>{});
+    }
     if(place===7){
-      const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors(),Heng.entryBirds());
+      const seats=Heng.foragers(land.obstacles).concat(Heng.barVisitors(),Heng.entryBirds(),Heng.rockVisitors());
       land.roost=Shushan.dayFlock(seats,Heng.feedingY);
       land.apron.reset();
       land.fishers=[Heng.sluiceVisit(),Heng.apronVisit()].filter(Boolean);
@@ -372,7 +386,7 @@ const World = (() => {
     Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife,land.roost?.members,
       typeof ParkRoute==='undefined'?null:{birds,floor:place===7?Heng.flightFloor:Trail.floor,someInBox:ParkRoute.someInBox});
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
-    if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload);
+    if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload,land.lakeLife);
   }
   function setSplats(on){
     enabled=!!on;if(land)splatCount=land.setSplats(enabled);
@@ -509,20 +523,25 @@ const World = (() => {
       delete masks[id];delete images[id];
     }
   }
+  const feathers=new Map();
   let flightCenter,attention;
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
-    const form=images[id]?.form,egretRight=id===6&&!!form?.right;
+    const plate=key==='mate7'?key:id,im=images[plate];
+    const form=im?.form,egretRight=id===6&&!!form?.right;
     const eye=form?.eye??eyes[id], facing=form?1:Wildlife.facing(id);
     if(form){
-      b=images[id].profile??(images[id].profile={...b,fx:form.foot[0],fy:form.foot[1],eye,right:true});
+      b=im.profile??(im.profile={...b,fx:form.foot[0],fy:form.foot[1],eye,right:true});
       // Heng projects the walking direction onto the camera before pose().
       // Keep that projection, reversing the left-facing base art's flip and
       // lean together when the right-facing breeding plate is selected.
       if(egretRight&&a.water?.wading){
         a.flip=!a.flip;
         a.tilt=-a.tilt;
-      }else a.flip=a.face!==1;
+      }else{
+        a.flip=a.face!==1;
+        if(a.water?.feed&&Wildlife.facing(id)<0)a.tilt=-a.tilt;
+      }
     }
     // Secondary actors are dropped from the render list out of frame.
     // Supply their world position without rendering any additional birds.
@@ -536,7 +555,7 @@ const World = (() => {
     }
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
-    const base=lengths[id]*a.size,restH=base*images[id].height/images[id].width;
+    const base=lengths[id]*a.size,restH=base*im.height/im.width;
     if(flight||a.gait)attention?.forget(key);
     if(a.gait){
       const rigKey='ground:'+(form?.key??id)+':'+key;
@@ -564,7 +583,7 @@ const World = (() => {
       let rig=rigs.get(rigKey);
       const right=facing>0;
       if(!rig){
-        rig=BirdFlight.make(b,images[id],masks[id],eye,right);
+        rig=BirdFlight.make(b,im,masks[plate],eye,right);
         rigs.set(rigKey,rig);
       }
       const {enter=1}=a.action||{};
@@ -577,7 +596,7 @@ const World = (() => {
       return {id,key,x,y,z,mode,air,guest:a.guest,wing,flight,rig,rigKey,length,fish:a.fish,spray:a.spray,
         flip:a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw)<0,
         action:a.action,stage:a.action?.stage,shared:a.shared,wait:a.wait,
-        maskKey:birds.length+id*3+wing,...frame};
+        maskKey:birds.length+id*3+wing,plate,...frame};
     }
     // Face the bark from either side of the trail, keeping both claws
     // anchored. The same tilt feeds the texture, eye, and inverse AF mask.
@@ -599,6 +618,8 @@ const World = (() => {
       }
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
     }
+    const plumage=a.action?.tail!=null||a.action?.crest!=null;
+    if(plumage&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     let glance=null;
@@ -616,6 +637,18 @@ const World = (() => {
       const frame=rig.project(a,camera,cam,scale(),base,glance);
       return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
         rig,rigKey,length:base,maskKey:id,glance,tree:a.tree,...frame};
+    }
+    if(plumage){
+      if((x-cam.x)**2+(z-cam.z)**2<32**2||cam.aiming){
+        glance=feathers.get(key);
+        if(!glance||glance.eye!==eye)feathers.set(key,glance=BirdFlight.plumage(id,eye));
+        glance.project(a.action);
+      }
+    }
+    if(a.action?.probe>0){
+      const rig=im.probe??=Fishing.probe(id,b.fx,b.fy,eye,restH/base);
+      rig.project(a.action.probe,a.action.side);
+      glance=rig;
     }
     let [ex,ey]=glance?.eye||eye;
     const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
@@ -640,7 +673,7 @@ const World = (() => {
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     return {id,key,x,y,z,mode,air,visible,water,egretRight,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
       action:a.action,stage:a.action?.stage,tree:a.tree,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
-      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,pair,eye:pair?pair[0]:primary};
+      left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,plate,pair,eye:pair?pair[0]:primary};
   }
   // Independent routes (family flocks, shared rooms, swimmers) can
   // intersect between seats. Resolve real 3D conflicts once for drawing,
@@ -686,12 +719,22 @@ const World = (() => {
     // Exclude remote owls from the finder, thermal view, AI and call picker.
     const group=[];
     for(const id of Wildlife.ids())if(Wildlife.nearby(id,cam))group.push(pose(birds[id],t));
+    if(Wildlife.paired&&images[7]?.naturalWidth){
+      if(!companionRequested){
+        companionRequested=true;
+        preload(['mate7'],'low').catch(()=>{});
+      }
+      if(masks.mate7){
+        const b=pose(birds[7],t,Wildlife.mate(t),'mate7');
+        if(b.visible)group.push(b);
+      }
+    }
     const roost=land?.roost;
     if(roost){
       if(!Wildlife.shared)roost.step(t,cam,screened,notify);
       for(let i=0;i<roost.members.length;i++){
-        const perch=roost.members[i],stop=Shushan.stations[perch.stop];
-        const local=perch.west||perch.roam;
+        const perch=roost.members[i],local=perch.west||perch.roam;
+        const stop=local?null:Shushan.stations[perch.stop];
         // The station selects a local flock, never the lifetime of a bird
         // already in the viewfinder. Include both ends of the actual flight.
         const radius=60,r2=radius*radius;
@@ -741,6 +784,7 @@ const World = (() => {
     return separate(group).sort((a,b)=>b.depth-a.depth);
   }
   function launch(b,t,emit){
+    if(b.key==='mate7')return Wildlife.launch(7,t,cam,emit);
     if(land.fishers)for(const visitor of land.fishers)if(b.key===visitor.key)return visitor.launch(t,emit);
     if(b.grove)return land?.flushSmall?.(b.key,t,emit);
     if(b.shared)return !b.wait&&LiveRoom.launch(b.id);
@@ -803,7 +847,7 @@ const World = (() => {
     return !frame.some(o=>o.visible&&o.depth<b.depth&&insideMask(o,x,y));
   }
   function texture(b){
-    const key=b.rig?.plumage??b.id;
+    const key=b.rig?.plumage??b.plate??b.id;
     if(spriteTex.has(key))return spriteTex.get(key);
     const im=images[key];
     const tex=new T.Texture(im);tex.colorSpace=T.SRGBColorSpace;tex.needsUpdate=true;
@@ -1104,10 +1148,16 @@ const World = (() => {
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
-  const wakes=[],sprays=[];
+  const wakes=[],sprays=[],minnows=[];
   function surface(t,group){
-    let used=0,hits=0;
+    let used=0,hits=0,fry=0;
     for(const b of group){
+      if(b.action?.minnow&&b.depth>0&&b.depth<50&&b.visible){
+        const fish=minnows[fry++]??=Fishing.minnow(scene);
+        const {x,y,z,yaw,size}=b.action.minnow;
+        fish.visible=true;fish.position.set(x,y,z);fish.rotation.set(Math.PI/2,yaw,0,'YXZ');
+        fish.scale.setScalar(size);fish.userData.flex(t,.52);
+      }
       if(b.spray&&b.depth>0&&b.depth<65){
         const {age,x,y,z,king}=b.spray;
         const splash=sprays[hits++]??=Fishing.effects(scene);
@@ -1115,7 +1165,8 @@ const World = (() => {
         Fishing.scatter(land.lakeLife?.fishMesh,b.spray);
       }
       if(!b.water||!b.inFrame||b.depth>50)continue;
-      const {line,feed,landed}=b.water;
+      const {line,feed,landed,rippleAge}=b.water;
+      if(rippleAge>=1.4)continue;
       const d=Math.hypot(b.dx,b.dz)||1;
       const splash=reduce?0:Math.max(0,1-(t-landed)/1.3);
       // A stationary egret leaves no permanent halo. A strike or touchdown
@@ -1129,25 +1180,29 @@ const World = (() => {
             new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
           wakes.push(ring);scene.add(ring);
         }
-        const f=wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1;
+        const f=rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1;
         const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
         ring.visible=true;
         const foot=b.water.impact;
         if(foot)ring.position.set(foot.x,line+.019,foot.z);
         else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d+(wading?.47:0));
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
-        const radius=foot?r*.44:r;
+        const radius=rippleAge!=null?r*.81:foot?r*.44:r;
         ring.scale.set(radius,1,radius*.8);
         ring.material.opacity=(wading?.37:.34+.28*feed+.38*splash)*(1-f);
       }
     }
     for(;used<wakes.length;used++)wakes[used].visible=false;
     for(;hits<sprays.length;hits++)sprays[hits].update(-1);
+    for(;fry<minnows.length;fry++)minnows[fry].visible=false;
   }
   // Both the flight rig and the resting plate carry the same catch in
   // bill space. The parent's transform handles bank, mirroring and pitch.
   const breedingBill=[.936,.129,.79,.091];
+  const youngHeronBill=[.928,.164,.765,.116];
   function catchInBill(mesh,b,t){
+    if(b.action?.talons)return Soaring.grip(mesh,b);
+    if(b.action?.gnat!=null)return Soaring.gnat(mesh,b);
     let prey=mesh.userData.prey;
     if(!b.fish){if(prey)prey.visible=false;return}
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
@@ -1159,7 +1214,8 @@ const World = (() => {
       prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
       prey.scale.setScalar(.22*b.fish);
     }else{
-      const [u,v,throatX,throatY]=b.egretRight?breedingBill:Fishing.bills.get(b.id);
+      const [u,v,throatX,throatY]=b.egretRight?breedingBill:
+        b.id===29&&images[29].form?.label==='幼鸟'?youngHeronBill:Fishing.bills.get(b.id);
       // Turn the minnow head first, then draw it behind the opaque bill.
       // Use the plate's aspect ratio and facing, including mirrored egrets.
       const k=Math.max(0,(swallow-.38)/.62),turn=Math.min(1,swallow/.58);
@@ -1202,6 +1258,19 @@ const World = (() => {
           const shadow=mesh.children[0];
           shadow.position.y=(-.008-.084*b.gait.hop)/b.length;
           shadow.scale.set(.63,.38,1);
+          // Only allocate the dislodged leaf for a visible foraging bird.
+          const u=b.gait.rake;
+          let leaf=mesh.userData.leaf;
+          if(u>0&&u<1){
+            if(!leaf){
+              leaf=mesh.userData.leaf=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xa86d33}));
+              mesh.add(leaf);
+            }
+            leaf.visible=true;
+            leaf.scale.set(.103,.012,.055).multiplyScalar(Math.min(1,u*10,(1-u)*7));
+            leaf.position.set(.47-.31*u,.015+.62*u*(1-u),.04+.16*u);
+            leaf.rotation.set(4*u,.8*u,-5*u);
+          }else if(leaf)leaf.visible=false;
         }
         continue;
       }
@@ -1225,6 +1294,7 @@ const World = (() => {
       }
       mesh.visible=true;mesh.material.map=texture(b);
       if(b.glance||mesh.geometry.userData.head)BirdFlight.poseHead(mesh,b.glance);
+      if(b.id===26)Fishing.dry(mesh,b.action);
       const shadow=mesh.children[0];
       catchInBill(mesh,b,t);
       if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
@@ -1322,7 +1392,7 @@ const World = (() => {
       cam.dpr=ratio;
       draw(t,birds,id,1,true,false,null,output);
       const shot={...(id==null?{}:grade(subject,birds)),
-        plumage:subject&&images[subject.id]?.form?.label,
+        plumage:subject&&images[subject.plate??subject.id]?.form?.label,
         moment:subject&&(subject.stage||(subject.water?.feed>.4?'觅食':subject.flight?'飞行':subject.water?'水面':'停栖')),
         image:World.snapshot(continuous,output)};
       handedOff=true;

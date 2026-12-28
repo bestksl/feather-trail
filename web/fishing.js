@@ -7,12 +7,19 @@ const Fishing=(()=>{
   const pulse=(s,a,b,c,d)=>fade(s,a,b)*(1-fade(s,c,d));
   // In local coordinates +X points from the post to the catch. Key velocities
   // are in metres per second. A sideways loop keeps the return off the dive line.
-  function plunge(perch,dive,d,rate,hit){
+  function plunge(perch,dive,d,rate,hit,hover=false){
     const h=perch[1],w=dive[1],drop=h-w;
-    const lead=.33+.095*d,climb=.49+.115*d;
+    const lead=hover?2.04:.33+.095*d,climb=.49+.115*d;
+    const hold=max(w+2.13,h+.38);
+    const approach=hover?[
+      [-1.43,d-.23,hold,.018, .16,.12,.08],
+      [-1.05,d-.20,hold+.035,.052, .02,-.05,-.03],
+      [-.63,d-.19,hold,-.016,.04,-.08,-.06],
+      [-.43,d-.17,hold-.058,-.012,.14,-.83,.06]
+    ]:[[-lead*.55,.43*d,h+.09-drop*.12,.044, 1.48*d/lead,-drop*.94/lead,.15]];
     const keys=[
       [-lead,0,h-.022,0, .65,1.4,0],
-      [-lead*.55,.43*d,h+.09-drop*.12,.044, 1.48*d/lead,-drop*.94/lead,.15],
+      ...approach,
       [0,d,w+.11,0, .93,-4.8,-.09],
       [.09,d+.05,w-.22,.014, 0,0,.32],
       [.20,d+.04,w+.03,.086, -.53,3.8,1.4],
@@ -26,7 +33,7 @@ const Fishing=(()=>{
       const k=keys.findIndex(p=>p[0]>s);
       const crouch=pulse(s,-lead-.18,-lead,-lead,-lead+.1);
       const flare=pulse(s,end-.23,end-.065,end,end+.13);
-      const spread=pulse(s,-lead-.028,-lead+.08,-lead*.56,-.09)+pulse(s,.14,.273,end-.016,end+.115);
+      const spread=pulse(s,-lead-.028,-lead+.08,hover?-.39:-lead*.56,-.09)+pulse(s,.14,.273,end-.016,end+.115);
       // Lead with a downstroke as the wings clear the water. Settle
       // into a shallower beat on approach and hold the landing flare.
       const phase=PI*2*rate*(s-.224),power=1-.22*fade(s,.46,end-.19);
@@ -50,6 +57,13 @@ const Fishing=(()=>{
         pitch=mix(slope,.41,flare)*fade(s,-lead,-lead+.09);
         bank=-.47*pulse(s,.15,.32,.49,end-.08);
         stage=s<-.23?'离枝':s<.08?'扎水':s<.36?(hit?'叼鱼出水':'出水'):flare>.1?'收翼落桩':'回旋';
+        if(hover){
+          const lock=pulse(s,-1.65,-1.43,-.47,-.31);
+          y+=lock*.019*flap;
+          pitch=mix(pitch,-.21+.03*flap,lock);
+          heading*=1-lock;
+          if(lock>.95)stage='悬停寻鱼';
+        }
       }else if(s>=end){
         const t=s-end,jump=pulse(t,.34,.45,.45,.56);
         heading=PI+atan2(.12,.23)+(PI-atan2(.12,.23))*fade(t,.34,.56);
@@ -202,21 +216,25 @@ const Fishing=(()=>{
       const a=f.a+time*f.w,dx=f.cx+f.r*cos(a)-x,dz=f.cz+f.r*f.flat*(f.fz??1)*sin(a)-z;
       const range=hypot(dx,dz);
       if(range>19||range<.4)continue;
-      const d=king?min(2.4+roll(seed)*1.15,max(1.45,range)):.64;
-      const score=Math.abs(range-d)+.85*roll(seed+f.bob);
+      const d=king?min(3.55,max(1.45,range)):.64;
+      // Prefer a fish on a reachable orbit. If only a distant shoal is
+      // present, show a small surface fish ahead of it, on the tested
+      // wet segment. Do not pull a whole school across a bank.
+      const score=(range===d?0:1)+Math.abs(range-d)+.85*roll(seed+f.bob);
       if(score>=best)continue;
       const u=x+dx*d/range,v=z+dz*d/range;
       if(!wet(u,v)||!wet(u+dx*.21/range,v+dz*.21/range))continue;
-      best=score;point=[u,line,v];
+      best=score;point=[u,line,v];point.follower=range!==d;
     }
     return point;
   }
   function grounds(life,seed=Math.random()){
     // A map may contain several lakes at different elevations. A perch
     // belongs to one waterline and only that lake's school can attract it.
-    const seats=new Map(),plans=new WeakMap();
+    const seats=new Map(),plans=new WeakMap(),posts=[];
     for(const pool of [life,...(life.basins||[])]){
       for(const p of [...pool.feeding.posts,...pool.feeding.shoals])seats.set(p,pool);
+      posts.push(...pool.feeding.posts);
     }
     // Only plan on landing or after a long watch. Rendering and AF can sample
     // any instant repeatedly without consuming randomness or moving the bird.
@@ -237,8 +255,9 @@ const Fishing=(()=>{
       if(dive){
         const dx=dive[0]-a.at[0],dz=dive[2]-a.at[2],distance=hypot(dx,dz);
         const hit=roll(key+3)<.67;
-        const fly=king&&plunge(a.at,dive,distance,Wildlife.frequency(a.id),hit);
-        event={time,hit,dive,fly,c:dx/distance,s:dz/distance};
+        const hover=a.id===179&&roll(key+4)<.8;
+        const fly=king&&plunge(a.at,dive,distance,Wildlife.frequency(a.id),hit,hover);
+        event={time,hit,dive,fly,hover,c:dx/distance,s:dz/distance};
       }
       plans.set(a,{at:a.at,phase,cycle,event});
       return event;
@@ -247,7 +266,7 @@ const Fishing=(()=>{
       const event=plan(a,t);
       if(!event)return false;
       const age=t-event.time;
-      return event.fly?age>-.7&&age<(event.hit?3:1.25):age>-.3&&age<1.21;
+      return event.fly?age>(event.hover?-2.25:-.7)&&age<(event.hit?3:1.25):age>-.3&&age<1.21;
     }
     function pose(a,t,p){
       const basin=seats.get(a.at);
@@ -255,7 +274,7 @@ const Fishing=(()=>{
       const event=plan(a,t);
       if(!event)return;
       const {time,hit,dive,fly,c,s}=event,age=t-time;
-      if(age< -2||age>3.15)return;
+      if(age<(event.hover?-2.25:-2)||age>3.15)return;
       const [x,line,z]=dive;
       p.dx=c;p.dz=s;
       if(fly){
@@ -264,6 +283,11 @@ const Fishing=(()=>{
         p.fish=m.prey;
         const flapping=age> -m.lead&&age<m.end;
         p.action={stage:m.stage,feeding:true,swallow:hit?fade(age,m.end+1.27,m.end+1.6):0};
+        if(dive.follower&&age>-.98&&age<.055){
+          const r=.2*fade(-age,0,.98);
+          p.action.minnow={x:x+c*r,y:line+.012,z:z+s*r,yaw:atan2(s,-c),
+            size:.13*pulse(age,-.98,-.65,-.02,.055)};
+        }
         if(flapping){
           const enter=fade(age,-m.lead,-m.lead+.095),leave=1-fade(age,m.end-.115,m.end);
           p.mode='flight';p.air=max(0,m.y-line);
@@ -294,16 +318,100 @@ const Fishing=(()=>{
           return {x:a.at[0]+c*at*step-s*side,y:a.at[1]+.105*lift,z:a.at[2]+s*at*step+c*side,lift};
         });
         p.fish=hit?pulse(age,.04,.093,.91,1.08):0;
-        p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel>0?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
+        p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel*step>0?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
       }
       const splash=age+(fly?.028:.036);
       if(splash>=0&&splash<1.36)p.spray={age:splash,x,y:line,z,king:!!fly};
     }
-    return {pose,busy,spots:id=>life.feeding[kind(id)],visitor:(id,viewer)=>{
+    return {pose,busy,spots:id=>id===179?posts:life.feeding[kind(id)],visitor:(id,viewer)=>{
       if(id===178)for(const pool of life.basins||[]){
         if(pool.visitor?.some(p=>hypot(p[0]-viewer.x,p[2]-viewer.z)<31))return pool.visitor;
       }
     },sheltered:a=>roll(seed*29+a.phase)<.38};
   }
-  return {grounds,effects,bills,catchMesh,school,scatter};
+  // Two strips joined at the hip. Keep the lower legs planted, bow the
+  // breast forward, and solve the last part of the stroke from bill
+  // length. Adult and juvenile avocets have different ankle positions.
+  function probe(id,fx,fy,[ex,ey],aspect){
+    const stilt=id===16,hip=stilt?.47:fx<.35?.57:.53,tip=stilt?.175:.158;
+    const angle=stilt?1.32:1.14;
+    const uv=[0,1,1,1,0,1-hip,1,1-hip,0,1-hip,1,1-hip,0,0,1,0];
+    const indices=[0,2,1,1,2,3,4,6,5,5,6,7];
+    const pos=new Float32Array(24),eye=[ex,ey];
+    let c,s,xScale,down,shift,hipX,hipY;
+    function project(amount,side){
+      const pitch=amount*angle;
+      c=cos(pitch);s=sin(pitch);xScale=1-.31*side*side;
+      shift=.052*side;
+      const reach=(.986-fx)*sin(angle)/aspect+(tip-hip)*cos(angle);
+      down=amount*(fy-hip-reach);
+      hipX=shift+.072*amount;
+      hipY=down-.022*amount;
+      for(let i=0;i<9;i++){
+        const u=i===8?ex:uv[2*i],v=i===8?ey:1-uv[2*i+1];
+        const body=i<4||i===8,k=(1-v)/(1-hip);
+        const x=body?fx+shift+xScale*((u-fx)*c-(v-hip)*aspect*s):u+k*hipX;
+        const y=body?hip+down+(u-fx)*s/aspect+(v-hip)*c:v+k*hipY;
+        if(i===8){eye[0]=x;eye[1]=y}
+        else{pos[3*i]=x-.5;pos[3*i+1]=.5-y}
+      }
+    }
+    function source(u,v){
+      const x=(u-fx-shift)/xScale,y=(v-hip-down)*aspect;
+      const a=fx+x*c+y*s,b=hip+(y*c-x*s)/aspect;
+      if(a>=0&&a<=1&&b>=0&&b<=hip)return [a,b];
+      const k=(1-v)/(1-hip-hipY);
+      return k>1?[-1,-1]:[u-hipX*k,v-hipY*k];
+    }
+    return {uv,indices,pos,edge:1,project,source,eye};
+  }
+  // Build each feather as a tapered curved strip. Both fans sample
+  // the real shoulder and folded primaries and share one draw call.
+  function dryingWings(map){
+    const uv=[],indices=[],colors=[],feathers=[];
+    for(const side of [-1,1])for(let j=0;j<19;j++){
+      const k=j/18,base=feathers.length;
+      for(let i=0;i<=5;i++)for(const edge of [-1,1]){
+        const f=i/5,across=k+.039*edge*(i===5?.62:1);
+        const tone=(i===5?.58:1-.27*f)*(edge<0?.79:1)*(side<0?1:.82);
+        uv.push(.61-.376*f+.082*(across-.5),.60-.33*f-.092*(across-.5));
+        colors.push(tone,tone,tone);
+        feathers.push({across,f,side});
+        if(edge===1&&i){
+          const n=base+2*i;
+          indices.push(n-2,n,n-1,n,n+1,n-1);
+        }
+      }
+    }
+    const g=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(feathers.length*3),3);
+    g.setAttribute('position',p.setUsage(T.DynamicDrawUsage));
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);
+    const fan=new T.Mesh(g,new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.2}));
+    fan.frustumCulled=false;
+    fan.userData.pose=(spread,flutter)=>{
+      for(let i=0;i<feathers.length;i++){
+        const {across:k,f,side}=feathers[i],span=(.59+.48*k+.084*sin(PI*k))*f;
+        const out=side*span*spread;
+        const lift=f*(.04+.29*k+.035*flutter)*spread-.26*f*(1-spread);
+        p.setXYZ(i,.072+out-.27*f*(1-spread)-.08*f*f,
+          .071+lift-.19*f*(1-k)-.14*f*f,-side*.04*spread-.027*f*f-.002);
+      }
+      p.needsUpdate=true;
+    };
+    return fan;
+  }
+  function dry(mesh,action){
+    let fan=mesh.userData.fan;
+    if(!(action?.spread>.035)){if(fan)fan.visible=false;return}
+    if(!fan){fan=mesh.userData.fan=dryingWings(mesh.material.map);mesh.add(fan)}
+    fan.visible=true;fan.userData.pose(action.spread,action.flutter);
+  }
+  function minnow(scene){
+    const fish=catchMesh();
+    fish.material.transparent=true;fish.material.opacity=.59;
+    fish.material.depthWrite=false;scene.add(fish);
+    return fish;
+  }
+  return {grounds,effects,bills,catchMesh,school,scatter,probe,dry,minnow};
 })();

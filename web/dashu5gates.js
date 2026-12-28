@@ -5,12 +5,26 @@
 // 大蜀山西出入口 road gate with its blue tree sign, round kiosk and guard
 // booth. Only north has a forecourt; the other two are compact road entries.
 const Dashu5Gates=(()=>{
-  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites,walkPaths}){
+  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites,walkPaths,contacts,twig}){
     const {cos,sin,PI,abs,hypot,min,max}=Math;
     const site=i=>gateSites.find(s=>s.i===i);
     const N=site(22),S=site(23),W=site(24);
     if(!N||!S||!W)return;
     const place=(s,u,d)=>[s.x+u*cos(s.yaw)-d*sin(s.yaw),s.z+u*sin(s.yaw)+d*cos(s.yaw)];
+    // Record the actual tops as the geometry is built. Never infer a
+    // perch from a collision circle (the supporting prop may be offset).
+    function seat(s,u,d,h,layer){
+      if(night||!contacts)return;
+      const [x,z]=place(s,u,d),list=contacts.get(s.i);
+      if(!list.some(p=>hypot(p[0]-x,p[2]-z)<.95))list.push(Object.assign([x,gateY(s)+h,z],{layer}));
+    }
+    function vergeTree(s,u,d,h,r){
+      const [x,z]=place(s,u,d),tree=grow(x,z,h,r);
+      if(!night&&tree&&contacts&&d<s.spawn+1){
+        const side=Math.sign(u);
+        contacts.get(s.i).push(twig(tree,-side*1.65*cos(s.yaw),-side*1.65*sin(s.yaw),-.64));
+      }
+    }
     const surface=(s,u,d)=>{const q=place(s,u,d);return max(ground(q[0],q[1]),paving(q[0],q[1]));};
     const addObstacle=(s,u,d,r)=>{const q=place(s,u,d);obstacles.push({x:q[0],z:q[1],r});};
     // Sample whole runs, including their joints. These footprints go into
@@ -34,12 +48,19 @@ const Dashu5Gates=(()=>{
         for(let j=1;j<line.length;j++){
           const [a,b]=line[j-1],[x,z]=line[j],dx=x-a,dz=z-b;
           const n=Math.ceil(hypot(dx,dz)/2.42),yaw=Math.atan2(-dz,dx);
+          const start=obstacles.length;
           blockRun(s,a,b,x,z);
+          // The fence is much lower than a tree with the same radius.
+          for(let i=start;i<obstacles.length;i++){
+            const o=obstacles[i];
+            o.top=max(ground(o.x,o.z),paving(o.x,o.z))+1.555;
+          }
           for(let k=prev?1:0;k<=n;k++){
             const u=a+dx*k/n,d=b+dz*k/n,y=surface(s,u,d)-gateY(s)+.05;
             const pier=stone&&(k%3===0||k===n),w=pier?.39:.13;
             box(u,y+.61,d,w,1.67,w,pier?0x919994:iron,yaw);
             box(u,y+1.46,d,w+.06,.09,w+.06,cap,yaw);
+            if(s===W&&u>4&&u<9&&d>0)seat(s,u,d,y+1.505,'rail');
             box(u,y+.14,d,w+.07,.44,w+.07,pier?0x747f80:0x81867d,yaw);
             if(prev){
               const [l,m,h]=prev,X=(l+u)/2,Z=(m+d)/2,Y=(h+y)/2;
@@ -155,6 +176,7 @@ const Dashu5Gates=(()=>{
       const face=mesh(new T.PlaneGeometry(2.22,1.44),new T.MeshBasicMaterial({map:texture(c)}),'入口须知',false,board);face.position.set(0,1.65,.07);
       const back=face.clone();back.rotation.y=PI;back.position.z=-.07;board.add(back);
       mesh(new T.BoxGeometry(2.55,.1,.3),lambert({color:0x3d382d}),'入口须知檐',false,board).position.y=2.46;
+      seat(s,u,d,pg.position.y+2.51*scale,'sign');
       addObstacle(s,u,d,.7*scale);
       return pg;
     }
@@ -175,6 +197,7 @@ const Dashu5Gates=(()=>{
       mesh(new T.BoxGeometry(1.85,.12,.48),wood,'入口长凳',false,pg).position.y=.56;
       mesh(new T.BoxGeometry(1.85,.48,.09),wood,'入口长凳靠背',false,pg).position.set(0,.84,-.23);
       for(const x of [-.7,.7])mesh(new T.BoxGeometry(.12,.78,.4),metal,'入口长凳腿',false,pg).position.set(x,.13,0);
+      seat(s,u-.23*sin(yaw),d-.23*cos(yaw),pg.position.y+1.08,'bench');
       addObstacle(s,u,d,.9);
     }
     function bin(s,g,u,d){
@@ -532,6 +555,7 @@ const Dashu5Gates=(()=>{
         slab(0x777d78,x,4.92,0,4.8,.19,.62);
         slab(light,x,5.11,0,5.52,.33,.93,5.75);
         slab(cap,x,5.44,0,5.81,.12,1.02);
+        seat(N,x,.28,5.56,'portal');
         for(let i=-3;i<=3;i++)slab(0xa09f95,x+i*.4,4.13,-.2,.23,.68,.07);
         for(const u of [5.54,7.98]){
           slab(iron,s*u,0,-.36,.23,1,.26);slab(0xf2aa2e,s*u,.16,-.36,.24,.64,.28);
@@ -546,6 +570,7 @@ const Dashu5Gates=(()=>{
       slab(0x868783,0,6.95,0,10.63,.17,.78);
       slab(light,0,7.12,0,10.91,.36,1.01,11.64);
       slab(cap,0,7.48,0,11.72,.14,1.21);
+      for(let j=-2;j<=2;j++)seat(N,j*1.51,.31,7.62,'portal');
       for(const y of [5.59,6.82])slab(ash,0,y,-.285,8.4,.053,.051);
       for(const s of [-1,1]){
         slab(ash,s*3.82,4.43,0,.73,.46,.51,1.56);
@@ -600,7 +625,7 @@ const Dashu5Gates=(()=>{
       // A handful of trees just beyond the paving, replacing the cleared lawn
       // edges while keeping the arch view open.
       for(const [u,d,h,r] of [[-18.2,9.5,10.5,.24],[-18.4,17,11.5,.24],[-17.7,27,11,.24],[17.6,12.5,10.5,.24],[17.8,24.5,11.5,.24],[17.8,35,10.5,.24],[-8.0,37,10,.22],[8.0,37,10,.22],[-8.8,46,9.5,.22],[8.8,46,10,.22]]){
-        const q=place(s,u,d);grow(q[0],q[1],h,r);
+        vergeTree(s,u,d,h,r);
       }
       if(night){const warm=new T.PointLight(0xffb36e,55,26,1.8);warm.name='入口暖光';warm.position.set(0,4.4,start+6.6);g.add(warm);}
     })();
@@ -708,6 +733,8 @@ const Dashu5Gates=(()=>{
         }
         mesh(new T.BoxGeometry(5.1,.98,.16),board,'南门标识牌',false,sign).position.y=3.48;
         mesh(new T.BoxGeometry(5.28,.12,.24),wood2,'南门标识牌檐',false,sign).position.y=4.02;
+        for(let j=-1;j<=1;j++)seat(s,j*1.56,3.7,sign.position.y+4.08,'sign');
+        seat(s,5.05,4.45,booth.position.y+3.77,'ridge');
         const c=document.createElement('canvas');c.width=1024;c.height=208;const q=c.getContext('2d');
         Patina.sign(q,'大蜀山国家森林公园','trail','南 门  ·  望 江 西 路',92);
         const mat=new T.MeshBasicMaterial({map:texture(c)});
@@ -717,7 +744,7 @@ const Dashu5Gates=(()=>{
       }
       // Keep the trunks on the verge, clear of the street and stonework.
       for(const [u,d,h,r] of [[-6,-2,10.5,.24],[9.5,12,11,.24],[-6.6,-6.2,10.5,.24],[6.9,12.2,11,.24],[-7.7,-10.7,11,.24],[9.25,3.8,9.7,.21]]){
-        const q=place(s,u,d);grow(q[0],q[1],h,r);
+        vergeTree(s,u,d,h,r);
       }
       // Real south gate immediately climbs: stone steps follow the 5.0 uphill
       // road (data elevation stays untouched), with simple metal rails.
@@ -750,6 +777,7 @@ const Dashu5Gates=(()=>{
           for(let k=0;k<10;k++){
             const d=-3.0-k*1.72,u=side*1.86,q=place(s,u,d),rel=ground(q[0],q[1])-gateY(s);
             upright((side>0?10:0)+k,u,rel+.4,d);
+            if(k<3&&k%2===0)seat(s,u,d,rel+.955,'rail');
             if(prev){
               const dy=rel-prev.rel,dz=d-prev.d,L=Math.hypot(dy,dz);
               handrail((side>0?9:0)+k-1,u,(prev.rel+rel)/2+.88,(prev.d+d)/2,Math.atan2(-dy,dz),0,L+.07);
@@ -787,6 +815,7 @@ const Dashu5Gates=(()=>{
         const mat=new T.MeshBasicMaterial({map:texture(c)});
         const pl=mesh(new T.PlaneGeometry(1.76,1.08),mat,'西入口蓝牌',false,sg);pl.position.set(0,2.28,.043);
         const bk=pl.clone();bk.rotation.y=PI;bk.position.z=-.043;sg.add(bk);
+        seat(s,-4.32,7.45,sg.position.y+2.855,'sign');
         addObstacle(s,-4.9,7.15,.55);
       }
       // Round dark sentry kiosk at the left, with a conical roof.
@@ -817,6 +846,7 @@ const Dashu5Gates=(()=>{
         mesh(new T.BoxGeometry(2.5,.16,2.26),roofM,'西入口门亭平顶',false,guard).position.y=2.71;
         mesh(new T.BoxGeometry(1.62,.3,.09),lambert({color:0x183a30}),'西入口门亭牌框',false,guard).position.set(0,2.87,1.12);
         const plate=mesh(new T.PlaneGeometry(1.52,.25),new T.MeshBasicMaterial({map:texture(c)}),'西入口门亭牌',false,guard);plate.position.set(0,2.87,1.18);
+        seat(s,-3.44,4.6,guard.position.y+2.79,'roof');
         addObstacle(s,-4.0,4.6,1.42);
       }
       // Yellow barrier arm (raised) in its cabinet at the right of the lane.
@@ -840,7 +870,7 @@ const Dashu5Gates=(()=>{
       lamp(s,g,-6.2,7.8);lamp(s,g,6.15,7.95);
       // The entrance is inside thick woodland on both sides.
       for(const [u,d,h,r] of [[-7.4,2.0,10.5,.24],[7.5,2.4,10.5,.24],[-7.7,10.5,11,.24],[7.7,11.1,11,.24],[-7.8,14.0,11,.24],[7.8,15.0,10.5,.24]]){
-        const q=place(s,u,d);grow(q[0],q[1],h,r);
+        vergeTree(s,u,d,h,r);
       }
       if(night){const warm=new T.PointLight(0xffb36e,42,22,1.9);warm.name='入口暖光';warm.position.set(0,4.1,5.8);g.add(warm);}
     })();

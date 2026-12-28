@@ -445,7 +445,11 @@ const BirdFlight=(()=>{
       tail.position.set(-.198,.008,0).applyQuaternion(torso.quaternion).add(torso.position);
       tail.rotation.z=angle+.07-.21*dip-.17*hop;
       skull.position.set(.157+.193*dip+.036*sin(PI*dip),.607-(nurse?.281:.401)*dip+.018*hop+.13*bob,0);
-      skull.rotation.z=.03-(nurse?.827:1.126)*dip;
+      // Listen with one side of the head, then rake backwards with the
+      // bill. The eye and beak below are sampled from this same bone.
+      const {cock=0,flick=0}=a.gait;
+      skull.rotation.set(.41*cock,.22*cock-.29*flick,.03-(nurse?.827:1.126)*dip-.18*abs(cock)+.12*flick);
+      skull.position.x-=.096*flick;skull.position.y-=.064*abs(cock)+.15*flick;
       // Keep the mandible on the food at full extension.
       v.set(.231,-.003,0).multiplyScalar(.16*dip).applyQuaternion(skull.quaternion);
       skull.position.add(v);
@@ -801,6 +805,44 @@ const BirdFlight=(()=>{
   // Measured pupil centres on the two owl portraits that show both eyes.
   // Never synthesize a second AF point for a one-eyed side profile.
   const otherPupil=id=>id===27?[512/566,165/753]:id===28?[565/620,115/722]:null;
+  // Only displace the crest above the brow or tail behind the rump.
+  // The vertical deformation is linear between grid columns and the
+  // inverse at AF hits uses the same triangles as the colour pass.
+  function inverse(u,v,pos,indices,uv){
+      for(let i=0;i<indices.length;i+=3){
+        const a=indices[i],b=indices[i+1],c=indices[i+2],x=pos[a*3],y=pos[a*3+1];
+        const bx=pos[b*3]-x,by=pos[b*3+1]-y,cx=pos[c*3]-x,cy=pos[c*3+1]-y;
+        const dx=u-.5-x,dy=.5-v-y,det=bx*cy-by*cx;
+        const s=(dx*cy-dy*cx)/det,t=(dy*bx-dx*by)/det;
+        if(s>=-1e-6&&t>=-1e-6&&s+t<=1.000001){
+          const interp=k=>(1-s-t)*uv[a*2+k]+s*uv[b*2+k]+t*uv[c*2+k];
+          return [interp(0),1-interp(1)];
+        }
+      }
+      return [-1,-1];
+    }
+  function plumage(id,eye){
+    const hoopoe=id===9,cols=hoopoe?[0,.32,.44,.56,.65,.72,1]:[0,.14,.26,.39,.49,.58,1];
+    const rows=hoopoe?[0,.08,.16,.21,.28,.45,.72,.9,1]:[0,.36,.65,.74,.82,.94,1];
+    const n=cols.length,uv=[],indices=[],pos=new Float32Array(rows.length*n*3);
+    for(let j=0;j<rows.length;j++)for(let i=0;i<n;i++){
+      const k=j*n+i;
+      uv.push(cols[i],1-rows[j]);
+      if(i&&j)indices.push(k-n-1,k-1,k-n,k-n,k-1,k);
+    }
+    function project(action){
+      const {tail=0,crest=0,feet=0}=action;
+      for(let i=0,k=0;i<uv.length;i+=2,k+=3){
+        const u=uv[i],v=1-uv[i+1];
+        const step=ease((v-.74)/.19)*ease((u-.41)/.13)*feet;
+        const fan=hoopoe?ease((.65-u)/.25)*ease((.28-v)/.2):0;
+        pos[k]=u-.5+.018*step;
+        pos[k+1]=.5-v+fan*(.155*crest-.07)+tail*.19*ease((.46-u)/.46)+.017*Math.abs(step);
+      }
+    }
+    const source=(u,v)=>inverse(u,v,pos,indices,uv);
+    return {project,source,eye,pos,uv,indices,edge:n-1};
+  }
   function headRig(id,eye,aspect,face){
     const [ex,ey]=eye,other=otherPupil(id),disc=!!other;
     const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
@@ -855,17 +897,7 @@ const BirdFlight=(()=>{
     // viewfinder. No readback, extra draw or second silhouette at the bill.
     function source(u,v){
       if(v>throat)return [u,v];
-      for(let i=0;i<indices.length;i+=3){
-        const a=indices[i],b=indices[i+1],c=indices[i+2],x=pos[a*3],y=pos[a*3+1];
-        const bx=pos[b*3]-x,by=pos[b*3+1]-y,cx=pos[c*3]-x,cy=pos[c*3+1]-y;
-        const dx=u-.5-x,dy=.5-v-y,det=bx*cy-by*cx;
-        const s=(dx*cy-dy*cx)/det,t=(dy*bx-dx*by)/det;
-        if(s>=-1e-6&&t>=-1e-6&&s+t<=1.000001){
-          const interp=k=>(1-s-t)*uv[a*2+k]+s*uv[b*2+k]+t*uv[c*2+k];
-          return [interp(0),1-interp(1)];
-        }
-      }
-      return [-1,-1];
+      return inverse(u,v,pos,indices,uv);
     }
     return {project,source,eye:eyeOut,far,pos,uv,indices,radius,edge:n-1};
   }
@@ -944,5 +976,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,thrush,egretBody,waderBody,waderLegs};
+  return {plumage,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,thrush,egretBody,waderBody,waderLegs};
 })();

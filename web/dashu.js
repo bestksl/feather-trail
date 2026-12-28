@@ -460,7 +460,7 @@ const Dashu=(()=>{
     const spots=(id,stop)=>(stop!=null?anchors[stop]:[0,1,29].includes(id)?anchors.water:[20,22].includes(id)?anchors.rock:id===18?anchors.low:anchors.tree)??empty;
     const big={big:true,relocateBike,peak,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,carriageGap:(x,z)=>roadClearance(grid.get((x>>5)*256+(z>>5))||empty,x,z),naturalGround:ground,ground:pathFloor,walkable,floor,board,stations,network,bikePaths,roads,trail,road:trail,route:network[1],tower,
       pavilion:{x:-252,z:213},lake:lakes[0],lakes,lakeD,basin,pierAt,yard,zone,spots,anchors,wx,wz,frontage,bearing,axis,campus,temple,local,court,angle,
-      perches:()=>anchors.tree??empty,forest,lavaZ,upland:forest,nests:()=>[],
+      perches:()=>anchors.tree??empty,forest,lavaZ,upland:forest,nests:()=>anchors.nests??empty,
       cycleBay(i,side){const {x,z,yaw}=stations[i],d=i===22?2.4:-1;return {x:x+sin(yaw)*d+5.5*side*cos(yaw),z:z-cos(yaw)*d+5.5*side*sin(yaw)}},
       get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}};
     // Networked rooms retain the server's original compact coordinate system.

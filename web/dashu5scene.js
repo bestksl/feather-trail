@@ -804,6 +804,9 @@ const Dashu5Scene=(()=>{
       if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI]);
       const tip=point(1,r,0);
       tip.style=style;
+      // Limit foot travel to this branch's heel/contact/toe saddle.
+      tip.tangent=Math.atan2(dz,dx);
+      tip.radius=r;
       tip.layer=a-y<2.5?'low':a-y<5?'fork':a-y<h*.84?'crown':'top';
       tip.tree=treeKey(x,z);
       // Index by the same float32 coordinates later read from the mesh.
@@ -827,7 +830,7 @@ const Dashu5Scene=(()=>{
       if(obstacles.some(o=>abs(o.x-x)<o.r+1.2&&abs(o.z-z)<o.r+.5))return;
       A.litter.push(Object.assign([x,h+.013,z],{layer:'ground',soil:ground}));
     }
-    const entriesByStop=new Map([22,23,24,36].map(i=>[i,[]]));
+    const entriesByStop=new Map(S.gateSites.map(g=>[g.i,[]]));
     const street=[],temple=[],gateTrees=[];
     let templeTick=()=>{},districtTick=()=>{};
     let ridge,orchard,drift;
@@ -878,7 +881,7 @@ const Dashu5Scene=(()=>{
     const pen=windows.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,64,256);
     for(let i=0;i<7;i++)for(let j=0;j<27;j++){pen.fillStyle=night&&random()<.35?'#ffd083':'#758994';pen.fillRect(2+i*9,3+j*9,6,5)}
     instances(houses,new T.BoxGeometry(),lambert({map:texture(windows)}),'合肥天际线');
-    Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
+    Object.assign(A,{nests:[],tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
     // Each outing draws fresh residents. Occupancy and species never
     // affect the seeded terrain or the roosts used by nocturnal birds.
     // Only the expanded daylight park uses these groups. Split real forks
@@ -890,7 +893,7 @@ const Dashu5Scene=(()=>{
       const edge=gateStops.includes(stop)||[0,9,14,15,19,30].includes(stop);
       const grey=edge?.68:branches.length>=6?.28:.16;
       if(!required&&Math.random()<(edge?.05:.16))return;
-      const id=Math.random()<grey?23:(season===0||season===1?[19,10,21]:[19,10,13])[floor(Math.random()*3)];
+      const id=Math.random()<grey?23:(season===0||season===1?[19,10,21,3]:[19,10,13,3])[floor(Math.random()*4)];
       const n=id===23&&branches.length>=6?min(gateStops.includes(stop)?3:4,floor(branches.length/3),2+floor(Math.random()*3)):1;
       // Each tree contributed a low fork followed by crown tips. Mix the
       // layers, but leave enough landing space for a ground flock below.
@@ -1012,7 +1015,8 @@ const Dashu5Scene=(()=>{
             const high=highBranch(tree,a+turn*2.3,j%2===0);
             const low=twig(tree,turn*1.63*cos(a),turn*1.63*sin(a),-1.55);
             const side=highBranch(tree,a-turn*1.94,j%2!==0);
-            perches.push(high,low);
+            perches.push(high);
+            if(!S.nestFork(A.nests,i,tree,low,season))perches.push(low);
             A.tree.push(side);
             if(tree[1]>83)A.deep.push(side);
             leafLitter(tree[0]+2.6*sin(a),tree[2]-2.6*cos(a));
@@ -1132,15 +1136,7 @@ const Dashu5Scene=(()=>{
       if(S.trail(x,z,true)>2)bush(x,ground(x,z),z,1.2+.55*cos(k*.92));
     }
     yield 81;
-    if(!night){
-      feedGround();
-      for(const [i,contacts] of entriesByStop){
-        const st=stations[i],near=obstacles.filter(o=>hypot(o.x-st.x,o.z-st.z)<o.r+24);
-        const clear=(x,z)=>S.walkable(x,z)&&near.every(o=>hypot(o.x-x,o.z-z)>o.r+.27);
-        const top=(x,z)=>ground(x,z)+(i===24?.073:i===36?.05:i===21?.077:i===29?.02:.008);
-        seats.push(...S.entranceFlock(i,st,contacts,top,clear));
-      }
-    }
+    if(!night)feedGround();
     {
       const zooGroup=new T.Group();zooGroup.position.set(S.zooDx,S.zooLift,S.zooDz);scene.add(zooGroup);
       // Bake the shade cast by the arch and kiosks into the terrain's
@@ -1420,7 +1416,20 @@ const Dashu5Scene=(()=>{
     // 5.0 entrance architecture rebuilt from real entrance photos: north's
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;
     // south and west are the actual compact road entries with booths/barriers.
-    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths});
+    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths,contacts:entriesByStop,twig});
+    if(!night){
+      // Use the outside spawn, not the survey pin behind the gate. Cache
+      // just the paving triangles so a hop follows the same slope as a shoe.
+      const surface=Trail.pathIndex(T,walkPaths.filter(m=>m.name==='入口前场铺装'));
+      const top=(x,z)=>surface(x,z,terrainAt(x,z));
+      for(const g of S.gateSites){
+        const st=S.entranceSpawn(g.i),near=obstacles.filter(o=>hypot(o.x-st.x,o.z-st.z)<o.r+24);
+        const clear=(x,z)=>surface(x,z,-Infinity)>-Infinity&&S.walkable(x,z)&&
+          near.every(o=>hypot(o.x-x,o.z-z)>o.r+.37);
+        const origin={...st,halfW:g.halfW,depth:min(11,g.spawn-g.d0-.15)};
+        seats.push(...S.entranceFlock(g.i,origin,entriesByStop.get(g.i),top,clear));
+      }
+    }
     const verge=[];
     {
       // One shared box and material, batched by locality. No per-post nodes
@@ -2268,8 +2277,9 @@ const Dashu5Scene=(()=>{
     const localBirds=[...new Set(seats.map(a=>a.id))];
     // Publish the new perch sets together. An older scene can finish disposing later.
     Object.assign(anchors,A);
-    return {terrainAt,walkPaths,obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
+    return {terrainAt,walkPaths,obstacles,occluders,lakeLife,nests:A.nests,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
       tick(t,camera,reduce,group,output,locked,capture,frame=1){
+        this.tend?.(t,camera,group,reduce);
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
         const {x,z,y}=camera.position;
         districtTick(x-S.zooDx,z-S.zooDz,uniforms.time.value);

@@ -24,7 +24,8 @@ const Guide=(()=>{
     site===4&&b.id===18?'春夏的稀客，沿山路深入林下，在落叶和低枝间耐心守候。':
     site===4&&b.id===23?'山腰林缘和各入口常有灰喜鹊结伴换枝，留意长尾和蓝灰色翅膀。':
     site===4&&b.id===0?'南湖栈桥的木桩、桃花岛的栏杆和水边都值得等一等。':
-    site===4&&b.id===3?'从入口或桃花岛看向树梢，留意橄榄绿色羽毛和一圈白色眼环。':site===4&&b.id===22?'环山路边找低头啄食、蹦跳的乌鸫。春夏白天留意低枝上的巢，远远等亲鸟送食。':site===4&&b.id===160?'在蜀峰湾向东，或在南湖栈桥朝南。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
+    site===4&&b.id===3?'从入口或桃花岛看向树梢，留意橄榄绿色羽毛和一圈白色眼环。':site===4&&b.id===22?'环山路边找低头啄食、蹦跳的乌鸫。春夏白天留意低枝上的巢，远远等亲鸟送食。':
+    site===4&&b.id===160?'在蜀峰湾的水边找鱼群。等鹗在水面上方悬停，跟住俯冲和出水的瞬间。':
     site===4&&Soaring.ids().includes(b.id)&&cam.place===4?'从电视塔观景台向东抬头，留意山脊上方滑翔和快速过境的身影。':site===7?Heng.hint(b.id)+(b.id>=30?'。'+b.clue:''):site===6?(islandClues[b.id]??b.clue):b.clue;
   const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
   const shortDate=n=>new Date(n).toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric'});

@@ -678,7 +678,7 @@ const Dashu5=(()=>{
     gateSites,entranceYard,entranceSpawn,
     get perimeter(){return (perimeter??=makePerimeter()).runs},
     stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
-    spots,anchors,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,
+    spots,anchors,nests:()=>anchors.nests??empty,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,
     get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}
   };

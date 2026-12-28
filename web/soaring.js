@@ -3,10 +3,10 @@
 const Soaring=(()=>{
   const {sin,cos,PI,hypot}=Math,turn=2*PI;
   const seasonal=[175,166,162,170]; // spring and autumn passage, summer, winter
-  let routes=[];
+  let routes=[],schools=[];
 
-  function visit(place,season,preload){
-    routes=[];
+  function visit(place,season,preload,life){
+    routes=[];schools=[];
     if(place!==4&&place!==7)return;
     // World.trim also protects these IDs while their masks are still loading.
     // Never let a previous visit's late completion enable the new scene.
@@ -19,6 +19,18 @@ const Soaring=(()=>{
     if(place===4&&Shushan.big){
       pair=[166,[175,168,163,169][season]??169];
       if(Math.random()<.06)pair[0]=season>=2&&Math.random()<.5?seasonal[season]:164;
+      // Both expanded maps have moved their lakes. Follow the actual
+      // schools, once per outing, and keep one route per stretch of shore.
+      for(const f of life?.fish||[]){
+        const school=schools.find(s=>(f.cx-s.x)**2+(f.cz-s.z)**2<65**2);
+        if(school){
+          if(f.cx===school.x&&f.cz===school.z)school.fish.push(f);
+          continue;
+        }
+        const lake=Shushan.basin(f.cx,f.cz);
+        if(lake&&lake.y===f.line)schools.push({x:f.cx,z:f.cz,lake,fish:[f],
+          offset:Math.random()*24,period:39+Math.random()*14});
+      }
     }
     routes=(place===7?[174,160]:[...pair,160]).map(id=>({id,key:'soar-'+id,ready:false}));
     return Promise.all(routes.map(async bird=>{
@@ -88,19 +100,48 @@ const Soaring=(()=>{
     [17.43,1.63,.54,.04,4,1.55,.2],[19,10,4,.9,7,3,1],
     [22,39,17,6,12,4,2],[33,225,53,23,15,2,0]
   ];
-  function fishing(t,bay,shared,expanded=false){
-    const period=bay?41:37,clock=t+(bay?6:10),lap=Math.floor(clock/period),s=clock-lap*period;
+  // Commit to a fish's position at expected contact. Favour a long run
+  // out over water. A narrow or obstructed channel can lose a whole pass.
+  function strike(school,time,lap){
+    if(school.lap===lap)return school.plan;
+    school.lap=lap;school.plan=null;
+    const {fish,lake}=school;
+    const wet=(x,z)=>Shushan.basin(x,z)===lake&&!Shushan.pierAt(x,z)&&Shushan.floor(x,z)<lake.y;
+    const phase=school.offset+lap*2.4;
+    const f=fish[Math.floor(fish.length*(.5+.499*sin(phase*3.81)))];
+    const a=f.a+time*f.w,x=f.cx+cos(a)*f.r,z=f.cz+sin(a)*f.r*f.flat*(f.fz??1);
+    if(!wet(x,z))return;
+    let best=0;
+    for(let i=0;i<10;i++){
+      const heading=phase+i*turn/10,c=cos(heading),s=sin(heading);
+      if(!wet(x-2*c,z-2*s)||!wet(x+5*c,z+5*s))continue;
+      let d=8;
+      while(d<32&&wet(x+d*c,z+d*s))d+=4;
+      if(d<=best)continue;
+      best=d;school.plan={x,z,c,s,caught:sin(phase*13.73)<.54,length:f.size};
+      if(d>=32)break;
+    }
+    return school.plan;
+  }
+  function fishing(t,bay,shared,school){
+    const period=school?.period??(bay?41:37),offset=school?.offset??(bay?6:10);
+    const clock=t+offset,lap=Math.floor(clock/period),s=clock-lap*period;
     if(s>=33)return;
+    const target=school&&strike(school,lap*period+17-offset,lap);
+    if(school&&!target)return;
     const i=hunt.findIndex(k=>k[0]>s),a=hunt[i-1],b=hunt[i],dt=b[0]-a[0],f=(s-a[0])/dt;
     const h=f*f*(3-2*f),g=f*(1-f),dh=6*g/dt;
     const v=k=>a[k]+(b[k]-a[k])*h+dt*g*((1-f)*a[k+3]-f*b[k+3]);
     const d=k=>(b[k]-a[k])*dh+(1-f)*(1-3*f)*a[k+3]+f*(3*f-2)*b[k+3];
-    const dir=lap%2?1:-1,along=v(1)*dir,across=v(3)+1.6*sin(lap*4.13),da=d(1)*dir,dc=d(3);
-    const cx=expanded?(bay?755:-395):(bay?24:-27),cz=expanded?(bay?8:675):(bay?2:103);
-    const surface=expanded?(bay?13:15):-.24;
-    const x=cx+(bay?across:along),z=cz+(bay?along:across);
-    const age=s-17,caught=lap%3!==1&&age>=0;
-    const p=glide(t,true,shared,s,x,v(2)+surface,z,bay?dc:da,bay?da:dc,d(2));
+    const dir=lap%2?1:-1,drift=1.6*sin(lap*4.13);
+    const cx=target?.x??(bay?24+drift:-27),cz=target?.z??(bay?2:103+drift);
+    const surface=school?.lake.y??-.24;
+    const ux=target?.c??(bay?0:dir),uz=target?.s??(bay?dir:0);
+    const vx=target?-uz:bay?1:0,vz=target?ux:bay?0:1;
+    const x=cx+ux*v(1)+vx*v(3),z=cz+uz*v(1)+vz*v(3);
+    const da=ux*d(1)+vx*d(3),dc=uz*d(1)+vz*d(3);
+    const age=s-17,caught=(target?.caught??lap%3!==1)&&age>=0;
+    const p=glide(t,true,shared,s,x,v(2)+surface,z,da,dc,d(2));
     const ramp=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
     const tuck=ramp((s-15)/.62)*ramp((16.94-s)/.52);
     const flare=ramp((s-16.56)/.41)*ramp((17.59-s)/.53);
@@ -116,13 +157,82 @@ const Soaring=(()=>{
     m.tip=.99*power*cos(beat-.55)+flare*.66+.075*reach;
     m.tuck=tuck;m.brake=flare;m.glide=1-power;m.pull=.4*tuck+power*Math.max(0,-sin(beat));
     m.grip=Math.max(reach,flare,caught?.91:0);m.catchFish=caught;m.impact=age;
-    m.hitX=cx+(bay?1.6*sin(lap*4.13):0);m.hitZ=cz+(bay?0:1.6*sin(lap*4.13));
+    m.hitX=cx;m.hitZ=cz;
+    if(target){
+      m.talons=true;
+      if(age>=0&&age<1.36)p.spray={x:cx,y:surface,z:cz,age,king:true};
+      if(caught)p.fish=target.length;
+    }
     m.stage=age>=0?(caught?'携鱼爬升':'拉起'):s>15?'俯冲':s>13?'悬停':'巡水';
     p.y=v(2)+surface+.024*power*sin(beat);p.size=1.1;
     p.wing=m.wing=m.tip>.28?0:m.tip<-.32?2:1;
     return p;
   }
 
+  // The expanded maps reuse the water effects and prey mesh pool. Attach
+  // the catch to the feet in the flight rig, including on repeat exposures.
+  function grip(mesh,b){
+    const {grip,reach,pitch,impact}=b.action;
+    let feet=mesh.userData.feet,fish=mesh.userData.prey;
+    if(grip<.01){
+      if(feet)feet.visible=false;
+      if(fish)fish.visible=false;
+      return;
+    }
+    if(!feet){
+      const T=THREE,dummy=new T.Object3D(),color=new T.Color();
+      feet=mesh.userData.feet=new T.InstancedMesh(new T.CylinderGeometry(1,.72,1,7),
+        new T.MeshBasicMaterial(),10);
+      let i=0;
+      function bone(x,y,z,r,len,tilt,tint){
+        dummy.position.set(x,y,z);dummy.rotation.z=tilt;
+        dummy.scale.set(r,len,r);dummy.updateMatrix();
+        feet.setMatrixAt(i,dummy.matrix);feet.setColorAt(i++,color.set(tint));
+      }
+      for(const s of [-1,1]){
+        bone(0,-.095,.042*s,.018,.2,0,0xafa68e);
+        for(const d of [-1,1]){
+          bone(.022*d,-.193,.042*s,.009,.064,-1.04*d,0x998c6b);
+          bone(.044*d,-.223,.042*s,.006,.039,-.18*d,0x242522);
+        }
+      }
+      mesh.add(feet);
+    }
+    feet.visible=true;feet.scale.y=grip;
+    feet.position.set(-.325,-.128,0);
+    feet.rotation.z=reach*(1.01-Math.min(0,pitch)*.68);
+    if(!b.fish){if(fish)fish.visible=false;return}
+    if(!fish){fish=mesh.userData.prey=Fishing.catchMesh();mesh.add(fish)}
+    fish.visible=true;fish.scale.setScalar(b.fish/b.length);
+    fish.position.set(0,-.213*grip,0).applyQuaternion(feet.quaternion).add(feet.position);
+    fish.rotation.set(0,.18*sin(19*impact)*Math.exp(-impact),-.12+.09*sin(15*impact));
+    fish.userData.flex(impact);
+  }
+  // A single small mesh closes the last metre to the moving bill. No
+  // ambient insect system or independent frame clock in the bird camera.
+  function gnat(mesh,b){
+    let prey=mesh.userData.prey;
+    if(!prey){
+      const T=THREE,g=new T.BufferGeometry();
+      // A tapered body and a pair of beating, silver-edged wings.
+      g.setAttribute('position',new T.Float32BufferAttribute([
+        1,0,0,-.7,.38,0,-1,-.3,0, 1,0,0,-.8,0,.3,-.8,0,-.3,
+        .21,0,0,-.42,0,0,-.71,0,1.38, .21,0,0,-.42,0,0,-.71,0,-1.38
+      ],3));
+      const color=new T.Color(),colors=[];
+      for(let i=0;i<12;i++)colors.push(...color.set(i===8||i===11?0xd4ddc4:0x30271a).toArray());
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      prey=mesh.userData.prey=new T.Mesh(g,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+      mesh.add(prey);
+    }
+    const {cx,cy}=b.rig.bill,u=b.action.gnat,d=Math.max(u,0)/b.length;
+    const wing=prey.geometry.attributes.position,beat=.95*sin(u*128);
+    wing.setY(8,beat);wing.setY(11,beat);wing.needsUpdate=true;
+    prey.visible=true;
+    prey.position.set(cx+d*(b.id===222?5.6:3.2),cy+d*.28*sin(u*42),d*.44*sin(u*31));
+    prey.scale.setScalar(.014*Math.min(1,(.29-u)*21,(u+.033)*37)/b.length);
+    prey.rotation.y=.54*sin(29*u);
+  }
   function glide(t,high,shared,a,x,y,z,dx,dz,climb){
     const c=cos(a),s=sin(a);
     // A short bout of flapping between long glides, with the wingtips lagging
@@ -149,16 +259,20 @@ const Soaring=(()=>{
     const tower=river?null:Shushan.tower;
     const nearTower=tower&&hypot(cam.x-tower.x,cam.z-tower.z)<=34;
     const expanded=!river&&Shushan.big;
-    const bay=!river&&(expanded?hypot(cam.x-755,cam.z-8):hypot(cam.x-24,cam.z-2))<43;
-    const lake=!river&&(expanded?hypot(cam.x+395,cam.z-675):hypot(cam.x+27,cam.z-103))<48;
-    if(!ridge&&!nearTower&&!bay&&!lake)return;
+    const bay=!river&&!expanded&&hypot(cam.x-24,cam.z-2)<43;
+    const lake=!river&&!expanded&&hypot(cam.x+27,cam.z-103)<48;
+    let school;
+    if(expanded)for(const s of schools){
+      if((cam.x-s.x)**2+(cam.z-s.z)**2<60**2){school=s;break}
+    }
+    if(!ridge&&!nearTower&&!bay&&!lake&&!school)return;
     const clock=Wildlife.roomTime,now=clock??t,shared=clock!=null;
     for(let i=0;i<routes.length;i++){
       const {ready,id,key}=routes[i];
       if(!ready)continue;
       if(!river&&id===160){
-        if(bay||lake){
-          const dive=fishing(now,bay,shared,expanded);
+        if(bay||lake||school){
+          const dive=fishing(now,bay,shared,school);
           if(dive){
             if(dive.action.impact>=0&&dive.action.impact<2.6)group.wake=dive.action;
             const b=pose(birds[id],t,dive,'hunt-'+id);
@@ -192,5 +306,5 @@ const Soaring=(()=>{
       }
     }
   }
-  return {visit,append,ids:()=>routes.map(b=>b.id)};
+  return {visit,append,ids:()=>routes.map(b=>b.id),grip,gnat};
 })();

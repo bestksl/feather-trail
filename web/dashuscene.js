@@ -509,6 +509,9 @@ const DashuScene=(()=>{
       if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI]);
       const tip=point(1,r,0);
       tip.style=style;
+      // Limit foot travel to this branch's heel/contact/toe saddle.
+      tip.tangent=Math.atan2(dz,dx);
+      tip.radius=r;
       tip.layer=a-y<2.5?'low':a-y<5?'fork':a-y<h*.84?'crown':'top';
       tip.tree=treeKey(x,z);
       return tip;
@@ -695,7 +698,7 @@ const DashuScene=(()=>{
     const pen=windows.getContext('2d');pen.fillStyle='#fff';pen.fillRect(0,0,64,256);
     for(let i=0;i<7;i++)for(let j=0;j<27;j++){pen.fillStyle=night&&random()<.35?'#ffd083':'#758994';pen.fillRect(2+i*9,3+j*9,6,5)}
     instances(houses,new T.BoxGeometry(),lambert({map:texture(windows)}),'合肥天际线');
-    Object.assign(A,{tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
+    Object.assign(A,{nests:[],tree:[],deep:[],water:[],rock:[],low:[],litter:[],8:[],13:[]});
     // Each outing draws fresh residents. Occupancy and species never
     // affect the seeded terrain or the roosts used by nocturnal birds.
     // Only the expanded daylight park uses these groups. Split real forks
@@ -707,7 +710,7 @@ const DashuScene=(()=>{
       const edge=gateStops.includes(stop)||[0,9,14,15,19,30].includes(stop);
       const grey=edge?.68:branches.length>=6?.28:.16;
       if(!required&&Math.random()<(edge?.05:.16))return;
-      const id=Math.random()<grey?23:(season===0||season===1?[19,10,21]:[19,10,13])[floor(Math.random()*3)];
+      const id=Math.random()<grey?23:(season===0||season===1?[19,10,21,3]:[19,10,13,3])[floor(Math.random()*4)];
       const n=id===23&&branches.length>=6?min(gateStops.includes(stop)?3:4,floor(branches.length/3),2+floor(Math.random()*3)):1;
       // Each tree contributed a low fork followed by crown tips. Mix the
       // layers, but leave enough landing space for a ground flock below.
@@ -828,7 +831,8 @@ const DashuScene=(()=>{
             const high=highBranch(tree,a+turn*2.3,j%2===0);
             const low=twig(tree,turn*1.63*cos(a),turn*1.63*sin(a),-1.55);
             const side=highBranch(tree,a-turn*1.94,j%2!==0);
-            perches.push(high,low);
+            perches.push(high);
+            if(!S.nestFork(A.nests,i,tree,low,season))perches.push(low);
             A.tree.push(side);
             if(tree[1]>83)A.deep.push(side);
             leafLitter(tree[0]+2.6*sin(a),tree[2]-2.6*cos(a));
@@ -1160,8 +1164,9 @@ const DashuScene=(()=>{
     const localBirds=[...new Set(seats.map(a=>a.id))];
     // Publish the new perch sets together. An older scene can finish disposing later.
     Object.assign(anchors,A);
-    return {obstacles,occluders,lakeLife,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
-      tick(t,camera,reduce){
+    return {obstacles,occluders,lakeLife,nests:A.nests,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
+      tick(t,camera,reduce,group){
+        this.tend?.(t,camera,group,reduce);
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
         const {x,z,y}=camera.position,range=mobile?174:218;
         districtTick(x,z,uniforms.time.value);
