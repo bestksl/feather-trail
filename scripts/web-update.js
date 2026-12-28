@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['举镜时按住快门，镜头到位就连拍。','左键和空格可接力，变焦后方向键能继续跟拍。','修复空格误拍、双 Shift 切换和相册被遮挡的问题。'];
+  const notes=['大蜀山晴日有风，夏夜有流萤，靠近鸮鸟还能拍到回眸起飞。','校准 420 种鸟的体型，细化觅食和喂雏动作，优化燕类追焦快门。','巢湖中庙和姥山岛焕新，沿航线可追拍红嘴鸥和银鸥。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
