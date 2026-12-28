@@ -487,13 +487,16 @@ const World = (() => {
     return {az:angle(Math.atan2(dx,-dz)-(cam.ride?FieldDrive.viewYaw:cam.yaw)),el:Math.atan2(dy,Math.hypot(dx,dz))-cam.pitch,
       range:Math.hypot(dx,dy,dz)};
   }
-  const lengths=[.46,.47,.39,.36,.41,.77,.84,.68,.73, .56,.38,.48,.48,.46,.39,1.06,.71,.94,
+  // Legacy movement weights, also used by minimal previews without a catalog.
+  const motionScale=[.46,.47,.39,.36,.41,.77,.84,.68,.73, .56,.38,.48,.48,.46,.39,1.06,.71,.94,
     .37,.39,.49,.52,.49,.79,.94,.57,.69,.42,.39,.69];
+  const lengths=motionScale.slice();
   if(typeof Catalog!=='undefined')Catalog.forEach((entry,id)=>{
-    if(id<30){Object.assign(birds[id],entry);birds[id].length=lengths[id];return}
+    lengths[id]=entry.plateMm/1000;
+    if(id<30){Object.assign(birds[id],entry,{motionScale:motionScale[id]});return}
     const [fx,fy]=entry.foot;
     birds.push({...entry,id,fx,fy});
-    eyes.push(entry.eye);lengths.push(entry.length);
+    eyes.push(entry.eye);
   });
   // Drop inactive visitor textures and alpha masks, even on long outings.
   function trim(){
@@ -555,24 +558,30 @@ const World = (() => {
     }
     // Each perch already describes its contact surface, including GS branches.
     let y=a.y;
-    const base=lengths[id]*a.size,restH=base*im.height/im.width;
+    // The image width includes padding, a bent neck and a sloping tail.
+    // The articulated rig instead has a unit bill-to-tail axis. Both use
+    // the same individual's size, independent of distance or lens.
+    const base=(form?form.plateMm/1000:lengths[id])*a.size;
+    const body=(form?.length??b.length??lengths[id])*a.size;
+    const restH=base*im.height/im.width;
     if(flight||a.gait)attention?.forget(key);
     if(a.gait){
       const rigKey='ground:'+(form?.key??id)+':'+key;
       let rig=rigs.get(rigKey);
       if(!rig){rig=BirdFlight.thrush(form);rigs.set(rigKey,rig)}
-      const frame=rig.project(a,camera,cam,scale(),base);
-      return {id,key,x,y,z,mode,air:0,wing:-1,flight:false,rig,rigKey,length:base,
+      const frame=rig.project(a,camera,cam,scale(),body);
+      return {id,key,x,y,z,mode,air:0,wing:-1,flight:false,rig,rigKey,length:body,
         guest:false,gait:a.gait,shared:a.shared,wait:a.wait,maskKey:id,action:a.action,stage:a.action?.stage,
         flip:Math.cos(a.gait.heading-cam.yaw)<0,...frame};
     }
     if(flight){
+      const axis=b.plateMm?body:base*flightWidth[model];
       // Secondary birds only join the visible flock. Avoid skinning wings
       // and projecting every vertex when the entire bird (including the
       // foot-to-flight transition) is safely outside a frustum plane.
       if(key!==id){
         const p=(flightCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
-        const d=-p.z,r=4*Math.max(base,base*flightWidth[model],restH);
+        const d=-p.z,r=4*Math.max(base,axis,restH);
         const tx=cam.w/(2*scale()),ty=cam.h/(2*scale());
         if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
           // A local singer that takes flight still has a world position
@@ -590,7 +599,7 @@ const World = (() => {
       const sign=enter<1?(a.departFace??a.face):a.face;
       const restX=(eye[0]-b.fx)*base*((sign>0)===right?1:-1);
       const restY=(b.fy-eye[1])*restH;
-      const length=base*flightWidth[model]*rig.bodyScale;
+      const length=axis*rig.bodyScale;
       const frame=BirdFlight.project(rig,a,camera,cam,scale(),length,restX,restY,restH);
       if(a.submerged)frame.visible=false;
       return {id,key,x,y,z,mode,air,guest:a.guest,wing,flight,rig,rigKey,length,fish:a.fish,spray:a.spray,
@@ -625,7 +634,7 @@ const World = (() => {
     let glance=null;
     if(!reduce&&!water&&!a.action?.feeding&&(x-cam.x)**2+(z-cam.z)**2<169){
       const owl=Wildlife.owlStop(id)!=null;
-      if(owl||b.length<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
+      if(owl||b.motionScale<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
         attention??=BirdFlight.attention();
         glance=attention.look(key,id,a,t,cam,eye,restH/base,facing,owl,screened,(b.fy-eye[1])*restH);
       }

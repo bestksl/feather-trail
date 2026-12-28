@@ -602,11 +602,13 @@ const Heng=(()=>{
     const left=reach?ox-4:sill.left+.82+rng()*1.2,right=reach?ox+4:sill.right-5+rng()*1.5;
     // Ease over one step at either end. Absolute foot stations along the
     // curved shoal work in both directions, even through the fishing pause.
-    const steps=36,pace=(right-left)/steps,hz=3.6,walk=(steps+1)/hz,legTime=walk+2.1;
+    // A 55 cm standing egret takes shorter steps on the same shoal.
+    // An even count keeps each foot planted through both turnarounds.
+    const steps=reach?44:58,pace=(right-left)/steps,hz=reach?3.45:4.45,walk=(steps+1)/hz,legTime=walk+2.1;
     let start=null,last=-1,rest=0,run=0,strike=0,away=0,dx=-1,travel=steps;
     function foot(wildlife,i,reduce){
       const {at,lift}=wildlife.stride(travel,i),x=left+pace*at;
-      return {x,z:bank(x)+(i?-.042:.042),y:lowerWater-.04+lift*(reduce?.068:.137),lift};
+      return {x,z:bank(x)+(i?-.026:.026),y:lowerWater-.04+lift*(reduce?.055:.095),lift};
     }
     function launch(t,emit){
       if(!a.at||a.trip||t<away)return false;

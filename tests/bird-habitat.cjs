@@ -12,8 +12,8 @@ const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const TrailGS={active:false};
 const files=['patina','groundcover','fishing','grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshanheight','laoshan','heng','catalog','soaring','wildlife'];
-const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('return {stride,grove,',
- 'return {territory,visit,depart,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,');
+const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('stride,grove,behavior,',
+ 'territory,visit,depart,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,behavior,');
 const world=src('world');
 const registry=world.slice(world.indexOf('const habitats ='),world.indexOf('const flightWidth='));
 const maps=vm.runInNewContext(code+'\n'+registry+'\n({habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Lowlands,Wildlife,Soaring})',
