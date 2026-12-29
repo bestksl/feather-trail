@@ -683,15 +683,19 @@ const VehicleModel=(()=>{
     const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
       transparent:true,depthWrite:false,
       vertexShader:'varying vec2 st;void main(){st=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-      fragmentShader:'varying vec2 st;void main(){float a=max(0.,1.-dot(st,st));gl_FragColor=vec4(.012,.016,.018,.65*a*a);}'
+      // A low, rectangular body screens more light between the axles.
+      // Reuse the five existing contact instances, including the tyres.
+      fragmentShader:rally
+        ?'varying vec2 st;void main(){vec2 p=st*st;float a=max(0.,1.-1.5*dot(p,p));gl_FragColor=vec4(.012,.016,.018,.8*a*a);}'
+        :'varying vec2 st;void main(){float a=max(0.,1.-dot(st,st));gl_FragColor=vec4(.012,.016,.018,.65*a*a);}'
     }),axles.length+1);
     const stamp=new T.Object3D();
     stamp.rotation.x=-PI/2;
     function contact(i,x,z,w,d){
       stamp.position.set(x,.024,z);stamp.scale.set(w,d,1);stamp.updateMatrix();shade.setMatrixAt(i,stamp.matrix);
     }
-    contact(0,0,0,dim.width*1.69,dim.length*1.66);
-    axles.forEach(([x,z],i)=>contact(i+1,x,z,width*3,radius*2));
+    contact(0,0,0,dim.width*(rally?1.53:1.69),dim.length*(rally?1.46:1.66));
+    axles.forEach(([x,z],i)=>contact(i+1,x,z,width*(rally?2.3:3),radius*(rally?1.6:2)));
     shade.name='Ground contacts';group.add(shade);
     // A row of parked cycles receives zero-distance updates from the scene.
     // The axle transforms are already uploaded by roll(0) at construction.

@@ -589,6 +589,12 @@ const Dashu5=(()=>{
     if(z>=-1089&&z<=-1086.59&&x>=185.72&&x<=201.03||
        z>=-1087.79&&z<=-1046.58&&abs(x-192.57-.011*(z+1087.79))<=1.21)return 32.86;
   }
+  // The slab and planks in dashu5polish sit above the logical grade.
+  // Only their top layer gets the offset, never the avenue underneath.
+  function crossingPaving(x,z,grade){
+    if(grade!==crossing[0].end||crossingY(x,z)!==grade)return 0;
+    return z>=-1086.59 ? .054 : .03;
+  }
   const trailGrid=new Map(),edges=[];
   const bucket=(x,z)=>(x>>5)*256+(z>>5);
   for(const r of roads)for(let i=1;i<r.points.length;i++){
@@ -734,7 +740,7 @@ const Dashu5=(()=>{
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
   const big={big:true,v5:true,scale:D.scale,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
-    lookouts,crossing,northRoad,underpass,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
+    lookouts,crossing,crossingPaving,northRoad,underpass,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,southCrossing,
     get perimeter(){return (perimeter??=makePerimeter()).runs},
     stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,paved,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,

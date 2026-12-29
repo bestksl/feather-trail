@@ -107,6 +107,19 @@ for(let i=0;i<2500;i++){
 assert.deepEqual([...gears],[3,2,1]);
 assert.equal(r.speed,0);
 assert.ok(Math.abs(r.rpm-R.idle)<1);
+// W and the thumb stick ease to zero via advance(), unlike the digital
+// pedal. Lifting near the shift light used to kick 4th into 5th at 132 km/h.
+for(const hz of [30,60,90,120]){
+  const lift=Object.assign(R.create(),{gear:4,speed:132/3.6,rpm:7050,load:1});
+  let input=1;
+  for(let i=0;i<2*hz;i++){
+    input*=Math.exp(-18/hz);
+    const n=Math.ceil(180/hz);
+    for(let j=0;j<n;j++)R.tick(lift,0,input,false,false,1/(hz*n));
+    assert.equal(lift.gear,4);
+  }
+  assert.ok(lift.rpm<6400&&lift.speed<116/3.6&&lift.load<.001);
+}
 R.stop(r);
 for(let i=0;i<60;i++)R.follow(r,-5*(i+1)/60,.23,true,1/60);
 assert.equal(r.gear,0);

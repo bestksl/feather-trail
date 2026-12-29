@@ -15,8 +15,10 @@ window.FieldDrive=(()=>{
   const walkOnly=(x,z)=>mountain()&&ParkRoute.walkOnly(x,z);
   const atPeak=()=>mountain()&&Shushan.summitDeck(cam.x,cam.z);
   function surface(x,z){
-    if(cam.place===8&&Beiyan.district(x,z))return World.footing(x,z)+ShuLink.pavement(x,z);
-    return World.footing(x,z)+(mountain()&&Shushan.summitDeck(x,z) ? .04 : 0);
+    const grade=World.footing(x,z);
+    if(cam.place===8&&Beiyan.district(x,z))return grade+ShuLink.pavement(x,z);
+    if(!mountain())return grade;
+    return grade+(Shushan.summitDeck(x,z) ? .04 : Shushan.crossingPaving?.(x,z,grade)??0);
   }
   function nearest(){
     let distance=Infinity,index=0;
