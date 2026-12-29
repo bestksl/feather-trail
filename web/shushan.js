@@ -560,6 +560,9 @@ const FieldFlock=(()=>{
         const point=glide(a,t),next=glide(a,t+.04);
         p.x=point[0];p.z=point[2];p.mode='swim';
         p.dx=next[0]-p.x;p.dz=next[2]-p.z;
+        // The pond circuit replaces the ordinary pose's position. Its
+        // tangent must drive the 3D body too, even when looking head on.
+        p.bearing=Math.atan2(p.dz,p.dx);
         const yaw=viewer?.yaw||0;
         p.flip=(p.dx*cos(yaw)+p.dz*sin(yaw)>0)!==(Wildlife.facing(a.id)>0);
         return p;

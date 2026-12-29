@@ -2695,13 +2695,11 @@ const Dashu5Scene=(()=>{
       }
       leaves.count=pads.length;scene.add(leaves);
     }
-    const shoals=[];for(let j=0;j<16&&shoals.length<3;j++){
-      const a=j*2.23,e=TL.edge(a),r=e*(.32+.11*j);const x=TL.x+cos(a)*r,z=TL.z+sin(a)*r;
-      if(S.basin(x,z)===S.lake)shoals.push([x,TL.y,z]);
-    }
+    const fishingWater=(x,z)=>S.basin(x,z)===S.lake&&!S.pierAt(x,z);
+    const shoals=Fishing.margins(scene,TL,TL.y,S.lakeD,fishingWater,[0,2.23,4.46]);
     const lakeLife={fishMesh:school.mesh,fish,pads,
       cover:{line:TL.y,wet:(x,z)=>S.basin(x,z)===S.lake&&!S.pierAt(x,z)},
-      feeding:{posts:A.water,shoals,wet:(x,z)=>S.basin(x,z)===S.lake,line:TL.y}};
+      feeding:{posts:A.water,shoals,wet:fishingWater,line:TL.y}};
     if(!night){
       seats.push({id:0,stop:2,waterside:true,home:A.water[4],refuge:A.water[8],size:1,face:1});
       const tower=S.tower;

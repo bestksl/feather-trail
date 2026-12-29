@@ -484,8 +484,12 @@ const Lowlands=(()=>{
         pd.updateMatrix();padMesh.setMatrixAt(i,pd.matrix);padMesh.setColorAt(i,tint.set(p.c));
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
-      const feeding={line:W,posts:cfg.posts,shoals:cfg.shoals,
-        wet:(x,z)=>(lake?Trail.lake3D(x,z):Trail.lake2D(x,z))<.98&&!Trail.board(x,z,id)};
+      // 横城湖 has a sloping bed. Its actual water edge is inside the
+      // nominal lake outline, whereas 镜秋湖 uses a cut-out water plane.
+      const radius=lake?Trail.lake3D:(x,z)=>Math.max(Trail.lake2D(x,z),1+Trail.elevation(x,z,id)-W);
+      const wet=(x,z)=>radius(x,z)<.98&&!Trail.board(x,z,id);
+      const shoals=Fishing.margins(scene,L,W,radius,wet,cfg.bays);
+      const feeding={line:W,posts:cfg.posts,shoals,wet};
       return {update:school.update,feeding,fish,fishMesh,pads,padMesh};
     }
     // Each card is a cutout of a branched spray with individually lit leaves.
@@ -941,7 +945,7 @@ const Lowlands=(()=>{
         [24,134,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-24,145,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      posts:Trail.lake3Posts,shoals:[[-11,W-.025,124.3],[17,W-.025,153]]
+      posts:Trail.lake3Posts,bays:[-2.13,.57]
     }:{
       seed:31977,lake:Trail.lake2,pads:56,padK:.6,padSpread:.27,
       schools:[
@@ -952,7 +956,7 @@ const Lowlands=(()=>{
         [27,136,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-28,143,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      posts:Trail.perches(2).filter(([x,y,z])=>y>.65&&Trail.lake2D(x,z)<.97),shoals:[[-16,W-.025,120],[22,W-.025,150]]
+      posts:Trail.perches(2).filter(([x,y,z])=>y>.65&&Trail.lake2D(x,z)<.97),bays:[-2.3,.51]
     }):null;
     return {basic,shrubShadows,tick(camera,time,reduce){
       const reach=id===7?touch?93:168:touch?44:61;
