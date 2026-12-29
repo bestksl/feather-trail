@@ -1275,6 +1275,11 @@ const Wildlife=(()=>{
       if(k>.28)p.gait.bite=-1;
     }
     if(p.footwork)p.footwork.dip*=1-k;
+    if(p.reach){
+      p.reach.amount*=1-k;p.reach.swallow*=1-k;
+      p.reach.side*=1-k;p.reach.check*=1-k;
+      if(k>.2&&p.water)p.water.wavePhase=undefined;
+    }
     if(p.water?.lower){
       p.water.lower*=1-k;
       if(k>.15)p.water.wavePhase=undefined;
@@ -2023,7 +2028,7 @@ const Wildlife=(()=>{
     }
     // The lens decides how much articulation is worth drawing. This clock
     // is also sampled by autofocus and the second exposure at full size.
-    if(!trunk&&!p.gait&&!p.footwork&&!a.feeding&&!p.water?.wading&&!p.rear&&!p.fromRear&&owlStop(id)==null){
+    if(!trunk&&!p.gait&&!p.footwork&&!p.reach&&!a.feeding&&!p.water?.wading&&!p.rear&&!p.fromRear&&owlStop(id)==null){
       const tempo=rhythm(id);
       if(p.water||tempo.perch||duck(id)){
         const depart=mode==='flight'&&action.enter<1;
@@ -2101,6 +2106,84 @@ const Wildlife=(()=>{
       p.action.strokes=slot===2?1:style===2?2:3;
     }
     return true;
+  }
+  // The head follows the prey while the supporting leg stays still.
+  // This covers quiet banks, not the separate fish-capture trajectories,
+  // spooning plate of the avocet, or the stilt's mapped mudflat.
+  function bankForage(a,p,t,key,span){
+    const id=a.id,rate=rhythm(id),elapsed=Math.max(0,t-a.landed);
+    const period=span/rate.tempo,cycle=Math.floor(elapsed/period);
+    const u=elapsed/period-cycle,roll=Math.sin(id*1.71+a.phase*2.33+cycle*2.26);
+    const beat=(c,inward,hold,outward)=>ease((u-c+inward)/inward)*ease((c+hold+outward-u)/outward);
+    const shore=a.at.shore,here=a.at[1];
+    const level=site>=2?swimLine(p.x,here,p.z):here;
+    const wet=shore==='water'||site>=2&&here<=level+.005&&here>level-.14&&shore!=='bar';
+    const perched=a.at.tree!=null||a.at.layer==='fork'||a.at.layer==='low'||a.at.tangent!=null;
+    const stalk=key==='stalk',sweep=key==='sweep',probe=key==='probe',quick=key==='plover';
+    // Exposed stone seats and timber tops are lookouts. A dry bill
+    // may pick the edge of a bar, but spoonbills need open water.
+    const still=perched||!wet&&(sweep||stalk||!shore&&!a.at.soil&&site>=2&&
+      (here-level>.049||here<level-.14||probe));
+    let amount=0,swallow=0,side=0,check=0,hit=Infinity;
+    const shift=.041*roll;
+    if(stalk){
+      const at=.62+shift;
+      check=beat(at-.28,.18,.14,.21);
+      // A still wait, slow extension, then a single fast stab. Some
+      // watches pass without a strike. Small bitterns recover faster.
+      if(roll>-.76){
+        hit=at;
+        amount=beat(at,.047,.022,id===15||id===78?.108:.079);
+        swallow=beat(at+.139,.047,.024,.078);
+      }
+    }else if(sweep){
+      // A spoonbill sweeps an open bill across the surface.
+      hit=.29+shift+.202*(u>=.694+shift?2:u>=.492+shift?1:0);
+      amount=beat(.29+shift,.19,.416,.188);
+      side=amount*Math.sin((u-.29-shift)*Math.PI*(id===17?6.85:8.15)+a.phase);
+      swallow=beat(.886,.082,.02,.08);
+    }else if(probe){
+      const deep=id===98||id===99||id===100||id===101||id>=104&&id<=106||id===380;
+      const hold=deep?.052:.022;
+      hit=roll<.63&&u>=.746-shift?.746-shift:u>=.494?.494:.243+shift;
+      amount=beat(.243+shift,.074,hold,.082)+beat(.494,.068,hold,.089);
+      if(roll<.63)amount+=beat(.746-shift,.065,hold,.092);
+      check=beat(.625,.07,.016,.073);
+      side=.22*amount*Math.sin(u*11+a.phase);
+      swallow=beat(.881,.068,.02,.08);
+    }else{
+      const at=.519+shift;
+      check=beat(at-.22,.13,.04,.119);
+      hit=quick&&roll>.18&&u>=at+.167?at+.167:at;
+      amount=beat(at,quick?.055:.139,quick?.018:.061,quick?.063:.143);
+      if(quick&&roll>.18)amount+=beat(at+.167,.048,.018,.053);
+      swallow=beat(.8,.08,.021,.114);
+    }
+    const timeLeft=ease(((a.due??Infinity)-t)/.23);
+    if(still){check+=.36*amount;amount=0;swallow=side=0}
+    let mark=0;
+    if(wet&&!still){
+      p.water={wading:true,bank:true,line:level,feed:0,landed:-Infinity};
+      const age=(u-hit)*period;
+      if(age>=0&&age<.39&&timeLeft>.85){
+        p.water.wavePhase=age/.39;
+        mark=sweep?Math.sin((hit-.29-shift)*Math.PI*(id===17?6.85:8.15)+a.phase):
+          probe?.22*Math.sin(hit*11+a.phase):0;
+      }
+    }
+    amount*=timeLeft;
+    // A deliberate weight transfer precedes the reach. On a branch,
+    // or during a strike, both toes retain their existing contacts.
+    const settle=still?0:(1-amount)*beat(.125+shift*.38,.071,.011,.066);
+    const lead=(cycle+(a.face>0?1:0))%2;
+    const heading=a.at.tangent??(1.1*Math.sin(a.phase*1.93+id*.727)+(a.face<0?Math.PI:0));
+    p.reach={amount,swallow:swallow*timeLeft,check:check*timeLeft,side,settle,lead,mark,
+      lean:stalk?.124:quick?.302:probe?.332:sweep?.146:.204,
+      angle:sweep?1.05:stalk?1.31:quick?1.19:probe?1.43:1.21};
+    p.bearing=heading;p.time=t;p.phase=a.phase;p.tempo=rate;
+    p.tilt=-restFace[id]*p.reach.lean*amount;
+    p.action={stage:amount>.31?sweep?'左右扫食':stalk?'探颈突刺':probe?'探泥':quick?'急啄':'探食':
+      swallow>.29?'抬头吞咽':check>.38?'伸颈观察':stalk?'静候':'巡视'};
   }
   // Resting postures are analytic: sampling twice for the shutter cannot
   // advance a feeding cycle or draw a second random motion.
@@ -2186,22 +2269,10 @@ const Wildlife=(()=>{
       }
       p.action={stage:move<.2?'巡视':sweep?'左右扫食':a.at.shore==='bar'||site===2?'泥滩啄食':'浅滩啄食',probe:move,side};
       return;
-    }else if(key==='stalk'||key==='stride'||key==='sweep'||key==='probe'||key==='plover'||key==='rail'||key==='scoop'){
-      // Keep the feet on rocks or shallow water. A deep probe, sideways
-      // sweep and sudden stab have deliberately different timings.
-      if(key==='sweep'){
-        const sweep=pulse(.5,.46);
-        dip=sweep*(.7+.13*Math.sin(u*Math.PI*6));
-        p.poseX*=1-.23*sweep*Math.sin(u*Math.PI*4)**2;
-        stage=sweep>.1?'左右扫食':'观察';
-      }else if(key==='stalk'){
-        dip=.18*pulse(.38,.32)+.93*pulse(.66,.062)-.12*pulse(.79,.08);
-        stage=dip>.44?'探颈突刺':'静候';
-      }else{
-        dip=key==='probe'?.82*(pulse(.27,.1)+pulse(.49,.11)+pulse(.75,.1)):
-          key==='plover'?.73*pulse(.57,.084):.67*pulse(.54,.21);
-        stage=dip>.18?'探食':'巡视';
-      }
+    }else if(key==='stalk'||key==='stride'||key==='sweep'||key==='probe'||key==='plover'||key==='rail'){
+      if(!p.water?.wading)return bankForage(a,p,t,key,span);
+    }else if(key==='scoop'){
+      dip=.67*pulse(.54,.21);stage=dip>.18?'探食':'巡视';
     }else if(key==='glean'&&a.at.tangent!=null){
       // Two hops along the real saddle, the second back to the contact.
       // Compensate for the taper, then lean under the twig for insects.

@@ -1760,12 +1760,235 @@ const BirdFlight=(()=>{
     }
     return rig;
   }
+  // Bank birds have long tarsi and very different bill lengths. Locate the
+  // belly, nape, eye and bill on each silhouette once, then keep them as
+  // separate sections of one indexed mesh. No extra per-bird draw calls.
+  function bankBird(bird,compact,parts){
+    const {fx,fy,ex,ey,cell,opaque,column,vertex,tube,sides,pos,index,uv,color}=parts;
+    const key=Wildlife.behavior(bird.id).key,tall=key==='stalk'||key==='stride'||key==='sweep';
+    const radius=clamp(ey*1.08,.054,tall?.108:.14);
+    const skull=ex-.51*radius;
+    const rowMax=Math.floor(fy/cell);
+    let hem=fy*.63,toneX=fx,toneY=hem,thick=0;
+    for(let j=Math.floor(rowMax*.868);j>rowMax*.4;j--){
+      // Reject the trailing edge of a long wing, and find a texel in
+      // the actual leg rather than tinting it with a breast feather.
+      let widest=0;
+      for(let i=0;i<96;i++)if(opaque(i,j)){
+        const x=i;
+        while(opaque(i,j))i++;
+        if(i<fx*96-5||x>fx*96+6)continue;
+        widest=max(widest,i-x);
+        if(j>rowMax*.713&&i-x<8&&i-x>thick){
+          toneX=(x+i)/192;toneY=(j+.5)*cell;thick=i-x;
+        }
+      }
+      if(widest>14){hem=(j+.5)*cell;break}
+    }
+    const height=fy-hem;
+    const backY=ey+(hem-ey)*(tall?.402:.189);
+    const sections=[];
+    for(let i=0;i<96;i++){
+      const x=(i+.5)/96;
+      const shoulder=ease((x-fx+.27)/.38);
+      const lo=backY*(.698+.302*shoulder);
+      const hi=x<fx-.16?min(fy*.88,hem+.21):hem;
+      const col=column(x,lo,hi,hem*.78);
+      if(!col||col.bottom-col.top<.012||col.bottom<backY+.076)continue;
+      if(x>ex+.058&&col.bottom<hem-.102)continue;
+      if(x>ex+.126)break;
+      const prev=sections.at(-1);
+      if(prev&&x-prev.x>.04&&x>skull)break;
+      sections.push({x,...col});
+    }
+    if(sections.length<8)return null;
+    const first=sections[0].x,last=sections.at(-1).x,span=last-first;
+    const count=compact?16:30;
+    let depth=0;
+    for(let i=0;i<=count;i++){
+      const f=i/count,n=Math.round(f*(sections.length-1)),col=sections[n];
+      const a=sections[max(0,n-3)],b=sections[min(n+3,sections.length-1)];
+      const mid=(col.top+col.bottom)*.5;
+      const y=blend(mid,(a.top+a.bottom+b.top+b.bottom)*.25,.58);
+      const r=blend((col.bottom-col.top)*.5,(a.bottom-a.top+b.bottom-b.top)*.25,.42);
+      const rim=Math.sqrt(min(1,.025+(last-col.x)/.105,.08+(col.x-first)/.097));
+      const d=min(.198,r*.87,span*.272)*rim;
+      depth=max(d,depth);
+      for(let j=0;j<sides;j++){
+        const v=cos(2*PI*j/sides),z=sin(2*PI*j/sides);
+        vertex(col.x-fx,fy-y+v*r*(.57+.43*rim),z*d,col.x,mid-v*(col.bottom-col.top)*.451,.926+.083*abs(z)+.052*v);
+      }
+    }
+    tube(0,count,sides);
+    const seat=sections[Math.floor(.757*(sections.length-1))];
+    const bx=seat.x-fx,by=fy-blend(seat.top,seat.bottom,.35);
+    const neck=pos.length/3,n=compact?8:14;
+    const centres=new Float32Array(3*(n+1)),guide=new Float32Array(n+1);
+    let previous=skull;
+    for(let i=0;i<=n;i++){
+      const f=i/n,y=blend(ey+.27*radius,fy-by,f);
+      const row=Math.round(y/cell-.5);
+      let lo=skull-.04,hi=skull+.04,best=-Infinity;
+      for(let j=0;j<96;j++)if(opaque(j,row)){
+        const x=j;
+        while(opaque(j,row))j++;
+        const d=abs((x+j)/192-previous);
+        const score=min(j-x,12)-112*d;
+        if(score>best){best=score;lo=(x+.39)/96;hi=(j-.39)/96}
+      }
+      const width=max(0,(hi-lo)*.5);
+      const r=min(.096,radius*.91)*(.36+.64*ease(f/.22))+f*f*min(depth*.275,.048);
+      const u=clamp(previous,lo+min(r,width),hi-min(r,width));
+      previous=u;
+      guide[i]=blend(blend(skull-fx,bx,f),u-fx,ease(f/.31)*ease((1-f)/.39));
+      for(let j=0;j<sides;j++){
+        const v=cos(j*2*PI/sides),z=sin(j*2*PI/sides);
+        vertex(v*r,f,z*r*.91,clamp(u+v*r*.81,lo,hi),y,.92+.091*abs(z));
+      }
+    }
+    for(let k=0;k<2;k++)for(let i=1;i<n;i++)guide[i]=(guide[i-1]+2*guide[i]+guide[i+1])*.25;
+    tube(neck,n,sides);
+    // Follow the bill in the image. In a spoonbill the tip may lie
+    // several eye heights below the crown, with air above the spoon.
+    const headStart=pos.length/3,head=compact?14:24,pupil=compact?6:10;
+    let front=.994,tipY=ey;
+    outer:for(let i=95;i>=Math.floor(ex*96);i--){
+      for(let j=0;j<min(94,hem*.88/cell);j++)if(opaque(i,j)){
+        let end=j+1;
+        while(opaque(i,end))end++;
+        front=(i+.47)/96;tipY=(j+end)*.5*cell;break outer;
+      }
+    }
+    let back=Math.floor(ex*96);
+    while(opaque(back-1,Math.floor(ey/cell))&&back>96*(ex-.236))back--;
+    let eyeDepth=radius*.71,tipX=front-skull,billY=ey-tipY;
+    for(let i=0;i<=head;i++){
+      const f=max(0,(i-pupil)/(head-pupil));
+      const x=i<=pupil?blend((back+.49)/96,ex,i/pupil):blend(ex,front,f);
+      const h=blend(ey,tipY,f),chin=h+radius*blend(1.09,.66,ease(f/.55));
+      const col=column(x,max(0,h-radius*1.55),chin,h);
+      const top=col?.top??h-.006,bottom=col?.bottom??h+.006;
+      const mid=(top+bottom)*.5,r=max(.003,(bottom-top)*.5);
+      const width=min(radius,r*(1.04-.43*ease(f/.6)))*(.21+.79*ease(i/(pupil*.66)));
+      if(i===pupil)eyeDepth=width*Math.sqrt(max(.08,1-((ey-mid)/r)**2));
+      if(i===head)billY=ey-mid;
+      for(let j=0;j<sides;j++){
+        const v=cos(2*PI*j/sides),z=sin(2*PI*j/sides);
+        vertex(x-skull,ey-mid+v*r,z*width,x,mid-.94*v*r,.951+.049*abs(z)+.047*v);
+      }
+    }
+    tube(headStart,head,sides);
+    const feetStart=pos.length/3,knot=compact?3:5,rad=clamp(.0052*thick,.007,.019);
+    for(let leg=0;leg<2;leg++)for(let digit=0;digit<3;digit++){
+      const offset=pos.length/3;
+      for(let i=0;i<3;i++)for(let j=0;j<knot;j++){
+        const v=cos(2*PI*j/knot),z=sin(2*PI*j/knot);
+        const r=rad*(digit?(i===2?.18:.59):i===1?1.09:.89);
+        vertex(digit?0:v*r,digit?v*r:0,z*r,toneX,toneY,.751+.176*v);
+      }
+      tube(offset,2,knot);
+    }
+    const geometry=new T.BufferGeometry(),rest=new Float32Array(pos);
+    const attr=new T.BufferAttribute(rest.slice(),3).setUsage(T.DynamicDrawUsage);
+    geometry.setIndex(index);geometry.userData.species=bird.id;
+    geometry.setAttribute('position',attr);
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
+    const p=attr.array,q=new T.Quaternion(),origin=new T.Vector3(),bill=new T.Vector3();
+    const rig={geometry,origin,q,screen:new Float32Array(2*attr.count),neck,headStart,feetStart,bill,knot,pose};
+    let k;
+    function joint(x,y,z){
+      for(let j=0;j<knot;j++,k+=3){
+        p[k]=x+rest[k];p[k+1]=y+rest[k+1];p[k+2]=z+rest[k+2];
+      }
+    }
+    const tipAngle=Math.atan2(billY,tipX),neckLength=fy-ey-by;
+    const axis=new T.Vector3(),rightAxis=new T.Vector3(),normal=new T.Vector3();
+    function pose(a,camera,cam,focal,length,detail){
+      const g=a.reach,d=g.amount,w=g.swallow,watch=a.notice?.amount||0;
+      const sight=g.check,settle=g.settle,sign=g.lead?1:-1;
+      const idle=detail*(1-d)*(1-watch),beat=a.time*(a.tempo?.tempo||1)+a.phase;
+      const shift=idle*.006*sin(beat*3.26)+.039*d;
+      const sway=-sign*.031*settle;
+      const drop=height*(.107*d+.048*settle)+idle*.004*sin(beat*2.68);
+      const lean=-g.lean*d-.057*sight+.047*watch;
+      const c=cos(lean),s=sin(lean);
+      origin.set(a.x,a.y,a.z);
+      q.set(0,-sin(a.bearing*.5),0,cos(a.bearing*.5));
+      for(k=0;k<3*neck;k+=3){
+        const x=rest[k],y=rest[k+1]-height;
+        p[k]=x*c-y*s+shift;p[k+1]=height+y*c+x*s-drop;p[k+2]=rest[k+2]+sway;
+      }
+      const ax=bx*c-(by-height)*s+shift,ay=height+(by-height)*c+bx*s-drop;
+      const yaw=(a.notice?.yaw||0)+g.side*.83+idle*(.223*sin(beat*2.38)+.126*sin(beat*1.03));
+      const pitch=blend(.042*idle*sin(beat*3.14)-.24*sight+.34*w+(a.notice?.pitch||0),-g.angle-tipAngle,d);
+      const ch=cos(yaw),sh=sin(yaw),cp=cos(pitch),sp=sin(pitch);
+      const reach=tipX*cp-billY*sp,tipHeight=tipX*sp+billY*cp;
+      const neckDrop=fy-ey-drop-.055*sight+.075*watch+.046*w;
+      const extend=tall?.31:.196;
+      const hx=blend(skull-fx+.109*sight+.037*w-.056*watch+shift,ax+extend*ch,d);
+      const target=a.water?(a.water.line-a.y)/length:0;
+      const hy=blend(neckDrop,target-tipHeight-.007,d),hz=sway+(.051+extend*d)*sh;
+      if(a.water?.wavePhase!=null){
+        const h=.83*g.mark,dist=extend+hypot(tipX,billY)*cos(g.angle);
+        const u=bx*cos(g.lean)+(by-height)*sin(g.lean)+.039+dist*cos(h);
+        const v=(.051+dist)*sin(h);
+        a.water.impact={x:a.x+length*(u*cos(a.bearing)-v*sin(a.bearing)),
+          z:a.z+length*(u*sin(a.bearing)+v*cos(a.bearing))};
+      }
+      // Rotate each cross-section with the changing neck tangent.
+      // A short folded S straightens during the strike.
+      for(let i=0;i<=n;i++){
+        const f=i/n,bend=4*f*(1-f),j=i*3;
+        const curve=(guide[i]-blend(skull-fx,bx,f))*(1-d)*(1-.85*watch);
+        centres[j]=blend(hx,ax,f)+curve+.254*neckLength*bend*d*ch;
+        centres[j+1]=blend(hy,ay,f)+neckLength*.16*bend*d;
+        centres[j+2]=blend(hz,sway,f)+.18*neckLength*bend*d*sh;
+      }
+      k=neck*3;
+      for(let i=0;i<=n;i++){
+        const l=max(0,i-1)*3,r=min(n,i+1)*3,j=i*3;
+        axis.set(centres[l]-centres[r],centres[l+1]-centres[r+1],centres[l+2]-centres[r+2]).normalize();
+        normal.set(axis.y,-axis.x,0).normalize();
+        rightAxis.crossVectors(normal,axis);
+        for(let u=0;u<sides;u++,k+=3){
+          p[k]=centres[j]+rest[k]*normal.x+rest[k+2]*rightAxis.x;
+          p[k+1]=centres[j+1]+rest[k]*normal.y+rest[k+2]*rightAxis.y;
+          p[k+2]=centres[j+2]+rest[k+2]*rightAxis.z;
+        }
+      }
+      for(;k<3*feetStart;k+=3){
+        const x=rest[k]*cp-rest[k+1]*sp;
+        p[k]=hx+x*ch-rest[k+2]*sh;
+        p[k+1]=hy+rest[k]*sp+rest[k+1]*cp;
+        p[k+2]=hz+x*sh+rest[k+2]*ch;
+      }
+      bill.set(hx+reach*ch,hy+tipHeight,hz+reach*sh).multiplyScalar(length).applyQuaternion(q).add(origin);
+      for(let leg=0;leg<2;leg++){
+        const side=leg?1:-1,lift=leg===g.lead?settle:0;
+        const x=side*.051+.042*lift,y=.004+.22*height*lift,z=side*.38*depth;
+        joint(.024+shift+.016*side,height+.055-drop,z*.65+sway);
+        joint(-.036+.041*side+.42*shift-.052*lift,height*.545-.55*drop+.073*lift,z+.43*sway);
+        joint(x,y,z);
+        for(const toe of [-1,1]){
+          joint(x-.026,y,z);joint(x+.051,y+.006,z+toe*.022);
+          joint(x+.097,y-.004,z+toe*.039);
+        }
+      }
+      attr.needsUpdate=true;
+      const eyeX=hx+(ex-skull)*cp*ch,eyeY=hy+(ex-skull)*sp,eyeZ=hz+(ex-skull)*cp*sh;
+      point.set(eyeX,eyeY,eyeZ).multiplyScalar(length).applyQuaternion(q).add(origin);
+      const near=across.set(-sh,0,ch).applyQuaternion(q).dot(point.sub(camera.position))>0?-eyeDepth:eyeDepth;
+      return projectMesh(rig,camera,cam,focal,length,eyeX-near*sh,eyeY,eyeZ+near*ch);
+    }
+    return rig;
+  }
   // Sculpt a folded bird from the same plumage and alpha mask used by the
   // flight rig. Sample once, in bill-right image widths, relative to its feet.
   // The head has its own mesh rings so looking back never turns the breast.
   const swimBelly=id=>id===80?.685:id===81?.704:id===109?.74:0;
   const swimDepth=run=>.094-(run?run.drive*(.294+.056*run.spring):0);
-  function folded(bird,image,mask,eye,right,water,compact=false){
+  function folded(bird,image,mask,eye,right,water,compact=false,bank=false){
     const aspect=image.height/image.width;
     // Standing plates need a belly pivot on the water. Only the two
     // rails can raise their legs above it. Phalaropes keep paddling.
@@ -1807,6 +2030,7 @@ const BirdFlight=(()=>{
       }
       return bottom?{top,bottom}:null;
     }
+    if(bank)return bankBird(bird,compact,{fx,fy,ex,ey,cell,opaque,column,vertex,tube,sides,pos,index,uv,color});
     // Some long-tailed plates name the very bottom of the tail as the
     // anchor. Locate the actual toes under the breast for these plates.
     if(!water&&(fx<.25||fx>.83)){
