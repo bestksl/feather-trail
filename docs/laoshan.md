@@ -63,7 +63,7 @@
 
 从「中庙殿前」朝湖面看，左侧是通往东院的叠檐山门，右侧是紧靠石岸的三层藏经阁。穿过山门，经东院走到凤凰矶，回头可以看到临湖石门和两侧的金字红墙。坐船从侧面经过时，还能看到架在水上的廊窗和岩脚。
 
-凤凰矶的临水轮廓取自 [中庙寺建筑边界](https://www.openstreetmap.org/way/416999151) 与[湖岸线](https://www.openstreetmap.org/way/684317476) 的公共节点，数据来自 [© OpenStreetMap contributors，ODbL](https://www.openstreetmap.org/copyright)，于 2026-12-29 经 Overpass 读取。以北纬 31.5846158°、东经 117.4614679° 为局部原点，对应游戏平面 (−131, −120)。每度经差向西取 94,855 米，每度纬差向北取 110,880 米。东侧接岸和老街入口保留游戏通路。
+凤凰矶的临水轮廓参考[中庙寺建筑边界](https://www.openstreetmap.org/way/416999151) 与[湖岸线](https://www.openstreetmap.org/way/684317476) 的公共节点，数据来自 [© OpenStreetMap contributors，ODbL](https://www.openstreetmap.org/copyright)，于 2026-12-29 经 Overpass 读取。以北纬 31.5846158°、东经 117.4614679° 为局部原点，对应游戏平面 (−131, −120)。每度经差向西取 94,855 米，每度纬差向北取 110,880 米。藏经阁西侧接广场的短弯按两个方向的实拍估算，沿石栏可从广场绕到阁侧。东侧接岸和老街入口保留游戏通路。
 
 三进布局参考[巢湖市旅游局的介绍](https://www.sohu.com/a/159581493_263724)。石门、侧廊与藏经阁参考[临湖正面实拍](https://you.ctrip.com/travels/youyouctripstar10000/4008329.html)、[东院航拍](https://hk.trip.com/moments/detail/chaohu-187-124361560/)、[广场一侧实拍](https://m.thepaper.cn/newsDetail_forward_14535730)和[西侧临湖照片](https://www.ccisp.org/hefei.html)。[中庙姥山岛景区的图文介绍](https://www.sohu.com/a/243034057_263724)可核对山门的斗杆、竖额和两侧题字。殿阁高度、院内开间、岸石和植被按照片估算。游戏中没有嵌入这些照片。
 
