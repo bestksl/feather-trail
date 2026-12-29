@@ -19,6 +19,15 @@ assert.deepEqual(resources,[...html.matchAll(/(?:href|src)="([^"?]+\.(?:js|css))
 const scenes=html.match(/data-scenes="([^"]+)"/)[1].split(' ').map(url=>url.split('?')[0]);
 assert.deepEqual(scenes,['boot-mountain.js','boot-island.js','heng.js','boot-beiyan.js']);
 assert.ok(scenes.every(name=>!resources.includes(name)));
+const manifest={};
+require('node:vm').runInNewContext(fs.readFileSync(path.join(root,'files.js'),'utf8'),
+  {window:manifest,URL,document:{currentScript:{src:'https://wild.test/files.js?v='+build}}});
+for(const [key,file] of [['flora','microflora.js'],['photo','photo-worker.js']]){
+  const rev=require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,file))).digest('hex').slice(0,20);
+  assert.equal(manifest.XY_FILES.workers[key],file+'?v='+rev);
+  assert.ok(nginx.includes('"/'+file+':'+rev+'" 1;'));
+  assert.ok(!resources.includes(file),'worker must not block the picker');
+}
 for(const name of fs.readdirSync(root).filter(n=>n.endsWith('.gz'))){
   assert.deepEqual(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,name))),
     fs.readFileSync(path.join(root,name.slice(0,-3))));

@@ -39,6 +39,9 @@ function resource(name){
   }
   return name+'?v='+versions.get(name);
 }
+// Workers are fetched separately from the boot bundles. Keep them lazy
+// while giving the server the same exact file/hash pairs as other scripts.
+manifest.workers={flora:resource('microflora.js'),photo:resource('photo-worker.js')};
 function pack(html){
   // Fishing and park routing are shared with other habitats.
   for(const id of ['fishing','parkroute','heng'])
