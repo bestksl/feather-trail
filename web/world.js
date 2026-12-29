@@ -719,7 +719,7 @@ const World = (() => {
       if(belly)y-=(b.fy-belly)*restH+base*BirdFlight.swimDepth(water.run);
     }
     const plumage=a.action?.tail!=null||a.action?.crest!=null;
-    if(plumage&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
+    if((plumage||a.footwork)&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
     if(water?.wading&&(water.strike||water.contact))
       Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);

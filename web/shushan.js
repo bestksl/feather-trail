@@ -291,7 +291,7 @@ const FieldFlock=(()=>{
           a.party.nextRest=0;a.party.tick=null;a.voluntary=false;
           a.paused=0;a.pauseAt=null;a.warned=-Infinity;
         }
-        a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
+        a.notice=null;a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
         a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=a.retryAfter=0;
       }
       last=t;lastViewer=cam;
@@ -321,6 +321,7 @@ const FieldFlock=(()=>{
           }
           party.until=t+.46;
           warn(a,t);
+          if(!reduce)Wildlife.notice(a,t,cam);
           if(level===2)flush.add(a.stop);
         }
       }
@@ -396,6 +397,7 @@ const FieldFlock=(()=>{
         // Don't send it across the park with an unrelated flock alarm.
         if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;a.voluntary=false;continue}
         const alarm=a.arrival?0:alarmAt(a,a.at,cam,screened,a.feeding&&!a.away);
+        if(alarm===1&&!reduce)Wildlife.notice(a,t,cam);
         if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
           let safe=alarmAt(a,to,cam,screened,a.feeding&&a.away)===0;
@@ -477,6 +479,11 @@ const FieldFlock=(()=>{
       });
     }
     function sample(a,t,viewer){
+      const p=pose(a,t,viewer);
+      if(a.notice&&a.feeding)Wildlife.lookBack(a,p,t);
+      return p;
+    }
+    function pose(a,t,viewer){
       const p=Wildlife.sample(a.id,t,a);
       if(a.party&&a.away&&!a.trip&&!reduce){
         const age=t-a.landed;
@@ -521,7 +528,7 @@ const FieldFlock=(()=>{
         }
         // Thrushes take two short steps before probing, then hop and turn.
         const span=3.9+.54*cos(a.phase);
-        const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
+        const elapsed=reduce?0:(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
         const cycle=Math.floor(elapsed/span),u=Math.max(0,elapsed-cycle*span);
         const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
         const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
@@ -532,9 +539,8 @@ const FieldFlock=(()=>{
         const stride=a.id===22?.065*walk+.09*one+.055*two:.16*one+.115*two;
         const side=cycle%2?.275-stride:stride;
         const lift=reduce?0:4*(one*(1-one)+two*(1-two));
-        let heading;
-        if(a.id===22)heading=Wildlife.groundTrack(a,p,soil,side,cycle%2?-1:1,two,true,.275);
-        else {p.x+=side;p.z+=.044*sin(side*11.43)}
+        if(reduce&&a.id!==22)return p;
+        const heading=Wildlife.groundTrack(a,p,soil,side,cycle%2?-1:1,two,true,.275,a.id===22?0:.044);
         const ground=soil(p.x,p.z);
         p.y=ground+liftY+.084*lift;
         if(a.id===22){
@@ -549,7 +555,9 @@ const FieldFlock=(()=>{
           p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
           if(!reduce)Wildlife.listen(a,p,u,1.39,cycle);
         }else{
-          p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
+          p.action={stage:lift>.04?'跳跃':lean>.22?'啄食':'警戒'};
+          Wildlife.groundHop(a,p,t,soil,heading,.084*lift,lean,
+            Wildlife.branchHop((u-1.76)/.32)||Wildlife.branchHop((u-span+.47)/.36));
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;
           if(a.roam)p.poseX*=1+.035*lean;
