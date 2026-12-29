@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山和北雁湖合为一张地图卡，可选山、湖出发。','打开选站里的山湖总览，沿浮山路骑到大蜀山。','两区共用里程表，上山下湖都不用换车。'];
+  const notes=['白天单人游览时，打开山湖总览，从南门步行或骑车往返大蜀山和北雁湖。','去雪林里的观景桥看猛兽，或走上桃花岛木台看水鸟。','大蜀山的听声、对焦和地图距离采用同一比例。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
