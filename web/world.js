@@ -1780,7 +1780,7 @@ const World = (() => {
       const build=document.documentElement.dataset.build;
       if(window.XY_JPEG_WORKER)local=URL.createObjectURL(new Blob([window.XY_JPEG_WORKER],{type:'text/javascript'}));
       else if(location.protocol!=='https:'&&location.protocol!=='http:')return null;
-      encoder=new Worker(local||'photo-worker.js'+(build?'?v='+build:''));
+      encoder=new Worker(local||window.XY_FILES?.workers?.photo||'photo-worker.js'+(build?'?v='+build:''));
       encoder.onerror=e=>{e.preventDefault();stopEncoder()};
       encoder.onmessageerror=stopEncoder;
       encoder.onmessage=({data})=>{

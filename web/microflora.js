@@ -135,7 +135,7 @@ const Microflora=(()=>{
     try{
       if(location.protocol==='https:'||location.protocol==='http:'){
         const build=document.documentElement.dataset.build;
-        worker=new Worker('microflora.js'+(build?'?v='+build:''));
+        worker=new Worker(window.XY_FILES?.workers?.flora||'microflora.js'+(build?'?v='+build:''));
       }else{
         // The offline single-file build has no script URL to fetch.
         const code='const paint='+paint+',random='+random+';'+
