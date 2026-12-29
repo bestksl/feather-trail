@@ -52,6 +52,18 @@ function create(opts={},fish){
   cam.mm=500;tick(1.2);assert.equal(verge.material.uniforms.motion.value,0);
   close();
 }
+{
+  const open=create({bank:()=>3}),shaded=create({bank:()=>3,shadedGround:true});
+  const a=open.light.geometry.attributes.cover,b=shaded.light.geometry.attributes.cover;
+  let lit=0;
+  for(let i=0;i<a.count;i++){
+    if(a.getX(i)<=0)continue;
+    lit++;
+    assert.ok(b.getX(i)<=a.getX(i)*.25);
+    assert.equal(b.getY(i),a.getY(i),'shore light should remain independent');
+  }
+  assert.ok(lit>0);open.close();shaded.close();
+}
 for(const mode of [{night:true},{low:true},{reduced:true},{season:3}]){
   const {verge,light,pieces,tick,close}=create(mode);
   tick(7);

@@ -436,6 +436,7 @@ const World = (() => {
     const place=cam.place;
     air?.dispose();
     air=FieldAir.create({T,scene,floorAt:surfaceHeight,reduced:reduce,
+      shadedGround:place===8||place===4&&Shushan.big,
       season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
       low:SceneQuality.level==='low',
       walkable:(x,z)=>Trail.walkable(x,z,place,.08),

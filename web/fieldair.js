@@ -247,7 +247,7 @@ const FieldAir=(()=>{
         }`
     });
   }
-  function create({T,scene,floorAt,walkable,surface,bank=()=>Infinity,nearby,season=1,night=false,reduced=false,low=false}){
+  function create({T,scene,floorAt,walkable,surface,bank=()=>Infinity,nearby,season=1,night=false,reduced=false,low=false,shadedGround=false}){
     const time={value:0},motion={value:0};
     const ripple={value:new T.Vector4(0,0,0,-1)};
     const downwash={value:new T.Vector4(0,0,0,-10)},tread={value:new T.Vector4(0,0,0,-10)};
@@ -392,7 +392,10 @@ const FieldAir=(()=>{
           // All four quads must meet. Keep the existing paving shader's
           // dapple dominant on roads and avoid spanning different heights.
           const gain=neighbours[k]===4?(cell.paved?.22:.68):0;
-          cover.setXY(k,cell.tree*gain,cell.bank*gain);
+          // Mountain and lakeside paths already have baked canopy shadows.
+          // Let the coarse overlay suggest breeze without lighting each
+          // two-metre ground cell again. Keep reflected water independent.
+          cover.setXY(k,cell.tree*gain*(shadedGround?.24:1),cell.bank*gain);
         }
         surfaceIndices=index;
         geo.index.array.set([count,count+2,count+1,count+1,count+2,count+3],index);

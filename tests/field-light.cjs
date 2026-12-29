@@ -31,9 +31,39 @@ async function test(browser,site){
     const wait=()=>p.evaluate(async()=>{for(let i=0;i<8;i++)await new Promise(requestAnimationFrame)});
     await wait();
     assert.deepEqual(await p.evaluate(()=>window.passes),{});
+    // Looking away from the sun at the entrance, the light pass should
+    // preserve sky and canopy colour. Looking down, no noisy sun atlas
+    // should appear on the plaza or planks. Compare the same game tick.
+    const entrance=await p.evaluate(()=>{
+      const c=document.createElement('canvas');c.width=168;c.height=78;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      const pitch=cam.pitch;
+      function read(on){
+        FieldLight.set(on);
+        World.project();World.draw(clock,World.flock(clock),null);
+        ctx.drawImage(canvas,0,0,c.width,c.height);
+        return ctx.getImageData(0,0,c.width,c.height).data;
+      }
+      function chroma(px,i){
+        return Math.max(px[i],px[i+1],px[i+2])-Math.min(px[i],px[i+1],px[i+2]);
+      }
+      try{
+        const off=read(false),on=read(true);
+        let base=0,lit=0;
+        for(let i=0;i<off.length/2;i+=4){base+=chroma(off,i);lit+=chroma(on,i)}
+        cam.pitch=-.65;
+        const a=read(false),b=read(true),diff=[];
+        for(let i=4*c.width*39;i<a.length;i+=4)diff.push(Math.abs(a[i+1]-b[i+1]));
+        diff.sort((l,r)=>l-r);
+        return {chromaRatio:lit/Math.max(1,base),groundP95:diff[Math.floor(diff.length*.95)]};
+      }finally{cam.pitch=pitch;World.project();FieldLight.set(false)}
+    });
+    console.log(site,'entrance colour and ground',entrance);
+    assert.ok(entrance.chromaRatio>.83,'washed out sky and foliage');
+    assert.ok(entrance.groundP95<10,'light pass repainted the foreground');
     const shots=await p.evaluate(async site=>{
       const {renderer}=World.field;
-      const [x,z,yaw]=site==='shushan'?[-699,-60,.28]:[-512,-717,.12];
+      const [x,z,yaw]=site==='shushan'?[-699,-60,.28]:[-513,-721,-.26];
       if(!World.clear(x,z))throw Error('walkable test spot missing');
       Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw,pitch:.07});
       const c=document.createElement('canvas');c.width=126;c.height=60;
