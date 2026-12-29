@@ -613,18 +613,22 @@ const VehicleModel=(()=>{
     const radius=rally?.335:pedals?cycleRadius:big?.412:single?.226:.332,width=rally?.205:pedals?.048:big?.286:single?.127:.152;
     // Retain CPU-only templates. Copies own their GPU resources,
     // so removing a portrait or a remote rider cannot invalidate another car.
-    if(!templates.has(key)){
+    const last=templates.get(key);
+    if(!last||rally&&(last.paint.key!==RallyPaint.active.key||last.paint.low!==RallyPaint.low())){
       const parts=batch();
       const paint=makers[kind](parts,mark);
       const hull=parts.geometry();
-      if(rally)RallyModel.wrap(hull,paint);
+      if(rally){
+        RallyModel.wrap(hull,paint);
+        delete paint.marks;delete paint.normals;
+      }
       templates.set(key,{hull,
         wheel:rally?RallyModel.wheel(batch()):pedals?cycleWheel():wheel(radius,width,big?0xfbaf39:mark,single),
         drive:pedals?transmission():null,paint});
     }
     const source=templates.get(key);
     const material=new T.MeshLambertMaterial({vertexColors:true});
-    const hull=new T.Mesh(source.hull.clone(),rally?RallyModel.paint(source.paint):material);
+    const hull=new T.Mesh(source.hull.clone(),rally?RallyPaint.paint():material);
     hull.name='Coachwork';hull.receiveShadow=true;group.add(hull);
     const axles=rally?[[-.835,-1.27],[.835,-1.27],[-.835,1.27],[.835,1.27]]:
       big?[[-.826,-1.261],[.826,-1.261],[-.826,1.217],[.826,1.217]]:
@@ -668,7 +672,7 @@ const VehicleModel=(()=>{
       angle=(angle-distance/radius)%TAU;
       for(let i=0;i<axles.length;i++){
         const [x,z]=axles[i];
-        if(rally&&z<0)transfer.makeRotationY(-steer).multiply(spin.makeRotationX(angle));
+        if(rally)transfer.makeRotationY((z<0?-steer:0)+(x<0?PI:0)).multiply(spin.makeRotationX(x<0?-angle:angle));
         else transfer.makeRotationX(angle);
         transfer.setPosition(x,radius,z);
         tyres.setMatrixAt(i,transfer);
@@ -693,11 +697,13 @@ const VehicleModel=(()=>{
     // The axle transforms are already uploaded by roll(0) at construction.
     group.userData.roll=pedals?distance=>{if(distance)roll(distance)}:roll;
     if(rally){
+      group.userData.rallyFinish=source.paint.key;
+      group.userData.low=source.paint.low;
       const pose=RallyModel.suspension(hull,source.paint);
       group.userData.drive=(r,distance)=>{steer=r.axle;roll(distance);pose(r)};
     }
     group.userData.dispose=()=>{
-      if(rally){hull.material.map?.dispose();hull.material.dispose()}
+      if(rally)hull.material.dispose();
       tyres.dispose();shade.dispose();material.dispose();shade.material.dispose();
       hull.geometry.dispose();tyres.geometry.dispose();shade.geometry.dispose();drive?.dispose();
     };
