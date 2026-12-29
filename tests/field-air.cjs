@@ -1,7 +1,7 @@
 // Exercise the actual Three buffers without a DOM, GPU or an audio device.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const T=require('../web/three.js');
-const draw=new Proxy({},{get:()=>()=>{}});
+const draw=new Proxy({},{get:()=>()=>draw});
 const document={createElement:()=>({getContext:()=>draw})};
 const src=['groundcover','fieldair'].map(n=>fs.readFileSync('web/'+n+'.js','utf8')).join('\n');
 const FieldAir=vm.runInNewContext(src+';FieldAir',{document});
@@ -14,7 +14,7 @@ function create(opts={},fish){
   const scene=new T.Scene(),cam={x:0,y:1.62,z:0,mm:62},levels=[];
   const air=FieldAir.create({T,scene,walkable:()=>true,nearby:trees,
     floorAt:(x,z)=>{queries++;return .055*x+.02*z},surface:()=>'grass',...opts});
-  const [verge,light]=scene.children;
+  const [verge,light,drift]=scene.children;
   const tick=(t,capture=false,slow=false)=>air.tick(cam,t,capture,{breeze:(...args)=>levels.push(args)},slow,fish);
   tick(0);
   const pieces=()=>{
@@ -31,7 +31,7 @@ function create(opts={},fish){
     const n=scene.children.length;air.dispose();
     assert.equal(scene.children.length,0);assert.equal(calls,3*n);
   }
-  return {tick,stir:air.stir,close,cam,levels,pieces,verge,light,get woodland(){return air.woodland}};
+  return {tick,stir:air.stir,close,cam,levels,pieces,verge,light,drift,get woodland(){return air.woodland}};
 }
 {
   let scans=0;
@@ -88,13 +88,62 @@ function create(opts={},fish){
   assert.ok(lit>0);open.close();shaded.close();
 }
 for(const mode of [{night:true},{low:true},{reduced:true},{season:3}]){
-  const {verge,light,pieces,tick,close}=create(mode);
+  const {verge,light,drift,pieces,tick,close}=create(mode);
+  assert.equal(drift,undefined,'inactive airborne detail must not allocate an atlas');
   tick(7);
   assert.ok(!pieces().some(p=>p[3]===8));
   if(mode.reduced)assert.equal(verge.material.uniforms.seconds.value,0);
   if(mode.season===3)assert.ok(pieces().every(p=>p[3]<4));
   if(mode.low||mode.night)assert.ok(!light);
   close();
+}
+{
+  const {drift,verge,tick,cam,close}=create({season:0,meadow:true,bank:(x,z)=>Math.abs(z)+1});
+  assert.equal(drift.material.uniforms.seconds,verge.material.uniforms.seconds);
+  assert.ok(!drift.material.depthWrite&&drift.material.depthTest);
+  const g=drift.geometry,a=g.attributes.origin;
+  const snapshot=()=>Array.from({length:g.instanceCount},(_,i)=>[a.getX(i),a.getY(i),a.getZ(i),a.getW(i)]);
+  const initial=snapshot(),v=a.version,q=queries;
+  const bodies=initial.filter(p=>Math.floor(p[3])===2);
+  assert.ok(bodies.length>0&&initial.some(p=>Math.floor(p[3])===1));
+  for(const [x,y,z,w] of bodies){
+    assert.ok(Math.abs(z)<4,'dragonfly outside bank');
+    for(let i=1;i<=4;i++)assert.ok(initial.some(p=>p[0]===x&&p[1]===y&&p[2]===z&&p[3]===w+i));
+  }
+  for(let i=0;i<240;i++)tick(i/120);
+  assert.equal(a.version,v);assert.equal(queries,q);
+  tick(2,true);assert.equal(drift.visible,false);
+  tick(2);assert.equal(drift.visible,true);
+  cam.mm=560;tick(2.5);assert.equal(drift.visible,false);
+  cam.mm=62;tick(3,false,true);assert.equal(drift.visible,false);
+  cam.x=8;tick(4);
+  assert.deepEqual(snapshot().filter(p=>Math.hypot(p[0]-4,p[2])<6).sort(),
+    initial.filter(p=>Math.hypot(p[0]-4,p[2])<6).sort(),'overlap must stay planted');
+  cam.x=0;tick(5);assert.deepEqual(snapshot(),initial);
+  close();
+}
+{
+  const open=create({meadow:true,nearby:null});
+  assert.ok(open.pieces().some(p=>p[3]>=4&&p[3]<8));
+  const g=open.drift.geometry;
+  assert.ok(g.instanceCount>0&&g.instanceCount<=g.attributes.origin.count);
+  for(let i=0;i<g.instanceCount;i++)assert.equal(Math.floor(g.attributes.origin.getW(i)),0);
+  open.close();
+}
+{
+  // A smooth grassy hillside may be too steep for projected light. A
+  // stair with the same slope at the four corners must stay completely bare.
+  const hillside=create({meadow:true,floorAt:(x,z)=>.29*x-.14*z});
+  const blades=hillside.pieces();
+  assert.ok(blades.length>500&&blades.every(([x,y,z,k])=>
+    k>=4&&k<8&&Math.abs(y-(.29*x-.14*z-.031))<.001));
+  assert.equal(hillside.light.visible,false);
+  hillside.close();
+  const stairs=create({meadow:true,floorAt:x=>x<23?.3*x:Math.floor(x/2)*.6});
+  assert.ok(stairs.pieces().length>0);
+  stairs.cam.x=76;stairs.tick(2);
+  assert.equal(stairs.pieces().length,0,'recycled meadow cells retained roots on steps');
+  stairs.close();
 }
 {
   // A stone forecourt is wider than the road centreline. Even its edges

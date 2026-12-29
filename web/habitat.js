@@ -414,14 +414,15 @@ const Habitat=(()=>{
     const patches=[];
     function patch(x,z){
       const cell=marsh?Math.floor((x+32)/12)+8*Math.floor((z+44)/12):0;
-      return patches[cell]??={blades:[],tints:[]};
+      return patches[cell]??={blades:[],tints:[],flex:[]};
     }
     function tuft(x,y,z,h,n,c,reed=false){
-      const {blades,tints}=patch(x,z);
+      const {blades,tints,flex}=patch(x,z);
       for(let j=0;j<n;j++){
         const a=r(0,6.28),w=marsh?r(.008,.022):r(.018,.053),hh=r(.49,1.3)*h;
         const bx=x+r(-.078,.078),bz=z+r(-.073,.073),ex=bx+hh*cos(a)*.39,ez=bz+hh*sin(a)*.39;
         blades.push(bx-w*sin(a),y,bz+w*cos(a),bx+w*sin(a),y,bz-w*cos(a),ex,y+hh,ez);
+        flex.push(0,0,Math.round(145*hh));
         const dark=color(c,.58),bright=color(c,r(1,1.65));
         tints.push(dark.r,dark.g,dark.b,dark.r,dark.g,dark.b,bright.r,bright.g,bright.b);
         if(reed&&j===1){
@@ -433,30 +434,32 @@ const Habitat=(()=>{
     if(marsh){
       // Wheat-coloured plumes and rice panicles use the same wind field as
       // their stems. Each blade is a pair of tapered triangles.
-      function blade(a,b,angle,w,c){
-        const {blades,tints}=patch(a.x,a.z);
+      function blade(a,b,angle,w,c,rootY=0){
+        const {blades,tints,flex}=patch(a.x,a.z);
         const dx=w*cos(angle),dz=w*sin(angle);
         const dark=color(c,.54),light=color(c,1.26);
         blades.push(a.x-dx,a.y,a.z-dz,a.x+dx,a.y,a.z+dz,b.x,b.y,b.z);
+        const base=min(255,Math.round(119*abs(a.y-rootY)));
+        flex.push(base,base,min(255,Math.round(119*abs(b.y-rootY))));
         tints.push(dark.r,dark.g,dark.b,dark.r,dark.g,dark.b,light.r,light.g,light.b);
       }
       function reed(x,z,h,rice){
         const angle=r(0,6.28),root=new V(x,rice?-.04:Math.max(-.32,ground(x,z))-.03,z);
         const tip=root.clone().add(new V(.11+h*.095*cos(angle),h,h*.14*sin(angle)));
         const base=pick(rice?[0x989631,0xd7ac40,0xc6a347]:[0x807229,0xa98334,0xaf9a48]);
-        blade(root,tip,angle,.013,base);blade(tip,root,angle+1.57,.009,base);
+        blade(root,tip,angle,.013,base,root.y);blade(tip,root,angle+1.57,.009,base,root.y);
         for(let i=0;i<(rice?3:6);i++){
           const a=angle+2.4*i, t=r(.1,.65);
           const mid=root.clone().lerp(tip,t),len=h*r(.16,.27);
           const end=mid.clone().add(new V(cos(a)*len,len*.52,sin(a)*len));
           const apex=mid.clone().lerp(end,.5);apex.y+=len*.37;
-          blade(apex,mid,a+1.5,.022,base);blade(apex,end,a+1.5,.022,base);
+          blade(apex,mid,a+1.5,.022,base,root.y);blade(apex,end,a+1.5,.022,base,root.y);
         }
         const grain=pick(rice?[0xe2ab43,0xffcb51,0xdaa24c]:[0xecc797,0xffefdb,0xffd5a3]);
         const plume=tip.clone().add(new V(.095,rice?-.048:.165,.031));
         for(let i=0;i<(rice?2:7);i++){
           const end=plume.clone().add(new V(r(-.027,.06),r(-.056,.08),r(-.034,.042)));
-          blade(tip,end,angle+i,.015,grain);
+          blade(tip,end,angle+i,.015,grain,root.y);
         }
       }
       const anchors=Trail.perches(place);
@@ -551,11 +554,11 @@ const Habitat=(()=>{
             const start=top.clone().add(new V(cos(b)*d,r(-.41,.26),sin(b)*d));
             const end=start.clone().add(new V(.14+cos(b)*.21,-r(.77,2.76),sin(b)*.23));
             const c=pick([0x936e29,0x94933c,0xb8943a,0x6f762f]);
-            blade(top,start,b,.054,c);blade(start,end,b,.023,c);
+            blade(top,start,b,.054,c,top.y);blade(start,end,b,.023,c,top.y);
             for(let k=0;k<9;k++){
               const pos=start.clone().lerp(end,k*.11);
               const tip=pos.clone().add(new V(.21*cos(k*3.+b),-.22,.21*sin(k*3.+b)));
-              blade(pos,tip,b+k,.036,c);
+              blade(pos,tip,b+k,.036,c,top.y);
             }
           }
         }
@@ -591,38 +594,29 @@ const Habitat=(()=>{
       }else if(!marsh&&j%201===0)ball(x,y+.14,z,.57,.44,.47,color(c,.74),'leaf');
     }
     const grassMaterial=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
-    const wind={value:0};
-    if(marsh)grassMaterial.onBeforeCompile=shader=>{
-      shader.uniforms.wind=wind;
-      shader.vertexShader='uniform float wind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        float wave=sin(position.x*1.2+position.z*.77+wind*1.71)+.35*sin(position.z*3.6+wind*2.7);
-        transformed.x+=.048*wave*smoothstep(.06,1.3,position.y);
-      `);
-    };
-    patches.forEach(({blades,tints})=>{
+    grassMaterial.onBeforeCompile=shader=>gladeStems(shader,scene);
+    patches.forEach(({blades,tints,flex})=>{
       const grass=new T.BufferGeometry();
       grass.setAttribute('position',new T.Float32BufferAttribute(blades,3));
       grass.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+      grass.setAttribute('flex',new T.Uint8BufferAttribute(flex,1,true));
       const meadow=new T.Mesh(grass,grassMaterial);meadow.castShadow=marsh;
       scene.add(meadow);
     });
     patches.length=0;
+    const leavesMat=mat.clone();
+    leavesMat.onBeforeCompile=shader=>{
+      mat.onBeforeCompile(shader);
+      gladeBranches(shader,scene,'cluster');
+    };
     for(const [kind,objs] of Object.entries(batch)){
-      const mesh=new T.InstancedMesh(shapes[kind],mat,objs.length);
+      const mesh=new T.InstancedMesh(shapes[kind],kind==='leaf'||kind==='spray'?leavesMat:mat,objs.length);
       for(let i=0;i<objs.length;i++){mesh.setMatrixAt(i,objs[i][0]);mesh.setColorAt(i,objs[i][1])}
       mesh.receiveShadow=true;mesh.castShadow=!['pine','far'].includes(kind);
       if(kind==='far')distant.push(mesh);
       scene.add(mesh);
       if(['twig','log','block','rock','spray'].includes(kind))occluders.push(mesh);
     }
-    // Dust in the valley, petals in the orchard and midges at the lake.
-    const motes=new Float32Array(235*3);
-    for(let i=0;i<motes.length;i+=3){motes[i]=r(-18,18);motes[i+1]=r(0,7);motes[i+2]=r(-23,23)}
-    const g=new T.BufferGeometry();
-    g.setAttribute('position',new T.BufferAttribute(motes.slice(),3));
-    const dust=new T.Points(g,new T.PointsMaterial({size:cherry?.052:.023,color:cherry?0xffd7df:0xffef9a,opacity:.81,transparent:true,depthWrite:false}));
-    scene.add(dust);
     let splats;
     function setSplats(enabled){
       if(enabled&&!splats){
@@ -637,16 +631,8 @@ const Habitat=(()=>{
     function tick(t,camera,low,birds){
       if(expansion)expansion.tick(camera,t,low);
 
-      water.material.uniforms.tick.value=wind.value=low?0:t;
-      sky.position.copy(camera.position);dust.visible=!low;
-      if(!low){
-        const attr=g.attributes.position;
-        for(let i=0;i<motes.length;i+=3){
-          attr.array[i]=motes[i]+sin(t*.66+i)*.57;
-          attr.array[i+1]=7-((motes[i+1]+t*(cherry?.56:.17))%7);
-        }
-        attr.needsUpdate=true;
-      }
+      water.material.uniforms.tick.value=low?0:t;
+      sky.position.copy(camera.position);
       if(splats?.mesh.visible)splats.update(camera);
     }
     return {tick,obstacles,occluders,lakeLife:expansion?.lakeLife,setSplats,

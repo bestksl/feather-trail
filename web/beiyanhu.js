@@ -816,7 +816,9 @@ const Beiyan=(()=>{
     }
     fan.computeVertexNormals();
     const leaves=new T.MeshLambertMaterial({map:bough,side:T.DoubleSide,alphaTest:.4});
-    if(winter)leaves.onBeforeCompile=s=>{
+    leaves.onBeforeCompile=s=>{
+      gladeBranches(s,scene,'crown',false,season);
+      if(!winter)return;
       s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
         vec4 foliage=texture2D(map,vMapUv);
         // Red-biased instance colours denote deciduous crowns. Preserve
@@ -859,7 +861,7 @@ const Beiyan=(()=>{
         'diffuseColor.a*=texture2D(map,vMapUv).a;');
     };
     const forms={dapple:[card,dapple],block:[cube,solid],stone:[rock,solid],trunk:[pole,solid],leaf:[card,leaves],shadow:[card,shade],
-      detail:[cube,solid],branch:[pole,stem],limb:[limb,stem],bud:[fan,leaves],reed:[card,bankSprays(T,season,texture,time)],
+      detail:[cube,solid],branch:[pole,stem],limb:[limb,stem],bud:[fan,leaves],reed:[card,bankSprays(T,season,texture)],
       ...(winter?{}:lilies(T,texture))};
     function put(k,x,y,z,w,h,d,color,yaw=0,tilt=0,roll=0,local=false){
       if(k==='trunk'||k==='leaf'||k==='bud'||k==='limb'||k==='needle'||k==='reed')y+=rise(x,z);
@@ -1682,7 +1684,7 @@ const Beiyan=(()=>{
 
     // Eight short meadow sprays and four tall reed clusters share one cutout
     // atlas and a single wind shader. The unused depth scale encodes the tile.
-    function bankSprays(T,season,texture,time){
+    function bankSprays(T,season,texture){
       const canvas=document.createElement('canvas');
       canvas.width=1024;canvas.height=512;
       const g=canvas.getContext('2d'),dry=season>=2;
@@ -1773,17 +1775,16 @@ const Beiyan=(()=>{
       }
       const mat=new T.MeshBasicMaterial({map:texture(canvas),side:T.DoubleSide,alphaTest:.39});
       mat.onBeforeCompile=s=>{
-        s.uniforms.seconds=time;
-        s.vertexShader='uniform float seconds;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+        gladeBranches(s,scene,'reed');
+        s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
           #include <uv_vertex>
           float tile=floor(length(instanceMatrix[2].xyz)-.5);
           vec2 tileSize=vec2(.25,tile<8.?.25:.5);
           vMapUv=uv*tileSize+vec2(mod(tile,4.)*.25,tile<8.?.75-.25*floor(tile*.25):0.);
         `).replace('#include <begin_vertex>',`
           #include <begin_vertex>
-          float phase=dot(instanceMatrix[3].xz,vec2(.31,.26));
           float local=fract(dot(instanceMatrix[3].xz,vec2(.521,.36)));
-          transformed.x+=uv.y*(.13*(local-.5)+.042*sin(seconds*1.47+phase));
+          transformed.x+=uv.y*.13*(local-.5);
           transformed.z+=(uv.x-.5)*uv.y*.035;
           if(tile==6.){
             transformed.y-=.109*abs(uv.x-.5)+.026*local;

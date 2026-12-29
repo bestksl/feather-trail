@@ -64,6 +64,7 @@ const LakeTrees=(()=>{
     const leafTex=spray(rnd);
     const wood=new T.MeshLambertMaterial({map:bTex,vertexColors:true,side:T.DoubleSide});
     const foliage=new T.MeshBasicMaterial({map:leafTex,side:T.DoubleSide,alphaTest:.31});
+    foliage.onBeforeCompile=s=>gladeBranches(s,scene,'crown',false,2);
     const quad=new T.PlaneGeometry(1,1).translate(0,.5,0);
     const yUp=new V(0,1,0);
     const dummy=new T.Object3D();

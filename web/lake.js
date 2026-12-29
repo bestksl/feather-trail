@@ -215,7 +215,9 @@ const LakePark=(()=>{
       o.scale.setScalar(.038+rnd()*.12);o.rotation.set(rnd()*.12,6.28*rnd(),.24*rnd());
     });
     const reed=new T.ConeGeometry(.011,1,3,1,true);
-    instances(touch?1350:2600,reed,new T.MeshLambertMaterial({color:0xaf985a,side:T.DoubleSide}),o=>{
+    const straw=new T.MeshLambertMaterial({color:0xaf985a,side:T.DoubleSide});
+    straw.onBeforeCompile=s=>gladeBranches(s,scene,'reed');
+    instances(touch?1350:2600,reed,straw,o=>{
       const x=(rnd()-.5)*48,z=-2.52+rnd()*.53;
       const h=.12+rnd()*.63*(.56+.44*Math.sin(x*1.84));
       o.position.set(x,h*.37,z);o.scale.set(1,h,1);

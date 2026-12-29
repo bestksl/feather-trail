@@ -108,6 +108,7 @@ const Woodland=(()=>{
       brush(x,z,1+rnd()*2.25);
     }
     const plantMat=new T.MeshLambertMaterial({map:leaves,side:T.DoubleSide,alphaTest:.46,color:0xcddeab});
+    plantMat.onBeforeCompile=s=>gladeBranches(s,scene,'fern');
     vegetation.forEach((list,i)=>{
       const ferns=new T.InstancedMesh(shape(i+1),plantMat,list.length);
       list.forEach((matrix,j)=>ferns.setMatrixAt(j,matrix));

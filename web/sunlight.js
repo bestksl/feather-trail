@@ -19,7 +19,7 @@ const FieldLight=(()=>{
     uniform mat4 inverseClip,shadowClip;
     uniform vec3 eye,sun,tint;
     uniform vec2 pixel,subPixel;
-    uniform float seconds,power,forwardGain,forest;
+    uniform float seconds,power,forwardGain,forest,leafTurn;
     uniform bool trail,wideLight;
     vec3 pointAt(vec2 uv){
       vec4 w=inverseClip*vec4(uv*2.-1.,texture2D(zScene,uv).r*2.-1.,1.);
@@ -36,9 +36,12 @@ const FieldLight=(()=>{
     vec2 gaps(vec2 uv){
       vec2 wind=vec2(seconds*.00023,0.);
       // Keep the gaps between shafts fixed as the sun camera recentres.
-      vec2 g=texture2D(grain,(uv-.5*shadowClip[3].xy+wind)*.51).rg;
+      vec4 g=texture2D(grain,(uv-.5*shadowClip[3].xy+wind)*.51);
       float gap=.6*g.x+.4*g.y;
-      return vec2(smoothstep(.23,.76,gap),smoothstep(.50,.81,gap));
+      // The remaining two channels describe opposite edges of each
+      // opening. Flutter changes their balance, not the sun's direction.
+      float slit=gap+.21*(mix(g.b,g.a,leafTurn)-.5);
+      return vec2(smoothstep(.23,.76,gap),smoothstep(.536,.754,slit));
     }
   `;
   // Integrate only the first 32 metres. The low resolution buffer carries
@@ -73,13 +76,13 @@ const FieldLight=(()=>{
         sum+=lit*(.08+.92*gap.x);
         reach+=lit;
         total+=f;
-        core+=lit*gap.y*smoothstep(1.,4.,t)*(1.-smoothstep(span-4.,span,t));
+        core+=lit*gap.y*smoothstep(1.25,4.65,t)*(1.-smoothstep(span-4.,span,t));
         q+=inc;
       }
       // A shaft needs both shade and light. Suppress unbroken sun over
       // clearings, then roll off the brightest cores instead of clipping.
       float broken=1.-smoothstep(.53,.97,reach/max(total,.001));
-      float flux=max(0.,core-.085*reach)*stride*.52;
+      float flux=max(0.,core-.091*reach)*stride*.57;
       float beam=broken*mix(.53,1.,smoothstep(-1.,.1,facing))*flux/(1.+flux);
       // Keep the gaps between neighbouring shafts dark. On the smaller
       // trails the painted sky already includes its own forward glow.
@@ -141,8 +144,8 @@ const FieldLight=(()=>{
     // Three blends stock fog after output conversion. A linear lens
     // target therefore lifts the black level much more on misty paths.
     const pathFog=!wide&&!night&&scene.fog?.isFogExp2?scene.fog:null;
-    const tint=night?new T.Vector3(.81,.90,1):cold?new T.Vector3(1,.90,.78):
-      dusk?new T.Vector3(1,.64,.30):place===1?new T.Vector3(1,.78,.65):new T.Vector3(1,.764,.435);
+    const tint=night?new T.Vector3(.74,.945,1):cold?new T.Vector3(1,.90,.78):
+      dusk?new T.Vector3(1,.64,.30):place===1?new T.Vector3(1,.78,.65):new T.Vector3(1,.818,.39);
     const res=mobile?768:1024;
     const shade=new T.WebGLRenderTarget(res,res);
     shade.depthTexture=new T.DepthTexture(res,res);
@@ -174,7 +177,7 @@ const FieldLight=(()=>{
       inverseClip:new T.Matrix4(),shadowClip:new T.Matrix4(),eye:camera.position,
       sun,pixel:new T.Vector2(),subPixel:new T.Vector2(),seconds:0,samples:16,
       power:night?.105:cold?.39:(wide||place===6)?.56:.37,
-      forwardGain:0,forest:0,tint,trail:!!splats,wideLight:wide,economy:false
+      forwardGain:0,forest:0,leafTurn:.5,tint,trail:!!splats,wideLight:wide,economy:false
     }))u[name]={value};
     function pass(fragmentShader,name){
       const plane=new T.Mesh(quad,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,
@@ -284,6 +287,7 @@ const FieldLight=(()=>{
         u.colour.value=source.texture;u.zScene.value=source.depthTexture;
         u.inverseClip.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
         u.seconds.value=reduce?0:t;
+        u.leafTurn.value=.5+.21*Math.sin(.94*u.seconds.value)+.093*Math.sin(2.73*u.seconds.value);
         u.samples.value=mobile?(reduced?10:16):(reduced?16:24);
         u.economy.value=mobile&&reduced;
         const limit=mobile?(reduced?240:336):(reduced?384:512);

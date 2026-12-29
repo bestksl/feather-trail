@@ -52,11 +52,12 @@ const Dashu5Scene=(()=>{
     // forest batches, so wildlife and the optical path never get a tint.
     function woodlandAir(shader){
       const data='varying vec4 airLight;\n';
-      shader.vertexShader=data+shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
+      shader.uniforms.airAxis={value:scene.userData.skyAxis};
+      shader.vertexShader='uniform vec3 airAxis;\n'+data+shader.vertexShader.replace('#include <fog_vertex>',`#include <fog_vertex>
         vec3 viewRay=mvPosition.xyz*mat3(viewMatrix);
         float range2=dot(viewRay,viewRay);
         vec3 toSurface=viewRay*inversesqrt(max(.01,range2));
-        float facing=max(0.,dot(toSurface,vec3(.399,.28,-.873)));
+        float facing=max(0.,dot(toSurface,airAxis));
         float amber=facing*facing;
         float belt=1.-smoothstep(.04,.62,abs(toSurface.y));
         ${night?`
@@ -136,7 +137,7 @@ const Dashu5Scene=(()=>{
           // A telephoto view resolves finer snow and shadows than a panorama
           // at the same distance. Include height for steep aerial views.
           groundDetail=1.-smoothstep(13.,65.,length(mvPosition.xyz)/projectionMatrix[1][1]);`);
-        shader.fragmentShader=data+(night?moonPatchGLSL:'')+'uniform vec2 shadowOrigin; uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches,trunkMatte;\n'+shader.fragmentShader;
+        shader.fragmentShader=data+(night?moonPatchGLSL:gladeSunGLSL)+'uniform vec2 shadowOrigin; uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches,trunkMatte;\n'+shader.fragmentShader;
         // Replace the map and shading chunks together. Installing a second
         // onBeforeCompile used to erase the entire moss / litter mix.
         const forest=`
@@ -228,7 +229,7 @@ const Dashu5Scene=(()=>{
           // each clearing. Let path and litter retain their own colours.
           float gap=moonPatch(leafGap,breeze);
           float moon=(.09+.91*gap)*(1.-.69*mask);
-          vec3 pool=mix(vec3(.33,.446,.585),vec3(1.35,1.95,1.81),moon);
+          vec3 pool=mix(vec3(.31,.435,.555),vec3(1.47,2.06,1.94),moon);
           float value=dot(diffuseColor.rgb,vec3(.23,.61,.16));
           diffuseColor.rgb=mix(diffuseColor.rgb,value*vec3(.88,1.,1.06),.32)*pool;
           diffuseColor.rgb+=vec3(.012,.026,.039)*(.56+.61*moon);
@@ -246,10 +247,9 @@ const Dashu5Scene=(()=>{
           vec3 warm=mix(vec3(1.,.994,.985),vec3(1.21,1.065,.877),breeze.x);
           diffuseColor.rgb*=mix(warm,vec3(.535,.637,.765),shade);
           `:`
-          float gap=smoothstep(.54,.70,leafGap.x+.26*(leafGap.y-.5));
-          float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap*groundDetail);
-          vec3 warm=mix(vec3(.84,.935,1.06),vec3(1.29,1.17,1.014),breeze.x);
-          diffuseColor.rgb*=mix(warm,vec3(.23,.417,.72),shade*(1.-.28*distant))*(.89+.22*mosaic);
+          float shade=mix(smoothstep(.055,.71,mask),1.-gladeSun(1.-mask,leafGap,breeze),groundDetail);
+          vec3 warm=mix(vec3(.91,.962,.998),vec3(1.39,1.19,.92),breeze.x);
+          diffuseColor.rgb*=mix(warm,vec3(.195,.36,.61),shade*(1.-.28*distant))*(.89+.22*mosaic);
           `}
           vec2 groundOffset=terrainXZ-cameraPosition.xz;
           float nearWood=1.-smoothstep(1225.,2500.,dot(groundOffset,groundOffset));
@@ -667,7 +667,7 @@ const Dashu5Scene=(()=>{
             vec3 p=(instanceMatrix*vec4(position,1.)).xyz;
             float tip=max(0.,position.y);
             vec2 wind=gladeWind(p.xz,seconds);
-            p.xz+=vec2(.087,-.032)*wind.y*tip*tip;
+            p.xz+=vec2(.23,-.09)*gladeFlow(wind)*tip*tip;
             float bright=blade.y*(.47+.67*tip)*(.84+.16*wind.x);
             tint=mix(vec3(${night?'.021,.031,.019':season===2?'.39,.235,.061':'.146,.28,.046'}),
                      vec3(${night?'.079,.073,.044':'.76,.475,.157'}),blade.x)*bright;
@@ -901,6 +901,7 @@ const Dashu5Scene=(()=>{
     const crown=new T.MeshBasicMaterial({map:leaf,alphaTest:.29,side:T.DoubleSide,color:night?0x424e5b:0xffffff});
     const perchRoots=new Map();
     function foliageShader(shader){
+      if(this!==crown)gladeBranches(shader,scene,'crown',night,season);
       woodlandAir(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         // Use the existing mip chain to filter sub-pixel leaves in motion.
@@ -1995,6 +1996,7 @@ const Dashu5Scene=(()=>{
         const bloom=leaves.clone();
         bloom.onBeforeCompile=foliageShader;
         if(season===0)bloom.onBeforeCompile=shader=>{
+          gladeBranches(shader,scene,'crown',night,season);
           woodlandAir(shader);
           shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
             vec4 flower=texture2D(map,vMapUv);
@@ -2599,7 +2601,19 @@ const Dashu5Scene=(()=>{
     }
     const trunk=lambert({map:bark}),branches=lambert({map:bark}),tips=leaves.clone();
     tips.onBeforeCompile=foliageShader;
-    trunk.onBeforeCompile=branches.onBeforeCompile=woodlandAir;
+    trunk.onBeforeCompile=branches.onBeforeCompile=shader=>{
+      woodlandAir(shader);
+      // Let only the lit, grazing side of the trunk catch the sky. Bark
+      // breaks up the narrow rim without another texture lookup.
+      shader.fragmentShader='uniform vec3 airAxis;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 direction=mat3(viewMatrix)*airAxis;
+        float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+        float light=smoothstep(-.068,.48,dot(normal,direction));
+        float relief=smoothstep(.008,.21,diffuseColor.r);
+        outgoingLight+=${night?'vec3(.019,.036,.039)':'vec3(.32,.204,.071)'}
+          *light*(.045+edge*edge)*(.29+.71*relief)*(1.-airLight.w);
+        #include <opaque_fragment>`);
+    };
     const forest=ForestLOD.create({scene,clusters,ground,mobile,wood:rails,season,seasonKey,treeKey,perchRoots,fronds:bracken,canopy:tips});
     forest.install(leaves,'leaves');
     forest.install(crown,'far');
