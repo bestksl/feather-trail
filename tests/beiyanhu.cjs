@@ -6,6 +6,13 @@ const {B,G}=vm.runInNewContext(['beiyangeo','beiyanhu'].map(name=>
 const length=l=>l.slice(1).reduce((d,[x,z],i)=>d+Math.hypot(x-l[i][0],z-l[i][1]),0);
 const area=l=>.5*Math.abs(l.slice(1).reduce((a,[x,z],i)=>a+x*l[i][1]-z*l[i][0],0));
 const sum=(lines,f)=>lines.reduce((a,l)=>a+f(l),0);
+for(const shapes of [G.streets.surface,G.streets.kerbs]){
+  assert.ok(shapes.length>0);
+  for(const rings of shapes)for(const ring of rings){
+    assert.ok(ring.length>=3);
+    for(const [x,z] of ring)assert.ok(Number.isFinite(x+z)&&!B.walkable(x,z));
+  }
+}
 const km=(length(G.paths[0])+length(G.paths.at(-1)))/1000;
 const ha=(sum(G.pools,area)-sum(G.islands,area))/1e4;
 assert.equal(G.islands.length,3);assert.equal(G.pools.length,3);
@@ -22,6 +29,19 @@ const high=Math.max(...G.relief.flat()),row=G.relief.findIndex(l=>l.includes(hig
 const dx=G.origin[0]+G.step[0]*G.relief[row].indexOf(high)-spawn.x;
 const dz=G.origin[1]+G.step[1]*row-spawn.z;
 assert.ok(dx>0&&dz<0&&high>=260&&Math.abs(Math.atan2(dx,-dz)-spawn.yaw)<.01);
+// Both sides of the rendered 10 m diagonals must remain gentle off-trail.
+let knolls=0;
+for(let x=-710;x<710;x+=10)for(let z=-970;z<970;z+=10){
+  const h=B.floor(x,z);
+  assert.ok(Number.isFinite(h)&&h>=.78&&h<6);
+  if(h>.83){
+    knolls++;
+    assert.ok(B.walkable(x,z)&&B.road(x,z)>16);
+    assert.ok(Math.abs(B.floor(x+10,z)-h)<1.11&&Math.abs(B.floor(x,z+10)-h)<1.11);
+    assert.ok(Math.abs(B.floor(x+3,z+2)-(.5*h+.3*B.floor(x+10,z)+.2*B.floor(x,z+10)))<1e-6);
+  }
+}
+assert.ok(knolls>500);
 const checked=new Set();
 assert.equal(stations.length,15);
 for(const start of stations)for(const stop of stations){
@@ -38,6 +58,7 @@ for(const start of stations)for(const stop of stations){
     const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)*10);
     for(let j=0;j<=n;j++){
       const x=a.x+(b.x-a.x)*j/n,z=a.z+(b.z-a.z)*j/n;
+      assert.equal(B.floor(x,z),B.board(x,z)?.78+.045:.78,key);
       assert.ok(B.walkable(x,z)&&!B.swimmingWater(x,z),key);
     }
   }

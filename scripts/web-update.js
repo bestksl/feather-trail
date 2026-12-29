@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山夜观时，树影里的小径更容易看清了。','月光掠过草尖，夏夜的流萤在林缘成群闪烁。','走到西扩北塘，看看月光在水面上随波荡开。'];
+  const notes=['新增北雁湖，沿花田、杉林和三座桥寻找湿地水鸟。','巢湖中庙岸边能看见倒影，快艇和游船驶过会带起水花。','九张地图的风声和树影更自然了。停下脚步，看看麻雀轮流上树、落地觅食。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

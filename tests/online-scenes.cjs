@@ -16,7 +16,21 @@ async function lakeTour(p){
       return set.call(this,rt,...args);
     };
     try{
-      if(!scene.getObjectByName('北雁湖 · 入口景石'))throw Error('Missing park entrance');
+      for(const name of ['入口景石','城市道路','行道林带','林下缓坡','needle']){
+        if(!scene.getObjectByName('北雁湖 · '+name))throw Error('Missing '+name);
+      }
+      // Sample inside every rendered terrain triangle, including the second
+      // half-cell diagonal. An invisible bump would otherwise block a route.
+      const mesh=scene.getObjectByName('北雁湖 · 林下缓坡').geometry;
+      const pts=mesh.attributes.position,idx=mesh.index.array;
+      if(!idx.length)throw Error('Empty meadow');
+      for(let i=0;i<idx.length;i+=3){
+        const a=idx[i],b=idx[i+1],c=idx[i+2];
+        const x=(pts.getX(a)+pts.getX(b)+pts.getX(c))/3;
+        const y=(pts.getY(a)+pts.getY(b)+pts.getY(c))/3;
+        const z=(pts.getZ(a)+pts.getZ(b)+pts.getZ(c))/3;
+        if(!Beiyan.walkable(x,z)||Math.abs(Beiyan.floor(x,z)-y)>.0001)throw Error('Terrain mismatch '+[x,y,z]);
+      }
       for(let i=0;i<10;i++){
         if(i===0||i===5)lens.rotation.y+=1.35;
         lens.updateMatrixWorld();
