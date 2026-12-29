@@ -195,7 +195,10 @@ const Macro=(()=>{
       KitSwap.run(true,search);
       return;
     }
-    const saved=lastFrame?.point===spot.point&&!spot.airborne?lastFrame:null;
+    // Reuse a composition only at the same shooting position. Allow a little
+    // camera sway, but never turn back to the old side of a flower after a step.
+    const saved=lastFrame?.point===spot.point&&!spot.airborne&&
+      lastFrame.eye.distanceToSquared(from.position)<.05*.05?lastFrame:null;
     // Keep the walking scene live until the old lens is below the frame.
     // Store the view now, since the user can release F during the gesture.
     const viewBefore=hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
@@ -220,7 +223,8 @@ const Macro=(()=>{
   }
   function switchToTele(thermal=false){
     if(KitSwap.busy||!stage||dialog.open)return;
-    lastFrame=subject.airborne?null:{point:subject.point,at:view.at.clone(),density:view.ratio/view.sensor,
+    lastFrame=subject.airborne?null:{point:subject.point,eye:view.origin.position.clone(),
+      at:view.at.clone(),density:view.ratio/view.sensor,
       az:view.az,tilt:view.tilt,x:af.x,y:af.y};
     track.burst=null;fingers.clear();root.inert=true;
     const start=view.mix;
