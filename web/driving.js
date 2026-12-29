@@ -15,6 +15,7 @@ window.FieldDrive=(()=>{
   const walkOnly=(x,z)=>mountain()&&ParkRoute.walkOnly(x,z);
   const atPeak=()=>mountain()&&Shushan.summitDeck(cam.x,cam.z);
   function surface(x,z){
+    if(cam.place===8&&Beiyan.district(x,z))return World.footing(x,z)+ShuLink.pavement(x,z);
     return World.footing(x,z)+(mountain()&&Shushan.summitDeck(x,z) ? .04 : 0);
   }
   function nearest(){
@@ -422,7 +423,11 @@ window.FieldDrive=(()=>{
   }
   function brake(){
     if(Waypoint.planning)Waypoint.pause();
-    if(rally){RallyDrive.stop(rally);RallyField.release();rig.vx=rig.vy=0}
+    if(rally){
+      RallyDrive.stop(rally);RallyField.release();rig.vx=rig.vy=0;
+      BirdSound.motorPark(rally);
+      by('rallySpeed').textContent='0';rally.hudAt=-1;RallyField.hud(rally);
+    }
     speed=0;guide=null;resetStick();clearFieldKeys();stopScan();
   }
   // On local outings the rider can call their one bike at the current

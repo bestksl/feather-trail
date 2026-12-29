@@ -12,8 +12,8 @@ const RallyDrive=(()=>{
       reverseHold:0,elapsed:0,rumble:0,jerk:0};
   }
   function stop(r){
-    Object.assign(r,{gear:1,speed:0,load:0,braking:0,steer:0,turn:0,slip:0,slide:0,
-      delta:0,axle:0,cut:0,cool:0,limiting:false,reverseHold:0,jerk:0});
+    Object.assign(r,{gear:1,speed:0,rpm:idle,load:0,braking:0,steer:0,turn:0,slip:0,slide:0,
+      delta:0,axle:0,cut:0,cool:0,limiting:false,reverseHold:0,jerk:0,rumble:0,pitch:0,roll:0});
   }
   function shift(r,dir){
     const g=r.gear+dir;
