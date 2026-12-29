@@ -63,10 +63,10 @@ const Dashu5Scene=(()=>{
         // Moonlit air between the trees is brightest near the forest
         // floor. At summit height, leave the foreground ridges in shadow.
         float dist=sqrt(range2);
-        float reach=smoothstep(9.,79.,dist);
-        float low=1.-smoothstep(.0,12.,viewRay.y);
-        float veil=reach*(.052+.132*low+.079*amber)*belt;
-        vec3 air=mix(vec3(.017,.032,.04),vec3(.048,.098,.094),amber);
+        float reach=smoothstep(8.,71.,dist);
+        float low=1.-smoothstep(-1.,8.,viewRay.y);
+        float veil=reach*(.046+.18*low+.054*amber)*belt;
+        vec3 air=mix(vec3(.026,.063,.093),vec3(.059,.159,.153),amber);
         airLight=vec4(air,veil*(1.-.61*smoothstep(90.,225.,cameraPosition.y)));
         `:`
         float reach=smoothstep(6.,86.,sqrt(range2));
@@ -130,7 +130,7 @@ const Dashu5Scene=(()=>{
         shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           terrainXZ=position.xz;incline=1.-abs(normal.y);
           breeze=gladeWind(position.xz,gladeClock);`);
-        shader.fragmentShader=data+'uniform vec2 shadowOrigin; uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches,trunkMatte;\n'+shader.fragmentShader;
+        shader.fragmentShader=data+(night?moonPatchGLSL:'')+'uniform vec2 shadowOrigin; uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches,trunkMatte;\n'+shader.fragmentShader;
         // Replace the map and shading chunks together. Installing a second
         // onBeforeCompile used to erase the entire moss / litter mix.
         const forest=`
@@ -215,13 +215,20 @@ const Dashu5Scene=(()=>{
           ${night?`
           // Moonlight is broken by the real canopy, with a softer pool in
           // each clearing. Let path and litter retain their own colours.
-          float gap=smoothstep(.44,.68,leafGap.x+.093*(leafGap.y-.5));
-          float moon=(.14+.86*gap)*(1.-.71*mask);
-          vec3 pool=mix(vec3(.34,.401,.522),vec3(1.04,1.39,1.53),moon);
+          float gap=moonPatch(leafGap,breeze);
+          float moon=(.09+.91*gap)*(1.-.69*mask);
+          vec3 pool=mix(vec3(.33,.446,.585),vec3(1.35,1.95,1.81),moon);
           float value=dot(diffuseColor.rgb,vec3(.23,.61,.16));
           diffuseColor.rgb=mix(diffuseColor.rgb,value*vec3(.88,1.,1.06),.32)*pool;
-          diffuseColor.rgb+=vec3(.012,.017,.023)*moon;
-          ${floorMap?'':'diffuseColor.rgb+=vec3(.024,.029,.034)*(.49+.51*gap);'}
+          diffuseColor.rgb+=vec3(.012,.026,.039)*(.56+.61*moon);
+          // Raking light runs across the tops of the moving grass.
+          float crest=smoothstep(.50,.92,breeze.y+.28*(leafGap.y-.5));
+          diffuseColor.rgb+=vec3(.084,.12,.077)*moon*crest;
+          // Exposed gravel picks up the moon. Blend through the mossy
+          // margins rather than drawing a bright stripe along the trail.
+          ${type==='path'?`
+          diffuseColor.rgb+=vec3(.24,.191,.127)*(.58+.42*gap)*(1.-.86*margin);
+          `:floorMap?'':'diffuseColor.rgb+=vec3(.059,.057,.051)*(.55+.45*gap);'}
           `:`
           float gap=smoothstep(.54,.70,leafGap.x+.26*(leafGap.y-.5));
           float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap);
@@ -439,8 +446,8 @@ const Dashu5Scene=(()=>{
     const water=new T.MeshBasicMaterial();
     water.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{sky:uniforms.sky,time:uniforms.time,waves:{value:ripples},
-        deep:{value:new T.Color(night?0x10171d:[0x0c7886,0x086484,0x235e73,0x2f5c82][season])},
-        shallow:{value:new T.Color(night?0x263d3d:winter?0x77acc4:0x46bc9f)}});
+        deep:{value:new T.Color(night?0x152530:[0x0c7886,0x086484,0x235e73,0x2f5c82][season])},
+        shallow:{value:new T.Color(night?0x2d4b4b:winter?0x77acc4:0x46bc9f)}});
       // mvPosition includes the placement of instanced pools as well as the main lakes.
       const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
@@ -466,7 +473,7 @@ const Dashu5Scene=(()=>{
         float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
         float high=smoothstep(5.,40.,cameraPosition.y);
         vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
-        ${night?'reflection=vec3(.032,.071,.089)*dot(reflection,vec3(.26,.62,.12));':
+        ${night?'reflection=vec3(.036,.098,.138)*dot(reflection,vec3(.26,.62,.12));':
           'reflection=mix(reflection,vec3(.072,.54,.84),.55);'}
         float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
         float pool=smoothstep(-.21,.28,swell.z+.26*a.z);
@@ -487,7 +494,8 @@ const Dashu5Scene=(()=>{
         float shine=smoothstep(.992,.9998,dot(r,sunRay));
         float spark=lane*(crest*.77+fleck*.88)+shine*shine*(.23+.77*crest);
         ${night?`
-        lake+=vec3(.101,.107,.119)*lane*(.19+.81*pool)+vec3(.002,.006,.008)*crest;
+        lake+=vec3(.139,.145,.124)*lane*(.19+.81*pool)+vec3(.004,.012,.013)*crest;
+        lake+=vec3(.038,.078,.058)*facing*facing*fleck*crest*(1.-shallows);
         diffuseColor.rgb=lake+vec3(.99,.931,.78)*spark;
         `:`
         lake+=vec3(.4,.27,.083)*lane+vec3(.055,.123,.106)*crest;
@@ -780,7 +788,7 @@ const Dashu5Scene=(()=>{
     const wood=lambert({map:bark});
     // Keep the original material for decks and buildings. Only forest
     // meshes participate in the per-tree distance test.
-    const crown=new T.MeshBasicMaterial({map:leaf,alphaTest:.29,side:T.DoubleSide,color:night?0x343d49:0xffffff});
+    const crown=new T.MeshBasicMaterial({map:leaf,alphaTest:.29,side:T.DoubleSide,color:night?0x424e5b:0xffffff});
     const perchRoots=new Map();
     function foliageShader(shader){
       woodlandAir(shader);
@@ -788,9 +796,9 @@ const Dashu5Scene=(()=>{
         vec4 leafTex=texture2D(map,vMapUv);
         float l=dot(leafTex.rgb,vec3(.26,.63,.11));
         ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':night?`
-        float silver=smoothstep(.065,.24,l+.13*(vMapUv.y-.57));
-        leafTex.rgb=mix(leafTex.rgb*.93,vec3(.78,1.03,1.16)*l,.53)
-          +mix(vec3(.011,.016,.036),vec3(.094,.166,.18),silver);
+        float silver=smoothstep(.052,.23,l+.17*(vMapUv.y-.57));
+        leafTex.rgb=mix(leafTex.rgb*.93,vec3(.78,1.03,1.16)*l,.63)
+          +mix(vec3(.021,.027,.066),vec3(.117,.194,.232),silver);
         `:season===2?`
         // Golden leaves should not inherit summer green from the texture.
         leafTex.rgb=vec3(.026,.032,.046)+vec3(2.84,1.91,.94)*l;
@@ -803,6 +811,15 @@ const Dashu5Scene=(()=>{
           +mix(vec3(.018,.033,.071),vec3(.092,.076,.023),sunlit);
         `}
         diffuseColor*=leafTex;`);
+      if(night&&!winter){
+        // Transmitted light on the thin upper fans. Use the same mask
+        // for the distant trees and the nearby crossed branches.
+        shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+          float tone=dot(diffuseColor.rgb,vec3(.25,.63,.12));
+          diffuseColor.rgb=mix(diffuseColor.rgb,tone*vec3(.68,.98,1.12),.24);
+          diffuseColor.rgb+=tone*silver*vec3(.215,.27,.146);
+        `);
+      }
     }
     leaves.onBeforeCompile=foliageShader;
     crown.onBeforeCompile=foliageShader;
@@ -1049,7 +1066,7 @@ const Dashu5Scene=(()=>{
         float lit=(.18+.82*smoothstep(.16,.94,cityLight.x))*cityLight.y;
         float row=.61+.39*cos(13.*vMapUv.y+57.*cityLight.x);
         float extinction=1.-smoothstep(1720.,2950.,cityLight.z);
-        gl_FragColor.rgb+=vec3(1.,.616,.269)*lamp*lit*row*extinction*1.76;
+        gl_FragColor.rgb+=vec3(1.,.621,.211)*lamp*lit*row*extinction*3.01;
         `:''}`);
     };
     instances(houses,new T.BoxGeometry(),city,'合肥天际线');
