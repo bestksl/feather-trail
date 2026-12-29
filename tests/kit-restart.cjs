@@ -35,17 +35,20 @@ const kit=p=>p.evaluate(()=>[CameraKit.body.id,CameraKit.optic.id,CameraKit.mode
       let p=await field();
       assert.equal(await p.evaluate(()=>!!FieldAccount.user),signed);
       assert.deepEqual(await kit(p),starter);
+      assert.deepEqual(await p.evaluate(()=>[CameraKit.macro.body.id,CameraKit.macro.optic.mm]),['z8',100]);
       assert.equal(await p.evaluate(()=>localStorage.getItem(FieldAccount.key('body'))),null);
       assert.match(await p.getAttribute('#kitBtn','title'),/Z8.*800mm f\/6\.3/);
       await p.tap('#af');await p.waitForFunction(()=>!!hold&&!travel);
       assert.equal(await p.evaluate(()=>cam.mm),800);
       await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
       await p.tap('#kitBtn');await p.tap('[data-body=canon]');await p.tap('[data-optic="640"]');await p.tap('[data-sight=dot]');
+      await p.tap('[data-slot=macro]');await p.tap('[data-body=sony]');await p.tap('[data-optic=macro180]');
       await p.route('**/api/preferences',r=>r.abort());
       await p.tap('#kitSave');
       await crash(p);
       p=await field();
       assert.deepEqual(await kit(p),alt);
+      assert.deepEqual(await p.evaluate(()=>[CameraKit.macro.body.id,CameraKit.macro.optic.mm]),['sony',180]);
       if(signed){
         await p.evaluate(()=>FieldAccount.whenSaved());
         const {user}=await (await ctx.request.get(base.href+'api/me')).json();

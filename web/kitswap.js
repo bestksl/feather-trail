@@ -144,9 +144,10 @@ const KitSwap=(()=>{
     note.hidden=false;
     timer=setTimeout(()=>{note.hidden=true},2300);
   }
-  function run(intoMacro,change,done=()=>{}){
+  function run(intoMacro,change,done=()=>{},lowerLens){
     if(current)return;
     const fromMacro=Macro.active||FieldInsects.searching;
+    const lower=lowerLens?240:down;
     const start=performance.now();
     let switched=false,frame;
     const carried=$('carried');
@@ -172,12 +173,13 @@ const KitSwap=(()=>{
     function tick(now){
       if(current?.finish!==finish)return;
       const elapsed=Math.max(0,now-start);
-      if(elapsed>=down+up||document.hidden||reduced.matches){finish();return}
-      if(elapsed>=down&&!switched){
+      if(elapsed>=lower+up||document.hidden||reduced.matches){finish();return}
+      if(elapsed>=lower&&!switched){
         try{handoff()}catch(error){finish();throw error}
       }
-      const t=switched?1-(elapsed-down)/up:elapsed/down;
+      const t=switched?1-(elapsed-lower)/up:elapsed/lower;
       dip=t*t*(3-2*t);
+      if(!switched)lowerLens?.(dip);
       hand.hidden=!(switched?intoMacro:fromMacro);
       const drop=dip*105+'%',fade=String(Math.min(1,(1-dip)*4,dip*3));
       if(!hand.hidden){

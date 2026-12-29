@@ -697,7 +697,7 @@ function track(dt){
   else if(!stable)status='稳住镜头';
   else if(detected)status=phase==='body'?'识别主体':'识别鸟眼';
   else if(Pursuit.lost)status='脱焦 · 找回主体';
-  else if(FieldInsects.searching)status=FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'点昆虫进特写 · 快门拍普通照';
+  else if(FieldInsects.searching)status=FieldInsects.target(x,y)?'昆虫 · 按快门对焦放大':'点按昆虫放大 · 快门拍普通照';
   else if(scenery)status=AutoShot.active?'自动 · 等待鸟类合焦':'景物合焦';
   else status='寻找焦点';
   const label=$('focusState').lastElementChild;
@@ -950,6 +950,7 @@ function lakeClue(id){
 }
 async function locationChange(id,goal,staged,crossing){
   FieldMedia.stop();
+  Microflora.prepare();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
   Waypoint.clear();FieldDrive.visit(id);
   const ticket=++placeTicket;
