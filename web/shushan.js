@@ -90,25 +90,40 @@ const FieldFlock=(()=>{
     if(flock){
       let left=false,right=false;
       const hidden=[];
+      // A pair feeding at the edge can present a recognisable flank.
+      // Resolve the lane once against the original path, independently
+      // of camera pans, zoom and shutter. Never scale up a sparrow.
+      function edgeLane(a,slope){
+        const angle=yaw+Math.atan(slope)+.23*sin(a.phase*1.93+offset);
+        const axis=Math.atan(Math.tan(angle));
+        for(const point of a.spots)point.groundBearing=axis;
+      }
       for(const a of seats){
         if(a.startHigh)continue;
         const dx=a.home[0]+.28-x,dz=a.home[2]-z,d=dx*s-dz*c;
-        const slope=(dx*c+dz*s)/d;
-        if(d>4.55+6*pitch&&d<6.9&&abs(slope+.16)<.075)left=true;
-        else if(d>4.85+6*pitch&&d<6.9&&abs(slope-.41)<.085)right=true;
-        else if(d<7.2)hidden.push(a);
+        const slope=(dx*c+dz*s)/d,range=hypot(dx,dz);
+        if(!left&&d>4.42+6*pitch&&range<5.98&&abs(slope+.18)<.087){
+          left=true;edgeLane(a,slope);
+        }else if(!right&&d>4.72+6*pitch&&range<5.98&&abs(slope-.41)<.085){
+          right=true;edgeLane(a,slope);
+        }else if(d<7.4)hidden.push(a);
       }
       for(const side of first.face>0?[-1,1]:[1,-1]){
         if(!hidden.length||(side<0?left:right))continue;
-        const a=hidden[0],slope=side<0?-.16+.055*offset:.41+.075*offset;
-        // The hand rises higher on the right. Leave room for the entire
-        // hopping strip, including the end closest to the photographer.
-        const d=(side<0?4.62:4.98)+6*max(0,pitch)+a.phase*.17;
-        const spots=lane(d,d*slope,a.spots);
-        if(!spots)continue;
-        hidden.shift();
-        a.spots=spots;a.home=spots[0];
-        if(a.fields)a.fields[0]=spots;
+        const slope=side<0?-.181+.046*offset:.409+.066*offset;
+        // A narrow lane may be occupied by another member of the
+        // same flock. Try its owner next, leaving all other lanes intact.
+        for(let i=0;i<hidden.length;i++){
+          const a=hidden[i];
+          const d=(side<0?4.48:4.78)+6*max(0,pitch)+a.phase*.075;
+          const spots=lane(d,d*slope,a.spots);
+          if(!spots)continue;
+          hidden.splice(i,1);
+          a.spots=spots;a.home=spots[0];
+          if(a.fields)a.fields[0]=spots;
+          edgeLane(a,slope);
+          break;
+        }
       }
     }
     // Let elevated starters pick first from the shuffled real supports.
