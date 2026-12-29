@@ -120,11 +120,19 @@ async function check(browser,mobile){
     await p.evaluate(()=>{
       const {x,z}=FieldInsects.current.point;
       for(let i=0;i<110&&Math.hypot(cam.x-x,cam.z-z)>2.5;i++)World.walk(0,1,1/30,true);
+      // Approach the same flower from a different side. An earlier saved
+      // composition must not rotate us back to our original viewpoint.
+      const oldX=cam.x,oldZ=cam.z;
+      for(let i=0;i<36&&Math.hypot(cam.x-oldX,cam.z-oldZ)<.45;i++)World.walk(1,0,1/30,true);
+      if(Math.hypot(cam.x-oldX,cam.z-oldZ)<.35)throw Error('side step was blocked');
       World.walk(0,0,0,true);
+      lensTrace.length=0;
     });
     await aim();await p.waitForFunction(()=>FieldInsects.target());
     if(mobile)await tap('#shutter');else await p.keyboard.press('Space');
     await p.waitForFunction(()=>Macro.active&&$('microAf').className==='locked');
+    const drift=await p.evaluate(()=>Math.max(...lensTrace.map(f=>Math.abs(f.yaw))));
+    assert(drift<1e-4,'reopening changed our viewing angle by '+drift+' radians');
     assert.equal(await p.evaluate(()=>CameraPower.summary().used),0);
     await tap('#microNext');
     await p.waitForFunction(()=>ready&&FieldInsects.seeking);

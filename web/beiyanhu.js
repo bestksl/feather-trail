@@ -1862,7 +1862,8 @@ const Beiyan=(()=>{
       // Narrow, clustered bald cypress among the wider deciduous crowns.
       const cypress=!perch&&sin(x*.033+z*.021)+cos(z*.049)>.91&&z<370;
       const tint=cypress&&winter?pick([0xa48976,0xc5a882,0x987b69]):cypress&&autumn?pick([0xf69b55,0xf17339,0xe9835f]):pick(palette);
-      obstacles.push({x,z,r,bark:[x,grade+rise(x,z)+h*.32,z,r]});
+      const taper=-.58*r/(.624*h);
+      obstacles.push({x,z,r,bark:[x,grade+rise(x,z)+h*.32,z,1.12*r+taper*h*.331,0,0,taper,6,angle]});
       put('trunk',x,grade+.301*h,z,2*r,.624*h,2*r,0x695744,angle);
       const breadth=cypress?.54:.88+random()*.46;
       for(let i=0;i<3;i++){
@@ -2138,7 +2139,8 @@ const Beiyan=(()=>{
             const dye=pick(dyes),wood=pick([0x443832,0x493f38,0x5c493a]);
             const base=3.9+random()*1.94,bearing=angle+random()*1.35-.68;
             put('trunk',a,grade+h*.496,b,r*2,h*1.01,r*2,wood,angle);
-            obstacles.push({x:a,z:b,r,bark:[a,grade+rise(a,b)+h*.32,b,r]});
+            const taper=-.58*r/(1.01*h);
+            obstacles.push({x:a,z:b,r,bark:[a,grade+rise(a,b)+h*.32,b,1.12*r+taper*h*.329,0,0,taper,6,angle]});
             shadow(a,b,2.9,2.3);
             for(let n=0;n<3;n++){
               const k=n*.74-.76;

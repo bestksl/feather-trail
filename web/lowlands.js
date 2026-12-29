@@ -542,7 +542,10 @@ const Lowlands=(()=>{
         return;
       }
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
-      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');obstacles.push({x,z,r,top:base+h*.68,bark:[x+.14,h*.28+base,z-.12,r*.92]});
+      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');
+      const dy=fork.y-foot.y,t=(h*.28-foot.y)/dy;
+      obstacles.push({x,z,r,top:base+h*.68,bark:[x+.22*t,h*.28+base,z-.19*t,
+        r*(1-.18*t),.22/dy,-.19/dy,-.18*r/dy,9]});
       for(let j=0;j<7;j++){
         // Preserve the trunk and bark seats. Vary only the tips of the
         // riparian trees, with a stable bearing even after a season change.
