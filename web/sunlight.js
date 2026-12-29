@@ -276,9 +276,9 @@ const FieldLight=(()=>{
         if(renderer.getRenderTarget())renderer.setRenderTarget(null);
       }
       try{
-        // The first bind after a still or a resize allocates the shared
-        // lens texture. Keep its mip chain complete, then skip rebuilding
-        // it for this level-zero walking pass, just like the thermal view.
+        // Bind first. After resizing for a photo or rotating the phone,
+        // WebGL must allocate the whole mip chain for the shared lens.
+        // Only skip generating its contents during this wide render.
         renderer.setRenderTarget(source);
         source.texture.generateMipmaps=false;
         const density=pathFog?.density;
