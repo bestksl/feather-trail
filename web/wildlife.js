@@ -639,7 +639,9 @@ const Wildlife=(()=>{
     // Capture the instantaneous heading, including a half-finished
     // turn. a.heading already points along the old arrival tangent.
     const bearing=sample(a.id,t,a).bearing;
-    start(a,to,t,'swim');
+    // A marsh run supplies its own timing below. An ordinary coot
+    // crossing enters via depart() and needs the shared paddle clock.
+    start(a,to,t,'swim',false,true);
     const tr=a.trip,d=dist(a.at,to);
     tr.shelter=flee;
     tr.turnFrom=[Math.cos(bearing),Math.sin(bearing)];
@@ -955,7 +957,7 @@ const Wildlife=(()=>{
     const moving=duck(a.id)?!a.at.bank:practice||a.at.soil||a.at.bole||a.at.tangent!=null;
     return moving?takeoffPoint(a,sample(a.id,t,a),t):a.at;
   }
-  function start(a,to,t,type,optional=false){
+  function start(a,to,t,type,optional=false,customStroke=false){
     const from=type==='flight'?departurePoint(a,t):a.at;
     const d=dist(from,to),swim=type==='swim';
     const pace=lively(a.id)?.8:Math.pow(cadence(a.id),-.44);
@@ -977,7 +979,7 @@ const Wildlife=(()=>{
     // onto the screen for each view, including the saved photograph.
     if(duck(a.id)){
       if(a.heading)a.trip.turnFrom=a.heading;
-      if(!low&&swim&&!rail(a.id))paddling(a,a.trip);
+      if(!low&&swim&&!customStroke)paddling(a,a.trip);
       a.heading=swim?swimTangent(a.trip,1):[to[0]-from[0],to[2]-from[2]];
       a.swims=swim?(a.swims||0)+1:0;
     }
