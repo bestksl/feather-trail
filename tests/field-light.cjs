@@ -168,6 +168,32 @@ async function test(browser,site){
     await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
     await wait();
     assert.ok((await p.evaluate(()=>passes['山湖光影']))>held);
+    // A still and a viewport change both resize the shared optical target.
+    // Check actual pixels on the very first wide draw after the exposure.
+    const exposure=await p.evaluate(async()=>{
+      // The game can be fullscreen. Resize the drawing surface directly.
+      const saved=canvas.style.cssText;
+      canvas.style.setProperty('width','792px','important');
+      canvas.style.setProperty('height','365px','important');
+      World.resize();
+      const c=document.createElement('canvas');c.width=72;c.height=32;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      const read=()=>{
+        World.project();World.draw(6.5,[],null);
+        ctx.drawImage(canvas,0,0,c.width,c.height);
+        const data=ctx.getImageData(0,0,c.width,c.height).data;
+        let sum=0;
+        for(let i=1;i<data.length;i+=4)sum+=data[i];
+        return sum*4/data.length;
+      };
+      const before=read();
+      await World.expose(6.5,null,100,false,null).image;
+      const after=read();
+      canvas.style.cssText=saved;World.resize();
+      return [before,after];
+    });
+    assert.ok(exposure.every(value=>value>15)&&Math.abs(exposure[0]-exposure[1])<12,
+      'wide preview lost after resize and exposure '+exposure);
     assert.deepEqual(errors,[]);
     console.log('PASS',site,'high/low, realtime light, restore after EVF, no GPU errors');
   }finally{await p.close()}

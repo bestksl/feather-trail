@@ -276,10 +276,11 @@ const FieldLight=(()=>{
         if(renderer.getRenderTarget())renderer.setRenderTarget(null);
       }
       try{
-        // The depth and colour attachment is also the preview lens buffer.
-        // Restore mip generation before the optical blur reads it again.
-        source.texture.generateMipmaps=false;
+        // Bind first. After resizing for a photo or rotating the phone,
+        // WebGL must allocate the whole mip chain for the shared lens.
+        // Only skip generating its contents during this wide render.
         renderer.setRenderTarget(source);
+        source.texture.generateMipmaps=false;
         const density=pathFog?.density;
         if(pathFog)pathFog.density=density*.77;
         try{renderer.render(scene,camera)}
