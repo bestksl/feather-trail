@@ -7,7 +7,7 @@ const TrailGS=(()=>{
   const vertex=/* glsl */ `
     uniform highp usampler2D ellipsoids;
     uniform vec2 filterPx;
-    uniform float widen,linearPass;
+    uniform float widen,linearPass,lensDepth;
     attribute float slot;
     varying vec2 delta;
     varying vec4 color;
@@ -50,7 +50,7 @@ const TrailGS=(()=>{
       clip.xy+=clip.w*vec2(x*delta.x,shear*delta.x+sqrt(determinant/xx)*delta.y);
       // Back-to-front splats can populate the lens depth buffer as they
       // blend. Keep translucent edges behind talons on the same surface.
-      clip.z-=linearPass*projectionMatrix[3][2]*.125/(clip.w+.125);
+      clip.z-=lensDepth*projectionMatrix[3][2]*.125/(clip.w+.125);
       gl_Position=clip;
     }`;
   const fragment=/* glsl */ `
@@ -218,10 +218,14 @@ const TrailGS=(()=>{
     // Each range holds points belonging to a single local object.
     const matrix=new T.Matrix4(),frustum=new T.Frustum(),spheres=GROVE.groups.map(g=>
       new T.Sphere(new T.Vector3(...g.center),g.radius));
-    const uniforms={ellipsoids:{value:null},widen:{value:1},linearPass:{value:0},filterPx:{value:new T.Vector2()}};
+    const uniforms={ellipsoids:{value:null},widen:{value:1},linearPass:{value:0},lensDepth:{value:0},filterPx:{value:new T.Vector2()}};
     const mat=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,
       transparent:true,depthWrite:false,depthTest:true});
     const mesh=new T.Mesh(geom,mat);
+    // Both the lens and sun shafts use a linear offscreen colour pass.
+    // Only the actual lens should move the splat depths behind bird feet.
+    mesh.onBeforeRender=renderer=>{uniforms.linearPass.value=renderer.getRenderTarget()?1:0};
+    scene.userData.trailSplats=mesh;
     mesh.frustumCulled=false;mesh.renderOrder=-10;scene.add(mesh);
     const order=new T.InstancedBufferAttribute(new Float32Array(GROVE.count),1);
     order.setUsage(T.DynamicDrawUsage);geom.setAttribute('slot',order);
@@ -256,7 +260,7 @@ const TrailGS=(()=>{
     function tick(cam,w,h,lens){
       const e=cam.matrixWorldInverse.elements,proj=cam.projectionMatrix.elements;
       uniforms.filterPx.value.set(1.18/(w*w),1.18/(h*h));
-      uniforms.linearPass.value=lens?1:0;
+      uniforms.lensDepth.value=lens?1:0;
       mat.depthWrite=lens;
       // Camera depth order is invariant under translation. Reuse a padded
       // frustum until translation, view, zoom or aspect changes significantly.

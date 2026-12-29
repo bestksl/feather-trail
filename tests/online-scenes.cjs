@@ -80,7 +80,7 @@ async function lakeTour(p){
       // WebGL compilation failures can leave just one material black while
       // the map still loads, player input works and no pageerror fires.
       p.on('console',m=>{
-        if(/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST/.test(m.text()))errors.push(m.text().slice(-600));
+        if(/Shader Error|VALIDATE_STATUS|GL_INVALID|CONTEXT_LOST|Sunlight unavailable/.test(m.text()))errors.push(m.text().slice(-600));
       });
       await p.route('**/*',r=>{
         const q=r.request(),url=new URL(q.url()),f=url.pathname;
@@ -114,6 +114,27 @@ async function lakeTour(p){
         return [layers.filter(m=>m.geometry.isInstancedBufferGeometry).length,layers.length];
       });
       assert.deepEqual(air,[1,site==='night'?1:2],site+' field layers');
+      // Exercise each split bundle inside trees, including scenes whose
+      // normal spawn is an exposed pier or a paved entrance.
+      const woodland=await p.evaluate(id=>{
+        const [x,z]=[[0,11.6],[0,11.6],[65.48,-2.88],[0,13.9],[-699,-60],[-699,-60],
+          [-76.77,278.64],[117.75,-557.49],[-513,-721]][id];
+        const {renderer,scene}=World.field,render=renderer.render,density=scene.fog?.density;
+        const saved={x:cam.x,y:cam.y,z:cam.z};
+        let rays=0;
+        renderer.render=function(obj,eye){
+          if(obj.name==='林间散射')rays=obj.material.uniforms.forest.value;
+          return render.call(this,obj,eye);
+        };
+        try{
+          Object.assign(cam,{x,z,y:World.footing(x,z)+1.62});
+          World.project();World.draw(clock,World.flock(clock),null);
+          return rays>0&&scene.fog?.density===density&&renderer.getRenderTarget()===null;
+        }finally{
+          renderer.render=render;Object.assign(cam,saved);World.project();
+        }
+      },id);
+      assert.ok(woodland,site+' wooded light pass and state restoration');
       if(site==='shushan'||site==='night'){
         const plantedOnPaving=await p.evaluate(()=>{
           const g=World.field.scene.getObjectByName('FieldAir · verge').geometry;

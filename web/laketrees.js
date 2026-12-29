@@ -85,7 +85,7 @@ const LakeTrees=(()=>{
       const hero=tree<5,deep=tree>11;
       const pos=[],uv=[],rgb=[],index=[],leaves=[];
       const base=new V(x,0,z);
-      obstacles.push({x,z,r:radius*1.32});
+      obstacles.push({x,z,r:radius*1.32,isTree:true});
       // Build branch rings in parallel-transported frames. The surface has
       // long vertical furrows, with more detail near the foot of a trunk.
       function limb(points,radii,sides,main=false){

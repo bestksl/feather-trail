@@ -45,6 +45,7 @@ const Habitat=(()=>{
     // The polders have a low tree line. Reflect the same panorama in the
     // channels, with the moving waves kept in world rather than screen space.
     const panorama=marsh&&images?.poldersky?new T.Texture(images.poldersky):null;
+    scene.userData.skyAxis=panorama?new V(.385,.24,-.95).normalize():sunDir;
     if(panorama){
       panorama.colorSpace=T.SRGBColorSpace;
       panorama.wrapS=T.RepeatWrapping;panorama.needsUpdate=true;
@@ -301,6 +302,7 @@ const Habitat=(()=>{
       rod(foot,mid,rad,bark);rod(mid,head,rad*.68,bark);
       if(detail){
         solid(x,z,rad+.102);
+        obstacles[obstacles.length-1].isTree=true;
         if(perch){
           const b=foot.clone().lerp(mid,.54);
           obstacles[obstacles.length-1].bark=[b.x,b.y,b.z,rad];
