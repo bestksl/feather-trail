@@ -333,7 +333,7 @@ const Wildlife=(()=>{
     return pick(preferred.length&&Math.random()<.82?preferred:points);
   }
   function chooseSpot(id,points){
-    if((id===16||id===25)&&points.length){
+    if((id===16||id===25||id===17||id===68)&&points.length){
       const shoal=points.filter(p=>p.shore);
       if(shoal.length&&Math.random()<.76)return pick(shoal);
     }
@@ -358,6 +358,12 @@ const Wildlife=(()=>{
   const sheltered=a=>!!feeding?.sheltered(a);
   function territory(species){
     const choices=habitat(species);
+    // Spoonbills can share mapped shallows, subject to the same
+    // reservation and separation checks as any other feeding bird.
+    if(feeding&&(species===17||species===68)&&!choices.some(p=>p.shore==='water')){
+      const flats=feeding.spots(6);
+      if(flats?.length)return choices.concat(flats.map(([x,y,z])=>Object.assign([x,y,z],{shore:'water'})));
+    }
     if(feeding&&(species===16||species===25)){
       // Reuse the mapped egret shoals. On the river, also sample the
       // exposed margins of the same sediment bars drawn in the mesh.
