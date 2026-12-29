@@ -116,16 +116,16 @@ const ParkRoute=(()=>{
   // Check the swept footprint, not just waypoint centres. The circular
   // tree and fence collisions are exact. Terrain and doorways use the
   // actual walk surface. Every link must pass the same slope check.
-  function open(a,b,r=.24,below=false){
+  function open(a,b,r=.24,below=false,surveyed=false){
     const [x,z]=a,dx=b[0]-x,dz=b[1]-z,d2=dx*dx+dz*dz;
     if(network.riding&&Shushan.underpass?.(x+dx/2,z+dz/2))below=true;
     if(!d2)return clear(x,z,r,below)&&(!network.riding||!walkOnly(x,z));
-    if(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1],4,false,below)===BLOCKED)return false;
-    const temple=yard(x,z)||yard(...b);
+    if(!surveyed&&(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1],4,false,below)===BLOCKED))return false;
+    const temple=!surveyed&&(yard(x,z)||yard(...b));
     const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
     for(let i=0;i<=n;i++){
       const u=x+dx*i/n,v=z+dz*i/n;
-      if(!Shushan.walkable(u,v,r))return false;
+      if(!surveyed&&!Shushan.walkable(u,v,r))return false;
       // Keep grid diagonals from shaving a wall corner at the gate.
       if(temple&&i&&i<n&&(!Shushan.walkable(u+dz*.025/d,v-dx*.025/d)||
           !Shushan.walkable(u-dz*.025/d,v+dx*.025/d)))return false;
@@ -168,17 +168,30 @@ const ParkRoute=(()=>{
     }
     return result;
   }
-  function* build(sliced=false){
+  function* build(sliced=false,record=null){
     if(!bins)index();
     const riding=network.riding;
     let until=sliced?performance.now()+4:Infinity;
     const nodes=[],grid=new Map();
     const routes=lines(),street=routes.indexOf(Shushan.northRoad);
+    // Only the invariant terrain tests for signed connectors are baked.
+    // Recheck the actual obstacle bins for this outing, including all
+    // season-specific trees. Off-network pins always do the full test.
+    const grades=riding&&Shushan.v5&&!record&&typeof Dashu5Grades!=='undefined'&&Dashu5Grades;
+    const surveyed=grades&&grades.layout===JSON.stringify(routes.map(line=>line.length));
+    const closed=surveyed&&atob(grades.closed);
+    let cursor=0;
+    if(record)record.layout=JSON.stringify(routes.map(line=>line.length));
     function link(i,j,d){
       const a=nodes[i],b=nodes[j];
       const below=(a.id===street||b.id===street)&&Shushan.underpass(...a.p);
       if(below&&a.id!==b.id)return; // no turn from road to bridge above
-      if(!open(a.p,b.p,.24,below))return;
+      const edge=cursor++;
+      if(surveyed&&(closed.charCodeAt(edge>>3)&1<<(edge&7)))return;
+      if(!open(a.p,b.p,.24,below,surveyed)){
+        if(record)record.closed.push(edge);
+        return;
+      }
       const weight=d*(a.walk||b.walk?3:1);
       a.edges.push([j,weight]);b.edges.push([i,weight]);
     }
@@ -218,7 +231,16 @@ const ParkRoute=(()=>{
       node.main=true;road.push(i);
       for(const [j] of node.edges)if(!nodes[j].main)pending.push(j);
     }
+    if(record)record.edges=cursor;
     return {nodes,road,grid,stops:new Map(),riding};
+  }
+  // Build tool entry point. Never derive a shared survey from a live scene.
+  function survey(){
+    if(obstacles.length||!Shushan.v5)throw Error('Need the unloaded 5.0 terrain');
+    const profile={closed:[]};
+    network={riding:true};
+    build(false,profile).next();
+    network=null;return profile;
   }
   // Checking the entire mountain's grades in a single input event can
   // freeze the HUD. Resume the same construction across animation frames.
@@ -449,5 +471,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,prepareRide,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
+  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,prepareRide,survey,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();
