@@ -1472,9 +1472,14 @@ const BirdFlight=(()=>{
   // Sculpt a folded bird from the same plumage and alpha mask used by the
   // flight rig. Sample once, in bill-right image widths, relative to its feet.
   // The head has its own mesh rings so looking back never turns the breast.
+  const swimBelly=id=>id===80?.685:id===81?.704:id===109?.74:0;
+  const swimDepth=run=>.094-(run?run.drive*(.294+.056*run.spring):0);
   function folded(bird,image,mask,eye,right,water,compact=false){
     const aspect=image.height/image.width;
-    let fx=right?bird.fx:1-bird.fx,fy=bird.fy*aspect;
+    // Standing plates need a belly pivot on the water. Only the two
+    // rails can raise their legs above it. Phalaropes keep paddling.
+    const belly=water&&swimBelly(bird.id),rail=water&&(bird.id===80||bird.id===81);
+    let fx=right?bird.fx:1-bird.fx,fy=(belly||bird.fy)*aspect;
     const ex=right?eye[0]:1-eye[0],ey=eye[1]*aspect;
     const stride=mask.length===9216?1:4;
     const opaque=(i,j)=>i>=0&&i<96&&j>=0&&j<96&&mask[(j*96+(right?i:95-i)+1)*stride-1]>115;
@@ -1534,7 +1539,7 @@ const BirdFlight=(()=>{
       if(x>front)break;
       const throat=ease((x-skull+1.35*radius)/(1.19*radius));
       const cut=water?breastY*ease((x-fx+.026)/max(.05,ex-fx-radius)):breastY*throat;
-      const chest=column(x,cut,x<fx-.15?aspect:fy-leg,fy*.68);
+      const chest=column(x,cut,x<fx-.15&&!belly?aspect:fy-leg,fy*.68);
       if(!chest)continue;
       const r=.5*(chest.bottom-chest.top);
       const z=min(.195,r*.85,(fy-ey)*.34);
@@ -1641,6 +1646,38 @@ const BirdFlight=(()=>{
         }
       }
     }
+    // Add both hocks, long splayed toes and primary feathers to the same
+    // draw as the bird. Resting birds exclude them from the draw range.
+    const bodyIndices=index.length;
+    const feathers=compact?5:8;
+    if(rail){
+      // Sample the centre of each plate's own tarsus, not the transparent
+      // gap between the grey coot leg and the yellow-green moorhen leg.
+      const legU=bird.id===81?.365:.391;
+      for(const side of [-1,1]){
+        for(let part=0;part<5;part++){
+          const start=pos.length/3;
+          for(let k=0;k<15;k++){
+            const rad=(part?(bird.id===81?.016:.008):.015)*(k>=10?.59:1);
+            const c=cos(k*2*PI/5),s=sin(k*2*PI/5);
+            vertex(part?0:c*rad,part?c*rad:0,s*rad,legU,.825*aspect,.82+.21*c);
+          }
+          tube(start,2,5);
+        }
+      }
+      // Each flight feather is a tapered ribbon. The roots overlap,
+      // the tips separate as the wrist extends.
+      for(const side of [-1,1])for(let n=0;n<feathers;n++){
+        const start=pos.length/3,f=n/(feathers-1);
+        for(let k=0;k<4;k++)for(const edge of [-1,1]){
+          const r=k/3,width=(k===3?.38:.69)/feathers;
+          const chord=f+edge*width;
+          vertex(r,chord,side,.56-.25*r-.127*chord,(.317+.139*chord)*aspect,.96-.19*r);
+          const i=pos.length/3-1;
+          if(k&&edge===1)index.push(i-3,i-2,i-1,i-1,i-2,i);
+        }
+      }
+    }
     const geometry=new T.BufferGeometry();
     geometry.userData.species=bird.id;
     geometry.setIndex(index);
@@ -1652,14 +1689,56 @@ const BirdFlight=(()=>{
     const q=new T.Quaternion(),origin=new T.Vector3(),screen=new Float32Array(rest.length/3*2);
     const contact={heading:0,ex:0,ey:0,ez:0,eyeZ:0};
     const rig={geometry,q,origin,screen,contact,pose,headStart,feetStart};
+    function patter(run,waterY,p,drive,stroke){
+      let k=feetStart*3;
+      geometry.setDrawRange(0,drive>0?index.length:bodyIndices);
+      if(!drive){
+        // projectMesh and the eye mask also see the position buffer.
+        p.fill(0,k);return;
+      }
+      function joint(x,y,z){
+        for(let i=0;i<5;i++,k+=3){
+          p[k]=x+rest[k];p[k+1]=y+rest[k+1];p[k+2]=z+rest[k+2];
+        }
+      }
+      for(let side=-1;side<=1;side+=2){
+        // Zero phase is the instant this foot strikes. The toe sweeps
+        // backwards at contact while the other leg recovers above water.
+        const phase=PI*(run.phase+(side===run.side?0:1));
+        const sweep=-sin(phase),raise=(1-cos(phase))*.5;
+        const z=side*(bird.id===81?.134:.123),x=sweep*.37*drive;
+        const y=waterY-.009+.168*raise*drive;
+        joint(-.055,.106,z*.53);
+        joint(x*.52-.119,blend(.105,y,.53)+.036*raise,z*.85);
+        joint(x,y,z);
+        for(let toe=-1;toe<=2;toe++){
+          const reach=toe===2?-.07:toe===0?.215:.164;
+          const dx=reach*(1-.77*raise),dz=toe===2?0:toe*.081*(1-.66*raise);
+          joint(x,y,z);joint(x+dx*.54,y+.012,z+dz*.51);
+          joint(x+dx,y+.005+.032*raise,z+dz);
+        }
+      }
+      for(;k<p.length;k+=3){
+        const r=rest[k],chord=rest[k+1],side=rest[k+2];
+        const sweep=drive*(.82+.14*stroke);
+        const extension=r*(.66+.22*sin(PI*chord)-.36*chord);
+        const flap=.68+.62*stroke-.19*r;
+        const reach=extension*sweep;
+        p[k]=.12-.303*chord-r*(.131+.218*(1-drive))+.175*reach;
+        p[k+1]=.238+.045*sin(PI*r)-.074*chord+reach*sin(flap)-.038*r*r;
+        p[k+2]=side*(.09+.047*sin(PI*chord)+reach*cos(flap));
+      }
+    }
     function pose(a,camera,cam,focal,length,detail,calling,edge=false){
       const heading=a.bearing,vy=sin(heading),vx=cos(heading);
       origin.set(a.x,a.y,a.z);
-      if(water&&!edge)origin.y-=length*(.045+.164*(a.water?.feed||0));
+      const run=a.water?.run,drive=run?.drive||0,stroke=run?.stroke||0;
+      const floatDepth=(belly?swimDepth(run):.045)+.164*(a.water?.feed||0);
+      if(water&&!edge)origin.y-=length*floatDepth;
       q.set(0,-sin(heading*.5),0,cos(heading*.5));
       if(edge){
         contact.heading=heading;contact.eyeZ=length*eyeZ;contact.depth=length*depth;
-        contact.ex=a.x+vx*(ex-fx)*length;contact.ey=a.y+(fy-ey-(water?.045:0))*length;contact.ez=a.z+vy*(ex-fx)*length;
+        contact.ex=a.x+vx*(ex-fx)*length;contact.ey=a.y+(fy-ey-(water?floatDepth:0))*length;contact.ez=a.z+vy*(ex-fx)*length;
         return contact;
       }
       const phase=a.phase||0,t=a.time||0,id=bird.id;
@@ -1679,7 +1758,7 @@ const BirdFlight=(()=>{
       const breathe=sin(clock*(fast?5.4:3.8)+.45*sin(1.6*clock));
       const dipping=water?clamp((a.water?.feed||0)*3.3):clamp(abs(a.tilt||0)*1.8);
       const settling=a.impact!=null?ease(a.impact/.25):a.untilFlight!=null?ease(a.untilFlight/.25):1;
-      const active=detail*(1-dipping)*settling;
+      const active=run?0:detail*(1-dipping)*settling;
       const gesture=action?.display,h=action?.progress||0,style=action?.style||0;
       const occupied=gesture?pulse(h,0,.13,.69,.18):0;
       const free=active*(1-occupied)*(hop?1-.8*max(hop.push,hop.tuck,hop.load,hop.reach,hop.land):1);
@@ -1687,7 +1766,7 @@ const BirdFlight=(()=>{
       const seek=free*((variation<0?-1:1)*turn-.72*again);
       const call=calling?free*(.53+.47*cos(23*t+phase)):0;
       const steady=free*follow;
-      const waterBeat=water&&a.mode==='swim'?active*sin(6.35*clock+.5*sin(clock*2.24)):0;
+      const waterBeat=water&&a.mode==='swim'?active*(a.water?.nod??sin(6.35*clock+.5*sin(clock*2.24))):0;
       const land=a.impact==null?0:detail*(pulse(a.impact,0,.068,.02,.136)-.21*pulse(a.impact,.16,.055,0,.097));
       const launch=a.untilFlight==null?0:detail*pulse(.26-a.untilFlight,.02,.13,.04,.07);
       const crouch=hop?max(hop.load,hop.land):0;
@@ -1719,17 +1798,18 @@ const BirdFlight=(()=>{
       const sway=radius*(.14*load+.13*steady+.094*waterBeat);
       const tailAngle=free*(water?.07:.19)*(flick-.27*follow)+.134*load-.114*push+
         (shake?.075*shake*sin(wave-1.28):0)-.124*stretch+
-        .16*(action?.tail||0)+.036*rustle*sin(39*t+phase);
+        .16*(action?.tail||0)+.036*rustle*sin(39*t+phase)+drive*(.115+.061*stroke);
       const headYaw=relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
         cock*.73+sky*(.36+style*.24)-.58*stretch)+.18*flutter;
-      const headPitch=bow+(water?0:.43*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
+      const headPitch=bow+.133*drive+(water?0:.43*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
         .167*turnBack-.69*strokes-.34*wing+.056*flutter+sky*.61-cock*.22+.16*stretch;
       const roll=side*(cock*(.37+.132*style)-.17*sky+.117*stretch)+.09*seek;
       const cr=cos(roll),sr=sin(roll);
       const ch=cos(headYaw),sh=sin(headYaw),cp=cos(headPitch),sp=sin(headPitch);
       const neckX=hinge*ca-(fy-ey)*sa+sway;
       const neckY=(fy-ey)*ca+hinge*sa+rise;
-      const hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes);
+      const reach=rail?.051*waterBeat+.103*drive:0;
+      const hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes)+reach;
       const hy=neckY+radius*(.075*abs(seek)+.123*call+.065*waterBeat-.18*strokes+.12*turnBack);
       const hz=side*depth*(.57*turnBack+.19*strokes)+.16*radius*sh;
       // Use one position buffer and one draw for neck, torso, feet and tail.
@@ -1749,7 +1829,8 @@ const BirdFlight=(()=>{
         const x=rest[k]*cp-y*sp;
         p[k]=hx+x*ch-z*sh;p[k+1]=hy+rest[k]*sp+y*cp;p[k+2]=hz+x*sh+z*ch;
       }
-      for(let k=feetStart*3;k<p.length;k+=3){
+      if(rail)patter(run,run?(a.water.line-origin.y)/length:0,p,drive,stroke);
+      else for(let k=feetStart*3;k<p.length;k+=3){
         const x=rest[k],y=rest[k+1],knee=clamp((y-.019)/(leg+.031));
         p[k]=x+knee*(x*(ca-1)+sway-y*sa)-.025*load*knee*(1-knee)+.037*tuck*(1-knee);
         p[k+1]=y+knee*(rise+x*sa+y*(ca-1))+.085*tuck*(1-knee);
@@ -1876,5 +1957,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {forageTrace,morsel,plumage,folded,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
+  return {forageTrace,morsel,plumage,folded,swimBelly,swimDepth,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
 })();
