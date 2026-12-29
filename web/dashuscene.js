@@ -443,7 +443,11 @@ const DashuScene=(()=>{
         if(pine)batch.leaves.push([x,y+h*.96,z,width*.94,h*.6,width,hue,a+.56]);
       }
       const o={x,z,r:r*1.12};
-      if(h>6&&S.trail(x,z)<9)o.bark=[x,y+2.5,z,r*.9];
+      if(h>6&&S.trail(x,z)<9){
+        // Match the six-sided stem, including its buried lower end.
+        const taper=-.35*r/(h*.7+1);
+        o.bark=[x,y+2.5,z,r+taper*(3.5+.03*h),0,0,taper,6];
+      }
       obstacles.push(o);
       return [x,y,z,h];
     }

@@ -305,7 +305,9 @@ const Habitat=(()=>{
         obstacles[obstacles.length-1].isTree=true;
         if(perch){
           const b=foot.clone().lerp(mid,.54);
-          obstacles[obstacles.length-1].bark=[b.x,b.y,b.z,rad];
+          const dy=mid.y-foot.y;
+          obstacles[obstacles.length-1].bark=[b.x,b.y,b.z,rad*(1-.38*.54),
+            (mid.x-foot.x)/dy,(mid.z-foot.z)/dy,-.38*rad/dy,7];
         }
         for(let k=0;k<5;k++){
           const a=k*1.26;
