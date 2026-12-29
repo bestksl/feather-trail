@@ -1901,7 +1901,8 @@ const BirdFlight=(()=>{
     geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
     const p=attr.array,q=new T.Quaternion(),origin=new T.Vector3(),bill=new T.Vector3();
-    const rig={geometry,origin,q,screen:new Float32Array(2*attr.count),neck,headStart,feetStart,bill,knot,pose};
+    const grip=new T.Vector3();
+    const rig={geometry,origin,q,screen:new Float32Array(2*attr.count),neck,headStart,feetStart,bill,grip,knot,pose};
     let k;
     function joint(x,y,z){
       for(let j=0;j<knot;j++,k+=3){
@@ -1931,13 +1932,22 @@ const BirdFlight=(()=>{
       const ch=cos(yaw),sh=sin(yaw),cp=cos(pitch),sp=sin(pitch);
       const reach=tipX*cp-billY*sp,tipHeight=tipX*sp+billY*cp;
       const neckDrop=fy-ey-drop-.055*sight+.075*watch+.046*w;
-      const extend=tall?.31:.196;
+      const reachAtContact=bx*cos(g.lean)+(by-height)*sin(g.lean)+.039;
+      const billSpan=hypot(tipX,billY)*cos(g.angle);
+      const extend=g.hunt&&a.water.remaining!=null?
+        clamp(a.water.remaining/length-reachAtContact-billSpan,.12,min(.56,.21+.65*neckLength)):tall?.31:.196;
       const hx=blend(skull-fx+.109*sight+.037*w-.056*watch+shift,ax+extend*ch,d);
       const target=a.water?(a.water.line-a.y)/length:0;
       const hy=blend(neckDrop,target-tipHeight-.007,d),hz=sway+(.051+extend*d)*sh;
-      if(a.water?.wavePhase!=null){
-        const h=.83*g.mark,dist=extend+hypot(tipX,billY)*cos(g.angle);
-        const u=bx*cos(g.lean)+(by-height)*sin(g.lean)+.039+dist*cos(h);
+      if(g.hunt&&a.spray){
+        // The strike is attached to the *world* tip at full reach.
+        // It must not follow a retracting neck, the lens or the fish.
+        const offset=(reachAtContact+extend+billSpan)*length-a.water.remaining;
+        a.spray.x=a.water.contact[0]+offset*cos(a.bearing);
+        a.spray.z=a.water.contact[2]+offset*sin(a.bearing);
+      }else if(!g.hunt&&a.water?.wavePhase!=null){
+        const h=.83*g.mark,dist=extend+billSpan;
+        const u=reachAtContact+dist*cos(h);
         const v=(.051+dist)*sin(h);
         a.water.impact={x:a.x+length*(u*cos(a.bearing)-v*sin(a.bearing)),
           z:a.z+length*(u*sin(a.bearing)+v*cos(a.bearing))};
@@ -1971,15 +1981,30 @@ const BirdFlight=(()=>{
         p[k+2]=hz+x*sh+rest[k+2]*ch;
       }
       bill.set(hx+reach*ch,hy+tipHeight,hz+reach*sh).multiplyScalar(length).applyQuaternion(q).add(origin);
+      if(a.fish){
+        const slide=.89-.646*(a.action?.swallow||0);
+        grip.set(hx+slide*reach*ch,hy+slide*tipHeight,hz+slide*reach*sh);
+      }
       for(let leg=0;leg<2;leg++){
-        const side=leg?1:-1,lift=leg===g.lead?settle:0;
-        const x=side*.051+.042*lift,y=.004+.22*height*lift,z=side*.38*depth;
+        const side=leg?1:-1,foot=g.hunt&&a.water.feet?.[leg];
+        const lift=foot?foot.lift:leg===g.lead?settle:0;
+        let x=side*.051+.042*lift,y=.004+.22*height*lift,z=side*.38*depth;
+        if(foot){
+          const u=(foot.x-a.x)/length,v=(foot.z-a.z)/length;
+          x=u*cos(a.bearing)+v*sin(a.bearing);
+          z=v*cos(a.bearing)-u*sin(a.bearing);
+          y=.004+(foot.y-a.y)/length;
+        }else if(g.hunt&&bird.id===6){
+          x=side*.0465/length;z=side*.043/length;
+        }
         joint(.024+shift+.016*side,height+.055-drop,z*.65+sway);
-        joint(-.036+.041*side+.42*shift-.052*lift,height*.545-.55*drop+.073*lift,z+.43*sway);
+        joint(-.036+.041*side+.42*shift-.052*lift+(foot?.42*x:0),
+          height*.545-.55*drop+.073*lift,z+.43*sway);
         joint(x,y,z);
+        const fold=foot?lift:0;
         for(const toe of [-1,1]){
-          joint(x-.026,y,z);joint(x+.051,y+.006,z+toe*.022);
-          joint(x+.097,y-.004,z+toe*.039);
+          joint(x-.016,y,z);joint(x+.051-.014*fold,y+.006-.028*fold,z+toe*.022);
+          joint(x+.097-.036*fold,y-.004-.057*fold,z+toe*(.039-.013*fold));
         }
       }
       attr.needsUpdate=true;

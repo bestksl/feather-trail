@@ -2036,6 +2036,14 @@ const Wildlife=(()=>{
       shared:!!a.path,wait:a.wait||0};
     if(climb)p.climb=climb;
     if(!tr)feeding?.pose(a,t,p);
+    if(!low&&!tr&&p.water?.watch!=null){
+      // Reuse the shoal's timed catch or miss. Do not start an
+      // unrelated foraging cycle while an actual fish is in reach.
+      const w=p.water;
+      p.reach={hunt:true,amount:w.strike||0,swallow:w.swallow||0,check:w.ready||0,
+        settle:0,lead:0,side:0,lean:id===29?.156:.109,angle:id===29?1.17:1.265};
+      p.bearing=w.watch;p.phase=a.phase;p.time=t;p.tempo=rhythm(id);
+    }
     if(id===7&&water&&mandarin&&(a===mandarin||a===mandarin.leader))accompany(a,p,t);
     if(!low&&!a.path&&rail(id)&&water)railPose(a,p,t);
     if(!low&&!a.path&&id===109&&!tr&&water){
@@ -2054,7 +2062,7 @@ const Wildlife=(()=>{
       p.tilt=-restFace[id]*.62*Math.max(0,Math.sin(angle*2))**4*strength;
       p.action={stage:'旋游取食'};
     }
-    if(!low&&!a.path&&!tr&&!p.action&&!a.feeding&&!a.pond&&!trunk&&!a.towerSeat){
+    if(!low&&!a.path&&!tr&&!p.reach&&!p.action&&!a.feeding&&!a.pond&&!trunk&&!a.towerSeat){
       if(a.at.layer==='ground'&&a.at.soil)groundForage(a,p,t);
       else stationary(a,p,t);
     }

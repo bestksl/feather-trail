@@ -723,8 +723,6 @@ const World = (() => {
     const plumage=a.action?.tail!=null||a.action?.crest!=null;
     if((plumage||a.footwork)&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
-    if(water?.wading&&(water.strike||water.contact))
-      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     // A bird that fills the finder needs the same joints at 25 m as at
     // 5 m. Cull before posing and ease the extra motion in over 10–41 px.
@@ -750,9 +748,13 @@ const World = (() => {
           if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
           return {id,key,x,y,z,mode,air,wing,flight:false,rig,rigKey,length:base,plate,water,dx:a.dx,dz:a.dz,
             inFrame:frame.visible,maskKey:id,tree:a.tree,guest:a.guest,shared:a.shared,wait:a.wait,
-            action:a.action,stage:a.action?.stage,flip,...frame};
+            fish:a.fish,spray:a.spray,action:a.action,stage:a.action?.stage,flip,...frame};
         }
       }
+    }
+    if(water?.wading&&(water.strike||water.contact)){
+      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
+      tilt=a.tilt;
     }
     if(a.climb&&masks[plate]&&depth>.08){
       const size=s*body;
@@ -1516,7 +1518,7 @@ const World = (() => {
           const fx=b.flip?1-b.pivotX:b.pivotX;
           const offset=Fishing.billReach(b.id,fx,b.height/b.width,skim)*(b.flip?-b.width:b.width);
           ring.position.set(b.x+offset*Math.cos(cam.yaw),line+.013,b.z+offset*Math.sin(cam.yaw));
-        }else if(foot)ring.position.set(foot.x,line+(b.water.bank||b.water.lower!=null?.0015:.019),foot.z);
+        }else if(foot)ring.position.set(foot.x,line+(b.water.bank||b.water.watch!=null||b.water.lower!=null?.0015:.019),foot.z);
         else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
         const radius=b.water.bank?Math.min(1,Math.max(.39,(b.length??.28)*2))*(.016+.205*f):
@@ -1546,7 +1548,11 @@ const World = (() => {
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
     const swallow=b.action?.swallow??0;
     prey.visible=true;prey.userData.flex(t,(1-swallow)*(b.action?.twitch??1));
-    if(b.rig){
+    if(b.rig?.grip){
+      prey.position.copy(b.rig.grip);
+      prey.rotation.set(.09,.94-.83*swallow,-.56+2.96*swallow+.052*Math.sin(t*9));
+      prey.scale.setScalar(.202*b.fish);
+    }else if(b.rig){
       const bill=b.rig.bill;
       prey.position.set(bill.cx,bill.cy,0);
       prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
@@ -1598,7 +1604,7 @@ const World = (() => {
           mesh=new T.Mesh(b.rig.geometry,rigMaterial(texture(b),b.action?.aboveHaze));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
-          if(b.water)clipWater(mesh);
+          if(b.water||b.rig.grip)clipWater(mesh);
           if(b.gait&&!b.gait.nurse){
             const shade=footShadow();shade.rotation.x=-Math.PI/2;mesh.add(shade);
           }

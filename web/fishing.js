@@ -312,7 +312,7 @@ const Fishing=(()=>{
         const hit=roll(key+3)<.67;
         const hover=a.id===179&&roll(key+4)<.8;
         const fly=king&&plunge(a.at,dive,distance,Wildlife.frequency(a.id),hit,hover,roll(key+6)<.46);
-        event={time,hit,dive,fly,hover,c:dx/distance,s:dz/distance};
+        event={time,hit,dive,fly,hover,c:dx/distance,s:dz/distance,distance,bearing:atan2(dz,dx)};
         if(fly)event.drops=runoff(fly,distance,dive[1],event.c,event.s);
       }
       plans.set(a,{at:a.at,phase,cycle,event});
@@ -328,6 +328,12 @@ const Fishing=(()=>{
       const basin=seats.get(a.at);
       if(basin?.feeding.shoals.includes(a.at)&&kind(a.id)==='shoals')p.water={wading:true,line:basin.feeding.line,feed:0,landed:-Infinity};
       const event=plan(a,t);
+      // Hold the bearing through the wait and retreat. The camera may
+      // circle the bird while the foot contacts and fish stay in place.
+      if(p.water?.wading){
+        p.water.watch=event?.bearing??a.phase;
+        p.water.remaining=event?.distance;
+      }
       if(!event)return;
       const {time,hit,dive,fly,c,s}=event,age=t-time;
       if(age<(event.hover?-2.25:-2)||age>3.15)return;
@@ -375,6 +381,9 @@ const Fishing=(()=>{
         p.tilt=Wildlife.facing(a.id)*(-.91*strike+.24*swallow);
         p.poseY*=1-compression*strike;
         p.water.strike=strike;
+        p.water.swallow=swallow;
+        p.water.ready=pulse(age,-1.8,-.81,-.29,-.17);
+        p.water.remaining-=4*step;
         if(step){
           function foot(progress,i){
             const {at,lift}=Wildlife.stride(progress,i),side=i?.043:-.043;
