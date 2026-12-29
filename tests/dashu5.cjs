@@ -674,6 +674,38 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       const on=reduced?0:1;
       assert.ok(Math.abs(report.lifting-.48*on)<1e-5);
       assert.deepEqual(report,{outside:on,lifting:report.lifting,finder:0,zoom:0,shutter:0,back:on,above:0,stable:true,shared:true,time:6*on,jpeg:true});
+      if(!reduced){
+        // Sample the rendered scene without HUD, hands or birds. These wide
+        // bounds guard against both crushed foliage and a blue daylight cast.
+        const light=await page.evaluate(()=>{
+          const thumbnail=document.createElement('canvas');
+          thumbnail.width=160;thumbnail.height=100;
+          const ctx=thumbnail.getContext('2d',{willReadFrequently:true});
+          function read(name,yaw,pitch,forward,right){
+            const s=Shushan.stations.find(s=>s.name===name);
+            const x=s.x+forward*Math.sin(s.yaw)+right*Math.cos(s.yaw);
+            const z=s.z-forward*Math.cos(s.yaw)+right*Math.sin(s.yaw);
+            Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw,pitch,frame:1,mm:World.wide,bob:0,sway:0});
+            World.project();World.draw(6.5,[],null);
+            ctx.drawImage(canvas,0,0,160,100);
+            const data=ctx.getImageData(0,0,160,100).data;
+            let sum=0,black=0,blue=0;
+            for(let i=0;i<data.length;i+=4){
+              const y=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];
+              sum+=y;if(y<10)black++;
+              blue+=data[i+2]-data[i];
+            }
+            const count=data.length/4;
+            return {mean:sum/count,shadow:black/count,cast:blue/count};
+          }
+          return {woods:read('西峰云台',.25,.018,7,0),pond:read('西扩北塘',.475,.038,2.5,-2.9)};
+        });
+        const {woods,pond}=light;
+        assert.ok(woods.mean>24&&woods.shadow<.16,'lost forest detail '+JSON.stringify(light));
+        assert.ok(pond.mean>44&&pond.mean<64&&pond.cast<35&&pond.mean>woods.mean+7,
+          'moonlight balance '+JSON.stringify(light));
+        console.log('PASS night shade and open shoreline',light);
+      }
     }
     console.log('PASS summer night meadow, lift, exposure, motion preference and seasonal limits');
     assert.deepEqual(errors,[]);

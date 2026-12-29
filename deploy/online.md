@@ -1,5 +1,16 @@
 # 联网网页版发布
 
+## 从个人仓库合入组织
+
+以下用 `origin` 表示组织仓库 `light-witness-lab/feather-trail`，用 `personal` 表示维护者自己的 GitHub Fork。
+
+1. 从最新的 `origin/main` 建立工作分支。用 `git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT` 核对个人署名，尤其要检查仓库配置是否覆盖了全局设置。
+2. 在项目内设置 `git config --local remote.pushDefault personal`。提交后用 `git push --dry-run` 核对目标，再用 `git push -u personal HEAD` 推送工作分支。
+3. 测试通过后，从个人分支合入组织的 `main`，保留来源分支和合并记录。合并前若组织主分支有新改动，先整合到个人分支并复测。
+4. 重新获取两个远端的引用，确认个人分支提交已包含在 `origin/main` 中。用 `git diff --exit-code <已测试提交> origin/main` 核对发布内容。若有差异，按合入后的版本重新构建和测试。个人 `main` 只做快进同步。
+
+## 构建与校验
+
 在仓库根目录运行 `npm run test:online`，已有系统 Chrome 时可以用 `CHROME_CHANNEL=chrome npm run test:online`。它会先执行 `npm run build:online`，再用隔离浏览器模拟掉线、坏响应和版本变化。
 
 静态站点的发布目录是 **dist/online/**。构建时会同时生成 **dist/online-version.conf** 和 **dist/online-routes.conf**。每次发布都要从同一次构建取得 index.html、version.json、web-update.js、其他 JS、CSS 和素材。将站点文件放在发布目录的 web/ 下，两个 .conf 放在 web/ 同级，完整校验后原子切换站点链接。保留前一目录，回滚时整个目录一起切换。直接部署 web/ 会遗漏联网检测。

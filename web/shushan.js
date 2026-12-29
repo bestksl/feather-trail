@@ -1139,14 +1139,16 @@ const ShushanLocal=(()=>{
     const bark=swatch(0,0),basalt=swatch(1,0),litter=swatch(0,1),soil=swatch(1,1);
     const sky=texture('mountsky'),moss=texture('moss-small');
     sky.wrapS=sky.wrapT=T.ClampToEdgeWrapping;
-    const sun=new T.DirectionalLight(night?0xd9e6ee:[0xffebb5,0xffe0a6,0xffd59a,0xffefdc][season],night?.94:winter?2.42:4.31);
+    // Fill the unlit sides of vertical trunks with skylight. Keep the
+    // key light low so patches of moonlight still show across the trail.
+    const sun=new T.DirectionalLight(night?0xe1ebef:[0xffebb5,0xffe0a6,0xffd59a,0xffefdc][season],night?1.06:winter?2.42:4.31);
     sun.position.set(-56,32,-28);sun.target.position.set(-90,0,0);
     if(night)sun.position.set(-68,15.5,-50);
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-115,right:115,top:115,bottom:-115,near:1,far:260});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.028;
-    scene.add(sun,sun.target,new T.HemisphereLight(night?0x96a4be:0xb0daff,night?0x716579:0x849bb3,night?.52:winter?1.96:1.8));
-    scene.fog=new T.FogExp2(night?0x2a353d:[0xacc9cf,0x9bbbc5,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
+    scene.add(sun,sun.target,new T.HemisphereLight(night?0xa5bcd2:0xb0daff,night?0x978999:0x849bb3,night?.74:winter?1.96:1.8));
+    scene.fog=new T.FogExp2(night?0x334955:[0xacc9cf,0x9bbbc5,0xedc399,0xb5d5f2][season],night?.018:winter?.016:.011);
     const groundHaze=scene.fog.density;
     const uniforms={season:{value:season},sky:{value:sky},time:{value:0},south:{value:0},night:{value:night},strength:{value:1}};
     const panorama=`

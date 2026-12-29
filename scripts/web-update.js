@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['入口的树麻雀会在近处啄食，受惊后分批飞离。','林间看亲鸟轮流喂雏，水边看鸳鸯结伴、鹗俯冲捕鱼。','大蜀山的山雾、月色和水波更细腻，湖边首次举镜更流畅。'];
+  const notes=['大蜀山夜观时，树影里的小径更容易看清了。','月光掠过草尖，夏夜的流萤在林缘成群闪烁。','走到西扩北塘，看看月光在水面上随波荡开。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

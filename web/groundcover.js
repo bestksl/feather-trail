@@ -122,6 +122,14 @@ const gladeWindGLSL=`
     return vec2(smoothstep(-1.08,.89,light),gust);
   }
 `;
+// One broad moving break in the cloud deck, broken up further by leaves.
+// Terrain and grass share the phase even while crossing a tile boundary.
+const moonPatchGLSL=`
+  float moonPatch(vec2 leaves,vec2 breeze){
+    float opening=leaves.x+.116*(leaves.y-.5)+.154*(breeze.x-.5);
+    return smoothstep(.434,.652,opening)*(.71+.29*breeze.x);
+  }
+`;
 // Both bands occupy a single fixed instance buffer. Each is a toroidal
 // grid: only refill its leading rows/columns as the player moves. One
 // wide spray replaces several fine tufts beyond the first few metres.
@@ -150,6 +158,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
       uniform vec2 range2;
       uniform sampler2D shade,sunPatches;
       ${gladeWindGLSL}
+      ${night?moonPatchGLSL:''}
       attribute vec4 anchor,shape,grade;
       varying vec2 tile;
       varying vec3 pigment;
@@ -183,13 +192,14 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
                    .516-.5*floor(index*.25)+tip*.474);
         vec2 uv=(anchor.xz*vec2(1.,-1.)+vec2(2480.,2000.))/4000.;
         vec2 patchUV=anchor.xz*mat2(.068,.087,-.132,.049);
-        float gap=texture2D(sunPatches,patchUV).r;
         float sky=texture2D(shade,uv).r;
         ${night?`
-        float lit=smoothstep(.44,.75,gap+.18*(sky-.63));
-        pigment=mix(vec3(.032,.052,.072),vec3(.124,.192,.2),lit);
-        pigment*=mix(.42,.89,tip)*mix(.72,grade.z,fade);
+        patchUV+=vec2(.009,-.006)*breeze.y;
+        float lit=moonPatch(texture2D(sunPatches,patchUV).rg,breeze)*(.31+.69*sky);
+        pigment=mix(vec3(.043,.087,.108),vec3(.238,.414,.312),lit);
+        pigment*=mix(.46,.96,tip)*mix(.72,grade.z,fade);
         `:`
+        float gap=texture2D(sunPatches,patchUV).r;
         float sun=smoothstep(.18,.96,sky+.69*(gap-.49));
         pigment=mix(vec3(.21,.427,.59),vec3(1.22,1.07,.736),sun);
         pigment*=mix(.66,1.18,tip)*mix(.76,grade.z,fade);
@@ -197,7 +207,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         pigment*=.89+.16*breeze.x+.045*breeze.y+.043*ripple;
         // Let tips catch the light only in open gaps between crowns.
         float glint=tip*smoothstep(.52,.96,breeze.y+.12*ripple);
-        ${night?'pigment+=vec3(.032,.045,.048)*lit*glint;':`
+        ${night?'pigment+=vec3(.187,.217,.136)*lit*glint;':`
         pigment+=vec3(.31,.243,.115)*sun*glint;
         if(outer)pigment=mix(pigment,vec3(.29,.43,.28),.22);
         `}
@@ -325,23 +335,32 @@ function meadowLights(T,scene,anchor,count,time,reach,night){
         float seed=fract(dot(anchor.xz,vec2(.317,.731)));
         vec2 delta=cameraPosition.xz-anchor.xz;
         float dist=length(delta);
-        if(anchor.w<8.||seed>${night?'.308':'.414'}||dist>reach||dist<1.6){
+        if(anchor.w<8.||seed>${night?'.52':'.414'}||dist>reach||dist<1.6){
           gl_Position=vec4(2.,2.,2.,1.);return;
         }
         float phase=fract(dot(anchor.xz,vec2(.43,-.29)));
         hue=phase;
         float t=seconds*(.59+.38*phase)+57.*seed;
         ${night?`
-        vec3 p=anchor.xyz+vec3(.74*sin(t),.39+phase*.986+.215*sin(1.73*t),.53*cos(t*1.29));
+        // Small groups pulse in loose succession along the grass line.
+        // Use a field fixed to the meadow, independent of the camera.
+        float colony=dot(anchor.xz,vec2(.51,-.29))+.8*sin(anchor.z*.72);
+        float gathering=smoothstep(-.66,.56,sin(colony)+.42*cos(anchor.z*.89));
+        float pulse=.5+.5*sin(1.74*seconds+colony+2.9*phase+.57*sin(t));
+        vec3 p=anchor.xyz+vec3(.74*sin(t),.42+phase*.854+.24*sin(1.73*t),.53*cos(t*1.29));
         `: `
         // Sunlit pollen drifts in the same direction as the moving grass.
         vec3 p=anchor.xyz+vec3(1.62*sin(t*.64),.57+phase*2.55+.38*sin(1.3*t),-.65*sin(t*.64));
         `}
         vec4 eye=modelViewMatrix*vec4(p,1.);
-        float flash=.5+.5*sin(${night?'2.17*t+1.6*sin(t*.48)':'1.45*t'});
+        float flash=.5+.5*sin(${night?'1.91*t+1.6*sin(t*.48)':'1.45*t'});
+        ${night?`
+        flash=mix(flash,pulse,.57)*(.39+.67*gathering);
+        hue=.24*phase+.76*gathering;
+        `:''}
         intensity=level*(.018+.982*flash*flash)*smoothstep(1.6,3.6,dist)*(1.-smoothstep(.63*reach,reach,dist));
         uvGlow=position.xy;
-        eye.xy+=position.xy*(${night?'.096+.005*dist':'.038+.0015*dist'})*(.72+.49*flash);
+        eye.xy+=position.xy*(${night?'.109+.0068*dist':'.038+.0015*dist'})*(.72+.49*flash);
         gl_Position=projectionMatrix*eye;
       }`,
     fragmentShader:`
@@ -350,7 +369,7 @@ function meadowLights(T,scene,anchor,count,time,reach,night){
       void main(){
         float r=dot(uvGlow,uvGlow);
         ${night?`
-        vec3 glow=mix(vec3(.688,.94,.22),vec3(1.,.628,.14),hue)*exp(-5.1*r)*.419;
+        vec3 glow=mix(vec3(.62,1.,.27),vec3(1.,.79,.16),hue)*exp(-4.6*r)*.49;
         glow+=vec3(1.,.929,.541)*(1.-smoothstep(.001,.017,r));
         `: `
         vec3 glow=vec3(1.,.889,.539)*(.17*exp(-4.6*r)+.68*(1.-smoothstep(.005,.07,r)));

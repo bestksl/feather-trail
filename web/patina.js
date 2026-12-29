@@ -201,13 +201,19 @@ const Patina=(()=>{
       vec3 edge=smoothstep(vec3(-.0014),vec3(.0014),heights-d.y);
       float facing=max(0.,.404*d.x-.915*d.z);
       float wash=facing*facing;
-      vec3 light=nocturnal?mix(vec3(.041,.05,.072),vec3(.097,.112,.126),wash):
+      vec3 light=nocturnal?mix(vec3(.037,.067,.093),vec3(.078,.14,.159),wash):
         mix(vec3(.362,.554,.628),vec3(.797,.63,.46),wash);
-      vec3 shade=nocturnal?vec3(.004,.007,.013):vec3(.058,.184,.255);
+      vec3 shade=nocturnal?vec3(.007,.014,.024):vec3(.058,.184,.255);
       // Pools of light collect between the crests and the next ridge.
       vec3 edgeLight=1.-smoothstep(vec3(0.),vec3(.062,.047,.033),heights-d.y);
       vec3 side=texture2D(ridgeMap,vec2(u+.005,.5)).rgb;
       vec3 fold=clamp((samples-side)*.77,-.085,.085)*edgeLight;
+      if(nocturnal){
+        // The side of a fold facing the moon catches a thin rim. The
+        // inner valley picks up the warmer light below the cloud bank.
+        fold*=1.9;
+        light+=vec3(.021,.008,.002)*(1.-smoothstep(.01,.11,d.y));
+      }
       vec3 c=mix(skyColor,mix(light,shade,.21+.19*edgeLight.r+fold.r),edge.r);
       c=mix(c,mix(light,shade,.52+.18*edgeLight.g+fold.g),edge.g);
       c=mix(c,mix(light,shade,.79+.14*edgeLight.b+fold.b),edge.b);
@@ -256,7 +262,7 @@ const Patina=(()=>{
       float h=max(0.,ray.y),m=distance(ray,moon);
       float facing=max(0.,dot(ray,moon));
       float east=facing*facing;east*=east;
-      vec3 sky=mix(vec3(.027,.047,.063),vec3(.0026,.0056,.014),smoothstep(.015,.468,h));
+      vec3 sky=mix(vec3(.029,.083,.116),vec3(.004,.01,.028),smoothstep(.038,.463,h));
       sky=mix(sky,vec3(.0013,.0017,.0052),smoothstep(.41,.84,h));
       vec2 dome=ray.xz/(1.+h);
       float dust=texture2D(cloudField,dome*2.74).r;
@@ -265,7 +271,7 @@ const Patina=(()=>{
 
       float filament=texture2D(cloudField,dome*9.1+vec2(.21,.6)).r;
       float nebula=milky*smoothstep(.15,.38,h)*smoothstep(.26,.75,dust*.73+filament*.27);
-      sky+=mix(vec3(.026,.014,.029),vec3(.009,.027,.039),smoothstep(-.16,.11,band))*nebula;
+      sky+=mix(vec3(.036,.017,.051),vec3(.008,.044,.06),smoothstep(-.16,.11,band))*nebula;
       sky+=vec3(.038,.034,.032)*nebula*nebula*(1.-smoothstep(.01,.11,abs(band+.052*filament)));
       // One jittered candidate per cell. Feather the smaller ones at
       // walking FOV, while retaining a round core in the long lens.
@@ -282,7 +288,7 @@ const Patina=(()=>{
       sky+=mix(vec3(.63,.762,1.),vec3(1.,.877,.658),hash.x)*glint*smoothstep(.074,.257,h)*(.22+.47*star)*(1.-.81*east);
       // Very low, warm light from the city. Keep the upper sky dark.
       sky+=vec3(.089,.038,.012)*(1.-smoothstep(.008,.187,h))*(.35+.65*ray.x*ray.x);
-      sky+=vec3(.022,.041,.04)*east*(1.-smoothstep(.095,.365,h));
+      sky+=vec3(.045,.091,.072)*east*(1.-smoothstep(.075,.35,h));
       // A brief, gently fading trail behind the clouds. With motion
       // reduction the clock is zero and the sky stays still.
       float beat=mod(seconds+15.,29.);
@@ -305,15 +311,17 @@ const Patina=(()=>{
       float curl=texture2D(cloudField,mat2(3.73,-2.03,2.03,3.73)*p+.33).r;
       float wisp=texture2D(cloudField,10.4*p+.002*seconds).r;
       float density=.624*bank+.298*curl+.078*wisp-.166*h;
-      float cloud=smoothstep(.454,.61,density);
-      float silver=smoothstep(.43,.531,density)*(1.-smoothstep(.531,.611,density));
-      vec3 vapor=mix(vec3(.003,.004,.009),vec3(.014,.016,.024),curl+east*.12);
-      sky=mix(sky,vapor,.83*cloud);
-      sky+=vec3(.041,.045,.052)*silver*(.10+1.27*exp(-5.*m))*(.53+.9*wisp);
+      // Looking through more air near the horizon softens the cloud
+      // silhouettes, separating the lit sky from the mountain outline.
+      float cloud=smoothstep(.462,.597,density)*smoothstep(.057,.21,h);
+      float silver=smoothstep(.44,.524,density)*(1.-smoothstep(.524,.608,density));
+      vec3 vapor=mix(vec3(.004,.006,.017),vec3(.014,.025,.043),curl+east*.12);
+      sky=mix(sky,vapor,.86*cloud);
+      sky+=vec3(.087,.098,.106)*silver*(.11+1.34*exp(-5.*m))*(.38+1.03*wisp)*smoothstep(.052,.169,h);
       // Extinction protects the horizon while keeping the moon readable
       // through thin cloud. Evaluate lunar detail only inside the disc.
       float veil=1.-.69*cloud;
-      sky+=veil*(vec3(.084,.151,.151)*exp(-9.9*m)+vec3(.627,.582,.455)*exp(-32.*m));
+      sky+=veil*(vec3(.102,.175,.148)*exp(-8.3*m)+vec3(.627,.582,.455)*exp(-32.*m));
       if(m<.048){
         vec2 uv=vec2(dot(ray,vec3(.915,0.,.403)),ray.y-moon.y)*10.;
         float mare=texture2D(cloudField,uv+vec2(.11,.54)).r;
