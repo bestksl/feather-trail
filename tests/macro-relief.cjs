@@ -38,6 +38,21 @@ async function check(browser,background){
       }
       const next=probe();
       const more=Microflora.perch('pink',80,456,()=>-235).children[0].material.map;
+      for(const kind of ['pink','daisy','gold','reed','leaf','bark']){
+        const soil=(x,z)=>-235+.7*x-.08*z;
+        const close=Microflora.perch(kind,60,25,soil),far=Microflora.perch(kind,60,25,soil,true);
+        const lo=far.children[0].geometry,hi=close.children[0].geometry;
+        if(far.children.length!==1||lo.index.count>=hi.index.count/3)throw Error('heavy distant '+kind);
+        for(const shape of [lo,hi]){
+          const v=shape.attributes.position;
+          let root=0;
+          for(let i=0;i<v.count;i++)root=Math.min(root,v.getY(i)-soil(v.getX(i),v.getZ(i)));
+          if(!(root< -30))throw Error('floating '+kind+' '+root);
+        }
+        for(const x of [-8,0,7])for(const z of [-3,0,8]){
+          if(close.userData.support(x,z)!==far.userData.support(x,z))throw Error('different contact '+kind);
+        }
+      }
       const pixel=texture.image.getContext('2d').getImageData(0,0,1024,1024).data;
       let dark=0,light=0;
       for(let i=0;i<pixel.length;i+=4){

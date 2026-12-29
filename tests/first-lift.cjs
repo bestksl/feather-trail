@@ -17,6 +17,7 @@ assert.equal(url.hostname,'127.0.0.1');
 async function check(browser){
   const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,
     hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+  p.setDefaultTimeout(45000);
   const errors=[];
   p.on('console',m=>{if(m.text().includes('During lift'))console.log(m.text())});
   p.on('pageerror',e=>errors.push(e.message));
@@ -42,7 +43,7 @@ async function check(browser){
       };
     }
   });
-  await p.goto(url.href);
+  await p.goto(url.href,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&$('carried').classList.contains('depth'));
   await p.evaluate(()=>{
     const draw=World.draw;

@@ -95,12 +95,16 @@ const MacroStage=(()=>{
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`;
-  function makeSpot(parent,site,id,foot,rotation,shadow=shade(),point=null){
-    const sp=MacroField.species[id],bug=Insects.create(id,!point);
+  function perch(site,id,rotation,point,coarse=false){
+    const sp=MacroField.species[id];
     const width=sp.kind==='bark'?Math.max(54,sp.size*1.55):sp.kind==='reed'?40:clamp(sp.size*1.26,40,96);
     const angle=(point?.yaw||0)+rotation,c=Math.cos(angle)*.001,s=Math.sin(angle)*.001;
     const soil=point?(x,z)=>1000*(Trail.floor(point.x+c*x+s*z,point.z+c*z-s*x,site)-point.y-point.height):null;
-    const plant=Microflora.perch(sp.kind,width,37*site+MacroField.routes[site].indexOf(id)+1,soil);
+    return Microflora.perch(sp.kind,width,37*site+MacroField.routes[site].indexOf(id)+1,soil,coarse);
+  }
+  function makeSpot(parent,site,id,foot,rotation,shadow=shade(),point=null){
+    const sp=MacroField.species[id],bug=Insects.create(id,!point);
+    const plant=perch(site,id,rotation,point);
     plant.position.copy(foot);plant.rotation.y=rotation;
     const contact=new T.Mesh(new T.PlaneGeometry(1,1,6,6),new T.MeshBasicMaterial({
       map:shadow,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
@@ -293,5 +297,5 @@ const MacroStage=(()=>{
       const image=studio.domElement.toDataURL('image/webp',.91);thumbs.set(id,image);return image;
     }finally{bug.dispose()}
   }
-  return {create,elevation,thumbnail,makeSpot,free};
+  return {create,elevation,thumbnail,makeSpot,perch,free};
 })();

@@ -1,6 +1,12 @@
 // A botanical landing is modelled in millimetres. Local (0,0,0) is the
 // contact point, independent of head size or inclination of the stem.
 const Microflora=(()=>{
+  // Serve this same script as a first-party worker on the hosted game.
+  // It requires neither THREE nor permission to load blob: workers there.
+  if(typeof importScripts==='function'&&typeof document==='undefined'&&typeof THREE==='undefined'){
+    const image=paint(new OffscreenCanvas(1,1),random('botany')).transferToImageBitmap();
+    postMessage(image,[image]);return;
+  }
   const T=THREE,V=T.Vector3,{sin,cos,abs,PI,pow}=Math,tau=PI*2;
   const color=c=>new T.Color(c);
   function random(seed){
@@ -127,12 +133,17 @@ const Microflora=(()=>{
     if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||
        !OffscreenCanvas.prototype.transferToImageBitmap){finish();return}
     try{
-      // Self-contained for both the HTTP bundle and offline single-file game.
-      const code='const paint='+paint+',random='+random+';'+
-        'const image=paint(new OffscreenCanvas(1,1),random("botany")).transferToImageBitmap();'+
-        'postMessage(image,[image]);';
-      url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-      worker=new Worker(url);
+      if(location.protocol==='https:'||location.protocol==='http:'){
+        const build=document.documentElement.dataset.build;
+        worker=new Worker('microflora.js'+(build?'?v='+build:''));
+      }else{
+        // The offline single-file build has no script URL to fetch.
+        const code='const paint='+paint+',random='+random+';'+
+          'const image=paint(new OffscreenCanvas(1,1),random("botany")).transferToImageBitmap();'+
+          'postMessage(image,[image]);';
+        url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+        worker=new Worker(url);
+      }
       worker.onmessage=e=>finish(e.data);
       worker.onerror=e=>{e.preventDefault();finish()};
       worker.onmessageerror=()=>finish();
@@ -247,12 +258,13 @@ const Microflora=(()=>{
       const f=(x*cos(a)+z*sin(a)-size*.047*d*d)/half(v,d);
       return surface(v,d,Math.min(1,Math.max(-1,f)));
     };
-    b.grid(20,64,reed?3:0,(u,v)=>{
+    b.grid(b.coarse?4:20,b.coarse?12:64,reed?3:0,(u,v)=>{
       const f=abs(2*u-1);
       const c=hue.clone().lerp(tip,.6*v+.24*f);
       const light=.86+v*.28+(u>.5?.21:0)+.13*sin(v*19+u*4)+.17*f**3;
       return [shape(u,v),c.multiplyScalar(light)];
     });
+    if(b.coarse)return shape(.5,0);
     const pale=color(0xc4ce73);
     for(let j=0;j<16;j++){
       const p=shape(.5,j/16),q=shape(.5,(j+1)/16);
@@ -283,7 +295,7 @@ const Microflora=(()=>{
       const l=size*(.472+r()*.056),w=size*(white?.086:pink?.222:.151)*(.95+.09*r());
       const bend=(r()-.5)*.097,lift=.026+r()*.087,fold=(r()-.5)*.089;
       const droop=.04+r()*.108,shade=.86+.21*r();
-      b.grid(pink?16:8,10,1,(u,v)=>{
+      b.grid(b.coarse?3:pink?16:8,b.coarse?3:10,1,(u,v)=>{
         const f=u*2-1;
         const width=w*(.13+.87*pow(sin(PI*v*.91),white?.56:.81));
         const lobes=pink?.023*cos(f*PI*3):.008*cos(f*PI);
@@ -299,6 +311,10 @@ const Microflora=(()=>{
     // The stamens sit on a shallow, almost flat pollen cushion. A golden
     // angle spiral naturally packs the florets around the insect's feet.
     const gold=color(0xffbb16),amber=color(0xd36e09),fringe=color(0xffe25f);
+    if(b.coarse){
+      b.grain(new V(0,-.056*size,0),radius,.056*size,radius,gold,10,4);
+      return new V(0,-.06*size,0);
+    }
     b.grain(new V(0,-.056*size,0),radius,.047*size,radius,amber,20,7);
     const n=pink?127:213;
     for(let i=0;i<n;i++){
@@ -335,18 +351,19 @@ const Microflora=(()=>{
       const h=radiusAt*cos(a)-radius*age-size*(.12*d*d+.033*d*sin(d*11))-.33;
       return point(new V(),angle,radiusAt*sin(a)+size*.075*d*d,length*.5*d,h);
     }
-    b.grid(54,22,2,(u,v)=>{
+    b.grid(b.coarse?12:54,b.coarse?6:22,2,(u,v)=>{
       const grain=sin(75*u+v*5);
       const c=color(0xc49669).lerp(color(0x806b56),.5+.42*grain);
       return [shape(u,v),c.multiplyScalar(.62+.85*r())];
     });
     for(const end of [0,1]){
       const origin=shape(.5,end);origin.y-=radius*(end?.81:1.19);
-      b.grid(54,5,2,(u,v)=>{
+      b.grid(b.coarse?12:54,b.coarse?1:5,2,(u,v)=>{
         const c=color(0xe4b17e).multiplyScalar(.68+.3*cos(v*18)+r()*.1);
         return [origin.clone().lerp(shape(u,end),v),c];
       });
     }
+    if(b.coarse)return shape(0,.12);
     for(let i=0;i<12;i++){
       const side=r()<.5?-1:1;
       const u=.5+side*(.046+r()*.148),v=.12+r()*.76;
@@ -365,12 +382,16 @@ const Microflora=(()=>{
     // The supporting branch forks downhill, away from the landing.
     return shape(0,.12);
   }
-  function perch(kind,size=60,seed=42,soil=null){
-    const group=new T.Group(),b=batch(group),water=batch(group,true),r=random(seed);
+  function perch(kind,size=60,seed=42,soil=null,coarse=false){
+    const group=new T.Group(),b=batch(group),water=batch(group,true),detail=random(seed);
+    b.coarse=coarse;
     group.name='macro-'+kind;
     const bark=kind==='bark',reed=kind==='reed',leaf=kind==='leaf'||reed;
-    const top=bark?limb(b,size,r):leaf?landingLeaf(b,water,size,reed,r):bloom(b,size,kind,r);
+    const top=bark?limb(b,size,detail):leaf?landingLeaf(b,water,size,reed,detail):bloom(b,size,kind,detail);
     group.userData.support=b.support;
+    // Keep the same stem and neighbouring blades when the player walks
+    // between two patches. Pollen and bark detail consume a separate seed.
+    const r=random(seed+':stem');
     const hue=color(bark?0x916945:reed?0x91aa52:0x72953f);
     const light=color(bark?0xbd986a:0xb0c972);
     const upper=bark?size*.178:1.45+.009*size,phase=r()*tau;
@@ -381,30 +402,31 @@ const Microflora=(()=>{
     const pos=f=>new V(top.x+dx*f+14*sin(f*3.2)*f,top.y+(bottom-top.y)*f,top.z+dz*f);
     for(let j=0;j<8;j++){
       const s=j/8,rad=upper*(1+s*.48),p=pos(s),q=pos((j+1)/8);
-      b.stem(p,q,rad,rad+upper*.066,hue,light.clone().lerp(hue,.86),10,bark?2:3);
-      if(!bark&&j<3){
+      b.stem(p,q,rad,rad+upper*.066,hue,light.clone().lerp(hue,.86),coarse?4:10,bark?2:3);
+      if(!coarse&&!bark&&j<3){
         for(let k=0;k<40;k++){
-          const a=k*2.4,o=pos(s+.125*r()),l=.6+.99*r();
+          const a=k*2.4,o=pos(s+.125*detail()),l=.6+.99*detail();
           b.stem(point(o,a,0,rad*.9,0),point(o,a,0,rad+l,l),.061,.004,light,light,3,-1);
         }
       }
       if(j>0&&j<6){
         const a=j*2.399+phase;
-        blade(b,p,a,41+52*r(),reed?13:23+14*r(),-9+15*r(),10+11*r(),hue,r,true);
+        blade(b,p,a,41+52*r(),reed?13:23+14*r(),-9+15*r(),10+11*r(),hue,r,!coarse);
       }
     }
     if(soil){
       // Fan a few blades out from the same tuft. Keep the side facing the
       // path low, so even subjects on fallen bark can be seen at eye level.
       const root=pos(1),green=color(reed?0x739243:0x608138);
-      for(let j=0;j<19;j++){
+      for(let j=0;j<(coarse?7:19);j++){
         const a=phase+2.4*j,p=point(root,a,0,12+r()*69,0);
         p.y=soil(p.x,p.z)-21;
         const ht=Math.min((-p.y)*.78,62+r()*126)*(cos(a)>0?1:.62);
         blade(b,p,a,36+r()*87,4+8*r(),ht,ht*(.14+.32*r()),green,r);
       }
     }
-    b.finish(true);
+    const mesh=b.finish(true);
+    if(coarse)mesh.castShadow=false;
     const dew=water.finish();
     if(soil&&dew)dew.visible=false;
     return group;
