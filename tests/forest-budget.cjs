@@ -53,6 +53,20 @@ assert.ok(remote.visible,'remote perch sector retained');
 assert.equal(frame(0,false),full);
 assert.equal(remote.visible,false);
 assert.equal(frame(0,false,false,110),0);
+// A small rise or dip in the ground below the camera must not flip the
+// entire detail pool. Force rescans too, so the frame cache cannot hide it.
+const lift=nursery();
+assert.equal(lift.frame(0,false,false,23),full);
+const lowVersion=lift.twigs.instanceMatrix.version;
+for(const h of [24.99,25.01,24.99,25.99])assert.equal(lift.frame(0,false,true,h),full);
+assert.equal(lift.frame(1,false,false,25.5),full);
+assert.equal(lift.twigs.instanceMatrix.version,lowVersion);
+assert.equal(lift.frame(1,false,false,26),0);
+for(const h of [25.01,24.99,25.01,24.01])assert.equal(lift.frame(1,false,true,h),0);
+assert.equal(lift.frame(0,false,false,24.5),0);
+assert.ok(lift.frame(0,true,false,24.5)>0,'lost focused tree above the canopy');
+assert.equal(lift.frame(0,false,false,24.5),0);
+assert.equal(lift.frame(0,false,false,24),full);
 const dense=nursery(1,12);
 assert.equal(dense.frame(),6*25+6*4);
 SceneQuality.level='low';
@@ -92,6 +106,8 @@ const programs=['leaves','far','trunk','limb','orchard'].map(kind=>{
 const {treeOrigin,treeRange}=programs[0].uniforms;
 assert.ok(programs.every(p=>p.uniforms.treeOrigin===treeOrigin&&p.uniforms.treeRange===treeRange));
 assert.ok(programs[0].vertexShader.includes('detailWeight(trunkXZ)'),'loose spray has its own LOD');
+assert.ok(programs[3].vertexShader.includes('detailWeight(trunkXZ)')&&
+  programs[3].vertexShader.includes('transformed-=branchOffset'),'branch does not thin with its trunk');
 assert.ok(programs[4].vertexShader.includes('detailWeight(trunkXZ)')&&
   programs[4].fragmentShader.includes('treeFade'),'orchard must fade from its own root');
 assert.equal(shot.frame(2),full);

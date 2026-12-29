@@ -551,24 +551,52 @@ const Dashu5Scene=(()=>{
     water.customProgramCacheKey=()=>`dashu-water-${night?'night':winter?'winter':'day'}`;
     let shoreSample;
     for(const l of S.lakes){
-      // A straight chord across two unequal survey radii can cut off a
-      // cove. Interpolate the same angles as ground(), then tuck the last
-      // few centimetres into the rendered bank, never across a walkway.
-      const pool=new T.CircleGeometry(1,l.radial.length*4),verts=pool.attributes.position;
-      for(let j=1;j<verts.count;j++){
-        const x=verts.getX(j),y=verts.getY(j),r=l.edge(Math.atan2(-y,x));
-        let end=r;
-        // Resolve acute bends against the metre grid. Missing survey rays
-        // stay empty even when float interpolation leaves a tiny nonzero r.
-        const limit=r+9;
-        while(r>.01&&end<limit){
+      // Keep the measured rays, including empty sectors at the mouth of a cove.
+      const count=l.radial.length*4,p=[0,0,0],uv=[.5,.5],ix=[];
+      for(let j=0;j<count;j++){
+        const a=2*PI*j/count,x=cos(a),y=sin(a),r=l.edge(-a);
+        let end=r>.01?r:0;
+        while(end>0&&end<r+9){
           const u=l.x+x*end,v=l.z-y*end;
           if(terrainAt(u,v)>l.y+.025||(end>=r*1.06&&S.trail(u,v,true)<.35))break;
           end+=.25;
         }
-        verts.setXY(j,x*end,y*end);
+        p.push(x*end,y*end,0);uv.push(.5+x*.5,.5+y*.5);
       }
-      const part=mesh(pool,water,'水岸');
+      // Two dry vertices can still span a deep notch. The terrain is planar
+      // between grid lines and their NW-SE diagonals, so only inspect those
+      // crossings. Extend toward the bank normal instead of along a long ray.
+      function seal(i,j,depth){
+        const x=l.x+p[3*i],z=l.z-p[3*i+1],dx=p[3*j]-p[3*i],dz=p[3*i+1]-p[3*j+1];
+        let low=0,at;
+        function cuts(start,delta){
+          for(let k=floor(min(start,start+delta))+1;k<max(start,start+delta);k++){
+            const t=(k-start)/delta,h=terrainAt(x+dx*t,z+dz*t)-l.y;
+            if(h<low){low=h;at=t}
+          }
+        }
+        cuts(x,dx);cuts(z,dz);cuts(x-z,dx-dz);
+        if(low>=0)return;
+        const len=hypot(dx,dz);
+        for(let d=.45;d<2.6;d+=.15){
+          const u=x+dx*at-dz*d/len,v=z+dz*at+dx*d/len;
+          if(S.trail(u,v,true)<.35)return;
+          if(terrainAt(u,v)<l.y+.04)continue;
+          const k=p.length/3;
+          p.push(u-l.x,l.z-v,0);
+          for(let c=0;c<2;c++)uv.push(uv[2*i+c]*(1-at)+uv[2*j+c]*at);
+          ix.push(j,i,k);
+          if(depth<3){seal(i,k,depth+1);seal(k,j,depth+1)}
+          return;
+        }
+      }
+      for(let i=1;i<=count;i++){
+        const j=i%count+1;
+        if((!p[i*3]&&!p[i*3+1])||(!p[j*3]&&!p[j*3+1]))continue;
+        ix.push(0,i,j);
+        seal(i,j,0);
+      }
+      const part=mesh(geometry(p,uv,ix),water,'水岸');
       shoreSample??=part;
       part.rotation.x=-PI/2;part.position.set(l.x,l.y,l.z);
     }
@@ -988,14 +1016,17 @@ const Dashu5Scene=(()=>{
       [.23,.28,.69,-.1,-.2],[.31,.35,.56,.25,-.08]
     ];
     function limb(batch,points,radii,root=points[0]){
-      const {p,uv,ix,roots}=batch.wood??={p:[],uv:[],ix:[],roots:[]};
+      const {p,uv,ix,roots,offsets}=batch.wood??={p:[],uv:[],ix:[],roots:[],offsets:[]};
       const sides=6,base=p.length/3;
       for(let i=0;i<points.length;i++){
         const [x,y,z]=points[i],a=points[max(0,i-1)],b=points[min(points.length-1,i+1)];
         const dx=b[0]-a[0],dz=b[2]-a[2],n=hypot(dx,dz)||1;
         for(let j=0;j<sides;j++){
           const q=j*PI/3,r=radii[i],d=sin(q)*r/n;
-          p.push(x-dz*d,y+r*cos(q),z+dx*d);
+          // Keep the perch centreline fixed while the branch thins with its trunk.
+          const rx=-dz*d,ry=r*cos(q),rz=dx*d;
+          p.push(x+rx,y+ry,z+rz);
+          offsets.push(Math.round(rx*32767),Math.round(ry*32767),Math.round(rz*32767));
           roots.push(root[0],root[2]);
           uv.push(j/sides,i*.52);
           if(i){
@@ -2567,6 +2598,7 @@ const Dashu5Scene=(()=>{
         const {p,uv,ix,roots}=a.wood;
         const sticks=geometry(p,uv,ix);
         sticks.setAttribute('trunkXZ',new T.Float32BufferAttribute(roots,2));
+        sticks.setAttribute('branchOffset',new T.Int16BufferAttribute(a.wood.offsets,3,true));
         a.limbs=mesh(sticks,branches,'栖枝',true);
         a.wood=null;
       }

@@ -37,6 +37,7 @@ const ForestLOD=(()=>{
           uniform vec2 treeFocus,treeOrigin;
           ${leaf?'varying float treeFade;':''}
           ${anchor?'attribute vec2 trunkXZ;':''}
+          ${kind==='limb'?'attribute vec3 branchOffset;':''}
           float detailWeight(vec2 root){
             vec2 d=root-treeOrigin;
             float r=max(0.,treeRange-${spread}.0*fract(dot(root,vec2(.133,.219))));
@@ -48,6 +49,7 @@ const ForestLOD=(()=>{
           float treeLevel=detailWeight(${anchor?'trunkXZ':'instanceMatrix[3].xz'});
           ${leaf?`treeFade=min(1.,${far?'(1.-treeLevel)':'treeLevel'}*1.65);`:''}
           ${kind==='trunk'?'transformed.xz*=min(1.,treeLevel*2.);':''}
+          ${kind==='limb'?'transformed-=branchOffset*(1.-min(1.,treeLevel*2.));':''}
           ${far?`// Face the observer's position, so a pan or a tilted lens
             // cannot rotate a whole hillside of trees in world space.
             vec3 centre=instanceMatrix[3].xyz;
@@ -66,7 +68,7 @@ const ForestLOD=(()=>{
               vMapUv.x=lean<0.?1.-vMapUv.x:vMapUv.x;
             #endif
             gl_Position=projectionMatrix*mvPosition;`:'#include <project_vertex>'}
-          if(${leaf?'treeFade<=0.':'treeLevel<=.01'})gl_Position=vec4(2.,2.,2.,1.);`);
+          if(${leaf?'treeFade<=0.':'treeLevel<=0.'})gl_Position=vec4(2.,2.,2.,1.);`);
         // bough.webp has a transparent lower fifth. Extend the fork down
         // to its foot in that space so a far tree needs no extra geometry.
         if(far&&material.map)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
@@ -224,7 +226,9 @@ const ForestLOD=(()=>{
       drawCells(camera);
     }
     function choose(camera,altitude,bird,freeze){
-      const {x,y:z}=origin.value,high=altitude>=25,key=bird?.tree,subject=bird&&!bird.flight?bird.key:null;
+      const {x,y:z}=origin.value,key=bird?.tree,subject=bird&&!bird.flight?bird.key:null;
+      // Varying ground height must not cycle all the fine branches at 25 m.
+      const high=lastHigh===undefined?altitude>=25:lastHigh?altitude>24:altitude>=26;
       const moving=(x-lastX)**2+(z-lastZ)**2;
       facing.setFromMatrixColumn(camera.matrixWorld,2).negate();
       const turn=previous.dot(facing);
@@ -265,14 +269,14 @@ const ForestLOD=(()=>{
           if(priority||d<=(old===2?16:12))near.push(tree);else middle.push(tree);
         }
       }
-      if(altitude<25){
+      if(!high){
         for(let a=floor((x-38)/128);a<=floor((x+38)/128);a++)
           for(let b=floor((z-38)/128);b<=floor((z+38)/128);b++){
             const id=a*256+b;
             if(id!==focusCell)scan(clusters.get(id),false);
           }
       }
-      if(target)scan(clusters.get(focusCell),altitude>=25);
+      if(target)scan(clusters.get(focusCell),high);
       near.sort((a,b)=>b.score-a.score);
       if(near.length>limit)middle.push(...near.splice(limit));
       middle.sort((a,b)=>b.score-a.score);
