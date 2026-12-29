@@ -180,7 +180,7 @@ const Dashu5=(()=>{
     l.inlets=[];
     for(let i=0;i<l.radial.length;i++){
       const j=(i+1)%l.radial.length;
-      if(abs(l.radial[i]-l.radial[j])<4)continue;
+      if(abs(l.radial[i]-l.radial[j])<8)continue;
       const [x,z]=l.outline[i],[u,v]=l.outline[j],a=u-x,b=v-z;
       l.inlets.push({x,z,a,b,inv:1/(a*a+b*b)});
     }
@@ -243,13 +243,15 @@ const Dashu5=(()=>{
       }
       // A low strand rises through the edge of the water on the flat,
       // wooded banks. Fade it into the original ground before the paths.
-      if(h<l.y+.2&&l.inlets.length&&edge> -Math.min(shore,24)){
+      if(h<l.y+.2&&l.inlets.length&&edge> -8){
         let d2=9;
         for(const e of l.inlets){
           const dx=x-e.x,dz=z-e.z,t=clamp((dx*e.a+dz*e.b)*e.inv);
           d2=min(d2,(dx-e.a*t)**2+(dz-e.b*t)**2);
         }
-        h+=(l.y+.2-h)*smooth((edge>=0?9-d2:4-d2)/(edge>=0?7:3.55));
+        // Keep the wet side submerged, including between the survey rays.
+        const bank=l.y-.18+.38*smooth((edge+.12)/.48);
+        h+=max(0,bank-h)*smooth((9-d2)/7)*smooth((edge+8)/4);
       }
       if(edge>=0&&edge<max(4,shore*.24)){
         const foot=l===peachLake?.21:.14;
@@ -479,18 +481,26 @@ const Dashu5=(()=>{
     const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?clamp(((x-ax)*dx+(z-az)*dz)/l):0;
     return hypot(x-ax-dx*t,z-az-dz*t);
   }
-  // 诺亚方舟观景桥：492 m × 0.75 = 369 m，S 形，单塔斜拉，跨北侧猛兽区。
+  // 诺亚方舟观景桥。引桥沿现有 S 形步道，牌面全长按游戏中的实际路线换算。
   // The centreline joins two real trail vertices: road54[11] and service134[33].
   const zooBridge=(()=>{
     const p0=[-786.3,232.66],p1=[-794.17,-104.99],N=60,AM=40;
     const dx=p1[0]-p0[0],dz=p1[1]-p0[1],L=hypot(dx,dz),nx=-dz/L,nz=dx/L;
     const h0=ground(p0[0],p0[1]),h1=ground(p1[0],p1[1]);
-    const pts=[],ys=[];let total=0;
+    const pts=[],distance=[0];let total=0;
     for(let i=0;i<=N;i++){
       const t=i/N,off=AM*sin(2*PI*t)*sin(PI*t),x=p0[0]+dx*t+nx*off,z=p0[1]+dz*t+nz*off;
-      pts.push([x,z]);ys.push(h0+(h1-h0)*t+18*Math.pow(sin(PI*t),1.25));
-      if(i){const [qx,qz]=pts[i-1];total+=hypot(x-qx,z-qz)}
+      pts.push([x,z]);
+      if(i){const [qx,qz]=pts[i-1];total+=hypot(x-qx,z-qz);distance.push(total)}
     }
+    // Fig. 9, 我国独塔斜拉桥, https://ptmc.tongji.edu.cn/yyljs/article/pdf/200703002#page=7
+    // The 20 + 72 + 40 m structure is only the central section. The deck
+    // datum is an elevation, not a clearance over the local terrain.
+    const mast=33,level=81.50*D.scale-.04,towerHeight=45*D.scale;
+    const first=distance[mast]-92*D.scale,last=distance[mast]+40*D.scale;
+    const ys=distance.map(d=>d<first?h0+(level-h0)*sin(PI*.5*d/first):
+      d>last?h1+(level-h1)*sin(PI*.5*(total-d)/(total-last)):level);
+    const metres=Math.round(total/D.scale);
     function heightAt(x,z){
       if(x<-850||x>-730||z<-125||z>255)return null;
       let best=Infinity,level=null;
@@ -502,7 +512,7 @@ const Dashu5=(()=>{
       }
       return best<=3.1*.5+.12?level:null;
     }
-    return {pts,ys,width:3.1,total,p0,p1,amplitude:AM,heightAt};
+    return {pts,ys,width:3.1,total,distance,metres,mast,towerHeight,p0,p1,amplitude:AM,heightAt};
   })();
   roads.push({name:'诺亚方舟观景桥',kind:'bridge',raised:true,width:zooBridge.width,points:zooBridge.pts});
   network.push(zooBridge.pts);

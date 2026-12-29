@@ -18,8 +18,8 @@ function sample(season){
     location:{search:'?map=shushan'},atob,document,matchMedia:q=>({matches:q.includes('coarse')})});
   assert.ok(park.v5);
   const scene=new THREE.Scene(),roots=[];
-  park.create(scene,images,false,season);
-  let crowns=0,far=0,tips=0;
+  const land=park.create(scene,images,false,season);
+  let crowns=0,far=0,tips=0,rim=0,visible=0,ponds=0;
   for(const m of scene.children){
     if(m.name==='乔木'){
       const data=m.instanceMatrix.array;
@@ -34,13 +34,36 @@ function sample(season){
         const dx=data[i*16+12]-anchor.getX(i),dz=data[i*16+14]-anchor.getY(i);
         if(dx*dx+dz*dz>1)tips++;
       }
+    }else if(m.name==='水岸'){
+      const {x,y,z}=m.position,verts=m.geometry.attributes.position;
+      const lake=park.lakes.find(l=>l.x===x&&l.z===z);
+      assert.ok(lake,'water mesh without a surveyed basin');
+      ponds++;
+      // The last ring must reach land. A submerged outer edge used to
+      // expose the sunken bed. A raised lip must also leave the inlet open.
+      for(let j=1;j<verts.count-1;j++){
+        const dx=verts.getX(j),dz=-verts.getY(j),d=Math.hypot(dx,dz);
+        // A collapsed vertex is (0,0), so atan2 would lose the survey bearing.
+        const angle=-2*Math.PI*(j-1)/(verts.count-2);
+        const radius=lake.edge(angle);
+        if(radius<.01){assert.ok(d<.02,'filled a missing sector');continue}
+        assert.ok(d>=radius-.001&&d<=radius+9.001,'unexpected water extent');
+        const h=land.terrainAt(x+dx,z+dz);
+        assert.ok(h>=y-.03,'exposed lake edge '+[x,z,j,y-h]);
+        const k=.92*radius/d;
+        if(land.terrainAt(x+k*dx,z+k*dz)<y+.02)visible++;
+        rim++;
+      }
     }else if(m.name==='远林'){
       far+=m.count;
       assert.equal(m.geometry.attributes.position.count,4);
     }
   }
   if(season!==3)assert.ok(tips>0,'no offset sprays registered on their parent tree');
-  console.log({season,trees:roots.length,crowns,far,tips});
+  assert.equal(ponds,park.lakes.length);
+  assert.ok(rim>10000&&visible>rim*.98,'bank filled an inlet');
+  console.log({season,trees:roots.length,crowns,far,tips,ponds,rim,visible});
+  land.dispose();
   return {roots:roots.sort(),crowns,far};
 }
 const summer=sample(1);

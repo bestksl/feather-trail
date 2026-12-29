@@ -5,7 +5,7 @@ const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port);
 const quality=process.env.XY_QUALITY||'high';
 assert.ok(['high','low'].includes(quality));
-const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou'];
+const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou','beiyanhu'];
 const cpu=Number(process.env.XY_CPU||1),duration=Number(process.env.XY_MS||2300);
 async function profile(browser,site){
   const context=await browser.newContext({viewport:{width:844,height:390},deviceScaleFactor:3,

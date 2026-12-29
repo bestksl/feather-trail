@@ -10,6 +10,66 @@ const sources=['catalog','wildlife','trail','habitat','fishing','green','groundc
   'soaring','flight'].map(n=>fs.readFileSync(__dirname+'/../web/'+n+'.js','utf8')).join('\n');
 const {S,P}=vm.runInNewContext(sources+'\n;({S:Shushan,P:ParkRoute})',
   {THREE,URLSearchParams,setTimeout,location:{search:'?map=shushan'},atob,document,matchMedia:q=>({matches:q.includes('coarse')})});
+function eachInstance(mesh,check){
+  const m=new THREE.Matrix4();
+  assert.ok(mesh?.count>0);
+  for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,m);
+    check(m.premultiply(mesh.matrixWorld),i);
+  }
+}
+function checkShore(scene,land){
+  const leaves=scene.getObjectByName('西扩湖岸 · 睡莲叶');
+  if(leaves){
+    // A leaf centre can be on water while its edges slice the sloped bank.
+    const water=[],seen=[],pos=leaves.geometry.attributes.position;
+    const ray=new THREE.Raycaster(),point=new THREE.Vector3();
+    scene.traverse(o=>{if(o.name==='水岸'&&o.isMesh)water.push(o)});
+    ray.ray.direction.set(0,-1,0);
+    eachInstance(leaves,(m,i)=>{
+      const centre=new THREE.Vector3().setFromMatrixPosition(m);
+      const radius=new THREE.Vector3().setFromMatrixColumn(m,0).length();
+      for(const prev of seen)assert.ok(centre.distanceTo(prev.centre)>radius+prev.radius,'overlapping lily pads');
+      seen.push({centre,radius});
+      for(let j=0;j<pos.count;j++){
+        point.fromBufferAttribute(pos,j).applyMatrix4(m);
+        assert.ok(point.y>land.terrainAt(point.x,point.z),'lily pad '+i+' clips bank');
+        ray.ray.origin.copy(point);
+        assert.ok(ray.intersectObjects(water,false)[0]?.distance<.05,'lily pad '+i+' extends beyond water');
+      }
+    });
+    const flowers=scene.getObjectByName('西扩湖岸 · 睡莲花');
+    if(flowers)eachInstance(flowers,m=>{
+      const p=new THREE.Vector3().setFromMatrixPosition(m);
+      assert.ok(seen.some(({centre})=>centre.x===p.x&&centre.z===p.z),'flower missing its lily pad');
+      assert.ok(p.y-land.terrainAt(p.x,p.z)>.14,'flower buried in bank');
+    });
+  }
+  for(const [name,min] of [['香蒲芦苇',.6],['岸石',.08]]){
+    eachInstance(scene.getObjectByName('西扩湖岸 · '+name),(m,i)=>{
+      const tip=new THREE.Vector3(0,.5,0).applyMatrix4(m),base=new THREE.Vector3(0,-.5,0).applyMatrix4(m);
+      assert.ok(tip.y-land.terrainAt(tip.x,tip.z)>min,name+i+' buried in bank');
+      assert.ok(base.y<land.terrainAt(base.x,base.z),name+i+' floating above bank');
+      assert.ok(S.trail(base.x,base.z,true)>.5,name+i+' on path');
+    });
+  }
+}
+function checkSupports(scene,deck,top){
+  const beams=[],posts=[],underside=top-deck.geometry.parameters.height;
+  eachInstance(scene.getObjectByName('桃花岛 · 亲水台梁柱与围栏'),m=>{
+    const p=deck.worldToLocal(new THREE.Vector3().setFromMatrixPosition(m));
+    const size=new THREE.Vector3().setFromMatrixScale(m),y=m.elements[13]+size.y/2;
+    assert.ok(Math.abs(y-top)>.01,'timber face flush with deck surface');
+    if(p.y<0)(size.z>1?beams:posts).push({p,size,y});
+  });
+  assert.equal(beams.length,3);
+  assert.equal(posts.length,6);
+  for(const {p,size,y} of posts){
+    assert.ok(y<underside,'post protrudes into deck');
+    assert.ok(beams.some(b=>b.y>=underside&&y>b.y-b.size.y&&
+      Math.abs(p.x-b.p.x)+size.x/2<=b.size.x/2&&Math.abs(p.z-b.p.z)+size.z/2<=b.size.z/2),'detached support');
+  }
+}
 let roots;
 for(let season=0;season<4;season++){
   const scene=new THREE.Scene(),land=S.create(scene,images,false,season);
@@ -28,15 +88,19 @@ for(let season=0;season<4;season++){
   assert.ok(reeds.count>0);
   const {r,g,b}=reeds.material.color;
   assert.ok(season<2?g>r:r>g&&g>b,'reeds should dry out in autumn and winter');
+  checkShore(scene,land);
 
   const deck=scene.getObjectByName('桃花岛 · 亲水木台'),st=S.stations[27];
   assert.ok(land.walkPaths.includes(deck)&&deck.isInstancedMesh&&deck.count>1);
   const top=deck.position.y+deck.geometry.parameters.height/2;
+  checkSupports(scene,deck,top);
   const at=(u,v)=>{
     const p=deck.localToWorld(new THREE.Vector3(u,0,v));
     return [p.x,p.z];
   };
   const floor=p=>land.pathAt(...p,land.terrainAt(...p));
+  for(let i=-21;i<=21;i++)for(let j=-35;j<=35;j++)
+    assert.ok(land.terrainAt(...at(i*.1,j*.05))<top-.01,'bank clips through deck');
   // Check every plank joint as well as the transition onto the paved path.
   for(let i=1;i<deck.count;i++){
     const joint=(i-deck.count/2)*deck.geometry.parameters.depth;
@@ -71,4 +135,4 @@ for(let season=0;season<4;season++){
   }
   land.dispose();
 }
-console.log('PASS Peach Island: stable orchard, seasonal lilies, level deck, rail collisions and adjacent paths');
+console.log('PASS Peach Island: stable orchard, floating lilies, rooted reeds and stones, inset deck supports, level planks, rails and paths');

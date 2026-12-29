@@ -255,24 +255,27 @@ const Dashu5Polish=(()=>{
           if(clear(bx,bz,.4))addBench(bx,bz,Math.atan2(px-bx,pz-bz),'观景桥 '+label);
         }
       }
-      // Small interpretive boards bolted beside the handrail. A visitor sees
-      // them along the walking direction; backs carry the same text.
+      // Face the deck from the outside of the rail, above the cap even
+      // on the sloped approaches. Use the same normal as the rail posts.
       const panels=[
         [13,'桥下 · 猛兽散放区',['东北虎 · 非洲狮 · 豹 · 羊','在桥上俯瞰林间行进的猛兽。','请留在栏杆内，不投喂、不喧哗。']],
         [29,'林下 · 黑熊与狼',['黑熊、狼和白虎也在这片林子安家。','黑熊偶尔会爬树、在水池里嬉水。']],
-        [42,'诺亚方舟 · 观景桥',['沿着弯曲的桥面，可以俯瞰林下的猛兽。','步道全长约 365 米，沿途有四处遮阳篷。']]
+        [42,'诺亚方舟 · 观景桥',['沿着弯曲的桥面，可以俯瞰林下的猛兽。','步道全长约 '+zb.metres+' 米，沿途有四处遮阳篷。']]
       ];
       for(const [i,title,lines] of panels){
         const a=bp[max(0,i-1)],b=bp[min(zn,i+1)],tx=b[0]-a[0],tz=b[1]-a[1],tl=hypot(tx,tz)||1;
-        const nx=-tz/tl,nz=tx/tl,px=bp[i][0]+nx*(zh-.1),pz=bp[i][1]+nz*(zh-.1);
-        const grp=new T.Group();grp.position.set(px,by[i]+1.42,pz);grp.rotation.y=Math.atan2(tx,tz);scene.add(grp);
+        const nx=-tz/tl,nz=tx/tl,px=bp[i][0]+nx*(zh+.10),pz=bp[i][1]+nz*(zh+.10);
+        const grp=new T.Group();grp.position.set(px,by[i]+1.77,pz);grp.rotation.y=Math.atan2(-nx,-nz);scene.add(grp);
+        // A short guard on the rail lets a visitor approach from either end
+        // without crossing the sign plane. It adds no scene raycasts.
+        for(let k=-2;k<=2;k++)obstacles.push({x:px+.36*k*nz,z:pz-.36*k*nx,r:.09});
         const c=document.createElement('canvas');c.width=640;c.height=300;const q=c.getContext('2d');
         Patina.panel(q,title,'trail');
         q.fillStyle='#f8e5ae';q.font='bold 41px sans-serif';q.textAlign='left';q.fillText(title,28,56,586);q.fillStyle='#c7a968';q.fillRect(26,70,588,2);
         q.fillStyle='#d8e1cb';q.font='22px sans-serif';lines.forEach((l,j)=>q.fillText(l,28,112+j*47,584));
         const mat=new T.MeshBasicMaterial({map:texture(c)});
         const bd=mesh(new T.PlaneGeometry(1.6,.75),mat,'观景桥 · 解说牌',false,grp);bd.position.set(0,0,.04);
-        const bb=mesh(new T.PlaneGeometry(1.6,.75),mat,'观景桥 · 解说牌',false,grp);bb.position.set(0,0,-.04);bb.rotation.y=PI;
+        mesh(new T.BoxGeometry(.105,.29,.17),metal,'观景桥 · 托架',false,grp).position.set(0,-.53,.037);
         mesh(new T.BoxGeometry(1.66,.81,.06),wood,'观景桥 · 解说牌框',false,grp).position.z=0;
       }
       // bridge lamps + one coin telescope at a canopy bay
@@ -390,14 +393,20 @@ const Dashu5Polish=(()=>{
     // ── 5. 西扩小湖岸线：睡莲/荷叶、香蒲、岸石与桃花岛亲水木台 ─────
     {
       const westLakes=S.lakes.filter(l=>l.x<-900&&l.x>-2150&&l.area>2500);
-      const pads=[],blooms=[],reeds=[],stones=[];
+      const pads=[],blooms=[],reeds=[],stones=[],sectorChord=2*sin(PI/72);
       for(const l of westLakes){
         for(let k=0;k<72;k++){
           const a=k/72*2*PI,r=l.edge(a);
+          // In narrow coves several survey rays converge on the same
+          // stone-sized patch. Keep room for foliage and its shoreline.
+          if(r*sectorChord<.55)continue;
           if(season!==3&&k%(season===1?2:4)===0){
             const rr=r*(.82+.1*((k*3)%5)/4),x=l.x+cos(a)*rr,z=l.z+sin(a)*rr;
-            pads.push([x,l.y+.035,z,.28+.16*((k*5)%4)/3]);
-            if(season===1&&k%8===0)blooms.push([x,l.y+.09,z,.14]);
+            // Inlet banks can cross a radial sample well inside the lake.
+            if(terrainAt(x,z)<l.y-.12){
+              pads.push([x,l.y+.035,z,.28+.16*((k*5)%4)/3]);
+              if(season===1&&k%8===0)blooms.push([x,l.y+.09,z,.14]);
+            }
           }
           // Root each stand below the waterline. Vary the offsets within
           // a pocket instead of stamping one regular ring around the lake.
@@ -480,10 +489,12 @@ const Dashu5Polish=(()=>{
           }
           const dark=0x503a2b,oak=0x805c3e;
           for(const u of [-1.86,0,1.86]){
-            block(u,3.25,-.25,.2,.22,3.5,dark);
+            // Inset the beam ends and seat the posts inside each beam.
+            // No dark timber face should coincide with a visible plank.
+            block(u,3.25,-.25,.2,.22,3.42,dark);
             for(const v of [1.75,3.36]){
-              const h=top-lk.y+.25;
-              block(u,v,-h/2,.22,h,.22,dark);
+              const cap=-.31,h=top+cap-lk.y+.25;
+              block(u,v,cap-h/2,.18,h,.22,dark);
             }
           }
           // Keep the lakeside rail back from the steep drop. Its posts and

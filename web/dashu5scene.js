@@ -558,10 +558,12 @@ const Dashu5Scene=(()=>{
       for(let j=1;j<verts.count;j++){
         const x=verts.getX(j),y=verts.getY(j),r=l.edge(Math.atan2(-y,x));
         let end=r;
-        const limit=r+4;
+        // Resolve acute bends against the metre grid. Missing survey rays
+        // stay empty even when float interpolation leaves a tiny nonzero r.
+        const limit=r+9;
         while(r>.01&&end<limit){
           const u=l.x+x*end,v=l.z-y*end;
-          if(terrainAt(u,v)>l.y+.025||end>=r*1.06&&S.trail(u,v,true)<.35)break;
+          if(terrainAt(u,v)>l.y+.025||(end>=r*1.06&&S.trail(u,v,true)<.35))break;
           end+=.25;
         }
         verts.setXY(j,x*end,y*end);
@@ -2026,7 +2028,7 @@ const Dashu5Scene=(()=>{
         }
       }
     }
-    // 5.0 动物园的“大骨架”：诺亚方舟观景桥（492 m×0.75≈369 m），
+    // 5.0 动物园的“大骨架”：诺亚方舟观景桥及两端引桥，
     // S 形、单臂斜拉主塔、帐篷式遮阳篷；桥下是猛兽散放区（东北虎/狮/豹/羊），
     // 并在入口放一块总导览牌列出其余展区——只做整体，不逐馆建模。
     if(S.zooBridge){
@@ -2056,8 +2058,7 @@ const Dashu5Scene=(()=>{
       const redge=bp.map((p,i)=>[p[0]-nrm[i][0]*zhalf,p[1]-nrm[i][1]*zhalf]);
       // Only the deck is a walking surface. Use its exact triangles for feet,
       // while excluding the rail caps and shelters from the height index.
-      const vp=[],vix=[],rgb=[],deckUV=[],metres=[0];
-      for(let i=1;i<=zn;i++)metres.push(metres[i-1]+hypot(bp[i][0]-bp[i-1][0],bp[i][1]-bp[i-1][1]));
+      const vp=[],vix=[],rgb=[],deckUV=[],metres=zb.distance;
       function ribbon(u0,h0,u1,h1,paint){
         const color=new T.Color(paint);
         for(let i=0;i<=zn;i++){
@@ -2114,8 +2115,8 @@ const Dashu5Scene=(()=>{
         o.position.set(x+nx*u,by[i]+h,z+nz*u);
         o.rotation.y=Math.atan2(-nz,nx);frame.add(o);return o;
       }
-      const mi=33,offset=zhalf+.98;
-      for(const i of [4,9,14,19,24,29,38,43,48,53,57]){
+      const mi=zb.mast,offset=zhalf+.98;
+      for(const i of [4,9,14,19,23,25,38,43,48,53,57]){
         const h=by[i]-ground(...bp[i]);
         if(h<.85)continue;
         pierShadow(...bp[i],h,.82);
@@ -2142,21 +2143,30 @@ const Dashu5Scene=(()=>{
         part(i,0,4.58,new T.ConeGeometry(3.35,1.15,4),canvas).rotation.y+=PI/4;
       }
 
-      // A single outboard mast. Anchor each fan on the outside of its
-      // bend so the lower cables never cut across the walking corridor.
-      const mx=bp[mi][0]+nrm[mi][0]*offset,mz=bp[mi][1]+nrm[mi][1]*offset;
-      const my=ground(mx,mz),mtop=my+38.25;
-      pierShadow(mx,mz,mtop-my,1.12);
+      // Lean the upper pylon 30 degrees toward the short span. Its lower
+      // pier stays upright. Keep cable anchors outside the curved walkway.
+      const [ux,uz]=nrm[mi],mx=bp[mi][0]+ux*offset,mz=bp[mi][1]+uz*offset;
+      const my=ground(mx,mz),base=by[mi]+.04,stem=base-my,lean=zb.towerHeight*Math.tan(PI/6);
+      const axis=new T.Vector3(uz*lean,zb.towerHeight,-ux*lean),tip=new T.Vector3(mx,base,mz).add(axis);
+      pierShadow(mx,mz,stem,1.12);
+      shade.beginPath();shade.moveTo(mx-.28*stem,mz+.61*stem);
+      shade.lineTo(tip.x-.28*(tip.y-my),tip.z+.61*(tip.y-my));shade.lineWidth=1;shade.stroke();
       shade.restore();canopy.needsUpdate=true;
-      part(mi,offset,my+19-by[mi],new T.CylinderGeometry(.32,1,38.5,8),concrete);
+      part(mi,offset,.04-stem/2,new T.CylinderGeometry(.81,1,stem+.36,8),concrete);
+      const mast=part(mi,offset,.04,new T.CylinderGeometry(.32,.8,axis.length(),8),concrete);
+      mast.position.addScaledVector(axis,.5);
+      mast.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.clone().normalize());
       part(mi,(offset-zhalf)/2,-.59,new T.BoxGeometry(offset+zhalf+.26,.55,1.22),metal);
       const beacon=new T.Mesh(new T.SphereGeometry(.36,8,6),lambert({color:0xe14e35,emissive:night?0x9e2d17:0x3a100a}));
-      beacon.name='观景桥 · 塔顶灯';beacon.position.set(mx,mtop+.3,mz);scene.add(beacon);
-      for(const j of [12,14,16,18,22,24,36,38,40,43,47,50]){
-        const anchor=part(j,(j<mi?-1:1)*(zhalf+.20),-.11,new T.BoxGeometry(.56,.47,.62),metal);
-        const [nx,nz]=nrm[j],end=anchor.position,side=j<mi?-1:1;
-        rail.push(mx,mtop-1.5,mz,end.x+side*.12*nx,end.y+.23,end.z+side*.12*nz);
+      beacon.name='观景桥 · 塔顶灯';beacon.position.copy(tip);beacon.position.y+=.3;scene.add(beacon);
+      function stay(j,side){
+        const anchor=part(j,side*(zhalf+.31),-.11,new T.BoxGeometry(.8,.47,.62),metal);
+        const [nx,nz]=nrm[j],end=anchor.position;
+        const start=tip.clone().addScaledVector(axis,j<mi?-.025*(j-24):-.02);
+        rail.push(start.x,start.y,start.z,end.x+side*.26*nx,end.y+.23,end.z+side*.26*nz);
       }
+      for(let j=25;j<mi;j++)stay(j,1);
+      stay(38,-1);stay(38,1);
       bakePaint(frame,'诺亚方舟观景桥 · 桥墩与上部结构');
       const wires=new T.BufferGeometry();
       wires.setAttribute('position',new T.Float32BufferAttribute(rail,3));
@@ -2218,7 +2228,7 @@ const Dashu5Scene=(()=>{
       let bsx=bpt[0]+bn[0]*5.0,bsz=bpt[1]+bn[1]*5.0;
       if(S.trail(bsx,bsz,true)<1.0||!S.walkable(bsx,bsz)){bsx=bpt[0]-bn[0]*5.0;bsz=bpt[1]-bn[1]*5.0}
       zooSign(bsx,bsz,bpt[0],bpt[1],'诺亚方舟 · 观景桥',[
-        '单臂斜拉桥 · 全长 365 m · 主塔 38.25 m',
+        '单塔斜拉桥 · 步道约 '+zb.metres+' 米 · 桥面以上塔高 '+Math.round(zb.towerHeight/S.scale)+' 米',
         'S 形桥身 · 帐篷式遮阳篷 · 4 顶',
         '桥下猛兽散放区：东北虎 · 非洲狮 · 豹 · 羊',
         '在桥上可俯瞰猛兽在林中穿行。'

@@ -19,7 +19,7 @@ const code=['patina','catalog','wildlife','shulink','beiyangeo','fishing','beiya
   'shushan','parkroute','occlusion','world'].map(n=>fs.readFileSync(require.resolve('../web/'+n+'.js'),'utf8')).join('\n');
 const {World,Beiyan,Wildlife}=vm.runInNewContext(code+'\n;({World,Beiyan,Wildlife})',{
   THREE:{...THREE,WebGLRenderer:Renderer},Math:math,window:{},document,Image:class {},atob,Atlas,
-  devicePixelRatio:1,location:{protocol:'http:'},matchMedia:()=>({matches:false}),
+  devicePixelRatio:1,URLSearchParams,location:{protocol:'http:',search:'?map=beiyanhu&v=5'},matchMedia:()=>({matches:false}),
   FramePace:{scale:1,configure(){}},SceneQuality:{level:'high'}});
 const create=Beiyan.create;
 let land;

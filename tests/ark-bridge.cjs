@@ -33,6 +33,25 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           if(i>=30&&i<=35&&offset===0&&t===.5&&ray.intersectObjects(road,false).length)shadow.push(i);
         }
       }
+      const scale=ParkRoute.units(4),panels=[];
+      scene.traverse(o=>{
+        if(o.name!=='观景桥 · 解说牌框')return;
+        const p=o.getWorldPosition(new T.Vector3());
+        for(const x of [-.83,-.4,0,.4,.83]){
+          const q=o.localToWorld(new T.Vector3(x,-.405,0));
+          if(World.clear(q.x,q.z,.24))throw Error('sign reachable through rail');
+          const h=b.heightAt(q.x,q.z);
+          if(h!==null&&q.y-h<1.20)throw Error('rail crosses panel');
+          const inside=o.localToWorld(new T.Vector3(x,0,.63));
+          if(!World.clear(inside.x,inside.z,.24)||b.heightAt(inside.x,inside.z)===null)throw Error('lane obstructed');
+        }
+        panels.push(p.y);
+      });
+      if(panels.length!==3)throw Error('expected three interpretive panels');
+      const deckY=b.ys[b.mast]+.04,beacon=scene.getObjectByName('观景桥 · 塔顶灯');
+      const tower=(beacon.position.y-.3-deckY)/scale;
+      if(Math.abs(deckY/scale-81.50)>.01||Math.abs(tower-45)>.01)throw Error('wrong pylon datum');
+      if(b.metres!==Math.round(b.total/scale)||b.metres!==487)throw Error('route length in map units');
       const wire=scene.getObjectByName(name+' · 护索与斜拉索').geometry.attributes.position;
       let low=0;
       for(let i=0;i<wire.count;i+=2){
@@ -48,7 +67,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       Object.assign(World.cam,{x,z,y:World.footing(x,z)+1.62,yaw:Math.atan2(u-x,z-v),pitch:.03,mm:62});
       World.project();
       World.draw(clock,World.flock(clock,approachHint),null);
-      return {raised:S.roads.some(r=>r.name===name&&r.raised),paths,gap,depth,samples,blocked,shadow,collision,low,
+      return {raised:S.roads.some(r=>r.name===name&&r.raised),paths,gap,depth,samples,blocked,shadow,collision,low,tower,panels:panels.length,metres:b.metres,
         roads:road.length,triangles:(deck.geometry.index.count+frame.geometry.index.count)/3};
     });
     console.log(result);
