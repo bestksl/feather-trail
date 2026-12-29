@@ -264,9 +264,15 @@ const World = (() => {
   function belowBridge(x,z){
     return (cam.place===4||cam.place===5)&&Shushan.underpass?.(x,z)&&cam.y<33;
   }
-  function footing(x,z){
+  function footing(x,z){return surfaceHeight(x,z)}
+  function surfaceHeight(x,z,contact){
     const h=belowBridge(x,z)?Shushan.ground(x,z):land?.terrainAt?.(x,z)??Trail.floor(x,z,cam.place);
-    return land?.pathAt?land.pathAt(x,z,h):h;
+    if(!contact)return land?.pathAt?land.pathAt(x,z,h):h;
+    // An apron or a wide path can extend well past its mapped centreline.
+    // Reuse the walking query to distinguish paving from the soil below.
+    const slab=land?.pathAt?.(x,z,-Infinity)??-Infinity;
+    contact.paved=slab>=h-.01;
+    return Math.max(h,slab);
   }
   // Use the same surfaces for footsteps and planting. Give plants a wider
   // margin than feet on paths where the cart travels next to the walker.
@@ -417,7 +423,7 @@ const World = (() => {
     if(typeof FieldAir==='undefined')return;
     const place=cam.place;
     air?.dispose();
-    air=FieldAir.create({T,scene,floorAt:footing,reduced:reduce,
+    air=FieldAir.create({T,scene,floorAt:surfaceHeight,reduced:reduce,
       season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
       low:SceneQuality.level==='low',
       walkable:(x,z)=>Trail.walkable(x,z,place,.08),
@@ -515,6 +521,7 @@ const World = (() => {
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
       const material=groundKind(cam.x,cam.z);
+      if(!cam.ride)air?.stir(cam.x,cam.y-1.62+.62*cam.stance,cam.z);
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;
@@ -800,6 +807,11 @@ const World = (() => {
           (!perch.inSight||perch.flock&&!perch.trip)&&cam.focusKey!==perch.key&&
           !(typeof CallTrail!=='undefined'&&(CallTrail.tracks(perch.id,perch.key)||CallTrail.singing?.(perch.id,perch.key))))continue;
         const a=Wildlife.roomMember(perch,i);
+        // Local foraging trips can start quietly, without a wings audio cue.
+        if(!Wildlife.shared&&a.trip?.start===t&&a.trip.from){
+          const from=a.trip.from;
+          air?.stir(from[0],from[1],from[2],t,true);
+        }
         // Only the simulation tick can send a request. Rendering a photo
         // or rechecking focus must never trigger another shared flight.
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
@@ -1399,7 +1411,7 @@ const World = (() => {
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,lens,reduce,group,output,locked,capture,cam.frame);
-    air?.tick(cam,t,capture,window.BirdSound,FramePace.atMinimum);
+    air?.tick(cam,t,capture,window.BirdSound,FramePace.atMinimum,land.lakeLife?.fishMesh);
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){
@@ -1626,7 +1638,8 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {footing,cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
+  return {footing,stir:(x,y,z,t,wing)=>air?.stir(x,y,z,t,wing),
+    cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
     bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};

@@ -10,12 +10,12 @@ const trees=(_x,_z,_u,_v,add)=>{
   const oak={x:0,z:0,r:.39,bark:[0,2.7,0,.34]};
   add(oak);add(oak);
 };
-function create(opts={}){
+function create(opts={},fish){
   const scene=new T.Scene(),cam={x:0,y:1.62,z:0,mm:62},levels=[];
   const air=FieldAir.create({T,scene,walkable:()=>true,nearby:trees,
     floorAt:(x,z)=>{queries++;return .055*x+.02*z},surface:()=>'grass',...opts});
   const [verge,light]=scene.children;
-  const tick=(t,capture=false,slow=false)=>air.tick(cam,t,capture,{breeze:(...args)=>levels.push(args)},slow);
+  const tick=(t,capture=false,slow=false)=>air.tick(cam,t,capture,{breeze:(...args)=>levels.push(args)},slow,fish);
   tick(0);
   const pieces=()=>{
     const g=verge.geometry,a=g.attributes.anchor;
@@ -31,7 +31,7 @@ function create(opts={}){
     const n=scene.children.length;air.dispose();
     assert.equal(scene.children.length,0);assert.equal(calls,3*n);
   }
-  return {tick,close,cam,levels,pieces,verge,light};
+  return {tick,stir:air.stir,close,cam,levels,pieces,verge,light};
 }
 {
   const {cam,tick,close,verge,light,levels,pieces}=create();
@@ -61,6 +61,18 @@ for(const mode of [{night:true},{low:true},{reduced:true},{season:3}]){
   if(mode.low||mode.night)assert.ok(!light);
   close();
 }
+{
+  // A stone forecourt is wider than the road centreline. Even its edges
+  // must stay clear of grass, while litter and dapple may still reach it.
+  const trial=create({floorAt:(x,z,contact)=>{
+    if(contact)contact.paved=x<4;
+    return 0;
+  }});
+  const grass=trial.pieces().filter(p=>p[3]>=4&&p[3]<8);
+  assert.ok(grass.length&&grass.every(p=>p[0]>4));
+  assert.ok(trial.pieces().some(p=>p[0]<4&&p[3]<4));
+  trial.close();
+}
 for(const kind of ['wood','gravel']){
   const {pieces,levels,close}=create({surface:()=>kind,bank:()=>.45});
   assert.ok(pieces().every(p=>p[3]<4||p[3]===8),'no grass on '+kind);
@@ -79,5 +91,55 @@ for(const opts of [{walkable:()=>false},{floorAt:()=>NaN},{nearby:null},{bank:()
                     {floorAt:x=>Math.floor(x/2)*.14}]){
   const {pieces,light,close}=create(opts);
   assert.ok(!light.visible);assert.equal(pieces().length,0);close();
+}
+{
+  const {cam,tick,close,verge,stir}=create();
+  const {downwash,tread}=verge.material.uniforms;
+  tick(4);
+  const count=queries,version=verge.geometry.attributes.anchor.version;
+  stir(40,undefined,1);stir(0,8,1,4,true);
+  assert.equal(queries,count);assert.ok(tread.value.w<0&&downwash.value.w<0);
+  stir(2,undefined,1);stir(2.1,undefined,1,4.36);
+  assert.equal(queries,count+1,'one contact per stride');
+  assert.deepEqual(tread.value.toArray(),[2,.13,1,4]);
+  stir(2,0,1,4,true);stir(4,0,2,4.1,true);
+  assert.deepEqual(downwash.value.toArray(),[2,0,1,4]);
+  tick(5,false,true);stir(2,undefined,1);
+  cam.mm=500;tick(6);stir(1,0,0,6,true);
+  assert.equal(queries,count+1);assert.equal(downwash.value.w,4);
+  tick(0);assert.ok(downwash.value.w<0&&tread.value.w<0);
+  assert.equal(version,verge.geometry.attributes.anchor.version);
+  close();
+}
+{
+  // A real school transform should add at most two triangles in the
+  // existing draw. A capture at the same time cannot move the centre.
+  const fish=new T.InstancedMesh(new T.BufferGeometry(),new T.MeshBasicMaterial(),80);
+  const move=(k,x)=>fish.setMatrixAt(k,new T.Matrix4().makeTranslation(x,.018,3));
+  for(let k=0;k<80;k++)move(k,40);
+  move(27,5);fish.instanceMatrix.needsUpdate=true;
+  const {cam,tick,close,light}=create({bank:x=>4-x},fish);
+  const g=light.geometry,base=g.drawRange.count,v=g.index.version;
+  const ring=light.material.uniforms.ripple.value;
+  assert.equal(ring.w,-1,'bounded scan cannot reach fish #27 on first tick');
+  tick(2,true);assert.equal(ring.w,-1);
+  tick(2);assert.ok(Math.abs(ring.y-.030)<.0001);
+  assert.equal(g.drawRange.count,base+6);assert.equal(ring.x,5);
+  move(27,11);tick(2.4,true);
+  assert.equal(ring.x,5);assert.ok(ring.w>0&&ring.w<1);
+  tick(2.4,false,true);assert.ok(!light.visible);
+  cam.mm=300;tick(2.5);assert.equal(g.drawRange.count,base);
+  cam.mm=62;tick(4);assert.equal(g.drawRange.count,base);
+  assert.equal(g.index.version,v,'no GPU mesh upload for a ring');
+  tick(0);assert.equal(ring.w,-1);
+  close();
+  move(1,5);move(27,40);
+  for(const opt of [{bank:()=>2},{surface:()=>'wood'},{bank:x=>4.65-x},{reduced:true}]){
+    const trial=create({bank:()=>-1,...opt},fish);
+    trial.tick(3);
+    assert.equal(trial.light.material.uniforms.ripple.value.w,-1);
+    trial.close();
+  }
+  fish.dispose();fish.geometry.dispose();fish.material.dispose();
 }
 console.log('Field air: graded paths, steps, banks, night, quality, clock, bounded streaming and disposal OK');

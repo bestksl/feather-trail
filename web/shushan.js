@@ -199,6 +199,10 @@ const FieldFlock=(()=>{
     function alarmAt(a,point,cam,screened,feeding){
       return Wildlife.alarm(a.id,point[0],point[1],point[2],cam,screened,feeding,feeding?a.tolerance:1);
     }
+    function watching(a,cam){
+      return cam?.focusKey===a.key||a.rests&&cam?.aiming&&cam.focusKey==null||
+        typeof CallTrail!=='undefined'&&CallTrail.singing?.(a.id,a.key);
+    }
     // Keep the current feet fixed. Only reassign the *next* branch, avoiding
     // an immediate return unless all other contacts are unsafe.
     function chooseBranch(a,cam,screened){
@@ -223,7 +227,17 @@ const FieldFlock=(()=>{
       // trip at its current feet, not the original landing coordinate.
       if(!a.away&&a.rests){
         const safe=b=>(!b.cycle||b.active)&&(!lastViewer||!Wildlife.alarm(a.id,...b,lastViewer));
-        if(!safe(a.refuge))a.refuge=a.rests.find(safe)||a.rests[0];
+        if(a.voluntary&&(a.firstVisit||!safe(a.refuge))){
+          // Prefer a short first trip, then rotate through the other
+          // reserved supports. Compare once, when ready to leave.
+          let best,dist=Infinity;
+          for(const b of a.rests)if(safe(b)){
+            const d=(b[0]-a.at[0])**2+(b[1]-a.at[1])**2+(b[2]-a.at[2])**2;
+            if(d<dist){best=b;dist=d}
+          }
+          if(!best)return;
+          a.refuge=best;
+        }else if(!safe(a.refuge))a.refuge=a.rests.find(safe)||a.rests[0];
       }
       let to=a.away?a.home:a.refuge;
       const p=sample(a,t);
@@ -243,7 +257,7 @@ const FieldFlock=(()=>{
         // A kiosk can obstruct one side of a narrow gate. Test only
         // this bird's other reserved contacts, never a neighbour's.
         const fallback=!a.away&&a.rests?.find(q=>{
-          if(q===to||q.cycle&&!q.active)return false;
+          if(q===to||q.cycle&&!q.active||a.voluntary&&alarmAt(a,q,lastViewer))return false;
           trip.to=q;
           const rise=abs(from[1]-q[1]);
           trip.height=1.28+.46*rise;
@@ -264,6 +278,7 @@ const FieldFlock=(()=>{
     function launch(key,t,emit){
       const a=members.find(b=>b.key===key);
       if(!a||a.trip||Wildlife.hunting(a,t))return false;
+      a.voluntary=false;
       depart(a,t,true);
       emit?.('wings',a.id,...a.at);
       return true;
@@ -273,6 +288,7 @@ const FieldFlock=(()=>{
       if(last<0||t<last)for(const a of members){
         if(a.party){
           a.party.signal=null;a.party.until=0;a.party.clear=-Infinity;
+          a.party.nextRest=0;a.party.tick=null;a.voluntary=false;
           a.paused=0;a.pauseAt=null;a.warned=-Infinity;
         }
         a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
@@ -282,14 +298,19 @@ const FieldFlock=(()=>{
       startled.clear();flush.clear();guarded.clear();
       // One feeding sparrow flushing alerts neighbours in the same patch.
       if(cam)for(const a of sparrows){
+        if(a.party.tick!==t){a.party.tick=t;a.party.ground=0}
+        if(!a.trip&&!a.away&&a.depart==null)a.party.ground++;
         if(a.pauseAt!=null&&t>=a.alertUntil){
           a.paused+=max(0,a.alertUntil-a.pauseAt);a.pauseAt=null;
         }
         const gap=(cam.x-a.home[0])**2+(cam.z-a.home[2])**2;
-        if(gap<(((cam.flushRadius??5.2)+2.3)*a.tolerance)**2){
+        // The extra approach margin should not hold up the entire flock
+        // when an observer has stopped outside the actual feeding radius.
+        const margin=a.rests&&!cam.velocityX&&!cam.velocityZ?1.4:2.3;
+        if(gap<(((cam.flushRadius??5.2)+margin)*a.tolerance)**2){
           guarded.add(a.stop);a.party.clear=t;
         }
-        if(a.away||a.trip||a.depart!=null||t<a.retryAfter||
+        if(a.away||a.trip||a.depart!=null&&!a.voluntary||t<a.retryAfter||
           Math.abs(cam.x-a.at[0])>11||Math.abs(cam.z-a.at[2])>11)continue;
         if(!a.inPatch&&cam.walked===0)a.arrival=hypot(cam.x-a.at[0],cam.z-a.at[2]);
         const level=proximity(a,cam,screened);
@@ -311,7 +332,7 @@ const FieldFlock=(()=>{
           if(!a.inPatch){
             a.inPatch=true;a.firstVisit=true;a.landed=t;
             if(a.party)a.paused=0;
-            if(a.rests)a.stay=a.away?3+Math.random()*10:9+Math.random()*21;
+            if(a.rests)a.stay=a.away?3+Math.random()*10:a.party?6+Math.random()*16:9+Math.random()*21;
             if(a.patch&&!a.patch.next)a.patch.next=t+22+Math.random()*13;
             // Give the photographer standing at an entrance time to look.
             a.arrival=d2<81&&d2>1&&cam.walked===0?Math.sqrt(d2):0;
@@ -372,7 +393,7 @@ const FieldFlock=(()=>{
         }
         // A selected foreground singer can still forage, hop and swim.
         // Don't send it across the park with an unrelated flock alarm.
-        if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;continue}
+        if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;a.voluntary=false;continue}
         const alarm=a.arrival?0:alarmAt(a,a.at,cam,screened,a.feeding&&!a.away);
         if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
@@ -392,6 +413,9 @@ const FieldFlock=(()=>{
               const {signal,onset,until}=a.party;
               const distance=signal&&t<until?hypot(a.at[0]-signal[0],a.at[2]-signal[2]):Infinity;
               if(distance<8&&t>=onset+.055+.048*distance)warn(a,t);
+              if(a.voluntary&&(flush.has(a.stop)||alarm||watching(a,cam))){
+                a.voluntary=false;a.depart=null;
+              }
               if(flush.has(a.stop)&&a.depart==null){
                 if(!(t<a.alertUntil))warn(a,t);
                 a.depart=t+.094+min(.14,.029*distance)+.019*a.wave+Math.random()*.021;
@@ -401,7 +425,19 @@ const FieldFlock=(()=>{
               if(a.depart!=null){
                 if(t>=a.depart){
                   depart(a,t,false);
-                  if(a.trip)notify?.(2,a.id);
+                  if(a.trip&&!a.voluntary)notify?.(2,a.id);
+                  a.voluntary=false;
+                }
+                continue;
+              }
+              if(a.rests&&cam&&alarm!==2&&t-a.landed>due){
+                // Let a single bird finish its hop, look up and push off.
+                // Stagger voluntary rests, but never delay a real flush.
+                if(alarm===1)notify?.(1,a.id);
+                if(!alarm&&a.party.ground>1&&t>=a.party.nextRest&&t>=a.alertUntil&&
+                  !guarded.has(a.stop)&&!watching(a,cam)){
+                  warn(a,t);a.voluntary=true;a.depart=a.pauseAt+.21;
+                  a.party.nextRest=t+6.5+1.8*sin(t+a.phase);
                 }
                 continue;
               }
@@ -414,8 +450,7 @@ const FieldFlock=(()=>{
             safe=true;
           }
           if((a.roam||a.waterside||a.flock)&&a.away&&!safe)continue;
-          if(alarm===2||safe&&cam?.focusKey!==a.key&&t-a.landed>due&&
-            !(typeof CallTrail!=='undefined'&&CallTrail.singing?.(a.id,a.key))){
+          if(alarm===2||safe&&t-a.landed>due&&!watching(a,cam)){
             if(alarm===2)notify?.(2,a.id);
             depart(a,t,false);
           }

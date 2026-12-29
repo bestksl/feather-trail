@@ -100,6 +100,23 @@ async function lakeTour(p){
         return [layers.filter(m=>m.geometry.isInstancedBufferGeometry).length,layers.length];
       });
       assert.deepEqual(air,[1,site==='night'?1:2],site+' field layers');
+      if(site==='shushan'||site==='night'){
+        const plantedOnPaving=await p.evaluate(()=>{
+          const g=World.field.scene.getObjectByName('FieldAir · verge').geometry;
+          const a=g.attributes.anchor;
+          for(let i=0;i<g.instanceCount;i++){
+            if(a.getW(i)<4||a.getW(i)>=8)continue;
+            const x=a.getX(i),z=a.getZ(i);
+            for(const gate of Shushan.gateSites){
+              const c=Math.cos(gate.yaw),s=Math.sin(gate.yaw);
+              const u=(x-gate.x)*c+(z-gate.z)*s,d=(z-gate.z)*c-(x-gate.x)*s;
+              if(Math.abs(u)<gate.halfW&&d>gate.d0&&d<gate.d1)return {x,z};
+            }
+          }
+          return null;
+        });
+        assert.equal(plantedOnPaving,null,site+' gate paving');
+      }
       const expected=[];
       if([4,5,7].includes(id))expected.push('/boot-mountain.js');
       if(id===8)expected.push('/boot-beiyan.js');

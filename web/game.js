@@ -281,7 +281,10 @@ function fieldSoundAt(x,y,z,voice=false){
 }
 function environmentalSound(type,id,x,y,z,key=null){
   const {pan,level}=fieldSoundAt(x,y,z,type!=='wings');
-  if(type==='wings')audio.takeoff(Wildlife.flightModel(id),pan,level);
+  if(type==='wings'){
+    World.stir?.(x,y,z,clock,true);
+    audio.takeoff(Wildlife.flightModel(id),pan,level);
+  }
   else if(ready&&!dialog.open){
     const ticket=placeTicket;
     const source={id,key:key??id},singer=()=>CallTrail.find(group,source);
