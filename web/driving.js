@@ -467,7 +467,7 @@ window.FieldDrive=(()=>{
     }
     by('driveGuide').textContent='这里暂时找不到接车路线，试试在地图上选站导航。';
   }
-  function navigate(destination){
+  function navigate(destination,prepared){
     if(!ready||LiveRoom.self||cam.aboard||hold||travel)return;
     if(!mountain()||cam.ride?.kind==='wrc'){
       const point=typeof destination!=='number'?destination:
@@ -484,8 +484,8 @@ window.FieldDrive=(()=>{
     const station=typeof destination==='number'?Shushan.stations[index]:destination;
     if(!station)return;
     const goal=[station.x,station.z];
-    const path=ParkRoute.rideTo(cam.x,cam.z,goal,index<0?undefined:index);
-    if(path)return startRoute(path,station);
+    const path=prepared===undefined?ParkRoute.rideTo(cam.x,cam.z,goal,index<0?undefined:index):prepared;
+    if(path)return startRoute(path,station,false,null,prepared!==undefined);
     // A photographer starting inside the tower can request a pickup.
     // Once mounted, the rest of the journey is exclusively on wheels.
     if(!cam.ride&&ParkRoute.walkOnly(cam.x,cam.z)){
@@ -519,11 +519,11 @@ window.FieldDrive=(()=>{
     }
     startRoute(path,station);
   }
-  function startRoute(path,station,pickup=false,transfer=null){
+  function startRoute(path,station,pickup=false,transfer=null,smoothed=false){
     // Path vertices stay in the local survey grid. Remaining lengths,
     // braking distance, odometer and speeds are all in metres or m/s.
     const scale=units(),car=cam.ride?.kind==='wrc';
-    if(!pickup&&!car)path=RoadGuide.bike(path);
+    if(!pickup&&!car&&!smoothed)path=RoadGuide.bike(path);
     if(path.length===1){
       if(cam.ride)brake();
       if(station.crossTo&&typeof ShuRegion!=='undefined'&&ShuRegion.arrive(station,true))return;

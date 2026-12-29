@@ -270,13 +270,13 @@ const Waypoint=(()=>{
     for(const [x,z] of tail)path.push({x,z});
     return path;
   }
+  function* mountainRoute(target){
+    const i=target.crossTo?23:Shushan.stations.indexOf(target);
+    return yield* ParkRoute.rideSearch(cam.x,cam.z,[target.x,target.z],i<0?undefined:i);
+  }
   function* carTo(target){
     let raw;
-    if(mountain()){
-      while(!ParkRoute.prepareRide())yield;
-      const i=target.crossTo?23:Shushan.stations.indexOf(target);
-      raw=ParkRoute.rideTo(cam.x,cam.z,[target.x,target.z],i<0?undefined:i);
-    }
+    if(mountain())raw=yield* mountainRoute(target);
     if(!raw){
       const points=yield* pathTo(target);
       raw=[[cam.x,cam.z],...points.map(p=>[p.x,p.z])];
@@ -293,7 +293,7 @@ const Waypoint=(()=>{
     const result=search.next();
     if(!result.done)return;
     pause();
-    if(result.value?.mountain)FieldDrive.navigate(goal);
+    if(result.value?.mountain)FieldDrive.navigate(goal,result.value.path);
     else FieldDrive.rideTrail(goal,result.value);
     tick();
   }
@@ -308,13 +308,14 @@ const Waypoint=(()=>{
     plan(0,0);
   }
   function guide(station){
-    if(!mountain()||cam.ride?.kind==='wrc'||ParkRoute.prepareRide())return FieldDrive.navigate(station);
+    if(!mountain()||cam.ride?.kind==='wrc'||LiveRoom.self)return FieldDrive.navigate(station);
     if(cam.ride)FieldDrive.brake();
     search=(function*(){
-      while(!ParkRoute.prepareRide())yield;
-      return {mountain:true};
+      const path=yield* mountainRoute(station);
+      return {mountain:true,path:path?yield* RoadGuide.bikePath(path):null};
     })();
     auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
+    plan(0,0);
   }
   // A shuttle is a cut between stops. Never integrate a high-speed chord
   // through terrain, or use a bird's live position as a drop-off point.

@@ -9,7 +9,7 @@ const RoadGuide=(()=>{
 
   // Eight-neighbour searches produce repeated 45° doglegs. Only replace an
   // interval if the chord stays within the lane and the full shortcut is open.
-  function* simplify(raw,car){
+  function* simplify(raw,car,sliced=car){
     let until=performance.now()+3;
     const src=[];
     for(const p of raw){
@@ -35,7 +35,7 @@ const RoadGuide=(()=>{
     if(src.length<3)return src;
     const out=[src[0]];
     for(let i=0;i<src.length-1;){
-      if(car&&performance.now()>until){yield;until=performance.now()+3}
+      if(sliced&&performance.now()>until){yield;until=performance.now()+3}
       let k=i+1;
       if(gap(src[i],src[k])<10){
         while(k+1<src.length&&k<i+24&&gap(src[i],src[k+1])<23)k++;
@@ -95,12 +95,13 @@ const RoadGuide=(()=>{
     if(src.length>1)out.push(src.at(-1));
     return out;
   }
-  function bike(raw){
-    const src=simplify(raw,false).next().value;
+  function* bikePath(raw,sliced=true){
+    const src=yield* simplify(raw,false,sliced);
     // Long survey roads are already curved. Preserve their calibrated
     // distance. The heading filter also works on unmodified routes.
     return cam.place===4||cam.place===5||cam.place===8?src:round(src,false).next().value;
   }
+  function bike(raw){return bikePath(raw,false).next().value}
   // Sample the tangent at a distance on either side of the rider. Do not
   // change heading abruptly when crossing the next grid vertex.
   function heading(trip,speed){
@@ -340,5 +341,5 @@ const RoadGuide=(()=>{
     for(let i=n-2;i>=0;i--)cap[i]=min(cap[i],sqrt(cap[i+1]**2+2*brake*(remaining[i]-remaining[i+1])));
     return cap;
   }
-  return {bike,rally,heading,limits};
+  return {bike,bikePath,rally,heading,limits};
 })();

@@ -120,6 +120,13 @@ const ParkRoute=(()=>{
     const [x,z]=a,dx=b[0]-x,dz=b[1]-z,d2=dx*dx+dz*dz;
     if(network.riding&&Shushan.underpass?.(x+dx/2,z+dz/2))below=true;
     if(!d2)return clear(x,z,r,below)&&(!network.riding||!walkOnly(x,z));
+    // Off-road access can have many nearly parallel candidates behind
+    // the same rail. Reject a blocked chord before sampling its slopes.
+    if(!surveyed&&d2>16&&someInBox(x,z,b[0],b[1],o=>{
+      if(below&&o.overhead)return false;
+      const ox=o.x-x,oz=o.z-z,t=max(0,min(1,(ox*dx+oz*dz)/d2));
+      return (ox-dx*t)**2+(oz-dz*t)**2<(o.r+r)**2;
+    }))return false;
     if(!surveyed&&(network.riding?!bikeLane(x,z,b[0],b[1]):passage(x,z,b[0],b[1],4,false,below)===BLOCKED))return false;
     const temple=!surveyed&&(yard(x,z)||yard(...b));
     const d=Math.sqrt(d2),n=ceil(d/(temple?.035:.1));
@@ -287,13 +294,14 @@ const ParkRoute=(()=>{
   // Snap to the closest accessible part of the road, rather than routing
   // through the forest straight to the destination. Refine locally around
   // obstacles and use a smaller grid only for narrow gaps.
-  function approach(start,candidates,step,r,limit){
+  function* approach(start,candidates,step,r,limit,slice){
     if(!clear(...start,r))return;
     const queue=heap(),seen=new Map(),goal=candidates?.[0].p;
     const key=(i,j)=>i*16384+j;
     const origin={p:start,i:0,j:0,g:0,f:0};
     queue.push(origin);seen.set(0,0);
     for(let k=0;k<limit;k++){
+      if(slice&&performance.now()>=slice.until){yield;slice.until=performance.now()+3}
       const cur=queue.pop();
       if(!cur)return;
       if(cur.g>seen.get(key(cur.i,cur.j)))continue;
@@ -311,6 +319,7 @@ const ParkRoute=(()=>{
           }
         }
         for(const end of targets){
+          if(slice&&performance.now()>=slice.until){yield;slice.until=performance.now()+3}
           if(distance(cur.p,end.p)>step*2.5||!open(cur.p,end.p,r))continue;
           const path=[end.p];
           for(let a=cur;a;a=a.prev)path.push(a.p);
@@ -330,7 +339,7 @@ const ParkRoute=(()=>{
       }
     }
   }
-  function entry(p){
+  function* entry(p,slice){
     if(network.riding&&walkOnly(...p))return;
     const {nodes,road,grid}=network;
     const here=grid.get(cell(...p));
@@ -352,11 +361,12 @@ const ParkRoute=(()=>{
       if(!clear(...p,r))continue;
       for(const end of nearby){
         if(end.d>nearest+2)break;
+        if(slice&&performance.now()>=slice.until){yield;slice.until=performance.now()+3}
         if(open(p,end.p,r))return {index:end.index,path:[p,end.p]};
       }
     }
     const step=nearest>40?2.5:nearest>15?1.2:.58;
-    const connector=approach(p,nearby,step,.35,170);
+    const connector=yield* approach(p,nearby,step,.35,170,slice);
     if(connector)return connector;
     // A retaining bank can cut off the nearest bend completely. Try the
     // closest trail in other directions rather than climbing the bank.
@@ -368,18 +378,19 @@ const ParkRoute=(()=>{
       if(!sectors[sector]||d2<sectors[sector].d2)sectors[sector]={p:q,index,d2};
     }
     for(const end of sectors.filter(Boolean).sort((a,b)=>a.d2-b.d2)){
+      if(slice&&performance.now()>=slice.until){yield;slice.until=performance.now()+3}
       if(open(p,end.p))return {index:end.index,path:[p,end.p]};
-      const alternate=approach(p,[end],max(step,1.2),.24,110);
+      const alternate=yield* approach(p,[end],max(step,1.2),.24,110,slice);
       if(alternate)return alternate;
     }
     // A hillside between two cuts can require following the contour to
     // a much more distant fork. Search outwards for any accessible road.
     if(abs(p[1])<115&&p[0]< -8&&p[0]> -190){
-      const contour=approach(p,null,1.6,.24,3600);
+      const contour=yield* approach(p,null,1.6,.24,3600,slice);
       if(contour)return contour;
     }
-    return approach(p,nearby,min(1,step),.24,1200)||
-      approach(p,nearby,.32,.24,1500);
+    return (yield* approach(p,nearby,min(1,step),.24,1200,slice))||
+      (yield* approach(p,nearby,.32,.24,1500,slice));
   }
   // A* on the road graph. Distances along the drawn curves, with a
   // penalty for walking-only links, keep through traffic out of temples.
@@ -424,6 +435,27 @@ const ParkRoute=(()=>{
   }
   function rideTo(x,z,goal,index){return planTo(x,z,goal,index,true)}
   function planTo(x,z,goal,index,riding=false){
+    return solve(x,z,goal,index,riding,null).next().value;
+  }
+  // A pin separated from the road by water can require several local
+  // searches. Yield between expansions, keeping input and rendering live.
+  // Other park queries (including walking) may run in between slices.
+  function* rideSearch(x,z,goal,index){
+    while(!prepareRide())yield;
+    const net=networks.get(true);
+    const task=solve(x,z,goal,index,true,{until:performance.now()+3});
+    while(networks.get(true)===net){
+      const saved=network;
+      try{
+        network=net;
+        const pending=task.next();
+        if(pending.done)return pending.value;
+      }finally{network=saved}
+      yield;
+    }
+    return null;
+  }
+  function* solve(x,z,goal,index,riding,slice){
     if(![x,z,...goal].every(Number.isFinite)||Shushan.westBound()===-64||!clear(x,z,.24,riding&&Shushan.underpass?.(x,z)))return null;
     if(riding&&walkOnly(x,z))return null;
     const start=[x,z];
@@ -438,20 +470,21 @@ const ParkRoute=(()=>{
     const {nodes,stops}=network;
     // Only exact station connections are reversible. Projected parking
     // is a destination, never an origin on the other side of a barrier.
-    function cached(p,id){
+    function* cached(p,id){
       const stop=Shushan.stations[id];
-      if(!stop||stop.x!==p[0]||stop.z!==p[1])return entry(p);
-      if(!stops.has(id))stops.set(id,entry(p));
+      if(!stop||stop.x!==p[0]||stop.z!==p[1])return yield* entry(p,slice);
+      if(!stops.has(id))stops.set(id,yield* entry(p,slice));
       return stops.get(id);
     }
     const origin=Shushan.stations.findIndex(s=>s.x===x&&s.z===z);
-    const from=cached(start,origin);
+    const from=yield* cached(start,origin);
     if(!from)return null;
-    const to=cached(goal,index)||(riding&&parking(goal));
+    const to=(yield* cached(goal,index))||(riding&&parking(goal));
     if(!to)return null;
     const queue=heap(),cost=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1);
     queue.push({i:from.index,g:0,f:0});cost[from.index]=0;
     for(let cur=queue.pop();cur;cur=queue.pop()){
+      if(slice&&performance.now()>=slice.until){yield;slice.until=performance.now()+3}
       const {i,g}=cur;
       if(g>cost[i])continue;
       if(i===to.index){
@@ -471,5 +504,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,prepareRide,survey,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
+  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,prepareRide,survey,rideTo,rideSearch,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();
