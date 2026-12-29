@@ -22,7 +22,7 @@ const Lowlands=(()=>{
       cell.setIndex(new T.BufferAttribute(indices,1));
       cell.boundingBox=bounds;cell.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
       const mesh=new T.Mesh(cell,material);
-      mesh.receiveShadow=true;
+      mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
       // Keep one terrain root for recursive raycasts, but index each patch
       // exactly once for non-recursive AF and Three's per-mesh culling.
       if(root)root.add(mesh);
@@ -925,12 +925,13 @@ const Lowlands=(()=>{
         }
         const mesh=new T.InstancedMesh(shape,material,items.length);
         items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
+        mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false; // All placements are in the instance buffer.
         mesh.receiveShadow=kind!=='shade';
         if(solid){
           // Enclose the full transformed beams, including ends crossing a
           // cell boundary. Never distance-hide a blocker or shadow caster.
           mesh.computeBoundingBox();mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
-          mesh.castShadow=true;occluders.push(mesh);
+          mesh.castShadow=true;mesh.userData.fixedOccluder=true;occluders.push(mesh);
         }
         else if(canopy)mesh.castShadow=true; // cached once on map entry
         else{mesh.computeBoundingSphere();cells.push(mesh)}

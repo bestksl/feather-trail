@@ -62,6 +62,9 @@ const World = (() => {
   async function masksFor(key,image){
     const encoded=window.XY_FILES?.af?.[image.form?.key??key];
     if(encoded){
+      // Bundled masks bypass the canvas path below. Let the browser decode
+      // core residents off-thread while the rest of the map is loading.
+      if(key<30)image.decode?.().catch(()=>{});
       const runs=atob(encoded),alpha=new Uint8Array(96*96);
       let offset=0;
       for(let j=0;j<runs.length;j++){
@@ -204,7 +207,11 @@ const World = (() => {
     renderer=new T.WebGLRenderer({canvas,context,antialias:true});
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
     renderer.shadowMap.autoUpdate=false;
-    canvas.addEventListener('webglcontextrestored',()=>{dropLight();warmed=false;if(optics)optics.printReady=false;renderer.shadowMap.needsUpdate=true});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      dropLight();warmed=programsReady=false;
+      if(optics)optics.printReady=false;
+      renderer.shadowMap.needsUpdate=true;
+    });
   }
   let mobilePreview=false,highPreview=false,previewRatio=1;
   function tune(){
@@ -316,6 +323,7 @@ const World = (() => {
   }
   function dispose(){
     if(!scene)return;
+    programsReady=false;
     dropLight();dropStill();dropPrint();dropCopy();
     air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
@@ -388,10 +396,14 @@ const World = (() => {
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
       if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles,true);
+      // The world origin never moves. Re-composing it on every render also
+      // forces Three to rebuild every descendant, even fixed terrain tiles.
+      // Moving children still update normally, including on auxiliary passes.
+      scene.matrixAutoUpdate=false;
       scene.updateMatrixWorld(true);
       if(land.walkPaths&&!land.pathAt)land.pathAt=Trail.pathIndex(T,land.walkPaths);
-      // Index the dense polder, mountain, island and dam during loading.
-      if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
+      // Include the orchard branches and lakeside thickets in the AF index.
+      if(place!==0&&land.occluders?.length)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
@@ -1042,7 +1054,7 @@ const World = (() => {
   }
   // The depth buffer keeps the focus plane sharp. Aperture samples in the
   // background are rejected at depth discontinuities to avoid halos on birds.
-  let optics,warmed=false,still,releaseStill;
+  let optics,warmed=false,programsReady=false,still,releaseStill;
   function dropStill(){
     if(!still)return;
     clearTimeout(releaseStill);
@@ -1173,7 +1185,7 @@ const World = (() => {
     // Reuse one full-size target for a burst, leaving the preview's
     // colour, depth and framebuffer intact. Give it back after the press.
     const {preview}=optics;
-    if(capture&&mobilePreview&&(preview.width!==size.width||preview.height!==size.height)){
+    if(capture&&(preview.width!==size.width||preview.height!==size.height)){
       still??=makeTarget(size);
       selectLens(still);
       clearTimeout(releaseStill);
@@ -1236,15 +1248,40 @@ const World = (() => {
   function dropLight(){
     daylight?.dispose();daylight=null;lightError=false;
   }
-  function daylightView(t,capture){
+  function wideView(output){
+    if(output)copyFrame(output,scene,camera);
+    else renderer.render(scene,camera);
+  }
+  function daylightView(t,capture,output){
     try{
       daylight??=FieldLight.create(renderer,scene,camera,cam,mobilePreview,reduce);
-      daylight.draw(t,lensPass(capture,canvas).target,FramePace.atMinimum&&!capture,flockMeshes,air?.woodland||0);
+      daylight.draw(t,lensPass(capture,output||canvas).target,FramePace.atMinimum&&!capture,flockMeshes,air?.woodland||0,
+        output?(screen,lens)=>copyFrame(output,screen,lens):null);
     }catch(error){
       renderer.setRenderTarget(null);
       dropLight();lightError=true;
       console.warn('Sunlight unavailable',error);
-      renderer.render(scene,camera);
+      wideView(output);
+    }
+  }
+  // Both framebuffer variants are needed. Resizing a warmed target or
+  // changing the adaptive pixel ratio doesn't invalidate shader programs.
+  function compileLens(){
+    if(!restSample){
+      // Some birds fly into the frustum only after the terrain is ready.
+      // Compile their articulated, perched, shadow and food materials too.
+      restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
+      restSample.add(footShadow());
+      restSample.add(new T.Mesh(new T.PlaneGeometry(),rigMaterial(restSample.material.map)));
+      restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()));
+      restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})));
+    }
+    renderer.compile(restSample,camera,scene);
+    for(const sample of land.lensSamples||[])renderer.compile(sample,camera,scene);
+    if(land.lakeLife?.feeding){
+      const {ring,splash}=sprays[0]??=Fishing.effects(scene);
+      renderer.compile(ring,camera,scene);
+      renderer.compile(splash,camera,scene);
     }
   }
   function viewfinder(t,group,locked,settling,capture,eyecup,lift,output){
@@ -1256,21 +1293,23 @@ const World = (() => {
     // Only the original two landscape views need a full pass in the open.
     // Keep the light cache alive across gaps in the trees.
     const lit=enabled&&!lightError&&!cam.aboard&&(FieldLight.landscape(cam.place)||air?.woodland>0);
-    const landscape=lit&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup&&!output;
-    if(landscape&&warmed){daylightView(t,capture);return}
+    const landscape=lit&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup;
+    if(landscape&&(warmed||capture)){daylightView(t,capture,output);return}
     // Before the eyecup opens the moving camera body covers the centre.
     // Keep the real perspective changing, deferring depth blur until visible.
     const moving=mobilePreview&&!capture&&lift!=null;
     // A lit walk already uses the lens framebuffer. During the lift, stay
     // on its warm shader variants and show just one unfiltered colour tap.
     const quick=lit&&!thermal&&!capture&&lift!=null&&(observe||moving&&lift<.65);
-    if(!renderer.capabilities.isWebGL2||(!quick&&(observe||moving&&lift<.65)&&warmed&&!thermal)){renderer.render(scene,camera);return}
+    if(!renderer.capabilities.isWebGL2||(!quick&&(observe||moving&&lift<.65)&&(warmed||capture)&&!thermal)){
+      wideView(output);return;
+    }
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
     // compiling still leaves lazy linking, buffer creation and the first
     // texture binds until the player's first lift on some drivers.
     const {screen,target,uniforms,ortho}=lensPass(capture,output||canvas);
-    uniforms.invert.value=!!output;
+    uniforms.invert.value=!!output?.isWebGLRenderTarget;
     uniforms.thermal.value=thermal;
     uniforms.quick.value=quick;
     // The live depth pass can use fewer samples. Still images and flying
@@ -1311,12 +1350,14 @@ const World = (() => {
     if(cam.streak&&subject?.flight&&locked!=null){
       flow.set(...cam.streak).multiplyScalar(cam.dpr).clampLength(0,target.height*.052);
     }else flow.set(0,0);
-    // fvDeck covers the bottom 19% of the view. Only crop
-    // settled mobile EVF previews. Keep extra rows for the blur kernel.
-    const housing=live&&eyecup&&!observe&&!thermal&&canvas.parentElement.dataset.finder==='evf';
+    // The opaque finder deck covers the bottom 19% on both layouts. Keep
+    // the full frame for photos, video, transitions, dot sights and thermal.
+    const housing=!capture&&eyecup&&!observe&&!thermal&&!window.FieldMedia?.busy&&
+      canvas.parentElement.dataset.finder==='evf';
     const hiddenRows=housing?Math.floor(target.height*.18):0;
     uniforms.hiddenRows.value=hiddenRows;
-    const bottom=Math.max(0,hiddenRows-24);
+    // Leave the blur kernel and the full vertical pan trail in the source.
+    const bottom=Math.max(0,hiddenRows-24-Math.ceil(Math.abs(flow.y)*.5));
     target.scissorTest=bottom>0;
     if(bottom)target.scissor.set(0,bottom,target.width,target.height-bottom);
     renderer.setRenderTarget(target);
@@ -1324,40 +1365,27 @@ const World = (() => {
     // skip rebuilding it until the next optical frame.
     if(thermal||quick)target.texture.generateMipmaps=false;
     try{
-      if(!warmed&&mobilePreview&&!restSample){
-        // The first visible bird may arrive only after the terrain. Include
-        // the articulated bird and its occasional seed/leaf in both passes.
-        // These samples are compiled only, never drawn or added to the scene.
-        restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
-        restSample.add(footShadow());
-        if(cam.place===4||cam.place===5){
-          restSample.add(new T.Mesh(new T.PlaneGeometry(),rigMaterial(restSample.material.map)));
-          restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()));
-        }
-      }
-      if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
-      // A material encountered while walking has only its screen program.
-      // Prepare the lens variant with the actual offscreen target bound.
-      if(!warmed&&land.lensSamples){
-        for(const sample of land.lensSamples)renderer.compile(sample,camera,scene);
-      }
+      if(!programsReady)compileLens();
       renderer.render(scene,camera)
     }finally{
       if(thermal||quick)target.texture.generateMipmaps=true;
       renderer.setRenderTarget(null);
       if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
     }
-    if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
+    if(!programsReady){compileLens();programsReady=true}
     // Offscreen sRGB conversion uses a different fragment program. Warm
     // it once under the loading cover, using only a few pixels.
-    if(!warmed&&mobilePreview&&!optics.printReady){
+    if(!warmed&&!optics.printReady){
       const sample=new T.WebGLRenderTarget(4,4,{colorSpace:T.SRGBColorSpace,depthBuffer:false});
       renderer.setRenderTarget(sample);
       try{renderer.render(screen,ortho);optics.printReady=true}
       finally{renderer.setRenderTarget(null);sample.dispose()}
     }
-    if(output)renderer.setRenderTarget(output);
-    try{renderer.render(screen,ortho)}finally{if(output)renderer.setRenderTarget(null)}
+    if(output&&!output.isWebGLRenderTarget)copyFrame(output,screen,ortho);
+    else{
+      if(output)renderer.setRenderTarget(output);
+      try{renderer.render(screen,ortho)}finally{if(output)renderer.setRenderTarget(null)}
+    }
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.
     if(thermal)heatMap(target);
@@ -1695,12 +1723,46 @@ const World = (() => {
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){
+    if(!warmed&&!capture&&renderer.capabilities.isWebGL2){
+      // Only the three entry birds are guaranteed to be loaded. Include
+      // those just outside the initial frustum, without uploading the atlas.
+      for(const id of Wildlife.starters(cam.place,cam.season)){
+        if(!spriteTex.has(id)&&images[id]?.naturalWidth&&Wildlife.nearby(id,cam))
+          renderer.initTexture(texture({id}));
+      }
+    }
     prepare(t,group,camera,output,locked,capture);
     if(typeof FieldInsects!=='undefined')FieldInsects.step(cam,t);
     viewfinder(t,group,locked,settling,capture,eyecup,lift,output);
   }
-  // The displayed canvas never resizes for a phone exposure. Keep the
-  // finished image separate from the depth pass and from the next preview.
+  // Copy the completed lens image directly between GPU-backed canvases.
+  // Resolve disjoint rectangles of the same full-size sensor, keeping the
+  // original UVs, mip chain and blur across their edges. Direct wide-angle
+  // views keep the canvas's own multisample antialiasing and depth buffer.
+  // The live preview replaces the last rectangle before the browser paints.
+  function copyFrame(copy,screen,lens){
+    const {width:w,height:h}=copy,cw=canvas.width,ch=canvas.height;
+    const ctx=copy.getContext('2d');
+    const previous=renderer.getViewport(new T.Vector4()),clear=renderer.autoClear;
+    const dpr=renderer.getPixelRatio();
+    // Three floors logical viewport coordinates after multiplying by DPR.
+    // Stay inside the requested integer pixel even with a fractional DPR.
+    const logical=pixel=>(pixel+.25)/dpr;
+    try{
+      // Only a full-screen composite can skip clearing depth and colour.
+      if(screen!==scene)renderer.autoClear=false;
+      for(let y=0;y<h;y+=ch)for(let x=0;x<w;x+=cw){
+        const width=Math.min(cw,w-x),height=Math.min(ch,h-y);
+        renderer.setViewport(logical(-x),logical(ch-h+y),logical(w),logical(h));
+        renderer.render(screen,lens);
+        ctx.drawImage(canvas,0,0,width,height,x,y,width,height);
+      }
+    }finally{
+      renderer.setViewport(previous);renderer.autoClear=clear;
+    }
+  }
+  // Small windows can require many tiles. For the depth-of-field pass
+  // retain the single offscreen GPU print and the asynchronous fence.
   const sparePrints=[];
   let releasePrint;
   function dropPrint(){
@@ -1709,8 +1771,10 @@ const World = (() => {
     for(const output of sparePrints)output.dispose();
     sparePrints.length=0;
   }
-  function printTarget(ratio){
+  function printTarget(ratio,direct){
     const w=Math.floor(cam.w*ratio),h=Math.floor(cam.h*ratio);
+    if(w<=canvas.width*2&&h<=canvas.height*2)return photoCanvas(w,h);
+    if(direct)return null;
     const output=sparePrints.pop()||new T.WebGLRenderTarget(w,h,{colorSpace:T.SRGBColorSpace,depthBuffer:false});
     output.setSize(w,h);
     return output;
@@ -1766,7 +1830,7 @@ const World = (() => {
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;
       if(id!=null&&!focusPoint(subject,birds))return null;
-      if(mobilePreview&&renderer.capabilities.isWebGL2&&mm>wide+2&&!cam.binocular)output=printTarget(ratio);
+      if(renderer.capabilities.isWebGL2&&!cam.binocular)output=printTarget(ratio,mm<=wide+2);
       if(!output&&ratio!==cam.dpr)renderer.setPixelRatio(ratio);
       cam.dpr=ratio;
       draw(t,birds,id,1,true,false,null,output);
@@ -1777,13 +1841,13 @@ const World = (() => {
       handedOff=true;
       return shot;
     }finally{
-      if(output&&!handedOff)output.dispose();
+      if(output&&!handedOff)output.dispose?.();
       if(!output&&cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
       project();
       if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1){
         const preview=flock(t);
-        if(!output&&!previewDue)draw(t,preview,id,1,false,previous.frame<1);
+        if(!output?.isWebGLRenderTarget&&!previewDue)draw(t,preview,id,1,false,previous.frame<1);
       }
     }
   }
@@ -1843,31 +1907,28 @@ const World = (() => {
     clearTimeout(releaseCopy);
     spareCopy.width=spareCopy.height=0;spareCopy=null;
   }
-  function freezeFrame(){
+  function photoCanvas(width,height){
     const copy=spareCopy||document.createElement('canvas');
     spareCopy=null;clearTimeout(releaseCopy);
-    if(copy.width!==canvas.width)copy.width=canvas.width;
-    if(copy.height!==canvas.height)copy.height=canvas.height;
-    const ctx=copy.getContext('2d');
-    ctx.globalCompositeOperation='copy';
-    ctx.drawImage(canvas,0,0);
+    if(copy.width!==width)copy.width=width;
+    if(copy.height!==height)copy.height=height;
+    copy.getContext('2d',{alpha:false});
     return copy;
   }
   async function snapshot(continuous=false,output=null){
     const quality=continuous ? .89 : .955;
     const worker=photoEncoder();
-    if(output)return readPrint(output,worker,quality);
-    let source=canvas;
-    if(worker){
-      source=freezeFrame();
-      const photo=await backgroundPhoto(worker,source,quality);
-      if(photo){
-        if(spareCopy)source.width=source.height=0;
-        else{spareCopy=source;releaseCopy=setTimeout(dropCopy,650)}
-        return photo;
-      }
+    if(output?.isWebGLRenderTarget)return readPrint(output,worker,quality);
+    if(!output&&!worker)return encodeCanvas(canvas,quality);
+    const source=output||photoCanvas(canvas.width,canvas.height);
+    try{
+      if(!output)source.getContext('2d').drawImage(canvas,0,0);
+      const photo=worker&&await backgroundPhoto(worker,source,quality);
+      return photo||await encodeCanvas(source,quality);
+    }finally{
+      if(spareCopy)source.width=source.height=0;
+      else{spareCopy=source;releaseCopy=setTimeout(dropCopy,650)}
     }
-    return encodeCanvas(source,quality);
   }
   async function encodeCanvas(source,quality){
     // Legacy browsers and worker failures use the same frozen exposure.

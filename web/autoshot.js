@@ -7,9 +7,11 @@ const AutoShot=(()=>{
     const n=CameraPower.left;
     if(!n)enabled=false;
     setAutoPan(!suspended&&enabled);
-    button.disabled=!n;
+    if(button.disabled!==(n===0))button.disabled=n===0;
     button.setAttribute('aria-pressed',String(enabled));
-    button.querySelector('span').textContent=!n?(CameraPower.summary().card?'电量耗尽':'卡已满'):enabled?'自动 · '+n:'自动拍摄';
+    const label=button.querySelector('span');
+    const text=!n?(CameraPower.summary().card?'电量耗尽':'卡已满'):enabled?'自动 · '+n:'自动拍摄';
+    if(label.textContent!==text)label.textContent=text;
     button.title=n?(enabled?'关闭':'开启')+'自动拍摄，仅拍合焦的鸟，当前电池剩 '+n+' 张 (T)':CameraPower.blockedReason();
     button.setAttribute('aria-label',button.title);
   }

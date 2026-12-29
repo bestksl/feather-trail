@@ -832,7 +832,7 @@ const Beiyan=(()=>{
     const ctx=brush.getContext('2d'),fade=ctx.createRadialGradient(32,32,2,32,32,32);
     fade.addColorStop(0,'#1423109c');fade.addColorStop(1,'#14231000');ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
     const shade=new T.MeshBasicMaterial({map:texture(brush),transparent:true,depthWrite:false});
-    const batches=new Map(),dummy=new T.Object3D(),near=[];
+    const batches=new Map(),dummy=new T.Object3D(),near=[],lensSamples=[];
     // Preserve narrow silhouettes against the water even in telephoto frames.
     // The distant crossed planes use just four triangles per bole.
     const farPole=new T.BufferGeometry();
@@ -2238,8 +2238,14 @@ const Beiyan=(()=>{
       const mesh=new T.InstancedMesh(...forms[k],items.length);
       const c=new T.Color();
       items.forEach(([m,tint],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c.setHex(tint))});
+      // Root transforms are fixed. Culling swaps only geometry or visibility.
+      mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;
       mesh.name='北雁湖 · '+k;mesh.computeBoundingSphere();scene.add(mesh);
-      if(k==='trunk'||k==='block'||k==='detail')occluders.push(mesh);
+      if(k==='fly'&&!lensSamples.length)lensSamples.push(mesh);
+      // Tree trunks switch geometry with distance. Only the buildings
+      // and fixed details have immutable autofocus bounds.
+      if(k==='block'||k==='detail')mesh.userData.fixedOccluder=true;
+      if(k==='trunk'||mesh.userData.fixedOccluder)occluders.push(mesh);
       if(k==='trunk'){
         mesh.material=stem;
         near.push({mesh,x,z,bark:true});
@@ -2311,7 +2317,7 @@ const Beiyan=(()=>{
     const streetGroup=new T.Group();
     scene.add(streetGroup);
     let lastX=Infinity,lastZ=Infinity;
-    return {obstacles,occluders,lakeLife,waterBird,blocksBoat:visitors.blocks,setSplats:()=>0,
+    return {obstacles,occluders,lakeLife,waterBird,lensSamples,blocksBoat:visitors.blocks,setSplats:()=>0,
       tick(t,camera,reduce){
         time.value=reduce?0:t;
         visitors.tick(time.value,camera);

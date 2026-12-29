@@ -6023,7 +6023,8 @@ const Laoshan=(()=>{
       if([grass,trim,shrubs,stems,copse,glow].includes(b.source||b))
         details.push([mesh,b.source?islandZ:141]);
     }
-    // Filter static batches in the island view and boat telephoto pass.
+    // Filter static batches on the island and through the long lens on
+    // both the boat and the mainland pier. Keep walking on the pier cheap.
     // Keep full buffers for focus rays, shadow updates and other cameras.
     const frustum=new T.Frustum(),projection=new T.Matrix4(),view=new T.Matrix4();
     const eye=new V(),rotation=new T.Quaternion(),hidden=[],grouped=[];
@@ -6052,24 +6053,26 @@ const Laoshan=(()=>{
       // box. A constant 26 m skirt drew whole streets behind the camera.
       const {min:a,max:b}=box;
       const dx=max(eye.x-a.x,b.x-eye.x),dy=max(eye.y-a.y,b.y-eye.y),dz=max(eye.z-a.z,b.z-eye.z);
-      const margin=2.01+.004*sqrt(dx*dx+dy*dy+dz*dz);
+      // Include the half metre of wind travel of bent grass at the edge.
+      const margin=2.51+.004*sqrt(dx*dx+dy*dy+dz*dz);
       for(const plane of frustum.planes){
         const {x,y,z}=plane.normal;
         if(x*(x>0?b.x:a.x)+y*(y>0?b.y:a.y)+z*(z>0?b.z:a.z)+plane.constant< -margin)return true;
       }
-      return ridgeTest&&behindRidge(box);
+      return sailing&&ridgeTest&&behindRidge(box);
     }
     function refresh(camera){
       projection.copy(camera.projectionMatrix);
       eye.copy(camera.position);rotation.copy(camera.quaternion);
       frustum.setFromProjectionMatrix(view.multiplyMatrices(projection,camera.matrixWorldInverse));
       // Wide views from the island intersect many small runs. Coalesce
-      // them aggressively on land, retain fine clipping for boat telephotos.
+      // them aggressively there, keeping finer runs for shots across the lake.
+      const across=sailing||eye.z> -3200;
       for(const patch of patches){
         const {mesh,runs,groups,ridgeTest}=patch;
         patch.skip=outside(mesh.geometry.boundingBox,ridgeTest);
         if(patch.skip||!runs)continue;
-        const splitGap=sailing?2700:patch.landGap;
+        const splitGap=across?2700:patch.landGap;
         let last=null;
         groups.length=0;
         for(const {start,count,box} of runs){
@@ -6084,7 +6087,7 @@ const Laoshan=(()=>{
       cached=true;
     }
     scene.onBeforeRender=(renderer,scene,camera)=>{
-      if((sailing?camera.zoom<3.5:camera.position.z> -3200)||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
+      if((camera.zoom<3.5&&(sailing||camera.position.z> -3200))||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
       if(!cached||!projection.equals(camera.projectionMatrix)||eye.distanceToSquared(camera.position)>4||
           abs(eye.y-camera.position.y)>.4||rotation.angleTo(camera.quaternion)>.004)refresh(camera);
       for(const patch of patches){

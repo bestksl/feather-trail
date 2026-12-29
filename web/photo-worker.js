@@ -27,7 +27,7 @@ self.onmessage=async({data:{id,frame,quality}})=>{
       ctx.globalCompositeOperation='copy';
       ctx.imageSmoothingQuality='high';
       if(frame.pixels&&max===2560){
-        // Mobile captures fit the original canvas. Draw the thumbnail
+        // Lens captures fit the original canvas. Draw the thumbnail
         // from it before either asynchronous conversion can recycle it.
         const data=new Uint8ClampedArray(frame.pixels.buffer);
         ctx.putImageData(new ImageData(data,w,h),0,0);

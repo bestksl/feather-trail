@@ -12,14 +12,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     const base=process.argv[2]||process.env.TEST_URL||require('node:url').pathToFileURL('旷野之翼.html');
     await p.goto(new URL('?map=laoshan',base).href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&ready&&cam.place===6);
+    const dock=await p.evaluate(compareScene,true);
     await p.tap('#ferryOpen');await p.tap('[data-sail="0"]');
     await p.waitForFunction(()=>Ferry.voyage?.distance>0);
     await p.keyboard.down('f');await p.waitForFunction(()=>!!hold&&!travel);
-    const {results,towerX}=await p.evaluate(()=>{
+    function compareScene(shore){
       const {renderer:r,scene:s}=World.field,gl=r.getContext();
       // Lake reflections vary even on repeated unfiltered draws. Keep the
       // full island, villages, trees, sky and boat in the exact pixel test.
-      s.getObjectByName('Chaohu lake').visible=false;
+      const water=s.getObjectByName('Chaohu lake'),visible=water.visible;
+      water.visible=false;
+      const initial={yaw:cam.yaw,pitch:cam.pitch,mm:cam.mm,frame:cam.frame};
       const before=s.onBeforeRender,raw=()=>{},samples=[];
       const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
       const a=new Uint8Array(4*w*h),b=new Uint8Array(a.length);
@@ -52,7 +55,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
         if(clipped>h*.18)throw Error('oversized housing mask');
         samples.push({depth:Math.round(cam.z),mm,x,frame,full,triangles,calls,clipped,diff,peak});
       }
-      for(const z of [-146,-1550,-2810,-3250]){
+      if(shore){
+        compare(380,Laoshan.towerX,Laoshan.islandZ,71);
+        compare(380,Laoshan.towerX+1,Laoshan.islandZ,71);
+        compare(600,-135,Laoshan.islandZ+130,25,1);
+        compare(380,-38,36.55,1.8);
+        compare(600,20,95,2);
+      }else for(const z of [-146,-1550,-2810,-3250]){
         while(cam.z>z&&!Ferry.voyage.done)Ferry.step(.05);
         compare(380,Laoshan.towerX,Laoshan.islandZ,71);
         // Move along the route and pan within the reuse margin.
@@ -64,8 +73,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
         compare(380,-40,85,4);
       }
       compare(62,0,Laoshan.islandZ,45,1);
+      water.visible=visible;Object.assign(cam,initial);World.project();World.flock(clock);
       return {results:samples,towerX:Laoshan.towerX};
-    });
+    }
+    const {results,towerX}=await p.evaluate(compareScene,false);
+    results.unshift(...dock.results);
     console.table(results);
     assert.deepEqual(errors,[]);
     for(const s of results){

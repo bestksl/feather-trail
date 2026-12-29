@@ -40,11 +40,13 @@ const Pursuit=(()=>{
     const p=b.focusAnchor,d=Math.hypot(b.left+p[0]*b.sw-cx,b.sy+p[1]*b.sh-cy);
     return d<=reach||World.onBird(b,cx,cy)?d:Infinity;
   }
-  function choose(){
+  function choose(tracked){
     const [cx,cy]=World.sight();
     let nearest=Infinity,subject;
     for(const b of group){
-      const d=candidate(b,cx,cy,nearest);
+      // The motion meter just evaluated the locked flyer in this projection.
+      // Reuse that ray only for this selection. A shutter rechecks its own crop.
+      const d=b===tracked?.bird?tracked.distance:candidate(b,cx,cy,nearest);
       if(d===Infinity||d>nearest||d===nearest&&b.key!==acquire)continue;
       nearest=d;subject=b;
     }
@@ -55,10 +57,11 @@ const Pursuit=(()=>{
     const b=group.find(b=>b.key===lock);
     if(previous&&previous.key!==lock)clearMotion();
     if(!b?.flight)return;
-    if(!Number.isFinite(candidate(b,...World.sight()))){
+    const tracked={bird:b,distance:candidate(b,...World.sight())};
+    if(!Number.isFinite(tracked.distance)){
       clearMotion();
       lostUntil=clock+1.7;
-      return;
+      return tracked;
     }
     lostUntil=0;
     const [x,y]=eye(b),f=World.scale();
@@ -73,6 +76,7 @@ const Pursuit=(()=>{
       cam.streak=[vx*exposure,vy*exposure];
     }
     previous={key:b.key,yaw:cam.yaw,pitch:cam.pitch,x,y};
+    return tracked;
   }
   function status(b){
     return burst?.n?'连拍 '+burst.n:slip>.54?'跟住鸟眼':b.stage||'飞行合焦';
