@@ -27,7 +27,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       const land=images?Laoshan.create(scene,Object.fromEntries(await Promise.all(Object.entries(images).map(async ([k,data])=>{
         const i=new Image();i.src='data:image/webp;base64,'+data;await i.decode();return [k,i];
       })))):null;
-      const kit=ChaohuBoat.create(scene,{}),frames=[],statistics=[];
+      const shoreline=land?.shoreline||{halls:[[-119,-120,17,13,14]],boats:[[-264,-4059,.22,1,true]]};
+      const kit=ChaohuBoat.create(scene,{},null,shoreline),frames=[],statistics=[];
       let disposed=0;
       const arm=kit.boat.getObjectByName('Pilot right arm'),facing=kit.boat.userData.captain.parent;
       const lake=scene.getObjectByName('Chaohu lake');
@@ -72,6 +73,34 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
         }
       }
       const chart=lake.material.uniforms.lake.value.image;
+      if(chart.width!==512||chart.height!==512||chart.data.length!==1048576)throw Error('lake chart budget');
+      const cape=(x,z)=>chart.data[((z+240)*512+x+384)*4+3]/8-4;
+      if(cape(-119,-120)<10||cape(-119,-152)<3||cape(-96,-119)>-3)throw Error('bad cape chart');
+      const spray=kit.boat.getObjectByName('巢湖 · 舷侧水花');
+      if(spray.visible||spray.geometry.instanceCount>600||spray.material.uniforms.lake!==lake.material.uniforms.lake)
+        throw Error('spray must share the lake chart and stay off at rest');
+      // Isolate the moving water. A fixed camera must see changing slopes,
+      // and the reduced-motion clock must freeze both the texture and glare.
+      {
+        const gl=renderer.getContext(),w=136,h=80;
+        camera.position.set(8,2.7,-1573);camera.rotation.set(-.46,1.57,0,'YXZ');
+        lake.layers.set(2);camera.layers.set(2);
+        function sample(time,reduce){
+          kit.tick(time,camera,reduce,0);renderer.render(scene,camera);
+          if(renderer.info.render.calls!==1)throw Error('extra lake draw');
+          const pixels=new Uint8Array(w*h*4);
+          gl.readPixels(420,210,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+          return pixels;
+        }
+        const a=sample(1,false),b=sample(1.4,false),c=sample(2,true),d=sample(3,true);
+        let change=0;
+        for(let i=1;i<a.length;i+=4){
+          change+=Math.abs(a[i]-b[i]);
+          if(c[i]!==d[i])throw Error('moving lake with reduced motion');
+        }
+        if(change<w*h*1.3)throw Error('inactive wave field '+change);
+        lake.layers.set(0);camera.layers.set(0);
+      }
       for(const [x,z] of [[Laoshan.towerX,-394],[607,-394],[0,91],[0,196],[128,0],[-128,0],[0,-108],[0,261],[-121,176],[121,176]]){
         const px=Math.floor((x+630)*chart.width/1500),pz=Math.floor((z+970)*chart.height/1500);
         const h=chart.data[(px+pz*chart.width)*4+2]*108/255-4;
@@ -116,7 +145,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
         if(t===0&&arm.rotation.x<1.5)throw Error('Captain must greet visitors on the jetty');
         if(speed>0&&(Math.abs(arm.rotation.x)>.01||Math.cos(facing.rotation.y)<.99))
           throw Error('Captain must be at the wheel during the voyage');
-        statistics.push([renderer.info.render.calls,renderer.info.render.triangles]);
+        if(speed>0&&!spray.visible)throw Error('missing bow spray');
+        statistics.push([renderer.info.render.calls,renderer.info.render.triangles,spray.visible]);
         if(images)frames.push(renderer.domElement.toDataURL('image/jpeg',.88));
       }
       kit.boat.position.set(3.4,0,196);
@@ -140,6 +170,21 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
         const target=camera.position.clone().sub(point);target.y=0;
         if(gaze.dot(target.normalize())<.999)throw Error('Captain should face the visitor');
       }
+      for(const fast of [true,false]){
+        kit.select(fast);
+        kit.tick(12,camera,false,-2.7);
+        const u=lake.material.uniforms;
+        if(!spray.visible||u.astern.value<.95||u.throttle.value>.01)throw Error('reverse thrust');
+        kit.tick(13,camera,false,22);
+        if(!spray.visible||u.throttle.value<.95||u.astern.value>.01)throw Error('forward thrust');
+        kit.tick(13.1,camera,false,0);
+        if(u.throttle.value>=1||u.throttle.value<.1)throw Error('foam should fade on stop');
+        kit.tick(16,camera,false,0);
+        if(spray.visible||u.throttle.value>.001)throw Error('still spraying at rest');
+        kit.tick(17,camera,true,20);
+        if(spray.visible||u.time.value!==0)throw Error('spray under reduced motion');
+        kit.tick(18,camera,true,0);
+      }
       kit.dispose();land?.dispose();
       scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});renderer.dispose();
       return {frames,stats:{head,box:box.getSize(new T.Vector3()).toArray(),statistics,disposed,
@@ -151,7 +196,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     assert.ok(stats.box[0]<3.11&&stats.box[2]>8.7&&stats.box[2]<8.9,stats.box.join(' × '));
     assert.equal(stats.disposed,2);
     assert.ok(stats.upright);
-    if(!debug)assert.ok(stats.statistics.every(([draw,tris])=>draw<=6&&tris<16000));
+    if(!debug)assert.ok(stats.statistics.every(([draw,tris,moving])=>draw<=6+Number(moving)&&tris<16000));
     console.log('PASS 14 km far plane, island/coast chart, ferry, captain, wake shader, reduced motion and texture disposal',stats);
     if(frames.length)for(const frame of frames)console.log(frame);
   }finally{await browser.close()}

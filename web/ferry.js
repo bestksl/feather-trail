@@ -31,7 +31,7 @@ const Ferry=(()=>{
       ['松涛岭',-260,372+12*Math.sin(-260*.024),0,-.12,'登上后山的松林小径，回看中庙港湾。'],
       ['东岭茶坡',180,372+12*Math.sin(180*.024),0,-.12,'在后山坡地和林缘观察飞过的林鸟。'],
       ['凤凰矶',-131,-153,.1,.01,'沿中庙临湖石堤走到尽头，远眺湖心的文峰塔。'],
-      ['中庙殿前',-131,-84,0,.18,'从街口穿过广场，抬头看红墙重檐。'],
+      ['中庙殿前',-131,-84,-.49,.21,'从街口穿过广场，抬头看红墙重檐。'],
       ['中庙步行街',-131,64,0,.06,'沿十八沓步行街往庙前广场走，横巷通往湖边的码头。'],
       ['临湖商街',-78.9,55,-.235,.016,'沿石阶下到树荫里，左手是老店，右手是巢湖。'],
       ['湖街石阶',Laoshan.promenadeX(152),152,-.192,-.245,'坡顶是临湖广场。下方通往中庙，沿广场往里走可到老街。'],
@@ -169,7 +169,7 @@ const Ferry=(()=>{
   const near=()=>port?hypot(cam.x,cam.z-docks[1].z)<8.5:Laoshan.board(cam.x,cam.z)&&cam.x>=-41&&Math.abs(cam.z-27)<=4.5;
   const hint=id=>Wildlife.islandHint(id);
   function create(scene,images){
-    const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images,docks);
+    const land=Laoshan.create(scene,images),craft=ChaohuBoat.create(scene,images,docks,land.shoreline);
     service=craft;service.select(choice===1);
     gulls=gullRoutes();
     return {...land,blocksBoat:craft.blocks,tick(t,lens,reduce){
