@@ -276,10 +276,11 @@ const FieldLight=(()=>{
         if(renderer.getRenderTarget())renderer.setRenderTarget(null);
       }
       try{
-        // The depth and colour attachment is also the preview lens buffer.
-        // Restore mip generation before the optical blur reads it again.
-        source.texture.generateMipmaps=false;
+        // The first bind after a still or a resize allocates the shared
+        // lens texture. Keep its mip chain complete, then skip rebuilding
+        // it for this level-zero walking pass, just like the thermal view.
         renderer.setRenderTarget(source);
+        source.texture.generateMipmaps=false;
         const density=pathFog?.density;
         if(pathFog)pathFog.density=density*.77;
         try{renderer.render(scene,camera)}
