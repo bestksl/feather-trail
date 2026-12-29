@@ -17,6 +17,10 @@ url.search='?map=shushan&v=4&season=summer';
    await p.keyboard.down('q');await p.waitForTimeout(250);
    assert.equal(await p.evaluate(()=>cam.yaw),yaw);
    await p.keyboard.up('q');
+   // Q toggles the viewfinder. Return to walking before measuring the raise button.
+   await p.waitForFunction(()=>hold&&!travel);
+   await p.keyboard.press('q');
+   await p.waitForFunction(()=>!hold&&!travel&&$('af').getBoundingClientRect().width>=87);
    const check=async id=>{
     const r=await p.evaluate(id=>{
      function box(which){

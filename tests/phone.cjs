@@ -103,10 +103,16 @@ url.searchParams.set('map','woods');
     const random=Math.random;
     try{
       Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-      Wildlife.reset(cam.place,true,cam.season);
+      // The foraging flock can share a species ID. Its members use
+      // individual focus keys and may leave mid-swipe. Use a resident
+      // whose focus key is also the expected species in the JPEG.
+      for(let i=0;i<60;i++){
+        Wildlife.reset(cam.place,true,cam.season);
+        group=World.flock(clock);
+        const b=group.find(b=>b.key===b.id&&b.visible&&Math.abs(b.x)<1&&b.z>0&&b.mode==='rest');
+        if(b)return b.id;
+      }
     }finally{Math.random=random}
-    group=World.flock(clock);
-    return group.find(b=>b.visible&&Math.abs(b.x)<1&&b.z>0&&b.mode==='rest')?.id;
   });
   assert.ok(Number.isInteger(id),'Expected a visible bird on the woodland approach');
   // Follow the visible perch with right thumb swipes only.

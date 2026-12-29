@@ -850,6 +850,10 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
   P.reset(land.obstacles);
   World.clear=(x,z,m=.24)=>Heng.walkable(x,z)&&P.clearOfObstacles(x,z,m);
   const stops=Heng.plan.stations;
+  // This slope used to force a chain of hairpins. Check the grade in
+  // both directions and the chosen tyre track below the junction.
+  const beach=stops.find(s=>s.name==='听瀑滩');
+  assert.ok(P.bikeLane(43,1,beach.x,beach.z,7)&&P.bikeLane(beach.x,beach.z,43,1,7));
   for(const target of [...stops,{x:Heng.spine(-340)-6.5,z:-340}]){
     const drop=W.shuttleStop(target);
     assert.ok(drop&&Heng.rideLane(drop.x,drop.z)&&World.clear(drop.x,drop.z,.48));
@@ -870,6 +874,10 @@ for(const z of [-79,-73,-57])for(const x of [-36,-16,0,16,34]){
       for(let j=1;j<=n;j++){
         const x=last.x+dx*j/n,z=last.z+dz*j/n;
         assert.ok(!riding||Heng.rideLane(x,z,.09),'left road on way to '+stops[b].name+' at '+[x,z]);
+        if(riding&&stops[b]===beach&&x<42&&z>beach.z&&z<0){
+          assert.ok(dz<=0,'reversed on the beach ramp at '+[x,z]);
+          assert.ok(World.clear(x,z),'obstruction on the beach ramp at '+[x,z]);
+        }
         if(from===stops[17]&&[1,2,8,9,18].includes(b)&&z< -90)
           assert.ok(Math.abs(x-Heng.spine(z))<3.5,'left upper canal road '+[x,z,Heng.spine(z)]);
       }

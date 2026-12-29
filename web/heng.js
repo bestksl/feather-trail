@@ -353,6 +353,17 @@ const Heng=(()=>{
         const w=1-blend((x-b-reach)/(end-reach));
         y+=(bankCrest(z)-.08-y)*w*blend((z+27)/6);
       }
+      // The listening beach is a storey below the junction. Spread the
+      // descent along the path, keeping the river coping and the top road
+      // intact. A short cross-slope here forced repeated hairpins.
+      if(z> -17&&z<3&&x>b+.5&&x<46){
+        const t=max(0,min(1,(z+15)/16));
+        const offset=abs(x-(37+6*t));
+        const weight=blend((2.9-offset)/1.45)*blend((x-b-.5)/1.3)*
+          blend((z+17)/2)*blend((3-z)/2);
+        const low=bankCrest(-15)-.08;
+        y+=(low+(crest-low)*blend(t)-y)*weight;
+      }
       if(z< -95)y=max(y,(feedWater+.6)*blend((13-d)/10));
       if(x>145&&x>outlet(z))y=max(y,eastGrade(z)*blend((x-145)/43));
       if(z< -104&&z> -148&&x>39&&x<76){
@@ -510,7 +521,7 @@ const Heng=(()=>{
     [[21,-280],[21,-239],[25,-220],[32,-190],[36,-177]],
     [[36,-177],[36,-126],[38,-104],[38,-93],[41.16,-83.53],[43.16,-82.53],[44.16,-79.53],[48.16,-82.53],[49.16,-79.53],[51.16,-79.53],[54.43,-82.14],[spine(-83),-83]],
     [[42,-81],[50,-90],[58,-100],[58,-112]],[[38,-93],[38,-74]],
-    [[37,-15],[37.63,-8.13],[39.63,-.13],[40.63,-1.13],[41.63,-.13],[43.63,-.13],[47,4]],
+    [[37,-15],[40,-7],[43,1],[47,4]],
     [[43,33.5],[44,36],[44,50],[45.9,56],[45.9,68],[46.1,68]],
     [[-27.5,81.2],[3.5,81.2],[21,90.5]],[[-12,81.2],[-12,94]],
     [[-29,135.3],[-34,137],[-87,137],[-92,132],[-100,130],[-118,124],[riverRight(124)+6,124]],
