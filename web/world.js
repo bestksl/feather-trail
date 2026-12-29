@@ -8,7 +8,8 @@ const World = (() => {
     ['大蜀山','晨光','shushan','1/1250',640],
     ['大蜀山夜观','月下','night','1/250',3200],
     ['巢湖姥山岛','湖上斜阳','laoshan','1/1600',500],
-    ['横排头','淠河晨曦','hengpaitou','1/2000',500]
+    ['横排头','淠河晨曦','hengpaitou','1/2000',500],
+    ['北雁湖','芦湾望蜀','beiyanhu','1/1600',500]
   ];
   const birds = [
     ["普通翠鸟","找亮蓝色的背影，常从枯枝低飞到苔石上。",0.5609,0.8731],
@@ -180,7 +181,7 @@ const World = (() => {
   const cam={frame:1,x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
     crouched:false,stance:0,flushRadius:5.2,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};
-  let renderer,scene,land,enabled=false,splatCount=0,flockMeshes=new Map();
+  let renderer,scene,land,air,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
   const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const occlusion=new T.Raycaster(),centerRay=new T.Vector2(0,0);
@@ -221,6 +222,7 @@ const World = (() => {
     cam.w=canvas.clientWidth;cam.h=canvas.clientHeight;
     const edge=Math.max(cam.w,cam.h),dpr=devicePixelRatio||1;
     mobilePreview=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+    if(air&&highPreview!==(SceneQuality.level==='high'))startAir();
     highPreview=SceneQuality.level==='high';
     // Allow the desktop HD preview to shed supersampling on slow frames.
     // Original photo exports still use previewRatio, independent of this tier.
@@ -233,8 +235,8 @@ const World = (() => {
   function project(){
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
     // Preserve depth precision when surveying the lake from above.
-    camera.near=cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
-    camera.far=cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?4000:165;
+    camera.near=cam.place===8?Math.max(.09,(cam.y-8)*.024):cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
+    camera.far=cam.place===8?8100:cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?4000:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
     camera.zoom=cam.mm*cam.frame/wide;
@@ -262,16 +264,37 @@ const World = (() => {
   function belowBridge(x,z){
     return (cam.place===4||cam.place===5)&&Shushan.underpass?.(x,z)&&cam.y<33;
   }
-  function footing(x,z){
+  function footing(x,z){return surfaceHeight(x,z)}
+  function surfaceHeight(x,z,contact){
     const h=belowBridge(x,z)?Shushan.ground(x,z):land?.terrainAt?.(x,z)??Trail.floor(x,z,cam.place);
-    return land?.pathAt?land.pathAt(x,z,h):h;
+    if(!contact)return land?.pathAt?land.pathAt(x,z,h):h;
+    // An apron or a wide path can extend well past its mapped centreline.
+    // Reuse the walking query to distinguish paving from the soil below.
+    const slab=land?.pathAt?.(x,z,-Infinity)??-Infinity;
+    contact.paved=slab>=h-.01;
+    return Math.max(h,slab);
+  }
+  // Use the same surfaces for footsteps and planting. Give plants a wider
+  // margin than feet on paths where the cart travels next to the walker.
+  function groundKind(x,z,verge=false){
+    const place=cam.place;
+    if(place===8)return Beiyan.board(x,z)?'wood':Beiyan.road(x,z)<2?'gravel':'grass';
+    if(place===7)return Heng.woodAt(x,z)?'wood':Heng.road(x,z)<(verge?4.5:1.5)?'gravel':'grass';
+    if(place===6)return Laoshan.board(x,z)?'wood':'gravel';
+    if(place>=4){
+      if(Shushan.board(x,z))return 'wood';
+      return Shushan.trail(x,z,verge)<1.4||verge&&Shushan.yard?.(x,z)?'gravel':'grass';
+    }
+    if(Trail.board(x,z,place))return 'wood';
+    const d=place===3?Trail.parkPath(x,z):place===2?Trail.dike(x,z):Trail.creekPath(x,z,place);
+    return d<(verge?1.86:1.37)?'gravel':'grass';
   }
   function home(){
     attention?.clear();
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
-    if(cam.place===7){
-      const {x,z,yaw,pitch}=Heng.plan.spawn;
+    if(cam.place===7||cam.place===8){
+      const {x,z,yaw,pitch}=Trail.parks[cam.place].spawn;
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+footing(x,z)});
     }else if(cam.place===6){
       Ferry.home(cam);
@@ -286,6 +309,7 @@ const World = (() => {
   function dispose(){
     if(!scene)return;
     dropStill();dropPrint();dropCopy();
+    air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
     window.FieldDrive?.dispose();
     if(typeof ParkRoute!=='undefined')ParkRoute.reset();
@@ -326,7 +350,7 @@ const World = (() => {
   }
   function center(place,staged,newOuting=false){
     // Some hosts supply only Atlas.season and use -1 for an unset choice.
-    const seasonal=place===4||place===5||place===7;
+    const seasonal=place===4||place===5||place===7||place===8;
     const season=seasonal&&Atlas.season>=0&&Atlas.season<=3?Atlas.season:1;
     // Leaving for the title and starting the same season is a fresh outing.
     // Returning from a map, a photo or the guide keeps the existing branches.
@@ -339,6 +363,8 @@ const World = (() => {
           console.warn('林地载入失败',error.message);
           scene=new T.Scene();land=Habitat.create(scene,place,images);
         }
+      }else if(place===8){
+        cam.season=season;land=Beiyan.create(scene,images,cam.season,renderer);
       }else if(place===7){
         cam.season=season;land=Heng.create(scene,images,cam.season);
       }else if(place===6){
@@ -366,7 +392,7 @@ const World = (() => {
         Heng.apronVisit(Math.random,{key:'reed-egret',x:39,z:245})];
       preload([6],'low').catch(()=>{});
     }
-    if(typeof FieldFlock!=='undefined'&&(place<4||place===6)){
+    if(typeof FieldFlock!=='undefined'&&(place<4||place===6||place===8)){
       const island=place===6;
       const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):[cam];
       const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place));
@@ -391,6 +417,19 @@ const World = (() => {
       typeof ParkRoute==='undefined'?null:{birds,floor:place===7?Heng.flightFloor:Trail.floor,someInBox:ParkRoute.someInBox});
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload,land.lakeLife);
+    if(!air)startAir();
+  }
+  function startAir(){
+    if(typeof FieldAir==='undefined')return;
+    const place=cam.place;
+    air?.dispose();
+    air=FieldAir.create({T,scene,floorAt:surfaceHeight,reduced:reduce,
+      season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
+      low:SceneQuality.level==='low',
+      walkable:(x,z)=>Trail.walkable(x,z,place,.08),
+      surface:(x,z)=>groundKind(x,z,true),
+      bank:(x,z)=>window.BirdSound?.bankDistance?.(x,z,place)??Infinity,
+      nearby:typeof ParkRoute==='undefined'?null:ParkRoute.someInBox});
   }
   function setSplats(on){
     enabled=!!on;if(land)splatCount=land.setSplats(enabled);
@@ -481,7 +520,8 @@ const World = (() => {
     if(cam.jumpTime>0)lastFoot=cam.walked;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
-      const material=cam.place===7?(Heng.woodAt(cam.x,cam.z)?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Trail.creekPath(cam.x,cam.z,cam.place))<1.37?'gravel':'grass';
+      const material=groundKind(cam.x,cam.z);
+      if(!cam.ride)air?.stir(cam.x,cam.y-1.62+.62*cam.stance,cam.z);
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;
@@ -767,6 +807,11 @@ const World = (() => {
           (!perch.inSight||perch.flock&&!perch.trip)&&cam.focusKey!==perch.key&&
           !(typeof CallTrail!=='undefined'&&(CallTrail.tracks(perch.id,perch.key)||CallTrail.singing?.(perch.id,perch.key))))continue;
         const a=Wildlife.roomMember(perch,i);
+        // Local foraging trips can start quietly, without a wings audio cue.
+        if(!Wildlife.shared&&a.trip?.start===t&&a.trip.from){
+          const from=a.trip.from;
+          air?.stir(from[0],from[1],from[2],t,true);
+        }
         // Only the simulation tick can send a request. Rendering a photo
         // or rechecking focus must never trigger another shared flight.
         if(notify&&Wildlife.shared)Wildlife.checkShared(a,cam,screened,notify,LiveRoom.launch);
@@ -1178,7 +1223,7 @@ const World = (() => {
     shadow.renderOrder=-1;
     return shadow;
   }
-  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1];
+  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1,0xfff9eb];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
   const wakes=[],sprays=[],minnows=[];
@@ -1362,9 +1407,11 @@ const World = (() => {
       mesh.position.add(new T.Vector3(b.x,b.y,b.z));
       mesh.scale.set(b.flip?-b.width:b.width,b.height,1);
       mesh.userData.stepLegs?.(b);
+      land.waterBird?.(mesh,b);
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,lens,reduce,group,output,locked,capture,cam.frame);
+    air?.tick(cam,t,capture,window.BirdSound,FramePace.atMinimum,land.lakeLife?.fishMesh);
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){
@@ -1591,7 +1638,8 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {footing,cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
+  return {footing,stir:(x,y,z,t,wing)=>air?.stir(x,y,z,t,wing),
+    cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
     bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};

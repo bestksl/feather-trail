@@ -68,6 +68,7 @@ function pack(html){
   const part=f=>f==='green.js'?shared:f==='shushan.js'?mountain.slice(split):read(f).toString();
   for(const [label,from,to] of [
     ['picker','catalog','rig'],['account','account','start'],['sound','recordings','lesson'],
+    ['beiyan','beiyangeo','beiyanhu'],
     ['woods','grove','lake'],['mountain','ridge','shushan'],['island','laoshanheight','ferry'],
     ['world','birdwalk','world'],['party','showcase','peers'],['field','birdrace','waypoint']
   ]){
@@ -80,9 +81,9 @@ function pack(html){
     const name='boot-'+label+'.js';
     const masks=label==='world'?'window.XY_FILES.af='+JSON.stringify(af)+';\n':'';
     emit(name,masks+(label==='world'?mountain.slice(0,split):'')+names.map(part).join('\n;\n'));
-    html=html.replace(block,label==='mountain'||label==='island'?'':'<script src="'+name+'" data-parts="'+names.join(' ')+'"></script>');
+    html=html.replace(block,label==='mountain'||label==='island'||label==='beiyan'?'':'<script src="'+name+'" data-parts="'+names.join(' ')+'"></script>');
   }
-  const scenes=['boot-mountain.js','boot-island.js','heng.js'].map(resource);
+  const scenes=['boot-mountain.js','boot-island.js','heng.js','boot-beiyan.js'].map(resource);
   return html.replace('<html ','<html data-scenes="'+scenes.join(' ')+'" ');
 }
 try{

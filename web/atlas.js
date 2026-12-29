@@ -28,7 +28,7 @@ const Atlas=(()=>{
   const el=id=>document.getElementById(id),root=el('atlas');
   const url=new URLSearchParams(location.search);
   const path=key=>window.XUNYU_ASSETS?.[key]||'assets/'+key+'.webp?v='+window.XY_FILES?.rev[key+'.webp'];
-  const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou'];
+  const routes=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou','beiyanhu'];
   const data=[
     ['林荫步道','林间晨光  /  3D 高斯泼溅','在斑驳的树影下慢慢走，听大斑啄木鸟敲击树干。','menuwoods','woods-small'],
     ['春樱花径','花林  /  午后','穿过花树和木桥，在粉白花簇间找暗绿绣眼鸟的白色眼圈。','menuorchard','orchard'],
@@ -37,10 +37,11 @@ const Atlas=(()=>{
     ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','menudashu','shushan'],
     ['大蜀山','合肥 · 蜀山区  /  夜观','沿山腰林径听领角鸮低鸣，在西峰云台的密林里找斑头鸺鹠。山下可到蜀峰湾等夜鹭。','night','night'],
     ['姥山岛','合肥 · 巢湖  /  湖岛','从中庙乘游船或快艇横渡巢湖。穿过渔村，沿山径去文峰塔听鸟。','menulaoshan','laoshan'],
-    ['横排头','六安 · 裕安区  /  淠河','看小坝放水，等小白鹭涉水追鱼。抬头找掠过白色闸楼的黑鸢。','hengpaitou','hengpaitou']
+    ['横排头','六安 · 裕安区  /  淠河','看小坝放水，等小白鹭涉水追鱼。抬头找掠过白色闸楼的黑鸢。','hengpaitou','hengpaitou'],
+    ['北雁湖','合肥 · 高新区  /  斑鸠堰河','从望蜀台隔湖找大蜀山的电视塔，沿湖骑到东侧三座小桥，等翠鸟从木桩上俯冲入水。','beiyanhu','beiyanhu']
   ];
-  const ids=[4,7,6,2,3,0,1];
-  const seasonal=i=>i===4||i===5||i===7;
+  const ids=[4,8,7,6,2,3,0,1];
+  const seasonal=i=>i===4||i===5||i===7||i===8;
   const seasons=['spring','summer','autumn','winter'];
   const caption=['春日','盛夏','金秋','冬雪'];
   const draw=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
@@ -184,7 +185,7 @@ const Atlas=(()=>{
       view.src=path(image);
     }
     el('featureBird').hidden=i<4||image==='dashutrip';
-    el('featureBird').textContent=i===4?(draft===3?'开福寺':draft===2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'中庙码头':i===7?'黑鸢 · 分流闸':'';
+    el('featureBird').textContent=i===4?(draft===3?'开福寺':draft===2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'中庙码头':i===8?'普通翠鸟 · 望蜀台':i===7?'黑鸢 · 分流闸':'';
     if(i===4&&draft===3){
       el('aboutSite').textContent='在环山路听银喉长尾山雀。打开地图，去「开福寺观景台」拍雪山红瓦，或从山门进院。';
       return;
@@ -228,7 +229,7 @@ const Atlas=(()=>{
     const priority=i===(place??4)?'high':'low';
     return '<button class="region" data-scene="'+i+'"><img alt="" fetchpriority="'+priority+'" src="'+path(art)+'">'+
       '<span>'+data[i][0]+'</span><b class="mapStage">'+
-      (i===4?summit+'44 站 · 全山':i===6?'1:1 重构':excavator+'可游览')+'</b></button>';
+      (i===4?summit+'44 站 · 全山':i===8?'环湖 5.6 km':i===6?'1:1 重构':excavator+'可游览')+'</b></button>';
   }
   function open(place,enter){
     current=place;
@@ -281,7 +282,7 @@ const Atlas=(()=>{
     el('loading').classList.toggle('lakeLoading',i===3);
     el('loadError').hidden=true;
     el('loadPlace').textContent=data[i][0];
-    el('loadTech').textContent=i===7?'淠河 · 分流岛观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
+    el('loadTech').textContent=i===8?'北雁湖 · 环湖观鸟':i===7?'淠河 · 分流岛观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     el('loadState').textContent='加载中…';
     const coverView=el('atlasView'),panel=el('loadView');

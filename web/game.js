@@ -281,7 +281,10 @@ function fieldSoundAt(x,y,z,voice=false){
 }
 function environmentalSound(type,id,x,y,z,key=null){
   const {pan,level}=fieldSoundAt(x,y,z,type!=='wings');
-  if(type==='wings')audio.takeoff(Wildlife.flightModel(id),pan,level);
+  if(type==='wings'){
+    World.stir?.(x,y,z,clock,true);
+    audio.takeoff(Wildlife.flightModel(id),pan,level);
+  }
   else if(ready&&!dialog.open){
     const ticket=placeTicket;
     const source={id,key:key??id},singer=()=>CallTrail.find(group,source);
@@ -964,7 +967,7 @@ async function locationChange(id,goal,staged){
     if(typeof Ferry!=='undefined')Ferry.visit(id);
     World.beginOuting(Atlas.seasonal(id)?Atlas.season:-1);
     const first=Wildlife.starters(id,Atlas.season);
-    const scenery=id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
+    const scenery=id===8?['mountsky','soil-small','bough']:id===7?['mountsky','soil-small']:id===6?Laoshan.resources:id>=4?Shushan.resources.concat(Atlas.season===0?['blossom']:[]):id===2?['poldersky','soil-small']:id===3?['lakesky','goldfloor','trunk-small']:[];
     if(!staged)window.FieldLoad?.field(1,'正在准备地图和鸟类');
     const basic=World.preload([...first,...scenery],'high');
     const gs=!id&&window.WebGL2RenderingContext&&!(new URLSearchParams(location.search).has('classic'));
@@ -2077,6 +2080,7 @@ function help(){
   steps.push(['camera','录像','点红点开始录制游戏画面和游戏声音，再点停止。每段最长 60 秒，结束时尝试自动下载。浏览器拦截时，30 秒内点「下载录像」。']);
   if(hasGyro)steps.splice(6,0,['gyro','摇拍','手机默认开启，按系统提示允许方向数据。右上角「陀螺仪」可关闭，下次记住选择。观察时快速横转手机可加速回望，举镜后精细跟拍。按住「回正」，将手机转回舒适角度再松开，画面方向不变。']);
   if(cam.place===6)steps.push(['drag','湖上观鸟',phone?'点小地图逛本岸，找周船长选航线。途中可以举镜，收镜后点「请停船」或「续航」。':'点小地图或按 N 逛本岸。找周船长对话或按 U 选航线。途中可举镜拍鸟，收镜后点「请停船」或按 G 停船、续航。靠岸后点「下船」。']);
+  else if(cam.place===8)steps.push(['drag','隔湖望蜀','正前方是大蜀山。沿栈道找木桩上的翠鸟，也可以打开小地图骑车去三桥湿地。']);
   else if(cam.place===7)steps.push(['drag','分流岛观鹰','点小地图前往横排头大坝。朝北抬高镜头，等黑鸢和鹗掠过河谷；也可经进水闸、思源桥登上九公寨俯瞰大坝。']);
   if(bikeMap)steps.push(['drag','载具','点「载具」召唤小电驴，走近黄色共享单车点「骑单车」。'+(phone?'用左摇杆驾驶，滑屏环顾。':'W/S 前后，A/D 转向，空格停车，U 下车。')+'点「自动上山」沿路登顶，下车后举镜拍鸟。']);
   else if(!LiveRoom.self)steps.push(['drag','小电驴','点「载具」可召唤小电驴，或选「地图导航」标记目的地。点「沿路骑行」上车，途中可接管或下车。'+(cam.place===6?'过湖请先下车乘船。':'')]);

@@ -30,9 +30,16 @@ const server=require('../preview/server.cjs').createServer();
         stage.offsetHeight>0&&stage.offsetTop+stage.offsetHeight<=card.clientHeight+1,
         count.offsetLeft>=-1&&count.offsetTop+count.offsetHeight<=title.offsetTop+1,stage.offsetTop>=title.offsetTop+title.offsetHeight-1];
     }));
-    assert.equal(cards.length,7);
+    assert.deepEqual(cards.map(c=>c[0]),['4','8','7','6','2','3','0','1']);
+    for(const id of ['moonlight','enterSite']){
+      const visible=await p.locator('#'+id).evaluate(button=>{
+        const r=button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+      });
+      assert.ok(visible,width+' '+id+' covered by map cards');
+    }
     for(const [id,status,...fits] of cards){
-      assert.equal(status,id==='4'?'44 站 · 全山':id==='6'?'1:1 重构':'可游览');
+      assert.equal(status,id==='4'?'44 站 · 全山':id==='8'?'环湖 5.6 km':id==='6'?'1:1 重构':'可游览');
       assert.ok(fits.every(Boolean),width+' '+id+' '+fits);
     }
     await capture('cards-'+width);
@@ -53,10 +60,10 @@ const server=require('../preview/server.cjs').createServer();
   await choose(7);await ready('hengpaitou');
   release();
   await capture('dam');
-  for(const [i,key] of [[7,'hengpaitou'],[6,'laoshan'],[2,'marsh'],[3,'autumn'],[0,'woods-small'],[1,'orchard'],[4,'shushan'],[5,'night']]){
+  for(const [i,key] of [[8,'beiyanhu'],[7,'hengpaitou'],[6,'laoshan'],[2,'marsh'],[3,'autumn'],[0,'woods-small'],[1,'orchard'],[4,'shushan'],[5,'night']]){
     if(i===5)await p.tap('#moonlight');else await choose(i);
     await ready(key);
-    assert.equal(await p.innerText('.region[aria-pressed=true] .mapStage'),i===4||i===5?'44 站 · 全山':i===6?'1:1 重构':'可游览');
+    assert.equal(await p.innerText('.region[aria-pressed=true] .mapStage'),i===4||i===5?'44 站 · 全山':i===8?'环湖 5.6 km':i===6?'1:1 重构':'可游览');
     if(i!==4&&i!==5)assert.match(await p.innerText('[data-scene="4"] .mapStage'),/夜观/);
     if(i===4||i===5)assert.match(await p.getAttribute('[data-scene="4"] img','src'),/menudashu\.webp\?v=[a-f0-9]{12}$/);
     const name=await p.innerText('#destination');
@@ -68,6 +75,6 @@ const server=require('../preview/server.cjs').createServer();
     await p.evaluate(()=>{Atlas.arrived();document.getElementById('atlas').hidden=false});
   }
   assert.deepEqual(errors,[]);
-  console.log('PASS delayed cover, interrupted switch, seven maps, night and loading screens');
+  console.log('PASS delayed cover, interrupted switch, eight maps, night and loading screens');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

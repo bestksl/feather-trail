@@ -1,7 +1,7 @@
 // Local field recordings with procedural movement, weather and camera sounds.
 (() => {
   'use strict';
-  let ctx, white, bus, captureMix, field, air, water, loop, breeze, insects, chorus, suspendTimer;
+  let ctx, white, bus, captureMix, field, air, airLevel, water, loop, insects, chorus, suspendTimer;
   let enabled = true, unlocked = false, habitat = 0, lastZoom = -1, lastFocus = -1, lastFlight = -1;
   const rand = (min, max) => min + Math.random() * (max - min);
   const index = (i, length) => Math.abs(i | 0) % length;
@@ -53,7 +53,32 @@
     chorus.start(ctx.currentTime);
   }
 
-  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .023], [510, .017]];
+  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .023], [510, .017], [540, .015]];
+  let airHz, airVolume, waterScale = 1;
+  // Use the gust moving the foliage. The existing noise loop does all the
+  // work, with audio-rate smoothing between the world's sparse samples.
+  function breeze(gust, foliage, shore, night) {
+    if (!audible()) return;
+    const t = ctx.currentTime, wind = volumeOf(gust);
+    const leaves = volumeOf(foliage), bankEdge = volumeOf(shore);
+    const hz = weather[habitat][0] * .82 + wind * 182 + leaves * (32 + wind * 105);
+    // Give an actual recording a little space without touching its envelope,
+    // stereo position, or the bus shared by the shutter and video capture.
+    const duck = current?.node ? .8 : 1;
+    const level = (.063 + wind * .014 + leaves * .003 - bankEdge * .004)
+      * (night ? .84 : 1) * duck;
+    if (Math.abs(hz - airHz) >= 2) {
+      air.frequency.setTargetAtTime(hz, t, .28);
+      airHz = hz;
+    }
+    if (Math.abs(level - airVolume) >= .00025) {
+      airLevel.gain.setTargetAtTime(level, t, duck < 1 ? .15 : .42);
+      airVolume = level;
+    }
+    // Never synthesize a shore inland. listen() still owns distance and pan.
+    waterScale = (.9 + bankEdge * (.04 + .06 * wind)) * (night ? .9 : 1) * duck;
+  }
+
   let season=1;
   function scene(i, period=season) {
     stop();
@@ -63,7 +88,11 @@
     habitat = next;
     if (!bus) return;
     const t = ctx.currentTime, [hz, stream] = weather[habitat];
-    air.frequency.setTargetAtTime(hz, t, .6);
+    airHz = hz;
+    airVolume = .08;
+    waterScale = 1;
+    air.frequency.setTargetAtTime(airHz, t, .6);
+    airLevel.gain.setTargetAtTime(airVolume, t, .6);
     bank=null;nextBank=0;
     water.gain.setTargetAtTime(stream*.12, t, .6);
     rapids.gain.setTargetAtTime(0,t,.38);
@@ -89,7 +118,8 @@
     loop = ctx.createBufferSource();
     loop.buffer = white;
     loop.loop = true;
-    air = filter('lowpass', 500, .53, gain(.08, bus));
+    airLevel = gain(.08, bus);
+    air = filter('lowpass', 500, .53, airLevel);
     waterPan = ctx.createStereoPanner?.();
     waterPan?.connect(bus);
     water = gain(.002, waterPan||bus);
@@ -97,11 +127,7 @@
     loop.connect(filter('bandpass', 535, .72, rapids));
     loop.connect(air);
     loop.connect(filter('bandpass', 2300, 1.4, water));
-    breeze = ctx.createOscillator();
-    breeze.frequency.value = .092;
-    breeze.connect(gain(140, air.frequency));
     scene(habitat);
-    breeze.start();
     loop.start();
   }
 
@@ -116,7 +142,6 @@
       const old = bus, t = ctx.currentTime;
       old.gain.setTargetAtTime(0, t, .01);
       loop.stop(t + .06);
-      breeze.stop(t + .06);
       if (chorus) { chorus.stop(t + .06); chorus = null; }
       field = bus = null;
       // Disconnect the old mix so paused calls never replay on resume.
@@ -370,11 +395,12 @@
   }
   // Positive on shore, negative over water. Use the same banks as the
   // landscape, including the separate island and mainland coordinate sets.
-  function bankDistance(x,z){
-    if(habitat===7)return Heng.waterDist(x,z);
-    if(habitat===6)return z<144-Laoshan.gap?
+  function bankDistance(x,z,place=habitat){
+    if(place===8)return Beiyan.waterDist(x,z);
+    if(place===7)return Heng.waterDist(x,z);
+    if(place===6)return z<144-Laoshan.gap?
       Math.min((1-Laoshan.radius(x,z))*438,(Laoshan.pondD(x,z)-1)*9):z-Laoshan.coast(x);
-    if(habitat>=4){
+    if(place>=4){
       if(!Shushan.lakes)return (Shushan.lakeD(x,z)-1)*30;
       let best=Infinity;
       for(const l of Shushan.lakes){
@@ -385,9 +411,9 @@
       }
       return best;
     }
-    if(habitat===3)return (Trail.lake3D(x,z)-1)*32;
-    const brook=Math.max(Trail.shore(z)-x,x-Trail.far(z,habitat));
-    return habitat===2?Math.min((Trail.lake2D(x,z)-1)*36,Math.max(brook,z-163)):brook;
+    if(place===3)return (Trail.lake3D(x,z)-1)*32;
+    const brook=Math.max(Trail.shore(z)-x,x-Trail.far(z,place));
+    return place===2?Math.min((Trail.lake2D(x,z)-1)*36,Math.max(brook,z-163)):brook;
   }
 
   let nextBank=0,bank,waterPan,rapids,lastSplash=-1;
@@ -415,7 +441,7 @@
       rapids.gain.setTargetAtTime(.076*bank.fall,t,.47);
     }
     const movement=1+.095*Math.sin(t*.87)+.055*Math.sin(t*1.73+1.7);
-    const volume=(weather[habitat][1]*(.06+bank.near)+bank.fall*.014)*movement;
+    const volume=(weather[habitat][1]*(.06+bank.near)*waterScale+bank.fall*.014)*movement;
     water.gain.setTargetAtTime(volume,t,.39);
     const pan=.68*(bank.dx*Math.cos(yaw)+bank.dz*Math.sin(yaw));
     waterPan?.pan.setTargetAtTime(pan,t,.16);
@@ -502,5 +528,5 @@
     }};
   }
   window.BirdSound = { shuttle, unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
-    record, call, stop, splash, updateField };
+    record, call, stop, splash, updateField, breeze, bankDistance };
 })();

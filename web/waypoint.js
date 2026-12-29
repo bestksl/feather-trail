@@ -132,6 +132,16 @@ const Waypoint=(()=>{
   function* pathTo(target){
     let origin=cam;
     const result=[];
+    if(cam.place===8&&Math.hypot(target.x-cam.x,target.z-cam.z)>25){
+      const link=Beiyan.route(cam,target);
+      if(link.length){
+        const entry=yield* legTo(cam,link[0],false);
+        if(entry){
+          const exit=yield* legTo(link.at(-1),target,true);
+          return entry.concat(link.slice(1),exit);
+        }
+      }
+    }
     if(cam.place===7&&!Heng.rideLane(cam.x,cam.z)){
       const approach=yield* walkToRoad(cam);
       if(!approach)return [];
@@ -269,6 +279,7 @@ const Waypoint=(()=>{
   }
   let running=null;
   function onRoad(x,z,p){
+    if(p===8)return Beiyan.road(x,z)<1.6||Beiyan.board(x,z);
     if(p===7)return Heng.rideLane(x,z);
     if(p===6)return Ferry.onShore(z)&&Laoshan.path(x,z)<1.35;
     if(mountain())return !ParkRoute.walkOnly(x,z)&&(Shushan.road(x,z)<1.7||Shushan.trail(x,z)<1);

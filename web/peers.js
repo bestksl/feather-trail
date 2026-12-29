@@ -174,6 +174,8 @@ window.PeerDemo=(()=>{
         continue;
       }
       const speed=delta/(4.6*dt);
+      if(quality!=='off'&&speed>.5&&!(p.hop>.02)&&Math.floor(angle/Math.PI)!==Math.floor((angle-delta)/Math.PI))
+        World.stir?.(p.x,undefined,p.z,t);
       const target=Math.min(1,Math.max(0,(speed-2.32)/1.2))*Math.max(0,p.forward??1);
       const sprint=p.sprint||0;
       p.sprint=sprint+(target-sprint)*(-Math.expm1(-dt*10));

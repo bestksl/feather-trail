@@ -14,6 +14,7 @@ const PeerPhoto=(()=>{
       return {x:gate.x,z:gate.z,yaw:gate.yaw,name:Shushan.stations[22].name};
     }
     if(cam.place===2)return {x:0,z:9,yaw:0};
+    if(cam.place===8)return {...Beiyan.plan.spawn};
     if(cam.place===7)return {...Heng.plan.spawn,yaw:Math.PI};
     if(cam.place===6)return Ferry.port
       ?{x:0,z:Laoshan.worldZ(78),yaw:0,name:'岛上码头'}

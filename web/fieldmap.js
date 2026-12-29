@@ -56,7 +56,8 @@ const FieldMap=(()=>{
     const route=points=>{line(points,place===7?12:sc*2.65,'#392917');line(points,place===7?7:sc*1.55,'#e4c38b')};
     const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(Math.min(a+i,b)));
     const lakeBlue='#285968';
-    if(place===7)Heng.chart({g,line,route,samples,px,pz,dots:false});
+    if(place===8)Beiyan.chart({g,px,pz,factor});
+    else if(place===7)Heng.chart({g,line,route,samples,px,pz,dots:false});
     else if(place<2){
       const grove=!place&&TrailGS.active;
       g.fillStyle='#172f29';g.fillRect(0,0,size,size);
@@ -153,9 +154,9 @@ const FieldMap=(()=>{
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
     if(place===7){const hb=Heng.bounds;g.strokeRect(px(hb.x0),pz(hb.z0),(hb.x1-hb.x0)*hengScale(),(hb.z1-hb.z0)*hengScale())}
-    else g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
+    else if(place!==8)g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
     g.setLineDash([]);
-    if(place!==7)for(const s of plan.stations){
+    if(place!==7&&place!==8)for(const s of plan.stations){
       g.beginPath();g.arc(px(s.x),pz(s.z),12,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
       g.lineWidth=4;g.strokeStyle='#ffdc91';g.stroke();
     }
@@ -340,6 +341,14 @@ const FieldMap=(()=>{
       g.lineWidth=key?3:2;g.strokeStyle=key?'#f9d18b':'#193225';g.stroke();
     }
   }
+  function lakeDots(g,dots,factor=1,left=0,top=0){
+    if(factor===1)Beiyan.chart({g,px,pz,titlesOnly:true});
+    g.save();g.lineWidth=3;g.strokeStyle='#12352e';g.fillStyle='#ffe7a8';
+    for(const d of dots){
+      g.beginPath();g.arc(left+d.x*factor,top+d.y*factor,6.4,0,2*Math.PI);g.fill();g.stroke();
+    }
+    g.restore();
+  }
   function makeLabels(){
     const overlay=document.createElement('canvas');
     overlay.width=overlay.height=size;
@@ -371,6 +380,7 @@ const FieldMap=(()=>{
     }
     g.lineWidth=5;g.strokeStyle='#0e271ed9';g.stroke();
     g.lineWidth=2;g.strokeStyle='#ffe6a7';g.stroke();
+    if(place===8)lakeDots(g,dots);
     g.lineJoin='round';g.lineWidth=7;g.strokeStyle='#112c22';g.fillStyle='#fff2c4';
     for(const {s,tx,ty} of boxes){
       g.strokeText(s.name,tx,ty);g.fillText(s.name,tx,ty);
@@ -389,7 +399,7 @@ const FieldMap=(()=>{
     }
     const g=canvas.getContext('2d'),scale=canvas.width/size;
     g.setTransform(scale,0,0,scale,0,0);
-    const zoom=big?1:window.PeerDemo?.nearby?5:heng()?5.5:!plan&&Shushan.big?13.5:2.6;
+    const zoom=big?1:window.PeerDemo?.nearby?5:place===8?10:heng()?5.5:!plan&&Shushan.big?13.5:2.6;
     const sx=x=>zoom===1?px(x):360+(px(x)-px(cam.x))*zoom;
     const sz=z=>zoom===1?pz(z):360+(pz(z)-pz(cam.z))*zoom;
     if(zoom!==1){
@@ -397,7 +407,7 @@ const FieldMap=(()=>{
       // Scale the whole cached square, including any letterboxing, about
       // the player. Its world-space west edge is not necessarily pixel 0.
       g.drawImage(layer,360-px(cam.x)*zoom,360-pz(cam.z)*zoom,size*zoom,size*zoom);
-      if(heng())for(const s of plan.stations){
+      if(heng()||place===8)for(const s of plan.stations){
         g.beginPath();g.arc(sx(s.x),sz(s.z),23,0,2*Math.PI);
         g.fillStyle='#253631';g.fill();g.lineWidth=7;g.strokeStyle='#ffdc91';g.stroke();
       }
@@ -409,7 +419,7 @@ const FieldMap=(()=>{
         const bar=100*hengScale();
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText('100 m',688-bar/2,631);
       }else if(plan?.bounds){
-        const metres=place<2?(lowScale()>30?3:10):40,bar=metres*lowScale();
+        const metres=place===8?200:place<2?(lowScale()>30?3:10):40,bar=metres*lowScale();
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText(metres+' m',688-bar/2,631);
       }else{
         const metres=Shushan.big?400:100,bar=metres*shushanScale;
@@ -562,7 +572,7 @@ const FieldMap=(()=>{
     source.width=source.height=size;
     const levels=[1,1.5,2.25,3.5,5,7,10];
     const mountain=()=>[4,5].includes(cam.place)&&Shushan.big;
-    const detailMap=()=>mountain()||cam.place===7;
+    const detailMap=()=>mountain()||cam.place===7||cam.place===8;
     const maxLevel=()=>detailMap()?levels.length-1:3;
     let factor=1,pinch=null,targets,cacheKey='';
     const major=[22,23,24,29,36,5,1,21,2,25,7,30,8,0,13];
@@ -576,13 +586,13 @@ const FieldMap=(()=>{
       const c=source.getContext('2d'),left=size*(.5-x*factor),top=size*(.5-z*factor);
       c.setTransform(factor,0,0,factor,left,top);
       if(factor===1)c.drawImage(layer,0,0);
-      else if(heng())lowland(Heng.plan,c,factor);
+      else if(heng()||place===8)lowland(Trail.parks[place],c,factor);
       else massif(c,factor);
       c.setTransform(1,0,0,1,0,0);
       const font=clamp(12*size/width,17,30);
       c.font='bold '+font+'px sans-serif';c.textBaseline='middle';c.textAlign='center';
-      const sites=heng()?Heng.plan.stations:Shushan.stations;
-      const overview=heng()?hengMajor:major;
+      const sites=stops(place);
+      const overview=place===8?[0,1,2,3,4,5,7,8,10,11,12,14]:heng()?hengMajor:major;
       const dots=sites.map((s,i)=>({s,i,x:px(s.x),y:pz(s.z)}));
       if(heng())canalDots(c,dots,factor,left,top);
       targets=dots.map(d=>({...d,tx:Infinity,ty:Infinity,w:0}));
@@ -592,9 +602,16 @@ const FieldMap=(()=>{
         const d=dots[i],a=left+d.x*factor,b=top+d.y*factor;
         if(a<0||b<0||a>size||b>size)continue;
         const name=d.s.name,w=c.measureText(name).width/2,h=font*.72;
-        for(const [u,v] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[1,1],[-1,-1],[0,-2],[0,2]]){
+        const shifts=[[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[1,1],[-1,-1],[0,-2],[0,2]];
+        if(place===8&&factor===1){
+          // Prefer labels outside the circuit so they do not conceal the bridges.
+          const [dx,dy]=d.s.offset;
+          const ty=i===4?73+h:i===5?83+3*h:b+dy-8;
+          shifts.unshift([i===4?(w+109)/(w+12):dx/(w+12),(ty-b)/(h+10)]);
+        }
+        for(const [u,v] of shifts){
           const tx=a+u*(w+12),ty=b+v*(h+10);
-          if(heng()&&ty-h<70)continue;
+          if((heng()||place===8)&&ty-h<70)continue;
           if(tx<w+6||tx>size-w-6||ty<h+6||ty>size-h-6||tx+w>size-148&&ty+h>size-64||tx+w>size-58&&ty-h<56)continue;
           if(used.some(p=>Math.abs(p.tx-tx)<p.w+w+10&&Math.abs(p.ty-ty)<2*h+6))continue;
           if(dots.some(p=>Math.abs(left+p.x*factor-tx)<w+7&&Math.abs(top+p.y*factor-ty)<h+6))continue;
@@ -608,6 +625,7 @@ const FieldMap=(()=>{
         c.strokeStyle='#ffeeae';c.lineWidth=1.7;
         c.beginPath();c.moveTo(a,b);c.lineTo(clamp(a,tx-w+2,tx+w-2),ty);c.stroke();
       }
+      if(place===8)lakeDots(c,dots,factor,left,top);
       c.strokeStyle='#102c25';c.lineWidth=6;c.fillStyle='#fff2c4';
       for(const {tx,ty,name} of used){c.strokeText(name,tx,ty);c.fillText(name,tx,ty)}
     }
@@ -620,7 +638,7 @@ const FieldMap=(()=>{
       g.save();g.translate(sx(cam.x),sz(cam.z));g.rotate(cam.yaw);
       g.fillStyle='#ffed97';g.strokeStyle='#10271d';g.lineWidth=4;
       g.beginPath();g.moveTo(0,-18);g.lineTo(12,12);g.lineTo(0,7);g.lineTo(-12,12);g.closePath();g.stroke();g.fill();g.restore();
-      const scale=(heng()?hengScale():shushanScale)*factor;
+      const scale=(place===8?lowScale():heng()?hengScale():shushanScale)*factor;
       const metres=[500,250,200,100,50,25,20,10].find(m=>m*scale<125),bar=metres*scale;
       g.fillStyle='#0e261edb';g.fillRect(574,656,146,64);g.fillRect(662,0,58,56);
       g.fillStyle='#ffefc0';g.font='bold 23px sans-serif';g.textAlign='center';
@@ -789,7 +807,7 @@ const FieldMap=(()=>{
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
-      sheet.querySelector('.mapScale').textContent=cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
+      sheet.querySelector('.mapScale').textContent=cam.place===8?'北雁湖 · © OpenStreetMap contributors · ODbL':cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
         cam.place===6?'岛区 · © OpenStreetMap contributors':
         [4,5].includes(cam.place)&&Shushan.v5?'大蜀山 0.75× · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
