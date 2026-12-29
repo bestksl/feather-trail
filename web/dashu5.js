@@ -477,7 +477,7 @@ const Dashu5=(()=>{
     }
     return {pts,ys,width:3.1,total,p0,p1,amplitude:AM,heightAt};
   })();
-  roads.push({name:'诺亚方舟观景桥',kind:'bridge',width:zooBridge.width,points:zooBridge.pts});
+  roads.push({name:'诺亚方舟观景桥',kind:'bridge',raised:true,width:zooBridge.width,points:zooBridge.pts});
   network.push(zooBridge.pts);
   // © OpenStreetMap contributors, 2026-12-26. The northern crossing
   // connects three flights. Heights and the park connector are game grades.

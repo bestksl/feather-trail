@@ -33,7 +33,7 @@
     "test:browser": "node tests/isolated.cjs tests/early-turn.cjs && node tests/isolated.cjs tests/lesson.cjs && node tests/isolated.cjs tests/tower-skyline.cjs && node tests/isolated.cjs tests/shushan-wild.cjs && node tests/isolated.cjs tests/play-mode.cjs && node tests/isolated.cjs tests/approach.cjs && node tests/isolated.cjs tests/waterfowl.cjs && node tests/isolated.cjs tests/album-directory.cjs && node tests/isolated.cjs tests/backup.cjs && node tests/isolated.cjs tests/race-phone.cjs && node tests/isolated.cjs tests/peer-regroup.cjs && node tests/isolated.cjs tests/unified-save.cjs && node tests/isolated.cjs tests/quality.cjs",
     "test:forest": "node tests/forest-budget.cjs && node tests/isolated.cjs tests/forest-lod.cjs",
     "test:road-links": "python3 tests/loopback.py tests/road-links.cjs",
-    "test:dashu5": "node tests/dashu5data.cjs && python3 tests/loopback.py tests/dashu5.cjs && node tests/isolated.cjs tests/default-entry.cjs"
+    "test:dashu5": "node tests/dashu5data.cjs && python3 tests/loopback.py tests/dashu5.cjs && python3 tests/loopback.py tests/ark-bridge.cjs && node tests/isolated.cjs tests/default-entry.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

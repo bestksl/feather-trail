@@ -69,10 +69,13 @@ const Dashu5Scene=(()=>{
         vec3 air=mix(vec3(.026,.063,.093),vec3(.059,.159,.153),amber);
         airLight=vec4(air,veil*(1.-.61*smoothstep(90.,225.,cameraPosition.y)));
         `:`
-        float reach=smoothstep(6.,86.,sqrt(range2));
-        // A cool, airy gap between near branches and the next stand of trees.
-        vec3 air=mix(vec3(.234,.41,.539),vec3(.914,.773,.486),amber*amber);
-        airLight=vec4(air,reach*(.021+.093*belt+.082*amber*amber));
+        float dist=sqrt(range2);
+        float reach=smoothstep(6.,86.,dist);
+        // Separate successive ridges even when looking down from the tower.
+        // Keep the local foreground clear and let scene fog handle the horizon.
+        float ridge=smoothstep(105.,630.,dist);
+        vec3 air=mix(${winter?'vec3(.425,.535,.61),vec3(1.,.787,.465)':'vec3(.234,.41,.539),vec3(.914,.773,.486)'},amber*amber);
+        airLight=vec4(air,reach*(.021+.093*belt+.082*amber*amber)+ridge*${winter?'.155':'.075'});
         `}
       `);
       shader.fragmentShader=data+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -125,11 +128,14 @@ const Dashu5Scene=(()=>{
           trunkMatte:{value:footMap},shadowOrigin:{value:footCenter},
           sunPatches:uniforms.cloudField,gladeClock:uniforms.time,
           litterMap:{value:litter},rockMap:{value:basalt}});
-        const data='varying vec2 terrainXZ; varying float incline; varying vec2 breeze;\n';
+        const data='varying vec2 terrainXZ; varying float incline; varying vec2 breeze; varying float groundDetail;\n';
         shader.vertexShader='uniform float gladeClock;\n'+gladeWindGLSL+shader.vertexShader;
         shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           terrainXZ=position.xz;incline=1.-abs(normal.y);
-          breeze=gladeWind(position.xz,gladeClock);`);
+          breeze=gladeWind(position.xz,gladeClock);`).replace('#include <project_vertex>',`#include <project_vertex>
+          // A telephoto view resolves finer snow and shadows than a panorama
+          // at the same distance. Include height for steep aerial views.
+          groundDetail=1.-smoothstep(13.,65.,length(mvPosition.xyz)/projectionMatrix[1][1]);`);
         shader.fragmentShader=data+(night?moonPatchGLSL:'')+'uniform vec2 shadowOrigin; uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches,trunkMatte;\n'+shader.fragmentShader;
         // Replace the map and shading chunks together. Installing a second
         // onBeforeCompile used to erase the entire moss / litter mix.
@@ -167,7 +173,11 @@ const Dashu5Scene=(()=>{
           `}
           vec3 scree=strata*vec3(.71,.76,.72)+vec3(.026);
           carpet=mix(carpet,scree,exposed*${night||winter?'1.':'(.61+.39*faceWeight)'});
-          ${winter?'carpet=mix(vec3(.67,.72,.77)*(.82+.31*mosaic+.36*humus.r),carpet,smoothstep(.15,.83,faceWeight+.35*mask+.11*(mosaic-.4)));':''}
+          ${winter?`
+          // Continuous snow on gentle ground. Rocks emerge on steep faces,
+          // independent of the cast shadows moving over the snow.
+          vec3 powder=vec3(.705,.732,.748)*(.95+.12*humus.r+.085*(mosaic-.5));
+          carpet=mix(powder,carpet,smoothstep(.055,.22,incline+.029*(strata.r-.3)));`:''}
           diffuseColor.rgb*=carpet;`;
         const path=`
           vec3 earth=texture2D(map,terrainXZ*.36).rgb;
@@ -190,14 +200,15 @@ const Dashu5Scene=(()=>{
           diffuseColor.rgb=mix(gravel*(1.10-.42*wear),verge,margin);
           ${winter?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.56)*(.68+.48*mosaic+earth.r),.46+.48*margin);':''}`;
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-          float mask=1.-texture2D(canopy,(terrainXZ*vec2(1.,-1.)+vec2(2480.,2000.))/4000.).r;
+          float distant=1.-groundDetail;
+          float mask=1.-texture2D(canopy,(terrainXZ*vec2(1.,-1.)+vec2(2480.,2000.))/4000.,distant*${winter?'1.05':'.7'}).r;
           // A slight sway opens gaps in the shadows. Ground, steps and
           // paths share the same phase, even where their edges overlap.
           vec2 patchUV=terrainXZ*mat2(.068,.087,-.132,.049);
           patchUV+=vec2(.009,-.006)*breeze.y;
           // Sample independently of the canopy lookup on mobile GPUs.
-          vec2 leafGap=texture2D(sunPatches,patchUV).rg;
-          float mosaic=smoothstep(.22,.76,leafGap.x);
+          vec2 leafGap=texture2D(sunPatches,patchUV,2.4*distant).rg;
+          float mosaic=mix(smoothstep(.22,.76,leafGap.x),.5,distant*.82);
           ${floorMap?forest:type==='path'?path:'#include <map_fragment>'}`);
         shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
           vec2 leafUV=terrainXZ*mat2(.198,.117,-.117,.198);
@@ -229,16 +240,21 @@ const Dashu5Scene=(()=>{
           ${type==='path'?`
           diffuseColor.rgb+=vec3(.24,.191,.127)*(.58+.42*gap)*(1.-.86*margin);
           `:floorMap?'':'diffuseColor.rgb+=vec3(.059,.057,.051)*(.55+.45*gap);'}
+          `:winter?`
+          float gap=smoothstep(.35,.79,leafGap.x+.17*(leafGap.y-.5));
+          float shade=smoothstep(.01,.87,mask+.075*groundDetail*(.5-sunbreak))*(1.-.62*gap*groundDetail);
+          vec3 warm=mix(vec3(1.,.994,.985),vec3(1.21,1.065,.877),breeze.x);
+          diffuseColor.rgb*=mix(warm,vec3(.535,.637,.765),shade);
           `:`
           float gap=smoothstep(.54,.70,leafGap.x+.26*(leafGap.y-.5));
-          float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap);
+          float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap*groundDetail);
           vec3 warm=mix(vec3(.84,.935,1.06),vec3(1.29,1.17,1.014),breeze.x);
-          diffuseColor.rgb*=mix(warm,vec3(.23,.417,.72),shade)*(.89+.22*mosaic);
+          diffuseColor.rgb*=mix(warm,vec3(.23,.417,.72),shade*(1.-.28*distant))*(.89+.22*mosaic);
           `}
           vec2 groundOffset=terrainXZ-cameraPosition.xz;
           float nearWood=1.-smoothstep(1225.,2500.,dot(groundOffset,groundOffset));
           float contact=texture2D(trunkMatte,.5+(terrainXZ-shadowOrigin)/128.).r;
-          diffuseColor.rgb*=1.-vec3(.99,.921,.793)*contact*nearWood;`);
+          diffuseColor.rgb*=1.-vec3(.99,.921,.793)*contact*nearWood*groundDetail;`);
       };
     }
     const detail=lambert({map:soil,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
@@ -798,7 +814,13 @@ const Dashu5Scene=(()=>{
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
         vec4 leafTex=texture2D(map,vMapUv);
         float l=dot(leafTex.rgb,vec3(.26,.63,.11));
-        ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':night?`
+        ${winter?`
+        // Powder catches the upper, exposed sprays first. Keep the inner
+        // foliage visible under the cap, even in the single-card far stand.
+        float snow=smoothstep(.052,.247,l+.149*(vMapUv.y-.36));
+        vec3 frost=mix(vec3(.42,.535,.68),vec3(.99,.945,.858),snow*vMapUv.y);
+        leafTex.rgb=mix(vec3(.052,.095,.136)+.29*leafTex.rgb,frost,snow);
+        `:night?`
         float silver=smoothstep(.052,.23,l+.17*(vMapUv.y-.57));
         leafTex.rgb=mix(leafTex.rgb*.93,vec3(.78,1.03,1.16)*l,.63)
           +mix(vec3(.021,.027,.066),vec3(.117,.194,.232),silver);
@@ -826,7 +848,8 @@ const Dashu5Scene=(()=>{
     }
     leaves.onBeforeCompile=foliageShader;
     crown.onBeforeCompile=foliageShader;
-    const palette=[[0x83ad47,0x668931,0x466b2c],[0x388a62,0x8aba53,0x30695c],[0x9e5b22,0xd49332,0x73632f],[0xc9d6de,0xe1ebef,0x81939e]][season];
+    const palette=[[0x83ad47,0x668931,0x466b2c],[0x388a62,0x8aba53,0x30695c],[0x9e5b22,0xd49332,0x73632f],[0xd5dfe4,0xf6f3e9,0xadbfc6]][season];
+    const spruceSnow=[0x98b7af,0xc9d8d0,0x829f99];
     function cell(x,z){
       const a=floor(x/128),b=floor(z/128),id=a*256+b;
       if(!clusters.has(id))clusters.set(id,{x:a*128+64,z:b*128+64,near:[],leaves:[],far:[]});
@@ -870,23 +893,27 @@ const Dashu5Scene=(()=>{
       if(bridgeNear(x,z)){h=min(h,4.5);w*=h/oldH}
       // The terrain seed is shared with the obstacle layout. Vary silhouettes
       // and light by stand without consuming more draws from that seed.
-      const stand=sin(x*.025+cos(z*.031))+cos(z*.019+x*.012)+angle*.35;
-      const pine=wild&&y>48&&stand>.78;
-      const slim=wild&&!pine&&stand<-.65;
+      const stand=sin(x*.025+cos(z*.031))+cos(z*.019+x*.012);
+      // Mix isolated broadleaf crowns into stands of conifers, and vary
+      // their spread in small groups. The trunks and bird anchors stay put.
+      const vigor=wild?sin(x*.081+z*.027+cos(z*.106)*1.7):0;
+      const form=stand*.68+angle*.78-.67;
+      const pine=wild&&y>48&&form>.88;
+      const slim=wild&&!pine&&form<-.53;
       // A sheltered crown grows upright, an exposed one spreads. Vary the
       // two fans independently but keep their common trunk and lower edge.
       // The same shortening reaches the distant stand and its baked shadow.
       const exposure=wild?.5+.5*sin(x*.71+z*1.17):0;
       const fork=wild?sin(z*.53-x*1.31):0;
-      const width=w*(pine?.61:slim?.68:1)*(wild?.79+.21*exposure:1);
-      const cut=exposure*(pine?.13:slim?.17:.27);
+      const width=w*(pine?.68:slim?.72:1)*(wild?.81+.27*exposure+.175*vigor:1);
+      const cut=exposure*(pine?.2:slim?.22:.265)-.119*vigor;
       const hue=!wild?(winter?0xfaffff:season===2?0xffac43:0xbbeab6):
-        pine?(winter?0xacc7c4:0x68a7ae):winter?tint:season===2?
+        pine?(winter?spruceSnow[floor(exposure*2.99)]:0x68a7ae):winter?tint:season===2?
         [0xef6b32,0xffb132,0xb2bc6a][floor(angle*.95)]:
         [0x80d3ad,0xe0ed85,0x8bd5da][floor(angle*.95)];
       // Project the crown away from the sun and keep a small shadow at
       // the stem. This stays in the park's existing baked canopy mask.
-      shade.fillStyle='rgba(14,22,15,.48)';shade.beginPath();
+      shade.fillStyle=winter?'rgba(21,27,32,.36)':'rgba(14,22,15,.48)';shade.beginPath();
       shade.ellipse((x+2480-h*.28)*.384,(z+2000+h*.61)*.384,width*.31,width*.43,.42,0,2*PI);
       shade.fill();
       shade.fillRect((x+2480)*.384-.52,(z+2000)*.384-.52,1.04,1.04);
@@ -1942,64 +1969,137 @@ const Dashu5Scene=(()=>{
     // 并在入口放一块总导览牌列出其余展区——只做整体，不逐馆建模。
     if(S.zooBridge){
       const zb=S.zooBridge,bp=zb.pts,by=zb.ys,zn=bp.length-1,zhalf=zb.width*.5;
+      // Project the span and piers into the same low-resolution mask as
+      // the trees. A change in deck elevation also moves its cast shadow.
+      shade.save();
+      shade.scale(.384,.384);shade.translate(2480,2000);
+      shade.lineCap=shade.lineJoin='round';
+      shade.beginPath();
+      for(let i=0;i<=zn;i++){
+        const [x,z]=bp[i],h=max(0,by[i]-ground(x,z));
+        shade.lineTo(x-.28*h,z+.61*h);
+      }
+      shade.strokeStyle='rgba(21,27,32,.27)';shade.lineWidth=zb.width;shade.stroke();
+      function pierShadow(x,z,h,r){
+        shade.beginPath();shade.moveTo(x,z);shade.lineTo(x-.28*h,z+.61*h);
+        shade.lineWidth=2*r;shade.strokeStyle='rgba(21,27,32,.38)';shade.stroke();
+        shade.beginPath();shade.arc(x,z,1.65*r,0,2*PI);
+        shade.fillStyle='rgba(21,27,32,.51)';shade.fill();
+      }
       const nrm=bp.map((p,i)=>{
         const a=bp[max(0,i-1)],b=bp[min(zn,i+1)],tx=b[0]-a[0],tz=b[1]-a[1],l=hypot(tx,tz)||1;
         return [-tz/l,tx/l];
       });
       const ledge=bp.map((p,i)=>[p[0]+nrm[i][0]*zhalf,p[1]+nrm[i][1]*zhalf]);
       const redge=bp.map((p,i)=>[p[0]-nrm[i][0]*zhalf,p[1]-nrm[i][1]*zhalf]);
-      const vp=[],vix=[];
-      for(let i=0;i<=zn;i++){
-        vp.push(ledge[i][0],by[i]+.04,ledge[i][1],redge[i][0],by[i]+.04,redge[i][1]);
-        if(i<zn){const a=i*2;vix.push(a,a+1,a+2,a+1,a+3,a+2)}
-      }
-      const dg=new T.BufferGeometry();dg.setAttribute('position',new T.Float32BufferAttribute(vp,3));dg.setIndex(vix);dg.computeVertexNormals();
-      mesh(dg,lambert({color:0x847b69,side:T.DoubleSide}),'诺亚方舟观景桥 · 桥面');
-      const edgeMat=lambert({color:0x9d927a});
-      // Low rail posts + top rails along both edges.
-      const rposts=[];const rlseg=[];
-      for(const [edges,isLeft] of [[ledge,1],[redge,-1]]){
-        for(let i=0;i<=zn;i+=2)rposts.push([edges[i][0],by[i],edges[i][1]]);
-        for(let i=1;i<=zn;i++)for(const hh of [.62,1.12]){
-          rlseg.push(edges[i-1][0],by[i-1]+hh,edges[i-1][1],edges[i][0],by[i]+hh,edges[i][1]);
+      // Only the deck is a walking surface. Use its exact triangles for feet,
+      // while excluding the rail caps and shelters from the height index.
+      const vp=[],vix=[],rgb=[],deckUV=[],metres=[0];
+      for(let i=1;i<=zn;i++)metres.push(metres[i-1]+hypot(bp[i][0]-bp[i-1][0],bp[i][1]-bp[i-1][1]));
+      function ribbon(u0,h0,u1,h1,paint){
+        const color=new T.Color(paint);
+        for(let i=0;i<=zn;i++){
+          const [x,z]=bp[i],[nx,nz]=nrm[i],k=vp.length/3;
+          // Meet the +.125 m stone landing at either end.
+          const base=by[i]+((i===0||i===zn) ? .085 : 0);
+          vp.push(x+nx*u0,base+h0,z+nz*u0,x+nx*u1,base+h1,z+nz*u1);
+          deckUV.push(u0,metres[i],u1,metres[i]);
+          rgb.push(color.r,color.g,color.b,color.r,color.g,color.b);
+          if(i<zn)vix.push(k,k+1,k+2,k+1,k+3,k+2);
         }
       }
-      const rpm=new T.InstancedMesh(new T.BoxGeometry(.085,1.1,.085),edgeMat,rposts.length);rpm.name='诺亚方舟观景桥 · 栏杆柱';
-      const rdum=new T.Object3D();
-      rposts.forEach((p,i)=>{rdum.position.set(p[0],p[1]+.6,p[2]);rdum.rotation.set(0,0,0);rdum.scale.set(1,1,1);rdum.updateMatrix();rpm.setMatrixAt(i,rdum.matrix)});
-      rpm.instanceMatrix.needsUpdate=true;scene.add(rpm);
-      const rlgeo=new T.BufferGeometry();rlgeo.setAttribute('position',new T.Float32BufferAttribute(rlseg,3));
-      const railLines=new T.LineSegments(rlgeo,new T.LineBasicMaterial({color:0xc5b99b,transparent:true,opacity:.86}));
-      railLines.name='诺亚方舟观景桥 · 扶手';scene.add(railLines);
+      const inset=zhalf-.19,lip=winter?0xe2ebf1:0xb3a791,steel=0x546472;
+      ribbon(-inset,.04,inset,.04,winter?0xadb2af:0x978977);
+      for(const side of [-1,1]){
+        ribbon(inset*side,.04,zhalf*side,.04,lip);
+        ribbon(zhalf*side,.04,zhalf*side,-.39,steel);
+      }
+      ribbon(zhalf,-.39,-zhalf,-.39,0x3e4851);
+      const dg=new T.BufferGeometry();
+      dg.setAttribute('position',new T.Float32BufferAttribute(vp,3));
+      dg.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      dg.setAttribute('uv',new T.Float32BufferAttribute(deckUV,2));
+      dg.setIndex(vix);dg.computeVertexNormals();
+      // Transverse boards follow the bend in metre coordinates. Filter the
+      // seams out at grazing angles instead of layering extra geometry.
+      const boards=lambert({map:soil,vertexColors:true,side:T.DoubleSide});
+      boards.customProgramCacheKey=()=> 'ark-deck-'+seasonKey;
+      boards.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+          `float grit=texture2D(map,vMapUv*vec2(.31,1.35)).g;
+          float row=vMapUv.y*3.125;
+          float footprint=fwidth(row);
+          float detail=1.-smoothstep(.04,.4,footprint);
+          float seam=1.-smoothstep(.007,.027+.5*footprint,abs(fract(row+.5)-.5));
+          float tone=fract(floor(row)*.618+.27)-.5;
+          float edge=abs(vMapUv.x);
+          float wear=smoothstep(.82,1.34,edge+.15*grit);
+          float channel=1.-smoothstep(.009,.024+fwidth(edge),abs(edge-1.295));
+          diffuseColor.rgb*=clamp(.82+.66*grit,.81,1.22);
+          if(edge<1.36){
+            diffuseColor.rgb*=1.+detail*(.125*tone-.42*seam)-.14*wear-.29*channel;
+            ${winter?'diffuseColor.rgb+=vec3(.26,.29,.32)*smoothstep(1.19,1.4,edge+.19*(grit-.24));':''}
+          }`);
+      };
+      walkPaths.push(mesh(dg,boards,'诺亚方舟观景桥 · 桥面'));
 
-      // 帐篷式遮阳篷：奶白色四坡小篷，一根中柱撑在桥面。
-      const canopyMat=lambert({color:0xe8dcc2,side:T.DoubleSide});
-      for(const ci of [8,17,45,52]){
-        const cx=bp[ci][0],cz=bp[ci][1],cy=by[ci];
-        const cpole=mesh(new T.CylinderGeometry(.045,.055,4.2,6),edgeMat,'观景桥 · 遮阳篷柱',false);
-        cpole.position.set(cx,cy+2.1,cz);
-        const roof=new T.Mesh(new T.ConeGeometry(3.35,1.15,4),canopyMat);
-        roof.name='观景桥 · 帐篷遮阳篷';roof.rotation.y=PI/4;roof.position.set(cx,cy+4.58,cz);scene.add(roof);
-        const hem=new T.Mesh(new T.TorusGeometry(2.35,.055,5,4),lambert({color:0xb39a65}));
-        hem.name='观景桥 · 篷边';hem.rotation.x=PI/2;hem.rotation.z=PI/4;hem.position.set(cx,cy+4.02,cz);scene.add(hem);
+      // Build all rigid details once. Piers, crossheads, railings and the
+      // four shelters share one static draw. Keep the 3.1 m walkway clear.
+      const frame=new T.Group(),metal=lambert({color:steel}),concrete=lambert({color:0x999c98});
+      const trim=lambert({color:lip}),canvas=lambert({color:winter?0xe5eef5:0xe8dcc2});
+      function part(i,u,h,g,m){
+        const [x,z]=bp[i],[nx,nz]=nrm[i],o=new T.Mesh(g,m);
+        o.position.set(x+nx*u,by[i]+h,z+nz*u);
+        o.rotation.y=Math.atan2(-nz,nx);frame.add(o);return o;
+      }
+      const mi=33,offset=zhalf+.98;
+      for(const i of [4,9,14,19,24,29,38,43,48,53,57]){
+        const h=by[i]-ground(...bp[i]);
+        if(h<.85)continue;
+        pierShadow(...bp[i],h,.82);
+        part(i,0,-.55,new T.BoxGeometry(2.85,.45,1.12),concrete);
+        part(i,0,-(h+1)/2,new T.CylinderGeometry(.48,.63,h-.42,6,1,true),concrete);
+      }
+      const rail=[];
+      for(const edges of [ledge,redge]){
+        for(let i=0;i<=zn;i++){
+          part(i,edges===ledge?zhalf:-zhalf,.59,new T.CylinderGeometry(.065,.065,1.12,4,1,true),metal);
+          if(i===0)continue;
+          const [ax,az]=edges[i-1],[bx,bz]=edges[i];
+          rail.push(ax,by[i-1]+.62,az,bx,by[i]+.62,bz);
+          const dir=new T.Vector3(bx-ax,by[i]-by[i-1],bz-az);
+          const bar=new T.Mesh(new T.BoxGeometry(.13,.105,dir.length()+.02),trim);
+          bar.position.set((ax+bx)/2,(by[i-1]+by[i])/2+1.12,(az+bz)/2);
+          bar.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),dir.normalize());
+          frame.add(bar);
+        }
+      }
+      for(const i of [8,17,45,52]){
+        for(const s of [-1,1])part(i,s*zhalf,2,new T.CylinderGeometry(.08,.09,4,5,1,true),metal);
+        part(i,0,3.96,new T.BoxGeometry(4.65,.17,.2),metal);
+        part(i,0,4.58,new T.ConeGeometry(3.35,1.15,4),canvas).rotation.y+=PI/4;
       }
 
-      // 单臂斜拉主塔 + 扇形拉索。塔高 51m×0.75=38.25m（从地面起算）。
-      const mi=33,mx=bp[mi][0],mz=bp[mi][1],my=ground(mx,mz),mtop=my+38.25;
-      const mast=mesh(new T.CylinderGeometry(.32,1.0,38.25,8),lambert({color:0xb9b9ae}),'诺亚方舟观景桥 · 主塔',false);
-      mast.position.set(mx,(my+mtop)/2,mz);
+      // A single outboard mast. Anchor each fan on the outside of its
+      // bend so the lower cables never cut across the walking corridor.
+      const mx=bp[mi][0]+nrm[mi][0]*offset,mz=bp[mi][1]+nrm[mi][1]*offset;
+      const my=ground(mx,mz),mtop=my+38.25;
+      pierShadow(mx,mz,mtop-my,1.12);
+      shade.restore();canopy.needsUpdate=true;
+      part(mi,offset,my+19-by[mi],new T.CylinderGeometry(.32,1,38.5,8),concrete);
+      part(mi,(offset-zhalf)/2,-.59,new T.BoxGeometry(offset+zhalf+.26,.55,1.22),metal);
       const beacon=new T.Mesh(new T.SphereGeometry(.36,8,6),lambert({color:0xe14e35,emissive:night?0x9e2d17:0x3a100a}));
       beacon.name='观景桥 · 塔顶灯';beacon.position.set(mx,mtop+.3,mz);scene.add(beacon);
-      const cables=[];
-      for(const k of [4,8,12,16,20,25])for(const sgn of [-1,1]){
-        const j=mi+sgn*k;if(j<0||j>zn)continue;
-        for(const [edges] of [[ledge],[redge]]){
-          const e=edges[j];cables.push(mx,mtop-1.5,mz,e[0],by[j]+1.12,e[1]);
-        }
+      for(const j of [12,14,16,18,22,24,36,38,40,43,47,50]){
+        const anchor=part(j,(j<mi?-1:1)*(zhalf+.20),-.11,new T.BoxGeometry(.56,.47,.62),metal);
+        const [nx,nz]=nrm[j],end=anchor.position,side=j<mi?-1:1;
+        rail.push(mx,mtop-1.5,mz,end.x+side*.12*nx,end.y+.23,end.z+side*.12*nz);
       }
-      const cgeo=new T.BufferGeometry();cgeo.setAttribute('position',new T.Float32BufferAttribute(cables,3));
-      const clines=new T.LineSegments(cgeo,new T.LineBasicMaterial({color:0xe3dac1,transparent:true,opacity:.88}));
-      clines.name='观景桥 · 斜拉索';scene.add(clines);
+      bakePaint(frame,'诺亚方舟观景桥 · 桥墩与上部结构');
+      const wires=new T.BufferGeometry();
+      wires.setAttribute('position',new T.Float32BufferAttribute(rail,3));
+      const lines=new T.LineSegments(wires,new T.LineBasicMaterial({color:0xafb4b1,transparent:true,opacity:.85}));
+      lines.name='诺亚方舟观景桥 · 护索与斜拉索';scene.add(lines);
 
       // 低多边形猛兽：有辨识度即可，不逐只做细。它们都在桥下的草地。
       function zooBeast(kind,x,z,yaw){

@@ -21,19 +21,20 @@ function nursery(season=1,n=1){
     clusters.set(id,{trunks,forms,parts:[trunks]});
     return trunks;
   }
-  patch(-1,-8,n);
+  const local=patch(-1,-8,n);
   const remote=patch(-2,-155,1);
   const forest=ForestLOD.create({scene,clusters,mobile:true,season,treeKey,wood:new THREE.MeshLambertMaterial(),ground:()=>0,perchRoots,
     fronds:new THREE.MeshBasicMaterial(),canopy:new THREE.MeshBasicMaterial()});
   const camera=new THREE.PerspectiveCamera(58,2,.04,500);
   const twigs=scene.getObjectByName('近林 · 根与枝'),fans=scene.getObjectByName('近林 · 透光枝梢');
-  function frame(z=0,target=false,freeze=false,altitude=1.6){
+  function frame(z=0,target=false,freeze=false,altitude=1.6,pitch=0){
+    camera.rotation.x=pitch;
     camera.position.set(1,altitude,z);camera.updateMatrixWorld(true);
     const bird=target?{key:0,tree:key,x:2,y:4,z:-155,height:.25}:null;
     forest.update(camera,altitude,bird,freeze);
     return twigs.count;
   }
-  return {frame,twigs,remote,fans};
+  return {frame,twigs,remote,local,fans};
 }
 const {frame,twigs,remote}=nursery();
 const full=frame(),stable=twigs.instanceMatrix.version;
@@ -63,4 +64,12 @@ FramePace.scale=1;
 const snow=nursery(3);
 assert.ok(snow.frame()>0);
 assert.equal(snow.fans.count,0,'no new deciduous leaf sprays in winter');
+snow.frame(60,false,false,19.62,-.4);
+assert.ok(snow.local.visible,'close forest still visible from the bridge');
+snow.frame(60,false,false,62,-.4);
+assert.ok(!snow.local.visible,'avoid crossed fans from a high oblique view');
+snow.frame(60,true,false,62,-.4);
+assert.ok(snow.remote.visible,'keep a distant subject tree in detail even from above');
+snow.frame();
+assert.ok(snow.local.visible&&!snow.remote.visible,'restore the local grove on descent');
 console.log('PASS forest budget, hysteresis, distant focus, freeze, altitude and winter');

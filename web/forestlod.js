@@ -23,9 +23,31 @@ const ForestLOD=(()=>{
           }
         `+shader.vertexShader.replace('#include <project_vertex>',`
           ${far?`vec4 mvPosition=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
-            mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+            // From above, see more crown and less vertical profile. Break
+            // up repeated silhouettes without another card or texture.
+            vec2 extent=vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+            // Measure elevation from the tree, so panning in place does
+            // not reshape the forest.
+            float dy=cameraPosition.y-instanceMatrix[3].y;
+            float above=dy*dy/max(1.,dot(mvPosition.xyz,mvPosition.xyz));
+            extent.y=mix(extent.y,min(extent.y,extent.x),above);
+            float lean=fract(dot(instanceMatrix[3].xz,vec2(.179,.317)))-.5;
+            mvPosition.xy+=(position.xy+vec2(.23*lean*(position.y+.5),0.))*extent;
+            #ifdef USE_MAP
+              vMapUv.x=lean<0.?1.-vMapUv.x:vMapUv.x;
+            #endif
             gl_Position=projectionMatrix*mvPosition;`:'#include <project_vertex>'}
           if(${far?'':'!'}detailed(${anchor?'trunkXZ':'instanceMatrix[3].xz'}))gl_Position=vec4(2.,2.,2.,1.);`);
+        // bough.webp has a transparent lower fifth. Extend the fork down
+        // to its foot in that space so a far tree needs no extra geometry.
+        if(far&&material.map)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+          float stem=1.-smoothstep(.27,.31,vMapUv.y);
+          float edge=abs(vMapUv.x-.5+.19*vMapUv.y);
+          stem*=1.-smoothstep(.009,.022,edge);
+          float trunk=stem*(1.-diffuseColor.a);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.086,.068,.052),trunk);
+          diffuseColor.a+=trunk;
+          #include <color_fragment>`);
         if(kind==='trunk')shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
           '#include <uv_vertex>\nvMapUv.y*=max(1.,instanceMatrix[1].y*.45);');
       };
@@ -163,7 +185,9 @@ const ForestLOD=(()=>{
     }
     const facing=new T.Vector3(),previous=new T.Vector3();
     function update(camera,altitude,bird,freeze){
-      range.value=radius*min(1,max(0,(96-altitude)/36));
+      // Past the canopy the crossed vertical fans read as an X. Retain
+      // close detail on the 18 m deck and on the tracked bird at any height.
+      range.value=radius*min(1,max(0,(60-altitude)/36));
       choose(camera,altitude,bird,freeze);
       drawCells(camera);
     }
