@@ -40,6 +40,7 @@ const RallyPaint=(()=>{
     if(sheet?.width===512*scale||typeof document==='undefined')return sheet;
     const {car,color,audi,citroen,toyota}=active;
     const base=hex(color.body),accent=hex(color.accent),trim=hex(color.trim);
+    const ink=color.id==='pearl'||color.id==='orange'?trim:'#f3f4ea';
     const a=document.createElement('canvas');a.width=a.height=512*scale;
     const c=a.getContext('2d');
     if(!c)return;
@@ -62,7 +63,7 @@ const RallyPaint=(()=>{
     const mark=citroen?'TOTAL':audi?'quattro':'DENSO';
     tile('front','#10161c',t=>t(car.brand,45,128,29));
     tile('rear',audi?base:trim,t=>{
-      if(audi){t('星 羽 汽 修',28,128,18,trim);t('A U D I   S P O R T',15,128,43,trim)}
+      if(audi){t('星 羽 汽 修',28,128,18,ink);t('A U D I   S P O R T',15,128,43,ink)}
       else{t(car.brand,33,128,18);t(toyota?'GAZOO Racing':'R A C I N G',16,128,44,'#faf1ea')}
     });
     tile('wing','#14191f',t=>t(audi?'quattro':car.brand.split('').join(' '),34,128,22,'#e7ecec',232,audi));
@@ -89,7 +90,7 @@ const RallyPaint=(()=>{
         shape('#e8e6dc',[120,45],[200,45],[200,82],[115,82]);
         t('辛地机械',16,149,57,'#12161a',62);
         t('quattro',11,149,73,'#15191e',58,true);
-        t('Audi Sport',10,46,92,'#171d22',60,true);
+        t('Audi Sport',10,46,92,ink,60,true);
       }else{
         shape(trim,[0,56],[200,27],[200,116],[0,116]);
         shape(accent,[0,72],[200,9],[200,23],[0,81]);
@@ -109,18 +110,18 @@ const RallyPaint=(()=>{
     tile('grille','#070a0f',()=>{
       // Offset expanded metal, with the light falling off inside the intake.
       const g=c.createLinearGradient(0,0,0,77);
-      g.addColorStop(0,'#67717b');g.addColorStop(.4,'#3b444b');g.addColorStop(.92,'#191d21');
-      c.lineWidth=audi?1.08:.75;c.strokeStyle=g;
-      const d=audi?7:5;
+      g.addColorStop(0,audi?'#a5b5be':'#67717b');g.addColorStop(.45,'#3b444b');g.addColorStop(.92,'#191d21');
+      c.lineWidth=audi?1.43:.75;c.strokeStyle=g;
+      const d=audi?11:5,pitch=audi?.41:.62;
       c.beginPath();
-      for(let j=-1;j<=80/d*1.6;j++)for(let i=-2;i<=156/d;i++){
-        const x=(i+(j&1)*.5)*d,y=j*d*.62;
-        c.moveTo(x,y);c.lineTo(x+d*.5,y+d*.62);c.lineTo(x+d,y);
+      for(let j=-1;j<=80/(d*pitch);j++)for(let i=-2;i<=156/d;i++){
+        const x=(i+(j&1)*.5)*d,y=j*d*pitch;
+        c.moveTo(x,y);c.lineTo(x+d*.5,y+d*pitch);c.lineTo(x+d,y);
       }
       c.stroke();
     });
     tile('stripe',audi?base:trim,t=>{
-      if(audi){t('1981 – 1984',23,78,24,trim,143);t('quattro',33,78,53,trim,128,true)}
+      if(audi){t('1981 – 1984',23,78,24,ink,143);t('quattro',33,78,53,ink,128,true)}
       else t(citroen?'C3':'GR',63,78,41,accent,118,true);
     });
     tile('roof',base,t=>t(car.number,99,69,52,trim===base?'#fff':accent,117,true));
