@@ -80,7 +80,7 @@ const ShuRegion=(()=>{
     }
     const station=destination(trip.site,trip.index);
     if(!Waypoint.mark(station)||!Waypoint.goal)return;
-    if(trip.auto)FieldDrive.navigate(station);
+    if(trip.auto)Waypoint.guide(station);
     else toast('已进入'+title(trip.site)+'区域 · 继续前往'+station.name);
   }
   // Walking and independent driving can use the same transfer, without

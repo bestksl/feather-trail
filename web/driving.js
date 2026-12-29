@@ -422,9 +422,9 @@ window.FieldDrive=(()=>{
   }
   function navigate(destination){
     if(!ready||LiveRoom.self||cam.aboard||hold||travel)return;
-    if(!mountain()){
+    if(!mountain()||cam.ride?.kind==='wrc'){
       const point=typeof destination!=='number'?destination:
-        cam.place===6?Ferry.station(destination):Trail.parks[cam.place].stations[destination];
+        mountain()?Shushan.stations[destination]:cam.place===6?Ferry.station(destination):Trail.parks[cam.place].stations[destination];
       if(!point)return;
       if(Waypoint.goal!==point)Waypoint.mark(point);
       if(Waypoint.goal!==point)return;
@@ -455,6 +455,11 @@ window.FieldDrive=(()=>{
   }
   function rideTrail(station,points){
     if(!ready||LiveRoom.self||cam.aboard||hold||travel)return;
+    if(points.road){
+      if(cam.ride?.kind!=='wrc')return;
+      if(points.road.length<2){toast('没有足够的转向空间，请先移到宽处或下车步行');return}
+      return startRoute(points.road,station);
+    }
     const path=[[cam.x,cam.z],...points.map(p=>[p.x,p.z])];
     if(cam.place===7&&!Heng.rideLane(cam.x,cam.z)){
       if(!points[0]?.walk){
@@ -470,7 +475,8 @@ window.FieldDrive=(()=>{
   function startRoute(path,station,pickup=false,transfer=null){
     // Path vertices stay in the local survey grid. Remaining lengths,
     // braking distance, odometer and speeds are all in metres or m/s.
-    const scale=units();
+    const scale=units(),car=cam.ride?.kind==='wrc';
+    if(!pickup&&!car)path=RoadGuide.bike(path);
     if(path.length===1){
       if(cam.ride)brake();
       if(station.crossTo&&typeof ShuRegion!=='undefined'&&ShuRegion.arrive(station,true))return;
@@ -487,12 +493,13 @@ window.FieldDrive=(()=>{
     rig.vx=rig.vy=0;
     const [x,z]=path[path.length-1];
     const gap=Math.hypot(x-station.x,z-station.z)/scale;
-    guide={path,remaining,index:1,station,gap,pickup,transfer,distance:remaining[0]};
+    const caps=RoadGuide.limits(path,remaining,car);
+    guide={path,remaining,caps,index:1,station,gap,pickup,transfer,distance:remaining[0]};
     cam.ride.arrived=null;cam.ride.approach=pickup;
-    cam.yaw=Math.atan2(path[1][0]-cam.x,cam.z-path[1][1]);
+    if(!car)cam.yaw=RoadGuide.heading(guide,0);
     orbit=tilt=0;
     World.project();
-    toast((pickup?'先步行接车':'沿路骑行')+' · '+station.name+(gap>.01?'附近停车':'')+'　摇杆接管',2100);
+    toast((pickup?'先步行接车':car?'赛车导航':'沿路骑行')+' · '+station.name+(gap>.01?'附近停车':'')+'　摇杆接管',2100);
   }
   function toPeak(){
     if(!cam.ride||cam.ride.seat)return;
@@ -519,10 +526,14 @@ window.FieldDrive=(()=>{
       toast('已骑上小电驴 · 拖动摇杆出发');
       return;
     }
+    if(cam.ride.kind==='wrc'&&gap>1.8){
+      toast('前方不适合通车，已停车 · 距'+station.name+' '+Math.ceil(gap)+' 米，可下车步行',3600);
+      return;
+    }
     if(station.crossTo&&typeof ShuRegion!=='undefined'&&ShuRegion.arrive(station,true))return;
     Waypoint.clear();
     cam.ride.arrived=station;
-    const edge=gap>.01;
+    const edge=gap>.01&&cam.ride.kind!=='wrc';
     if(edge)cam.yaw=Math.atan2(station.x-cam.x,cam.z-station.z);
     const clue=cam.place===5?station.night:station.day;
     toast(edge?'已到'+station.name+'可骑行边缘 · 距目标 '+Math.ceil(gap)+' 米':
@@ -545,10 +556,9 @@ window.FieldDrive=(()=>{
       guide.distance=remaining[i]+(d-step)/scale;
       if(step===d&&++guide.index===path.length){arrive();return travelled/scale}
     }
-    let next=guide.index;
-    while(next+1<path.length&&guide.distance-remaining[next]<Math.min(3,.3*speed))next++;
-    const [x,z]=path[next],heading=Math.atan2(x-cam.x,cam.z-z);
-    cam.yaw=World.angle(cam.yaw+World.angle(heading-cam.yaw)*-Math.expm1(-dt*9));
+    const heading=RoadGuide.heading(guide,speed);
+    const change=World.angle(heading-cam.yaw)*-Math.expm1(-dt*8);
+    cam.yaw=World.angle(cam.yaw+clamp(change,-dt*2.6,dt*2.6));
     return travelled/scale;
   }
   function guided(dt){
@@ -573,6 +583,41 @@ window.FieldDrive=(()=>{
   function driveRally(side,forward,dt,scale){
     RallyField.drive(rally,side,forward,dt,scale);
   }
+  // Integrate along the validated centre line. Re-check the moving chassis
+  // even when a low refresh rate carries us through several knots per frame.
+  function followRally(dt,scale){
+    const {path,remaining,caps}=guide;
+    let time=dt,metres=0;
+    if(guide.wait>0){guide.wait-=dt;return 0}
+    while(time>1e-7){
+      const i=guide.index,a=path[i-1],b=path[i],dir=b[3];
+      const rest=Math.max(0,guide.distance-remaining[i]);
+      const span=remaining[i-1]-remaining[i];
+      const prev=Math.abs(speed),h=Math.min(time,.016,.15/(prev+.12)/scale);
+      // Brake for the limit ahead. Compute the exact time at the next
+      // knot so dense parts of a curve do not slow down or pulse at 30 Hz.
+      const ceiling=Math.max(caps[i-1],caps[i]);
+      const cap=Math.min(dir<0?4:46,ceiling||4,Math.sqrt(caps[i]**2+17.6*rest));
+      const accel=clamp((cap-prev)/h,-10.5,dir<0?3.8:7.6);
+      const step=Math.min(rest,(prev+.5*accel*h)*h);
+      const elapsed=step===rest?2*step/Math.max(.00001,prev+Math.sqrt(Math.max(0,prev*prev+2*accel*step))):h;
+      const v=prev+accel*elapsed;
+      const f=span>0?1-(rest-step)/span:1;
+      const u=a[0]+(b[0]-a[0])*f,w=a[1]+(b[1]-a[1])*f;
+      const yaw=World.angle(a[2]+World.angle(b[2]-a[2])*f);
+      if(!rallyClear(u,w,yaw)){
+        brake();cam.blocked=true;toast('前路受阻，已安全停车 · 可换路或下车步行');
+        break;
+      }
+      cam.x=u;cam.z=w;cam.yaw=yaw;speed=v*dir;
+      metres+=step;time-=elapsed;guide.distance=remaining[i]+rest-step;
+      if(step===rest){
+        if(++guide.index===path.length){arrive();break}
+        if(path[guide.index][3]!==dir){speed=0;guide.wait=.32;break}
+      }
+    }
+    return metres;
+  }
   function step(side,forward,dt){
     if(!(dt>0))return 0;
     const {kind,seat,driver}=cam.ride;
@@ -591,13 +636,8 @@ window.FieldDrive=(()=>{
       if(Math.abs(side)>.09||Math.abs(forward)>.09||RallyField.engaged){guide=null;cam.ride.arrived=null}
       if(guide?.path){
         const yaw=cam.yaw;
-        speed=Math.min(speed+7*dt,13.5,Math.sqrt(26*guide.distance)+.45);
-        routeMetres=followPath(dt,scale);
+        routeMetres=followRally(dt,scale);
         if(!rally||!cam.ride)return routeMetres;
-        if(!rallyClear(cam.x,cam.z,cam.yaw)){
-          Object.assign(cam,{x,z,yaw,blocked:true});routeMetres=0;brake();
-          toast('前方路窄，已停车');
-        }
         RallyDrive.follow(rally,speed,World.angle(cam.yaw-yaw)/dt,!RallyField.road(cam.x,cam.z),dt);
       }else driveRally(side,forward,dt,scale);
       speed=rally.speed;
@@ -606,10 +646,9 @@ window.FieldDrive=(()=>{
       if(!guide&&cam.ride.approach){dismount(true,true);return 0}
       let max=types[kind].speed;
       if(guide?.path){
-        const heading=guide.path[guide.index];
-        const turn=Math.abs(World.angle(Math.atan2(heading[0]-cam.x,cam.z-heading[1])-cam.yaw));
-        const limit=cam.ride.approach?3.05:turn>.55?6:kind==='cycle'?10.5:13.5;
-        max=Math.min(limit,Math.sqrt(28*guide.distance)+.55);
+        const limit=cam.ride.approach?3.05:kind==='cycle'?10.5:13.5;
+        const {caps,index,distance,remaining}=guide;
+        max=Math.min(limit,Math.sqrt(caps[index]**2+24*Math.max(0,distance-remaining[index]))+.3);
       }
       const throttle=guide?.index!=null?1:clamp(forward,-1,1);
       const goal=(throttle<0?.45:1)*throttle*max*(keys.has('slow')?.38:1);

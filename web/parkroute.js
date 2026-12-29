@@ -8,12 +8,12 @@ const ParkRoute=(()=>{
   const units=place=>place===4||place===5?Shushan.scale??1:1;
   const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
   const station=i=>[Shushan.stations[i].x,Shushan.stations[i].z];
-  let obstacles=[],bins,network;
+  let obstacles=[],bins,network,warming;
   const networks=new Map();
   const cell=(x,z)=>floor(x/4)*1024+floor(z/4);
   function reset(list,prepare=false){
     obstacles=list||[];
-    bins=network=null;networks.clear();
+    bins=network=warming=null;networks.clear();
     if(prepare&&obstacles.length)index();
   }
   // Insert whole footprints, with room for a bicycle and for the space
@@ -168,8 +168,10 @@ const ParkRoute=(()=>{
     }
     return result;
   }
-  function build(){
+  function* build(sliced=false){
     if(!bins)index();
+    const riding=network.riding;
+    let until=sliced?performance.now()+4:Infinity;
     const nodes=[],grid=new Map();
     const routes=lines(),street=routes.indexOf(Shushan.northRoad);
     function link(i,j,d){
@@ -180,7 +182,7 @@ const ParkRoute=(()=>{
       const weight=d*(a.walk||b.walk?3:1);
       a.edges.push([j,weight]);b.edges.push([i,weight]);
     }
-    routes.forEach((line,id)=>{
+    for(const [id,line] of routes.entries()){
       let previous;
       function add(p){
         const [x,z]=p,k=cell(x,z),i=nodes.length;
@@ -203,9 +205,12 @@ const ParkRoute=(()=>{
       add(line[0]);
       for(let i=1;i<line.length;i++){
         const a=line[i-1],b=line[i],n=ceil(distance(a,b)/1.35);
-        for(let j=1;j<=n;j++)add(j===n?b:[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);
+        for(let j=1;j<=n;j++){
+          add(j===n?b:[a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);
+          if(sliced&&performance.now()>=until){yield;until=performance.now()+4}
+        }
       }
-    });
+    }
     const pending=[0],road=[];
     while(pending.length){
       const i=pending.pop(),node=nodes[i];
@@ -213,7 +218,21 @@ const ParkRoute=(()=>{
       node.main=true;road.push(i);
       for(const [j] of node.edges)if(!nodes[j].main)pending.push(j);
     }
-    return {nodes,road,grid,stops:new Map(),riding:network.riding};
+    return {nodes,road,grid,stops:new Map(),riding};
+  }
+  // Checking the entire mountain's grades in a single input event can
+  // freeze the HUD. Resume the same construction across animation frames.
+  // A scene change invalidates all partial topology in reset().
+  function prepareRide(){
+    if(networks.has(true))return true;
+    const saved=network;
+    network={riding:true};
+    try{
+      warming??=build(true);
+      const next=warming.next();
+      if(next.done){networks.set(true,next.value);warming=null}
+      return next.done;
+    }finally{network=saved}
   }
   function heap(){
     const a=[];
@@ -390,7 +409,10 @@ const ParkRoute=(()=>{
     if(!riding&&!clear(...goal))return null;
     network=networks.get(riding)||{riding};
     if(distance(start,goal)<2&&open(start,goal))return [start,goal];
-    if(!network.nodes){network=build();networks.set(riding,network)}
+    if(!network.nodes){
+      if(riding&&warming){while(!prepareRide()){}network=networks.get(true)}
+      else{network=build().next().value;networks.set(riding,network)}
+    }
     const {nodes,stops}=network;
     // Only exact station connections are reversible. Projected parking
     // is a destination, never an origin on the other side of a barrier.
@@ -427,5 +449,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
+  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,prepareRide,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();
