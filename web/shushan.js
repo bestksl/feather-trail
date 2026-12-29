@@ -231,7 +231,7 @@ const FieldFlock=(()=>{
       }
       let to=a.away?a.home:a.refuge;
       const p=sample(a,t);
-      const from=[p.x,p.y,p.z];
+      const from=p.water?Wildlife.takeoffPoint(a,p,t):[p.x,p.y,p.z];
       const trip={from,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.routePace(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
