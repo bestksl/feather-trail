@@ -1444,9 +1444,9 @@ const World = (() => {
       const stroke=b.water.path;
       // Resting birds leave a short landing ring. Continuous, expanding
       // circles are reserved for actual contact or feeding.
-      const idle=!wading&&!stroke&&!spin&&settle==null&&rippleAge==null&&!feed&&b.mode!=='swim';
+      const idle=!wading&&!stroke&&!spin&&settle==null&&rippleAge==null&&wavePhase==null&&!feed&&b.mode!=='swim';
       if(idle&&(!splash||!b.water.landing))continue;
-      const count=wading||idle||settle!=null?1:rail||spin?2:3;
+      const count=wading||idle||wavePhase!=null||settle!=null?1:rail||spin?2:3;
       // Broader, dimmer rings stay legible at a grazing camera angle.
       // All visible individuals share just these two geometries.
       const shape=ringShapes[stroke?1:0]??=new T.RingGeometry(stroke?.824:.955,1,40).rotateX(-Math.PI/2);

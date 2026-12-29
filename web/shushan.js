@@ -153,7 +153,7 @@ const FieldFlock=(()=>{
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const members=seats.map(({home,refuge,tolerance=1,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,stones,startHigh},i)=>({
-      rests,stones,startHigh,tolerance,
+      rests,stones,startHigh,tolerance,twigHops:id===19&&stop===3&&!canopy&&!feeding&&!roam,
       wave:i%8,id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
@@ -470,7 +470,7 @@ const FieldFlock=(()=>{
     }
     function sample(a,t,viewer){
       const p=pose(a,t,viewer);
-      if(a.notice&&a.feeding)Wildlife.lookBack(a,p,t);
+      if(a.notice&&(a.feeding||a.twigHops))Wildlife.lookBack(a,p,t);
       return p;
     }
     function pose(a,t,viewer){
@@ -554,7 +554,7 @@ const FieldFlock=(()=>{
         }
         return p;
       }
-      if(!a.trip&&a.key.startsWith('lake-')){
+      if(!a.trip&&a.twigHops){
         const aspect=sin(a.phase-2.39),lean=cos(a.phase)*aspect;
         p.tilt=.26*lean;
         p.poseX*=1-.17*aspect**2;
@@ -565,10 +565,17 @@ const FieldFlock=(()=>{
         // while airborne, with a separate clock for every bird.
         const tempo=min(1.63,max(.77,Wildlife.frequency(a.id)/5));
         const span=(8.3+2*cos(a.phase))/tempo,phase=(t-a.landed)/span+(a.landed?0:a.phase);
-        const hop=max(0,1-(1-phase%1)*span*tempo/.32);
-        const side=Math.floor(phase)%2?1-hop:hop;
+        const width=span*tempo/.32,f=1-(1-phase%1)*width,hop=max(0,f);
+        const back=Math.floor(phase)%2,side=back?1-hop:hop;
+        const crouch=Wildlife.branchHop(f)||Wildlife.branchHop(f+width);
         p.z+=.094*side*a.face;
         p.y+=.092*4*hop*(1-hop);
+        // Both home and refuge have a short, real Z-aligned grip.
+        // Complete the turn during the bound and preload the next one.
+        const yaw=(back?-.5:.5)+blend((hop-.19)/.66);
+        p.bearing=Math.PI*yaw*a.face;
+        p.dx=cos(p.bearing);p.dz=sin(p.bearing);
+        if(crouch)p.action={stage:hop?'跳跃':f> -1?'蓄力':'落枝缓冲',hop:crouch};
         if(side>.5)p.flip=!p.flip;
       }
       return p;

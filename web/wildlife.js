@@ -1275,6 +1275,10 @@ const Wildlife=(()=>{
       if(k>.28)p.gait.bite=-1;
     }
     if(p.footwork)p.footwork.dip*=1-k;
+    if(p.water?.lower){
+      p.water.lower*=1-k;
+      if(k>.15)p.water.wavePhase=undefined;
+    }
     if(!p.trunk)p.tilt*=1-k;
     if(k>.24){
       p.action??={};
@@ -2059,7 +2063,7 @@ const Wildlife=(()=>{
         paddlePose(p,t,a.lastSwim);
       water.landing=a.touchdown===a.landed;
     }
-    if(a.notice&&!a.feeding)lookBack(a,p,t);
+    if(a.notice&&!a.feeding&&!a.twigHops)lookBack(a,p,t);
     return p;
   }
   // Feet stay on the twig during preload and recoil. Between those
@@ -2135,7 +2139,19 @@ const Wildlife=(()=>{
     let stage,dip=0,hop;
     if(p.water&&!p.water.wading){
       if(p.water.feed>.12)stage=p.water.dive?'潜水':'倒立取食';
-      else if(key==='graze'||key==='paddle'||key==='scoop'){
+      else if(key==='graze'){
+        // Swans hold a longer reach, geese crop and lift the bill.
+        const swan=id>=31&&id<=33,hold=swan?.17:.068;
+        const start=.144+.079*(1+Math.sin(id*3.2+a.phase+round*2.46));
+        const down=start+(swan?.24:.181),up=down+hold;
+        const reach=ease((u-start)/(down-start))*ease((up+.18-u)/.18);
+        const swallow=pulse(up+.215,.089);
+        const pulseAge=(u-down)*span;
+        p.water.lower=reach;p.water.swallow=swallow;
+        if(pulseAge>=0&&pulseAge<.55)p.water.wavePhase=pulseAge/.55;
+        dip=.085*reach-.036*swallow;
+        stage=swallow>.22?'仰头吞咽':reach>.21?'水面取食':'游弋';
+      }else if(key==='paddle'||key==='scoop'){
         dip=(key==='paddle'?.43:.79)*pulse(.53,.21);
         stage=dip>.12?'水面取食':'游弋';
       }

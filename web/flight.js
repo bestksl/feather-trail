@@ -1769,6 +1769,7 @@ const BirdFlight=(()=>{
     const aspect=image.height/image.width;
     // Standing plates need a belly pivot on the water. Only the two
     // rails can raise their legs above it. Phalaropes keep paddling.
+    const grazer=water&&typeof Wildlife!=='undefined'&&Wildlife.behavior(bird.id).key==='graze';
     const belly=water&&swimBelly(bird.id),rail=water&&(bird.id===80||bird.id===81);
     let fx=right?bird.fx:1-bird.fx,fy=(belly||bird.fy)*aspect;
     const ex=right?eye[0]:1-eye[0],ey=eye[1]*aspect;
@@ -1836,7 +1837,8 @@ const BirdFlight=(()=>{
       const x=(i+.5)/96;
       if(x>front)break;
       const throat=ease((x-skull+1.35*radius)/(1.19*radius));
-      const cut=water?breastY*ease((x-fx+.026)/max(.05,ex-fx-radius)):jointed?
+      const cut=grazer?fy*.62*ease((x-fx+.115)/.245):
+        water?breastY*ease((x-fx+.026)/max(.05,ex-fx-radius)):jointed?
         baseY*(.83+.14*ease((x-skull+.63*radius)/radius))*ease((x-skull+3.72*radius)/(2.38*radius)):breastY*throat;
       const chest=column(x,cut,x<fx-.15&&!belly?aspect:fy-leg,fy*.68);
       if(!chest)continue;
@@ -1844,6 +1846,10 @@ const BirdFlight=(()=>{
       const z=min(.195,r*.85,(fy-ey)*.34);
       profiles.push({x,...chest,z,throat});
       depth=max(depth,z);
+    }
+    if(grazer){
+      // Isolated, sub-pixel tail barbs do not form a solid primary.
+      while(profiles.length>4&&profiles[0].x<.11&&profiles[0].bottom-profiles[0].top<.036)profiles.shift();
     }
     if(profiles.length<4)return null;
     const first=profiles[0].x,last=profiles.at(-1).x;
@@ -1854,7 +1860,7 @@ const BirdFlight=(()=>{
       const n=Math.round((profiles.length-1)*i/count),p=profiles[n];
       const l=profiles[max(0,n-1)],r=profiles[min(profiles.length-1,n+1)];
       let top=p.top,bottom=p.bottom;
-      if(jointed){
+      if(jointed||grazer){
         // Smooth a sharp shoulder left by removing the head from the
         // silhouette. Keep texture coordinates on the original feather.
         const a=profiles[max(0,n-8)],b=profiles[min(profiles.length-1,n+8)];
@@ -1875,7 +1881,7 @@ const BirdFlight=(()=>{
         const wing=ease((skull-p.x)/.21)*ease((p.x-first)/(.36*span))*max(0,1-v*v);
         const neck=water||jointed?0:p.throat*ease((breastY+radius-y)/(radius*1.3));
         const inset=(1-rim)*.028*(1-v*v);
-        const tex=jointed?clamp(y,p.top,p.bottom):y;
+        const tex=jointed||grazer?clamp(y,p.top,p.bottom):y;
         vertex(p.x-fx,fy-y,d*z,p.x-inset,blend(tex,(p.top+p.bottom)*.5,water?.089:tail>.43?.34:.062),
           .91-.12*v+.089*abs(d),tail,wing,neck);
       }
@@ -1900,6 +1906,9 @@ const BirdFlight=(()=>{
       }
       tube(offset,n,sides);
     }
+    const stemX=front-fx-.162,stemY=fy*.163;
+    const neckAxis=grazer?new Float32Array(26):null;
+    const neckRest=grazer?new Float32Array(26):null;
     if(water){
       // A vertical column cuts through the bill, empty air and the breast
       // on long-necked swimmers. Trace the neck horizontally instead.
@@ -1907,7 +1916,7 @@ const BirdFlight=(()=>{
       let centre=skull;
       const neckRings=rail?(compact?6:11):12;
       for(let i=0;i<=neckRings;i++){
-        const f=i/neckRings,y=blend(ey+.27*radius,fy*.89,f),row=Math.round(y/cell-.5);
+        const f=i/neckRings,y=blend(ey+.27*radius,fy*(grazer?.69:.89),f),row=Math.round(y/cell-.5);
         let closest=95,distance=96;
         for(let j=0;j<96;j++)if(opaque(j,row)&&abs(j+.5-centre*96)<distance){
           closest=j;distance=abs(j+.5-centre*96);
@@ -1920,12 +1929,26 @@ const BirdFlight=(()=>{
         centre=clamp(centre,low+neckRadius,high-neckRadius);
         const join=ease((f-.61)/.39);
         const width=min(neckRadius*(.9+.09*f),depth*(.78-.47*join));
+        if(grazer){
+          // Keep the first section inside the cheek and bury the last
+          // inside the breast. A broad shoulder must not widen the nape.
+          const seat=blend(hinge,stemX,f);
+          neckRest[2*i]=blend(seat,centre-fx,ease(f/.32)*(1-join));
+          neckRest[2*i+1]=blend(fy-ey,stemY,f);
+        }
+        const r=grazer?min(.078,radius*.90)*(.3+.66*ease(f/.22)+.79*f*f-.51*ease((f-.78)/.22)):0;
         for(let j=0;j<sides;j++){
           const v=cos(2*PI*j/sides),d=sin(2*PI*j/sides);
           const x=centre+v*neckRadius;
-          vertex(x-fx+min(0,v)*neckRadius*.91*join,fy-y-.135*fy*join,d*width,
+          if(grazer)vertex(v*r,f,d*r*.865,
+            centre+v*min(r+.013,neckRadius)*.79,y,.932+.068*abs(d));
+          else vertex(x-fx+min(0,v)*neckRadius*.91*join,fy-y-.135*fy*join,d*width,
             blend(x,centre,.105),y,.87+.1*abs(d),0,0,1-ease(f));
         }
+      }
+      if(grazer){
+        for(let j=0;j<3;j++)for(let i=2;i<24;i+=2)
+          neckRest[i]=(neckRest[i-2]+2*neckRest[i]+neckRest[i+2])*.25;
       }
       tube(offset,neckRings,sides);
     }
@@ -2121,7 +2144,8 @@ const BirdFlight=(()=>{
       const flick=variation<.54?pulse(u,flickAt,.082,.036,.21)-.37*pulse(u,flickAt+.25,.092,.02,.16):0;
       const rustle=variation>.41?detail*pulse(u,2.2-.21*variation,.19,.12,.37):0;
       const breathe=sin(clock*(fast?5.4:3.8)+.45*sin(1.6*clock));
-      const dipping=water?clamp((a.water?.feed||0)*3.3):clamp(abs(a.tilt||0)*1.8);
+      const lower=a.water?.lower||0,swallow=a.water?.swallow||0;
+      const dipping=water?clamp((a.water?.feed||0)*3.3+lower*2+swallow):clamp(abs(a.tilt||0)*1.8);
       const settling=a.impact!=null?ease(a.impact/.25):a.untilFlight!=null?ease(a.untilFlight/.25):1;
       const active=run?0:detail*(1-dipping)*settling*(1-alert)*(feet?1-.67*(feet.beat||0):1);
       const gesture=action?.display,h=action?.progress||0,style=action?.style||0;
@@ -2168,7 +2192,7 @@ const BirdFlight=(()=>{
         .16*(action?.tail||0)+.036*rustle*sin(39*t+phase)+drive*(.115+.061*stroke);
       const headYaw=(a.notice?.yaw||0)-.033*scull+relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
         cock*.73+sky*(.36+style*.24)-.58*stretch)+.18*flutter;
-      const headPitch=bow+(a.notice?.pitch||0)+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.43*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
+      const headPitch=bow+(a.notice?.pitch||0)-.99*lower+.29*swallow+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.43*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
         .167*turnBack-.69*strokes-.34*wing+.056*flutter+sky*.61-cock*.22+.16*stretch;
       const roll=side*(cock*(.37+.132*style)-.17*sky+.117*stretch)+.09*seek+.38*(feet?.cock||0);
       const cr=cos(roll),sr=sin(roll);
@@ -2176,7 +2200,7 @@ const BirdFlight=(()=>{
       const neckX=hinge*ca-(fy-ey)*sa+sway;
       const neckY=(fy-ey)*ca+hinge*sa+rise;
       const reach=rail?.051*waterBeat+.103*drive:(feet?.reach||0)/length;
-      const hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes+.64*peck-.29*alert)+reach;
+      let hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes+.64*peck-.29*alert)+reach;
       let hy=neckY+radius*(.075*abs(seek)+.123*call+.065*waterBeat-.18*strokes+.12*turnBack+.47*stretchUp);
       // Reach with the neck. The breast settles only a little. Locate the
       // actual bill tip of this plate and sample the soil *below the bill*.
@@ -2191,7 +2215,39 @@ const BirdFlight=(()=>{
       const hz=side*depth*(.57*turnBack+.19*strokes)+.16*radius*sh-.022*scull*depth;
       // Use one position buffer and one draw for neck, torso, feet and tail.
       const p=attr.array;
-      if(jointed){
+      if(grazer){
+        // The head follows a curved reach, while the lower end stays
+        // attached to the breast. At full reach the actual bill tip,
+        // including the species' bill angle, meets the water.
+        const depth=fy-ey,reach=stemX+.79*depth;
+        hx=blend(hx,reach,lower)+.09*depth*sin(PI*lower);
+        const billY=(rest[tip+1]+rest[tip+1+3*sides/2])*.5;
+        const surface=((a.water?.line??a.y)-origin.y)/length;
+        hy=blend(hy,surface-rest[tip]*sp-billY*cp-.009,lower)+.056*depth*swallow;
+        if(a.water?.wavePhase!=null){
+          const offset=length*(reach+rest[tip]*cos(1.075)+billY*sin(1.075));
+          a.water.impact={x:a.x+vx*offset,z:a.z+vy*offset};
+        }
+        const bx=stemX*ca-stemY*sa+sway,by=stemY*ca+stemX*sa+rise;
+        for(let i=0;i<=12;i++){
+          const f=i/12,bend=4*f*(1-f);
+          const x=neckRest[2*i],y=neckRest[2*i+1];
+          const nx=x*ca-y*sa+sway,ny=y*ca+x*sa+rise;
+          const curve=(1-f)*(.84+.16*(1-f));
+          neckAxis[i*2]=blend(nx,blend(neckX,bx,f),lower)+(hx-neckX)*curve+.04*bend*depth*lower;
+          neckAxis[i*2+1]=blend(ny,blend(neckY,by,f),lower)+(hy-neckY)*(1-f)+.221*bend*depth*lower;
+        }
+        for(let i=0,k=shoulder*3;i<=12;i++){
+          const a=max(i-1,0)*2,b=min(i+1,12)*2;
+          const dx=neckAxis[a]-neckAxis[b],dy=neckAxis[a+1]-neckAxis[b+1];
+          const m=1/max(.001,hypot(dx,dy));
+          for(let j=0;j<sides;j++,k+=3){
+            p[k]=neckAxis[2*i]+rest[k]*dy*m;
+            p[k+1]=neckAxis[2*i+1]-rest[k]*dx*m;
+            p[k+2]=rest[k+2]+hz*(1-i/12);
+          }
+        }
+      }else if(jointed){
         // Rotate the cross-sections with the reaching neck. Translating
         // them vertically makes the throat collapse at a low probe.
         const root=skull-fx-1.01*radius,height=fy-baseY-.36*radius;
@@ -2204,7 +2260,7 @@ const BirdFlight=(()=>{
           p[k+2]=rest[k+2]+hz*(1-f);
         }
       }
-      for(let k=0,end=3*(jointed?shoulder:headStart);k<end;k+=3){
+      for(let k=0,end=3*(jointed||grazer?shoulder:headStart);k<end;k+=3){
         const x=rest[k],y=rest[k+1],z=rest[k+2];
         const tail=w[k],coverts=w[k+1],throat=w[k+2];
         const out=side*z>0?coverts:0,lift=out*wing,open=out*stretch;
