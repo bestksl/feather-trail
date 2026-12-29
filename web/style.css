@@ -1634,7 +1634,9 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #releaseNotes .fieldFilm{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);text-underline-offset:.24em}
 .activityPrefs summary{padding:14px 0 4px;color:#c3d3c8;font-size:13px;cursor:pointer}
 .activityPrefs .prefsRow{min-height:44px;font-size:14px}
-#activityOpt{appearance:auto;width:18px;height:18px;accent-color:#ffdb87}
+#activityOpt,#fieldLight{appearance:auto;width:18px;height:18px;accent-color:#ffdb87}
+.fieldPrefs .lightPref{min-height:44px;font-size:14px;cursor:pointer}
+.lightPref span{margin-left:auto;font-size:12px;color:#c3d3c8}
 @media(pointer:coarse),(max-height:570px){
  #dialog.fieldPrefs .modalHead{padding:3px 14px 3px 18px}
  #dialog.fieldPrefs #panel{padding:8px 18px 10px}

@@ -444,7 +444,14 @@ const Dashu5Scene=(()=>{
     ripples.minFilter=T.LinearMipmapLinearFilter;ripples.magFilter=T.LinearFilter;
     ripples.needsUpdate=true;owned.push(ripples);
     const water=new T.MeshBasicMaterial();
+    // Only the actual lake mesh may sample the projected shore. Nearby
+    // paths, snow, waterfowl and reeds can share its height, never its tint.
+    const shoreLight=water.userData.shoreLight={
+      shoreImage:{value:null},shoreClip:{value:new T.Matrix4()},
+      shoreHeight:{value:0},shoreBlend:{value:0}
+    };
     water.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,shoreLight);
       Object.assign(shader.uniforms,{sky:uniforms.sky,time:uniforms.time,waves:{value:ripples},
         deep:{value:new T.Color(night?0x152530:[0x0c7886,0x086484,0x235e73,0x2f5c82][season])},
         shallow:{value:new T.Color(night?0x2d4b4b:winter?0x77acc4:0x46bc9f)}});
@@ -454,7 +461,9 @@ const Dashu5Scene=(()=>{
         lakeRay=mvPosition.xyz*mat3(viewMatrix);
         lakeRim=length(modelMatrix[0].xyz)>100.?position.xy*1.06:vec2(0.);`);
       shader.fragmentShader=vary+`
-        uniform sampler2D sky,waves;
+        uniform sampler2D sky,waves,shoreImage;
+        uniform mat4 shoreClip;
+        uniform float shoreHeight,shoreBlend;
         uniform vec3 deep,shallow;
         uniform float time;
         ${panorama}
@@ -483,6 +492,17 @@ const Dashu5Scene=(()=>{
         float gloss=.055+.66*fresnel*fresnel;
         gloss*=1.-.29*shallows;
         vec3 lake=mix(body,reflection,gloss);
+        vec3 surfacePoint=lakeRay+cameraPosition;
+        if(shoreBlend>0.&&abs(surfacePoint.y-shoreHeight)<.02){
+          vec4 clip=shoreClip*vec4(surfacePoint,1.);
+          vec2 coord=.5+.5*clip.xy/max(.01,clip.w);
+          coord+=(slope+vec2(a.z,b.z)*.034)*vec2(.095,.37);
+          vec2 rim=min(coord,1.-coord);
+          float k=shoreBlend*smoothstep(0.,.055,min(rim.x,rim.y));
+          vec3 bank=texture2D(shoreImage,coord).rgb;
+          vec3 blue=mix(body,vec3(.042,.168,.209),.32);
+          lake=mix(lake,mix(blue,bank,.31+.46*fresnel),k);
+        }
         vec3 sunRay=normalize(vec3(${night?'.44,.31':winter?'.45,.37':'.45,.45'},-1.));
         // A soft shaft in the water and broken, much brighter facets on
         // its crests. Keep both tied to the sky, including when panning.

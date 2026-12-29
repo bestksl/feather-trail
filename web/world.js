@@ -200,7 +200,7 @@ const World = (() => {
     renderer=new T.WebGLRenderer({canvas,context,antialias:true});
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
     renderer.shadowMap.autoUpdate=false;
-    canvas.addEventListener('webglcontextrestored',()=>{warmed=false;if(optics)optics.printReady=false;renderer.shadowMap.needsUpdate=true});
+    canvas.addEventListener('webglcontextrestored',()=>{dropLight();warmed=false;if(optics)optics.printReady=false;renderer.shadowMap.needsUpdate=true});
   }
   let mobilePreview=false,highPreview=false,previewRatio=1;
   function tune(){
@@ -308,7 +308,7 @@ const World = (() => {
   }
   function dispose(){
     if(!scene)return;
-    dropStill();dropPrint();dropCopy();
+    dropLight();dropStill();dropPrint();dropCopy();
     air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
     window.FieldDrive?.dispose();
@@ -947,7 +947,7 @@ const World = (() => {
     if(!optics){
       const target=makeTarget(canvas);
       const uniforms={
-        invert:{value:false},hiddenRows:{value:0},thermal:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
+        invert:{value:false},hiddenRows:{value:0},thermal:{value:false},quick:{value:false},picture:{value:target.texture},depth:{value:target.depthTexture},pixel:{value:new T.Vector2()},
         flow:{value:new T.Vector2()},cap:{value:1},taps:{value:16},glass:{value:new T.Vector2(1,1)},
         eye:{value:new T.Vector4()},plume:{value:false},
         limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
@@ -958,7 +958,7 @@ const World = (() => {
         vertexShader:'uniform bool invert;varying vec2 tex;void main(){tex=vec2(uv.x,invert?1.-uv.y:uv.y);gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader:`
           varying vec2 tex;
-          uniform bool thermal,plume;
+          uniform bool thermal,plume,quick;
           uniform sampler2D picture,depth;
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap,hiddenRows;
@@ -974,6 +974,11 @@ const World = (() => {
           void main(){
             // Leave the canvas clear full-size for tile-based GPUs.
             if(gl_FragCoord.y<hiddenRows){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+            if(quick){
+              gl_FragColor=vec4(textureLod(picture,tex,0.).rgb,1.);
+              #include <colorspace_fragment>
+              return;
+            }
             if(thermal){
               vec3 base=textureLod(picture,tex,0.).rgb;
               float grey=sqrt(dot(base,vec3(.21,.72,.07)));
@@ -1108,13 +1113,36 @@ const World = (() => {
     renderer.autoClear=false;
     try{renderer.render(warmBirds,camera)}finally{renderer.autoClear=clear}
   }
+  let daylight,lightError=false;
+  function dropLight(){
+    daylight?.dispose();daylight=null;lightError=false;
+  }
+  function daylightView(t){
+    try{
+      daylight??=FieldLight.create(renderer,scene,camera,cam,mobilePreview,reduce);
+      daylight.draw(t,lensPass(false,canvas).preview,FramePace.atMinimum,flockMeshes);
+    }catch(error){
+      renderer.setRenderTarget(null);
+      dropLight();lightError=true;
+      console.warn('Sunlight unavailable',error);
+      renderer.render(scene,camera);
+    }
+  }
   function viewfinder(t,group,locked,settling,capture,eyecup,lift,output){
     const observe=cam.mm<=wide+2||cam.binocular;
     const thermal=!!cam.thermal&&!capture;
+    const enabled=highPreview&&renderer.capabilities.isWebGL2&&typeof FieldLight!=='undefined'&&
+      FieldLight.enabled&&FieldLight.supported(cam.place);
+    if(!enabled&&(daylight||lightError))dropLight();
+    const landscape=enabled&&!lightError&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup&&!output;
+    if(landscape&&warmed){daylightView(t);return}
     // Before the eyecup opens the moving camera body covers the centre.
     // Keep the real perspective changing, deferring depth blur until visible.
     const moving=mobilePreview&&!capture&&lift!=null;
-    if(!renderer.capabilities.isWebGL2||((observe||moving&&lift<.65)&&warmed&&!thermal)){renderer.render(scene,camera);return}
+    // A lit walk already uses the lens framebuffer. During the lift, stay
+    // on its warm shader variants and show just one unfiltered colour tap.
+    const quick=enabled&&!lightError&&!thermal&&!capture&&lift!=null&&(observe||moving&&lift<.65);
+    if(!renderer.capabilities.isWebGL2||(!quick&&(observe||moving&&lift<.65)&&warmed&&!thermal)){renderer.render(scene,camera);return}
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
     // compiling still leaves lazy linking, buffer creation and the first
@@ -1122,6 +1150,7 @@ const World = (() => {
     const {screen,target,uniforms,ortho}=lensPass(capture,output||canvas);
     uniforms.invert.value=!!output;
     uniforms.thermal.value=thermal;
+    uniforms.quick.value=quick;
     // The live depth pass can use fewer samples. Still images and flying
     // bursts use the complete aperture, even on the lightest preview tier.
     const live=mobilePreview&&!capture;
@@ -1171,7 +1200,7 @@ const World = (() => {
     renderer.setRenderTarget(target);
     // Thermal only samples level 0. Allocate the full chain as usual, but
     // skip rebuilding it until the next optical frame.
-    if(thermal)target.texture.generateMipmaps=false;
+    if(thermal||quick)target.texture.generateMipmaps=false;
     try{
       if(!warmed&&mobilePreview&&!restSample){
         // The first visible bird may arrive only after the terrain. Include
@@ -1192,7 +1221,7 @@ const World = (() => {
       }
       renderer.render(scene,camera)
     }finally{
-      if(thermal)target.texture.generateMipmaps=true;
+      if(thermal||quick)target.texture.generateMipmaps=true;
       renderer.setRenderTarget(null);
       if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
     }
@@ -1210,7 +1239,8 @@ const World = (() => {
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.
     if(thermal)heatMap(target);
-    else if(observe)renderer.render(scene,camera);
+    else if(landscape)daylightView(t);
+    else if(observe&&!quick)renderer.render(scene,camera);
   }
   // A soft contact shadow at the foot pivot, behind the bird and depth-tested
   // against the same perch as the plumage. No ground shadow follows a flight.
