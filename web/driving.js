@@ -2,7 +2,7 @@
 // keeps all movement, flock distances and network poses on the road surface.
 window.FieldDrive=(()=>{
   const T=THREE, by=id=>document.getElementById(id), button=by('motor'), hud=by('motorHud');
-  const kinds={bike:{name:'小电驴',speed:10.5},wrc:{name:'C3 WRC',speed:60}};
+  const kinds={bike:{name:'小电驴',speed:10.5},wrc:{get name(){return RallyPaint.active.car.name},speed:60}};
   // Live rooms retain their server-approved vehicles and older room poses.
   const types={...kinds,cycle:{name:'共享单车',speed:8.4},trike:{name:'山野三蹦子',speed:7.5},jeep:{name:'林地越野车',speed:10.5}};
   const specs=VehicleModel.specs;
@@ -25,27 +25,31 @@ window.FieldDrive=(()=>{
     });
     return {index,distance:Math.sqrt(distance)};
   }
+  let paintKey;
   function previews(renderer){
-    if(portraits)return portraits;
+    const allowRally=!LiveRoom.self&&!BirdRace.running;
+    if(portraits&&(!allowRally||paintKey===RallyPaint.active.key))return portraits;
     const scene=new T.Scene(),lens=new T.OrthographicCamera(-2.5,2.5,1.45,-1.45,.01,30);
     const old=renderer.getSize(new T.Vector2()),ratio=renderer.getPixelRatio();
     const sun=new T.DirectionalLight(0xfff5db,2.5);
     sun.position.set(-3,6,-4);
     scene.background=new T.Color(0xe7eddc);
     scene.add(new T.HemisphereLight(0xfaffff,0xaeb5bd,2),sun);
-    const images={};
+    const images=portraits||{};
     try{
       renderer.setDrawingBufferSize(390,226,1);
       for(const kind of Object.keys(kinds)){
+        if(kind==='wrc'?!allowRally:images[kind])continue;
         const vehicle=VehicleModel.create(kind);
         scene.add(vehicle);
         try{
           const spec=specs[kind],y=spec.height*.48;
-          if(kind==='wrc')lens.position.set(4,y+1.88,-5.24);
+          if(kind==='wrc')lens.position.set(4,y+1.44,-5.14);
           else lens.position.set(5,y+2.6,-3.7);
           lens.lookAt(0,y,0);lens.zoom=Math.min(1.8,4.6/(.88*spec.length+.61*spec.width));lens.updateProjectionMatrix();
           renderer.render(scene,lens);
-          images[kind]=renderer.domElement.toDataURL('image/jpeg',.91);
+          images[kind]=renderer.domElement.toDataURL('image/jpeg',.93);
+          if(kind==='wrc')paintKey=RallyPaint.active.key;
         }finally{scene.remove(vehicle);vehicle.userData.dispose()}
       }
     }finally{renderer.setDrawingBufferSize(old.x,old.y,ratio)}
@@ -134,6 +138,36 @@ window.FieldDrive=(()=>{
     }
     return false;
   }
+  function carOptions(){
+    const {cars,colors,hex}=RallyPaint;
+    return '<div id="rallyOptions" hidden>'+
+      '<div role="group" aria-label="车型">'+cars.map(({id,name})=>
+        '<button type="button" data-rally="'+id+'" aria-label="'+name+'">'+name.split(' ')[1]+'</button>').join('')+'</div>'+
+      '<div role="group" aria-label="涂装">'+colors.map(({id,name,body})=>
+        '<button type="button" data-paint="'+id+'" aria-label="'+name+'" title="'+name+'" style="--paint:'+hex(body)+'"></button>').join('')+'</div></div>';
+  }
+  function setupRally(card,images){
+    const options=by('rallyOptions'),buttons=options.querySelectorAll('button');
+    function update(){
+      const {car,color}=RallyPaint.active;
+      card.firstChild.src=images.wrc;
+      card.firstChild.alt=color.name+' · '+car.name;
+      card.querySelector('b').textContent=car.name;
+      card.setAttribute('aria-label',car.name+'，'+color.name+'，四驱拉力赛车');
+      for(const b of buttons){
+        b.setAttribute('aria-pressed',String(b.dataset.rally===car.id||b.dataset.paint===color.id));
+      }
+    }
+    update();
+    for(const b of buttons)b.onclick=()=>{
+      const {car,key}=RallyPaint.active;
+      const next=b.dataset.rally?(b.dataset.rally===car.id?RallyPaint.active:RallyPaint.select(b.dataset.rally)):
+        RallyPaint.select(car.id,b.dataset.paint);
+      if(next.key===key)return;
+      store.set('rallyFinish',next.key);
+      World.garage();update();
+    };
+  }
   function menu(){
     if(!ready||hold||travel||dialog.open)return;
     if(cam.ride){walk();return}
@@ -147,14 +181,18 @@ window.FieldDrive=(()=>{
       !parked?'点「地图导航」选目的地，再点「沿路骑行」。也可以召唤小电驴自己骑。':
       (far?'停在 '+Math.round(bikeRange()/units())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点地图选站，再点「沿路骑行」可骑到目的地。';
     const allowRally=!self&&!BirdRace.running;
+    if(allowRally){
+      const saved=store.get('rallyFinish','a3-pearl').split('-');
+      RallyPaint.select(saved[0],saved[1]);
+    }
     let choice='bike';
     const bikeLabel=collect?'召唤并步行接车':far?'召唤并骑上':'骑上小电驴';
     const rallyGuide=touchDisplay.matches?'按住右侧油门，左摇杆大幅转向漂移。按住刹车可倒车，点挡位切换手动。':
       'W 加速，S 刹车或倒车，A / D 大幅转向漂移，空格手刹。Q / E 换挡，M 切回自动。';
     panel('选择载具',atPeak()?'蜀山之巅':habitats[cam.place][0],
       '<div id="motorChoices"><button data-car="bike" aria-pressed="true" aria-label="小电驴，双人座"><img alt="青绿色双座小电驴"><div><b>小电驴</b><span>双人座</span></div></button>'+
-      (allowRally?'<button data-car="wrc" aria-pressed="false" aria-label="雪铁龙 C3 WRC 拉力赛车"><img alt="红白宽体拉力赛车"><div><b>C3 WRC</b><span>四驱 · 6 挡</span></div></button>':'')+
-      '</div><p id="driveGuide">'+guide+'</p>'+
+      (allowRally?'<button data-car="wrc" aria-pressed="false" aria-label="拉力赛车"><img alt="宽体拉力赛车"><div><b>WRC</b><span>四驱 · 6 挡</span></div></button>':'')+
+      '</div>'+(allowRally?carOptions():'')+'<p id="driveGuide">'+guide+'</p>'+
       '<div id="rideOptions"></div>'+
       '<div class="garageBtns"><button class="secondary" id="groupCar">'+(atPeak()?'山顶合影':'车旁合影')+'</button>'+
         (self?'':'<button class="secondary" id="rideMap">地图导航</button>')+
@@ -162,10 +200,12 @@ window.FieldDrive=(()=>{
         bikeLabel+'</button></div>','garagePanel');
     const images=World.garage(),cards=dialog.querySelectorAll('[data-car]');
     for(const card of cards){
-      card.firstChild.src=images[card.dataset.car];
+      if(card.dataset.car==='wrc')setupRally(card,images);
+      else card.firstChild.src=images[card.dataset.car];
       card.onclick=()=>{
         choice=card.dataset.car;
         for(const option of cards)option.setAttribute('aria-pressed',String(card===option));
+        if(allowRally)by('rallyOptions').hidden=choice!=='wrc';
         if(choice==='wrc')BirdSound.prepareMotor();
         by('mountCar').textContent=choice==='wrc'?'上车点火':bikeLabel;
         by('driveGuide').textContent=choice==='wrc'?rallyGuide:guide;
@@ -714,6 +754,10 @@ window.FieldDrive=(()=>{
       if(dist>45)continue;
       const key=[driver.driver,kind,team].join('/');
       let vehicle=cars.get(key);
+      if(vehicle&&kind==='wrc'&&(vehicle.userData.low!==RallyPaint.low()||vehicle.userData.rallyFinish!==RallyPaint.active.key)){
+        vehicle.removeFromParent();vehicle.userData.dispose();vehicle=null;
+        trailFX?.dispose();trailFX=null;
+      }
       if(!vehicle){
         vehicle=VehicleModel.create(kind,team);
         container.add(vehicle);cars.set(key,vehicle);

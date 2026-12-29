@@ -1,7 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),THREE=require('../web/three.js');
 const script=name=>fs.readFileSync(__dirname+'/../web/'+name+'.js','utf8');
-const {R,V}=vm.runInNewContext(['rally','rallymodel','vehiclemodel'].map(script).join('\n')+';({R:RallyDrive,V:VehicleModel})',{THREE});
+const SceneQuality={level:'high'};
+const {R,V,P}=vm.runInNewContext(['rally','rallypaint','rallymodel','vehiclemodel'].map(script).join('\n')+
+  ';({R:RallyDrive,V:VehicleModel,P:RallyPaint})',{THREE,SceneQuality});
 const v=V.create('wrc'),hull=v.getObjectByName('Coachwork'),tyres=v.getObjectByName('Tyres');
 assert.equal(v.children.length,3);
 assert.equal(tyres.count,4);
@@ -10,7 +12,40 @@ for(const m of v.children){
   tris+=m.geometry.index.count*(m.count||1)/3;
   for(const a of Object.values(m.geometry.attributes))assert.ok(a.array.every(Number.isFinite));
 }
-assert.ok(tris<11000);
+// The instanced wheels, contact shadows and closed painted body stay at
+// three draws. Check both geometry budgets and template invalidation.
+assert.ok(tris<20000);
+assert.equal(v.userData.rallyFinish,'a3-pearl');
+const fixtures=['a3-pearl','c3-red','yaris-blue'];
+assert.deepEqual(Array.from(P.cars,c=>c.id+'-'+c.finish),fixtures);
+for(const level of ['low','high']){
+  SceneQuality.level=level;
+  for(const c of P.cars){
+    P.select(c.id);
+    const car=V.create('wrc');
+    assert.equal(car.userData.rallyFinish,c.id+'-'+c.finish);
+    assert.equal(car.children.length,3);
+    assert.equal(car.userData.low,level==='low');
+    let count=0;
+    for(const mesh of car.children){
+      const geo=mesh.geometry;
+      count+=geo.index.count*(mesh.count||1)/3;
+      for(const attr of Object.values(geo.attributes))assert.ok(attr.array.every(Number.isFinite));
+    }
+    const body=car.getObjectByName('Coachwork').geometry;
+    body.computeBoundingBox();
+    const size=body.boundingBox.getSize(new THREE.Vector3());
+    assert.ok(size.x>1.8&&size.x<2&&size.y<1.74&&size.z>4&&size.z<4.19);
+    assert.ok(count<(level==='low'?15500:22500),c.id+' '+level+' '+count);
+    car.userData.dispose();
+  }
+}
+P.select('a3','orange');
+const custom=V.create('wrc');
+assert.equal(custom.userData.rallyFinish,'a3-orange');
+assert.notDeepEqual(custom.getObjectByName('Coachwork').geometry.attributes.color.array,hull.geometry.attributes.color.array);
+custom.userData.dispose();
+assert.equal(P.select('invalid','unknown').key,'a3-pearl');
 const r=R.create();
 function run(time,side,gas,dirt=false,brake=false){
   for(let t=0;t<Math.round(time*120);t++)R.tick(r,side,gas,brake,dirt,1/120);
@@ -50,6 +85,27 @@ run(.3,0,1);assert.equal(r.gear,2);
 run(2,1,0,true,true);assert.equal(r.speed,0);
 R.stop(r);
 r.auto=true;
+// Letting go mid-pull should unload the engine, then allow a rolling
+// restart or a complete coast back to idle, including automatic downshifts.
+run(3.6,0,1);
+const pullSpeed=r.speed,pullRPM=r.rpm;
+assert.equal(r.gear,3);
+run(2.5,0,0);
+assert.ok(r.speed>0&&r.speed<pullSpeed&&r.rpm<pullRPM&&r.load<.001);
+const rolling=r.speed;
+run(1.5,0,1);
+assert.ok(r.speed>rolling&&r.load>.98);
+const gears=new Set();
+for(let i=0;i<2500;i++){
+  const before=r.speed;
+  R.tick(r,0,0,false,false,1/120);
+  assert.ok(r.speed<=before&&r.speed>=0);
+  gears.add(r.gear);
+}
+assert.deepEqual([...gears],[3,2,1]);
+assert.equal(r.speed,0);
+assert.ok(Math.abs(r.rpm-R.idle)<1);
+R.stop(r);
 for(let i=0;i<60;i++)R.follow(r,-5*(i+1)/60,.23,true,1/60);
 assert.equal(r.gear,0);
 assert.equal(r.speed,-5);
@@ -66,4 +122,4 @@ assert.equal(r.gear,1);
 assert.ok(r.speed>0&&r.axle>0);
 for(let i=0;i<5;i++)v.userData.drive(r,0);
 v.userData.dispose();
-console.log('C3',tris,'triangles, three draws, 0–100',sprint.toFixed(2),'s, six gears, reverse, slide, recovery, brakes and manual limiter OK');
+console.log('A3 / C3 / Yaris, lead car',tris,'triangles, three draws, 0–100',sprint.toFixed(2),'s, six gears, reverse, slide, recovery, brakes and manual limiter OK');
