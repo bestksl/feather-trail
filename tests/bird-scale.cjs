@@ -33,6 +33,27 @@ function project(bird,changes){
       const {width,height}=await sharp(path.join(web,'assets',key+'.webp')).metadata();
       images[id]={width,height,form};
       await masksFor(id,images[id]);
+      if(!form&&[80,81,109].includes(id)){
+        const water={line:0,dive:false,feed:0};
+        const bird=project(b,{water,bearing:0,floating:true});
+        const {geometry,feetStart,headStart,origin}=bird.rig;
+        const {position,uv}=geometry.attributes;
+        // Standing plates sit on their bellies, not on the tips of their toes.
+        let bottom=Infinity;
+        for(let i=0;i<headStart;i++)bottom=Math.min(bottom,origin.y+bird.length*position.getY(i));
+        assert.ok(bottom<-.006&&bottom>-.06&&World.eyeVisible(bird,[bird]),id+' floating profile');
+        assert.ok(!World.onBird(bird,bird.cx,water.cut+1),id+' submerged pixels');
+        if(id===109)assert.equal(feetStart,position.count,'no running limbs on a phalarope');
+        else{
+          // Leg geometry can be present but invisible if it samples a
+          // transparent part of the species' plumage texture.
+          const rgba=await sharp(path.join(web,'assets',key+'.webp')).ensureAlpha().raw().toBuffer();
+          for(let i=feetStart;i<feetStart+150;i++){
+            const x=Math.floor(uv.getX(i)*width),y=Math.floor((1-uv.getY(i))*height);
+            assert.ok(rgba[(y*width+x)*4+3]>190,id+' invisible foot '+i);
+          }
+        }
+      }
       const source=form||b;
       const rest=project(b);
       const expected=World.scale()*source.plateMm/1000/20;

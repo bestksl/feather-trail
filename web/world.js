@@ -338,7 +338,7 @@ const World = (() => {
     }
     for(const copy of warmBirds.children)copy.material.dispose();
     warmBirds.clear();
-    feathers.clear();rigs.clear();flockMeshes.clear();wakes.length=sprays.length=minnows.length=0;scene.clear();
+    feathers.clear();rigs.clear();flockMeshes.clear();wakes.length=sprays.length=minnows.length=footfalls.length=0;scene.clear();
   }
   // Only stage the first mountain. Later switches retain the atomic path
   // because changing maps mid-build would invalidate global perch anchors.
@@ -722,7 +722,7 @@ const World = (() => {
       const side=(a.trunk[0]-x)*Math.cos(cam.yaw)+(a.trunk[1]-z)*Math.sin(cam.yaw);
       a.flip=(side>=0)!==(facing>0);
     }
-    const water=a.water;
+    const water=a.water,belly=water&&BirdFlight.swimBelly(id);
     if(water&&!water.wading){
       // Project the local path tangent, not the end-to-end chord. Including
       // the depth derivative keeps the sign correct at the edges of the FOV.
@@ -735,6 +735,9 @@ const World = (() => {
         a.poseX*=.64+.36*Math.min(1,Math.abs(side)/(speed*Math.max(.01,-p.z)*.54));
       }
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
+      // Match the submerged leg length of the close rig even below the
+      // articulation threshold, so distant rails do not stand on water.
+      if(belly)y-=(b.fy-belly)*restH+base*BirdFlight.swimDepth(water.run);
     }
     const plumage=a.action?.tail!=null||a.action?.crest!=null;
     if(plumage&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
@@ -757,7 +760,7 @@ const World = (() => {
     if(a.bearing!=null&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&
         a.action?.crest==null&&a.action?.probe==null){
       const size=s*Math.max(base,restH);
-      if(depth>.08&&size>10&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
+      if(depth>.08&&size>(water?.run?4:10)&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
         const rig=foldedRig(key,b,im,plate,eye,facing,a.floating,size<72);
         if(rig){
           const d=reduce?0:Math.max(0,Math.min(1,(size-10)/31));
@@ -765,7 +768,8 @@ const World = (() => {
           const frame=rig.pose(a,camera,cam,scale(),base,d*d*(3-2*d),calling);
           const inFrame=frame.visible;
           if(water){
-            water.cut=cam.h/2-s*(local.y+(water.line-a.y)/Math.max(.01,camera.matrixWorld.elements[5]));
+            const anchor=belly?y:a.y;
+            water.cut=cam.h/2-s*(local.y+(water.line-anchor)/Math.max(.01,camera.matrixWorld.elements[5]));
             if(water.dive&&water.feed>=.99)frame.visible=false;
           }
           return {id,key,x,y:a.y,z,mode,air,wing,flight:false,rig,rigKey:rig.key,length:base,plate,
@@ -1340,9 +1344,75 @@ const World = (() => {
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1,0xfff9eb];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
-  const wakes=[],sprays=[],minnows=[];
+  const wakes=[],sprays=[],minnows=[],footfalls=[];
+  // A running bird leaves separate footprints in the water. Pack the rings
+  // and ballistic droplets into one lazy draw, rebuilt from contact ages so
+  // a second exposure never emits another splash or moves the previous one.
+  function stepFoam(){
+    const g=new T.BufferGeometry(),sides=24,drops=7,limit=6;
+    const n=limit*(sides*2+drops*6);
+    const pos=new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage);
+    const tint=new T.BufferAttribute(new Uint8Array(n*4),4,true).setUsage(T.DynamicDrawUsage);
+    const idx=new Uint16Array(limit*(sides*6+drops*24));
+    g.setAttribute('position',pos);g.setAttribute('color',tint);
+    g.setIndex(new T.BufferAttribute(idx,1).setUsage(T.DynamicDrawUsage));
+    const mesh=new T.Mesh(g,new T.MeshBasicMaterial({color:0xdaf5fc,transparent:true,
+      vertexColors:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}));
+    mesh.name='踏水 · 足迹';mesh.frustumCulled=false;scene.add(mesh);
+    const rim=Array.from({length:sides},(_,i)=>[Math.cos(i*2*Math.PI/sides),Math.sin(i*2*Math.PI/sides)]);
+    let count,used;
+    function point(x,y,z,alpha){
+      pos.setXYZ(count,x,y,z);tint.setXYZW(count++,1,1,1,alpha);
+    }
+    function quad(a,b,c,d){
+      idx[used++]=a;idx[used++]=b;idx[used++]=c;
+      idx[used++]=c;idx[used++]=d;idx[used++]=a;
+    }
+    function update(steps,close){
+      used=count=0;
+      const origin=mesh.position;
+      origin.set(steps[0].x,steps[0].y,steps[0].z);
+      for(let j=0;j<Math.min(steps.length,limit);j++){
+        const {x,y,z,age,dx,dz,side,power}=steps[j];
+        if(age<0||age>=.58)continue;
+        const px=x-origin.x,py=y-origin.y+.012,pz=z-origin.z;
+        const r=.024+age*(.24+.19*power),width=.011-.012*age;
+        const alpha=(reduce?.27:.71)*(.6+.4*power)*(1-age/.58)**1.4;
+        const start=count,stride=close?1:2;
+        for(let i=0;i<sides;i+=stride){
+          const u=rim[i][0],v=rim[i][1]*.83,rx=dx*u-dz*v,rz=dz*u+dx*v;
+          const k=count,next=i+stride<sides?k+2:start;
+          point(px+rx*r,py,pz+rz*r,alpha);
+          point(px+rx*(r-width),py,pz+rz*(r-width),alpha*.2);
+          quad(k,k+1,next+1,next);
+        }
+        if(!close||age>.32)continue;
+        for(let i=0;i<drops;i++){
+          const t=age-.004*i;
+          const vy=(.77+.125*((i*3)%drops))*(.74+.26*power),h=t*(vy-4.905*t);
+          if(t<=0||h<=0)continue;
+          // The toes kick backward and outward. Tilt the long axis of each
+          // droplet along its velocity, including on the return to water.
+          const back=(.44+.16*i)*(.54+.46*power),out=side*(.18*((i*5)%drops)-.33);
+          const vx=-dx*back-dz*out,vz=-dz*back+dx*out;
+          const cx=px+vx*t,cy=py+h,cz=pz+vz*t,rad=.0035+.0013*(i%3);
+          const f=.87*Math.min(1,h/.026),k=count,d=Math.sqrt(vx*vx+vz*vz);
+          const ax=vx/d,az=vz/d,dy=vy-9.81*t,s=rad/Math.sqrt(d*d+dy*dy),span=s+.85*rad;
+          point(cx-az*rad,cy,cz+ax*rad,f);point(cx+ax*dy*s,cy-d*s,cz+az*dy*s,f);
+          point(cx+az*rad,cy,cz-ax*rad,f);point(cx-ax*dy*s,cy+d*s,cz-az*dy*s,f);
+          point(cx+vx*span,cy+dy*span,cz+vz*span,f);
+          point(cx-vx*span,cy-dy*span,cz-vz*span,f*.54);
+          for(let a=0;a<4;a++)quad(k+a,k+4,k+(a+1)%4,k+5);
+        }
+      }
+      mesh.visible=used>0;
+      g.setDrawRange(0,used);
+      pos.needsUpdate=tint.needsUpdate=g.index.needsUpdate=true;
+    }
+    return {mesh,update};
+  }
   function surface(t,group){
-    let used=0,hits=0,fry=0;
+    let used=0,hits=0,fry=0,runners=0;
     for(const b of group){
       if(b.action?.minnow&&b.depth>0&&b.depth<50&&b.visible){
         const fish=minnows[fry++]??=Fishing.minnow(scene);
@@ -1357,23 +1427,55 @@ const World = (() => {
         Fishing.scatter(land.lakeLife?.fishMesh,b.spray);
       }
       if(!b.water||!b.inFrame||b.depth>50)continue;
-      const {line,feed,landed,rippleAge,wavePhase,skim}=b.water;
+      const {line,feed,landed,rippleAge,wavePhase,skim,run,steps,settle}=b.water;
+      if(run||steps?.length){
+        if(steps?.length){
+          const foam=footfalls[runners++]??=stepFoam();
+          foam.update(steps,!reduce&&b.depth<25&&Math.max(b.sw,b.sh)>10);
+        }
+        if(run)continue;
+      }
+      // A rail makes one soft landing ring, not a sudden replacement of
+      // all its footprints by the generic swimming wake.
+      const rail=b.id===80||b.id===81;
+      if(rail&&settle==null&&b.mode!=='swim'&&rippleAge==null&&!feed){
+        continue;
+      }
       if(rippleAge>=1.4)continue;
       const d=Math.hypot(b.dx,b.dz)||1;
       const splash=reduce?0:Math.max(0,1-(t-landed)/1.3);
       // A stationary egret leaves no permanent halo. A strike or touchdown
       // sends out a single short-lived ripple on the upstream side.
-      const wading=b.water.wading;
+      const wading=b.water.wading,spin=b.water.spin;
       if(wading&&(reduce||!splash&&wavePhase==null))continue;
-      for(let j=0;j<(wading?1:3);j++){
+      for(let j=0;j<(wading||settle!=null?1:rail||spin?2:3);j++){
         let ring=wakes[used++];
         if(!ring){
           ring=new T.Mesh(new T.RingGeometry(.955,1,40).rotateX(-Math.PI/2),
             new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
           wakes.push(ring);scene.add(ring);
         }
+        if(settle!=null){
+          const f=settle/.78,r=.089+.376*f;
+          ring.visible=true;
+          ring.position.set(b.x,line+.009,b.z);
+          ring.rotation.y=Math.atan2(-b.dz,b.dx);
+          ring.scale.set(r,1,.76*r);
+          ring.material.opacity=.39*(1-f)**2;
+          continue;
+        }
+        if(spin){
+          // The vortex remains centred on the feeding patch. The bird
+          // turns around it instead of dragging the water in a circle.
+          const f=(spin.phase+j*.5)%1;
+          ring.visible=true;
+          ring.position.set(spin.x,line+.006,spin.z);
+          ring.rotation.y=0;ring.scale.setScalar(.075+.226*f);
+          ring.material.opacity=.24*(1-f)*spin.strength;
+          continue;
+        }
         const f=wavePhase??(rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1);
-        const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
+        const r=(rail?.092+.28*f:.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*(rail?.4:.78):0;
         ring.visible=true;
         const foot=b.water.impact;
         if(skim!=null){
@@ -1393,6 +1495,7 @@ const World = (() => {
     for(;used<wakes.length;used++)wakes[used].visible=false;
     for(;hits<sprays.length;hits++)sprays[hits].update(-1);
     for(;fry<minnows.length;fry++)minnows[fry].visible=false;
+    for(;runners<footfalls.length;runners++)footfalls[runners].mesh.visible=false;
   }
   // Both the flight rig and the resting plate carry the same catch in
   // bill space. The parent's transform handles bank, mirroring and pitch.
