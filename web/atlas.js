@@ -135,13 +135,18 @@ const Atlas=(()=>{
   // A wardrobe visit rebuilds the mode dialog. Keep the draft across that
   // redraw, and expose a starting point only after a local trip is confirmed.
   const gates=[[22,'北门','半边街'],[23,'南门','望江西路'],[24,'西入口','蜀山西'],[36,'野生动物园','正门广场']];
+  // Keep station indices in the selected region. The picker is usable
+  // before either scene loads, so do not pull in the other region's survey.
+  const lakeStarts=[[0,'望蜀台','西南岸'],[4,'北入口','景观桥'],[8,'三桥湿地','东岸'],[12,'南岸草坪','花田'],[14,'西门营地','林荫道']];
+  const starts=i=>i===8?lakeStarts:i===4||i===5?gates:null;
   let draftGate=null,pendingGate=null;
   function mountGates(){
     if(draftGate==null)return;
+    const points=starts(selected);
     const choices=el('panel').querySelector('.playChoices');
     choices.insertAdjacentHTML('beforebegin',
-      '<div id="entryGates" role="group" aria-labelledby="gateTitle"><strong id="gateTitle">入园口</strong>'+
-      gates.map(([id,name,near])=>'<button type="button" data-gate="'+id+'"><span>'+name+'</span><small>'+near+'</small></button>').join('')+'</div>');
+      '<div id="entryGates" style="--starts:'+points.length+'" role="group" aria-labelledby="gateTitle"><strong id="gateTitle">'+(selected===8?'出发点':'入园口')+'</strong>'+
+      points.map(([id,name,near])=>'<button type="button" data-gate="'+id+'"><span>'+name+'</span><small>'+near+'</small></button>').join('')+'</div>');
     if(current===selected&&draft===season)el('gateTitle').textContent='导航至';
     const options=el('entryGates').querySelectorAll('button');
     const choose=id=>{
@@ -265,8 +270,9 @@ const Atlas=(()=>{
     enterSelected=()=>go(selected);
     function chooseGame(host){
       window.XY_BOOT?.scene?.(selected).catch(()=>{});
-      draftGate=selected===4||selected===5
-        ?(current===selected&&draft===season&&cam.entrance||gates[0][0]):null;
+      const points=starts(selected);
+      draftGate=points&&current===selected&&draft===season&&points.some(([id])=>id===cam.entrance)
+        ?cam.entrance:points?.[0][0]??null;
       PeerDemo.chooseGame(()=>go(selected,draftGate),host);
     }
     el('hostRace').onclick=()=>chooseGame(true);

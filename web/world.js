@@ -301,7 +301,8 @@ const World = (() => {
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7||cam.place===8){
-      const {x,z,yaw,pitch}=Trail.parks[cam.place].spawn;
+      const park=Trail.parks[cam.place];
+      const {x,z,yaw,pitch}=cam.place===8?park.stations[cam.entrance]??park.spawn:park.spawn;
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+footing(x,z)});
     }else if(cam.place===6){
       Ferry.home(cam);

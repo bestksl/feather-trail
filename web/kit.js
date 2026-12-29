@@ -77,7 +77,7 @@ const CameraKit=(()=>{
   function prepare(){
     const start=Shelf.saved();
     body=start.body;optic=start.optic;initialMM=start.legacyMM;
-    mode=store.get('sight')==='dot'?'dot':'evf';
+    mode=start.sight;
     const id=store.get('macroBody',body.id);
     const b=bodies.find(o=>o.id===id&&!o.fixed)||bodies.find(o=>o.id==='canon');
     const choices=macroLenses(b);
@@ -182,14 +182,17 @@ const CameraKit=(()=>{
       if(Endurance.locked){preview();return}
       const a=drafts.tele,wasField=!!field;
       if(wasField)fieldMacro(false);
-      if(a.b!==body||a.l.id!==optic.id||a.m!==mode||a.preset){
+      const changed=a.b!==body||a.l.id!==optic.id||a.m!==mode||a.preset;
+      if(changed){
         const install=a.m!==mode||a.m==='dot'&&a.b!==body;
         if(mounted)zoom.set(idPair(body,optic),tele);
         body=a.b;optic=a.l;mode=a.m;pendingPreset=a.preset;initialMM=0;
         store.set('body',body.id);store.set('optic',optic.id);store.set('sight',mode);
-        FieldAccount.preferences({body:body.id,optic:optic.id,sight:mode});
         if(mounted)sync(a.preset?.mm,install,a.preset?.iris);
       }
+      // A player can confirm a locally restored kit before it has a cloud copy.
+      if(changed||(!isMacro&&!FieldAccount.camera))
+        FieldAccount.preferences({body:body.id,optic:optic.id,sight:mode});
       setMacro(drafts.macro.b,drafts.macro.l);
       if(wasField)fieldMacro(true);
       dialog.close();resume();

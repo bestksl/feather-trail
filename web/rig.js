@@ -84,11 +84,12 @@ const Shelf=(()=>{
     return {...spec,optic,mm:Math.min(optic.far,Math.max(optic.near,spec.mm))};
   }
   function saved(){
-    try{
-      const key=k=>window.FieldAccount?.key(k)||'xy:'+k;
-      return choose(localStorage.getItem(key('body')),localStorage.getItem(key('optic')))
-    }
-    catch{return choose()}
+    // Preloading and the live viewfinder must resolve exactly the same kit.
+    // An authenticated choice is usable even when the local cache is full.
+    const account=window.FieldAccount,selected=account?.camera;
+    if(selected)return selected;
+    const read=k=>{try{return localStorage.getItem(account?.key(k)||'xy:'+k)}catch{return null}};
+    return {...choose(read('body'),read('optic')),sight:read('sight')==='dot'?'dot':'evf'};
   }
   return {bodies,lenses,macroLenses,choose,asset,saved,presets,recommend};
 })();

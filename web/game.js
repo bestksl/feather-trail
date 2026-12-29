@@ -1003,11 +1003,11 @@ async function locationChange(id,goal,staged,crossing){
   window.FieldLoad?.field(2,World.useGrove?'正在绘制高斯林景':'正在生成三维场景');
   await loadingFrame();
   if(ticket!==placeTicket)return;
-  // A fresh mountain outing starts at a park gate. Photo links only
-  // override the first view, never the entrance used by Home or re-entry.
-  if(mountain){
+  // The same station number can mean different things across the two
+  // regions. A transfer always lands at the interchange, not a picker start.
+  if(mountain||id===8){
     const entry=Atlas.takeGate();
-    cam.entrance=LiveRoom.self?0:crossing?23:entry??22;
+    cam.entrance=id===8?(crossing?null:entry??0):LiveRoom.self?0:crossing?23:entry??22;
   }
   clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id,staged,true);
   if(crossing)ShuRegion.enter(crossing);
@@ -1888,7 +1888,7 @@ function locations(){
     if(LiveRoom.waiting||i!==cam.place||(Atlas.seasonal(i)&&cam.season!==Atlas.season)){locationChange(i,goal);return}
     World.resize();PanGyro.reset();ready=true;frameTime=performance.now();CameraKit.resume();BirdRace.arrive();
     const gate=Atlas.takeGate();
-    if(gate!=null)Waypoint.mark(Shushan.stations[gate]);
+    if(gate!=null)Waypoint.mark(i===8?Beiyan.plan.stations[gate]:Shushan.stations[gate]);
     if(goal!=null){CallTrail.clear();chosenSpecies=target=goal;updateGoal();requestTarget(goal)}
   });
   showProgress();

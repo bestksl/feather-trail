@@ -29,17 +29,18 @@ async function check(browser,width,height,play){
     await page.locator('#startGame').waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>Atlas.hasGate()),false);
   };
-  const arrived=async(place,id,peers,race)=>{
+  const arrived=async(place,id,peers,race,season=3)=>{
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:90000});
     const state=await page.evaluate(id=>{
       // The three trailheads spawn outside the arch. Verify the authored
       // offset independently of entranceSpawn, which is used by World.
-      const g=Shushan.gateSites?.find(g=>g.i===id);
-      const s=g?{x:g.x-Math.sin(g.yaw)*g.spawn,z:g.z+Math.cos(g.yaw)*g.spawn}:Shushan.stations[id];
+      const g=cam.place!==8&&Shushan.gateSites?.find(g=>g.i===id);
+      const s=cam.place===8?Beiyan.plan.stations[id]:
+        g?{x:g.x-Math.sin(g.yaw)*g.spawn,z:g.z+Math.cos(g.yaw)*g.spawn}:Shushan.stations[id];
       return [cam.place,cam.entrance,cam.season,!!s&&Math.hypot(cam.x-s.x,cam.z-s.z)<.04,
         World.clear(cam.x,cam.z),PeerDemo.poses().length,BirdRace.running,Atlas.hasGate(),Atlas.takeGate()];
     },id);
-    assert.deepEqual(state,[place,id,3,true,true,peers,race,false,null]);
+    assert.deepEqual(state,[place,id,season,true,true,peers,race,false,null]);
   };
   try{
     page.on('pageerror',e=>errors.push(e.message));
@@ -60,6 +61,12 @@ async function check(browser,width,height,play){
     await selected(23);await layout();
     await tap('#skinPick');await tap('#skinDone');
     await selected(23);await cancel();
+    await tap('[data-scene="8"]');await tap('#enterSite');
+    assert.deepEqual(await page.locator('#entryGates button').allTextContents(),
+      ['望蜀台西南岸','北入口景观桥','三桥湿地东岸','南岸草坪花田','西门营地林荫道']);
+    await selected(0);await layout();
+    await tap('[data-gate="8"]');await tap('#skinPick');await tap('#skinDone');
+    await selected(8);await tap('[data-play="team"]');await layout();await cancel();
     await tap('[data-scene="1"]');await tap('#enterSite');
     assert.equal(await page.locator('#entryGates').count(),0);
     await cancel();
@@ -81,9 +88,24 @@ async function check(browser,width,height,play){
       await tap('[data-gate="36"]');await selected(36);await layout();
       await tap('[data-count="0"]');await tap('#startGame');await tap('#replaceRace');await arrived(4,36,0,false);
       assert.ok(await page.evaluate(()=>Math.abs(cam.yaw)<.01&&cam.pitch>0));
+      // Change season to begin a fresh lake visit. No unselected region may
+      // donate its entrance index, even if the other park also has that stop.
+      for(const [id,season] of [[14,3],[4,0],[8,1],[12,2],[0,3]]){
+        await tap('#place');await tap('[data-scene="8"]');
+        await tap('[data-season="'+['spring','summer','autumn','winter'][season]+'"]');
+        await tap('#enterSite');await selected(0);
+        await tap('[data-gate="'+id+'"]');await tap('[data-count="0"]');await tap('#startGame');
+        await arrived(8,id,0,false,season);
+        if(id===14){
+          await tap('#place');await tap('#enterSite');await selected(14);
+          assert.equal(await page.innerText('#gateTitle'),'导航至');
+          await tap('[data-gate="0"]');await tap('#startGame');await arrived(8,14,0,false,3);
+          assert.equal(await page.innerText('#navName'),'望蜀台');
+        }
+      }
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and four real starts':'');
+    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and nine real starts':'');
   }finally{await page.close()}
 }
 (async()=>{

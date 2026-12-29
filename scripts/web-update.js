@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['从北雁湖望蜀台望出去，跟着橙色浮球找游泳的大爷。','往远处看，一艘单人皮划艇正划过湖面。','沿湖有 15 位钓友，等鱼漂一动，拍下提竿的瞬间。'];
+  const notes=['登录后，长焦套装跟着账号走。','换个浏览器，机身、镜头和取景方式照旧。','断网时换了器材，恢复联网后会自动补存。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
