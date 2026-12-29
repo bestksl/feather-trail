@@ -78,8 +78,9 @@ const RallyDrive=(()=>{
     const power=r.cut||r.limiting&&Math.sin(r.elapsed*112)>.05?0:gas*traction*(r.gear?1:.54);
     const rolling=.46+.00067*speed*speed+(dirt?.52:0)+(1-r.load)*1.45;
     const scrub=turn*turn*speed*(.045+.014*speed)+r.slide*speed*.19;
-    const decel=rolling+scrub+brake*12.8+(handbrake?8.4:0);
     const sign=r.gear?1:-1;
+    const grade=sign*Math.sin(r.slope||0)*5.6;
+    const decel=Math.max(.35,rolling+grade)+scrub+brake*12.8+(handbrake?8.4:0);
     r.speed=sign*clip(speed+(power-decel)*dt,0,tops[r.gear]*limiter/redline);
     const accel=(r.speed-prev)/dt;
     r.pitch=damp(r.pitch,clip(accel*.0032,-.047,.028)-r.jerk*.015,11,dt);
@@ -89,13 +90,16 @@ const RallyDrive=(()=>{
   // Navigation owns the centreline and speed. Run the same transmission and
   // suspension without integrating its already collision-tested path twice.
   function follow(r,speed,yawRate,dirt,dt){
-    const dv=speed-r.speed;
-    const input=Math.abs(dv)<.05?.48:Math.sign(dv);
-    const prev=r.speed;
-    r.speed=speed;r.gear=Math.max(1,r.gear);
-    tick(r,clip(yawRate*(1+Math.abs(speed)*.038)/2.05,-1,1),input,false,dirt,dt);
+    const prev=r.speed,back=speed<0,sign=back?-1:1;
+    const accel=(Math.abs(speed)-Math.abs(prev))/Math.max(dt,.001);
+    // A backwards approach does not rotate the body by half a turn. The
+    // front wheels steer the opposite way for a given signed yaw rate.
+    const input=Math.abs(speed)<.05?0:clip(.42+accel*.109,.06,1);
+    r.speed=speed;r.gear=back?0:Math.max(1,r.gear);
+    tick(r,clip(sign*yawRate*(1+Math.abs(speed)*.038)/2.05,-1,1),input*sign,false,dirt,dt);
     r.speed=speed;r.slip=r.delta=0;r.turn=yawRate;
-    r.axle=Math.atan(2.54*yawRate/Math.max(4,Math.abs(speed)));
+    r.braking=clip(-accel/8);
+    r.axle=sign*Math.atan(2.54*yawRate/Math.max(4,Math.abs(speed)));
     r.pitch=damp(r.pitch,clip((speed-prev)/Math.max(dt,.001)*.003,-.047,.028),13,dt);
   }
   return {create,stop,shift,tick,follow,redline,limiter,idle};

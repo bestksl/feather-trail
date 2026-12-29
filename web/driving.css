@@ -74,6 +74,7 @@
 #motorChoices [data-car=wrc]{background:#e7eddc}
 #dialog.garagePanel #driveGuide{margin:12px 0 16px;min-height:3.1em}
 #rallyMeter,#rallyPads,.rallying #motorHud .trip{display:none}
+#camera.rallying.readingMap #motorHud{visibility:hidden}
 .rallying :is(#rallyMeter,#rallyPads){position:absolute;display:flex;align-items:center;pointer-events:auto}
 .rallying #rallyMeter{
   bottom:calc(var(--safe-b,0px) + 14px);left:50%;transform:translateX(-50%);gap:9px;
@@ -129,8 +130,12 @@
  .rallying .driveKeys{bottom:calc(var(--safe-b,0px) + 103px);right:var(--edge)}
  .rallying #motorHud:has(#rallyShift:not([hidden])) .driveKeys{bottom:calc(var(--safe-b,0px) + 154px)}
 }
-@media(max-width:540px){
- .rallying #rallyMeter{bottom:calc(var(--safe-b,0px) + 112px);transform:translateX(-50%) scale(.9)}
- .rallying .driveKeys{bottom:calc(var(--safe-b,0px) + 182px)}
- .rallying #motorHud:has(#rallyShift:not([hidden])) .driveKeys{bottom:calc(var(--safe-b,0px) + 185px)}
+@media(max-width:540px) and (max-height:540px){
+ .rallying #rallyMeter{transform:translateX(-55%) scale(.85)}
+ .rallying #rallyPads{gap:7px}
+ #rallyPads #rallygas{width:65px;height:65px}
+ #rallyPads #rallybrake{width:51px;height:51px}
+}
+@media(max-height:345px),(max-width:345px){
+ #camera.rallying #toast{top:calc(var(--safe-t,0px) + 49px);max-width:42%;right:50%;left:auto;transform:translateX(50%)}
 }
