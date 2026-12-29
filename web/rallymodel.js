@@ -180,7 +180,10 @@ const RallyModel=(()=>{
         for(let j=0;j<3;j++)box(coal,side*.886,.452+j*.071,z+.023*dir,.049,.028,.116,.012,0,0,-side*dir*.392);
       }
       // Belt and gap between the pillar and the rear wing.
-      patch(paint,12,2,(u,v)=>[side*mix(.687,sideX+.005,v),.988+.041*u-v*.125,-.91+2.586*u]);
+      patch(paint,12,2,(u,v)=>{
+        const top=.919+.041*u+.065*Math.min(1,4*u,4*(1-u));
+        return [side*mix(.687,sideX+.005,v),mix(top,.861+.041*u,v),-.91+2.586*u];
+      });
 
       rod(coal,[side*.749,.953,-.605],[side*.863,1.026,-.573],.021,7);
       if(audi){
@@ -202,11 +205,11 @@ const RallyModel=(()=>{
       b.bubble(coal,...pin,.067,.021,.085,0,8);
       rod(alum,pin,[pin[0],pin[1]+.018,pin[2]],.009,7);
     }
-    cabin(b,s,sideX);
+    const hatch=cabin(b,s,sideX);
     if(audi)audiNose(b,s);
     else if(citroen)citroenNose(b,s);
     else toyotaNose(b,s);
-    spoiler(b,s);
+    spoiler(b,s,hatch);
     const lamps=tail(b,s);
     return {marks,normals,...lamps,key:s.key,low:RallyPaint.low()};
   }
@@ -292,6 +295,7 @@ const RallyModel=(()=>{
     patch(black,14,1,(u,v)=>{
       const p=back(u,1);p[2]+=.128*v;p[1]-=.062*v;return p;
     });
+    return back;
   }
 
   // The nose and sill follow the same outer radius as the sides of the arch.
@@ -333,7 +337,11 @@ const RallyModel=(()=>{
   function rings(b,y,z,size,back=1){
     for(let i=0;i<4;i++){
       const x=(i-1.5)*size*1.62;
-      b.patch(chrome,20,4,(u,v)=>{
+      b.patch(black,16,1,(u,v)=>{
+        const angle=u*2*PI,r=size*(.62+.48*v);
+        return [x+r*cos(angle),y+r*sin(angle),z-back*.002];
+      });
+      b.patch(chrome,20,2,(u,v)=>{
         const angle=u*2*PI,r=size*(.75+.25*v);
         return [x+r*cos(angle),y+r*sin(angle),z+back*(.002*sin(v*PI)+i%2*.0005)];
       });
@@ -344,8 +352,18 @@ const RallyModel=(()=>{
     fascia(b,paint,.644);
     grille(b,[[.394,.625,-2.028,0],[.544,.553,-2.036,.16],[.507,.349,-2.042,.61],
       [.45,.238,-2.035,.894],[.387,.211,-2.027,1]],paint,.019);
-    rings(b,.571,-2.053,.046,-1);
-    for(let i=-3;i<=3;i++)box(coal,i*.124,.161,-2.035,.105,.033,.014,.007);
+    // The top bar follows the curvature of the grille and tucks under the rings.
+    patch(alum,16,1,(u,v)=>{
+      const k=2*u-1;
+      return [.41*k,.675-.019*v+.004*k*k,-2.017+.013*k*k];
+    });
+    rings(b,.609,-2.053,.047,-1);
+    box(paint,0,.164,-2.026,.973,.087,.044,.019,.008);
+    for(let i=-3;i<=3;i++){
+      const x=i*.132;
+      face('grille',[x+.058,.18,-2.052],[x-.058,.18,-2.052],[x-.058,.148,-2.052],[x+.058,.148,-2.052]);
+      b.marks[b.marks.length-1].push(0,.26,.17,.46);
+    }
     for(const s of sides){
       // Splitter, twin intake throats and small red return vanes.
       const rim=[[.565,.465,-2.024],[.847,.5,-1.926],[.921,.229,-1.906],
@@ -357,20 +375,43 @@ const RallyModel=(()=>{
       face(shade,...inner);
       b.pipe(paint,[...surround,surround[0]],.016,7);
       rod(coal,[s*.632,.449,-2.035],[s*.592,.268,-2.047],.014,6);
+      // Wrap the leading edge of the wing over the bumper, from the hood
+      // cut line to the outer shoulder. Keep the arch opening unobstructed.
+      patch(paint,8,4,(u,v)=>{
+        const t=u*PI*.5;
+        return [s*(.677+.261*sin(t)),mix(.717+.033*u,.793,v)+.014*sin(v*PI),
+          mix(-1.925+.157*(1-cos(t)),-1.712,v)];
+      });
+      patch(paint,8,2,(u,v)=>{
+        const t=u*PI*.5;
+        return [s*(.677+.261*sin(t)-.022*v),.717+.033*u-.155*v,
+          -1.925+.157*(1-cos(t))+.019*v];
+      });
+      // A tapered headlamp, a recessed lower projector and a continuous
+      // luminous eyebrow. Each strip lies on the same curved lens.
       const strip=(u,v,dz=0)=>{
-        const x=.399+.425*u;
-        const y=.655+.077*u-.092*v-.012*sin(PI*u)*(1-.78*v);
-        return [s*x,y,-2.049+.133*u*u+dz];
+        const x=.393+.436*u+.142*v*(1-u);
+        const y=.676+.082*u-(.077+.048*u)*v-.014*sin(PI*u)*(1-.78*v);
+        return [s*x,y,-2.041+.129*u*u+.008*v+dz];
       };
-      patch(black,9,4,strip);
-      patch(lens,9,1,(u,v)=>strip(.042+.925*u,.102+.169*v,-.006));
-      patch(0x7d8b91,9,1,(u,v)=>strip(.17+.777*u,.723+.091*v,-.005));
+      patch(black,12,3,strip);
+      patch(0x465863,12,1,(u,v)=>strip(.032+.932*u,.093+.296*v,-.005));
+      patch(lens,12,1,(u,v)=>strip(.028+.928*u,.087+.165*v,-.009));
+      patch(alum,12,1,(u,v)=>strip(.028+.925*u,.865+.074*v,-.006));
       for(let i=0;i<8;i++){
-        const u=.28+.075*i;
-        patch(0x6c7780,1,1,(x,y)=>strip(u+.044*x,.336+.197*y,-.005));
+        const u=.094+.09*i;
+        patch(0x8296a1,1,1,(x,y)=>strip(u+.063*x,.367+.207*y,-.008));
       }
-      face(black,[s*.674,.625,-1.991],[s*.824,.654,-1.915],[s*.82,.53,-1.917],[s*.704,.521,-1.989]);
-      rod(lens,[s*.824,.71,-1.916],[s*.805,.637,-1.92],.011,6);
+      patch(black,5,2,(u,v)=>{
+        const p=strip(.56+.44*u,.945);
+        return [p[0]-s*.021*v,p[1]-(.093-.016*u)*v,p[2]+.016*v];
+      });
+      patch(0x465863,4,2,(u,v)=>{
+        const p=strip(.605+.349*u,.973);
+        return [p[0]-s*.017*v,p[1]-.018-.033*v,p[2]-.005+.011*v];
+      });
+      rod(lens,strip(.939,.154,-.012),strip(.919,.847,-.013),.012,7);
+      rod(0x95a8b3,strip(.881,.33,-.013),strip(.864,.781,-.014),.009,6);
       const p1=[s*.907,.569,-1.824],p2=[s*.955,.58,-1.672];
       const tag=(p,dy)=>[p[0],p[1]+dy,p[2]];
       face('tyre',...(s>0?[p2,p1,tag(p1,-.046),tag(p2,-.046)]:[p1,p2,tag(p2,-.046),tag(p1,-.046)]));
@@ -433,7 +474,7 @@ const RallyModel=(()=>{
     }
   }
 
-  function spoiler(b,{audi,toyota,color}){
+  function spoiler(b,{audi,toyota,color},hatch){
     const {box,patch,panel}=b,{body:paint,accent}=color;
     const high=audi?1.606:toyota?1.651:1.536,width=audi?.955:toyota?.936:.894;
     box(black,0,high-.182,1.478,1.29,.068,.369,.063,.015,.077);
@@ -452,8 +493,17 @@ const RallyModel=(()=>{
     panel('wing',2.055,high+.031,high-.018,.409);
     for(const s of sides){
       const x=s*(audi?.48:.363);
-      b.face(black,[x,high-.041,1.618],[x,high-.062,1.917],[x,1.112,1.764],[x,1.19,1.551]);
-      b.rod(coal,[x,1.18,1.564],[x,high-.037,1.624],.024,6);
+      // The hatches have different rakes. Seat both legs of each pylon on
+      // the actual glass instead of assuming a common mounting height.
+      const mount=(dx,v)=>hatch(.5+.5*(x+dx)/mix(.613,.721,v),v);
+      const foot=audi?.58:.44;
+      patch(coal,2,3,(u,v)=>{
+        const p=mount((u-.5)*.087,mix(foot-.045,.935,v));
+        p[1]+=.014;p[2]+=.008;return p;
+      });
+      b.face(black,[x,high-.041,1.618],[x,high-.062,1.917],mount(0,.911),mount(0,foot));
+      b.rod(coal,mount(0,foot),[x,high-.037,1.624],.024,6);
+      b.rod(black,mount(0,.898),[x,high-.061,1.9],.017,6);
       if(audi){
         // Rolled endplates and three fences give the wide wing its silhouette.
         patch(black,7,6,(u,v)=>[s*(width-.069+.074*sin(v*PI*.5)),high+.039-.288*(1-cos(v*PI*.5))-.037*sin(PI*u),1.596+.453*u]);
