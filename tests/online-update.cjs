@@ -17,7 +17,7 @@ const resources=html.match(/data-resources="([^"]+)"/)[1].split(' ');
 assert.deepEqual(resources,[...html.matchAll(/(?:href|src)="([^"?]+\.(?:js|css))\?/g)]
   .map(m=>m[1]).filter(name=>name!=='web-update.js'));
 const scenes=html.match(/data-scenes="([^"]+)"/)[1].split(' ').map(url=>url.split('?')[0]);
-assert.deepEqual(scenes,['boot-mountain.js','boot-island.js','heng.js']);
+assert.deepEqual(scenes,['boot-mountain.js','boot-island.js','heng.js','boot-beiyan.js']);
 assert.ok(scenes.every(name=>!resources.includes(name)));
 for(const name of fs.readdirSync(root).filter(n=>n.endsWith('.gz'))){
   assert.deepEqual(require('node:zlib').gunzipSync(fs.readFileSync(path.join(root,name))),
