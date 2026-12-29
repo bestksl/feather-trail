@@ -108,6 +108,16 @@ const RallySound=(()=>{
       turbo.frequency.setTargetAtTime(1450+rpm*.28,t,.07);
       spool.gain.setTargetAtTime(.048*power+dump,t,.027);dump*=.58;
     }
+    // A modal can freeze the very next animation frame. Finish the throttle
+    // release on the audio clock, even during the cut after a hard shift.
+    function park(r){
+      if(closed)return;
+      const t=ctx.currentTime;
+      ignite=false;lastShift=r.shifts;
+      next=throttle=dump=cutUntil=rejoin=below=blip=0;
+      engine.gain.cancelScheduledValues(t);
+      update(r,t);
+    }
     function stop(){
       if(closed)return;
       closed=true;
@@ -116,7 +126,7 @@ const RallySound=(()=>{
       for(const v of voices)v.stop(t+.065);
       setTimeout(()=>output.disconnect(),85);
     }
-    return {samples,update,stop};
+    return {samples,update,park,stop};
   }
   return {create};
 })();

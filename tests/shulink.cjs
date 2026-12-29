@@ -79,6 +79,14 @@ const bridgeMesh=scene.children.find(obj=>obj.name.includes('G4001'));
 assert.ok(paving&&bridgeMesh&&scene.children.length<=9);
 scene.updateMatrixWorld(true);
 const ray=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+// Check the rendered contact plane, including the higher junction surfaces.
+for(const path of [out,back])sample(path,43,(x,z)=>{
+  ray.ray.origin.set(x,85,z);
+  const slab=ray.intersectObject(paving,false)[0];
+  assert.ok(slab,JSON.stringify({x,z}));
+  const gap=L.floor(x,z)+L.pavement(x,z)-slab.point.y;
+  assert.ok(Math.abs(gap)<.012,JSON.stringify({x,z,gap}));
+});
 // The bridge has two decks. Probe both carriageways underneath them.
 let under=0;
 for(const path of [out,back])sample(path,12,(x,z)=>{

@@ -62,6 +62,8 @@ assert.equal(r.gear,6);
 assert.ok(r.speed*3.6>201&&r.speed*3.6<218);
 assert.ok(r.rpm<=R.limiter);
 R.stop(r);
+assert.equal(r.rpm,R.idle);
+assert.equal(r.load,0);
 run(2,0,1,true);run(.9,1,1,true);
 assert.ok(r.slip>.44&&r.slip<.62);
 assert.ok(r.turn>1&&r.axle<0&&r.speed>8);
