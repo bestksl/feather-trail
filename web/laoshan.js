@@ -1005,8 +1005,8 @@ const Laoshan=(()=>{
     lamps.push([x,136,sign]);lookouts.push([x+sign*.78,capeY(136)+3.65,136]);
   }
   // Land on the raised ridge tiles at the gate facing the square.
-  for(const x of [-145.1,-140.9])lookouts.push([x,capeY(-102)+10.12+.175,-102]);
-  for(const x of [-144,-120])lookouts.push([x,5.03,-149]);
+  for(const x of [-145.1,-140.9])lookouts.push([x,capeY(-102)+10.12+.277,-102]);
+  for(const x of [-144,-115.05])lookouts.push([x,5.03,-149]);
   // Weathered mooring stakes stay out of the passenger fairway and
   // have actual caps at the same elevations used by the shore birds.
   const moorings=[];
@@ -1031,7 +1031,12 @@ const Laoshan=(()=>{
   const surface=(fn,water,extension,pier=extension)=>(x,z)=>cape(x,z)?extension(x,z):
     sidePier(x,z)?pier(x,z):
     z>=144?fn(x,z):z<144-gap?fn(x,z+gap):water;
-  const paved=(x,z)=>capeY(z,x);
+  const lakeDoor={x:-119,z:-144.3,half:3.45,width:4.12,step:.13,depth:.42,steps:5};
+  function paved(x,z){
+    const a=lakeDoor;
+    if(abs(x-a.x)>a.width*.5||abs(z-a.z)>a.half+a.depth*a.steps)return capeY(z,x);
+    return rampFoot+a.step*(a.steps-max(0,Math.ceil((abs(z-a.z)-a.half)/a.depth)));
+  }
   // Scattered rest sites alongside the channel support real photographable
   // birds in addition to the overflying flock. Leave both routes clear.
   const channel=[];
@@ -5408,6 +5413,18 @@ const Laoshan=(()=>{
         const foot=1.18+.43*sin(u*.42+v*.26);
         dressedStone(cube,u+.46*dx,1.96+foot*.5,v+.46*dz,.77,3.92-foot,d+.12,0xd5cfc2,angle,1.21);
         strip(stones,.36,.19,1.24,.52,d+.12,0x63523f);
+        if(v< -144||u> -109){
+          // Exposed bands of red conglomerate, tapered to the waterline.
+          const count=Math.ceil(d/3.5);
+          for(let k=0;k<count;k++){
+            const f=(k+.5)/count,drift=sin(k*1.73+u),h=1.43+.54*drift;
+            for(let j=0;j<3;j++){
+              const pad=.84-j*.14;
+              put(stones,stone,mix(x,a,f)+dx*pad,(.1+j*.41)*h,mix(z,b,f)+dz*pad,
+                2.95-j*.44,h*(.98-.07*j),d/count*1.72,j===0?0x805249:j===1?0xd59986:0xe6ac96,angle,1.32,.12*drift);
+            }
+          }
+        }
         if(v< -121||u> -108){
           for(let j=0;j<Math.ceil(d/2);j++){
             const f=(j+.5)/Math.ceil(d/2),s=sin(14*i+j*4.3);
@@ -5443,162 +5460,343 @@ const Laoshan=(()=>{
           for(let j=0;j<nz;j++)obstacles.push({x:x+a*(w/2-.45),z:z+d*((j+.5)/nz-.5),r:.67});
         }
       }
-      // Galleries and recessed timber bays. Two upper floors are ringed
-      // by open balconies, visibly distinct from the solid lower walls.
-      function chamber(x,z,w,d,h,levels){
-        shoreline.halls.push([x,z,w*2,d*2,base+h*levels+2]);
-        perimeter(x,z,w*2+1.3,d*2+1.3);
-        dressedStone(cube,x,base+.33,z,2*w+1.4,.7,2*d+1.4,0xdbd0b6);
-        for(let floor=0;floor<levels;floor++){
-          const y=base+h*floor,r=w-1.04*floor,t=d-.87*floor;
-          templeBox(x,y+h/2,z,2*r,h,2*t,cinnabar);
-          box(trim,x,y+h-.36,z,2*r+1.3,.43,2*t+1.3,umber);
-          box(trim,x,y+h-.65,z,2*r+1.32,.12,2*t+1.32,0xcf9a47);
-          const balcony=floor>0;
-          if(balcony)box(plaster,x,y+.08,z,2*r+2.25,.32,2*t+2.25,0x93271d);
-          for(let j=0;j<4;j++){
-            const angle=j*PI/2,side=j%2?t:r,out=j%2?r:t,n=j%2?4:6;
-            const border=(u,a,b,width,height,depth,colour)=>
-              box(trim,x+u*cos(angle)+b*sin(angle),y+a,z-u*sin(angle)+b*cos(angle),width,height,depth,colour,angle);
-            // Blank red outer walls beneath the eaves of the scripture
-            // library. The recessed wood screens face the inner court.
-            if(levels===1||j===2)for(const sign of [-1,1])
-              templeBox(x+sign*side*.5*cos(angle)+(out+.08)*sin(angle),y+h*.5,
-                z-sign*side*.5*sin(angle)+(out+.08)*cos(angle),side,h*.53,.2,0xffffff,angle,n);
-            border(0,h*.23,out+.19,2*side,.129,.24,umber);
-            border(0,h*.77,out+.21,2*side,.11,.19,0xbb7843);
-            for(let i=0;i<n;i++){
-              const u=(2*i/n-1)*side;
-              border(u,h*.51,out+(levels>1?1.17:.29),.32,h-.43,.36,0xc54332);
-              border(u,h-.92,out+(levels>1?1.17:.38),.67,.25,.57,0x572c1b);
-              if(balcony){
-                border(u,.62,out+.97,.12,1.24,.12,cinnabar);
-                for(let k=1;k<4;k++)border(u+k*side/(n*2),.59,out+.97,.063,1.06,.061,0xc04437);
+      // The square and the lake see opposite ends of the complex. Work in
+      // half spans. A lower skirt runs into the next floor, a 歇山 roof turns
+      // up to a ridge above two exposed gables. Don't change the island shrine.
+      const lamp=new T.SphereGeometry(.5,10,5);
+      const ink=0x343234,clay=0xb93729;
+      function surfaceMesh(batch,p,ix,tint,uv){
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+        if(uv)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+        g.setIndex(ix);g.computeVertexNormals();
+        put(batch,g,0,0,0,1,1,1,tint);g.dispose();
+      }
+      function gableRoof(x,y,z,w,d,rise,gable=clay,skirt=false){
+        const lift=min(d*.279,1.52),cut=skirt?min(3.7,d*.61):min(w*.34,d*.49);
+        const r=w-cut,t=skirt?d-cut:d*.53;
+        const p=[],uv=[],ix=[],corners=[[-1,1],[1,1],[1,-1],[-1,-1]];
+        const levels=skirt?[[0,0,1],[.44,.24,.37],[1,1,0]]:
+          [[0,0,1],[.44,.135,.46],[1,.337,0]];
+        for(let j=0;j<4;j++){
+          const [a,b]=corners[j],[A,B]=corners[(j+1)%4],end=j%2;
+          const span=end?d:w,n=span>=6?12:8;
+          let last;
+          for(let i=0;i<=n;i++){
+            const f=i/n,u=mix(a,A,f),v=mix(b,B,f),turn=lift*(f*2-1)**6;
+            const row=levels.map(([l,m,k])=>[x+mix(w,r,l)*u,y+rise*m+turn*k,z+mix(d,t,l)*v]);
+            if(!skirt&&!end)row.push([x+u*(r+.24),y+rise+.14*turn,z]);
+            const prev=p.length/3;
+            row.forEach((q,k)=>{
+              const h=p.length/3;
+              p.push(...q);uv.push(f*span*.54,[0,.43,.99,1.04+t*.35][k]);
+              if(i&&k)ix.push(last+k-1,h-1,h,last+k-1,h,last+k);
+            });
+            // Carved eave board follows the curve, with a pale tile lip.
+            const e=row[0],q=p.length/3;
+            p.push(e[0],e[1]-.21,e[2]);uv.push(f*span*.54,-.06);
+            if(i)ix.push(last,prev,last+row.length,prev,q,last+row.length);
+            if(!i){
+              bar(trim,e,row[1],.115,0x63605c);
+              bar(trim,row[1],row[2],.115,0x545350);
+              bar(trim,e,[e[0]+a*.27,e[1]+lift*.49,e[2]+b*.27],.105,ink,true);
+              if(!skirt){
+                const apex=[x+(r+.24)*a,y+rise+lift*.14,z];
+                bar(trim,row[2],apex,.135,ink);
               }
             }
-            if(balcony){
-              border(0,1.14,out+.97,2*side+2,.12,.16,0xed6437);
-              border(0,.59,out+.97,2*side+2,.1,.1,cinnabar);
+            last=prev;
+          }
+        }
+        surfaceMesh(slates,p,ix,0xc8c3c9,uv);
+        if(skirt)return;
+        box(trim,x,y+rise+.08,z,2*r+.61,.36,.38,ink);
+        box(trim,x,y+rise+.232,z,2*r+.68,.089,.41,0x89847a);
+        for(const s of [-1,1]){
+          const u=x+s*(r-.095);
+          surfaceMesh(solids,[u,y+rise*.29,z-t,u,y+rise*.29,z+t,u,y+rise,z],
+            s>0?[0,2,1]:[0,1,2],gable);
+          box(trim,u,y+rise*.325,z,.23,.19,t*2,umber);
+          if(w>5){
+            box(trim,u,y+rise*.62,z,.21,rise*.56,.103,umber);
+            for(const a of [-1,1])box(trim,u,y+rise*.49,z+a*t*.48,.21,rise*.31,.092,umber);
+          }
+          for(const a of [-1,1]){
+            bar(trim,[u,y+rise*.33,z+a*t],[u,y+rise,z],.104,0x47231a);
+          }
+          bar(trim,[x+s*(r+.22),y+rise,z],[x+s*(r+.48),y+rise+.76,z],.15,ink,true);
+          if(w>6)for(const k of [0,1,2]){
+            const v=x+s*(r-.37-k*.53);
+            put(trim,cone,v,y+rise+.42,z,.102,.4,.11,ink);
+          }
+        }
+      }
+      // Set the red screen wall well behind the pillars. The walkaround
+      // galleries are open at all four corners, including the landward face.
+      function chamber(x,z,w,d,h,levels){
+        const tower=levels>1,rise=tower?3.92:6.71;
+        shoreline.halls.push([x,z,w*2,d*2,base+h*levels+rise]);
+        perimeter(x,z,w*2+1.3,d*2+1.3);
+        dressedStone(cube,x,base+.24,z,2*w+1.4,.53,2*d+1.4,0xdbd0b6);
+        for(let floor=0;floor<levels;floor++){
+          const y=base+h*floor,r=w-1.22*floor,t=d-1.05*floor;
+          const left=tower?1.36:.4,front=tower?1.61:1.01;
+          const lower=floor+1<levels;
+          templeBox(x,y+h/2,z,2*(r-left),h,2*(t-front),tower?0xd53930:0xe9dcd1);
+          if(floor)box(trim,x,y+.5,z,2*r+.86,.43,2*t+.86,0x65342a);
+          box(trim,x,y+h-.38,z,2*r+.72,.56,2*t+.68,0x48211b);
+          box(trim,x,y+h-.07,z,2*r+1.63,.19,2*t+1.63,0x301d19);
+          for(let j=0;j<4;j++){
+            const angle=j*PI/2,side=j%2?t:r,out=j%2?r:t,n=j%2?4:5;
+            const border=(u,a,b,width,height,depth,colour)=>
+              box(trim,x+u*cos(angle)+b*sin(angle),y+a,z-u*sin(angle)+b*cos(angle),width,height,depth,colour,angle);
+            if(j===2||(!tower&&!j)){
+              for(const sign of [-1,1])
+                templeBox(x+sign*(r-left)*.47,y+h*.45,z+(j?-1:1)*(t-front+.09),
+                  (r-left)*.94,h*.68,.19,0xe5c4b2,angle,6);
+            }
+            const inset=j%2?left:front;
+            border(0,h-.96,out-inset,2*(side-(j%2?front:left)),.14,.23,umber);
+            border(0,.86,out-inset,2*(side-(j%2?front:left)),.27,.17,0x822922);
+            for(let i=0;i<n;i++){
+              const u=(2*i/n-1)*side;
+              border(u,h*.5,out,.29,h,.29,tower?0xc0392c:0x67211b);
+              border(u,.69,out,.42,.37,.42,0xb29e89);
+              border(u,h-.84,out,.52,.33,.53,umber);
+              border(u,h-.64,out,.88,.15,.85,0x97402a);
+              if(floor){
+                const len=2*side/n;
+                border(u+len/2,1.18,out,len,.104,.154,0xbe492d);
+                border(u+len/2,.89,out,len,.074,.08,0x842e20);
+              }
             }
           }
-          const lower=floor+1<levels;
-          hip(x,y+h-.09,z,r+2.43,t+2.24,lower?1.58:levels===1?5.63:3.98,slate,lower);
+          gableRoof(x,y+h,z,r+1.43,t+1.41,lower?1.27:rise,tower?clay:0xd9bba7,lower);
         }
       }
       chamber(-117.7,-91.75,9.88,7.32,5.28,3);
       chamber(-118.7,-120.2,8.75,6.08,6.67,1);
-      // Linked, tiled wings enclose both courts. The outer sides have
-      // smaller openings high in the wall, facing the lake and apron.
-      function wing(x,z,length,h){
+      // Long clay-tiled ranges. Continue the slopes all the way down to
+      // the return walls; keep the whitewashed inner faces in the courts.
+      function rangeRoof(x,z,y,w,d,rise,axis,colour){
+        const c=cos(axis),s=sin(axis),length=hypot(d,rise),slope=Math.atan2(rise,d);
+        for(const a of [-1,1]){
+          const start=slates.u.length;
+          box(slates,x+a*s*d*.5,y+rise*.5,z+a*c*d*.5,2*w,.21,length+.05,0xc2bfc6,axis,1,a*slope);
+          for(let k=start;k<slates.u.length;k+=2){slates.u[k]*=w*.54;slates.u[k+1]*=length*.37;}
+          const u=x+a*c*(w-.31),v=z-a*s*(w-.31);
+          surfaceMesh(solids,[u-s*d,y-.06,v-c*d,u+s*d,y-.06,v+c*d,u,y+rise,v],a>0?[0,2,1]:[0,1,2],colour);
+          box(trim,x+a*s*d,y-.15,z+a*c*d,2*w,.22,.16,ink,axis);
+        }
+        box(trim,x,y+rise+.11,z,2*w+.32,.34,.39,ink,axis);
+      }
+      function wing(x,z,length,h,inner,outer){
         const w=5.12;
-        shoreline.halls.push([x,z,w,length,base+h+1.56]);
+        shoreline.halls.push([x,z,w,length,base+h+1.8]);
         perimeter(x,z,w,length);
         templeBox(x,base+h*.5,z,w,h,length,cinnabar);
         dressedStone(cube,x,base+.31,z,w+.18,.66,length+.16,0xb9ab9b);
+        rangeRoof(x,z,base+h,length*.5+.39,3.15,1.8,PI/2,clay);
         for(const sign of [-1,1]){
-          const start=slates.u.length;
-          box(slates,x+sign*1.52,base+h+.69,z,length+.82,.29,3.63,0xc5c0c1,PI/2,1,sign*.51);
-          for(let j=start;j<slates.u.length;j+=2)slates.u[j]*=length/4.6;
+          const inside=inner===sign;
+          const u=x+sign*2.57;
+          if(inside)templeBox(u,base+h*.53,z,length-.13,h*.9,.12,0xe7dfd3,PI/2);
           for(let j=2;j<length-1;j+=3.68){
-            const off=j-length/2;
-            const u=x+sign*2.55,v=z+off;
-            templeBox(u,base+h*.68,v,1.16,1.54,.17,0xffffff,PI/2,2);
-            box(trim,u,base+h*.68+.94,v,1.44,.14,.43,slate,PI/2);
+            const v=z+j-length/2,door=inside||outer;
+            const a=door?1.92:h*.7,b=door?2.81:1.01;
+            templeBox(u+sign*.09,base+a,v,door?1.97:.88,b,.16,0xc7a398,PI/2,door?3:2);
+            box(trim,u+sign*.17,base+a+b*.5+.07,v,.45,.15,door?2.13:1.11,door?umber:0x8f3423);
+            if(door)box(trim,u+sign*.35,base+h*.5,v+1.5,.16,h,.16,0x52291f);
           }
-          box(trim,x+sign*2.59,base+h-.24,z,.43,.27,length+.05,umber);
+          box(trim,u,base+h-.24,z,.43,.27,length+.05,umber);
         }
-        box(trim,x,base+h+1.68,z,.32,.32,length+1.12,0x505254);
       }
-      wing(-106.98,-120.3,43,5.14);
-      wing(-130.35,-120.8,42,5.53);
-      wing(-154.22,-120,29.3,4.56);
-      // The three stacked roofs over the land entrance are much lower
-      // than the scripture library behind them.
-      const lamp=new T.SphereGeometry(.5,10,5);
+      wing(-106.98,-120.3,43,5.14,-1,false);
+      wing(-130.35,-120.8,42,5.53,1,false);
+      wing(-154.22,-120,29.3,4.56,0,true);
+      // The stone door and the timber gatehouse both have an actual vault.
+      // Fill the spandrels, leaving the centre entirely clear for the camera.
+      function vault(x,z,r,d,spring,rise,top,tint){
+        const p=[],ix=[];
+        for(let j=0;j<=16;j++){
+          const a=j*PI/16,u=x+r*cos(a),y=base+spring+rise*sin(a),k=p.length/3;
+          for(const s of [-1,1])p.push(u,y,z+s*d,u,base+top,z+s*d);
+          if(j)ix.push(k-4,k-3,k,k,k-3,k+1,k-2,k+2,k-1,k+2,k+3,k-1,k-4,k,k-2,k,k+2,k-2);
+        }
+        surfaceMesh(solids,p,ix,tint);
+      }
+      function drumLantern(x,y,z,h){
+        put(trim,cyl,x,y+h*.5,z,.024,h,.024,umber);
+        put(glow,lamp,x,y,z,.84,.9,.84,0xce331c);
+        for(const a of [-1,1])put(trim,cyl,x,y+a*.4,z,.17,.075,.17,0xcb913c);
+        put(glow,cone,x,y-.63,z,.044,.41,.044,0xc88927);
+      }
+      // Eastern entrance from the square. A continuous lower eave, smaller
+      // return bays and a raised, screened centre instead of a solid pyramid.
       function entrance(x,z){
-        shoreline.halls.push([x,z,23,6.4,base+9.68]);
+        shoreline.halls.push([x,z,23,6.4,base+10.12]);
         for(const side of [-1,1]){
-          const u=x+side*6.97;
-          perimeter(u,z,9.12,6.4);
-          templeBox(u,base+2.98,z,9.12,5.96,6.4,cinnabar);
-          dressedStone(cube,u,base+.3,z,9.19,.64,6.47,0xd2c2aa);
-          templeBox(u,base+4.43,z+3.24,7.89,1.71,.17,0xffffff,0,7);
-          templeBox(u,base+1.7,z+3.23,4.1,2.38,.18,0xffffff,0,4);
-          for(const v of [2.61,6.2,11.22])box(trim,x+side*v,base+2.96,z+3.33,.31,5.9,.37,0x9f3023);
-          const lx=x+side*2.87,ly=base+3.08,lz=z+3.86;
-          put(trim,cyl,lx,ly+1.72,lz,.021,3.11,.021,umber);
-          put(glow,lamp,lx,ly,lz,.89,.96,.89,0xce331c);
-          for(const a of [-1,1])put(trim,cyl,lx,ly+a*.4,lz,.176,.075,.176,0xcb913c);
-          put(glow,cone,lx,ly-.68,lz,.046,.41,.046,0xc88927);
+          const u=x+side*6.73;
+          perimeter(u,z,9.6,6.4);
+          templeBox(u,base+2.79,z,9.6,5.58,6.4,0xc64531);
+          dressedStone(cube,u,base+.21,z,9.68,.47,6.47,0xb9aa98);
+          templeBox(u,base+4.4,z+3.24,8.78,1.52,.17,0xbc9586,0,8);
+          templeBox(u,base+4.4,z-3.24,8.78,1.52,.17,0xbc9586,0,8);
+          templeBox(u,base+1.57,z-3.23,3.17,2.79,.18,0xb29682,0,4);
+          drumLantern(x+side*2.42,base+3.32,z-3.86,1.96);
+          templeBox(u,base+1.57,z+3.23,3.17,2.79,.18,0xa68a7d,0,4);
+          for(const v of [2.14,4.53,9.06,11.22])box(trim,x+side*v,base+4.25,z+3.39,.23,2.34,.29,0x832e22);
+          box(trim,u,base+3.51,z+3.33,9.49,.16,.25,0x612d1a);
+          drumLantern(x+side*2.42,base+3.32,z+3.9,1.96);
+          drumLantern(x+side*8.79,base+3.76,z+3.78,1.52);
         }
-        templeBox(x,base+4.94,z,4.88,2.04,6.4,cinnabar);
-        box(trim,x,base+5.8,z,23.64,.36,6.96,umber);
-        for(const [w,d,y,rise] of [[12.72,4.85,5.96,1.89],[8.86,3.71,7.19,1.7],[5.85,2.78,8.52,1.6]]){
-          if(y>6)templeBox(x,base+y-1.03,z,w*1.55,1.65,d*1.23,cinnabar);
-          hip(x,base+y,z,w,d,rise,slate);
+        vault(x,z,1.94,3.2,1.53,1.72,5.59,0x9c3024);
+        box(trim,x,base+5.31,z,23.64,.39,7.08,umber);
+        for(const [w,d,y,h] of [[12.61,4.43,5.6,1.74],[9.16,3.78,7.21,1.66],[5.58,3.01,8.43,1.69]]){
+          if(y>6){
+            templeBox(x,base+y-.8,z,(w-1.2)*2,1.51,(d-.76)*2,0xb13821);
+            for(const s of [-1,1]){
+              templeBox(x+s*(w-1.48)*.5,base+y-.49,z+d-.74,w-1.49,.77,.12,0xb69183,0,6);
+              box(trim,x,base+y-.14,z+s*(d-.62),2*w-1.63,.21,.44,umber);
+            }
+          }
+          gableRoof(x,base+y,z,w,d,h);
         }
-        plaque('中 庙','凤 凰 矶    /    巢 湖',x,base+4.82,z+3.42,0,4.2,1.37,false);
+        for(const s of [-1,1])for(const [dx,y] of [[9.45,6.54],[5.47,8.17]]){
+          gableRoof(x+s*dx,base+y,z,2.75,2.4,1.31);
+          templeBox(x+s*dx,base+y-.47,z,4.47,.93,3.46,0x9b311e);
+        }
       }
       entrance(-143,-102);
-      lamp.dispose();
-      // Lake portal: stone frontispiece inset into a long cinnabar wall.
-      // Keep the doorway open, including its collision and the bird camera.
-      const gate=-119,z=-142,face=z-3.46;
-      shoreline.halls.push([gate,z,28,6.8,base+7.4]);
-      for(const side of [-1,1]){
-        const x=gate+side*7.92;
-        perimeter(x,z,12.28,6.8);
-        templeBox(x,base+2.56,z,12.28,5.12,6.8,cinnabar);
-        dressedStone(cube,x,base+.47,z,12.3,1,6.97,0xcabda9);
-        box(trim,x,base+5.13,z,12.48,.26,7.51,slate);
-        dressedStone(cube,gate+side*3.24,base+3.19,face,2.98,6.4,.71,0x938877);
-        for(const u of [1.89,4.57]){
-          dressedStone(cube,gate+side*u,base+3.37,face-.32,.49,6.8,.58,0xb4aa97);
-          dressedStone(cube,gate+side*u,base+.51,face-.35,.77,1.04,.84,0x978d81);
+      // Lake-facing 天王殿. Its roof runs through the stepped gables of
+      // the two returns. The grey masonry front is offset from the red wall.
+      const {x:gate,z,half,step,depth,steps}=lakeDoor,face=z-half;
+      const landing=base+steps*step;
+      shoreline.halls.push([gate,z,28,2*half,base+11.5]);
+      for(let i=0;i<=steps;i++){
+        const l=half+(steps-i)*depth;
+        dressedStone(cube,gate,base+(i*step-.09)/2,z,lakeDoor.width,i*step+.09,2*l,0xcec8b8);
+      }
+      for(const s of [-1,1]){
+        const x=gate+s*7.91;
+        perimeter(x,z,12.29,2*half);
+        templeBox(x,base+2.97,z,12.29,5.94,2*half,cinnabar);
+        dressedStone(cube,x,base+.53,z,12.32,1.12,2*half+.07,0xcfc6b3);
+        // The shoulders step down toward the two outside gables.
+        rangeRoof(gate+s*11.92,z,base+5.94,2.48,half+.49,2.27,0,clay);
+        templeBox(gate+s*8.03,base+6.25,z,3.82,.68,half*2,0xc84331);
+        rangeRoof(gate+s*8.03,z,base+6.58,2.24,half+.55,2.64,0,clay);
+        templeBox(gate+s*14.08,base+4.36,z,1.03,1.05,.19,0xb2846d,PI/2,2);
+        const u=gate+s*3.3;
+        dressedStone(cube,u,base+3.9,face,3.1,7.8,1.1,0xa89f8d);
+        for(const a of [1.96,4.72]){
+          const b=gate+s*a;
+          dressedStone(cube,b,base+3.94,face-.51,.49,7.91,.63,0xbeb7a6);
+          dressedStone(cube,b,base+1.04,face-.55,.76,2.1,.85,0x968e82);
+          for(const h of [2.16,5.95,7.13])dressedStone(cube,b,base+h,face-.55,.68,.18,.91,0xcac2b1);
         }
-        const pole=gate+side*5.26;
-        put(stones,cyl,pole,base+.5,-148,.49,1.04,.49,0xe5d9c3,0,2);
-        bar(wood,[pole,base,-148],[pole,base+10.6,-148],.094,0x63321b);
-        box(trim,pole,base+8.27,-148,1.04,.28,1.14,0x703a24);
-        put(glow,cyl,pole,base+10.61,-148,.115,.25,.115,0xba9554);
-        obstacles.push({x:pole,z:-148,r:.5});
+        for(const h of [2.25,5.89,7.23]){
+          dressedStone(cube,u,base+h,face-.58,2.84,.26,.38,0xcfc4ac);
+          box(trim,u,base+h-.17,face-.63,2.64,.086,.26,0x665f51);
+        }
+        // Diamond panels stand proud of the side piers. Leave the
+        // inscriptions and the opening independent of these small reliefs.
+        for(const h of [3.01,4.03,5.05,6.58]){
+          const pt=i=>[u+.82*cos(i*PI/2),base+h+.46*sin(i*PI/2),face-.57];
+          for(let i=0;i<4;i++)bar(trim,pt(i),pt(i+1),.049,0x958772);
+          put(plaster,lamp,u,base+h,face-.59,.38,.29,.13,0x8d806b);
+        }
+        // Carved round drum and sloping cheek of the stone flight.
+        const a=gate+s*2.48;
+        dressedStone(cube,a,landing-.23,face-1.08,.81,.57,2.42,0x989186,0,1,-.29);
+        dressedStone(cube,a,landing+.24,face-1.32,1.05,.5,1.01,0xaca292);
+        const drum=new T.CylinderGeometry(1,1,1,20);
+        for(const [r,l,tint] of [[.68,.59,0xb7ac9b],[.59,.62,0xc7bdaf],[.53,.66,0x978e80],[.48,.69,0xb5ad9d]])
+          dressedStone(drum,a,landing+1.08,face-1.32,r,l,r,tint,0,1,PI/2);
+        drum.dispose();
+        for(let j=0;j<8;j++){
+          const phi=j*PI/4;
+          put(plaster,lamp,a+.24*cos(phi),landing+1.08+.24*sin(phi),face-1.67,.17,.19,.089,0xcac4b4);
+        }
+        put(plaster,lamp,a,landing+1.08,face-1.69,.25,.25,.097,0x9b9184);
+        obstacles.push({x:a,z:face-1.32,r:.61});
+        const pole=gate+s*5.29;
+        put(stones,cyl,pole,base+.63,face-1.7,.49,1.27,.49,0xe5d9c3,0,2);
+        bar(wood,[pole,base,face-1.7],[pole,base+12.67,face-1.7],.084,0x63321b);
+        for(const h of [8.89,11.58])box(trim,pole,base+h,face-1.7,.91,.16,.94,0x583626);
+        put(glow,cyl,pole,base+12.72,face-1.7,.11,.28,.11,0xba9554);
+        obstacles.push({x:pole,z:face-1.7,r:.5});
       }
-      dressedStone(cube,gate,base+5.85,face,3.62,3.2,.75,0xab9f8c);
-      for(let i=0;i<3;i++){
-        dressedStone(cube,gate,base+6.66+i*.51,face,10.38-i*2.18,.55,.89,0xb1a993);
-        box(trim,gate,base+6.94+i*.51,face,10.59-i*2.18,.1,1.08,0x695f54);
+      vault(gate,z,1.76,half,3.44,1.78,7.94,0x786956);
+      vault(gate,face-.31,1.76,.32,3.44,1.78,5.6,0xa49782);
+      dressedStone(cube,gate,base+6.69,face,3.58,2.52,1.3,0xbeb59f);
+      for(let j=0;j<18;j++){
+        const pt=a=>[gate+1.81*cos(a),base+3.44+1.82*sin(a),face-.72];
+        bar(trim,pt(PI*j/18),pt(PI*(j+1)/18),.17,j%3?0xb9b1a0:0x978e7e);
       }
-      templeBox(gate,base+5.6,z,7.84,2.56,6.48,cinnabar);
-      hip(gate,base+5.12,z,14.45,3.89,3.25,slate);
-      // Short arc of voussoirs and a stepped cap around the stone portal.
-      for(let j=0;j<13;j++){
-        const a=PI*j/13,b=PI*(j+1)/13;
-        const pt=t=>[gate+1.83*cos(t),base+3.06+1.48*sin(t),face-.54];
-        bar(stones,pt(a),pt(b),.24,j%3?0xb9b1a0:0x9b948a);
+      for(const [y,w,h] of [[7.63,10.44,.37],[8.12,7.72,.66],[8.9,6.36,1.82],[10.84,6.97,.27]]){
+        dressedStone(cube,gate,base+y+h/2,face,w,h,1.29,0xb6ab95);
+        box(trim,gate,base+y+h+.04,face,w+.37,.15,1.59,0x514d42);
+        box(trim,gate,base+y+h+.14,face,w+.54,.08,1.76,0x797668);
       }
-      dressedStone(cube,gate,base+5.92,face-.46,1.23,2.12,.31,0x74685b);
-      for(const side of [-1,1]){
-        for(const h of [1.45,4.86,6.24])
-          dressedStone(cube,gate+side*3.22,base+h,face-.39,2.86,.17,.41,0xdacdbb);
-        const x=gate+side*2.79;
-        dressedStone(cube,x,base+.35,-146.94,1.04,.71,1.09,0xaea390);
-        put(stones,stone,x,base+1.13,-146.87,.89,1.12,.83,0xbfb6a5);
-        put(stones,stone,x,base+1.58,-147.07,.88,.8,.92,0xdbd3c1);
-        obstacles.push({x,z:-146.94,r:.61});
+      dressedStone(cube,gate,base+8.31,face-.75,1.36,3.92,.37,0x756954);
+      box(plaster,gate,base+8.31,face-.96,1.08,3.66,.07,0xe7d8ba);
+      templeBox(gate,base+6.79,z,13.64,1.83,6.04,clay);
+      gableRoof(gate,base+7.24,z+.52,8.02,3.93,4.26);
+      // Keep the balustrade on the water side, with a darker plinth
+      // and a row of small stone finials defining the gallery edge.
+      for(const x of [-127.7,-124.4,-121.1,-117.8,-114.5,-111.2,-107.9]){
+        dressedStone(cube,x,base+.64,-83.94,.27,1.32,.27,0xc6beb1);
+        put(plaster,lamp,x,base+1.37,-83.94,.32,.35,.32,0xccc4b4);
+      }
+      dressedStone(cube,-117.8,base+.88,-83.94,19.92,.3,.16,0xc9c0b1);
+      dressedStone(cube,-117.8,base+1.16,-83.94,19.92,.11,.23,0xbeb29f);
+      // Court incense pagoda leaves the central passage open.
+      const bronze=0x433b2c;
+      for(const [x,v,k] of [[-121.64,-132.21,1],[-118.81,-106.32,.87]]){
+        dressedStone(cube,x,base+.15,v,1.89,.33,1.89,0xb4ab9a);
+        for(const [a,b,h] of [[.48,.7,.32],[.9,.51,.77],[1.22,.83,.18],[1.58,.57,.68],[2.68,.27,1.57],[3.76,.09,.86]]){
+          put(trim,cyl,x,base+a*k,v,b*k,h*k,b*k,bronze);
+        }
+        for(let j=0;j<3;j++){
+          const r=k*(1-.19*j),y=base+(2+.66*j)*k;
+          put(trim,cone,x,y,v,r,.35*k,r,0x534636);
+          put(trim,cyl,x,y-.13,v,r*1.05,.057,r*1.05,0xb49a5b);
+          for(const s of [-1,1])bar(trim,[x+s*r,y-.12,v],[x+s*r*1.15,y+.14,v],.063,bronze);
+        }
+        obstacles.push({x,z:v,r:.88*k});
+      }
+      // Glazed pots against the east wall, clear of the open apron.
+      for(let j=0;j<11;j++){
+        const x=-133.86,v=-142+j*3.56;
+        put(trim,cone,x,base+.36,v,.43,.69,.43,0x704539);
+        put(trim,cyl,x,base+.67,v,.46,.09,.46,0x9c6444);
+        put(plaster,stone,x,base+1.07,v,1.08,1.12,1.12,j%2?0x496233:0x67703b);
+        obstacles.push({x,z:v,r:.4});
+      }
+      for(const s of [-1,1]){
+        drumLantern(-118.7+s*4.34,base+4.25,-126.78,1.76);
+        drumLantern(-118.7+s*4.34,base+4.25,-113.62,1.76);
       }
       // Pale stone figure and lotus base on the east court. The burner
       // sits on the same axis; keep the route beside it open.
       {
-        const x=-148,z=-127,tint=0xeae7d9;
+        const x=-146.22,z=-132.7,tint=0xeae7d9;
         dressedStone(cube,x,base+.48,z,1.87,.98,1.87,0x928e84);
         for(const [h,r,thick] of [[1.03,1.13,.2],[1.39,.79,.59],[1.78,1.01,.24],[1.99,.77,.21]])
           put(plaster,ring,x,base+h,z,r,thick,r,tint);
-        const robe=new T.CylinderGeometry(.39,.71,2.42,10);
+        const robe=new T.LatheGeometry([[.73,0],[.59,.16],[.51,1.02],[.37,1.73],[.48,2.34],[.26,2.49]]
+          .map(([r,h])=>new T.Vector2(r,h-1.21)),16);
         put(plaster,robe,x,base+3.21,z,1,1,.89,tint);
         robe.dispose();
-        put(plaster,stone,x,base+4.52,z,.84,1.09,.81,tint);
-        put(plaster,stone,x,base+5.21,z-.09,.57,.78,.65,0xfffbed);
-        put(plaster,stone,x,base+5.61,z,.41,.63,.52,tint);
+        put(plaster,lamp,x,base+4.52,z,.79,1.09,.73,tint);
+        put(plaster,lamp,x,base+5.21,z-.09,.57,.78,.65,0xfffbed);
+        for(let k=0;k<12;k++){
+          const a=k*PI/6;
+          put(plaster,lamp,x+.86*sin(a),base+1.9,z+.86*cos(a),.45,.48,.25,tint,a,1,-.4);
+          bar(plaster,[x+.69*sin(a),base+2.04,z+.56*cos(a)],[x+.34*sin(a),base+3.87,z+.3*cos(a)],.06,tint);
+        }
+        put(plaster,lamp,x,base+5.61,z,.41,.63,.52,tint);
         for(const side of [-1,1]){
           bar(plaster,[x+side*.29,base+4.76,z],[x+side*.48,base+3.64,z-.22],.23,tint);
           bar(plaster,[x+side*.42,base+3.69,z-.23],[x+side*.11,base+4.24,z-.59],.16,0xf9f4e8);
@@ -5608,24 +5806,68 @@ const Laoshan=(()=>{
           put(trim,cyl,x,base+h,z-3,r,t,r,0x705633);
         obstacles.push({x,z:z-3,r:.9});
       }
-      // One transparent lettering strip replaces the old lake-side plaque.
-      const words=canvas(1024,192);
-      words.textAlign='center';words.textBaseline='middle';
-      words.font='bold 54px "Songti SC",serif';
-      words.fillStyle='#ffda73';words.strokeStyle='#61280e';words.lineWidth=4;
-      for(const [text,x] of [['岸是頭回',170],['邊無海苦',854]]){
-        words.strokeText(text,x,94);words.fillText(text,x,94);
+      lamp.dispose();
+      // Tapered evergreens mark the corner of the square. Keep the
+      // established western route between the stone curb and the library.
+      for(const [x,v,h] of [[-129.05,-81.39,3.43],[-129.13,-79.69,2.83],[-154.41,-94.06,3.95]]){
+        stain(x,v,1.21,1.34,.76);
+        put(stones,cyl,x,base+.34,v,.65,.75,.65,0x938775);
+        put(wood,cyl,x,base+.92,v,.11,1.07,.11,0x604028);
+        for(let i=0;i<4;i++){
+          const r=1.42-.26*i;
+          put(plaster,stone,x,base+1.24+h*i*.22,v,r,h*.56,r,i%2?0x394e26:0x4a6434,i);
+        }
+        obstacles.push({x,z:v,r:.64});
       }
-      const inscription=new T.Mesh(new T.PlaneGeometry(27.8,5.2),
-        new T.MeshBasicMaterial({map:texture(words.canvas),alphaTest:.45}));
-      inscription.name='凤凰矶 · 临湖题字';inscription.position.set(gate,base+2.93,face-.012);
-      inscription.rotation.y=PI;scene.add(inscription);
-      for(const x of [-144,-120]){
+      // One alpha-tested atlas and one draw call, even from the side court.
+      const words=canvas(1024,512),letters=[],indices=[],uv=[];
+      function textRun(text,row,x,y,z,w,h,yaw,fg,bg,outline,vertical=false){
+        const count=[...text].length;
+        const col=row%2*512,line=Math.floor(row/2)*128;
+        words.textAlign='center';words.textBaseline='middle';
+        words.font='bold 102px "Kaiti SC","STKaiti","KaiTi","Songti SC",serif';
+        words.fillStyle=bg;words.fillRect(col+2,line+2,508,124);
+        for(const [i,ch] of [...text].entries()){
+          const a=col+(i+.5)*512/count,b=line+68;
+          words.strokeStyle=outline;words.lineWidth=7;words.lineJoin='round';
+          words.strokeText(ch,a,b,468/count);words.fillStyle=fg;words.fillText(ch,a,b,468/count);
+        }
+        // Map individual glyphs onto spaced wall lettering and the vertical tablet.
+        const parts=vertical||bg==='transparent'?count:1;
+        const span=vertical?w:min(w/parts,h*1.3*(parts===1?count:1));
+        const dx=cos(yaw)*span*.5,dz=-sin(yaw)*span*.5;
+        for(let j=0;j<parts;j++){
+          const k=letters.length/3,offset=(j+.5)/parts-.5;
+          const a=x+(vertical?0:cos(yaw)*w*offset),b=z-(vertical?0:sin(yaw)*w*offset);
+          const mid=base+y-(vertical?h*offset:0),r=h*.5/(vertical?parts:1);
+          letters.push(a-dx,mid-r,b-dz,a+dx,mid-r,b+dz,a+dx,mid+r,b+dz,a-dx,mid+r,b-dz);
+          indices.push(k,k+1,k+2,k,k+2,k+3);
+          const u=col/1024+.002+j*.5/parts,v=1-line/512-.004,l=.5/parts-.004;
+          uv.push(u,v-.242,u+l,v-.242,u+l,v,u,v);
+        }
+      }
+      const gold='#ffe59a',dark='#412415',empty='transparent';
+      textRun('岸是頭回',0,gate+9.36,3.33,face-.074,7.52,2,PI,dark,empty,gold);
+      textRun('邊無海苦',1,gate-9.36,3.33,face-.074,7.52,2,PI,dark,empty,gold);
+      textRun('南無阿彌陀佛',2,-132.99,1.91,-122.15,31.21,1.69,-PI/2,gold,empty,dark);
+      textRun('中廟寺',3,-143,4.42,-98.55,3.53,1.28,0,gold,'#34261f','#9b6a29');
+      textRun('巢湖勝境',4,-146.4,4.37,-98.39,2.91,.89,0,'#7e2213','#edbe52','#f7d368');
+      textRun('鳳凰磯',7,-139.6,4.37,-98.39,2.91,.89,0,'#7e2213','#edbe52','#f7d368');
+      textRun('巢湖中廟',5,gate,8.31,face-1.013,.97,3.57,PI,dark,empty,'#91764e',true);
+      textRun('大雄寶殿',6,-118.7,5.29,-126.61,4.11,1.11,PI,gold,'#4d211b',dark);
+
+      const letterShape=new T.BufferGeometry();
+      letterShape.setAttribute('position',new T.Float32BufferAttribute(letters,3));
+      letterShape.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      letterShape.setIndex(indices);
+      const inscription=new T.Mesh(letterShape,new T.MeshBasicMaterial({map:texture(words.canvas),alphaTest:.45}));
+      inscription.name='凤凰矶 · 临湖题字';scene.add(inscription);
+      for(const x of [-144,-115.05]){
         put(stones,cyl,x,base+.52,-149,.21,1.12,.21,0xf2ddc2);
         obstacles.push({x,z:-149,r:.21});
       }
       // Leave the waterfront route through the east court unobstructed.
-      for(const [x,z] of [[-112,-131],[-149,-137],[-149,-111],[-135,-109],[-124,-108],[-112,-108]])
+      for(const [x,z] of [[-112,-131],[-151,-128.3],[-149,-111],[-135,-109],[-124,-108],[-112,-108]])
         shadeTree(x,z,5.23+random()*2.9);
       // Water-side trees grow out of the revetment below the parapet.
       for(const [z,h] of [[-146,6.4],[-140,7.1],[-128,4.6],[-120,6.8],[-115,6.3],[-101,3.7]]){

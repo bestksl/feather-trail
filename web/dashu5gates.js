@@ -104,7 +104,7 @@ const Dashu5Gates=(()=>{
         for(let k=0;k<=nu;k++){
           const u=u0+(u1-u0)*k/nu,q=place(s,u,d);
           p.push(q[0],surface(s,u,d)+dy,q[1]);
-          if(mat===northPath)uv.push(k/nu,j/nd);
+          if(mat===northPath)uv.push(.5+u/(2*s.halfW),(d-s.d0)/(s.d1-s.d0));
           else uv.push(q[0]/3.6,q[1]/3.6);
         }
       }
@@ -126,11 +126,16 @@ const Dashu5Gates=(()=>{
         const pigment=q.createLinearGradient(0,0,0,c.height);
         pigment.addColorStop(0,'#561e18');pigment.addColorStop(.57,color);pigment.addColorStop(1,'#8b3426');
         [...text].forEach((ch,i)=>{
-          const x=c.width*(i+.5)/text.length,y=c.height*.52;
+          const x=18+(i+.5)*150,y=c.height*.527+sin(i*2.2)*6;
+          q.save();q.translate(x,y);q.rotate(.052*cos(i*1.7));q.transform(1,-.07,-.087,i%2?.93:1.09,0,0);q.translate(-x,-y);
           q.fillStyle='#f8f1d8';q.fillText(ch,x+1,y+3);
           q.fillStyle='#50251d';q.fillText(ch,x-1,y-2);
-          q.fillStyle=pigment;q.fillText(ch,x,y);
+          q.fillStyle=pigment;q.fillText(ch,x,y);q.restore();
         });
+        q.font='28px "Kaiti SC",serif';q.fillStyle='#403630';
+        [...'蜀山'].forEach((ch,j)=>q.fillText(ch,961,78+j*32));
+        q.strokeStyle='#822820';q.lineWidth=5;q.strokeRect(946,139,33,34);
+        q.fillStyle='#90332a';q.fillText('印',963,158);
       }else Patina.sign(q,text,text==='值班室'?'trail':'temple','',0,{fg:color});
       const tex=texture(c);labelCache.set(key,tex);return tex;
     }
@@ -161,15 +166,48 @@ const Dashu5Gates=(()=>{
       };
       return material;
     }
+    // A window needs a sill, a reflection of the tree line and a visible
+    // latch at walking height. Batch the reveals into one draw per booth.
+    const panes=(()=>{
+      const c=document.createElement('canvas');c.width=256;c.height=192;
+      const q=c.getContext('2d'),sky=q.createLinearGradient(0,0,0,192);
+      sky.addColorStop(0,'#364342');sky.addColorStop(.36,'#809090');sky.addColorStop(1,'#3c4741');
+      q.fillStyle=sky;q.fillRect(0,0,256,192);
+      for(let i=0;i<44;i++){
+        const a=i*5.83;
+        q.fillStyle=i%3?'#1c3029b0':'#33403392';q.beginPath();
+        q.arc(a,105+21*sin(a*.1)+27*cos(a*.03),14+6*cos(a),0,PI*2);q.fill();
+      }
+      q.fillStyle='#182725bb';q.fillRect(0,121,256,71);
+      q.fillStyle='#f6eab735';
+      for(const x of [25,46,179])q.fillRect(x,0,3,192);
+      q.fillRect(0,146,256,4);
+      return lambert({map:texture(c),color:0xd2dfdc});
+    })();
+    function boothTrim(g,x,y,z,w,h,door,metal){
+      const parts=[[x,y,z,w,.039,.049],[x,y,z,.052,h,.053],
+        [x,y-h/2-.04,z,w+.14,.085,.27],[x,y+h/2+.055,z,w+.15,.1,.24],
+        [door-.17,y-.43,z,.045,.25,.072],[door,y-.81,z,.49,.047,.04]];
+      const bars=new T.InstancedMesh(new T.BoxGeometry(),lambert({color:metal}),parts.length);
+      const temp=new T.Object3D();
+      parts.forEach(([u,v,d,a,b,c],i)=>{
+        temp.position.set(u,v,d);temp.scale.set(a,b,c);temp.updateMatrix();bars.setMatrixAt(i,temp.matrix);
+      });
+      bars.name='入口窗棂与门把';g.add(bars);
+    }
     // ── shared small props ────────────────────────────────────────────────
     function notice(s,g,u,d,scale=1){
       const pg=prop(s,g,u,d);
       const board=new T.Group();board.scale.setScalar(scale);pg.add(board);
       const c=document.createElement('canvas');c.width=640;c.height=420;
-      const q=c.getContext('2d');Patina.panel(q,'入园须知','trail');
-      q.fillStyle='#f8e5b0';q.textAlign='center';q.font='bold 54px sans-serif';q.fillText('入园须知',320,66);
-      q.fillStyle='#d4dfca';q.font='30px sans-serif';q.textAlign='left';
-      ['开放时间  6:00–18:00','森林防火  请勿携带火种','文明观鸟  不投喂 · 不惊扰','需要帮助  请联系值班人员'].forEach((t,k)=>q.fillText(t,58,132+k*62,540));
+      const q=c.getContext('2d'),north=s===N;Patina.panel(q,'入园须知','trail');
+      if(north){
+        q.fillStyle='#cec774ed';q.fillRect(11,11,618,398);
+        q.fillStyle='#55753b';q.fillRect(11,354,618,55);
+      }
+      q.fillStyle=north?'#793f21':'#f8e5b0';q.textAlign='center';q.font='bold 48px sans-serif';q.fillText(north?'大蜀山国家森林公园':'入园须知',320,68);
+      q.fillStyle=north?'#343c22':'#d4dfca';q.font='30px sans-serif';q.textAlign='left';
+      ['入园游览  请沿步道通行','森林防火  请勿携带火种','文明观鸟  不投喂 · 不惊扰','需要帮助  请联系值班人员'].forEach((t,k)=>q.fillText(t,58,132+k*62,540));
       const wood=lambert({color:0x4a392a});
       for(const x of [-1.05,1.05])mesh(new T.BoxGeometry(.12,2.42,.12),wood,'入口须知柱',false,board).position.set(x,.94,0);
       mesh(new T.BoxGeometry(2.35,1.55,.12),wood,'入口须知框',false,board).position.set(0,1.65,0);
@@ -177,7 +215,7 @@ const Dashu5Gates=(()=>{
       const back=face.clone();back.rotation.y=PI;back.position.z=-.07;board.add(back);
       mesh(new T.BoxGeometry(2.55,.1,.3),lambert({color:0x3d382d}),'入口须知檐',false,board).position.y=2.46;
       seat(s,u,d,pg.position.y+2.51*scale,'sign');
-      addObstacle(s,u,d,.7*scale);
+      blockRun(s,u-scale,d,u+scale,d,.24);
       return pg;
     }
     function lamp(s,g,u,d){
@@ -492,10 +530,7 @@ const Dashu5Gates=(()=>{
     }
 
     // ── NORTH: the real four-column, three-bay granite arch ───────────────
-    // The geometry and proportions are transplanted from the accurate 4.0
-    // north gate: 4.68/8.85 m column lines, 8.04 m inner posts, 5.91 m outer
-    // posts, red 蜀山森林公园 calligraphy, yellow folding barriers in the
-    // side bays, and the grey-brick 半边街 shopfront on the right.
+    // Model the 雪霁山庄 portal only here. Keep both side bays walkable.
     const gN=gateGroup(N);
     const facades=lambert({map:facadeSheet(),vertexColors:true,side:T.DoubleSide});
     if(night)facades.onBeforeCompile=shader=>{
@@ -526,57 +561,104 @@ const Dashu5Gates=(()=>{
         if(y>.02)face(col,point(a,y,f),point(b,y,f),point(b,y,o),point(a,y,o));
       }
       function stop(u,v,r){addObstacle(N,u,-v,r);}
-      const ash=0xaeb8bb,light=0xcad1d1,iron=0x303d42;
-      const winter=season===3,cap=winter?0xf1f6fb:0x67716d;
-      function stonePost(u,h,w){
-        stop(u,0,w*.82);
-        slab(0x6e7370,u,-.12,0,w*1.68,.38,w*1.78);
-        slab(0x93999a,u,.26,0,w*1.5,.73,w*1.41,w*1.3);
-        slab(light,u,.99,0,w*1.49,.16,w*1.49);
-        slab(ash,u,1.15,0,w,h-1.15,w);
+      const ash=0xaba797,light=0xc5c0b3,deep=0x888378;
+      const cap=season===3?0xe0e6ec:0x908f88;
+      // The photo has plain square through-posts and three low curled
+      // stone braces per foot, with the scrolls visible from the side.
+      function stonePost(u,h){
+        for(const d of [-.62,0,.62])stop(u,d,.38);
+        slab(deep,u,-.41,0,.84,.57,2.06);
+        slab(light,u,.16,0,.8,.21,1.96);
+        slab(ash,u,.37,0,.47,h-.37,.51,.44);
         for(const s of [-1,1]){
-          slab(light,u+s*w*.394,1.25,-w*.5,.064,h-1.52,.044);
-          slab(0x87887d,u+s*w*.317,1.32,-w*.5,.038,h-1.69,.029);
+          slab(deep,u,4.01,s*.253,.46,.021,.014);
+          slab(deep,u,5.66,s*.253,.46,.021,.014);
+          slab(ash,u,.37,s*.485,.31,1.03,.48);
+          slab(ash,u,.37,s*.754,.32,.36,.28);
+          for(let j=0;j<3;j++){
+            const z=s*(.43+j*.173),y=1.58-.39*j,r=.205+j*.018;
+            const arc=(a,x)=>point(u+x,y+r*sin(a),z+r*cos(a));
+            for(let k=0;k<10;k++){
+              const a=k*PI/5,b=a+PI/5;
+              face(ash,arc(a,-.17),arc(a,.17),arc(b,.17),arc(b,-.17));
+              for(const x of [-.17,.17]){
+                face(light,arc(a,x),arc(b,x),point(u+x,y,z),point(u+x,y,z));
+                const spiral=(v,m)=>{
+                  const t=(1-.62*v/(PI*2))*r*m;
+                  return point(u+x*1.01,y+t*sin(v),z+t*cos(v));
+                };
+                face(deep,spiral(a,.89),spiral(a,.75),spiral(b,.75),spiral(b,.89));
+              }
+            }
+          }
         }
-        for(const y of [1.4,3.18,5.14]){
-          slab(0x879194,u,y,-w*.5,w*.55,.073,.046);
-          slab(light,u,y+.065,-w*.5,w*.3,.28,.048,.11);
-        }
-        slab(light,u,h-.12,0,w*1.19,.18,w*1.2);
-        slab(0x797e7b,u,h+.06,0,w*1.03,.11,w*1.08);
-        slab(light,u,h+.17,0,w*1.35,.17,w*1.34);
-        slab(cap,u,h+.34,0,w*1.12,.46,w*1.06,w*.25);
       }
       for(const s of [-1,1]){
-        stonePost(s*4.68,8.04,.97);stonePost(s*8.85,5.91,.79);
-        const x=s*6.84;
-        slab(ash,x,3.74,0,4.2,.28,.59);
-        slab(light,x,4.05,0,4.2,.85,.34);
-        slab(0x777d78,x,4.92,0,4.8,.19,.62);
-        slab(light,x,5.11,0,5.52,.33,.93,5.75);
-        slab(cap,x,5.44,0,5.81,.12,1.02);
-        seat(N,x,.28,5.56,'portal');
-        for(let i=-3;i<=3;i++)slab(0xa09f95,x+i*.4,4.13,-.2,.23,.68,.07);
-        for(const u of [5.54,7.98]){
-          slab(iron,s*u,0,-.36,.23,1,.26);slab(0xf2aa2e,s*u,.16,-.36,.24,.64,.28);
+        stonePost(s*2.22,10.52);stonePost(s*5.14,9.65);
+        for(const u of [2.22,5.14]){
+          slab(ash,s*u,3.94,0,.59,.19,.53,.89);
+          slab(light,s*u,4.13,0,.89,.13,.55,1.31);
         }
-        blockRun(N,s*5.54,.36,s*7.98,.36);
-        for(let i=0;i<8;i++)slab(0xebac2b,s*(5.74+i*.29),.21,-.36,.043,.61,.055);
-        for(const y of [.23,.79])slab(0xf5b832,s*6.76,y,-.36,2.45,.06,.12);
       }
-      slab(ash,0,4.89,0,10.42,.5,.78);
-      slab(0x787973,0,5.37,0,10.33,.14,.87);
-      slab(light,0,5.5,0,9.32,1.47,.53);
-      slab(0x868783,0,6.95,0,10.63,.17,.78);
-      slab(light,0,7.12,0,10.91,.36,1.01,11.64);
-      slab(cap,0,7.48,0,11.72,.14,1.21);
-      for(let j=-2;j<=2;j++)seat(N,j*1.51,.31,7.62,'portal');
-      for(const y of [5.59,6.82])slab(ash,0,y,-.285,8.4,.053,.051);
-      for(const s of [-1,1]){
-        slab(ash,s*3.82,4.43,0,.73,.46,.51,1.56);
-        slab(light,s*3.98,4.22,0,.47,.22,.52,.82);
-        for(let i=0;i<4;i++)slab(0x787a72,s*(3.1+i*.22),5.14,-.394,.105,.125,.02);
+      // Two long stone belts with sky showing through the narrow slots.
+      slab(ash,0,4.26,0,10.22,.48,.42);
+      slab(deep,0,4.74,0,10.22,.045,.46);
+      for(const u of [-4.38,-3.04,-1.28,0,1.28,3.04,4.38]){
+        slab(light,u,4.785,0,.17,.19,.32,.24);
       }
+      slab(ash,0,4.975,0,10.22,.67,.42);
+      slab(deep,0,5.645,0,10.23,.048,.48);
+      slab(light,0,5.693,0,10.23,.14,.53);
+      slab(0xbfb7a7,0,5.833,0,4.04,.855,.46);
+      slab(deep,0,6.688,0,4.24,.057,.49);
+      slab(light,0,6.745,0,4.24,.15,.57);
+      // Through-cut octagons. The crosses and mitres share the arch batch,
+      // so three openings and the sky holes require no transparent planes.
+      function grille(u,y,width,n,rows,dy){
+        const dx=width/n,h=dy*rows,top=y+h;
+        for(let j=0;j<=n;j++)slab(ash,u-width*.5+j*dx,y,0,.059,h,.155);
+        for(let j=0;j<=rows;j++)slab(ash,u,y+j*dy-.025,0,width,.05,.155);
+        for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
+          const a=u-width*.5+(i+.5)*dx,b=y+(j+.5)*dy;
+          slab(deep,a,b-dy*.5,0,.03,dy,.105);slab(deep,a,b-.015,0,dx,.03,.105);
+          for(const s of [-1,1])for(const t of [-1,1]){
+            const limb=(x,k)=>point(a+s*dx*x,b+t*dy*(.685-x),k);
+            for(const k of [-.07,.07])
+              face(ash,limb(.16,k),limb(.51,k),point(a+s*dx*.51,b+t*dy*.34,k),point(a+s*dx*.34,b+t*dy*.51,k));
+          }
+        }
+        const centre=u===0,capY=centre?8.48:7.09,over=width+(centre?1.25:.88);
+        slab(ash,u,top,0,width,capY-top,.44);
+        for(const off of [-.49,-.21,.21,.49]){
+          for(let k=0;k<3;k++)slab(0xa49f94,u+width*off,capY-.41+.13*k,0,.135,.13,.68+.26*k);
+        }
+        slab(deep,u,capY-.02,0,over-.18,.105,1.32,over);
+        slab(ash,u,capY+.085,0,over,.105,1.37);
+        slab(cap,u,capY+.19,0,over,.045,1.38);
+        slab(0xa29f95,u,capY+.235,0,width+.14,.33,.49);
+        if(centre)for(let j=-2;j<=2;j++)seat(N,j*.99,0,capY+.565,'portal');
+        else seat(N,u,0,capY+.565,'portal');
+      }
+      grille(0,6.895,3.96,7,3,.313);
+      for(const s of [-1,1])grille(s*3.68,5.833,2.45,4,2,.32);
+      // Recessed beam shadows and short end blocks below the side caps.
+      for(const [u,w,h] of [[0,3.99,8.48],[-3.68,2.46,7.09],[3.68,2.46,7.09]]){
+        slab(0x716d66,u,h-.09,0,w,.11,.48);
+        for(const s of [-1,1])slab(0x8c8778,u,h-.045,s*.53,w,.075,.16);
+      }
+      // Small service window beside the approach, separate from the inn.
+      const hut=-7.78;
+      slab(0x4c382c,hut,-.31,-.15,3.16,2.64,2.24);
+      slab(0x342f28,hut,2.33,-.15,3.57,.18,2.63);
+      slab(0x2e2926,hut,2.51,-.15,3.23,.22,2.28,2.71);
+      for(const u of [hut-.96,hut,hut+.96]){
+        slab(0xb5b2a7,u,1.02,-1.29,.93,1.08,.06);
+        slab(0x333e3c,u,1.09,-1.34,.81,.93,.068);
+        slab(0x677169,u,1.84,-1.383,.81,.18,.03);
+      }
+      slab(0x806347,hut,.94,-1.37,3.23,.086,.31);
+      blockRun(N,-9.31,1.32,-6.21,1.32);
+      for(const x of [-9.3,-6.21])blockRun(N,x,1.32,x,-.97);
       const shop=new T.Group();shop.position.set(12.48,0,4.38);g.add(shop);
       northBuilding(shop,facades,false);
       for(let i=-3;i<=3;i++)for(let j=-2;j<=2;j++)stop(12.48+i,-4.38+j,.6);
@@ -587,8 +669,8 @@ const Dashu5Gates=(()=>{
       const mat=weathered(0xffffff);
       mat.vertexColors=true;mat.side=T.DoubleSide;
       const arch=new T.Mesh(geo,mat);arch.name='北门牌坊';g.add(arch);occluders.push(arch);
-      textPlane(g,'北门牌坊题字','蜀山森林公园',0,5.65,.265,7.56,1.17,'#ab271d');
-      textPlane(g,'北门牌坊题字','蜀山森林公园',0,5.65,-.265,7.56,1.17,'#ab271d',true);
+      textPlane(g,'北门牌坊题字','蜀山森林公园',0,5.866,.23,3.66,.79,'#9a3027');
+      textPlane(g,'北门牌坊题字','蜀山森林公园',0,5.866,-.23,3.66,.79,'#9a3027',true);
     })();
 
     // North forecourt: preserve the clean stone arrival square, now flanked by
@@ -601,13 +683,13 @@ const Dashu5Gates=(()=>{
       pave(s,'入口前场铺装',-halfW,halfW,start,d1,northPath,.078,21,16);
       // Lamps and sight lines.
       for(const [u,d] of [[-6.1,10.4],[6.1,10.4],[-8.6,22.4],[8.6,22.4]])lamp(s,g,u,d);
-      notice(s,g,6.3,8.2);
+      notice(s,g,7.07,1.68,1.02);
+      pave(s,'入口前场 · 北门三间铺砖',-5.44,5.44,-4.86,start,northPath,.079,12,10);
       bench(s,g,9.0,13.4,-PI/2);bench(s,g,-8.2,15.8,PI/2);
       bin(s,g,7.8,10.1);bin(s,g,-7.0,9.4);
       // Low planted beds where the older empty-plaza edges sit.
       bed(s,g,-12.7,17.8,4.0,4.3);bed(s,g,12.5,18.0,4.0,4.3);
-      // Stone balls and the real folding barriers occupy the side bays only;
-      // the carriageway stays clear.
+      // Keep the four outer bollards away from the three openings.
       for(const [u,d,r] of [[-8.1,2.0,.32],[8.1,2.0,.32],[-9.9,4.7,.3],[9.9,4.7,.3]]){
         const pg=prop(s,g,u,d,.078);
         mesh(new T.CylinderGeometry(.31,.38,.5,10),weathered(0xa9a99f),'北门石球座',false,pg).position.y=-.03;
@@ -619,12 +701,12 @@ const Dashu5Gates=(()=>{
       addObstacle(s,-14.6,2.6,4.4);
       // Return behind the two buildings, keeping their front steps open.
       boundary(s,g,'北门石基铁艺护栏',[
-        [[-9.4,0],[-10.9,-.52],[-18.7,-.52],[-22,1],[-26,15],[-25,32],[-29,45]],
-        [[9.4,0],[16.8,0],[21,2],[24,14],[24,30],[28,44]]
+        [[-5.22,0],[-9.4,0],[-10.9,-.52],[-18.7,-.52],[-22,1],[-26,15],[-25,32],[-29,45]],
+        [[5.22,0],[9.4,0],[16.8,0],[21,2],[24,14],[24,30],[28,44]]
       ]);
       // A handful of trees just beyond the paving, replacing the cleared lawn
       // edges while keeping the arch view open.
-      for(const [u,d,h,r] of [[-18.2,9.5,10.5,.24],[-18.4,17,11.5,.24],[-17.7,27,11,.24],[17.6,12.5,10.5,.24],[17.8,24.5,11.5,.24],[17.8,35,10.5,.24],[-8.0,37,10,.22],[8.0,37,10,.22],[-8.8,46,9.5,.22],[8.8,46,10,.22]]){
+      for(const [u,d,h,r] of [[-7.49,-2.38,10.14,.28],[-8.79,6.4,9.34,.25],[-17.7,27,11,.24],[7.49,-2.38,10.14,.28],[8.79,6.4,9.34,.25],[17.8,35,10.5,.24],[-8.0,37,10,.22],[8.0,37,10,.22],[-8.8,46,9.5,.22],[8.8,46,10,.22]]){
         vergeTree(s,u,d,h,r);
       }
       if(night){const warm=new T.PointLight(0xffb36e,55,26,1.8);warm.name='入口暖光';warm.position.set(0,4.4,start+6.6);g.add(warm);}
@@ -647,7 +729,21 @@ const Dashu5Gates=(()=>{
       // "Dam" banks: tall stone retaining walls with planted tops on both
       // sides of the lane. Only the centre lane is open to walk through.
       const wallH=1.95,wallD0=-.15,segs=5;
-      const stone=weathered(0x888678),stoneCap=weathered(0xb0a892);
+      const stone=weathered(0x9e9a86),stoneCap=weathered(0xafa992);
+      // Bonded stone courses wrap around the ends of the retaining wall.
+      const granite=stone.onBeforeCompile;
+      stone.customProgramCacheKey=()=>'south-courses';
+      stone.onBeforeCompile=shader=>{
+        granite(shader);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          vec2 course=vec2((gatePos.x+gatePos.z)*1.27,gatePos.y*2.16);
+          course.x+=mod(floor(course.y),2.)*.5;
+          vec2 gap=abs(fract(course)-.5);
+          float groove=smoothstep(.467,.495,max(gap.x,gap.y));
+          float fleck=fract(sin(dot(floor(course),vec2(3.14,47.31)))*831.26);
+          outgoingLight*=.91+.15*fleck-.24*groove;
+          #include <opaque_fragment>`);
+      };
       const hedgeMat=lambert({color:0x526a3d});
       for(const side of [-1,1]){
         // The asphalt crosses this frontage diagonally, very close to
@@ -700,7 +796,7 @@ const Dashu5Gates=(()=>{
       const booth=prop(s,g,5.05,4.45,.078);
       booth.position.y+=wallH;
       {
-        const base=lambert({color:0x8c887b}),wood=lambert({color:0x5a3828}),wood2=lambert({color:0x70462e}),glass=lambert({color:0x1f2d2c}),tileM=lambert({color:0x38403c});
+        const base=lambert({color:0x8c887b}),wood=lambert({color:0x5a3828}),wood2=lambert({color:0x70462e}),glass=panes,tileM=lambert({color:0x38403c});
         mesh(new T.BoxGeometry(3.15,.38,2.7),base,'南门岗亭台基',false,booth).position.y=.19;
         mesh(new T.BoxGeometry(2.7,2.35,2.2),wood,'南门岗亭墙',false,booth).position.y=1.48;
         for(const y of [.72,1.24,2.24])mesh(new T.BoxGeometry(2.72,.055,2.23),wood2,'南门岗亭木线',false,booth).position.y=y;
@@ -708,7 +804,7 @@ const Dashu5Gates=(()=>{
         for(const x of [-1.06,.2])mesh(new T.BoxGeometry(.075,.95,.09),wood2,'南门岗亭窗框',false,booth).position.set(x,1.95,1.15);
         for(const y of [1.49,2.4])mesh(new T.BoxGeometry(1.32,.075,.09),wood2,'南门岗亭窗框',false,booth).position.set(-.43,y,1.15);
         mesh(new T.BoxGeometry(.46,.06,1.1),wood2,'南门岗亭窗台',false,booth).position.set(-.43,1.58,1.24);
-        mesh(new T.BoxGeometry(1.32,.48,.045),lambert({color:0xe2dbc6}),'南门岗亭告示',false,booth).position.set(-.43,2.24,1.135);
+        boothTrim(booth,-.43,1.95,1.174,1.21,.86,.82,0x9d7551);
         mesh(new T.BoxGeometry(.62,1.95,.08),glass,'南门岗亭门',false,booth).position.set(.82,1.45,1.115);
         mesh(new T.BoxGeometry(.07,2.0,.1),wood2,'南门岗亭门框',false,booth).position.set(1.17,1.45,1.14);
         for(const sd of [-1,1]){
@@ -835,17 +931,19 @@ const Dashu5Gates=(()=>{
       // Small light-grey guard booth in front of the round kiosk.
       const guard=prop(s,g,-4.0,4.6,.078);
       {
-        const pale=lambert({color:0xb8b9b0}),dark=lambert({color:0x253235}),roofM=lambert({color:0x3b4540});
+        const pale=weathered(0xc2bdae),dark=panes,roofM=lambert({color:0x3b4540});
         const c=document.createElement('canvas');c.width=512;c.height=96;const q=c.getContext('2d');Patina.sign(q,'西入口门亭','trail');
         mesh(new T.BoxGeometry(2.35,.24,2.12),lambert({color:0x83857d}),'西入口门亭台基',false,guard).position.y=.12;
         mesh(new T.BoxGeometry(2.05,2.38,1.84),pale,'西入口门亭',false,guard).position.y=1.43;
         mesh(new T.BoxGeometry(1.15,.82,.07),dark,'西入口门亭窗',false,guard).position.set(-.32,1.96,.95);
         for(const x of [-.94,.3])mesh(new T.BoxGeometry(.07,.92,.09),pale,'西入口门亭窗框',false,guard).position.set(x,1.96,.99);
         for(const y of [1.52,2.4])mesh(new T.BoxGeometry(1.32,.07,.09),pale,'西入口门亭窗框',false,guard).position.set(-.32,y,.99);
-        mesh(new T.BoxGeometry(.6,1.95,.07),dark,'西入口门亭门',false,guard).position.set(.68,1.35,.95);
+        mesh(new T.BoxGeometry(.6,1.95,.07),lambert({color:0x394943}),'西入口门亭门',false,guard).position.set(.68,1.35,.95);
+        mesh(new T.BoxGeometry(.44,.76,.05),panes,'西入口门亭门窗',false,guard).position.set(.68,1.94,.994);
         mesh(new T.BoxGeometry(2.5,.16,2.26),roofM,'西入口门亭平顶',false,guard).position.y=2.71;
         mesh(new T.BoxGeometry(1.62,.3,.09),lambert({color:0x183a30}),'西入口门亭牌框',false,guard).position.set(0,2.87,1.12);
         const plate=mesh(new T.PlaneGeometry(1.52,.25),new T.MeshBasicMaterial({map:texture(c)}),'西入口门亭牌',false,guard);plate.position.set(0,2.87,1.18);
+        boothTrim(guard,-.32,1.96,1.014,1.19,.82,.68,0x786e5c);
         seat(s,-3.44,4.6,guard.position.y+2.79,'roof');
         addObstacle(s,-4.0,4.6,1.42);
       }

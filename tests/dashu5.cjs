@@ -212,6 +212,23 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       if(stonework.size!==1)throw Error('the two temple models must share one surface tile');
       if(boards!==10)throw Error('expected ten mounted temple signs, got '+boards);
       const arch=scene.getObjectByName('北门牌坊');
+      // The photograph shows three unobstructed bays with four tall,
+      // flat-topped pillars. Check the actual model and collision separately.
+      arch.updateWorldMatrix(true,false);
+      const point=(u,y,d)=>arch.localToWorld(new THREE.Vector3(u,y,d));
+      const forward=new THREE.Vector3(0,0,-1).transformDirection(arch.matrixWorld);
+      const through=(u,y)=>new THREE.Raycaster(point(u,y,2),forward,0,4).intersectObject(arch).length;
+      for(const u of [-3.68,0,3.68]){
+        if(through(u,1.4)||!through(u,4.44)||through(u+.4,4.88))throw Error('arch proportions '+u);
+        for(let d=-2;d<=2;d+=.25){
+          const {x,z}=point(u,0,d);
+          if(!World.clear(x,z,.42))throw Error('blocked portal '+[u,d]);
+        }
+      }
+      for(const u of [-5.14,-2.22,2.22,5.14]){
+        const {x,z}=point(u,0,0),h=Math.abs(u)<3?10.52:9.65;
+        if(World.clear(x,z,.3)||!through(u,h-.05)||through(u,h+.05))throw Error('misplaced pillar '+u);
+      }
       const gateShader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader,
         fragmentShader:THREE.ShaderLib.lambert.fragmentShader};
       arch.material.onBeforeCompile(gateShader);

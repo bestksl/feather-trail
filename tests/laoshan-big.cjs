@@ -240,8 +240,21 @@ for(const [title,z] of [['中 庙 码 头',196.212],['姥 山 岛',Z(87.75)]]){
     for(let j=0;j<=n;j++){
       const a=x+(u-x)*j/n,b=z+(v-z)*j/n;
       assert(Laoshan.walkable(a,b)&&land.openGround(a,b,.42),'blocked Phoenix Rock walk '+[a,b]);
-      assert(Math.abs(Laoshan.floor(a,b)-3.95)<.01,'uneven Phoenix Rock '+[a,b]);
+      const rise=a===-119&&b>=-149.85&&b<=-138.75;
+      const y=Laoshan.floor(a,b);
+      if(!rise)assert(Math.abs(y-3.95)<.01,'uneven Phoenix Rock '+[a,b]);
+      else assert(y>=3.95&&y<=4.601&&Math.abs(y-Laoshan.floor(a,b-.25))<.131,'gate step '+b);
     }
+  }
+  // Five real treads at each mouth, same height as the visible granite.
+  for(const side of [-1,1])for(let j=0;j<=5;j++){
+    const z=-144.3+side*(3.45+(4.5-j)*.42);
+    const foot=land.terrainAt(-119,z);
+    assert(Math.abs(foot-(3.95+.13*j))<.001,'landing '+[side,j]);
+    const down=new T.Raycaster(new T.Vector3(-119,foot+.3,z),new T.Vector3(0,-1,0),0,.6);
+    const tread=down.intersectObjects(land.occluders,false)[0];
+    assert(tread&&Math.abs(tread.point.y-foot)<.01,'step surface '+[side,j,tread?.point.y]);
+    assert(Math.abs(Laoshan.floor(-115,z)-3.95)<.001,'flat apron beside landing');
   }
   const library=land.shoreline.halls.find(([x,z,w,d,h])=>h>20);
   assert(library&&library[1]+library[3]/2< -81&&library[1]+library[3]/2> -86,'library by the water');

@@ -32,7 +32,10 @@ async function check(browser,width,height,play){
   const arrived=async(place,id,peers,race)=>{
     await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:90000});
     const state=await page.evaluate(id=>{
-      const s=Shushan.stations[id];
+      // The three trailheads spawn outside the arch. Verify the authored
+      // offset independently of entranceSpawn, which is used by World.
+      const g=Shushan.gateSites?.find(g=>g.i===id);
+      const s=g?{x:g.x-Math.sin(g.yaw)*g.spawn,z:g.z+Math.cos(g.yaw)*g.spawn}:Shushan.stations[id];
       return [cam.place,cam.entrance,cam.season,!!s&&Math.hypot(cam.x-s.x,cam.z-s.z)<.04,
         World.clear(cam.x,cam.z),PeerDemo.poses().length,BirdRace.running,Atlas.hasGate(),Atlas.takeGate()];
     },id);
