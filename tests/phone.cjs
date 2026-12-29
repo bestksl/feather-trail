@@ -26,7 +26,11 @@ url.searchParams.set('map','woods');
   const lastPackShot=process.argv.includes('--last-shot');
   // This suite drags a zoom ring. The starter NIKKOR 800 mm is a prime.
   await p.addInitScript(()=>{localStorage.setItem('xy:body','canon');localStorage.setItem('xy:optic','zoom')});
-  if(lastPackShot)await p.addInitScript(()=>sessionStorage.setItem('xy:field.pack',JSON.stringify({used:199,second:false})));
+  if(lastPackShot){
+    // Reproduce the same independent flock through the battery exchange.
+    await p.addInitScript(s=>{Math.random=()=>(s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296},10871);
+    await p.addInitScript(()=>sessionStorage.setItem('xy:field.pack',JSON.stringify({used:199,second:false})));
+  }
   await p.goto(url.href,{timeout:60000,waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:50000});
   p.setDefaultTimeout(8000);
@@ -103,10 +107,16 @@ url.searchParams.set('map','woods');
     const random=Math.random;
     try{
       Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-      Wildlife.reset(cam.place,true,cam.season);
+      // The foraging flock can share a species ID. Its members use
+      // individual focus keys and may leave mid-swipe. Use a resident
+      // whose focus key is also the expected species in the JPEG.
+      for(let i=0;i<60;i++){
+        Wildlife.reset(cam.place,true,cam.season);
+        group=World.flock(clock);
+        const b=group.find(b=>b.key===b.id&&b.visible&&Math.abs(b.x)<1&&b.z>0&&b.mode==='rest');
+        if(b)return b.id;
+      }
     }finally{Math.random=random}
-    group=World.flock(clock);
-    return group.find(b=>b.visible&&Math.abs(b.x)<1&&b.z>0&&b.mode==='rest')?.id;
   });
   assert.ok(Number.isInteger(id),'Expected a visible bird on the woodland approach');
   // Follow the visible perch with right thumb swipes only.

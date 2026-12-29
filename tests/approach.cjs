@@ -10,6 +10,9 @@ url.search='?map=woods';
     const p=await browser.newPage({viewport:{width:1120,height:630},offline:url.protocol==='file:',reducedMotion:'reduce'});
     const errors=[];
     p.on('pageerror',e=>errors.push(e.message));
+    // Keep the independent sparrow flock off the measured perch for both passes.
+    // Resetting the three resident birds alone does not reset that flock.
+    await p.addInitScript(s=>{Math.random=()=>(s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296},10871);
     await p.goto(url.href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&TrailGS.active&&group.length>=6);
     const reset=()=>p.evaluate(()=>{
@@ -20,9 +23,14 @@ url.search='?map=woods';
         const b=Wildlife.sample(0,0);
         if(b.x!==GROVE.perches[1][0])continue;
         cam.yaw=Math.atan2(b.x-cam.x,cam.z-b.z);
-        group=World.flock(clock);return;
+        group=World.flock(clock);
+        // A nearer bird can flush immediately and replace the warning
+        // with its departure toast before the first frame is painted.
+        const distance=Math.hypot(b.x-cam.x,b.z-cam.z);
+        if(group.some(a=>a.visible&&a.id!==0&&Math.hypot(a.x-cam.x,a.z-cam.z)<distance))continue;
+        if(group.some(a=>a.id===0&&a.visible))return;
       }
-      throw Error('Failed to find near perch');
+      throw Error('No visible kingfisher at the measured perch');
     });
     const shot=name=>process.env.XY_CAPTURE&&p.screenshot({path:path.join(process.env.XY_CAPTURE,name+'.jpg'),quality:93});
     // The closest perch starts inside the new full-stride radius.
@@ -65,10 +73,12 @@ url.search='?map=woods';
       const scenic=lastCapture>before&&photos[0]?.bird===null&&anyCount()===0;
       await new Promise(r=>setTimeout(r,330));
       const aim=()=>{
-        cam.pitch=0;
+        const bird=Wildlife.sample(0,clock);
+        cam.pitch=Math.atan2(bird.y-cam.y,Math.hypot(bird.x-cam.x,bird.z-cam.z));
         for(let i=0;i<5;i++){
           group=World.flock(clock);
-          const b=group.find(b=>b.id===0);
+          const b=group.find(b=>b.id===0&&b.visible);
+          if(!b)throw Error('Kingfisher left the measured perch before exposure');
           [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
         }
         group=World.flock(clock);clearFocus();
