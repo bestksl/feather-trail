@@ -1,7 +1,7 @@
-/* Keep all four starts in the mode dialog, in reach without another page. */
+/* Four mountain gates or five lake starts, in the same row as before. */
 #entryGates {
   display:grid;
-  grid-template-columns:54px repeat(4,minmax(0,1fr));
+  grid-template-columns:54px repeat(var(--starts),minmax(0,1fr));
   align-items:center;
   gap:8px;
 }
@@ -39,7 +39,7 @@
   transform:rotate(45deg);
 }
 @media(max-width:500px) {
-  html:not(.turned) #entryGates {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  html:not(.turned) #entryGates {grid-template-columns:repeat(var(--starts),minmax(0,1fr));gap:5px}
   html:not(.turned) #gateTitle {position:absolute;clip-path:inset(50%)}
   html:not(.turned) #entryGates button {font-size:clamp(11px,3.4vw,14px);padding-inline:1px}
   html:not(.turned) #entryGates button[aria-pressed=true]::after {display:none}
