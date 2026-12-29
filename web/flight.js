@@ -1837,7 +1837,12 @@ const BirdFlight=(()=>{
         if(score>best){best=score;lo=(x+.39)/96;hi=(j-.39)/96}
       }
       const width=max(0,(hi-lo)*.5);
-      const r=min(.096,radius*.91)*(.36+.64*ease(f/.22))+f*f*min(depth*.275,.048);
+      // Hide the first and last rings in the skull and chest. A
+      // slimmer mid-neck and gradual flare avoid square cut ends on
+      // cranes and spoonbills at full extension.
+      const stem=radius*(tall?.717:.883);
+      const r=stem*(.85+.15*ease(f/.27))+
+        ease((f-.38)/.62)*min(depth*.223,.036)-stem*.36*ease((f-.79)/.21);
       const u=clamp(previous,lo+min(r,width),hi-min(r,width));
       previous=u;
       guide[i]=blend(blend(skull-fx,bx,f),u-fx,ease(f/.31)*ease((1-f)/.39));
@@ -1868,8 +1873,9 @@ const BirdFlight=(()=>{
       const h=blend(ey,tipY,f),chin=h+radius*blend(1.09,.66,ease(f/.55));
       const col=column(x,max(0,h-radius*1.55),chin,h);
       const top=col?.top??h-.006,bottom=col?.bottom??h+.006;
-      const mid=(top+bottom)*.5,r=max(.003,(bottom-top)*.5);
-      const width=min(radius,r*(1.04-.43*ease(f/.6)))*(.21+.79*ease(i/(pupil*.66)));
+      const cap=Math.sqrt(.018+.982*ease(i/(pupil*.752)));
+      const mid=(top+bottom)*.5,r=max(.003,(bottom-top)*.5)*cap;
+      const width=min(radius,r*(1.04-.43*ease(f/.6)));
       if(i===pupil)eyeDepth=width*Math.sqrt(max(.08,1-((ey-mid)/r)**2));
       if(i===head)billY=ey-mid;
       for(let j=0;j<sides;j++){
@@ -1878,7 +1884,7 @@ const BirdFlight=(()=>{
       }
     }
     tube(headStart,head,sides);
-    const feetStart=pos.length/3,knot=compact?3:5,rad=clamp(.0052*thick,.007,.019);
+    const feetStart=pos.length/3,knot=compact?3:5,rad=clamp(.0041*thick,.006,tall?.013:.016);
     for(let leg=0;leg<2;leg++)for(let digit=0;digit<3;digit++){
       const offset=pos.length/3;
       for(let i=0;i<3;i++)for(let j=0;j<knot;j++){
@@ -1940,10 +1946,11 @@ const BirdFlight=(()=>{
       // A short folded S straightens during the strike.
       for(let i=0;i<=n;i++){
         const f=i/n,bend=4*f*(1-f),j=i*3;
-        const curve=(guide[i]-blend(skull-fx,bx,f))*(1-d)*(1-.85*watch);
-        centres[j]=blend(hx,ax,f)+curve+.254*neckLength*bend*d*ch;
-        centres[j+1]=blend(hy,ay,f)+neckLength*.16*bend*d;
-        centres[j+2]=blend(hz,sway,f)+.18*neckLength*bend*d*sh;
+        const curve=(guide[i]-blend(skull-fx,bx,f))*(1-d)*(1-.85*watch)*(tall?.78:1);
+        const arch=neckLength*bend*d*(tall?.217:.175);
+        centres[j]=blend(hx,ax,f)+curve+arch*ch;
+        centres[j+1]=blend(hy,ay,f)+arch*.27;
+        centres[j+2]=blend(hz,sway,f)+arch*.768*sh;
       }
       k=neck*3;
       for(let i=0;i<=n;i++){
