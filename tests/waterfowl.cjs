@@ -2,7 +2,7 @@
 // Reuse the actual camera, shaders, focus mask and clock in a fresh browser.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
-const url=new URL(process.env.TEST_URL||pathToFileURL(path.resolve('旷野之翼.html')));
+const url=new URL(process.env.TEST_URL||process.argv[2]||pathToFileURL(path.resolve('旷野之翼.html')));
 assert.ok(url.protocol==='file:'||url.hostname==='127.0.0.1');
 url.search='?map=hengpaitou&season=summer';
 (async()=>{

@@ -432,7 +432,7 @@ const Wildlife=(()=>{
     if(z>210)return !Trail.islets.some(([u,v,w,d])=>Math.hypot((x-u)/w,(z-v)/d)<1.08);
     return z>100?Trail.lake2D(x,z)<.96:x>Trail.shore(z)+.45&&x<Trail.far(z,2)-.45;
   }
-  function partnerPoint(target,phase,from,leader,lag){
+  function partnerPoint(target,phase,from,leader,lag,mate){
     const [x,y,z]=target;
     for(let i=0;i<10;i++){
       const angle=phase+i*2.4,r=1.25+.23*Math.sin(i+phase);
@@ -449,11 +449,13 @@ const Wildlife=(()=>{
         const bow=Math.sign(cross)*Math.min(.105,.34/d);
         const n=Math.ceil(Math.max(d,dist(leader.from,target))*5);
         for(const arc of [bow,0]){
-          const path={from,to,arc};
+          const path={from,to,arc,start:leader.start+lag,duration:leader.duration-lag,
+            turnAt:leader.start,turnFrom:mate.heading||[mate.face,0]};
+          if(!low)paddling(mate,path);
           let clear=true;
           for(let j=1;j<n;j++){
-            const f=j/n,q=swimPoint(path,ease((f-lag)/(1-lag)));
-            if(!openWater(...q)||dist(q,swimPoint(leader,ease(f)))<.96){clear=false;break}
+            const t=leader.start+leader.duration*j/n,q=swimmer(path,t);
+            if(!openWater(...q)||dist(q,swimmer(leader,t))<.96){clear=false;break}
           }
           if(clear)return path;
         }
@@ -465,6 +467,8 @@ const Wildlife=(()=>{
   function pairStep(t){
     const m=mandarin,a=m.leader,tr=a.trip;
     if(m.trip&&t>=m.trip.start+m.trip.duration){
+      m.lastSwim=m.trip.hz?m.trip:null;
+      m.touchdown=m.trip.type==='flight'?t:undefined;
       m.at=m.trip.to;m.trip=null;m.landed=t;m.due=t+3.2;
     }
     if(m.next===tr&&m.origin===a.at)return;
@@ -491,7 +495,7 @@ const Wildlife=(()=>{
     const swim=tr.type==='swim'&&dist(m.at,tr.from)<2.5;
     const phase=Math.atan2(m.at[2]-tr.from[2],m.at[0]-tr.from[0])+.32*Math.sin(t);
     const lag=Math.min(swim?.26+.08*Math.sin(a.phase+t):.18,tr.duration*.11);
-    const path=swim&&partnerPoint(tr.to,phase,m.at,tr,lag/tr.duration);
+    const path=swim&&partnerPoint(tr.to,phase,m.at,tr,lag,m);
     const flying=!path;
     const to=path?path.to:partnerPoint(tr.to,phase);
     if(!to||dist(m.at,to)<.42)return;
@@ -499,11 +503,7 @@ const Wildlife=(()=>{
       height:flying?Math.max(1.2,tr.height*.88):0,rate:routePace(7),bend:0,departFace:m.face};
     if(flying&&!flightAllowed(m,trip))return;
     if(flying)trip.turnFrom=m.heading;
-    if(!flying){
-      trip.arc=path.arc;
-      trip.turnFrom=m.heading||[m.face,0];
-      trip.turnAt=t;
-    }
+    if(!flying)Object.assign(trip,path);
     m.trip=trip;
     m.heading=flying?[to[0]-m.at[0],to[2]-m.at[2]]:swimTangent(trip,1);
     m.face=m.heading[0]>0?1:-1;
@@ -523,7 +523,7 @@ const Wildlife=(()=>{
       if(tr.turnFrom&&t<tr.turnAt+.62){
         const {dx,dz}=p;
         [p.dx,p.dz]=tr.turnFrom;
-        faceWater(p,dx,dz,ease((t-tr.turnAt)/.62));
+        faceWater(p,dx,dz,ease((t-tr.turnAt)/(tr.turnSpan||.62)));
       }
       p.action={stage:'结伴游弋'};
       return;
@@ -625,7 +625,7 @@ const Wildlife=(()=>{
     tr.turnFrom=[Math.cos(bearing),Math.sin(bearing)];
     if(!run){
       tr.duration=d/range(.43,.68)+.2;
-      tr.strokes=Math.max(2,Math.round(tr.duration*1.67));
+      if(!low){paddling(a,tr);tr.line=swimLine(x,y,z)}
       return true;
     }
     // Tuning values in game units. A short crouching turn precedes
@@ -956,6 +956,7 @@ const Wildlife=(()=>{
     // onto the screen for each view, including the saved photograph.
     if(duck(a.id)){
       if(a.heading)a.trip.turnFrom=a.heading;
+      if(!low&&swim&&!rail(a.id))paddling(a,a.trip);
       a.heading=swim?swimTangent(a.trip,1):[to[0]-from[0],to[2]-from[2]];
       a.swims=swim?(a.swims||0)+1:0;
     }
@@ -1312,6 +1313,72 @@ const Wildlife=(()=>{
     const curve=site!==2||z>100?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
     return [px+curve,y+(tr.to[1]-y)*k,pz];
   }
+  // Continuous strokes, not frame events. Small divers turn over faster
+  // than geese. The route and the landing time are still chosen by the
+  // normal encounter. Body roll and the wake use this same phase.
+  function paddling(a,tr){
+    const id=a.id,large=behavior(id).key==='graze',dive=diver(id);
+    const swan=id>=31&&id<=33,grebe=id>=60&&id<=63;
+    const length=(typeof Catalog!=='undefined'&&Catalog[id]?.length||.46)*(a.size||1);
+    const tempo=1+.075*Math.sin(a.phase*2.13+id*1.44+tr.start);
+    const rate=(swan?.86:large?1.16:id===109?2.81:rail(id)?1.67:grebe?2.44:dive?2.09:1.64)*
+      tempo*Math.min(1.12,Math.max(.91,(.51/length)**.16));
+    tr.surge=swan?.081:large?.115:grebe?.224:rail(id)?.24:dive?.195:.161;
+    tr.power=swan?.28:large?.52:grebe?.96:id===109?.81:dive?.73:.67;
+    tr.firstSide=Math.sin(a.phase*1.7+id+tr.start)<0?-1:1;
+    tr.width=Math.min(.154,.147*length);
+    if(tr.pond){
+      tr.hz=rate;
+      tr.pause=dabble(id)?.55+.42*(1+Math.sin(a.phase)):0;
+      return tr;
+    }
+    // Turn on the spot before a reversal. A companion can start its
+    // turn while waiting for the leader, before taking its first stroke.
+    let lead=0;
+    if(tr.turnFrom){
+      const [dx,dz]=swimTangent(tr,0);
+      const r=Math.atan2(tr.turnFrom[1],tr.turnFrom[0])-Math.atan2(dz,dx);
+      const delta=Math.abs(Math.atan2(Math.sin(r),Math.cos(r)));
+      tr.turnSpan=Math.min(.14+.155*delta,tr.duration*.41);
+      lead=Math.max(0,tr.turnSpan-.096-(tr.start-(tr.turnAt??tr.start)));
+    }
+    const span=tr.duration-lead;
+    tr.lead=lead;
+    tr.strokes=Math.max(1,Math.round(span*rate));
+    tr.hz=tr.strokes/span;
+    tr.ramp=Math.min(.42,(large?.63:.43)/span);
+    return tr;
+  }
+  const circuits=new WeakMap();
+  function pondTrack(a){
+    // One light path per circuit, never a new path per EVF exposure.
+    let tr=circuits.get(a);
+    if(!tr||tr.start!==a.landed){
+      tr=paddling(a,{start:a.landed,pond:a.pond,line:a.home[1]});
+      circuits.set(a,tr);
+    }
+    return tr;
+  }
+  function pondPoint(tr,t){
+    const [x,z,rx,rz,rate,offset]=tr.pond;
+    const elapsed=Math.max(0,t-tr.start);
+    let active=elapsed;
+    if(tr.pause){
+      // Integrate a deceleration, a stationary tip-up and a push-off.
+      // The bird does not catch up by jumping along the ellipse.
+      const u=Math.max(0,Math.min(1.48,elapsed%8.6-tr.pause));
+      const held=u<.22?u*u/.44:u<1.26?u-.11:1.26-(1.48-u)**2/.44;
+      active-=1.26*Math.floor(elapsed/8.6)+held;
+    }
+    const w=2*Math.PI*tr.hz;
+    const angle=(active-tr.surge*Math.sin(active*w)/w)*rate+(tr.start?0:offset);
+    return [x+rx*Math.cos(angle),tr.line,z+rz*Math.sin(angle)];
+  }
+  const pondPosition=(a,t)=>pondPoint(pondTrack(a),t);
+  function pondTangent(tr,x,z){
+    const [cx,cz,rx,rz,rate]=tr.pond;
+    return [-(z-cz)*rx/rz*rate,(x-cx)*rz/rx*rate];
+  }
   // Integrated velocity, sampled from the same clock by the renderer,
   // the approach test, autofocus, still exposures and the wake history.
   function swimProgress(tr,t){
@@ -1324,13 +1391,59 @@ const Wildlife=(()=>{
       const k=d/(1-ramp);
       return k-.081*Math.sin(2*Math.PI*k*count)/(2*Math.PI*count);
     }
-    const k=ease(age/tr.duration);
-    return tr.strokes?k-.24*Math.sin(2*Math.PI*k*tr.strokes)/(2*Math.PI*tr.strokes):k;
+    if(!tr.hz)return ease(age/tr.duration);
+    const u=Math.min(1,Math.max(0,(age-tr.lead)/(tr.duration-tr.lead)));
+    const w=2*Math.PI*tr.strokes,r=tr.ramp;
+    const k=u-tr.surge*Math.sin(w*u)/w;
+    const d=k<r?k*k/(2*r):k>1-r?1-r-(1-k)**2/(2*r):k-.5*r;
+    return d/(1-r);
   }
   const swimmer=(tr,t)=>swimPoint(tr,swimProgress(tr,t));
   function swimTangent(tr,k){
     const a=swimPoint(tr,Math.max(0,k-.002)),b=swimPoint(tr,Math.min(1,k+.002));
     return [b[0]-a[0],b[2]-a[2]];
+  }
+  function paddlePose(p,t,tr){
+    const w=p.water;
+    if(!tr?.hz||!w||w.run||w.settle!=null||w.feed||w.rippleAge!=null)return;
+    const age=t-tr.start-(tr.lead||0),phase=age*tr.hz;
+    const effort=tr.pond?1:ease(age/.32)*ease((tr.start+tr.duration-t)/.34);
+    const gain=tr.power*effort;
+    w.path=tr;w.clock=t;w.stroke=phase;
+    if(!effort)return;
+    w.scull=Math.sin(Math.PI*phase)*tr.firstSide*gain;
+    w.nod??=Math.sin(phase*2*Math.PI-.64)*gain;
+    // The bill compensates for the small, alternating yaw of the body.
+    if(p.bearing!=null)p.bearing+=.037*w.scull;
+    p.y+=.035*tr.width*w.nod;
+  }
+  // Reuse the existing ring pool. Only resolve a new kick for an
+  // on-screen swimmer, once. No history queue or frame-rate dependence.
+  function wakeAt(w,j,out){
+    const tr=w.path;
+    const i=Math.min((tr.strokes??Infinity)-1,Math.floor(w.stroke-.5))-j;
+    if(i<0)return false;
+    const time=tr.start+(tr.lead||0)+(i+.5)/tr.hz;
+    const f=(w.clock-time)/Math.min(1.32,2.45/tr.hz);
+    if(f<0||f>=1)return false;
+    if(out.track!==tr||out.i!==i){
+      let x,y,z,dx,dz;
+      if(tr.pond){
+        [x,y,z]=pondPoint(tr,time);
+        [dx,dz]=pondTangent(tr,x,z);
+      }else{
+        const k=swimProgress(tr,time);
+        [x,y,z]=swimPoint(tr,k);[dx,dz]=swimTangent(tr,k);
+      }
+      const side=tr.firstSide*(i%2?-1:1),d=Math.hypot(dx,dz)||1;
+      dx/=d;dz/=d;
+      out.x=x-tr.width*(1.16*dx+side*dz);
+      out.z=z-tr.width*(1.16*dz-side*dx);
+      out.y=tr.line??y;out.angle=Math.atan2(-dz,dx);
+      out.track=tr;out.i=i;out.side=side;
+    }
+    out.age=f;
+    return true;
   }
   // Sampled in seconds, never accumulated per render. Diving ducks travel
   // below the surface during the middle of a swim. Dabblers rock forward
@@ -1358,8 +1471,8 @@ const Wildlife=(()=>{
       // disturbance and a head lift at the actual resurfacing point.
       const up=u>=span-.35,age=up?u-span+.35:u;
       water.rising=up;water.rippleAge=age;
-      if(age<1.4&&tr){
-        const [x,,z]=swimmer(tr,t-age);
+      if(age<1.4&&(tr||a.pond&&!a.away)){
+        const [x,,z]=tr?swimmer(tr,t-age):pondPosition(a,t-age);
         water.impact={x,z};
       }
     }
@@ -1395,6 +1508,7 @@ const Wildlife=(()=>{
         if(a.leaving){actors=actors.filter(o=>o!==a);nextVisit=t+range(17,30);continue}
         a.recent=[a.at,...(a.recent||[]).slice(0,2)];
         if(a.trip.run)a.splashdown=a.trip.start+a.trip.duration;
+        a.lastSwim=a.trip.hz?a.trip:null;
         a.touchdown=a.trip.type==='flight'?t:undefined;
         a.prev=a.at;a.at=a.trip.to;a.trip=null;a.entryGap=null;
         rest(a,t,a.guest?range(8,16):low?range(22,35):duck(a.id)?range(3,6):site===5?range(15,25):range(6,13));
@@ -1744,7 +1858,12 @@ const Wildlife=(()=>{
     }
     if(a.id!==80||water.feed>0)return;
     const u=t-a.landed,swimming=p.mode==='swim';
-    const bob=swimming?Math.sin(swimProgress(tr,t)*(tr.strokes||1)*2*Math.PI):Math.sin(u*5.1+a.phase);
+    // A short counterstroke also makes the head dip on a stationary
+    // turn. Lead the first forward stroke with the bill.
+    const age=swimming?t-tr.start:0,lead=tr?.lead||0;
+    const turn=lead?Math.sin(Math.PI*ease(age/lead)):0;
+    const bob=swimming?(.48*turn+Math.sin((age-lead)*(tr.hz||1)*2*Math.PI+.63)*
+      ease((age-lead+.094)/.18))*ease(age/.088)*ease((tr.duration-age)/.22):Math.sin(u*5.1+a.phase);
     const dip=swimming||water.settle!=null?0:Math.max(0,Math.cos(4.1*u+a.phase))**6*ease((u-.78)/.32);
     p.tilt=restFace[a.id]*((swimming?.047:.081)*bob-.79*dip);
     p.poseY*=1-.19*dip+.031*bob;
@@ -1832,9 +1951,14 @@ const Wildlife=(()=>{
         x+=u-trunk[0];z+=v-trunk[1];trunk=[u,v];
       }
     }
-    let water;
+    let water,circuit;
     if(duck(id)&&!a.at.bank){
-      if(!tr&&a.heading)[dx,dz]=a.heading;
+      if(!tr&&a.pond&&!a.away){
+        circuit=pondTrack(a);
+        [x,y,z]=pondPoint(circuit,t);
+        [dx,dz]=pondTangent(circuit,x,z);
+        mode='swim';
+      }else if(!tr&&a.heading)[dx,dz]=a.heading;
       if(mode!=='flight'){
         const dive=diver(id);
         if(rail(id)||id===109)y=swimLine(x,y,z);
@@ -1912,7 +2036,7 @@ const Wildlife=(()=>{
               else if(!depart)bearing=Math.atan2(tr.to[2]-tr.from[2],tr.to[0]-tr.from[0]);
             }else if(p.dx||p.dz){
               bearing=Math.atan2(p.dz,p.dx);
-              const turn=tr?.run?.lead??.45;
+              const turn=tr?.run?.lead??tr?.turnSpan??.45;
               if(tr?.turnFrom&&tr.turnAt==null&&t-tr.start<turn){
                 const delta=Math.atan2(tr.turnFrom[1],tr.turnFrom[0])-bearing;
                 bearing+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-ease((t-tr.start)/turn));
@@ -1928,6 +2052,12 @@ const Wildlife=(()=>{
           if(!a.path&&launch>t&&launch-t<.26)p.untilFlight=launch-t;
         }
       }
+    }
+    if(!low&&!a.path&&water&&!water.wading){
+      if(mode==='swim')paddlePose(p,t,circuit||tr);
+      else if(!tr&&a.lastSwim?.to===a.at&&t-a.landed<1.32&&!water.spin)
+        paddlePose(p,t,a.lastSwim);
+      water.landing=a.touchdown===a.landed;
     }
     if(a.notice&&!a.feeding)lookBack(a,p,t);
     return p;
@@ -2495,5 +2625,5 @@ const Wildlife=(()=>{
     id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥与总干渠木桩，沿西岸留意俯冲捕鱼':
     id===273||id===4?'西岸栏杆与居民楼前，留意渠坡觅食的小鸟':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
   return {notice,lookBack,groundTrack,groundHop,branchHop,turnOnFoot,chaseFly,seedLanding,seedHops,onFoot,listen,tailBeat,islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,routePace,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
-    alarm,checkShared,syncRoom,roomMember,mate,get paired(){return !!mandarin},get shared(){return !!room},get roomTime(){return room?.time}};
+    alarm,pondPosition,wakeAt,checkShared,syncRoom,roomMember,mate,get paired(){return !!mandarin},get shared(){return !!room},get roomTime(){return room?.time}};
 })();

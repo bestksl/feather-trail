@@ -2132,6 +2132,7 @@ const BirdFlight=(()=>{
       const call=calling?free*(.53+.47*cos(23*t+phase)):0;
       const steady=free*follow;
       const waterBeat=water&&a.mode==='swim'?active*(a.water?.nod??sin(6.35*clock+.5*sin(clock*2.24))):0;
+      const scull=(a.water?.scull||0)*active;
       const land=a.impact==null?0:detail*(pulse(a.impact,0,.068,.02,.136)-.21*pulse(a.impact,.16,.055,0,.097));
       const launch=a.untilFlight==null?0:detail*pulse(.26-a.untilFlight,.02,.13,.04,.07);
       const crouch=hop?max(hop.load,hop.land):0;
@@ -2165,7 +2166,7 @@ const BirdFlight=(()=>{
       const tailAngle=free*(water?.07:.19)*(flick-.27*follow)+.134*load-.114*push+
         (shake?.075*shake*sin(wave-1.28):0)-.124*stretch+
         .16*(action?.tail||0)+.036*rustle*sin(39*t+phase)+drive*(.115+.061*stroke);
-      const headYaw=(a.notice?.yaw||0)+relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
+      const headYaw=(a.notice?.yaw||0)-.033*scull+relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
         cock*.73+sky*(.36+style*.24)-.58*stretch)+.18*flutter;
       const headPitch=bow+(a.notice?.pitch||0)+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.43*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
         .167*turnBack-.69*strokes-.34*wing+.056*flutter+sky*.61-cock*.22+.16*stretch;
@@ -2187,7 +2188,7 @@ const BirdFlight=(()=>{
         neckDrop=(contact-hy)*ease(peck);
         hy+=neckDrop;
       }
-      const hz=side*depth*(.57*turnBack+.19*strokes)+.16*radius*sh;
+      const hz=side*depth*(.57*turnBack+.19*strokes)+.16*radius*sh-.022*scull*depth;
       // Use one position buffer and one draw for neck, torso, feet and tail.
       const p=attr.array;
       if(jointed){
@@ -2211,7 +2212,7 @@ const BirdFlight=(()=>{
         p[k+1]=x*sa+y*ca+rise+neckDrop*throat+tail*tailAngle*span+lift*depth*(.46+.15*strokes)+
           (puff*coverts-open*.37)*radius;
         p[k+2]=z*(1+puff+lift*.34+open*.61+tail*.46*stretch)+hz*throat+
-          tail*(.033*seek+.046*flutter+side*.062*stretch);
+          tail*(.033*seek+.046*flutter+side*.062*stretch+.018*scull);
       }
       for(let k=headStart*3;k<feetStart*3;k+=3){
         const y=rest[k+1]*cr-rest[k+2]*sr,z=rest[k+2]*cr+rest[k+1]*sr;

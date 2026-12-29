@@ -157,16 +157,6 @@ const FieldFlock=(()=>{
       wave:i%8,id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
-    // Waterfowl follow independent closed circuits. At landing the clock
-    // restarts at the home contact, with no discontinuity in the photo pose.
-    function glide(a,t){
-      const [x,z,rx,rz,rate,offset]=a.pond;
-      // Short feeding pauses between strokes give a photographer time to
-      // track the eye. The phase is continuous, including through each turn.
-      const phase=(t-a.landed)*rate+(a.landed?0:offset);
-      const u=phase-.105*sin(8*phase);
-      return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
-    }
     let last=-1,lastViewer;
     const startled=new Set(),flush=new Set(),guarded=new Set();
     // Watch the first ground bird that notices an approach. Its neighbours
@@ -379,7 +369,7 @@ const FieldFlock=(()=>{
           a.span=.95+.32*cos(t+a.phase);
           a.stretch=.085*sin(1.9*t+a.phase);
         }
-        if(a.pond&&!a.away)a.at=glide(a,t);
+        if(a.pond&&!a.away)a.at=Wildlife.pondPosition(a,t);
         if(a.waterside&&Wildlife.hunting(a,t))continue;
         // A second owl at the station has its own key and own glance.
         if(owlAlarm&&Wildlife.owlStop(a.id)!=null){
@@ -562,14 +552,6 @@ const FieldFlock=(()=>{
           p.poseY*=1-(a.roam?.19:.11)*lean;
           if(a.roam)p.poseX*=1+.035*lean;
         }
-        return p;
-      }
-      if(a.pond&&!a.trip&&!a.away){
-        const point=glide(a,t),next=glide(a,t+.04);
-        p.x=point[0];p.z=point[2];p.mode='swim';
-        p.dx=next[0]-p.x;p.dz=next[2]-p.z;
-        const yaw=viewer?.yaw||0;
-        p.flip=(p.dx*cos(yaw)+p.dz*sin(yaw)>0)!==(Wildlife.facing(a.id)>0);
         return p;
       }
       if(!a.trip&&a.key.startsWith('lake-')){

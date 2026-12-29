@@ -326,6 +326,8 @@ const World = (() => {
       if(o.material)materials.add(o.material);
       if(o.shadow)o.shadow.dispose();
     });
+    for(const g of ringShapes)if(g)geometries.add(g);
+    ringShapes.length=0;
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     spriteTex.forEach(tex=>tex.dispose());spriteTex.clear();
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
@@ -1335,7 +1337,7 @@ const World = (() => {
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1,0xfff9eb];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
-  const wakes=[],sprays=[],minnows=[],footfalls=[];
+  const wakes=[],sprays=[],minnows=[],footfalls=[],ringShapes=[];
   // A running bird leaves separate footprints in the water. Pack the rings
   // and ballistic droplets into one lazy draw, rebuilt from contact ages so
   // a second exposure never emits another splash or moves the previous one.
@@ -1429,7 +1431,7 @@ const World = (() => {
       // A rail makes one soft landing ring, not a sudden replacement of
       // all its footprints by the generic swimming wake.
       const rail=b.id===80||b.id===81;
-      if(rail&&settle==null&&b.mode!=='swim'&&rippleAge==null&&!feed){
+      if(rail&&!b.water.path&&settle==null&&b.mode!=='swim'&&rippleAge==null&&!feed){
         continue;
       }
       if(rippleAge>=1.4)continue;
@@ -1439,12 +1441,32 @@ const World = (() => {
       // sends out a single short-lived ripple on the upstream side.
       const wading=b.water.wading,spin=b.water.spin;
       if(wading&&(reduce||!splash&&wavePhase==null))continue;
-      for(let j=0;j<(wading||settle!=null?1:rail||spin?2:3);j++){
+      const stroke=b.water.path;
+      // Resting birds leave a short landing ring. Continuous, expanding
+      // circles are reserved for actual contact or feeding.
+      const idle=!wading&&!stroke&&!spin&&settle==null&&rippleAge==null&&!feed&&b.mode!=='swim';
+      if(idle&&(!splash||!b.water.landing))continue;
+      const count=wading||idle||settle!=null?1:rail||spin?2:3;
+      // Broader, dimmer rings stay legible at a grazing camera angle.
+      // All visible individuals share just these two geometries.
+      const shape=ringShapes[stroke?1:0]??=new T.RingGeometry(stroke?.824:.955,1,40).rotateX(-Math.PI/2);
+      for(let j=0;j<count;j++){
         let ring=wakes[used++];
         if(!ring){
-          ring=new T.Mesh(new T.RingGeometry(.955,1,40).rotateX(-Math.PI/2),
+          ring=new T.Mesh(shape,
             new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
           wakes.push(ring);scene.add(ring);
+        }else ring.geometry=shape;
+        if(stroke){
+          const mark=ring.userData;
+          if(!Wildlife.wakeAt(b.water,j,mark)){ring.visible=false;used--;break}
+          const f=mark.age,r=(.6+3.2*f)*stroke.width+.029+.13*f;
+          ring.visible=true;
+          ring.position.set(mark.x,mark.y+.009,mark.z);
+          ring.rotation.y=mark.angle;
+          ring.scale.set(r,1,r*.79);
+          ring.material.opacity=.25*(1-f)**1.5;
+          continue;
         }
         if(settle!=null){
           const f=settle/.78,r=.089+.376*f;
@@ -1465,7 +1487,7 @@ const World = (() => {
           ring.material.opacity=.24*(1-f)*spin.strength;
           continue;
         }
-        const f=wavePhase??(rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1);
+        const f=wavePhase??(rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading||idle?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1);
         const r=(rail?.092+.28*f:.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*(rail?.4:.78):0;
         ring.visible=true;
         const foot=b.water.impact;
