@@ -62,7 +62,7 @@ const FieldFlock=(()=>{
           !valid(x+hopLength/2,z-hopSway)||!valid(x+hopLength/2,z+hopSway))return;
       }
       if(reserved.some(([a,b,owner])=>owner!==replace&&abs(u-a)<1.04&&abs(v-b)<.69))return;
-      const spots=offsets.map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving}));
+      const spots=offsets.map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving,groundClear:valid}));
       if(replace)reserved.splice(reserved.findIndex(q=>q[2]===replace),1);
       reserved.push([u,v,spots]);
       return spots;
@@ -341,6 +341,7 @@ const FieldFlock=(()=>{
         }
         if(a.trip){
           if(t<a.trip.start+a.trip.duration)continue;
+          a.touchdown=a.trip.type==='flight'?t:undefined;
           a.at=a.trip.to;a.trip=null;a.away=a.at===a.refuge;a.landed=t;a.firstVisit=false;
           a.alertUntil=a.arrival=0;
           if(a.party){a.pauseAt=null;a.paused=0;a.warned=-Infinity}
@@ -496,7 +497,7 @@ const FieldFlock=(()=>{
         }
         if(a.stones&&!reduce){
           const span=3.2+.33*sin(a.phase),elapsed=t-a.landed;
-          const cycle=Math.floor(elapsed/span),u=elapsed%span;
+          const cycle=Math.floor(elapsed/span),u=Math.max(0,elapsed-cycle*span);
           const launch=blend((u-.61)/.37),k=cycle%2?1-launch:launch;
           const [first,second]=a.stones,dx=second[0]-first[0],dz=second[2]-first[2];
           const dip=abs(u-1.23)<.15?cos((u-1.23)*Math.PI/.3)**2:0;
@@ -506,10 +507,12 @@ const FieldFlock=(()=>{
           p.dx=cycle%2?-dx:dx;p.dz=cycle%2?-dz:dz;
           const load=blend((u-.44)/.13)*blend((.69-u)/.12)+blend((u-.95)/.095)*blend((1.19-u)/.14);
           p.gait={heading:Math.atan2(p.dz,p.dx),hop:lift,rise:.34*lift,dip,load,
+            jump:launch,clock:elapsed+a.phase,
             feet:[{x:-.016,y:0,lift:0},{x:.016,y:0,lift:0}]};
           p.action={stage:lift>.02?'跨石短跳':dip>.1?'啄虫':u<1.24?'急停':'摆尾',tail:Wildlife.tailBeat(elapsed,a.phase)*(1-.78*lift)+.29*load};
           Wildlife.chaseFly(a,p,u-1.23,cycle);
           Wildlife.turnOnFoot(p.gait,u,span,cycle);
+          p.dx=cos(p.gait.heading);p.dz=sin(p.gait.heading);
           return p;
         }
         if(a.id===9||a.id===1){
@@ -519,7 +522,7 @@ const FieldFlock=(()=>{
         // Thrushes take two short steps before probing, then hop and turn.
         const span=3.9+.54*cos(a.phase);
         const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
-        const cycle=Math.floor(elapsed/span),u=elapsed%span;
+        const cycle=Math.floor(elapsed/span),u=Math.max(0,elapsed-cycle*span);
         const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
         const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
         // Compress, push off, then settle. Change direction only on the
@@ -529,21 +532,24 @@ const FieldFlock=(()=>{
         const stride=a.id===22?.065*walk+.09*one+.055*two:.16*one+.115*two;
         const side=cycle%2?.275-stride:stride;
         const lift=reduce?0:4*(one*(1-one)+two*(1-two));
-        p.x+=side;if(a.id!==22)p.z+=.044*sin(side*11.43);
+        let heading;
+        if(a.id===22)heading=Wildlife.groundTrack(a,p,soil,side,cycle%2?-1:1,two,true,.275);
+        else {p.x+=side;p.z+=.044*sin(side*11.43)}
         const ground=soil(p.x,p.z);
         p.y=ground+liftY+.084*lift;
-        p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
         if(a.id===22){
           const feet=[0,1].map(i=>{
             const f=Wildlife.stride(walk,i);
             const x=.065*(f.at-walk)*(1-lift);
-            const dy=soil(p.x+(cycle%2?-x:x),p.z)-ground;
+            const dy=soil(p.x+p.dx*x,p.z+p.dz*x)-ground;
             return {x,y:dy+(reduce?.01:.027)*f.lift,lift:f.lift};
           });
-          p.gait={feet,soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading:Math.PI*(cycle%2+two)};
+          p.gait={feet,soil,clearance:liftY,rise:.084*lift,dip:lean,hop:lift,heading,
+            stride:walk,stepSize:.065,steps:2,jump:(one+two)%1,clock:reduce?null:elapsed+a.phase};
           p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
           if(!reduce)Wildlife.listen(a,p,u,1.39,cycle);
         }else{
+          p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;
           if(a.roam)p.poseX*=1+.035*lean;
@@ -3537,7 +3543,14 @@ const ShushanLocal=(()=>{
       // branch beyond it, outside the forest path and clear of the water.
       const ground=(id,x,z,treeIndex,stop=0)=>{
         const [tx,ty,tz]=tree[treeIndex];
-        roostSeats.push({id,stop,feeding:true,home:[x,soilY(x,z)+.013,z],refuge:[tx,ty,tz],
+        const y=soilY(x,z),home=[x,y+.013,z];
+        // On the narrow practice verge follow the contour of the actual
+        // terrain so the thrush walks and pecks on the same level.
+        if(id===22){
+          const dz=soilY(x,z+.2)-y;
+          if(abs(dz)>.002)home.groundBearing=Math.atan((y-soilY(x+.2,z))/dz);
+        }
+        roostSeats.push({id,stop,feeding:true,home,refuge:[tx,ty,tz],
           size:.98,face:x<0?1:-1});
       };
       ground(22,-1.82,7.1,1);

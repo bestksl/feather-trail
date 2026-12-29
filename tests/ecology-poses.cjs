@@ -31,7 +31,10 @@ const host=new URL(process.argv[2]);assert.equal(host.hostname,'127.0.0.1');
         let t=1;
         // A perched owl may face forward for an entire visit. Survey more
         // outings for the rear pose without forcing its orientation or gaze.
-        const visits=river?14:night?12:3;
+        // A hoopoe only shakes its bill after a failed probe. Allow further
+        // forest outings if all visible attempts succeeded or raised the crest.
+        // On the river, stone-hoppers and running birds use different sites.
+        const visits=river?36:night?12:10;
         for(let run=0;run<visits&&stages.some(s=>!sightings[s]);run++){
           if(run){
             World.center(cam.place,null,!river);t=1;

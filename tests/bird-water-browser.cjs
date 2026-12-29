@@ -9,7 +9,7 @@ function snapshot(){
     birds:Wildlife.ids().map(id=>{
       const {x,y,z,mode}=Wildlife.sample(id,clock);
       return {id,name:World.birds[id].name,x,y,z,mode,visible:group.find(b=>b.id===id)?.visible,
-        margin:Heng.waterDist(x,z),above:y-(z<20?-.27:5.73)};
+        margin:Heng.waterDist(x,z),above:y-Heng.waterAt(x,z)};
     })};
 }
 (async()=>{
@@ -74,7 +74,7 @@ function snapshot(){
               flight.add(id);
             }else{
               if(flight.delete(id))out.landings.push(point);
-              if(margin<=0||y<=(z<20?-.27:5.73))out.errors.push(point);
+              if(margin<=0||y<=Heng.waterAt(x,z))out.errors.push(point);
             }
           }
         }
