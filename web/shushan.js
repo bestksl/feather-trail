@@ -2084,7 +2084,9 @@ const ShushanLocal=(()=>{
       const bole=base.clone().lerp(mid,.49);
       plantStem(base,r);
       branch(base,mid,r);branch(mid,top,r*.63);rootFlare(x,z,r);
-      obstacles.push({x,z,r:r*1.14,top:top.y,bark:seat?[bole.x,bole.y,bole.z,r*.81]:null});
+      const dy=mid.y-base.y;
+      obstacles.push({x,z,r:r*1.14,top:top.y,bark:seat?[bole.x,bole.y,bole.z,r*(1-.49*.38),
+        (mid.x-base.x)/dy,(mid.z-base.z)/dy,-.38*r/dy,8]:null});
       for(let j=0;j<(deep?3:6);j++){
         const a=j*2.39+x+z,s=h*(.13+.16*rnd()),p=mid.clone().lerp(top,rnd()*.88);
         const q=p.clone().add(new V(cos(a)*s,h*(.1+.2*rnd()),sin(a)*s));
@@ -2482,7 +2484,7 @@ const ShushanLocal=(()=>{
     // At each new stop there are two independent landing pairs. The perch
     // meshes have a level grip at the feet and a separate branch farther
     // along the edge of the clearing for manual flight practice.
-    function stopPerch(stop,distance,side,delta,height){
+    function stopPerch(stop,distance,side,delta,height,climb=false){
       // The pavilion opens downhill. Its established perches remain on
       // the uphill side, independent of the initial view through the posts.
       const st=stations[stop],yaw=stop===10?0:st.yaw;
@@ -2544,9 +2546,11 @@ const ShushanLocal=(()=>{
         }
         seed=saved;
       }
-      if(stop===5&&distance>9&&distance<11&&!night){
-        const p=base.clone().lerp(stem,.78);
-        return Object.assign([p.x+.13,p.y,p.z+.18],{trunk:[p.x,p.z]});
+      if(climb||stop===5&&distance>9&&distance<11&&!night){
+        const p=base.clone().lerp(stem,.74),r=.2*(1-.74*.38);
+        const a=Math.atan2(st.z-p.z,st.x-p.x)+(side>0?.97:-.97);
+        const profile=[p.x,p.y,p.z,r,0,0,-.076/(stem.y-base.y),8];
+        return Object.assign([p.x+r*cos(a),p.y,p.z+r*sin(a)],{trunk:[p.x,p.z],bole:r,profile});
       }
       return [x,seat.y+.039,z];
     }
@@ -2575,8 +2579,8 @@ const ShushanLocal=(()=>{
     const savedDetail=detailSeed,savedSeed=seed;
     for(const stop of [7,8,9]){
       const id=night?29:[0,10,11][stop-7];
-      const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95);
-      const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62);
+      const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95,id===11);
+      const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62,id===11);
       if(stop===7){
         roostSeats.push({id,stop,home:night?shallows:stake,refuge:home,size:1,face:-1,waterside:true});
         if(!night)roostSeats.push({id:6,stop,home:shallows,refuge,size:1,face:-1,waterside:true});

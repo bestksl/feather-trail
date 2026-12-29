@@ -856,10 +856,12 @@ const Wildlife=(()=>{
     reserveRoost(members);
     feeding=!reduce&&life?.feeding?Fishing.grounds(life):null;
     // Keep woodpeckers on the path-facing flank of an actual bole.
-    bark=trunks.map(([x,y,z,r])=>{
-      const dx=-x,dz=(id>=4?16:11.6)-z,d=Math.hypot(dx,dz)||1,side=x>0?1:-1;
-      const edge=(r*.9+.044)*side;
-      return Object.assign([x+(dx*r*.62+dz*edge)/d,y,z+(dz*r*.62-dx*edge)/d],{trunk:[x,z],bole:r});
+    // A bark profile is [x,y,z,r, leanX,leanZ, taper, sides,yaw].
+    // Old and scanned trees provide a circular section at the grip.
+    bark=trunks.map(profile=>{
+      const [x,y,z,r]=profile;
+      const a=Math.atan2((id>=4?16:11.6)-z,-x)+(x>0?-.98:.98);
+      return Object.assign([x+r*Math.cos(a),y,z+r*Math.sin(a)],{trunk:[x,z],bole:r,profile});
     });
     room=null;entry=null;landSeats=null;
     lakeView=null;lastSurvey=lastArrival=0;
@@ -1774,8 +1776,8 @@ const Wildlife=(()=>{
       poseX=1-.023*look-breath*.35;
       poseY=1+a.stretch*look+breath;
     }
-    const trunk=!tr&&driller(id)&&a.at.trunk;
-    let tilt=0;
+    let trunk=!tr&&driller(id)&&a.at.trunk;
+    let tilt=0,climb;
     if(trunk){
       // A short wind-up, rapid strikes with recoil, then inspection. Sample
       // the same phase for every exposure, including synchronised rooms.
@@ -1784,12 +1786,17 @@ const Wildlife=(()=>{
       const seed=Math.sin(a.phase*29.7+a.landed*1.7+cycle*37.1)*413.7;
       const roll=seed-Math.floor(seed);
       const u=elapsed%4.6-.84-roll*.7;
-      const strike=u>=0&&u<.225*(3+Math.floor(roll*5))&&!low&&roll<.78;
-      const f=u/.225%1;
+      const interval=(id===183?.162:id===184?.241:id===185?.186:id===352?.218:.225)*
+        (1+.052*Math.sin(id*.77+cycle*1.37+a.phase));
+      const strike=u>=0&&u<interval*(3+Math.floor(roll*5))&&!low&&roll<.78;
+      const f=u/interval%1;
       // A fast push to the bark and a slower recoil, with a little less
       // swing on the second and following strikes. Pivot stays on the toes.
-      const tap=strike?ease((f-.18)/.24)*(1-ease((f-.42)/.41))*(.94+.06*Math.cos(Math.floor(u/.225)*2.3)):0;
-      tilt=restFace[id]*(.409+.016*Math.sin(t*2.7+a.phase)-.15*tap);
+      const pulse=strike?ease((f-.18)/.24)*(1-ease((f-.42)/.41)):0;
+      const tap=pulse*(.94+.06*Math.cos(Math.floor(u/interval)*2.3));
+      climb={profile:a.at.profile,strike:pulse,wind:strike?ease(f/.18)*ease((.36-f)/.18):0,
+        scan:low?0:Math.sin(t*2.7+a.phase),rise:0,reach:0,grip:0,angle:0,step:0};
+      tilt=restFace[id]*(.409+.016*climb.scan-.15*tap);
       poseY=1-.018*tap;
       if(!low&&!a.path&&a.at.bole){
         // Hold each grip between short bounds. Spread the climb over
@@ -1808,10 +1815,21 @@ const Wildlife=(()=>{
         const reach=4*(first*(1-first)+second*(1-second)+third*(1-third));
         const grip=local<t1+.21?t1:local<t2+.23?t2:t3;
         const brace=ease((local-grip+.096)/.096)*(1-ease((local-grip)/.068));
+        const gain=(local<t2?.32:local<t3?.4:.28)*(cycle%2?-1:1);
+        climb.grip=step%1;climb.reach=reach;climb.brace=brace;
+        climb.step=Math.floor(step)+3*cycle;
+        climb.rise=gain*.166;
+        climb.angle=gain*Math.min(1.04,.13/Math.hypot(u,v))*(a.face||1);
         y+=offset*.166+.008*reach;
         tilt+=restFace[id]*(.045*brace-.032*reach);
         poseY+=.025*reach-.048*brace;
         action={stage:strike?'叩击':step%1?'绕干':'贴干观察'};
+      }
+      const skin=climb.profile?.skin;
+      if(skin){
+        const row=9+(y-a.at[1])*skin.perMetre,i=Math.floor(row)*2,f=row%1,c=skin.centres;
+        const u=c[i]*(1-f)+c[i+2]*f,v=c[i+1]*(1-f)+c[i+3]*f;
+        x+=u-trunk[0];z+=v-trunk[1];trunk=[u,v];
       }
     }
     let water;
@@ -1851,6 +1869,7 @@ const Wildlife=(()=>{
     const rear=rearPose&&!tr;
     const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,fromRear:rearPose&&!!tr,tree:tr?undefined:a.at.tree,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
+    if(climb)p.climb=climb;
     if(!tr)feeding?.pose(a,t,p);
     if(id===7&&water&&mandarin&&(a===mandarin||a===mandarin.leader))accompany(a,p,t);
     if(!low&&!a.path&&rail(id)&&water)railPose(a,p,t);

@@ -734,6 +734,18 @@ const World = (() => {
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     let glance=null,tilt=a.tilt;
+    if(a.climb&&masks[plate]&&depth>.08){
+      const size=s*body;
+      if(size>7&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
+        const compact=size<74,rigKey='bark:'+plate+':'+key+(compact?':small':'');
+        let rig=rigs.get(rigKey);
+        if(!rig){rig=BirdFlight.climber(b,im,masks[plate],eye,compact);rigs.set(rigKey,rig)}
+        const frame=rig.pose(a,camera,cam,scale(),body);
+        return {id,key,x,y,z,mode,air,wing,flight:false,clinging:true,rig,rigKey,length:body,plate,
+          inFrame:frame.visible,maskKey:id,tree:a.tree,guest:a.guest,shared:a.shared,wait:a.wait,
+          action:a.action,stage:a.action?.stage,flip,...frame};
+      }
+    }
     // The same world-space heading is used at wide angle and in the
     // finder. Keep a cheap silhouette for dots, never skin off-screen.
     if(a.bearing!=null&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&

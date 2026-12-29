@@ -62,6 +62,77 @@ const Woodland=(()=>{
       return false;
     };
   }
+  // Intersect the same indexed triangles used by autofocus at 2.5 cm
+  // intervals. In this part of the local scan the two stems are separated
+  // along X. Also index just the triangles within 2 cm of each grip layer
+  // for a final contact correction when a foot stops moving.
+  function barkSkins(g){
+    const pos=g.attributes.position,I=g.index.array;
+    const rows=Array.from({length:37},()=>[[],[]]);
+    const bands=Array.from({length:37},()=>[[],[]]);
+    function cross(row,h,u,v){
+      const y=pos.getY(u),dy=pos.getY(v);
+      if((y<h)===(dy<h))return;
+      const f=(h-y)/(dy-y),x=pos.getX(u),z=pos.getZ(u);
+      row.push(x+f*(pos.getX(v)-x),z+f*(pos.getZ(v)-z));
+    }
+    for(let i=0;i<I.length;i+=3){
+      const a=I[i],b=I[i+1],c=I[i+2],u=pos.getY(a),v=pos.getY(b),w=pos.getY(c);
+      const lo=Math.floor(40*Math.min(u,v,w))-62,hi=Math.floor(40*Math.max(u,v,w))-63;
+      if(lo>37||hi< -1)continue;
+      const side=pos.getX(a)<.24?0:1;
+      for(let j=Math.max(0,lo-1);j<=Math.min(36,hi+1);j++)bands[j][side].push(i);
+      for(let j=Math.max(0,lo);j<=Math.min(36,hi);j++){
+        const row=rows[j][side],h=(63+j)/40;
+        cross(row,h,a,b);cross(row,h,b,c);cross(row,h,c,a);
+      }
+    }
+    const rays=new Float32Array(192);
+    for(let i=0;i<96;i++){
+      rays[2*i]=Math.cos(i*Math.PI/48);rays[2*i+1]=Math.sin(i*Math.PI/48);
+    }
+    return [0,1].map(side=>{
+      const axis=new Float32Array(74),rims=new Float32Array(37*96);
+      let radius=0;
+      for(let j=0;j<rows.length;j++){
+        const row=rows[j][side];
+        let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity;
+        for(let i=0;i<row.length;i+=2){
+          left=Math.min(left,row[i]);right=Math.max(right,row[i]);
+          near=Math.min(near,row[i+1]);far=Math.max(far,row[i+1]);
+        }
+        const u=axis[2*j]=(left+right)*.5,v=axis[2*j+1]=(near+far)*.5;
+        for(let m=0;m<96;m++){
+          const dx=rays[2*m],dz=rays[2*m+1];
+          let r=0;
+          for(let i=0;i<row.length;i+=4){
+            const x=row[i]-u,z=row[i+1]-v,w=row[i+2]-u,h=row[i+3]-v;
+            if((x*dz<z*dx)===(w*dz<h*dx))continue;
+            r=Math.max(r,(x*h-z*w)/(dx*(h-z)-dz*(w-x)));
+          }
+          rims[j*96+m]=r||Math.min(right-left,far-near)*.5;
+          if(j===9)radius+=rims[j*96+m]/96;
+        }
+      }
+      const ray=new T.Ray(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),hit=new T.Vector3();
+      function snap(x,y,z,dx,dy,dz){
+        const ids=bands[Math.round(y*40)-63]?.[side];
+        if(!ids)return 0;
+        ray.direction.set(dx,dy,dz);
+        ray.origin.set(x,y,z).addScaledVector(ray.direction,-.018);
+        let distance=.036;
+        for(let j=0;j<ids.length;j++){
+          const i=ids[j];
+          a.fromBufferAttribute(pos,I[i]);b.fromBufferAttribute(pos,I[i+1]);c.fromBufferAttribute(pos,I[i+2]);
+          if(!ray.intersectTriangle(a,b,c,false,hit))continue;
+          const d=hit.sub(ray.origin).dot(ray.direction)/ray.direction.lengthSq();
+          if(d<distance)distance=d;
+        }
+        return distance<.036?distance-.018:0;
+      }
+      return {axis,rims,radius,snap};
+    });
+  }
   function create(scene,images,canvas){
     const source=k=>images[k]?.naturalWidth?images[k]:images[k+'-small'];
     const textureImage=source('woods'),owned=[];
@@ -176,22 +247,36 @@ const Woodland=(()=>{
     const sky=new T.Mesh(new T.BoxGeometry(4,4,4),bg);
     sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
     const gs=TrailGS.attach(scene);
-    // Sample the scanned bole, which leans away from the collision cylinder.
-    function barkSlice(tree,y){
-      tree.updateMatrixWorld();
-      const g=tree.geometry,xyz=g.attributes.position,I=g.index;
-      const a=new T.Vector3(),b=new T.Vector3(),box=new T.Box3();
-      for(let j=0;j<I.count;j++){
-        a.fromBufferAttribute(xyz,I.getX(j)).applyMatrix4(tree.matrixWorld);
-        b.fromBufferAttribute(xyz,I.getX(j%3===2?j-2:j+1)).applyMatrix4(tree.matrixWorld);
-        if((a.y<y)!==(b.y<y))box.expandByPoint(a.lerp(b,(y-a.y)/(b.y-a.y)));
+    // The scan has two separate stems below the higher forks. Work in
+    // tree-local coordinates, once for all scales and rotations, so a
+    // small tree never puts the top grip in a gap between branches.
+    const skins=barkSkins(bark);
+    function barkSlice(tree){
+      const {x,z}=tree.position,k=tree.scale.x,dy=tree.scale.y;
+      const y=tree.position.y+1.8*dy,yaw=tree.rotation.y,c=Math.cos(yaw),s=Math.sin(yaw);
+      let best=Infinity,profile;
+      for(const {axis,rims,radius,snap} of skins){
+        const hx=x+k*(axis[18]*c+axis[19]*s),hz=z+k*(axis[19]*c-axis[18]*s);
+        const d=hx*hx+(hz-11.6)**2;
+        if(d>=best)continue;
+        best=d;
+        const centres=new Float32Array(axis.length);
+        for(let j=0;j<axis.length;j+=2){
+          centres[j]=x+k*(axis[j]*c+axis[j+1]*s);
+          centres[j+1]=z+k*(axis[j+1]*c-axis[j]*s);
+        }
+        profile=[centres[18],y,centres[19],radius*k];
+        profile.skin={centres,rims,k,yaw,perMetre:40/dy,
+          contact(px,py,pz,axis){
+            const u=px-x,v=pz-z;
+            return snap((u*c-v*s)/k,(py-tree.position.y)/dy,(v*c+u*s)/k,
+              (axis.x*c-axis.z*s)/k,axis.y/dy,(axis.z*c+axis.x*s)/k);
+          }};
       }
-      if(box.isEmpty())return null;
-      const center=box.getCenter(a),size=box.getSize(b);
-      return [center.x,y,center.z,Math.min(size.x,size.z)*.48];
+      return profile;
     }
     const obstacles=GROVE.obstacles.map(([x,z,r],i)=>({x,z,r,
-      bark:i<8&&trunks[i]?barkSlice(trunks[i],1.65+(i%3)*.26):null})),occluders=trunks.slice();
+      bark:i<8&&trunks[i]?barkSlice(trunks[i]):null})),occluders=trunks.slice();
     const proxyMaterial=new T.MeshBasicMaterial({colorWrite:false,transparent:true,depthWrite:true});
     const unit=new T.SphereGeometry(1,12,8);
     for(const [x,y,z,sx,sy,sz] of GROVE.masks){
