@@ -42,6 +42,22 @@ async function check(browser,width,height,play){
     },id);
     assert.deepEqual(state,[place,id,season,true,true,peers,race,false,null]);
   };
+  // Exercise R only for fresh starts. The same-season re-entry cases must
+  // preserve the destination selected by the player until it is checked.
+  const checkHome=async id=>{
+    const home=await page.evaluate(()=>{
+      const {x,z}=cam;
+      try{
+        cam.x=x+14;cam.z=z+3;
+        Waypoint.home();
+        const goal=Waypoint.goal;
+        return !!goal&&Math.hypot(goal.x-x,goal.z-z)<.04;
+      }finally{
+        Waypoint.clear();cam.x=x;cam.z=z;
+      }
+    });
+    assert.ok(home,'return route missed starting point '+id);
+  };
   try{
     page.on('pageerror',e=>errors.push(e.message));
     page.on('websocket',ws=>errors.push(ws.url()));
@@ -74,7 +90,7 @@ async function check(browser,width,height,play){
     await selected(22);await tap('[data-gate="24"]');await selected(24);await cancel();
     if(play){
       await tap('#sunrise');await tap('#enterSite');await selected(22);
-      await tap('[data-count="0"]');await tap('#startGame');await arrived(4,22,0,false);
+      await tap('[data-count="0"]');await tap('#startGame');await arrived(4,22,0,false);await checkHome(22);
       // Re-enter the very same scene and season with a new gate and an ally.
       await tap('#place');await tap('#enterSite');await tap('[data-gate="23"]');
       await tap('[data-count="1"]');await tap('#startGame');await arrived(4,22,1,false);
@@ -88,6 +104,7 @@ async function check(browser,width,height,play){
       await tap('[data-gate="36"]');await selected(36);await layout();
       await tap('[data-count="0"]');await tap('#startGame');await tap('#replaceRace');await arrived(4,36,0,false);
       assert.ok(await page.evaluate(()=>Math.abs(cam.yaw)<.01&&cam.pitch>0));
+      await checkHome(36);
       // Change season to begin a fresh lake visit. No unselected region may
       // donate its entrance index, even if the other park also has that stop.
       for(const [id,season] of [[14,3],[4,0],[8,1],[12,2],[0,3]]){
@@ -95,7 +112,7 @@ async function check(browser,width,height,play){
         await tap('[data-season="'+['spring','summer','autumn','winter'][season]+'"]');
         await tap('#enterSite');await selected(0);
         await tap('[data-gate="'+id+'"]');await tap('[data-count="0"]');await tap('#startGame');
-        await arrived(8,id,0,false,season);
+        await arrived(8,id,0,false,season);await checkHome(id);
         if(id===14){
           await tap('#place');await tap('#enterSite');await selected(14);
           assert.equal(await page.innerText('#gateTitle'),'导航至');
@@ -103,9 +120,18 @@ async function check(browser,width,height,play){
           assert.equal(await page.innerText('#navName'),'望蜀台');
         }
       }
+      // South was a navigation target above and west was a team start.
+      // Also enter each one as a fresh solo trip in daytime.
+      for(const [id,season] of [[23,0],[24,1]]){
+        await tap('#place');await tap('[data-scene="4"]');
+        await tap('[data-season="'+['spring','summer'][season]+'"]');
+        await tap('#enterSite');await tap('[data-gate="'+id+'"]');
+        await tap('[data-count="0"]');await tap('#startGame');
+        await arrived(4,id,0,false,season);await checkHome(id);
+      }
     }
     assert.deepEqual(errors,[]);
-    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and nine real starts':'');
+    console.log('PASS',width,height,'gate picker, wardrobe, cancellation, other sites',play?'and nine solo starts with return routes':'');
   }finally{await page.close()}
 }
 (async()=>{
