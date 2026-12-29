@@ -160,8 +160,12 @@ const Ridge=(()=>{
     }
     function finish(b,mat,block=true,shadow=true){
       if(b instanceof Map){
-        for(const cell of b.values())finish(cell,mat,block,shadow);
-        return;
+        let sample;
+        for(const cell of b.values()){
+          const mesh=finish(cell,mat,block,shadow);
+          sample??=mesh;
+        }
+        return sample;
       }
       if(!b.ix.length){mat.dispose();return}
       const g=new T.BufferGeometry();
@@ -1094,8 +1098,8 @@ const Ridge=(()=>{
     }
     const matte=opts=>new T.MeshLambertMaterial({vertexColors:true,...opts});
     finish(sign,matte({map:labels,emissiveMap:labels,emissive:night?0x9cacc2:0x616161}),false);
-    finish(boards,new T.MeshPhongMaterial({vertexColors:true,map:woodMap,shininess:13,specular:0x392f22}));
-    finish(iron,new T.MeshPhongMaterial({vertexColors:true,shininess:30,specular:0x695e49}));
+    const plank=finish(boards,new T.MeshPhongMaterial({vertexColors:true,map:woodMap,shininess:13,specular:0x392f22}));
+    const rail=finish(iron,new T.MeshPhongMaterial({vertexColors:true,shininess:30,specular:0x695e49}));
     const mast=matte();
     mast.onBeforeCompile=s=>{
       // A little high-altitude haze, clear of the denser mist under the trees.
@@ -1104,7 +1108,7 @@ const Ridge=(()=>{
     };
     const transmitter=finish(truss,mast,true,false);
     transmitter.name='大蜀山发射台';
-    finish(lights,new T.MeshBasicMaterial({vertexColors:true,fog:false}),false,false);
+    const towerLights=finish(lights,new T.MeshBasicMaterial({vertexColors:true,fog:false}),false,false);
     const rings=canvas(256,256);
     rings.fillStyle='#392418';rings.fillRect(0,0,256,256);
     for(let i=120;i>0;i-=3){
@@ -1155,7 +1159,7 @@ const Ridge=(()=>{
       `);
     };
     finish(basalt,rockMat);finish(litter,rockMat);
-    return {low,bank,rock,restPoints,dispose:()=>maps.forEach(t=>t.dispose())};
+    return {low,bank,rock,restPoints,lensSamples:[plank,rail,transmitter,towerLights],dispose:()=>maps.forEach(t=>t.dispose())};
   }
   function build(...args){
     const job=assemble(...args);

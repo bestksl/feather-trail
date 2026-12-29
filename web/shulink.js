@@ -33,6 +33,31 @@ const ShuLink=(()=>{
     [-8.64,-2065.51],[-117.75,-2055.83],[-154.42,-2054.15]
   ];
   const entry=[lake,fushan[0]],exit=[gate,west[0]],junction=[east[0],west.at(-1)];
+  // Only the visible wheels and their contact shadows need the thickness
+  // of the surface. Keep the continuous survey grade for route planning.
+  const lanes=[0,.048,.065];
+  const aprons=[
+    [[[-154.1,-2018],...junction,[-155,-2160]],5.5,.102],
+    [[[-282,-1454],[-25,-1454]],7,.103],
+    [[[818,-2011],[807,-2127],[790,-2245]],9.6,.104],
+    [[east[10],west[7]],4.75,.08],
+    [[west[0],[2216.8,-2212]],2.6,.081],
+    [entry,2.53,.086],[exit,3.26,.095]
+  ];
+  function pavement(x,z){
+    let top=z>junction[0][1]?lanes[1]:lanes[2];
+    for(let i=0;i<aprons.length;i++){
+      const strip=aprons[i],p=strip[0],w=strip[1];
+      for(let k=1;k<p.length;k++){
+        const a=p[k-1],b=p[k],u=x-a[0],v=z-a[1],dx=b[0]-a[0],dz=b[1]-a[1];
+        const t=(u*dx+v*dz)/(dx*dx+dz*dz);
+        // The exit seam belongs to the next lane. Junction slabs include both ends.
+        if(t<0||t>1||(t===1&&(p===entry||p===exit)))continue;
+        if((u-dx*t)**2+(v-dz*t)**2<=w*w)top=max(top,strip[2]);
+      }
+    }
+    return top;
+  }
   // Median openings at Fenglin Rd (305872549, 909023148) and way 320612099.
   const links=[junction,[east[7],west[13]],[east[8],west[12]],[east[10],west[7]]];
   const roads=[entry,fushan,east,west,...links,exit];
@@ -290,7 +315,7 @@ const ShuLink=(()=>{
     function carriage(line,mode){
       const rows=sections(line);
       const r=mode===1?4.65:5.8;
-      band(rows,-r,r,mode===1?.048:.065,0x656c70,mode);
+      band(rows,-r,r,lanes[mode],0x656c70,mode);
       // Exterior cycle stripe, drainage channel and a continuous footway.
       for(const s of mode===1?[-1,1]:[1]){
         const extra=(a,b,y,c)=>band(rows,min(s*a,s*b),max(s*a,s*b),y,c,0);
@@ -306,16 +331,10 @@ const ShuLink=(()=>{
     carriage(fushan,1);carriage(eastern,2);carriage(western,2);
     // Keep the turn apron open across the kerbs. Short sections of the
     // adjacent streets follow the drop back to the distant city plane.
-    function branch(line,r,t){
-      band(sections(line,3),-r,r,t,0x666d70,0,ground);
+    for(const [line,r,t] of aprons){
+      if(line===entry||line===exit)band(sections(line),-r,r,t,0x528b80,3);
+      else band(sections(line,3),-r,r,t,0x666d70,0,ground);
     }
-    branch([[-154.1,-2018],...junction,[-155,-2160]],5.5,.102);
-    branch([[-282,-1454],[-25,-1454]],7,.103);
-    branch([[818,-2011],[807,-2127],[790,-2245]],9.6,.104);
-    branch([east[10],west[7]],4.75,.08);
-    branch([west[0],[2216.8,-2212]],2.6,.081);
-    band(sections(entry),-2.53,2.53,.086,0x528b80,3);
-    band(sections(exit),-3.26,3.26,.095,0x528b80,3);
     function paving(){
       const g=geometry(positions,faces);
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -618,5 +637,5 @@ const ShuLink=(()=>{
     instances(crowns,leaves?new T.PlaneGeometry():new T.DodecahedronGeometry(.5),leaves||solid,'行道树冠');
     return {updateSigns,dispose(){atlas?.dispose();cover?.dispose()}};
   }
-  return {supported,open,lake,gate,contains,distance,floor,ground,path,route,rideLane,chart,create};
+  return {supported,open,lake,gate,contains,distance,floor,pavement,ground,path,route,rideLane,chart,create};
 })();

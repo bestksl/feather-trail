@@ -27,23 +27,32 @@ const InsectSites=(()=>{
   // The scanned trail is only three metres wide. Stagger the two verges.
   const grove=[[1.18,9.54,0,11.6],[-1.18,7.06,0,8],[-.79,13.93,0,12.7],[1.08,4.8,0,5.35],[-1.01,2.58,0,3.3]];
 
+  // Each landing is paired with a walkable approach. The two larger lowland
+  // maps had a second circuit, formerly repeating the same five species.
+  const farther=[
+    [[8.84,9.55,8.44,11],[-10.23,6.34,-8.73,6.28],[-5.4,-1.75,-4.34,-2.81],[-7.66,-10.1,-6.6,-11.16],[1.85,19.87,0.79,18.81]],
+    [[-1.46,17.1,-1.46,15.6],[-6.7,6.77,-5.31,6.2],[1.73,-2.61,0.67,-3.67],[8.38,-10.95,6.99,-11.52],[15.74,18.67,14.68,17.61]],
+    [[-36,-49,-36,-51],[34,10,36,10],[20,45,21.4,45],[-21,49,-21,51],[-6,-49,-6,-51]],
+    [[-51,1,-49,1],[45,4,47,4],[-52,37,-54,37],[1.8,47,0,47],[51,42,53,42]],
+    [[5.69,16.02,4.3,15.45],[-7.83,-7.33,-8.82,-6.2],[-9.83,52.67,-11.33,52.67],[12.15,17.3,11.58,15.91],[7.13,-12.79,7.7,-14.18]],
+    [[12.15,17.3,11.58,15.91],[-7.83,-7.33,-8.82,-6.2],[2.34,7.61,3.73,8.18],[7.13,-12.79,7.7,-14.18],[-11.85,-52.57,-13.35,-52.57]],
+    [[-79.2,38.2,-79.2,36.7],[5.5,-46,4,-46],[11.5,-54,10,-54],[-80.5,209,-82,209],[-1.5,-386,-3,-386]],
+    [[195.92,-665.08,196.49,-666.47],[-490,-290,-491.5,-290],[-99.84,137.3,-100.9,136.24],[61,-19.13,59.61,-19.7],[75.83,60.97,74.44,60.4]],
+    [[-304.98,362.97,-305.37,361.01],[-427,-164,-429,-164],[31,165,29,165],[57,-761,55,-761],[-396,618,-398,618]]
+  ];
+  const groveSide=[[1.21,2.46,-0.29,2.46],[-1.21,4.46,0.29,4.46],[1.21,6.71,-0.29,6.71],[-1.21,8.96,0.29,8.96],[1.21,13.71,-0.29,13.71]];
   function layout(place){
-    // Keep the original five guide locations, with the same species
-    // using a second patch in the outer park. Only the nearest one is drawn.
-    const extra=place===2?[
-      [-36,-49,-36,-51],[34,10,36,10],[20,45,21.4,45],[-21,49,-21,51],[-6,-49,-6,-51]
-    ]:place===3?[
-      [-51,1,-49,1],[45,4,47,4],[-52,37,-54,37],[1.8,47,0,47],[51,42,53,42]
-    ]:[];
     // 5.0 moved the gate and resurveyed the trails. Use actual verges
     // by the north gate, waterfall, peach grove, pine ridge and lake.
     const points=(place===4||place===5)&&Shushan.v5?[
       [483.75,-757.75,483.75,-760.25],[227.75,-251.75,227.75,-254.25],
-      [-1580,-259,-1581.875,-256.5],[135.5,-463,137.375,-460.5],[1130.5,-100,1130.5,-102.5]
+      [-1580,-259,-1581.875,-256.5],[135.5,-463,137.375,-460.5],[1130.5,-100,1130.5,-102.5],
+      [494.75,-757.75,492.75,-757.75],[238.75,-251.75,236.75,-251.75],[-1569,-259,-1571,-259],[146.5,-463,144.5,-463],[1141.5,-100,1139.5,-100]
     ]:(place===4||place===5)&&Shushan.big?[
       [143,-1246,145,-1248],[461,-383,457.5,-382.5],[101,744,96,742.5],
-      [1092,12,1096.5,12],[1084,-544,1087.5,-544.5]
-    ]:place===0&&TrailGS.active?grove:patches[place].concat(extra);
+      [1092,12,1096.5,12],[1084,-544,1087.5,-544.5],
+      [135.5,-1246,137,-1246],[468.5,-383,467,-383],[108.5,744,107,744],[1099.5,12,1098,12],[1086.87,-537.07,1086.3,-538.46]
+    ]:place===0&&TrailGS.active?grove.concat(groveSide):patches[place].concat(farther[place]);
     return points.map(([x,z,u,v],i)=>{
       if(place===7&&i===0){
         z+=Heng.plan.spawn.z;v+=Heng.plan.spawn.z;
@@ -52,12 +61,12 @@ const InsectSites=(()=>{
       if(place===6){
         // The last patch is on the pagoda platform. Keep its camera
         // approach and flowers together when the ridge changes.
-        if(i===4){x+=Laoshan.towerX;u+=Laoshan.towerX}
-        if(i!==0){z=Laoshan.worldZ(z);v=Laoshan.worldZ(v)}
+        if(i%5===4){x+=Laoshan.towerX;u+=Laoshan.towerX}
+        if(i%5!==0){z=Laoshan.worldZ(z);v=Laoshan.worldZ(v)}
       }
-      const id=MacroField.routes[place][i%MacroField.routes[place].length];
+      const id=MacroField.routes[place][i];
       // On the scanned trail, lift low leaves above the fern fronds.
-      const height=MacroField.species[id].kind==='bark'?.075:[0,16,17].includes(id)&&points!==grove?.095:.235;
+      const height=MacroField.species[id].kind==='bark'?.075:[0,16,17].includes(id)&&!(place===0&&TrailGS.active)?.095:.235;
       return {id,x,y:Trail.floor(x,z,place),z,height,yaw:Math.atan2(u-x,v-z)};
     });
   }

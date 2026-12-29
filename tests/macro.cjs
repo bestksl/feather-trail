@@ -17,7 +17,6 @@ async function setup(browser,width,height,touch=false){
   p.on('dialog',d=>{errors.push(d.message());d.dismiss()});
   p.setDefaultTimeout(10000);
   const entry=new URL(start);
-  if(!touch)entry.searchParams.set('spot','ring');
   await p.goto(entry.href,{timeout:45000});await p.waitForSelector('#enterSite:enabled');
   // Observe projection in the actual game. Never synthesize a focus hit.
   await p.evaluate(()=>{
@@ -68,6 +67,32 @@ async function approach(p,id,touch=false){
   await lock(p);
   assert.equal(await p.evaluate(()=>speciesId()),id);
 }
+async function guideRoute(browser,id,place,site,touch){
+  const p=await setup(browser,touch?844:1280,touch?390:720,touch);
+  const press=s=>touch?p.tap(s):p.click(s);
+  try{
+    await press('#homeGuide');await press('#microLink');await p.waitForSelector('#maSite');
+    assert.equal(await p.locator('[data-insect]').count(),48);
+    assert.doesNotMatch(await p.textContent('#maList'),/林荫步道/);
+    assert.equal(await p.locator('#maSite option[value="0"]').count(),0);
+    const card='[data-insect="'+id+'"]';
+    assert.ok((await p.textContent(card)).includes(site));
+    if(touch)await p.selectOption('#maSite',String(place));
+    await press(card);await p.waitForSelector('#macroSeek');
+    assert.equal(await p.textContent('.maSites'),site);
+    await press('#macroSeek');
+    await p.waitForFunction(([place,id])=>ready&&cam.place===place&&FieldInsects.searching&&
+      FieldInsects.seeking?.id===id,[place,id],{timeout:45000});
+    await approach(p,id,touch);
+    await capture(p,'macro-site-'+place);
+    await press('#microShoot');await p.waitForSelector('#microReceipt');
+    assert.deepEqual(await p.evaluate(id=>{
+      const photo=MacroAlbum.best(id);
+      return [photo.place,photo.score>0];
+    },id),[place,true]);
+    console.log('PASS home guide to',site,'found, focused and saved',id);
+  }finally{await p.close()}
+}
 async function desktop(browser){
   const p=await setup(browser,1366,768);
   await p.click('[data-scene="4"]');await p.click('#enterSite');await p.click('#startGame');await require('./find-insect.cjs')(p);await p.keyboard.press('z');await lock(p);await fit(p);
@@ -97,7 +122,7 @@ async function desktop(browser){
   const best=await p.evaluate(()=>MacroAlbum.best(3));
   assert.equal(best.sharp,45);assert.ok(best.score>first.score);
   await capture(p,'macro-record');
-  await p.click('#microWide');assert.equal(await p.locator('#microPins button').count(),5);
+  await p.click('#microWide');assert.equal(await p.locator('#microPins button').count(),10);
   const position=await p.evaluate(()=>[cam.place,cam.x,cam.z]);
   await p.click('#microPins button:nth-child(2)');
   assert.deepEqual(await p.evaluate(()=>[cam.place,cam.x,cam.z]),position);
@@ -122,7 +147,7 @@ async function desktop(browser){
   await p.waitForFunction(()=>$('microStatus').textContent==='复眼合焦');
   await capture(p,'macro-ladybug');await p.click('#microShoot');await p.waitForSelector('#microReceipt');
   await p.click('#microGuide');
-  await p.waitForFunction(()=>document.querySelectorAll('#maList img').length===18&&[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
+  await p.waitForFunction(()=>document.querySelectorAll('#maList img').length===48&&[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
   await capture(p,'macro-insects');
   await p.click('[data-insect="9"]');await p.click('#macroSeek');await approach(p,9);
   assert.equal(await p.evaluate(()=>String(cam.place)),'5');
@@ -165,8 +190,8 @@ async function desktop(browser){
       });
     }
   }
-  assert.equal(all.length,40,'all eight habitats have five insect routes');
-  assert.equal(new Set(all.map(x=>x[1])).size,18);
+  assert.equal(all.length,90,'nine habitats with ten distinct landings each');
+  assert.equal(new Set(all.map(x=>x[1])).size,48);
   assert.deepEqual(all.filter(([,,,,x,y])=>!(x>=0&&x<=1&&y>=0&&y<=1)),[]);
   assert.deepEqual(blocked,[true,true]);
   await p.keyboard.press('Escape');
@@ -190,7 +215,7 @@ async function desktop(browser){
   await p.waitForFunction(()=>!KitSwap.busy);
   assert.deepEqual(await p.evaluate(()=>[ready,photos.length,anyCount(),birds.length]),[true,0,0,420]);
   await p.close();
-  console.log('PASS all 40 perches, 18 species, eye AF, score improvement, JPEG and backup, reload, return to birds');
+  console.log('PASS all 90 perches, 48 species, eye AF, score improvement, JPEG and backup, reload, return to birds');
 }
 async function phone(browser,width,height){
   const p=await setup(browser,width,height,true);
@@ -225,6 +250,8 @@ async function phone(browser,width,height){
   try{
     await desktop(browser);
     await phone(browser,844,390);await phone(browser,320,568);
+    await guideRoute(browser,28,6,'姥山岛',false);
+    await guideRoute(browser,36,8,'北雁湖',true);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e,errors.slice(0,5));process.exitCode=1});

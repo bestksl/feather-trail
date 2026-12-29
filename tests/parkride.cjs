@@ -48,6 +48,10 @@ const {chromium}=require('playwright');
     assert.equal(await page.innerText('#navName'),stops[27].name);
     await shot('bearing');
     await tap('#navAuto');
+    // A cold summit network is built in frame-sized slices. The button
+    // must acknowledge the touch immediately and leave the start intact.
+    assert.ok(await page.evaluate(()=>Waypoint.planning||FieldDrive.cruise));
+    await page.waitForFunction(()=>!!FieldDrive.trip,null,{timeout:30000});
     const entry=await state();
     assert.ok(entry.cruise&&entry.ride==='bike'&&entry.to===stops[27].name&&entry.remaining>100&&
       dist(entry,start)<30,JSON.stringify(entry));

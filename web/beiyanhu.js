@@ -832,7 +832,7 @@ const Beiyan=(()=>{
     const ctx=brush.getContext('2d'),fade=ctx.createRadialGradient(32,32,2,32,32,32);
     fade.addColorStop(0,'#1423109c');fade.addColorStop(1,'#14231000');ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
     const shade=new T.MeshBasicMaterial({map:texture(brush),transparent:true,depthWrite:false});
-    const batches=new Map(),dummy=new T.Object3D(),near=[];
+    const batches=new Map(),dummy=new T.Object3D(),near=[],lensSamples=[];
     // Preserve narrow silhouettes against the water even in telephoto frames.
     // The distant crossed planes use just four triangles per bole.
     const farPole=new T.BufferGeometry();
@@ -1862,7 +1862,8 @@ const Beiyan=(()=>{
       // Narrow, clustered bald cypress among the wider deciduous crowns.
       const cypress=!perch&&sin(x*.033+z*.021)+cos(z*.049)>.91&&z<370;
       const tint=cypress&&winter?pick([0xa48976,0xc5a882,0x987b69]):cypress&&autumn?pick([0xf69b55,0xf17339,0xe9835f]):pick(palette);
-      obstacles.push({x,z,r,bark:[x,grade+rise(x,z)+h*.32,z,r]});
+      const taper=-.58*r/(.624*h);
+      obstacles.push({x,z,r,bark:[x,grade+rise(x,z)+h*.32,z,1.12*r+taper*h*.331,0,0,taper,6,angle]});
       put('trunk',x,grade+.301*h,z,2*r,.624*h,2*r,0x695744,angle);
       const breadth=cypress?.54:.88+random()*.46;
       for(let i=0;i<3;i++){
@@ -1982,6 +1983,7 @@ const Beiyan=(()=>{
         if(w>.27)spray(x,z,w,height,angle+i*1.05,tile,tint,base);
       }
     }
+    const sandBanks=[];
     for(const l of edges)for(let j=1;j<l.length;j++){
       const [x,z]=l[j-1],[u,v]=l[j],d=hypot(u-x,v-z);
       const a=atan2(v-z,u-x);
@@ -2006,9 +2008,16 @@ const Beiyan=(()=>{
           if(fringe<-.72)put('stone',cx+ex*1.29+cos(a)*.86,.084,cz+ez*1.29+sin(a)*.86,
             w*.57,h*.59,.74,0x797766,.38-a,.27,0,true);
         }
+        // Follow the surveyed edge, including small islands. Offshore
+        // lookouts and fish schools are never standing places for herons.
+        if(k<1||hypot(cx+300,cz-337)<36){
+          const u=cx+ex*2.34,v=cz+ez*2.34;
+          if(swimmingWater(u,v)&&shore(u,v)>2.16&&
+            !sandBanks.some(p=>Math.abs(u-p[2])<14&&hypot(u-p[2],v-p[3])<14))
+            sandBanks.push([cx,cz,u,v]);
+        }
         if(j%3===0&&k<1){
           const bx=cx+ex*3.2,bz=cz+ez*3.2;
-          if(swimmingWater(bx,bz))flats.push([bx,-.025,bz]);
           if(swimmingWater(bx+ex*8,bz+ez*8))pools.push([bx+ex*8,.018,bz+ez*8]);
         }
       }
@@ -2028,7 +2037,6 @@ const Beiyan=(()=>{
       for(let j=0;j<10;j++){
         const a=2.4*j,u=x+7*sin(a),v=z+7*cos(a);
         if(swimmingWater(u,v))pools.push([u,.018,v]);
-        if(swimmingWater(u+2,v))flats.push([u+2,-.025,v]);
       }
       // Keep the same draws for the next perch, reeds and fish in winter.
       // Only the visible pads and their feeding anchors are seasonal.
@@ -2131,7 +2139,8 @@ const Beiyan=(()=>{
             const dye=pick(dyes),wood=pick([0x443832,0x493f38,0x5c493a]);
             const base=3.9+random()*1.94,bearing=angle+random()*1.35-.68;
             put('trunk',a,grade+h*.496,b,r*2,h*1.01,r*2,wood,angle);
-            obstacles.push({x:a,z:b,r,bark:[a,grade+rise(a,b)+h*.32,b,r]});
+            const taper=-.58*r/(1.01*h);
+            obstacles.push({x:a,z:b,r,bark:[a,grade+rise(a,b)+h*.32,b,1.12*r+taper*h*.329,0,0,taper,6,angle]});
             shadow(a,b,2.9,2.3);
             for(let n=0;n<3;n++){
               const k=n*.74-.76;
@@ -2221,13 +2230,22 @@ const Beiyan=(()=>{
     seed=fishSeed;
     parkLight.value=parkMask();
     // Keep the first wetland encounter in the approach to the observation deck.
-    pools.unshift([-293,.018,336],[-295,.018,333]);flats.unshift([-300,-.025,337],[-314,-.025,333]);
+    pools.unshift([-293,.018,336],[-295,.018,333]);
+    const approach=p=>hypot(p[2]+300,p[3]-337);
+    sandBanks.sort((a,b)=>approach(a)-approach(b));
+    flats.push(...Fishing.shallows(scene,0,sandBanks));
     for(const {k,items,local,x,z} of batches.values()){
       const mesh=new T.InstancedMesh(...forms[k],items.length);
       const c=new T.Color();
       items.forEach(([m,tint],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c.setHex(tint))});
+      // Root transforms are fixed. Culling swaps only geometry or visibility.
+      mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;
       mesh.name='北雁湖 · '+k;mesh.computeBoundingSphere();scene.add(mesh);
-      if(k==='trunk'||k==='block'||k==='detail')occluders.push(mesh);
+      if(k==='fly'&&!lensSamples.length)lensSamples.push(mesh);
+      // Tree trunks switch geometry with distance. Only the buildings
+      // and fixed details have immutable autofocus bounds.
+      if(k==='block'||k==='detail')mesh.userData.fixedOccluder=true;
+      if(k==='trunk'||mesh.userData.fixedOccluder)occluders.push(mesh);
       if(k==='trunk'){
         mesh.material=stem;
         near.push({mesh,x,z,bark:true});
@@ -2299,7 +2317,7 @@ const Beiyan=(()=>{
     const streetGroup=new T.Group();
     scene.add(streetGroup);
     let lastX=Infinity,lastZ=Infinity;
-    return {obstacles,occluders,lakeLife,waterBird,blocksBoat:visitors.blocks,setSplats:()=>0,
+    return {obstacles,occluders,lakeLife,waterBird,lensSamples,blocksBoat:visitors.blocks,setSplats:()=>0,
       tick(t,camera,reduce){
         time.value=reduce?0:t;
         visitors.tick(time.value,camera);

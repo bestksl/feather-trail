@@ -1,154 +1,210 @@
 # Wings of the Wild · 旷野之翼
 
-[![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
+**[Play online](https://180.184.86.243:8443/)** · [Gallery (90)](docs/screenshots/README.md) · [Guide](docs/guide.md) · [中文](README.md)
 
-**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **420 bird species** and **18 insect species** across Hefei, China. The interface is in Chinese.
+[![A Common Kingfisher watching the water from a post at Beiyan Lake](docs/screenshots/field-1229/cover.webp)](docs/screenshots/field-1229/cover.webp)
 
-**[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to six players.
+**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Look for a kingfisher on a post at Beiyan Lake. Follow it down to the water, then watch what it brings back. After dark, head up Mount Dashu and listen for an owl in the trees.
 
-> **Latest · 2026.12.25**　Mount Dashu 5.0 is now the default: 44 stops, 254 road segments and 29 water bodies aligned to the 0.75× target map, plus a new 365 m Noah's Ark viewing bridge. Laoshan Island's 1:1 shoreline and terrain fix shoreline shimmer and rectangular lake tiles, and the village reservoir returns to a shallow pond on its terrace. Add `?v=4` to revisit Mount Dashu 4.0.<br>
-> [Mount Dashu 5.0 notes](docs/dashushan-5-preview.md)　·　[Mount Dashu · 4.0 archive map](docs/media/shushan-overview.jpg)　·　[West-expansion wetlands](docs/media/shushan-wetland.jpg)
+Fill two field guides with your own photos of **420 bird species and 48 insect species**. Explore alone, invite AI photographers, or join up to five friends in a species race. The game is free, with no ads or in-game purchases.
 
-## Latest in-game shots · 2026.12.24
+[Run locally](#run-locally) · [Downloads](#playing-offline)
 
-| [![Mount Dashu north gate: new stone gateway and Banbian Street](docs/media/update-2026-12-24-01-gate.jpg)](docs/media/update-2026-12-24-01-gate.jpg) | [![Kaifu Temple lookout: five-courtyard temple below the TV tower](docs/media/update-2026-12-24-02-kaifu.jpg)](docs/media/update-2026-12-24-02-kaifu.jpg) | [![Latest 4.0 in-game map of Mount Dashu and West Park: 44 stops and the full trail network](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) |
-| --- | --- | --- |
-| **Mount Dashu · North Gate**　new gateway, Banbian Street and a teammate heading in | **Kaifu Temple lookout**　five-courtyard temple below, TV tower above | **Mount Dashu & West Park**　4.0 archive map |
-| [![East-slope stone steps: new steps, rails and signs](docs/media/update-2026-12-24-03-stairs.jpg)](docs/media/update-2026-12-24-03-stairs.jpg) | [![Giraffe enclosure](docs/media/update-2026-12-24-04-giraffe.jpg)](docs/media/update-2026-12-24-04-giraffe.jpg) | [![Squirrel monkey enclosure](docs/media/update-2026-12-24-05-monkey.jpg)](docs/media/update-2026-12-24-05-monkey.jpg) |
-| **East-slope trail**　new stone steps, wooden rails and signs | **Giraffe enclosure**　Hefei Wildlife Park | **Squirrel monkey enclosure**　Hefei Wildlife Park |
-| [![Sightseeing shuttle: three travel choices after picking a stop on the map](docs/media/update-2026-12-24-06-shuttle.jpg)](docs/media/update-2026-12-24-06-shuttle.jpg) | [![Field-guide and live-race rankings: top ten on the first screen (all names anonymised)](docs/media/update-2026-12-24-07-rank.png)](docs/media/update-2026-12-24-07-rank.png) | [![New loading screen: real reading progress and a bird fact](docs/media/update-2026-12-24-08-start.jpg)](docs/media/update-2026-12-24-08-start.jpg) |
-| **Sightseeing shuttle**　about 3 seconds to a nearby roadside stop; 30-second cooldown | **Field-guide / live-race rankings**　top ten on the first screen; all names anonymised in this screenshot | **New loading screen**　real reading progress, release notes and a bird fact |
-| [![New Mount Dashu map cover: TV tower, Kaifu Temple and the zoo](docs/media/update-2026-12-24-10-cover.jpg)](docs/media/update-2026-12-24-10-cover.jpg) | [![New Laoshan Island map cover: Zhongmiao pier and ferries](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) | [![Aerial game map of West Park and Peach Blossom Island](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
-| **Mount Dashu · new map cover**　TV tower / Kaifu Temple / zoo triptych | **Laoshan Island · new map cover**　Zhongmiao pier and ferries | **West Park & Peach Blossom Island**　aerial game map |
+## From Beiyan Lake to Mount Dashu
 
-*All shots above are in-game captures from the 2026.12.24 build; [read the December 24 update poster (Chinese)](docs/media/update-2026-12-24.jpg) · [more screenshots and camera originals](docs/screenshots/README.md).*
-
-**Earlier features**　[30-second gameplay video (Dec 18)](https://raw.githubusercontent.com/light-witness-lab/feather-trail/main/docs/media/field-highlights.mp4)　·　[18 in-game views (Dec 20)](docs/media/field-notes-2026-12-20.jpg)　·　[December 18 update poster](docs/media/update-2026-12-18.jpg)　·　[Three full-size photos](docs/screenshots/README.md#三次快门)
-
-Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track a black kite over Hengpaitou Dam, then take the ferry across Lake Chaohu to find a great cormorant on a wooden post.
-
-**[Run the latest source](#run-locally)** to [take the ferry to Laoshan Island](docs/laoshan.md), [ride to the summit of Mount Dashu](docs/fieldcraft.md#骑上蜀山之巅), or switch between telephoto and [macro photography](docs/guide.md#微距拍虫) with one key.
-
-**[Offline downloads · Feather Trail · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
-
-> The v0.1.0-beta.1 downloads use the original title, Feather Trail, and include five maps. The current build adds Laoshan Island, dual camera kits, insect flight photography and Mount Dashu 5.0 (`?v=4` revisits 4.0). The Chinese README is the most complete reference.
-
-[Try the 3DGS trail](https://180.184.86.243:8443/?map=woods) · [Rendering notes](docs/technical.md#高斯林荫步道) · [48 screenshots](docs/screenshots/README.md) · [Controls](docs/guide.md) · [QR poster](docs/poster.jpg) · [简体中文](README.md)
-
-## From birds to butterflies
-
-| [![A swallowtail on a pink flower](docs/screenshots/macro-papilio.jpg)](docs/screenshots/macro-papilio.jpg) | [![A red dragonfly resting on a leaf](docs/screenshots/macro-dragon.jpg)](docs/screenshots/macro-dragon.jpg) |
+| Beiyan Lake | Mount Dashu |
 | --- | --- |
-| Cherry Blossom Trail · Swallowtail | Niujiao Daxu · Red dragonfly |
+| [![Looking over Beiyan Lake toward Mount Dashu and its tower](docs/screenshots/field-1229/preview/bay.webp)](docs/screenshots/field-1229/bay.webp) | [![The Mount Dashu TV tower above the autumn canopy](docs/screenshots/field-1229/preview/tower.webp)](docs/screenshots/field-1229/tower.webp) |
 
-In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Tap **微距** or press **Z** to switch to macro and tap the butterfly’s eye. When it takes off, drag to keep it in frame. Once the focus box turns green, tap for one shot or hold for continuous shooting. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
+At [Beiyan Lake](https://180.184.86.243:8443/?map=beiyanhu), watch for a swimmer towing an orange float and a kayak following a wider arc. Anglers fish at 15 spots around the shore. Look for moorhens in the vegetation at Three Bridges Wetland.
 
-## 3D Gaussian Splatting through a telephoto lens
-
-| Gaussian centers · debug view | In-game render · same viewpoint |
+| A kayak on the lake | Fishing at the point |
 | --- | --- |
-| [![Gaussian centers along a branch, colored by depth](docs/rendering/gaussian-centers.jpg)](docs/rendering/gaussian-centers.jpg) | [![A Common Kingfisher perched on the same branch in the rendered forest](docs/rendering/woodland-render.jpg)](docs/rendering/woodland-render.jpg) |
+| [![A solo paddler crossing Beiyan Lake](docs/screenshots/field-1229/preview/kayak.webp)](docs/screenshots/field-1229/kayak.webp) | [![An angler waits by the peninsula pavilion in autumn](docs/screenshots/field-1229/preview/angler.webp)](docs/screenshots/field-1229/angler.webp) |
 
-Follow the branch under the kingfisher’s feet. On the left, each dot marks the center of a 3D Gaussian. The branch reaches the edge of the frame. On the right, the tree trunk hides the end of the branch. The game draws the bird, trunk and distant forest separately.
+Choose a side of the **超级大蜀山** card, then pick a starting point. To go from the lake to the summit in daytime solo play, open the map and choose **选站 → 山湖总览 → 蜀山之巅**. The route continues uphill through the south gate.
 
-**Rendering the trail** · We [sample scanned meshes](scripts/forest.cjs) to recreate stumps, fallen logs and mossy rocks with Gaussian splats. The browser loads **16,785 Gaussian splats** for the first view, then streams up to **320,174** at high quality. The [WebGL 2 renderer](web/gaussian.js) culls splats outside the view, projects the remaining Gaussians onto the screen as ellipses, then blends them from back to front. Press **G** or tap **3DGS** to switch quality levels.
-
-In the image below, a Great Spotted Woodpecker sits to the right of the path. In the game, focus on a bird’s eye, then tap the aperture value or press **I**. As you stop down, more of the foliage behind the bird comes into focus.
-
-| Woodland Trail · 3DGS | Woodpecker close-up |
+| Sunlight by day | Fireflies at night |
 | --- | --- |
-| [![A kingfisher and woodpecker perched over the trail](docs/screenshots/woodland-trail.jpg)](docs/screenshots/woodland-trail.jpg) | [![The woodpecker’s eye in focus against soft foliage](docs/screenshots/great-spotted-woodpecker.jpg)](docs/screenshots/great-spotted-woodpecker.jpg) |
+| [![Spring light through the trees by South Lake](docs/screenshots/field-1229/preview/trail-light.webp)](docs/screenshots/field-1229/trail-light.webp) | [![Fireflies on the same trail after dark](docs/screenshots/field-1229/preview/trail-night.webp)](docs/screenshots/field-1229/trail-night.webp) |
 
-**Simulating the lens** · When you raise the camera, splats, meshes and bird plumage share a depth buffer. The [lens shader](web/world.js) uses each pixel’s depth, the focus distance, focal length and aperture to estimate blur. [See the rendering notes](docs/technical.md#高斯林荫步道) or [explore the roadmap](#technical-roadmap).
+Start at the wildlife park to watch giraffes browse at the raised feeder. At the monkey enclosure, look for a squirrel monkey holding fruit with both hands or using its tail for balance on a rope.
 
-*Except for the Gaussian center visualization, all scenes here and in the [gallery](docs/screenshots/README.md) are in-game captures.*
-
-## One bird, two lenses
-
-The same Fairy Pitta sits on a fallen log 11.3 metres from the camera in both shots. These viewfinder captures show how changing from a zoom at 200 mm to a 600 mm prime changes the composition. The camera body, viewpoint, bird pose and shutter speed stay the same.
-
-| Canon EOS R5 Mark II · RF 200–800 mm at 200 mm | Canon EOS R5 Mark II · RF 600 mm F4 prime |
+| Giraffes at the feeder | Alpacas by the trough |
 | --- | --- |
-| [![Fairy Pitta in its forest habitat](docs/screenshots/pitta-200mm.jpg)](docs/screenshots/pitta-200mm.jpg) | [![The same pitta at 600 mm](docs/screenshots/pitta-600mm.jpg)](docs/screenshots/pitta-600mm.jpg) |
-| **1/1250 s · f/6.3 · ISO 800**<br>The wider view shows the bird in its habitat. | **1/1250 s · f/4 · ISO 320**<br>The eye stripe and blue wing patch stand out against soft foliage. |
+| [![Giraffes at the raised feeder in Hefei Wildlife Park](docs/screenshots/field-1229/preview/giraffes.webp)](docs/screenshots/field-1229/giraffes.webp) | [![A white alpaca and a brown alpaca by their feed troughs](docs/screenshots/field-1229/preview/alpacas.webp)](docs/screenshots/field-1229/alpacas.webp) |
 
-The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 combinations**. Fourteen interchangeable-lens bodies account for 251 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **装备两套器材**. With a prime, move closer or farther away to reframe.
-
-| [![Camera selection and model preview](docs/screenshots/kit-tele.jpg)](docs/screenshots/kit-tele.jpg) | [![Red dot sight with a wider field of view](docs/screenshots/finder-red-dot.jpg)](docs/screenshots/finder-red-dot.jpg) |
+| Fruit on the deck | A walk on the rope |
 | --- | --- |
-| **Camera kit** · Rotate the model to inspect a pairing. [See all camera systems](docs/guide.md#选择器材). | **Viewfinder** · Choose a focus point in the EVF or use the red dot sight to track birds outside the frame. |
+| [![A squirrel monkey eating fruit on a platform](docs/screenshots/field-1229/preview/monkey.webp)](docs/screenshots/field-1229/monkey.webp) | [![A squirrel monkey balancing with its tail on a rope](docs/screenshots/field-1229/preview/rope.webp)](docs/screenshots/field-1229/rope.webp) |
+
+<details>
+<summary>Starting points, routes and driving</summary>
+
+| Choose a park | North gate |
+| --- | --- |
+| [![The shared card for Mount Dashu and Beiyan Lake in the location picker](docs/screenshots/field-1229/preview/home.webp)](docs/screenshots/field-1229/home.jpg) | [![Setting out with a companion at the north gate of Mount Dashu](docs/screenshots/field-1229/preview/dashu-gate.webp)](docs/screenshots/field-1229/dashu-gate.jpg) |
+
+| Four mountain entrances | Five lakeside starts |
+| --- | --- |
+| [![Choosing the wildlife park from the four Mount Dashu entrances](docs/screenshots/field-1229/preview/mount-start.webp)](docs/screenshots/field-1229/mount-start.jpg) | [![Choosing Sanqiao Wetland from the five Beiyan Lake starting points](docs/screenshots/field-1229/preview/lake-start.webp)](docs/screenshots/field-1229/lake-start.jpg) |
+
+Start at the north gate, south gate, west entrance or wildlife park. At Beiyan Lake, choose Wangshu Terrace, the north entrance, Three Bridges Wetland, the south lawn or the west campsite. Choosing another point in the same area and season starts navigation. Press **R** for directions back to your starting point.
+
+| All 59 stops | Lake to summit |
+| --- | --- |
+| [![The regional map connecting Mount Dashu and Beiyan Lake](docs/screenshots/field-1229/preview/map.webp)](docs/screenshots/field-1229/map.jpg) | [![A route to the summit via the south gate](docs/screenshots/field-1229/preview/route.webp)](docs/screenshots/field-1229/route.jpg) |
+
+| Mount Dashu map | Route to Peach Island |
+| --- | --- |
+| [![The Mount Dashu 5.0 map and stop list](docs/screenshots/field-1229/preview/dashu-map.webp)](docs/screenshots/field-1229/dashu-map.jpg) | [![Transport options for Peach Blossom Island](docs/screenshots/field-1229/preview/to-peach.webp)](docs/screenshots/field-1229/to-peach.jpg) |
+
+| Audi A3 in the garage | Driving along the lake |
+| --- | --- |
+| [![The garage with the pearl white Audi A3 selected](docs/screenshots/field-1229/preview/garage.webp)](docs/screenshots/field-1229/garage.jpg) | [![Driving an Audi A3 along Beiyan Lake toward the south gate](docs/screenshots/field-1229/preview/drive.webp)](docs/screenshots/field-1229/drive.jpg) |
+
+Choose an Audi A3, Citroën C3 or Toyota Yaris. Steer it yourself or pick **赛车导航** for a guided drive to your destination.
+
+[Lake and mountain routes](docs/beiyanhu.md) · [Map scale](docs/dashushan-map.md) · [Ride to the summit](docs/fieldcraft.md#骑上蜀山之巅)
+
+</details>
 
 ## From call to capture
 
-| [![Eye focus on the pitta](docs/screenshots/finder-evf.jpg)](docs/screenshots/finder-evf.jpg) | [![A kingfisher in flight against a motion-blurred background](docs/screenshots/kingfisher-flight.jpg)](docs/screenshots/kingfisher-flight.jpg) |
-| --- | --- |
-| **Perched** · Focus on the eye and stop down to bring more branches into focus. | **In flight** · Pan with the bird to keep the eye steady in the frame. |
+**Find the bird.** Tap **听声** or press **H** to choose a bird you just heard. An arrow shows its direction and distance. The game includes field recordings of 358 species. [Spatial audio](web/sound.js) follows the position of each caller as you turn or switch targets. Press **H** to stop tracking. Tracking also clears after 20 seconds of inactivity.
 
-- **Listen.** The field guide includes recordings of 358 species. Select a bird that's present and tap **听声** or press **H**. [Web Audio](web/sound.js) pans the call based on its bearing relative to your camera, while a quiet arrow around the reticle points to the bird and shows its distance for 20 seconds. Tap **停止** to dismiss it.
-- **Depth of field.** Tap the aperture value or press **I**. The [lens shader](web/world.js) estimates blur from focal length, aperture, focus distance and per-pixel depth.
-- **Panning.** Birds [beat their wings, bank and spread their tails](web/flight.js) as they turn and land. When the bird takes off, swipe or rotate a phone with gyroscope support to keep its eye in focus. Hold the shutter for continuous shooting. At a simulated **1/80 s**, [panning speed](web/pursuit.js) controls the background streaks. The tracking score reflects how much the eye drifts across the frame.
+**Raise the camera.** Bring the bird near the center of the frame. Autofocus picks up its body first, then moves to the eye when visible. Tap the shutter for a single shot, or hold it for a burst.
+
+| Detecting the kingfisher | Focusing on its eye at 800 mm |
+| --- | --- |
+| [![The viewfinder acquires the kingfisher](docs/screenshots/field-1229/preview/body.webp)](docs/screenshots/field-1229/body.jpg) | [![The green focus box settles on the eye](docs/screenshots/field-1229/preview/eye.webp)](docs/screenshots/field-1229/eye.jpg) |
+
+**Follow a dive.** Watch the kingfisher’s post. Pan with the bird as it drops toward the water and keep following it after the splash. You may catch a glimpse of a fish in its bill.
+
+| Beiyan Lake · folding the wings | The same dive · back above the surface |
+| --- | --- |
+| [![The kingfisher folds its wings and dives](docs/screenshots/field-1229/preview/plunge.webp)](docs/screenshots/field-1229/plunge.webp) | [![The kingfisher breaks the surface with a fish](docs/screenshots/field-1229/preview/catch.webp)](docs/screenshots/field-1229/catch.webp) |
+
+| Shufeng Bay · an Osprey lifts its catch | Adjusting the fish on the climb |
+| --- | --- |
+| [![An Osprey lifts a fish from Shufeng Bay](docs/screenshots/field-1229/preview/osprey.webp)](docs/screenshots/field-1229/osprey.webp) | [![The Osprey adjusts its catch in flight](docs/screenshots/field-1229/preview/osprey-climb.webp)](docs/screenshots/field-1229/osprey-climb.webp) |
+
+<details>
+<summary>Controls, burst speed and flight tracking</summary>
 
 On phones the game opens in landscape and requests fullscreen on the first tap on the loading screen or map picker when supported. Walk with your left thumb and look around with your right. On a computer, click the scene or press **V** to look around and **Esc** to release the cursor. Use WASD to move, press Q to raise or lower the camera and hold the left mouse button or Space for a burst. **B** opens the guide and **P** opens the album.
 
-**Flight viewer** · [See a sample](docs/rendering/flight-preview.png) or run `npm run build:flight` and open `dist/flight-preview.html` in a browser. Pick any of the 420 species, rotate the view and slow playback to a quarter speed. Each mesh uses the perched bird’s own image. Underwing markings and rear views are approximations.
+- **Burst shooting.** The viewfinder briefly shows the body’s simulated burst rate and the lens’s autofocus speed. Manual bursts begin immediately. Auto capture takes up to three frames per lock. Each saved frame frees a slot in the 15-frame buffer. Wait for the write light to go out before closing the page.
+- **Aperture.** Tap the aperture value or press **I** to change depth of field.
+- **Panning.** Watch how birds [bank and flare their tails](web/flight.js) as they turn and land. Swipe or turn a phone with a gyroscope to follow them. The game uses 1/3200 s for swallows and swifts and 1/80 s for other birds in flight. [Panning speed](web/pursuit.js) controls background streaks. The tracking score reflects how far the eye drifts across the frame.
+
+**Flight viewer.** Run `npm run build:flight` and open `dist/flight-preview.html`. Compare the markings, bill and tail of a bird at rest and in flight. Rotate the view, pause or slow the flight to quarter speed. Each flight model uses its own species’ perched image. Back and underwing details are approximations.
+
+</details>
+
+## One bird at two focal lengths
+
+Here the same Common Kingfisher stays on its post at [Beiyan Lake](https://180.184.86.243:8443/?map=beiyanhu). Only the focal length changes.
+
+| 200 mm · the shore | 600 mm · the bird |
+| --- | --- |
+| [![A Common Kingfisher and the lakeshore at 200 mm](docs/screenshots/field-1229/preview/wide.webp)](docs/screenshots/field-1229/wide.webp) | [![The same bird at 600 mm with the blue feathers in detail](docs/screenshots/field-1229/preview/tight.webp)](docs/screenshots/field-1229/tight.webp) |
+
+The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 combinations**. Fourteen interchangeable-lens bodies account for 251 pairings. Three bridge cameras have built-in zooms. Open **器材** or press **K**, choose a body, search by focal length or model, then confirm with **装备两套器材**. With a prime, move closer or farther away to reframe.
+
+| Camera A · select a telephoto lens | Camera B · choose a macro prime |
+| --- | --- |
+| [![Choosing a telephoto lens for camera A](docs/screenshots/field-1229/preview/tele-kit.webp)](docs/screenshots/field-1229/tele-kit.jpg) | [![Choosing a macro lens for camera B](docs/screenshots/field-1229/preview/macro-kit.webp)](docs/screenshots/field-1229/macro-kit.jpg) |
+
+## From birds to butterflies
+
+| Mount Dashu · Asian Swallowtail | Niujiao Dawei · scarlet dragonfly |
+| --- | --- |
+| [![An Asian Swallowtail on a flower at Mount Dashu](docs/screenshots/field-1229/preview/swallowtail.webp)](docs/screenshots/field-1229/swallowtail.jpg) | [![A scarlet dragonfly on a leaf at Niujiao Dawei](docs/screenshots/field-1229/preview/dragonfly.webp)](docs/screenshots/field-1229/dragonfly.jpg) |
+
+The starting kit pairs a Nikon Z8 and 800 mm f/6.3 lens with a second camera and 100 mm macro prime. When you spot a butterfly, keep it in view and select **装备 → 微距套装** or press **Z**. Walk closer, tap the insect to magnify it, then tap its eye to focus. Switch back to the telephoto kit to restore the previous focal length and viewing angle.
+
+| Focus on the eye | View the scores |
+| --- | --- |
+| [![Focusing on a hoverfly’s compound eye](docs/screenshots/field-1229/preview/compound-eye.webp)](docs/screenshots/field-1229/compound-eye.jpg) | [![The hoverfly photo and its score](docs/screenshots/field-1229/preview/macro-score.webp)](docs/screenshots/field-1229/macro-score.jpg) |
+
+Butterflies visit flowers by day. On Mount Dashu, look for rhinoceros beetles on tree trunks at night. [Macro controls](docs/guide.md#微距拍虫) · [Full-size photos and insect guide](docs/screenshots/README.md#双机双镜与微距拍虫)
+
+## Where to look for birds
+
+| Lakeside pier | Island pagoda |
+| --- | --- |
+| [![The ferry and speedboats at the end of Zhongmiao pier](docs/screenshots/field-1229/preview/wharf.webp)](docs/screenshots/field-1229/wharf.webp) | [![Wenfeng Pagoda above the trees on Laoshan Island](docs/screenshots/field-1229/preview/pagoda.webp)](docs/screenshots/field-1229/pagoda.webp) |
+
+Follow the waterfront shops to the pier at Zhongmiao. The [ferry takes three minutes and the speedboat takes one](docs/laoshan.md). The ferry backs out of its berth before setting course for the island. Walk through the lower cabin or head upstairs and watch for gulls from the deck. On the island, visit the old village well and take the steps toward the pagoda.
+
+| At the spillway | At the windmill |
+| --- | --- |
+| [![The spillway, divider and gatehouse at Hengpaitou](docs/screenshots/field-1229/preview/weir.webp)](docs/screenshots/field-1229/weir.webp) | [![Windmill and flower fields at dusk in Niujiao Dawei](docs/screenshots/field-1229/preview/windmill.webp)](docs/screenshots/field-1229/windmill.webp) |
+
+| Autumn Lake · a bench under the ginkgos | Cherry Blossom Trail · a walk under the blooms |
+| --- | --- |
+| [![A bench under the ginkgos at Autumn Lake](docs/screenshots/field-1229/preview/ginkgo.webp)](docs/screenshots/field-1229/ginkgo.webp) | [![A photographer under the cherry blossoms](docs/screenshots/field-1229/preview/blossom.webp)](docs/screenshots/field-1229/blossom.webp) |
+
+| Mount Dashu by day · a long-tailed tit | After dark · an Asian Barred Owlet |
+| --- | --- |
+| [![A Silver-throated Tit on a branch](docs/screenshots/field-1229/preview/tit.webp)](docs/screenshots/field-1229/tit.webp) | [![An Asian Barred Owlet on Mount Dashu after dark](docs/screenshots/field-1229/preview/owl.webp)](docs/screenshots/field-1229/owl.webp) |
+
+The solo guide includes 29 residents and 391 rotating visitors. Open **拍摄目标 → 今日鸟情** for suggestions. Species found in multiple locations count once in the guide. Sightings and seasonal ranges follow the game’s own rules.
+
+| Area | Where to look |
+| --- | --- |
+| [Mount Dashu by day](https://180.184.86.243:8443/?map=shushan) | Scan fallen logs for a Fairy Pitta in spring and summer. Look up for raptors at the summit. |
+| [Mount Dashu after dark](https://180.184.86.243:8443/?map=night) | Listen for owls and check the boardwalk for night herons. |
+| [Beiyan Lake](https://180.184.86.243:8443/?map=beiyanhu) | Look for moorhens in the wetlands and cormorants on posts. |
+| [Laoshan Island](https://180.184.86.243:8443/?map=laoshan) | Follow gulls on the crossing and watch for waders at the harbour. |
+| [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) | Follow kites and Ospreys from the dam and look for egrets on the gravel bars. |
+| [Niujiao Dawei](https://180.184.86.243:8443/?map=niujiao) | Cross the arch bridge, pass the orchards and look for egrets in the shallows. |
+| [Autumn Lake](https://180.184.86.243:8443/?map=autumn) | Take the boardwalk past the pavilion, ginkgos and reeds. |
+
+| [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard) | Find white-eyes and Red-billed Blue Magpies among the flowers. |
+
+[Full gallery](docs/screenshots/README.md) · [Daily sightings](docs/guide.md#今日鸟情与拍摄记录) · [Resident birds](docs/guide.md#各地常驻鸟)
 
 ## Two ways to team up on Mount Dashu
 
-Go solo, bring AI photographers or meet friends to see which team can photograph the most species before time runs out.
+[![Both teams raise their cameras in a six-player local test room](docs/screenshots/field-1229/preview/team.webp)](docs/screenshots/field-1229/team.jpg)
+
+*Six browser clients in a local test room. Both teams use test nicknames.*
 
 ### Live multiplayer
 
-[![A full eight-player room on Mount Dashu, seen from the blue team](docs/screenshots/live-eight.png)](docs/screenshots/live-eight.png)
-
-*An earlier version of Mount Dashu in summer. Each team now has up to three players.*
-
 Choose **进入游戏 → 组队游戏 → 真人房**, pick a unique nickname and join the blue or red team. The shared room is set on a summer day, with three seats per side. Open the map to locate other players or select a name on the roster to turn towards them.
 
-| [![Four players on each team](docs/screenshots/live-roster.png)](docs/screenshots/live-roster.png) | [![Live players on the mountain map](docs/screenshots/live-map.png)](docs/screenshots/live-map.png) |
+| Two teams of three | Find your team |
 | --- | --- |
-| **Roster** · See who's nearby and who's raising a camera. | **Map** · Split up to cover more ground, then meet by the lake. |
+| [![Three players on each side of a local match](docs/screenshots/field-1229/preview/lineup.webp)](docs/screenshots/field-1229/lineup.jpg) | [![All six photographers on the team map](docs/screenshots/field-1229/preview/teammates.webp)](docs/screenshots/field-1229/teammates.jpg) |
 
 With at least one player on each side, the host can start a **1, 3 or 10 minute race**. Teammates photographing the same pitta earn one species for their team. The opposing team can still record it. The team with more distinct species at the finish wins. Equal counts mean a draw. Use binoculars to send a sighting to your team. In ten-minute races, choose your kit before the start and watch your stamina and battery.
 
-[![A full live room on the lakeside boardwalk at sunset](docs/screenshots/live-lake.png)](docs/screenshots/live-lake.png)
-
-*The [Go room server](room/) synchronizes positions, orientation, camera gestures and scores over WebSockets. Players share the movements of resident birds. Each browser schedules its own visiting birds.*
+The [Go room server](room/) synchronizes positions, headings, camera movements and scores over WebSockets. Residents take off together for everyone in the room. Visiting birds are generated locally. [See a match and a group photo](docs/screenshots/README.md#六人联机)
 
 ### AI photographers
 
 Select **进入游戏**. Solo play starts with one AI companion. You can also explore alone or bring two companions. Team play starts a three-minute 2v2 race, with 3v3 available as an option. Your blue teammates follow you on the trail. During a race, Songfeng watches your chosen subject while other players look for species their team still needs.
 
-| [![Choosing individual AI players](docs/screenshots/ai-squad.jpg)](docs/screenshots/ai-squad.jpg) | [![Three companions on the forest path](docs/screenshots/ai-teammates.jpg)](docs/screenshots/ai-teammates.jpg) |
+| Pick your team | Pick your gear |
 | --- | --- |
-| **Pick your teams** · Select each photographer or use a preset. | **Regroup** · Call your companions back into view. |
-| [![Species and first sightings by team](docs/screenshots/bird-race-result.jpg)](docs/screenshots/bird-race-result.jpg) | [![A group portrait with seven AI photographers](docs/screenshots/ai-portrait.jpg)](docs/screenshots/ai-portrait.jpg) |
-| **Results** · See who recorded each species first. | **Group portraits** · Choose a parka, a down jacket or a white-eye mascot suit for a summit portrait. |
+| [![Choosing AI companions or a three-a-side race](docs/screenshots/field-1229/preview/squad.webp)](docs/screenshots/field-1229/squad.jpg) | [![Selecting an outfit and a lens cover](docs/screenshots/field-1229/preview/outfit.webp)](docs/screenshots/field-1229/outfit.jpg) |
 
 The [AI behaviour](web/aiflock.js) runs locally, even offline. A bot has to stop, raise its camera and hold its aim for at least **1.15 seconds**. The game checks for obstructions before [awarding credit](web/birdrace.js). Its records last only for the race. Your field guide and album contain your own work.
 
-## Seven maps, eight scenes
+## Depth of field
 
-| [![Hefei skyline from the east side of the TV tower gallery](docs/media/shushan-gallery-east.jpg)](docs/media/shushan-gallery-east.jpg) | [![Kaifu Temple after snowfall, seen from the south side of the gallery](docs/media/shushan-gallery-south.jpg)](docs/media/shushan-gallery-south.jpg) |
-| --- | --- |
-| **Looking east** · Hefei beyond the railing | **Looking south** · Kaifu Temple in the snow |
-
-Climb the spiral stairs on the summit TV tower to reach both viewpoints. The [Mount Dashu overview](docs/media/shushan-overview.jpg) is the archived 4.0 in-game map with all 44 stops. Mount Dashu 5.0 is the default from 2026.12.25; see the [5.0 notes](docs/dashushan-5-preview.md). The [West Park aerial](docs/media/shushan-wetland.jpg) and poster frames marked **航拍** use a developer camera with a longer draw distance and lighter fog.
-
-Explore Mount Dashu [by day](https://180.184.86.243:8443/?map=shushan) or [at night](https://180.184.86.243:8443/?map=night), [Laoshan Island](docs/laoshan.md) with 124 species and a 1:1 shoreline and terrain rebuilt from OpenStreetMap and Terrarium data, [Hengpaitou](https://180.184.86.243:8443/?map=hengpaitou) with black kites and ospreys above the dam, the [Niujiao Dawei wetlands](https://180.184.86.243:8443/?map=niujiao), [Autumn Lake](https://180.184.86.243:8443/?map=autumn), the [Woodland Trail](https://180.184.86.243:8443/?map=woods) and the [Cherry Blossom Trail](https://180.184.86.243:8443/?map=orchard). The guide covers 30 resident species and 330 rotating visitors. Habitats and seasons are designed for play.
-
-| [![Hengpaitou · new map cover: overflow dam, gate and a red kite](docs/media/update-2026-12-24-11-hengpaitou.jpg)](docs/media/update-2026-12-24-11-hengpaitou.jpg) | [![Niujiao Dawei · new map cover: windmill and flower fields](docs/media/update-2026-12-24-12-niujiao.jpg)](docs/media/update-2026-12-24-12-niujiao.jpg) |
-| --- | --- |
-| Hengpaitou · new map cover (overflow dam and red kite) | Niujiao Dawei · new map cover (windmill and flowers) |
-| [![Autumn Lake · new map cover: bench and golden ginkgo](docs/media/update-2026-12-24-13-autumn.jpg)](docs/media/update-2026-12-24-13-autumn.jpg) | [![Laoshan Island · new map cover: Zhongmiao pier and ferries](docs/media/update-2026-12-24-09-laoshan.jpg)](docs/media/update-2026-12-24-09-laoshan.jpg) |
-| Autumn Lake · new map cover (autumn bench) | Laoshan Island · new map cover (Zhongmiao pier and ferries) |
-
-From the summit, look east for soaring raptors or follow the western ridge trail to find visitors in the canopy. [More screenshots and camera originals](docs/screenshots/README.md).
-
-| [![Mount Dashu and West Park · 4.0 archive in-game map](docs/media/shushan-overview.jpg)](docs/media/shushan-overview.jpg) | [![West Park and Peach Blossom Island · aerial](docs/media/shushan-wetland.jpg)](docs/media/shushan-wetland.jpg) |
-| --- | --- |
-| Mount Dashu and West Park · 4.0 archive in-game map | West Park and Peach Blossom Island · aerial |
+Tap the aperture value or press **I** to stop down and bring the foliage behind the bird into focus. The [lens shader](web/world.js) uses scene depth, focus distance, focal length and aperture. The [rendering notes](docs/technical.md#高斯林荫步道) also cover the Gaussian splats used in the original Woodland Trail.
 
 ## Accounts and backups
+
+| Field guide · anonymous by default | Live races · opt-in standings |
+| --- | --- |
+| [![Field guide standings with anonymous local test data](docs/screenshots/field-1229/preview/ranks.webp)](docs/screenshots/field-1229/ranks.jpg) | [![Race standings with anonymous local test data](docs/screenshots/field-1229/preview/race-ranks.webp)](docs/screenshots/field-1229/race-ranks.jpg) |
+
+*Both screens show anonymous local test data as seen by a guest.*
 
 Play as a guest or select **登录 → 注册账号** on a server with accounts enabled. Tap the dice to generate a login name, nickname or password. Save your recovery code separately. The optional account card shows your password in plain text. Keep it out of shared albums. Your profile lets you change your nickname, merge this browser’s guest records and choose whether to share race results. Synced species counts automatically appear on the guide board, anonymously unless you choose a masked nickname. The leaderboard never shows account numbers, login names or photos.
 
@@ -166,6 +222,8 @@ These are experiments under consideration. The current game runs in a browser wi
 | Shared birds | Check resident flight paths over poor connections and after reconnecting, then evaluate shared visitor sightings. |
 
 ## Playing offline
+
+**[Offline downloads · Feather Trail · v0.1.0-beta.1](https://github.com/light-witness-lab/feather-trail/releases/tag/v0.1.0-beta.1)** · [Windows x64](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_windows_x64.exe) · [Mac (Apple silicon)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_arm64.dmg) · [Mac (Intel)](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_macos_x64.dmg) · [Android test APK](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_android_universal.apk) · [Offline web ZIP](https://github.com/light-witness-lab/feather-trail/releases/download/v0.1.0-beta.1/feather-trail_0.1.0-beta.1_web_offline.zip)
 
 The **v0.1.0-beta.1** downloads were released as Feather Trail with five maps, field recordings and AI races. Build from the current source for Laoshan Island, summit rides, macro photography and in-flight bursts. Offline builds save locally. Accounts and live multiplayer require a server.
 

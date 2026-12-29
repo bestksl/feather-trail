@@ -22,7 +22,7 @@ const Lowlands=(()=>{
       cell.setIndex(new T.BufferAttribute(indices,1));
       cell.boundingBox=bounds;cell.boundingSphere=bounds.getBoundingSphere(new T.Sphere());
       const mesh=new T.Mesh(cell,material);
-      mesh.receiveShadow=true;
+      mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;
       // Keep one terrain root for recursive raycasts, but index each patch
       // exactly once for non-recursive AF and Three's per-mesh culling.
       if(root)root.add(mesh);
@@ -484,8 +484,12 @@ const Lowlands=(()=>{
         pd.updateMatrix();padMesh.setMatrixAt(i,pd.matrix);padMesh.setColorAt(i,tint.set(p.c));
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
-      const feeding={line:W,posts:cfg.posts,shoals:cfg.shoals,
-        wet:(x,z)=>(lake?Trail.lake3D(x,z):Trail.lake2D(x,z))<.98&&!Trail.board(x,z,id)};
+      // 横城湖 has a sloping bed. Its actual water edge is inside the
+      // nominal lake outline, whereas 镜秋湖 uses a cut-out water plane.
+      const radius=lake?Trail.lake3D:(x,z)=>Math.max(Trail.lake2D(x,z),1+Trail.elevation(x,z,id)-W);
+      const wet=(x,z)=>radius(x,z)<.98&&!Trail.board(x,z,id);
+      const shoals=Fishing.margins(scene,L,W,radius,wet,cfg.bays);
+      const feeding={line:W,posts:cfg.posts,shoals,wet};
       return {update:school.update,feeding,fish,fishMesh,pads,padMesh};
     }
     // Each card is a cutout of a branched spray with individually lit leaves.
@@ -538,7 +542,10 @@ const Lowlands=(()=>{
         return;
       }
       const foot=new V(x,-.06,z),fork=new V(x+.22,h*.43,z-.19);
-      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');obstacles.push({x,z,r,top:base+h*.68,bark:[x+.14,h*.28+base,z-.12,r*.92]});
+      stick(foot,fork,r,0x5a3927,id===7?'stem':'pole');
+      const dy=fork.y-foot.y,t=(h*.28-foot.y)/dy;
+      obstacles.push({x,z,r,top:base+h*.68,bark:[x+.22*t,h*.28+base,z-.19*t,
+        r*(1-.18*t),.22/dy,-.19/dy,-.18*r/dy,9]});
       for(let j=0;j<7;j++){
         // Preserve the trunk and bark seats. Vary only the tips of the
         // riparian trees, with a stable bearing even after a season change.
@@ -918,12 +925,13 @@ const Lowlands=(()=>{
         }
         const mesh=new T.InstancedMesh(shape,material,items.length);
         items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)});
+        mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false; // All placements are in the instance buffer.
         mesh.receiveShadow=kind!=='shade';
         if(solid){
           // Enclose the full transformed beams, including ends crossing a
           // cell boundary. Never distance-hide a blocker or shadow caster.
           mesh.computeBoundingBox();mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
-          mesh.castShadow=true;occluders.push(mesh);
+          mesh.castShadow=true;mesh.userData.fixedOccluder=true;occluders.push(mesh);
         }
         else if(canopy)mesh.castShadow=true; // cached once on map entry
         else{mesh.computeBoundingSphere();cells.push(mesh)}
@@ -941,7 +949,7 @@ const Lowlands=(()=>{
         [24,134,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-24,145,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      posts:Trail.lake3Posts,shoals:[[-11,W-.025,124.3],[17,W-.025,153]]
+      posts:Trail.lake3Posts,bays:[-2.13,.57]
     }:{
       seed:31977,lake:Trail.lake2,pads:56,padK:.6,padSpread:.27,
       schools:[
@@ -952,7 +960,7 @@ const Lowlands=(()=>{
         [27,136,8,5,['#c9d5d2','#8ea3a3','#e88122'],.22,.36],
         [-28,143,8,5,['#e88122','#d97c2d','#5e7777'],.22,.36]
       ],
-      posts:Trail.perches(2).filter(([x,y,z])=>y>.65&&Trail.lake2D(x,z)<.97),shoals:[[-16,W-.025,120],[22,W-.025,150]]
+      posts:Trail.perches(2).filter(([x,y,z])=>y>.65&&Trail.lake2D(x,z)<.97),bays:[-2.3,.51]
     }):null;
     return {basic,shrubShadows,tick(camera,time,reduce){
       const reach=id===7?touch?93:168:touch?44:61;

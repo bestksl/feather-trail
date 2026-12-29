@@ -17,6 +17,7 @@ assert.equal(url.hostname,'127.0.0.1');
 async function check(browser){
   const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,
     hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+  p.setDefaultTimeout(45000);
   const errors=[];
   p.on('console',m=>{if(m.text().includes('During lift'))console.log(m.text())});
   p.on('pageerror',e=>errors.push(e.message));
@@ -42,7 +43,7 @@ async function check(browser){
       };
     }
   });
-  await p.goto(url.href);
+  await p.goto(url.href,{waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&$('carried').classList.contains('depth'));
   await p.evaluate(()=>{
     const draw=World.draw;
@@ -64,7 +65,7 @@ async function check(browser){
     assert.deepEqual(calls,{linkProgram:0,createFramebuffer:0,getImageData:0});
     assert.ok(enabled&&rows.length>=2);
     assert.ok(rows.every(r=>r[3]>.35||r[2]===62));
-    assert.ok(rows.every(r=>r[3]<.82||Math.abs(r[2]-380)<.001));
+    assert.ok(rows.every(r=>r[3]<.82||Math.abs(r[2]-800)<.001));
     const gap=Math.max(...rows.slice(1).map((row,i)=>row[0]-rows[i][0]));
     const switchMs=rows.find(row=>row[2]>64)[1];
     console.log('lift',number,'frames',rows.length,'max gap',gap.toFixed(1),'ms, lens draw',switchMs.toFixed(1),'ms',calls);

@@ -66,3 +66,99 @@
 @media(max-height:335px),(max-width:340px){
  .portraitDialog:has(#portraitVehicle:not([hidden])) #photoTip{display:none}
 }
+
+/* Compact two-vehicle garage and thumb controls. Keep the centre of the road clear. */
+#motorChoices:has([data-car="wrc"]){grid-template-columns:1fr 1fr;gap:12px;margin-bottom:0}
+#motorChoices:not(:has([data-car="wrc"])){grid-template-columns:minmax(0,230px);justify-content:center;margin-bottom:0}
+#motorChoices button{width:100%;padding:0;cursor:pointer}
+#motorChoices [data-car=wrc]{background:#e7eddc}
+#dialog.garagePanel #driveGuide{margin:12px 0 16px;min-height:3.1em}
+#rallyMeter,#rallyPads,.rallying #motorHud .trip{display:none}
+#camera.rallying.readingMap #motorHud{visibility:hidden}
+.rallying :is(#rallyMeter,#rallyPads){position:absolute;display:flex;align-items:center;pointer-events:auto}
+.rallying #rallyMeter{
+  bottom:calc(var(--safe-b,0px) + 14px);left:50%;transform:translateX(-50%);gap:9px;
+  color:#fffbec;border:1px solid #ffffff52;background:linear-gradient(118deg,#101a20fa,#101c23d9);
+  border-radius:17px;padding:5px 10px 5px 5px;font:700 11px/1.1 ui-monospace,monospace;
+  font-variant-numeric:tabular-nums;box-shadow:0 3px 11px #111a213d;pointer-events:none
+}
+#rallyGear{position:relative;pointer-events:auto;touch-action:manipulation;width:43px;height:49px;border-radius:12px;
+  background:#f7da90;color:#15242c;display:grid;align-content:center;place-items:center;font:inherit}
+#rallyGear b{font:italic 900 28px/1 system-ui}
+#camera #rallyGear small{font-size:10px;color:inherit;letter-spacing:.04em}
+#rallyGear[aria-pressed=true]{background:#d6f3eb}
+#rallyMeter.redline #rallyGear{color:white;background:#d42a28}
+.rallyDial{width:115px}
+.rallyDial>div:first-child{display:flex;align-items:baseline;gap:3px}
+.rallyDial strong{font:italic 800 25px/1 system-ui;font-variant-numeric:tabular-nums}
+.rallyDial small{font-size:10px;color:#d5e3e0}
+#rallyNote{margin-left:auto;color:#ffd791;font:700 11px/1 system-ui}
+.rallyTrack{height:4px;border-radius:1px;background:#667074;overflow:hidden;margin:4px 0 3px;position:relative}
+.rallyTrack:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 8px,#0f1721 8px 10px)}
+#rallyBar{display:block;height:100%;background:#ffda7e;transform-origin:left;transform:scaleX(.18)}
+.redline #rallyBar{background:#ff5345}
+#rallyRPM{color:#e1eeec;font-size:10px}
+.rallying #motorHud.navigating .trip{display:flex;bottom:auto;top:calc(var(--safe-t,0px) + 54px);padding:5px 12px}
+.rallying #motorHud.navigating :is(#tripSpeed,.trip small){display:none}
+.rallying #motorHud.navigating #tripDetail{border:0;padding:0}
+.rallying #rallyPads{bottom:calc(var(--safe-b,0px) + 24px);right:calc(var(--edge) + 8px);gap:13px;align-items:flex-end}
+#rallyPads button{
+  color:#fff;border:1px solid #ffffffa3;background:#17222bdb;border-radius:50%;
+  box-shadow:0 3px 7px #0a111b38;touch-action:none;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none;display:grid;justify-items:center;align-content:center;padding:0;
+  min-width:44px;min-height:44px;font-size:15px;line-height:1.2
+}
+#rallyPads #rallygas{width:78px;height:78px;background:linear-gradient(155deg,#ffebae,#f2be62);color:#25251b;font-size:17px}
+#rallygas i{width:19px;height:13px;display:block;background:#332e20;clip-path:polygon(50% 0,100% 75%,100% 100%,50% 39%,0 100%,0 75%);margin-bottom:4px}
+#rallyPads #rallybrake{width:61px;height:61px}
+#rallybrake small{font-size:10px;margin-top:3px;opacity:.82}
+#rallyPads #rallygas.held{background:#fff5d7;box-shadow:0 0 0 4px #ffb33486}
+#rallyPads #rallybrake.held{background:#a52924;box-shadow:0 0 0 4px #f5997888}
+#rallyShift{position:absolute;display:flex;gap:14px;right:9px;bottom:calc(100% + 9px)}
+#rallyShift button{font-size:22px;font-weight:700}
+.rallying .driveKeys{display:flex;right:calc(var(--edge) + 8px);bottom:calc(var(--safe-b,0px) + 118px);gap:5px}
+.rallying .driveKeys button{height:38px;min-width:46px;padding:0 10px;font-size:13px}
+.rallying #motorHud:has(#rallyShift:not([hidden])) .driveKeys{bottom:calc(var(--safe-b,0px) + 170px)}
+@media(pointer:fine) and (min-width:861px){
+ .rallying #rallyPads{display:none}
+ .rallying .driveKeys,.rallying #motorHud:has(#rallyShift:not([hidden])) .driveKeys{bottom:calc(var(--safe-b,0px) + 27px)}
+}
+@media(max-height:520px),(max-width:610px){
+ #dialog.garagePanel #driveGuide{margin:8px 0 10px;min-height:2.8em}
+ .rallying #rallyMeter{bottom:calc(var(--safe-b,0px) + 6px)}
+ .rallying #rallyPads{bottom:calc(var(--safe-b,0px) + 14px);right:var(--edge)}
+ .rallying .driveKeys{bottom:calc(var(--safe-b,0px) + 103px);right:var(--edge)}
+ .rallying #motorHud:has(#rallyShift:not([hidden])) .driveKeys{bottom:calc(var(--safe-b,0px) + 154px)}
+}
+@media(max-width:540px) and (max-height:540px){
+ .rallying #rallyMeter{transform:translateX(-55%) scale(.85)}
+ .rallying #rallyPads{gap:7px}
+ #rallyPads #rallygas{width:65px;height:65px}
+ #rallyPads #rallybrake{width:51px;height:51px}
+}
+@media(max-height:345px),(max-width:345px){
+ #camera.rallying #toast{top:calc(var(--safe-t,0px) + 49px);max-width:42%;right:50%;left:auto;transform:translateX(50%)}
+}
+
+/* A single row keeps both the live paint preview and the ignition button on
+   screen. Swatch rings have separate selection and keyboard focus states. */
+#rallyOptions:not([hidden]),#rallyOptions [role=group]{display:flex;align-items:center}
+#rallyOptions:not([hidden]){margin-top:10px;gap:10px;justify-content:space-between}
+#rallyOptions [aria-label="车型"]{background:#10241e;padding:3px;border-radius:13px;flex:1}
+#rallyOptions button{cursor:pointer;color:#f3f6ee;background:none;border:0;min-width:0;font-size:14px;font-weight:700}
+#rallyOptions [data-rally]{height:36px;border-radius:10px;flex:1;padding:0 6px}
+#rallyOptions [data-rally][aria-pressed=true]{background:#ffe097;color:#182a23}
+#rallyOptions [data-paint]{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%}
+#rallyOptions [data-paint]::before{content:"";width:26px;height:26px;border-radius:50%;background:linear-gradient(145deg,#ffffff55 5%,transparent 44%,#0003 90%),var(--paint);box-shadow:inset 0 0 0 1px #fff4}
+#rallyOptions [data-paint][aria-pressed=true]::before{outline:2px solid #ffda78;outline-offset:2px}
+#dialog.garagePanel:has(#rallyOptions:not([hidden])) #driveGuide{min-height:0;margin:9px 0 12px}
+@media(max-height:355px),(max-width:355px){
+  #dialog.garagePanel:has(#rallyOptions:not([hidden])) #driveGuide{font-size:11px;margin:4px 0 7px}
+  #rallyOptions:not([hidden]){margin-top:6px}
+}
+@media(max-width:460px) and (max-height:560px){
+  #rallyOptions:not([hidden]){gap:4px}
+  #rallyOptions [data-paint]{width:33px}
+  #rallyOptions [data-paint]::before{width:22px;height:22px}
+  #rallyOptions [data-rally]{font-size:12px;padding:0 3px}
+}

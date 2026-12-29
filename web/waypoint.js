@@ -8,7 +8,7 @@ const Waypoint=(()=>{
   const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z)/units();
   function pause(){
     search=null;
-    auto.textContent='沿路骑行';
+    auto.textContent=cam.ride?.kind==='wrc'?'赛车导航':'沿路骑行';
     auto.setAttribute('aria-pressed','false');
   }
   function clear(){
@@ -24,7 +24,7 @@ const Waypoint=(()=>{
     label.textContent=point.name;
     auto.hidden=!!LiveRoom.self;
     shuttle.hidden=auto.hidden||!!point.crossTo;
-    auto.title='骑小电驴前往，推摇杆可接管';
+    auto.title=cam.ride?.kind==='wrc'?'驾驶赛车前往，转向或踩踏板可接管':'骑小电驴前往，推摇杆可接管';
     tick();
     return true;
   }
@@ -46,7 +46,10 @@ const Waypoint=(()=>{
     start=null;
     if(LiveRoom.self)return;
     const {place,x,z,yaw,pitch}=cam;
-    if(place===8&&crossing)start={x,z,yaw,pitch,name:'大蜀山南门'};
+    if(place===8){
+      const park=Beiyan.plan;
+      start=crossing?{x,z,yaw,pitch,name:'大蜀山南门'}:park.stations[cam.entrance??0]||park.spawn;
+    }
     if(mountain()&&Shushan.big){
       const station=Shushan.stations[cam.entrance??22];
       if(station)start=station.x===x&&station.z===z?station:{x,z,yaw,pitch,name:station.name};
@@ -80,7 +83,9 @@ const Waypoint=(()=>{
       clear();toast('已到达 · '+name,2200);return;
     }
     if(hud.hidden)hud.hidden=false;
-    const action=cam.ride?'自己骑':'自己走';
+    const car=cam.ride?.kind==='wrc';
+    const action=car?'自己开':cam.ride?'自己骑':'自己走';
+    if(!search&&auto.textContent!==(car?'赛车导航':'沿路骑行'))pause();
     if(manual.textContent!==action)manual.textContent=action;
     const bearing=Math.round((Math.atan2(goal.x-cam.x,cam.z-goal.z)-FieldDrive.viewYaw)*180/Math.PI);
     if(angle!==bearing){angle=bearing;arrow.style.transform='rotate('+angle+'deg)'}
@@ -91,7 +96,7 @@ const Waypoint=(()=>{
         (goal.crossTo&&m>=1000?(m/1000).toFixed(1)+'km':m+(goal.crossTo?'m':' m'));
     }
   }
-  function draw(g,X,Z,big,zoom=1,labels=null){
+  function draw(g,X,Z,big,zoom=1,labels=null,throughGate=false){
     // Project the remaining route on both the live chart and minimap.
     const trip=FieldDrive.trip;
     if(trip){
@@ -119,7 +124,17 @@ const Waypoint=(()=>{
     g.lineWidth=r*.34;g.strokeStyle='#ffda73';g.stroke();
     // Keep place names above the dashed bearing, but below the pin.
     if(labels)g.drawImage(labels,0,0);
-    g.setLineDash([]);g.translate(u,v);g.scale(r,r);
+    g.setLineDash([]);
+    if(throughGate){
+      // On the shared chart the South Gate is just an interchange. The
+      // destination pin is already painted at the actual remote station.
+      g.beginPath();g.arc(u,v,r*.55,0,Math.PI*2);
+      g.lineWidth=r*.22;g.strokeStyle='#ffda73';g.fillStyle='#153a36';g.fill();g.stroke();
+    }else drawPin(g,u,v,r);
+    g.restore();
+  }
+  function drawPin(g,u,v,r){
+    g.save();g.translate(u,v);g.scale(r,r);
     g.beginPath();g.moveTo(0,.13);g.bezierCurveTo(-.3,-.34,-1,-.88,-1,-1.55);
     g.arc(0,-1.55,1,Math.PI,Math.PI*2);
     g.bezierCurveTo(1,-.88,.3,-.34,0,.13);
@@ -188,16 +203,16 @@ const Waypoint=(()=>{
     const start={x:origin.x,z:origin.z,g:0,f:0,key:0};
     // The obstacle radius alone does not cover shorelines. Check both
     // sides of the tyre track too, particularly at diagonal pier joins.
-    const heng=cam.place===7;
+    const heng=cam.place===7,car=cam.ride?.kind==='wrc';
     let margin;
     function open(a,b){
       const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz);
-      if(!ParkRoute.bikeLane(a.x,a.z,b.x,b.z,cam.place))return false;
+      if(!car&&!ParkRoute.bikeLane(a.x,a.z,b.x,b.z,cam.place))return false;
       const n=Math.ceil(len/.16);
       for(let i=1;i<=n;i++){
         const x=a.x+dx*i/n,z=a.z+dz*i/n;
         const end=(a===start&&i*.16<.8)||(b===target&&(n-i)*.16<.8);
-        if(heng&&!Heng.rideLane(x,z))return false;
+        if(heng&&!car&&!Heng.rideLane(x,z))return false;
         if(!World.clear(x,z,end ? .24 : margin))return false;
         if(!end&&!LiveRoom.self){
           const w=(margin-.13)/len;
@@ -210,7 +225,7 @@ const Waypoint=(()=>{
     let closest=start;
     const island=cam.place===6&&start.z<Laoshan.islandZ+600;
     for(const step of island&&distance(start)>100?[3,1.4,.65]:[1.4,.65]){
-      margin=LiveRoom.self||step<1 ? .29 : .4;
+      margin=car?(step<1?.94:1.12):LiveRoom.self||step<1 ? .29 : .4;
       if((heng||distance(start)<45)&&open(start,target))return [target];
       const queue=ParkRoute.heap(),best=new Map([[0,0]]),closed=new Set();
       queue.push(start);
@@ -256,7 +271,7 @@ const Waypoint=(()=>{
     }
     // Use only points connected to the origin by checked tyre tracks.
     // Never snap across the wall to a closer but disconnected point.
-    margin=.29;
+    margin=car?.94:.29;
     const path=[];
     for(let p=closest;p.prev;p=p.prev)path.push(p);
     path.reverse();
@@ -265,13 +280,31 @@ const Waypoint=(()=>{
     for(const [x,z] of tail)path.push({x,z});
     return path;
   }
+  function* mountainRoute(target){
+    const i=target.crossTo?23:Shushan.stations.indexOf(target);
+    return yield* ParkRoute.rideSearch(cam.x,cam.z,[target.x,target.z],i<0?undefined:i);
+  }
+  function* carTo(target){
+    let raw;
+    if(mountain())raw=yield* mountainRoute(target);
+    if(!raw){
+      const points=yield* pathTo(target);
+      raw=[[cam.x,cam.z],...points.map(p=>[p.x,p.z])];
+    }
+    return {road:yield* RoadGuide.rally(raw)};
+  }
   function plan(dx,dy){
-    if(!search)return;
-    if(dx||dy||cam.jumpTime||hold||travel||cam.aboard||LiveRoom.self){pause();return}
+    if(!search){
+      if(mountain()&&ready&&!travel&&!hold&&!LiveRoom.self&&(FieldMap.visible||goal||cam.ride))ParkRoute.prepareRide();
+      return;
+    }
+    if(dx||dy||cam.jumpTime||hold||travel||cam.aboard||LiveRoom.self||
+      cam.ride?.kind==='wrc'&&RallyField.engaged){pause();return}
     const result=search.next();
     if(!result.done)return;
     pause();
-    FieldDrive.rideTrail(goal,result.value);
+    if(result.value?.mountain)FieldDrive.navigate(goal,result.value.path);
+    else FieldDrive.rideTrail(goal,result.value);
     tick();
   }
   function detour(station){
@@ -280,7 +313,17 @@ const Waypoint=(()=>{
     if(cam.ride)FieldDrive.brake();
     if(goal!==station)mark(station);
     if(goal!==station)return;
-    search=pathTo(station);
+    search=cam.ride?.kind==='wrc'?carTo(station):pathTo(station);
+    auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
+    plan(0,0);
+  }
+  function guide(station){
+    if(!mountain()||cam.ride?.kind==='wrc'||LiveRoom.self)return FieldDrive.navigate(station);
+    if(cam.ride)FieldDrive.brake();
+    search=(function*(){
+      const path=yield* mountainRoute(station);
+      return {mountain:true,path:path?yield* RoadGuide.bikePath(path):null};
+    })();
     auto.textContent='取消寻路';auto.setAttribute('aria-pressed','true');
     plan(0,0);
   }
@@ -411,7 +454,7 @@ const Waypoint=(()=>{
     if(search){pause();return}
     releaseAll();stopScan();rig.vx=rig.vy=0;
     if(goal.crossTo&&distance(goal)<=1.8&&ShuRegion.arrive(goal,true))return;
-    FieldDrive.navigate(goal);
+    guide(goal);
     tick();
   };
   manual.onclick=()=>{
@@ -423,5 +466,5 @@ const Waypoint=(()=>{
       ShuRegion.arrive(goal,false);
   };
   by('navClear').onclick=()=>clear();
-  return {shuttleStop,mark,pin,rememberStart,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
+  return {shuttleStop,mark,pin,rememberStart,home,clear,detour,guide,pause,draw,drawPin,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
 })();

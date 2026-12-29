@@ -110,9 +110,9 @@
     </div>
     <div class="journal" aria-label="最近三次更新">
       <div class="head"><b>近期更新</b><span>当前版本 · <code id="launchBuild">本地版</code></span></div>
-      <article class="entry"><div><time datetime="2026-12-29">2026.12.29</time>本次更新<!-- online-film --></div><p>登录后选好长焦套装，点「使用这套器材」。下次用同一账号进入，机身、镜头和取景方式都会保留。断网时换了器材，重新联网后会自动补存。</p></article>
+      <article class="entry"><div><time datetime="2026-12-30">2026.12.30</time>本次更新<!-- online-film --></div><p>超级大蜀山连起北雁湖。上下拖动地图，骑小电驴或开拉力赛车往返。到湖边看鹭鸟追鱼、野鸭潜水，换上微距套装，寻找 48 种昆虫。</p></article>
+      <article class="entry"><div><time datetime="2026-12-29">2026.12.29</time><code>2b6fb724</code></div><p>登录后选好长焦套装，点「使用这套器材」。下次用同一账号进入，机身、镜头和取景方式都会保留。断网时换了器材，重新联网后会自动补存。</p></article>
       <article class="entry"><div><time datetime="2026-12-29">2026.12.29</time><code>8be5cc04</code></div><p>站上北雁湖望蜀台，跟着橙色浮球找来回游泳的大爷。远处还有人划着单人皮划艇绕行。沿岸走走，试试能不能拍到 15 位钓友提竿的瞬间。</p></article>
-      <article class="entry"><div><time datetime="2026-12-29">2026.12.29</time><code>634cd075</code></div><p>阳光、月光穿过树冠，草浪和树梢随风摆动。水边能看到蜻蜓，林间有飘絮和落叶。鸟儿会转身、探枝，偶尔停下来梳理羽毛。</p></article>
     </div>
     <div id="launchMeter">
       <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime"></span><b id="launchPercent"></b></div>
@@ -164,7 +164,7 @@
   <button id="ferryOpen" hidden type="button" aria-haspopup="dialog" title="巢湖游船 (U)"><svg viewBox="0 0 26 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V5h16v6M11 5V2h4v3M6 17l-4-5 11-4 11 4-4 5M13 8v8M2 21q3-4 7 0 4-4 8 0 4-4 7 0"/></svg><span>乘船</span></button>
   <button type="button" hidden aria-haspopup="dialog" id="liveBadge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M8 7a6.4 6.4 0 0 0 0 10M16 7a6.4 6.4 0 0 1 0 10M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></svg><span>真人组队</span></button>
   <button id="peerBadge" hidden aria-label="AI 组队" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 19c.2-6.9 12.8-6.9 13 0M15.5 5a3.4 3.4 0 0 1 0 6.3m2 3.1q4 1 4 4.6"/></svg><span>AI 组队</span></button>
-  <button id="motor" type="button" aria-haspopup="dialog" hidden title="我的小电驴 (U)"><svg viewBox="0 0 27 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="5.3" cy="16.6" r="3.3"/><circle cx="21.4" cy="16.6" r="3.3"/><path d="M5 16.5l2.5-6h5v4h3.3l3.4-6.4 2.2 8.4M5 7.8h7.3m5.9.8-.9-4.7h-3M20 6h2.5V3H20"/></svg><span>载具</span></button>
+  <button id="motor" type="button" aria-haspopup="dialog" hidden title="选择载具 (U)"><svg viewBox="0 0 27 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="5.3" cy="16.6" r="3.3"/><circle cx="21.4" cy="16.6" r="3.3"/><path d="M5 16.5l2.5-6h5v4h3.3l3.4-6.4 2.2 8.4M5 7.8h7.3m5.9.8-.9-4.7h-3M20 6h2.5V3H20"/></svg><span>载具</span></button>
   <button id="raceBadge" hidden type="button" aria-haspopup="dialog">鸟赛</button>
   <button id="scopeOpen" hidden title="双筒望远镜 (X)" aria-pressed="false">双筒</button>
   <button id="intelOpen" hidden title="队内鸟讯 (J)">鸟讯</button>
@@ -177,6 +177,19 @@
   </div>
   <div id="motorHud" hidden>
     <div class="trip"><strong id="tripSpeed"></strong><small>km/h</small><span id="tripDetail"></span></div>
+    <div id="rallyMeter">
+      <button id="rallyGear" type="button" aria-label="切换自动或手动换挡" aria-pressed="false"><b>1</b><small>AUTO</small></button>
+      <div class="rallyDial">
+        <div><strong id="rallySpeed">0</strong><small>km/h</small><b id="rallyNote">WRC</b></div>
+        <div class="rallyTrack"><i id="rallyBar"></i></div>
+        <span id="rallyRPM">1500 RPM</span>
+      </div>
+    </div>
+    <div id="rallyPads">
+      <div id="rallyShift" hidden><button id="rallyShiftDown" type="button" aria-label="降挡">−</button><button id="rallyShiftUp" type="button" aria-label="升挡">+</button></div>
+      <button id="rallybrake" type="button" aria-label="刹车，停稳后继续按住倒车"><b>刹车</b><small>倒车</small></button>
+      <button id="rallygas" type="button" aria-label="按住加速"><i></i><b>油门</b></button>
+    </div>
     <div class="driveKeys"><button id="summitRide">沿路上山</button><button id="tripPortrait">合影</button><button id="tripBrake">停车</button><button id="tripWalk">下车</button></div>
   </div>
   <div id="scopeMask" hidden><div id="scopeRing"></div><b id="scopeInfo">4× 双筒</b><button id="scopeExit">收起</button><button id="sendReport">报点</button></div>
@@ -417,6 +430,7 @@
 <script src="account.js"></script>
 <script src="start.js"></script>
 <script src="recordings.js"></script>
+<script src="rallysound.js"></script>
 <script src="sound.js"></script>
 <script src="album.js"></script>
 <script src="icons.js"></script>
@@ -443,6 +457,7 @@
 <script src="foothills5.js"></script>
 <script src="dashu.js"></script>
 <script src="dashu5data.js"></script>
+<script src="dashu5grades.js"></script>
 <script src="dashu5.js"></script>
 <script src="dashuscene.js"></script>
 <script src="dashu5gates.js"></script>
@@ -489,7 +504,13 @@
 <script src="guide.js"></script>
 <script src="peerbody.js"></script>
 <script src="wardrobe.js"></script>
+<script src="rally.js"></script>
+<script src="rallypaint.js"></script>
+<script src="rallymodel.js"></script>
+<script src="rallyfield.js"></script>
+<script src="rallytrail.js"></script>
 <script src="vehiclemodel.js"></script>
+<script src="roadguide.js"></script>
 <script src="driving.js"></script>
 <script src="peerphoto.js"></script>
 <script src="aiflock.js"></script>

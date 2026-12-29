@@ -29,19 +29,24 @@ const CameraPower=(()=>{
     paint();
   }
   function paint(){
-    const n=bars();
-    camera.style.setProperty('--pack-level',n*25+'%');
-    camera.dataset.bars=n;
-    camera.dataset.pack=second?'2':'1';
-    const message=blockedReason();
+    // The exact card count changes on every exposure. The inherited
+    // battery gauge and the controls normally stay put for a whole burst.
+    const n=bars(),pack=second?'2':'1';
+    if(camera.dataset.bars!==String(n)){
+      camera.style.setProperty('--pack-level',n*25+'%');
+      camera.dataset.bars=String(n);
+    }
+    if(camera.dataset.pack!==pack)camera.dataset.pack=pack;
+    const message=blockedReason(),powered=left()>0,noSwap=second||changing;
     for(const id of ['swapBattery','microBattery']){
       const button=$(id),panel=button.parentNode;
-      panel.hidden=!!left();
-      button.hidden=second||changing;
-      panel.firstElementChild.textContent=message;
+      if(panel.hidden!==powered)panel.hidden=powered;
+      if(button.hidden!==noSwap)button.hidden=noSwap;
+      if(panel.firstElementChild.textContent!==message)panel.firstElementChild.textContent=message;
     }
-    $('shutter').disabled=!hold||!canShoot();
-    $('microShoot').disabled=!canShoot();
+    const shutter=$('shutter'),micro=$('microShoot'),disabled=!canShoot(),locked=!hold||disabled;
+    if(shutter.disabled!==locked)shutter.disabled=locked;
+    if(micro.disabled!==disabled)micro.disabled=disabled;
     const display=$('packReadout');
     if(display){
       const pct=Math.ceil(100*left()/capacity);

@@ -15,10 +15,11 @@ async function run(browser,touch){
     Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   });
   const read=()=>p.evaluate(()=>{
-    const b=group.find(b=>b.id===18);
+    const b=group.find(b=>b.key===18);
+    const rect=$('reticle').getBoundingClientRect();
     return {yaw:cam.yaw,pitch:cam.pitch,streak:cam.streak,mm:cam.mm,lock,clock,
       x:b.left+b.eye[0]*b.sw,y:b.sy+b.eye[1]*b.sh,airborne:b.flight,
-      focus:[$('reticle').style.left,$('reticle').style.top]};
+      focus:[rect.x+rect.width/2,rect.y+rect.height/2],intended:[reticleBox.x,reticleBox.y]};
   });
   try{
     await p.goto(url.href);
@@ -28,6 +29,27 @@ async function run(browser,touch){
     assert.deepEqual(await p.evaluate(()=>[Pursuit.flying,AutoShot.active]),[false,true]);
     await p.keyboard.press('t');
     assert.equal(await p.evaluate(()=>AutoShot.active),false);
+    // The pitta now rotates through the forest. Prepare a real visitor at a
+    // clear viewpoint before any input, leaving movement and AF untouched.
+    await p.evaluate(async()=>{
+      await World.preload([18]);
+      // The ring entrance has an isolated landing. The northern slope
+      // has several natural takeoff destinations inside the 30 m limit.
+      Object.assign(cam,{x:126,z:-906,y:World.footing(126,-906)+1.62,yaw:0,pitch:0});
+      World.project();
+      if(!Wildlife.ids().includes(18)&&!Wildlife.exchange(18,null,cam))throw Error('No pitta perch');
+      const bird=Wildlife.sample(18,clock);
+      for(const r of [10,12,8,14])for(let i=0;i<16;i++){
+        const x=bird.x+r*Math.sin(i*Math.PI/8),z=bird.z+r*Math.cos(i*Math.PI/8);
+        if(!World.clear(x,z))continue;
+        Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw:Math.atan2(bird.x-x,z-bird.z)});
+        cam.pitch=World.bearing(bird.x,bird.y,bird.z).el;
+        group=World.flock(clock);
+        const b=group.find(o=>o.key===18);
+        if(b?.visible&&World.eyeVisible(b,group))return;
+      }
+      throw Error('No unobstructed pitta view');
+    });
     const start=await read();
     let x=start.x,y=start.y;
     const cdp=await ctx.newCDPSession(p);
@@ -40,13 +62,13 @@ async function run(browser,touch){
     // path explicitly in the fixture, so we can reproduce the loss of focus.
     await p.waitForTimeout(1650);
     assert.equal((await read()).airborne,false);
-    assert.ok(await p.evaluate(()=>World.launch(group.find(b=>b.id===18),clock)));
-    await p.waitForFunction(()=>group.some(b=>b.id===18&&b.flight)&&lock===null);
+    assert.ok(await p.evaluate(()=>World.launch(group.find(b=>b.key===18),clock)));
+    await p.waitForFunction(()=>group.some(b=>b.key===18&&b.flight)&&lock===null);
     const lost=await read();
     assert.ok(lost.airborne&&lost.lock===null);
     assert.ok(Math.abs(lost.yaw-locked.yaw)<1e-8&&Math.abs(lost.pitch-locked.pitch)<1e-8,'uncommanded rotation');
     assert.ok(!lost.streak||Math.hypot(...lost.streak)<.00001,'uncommanded pan blur');
-    assert.deepEqual(lost.focus,[width/2+'px',height/2+'px']);
+    assert.ok(Math.hypot(lost.focus[0]-width/2,lost.focus[1]-height/2)<.1);
     let tracked=0,poses=new Set(),b=lost;
     for(let i=0;i<55&&tracked<6;i++){
       x+=(b.x-width/2)*.58;y+=(b.y-height/2)*.58;
@@ -55,8 +77,9 @@ async function run(browser,touch){
       b=await read();
       assert.ok(b.airborne);
       if(b.lock===18){
-        tracked++;assert.deepEqual(b.focus,lost.focus);
-        poses.add(await p.evaluate(()=>group.find(b=>b.id===18).action.stroke));
+        tracked++;
+        assert.ok(Math.hypot(b.focus[0]-b.intended[0],b.focus[1]-b.intended[1])<.1);
+        poses.add(await p.evaluate(()=>group.find(b=>b.key===18).action.stroke));
       }
     }
     assert.ok(tracked===6&&poses.size>2&&Math.hypot(lost.yaw-b.yaw,lost.pitch-b.pitch)>.01);

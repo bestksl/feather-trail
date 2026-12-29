@@ -5,7 +5,13 @@ const Insects=(()=>{
   'use strict';
   const T=THREE,PI=Math.PI,tau=PI*2,{sin,cos,sqrt}=Math;
   // Adult length, except the open-wing butterflies and dragonflies (span).
-  const sizes=[8,13,50,98,55,79,66,55,24,62,47,76,38,42,12,80,19,15];
+  const sizes=[8,13,50,98,55,79,66,55,24,62,47,76,38,42,12,80,19,15,
+    78,68,43,52,104,94,118,112,88,23,49,42, 81,72,77,63,31,54,
+    7,5,32,43,15,14,13,47,29,24,22,21];
+  // Share an articulated body plan, never the journal ID, texture or proportions.
+  const forms=[3,4,2,4,3,3,3,3,3,2,4,1, 5,6,5,6,7,6, 0,0,16,16,17,17,13,12,12,1,1,16];
+  const form=id=>forms[id-18]??id;
+  const span=id=>[2,3,4,5,6,15].includes(form(id));
   const ink=0x19171c,ivory=0xfff7d8,brass=0xc4853c;
   const sides=[-1,1];
   const vec=(x,y,z)=>new T.Vector3(x,y,z);
@@ -103,12 +109,12 @@ const Insects=(()=>{
       const mesh=new T.Mesh(geo,mat);mesh.castShadow=true;
       parent.add(mesh);return mesh;
     }
-    return {loft,oval,tube,arc,down,finish};
+    return {loft,oval,tube,arc,down,finish,get count(){return pos.length/3}};
   }
-  function surface(width,height){
+  function surface(width,height,read=false){
     const canvas=document.createElement('canvas');
     canvas.width=width;canvas.height=height;
-    return canvas.getContext('2d');
+    return canvas.getContext('2d',{willReadFrequently:read});
   }
   function texture(ctx){
     const map=new T.CanvasTexture(ctx.canvas);
@@ -117,14 +123,25 @@ const Insects=(()=>{
   }
   // A domed red wing case with six lateral spots and a central scutellar
   // spot divided between the closed elytra. UV distance follows the dome.
-  function ladyShell(body,rnd,updates){
+  function ladyShell(body,rnd,updates,species){
     const ctx=surface(768,768);
     const gradient=ctx.createLinearGradient(0,0,768,0);
     gradient.addColorStop(0,'#a11508');gradient.addColorStop(.18,'#ed2f09');
     gradient.addColorStop(.6,'#e92705');gradient.addColorStop(1,'#8e0b06');
     ctx.fillStyle=gradient;ctx.fillRect(0,0,768,768);
+    if(species===36||species===37){
+      ctx.fillStyle=species===36?'#18151e':'#efb530';ctx.fillRect(0,0,768,768);
+    }
     ctx.fillStyle='#100f14';ctx.fillRect(0,0,6,768);
-    for(const [x,y,w,h] of [[0,131,117,55],[381,254,88,53],[183,429,99,56],[452,532,119,61]]){
+    if(species===37){
+      ctx.strokeStyle='#291b14';ctx.lineWidth=67;ctx.lineJoin='round';
+      ctx.beginPath();ctx.moveTo(0,124);ctx.lineTo(244,158);ctx.lineTo(370,295);
+      ctx.lineTo(184,381);ctx.lineTo(292,460);ctx.lineTo(0,589);ctx.stroke();
+    }
+    if(species===36)ctx.fillStyle='#fa411b';
+    const spots=species===36?[[300,230,163,89],[304,494,117,68]]:species===37?[[451,264,93,46],[348,482,97,45]]:
+      [[0,131,117,55],[381,254,88,53],[183,429,99,56],[452,532,119,61]];
+    for(const [x,y,w,h] of spots){
       ctx.beginPath();ctx.ellipse(x,y,w,h,.05,0,tau);ctx.fill();
     }
     ctx.fillStyle='#ffd9ac';
@@ -199,10 +216,27 @@ const Insects=(()=>{
       }
     });
   }
+  // Lay down scales in one pixel pass. Tens of thousands of tiny source-atop
+  // canvas fills can stall the first step into a butterfly's patch.
+  function scales(ctx,rnd,n){
+    const {width,height}=ctx.canvas,image=ctx.getImageData(0,0,width,height),p=image.data;
+    for(let i=0;i<n;i++){
+      const x=Math.floor(rnd()*(width-1)),y=Math.floor(rnd()*height);
+      const off=4*(y*width+x),bright=i%3===0,value=bright?251:31;
+      const alpha=bright?.31:.19;
+      // Keep alpha (including the transparent scalloped rim) intact.
+      if(!p[off+3])continue;
+      for(let k=0;k<3;k++){
+        p[off+k]+=(value-p[off+k])*alpha;
+        if(p[off+7])p[off+4+k]+=(value-p[off+4+k])*alpha*.67;
+      }
+    }
+    ctx.putImageData(image,0,0);
+  }
   // The forewing overlaps the hindwing. A repeated scalloped rim, discal cell,
   // radial veins, eyespots and scale stippling remain visible in close-ups.
   function butterfly(id,rnd){
-    const c=surface(640,960);
+    const c=surface(640,960,true);
     c.scale(12.8,12.8);c.lineJoin='round';
     const {path,oval}=wingBrush(c),swallow=id===3,white=id===2,painted=id===4;
     const dark=white?'#2d3026':swallow?'#191a20':'#1e1825';
@@ -275,26 +309,123 @@ const Insects=(()=>{
       path('M2 32 Q'+(.62*x)+' '+(22+y*.31)+' '+x+' '+y,null,white?'#665e3e8c':dark,white?.146:swallow?.66:.36);
     }
     c.restore();path(front,null,dark,.64);
-    c.globalCompositeOperation='source-atop';
-    for(let i=0;i<27000;i++){
-      c.fillStyle=i%3?'#271c0e32':'#ffffef52';
-      c.fillRect(rnd()*50,rnd()*72,.06+rnd()*.14,.045+rnd()*.07);
+    scales(c,rnd,27000);
+    return texture(c);
+  }
+  // The two lobes occupy one membrane at the same hinge. Paint in local
+  // millimetres so spots and transverse bands meet across the two wings.
+  function patternedWing(id,rnd){
+    const c=surface(512,768,true),{path,oval}=wingBrush(c);
+    c.scale(10.24,10.24);c.lineJoin='round';
+    const moth=id===24||id===25,tail=[22,23,25,26].includes(id),round=id===20||id===27;
+    const [root,middle,rim]=[
+      ['#314743','#142829','#151a23'],['#744a2c','#ef9437','#f0b457'],['#ddad37','#ffeb44','#ffed6a'],
+      ['#33252c','#2d2021','#482e23'],['#083537','#135969','#081d30'],['#33343c','#24242b','#131318'],
+      ['#965d2a','#d89e58','#9b5238'],['#87b384','#c4f1bd','#b2e8c5'],['#34252c','#16181d','#25212b'],
+      ['#544271','#869ddd','#b6bdde'],['#281c1a','#372b2d','#181b20']
+    ][id-18];
+    const dark='#191820',milk='#fff5d8',red='#f34735',teal='#65ebcf';
+    const grad=c.createRadialGradient(3,31,1,6,32,46);
+    grad.addColorStop(0,root);grad.addColorStop(.61,middle);grad.addColorStop(1,rim);
+    const hind=tail?
+      'M1 32 Q21 23 36 34 Q40 39 35 45 Q31 44 30 51 Q25 49 23 54 Q18 52 17 56 C15 63 16 70 12 73 Q10 71 11 56 Q8 54 6 55 Q1 50 1 32Z':
+      'M1 31 Q24 23 37 34 C43 43 27 57 14 56 Q1 57 1 31Z';
+    const fore=round?'M1 32 Q19 8 39 7 C53 6 52 25 39 32 Q27 37 1 32Z':
+      moth?'M1 32 Q9 13 35 6 Q48 2 50 9 Q43 10 43 23 Q43 33 30 35 L1 32Z':
+      'M1 32 Q21 7 49 3 L46 17 Q43 17 45 23 Q42 23 42 28 Q40 27 38 33 Q25 36 1 32Z';
+    function disc(x,y,r){
+      for(const [k,fill] of [[1,dark],[.84,'#eeab46'],[.64,'#4d1928'],[.47,'#181728'],[.25,'#89d6fb']])
+        oval(x,y,r*k,r*k*.91,-.3,fill);
+      oval(x-.17*r,y-.21*r,r*.11,r*.09,0,'#fff');
     }
+    for(const back of [true,false]){
+      const d=back?hind:fore;
+      c.save();const outline=path(d,grad);c.clip(outline);
+      const arc=back?'M2 54 Q24 61 40 35':'M50 3 Q48 32 36 34 L27 35';
+      if(id===18){
+        path(back?'M0 45 Q18 43 34 30':'M17 36 Q32 22 43 6',null,teal,back?8.7:6.4);
+        path(back?'M0 46 Q18 45 34 32':'M17 37 L43 6',null,'#80bfe3',1.7);
+      }else if(id===19){
+        const rows=back?[[7,36],[14,39],[23,38],[12,46],[22,44],[30,39],[12,52],[19,51],[26,47],[33,42]]:
+          [[15,18],[20,16],[13,26],[21,24],[26,29],[28,19],[32,12],[37,9],[38,16],[39,21],[36,28]];
+        for(const [x,y] of rows)oval(x,y,1.04+rnd(),.85+rnd(),-.56,dark);
+        path(arc,null,dark,2.3);
+      }else if(id===20){
+        if(!back)path('M14 8 L33 10 Q42 15 38 23 L36 24 L36 29 L28 30 L27 37 L54 36 L54 2Z',dark);
+        else path(arc,null,dark,3.8);
+      }else if(id===21){
+        if(back){
+          path('M0 28 Q17 35 38 28 L39 39 Q23 57 1 56Z','#3975bd');
+          disc(13,46,3);disc(27,43,5.1);
+        }else{
+          path('M17 8 L25 23 L28 21 L24 6ZM30 5 L31 14 L39 22 L44 19 L35 4Z',milk);
+          disc(32,26,4.8);disc(39,13,2.6);
+        }
+        path(arc,null,'#e7ab60',2.5);
+      }else if(id===22){
+        path(back?'M2 44 Q18 47 31 30':'M10 32 L43 10',null,'#19827b',5.2);
+        for(let n=0;n<2900;n++){
+          c.fillStyle=n%3?'#62e6bd90':'#508dfaaf';c.fillRect(rnd()*49,rnd()*56,.21,.17);
+        }
+      }else if(id===23||id===26){
+        if(back){
+          for(const [x,y] of [[7,42],[12,42],[17,41],[22,39],[27,37],[31,34]])
+            oval(x,y,id===23?2.3:1.7,id===23?4.35:3.45,.54,milk);
+        }else if(id===26){
+          for(let i=0;i<6;i++)path('M5 31 L'+(43-i*.63)+' '+(5+i*5),null,'#858190',1.2);
+        }
+      }else if(moth){
+        const x=back?20:29,y=back?43:21;
+        path(back?'M3 50 Q18 56 37 37':'M38 4 Q37 16 27 34',null,id===24?'#7a3b32':'#b09186',1.1);
+        path(back?'M2 49 Q18 55 37 36':'M37 4 Q36 15 26 34',null,'#fff3ce',.64);
+        if(!back)path('M1 31 Q16 8 49 6',null,id===25?'#88364f':'#794133',3.4);
+        if(id===25&&back)path('M14 54 Q11 63 14 73',null,'#e4b598',2.45);
+        const r=id===25?3.3:4.6;
+        for(const [k,fill] of [[1.17,'#eee3cd'],[1,'#582536'],[.78,'#db9964'],[.58,'#c8d6ca']])
+          oval(x,y,k*r,k*r*.79,-.5,fill);
+        oval(x-.8,y-.5,.95,.4,-.4,'#ffffef');
+      }else if(id===27){
+        path(arc,null,'#544637',5);path(arc,null,'#e5e6df',1.1);
+      }else{
+        path(back?'M1 41 Q20 45 37 32':'M2 31 L32 14 M29 34 Q32 18 49 15',null,milk,4.4);
+        path(back?'M1 49 Q20 54 40 36':'M35 34 Q37 24 49 20',null,milk,1.5);
+      }
+      // Veins break up bands into contiguous, mirrored cells.
+      const ribs=back?[[6,55],[12,57],[18,55],[24,53],[31,48],[39,41]]:[[49,3],[47,12],[46,18],[44,24],[41,29],[36,35]];
+      for(const [x,y] of ribs)path('M2 32 Q'+(x*.5)+' '+(back?39:28)+' '+x+' '+y,null,moth?'#70484062':'#241f25aa',id===18?.61:.23);
+      if(back&&[22,23,26].includes(id)){
+        for(const [x,y] of [[7,51],[13,52],[19,51],[25,48],[30,44],[34,39]]){
+          oval(x,y,2,1.52,-.44,id===22?'#52a9c9':red);
+          oval(x-.55,y-.68,1.67,1.05,-.44,dark);
+        }
+        oval(6,48,1.8,2.2,0,red);
+      }
+      if(id===18||id===23||id===26)for(const [x,y] of ribs)oval(x*.93,y*.91+2,.87,.53,-.4,milk);
+      c.restore();path(d,null,moth?'#975c53':dark,.54);
+    }
+    scales(c,rnd,6300);
     return texture(c);
   }
   // Transparent paired wings. The distal cells are packed more tightly,
   // with cross-veins staggered between rows and the pterostigma near the tip.
-  function membrane(id,rnd){
+  function membrane(id,rnd,species){
     const c=surface(768,256);c.scale(7.5,7.5);
     const {path,oval}=wingBrush(c),dragon=id>=5&&id<=7,leaf=id===8||id===12;
     const edge=dragon?'M1 13 Q38 6 85 5 Q97 4 100 10 C100 21 63 22 40 22 Q17 22 1 15Z':
       'M1 12 Q35 4 75 2 C106 0 112 23 81 28 Q53 35 1 15Z';
-    const shade=id===7?'#124f55e6':id===12||id===11?'#7d922cff':id===8?'#dfc8aa':id===13?'#b5976680':'#efe4c260';
+    const shades={29:'#eddab944',31:'#ffbe3295',34:'#b2e4ff48',42:'#cbe4a562',43:'#a88545',44:'#54a62c',45:'#bf68348e',46:'#3e3263d9'};
+    const shade=shades[species]||(id===7?'#124f55e6':id===12||id===11?'#7d922cff':id===8?'#dfc8aa':id===13?'#b5976680':'#efe4c260');
     const gloss=c.createLinearGradient(0,1,2,29);
     for(const [p,v] of [[0,'#dac6a090'],[.28,shade],[.5,leaf?shade:'#b9cdf276'],[.8,shade],[1,'#ece5d4a9']])gloss.addColorStop(p,v);
-    const vein=id===12||id===11?'#485413':'#31211c';
+    const vein=species===33?'#b61440':species===42?'#56843a':id===12||id===11?'#485413':'#31211c';
     c.clip(path(edge,gloss,vein,1.16));
-    if(id===7)path('M27 1H77V27H27Z','#092330cc');
+    if(species===31){
+      path('M0 0H100V27H0Z','#eda82ca6');
+      path('M6 3 L21 4 L24 15 L35 9 L40 22 L16 24Z M48 2 L64 4 L59 18 L51 24Z M78 3 L99 3 L102 11 L88 11 L84 22 L73 17Z','#362735e3');
+    }else if(species===35)path('M2 1H67L74 27H2Z','#ec7821c9');
+    else if(id===7&&species!==34)path('M27 1H77V27H27Z','#092330cc');
+    if(species===29)path(edge,null,'#562f22',3.2);
+    if(species===43)for(let n=0;n<20;n++)oval(10+rnd()*83,7+rnd()*15,1.4,.98,0,'#402d1d');
     if(id===8){
       path('M61 0L100 0L100 30L69 30Z','#382f2d');
       for(let i=0;i<28;i++)oval(7+rnd()*58,4+rnd()*22,2.4,1.8,.5,'#221f21');
@@ -338,7 +469,9 @@ const Insects=(()=>{
     };
   }
   // Apparent cycles per second, slowed for continuous motion at 30 fps.
-  const beats=[9.7,12.6,3.2,2.35,3.45,7.8,8.45,5.6,6.8,7.2,7.6,5.5,6.4,9.1,13.3,2.65,9.5,8.9];
+  const beats=[9.7,12.6,3.2,2.35,3.45,7.8,8.45,5.6,6.8,7.2,7.6,5.5,6.4,9.1,13.3,2.65,9.5,8.9,
+    3.28,2.9,3.81,3.04,2.46,2.62,2.05,2.15,2.82,4.3,3.05,13.8, 7.65,5.9,8.2,8.6,6.3,8.8,
+    9.8,10.1,7.8,6.8,9.2,9.1,5.7,6.4,6.6,12.8,11.8,8.9];
   // Four successive poses of the curved wing share one draw per hinge.
   // Instancing is local to each side so the left hinge can mirror the right.
   function wingTrace(pivot,geo,map,count){
@@ -356,16 +489,17 @@ const Insects=(()=>{
   }
   // Bent membranes attach at the thorax. Local X runs across the span and
   // local -Z is aft. Rotating the leading edge folds the wing down the back.
-  function addWings(body,id,y,z,span,width,sweep,rise,rnd,updates){
+  function addWings(body,species,y,z,span,width,sweep,rise,rnd,updates){
+    const id=form(species);
     const scale=[2,3,4,15].includes(id),dragon=id>=5&&id<=7,roof=id===8||id===13;
     const hidden=[0,9,10,16,17].includes(id),fast=id===1||id===14;
     const glider=scale||id===7||id===8||id===12;
-    const rate=tau*beats[id],lag=dragon?(id===7?1.19:1.68):.12;
+    const rate=tau*beats[species],lag=dragon?(id===7?1.19:1.68):.12;
     const stroke=scale?.97:dragon?(id===7?.76:.56):hidden?.67:fast?.81:.71;
     const bank=scale?.35:dragon?.14:.23;
     const echoStrength=fast?.155:dragon?.135:roof||id===11||id===12?.058:.112;
     const sample=new T.Object3D(),poses=4;
-    const map=scale?butterfly(id,rnd):membrane(id,rnd);
+    const map=scale?(species>=18?patternedWing(species,rnd):butterfly(id,rnd)):membrane(id,rnd,species);
     const focus=wingFocus(map);
     const mat=new T.MeshPhongMaterial({map,side:T.DoubleSide,transparent:!scale,
       alphaTest:scale?.5:.06,depthWrite:true,forceSinglePass:true,
@@ -411,7 +545,7 @@ const Insects=(()=>{
         // Box3 includes invisible children. Fold unused membranes into the
         // hinge so the guide frames the beetle and not the hidden wings.
         if(hidden)pivot.scale.x=sign*Math.max(.001,spread);
-        const idle=scale?.31*sin(1.8*t+id)+.1*sin(t*4):dragon?.029*sin(5*t):
+        const idle=species===24||species===25?.056*sin(1.3*t):scale?.31*sin(1.8*t+species)+.1*sin(t*4):dragon?.029*sin(5*t):
           (id===1||id===14)?.14*Math.pow(.5+.5*sin(5.3*t),5)*sin(38*t):.015*sin(2.7*t);
         const phase=t*rate+(scale?.56*sin(4*t+id):0);
         const blur=!scale&&drive>.05;
@@ -440,12 +574,15 @@ const Insects=(()=>{
     }
   }
   // Segmented legs: coxa, femur, tibia, and a pair of hooked tarsal claws.
-  function legs(root,body,id,y,z,width,stride,girth,color,tip,updates,rnd){
+  function legs(root,body,species,y,z,width,stride,girth,color,tip,updates,rnd){
+    const id=form(species);
     const compact=id===0||id===8||id===16||id===17;
     const jumping=id===12,raptorial=id===11;
-    const node=group(root,0,y,z),batchLeg=batch(node,rnd,.6);
+    const node=group(root,0,y,z),batchLeg=batch(node,rnd,.6),claws=[];
     for(const s of sides)for(let i=-1;i<=1;i++){
-      const thick=jumping&&i<0||id===1&&i<0||raptorial&&i>0;
+      const start=batchLeg.count;
+      const pollen=species===1&&i<0;
+      const thick=jumping&&i<0||pollen||raptorial&&i>0;
       const angle=i*stride,d=width*(i===0?1.24:1),r=girth*(thick?1.45:1);
       const base=[s*d*(raptorial?.104:jumping?.18:.28),raptorial?1.6:0,angle*.28];
       const knee=[s*d*(thick?.85:.73),y*(thick?.83:.23),angle*.71+(jumping&&i<0?stride*.96:0)];
@@ -462,8 +599,12 @@ const Insects=(()=>{
         batchLeg.tube([p(-.04,0),p(0,w*.7),p(.35,w),p(.84,h),p(1,h*.7),p(1.04,0)],c);
       };
       limb(base,knee,r*(jumping&&i<0?2.5:1.15),r*.85,color);
-      limb(knee,ankle,r*(raptorial&&i===1?1.8:.67),r*(id===1&&i<0?1.95:.85),color);
-      if(id===1&&i<0)batchLeg.oval(ankle[0],ankle[1]+r*2.55,ankle[2]+r*1.25,r*1.8,r*2.3,r*1.85,0xe8980e,12);
+      limb(knee,ankle,r*(raptorial&&i===1?1.8:.67),r*(pollen?1.95:.85),color);
+      if(pollen)batchLeg.oval(ankle[0],ankle[1]+r*2.55,ankle[2]+r*1.25,r*1.8,r*2.3,r*1.85,0xe8980e,12);
+      if(species===40){
+        const ring=t=>[...knee.map((x,j)=>x+(ankle[j]-x)*t),.98*r];
+        batchLeg.tube([ring(.45),ring(.7)],0xd0af7f);
+      }
       limb(ankle,foot,r*(compact?.95:.68),r*.38,tip);
       for(const j of sides)batchLeg.tube([[...foot,r*.38],[foot[0]+s*r,foot[1],foot[2]+j*r*.46,.28*r],
         [foot[0]+s*r,foot[1]-.3*r,foot[2]+j*r*.6,0]],tip,5);
@@ -471,8 +612,10 @@ const Insects=(()=>{
         const t=.24+j*.113,a=knee.map((v,k)=>v+(ankle[k]-v)*t);
         batchLeg.tube([[...a,r*.42],[a[0]+r*s*1.7,a[1]+r*.62,a[2]+r,0]],tip,5);
       }
+      if(!raptorial||i!==1)claws.push({start,end:batchLeg.count,x:foot[0]+s*r,z:z+foot[2],
+        side:(s<0)!==(i!==0)?1:-1});
     }
-    batchLeg.finish();
+    batchLeg.finish().userData.claws=claws;
     // Follow thorax pitch when airborne, especially on the long prothorax
     // of a mantis. At rest the feet stay planted through breathing motion.
     updates.push((t,f)=>{
@@ -482,13 +625,22 @@ const Insects=(()=>{
       node.scale.set(1-.21*f,1-(raptorial?.06:.4)*f,1);
     });
   }
-  function create(id){
-    if(!Number.isInteger(id)||id<0||id>=sizes.length)throw new RangeError('Unknown insect');
-    const rnd=generator(19263+id*811),updates=[];
-    const root=new T.Group(),eye=vec(0,0,0),otherEye=vec(0,0,0),unit=sizes[id]/100;
+  function create(species,detail=true){
+    if(!Number.isInteger(species)||species<0||species>=sizes.length)throw new RangeError('Unknown insect');
+    const id=form(species),rnd=generator(19263+species*811),updates=[];
+    const root=new T.Group(),eye=vec(0,0,0),otherEye=vec(0,0,0),unit=sizes[species]/100;
     const base=group(root),body=group(base);
     base.scale.setScalar(unit);
     const hard=id===0||id===9||id===10||id===16||id===17;
+    // A subpixel cornea or a pollen hair needs no triangles on a distant
+    // walker. Attach them to the existing moving joints as they become visible.
+    let close=[];
+    function refine(){
+      if(!close)return;
+      for(const add of close)add();
+      close=null;root.updateMatrixWorld(true);
+    }
+    const longhorn=species===38||species===39,moth=species===24||species===25;
     const bug=batch(body,rnd,hard?1:0),shine=batch(body,rnd,2);
     function head(y,z,w,h,l,hex,e,eyeColor=ink,feel=0){
       const pivot=group(body,0,y,z),skull=batch(pivot,rnd,hard?1:0),eyes=batch(pivot,rnd,2);
@@ -498,12 +650,6 @@ const Insects=(()=>{
         // Faceted cornea with a denser dark lower band and a soft reflected sky.
         const ew=e*.82,eh=e*1.18,el=e,highlight=eyeColor===ink?0x272236:eyeColor;
         eyes.oval(s*a,b,c,ew,eh,el,eyeColor,24,(col,u,v)=>v>.26?highlight:col);
-        for(let k=-4;k<=4;k++)for(let j=-3;j<=3;j++){
-          const dy=k*.183,dz=(j+(k%2)*.5)*.237,dx=sqrt(Math.max(0,1-dy*dy-dz*dz));
-          if(dx<.32)continue;
-          const r=e*(.021+rnd()*.027);
-          eyes.oval(s*(a+dx*ew),b+dy*eh,c+dz*el,r,r,r,dy>.2?0x766752:0x090d12,6);
-        }
         eyes.oval(s*(a+.42*ew),b+.67*eh,c+.62*el,e*.115,e*.097,e*.1,0xf3f1d7,8);
         if(id===0)skull.oval(s*.52*w,h*.71,l*.33,w*.22,h*.24,l*.4,ivory,12);
         skull.tube([[s*w*.31,-h*.49,l*.72,w*.15],[s*w*.27,-h*.65,l*1.14,w*.12],
@@ -513,13 +659,43 @@ const Insects=(()=>{
           const stem=batch(start,rnd),r=Math.max(.16,Math.min(w*.075,feel*.05));
           const club=[0,2,3,4,15,9,10,16].includes(id);
           const tip=[s*feel*.58,feel*.49,feel*.54];
-          stem.arc([[0,0,0,1.55*r],[s*.17*feel,.36*feel,.17*feel,r],
-            [s*.38*feel,.55*feel,.36*feel,r*.8],[...tip,r*.36]],ink);
-          if(club)stem.oval(...tip,r*2.48,r*1.55,r*1.86,ink,10);
+          const antenna=[[0,0,0,1.55*r],[s*.17*feel,.36*feel,.17*feel,r],
+            [s*.38*feel,.55*feel,.36*feel,r*.8],[...tip,r*.36]];
+          stem.arc(antenna,ink);
+          if(species===40){
+            const path=new T.CatmullRomCurve3(antenna.map(p=>vec(...p)));
+            for(const t of [.47,.79]){
+              const ring=u=>[...path.getPoint(u).toArray(),r*(1.33-.57*u)];
+              stem.tube([ring(t),ring(t+.05),ring(t+.1)],ivory);
+            }
+          }
+          if(longhorn){
+            const ivoryBand=species===38?0xb2c9cf:0xc3aa77;
+            for(let j=0;j<10;j++){
+              const joint=f=>[s*(tip[0]*s+f*43),tip[1]+sin(f*PI)*14-14*f,tip[2]+f*9-f*f*90,(1.24-f*.76)*r];
+              stem.tube([joint(j/10),joint((j+.24)/10)],ivoryBand);
+              stem.tube([joint((j+.24)/10),joint((j+1)/10)],ink);
+            }
+          }else if(moth){
+            for(let j=1;j<14;j++){
+              const u=j/14,x=s*feel*(u*.58),y=feel*Math.sin(u*1.76)*.55,z=u*feel*.54;
+              for(const side of sides)stem.tube([[x,y,z,.12],[x+s*side*1.45*sin(PI*u),y-.37,z-side*1.1,.04]],0x916538,4);
+            }
+          }else if(club)stem.oval(...tip,r*2.48,r*1.55,r*1.86,ink,10);
           stem.finish();
           updates.push((t,f)=>{start.rotation.set(.13*sin(4.5*t+s)-f*.32,.18*sin(t*2.4+s*.7),0)});
         }
       }
+      close.push(()=>{
+        const fine=generator(3179+species),facets=batch(pivot,fine,2);
+        for(const s of sides)for(let k=-4;k<=4;k++)for(let j=-3;j<=3;j++){
+          const dy=k*.183,dz=(j+(k%2)*.5)*.237,dx=sqrt(Math.max(0,1-dy*dy-dz*dz));
+          if(dx<.32)continue;
+          const r=e*(.021+fine()*.027);
+          facets.oval(s*(a+dx*e*.82),b+dy*e*1.18,c+dz*e,r,r,r,dy>.2?0x766752:0x090d12,6);
+        }
+        facets.finish().userData.compoundEye=true;
+      });
       if(id===1||id===14){
         skull.arc([[0,-h*.45,l*.85,1.3],[0,-h+1,l,1.13],[0,-y*.92,l*.78,.48]],0x462828);
         skull.down(0,0,0,w,h,l,1.05,430,[0x47312b,brass,0xc18031]);
@@ -533,18 +709,35 @@ const Insects=(()=>{
         otherEye.set(-ref.x,ref.y,ref.z).applyEuler(pivot.rotation).add(pivot.position);
       });
     }
-    const feet=(...args)=>legs(base,body,id,...args,updates,rnd);
-    const wings=(...args)=>addWings(body,id,...args,rnd,updates);
+    const feet=(...args)=>legs(base,body,species,...args,updates,rnd);
+    const wings=(...args)=>addWings(body,species,...args,rnd,updates);
     if(id===0){
       // Paired red elytra and the diagnostic white lateral pronotal patches.
       bug.oval(0,16,-7,37,12,40,ink,32);
-      ladyShell(body,rnd,updates);
+      ladyShell(body,rnd,updates,species);
       bug.loft([[16,22,24,9],[20,23,31,15],[24,23,32,14.8],[26,23,32,14],
         [29,22,31,13.5],[32,22,29,12.5],[35,21,25,11],[39,18,15,6],[41,18,0,0]],ink,80,
         (c,x,y,z)=>z>=24&&Math.abs(x)>.47+(z<27?.16:0)&&y>-.32?ivory:c);
       head(16,37,15,11,13,ink,4.6,ink,19);
       feet(10,2,38,35,2.2,ink,0x45291d);
       wings(18,19,89,28,.5,.3);
+    }else if(species===45||species===46||species===29){
+      const hornet=species===45,clear=species===29,hue=hornet?0x42231c:clear?0x7da538:0x22202b;
+      const band=hornet?0xff9431:clear?0x982728:0x252436;
+      const y=hornet?18:15,w=hornet?11:clear?12:16;
+      bug.loft([[-52,y,.1,.2],[-47,y,w*.47,5],[-40,y,w*.83,9],[-38,y,w*.91,10,band],[-30,y,w,11,band],
+        [-28,y,w,11],[-20,y,w,11],[-19,y,w,11,clear?band:hue],[-13,y,w*.88,10],[-9,y,w*.63,7],
+        [-5,y,hornet?2:9,hornet?2:9],[1,y,6,6]],hue,32,(col,x,v,z)=>v<-.5&&clear?ivory:col);
+      bug.oval(0,y+2,11,w+1,12,16,hue,26);
+      if(clear)for(let i=-4;i<=4;i++)bug.tube([[i,y,-43,1.9],[i*2.1,y+1,-53,1.27,ink],[i*2.5,y,-57,.2,ink]],ink);
+      if(!hornet)close.push(()=>{
+        const fur=batch(body,generator(191+species));
+        fur.down(0,y+2,11,w+1,12,16,clear?1.1:2.7,2200,clear?[0x94af36,0xa6c44a]:[ink,0x443b49,0x696068]);
+        fur.finish();
+      });
+      head(y,32,clear?9:12,10,11,hornet?0xe57820:hue,clear?5.1:6.85,ink,clear?19:hornet?33:19);
+      feet(y-4,8,hornet?24:21,hornet?34:24,1.47,hue,hornet?0xffd044:ink);
+      wings(y+12.2,14,clear?74:68,clear?26:21,clear?.48:hornet?1.25:.97,.14);
     }else if(id===1||id===14){
       const bee=id===1,amber=bee?0xcb771f:0xffc526;
       bug.loft([[-54,17,.4,.4],[-49,18,7,7],[-44,18,11,10],[-40,18,13,11],
@@ -554,10 +747,12 @@ const Insects=(()=>{
         (c,x)=>!bee&&Math.abs(x)<.14?ink:c);
       const hairs=[0xe7ad52,0xd78432,0x734022,0xffdb8b,0x926130];
       bug.oval(0,20,7,15,15.5,19,bee?0xb16a2e:0x392d26,24);
-      if(bee){
-        bug.down(0,20,7,15,15.5,19,3.2,3800,hairs);
-        bug.down(0,18,-28,14.8,12,22,1.1,1200,[0xda9b4d,0x805430]);
-      }else for(const x of [-9,-4,4,9]){
+      if(bee)close.push(()=>{
+        const fur=batch(body,generator(941));
+        fur.down(0,20,7,15,15.5,19,3.2,3800,hairs);
+        fur.down(0,18,-28,14.8,12,22,1.1,1200,[0xda9b4d,0x805430]);
+        fur.finish();
+      });else for(const x of [-9,-4,4,9]){
         bug.arc([[x,29,-5,1],[x,35-x*x*.037,7,1.1],[x,31,16,.66]],0xdfb168);
       }
       for(const s of sides)shine.oval(s*10.5,30,9,2.9,2.1,3.6,0x6b4524);
@@ -565,41 +760,53 @@ const Insects=(()=>{
       feet(14,5,21,29,1.55,0x422922,0x52321f);
       wings(32,9,bee?69:78,bee?18:24,bee?1.11:1.2,.055);
     }else if([2,3,4,15].includes(id)){
-      const white=id===2,baseColor=white?0x8c7943:0x2c2223;
+      const white=id===2,baseColor=species===26?0xcd3226:species===25?0xcde8b6:species===24?0x946538:white?0x8c7943:0x2c2223;
       bug.loft([[-17,5,.15,.15],[-12,5,1.1,1.2],[-6,5,1.45,1.52],[-2,5,1.32,1.44],
         [0,5,1,1]],baseColor,18,(c,u,v)=>v>0&&Math.abs(u)>.57?0xebb958:c);
-      bug.oval(0,5,1.4,2.3,2.38,4.45,baseColor,18);
-      bug.down(0,5,1,2.3,2.38,4,.57,465,[baseColor,white?ivory:brass]);
+      const width=moth?3.6:2.3;
+      bug.oval(0,5,1.4,width,2.38,4.45,baseColor,18);
+      close.push(()=>{
+        const hairs=batch(body,generator(961+species));
+        hairs.down(0,5,1,width,2.38,4,moth?1.14:.57,moth?1300:465,[baseColor,white||moth?ivory:brass]);
+        hairs.finish();
+      });
       bug.arc([[0,5,7,.22],[0,3.4,10,.16],[0,.12,9,.06]],ink);
-      head(5,6,1.93,2.1,2.1,baseColor,1.35,white?0x7d8851:0x322525,12);
+      head(5,6,moth?2.7:1.93,2.1,2.1,baseColor,1.35,white?0x7d8851:0x322525,moth?9:12);
       feet(4.2,.5,5.3,6.55,.31,baseColor,ink);
-      wings(6.1,1.55,50,75,.05,id===3?.4:.49);
+      wings(6.1,1.55,50,75,species===27?.14:.05,moth?.14:id===3?.4:.49);
     }else if(id>=5&&id<=7){
       const blue=id===5,red=id===6,folded=id===7;
-      const shell=blue?0x8caebf:red?0xdb381c:0x067773,baseColor=blue?0x2f4654:red?0x772723:0x103436;
-      const step=folded?8.6:4.5,r=folded?1.28:1.8;
+      const [shell,baseColor,eyes]=({
+        30:[0xebb342,0x98661b,0x974d26],31:[0x77612b,0x2e2823,0x544231],
+        32:[0x23202b,0x141522,0x344445],33:[0xc3428f,0x8a183b,0xa22e50],
+        34:[0x132437,0x3287a1,0x39929b],35:[0xf0781a,0xa54417,0xc56329]
+      })[species]||[blue?0x8caebf:red?0xdb381c:0x067773,blue?0x2f4654:red?0x772723:0x103436,red?0x982621:blue?0x315365:0x153231];
+      const step=folded?8.6:4.5,r=species===34?.97:folded?1.28:species===30?2.25:1.8;
       for(let i=0;i<9;i++){
         const z=folded?1-i*step:-i*step,w=r*(1.35-.49*sin(i*.34));
-        bug.loft([[z-step,6,w*.68,w*.61],[z-step+.45,6,w*.93,w*.81,blue&&i>=7?ink:shell],
-          [z-.37,6,w,w*.9,blue&&i>=7?ink:shell],[z,6,w*.79,w*.68]],baseColor,14,
-          (c,u,v)=>!blue&&v>0&&Math.abs(u)>.84?baseColor:c);
+        const segment=species===32&&i<2?ivory:species===34&&i===7?0x30cbff:species===5&&i>=7?ink:shell;
+        bug.loft([[z-step,6,w*.68,w*.61],[z-step+.45,6,w*.93,w*.81,segment],
+          [z-.37,6,w,w*.9,segment],[z,6,w*.79,w*.68]],baseColor,14,
+          (c,u,v)=>species===30&&v>.9?0x492d16:!blue&&v>0&&Math.abs(u)>.84?baseColor:c);
       }
       bug.oval(0,6.4,4.4,3.9,4.5,7,baseColor,20);
       for(const s of sides)for(let i=0;i<3;i++){
-        bug.arc([[s*2,8.6,1+2*i,.45],[s*3.7,6,3+2*i,.73],[s*2,3.6,5+2*i,.28]],red?0xf38332:shell);
+        bug.arc([[s*2,8.6,1+2*i,.45],[s*3.7,6,3+2*i,.73],[s*2,3.6,5+2*i,.28]],species===6?0xf38332:species===34?0x54bdd2:shell);
       }
-      if(blue)for(const s of sides)bug.tube([[s*.5,6,-39.7,.95],[s*.82,6,-41.8,.84],[s*.86,6.2,-43.4,.18]],ivory,8);
-      head(7.7,12.1,4.6,3.4,3.4,baseColor,3.35,red?0x982621:blue?0x315365:0x153231);
+      if(species===5)for(const s of sides)bug.tube([[s*.5,6,-39.7,.95],[s*.82,6,-41.8,.84],[s*.86,6.2,-43.4,.18]],ivory,8);
+      head(7.7,12.1,4.6,3.4,3.4,baseColor,folded?2.42:3.35,eyes);
       feet(5,4,6,6.28,.47,ink,baseColor);
-      wings(9.48,6.5,folded?73:50,folded?11:15,folded?1.38:-.09,folded?.58:.1);
+      wings(9.48,6.5,folded?73:50,folded?11:species===31?21:16,folded?1.38:-.09,folded?.58:.1);
     }else if(id===9||id===10||id===16||id===17){
       const rhinoceros=id===9,stag=id===10,jewel=id===16,shield=id===17;
-      const elytra=jewel?0x3e733b:shield?0x83523a:rhinoceros?0x642a1b:0x302425;
-      const thorax=jewel?0x43744a:shield?0x633d2a:0x25191b;
-      const w=shield?33:jewel?29:20,y=shield?12:jewel?16:14;
+      const green=species===41,star=species===47;
+      const elytra=species===38?0x17191d:species===39?0xb69c65:star?0x77653b:
+        green?0x72a537:species===40?0x806f5e:jewel?0x3e733b:shield?0x83523a:rhinoceros?0x642a1b:0x302425;
+      const thorax=longhorn||star||green||species===40?elytra:jewel?0x43744a:shield?0x633d2a:0x25191b;
+      const w=longhorn?16:shield?33:jewel?29:20,y=longhorn?13:shield?12:jewel?16:14;
       const back=rhinoceros?-50:stag?-51:-48;
       const seam=rhinoceros?-9:stag?-5:16;
-      const height=shield?7:jewel?17:13;
+      const height=longhorn?10:shield?7:jewel?17:13;
       const rows=[];
       for(let i=0;i<=18;i++){
         const f=i/18,r=Math.pow(sin(f*1.91),shield?.77:.38);
@@ -607,17 +814,33 @@ const Insects=(()=>{
       }
       bug.loft(rows,elytra,56,(c,x,v,z,i)=>{
         if(v>.1&&Math.abs(x)<.073)return ink;
-        if(shield&&Math.abs(x)>.89)return i%4===0?ivory:ink;
+        if(shield&&Math.abs(x)>.89)return green?0xbaca5b:i%4===0?ivory:ink;
         if(v>.25&&Math.round(x*31)%7===0)return thorax;
         return c;
       });
-      if(!shield)liftCases(body,rows,seam,y+.74*height,elytra,updates);
+      if(!shield&&!star)liftCases(body,rows,seam,y+.74*height,elytra,updates);
+      if(longhorn||star){
+        for(const s of sides){
+          if(longhorn)bug.tube([[s*10,y,23,4],[s*23,y+1,24,0]],thorax,9);
+          if(species===39)continue;
+          for(let k=0;k<(star?17:11);k++){
+            const f=.18+rnd()*.77,z=back+(seam-back)*f,r=Math.pow(sin(f*1.91),.38),u=.19+rnd()*.63;
+            const yy=y+height*r*sqrt(1-u*u);
+            bug.oval(s*u*w*r,yy,z,star?2.5:1.5,1.1,star?.93:1.62,ivory,10);
+          }
+        }
+        if(species===39)bug.down(0,y,-14,16,10,30,.8,830,[0xc2ac79,0x786543]);
+      }
       bug.loft([[seam-1,y,w*.8,height*.89],[seam+1,y,w*.94,height],
         [seam+7,y,w*(shield?1.2:1),height*1.1],[seam+18,y,w*.75,height*.88],
         [seam+23,y,w*.5,height*.56]],thorax,40);
       if(shield){
-        bug.loft([[-28,y+6,.1,.1],[-22,y+6.5,4,1.5],[16,y+7,19,1.8],[18,y+6,1,.2]],0x95673b);
-        for(let i=0;i<135;i++){
+        bug.loft([[-28,y+6,.1,.1],[-22,y+6.5,4,1.5],[16,y+7,19,1.8],[18,y+6,1,.2]],green?0x95b744:species===40?0x706055:0x95673b);
+        if(species===40)for(const s of sides){
+          bug.arc([[s*4,y+7.9,24,1.6],[s*17,y+7.1,23,1.65],[s*30,y+4.7,23,.5]],0xb9a588);
+        }
+        if(green)for(const x of [-5,0,5])bug.oval(x,20.6,13.5,.9,.82,.9,ivory,8);
+        else for(let i=0;i<135;i++){
           const z=-31+46*rnd(),r=Math.pow(sin((z-back)/(seam-back)*1.91),.77);
           const u=(rnd()-.5)*1.6,x=u*w*r;
           const h=y+height*r*sqrt(1-u*u);
@@ -635,11 +858,11 @@ const Insects=(()=>{
         shine.arc([[s*8,13,21,4.6],[s*14,13,34,4.2],[s*12,15,45,2.65],[s*6,17,50,.22]],0x261c1c,12);
         for(let i=0;i<4;i++)shine.tube([[s*12,14,32+3*i,2.36],[s*(i?8:5),15,33+3*i,0]],0x261c1c,9);
       }
-      head(y-3,seam+23,w*.56,shield?5:8,11,thorax,3.7,ink,shield?39:22);
+      head(y-3,seam+23,w*.56,shield?5:8,11,thorax,3.7,ink,longhorn?39:shield?39:22);
       feet(y-5,seam-1,w*1.43,stag?27:32,shield?1.37:jewel?2.75:3,thorax,ink);
       wings(y+height,seam,74,30,.33,.2);
     }else if(id===11||id===12){
-      const mantis=id===11,color=mantis?0x8baa28:0x819436,light=0xd5db70;
+      const mantis=id===11,color=mantis?0x8baa28:species===43?0x9e7843:species===44?0x5ea232:0x819436,light=0xd5db70;
       bug.loft([[-53,13,0,.2],[-42,12,4,4],[-26,12,6,6],[-11,12,6,6.5],[4,12.5,6,6],
         [13,13,4.4,5]],color,24,(c,u,v,z,i)=>v<-.24||i===2?light:c);
       if(mantis){
@@ -650,10 +873,17 @@ const Insects=(()=>{
       }else{
         bug.oval(0,15,16,10,11,14,color,20);
         bug.arc([[0,22,6,.5],[0,26,16,1],[0,24,25,.7]],light);
-        head(16,34,9.6,11,10,0x95af46,4.65,0x655337,27);
+        if(species===44)bug.tube([[0,16,27,7],[0,21,39,5],[0,29,53,.5]],color,14);
+        head(16,34,species===44?6.2:9.6,species===44?8:11,10,species===12?0x95af46:color,4.65,0x655337,species===44?15:27);
       }
       feet(10,7,mantis?27:21,34,1.3,color,0x544529);
       wings(mantis?19.5:24,mantis?11:17,68,18,1.48,-.045);
+    }else if(species===42){
+      bug.loft([[-48,9,.2,.1],[-32,9,3.7,4],[-4,10,4.6,4.8],[22,12,5.4,6],[34,13,4,4]],0x81ac46);
+      bug.arc([[0,13,-36,.31],[0,16,16,1],[0,18,32,.68]],0xe5ed83);
+      head(13,39,6.8,6,6,0xa4c454,4.2,0xd99926,72);
+      feet(10,15,18,25,.69,0xa1b455,0x6f6c35);
+      wings(20,23,103,28,1.48,-.07);
     }else{
       const cicada=id===13;
       const c=cicada?0x2d2220:0x453831;
@@ -689,8 +919,9 @@ const Insects=(()=>{
       for(const tex of textures)tex.dispose();
       root.removeFromParent();
     }
+    if(detail)refine();
     tick(0);
-    return {root,eye,otherEye,tick,dispose};
+    return {root,eye,otherEye,tick,dispose,refine,get detailed(){return !close}};
   }
-  return {sizes,create};
+  return {sizes,create,span,form};
 })();

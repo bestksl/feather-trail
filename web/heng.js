@@ -318,7 +318,12 @@ const Heng=(()=>{
       // A broad crown under both lanes, with a grassed batter down to the
       // floodplain. The intake junction blends into the higher deck.
       const terrace=x>outlet(z)?blend((z+99)/12)*blend((-2-z)/11):0;
-      const high=blend((21+9*blend((-z-160)/50)+19*terrace-d)/10);
+      // Between the levee junction and the exhibition forecourt the access
+      // road crosses the batter diagonally. Ease the bank over a longer run
+      // here, keeping the real canal lip, road crown and level court intact.
+      const ramp=x<outlet(z)&&x>37&&z< -73&&z> -115?
+        blend((x-37)/10)*blend((-z-73)/11)*blend((z+115)/11):0;
+      const high=blend((21+9*blend((-z-160)/50)+19*terrace+11*ramp-d)/(10+15*ramp));
       if(z<crossZ+100)y=max(y,crest*blend(x< -350?(-875-z)/72:(crossZ+100-z)/95));
       y+=(crest-y)*high;
       // The bend undercut the back row of homes by up to six metres.
@@ -4112,8 +4117,10 @@ const Heng=(()=>{
         padMesh.setColorAt(i,tint.set(p.c));
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
-      const feeding={line:W,posts:lakeStakes,shoals:[[7.6,W-.025,86.3],[-36,W-.025,93]],
-        wet:(x,z)=>lakeD(x,z)<.97&&!deckAt(x,z)};
+      const shoreline=(x,z)=>max(lakeD(x,z),1+(floor(x,z)-W)/7.4);
+      const wet=(x,z)=>shoreline(x,z)<.997&&!deckAt(x,z);
+      const feeding={line:W,posts:lakeStakes,wet,
+        shoals:Fishing.margins(scene,lake,W,shoreline,wet,[-.837,-2.583])};
       const canal={line:feedWater,posts:beats.flat(),shoals:[],
         wet:(x,z)=>canalEdge(x,z)<-1&&waterAt(x,z)===feedWater};
       const minnows=[];

@@ -4276,13 +4276,15 @@ const Laoshan=(()=>{
         wet:(x,z)=>Laoshan.floor(x,z)<-.05};
       // The reservoir is ~19 m above the lake, so its fishing ground must
       // have its own waterline. Fishing.grounds() already supports basins.
-      const pondFeeding={line:pondWater,posts:[[postX,postTop+.045,postZ],...pondPosts],
-        shoals:[[pond.x-4,pondWater-.025,worldZ(pond.z+2)],[pond.x+4,pondWater-.025,worldZ(pond.z-1)]],
-        wet:(x,z)=>Laoshan.pondD(x,z)<1.02&&Laoshan.floor(x,z)<pondWater+.05};
+      const pondWet=(x,z)=>Laoshan.pondD(x,z)<1.02&&Laoshan.floor(x,z)<pondWater+.05;
+      const pondFeeding={line:pondWater,posts:[[postX,postTop+.045,postZ],...pondPosts],wet:pondWet,
+        shoals:Fishing.margins(scene,Laoshan.pond,pondWater,Laoshan.pondD,pondWet,[2.67,-.25])};
       const stake=[tiger.x-2,tiger.water+1.24,tigerZ+8];
       put(stems,cyl,stake[0],stake[1]-1.32,tiger.z+8,.106,2.64,.106,0x796349);
-      const tigerFeeding={line:tiger.water,posts:[stake],shoals:[[83,tiger.water-.025,tigerZ+7]],
-        wet:(x,z)=>tigerD(x,z+gap)<.94&&Laoshan.bed(x,z)<tiger.water-.04};
+      const tigerRadius=(x,z)=>tigerD(x,z+gap);
+      const tigerWet=(x,z)=>tigerRadius(x,z)<.98&&Laoshan.bed(x,z)<tiger.water-.04;
+      const tigerFeeding={line:tiger.water,posts:[stake],wet:tigerWet,
+        shoals:Fishing.margins(scene,{...tiger,z:tigerZ},tiger.water,tigerRadius,tigerWet,[.93])};
       return {update(t,camera){rippleTime.value=t;school.update(t,camera)},feeding,basins:[{feeding:pondFeeding,fish},{feeding:tigerFeeding,fish}],fish,fishMesh,pads,padMesh,schools};
     })();
     for(let j=0;j<86;j++){
@@ -6021,7 +6023,8 @@ const Laoshan=(()=>{
       if([grass,trim,shrubs,stems,copse,glow].includes(b.source||b))
         details.push([mesh,b.source?islandZ:141]);
     }
-    // Filter static batches in the island view and boat telephoto pass.
+    // Filter static batches on the island and through the long lens on
+    // both the boat and the mainland pier. Keep walking on the pier cheap.
     // Keep full buffers for focus rays, shadow updates and other cameras.
     const frustum=new T.Frustum(),projection=new T.Matrix4(),view=new T.Matrix4();
     const eye=new V(),rotation=new T.Quaternion(),hidden=[],grouped=[];
@@ -6050,24 +6053,26 @@ const Laoshan=(()=>{
       // box. A constant 26 m skirt drew whole streets behind the camera.
       const {min:a,max:b}=box;
       const dx=max(eye.x-a.x,b.x-eye.x),dy=max(eye.y-a.y,b.y-eye.y),dz=max(eye.z-a.z,b.z-eye.z);
-      const margin=2.01+.004*sqrt(dx*dx+dy*dy+dz*dz);
+      // Include the half metre of wind travel of bent grass at the edge.
+      const margin=2.51+.004*sqrt(dx*dx+dy*dy+dz*dz);
       for(const plane of frustum.planes){
         const {x,y,z}=plane.normal;
         if(x*(x>0?b.x:a.x)+y*(y>0?b.y:a.y)+z*(z>0?b.z:a.z)+plane.constant< -margin)return true;
       }
-      return ridgeTest&&behindRidge(box);
+      return sailing&&ridgeTest&&behindRidge(box);
     }
     function refresh(camera){
       projection.copy(camera.projectionMatrix);
       eye.copy(camera.position);rotation.copy(camera.quaternion);
       frustum.setFromProjectionMatrix(view.multiplyMatrices(projection,camera.matrixWorldInverse));
       // Wide views from the island intersect many small runs. Coalesce
-      // them aggressively on land, retain fine clipping for boat telephotos.
+      // them aggressively there, keeping finer runs for shots across the lake.
+      const across=sailing||eye.z> -3200;
       for(const patch of patches){
         const {mesh,runs,groups,ridgeTest}=patch;
         patch.skip=outside(mesh.geometry.boundingBox,ridgeTest);
         if(patch.skip||!runs)continue;
-        const splitGap=sailing?2700:patch.landGap;
+        const splitGap=across?2700:patch.landGap;
         let last=null;
         groups.length=0;
         for(const {start,count,box} of runs){
@@ -6082,7 +6087,7 @@ const Laoshan=(()=>{
       cached=true;
     }
     scene.onBeforeRender=(renderer,scene,camera)=>{
-      if((sailing?camera.zoom<3.5:camera.position.z> -3200)||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
+      if((camera.zoom<3.5&&(sailing||camera.position.z> -3200))||renderer.shadowMap.needsUpdate||renderer.shadowMap.autoUpdate)return;
       if(!cached||!projection.equals(camera.projectionMatrix)||eye.distanceToSquared(camera.position)>4||
           abs(eye.y-camera.position.y)>.4||rotation.angleTo(camera.quaternion)>.004)refresh(camera);
       for(const patch of patches){

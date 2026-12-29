@@ -90,25 +90,42 @@ const FieldFlock=(()=>{
     if(flock){
       let left=false,right=false;
       const hidden=[];
+      // A pair feeding at the edge can present a recognisable flank.
+      // Resolve the lane once against the original path, independently
+      // of camera pans, zoom and shutter. Never scale up a sparrow.
+      function edgeLane(a,slope){
+        const angle=yaw+Math.atan(slope)+.23*sin(a.phase*1.93+offset);
+        const axis=Math.atan(Math.tan(angle));
+        for(const point of a.spots)point.groundBearing=axis;
+      }
       for(const a of seats){
         if(a.startHigh)continue;
         const dx=a.home[0]+.28-x,dz=a.home[2]-z,d=dx*s-dz*c;
-        const slope=(dx*c+dz*s)/d;
-        if(d>4.55+6*pitch&&d<6.9&&abs(slope+.16)<.075)left=true;
-        else if(d>4.85+6*pitch&&d<6.9&&abs(slope-.41)<.085)right=true;
-        else if(d<7.2)hidden.push(a);
+        const slope=(dx*c+dz*s)/d,range=hypot(dx,dz);
+        if(!left&&d>4.68+6*pitch&&range<5.98&&abs(slope+.18)<.087){
+          left=true;edgeLane(a,slope);
+        }else if(!right&&d>4.72+6*pitch&&range<5.98&&abs(slope-.41)<.085){
+          right=true;edgeLane(a,slope);
+        }else if(d<7.4)hidden.push(a);
       }
       for(const side of first.face>0?[-1,1]:[1,-1]){
         if(!hidden.length||(side<0?left:right))continue;
-        const a=hidden[0],slope=side<0?-.16+.055*offset:.41+.075*offset;
-        // The hand rises higher on the right. Leave room for the entire
-        // hopping strip, including the end closest to the photographer.
-        const d=(side<0?4.62:4.98)+6*max(0,pitch)+a.phase*.17;
-        const spots=lane(d,d*slope,a.spots);
-        if(!spots)continue;
-        hidden.shift();
-        a.spots=spots;a.home=spots[0];
-        if(a.fields)a.fields[0]=spots;
+        const slope=side<0?-.181+.046*offset:.409+.066*offset;
+        // A narrow lane may be occupied by another member of the
+        // same flock. Try its owner next, leaving all other lanes intact.
+        for(let i=0;i<hidden.length;i++){
+          const a=hidden[i];
+          // Leave the nearest toe clear of the phone's camera body when
+          // the view tips up. Preserve each bird's true size and bearing.
+          const d=(side<0?4.70:4.78)+6*max(0,pitch)+a.phase*.075;
+          const spots=lane(d,d*slope,a.spots);
+          if(!spots)continue;
+          hidden.splice(i,1);
+          a.spots=spots;a.home=spots[0];
+          if(a.fields)a.fields[0]=spots;
+          edgeLane(a,slope);
+          break;
+        }
       }
     }
     // Let elevated starters pick first from the shuffled real supports.
@@ -153,20 +170,10 @@ const FieldFlock=(()=>{
   function dayFlock(seats,soilY){
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const members=seats.map(({home,refuge,tolerance=1,size,face,id=19,stop=3,west=false,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,phase,branches,rests,stones,startHigh},i)=>({
-      rests,stones,startHigh,tolerance,
+      rests,stones,startHigh,tolerance,twigHops:id===19&&stop===3&&!canopy&&!feeding&&!roam,
       wave:i%8,id,stop,west,pond,feeding,towerSeat,roam,waterside,canopy,flock,spots,fields,patch,branches,stay:roam?.stay(false),key:roam?'bank-'+id+'-'+i:feeding?'feed-'+i:towerSeat?'rail-'+i:pond?'pond-'+i:stop===3?'lake-'+i:'loop-'+i,home,refuge,size,face,at:home,phase:phase??roam?.phase??i*2.39,landed:0,
       look:1.7+i*.47,span:1.1,stretch:-.055,away:false,depart:null
     }));
-    // Waterfowl follow independent closed circuits. At landing the clock
-    // restarts at the home contact, with no discontinuity in the photo pose.
-    function glide(a,t){
-      const [x,z,rx,rz,rate,offset]=a.pond;
-      // Short feeding pauses between strokes give a photographer time to
-      // track the eye. The phase is continuous, including through each turn.
-      const phase=(t-a.landed)*rate+(a.landed?0:offset);
-      const u=phase-.105*sin(8*phase);
-      return [x+rx*cos(u),a.home[1],z+rz*sin(u)];
-    }
     let last=-1,lastViewer;
     const startled=new Set(),flush=new Set(),guarded=new Set();
     // Watch the first ground bird that notices an approach. Its neighbours
@@ -241,7 +248,7 @@ const FieldFlock=(()=>{
       }
       let to=a.away?a.home:a.refuge;
       const p=sample(a,t);
-      const from=[p.x,p.y,p.z];
+      const from=p.water?Wildlife.takeoffPoint(a,p,t):[p.x,p.y,p.z];
       const trip={from,to,start:t,type:'flight',duration:practice?5.45:a.branches? .65+hypot(to[0]-p.x,to[2]-p.z)/9:a.roam?1.1+hypot(to[0]-p.x,to[2]-p.z)/8:a.spots?Math.max(.74,hypot(to[0]-p.x,to[2]-p.z)/(a.away?8:11)):a.feeding&&!a.away?1.14:2.6+.35*sin(a.phase),
         rate:Wildlife.routePace(a.id)*(1+.073*sin(a.phase)),height:a.roam?3.3:practice?.78:1.09+.26*cos(a.phase),
         bend:.09*cos(a.phase),glide:true,departFace:p.flip?-1:1};
@@ -291,7 +298,7 @@ const FieldFlock=(()=>{
           a.party.nextRest=0;a.party.tick=null;a.voluntary=false;
           a.paused=0;a.pauseAt=null;a.warned=-Infinity;
         }
-        a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
+        a.notice=null;a.inPatch=false;a.alertUntil=a.arrival=0;a.away=!!a.startHigh||!!a.waterside&&Wildlife.sheltered(a);
         a.at=a.away?a.refuge:a.home;a.trip=a.depart=null;a.landed=a.retryAfter=0;
       }
       last=t;lastViewer=cam;
@@ -321,6 +328,7 @@ const FieldFlock=(()=>{
           }
           party.until=t+.46;
           warn(a,t);
+          if(!reduce)Wildlife.notice(a,t,cam);
           if(level===2)flush.add(a.stop);
         }
       }
@@ -378,7 +386,7 @@ const FieldFlock=(()=>{
           a.span=.95+.32*cos(t+a.phase);
           a.stretch=.085*sin(1.9*t+a.phase);
         }
-        if(a.pond&&!a.away)a.at=glide(a,t);
+        if(a.pond&&!a.away)a.at=Wildlife.pondPosition(a,t);
         if(a.waterside&&Wildlife.hunting(a,t))continue;
         // A second owl at the station has its own key and own glance.
         if(owlAlarm&&Wildlife.owlStop(a.id)!=null){
@@ -396,6 +404,7 @@ const FieldFlock=(()=>{
         // Don't send it across the park with an unrelated flock alarm.
         if(typeof CallTrail!=='undefined'&&CallTrail.tracks(a.id,a.key)){a.depart=null;a.voluntary=false;continue}
         const alarm=a.arrival?0:alarmAt(a,a.at,cam,screened,a.feeding&&!a.away);
+        if(alarm===1&&!reduce)Wildlife.notice(a,t,cam);
         if(a.feeding||a.towerSeat||a.waterside||a.canopy){
           const to=a.away?a.home:a.refuge;
           let safe=alarmAt(a,to,cam,screened,a.feeding&&a.away)===0;
@@ -477,6 +486,11 @@ const FieldFlock=(()=>{
       });
     }
     function sample(a,t,viewer){
+      const p=pose(a,t,viewer);
+      if(a.notice&&(a.feeding||a.twigHops))Wildlife.lookBack(a,p,t);
+      return p;
+    }
+    function pose(a,t,viewer){
       const p=Wildlife.sample(a.id,t,a);
       if(a.party&&a.away&&!a.trip&&!reduce){
         const age=t-a.landed;
@@ -521,7 +535,7 @@ const FieldFlock=(()=>{
         }
         // Thrushes take two short steps before probing, then hop and turn.
         const span=3.9+.54*cos(a.phase);
-        const elapsed=(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
+        const elapsed=reduce?0:(t-a.landed+(a.roam?a.phase*.38:0))*(a.id===22?1:min(1.55,max(.78,Wildlife.frequency(a.id)/4.4)));
         const cycle=Math.floor(elapsed/span),u=Math.max(0,elapsed-cycle*span);
         const peck=c=>abs(u-c)<.225?cos((u-c)*Math.PI/.45)**2:0;
         const lean=reduce?0:peck(.86)+peck(1.39)+.82*peck(2.46);
@@ -532,9 +546,8 @@ const FieldFlock=(()=>{
         const stride=a.id===22?.065*walk+.09*one+.055*two:.16*one+.115*two;
         const side=cycle%2?.275-stride:stride;
         const lift=reduce?0:4*(one*(1-one)+two*(1-two));
-        let heading;
-        if(a.id===22)heading=Wildlife.groundTrack(a,p,soil,side,cycle%2?-1:1,two,true,.275);
-        else {p.x+=side;p.z+=.044*sin(side*11.43)}
+        if(reduce&&a.id!==22)return p;
+        const heading=Wildlife.groundTrack(a,p,soil,side,cycle%2?-1:1,two,true,.275,a.id===22?0:.044);
         const ground=soil(p.x,p.z);
         p.y=ground+liftY+.084*lift;
         if(a.id===22){
@@ -549,22 +562,16 @@ const FieldFlock=(()=>{
           p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':lean>.22?'啄食':'警戒'};
           if(!reduce)Wildlife.listen(a,p,u,1.39,cycle);
         }else{
-          p.flip=((cycle%2?two>.5:two<=.5)!==(Wildlife.facing(a.id)>0));
+          p.action={stage:lift>.04?'跳跃':lean>.22?'啄食':'警戒'};
+          Wildlife.groundHop(a,p,t,soil,heading,.084*lift,lean,
+            Wildlife.branchHop((u-1.76)/.32)||Wildlife.branchHop((u-span+.47)/.36));
           p.tilt=-Wildlife.facing(a.id)*(a.roam?1.045:.24)*lean;
           p.poseY*=1-(a.roam?.19:.11)*lean;
           if(a.roam)p.poseX*=1+.035*lean;
         }
         return p;
       }
-      if(a.pond&&!a.trip&&!a.away){
-        const point=glide(a,t),next=glide(a,t+.04);
-        p.x=point[0];p.z=point[2];p.mode='swim';
-        p.dx=next[0]-p.x;p.dz=next[2]-p.z;
-        const yaw=viewer?.yaw||0;
-        p.flip=(p.dx*cos(yaw)+p.dz*sin(yaw)>0)!==(Wildlife.facing(a.id)>0);
-        return p;
-      }
-      if(!a.trip&&a.key.startsWith('lake-')){
+      if(!a.trip&&a.twigHops){
         const aspect=sin(a.phase-2.39),lean=cos(a.phase)*aspect;
         p.tilt=.26*lean;
         p.poseX*=1-.17*aspect**2;
@@ -575,10 +582,17 @@ const FieldFlock=(()=>{
         // while airborne, with a separate clock for every bird.
         const tempo=min(1.63,max(.77,Wildlife.frequency(a.id)/5));
         const span=(8.3+2*cos(a.phase))/tempo,phase=(t-a.landed)/span+(a.landed?0:a.phase);
-        const hop=max(0,1-(1-phase%1)*span*tempo/.32);
-        const side=Math.floor(phase)%2?1-hop:hop;
+        const width=span*tempo/.32,f=1-(1-phase%1)*width,hop=max(0,f);
+        const back=Math.floor(phase)%2,side=back?1-hop:hop;
+        const crouch=Wildlife.branchHop(f)||Wildlife.branchHop(f+width);
         p.z+=.094*side*a.face;
         p.y+=.092*4*hop*(1-hop);
+        // Both home and refuge have a short, real Z-aligned grip.
+        // Complete the turn during the bound and preload the next one.
+        const yaw=(back?-.5:.5)+blend((hop-.19)/.66);
+        p.bearing=Math.PI*yaw*a.face;
+        p.dx=cos(p.bearing);p.dz=sin(p.bearing);
+        if(crouch)p.action={stage:hop?'跳跃':f> -1?'蓄力':'落枝缓冲',hop:crouch};
         if(side>.5)p.flip=!p.flip;
       }
       return p;
@@ -2076,7 +2090,9 @@ const ShushanLocal=(()=>{
       const bole=base.clone().lerp(mid,.49);
       plantStem(base,r);
       branch(base,mid,r);branch(mid,top,r*.63);rootFlare(x,z,r);
-      obstacles.push({x,z,r:r*1.14,top:top.y,bark:seat?[bole.x,bole.y,bole.z,r*.81]:null});
+      const dy=mid.y-base.y;
+      obstacles.push({x,z,r:r*1.14,top:top.y,bark:seat?[bole.x,bole.y,bole.z,r*(1-.49*.38),
+        (mid.x-base.x)/dy,(mid.z-base.z)/dy,-.38*r/dy,8]:null});
       for(let j=0;j<(deep?3:6);j++){
         const a=j*2.39+x+z,s=h*(.13+.16*rnd()),p=mid.clone().lerp(top,rnd()*.88);
         const q=p.clone().add(new V(cos(a)*s,h*(.1+.2*rnd()),sin(a)*s));
@@ -2474,7 +2490,7 @@ const ShushanLocal=(()=>{
     // At each new stop there are two independent landing pairs. The perch
     // meshes have a level grip at the feet and a separate branch farther
     // along the edge of the clearing for manual flight practice.
-    function stopPerch(stop,distance,side,delta,height){
+    function stopPerch(stop,distance,side,delta,height,climb=false){
       // The pavilion opens downhill. Its established perches remain on
       // the uphill side, independent of the initial view through the posts.
       const st=stations[stop],yaw=stop===10?0:st.yaw;
@@ -2536,9 +2552,11 @@ const ShushanLocal=(()=>{
         }
         seed=saved;
       }
-      if(stop===5&&distance>9&&distance<11&&!night){
-        const p=base.clone().lerp(stem,.78);
-        return Object.assign([p.x+.13,p.y,p.z+.18],{trunk:[p.x,p.z]});
+      if(climb||stop===5&&distance>9&&distance<11&&!night){
+        const p=base.clone().lerp(stem,.74),r=.2*(1-.74*.38);
+        const a=Math.atan2(st.z-p.z,st.x-p.x)+(side>0?.97:-.97);
+        const profile=[p.x,p.y,p.z,r,0,0,-.076/(stem.y-base.y),8];
+        return Object.assign([p.x+r*cos(a),p.y,p.z+r*sin(a)],{trunk:[p.x,p.z],bole:r,profile});
       }
       return [x,seat.y+.039,z];
     }
@@ -2567,8 +2585,8 @@ const ShushanLocal=(()=>{
     const savedDetail=detailSeed,savedSeed=seed;
     for(const stop of [7,8,9]){
       const id=night?29:[0,10,11][stop-7];
-      const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95);
-      const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62);
+      const home=stop===7?stopPerch(7,3.4,8.2,-1.82,1.95):stopPerch(stop,5.2,2.2,2.02,1.95,id===11);
+      const refuge=stop===7?stopPerch(7,5.4,-8.4,-1.9,2.62):stopPerch(stop,7.6,-2.5,-1.9,2.62,id===11);
       if(stop===7){
         roostSeats.push({id,stop,home:night?shallows:stake,refuge:home,size:1,face:-1,waterside:true});
         if(!night)roostSeats.push({id:6,stop,home:shallows,refuge,size:1,face:-1,waterside:true});

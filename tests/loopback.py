@@ -1,4 +1,5 @@
 """Run a browser test against the static game on a private ephemeral port."""
+from contextlib import ExitStack
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,28 +42,39 @@ class Loopback(ThreadingHTTPServer):
     daemon_threads = True
 
 
+def serve(stack, directory):
+    server = stack.enter_context(Loopback(('127.0.0.1', 0), partial(Site, directory=str(directory))))
+    Thread(target=server.serve_forever, daemon=True).start()
+    stack.callback(server.shutdown)
+    return f'http://127.0.0.1:{server.server_port}/'
+
+
 if __name__ == '__main__':
     test = sys.argv[1] if len(sys.argv) > 1 else 'tests/webverify.cjs'
-    with Loopback(('127.0.0.1', 0), partial(Site, directory=str(root / 'web'))) as server:
-        url = f'http://127.0.0.1:{server.server_port}/'
-        Thread(target=server.serve_forever, daemon=True).start()
+    with ExitStack() as stack:
+        urls = [serve(stack, root / 'web')]
+        # Use an independent origin and identical CSP for the optional
+        # reference build. Never share cookies or an album across runs.
+        if os.environ.get('XY_REFERENCE_WEB'):
+            reference = Path(os.environ['XY_REFERENCE_WEB']).resolve()
+            if not (reference / 'world.js').is_file() or not (reference / 'index.html').is_file():
+                raise SystemExit('XY_REFERENCE_WEB must point to a game web directory')
+            urls.append(serve(stack, reference))
         env = os.environ.copy()
         env["XY_REQUIRE_CSP"] = "1"
-        command = ['node', 'tests/isolated.cjs']
-        try:
-            with subprocess.Popen(command + [test, url], cwd=root, env=env) as child:
+        command = ['node', 'tests/isolated.cjs', test, *urls]
+        timeout = int(env.get('XY_TEST_TIMEOUT', 180))
+        with subprocess.Popen(command, cwd=root, env=env) as child:
+            try:
+                code = child.wait(timeout=timeout)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                # Let Playwright close its private context before ending Node.
+                if child.poll() is None:
+                    child.terminate()
                 try:
-                    code = child.wait(timeout=180)
-                except (subprocess.TimeoutExpired, KeyboardInterrupt):
-                    # Let Playwright close its private context before ending Node.
-                    if child.poll() is None:
-                        child.terminate()
-                    try:
-                        child.wait(timeout=15)
-                    except subprocess.TimeoutExpired:
-                        child.kill()
-                        child.wait()
-                    raise
-        finally:
-            server.shutdown()
+                    child.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.wait()
+                raise
     sys.exit(code)

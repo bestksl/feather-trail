@@ -21,7 +21,7 @@ async function run(b,w,h){
   try{
     await p.goto('http://127.0.0.1:'+server.address().port+'/');
     await home();await capture('map');
-    for(const id of [0,1,2,3,6,4]){
+    for(const id of [1,2,3,6,7,8,4]){
       await click('[data-scene="'+id+'"]');
       assert.match(await p.innerText('#downloadMap'),/\d+.*[KM]B/);
     }
@@ -31,7 +31,7 @@ async function run(b,w,h){
       assert.ok(seen.includes('lakesky.webp')&&!seen.includes('grove.gs'));
     }else{
       const woods=w===1366;
-      if(woods)await click('[data-scene="0"]');
+      if(woods)await p.evaluate(()=>XY_BOOT.select(0)); // historic predownload manifest
       const asset=woods?'grove.gs':'mountsky.webp';
       if(!woods){
         await p.route('**/mountsky.webp*',route=>route.abort(),{times:1});
@@ -43,11 +43,14 @@ async function run(b,w,h){
       await p.waitForSelector('#downloadMap:disabled',{timeout:15000});
       assert.ok(seen.includes(asset)&&!seen.includes('lakesky.webp'));
       await p.reload();await home();
-      if(woods)await click('[data-scene="0"]');
+      if(woods)await p.evaluate(()=>XY_BOOT.select(0)); // historic predownload manifest
       await p.waitForSelector('#downloadMap:disabled',{timeout:5000});
       await capture('cached');seen.length=0;
       await p.context().setOffline(true);
-      await start();
+      if(woods){
+        await p.evaluate(()=>Atlas.startField(0));
+        await p.waitForFunction(()=>window.XY_ENTERED&&ready,null,{timeout:30000});
+      }else await start();
       assert.equal(await p.evaluate(()=>cam.place),woods?0:4);
       assert.ok(!seen.includes(asset));
       if(woods)assert.ok(await p.evaluate(()=>XY_BOOT.path('plume432.webp').startsWith('blob:')));

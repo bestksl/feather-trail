@@ -135,7 +135,7 @@
   }
 
   function sync() {
-    if (!active()) stop();
+    if (!active()) { stop(); releaseMotor(); }
     if (!ctx) return;
     if (active()) {
       clearTimeout(suspendTimer);
@@ -357,7 +357,7 @@
       buffers.set(id, hit);
       return hit;
     }
-    const key = 'call' + id;
+    const key = id === 'rally' ? id : 'call' + id;
     const data = window.XUNYU_ASSETS?.[key];
     let bytes;
     if (data) {
@@ -375,6 +375,40 @@
       buffers.set(id, decoded);
     }
     return decoded;
+  }
+  let motor, pendingMotor, driving = false, motorFailed = false;
+  function prepareMotor() {
+    if (!active() || !ctx || buffers.has('rally') || pendingMotor || motorFailed) return;
+    pendingMotor = loadClip('rally', new AbortController().signal)
+      .then(buffer => motor?.samples(buffer))
+      .catch(() => { motorFailed = true; }) // Keep the RPM voice on unsupported codecs.
+      .finally(() => { pendingMotor = null; });
+  }
+  function releaseMotor() {
+    motor?.stop();
+    motor = null;
+  }
+  function motorTick(r, ignition = false) {
+    if (!driving || !active() || !bus) return;
+    if (!motor) {
+      motor = RallySound.create(ctx, bus, white, ignition);
+      motor.samples(buffers.get('rally'));
+      prepareMotor();
+    }
+    motor.update(r);
+  }
+  function motorStart(r, ignition = true) {
+    releaseMotor();
+    driving = true;
+    motorFailed = false;
+    motorTick(r, ignition);
+  }
+  function motorPark(r) {
+    motor?.park(r);
+  }
+  function motorStop() {
+    driving = false;
+    releaseMotor();
   }
   function stop(reason = 'cancelled') {
     const job = current;
@@ -530,6 +564,7 @@
       track.stop();
     }};
   }
-  window.BirdSound = { shuttle, unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
+  window.BirdSound = { prepareMotor, motorStart, motorTick, motorPark, motorStop,
+    shuttle, unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
     record, call, stop, splash, updateField, breeze, bankDistance };
 })();

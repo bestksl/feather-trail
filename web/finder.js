@@ -91,6 +91,7 @@ const Finder=(()=>{
   let root,layer,model,brand,modeName,quality,stabilizer,drive,gate;
   let previous=-1, fallback=200;
   let pace,rigId='',pacePending=false,paceTimer;
+  let displays,through;
   function mount(){
     root=get('camera');
     layer=document.createElement('div');
@@ -152,12 +153,22 @@ const Finder=(()=>{
       <div class="fvReflex"><i class="fvCell dotCell"></i>${sight}<div class="fvGate"><i></i><i></i><i></i><i></i></div><i class="fvDot"></i></div>`;
     // Insert below the original reticle, AF meter, and touch controls.
     get('finderGlass').after(layer);
+    displays=root.querySelectorAll('#finderHud,#reticle,.frame,.zoom,#onboard,#shotBuffer');
     const find=s=>layer.querySelector(s);
     pace=find('.fvPace');
     model=find('.fvStamp span');brand=find('.fvStamp strong');modeName=find('.fvAF');
     quality=find('.fvQuality b');stabilizer=find('.fvIS');drive=find('.fvDrive b');gate=find('.fvGate');
     get('speed').insertAdjacentHTML('beforebegin','<b class="fvMode">M</b>'+meter);
     get('iso').insertAdjacentHTML('beforebegin',scale+'<span class="fvEV">±0.0</span>');
+  }
+  // Scope animated properties to the finder. Inheriting them from the
+  // camera root also restyles the atlas, settings and album on every lift.
+  function travel({seat,iris,hud}){
+    layer.style.setProperty('--seat',seat);
+    layer.style.setProperty('--iris',iris);
+    if(hud===through)return;
+    through=hud;
+    for(const el of displays)el.style.setProperty('--through',hud);
   }
   function showPace(){
     if(!pacePending)return;
@@ -223,5 +234,5 @@ const Finder=(()=>{
       (pending?'，还有 '+pending+' 张待保存':'')+(state==='writing'?'':'，'+label));
     shownCount=pending;shownState=state;
   }
-  return {sync,update,showPace,showBuffer};
+  return {sync,update,travel,showPace,showBuffer};
 })();

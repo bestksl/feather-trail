@@ -2,9 +2,9 @@
 const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const url=new URL('?map=shushan&v=4&season=summer',process.argv[2]);
 assert.equal(url.hostname,'127.0.0.1');
-async function check(browser,mode){
-  const page=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:3,
-    isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+async function check(browser,mode,mobile=true){
+  const page=await browser.newPage({viewport:mobile?{width:844,height:390}:{width:1440,height:900},deviceScaleFactor:mobile?3:2,
+    isMobile:mobile,hasTouch:mobile,reducedMotion:'reduce'});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   try{
@@ -25,33 +25,37 @@ async function check(browser,mode){
     await page.goto(url.href);
     await page.waitForFunction(()=>window.XY_ENTERED&&ready,null,{timeout:60000});
     const attempts=await page.evaluate(()=>window.attempts);
-    const expected=mode==='low'?[]:[['webgl2','high-performance']];
-    if(mode!=='high')expected.push(['webgl2','default']);
+    const expected=!mobile||mode==='low'?[]:[['webgl2','high-performance']];
+    if(!mobile||mode!=='high')expected.push(['webgl2','default']);
     assert.deepEqual(attempts.slice(0,expected.length),expected);
     if(mode==='high'||mode==='low'){
-      await page.tap('#af');
+      if(mobile)await page.tap('#af');
+      else await page.evaluate(()=>lift('button'));
       await page.waitForFunction(()=>hold&&!travel);
       const stats=await page.evaluate(()=>{
         const r=World.field.renderer,gl=r.getContext(),w=canvas.width,h=canvas.height;
         const render=r.render,generate=gl.generateMipmap;
-        let sceneY,screenY,mips;
+        let sceneY,screenY,mips,taps;
         r.render=function(scene,lens){
           const target=r.getRenderTarget();
           if(target)sceneY=target.scissorTest?target.scissor.y:0;
-          else if(scene.children[0]?.material?.uniforms?.hiddenRows)screenY=scene.children[0].material.uniforms.hiddenRows.value;
+          else if(scene.children[0]?.material?.uniforms?.hiddenRows){
+            const {hiddenRows,taps:count}=scene.children[0].material.uniforms;
+            screenY=hiddenRows.value;taps=count.value;
+          }
           return render.call(r,scene,lens);
         };
         gl.generateMipmap=function(...args){mips++;return generate.apply(this,args)};
         const before=r.getScissor(new THREE.Vector4());
-        function draw(mode){
+        function draw(mode,subject=null){
           camera.dataset.finder=mode==='dot'?'dot':'evf';
           cam.thermal=mode==='heat';
-          sceneY=screenY=-1;mips=0;
-          World.draw(20,group,null,0,mode==='photo',mode!=='travel');
+          sceneY=screenY=taps=-1;mips=0;
+          World.draw(20,group,subject,0,mode==='photo',mode!=='travel');
           if(r.getScissorTest()||!r.getScissor(new THREE.Vector4()).equals(before)||r.getRenderTarget())
             throw Error('Leaked clipping or target after '+mode);
           if(gl.getError()!==gl.NO_ERROR)throw Error('GL error during '+mode);
-          return {sceneY,screenY,mips};
+          return {sceneY,screenY,mips,taps};
         }
         const pixels=()=>{
           const y=Math.floor(h*.18),out=new Uint8Array(4*w*(h-y));
@@ -63,18 +67,39 @@ async function check(browser,mode){
           const dot=draw('dot'),full=pixels();
           const evf=draw('evf'),cropped=pixels();
           const diff=full.reduce((n,v,i)=>n+(v!==cropped[i]),0);
+          // A vertical streak can sample below the visible bottom row.
+          // Apply the maximum trail to the same frozen pose in both views.
+          const bird=group.find(b=>b.eye&&b.depth>0);
+          const original=bird.flight,streak=cam.streak;
+          let sweep,sweepDiff;
+          try{
+            bird.flight=true;cam.streak=[0,cam.h];
+            draw('dot',bird.key);
+            const all=pixels();
+            sweep=draw('evf',bird.key);
+            sweepDiff=pixels().reduce((n,v,i)=>n+(v!==all[i]),0);
+          }finally{bird.flight=original;cam.streak=streak}
           const travel=draw('travel'),photo=draw('photo');
+          const busy=Object.getOwnPropertyDescriptor(FieldMedia,'busy');
+          let video;
+          try{
+            Object.defineProperty(FieldMedia,'busy',{get:()=>true});
+            video=draw('video');
+          }finally{Object.defineProperty(FieldMedia,'busy',busy)}
           draw('heat');
           const heat=draw('heat'),again=draw('evf');
-          return {w,h,diff,evf,dot,travel,photo,heat,again};
+          return {w,h,diff,sweepDiff,sweep,evf,dot,travel,photo,video,heat,again};
         }finally{r.render=render;gl.generateMipmap=generate;cam.thermal=false;camera.dataset.finder='evf'}
       });
-      console.log(mode,stats);
+      console.log(mobile?'touch':'desktop',mode,stats);
       assert.equal(stats.diff,0);
+      assert.equal(stats.sweepDiff,0);
+      assert.equal(stats.sweep.sceneY,stats.evf.sceneY-Math.ceil(stats.h*.026));
       assert.equal(stats.evf.sceneY,Math.floor(stats.h*.18)-24);
       assert.equal(stats.evf.screenY,Math.floor(stats.h*.18));
       assert.ok(stats.evf.mips>0);
-      for(const f of [stats.dot,stats.travel,stats.photo,stats.heat]){
+      assert.equal(stats.photo.taps,16);
+      for(const f of [stats.dot,stats.travel,stats.photo,stats.video,stats.heat]){
         assert.equal(f.sceneY,0);assert.equal(f.screenY,0);
       }
       assert.equal(stats.heat.mips,0);
@@ -86,6 +111,9 @@ async function check(browser,mode){
 }
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
-  try{for(const mode of ['high','low','throw','null'])await check(browser,mode)}
+  try{
+    for(const mode of ['high','low','throw','null'])await check(browser,mode);
+    await check(browser,'high',false);
+  }
   finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

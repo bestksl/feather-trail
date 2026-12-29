@@ -69,10 +69,10 @@ async function run(browser,width,height,mobile){
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
     await p.waitForFunction(()=>!document.querySelector('#atlas').hidden&&
       [...document.querySelectorAll('#atlasView,.region img')].every(im=>im.complete&&im.naturalWidth));
-    assert.equal(await p.textContent('#destination'),'大蜀山·北雁湖');
+    assert.equal(await p.textContent('#destination'),'超级大蜀山');
     assert.equal(await p.getAttribute('#sunrise','aria-pressed'),'true');
     assert.match(await p.textContent('#aboutSite'),/环山路|蜀峰湾|火山|电视塔/);
-    assert.deepEqual(await p.locator('[data-scene]').evaluateAll(nodes=>nodes.map(n=>+n.dataset.scene).sort()),[0,1,2,3,4,6,7,8]);
+    assert.deepEqual(await p.locator('[data-scene]').evaluateAll(nodes=>nodes.map(n=>+n.dataset.scene)),[4,8,6,7,2,3,1]);
     assert.equal(await p.getAttribute('[data-season=random]','aria-pressed'),'true');
     await shot('menu');
     await enter(4);
@@ -155,7 +155,12 @@ async function run(browser,width,height,mobile){
     await enter(2);
     await p.waitForFunction(()=>Wildlife.residents[2].every(id=>Wildlife.ids().includes(id)));
     await tap('#task');
-    assert.equal(await p.locator('.birdCard').evaluateAll(a=>a.filter(b=>+b.dataset.id<30).length),9);
+    // The wetland also offers the tree sparrow when its feeding flock is
+    // present. All nine original residents must still be selectable once.
+    const wetland=await p.locator('.birdCard').evaluateAll(a=>a.map(b=>+b.dataset.id).filter(id=>id<30));
+    const expected=[6,7,8,15,16,17,24,25,26];
+    if(await p.evaluate(()=>!!World.trailFlock))expected.unshift(4);
+    assert.deepEqual(wetland.sort((a,b)=>a-b),expected);
     assert.deepEqual(errors,[]);
     console.log(width,height,'day/night, map, album, guide and wetland passed');
     await p.goto('about:blank');

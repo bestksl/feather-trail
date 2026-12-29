@@ -33,19 +33,43 @@ async function run(browser,width,height,mobile,direct){
  await shot('autumn');
  console.log(width,'entered',await p.evaluate(()=>[cam.place,Wildlife.ids(),$('placeName').innerText,group.map(o=>[o.id,Math.round(o.cx),Math.round(o.cy),o.visible])]));
  assert.deepEqual(await p.evaluate(()=>[TrailGS.active,World.clear(0,6.65),World.clear(0,-2.3),World.clear(0,10)]),[false,false,false,true]);
- await tap('#task');assert.equal(await p.locator('.birdCard').evaluateAll(a=>a.filter(b=>+b.dataset.id<30).length),6);await tap('[data-id="7"]');
+ await tap('#task');
+ assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('.birdCard')].map(el=>+el.dataset.id).filter(id=>id<30).sort()),
+   await p.evaluate(()=>World.trailFlock?[0,1,2,4,6,7,8]:[0,1,2,6,7,8]));
+ await tap('[data-id="7"]');
  assert.deepEqual(await p.evaluate(()=>[target,cam.place]),[7,3]);
- const id=await p.evaluate(()=>group.find(b=>Math.abs(b.z-6.35)<.02)?.id);
- assert.ok(Number.isInteger(id),'a bird must start on the bench');
+ // A passing flock can reserve the bench for its escape. In that case
+ // select a nearby perched resident, and track the individual by its key.
+ const {id,key}=await p.evaluate(()=>{
+   const local=group.filter(b=>!b.flight&&b.id<30&&Math.hypot(b.x-cam.x,b.z-cam.z)<22);
+   local.sort((a,b)=>Math.abs(a.z-6.35)-Math.abs(b.z-6.35));
+   for(const start of local){
+     cam.yaw=Math.atan2(start.x-cam.x,cam.z-start.z);
+     cam.pitch=Math.atan2(start.y+.08-cam.y,Math.hypot(start.x-cam.x,start.z-cam.z));
+     group=World.flock(clock);
+     const b=group.find(b=>b.key===start.key);
+     if(b&&World.eyeVisible(b,group)&&World.onBird(b,b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]))return {id:b.id,key:b.key};
+   }
+   throw Error('No unobstructed subject near the bench');
+ });
  await tap('#task');await tap('[data-id="'+id+'"]');
- await p.evaluate(id=>{
+ assert.deepEqual(await p.evaluate(()=>[target,cam.place]),[id,3]);
+ const centre=()=>p.evaluate(key=>{
    for(let i=0;i<4;i++){
-     const b=World.flock(clock).find(b=>b.id===id);
+     const b=World.flock(clock).find(b=>b.key===key);
+     if(!b)throw Error('Target moved away from the bench');
      [cam.yaw,cam.pitch]=World.point(b.left+b.sw*b.eye[0],b.sy+b.sh*b.eye[1]);
    }
- },id);
+ },key);
+ await centre();
  if(mobile)await tap('#af');else {await p.mouse.move(width/2,height/2);await p.mouse.down({button:'right'})}
- await p.waitForFunction(id=>lock===id,id,{timeout:4600});
+ await p.waitForFunction(()=>hold&&!travel);
+ await centre();
+ await p.waitForFunction(key=>lock===key,key,{timeout:4600}).catch(async e=>{
+   console.error(await p.evaluate(key=>({key,acquire,lock,mm:tele,sight:World.sight(),under:subjectAt(...World.sight())?.key,
+     target:group.filter(b=>b.key===key).map(b=>[b.visible,b.flight,b.cx,b.cy,World.eyeVisible(b,group)])}),key));
+   throw e;
+ });
  await shot('finder');
  if(mobile)await tap('#shutter');else await p.mouse.click(width/2,height/2);
  await p.waitForFunction(()=>photos.length===1);
@@ -61,9 +85,10 @@ async function run(browser,width,height,mobile,direct){
  await tap('#album');await tap('[data-shot="0"]');assert.match(await p.textContent('#panelMeta'),/金秋湖畔/);await tap('#close');
  await tap('#place');await p.waitForFunction(()=>!document.getElementById("atlas").hidden&&[...document.querySelectorAll('.region img')].every(im=>im.complete&&im.naturalWidth));
  await shot('map');
- assert.equal(await p.textContent('[data-scene="3"] small'),'已拍 1 / '+await p.evaluate(()=>localBirds(3).length));
- await tap('[data-scene="0"]');await tap('#enterSite');await tap('#startGame');
- await p.waitForFunction(()=>cam.place===0&&ready&&TrailGS.active);
+ assert.equal(await p.textContent('[data-scene="3"] small'),'已拍 1/'+await p.evaluate(()=>localBirds(3).length));
+ assert.equal(await p.locator('[data-scene="0"]').count(),0);
+ await tap('[data-scene="4"]');await tap('#enterSite');await tap('#startGame');
+ await p.waitForFunction(()=>cam.place===4&&ready&&!TrailGS.active);
  assert.equal(await p.evaluate(()=>$('scene').getContext('webgl2').getError()),0);
  assert.deepEqual(errors,[]);console.log(width,'lake AF, capture, album, map progress, return to forest passed');
  await p.goto('about:blank');await ctx.close();

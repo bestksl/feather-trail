@@ -4,7 +4,10 @@
 module.exports=async function finishRide(page,index,{dismount=true}={}){
   // The summit shortcut already starts navigation. A second click on the
   // fading route panel would cancel the very ride we want to exercise.
-  if(!await page.evaluate(()=>FieldDrive.cruise)&&await page.isVisible('#navAuto'))await page.click('#navAuto');
+  if(!await page.evaluate(()=>FieldDrive.cruise||Waypoint.planning)&&await page.isVisible('#navAuto'))await page.click('#navAuto');
+  // The first trip prepares terrain and the road graph in bounded slices.
+  // Wait for the game's own animation loop, including a possible rejection.
+  await page.waitForFunction(()=>!Waypoint.planning);
   await page.evaluate(({index,dismount})=>{
     const station=Shushan.stations[index];
     const fail=why=>{throw Error(why+' on the way to '+station.name+' at '+[cam.x,cam.z]+' · '+$('toast').textContent)};

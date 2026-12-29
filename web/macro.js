@@ -4,14 +4,14 @@ const Macro=(()=>{
   'use strict';
   const {species,names,patches,routes}=MacroField;
   const apertures=[2.8,4,5.6,8,11,16];
-  const view={mm:100,sensor:36,ratio:1,at:new THREE.Vector3(),tilt:0,az:0,aspect:1};
-  const af={x:.5,y:.5,hit:null,eye:false,since:0,depth:0};
+  const view={mm:100,sensor:36,ratio:1,at:new THREE.Vector3(),tilt:0,az:0,aspect:1,mix:1,origin:null};
+  const af={x:.5,y:.5,hit:null,eye:false,since:0,depth:0,tapped:false};
   const track=new MicroTrack();
   const fingers=new Map(),blocked=[],approach=[];
   let root,stage,subject,site,wasInField=false,active=false,wide=false,angle=false,saving=false;
   let archiveReady,previousFocus,w,h,aperture=8,raf,t=0,prev=0,reticleTime=0,dirty=false;
   let toastTimer,disturbance=false,receiptTimer,latest,session=0;
-  let raisedView,lastFrame,pending;
+  let raisedView,lastFrame,pending,glide=1;
   const distance=()=>view.mm*(1+1/view.ratio);
   const speed=()=>subject?.airborne?'1/125':site===5?'1/250':'1/500';
   const iso=()=>Math.max(100,Math.round((site===5?1600:400)*(aperture/8)**2*(subject?.airborne?(site===5?.5:.25):1)/50)*50);
@@ -178,29 +178,42 @@ const Macro=(()=>{
       KitSwap.run(false,()=>{FieldInsects.search(false);hideTips()});return;
     }
     const searching=FieldInsects.searching;
+    // nearby() may lower the B finder. Save its projection before that.
+    const from=World.field.camera.clone();
     const spot=FieldInsects.nearby(point?.x,point?.y);
     if(!spot){
       if(point){toast('走近一点，再对准虫子',1350);return}
-      const search=()=>{if(hold||travel)releaseAll();FieldInsects.search(true)};
+      // A telephoto discovery beyond working distance stays under the
+      // sights of the B prime. Walk closer without having to find it again.
+      const aimed=hold&&!travel&&FieldInsects.target(undefined,undefined,true)?
+        {yaw:cam.yaw,pitch:cam.pitch}:null;
+      const search=()=>{
+        if(hold||travel)releaseAll();
+        FieldInsects.search(true,!!aimed);
+        if(aimed)lift(touchDisplay.matches?'button':'swap',cam.w/2,cam.h/2,null,aimed);
+      };
       KitSwap.run(true,search);
       return;
     }
-    const saved=lastFrame?.point===spot.point&&!spot.airborne?lastFrame:null;
+    // Reuse a composition only at the same shooting position. Allow a little
+    // camera sway, but never turn back to the old side of a flower after a step.
+    const saved=lastFrame?.point===spot.point&&!spot.airborne&&
+      lastFrame.eye.distanceToSquared(from.position)<.05*.05?lastFrame:null;
     // Keep the walking scene live until the old lens is below the frame.
     // Store the view now, since the user can release F during the gesture.
     const viewBefore=hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
     const focusSpot=()=>{
       if(!ready||FieldInsects.current!==spot||!enter())return;
       raisedView=viewBefore;
-      FieldInsects.restore(spot);
+      FieldInsects.refine(spot);
       $('microAf').className='';
-      open(cam.place,spot.id,saved);
-      if(stage&&KitSwap.busy){root.inert=true;paint()}
+      open(cam.place,spot.id,saved,from);
+      if(stage&&KitSwap.busy)root.inert=true;
     };
     // Focusing a camera already in your hands is not a second exchange.
     if(searching){focusSpot();return}
     KitSwap.run(true,focusSpot,()=>{
-      if(stage){root.inert=false;prev=0;root.focus({preventScroll:true})}
+      if(stage){root.inert=false;root.focus({preventScroll:true})}
     });
   }
   function back(){
@@ -210,12 +223,19 @@ const Macro=(()=>{
   }
   function switchToTele(thermal=false){
     if(KitSwap.busy||!stage||dialog.open)return;
-    lastFrame=subject.airborne?null:{point:subject.point,at:view.at.clone(),density:view.ratio/view.sensor,
+    lastFrame=subject.airborne?null:{point:subject.point,eye:view.origin.position.clone(),
+      at:view.at.clone(),density:view.ratio/view.sensor,
       az:view.az,tilt:view.tilt,x:af.x,y:af.y};
     track.burst=null;fingers.clear();root.inert=true;
+    const start=view.mix;
+    glide=1;
+    if(!raisedView||thermal)view.origin=World.field.camera.clone();
     KitSwap.run(false,()=>{
       if(thermal){raisedView=null;KitSwap.heat(true)}
       close();
+    },undefined,dip=>{
+      if(!stage)return;
+      blend(start*(1-dip));stage.setCamera(view);paint();
     });
   }
   function enter(){
@@ -243,6 +263,7 @@ const Macro=(()=>{
     camera.classList.remove('focusingInsect');
     track.reset();root.classList.remove('miFlying');
     if(stage){stage.dispose();stage=null}
+    glide=1;view.mix=1;view.origin=null;root.style.removeProperty('opacity');
     subject=null;af.hit=null;tips(false);mark('');clearTimeout(receiptTimer);
     $('microPins').replaceChildren();$('microReceipt').hidden=true;
     for(const el of blocked.splice(0))el.inert=false;
@@ -252,7 +273,12 @@ const Macro=(()=>{
     }
     (previousFocus?.offsetWidth&&previousFocus!==document.body?previousFocus:wasInField?$('macroOpen'):$('enterSite')).focus({preventScroll:true});
   }
-  function open(place,id,saved){
+  function blend(value){
+    view.mix=value;
+    // The world canvas is a sibling. Fade in just the macro instruments.
+    root.style.opacity=String(clamp((value-.42)/.58,0,1));
+  }
+  function open(place,id,saved,from){
     if(!enter())return;
     try{
       if(!stage){
@@ -261,6 +287,7 @@ const Macro=(()=>{
         prev=0;t=clock;resize();raf=requestAnimationFrame(loop);
       }
       root.inert=false;root.focus({preventScroll:true});
+      view.origin=from;view.mix=1;
       readKit();choose(place,id);
       if(saved){
         view.at.copy(saved.at);view.az=saved.az;view.tilt=saved.tilt;
@@ -268,12 +295,16 @@ const Macro=(()=>{
         af.x=saved.x;af.y=saved.y;af.hit=null;change();
         stage.setCamera(view);focus();status();
       }
-      audio.zoom();
-      if(!saved)mark('轻点复眼对焦 · 绿框亮起后按快门',3000);
-      else mark('');
+      glide=reduced.matches||document.hidden?1:0;
+      if(!glide){
+        af.hit=null;af.since=t;$('microAf').hidden=true;
+        blend(0);stage.setCamera(view);
+      }
+      paint();audio.zoom();
+      mark('');
     }catch(error){
       close();console.error(error);
-      alert('微距场景无法打开，请检查浏览器的 WebGL 支持后重试。');
+      alert('微距取景无法打开，请检查浏览器的 WebGL 支持后重试。');
     }
   }
   function archive(tab,id){
@@ -287,9 +318,11 @@ const Macro=(()=>{
     if(!stage){close();return}
     prev=0;progress();root.focus({preventScroll:true});
   }
-  function seek(id){
+  function seek(id,selected){
     const place=stage?site:wasInField?cam.place:Atlas.selected;
-    visit(routes[place].includes(id)?place:species[id].sites[0],id);
+    const sites=species[id].sites;
+    const local=sites.includes(place)&&(place!==0||wasInField);
+    visit(selected>0&&sites.includes(selected)?selected:local?place:sites[0],id);
   }
   function progress(){
     $('microProgress').textContent=MacroAlbum.count+' / '+species.length;
@@ -329,9 +362,15 @@ const Macro=(()=>{
     $('microWide').innerHTML=icon('open')+'找虫';
     root.classList.remove('miWide');$('microPins').replaceChildren();
     const item=species[s.id],spread=item.unit==='翼展';
-    stage.tick(t);view.at.copy(s.center).sub(s.foot).add(s.bug.root.position);view.az=0;view.tilt=MacroStage.elevation(s.id);
-    view.ratio=clamp(view.sensor*(spread?.49:.344)/item.size*Math.min(1,1.86/view.aspect),.07,2);
-    af.hit=null;af.eye=false;af.x=af.y=.5;af.depth=distance();
+    stage.tick(t);view.at.copy(s.center).sub(s.foot).add(s.bug.root.position);
+    // Approach from the photographer's actual side of the flower. No forced
+    // spin to a pre-authored angle, even when walking from behind.
+    const eyeLine=s.root.worldToLocal(view.origin.position.clone()).sub(view.at);
+    view.az=Math.atan2(eyeLine.x,eyeLine.z);
+    view.tilt=clamp(Math.atan2(eyeLine.y,Math.hypot(eyeLine.x,eyeLine.z)),spread?.69:.34,1.32);
+    // Leave room for two more fine adjustments, even on a tiny ladybird.
+    view.ratio=clamp(view.sensor*(spread?.5:.37)/item.size*Math.min(1,1.86/view.aspect),.07,1.54);
+    af.hit=null;af.eye=false;af.tapped=false;af.x=af.y=.5;af.depth=distance();
     mark('');change();
     // Start over the thorax. On a raised body the centre may be empty.
     stage.setCamera(view);
@@ -392,7 +431,7 @@ const Macro=(()=>{
     change();
   }
   function orbit(dx,dy){
-    view.az=clamp(view.az+dx,-1.28,1.28);
+    view.az=World.angle(view.az+dx);
     view.tilt=clamp(view.tilt+dy,.15,1.46);
     dirty=true;
   }
@@ -417,7 +456,10 @@ const Macro=(()=>{
     const precise=near&&stage.locate(e.x,e.y);
     const snap=precise&&precise.spot===subject&&precise.eye;
     const hit=snap?precise:stage.locate(af.x,af.y);
-    if(snap&&subject.start==null){af.x=e.x;af.y=e.y}
+    // A finger tap may snap once. Breathing and walking never drag the
+    // photographer's focus box across the frame before a take-off.
+    if(snap&&af.tapped&&subject.start==null){af.x=e.x;af.y=e.y}
+    af.tapped=false;
     return hit;
   }
   function focus(){
@@ -455,7 +497,7 @@ const Macro=(()=>{
   function loop(time){
     if(!stage)return;
     raf=requestAnimationFrame(loop);
-    if(root.inert||(dialog.open&&!FieldSettings.active())||!$('microTips').hidden||document.hidden){
+    if((root.inert&&!(glide<1&&KitSwap.busy))||(dialog.open&&!FieldSettings.active())||!$('microTips').hidden||document.hidden){
       prev=0;track.burst=null;FieldSettings.pause();return;
     }
     if(dialog.open){prev=time;track.burst=null;paint();FieldSettings.frame(time);return}
@@ -469,6 +511,14 @@ const Macro=(()=>{
       resize();stage.setCamera(view);
     }
     stage.tick(t);
+    if(glide<1){
+      glide=reduced.matches?1:Math.min(1,glide+dt/.38);
+      blend(glide*glide*(3-2*glide));
+      if(glide<1){
+        stage.setCamera(view);paint();FieldSettings.frame(time);return;
+      }
+      dirty=true;
+    }
     if(!wide){
       track.aim(stage,view,subject,dt);
       if(dirty||t-reticleTime>.09||subject.start!=null||root.classList.contains('miFlying'))focus();
@@ -499,7 +549,7 @@ const Macro=(()=>{
   }
   async function shoot(source){
     if(!CameraPower.canShoot(true)){track.burst=null;return}
-    if(!stage||wide||saving||root.inert||dialog.open||!$('microTips').hidden)return;
+    if(!stage||glide<1||wide||saving||root.inert||dialog.open||!$('microTips').hidden)return;
     track.aim(stage,view,subject);focus();status();
     if(!af.hit){mark(subject.airborne?'滑动跟住昆虫，绿框亮起再拍':'轻点虫身重新对焦',1200);return}
     if(!locked()){mark('等对焦框变绿再按快门',900);return}
@@ -576,7 +626,7 @@ const Macro=(()=>{
       if(Math.hypot(p.x-f.origin.x,p.y-f.origin.y)>(e.pointerType==='touch'?8:4))return;
       af.x=clamp(p.x/w,0,1);af.y=clamp(p.y/h,0,1);
       if(wide)return;
-      af.hit=null;af.since=t;dirty=true;mark('');
+      af.hit=null;af.since=t;af.tapped=true;dirty=true;mark('');
     };
   }
   function keyboard(e){

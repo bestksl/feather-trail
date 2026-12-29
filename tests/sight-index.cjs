@@ -123,3 +123,36 @@ for(const dynamic of [false,true]){
   }
   console.log('PASS cross-region triangle and instance bounds');
 }
+
+// Adjacent fixed terrain, a non-uniform instance, an offset wall, and
+// ordinary moving blockers share one index. Their draw lists must not change.
+{
+  const scene=new T.Scene(),fixed=[],geo=new T.BoxGeometry(),plain=geo.toNonIndexed(),mat=new T.MeshBasicMaterial();
+  for(let i=-40;i<=40;i++){
+    const x=i*173;
+    const m=i%2?new T.InstancedMesh(Math.abs(i)%4===1?plain:geo,mat,1):new T.Mesh(geo,mat);
+    if(m.isInstancedMesh)m.setMatrixAt(0,new T.Matrix4().makeScale(120,3,1).setPosition(x,0,0));
+    else {m.scale.set(120,3,1);m.position.x=x;m.updateMatrix()}
+    m.matrixAutoUpdate=false;m.userData.fixedOccluder=true;
+    scene.add(m);fixed.push(m);
+  }
+  const mover=new T.Mesh(geo,mat);
+  mover.position.x=70;scene.add(mover);scene.updateMatrixWorld(true);
+  const meshes=[...fixed,mover],blocked=SightIndex.build(meshes);
+  let n=0;
+  function compare(probe){
+    const expected=meshes.some(m=>probe.intersectObject(m,false).length>0);
+    assert.equal(blocked(probe),expected);
+    n++;
+  }
+  for(let i=-40;i<=40;i++)for(const offset of [-61,-59,0,59,61]){
+    for(const far of [3.49,3.5,6])compare(visible(4,i*173+offset,.02,far));
+  }
+  compare(visible(4,70));
+  mover.position.x=80;mover.updateMatrixWorld();
+  compare(visible(4,70));compare(visible(4,80));
+  fixed[40].layers.set(2);
+  compare(visible(4,0));
+  assert.equal(geo.drawRange.count,Infinity);
+  console.log('PASS fixed map batches and moving blockers,',n,'rays');
+}

@@ -62,6 +62,9 @@ const World = (() => {
   async function masksFor(key,image){
     const encoded=window.XY_FILES?.af?.[image.form?.key??key];
     if(encoded){
+      // Bundled masks bypass the canvas path below. Let the browser decode
+      // core residents off-thread while the rest of the map is loading.
+      if(key<30)image.decode?.().catch(()=>{});
       const runs=atob(encoded),alpha=new Uint8Array(96*96);
       let offset=0;
       for(let j=0;j<runs.length;j++){
@@ -204,7 +207,11 @@ const World = (() => {
     renderer=new T.WebGLRenderer({canvas,context,antialias:true});
     renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
     renderer.shadowMap.autoUpdate=false;
-    canvas.addEventListener('webglcontextrestored',()=>{dropLight();warmed=false;if(optics)optics.printReady=false;renderer.shadowMap.needsUpdate=true});
+    canvas.addEventListener('webglcontextrestored',()=>{
+      dropLight();warmed=programsReady=false;
+      if(optics)optics.printReady=false;
+      renderer.shadowMap.needsUpdate=true;
+    });
   }
   let mobilePreview=false,highPreview=false,previewRatio=1;
   function tune(){
@@ -287,6 +294,8 @@ const World = (() => {
     if(place===6)return Laoshan.board(x,z)?'wood':
       verge&&SceneQuality.level!=='low'&&land?.meadowAt?.(x,z)?'grass':'gravel';
     if(place>=4){
+      const t=Shushan.tower;
+      if(t&&(x-t.x)**2+(z-t.z)**2<(t.stairOut+.7)**2)return 'gravel';
       if(Shushan.board(x,z))return 'wood';
       return Shushan.trail(x,z,verge)<1.4||verge&&Shushan.yard?.(x,z)?'gravel':'grass';
     }
@@ -299,7 +308,8 @@ const World = (() => {
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
     if(cam.place===7||cam.place===8){
-      const {x,z,yaw,pitch}=Trail.parks[cam.place].spawn;
+      const park=Trail.parks[cam.place];
+      const {x,z,yaw,pitch}=cam.place===8?park.stations[cam.entrance]??park.spawn:park.spawn;
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+footing(x,z)});
     }else if(cam.place===6){
       Ferry.home(cam);
@@ -313,6 +323,11 @@ const World = (() => {
   }
   function dispose(){
     if(!scene)return;
+    programsReady=false;
+    // Three r160 keeps the last instanced raycast's geometry and material
+    // on a shared scratch mesh. Its shader callbacks can retain a whole
+    // retired forest even after dispose(). Leave only an empty batch there.
+    new T.InstancedMesh(undefined,undefined,0).raycast(occlusion,[]);
     dropLight();dropStill();dropPrint();dropCopy();
     air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
@@ -326,16 +341,21 @@ const World = (() => {
       if(o.material)materials.add(o.material);
       if(o.shadow)o.shadow.dispose();
     });
+    for(const g of ringShapes)if(g)geometries.add(g);
+    ringShapes.length=0;
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     spriteTex.forEach(tex=>tex.dispose());spriteTex.clear();
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
     if(restSample){
-      restSample.traverse(o=>{o.geometry.dispose();o.material.dispose()});
+      restSample.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
+        o.geometry.dispose();o.material.dispose();
+      });
       restSample.material.map.dispose();restSample=null;
     }
     for(const copy of warmBirds.children)copy.material.dispose();
     warmBirds.clear();
-    feathers.clear();rigs.clear();flockMeshes.clear();wakes.length=sprays.length=minnows.length=0;scene.clear();
+    feathers.clear();rigs.clear();flockMeshes.clear();wakes.length=sprays.length=minnows.length=footfalls.length=0;scene.clear();
   }
   // Only stage the first mountain. Later switches retain the atomic path
   // because changing maps mid-build would invalidate global perch anchors.
@@ -383,10 +403,14 @@ const World = (() => {
       else if(place===3)land=LakePark.create(scene,images);
       else land=Habitat.create(scene,place,images);
       if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles,true);
+      // The world origin never moves. Re-composing it on every render also
+      // forces Three to rebuild every descendant, even fixed terrain tiles.
+      // Moving children still update normally, including on auxiliary passes.
+      scene.matrixAutoUpdate=false;
       scene.updateMatrixWorld(true);
       if(land.walkPaths&&!land.pathAt)land.pathAt=Trail.pathIndex(T,land.walkPaths);
-      // Index the dense polder, mountain, island and dam during loading.
-      if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
+      // Include the orchard branches and lakeside thickets in the AF index.
+      if(place!==0&&land.occluders?.length)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
       splatCount=land.setSplats(enabled);
     }
@@ -485,6 +509,23 @@ const World = (() => {
     cam.x=x;cam.z=z;
     return true;
   }
+  // Slide against a curved rail in its local tangent. Try the intended
+  // step first, so the gallery door and east entrance stay open.
+  function railSlide(dx,dz){
+    if(cam.place!==4&&cam.place!==5)return false;
+    const t=Shushan.tower;
+    if(!t)return false;
+    const x=cam.x-t.x,z=cam.z-t.z,r=Math.hypot(x,z);
+    if(r<t.deckIn||r>t.stairOut+.42)return false;
+    const want=Math.hypot(x+dx,z+dz);
+    if(!(r<=t.deckOut&&(want<t.deckIn||want>t.deckOut)||
+        r>=t.stairIn&&r<=t.stairOut&&(want<t.stairIn||want>t.stairOut)||
+        r>t.stairOut&&want<t.stairOut+.32))return false;
+    const a=(x*dz-z*dx)/(r*r);
+    if(Math.abs(a)*r<.12*Math.hypot(dx,dz))return false;
+    const c=Math.cos(a)-1,s=Math.sin(a);
+    return advance(x*c-z*s,z*c+x*s);
+  }
   function walk(side,forward,dt,aim,slow=false){
     cam.steep=false;
     const target=Number(cam.crouched);
@@ -514,6 +555,7 @@ const World = (() => {
       // Test the intended direction first. Slide along solid obstacles,
       // but never split a blocked climb into two easier axis steps.
       if(advance(dx/n,dz/n))continue;
+      if(!cam.steep&&railSlide(dx/n,dz/n))continue;
       if(cam.steep||!dx||!dz)break;
       if(!advance(dx/n,0)&&!advance(0,dz/n))break;
     }
@@ -701,7 +743,7 @@ const World = (() => {
       const side=(a.trunk[0]-x)*Math.cos(cam.yaw)+(a.trunk[1]-z)*Math.sin(cam.yaw);
       a.flip=(side>=0)!==(facing>0);
     }
-    const water=a.water;
+    const water=a.water,belly=water&&BirdFlight.swimBelly(id);
     if(water&&!water.wading){
       // Project the local path tangent, not the end-to-end chord. Including
       // the depth derivative keeps the sign correct at the edges of the FOV.
@@ -714,12 +756,13 @@ const World = (() => {
         a.poseX*=.64+.36*Math.min(1,Math.abs(side)/(speed*Math.max(.01,-p.z)*.54));
       }
       y-=water.feed*(water.dive?restH+base*.58:base*.125);
+      // Match the submerged leg length of the close rig even below the
+      // articulation threshold, so distant rails do not stand on water.
+      if(belly)y-=(b.fy-belly)*restH+base*BirdFlight.swimDepth(water.run);
     }
     const plumage=a.action?.tail!=null||a.action?.crest!=null;
-    if(plumage&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
+    if((plumage||a.footwork)&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
-    if(water?.wading&&(water.strike||water.contact))
-      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     // A bird that fills the finder needs the same joints at 25 m as at
     // 5 m. Cull before posing and ease the extra motion in over 10–41 px.
@@ -731,12 +774,46 @@ const World = (() => {
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     let glance=null,tilt=a.tilt;
+    if(a.reach&&masks[plate]&&depth>.08){
+      const size=s*Math.max(base,restH);
+      if(size>10&&Math.abs(s*local.x)<cam.w*.5+size*1.6&&Math.abs(s*local.y)<cam.h*.5+size){
+        const compact=size<78,rigKey='bank:'+(form?.key??id)+':'+key+(compact?':small':'');
+        let rig=rigs.get(rigKey);
+        if(rig===undefined){
+          rig=BirdFlight.folded(b,im,masks[plate],eye,facing>0,false,compact,true);
+          if(rig)rigs.set(rigKey,rig);
+        }
+        if(rig){
+          const frame=rig.pose(a,camera,cam,scale(),base,reduce?0:Math.min(1,(size-10)/34));
+          if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
+          return {id,key,x,y,z,mode,air,wing,flight:false,rig,rigKey,length:base,plate,water,dx:a.dx,dz:a.dz,
+            inFrame:frame.visible,maskKey:id,tree:a.tree,guest:a.guest,shared:a.shared,wait:a.wait,
+            fish:a.fish,spray:a.spray,action:a.action,stage:a.action?.stage,flip,...frame};
+        }
+      }
+    }
+    if(water?.wading&&(water.strike||water.contact)){
+      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
+      tilt=a.tilt;
+    }
+    if(a.climb&&masks[plate]&&depth>.08){
+      const size=s*body;
+      if(size>7&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
+        const compact=size<74,rigKey='bark:'+plate+':'+key+(compact?':small':'');
+        let rig=rigs.get(rigKey);
+        if(!rig){rig=BirdFlight.climber(b,im,masks[plate],eye,compact);rigs.set(rigKey,rig)}
+        const frame=rig.pose(a,camera,cam,scale(),body);
+        return {id,key,x,y,z,mode,air,wing,flight:false,clinging:true,rig,rigKey,length:body,plate,
+          inFrame:frame.visible,maskKey:id,tree:a.tree,guest:a.guest,shared:a.shared,wait:a.wait,
+          action:a.action,stage:a.action?.stage,flip,...frame};
+      }
+    }
     // The same world-space heading is used at wide angle and in the
     // finder. Keep a cheap silhouette for dots, never skin off-screen.
-    if(a.bearing!=null&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&
+    if(a.bearing!=null&&!a.reach&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&
         a.action?.crest==null&&a.action?.probe==null){
       const size=s*Math.max(base,restH);
-      if(depth>.08&&size>10&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
+      if(depth>.08&&size>(water?.run?4:10)&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
         const rig=foldedRig(key,b,im,plate,eye,facing,a.floating,size<72);
         if(rig){
           const d=reduce?0:Math.max(0,Math.min(1,(size-10)/31));
@@ -744,7 +821,8 @@ const World = (() => {
           const frame=rig.pose(a,camera,cam,scale(),base,d*d*(3-2*d),calling);
           const inFrame=frame.visible;
           if(water){
-            water.cut=cam.h/2-s*(local.y+(water.line-a.y)/Math.max(.01,camera.matrixWorld.elements[5]));
+            const anchor=belly?y:a.y;
+            water.cut=cam.h/2-s*(local.y+(water.line-anchor)/Math.max(.01,camera.matrixWorld.elements[5]));
             if(water.dive&&water.feed>=.99)frame.visible=false;
           }
           return {id,key,x,y:a.y,z,mode,air,wing,flight:false,rig,rigKey:rig.key,length:base,plate,
@@ -983,7 +1061,7 @@ const World = (() => {
   }
   // The depth buffer keeps the focus plane sharp. Aperture samples in the
   // background are rejected at depth discontinuities to avoid halos on birds.
-  let optics,warmed=false,still,releaseStill;
+  let optics,warmed=false,programsReady=false,still,releaseStill;
   function dropStill(){
     if(!still)return;
     clearTimeout(releaseStill);
@@ -1114,7 +1192,7 @@ const World = (() => {
     // Reuse one full-size target for a burst, leaving the preview's
     // colour, depth and framebuffer intact. Give it back after the press.
     const {preview}=optics;
-    if(capture&&mobilePreview&&(preview.width!==size.width||preview.height!==size.height)){
+    if(capture&&(preview.width!==size.width||preview.height!==size.height)){
       still??=makeTarget(size);
       selectLens(still);
       clearTimeout(releaseStill);
@@ -1177,15 +1255,53 @@ const World = (() => {
   function dropLight(){
     daylight?.dispose();daylight=null;lightError=false;
   }
-  function daylightView(t,capture){
+  function wideView(output){
+    if(output)copyFrame(output,scene,camera);
+    else renderer.render(scene,camera);
+  }
+  function daylightView(t,capture,output){
     try{
       daylight??=FieldLight.create(renderer,scene,camera,cam,mobilePreview,reduce);
-      daylight.draw(t,lensPass(capture,canvas).target,FramePace.atMinimum&&!capture,flockMeshes,air?.woodland||0);
+      daylight.draw(t,lensPass(capture,output||canvas).target,FramePace.atMinimum&&!capture,flockMeshes,air?.woodland||0,
+        output?(screen,lens)=>copyFrame(output,screen,lens):null);
     }catch(error){
       renderer.setRenderTarget(null);
       dropLight();lightError=true;
       console.warn('Sunlight unavailable',error);
-      renderer.render(scene,camera);
+      wideView(output);
+    }
+  }
+  // Both framebuffer variants are needed. Resizing a warmed target or
+  // changing the adaptive pixel ratio doesn't invalidate shader programs.
+  function compileLens(){
+    if(!restSample){
+      // Some birds fly into the frustum only after the terrain is ready.
+      // Compile their articulated, perched, shadow and food materials too.
+      restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
+      restSample.add(footShadow());
+      const map=restSample.material.map,side=T.DoubleSide;
+      const sample=material=>restSample.add(new T.Mesh(new T.PlaneGeometry(),material));
+      sample(rigMaterial(map));
+      sample(new T.MeshBasicMaterial());
+      sample(new T.MeshBasicMaterial({side}));
+      sample(new T.MeshBasicMaterial({side,vertexColors:true}));
+      // A new insect replaces the previous one as the player walks.
+      // Retain just their common shader variants, not the old models.
+      if(typeof FieldInsects!=='undefined'){
+        sample(new T.MeshPhongMaterial({side,vertexColors:true}));
+        sample(new T.MeshPhongMaterial({side,vertexColors:true,map,bumpMap:map}));
+        sample(new T.MeshPhongMaterial({map,side,transparent:true,alphaTest:.06,forceSinglePass:true}));
+        sample(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+        const trace=new T.MeshBasicMaterial({map,side,transparent:true,depthWrite:false,forceSinglePass:true});
+        restSample.add(new T.InstancedMesh(new T.PlaneGeometry(),trace,1));
+      }
+    }
+    renderer.compile(restSample,camera,scene);
+    for(const sample of land.lensSamples||[])renderer.compile(sample,camera,scene);
+    if(land.lakeLife?.feeding){
+      const {ring,splash}=sprays[0]??=Fishing.effects(scene);
+      renderer.compile(ring,camera,scene);
+      renderer.compile(splash,camera,scene);
     }
   }
   function viewfinder(t,group,locked,settling,capture,eyecup,lift,output){
@@ -1197,21 +1313,23 @@ const World = (() => {
     // Only the original two landscape views need a full pass in the open.
     // Keep the light cache alive across gaps in the trees.
     const lit=enabled&&!lightError&&!cam.aboard&&(FieldLight.landscape(cam.place)||air?.woodland>0);
-    const landscape=lit&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup&&!output;
-    if(landscape&&warmed){daylightView(t,capture);return}
+    const landscape=lit&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup;
+    if(landscape&&(warmed||capture)){daylightView(t,capture,output);return}
     // Before the eyecup opens the moving camera body covers the centre.
     // Keep the real perspective changing, deferring depth blur until visible.
     const moving=mobilePreview&&!capture&&lift!=null;
     // A lit walk already uses the lens framebuffer. During the lift, stay
     // on its warm shader variants and show just one unfiltered colour tap.
     const quick=lit&&!thermal&&!capture&&lift!=null&&(observe||moving&&lift<.65);
-    if(!renderer.capabilities.isWebGL2||(!quick&&(observe||moving&&lift<.65)&&warmed&&!thermal)){renderer.render(scene,camera);return}
+    if(!renderer.capabilities.isWebGL2||(!quick&&(observe||moving&&lift<.65)&&(warmed||capture)&&!thermal)){
+      wideView(output);return;
+    }
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
     // compiling still leaves lazy linking, buffer creation and the first
     // texture binds until the player's first lift on some drivers.
     const {screen,target,uniforms,ortho}=lensPass(capture,output||canvas);
-    uniforms.invert.value=!!output;
+    uniforms.invert.value=!!output?.isWebGLRenderTarget;
     uniforms.thermal.value=thermal;
     uniforms.quick.value=quick;
     // The live depth pass can use fewer samples. Still images and flying
@@ -1252,12 +1370,14 @@ const World = (() => {
     if(cam.streak&&subject?.flight&&locked!=null){
       flow.set(...cam.streak).multiplyScalar(cam.dpr).clampLength(0,target.height*.052);
     }else flow.set(0,0);
-    // fvDeck covers the bottom 19% of the view. Only crop
-    // settled mobile EVF previews. Keep extra rows for the blur kernel.
-    const housing=live&&eyecup&&!observe&&!thermal&&canvas.parentElement.dataset.finder==='evf';
+    // The opaque finder deck covers the bottom 19% on both layouts. Keep
+    // the full frame for photos, video, transitions, dot sights and thermal.
+    const housing=!capture&&eyecup&&!observe&&!thermal&&!window.FieldMedia?.busy&&
+      canvas.parentElement.dataset.finder==='evf';
     const hiddenRows=housing?Math.floor(target.height*.18):0;
     uniforms.hiddenRows.value=hiddenRows;
-    const bottom=Math.max(0,hiddenRows-24);
+    // Leave the blur kernel and the full vertical pan trail in the source.
+    const bottom=Math.max(0,hiddenRows-24-Math.ceil(Math.abs(flow.y)*.5));
     target.scissorTest=bottom>0;
     if(bottom)target.scissor.set(0,bottom,target.width,target.height-bottom);
     renderer.setRenderTarget(target);
@@ -1265,40 +1385,27 @@ const World = (() => {
     // skip rebuilding it until the next optical frame.
     if(thermal||quick)target.texture.generateMipmaps=false;
     try{
-      if(!warmed&&mobilePreview&&!restSample){
-        // The first visible bird may arrive only after the terrain. Include
-        // the articulated bird and its occasional seed/leaf in both passes.
-        // These samples are compiled only, never drawn or added to the scene.
-        restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
-        restSample.add(footShadow());
-        if(cam.place===4||cam.place===5){
-          restSample.add(new T.Mesh(new T.PlaneGeometry(),rigMaterial(restSample.material.map)));
-          restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()));
-        }
-      }
-      if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
-      // A material encountered while walking has only its screen program.
-      // Prepare the lens variant with the actual offscreen target bound.
-      if(!warmed&&land.lensSamples){
-        for(const sample of land.lensSamples)renderer.compile(sample,camera,scene);
-      }
+      if(!programsReady)compileLens();
       renderer.render(scene,camera)
     }finally{
       if(thermal||quick)target.texture.generateMipmaps=true;
       renderer.setRenderTarget(null);
       if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
     }
-    if(!warmed&&restSample)renderer.compile(restSample,camera,scene);
+    if(!programsReady){compileLens();programsReady=true}
     // Offscreen sRGB conversion uses a different fragment program. Warm
     // it once under the loading cover, using only a few pixels.
-    if(!warmed&&mobilePreview&&!optics.printReady){
+    if(!warmed&&!optics.printReady){
       const sample=new T.WebGLRenderTarget(4,4,{colorSpace:T.SRGBColorSpace,depthBuffer:false});
       renderer.setRenderTarget(sample);
       try{renderer.render(screen,ortho);optics.printReady=true}
       finally{renderer.setRenderTarget(null);sample.dispose()}
     }
-    if(output)renderer.setRenderTarget(output);
-    try{renderer.render(screen,ortho)}finally{if(output)renderer.setRenderTarget(null)}
+    if(output&&!output.isWebGLRenderTarget)copyFrame(output,screen,ortho);
+    else{
+      if(output)renderer.setRenderTarget(output);
+      try{renderer.render(screen,ortho)}finally{if(output)renderer.setRenderTarget(null)}
+    }
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.
     if(thermal)heatMap(target);
@@ -1319,9 +1426,75 @@ const World = (() => {
   const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1,0xfff9eb];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
-  const wakes=[],sprays=[],minnows=[];
+  const wakes=[],sprays=[],minnows=[],footfalls=[],ringShapes=[];
+  // A running bird leaves separate footprints in the water. Pack the rings
+  // and ballistic droplets into one lazy draw, rebuilt from contact ages so
+  // a second exposure never emits another splash or moves the previous one.
+  function stepFoam(){
+    const g=new T.BufferGeometry(),sides=24,drops=7,limit=6;
+    const n=limit*(sides*2+drops*6);
+    const pos=new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage);
+    const tint=new T.BufferAttribute(new Uint8Array(n*4),4,true).setUsage(T.DynamicDrawUsage);
+    const idx=new Uint16Array(limit*(sides*6+drops*24));
+    g.setAttribute('position',pos);g.setAttribute('color',tint);
+    g.setIndex(new T.BufferAttribute(idx,1).setUsage(T.DynamicDrawUsage));
+    const mesh=new T.Mesh(g,new T.MeshBasicMaterial({color:0xdaf5fc,transparent:true,
+      vertexColors:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}));
+    mesh.name='踏水 · 足迹';mesh.frustumCulled=false;scene.add(mesh);
+    const rim=Array.from({length:sides},(_,i)=>[Math.cos(i*2*Math.PI/sides),Math.sin(i*2*Math.PI/sides)]);
+    let count,used;
+    function point(x,y,z,alpha){
+      pos.setXYZ(count,x,y,z);tint.setXYZW(count++,1,1,1,alpha);
+    }
+    function quad(a,b,c,d){
+      idx[used++]=a;idx[used++]=b;idx[used++]=c;
+      idx[used++]=c;idx[used++]=d;idx[used++]=a;
+    }
+    function update(steps,close){
+      used=count=0;
+      const origin=mesh.position;
+      origin.set(steps[0].x,steps[0].y,steps[0].z);
+      for(let j=0;j<Math.min(steps.length,limit);j++){
+        const {x,y,z,age,dx,dz,side,power}=steps[j];
+        if(age<0||age>=.58)continue;
+        const px=x-origin.x,py=y-origin.y+.012,pz=z-origin.z;
+        const r=.024+age*(.24+.19*power),width=.011-.012*age;
+        const alpha=(reduce?.27:.71)*(.6+.4*power)*(1-age/.58)**1.4;
+        const start=count,stride=close?1:2;
+        for(let i=0;i<sides;i+=stride){
+          const u=rim[i][0],v=rim[i][1]*.83,rx=dx*u-dz*v,rz=dz*u+dx*v;
+          const k=count,next=i+stride<sides?k+2:start;
+          point(px+rx*r,py,pz+rz*r,alpha);
+          point(px+rx*(r-width),py,pz+rz*(r-width),alpha*.2);
+          quad(k,k+1,next+1,next);
+        }
+        if(!close||age>.32)continue;
+        for(let i=0;i<drops;i++){
+          const t=age-.004*i;
+          const vy=(.77+.125*((i*3)%drops))*(.74+.26*power),h=t*(vy-4.905*t);
+          if(t<=0||h<=0)continue;
+          // The toes kick backward and outward. Tilt the long axis of each
+          // droplet along its velocity, including on the return to water.
+          const back=(.44+.16*i)*(.54+.46*power),out=side*(.18*((i*5)%drops)-.33);
+          const vx=-dx*back-dz*out,vz=-dz*back+dx*out;
+          const cx=px+vx*t,cy=py+h,cz=pz+vz*t,rad=.0035+.0013*(i%3);
+          const f=.87*Math.min(1,h/.026),k=count,d=Math.sqrt(vx*vx+vz*vz);
+          const ax=vx/d,az=vz/d,dy=vy-9.81*t,s=rad/Math.sqrt(d*d+dy*dy),span=s+.85*rad;
+          point(cx-az*rad,cy,cz+ax*rad,f);point(cx+ax*dy*s,cy-d*s,cz+az*dy*s,f);
+          point(cx+az*rad,cy,cz-ax*rad,f);point(cx-ax*dy*s,cy+d*s,cz-az*dy*s,f);
+          point(cx+vx*span,cy+dy*span,cz+vz*span,f);
+          point(cx-vx*span,cy-dy*span,cz-vz*span,f*.54);
+          for(let a=0;a<4;a++)quad(k+a,k+4,k+(a+1)%4,k+5);
+        }
+      }
+      mesh.visible=used>0;
+      g.setDrawRange(0,used);
+      pos.needsUpdate=tint.needsUpdate=g.index.needsUpdate=true;
+    }
+    return {mesh,update};
+  }
   function surface(t,group){
-    let used=0,hits=0,fry=0;
+    let used=0,hits=0,fry=0,runners=0;
     for(const b of group){
       if(b.action?.minnow&&b.depth>0&&b.depth<50&&b.visible){
         const fish=minnows[fry++]??=Fishing.minnow(scene);
@@ -1336,23 +1509,76 @@ const World = (() => {
         Fishing.scatter(land.lakeLife?.fishMesh,b.spray);
       }
       if(!b.water||!b.inFrame||b.depth>50)continue;
-      const {line,feed,landed,rippleAge,wavePhase,skim}=b.water;
+      const {line,feed,landed,rippleAge,wavePhase,skim,run,steps,settle}=b.water;
+      if(run||steps?.length){
+        if(steps?.length){
+          const foam=footfalls[runners++]??=stepFoam();
+          foam.update(steps,!reduce&&b.depth<25&&Math.max(b.sw,b.sh)>10);
+        }
+        if(run)continue;
+      }
+      // A rail makes one soft landing ring, not a sudden replacement of
+      // all its footprints by the generic swimming wake.
+      const rail=b.id===80||b.id===81;
+      if(rail&&!b.water.path&&settle==null&&b.mode!=='swim'&&rippleAge==null&&!feed){
+        continue;
+      }
       if(rippleAge>=1.4)continue;
       const d=Math.hypot(b.dx,b.dz)||1;
       const splash=reduce?0:Math.max(0,1-(t-landed)/1.3);
       // A stationary egret leaves no permanent halo. A strike or touchdown
       // sends out a single short-lived ripple on the upstream side.
-      const wading=b.water.wading;
+      const wading=b.water.wading,spin=b.water.spin;
       if(wading&&(reduce||!splash&&wavePhase==null))continue;
-      for(let j=0;j<(wading?1:3);j++){
+      const stroke=b.water.path;
+      // Resting birds leave a short landing ring. Continuous, expanding
+      // circles are reserved for actual contact or feeding.
+      const idle=!wading&&!stroke&&!spin&&settle==null&&rippleAge==null&&wavePhase==null&&!feed&&b.mode!=='swim';
+      if(idle&&(!splash||!b.water.landing))continue;
+      const count=wading||idle||wavePhase!=null||settle!=null?1:rail||spin?2:3;
+      // Broader, dimmer rings stay legible at a grazing camera angle.
+      // All visible individuals share just these two geometries.
+      const broad=stroke||b.water.bank;
+      const shape=ringShapes[broad?1:0]??=new T.RingGeometry(broad?.824:.955,1,40).rotateX(-Math.PI/2);
+      for(let j=0;j<count;j++){
         let ring=wakes[used++];
         if(!ring){
-          ring=new T.Mesh(new T.RingGeometry(.955,1,40).rotateX(-Math.PI/2),
+          ring=new T.Mesh(shape,
             new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
           wakes.push(ring);scene.add(ring);
+        }else ring.geometry=shape;
+        if(stroke){
+          const mark=ring.userData;
+          if(!Wildlife.wakeAt(b.water,j,mark)){ring.visible=false;used--;break}
+          const f=mark.age,r=(.6+3.2*f)*stroke.width+.029+.13*f;
+          ring.visible=true;
+          ring.position.set(mark.x,mark.y+.009,mark.z);
+          ring.rotation.y=mark.angle;
+          ring.scale.set(r,1,r*.79);
+          ring.material.opacity=.25*(1-f)**1.5;
+          continue;
         }
-        const f=wavePhase??(rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1);
-        const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
+        if(settle!=null){
+          const f=settle/.78,r=.089+.376*f;
+          ring.visible=true;
+          ring.position.set(b.x,line+.009,b.z);
+          ring.rotation.y=Math.atan2(-b.dz,b.dx);
+          ring.scale.set(r,1,.76*r);
+          ring.material.opacity=.39*(1-f)**2;
+          continue;
+        }
+        if(spin){
+          // The vortex remains centred on the feeding patch. The bird
+          // turns around it instead of dragging the water in a circle.
+          const f=(spin.phase+j*.5)%1;
+          ring.visible=true;
+          ring.position.set(spin.x,line+.006,spin.z);
+          ring.rotation.y=0;ring.scale.setScalar(.075+.226*f);
+          ring.material.opacity=.24*(1-f)*spin.strength;
+          continue;
+        }
+        const f=wavePhase??(rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading||idle?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1);
+        const r=(rail?.092+.28*f:.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*(rail?.4:.78):0;
         ring.visible=true;
         const foot=b.water.impact;
         if(skim!=null){
@@ -1361,17 +1587,19 @@ const World = (() => {
           const fx=b.flip?1-b.pivotX:b.pivotX;
           const offset=Fishing.billReach(b.id,fx,b.height/b.width,skim)*(b.flip?-b.width:b.width);
           ring.position.set(b.x+offset*Math.cos(cam.yaw),line+.013,b.z+offset*Math.sin(cam.yaw));
-        }else if(foot)ring.position.set(foot.x,line+.019,foot.z);
+        }else if(foot)ring.position.set(foot.x,line+(b.water.bank||b.water.watch!=null||b.water.lower!=null?.0015:.019),foot.z);
         else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
-        const radius=wavePhase!=null?.022+(skim!=null?.225:.146)*wavePhase:rippleAge!=null?r*.81:foot?r*.44:r;
+        const radius=b.water.bank?Math.min(1,Math.max(.39,(b.length??.28)*2))*(.016+.205*f):
+          wavePhase!=null?.022+(skim!=null?.225:.146)*wavePhase:rippleAge!=null?r*.81:foot?r*.44:r;
         ring.scale.set(radius,1,radius*.8);
-        ring.material.opacity=(wavePhase!=null?.69:wading?.37:.34+.28*feed+.38*splash)*(1-f);
+        ring.material.opacity=(b.water.bank?.43:wavePhase!=null?.69:wading?.37:.34+.28*feed+.38*splash)*(1-f);
       }
     }
     for(;used<wakes.length;used++)wakes[used].visible=false;
     for(;hits<sprays.length;hits++)sprays[hits].update(-1);
     for(;fry<minnows.length;fry++)minnows[fry].visible=false;
+    for(;runners<footfalls.length;runners++)footfalls[runners].mesh.visible=false;
   }
   // Both the flight rig and the resting plate carry the same catch in
   // bill space. The parent's transform handles bank, mirroring and pitch.
@@ -1389,7 +1617,11 @@ const World = (() => {
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
     const swallow=b.action?.swallow??0;
     prey.visible=true;prey.userData.flex(t,(1-swallow)*(b.action?.twitch??1));
-    if(b.rig){
+    if(b.rig?.grip){
+      prey.position.copy(b.rig.grip);
+      prey.rotation.set(.09,.94-.83*swallow,-.56+2.96*swallow+.052*Math.sin(t*9));
+      prey.scale.setScalar(.202*b.fish);
+    }else if(b.rig){
       const bill=b.rig.bill;
       prey.position.set(bill.cx,bill.cy,0);
       prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
@@ -1441,7 +1673,7 @@ const World = (() => {
           mesh=new T.Mesh(b.rig.geometry,rigMaterial(texture(b),b.action?.aboveHaze));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
-          if(b.water)clipWater(mesh);
+          if(b.water||b.rig.grip)clipWater(mesh);
           if(b.gait&&!b.gait.nurse){
             const shade=footShadow();shade.rotation.x=-Math.PI/2;mesh.add(shade);
           }
@@ -1511,12 +1743,46 @@ const World = (() => {
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){
+    if(!warmed&&!capture&&renderer.capabilities.isWebGL2){
+      // Only the three entry birds are guaranteed to be loaded. Include
+      // those just outside the initial frustum, without uploading the atlas.
+      for(const id of Wildlife.starters(cam.place,cam.season)){
+        if(!spriteTex.has(id)&&images[id]?.naturalWidth&&Wildlife.nearby(id,cam))
+          renderer.initTexture(texture({id}));
+      }
+    }
     prepare(t,group,camera,output,locked,capture);
     if(typeof FieldInsects!=='undefined')FieldInsects.step(cam,t);
     viewfinder(t,group,locked,settling,capture,eyecup,lift,output);
   }
-  // The displayed canvas never resizes for a phone exposure. Keep the
-  // finished image separate from the depth pass and from the next preview.
+  // Copy the completed lens image directly between GPU-backed canvases.
+  // Resolve disjoint rectangles of the same full-size sensor, keeping the
+  // original UVs, mip chain and blur across their edges. Direct wide-angle
+  // views keep the canvas's own multisample antialiasing and depth buffer.
+  // The live preview replaces the last rectangle before the browser paints.
+  function copyFrame(copy,screen,lens){
+    const {width:w,height:h}=copy,cw=canvas.width,ch=canvas.height;
+    const ctx=copy.getContext('2d');
+    const previous=renderer.getViewport(new T.Vector4()),clear=renderer.autoClear;
+    const dpr=renderer.getPixelRatio();
+    // Three floors logical viewport coordinates after multiplying by DPR.
+    // Stay inside the requested integer pixel even with a fractional DPR.
+    const logical=pixel=>(pixel+.25)/dpr;
+    try{
+      // Only a full-screen composite can skip clearing depth and colour.
+      if(screen!==scene)renderer.autoClear=false;
+      for(let y=0;y<h;y+=ch)for(let x=0;x<w;x+=cw){
+        const width=Math.min(cw,w-x),height=Math.min(ch,h-y);
+        renderer.setViewport(logical(-x),logical(ch-h+y),logical(w),logical(h));
+        renderer.render(screen,lens);
+        ctx.drawImage(canvas,0,0,width,height,x,y,width,height);
+      }
+    }finally{
+      renderer.setViewport(previous);renderer.autoClear=clear;
+    }
+  }
+  // Small windows can require many tiles. For the depth-of-field pass
+  // retain the single offscreen GPU print and the asynchronous fence.
   const sparePrints=[];
   let releasePrint;
   function dropPrint(){
@@ -1525,8 +1791,10 @@ const World = (() => {
     for(const output of sparePrints)output.dispose();
     sparePrints.length=0;
   }
-  function printTarget(ratio){
+  function printTarget(ratio,direct){
     const w=Math.floor(cam.w*ratio),h=Math.floor(cam.h*ratio);
+    if(w<=canvas.width*2&&h<=canvas.height*2)return photoCanvas(w,h);
+    if(direct)return null;
     const output=sparePrints.pop()||new T.WebGLRenderTarget(w,h,{colorSpace:T.SRGBColorSpace,depthBuffer:false});
     output.setSize(w,h);
     return output;
@@ -1582,7 +1850,7 @@ const World = (() => {
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;
       if(id!=null&&!focusPoint(subject,birds))return null;
-      if(mobilePreview&&renderer.capabilities.isWebGL2&&mm>wide+2&&!cam.binocular)output=printTarget(ratio);
+      if(renderer.capabilities.isWebGL2&&!cam.binocular)output=printTarget(ratio,mm<=wide+2);
       if(!output&&ratio!==cam.dpr)renderer.setPixelRatio(ratio);
       cam.dpr=ratio;
       draw(t,birds,id,1,true,false,null,output);
@@ -1593,13 +1861,13 @@ const World = (() => {
       handedOff=true;
       return shot;
     }finally{
-      if(output&&!handedOff)output.dispose();
+      if(output&&!handedOff)output.dispose?.();
       if(!output&&cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
       project();
       if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1){
         const preview=flock(t);
-        if(!output&&!previewDue)draw(t,preview,id,1,false,previous.frame<1);
+        if(!output?.isWebGLRenderTarget&&!previewDue)draw(t,preview,id,1,false,previous.frame<1);
       }
     }
   }
@@ -1622,7 +1890,7 @@ const World = (() => {
       const build=document.documentElement.dataset.build;
       if(window.XY_JPEG_WORKER)local=URL.createObjectURL(new Blob([window.XY_JPEG_WORKER],{type:'text/javascript'}));
       else if(location.protocol!=='https:'&&location.protocol!=='http:')return null;
-      encoder=new Worker(local||'photo-worker.js'+(build?'?v='+build:''));
+      encoder=new Worker(local||window.XY_FILES?.workers?.photo||'photo-worker.js'+(build?'?v='+build:''));
       encoder.onerror=e=>{e.preventDefault();stopEncoder()};
       encoder.onmessageerror=stopEncoder;
       encoder.onmessage=({data})=>{
@@ -1659,31 +1927,28 @@ const World = (() => {
     clearTimeout(releaseCopy);
     spareCopy.width=spareCopy.height=0;spareCopy=null;
   }
-  function freezeFrame(){
+  function photoCanvas(width,height){
     const copy=spareCopy||document.createElement('canvas');
     spareCopy=null;clearTimeout(releaseCopy);
-    if(copy.width!==canvas.width)copy.width=canvas.width;
-    if(copy.height!==canvas.height)copy.height=canvas.height;
-    const ctx=copy.getContext('2d');
-    ctx.globalCompositeOperation='copy';
-    ctx.drawImage(canvas,0,0);
+    if(copy.width!==width)copy.width=width;
+    if(copy.height!==height)copy.height=height;
+    copy.getContext('2d',{alpha:false});
     return copy;
   }
   async function snapshot(continuous=false,output=null){
     const quality=continuous ? .89 : .955;
     const worker=photoEncoder();
-    if(output)return readPrint(output,worker,quality);
-    let source=canvas;
-    if(worker){
-      source=freezeFrame();
-      const photo=await backgroundPhoto(worker,source,quality);
-      if(photo){
-        if(spareCopy)source.width=source.height=0;
-        else{spareCopy=source;releaseCopy=setTimeout(dropCopy,650)}
-        return photo;
-      }
+    if(output?.isWebGLRenderTarget)return readPrint(output,worker,quality);
+    if(!output&&!worker)return encodeCanvas(canvas,quality);
+    const source=output||photoCanvas(canvas.width,canvas.height);
+    try{
+      if(!output)source.getContext('2d').drawImage(canvas,0,0);
+      const photo=worker&&await backgroundPhoto(worker,source,quality);
+      return photo||await encodeCanvas(source,quality);
+    }finally{
+      if(spareCopy)source.width=source.height=0;
+      else{spareCopy=source;releaseCopy=setTimeout(dropCopy,650)}
     }
-    return encodeCanvas(source,quality);
   }
   async function encodeCanvas(source,quality){
     // Legacy browsers and worker failures use the same frozen exposure.
@@ -1734,9 +1999,10 @@ const World = (() => {
   function portrait(list,mode,kind){
     return PeerPhoto.render(scene,camera,renderer,flockMeshes,list,mode,kind);
   }
-  return {footing,stir:(x,y,z,t,wing)=>air?.stir(x,y,z,t,wing),
+  return {footing,groundKind,belowBridge,stir:(x,y,z,t,wing)=>air?.stir(x,y,z,t,wing),
     cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
+    get trailFlock(){return !!land?.roost?.members.some(a=>a.flock==='sparrow'&&a.id===4)},
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
     metres,bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

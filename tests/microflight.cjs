@@ -15,12 +15,16 @@ async function check(browser,width,height,phone,site){
   };
   try{
     const entry=new URL(url);
-    if(site===4)entry.searchParams.set('spot','ring');
+    if(site===0)entry.searchParams.set('map','woods');
     await p.goto(entry.href,{timeout:45000});
-    await p.waitForSelector('#enterSite:enabled');
+    if(site===0)await p.waitForFunction(()=>window.XY_ENTERED&&ready,null,{timeout:90000});
+    else await p.waitForSelector('#enterSite:enabled');
     await p.evaluate(()=>{
       const create=MacroStage.create,save=MacroAlbum.save;
-      window.shots=[];window.motion=0;
+      window.shots=[];window.motion=0;window.exposures=0;
+      const released=()=>{window.releasedAt=exposures};
+      $('microShoot').addEventListener('pointerup',released,true);
+      addEventListener('keyup',e=>{if(e.key===' ')released()},true);
       MacroStage.create=c=>{
         const stage=window.patch=create(c),aim=stage.setCamera,tick=stage.tick;
         stage.tick=t=>{window.sim=t;tick(t)};
@@ -29,17 +33,18 @@ async function check(browser,width,height,phone,site){
           const w=c.clientWidth,h=c.clientHeight;
           const x=parseFloat(box.style.left)/100,y=parseFloat(box.style.top)/100;
           return {t:sim-s.start,air:s.airborne,dx:w*(x-eye.x),dy:h*(y-eye.y),
-            w,h,x,y,lock:box.className,at:axis,count:shots.length,phase:s.phase,
+            w,h,x,y,lock:box.className,at:axis,count:shots.length,exposures,phase:s.phase,
             burst:Number(($('microStatus').textContent.match(/连拍 (\d+)/)||[])[1]||0)};
         };
         stage.setCamera=view=>{aim(view);window.axis=[...view.at.toArray(),view.ratio,view.az,view.tilt];if(view.streak)motion=Math.max(motion,view.streak.length())};
         return stage;
       };
       MacroAlbum.save=async photo=>{
+        exposures++;
         const result=await save(photo);shots.push(photo);return result;
       };
     });
-    await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#startGame');
+    if(site!==0){await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#startGame')}
     await require('./find-insect.cjs')(p);await tap('#macroOpen');await tap('[data-loadout=macro]');
     await p.waitForFunction(()=>$('microAf').className==='locked');
     assert.ok(await p.evaluate(site=>{
@@ -94,7 +99,7 @@ async function check(browser,width,height,phone,site){
       // Stop on the third initiated burst frame, not waiting for its async
       // save to resolve; otherwise a slow save lets the held shutter start a
       // fourth capture before this test can release it.
-      if(!a.air||a.count===3||a.burst>=3)break;
+      if(!a.air||a.exposures>=3||a.burst>=3)break;
       trace.push([a.t.toFixed(2),a.dx.toFixed(),a.dy.toFixed(),a.lock,a.count,a.phase]);
       if(!held&&a.lock==='locked'){
         held=true;
@@ -113,7 +118,11 @@ async function check(browser,width,height,phone,site){
       phases:shots.map(x=>x.flight),speed:shots.map(x=>x.speed),ids:new Set(shots.map(x=>x.insect)).size,
       progress:MacroAlbum.count,birds:photos.length,motion
     }));
-    assert.equal(result.total,3,JSON.stringify(trace.slice(-8)));assert.equal(result.distinct,3);
+    // A fast camera may expose again while CDP is delivering touchEnd.
+    // Count the frames actually initiated before the physical release.
+    assert.ok(result.total>=3,JSON.stringify(trace.slice(-8)));
+    assert.equal(result.total,await p.evaluate(()=>releasedAt));
+    assert.equal(result.distinct,result.total);
     assert.ok(result.phases.every(v=>v&&v!=='停栖'));
     assert.ok(result.speed.every(v=>v==='1/125'));
     assert.deepEqual([result.ids,result.progress,result.birds],[1,1,0]);assert.ok(result.motion>.001);
@@ -131,7 +140,7 @@ async function check(browser,width,height,phone,site){
       }
       return out;
     });
-    assert.deepEqual(stored,{shots:3,originals:3,jpeg:3},'three flight captures must persist with three JPEG originals');
+    assert.deepEqual(stored,{shots:result.total,originals:result.total,jpeg:result.total},'one original per exposure');
     const missed=await p.evaluate(()=>{
       const track=new MicroTrack();track.arm('space',1,CameraKit.macro.drive.interval/1000);
       const early=track.advance(1.1,false,true);
@@ -144,7 +153,7 @@ async function check(browser,width,height,phone,site){
       fs.writeFileSync(path.join(process.env.XY_CAPTURE,'flight-original-'+width+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'));
     }
     await tap('#microPhotos');
-    assert.equal(await p.locator('[data-macro-photo]').count(),3);
+    assert.equal(await p.locator('[data-macro-photo]').count(),result.total);
     await tap('[data-macro-photo="0"]');await p.waitForSelector('#macroDownload:enabled');
     assert.match(await p.innerText('.maSide'),/飞版/);await capture('album');
     await tap('#macroClose');await p.waitForFunction(()=>FieldInsects.current.start==null);
@@ -156,14 +165,19 @@ async function check(browser,width,height,phone,site){
       await fingers('touchStart');held=true;await fingers('touchStart');
     }
     else await p.keyboard.down('Space');
-    await p.waitForFunction(()=>shots.length>=8);
+    await p.waitForFunction(n=>exposures>=n+5,result.total);
     if(phone)await fingers('touchEnd');else await p.keyboard.up('Space');
     const final=await p.evaluate(()=>read());
-    assert.ok(final.count>=8);
+    assert.ok(final.exposures>=result.total+5);
+    assert.equal(final.exposures,await p.evaluate(()=>releasedAt));
+    // An exposure that began before release may finish writing afterwards.
+    await p.waitForFunction(()=>!Macro.saving);
     await p.waitForTimeout(540);
-    assert.equal((await p.evaluate(()=>read())).count,final.count);
+    const settled=await p.evaluate(()=>read());
+    assert.equal(settled.exposures,final.exposures);
+    assert.equal(settled.count,final.exposures);
     assert.deepEqual([final.x,final.y],[resting.x,resting.y],'resting finger must not change focus');
-    assert.ok(await p.evaluate(()=>!shots[3].flight&&photos.length===0));
+    assert.ok(await p.evaluate(n=>shots.slice(n).every(s=>!s.flight)&&photos.length===0,result.total));
     assert.deepEqual(errors,[]);
     console.log('PASS',width,result);
   }catch(error){await capture('fail');console.error(errors);throw error}

@@ -50,7 +50,12 @@ async function sample(page,aim){
     await p.goto(url.href,{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&ready,null,{timeout:60000});
     for(let round=0;round<3;round++)for(const id of [6,4]){
-      if(round||id!==6)await p.evaluate(i=>locationChange(i),id);
+      if(round||id!==6)await p.evaluate(i=>{
+        // The last instanced raycast used to retain an entire old forest
+        // through its material, even when GPU counters looked healthy.
+        window.retiredForest=cam.place===4?new WeakRef(World.field.scene):null;
+        return locationChange(i);
+      },id);
       await p.waitForFunction(i=>ready&&cam.place===i,id);
       await p.waitForTimeout(700);
       for(const aim of [false,true]){
@@ -69,10 +74,12 @@ async function sample(page,aim){
         // browser process counters, not total device or GPU memory.
         await session.send('HeapProfiler.collectGarbage');
         const {usedSize,backingStorageSize}=await session.send('Runtime.getHeapUsage');
-        const gl=await p.evaluate(()=>({...World.field.renderer.info.memory,lost:window.lost}));
+        const gl=await p.evaluate(()=>({...World.field.renderer.info.memory,lost:window.lost,
+          forestRetained:!!window.retiredForest?.deref()}));
         console.log(JSON.stringify({round,id,...size,...frame,heapMiB:Math.round(usedSize/1048576),
           backingMiB:Math.round(backingStorageSize/1048576),...gl}));
         assert.equal(gl.lost,0);
+        assert.equal(gl.forestRetained,false,'Retained a previous forest after switching maps');
         assert.deepEqual(errors,[]);
         if(aim){await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel)}
       }

@@ -56,7 +56,8 @@ const output=process.env.XY_CAPTURE;
            World.pan(x-b.left-b.sw*b.eye[0],y-b.sy-b.sh*b.eye[1]);
          }
          group=World.flock(clock);
-         if(subjectAt(x,y)?.id===i)return;
+         const subject=subjectAt(x,y);
+         if(subject?.key===i&&World.eyeVisible(subject,group))return;
        }
        throw new Error('no clear view of '+i);
      },{i,x,y});
@@ -82,9 +83,13 @@ const output=process.env.XY_CAPTURE;
      assert.equal(await page.locator('#total').textContent(),'0');
      assert.equal(await page.evaluate(async()=>(await BirdAlbum.list()).length),0);
    };
-   await page.goto(url,{waitUntil:'domcontentloaded',timeout:45000});
-   await click('[data-scene="0"]');await click('#enterSite');await click('#startGame');
+   endpoint.searchParams.set('map','woods');
+   await page.goto(endpoint.href,{waitUntil:'domcontentloaded',timeout:45000});
    await scene(0);
+   // The starter 800 mm is a prime. Exercise wheel zoom with a zoom lens.
+   await click('#kitBtn');await click('[data-body="z8"]');
+   await click('[data-optic="zoom"]');await click('#kitSave');
+   await page.waitForFunction(()=>!dialog.open&&!$('zoomSlider').disabled);
    await page.waitForTimeout(700);await wide();
    await snap('start');
    await pan(0);
@@ -127,7 +132,8 @@ const output=process.env.XY_CAPTURE;
      await touch('touchStart',{id:1,...p});
      await touch('touchCancel');await page.waitForTimeout(650);await checkEmpty();
      await pan(0);
-     await touch('touchStart',await center('#af',1));await aimed();await locked(0);
+     await touch('touchStart',await center('#af',1));await aimed();
+     await page.waitForFunction(()=>!travel);await pan(0);await locked(0);
      await touch('touchEnd');await retract();await wide();await checkEmpty();
    }
    const route=[0,1,2,9,10,11,3,4,5,12,13,14,6,7,8,15,16,17,24,25,26,18,19,21,22,23,20,27,28,29];
@@ -142,6 +148,18 @@ const output=process.env.XY_CAPTURE;
      }
      if(i===20){
        await click('#book');await page.fill('#findBird','021');await click('[data-id="20"]');await click('#follow');
+     }
+     if(i===18){
+       await page.waitForFunction(()=>ready&&cam.place===4&&!dialog.open);
+       await page.evaluate(async()=>{
+         await World.preload([18]);
+         if(!Wildlife.ids().includes(18)&&!Wildlife.exchange(18,null,cam))throw Error('No pitta perch');
+         group=World.flock(clock);
+       });
+     }
+     if(i===27||i===28){
+       await page.waitForFunction(()=>ready&&cam.place===5&&!dialog.open);
+       await require('./finish-ride.cjs').visit(page,i===27?13:8,click);
      }
      await scene(i);await wide();
      await page.waitForFunction(id=>group.some(b=>b.id===id&&!b.flight),i);
@@ -210,7 +228,7 @@ const output=process.env.XY_CAPTURE;
      }
      await click('#continue');
    }
-   await page.reload();await click('#enterSite');await click('#startGame');
+   await page.goto(url,{waitUntil:'domcontentloaded'});await click('#enterSite');await click('#startGame');
    await page.waitForFunction(()=>document.getElementById('total').textContent==='30');
    await click('#book');await wait('.birdCard');assert.equal(await page.textContent('#resultCount'),'共 420 种');
    await snap('book');
