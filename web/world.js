@@ -341,7 +341,7 @@ const World = (() => {
           scene=new T.Scene();land=Habitat.create(scene,place,images);
         }
       }else if(place===8){
-        cam.season=season;land=Beiyan.create(scene,images,cam.season);
+        cam.season=season;land=Beiyan.create(scene,images,cam.season,renderer);
       }else if(place===7){
         cam.season=season;land=Heng.create(scene,images,cam.season);
       }else if(place===6){
@@ -1365,6 +1365,7 @@ const World = (() => {
       mesh.position.add(new T.Vector3(b.x,b.y,b.z));
       mesh.scale.set(b.flip?-b.width:b.width,b.height,1);
       mesh.userData.stepLegs?.(b);
+      land.waterBird?.(mesh,b);
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,lens,reduce,group,output,locked,capture,cam.frame);

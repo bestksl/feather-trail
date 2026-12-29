@@ -48,11 +48,24 @@ for w in ways.values():
         continue
     poly = Polygon(points(w))
     x, z = coords(poly.centroid)[0]
-    if not (-940 < x < 1160 and -1230 < z < 1170) or park.distance(poly) < 12 or poly.area < 45:
+    if not (-1850 < x < 1850 and -2100 < z < 1700) or park.distance(poly) < 12 or poly.area < 45:
         continue
+    tags = w['tags']
+    use = tags['building']
+    # Low sheds disappear behind the park belt. Keep outlying residential
+    # estates and larger footprints to give each shore its own skyline.
+    if not (-940 < x < 1160 and -1230 < z < 1170):
+        if poly.area < 240 or use not in ('residential', 'apartments', 'commercial', 'yes'):
+            continue
     a, b, c = list(poly.minimum_rotated_rectangle.exterior.coords)[:3]
-    buildings.append([x, z, round(b[0]-a[0]), round(b[1]-a[1]), round(hypot(c[0]-b[0],c[1]-b[1]))])
-# Sample at the native north/east grid, store whole metres relative to sea level.
+    kind = 1 if use in ('residential', 'apartments') else 2 if use in ('warehouse', 'industrial') else 0
+    try:
+        height = round(float(tags.get('height') or 3.1 * float(tags.get('building:levels', 0))))
+    except ValueError:
+        height = 0
+    buildings.append([x, z, round(b[0]-a[0]), round(b[1]-a[1]),
+                      round(hypot(c[0]-b[0], c[1]-b[1])), kind, height])
+# Sample alternate rows and columns of the original grid, in metres above sea level.
 height = np.frombuffer(gzip.open(sys.argv[2]).read(), dtype='>i2').reshape(3601,3601)
 relief = height[512:638:2,525:724:2]
 i, j = np.unravel_index(relief.argmax(), relief.shape)

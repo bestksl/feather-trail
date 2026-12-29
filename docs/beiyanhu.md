@@ -5,9 +5,16 @@
 ## 数据和场景
 
 - 坐标原点为 WGS84 北纬 31.814°、东经 117.147°。游戏内一单位约一米，东为 +X，北为 −Z。
-- [湖岸与三个岛](https://www.openstreetmap.org/relation/20802743)、[公园界线](https://www.openstreetmap.org/way/875295672)、[主步道](https://www.openstreetmap.org/way/1510411865)、水坝、桥位和邻近建筑来自 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 提供。北岸补接后环线约 5.59 公里。周边 689 个建筑轮廓简化为有朝向的体块，楼高为美术估计。
+- [湖岸与三个岛](https://www.openstreetmap.org/relation/20802743)、[公园界线](https://www.openstreetmap.org/way/875295672)、[主步道](https://www.openstreetmap.org/way/1510411865)、水坝、桥位和邻近建筑来自 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，按 ODbL 提供。北岸补接后环线约 5.59 公里。周边 1,428 个建筑轮廓简化为有朝向的体块。其中 25 个依据高度或楼层字段换算高度，其余按街区、建筑用途和轮廓估高。
 - 结合[公园报道](https://ah.anhuinews.com/hf/ms/202610/t20261008_9642479.html)和[环湖规划](https://api.app.anhuinews.com/content/8886706.html)补建观鸟台、栈道和林带。岸坡、桥面、部分支路及 15 处导航点按游戏体验设计。63 种鸟为游戏四季候选池，分季节和生境出场，不能当作野外观测记录。
 - 大蜀山用 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) 的 N31E117 高程切片，每隔两个采样点读一次，生成 100 × 63 的远景网格，另建简化塔身。山体有三维视差，不能从本图登山。在线版本单独加载北雁湖场景，不引入大蜀山场景包。
+
+## 实景对照
+
+- [安徽文旅的北雁湖组照](https://www.sina.cn/news/detail/5120542392456074.html)用于核对山脊、塔下小楼、冬季芦穗和树带。山腰浅色小径只作远景细节。
+- [湖岸和楼群航拍](https://k.sina.com.cn/article_5965899569_16398673100101getw.html)用于调整住宅组团和山脚低层屋顶的比例。
+- [秋季公园现场照片](https://k.sina.com.cn/article_5965899569_16398673100101j8rk.html)用于还原题名石和花带、红灰跑道、草帽形遮阳棚和坝上临水亭。局部点位及东湾桥栏、观鸟屋外形均为游戏近似。游戏包不使用这些摄影作品。
+- 湖面用一张 512 × 256 的纹理缓存岸边轮廓。视角变化较大或移动约两米后才重绘。近处水鸟的倒影单独跟随姿态，波纹和天气使用场景时钟与季节参数。
 
 ## 重建与验证
 
@@ -30,4 +37,4 @@ npm run build:online
 node tests/isolated.cjs tests/online-scenes.cjs
 ```
 
-地图测试覆盖 210 个有方向的站间组合。浏览器测试从选图进入，搜索三桥湿地，逐站骑行并验证拍摄入册。
+地图测试覆盖 210 个有方向的站间组合。浏览器测试验证静止时倒影复用和转头时刷新，从选图进入，搜索三桥湿地，逐站骑行并验证拍摄入册。

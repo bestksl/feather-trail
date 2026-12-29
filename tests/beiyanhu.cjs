@@ -10,6 +10,9 @@ const km=(length(G.paths[0])+length(G.paths.at(-1)))/1000;
 const ha=(sum(G.pools,area)-sum(G.islands,area))/1e4;
 assert.equal(G.islands.length,3);assert.equal(G.pools.length,3);
 assert.equal(G.bridges.length,3);
+assert.ok(G.buildings.length>=1400&&G.buildings.filter(b=>b[6]>0).length>=25);
+assert.ok(G.buildings.every(([x,z,dx,dz,width,kind,h])=>
+  Math.hypot(dx,dz)>0&&width>0&&[0,1,2].includes(kind)&&Number.isFinite(h)&&h>=0));
 assert.ok(km>5.5&&km<5.7&&ha>65&&ha<66);
 for(const l of [G.park,...G.pools,...G.islands])assert.deepEqual(l[0],l.at(-1));
 assert.ok(B.swimmingWater(-123,-421)&&!B.walkable(-123,-421));

@@ -4,6 +4,30 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/version.json');
 async function lakeTour(p){
+  // A stationary camera should never need another reflection pass, even
+  // while birds and ripples move. A new bearing must rebuild it once.
+  const passes=await p.evaluate(()=>{
+    const {scene,renderer,camera,prepare}=World.field;
+    const before=renderer.getRenderTarget(),set=renderer.setRenderTarget;
+    const lens=camera.clone(),counts=[];
+    let updates=0;
+    renderer.setRenderTarget=function(rt,...args){
+      if(rt?.texture.name==='北雁湖 · 静态倒影')updates++;
+      return set.call(this,rt,...args);
+    };
+    try{
+      if(!scene.getObjectByName('北雁湖 · 入口景石'))throw Error('Missing park entrance');
+      for(let i=0;i<10;i++){
+        if(i===0||i===5)lens.rotation.y+=1.35;
+        lens.updateMatrixWorld();
+        prepare(i/60,[],lens);
+        if(renderer.getRenderTarget()!==before)throw Error('Leaked offscreen target');
+        counts.push(updates);
+      }
+    }finally{renderer.setRenderTarget=set}
+    return counts;
+  });
+  assert.deepEqual(passes,[1,1,1,1,1,2,2,2,2,2]);
   await p.tap('#minimap');
   await p.tap('#mapStops');
   await p.fill('#findStop','三桥湿地');
