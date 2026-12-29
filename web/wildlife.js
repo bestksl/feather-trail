@@ -1065,9 +1065,18 @@ const Wildlife=(()=>{
         if(site===7?Heng.deckAt(u,v)||(z-20)*(v-20)<0:site===6?Laoshan.board(u,v):Trail.board(u,v,site))break;
         if(!map.walkable(u,v,site))continue;
         const h=map.floor(u,v,site),p=[u,h,v];
-        // The autumn lake overlaps the walkable bank. Keep probing until
-        // the feet clear the same water footprint used by land birds.
-        if(site===3&&!Trail.dryPerch(p,site))continue;
+        // A walkable grade or exposed bar can still overlap open
+        // water. Test the whole stance when choosing a landing, never
+        // in the per-frame pose. Keep looking inland on this ray.
+        if((site===2||site===3)&&!Trail.dryPerch(p,site))continue;
+        if(site===8&&Beiyan.waterDist(u,v)<.22)continue;
+        if(site===6&&h<Laoshan.waterAt(u,v)+.075)continue;
+        if(site===7){
+          if(Heng.waterDist(u,v)<.24||h<Heng.waterAt(u,v)+.075)continue;
+          const toe=(i,j)=>!Heng.deckAt(i,j)&&Heng.waterDist(i,j)>0&&
+            Math.abs(Heng.floor(i,j)-h)<.126;
+          if(!toe(u-.17,v)||!toe(u+.17,v)||!toe(u,v-.17)||!toe(u,v+.17))continue;
+        }
         if(d>2&&h>=y+.075&&h<y+.9&&available(a,p)&&
           (typeof World==='undefined'||!World.clear||World.clear(u,v,.4))){
           p.bank=true;
