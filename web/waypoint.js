@@ -96,7 +96,7 @@ const Waypoint=(()=>{
         (goal.crossTo&&m>=1000?(m/1000).toFixed(1)+'km':m+(goal.crossTo?'m':' m'));
     }
   }
-  function draw(g,X,Z,big,zoom=1,labels=null){
+  function draw(g,X,Z,big,zoom=1,labels=null,throughGate=false){
     // Project the remaining route on both the live chart and minimap.
     const trip=FieldDrive.trip;
     if(trip){
@@ -124,7 +124,17 @@ const Waypoint=(()=>{
     g.lineWidth=r*.34;g.strokeStyle='#ffda73';g.stroke();
     // Keep place names above the dashed bearing, but below the pin.
     if(labels)g.drawImage(labels,0,0);
-    g.setLineDash([]);g.translate(u,v);g.scale(r,r);
+    g.setLineDash([]);
+    if(throughGate){
+      // On the shared chart the South Gate is just an interchange. The
+      // destination pin is already painted at the actual remote station.
+      g.beginPath();g.arc(u,v,r*.55,0,Math.PI*2);
+      g.lineWidth=r*.22;g.strokeStyle='#ffda73';g.fillStyle='#153a36';g.fill();g.stroke();
+    }else drawPin(g,u,v,r);
+    g.restore();
+  }
+  function drawPin(g,u,v,r){
+    g.save();g.translate(u,v);g.scale(r,r);
     g.beginPath();g.moveTo(0,.13);g.bezierCurveTo(-.3,-.34,-1,-.88,-1,-1.55);
     g.arc(0,-1.55,1,Math.PI,Math.PI*2);
     g.bezierCurveTo(1,-.88,.3,-.34,0,.13);
@@ -456,5 +466,5 @@ const Waypoint=(()=>{
       ShuRegion.arrive(goal,false);
   };
   by('navClear').onclick=()=>clear();
-  return {shuttleStop,mark,pin,rememberStart,home,clear,detour,guide,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
+  return {shuttleStop,mark,pin,rememberStart,home,clear,detour,guide,pause,draw,drawPin,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
 })();

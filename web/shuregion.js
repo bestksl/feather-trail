@@ -279,6 +279,19 @@ const ShuRegion=(()=>{
     const targetSite=selected?.crossTo||cam.place;
     const targets=dots.map(d=>({...d,x:X(d.u),y:Z(d.v)})).filter(d=>d.x>-10&&d.x<730&&d.y>-10&&d.y<730);
     const used=[],font=Math.max(19,Math.min(31,12*720/width));
+    // Only the first leg is drivable in the current scene. Use the same
+    // dotted bearing for the next leg, reserving solid teal for roads.
+    const via=!!selected?.crossTo;
+    const finish=via?coord(targetSite,dest):null;
+    if(via){
+      const x=P(finish[0]),z=Q(finish[1]);
+      const gate=coord(cam.place,selected);
+      used.push({x,y:z-23,w:18,h:24});
+      c.save();c.beginPath();c.moveTo(P(gate[0]),Q(gate[1]));c.lineTo(x,z);
+      c.lineCap='round';c.setLineDash([8,12]);
+      c.strokeStyle='#102e28af';c.lineWidth=8;c.stroke();
+      c.strokeStyle='#ffda73';c.lineWidth=4;c.stroke();c.restore();
+    }
     c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
     const label=(name,x,y,color,size,priority=false)=>{
       const h=size*.69;
@@ -321,7 +334,8 @@ const ShuRegion=(()=>{
     }
     label('望江西路',P(1020),Q(-1890),'#fae2a5',font*.84);
     label('浮山路',P(-540),Q(-1520),'#fae2a5',font*.84);
-    if(dest){
+    if(via)Waypoint.drawPin(c,P(finish[0]),Q(finish[1]),18);
+    else if(dest){
       const [x,z]=coord(targetSite,dest);
       dot(P(x),Q(z),13,'#ff9b56');
     }
@@ -338,7 +352,7 @@ const ShuRegion=(()=>{
     const mx=cam.place===8?m:m*kx/.75,mz=cam.place===8?m:m*kz/.75;
     const X=x=>360+(ox-centre[0])*720*zoom+x*mx;
     const Z=z=>360+(oz-centre[1])*720*zoom+z*mz;
-    Waypoint.draw(c,X,Z,true,1,null);
+    Waypoint.draw(c,X,Z,true,1,null,!!Waypoint.goal?.crossTo);
     window.PeerDemo?.map(c,X,Z,true);
     c.save();c.translate(X(cam.x),Z(cam.z));c.rotate(cam.yaw);
     c.fillStyle='#fff9c5';c.strokeStyle='#0e251e';c.lineWidth=5;

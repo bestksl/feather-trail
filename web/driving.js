@@ -743,9 +743,10 @@ window.FieldDrive=(()=>{
     }
     if(Waypoint.planning)put('tripDetail','正在寻路 · '+Waypoint.goal.name);
     else if(guide?.path){
-      const {station,gap,distance}=guide,range=Math.ceil(distance)+' m';
+      const {station,gap,distance}=guide;
+      const range=distance>=1000?(distance/1000).toFixed(1)+' km':Math.ceil(distance)+' m';
       // Only the leg to the interchange is loaded in the current scene.
-      put('tripDetail',station.crossTo&&station.name!=='南门'?'南门 '+range+' → '+station.name:
+      put('tripDetail',station.crossTo&&station.name!=='南门'?'沿路至南门 '+range+' → '+station.name:
         (cam.ride.approach?'步行 · ':'')+station.name+(gap>.01?'附近':'')+'　'+range);
     }else put('tripDetail',(cam.steep?'前方禁骑 · 可选沿路骑行绕路':cam.blocked?'请绕行':seat?'乘客':types[kind].name)+' · '+count+'/'+specs[kind].seats.length+' 人');
     by('summitRide').hidden=!!seat||(!mountain()&&!guide)||!!rally&&!guide;

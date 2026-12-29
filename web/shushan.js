@@ -102,7 +102,7 @@ const FieldFlock=(()=>{
         if(a.startHigh)continue;
         const dx=a.home[0]+.28-x,dz=a.home[2]-z,d=dx*s-dz*c;
         const slope=(dx*c+dz*s)/d,range=hypot(dx,dz);
-        if(!left&&d>4.42+6*pitch&&range<5.98&&abs(slope+.18)<.087){
+        if(!left&&d>4.68+6*pitch&&range<5.98&&abs(slope+.18)<.087){
           left=true;edgeLane(a,slope);
         }else if(!right&&d>4.72+6*pitch&&range<5.98&&abs(slope-.41)<.085){
           right=true;edgeLane(a,slope);
@@ -115,7 +115,9 @@ const FieldFlock=(()=>{
         // same flock. Try its owner next, leaving all other lanes intact.
         for(let i=0;i<hidden.length;i++){
           const a=hidden[i];
-          const d=(side<0?4.48:4.78)+6*max(0,pitch)+a.phase*.075;
+          // Leave the nearest toe clear of the phone's camera body when
+          // the view tips up. Preserve each bird's true size and bearing.
+          const d=(side<0?4.70:4.78)+6*max(0,pitch)+a.phase*.075;
           const spots=lane(d,d*slope,a.spots);
           if(!spots)continue;
           hidden.splice(i,1);
