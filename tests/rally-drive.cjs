@@ -1,0 +1,136 @@
+// python3 tests/loopback.py tests/rally-drive.cjs
+// Touch the real controls. Run movement at a fixed cadence so the bridge,
+// skid and shift checks do not depend on the host display refresh rate.
+'use strict';
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+
+(async()=>{
+  const browser=await chromium.launch({args:['--mute-audio']});
+  const errors=[],origin=process.argv[2];
+  assert.equal(new URL(origin).hostname,'127.0.0.1');
+  try{
+    const p=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,serviceWorkers:'block'});
+    p.on('pageerror',e=>errors.push(e.message));
+    p.on('console',m=>{if(/Shader Error|GL_INVALID|VALIDATE_STATUS|CONTEXT_LOST/.test(m.text()))errors.push(m.text().slice(0,225))});
+    let downloads=0;
+    p.on('request',r=>{if(r.url().includes('rally.m4a'))downloads++});
+    await p.addInitScript(()=>{
+      localStorage.setItem('xy:activityOff','1');
+      const raf=requestAnimationFrame.bind(window);
+      window.requestAnimationFrame=f=>raf(t=>{
+        if(f.name==='render'&&typeof ready!=='undefined'&&ready&&!dialog.open)return;
+        f(t);
+      });
+      window.sounds={starts:0,playing:0,loops:0};
+      const start=AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start=function(...args){
+        if(Math.abs(this.buffer?.duration-5.5)<.045){
+          if(this.loop){
+            sounds.playing++;sounds.loops++;
+            this.addEventListener('ended',()=>sounds.playing--);
+          }else if(args[1]<.11)sounds.starts++;
+        }
+        return start.apply(this,args);
+      };
+    });
+    await p.goto(origin+'?map=beiyanhu&season=summer',{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:45000});
+    await p.evaluate(()=>setAudio(true));
+    const tap=selector=>p.tap(selector,{timeout:7000});
+    await tap('#motor');
+    assert.equal(downloads,0);
+    await tap('[data-car=wrc]');
+    await tap('#mountCar');
+    await p.waitForFunction(()=>cam.ride?.kind==='wrc'&&sounds.playing===3);
+    assert.equal(downloads,1);
+    assert.equal(await p.evaluate(()=>sounds.starts),1);
+    const cdp=await p.context().newCDPSession(p);
+    const point=async(selector,id)=>{
+      const a=await p.locator(selector).boundingBox();
+      assert.ok(a?.width>=42&&a.height>=42);
+      return {x:a.x+a.width*.5,y:a.y+a.height*.5,id};
+    };
+    const gas=await point('#rallygas',1),stick=await point('#stick',2);
+    const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,touchPoints:points});
+    const move=n=>p.evaluate(n=>{
+      for(let i=0;i<n;i++){clock+=1/60;advance(1/60,performance.now())}
+      group=World.flock(clock,approachHint);World.draw(clock,group,null);
+      const r=FieldDrive.rally,world=World.field.scene;
+      const fx=world.getObjectByName('Rear tyre spray');
+      const car=world.getObjectByName('Vehicle-wrc');
+      return {x:cam.x,z:cam.z,kmh:r.speed*3.6,gear:r.gear,slip:r.slip,slide:r.slide,
+        load:r.load,dirt:r.dirt,blocked:cam.blocked,count:fx?.geometry.instanceCount,
+        draws:car.children.length,y:car.position.y-World.footing(cam.x,cam.z)};
+    },n);
+    assert.equal((await move(1)).draws,3);
+    await touch('Start',gas);
+    const bridge=await move(80);
+    assert.ok(bridge.kmh>29&&!bridge.dirt&&!bridge.blocked&&bridge.count===0);
+    assert.ok(Math.abs(bridge.y)<.08);
+    const field=await move(85);
+    assert.ok(field.kmh>63&&field.gear===2&&field.dirt&&field.count>1);
+    await touch('Start',gas,stick);
+    await touch('Move',gas,{...stick,x:stick.x+52});
+    const drift=await move(42);
+    assert.ok(drift.slip>.32&&drift.slide>.7&&drift.count>5&&drift.count<=49);
+    // CDP expects the released finger here. Keep the throttle depressed.
+    await touch('End',stick);
+    const out=await move(28);
+    assert.ok(Math.abs(out.slip)<.115&&out.load>.8,JSON.stringify({drift,out}));
+    await touch('Cancel');
+    assert.ok((await move(20)).load<.05);
+    await tap('#tripBrake');
+    await tap('#rallyGear');
+    assert.ok(await p.isVisible('#rallyShift'));
+    await tap('#rallyShiftUp');
+    assert.equal((await move(1)).gear,2);
+    await tap('#rallyGear');
+    assert.ok(await p.isHidden('#rallyShift'));
+    await tap('#minimap');
+    assert.ok(await p.isVisible('#walkMap'));
+    assert.ok(await p.isHidden('#rallyPads'));
+    await tap('#mapClose');
+    assert.ok(await p.isVisible('#rallyPads'));
+    const straight=await p.evaluate(()=>{
+      FieldDrive.brake();
+      Object.assign(cam,{x:-152.1,z:-1010,yaw:-.0054});
+      const r=FieldDrive.rally,gears=new Set();
+      let blocked=false;
+      for(let i=0;i<960;i++){
+        FieldDrive.step(0,1,1/60);
+        gears.add(r.gear);
+        if(cam.blocked){blocked=true;break}
+      }
+      return {gears:[...gears],blocked,v:r.speed*3.6,z:cam.z};
+    });
+    assert.deepEqual(straight.gears,[1,2,3,4,5,6]);
+    assert.ok(straight.v>175&&!straight.blocked);
+    const bank=await p.evaluate(()=>{
+      FieldDrive.brake();const r=FieldDrive.rally;
+      Object.assign(cam,{x:-306,z:348,yaw:.62});r.gear=6;r.speed=53;
+      for(let i=0;i<3&&!cam.blocked;i++)FieldDrive.step(0,1,.08);
+      return [cam.blocked,r.speed,RallyField.clear(cam.x,cam.z,cam.yaw)];
+    });
+    assert.deepEqual(bank,[true,0,true]);
+    const brake=await point('#rallybrake',4);
+    await touch('Start',brake);
+    const reverse=await move(38);
+    assert.ok(reverse.kmh<0&&reverse.gear===0);
+    await touch('End');
+    await p.evaluate(()=>setAudio(false));
+    await p.waitForFunction(()=>!sounds.playing);
+    await p.evaluate(()=>setAudio(true));
+    await move(2);
+    await p.waitForFunction(()=>sounds.playing===3);
+    await p.evaluate(()=>window.dispatchEvent(new Event('blur')));
+    assert.equal((await move(2)).kmh,0);
+    await tap('#tripWalk');
+    await p.waitForFunction(()=>!cam.ride&&!sounds.playing);
+    assert.deepEqual(await p.evaluate(()=>[sounds.starts,sounds.loops,FieldDrive.rally,
+      !!World.field.scene.getObjectByName('Rear tyre spray')]),[1,6,null,false]);
+    assert.equal(downloads,1);
+    assert.deepEqual(errors,[]);
+    console.log('PASS tap to ignite, dual touch, bridge to soil, drift and recovery, six gears, bank, reverse, mute and cleanup',straight);
+  }finally{await browser.close()}
+})();

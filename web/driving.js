@@ -729,6 +729,8 @@ window.FieldDrive=(()=>{
         vehicle.position.set(x,base+.018+rally.lift,z);
         vehicle.rotation.set(rally.slope||0,-yaw,rally.bank||0,'YXZ');
         vehicle.userData.drive(rally,run);
+        trailFX??=RallyTrail.create(scene,SceneQuality.level==='low',reduced.matches);
+        trailFX.update(rally,x,vehicle.position.y,z,yaw);
         rally.lastX=x;rally.lastZ=z;
         continue; // The closed cockpit contains both helmets and the roll cage.
       }
@@ -757,7 +759,7 @@ window.FieldDrive=(()=>{
     }
     for(const [id,car] of cars)if(!live.has(id)){container.remove(car);car.userData.dispose();cars.delete(id)}
     container.visible=live.size>0;
-    if(!container.visible){riders?.hide();return}
+    if(!container.visible||!packed.length){riders?.hide();return}
     if(!riders)riders=PeerBody.create(container);
     if(t!==lastTick){riders.update(packed,surface);lastTick=t}
   }

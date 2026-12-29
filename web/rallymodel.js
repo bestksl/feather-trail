@@ -208,8 +208,8 @@ const RallyModel=(()=>{
       }
     }
     frontEnd(b,face,panel);
-    const brake=rearEnd(b,face,panel);
-    return {marks,brake};
+    const lamps=rearEnd(b,face,panel);
+    return {marks,...lamps};
   }
   function frontEnd(b,face,panel){
     const {box,rod}=b;
@@ -272,7 +272,6 @@ const RallyModel=(()=>{
       face('stripe',[s*.899,1.56,1.693],[s*.899,1.56,1.979],[s*.899,1.419,1.979],[s*.899,1.419,1.693]);
       box(black,s*.599,.818,1.846,.392,.213,.169,.063,.032,0,s*.212);
       box(0x8b0816,s*.597,.817,1.873,.357,.169,.147,.05,.03,0,s*.212);
-      box(white,s*.528,.806,1.969,.133,.036,.022,.009,0,s*.212);
       face(red,[s*.755,.773,1.817],[s*.899,.708,1.703],[s*.916,.276,1.690],[s*.752,.339,1.908]);
       for(let i=0;i<3;i++)box(carbon,s*.808,.45+i*.079,1.85,.205,.048,.088,.015,0,0,s*.45);
       box(red,s*.805,.501,1.836,.13,.052,.125,.028,.01,0,s*.28);
@@ -289,20 +288,22 @@ const RallyModel=(()=>{
       for(const x of [.448,.73])box(hot,s*x,.817,1.953-(x-.589)*.212,.031,.122,.021,.009);
     }
     box(hot,0,1.392,1.698,.482,.022,.026);
-    return [start,b.vertices];
+    const stop=b.vertices;
+    for(const s of sides)box(lens,s*.528,.806,1.969,.133,.036,.022,.009,0,s*.212);
+    return {brake:[start,stop],reverse:[stop,b.vertices]};
   }
-  function suspension(hull,{brake}){
-    let lit=false;
+  function suspension(hull,{brake,reverse}){
+    let lit=-1;
     const attr=hull.geometry.attributes.color;
     return r=>{
       hull.rotation.set(r.pitch,0,r.roll);
       hull.position.y=r.rumble*.007*Math.sin(r.elapsed*47);
-      const on=r.braking>.12;
-      if(lit===on)return;
-      lit=on;
-      const [start,end]=brake;
-      for(let i=start;i<end;i++)attr.setXYZ(i,on?1:.58,on?.215:.017,on?.075:.012);
-      attr.addUpdateRange?.(start*3,3*(end-start));attr.needsUpdate=true;
+      const on=r.braking>.12,back=r.gear===0,mode=(back?2:0)+(on?1:0);
+      if(lit===mode)return;
+      lit=mode;
+      for(let i=brake[0];i<brake[1];i++)attr.setXYZ(i,on?1:.58,on?.215:.017,on?.075:.012);
+      for(let i=reverse[0];i<reverse[1];i++)attr.setXYZ(i,back?.95:.185,back?1:.18,back?1:.17);
+      attr.addUpdateRange?.(brake[0]*3,3*(reverse[1]-brake[0]));attr.needsUpdate=true;
     };
   }
   function wheel(b){

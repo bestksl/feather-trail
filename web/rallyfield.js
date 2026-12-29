@@ -7,22 +7,25 @@ const RallyField=(()=>{
   const road=(x,z)=>{
     if(cam.place===8)return Beiyan.board(x,z)||Beiyan.district(x,z)||Beiyan.road(x,z)<2;
     if(cam.place===7)return Heng.woodAt(x,z)||Heng.road(x,z,true)<2.25;
-    if(cam.place===4||cam.place===5)return Shushan.board(x,z)||Shushan.road(x,z)<1.76||Shushan.yard?.(x,z);
-    return World.groundKind(x,z,true)==='wood'||cam.place===6&&World.groundKind(x,z,true)==='gravel';
+    if(cam.place===4||cam.place===5)return Shushan.board(x,z)||Shushan.yard?.(x,z)||
+      (Shushan.paved?Shushan.paved(x,z):Shushan.road(x,z)<1.76);
+    const ground=World.groundKind(x,z,true);
+    return ground==='wood'||cam.place===6&&ground==='gravel';
   };
   // Three overlapping discs for the shell; shores on several maps only
   // check a point. Verify the four tyre contacts independently of the body.
-  function clear(x,z,yaw){
-    if(!World.clear(x,z,.91))return false;
+  function clear(x,z,yaw,pad=0){
+    const halfTrack=track+pad;
+    if(!World.clear(x,z,.91+pad))return false;
     const s=sin(yaw),c=cos(yaw),y=World.footing(x,z);
     for(const k of sides){
       const u=x+s*k*axle,v=z-c*k*axle;
-      if(!World.clear(u,v,.923))return false;
-      const left=World.footing(u-c*track,v-s*track);
-      const right=World.footing(u+c*track,v+s*track);
+      if(!World.clear(u,v,.923+pad))return false;
+      const left=World.footing(u-c*halfTrack,v-s*halfTrack);
+      const right=World.footing(u+c*halfTrack,v+s*halfTrack);
       if(abs(left-right)>1.19||abs((left+right)*.5-y)>1.07||
-        !Trail.walkable(u-c*track,v-s*track,cam.place,.08)||
-        !Trail.walkable(u+c*track,v+s*track,cam.place,.08))return false;
+        !Trail.walkable(u-c*halfTrack,v-s*halfTrack,cam.place,.08)||
+        !Trail.walkable(u+c*halfTrack,v+s*halfTrack,cam.place,.08))return false;
     }
     return true;
   }
@@ -66,7 +69,7 @@ const RallyField=(()=>{
   }
   function create(){
     const r=RallyDrive.create();
-    r.viewYaw=cam.yaw;r.lift=0;r.elevation=0;r.hudAt=-1;
+    r.viewYaw=cam.yaw;r.lift=0;r.elevation=0;r.hudAt=-1;r.reverseView=0;r.slope=r.bank=0;
     r.lastX=r.soilX=cam.x;r.lastZ=r.soilZ=cam.z;
     r.dirt=!road(cam.x,cam.z);
     return r;
@@ -113,6 +116,7 @@ const RallyField=(()=>{
     const pitch=Math.atan((front-rear)/(2*axle));
     const k=-Math.expm1(-dt*10);
     r.elevation+=(pitch-r.elevation)*k;
+    r.reverseView+=((r.gear===0?1:0)-r.reverseView)*k*.55;
     // The camera follows the path more than the nose in a slide.
     const target=cam.yaw-.76*r.slip;
     r.viewYaw=World.angle(r.viewYaw+World.angle(target-r.viewYaw)*k);
@@ -124,16 +128,16 @@ const RallyField=(()=>{
   }
   function chase(view,r,orbit,tilt){
     const yaw=r.viewYaw+orbit,power=min(1,abs(r.speed)/42);
-    const d=(cam.w<cam.h?7.5:6.32)+.36*power;
+    const d=(cam.w<cam.h?7.5:6.32)+.36*power+r.reverseView*.83;
     const x=cam.x-sin(yaw)*d,z=cam.z+cos(yaw)*d;
     const rise=clamp(Math.sin(r.elevation)*cos(orbit)*d,-2.8,2.8);
     const y=cam.y-1.62;
     const ground=World.footing(x,z);
     // Do not pull the view up to a footbridge while driving beneath it.
     const supported=abs(ground-y+rise)<3.6?ground: y-rise;
-    const h=max(supported+1.18,y+2.68+.21*power-rise-d*tilt);
+    const h=max(supported+1.18,y+2.68+.21*power-rise-d*tilt+r.reverseView*.91);
     view.position.set(x,h,z);
-    view.fov=(cam.w<cam.h?69:53)+(reduced.matches?0:6.5*power);
+    view.fov=(cam.w<cam.h?69:53)+r.reverseView*3+(reduced.matches?0:6.5*power);
     view.zoom=1;
     view.lookAt(cam.x,y+1.02+.04*power,cam.z);
   }
@@ -184,8 +188,11 @@ const RallyField=(()=>{
       by('rallyShift').hidden=r.auto;
     }
     const rpm=Math.round(r.rpm/50)*50;
-    by('rallyRPM').textContent=rpm+' RPM';
-    by('rallyBar').style.transform='scaleX('+min(1,r.rpm/RallyDrive.limiter).toFixed(3)+')';
+    if(rpm!==r.lastRPM){
+      r.lastRPM=rpm;
+      by('rallyRPM').textContent=rpm+' RPM';
+      by('rallyBar').style.transform='scaleX('+min(1,r.rpm/RallyDrive.limiter).toFixed(3)+')';
+    }
     meter.classList.toggle('redline',r.rpm>=7200);
     const note=cam.blocked?'倒车绕行':r.slide>.42?'漂移':r.dirt?'越野':'WRC';
     if(by('rallyNote').textContent!==note)by('rallyNote').textContent=note;

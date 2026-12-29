@@ -629,6 +629,19 @@ const Dashu5=(()=>{
     return gap;
   }
   function carriageGap(x,z){const l=trailGrid.get(bucket(x,z));return l?roadClearance(l,x,z):10;}
+  // A trail can be loose soil even at zero centreline distance. Query the
+  // same strip widths and road uses that the terrain renderer paints.
+  function paved(x,z){
+    const list=trailGrid.get(bucket(x,z));
+    if(!list)return false;
+    for(const e of list){
+      const kind=e.road.kind;
+      if(kind==='trail'||kind==='spur')continue;
+      const t=clamp(((x-e.x)*e.a+(z-e.z)*e.b)/e.d);
+      if((x-e.x-t*e.a)**2+(z-e.z-t*e.b)**2<e.width*e.width*.25)return true;
+    }
+    return false;
+  }
   // Park and western extension, separated by the open Fenglin corridor.
   // Adapted from the 5.0 map outline (OSM way 558931547, © OpenStreetMap
   // contributors, ODbL). These setbacks and gates are game design.
@@ -724,7 +737,7 @@ const Dashu5=(()=>{
     lookouts,crossing,northRoad,underpass,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
     gateSites,entranceYard,entranceSpawn,southCrossing,
     get perimeter(){return (perimeter??=makePerimeter()).runs},
-    stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
+    stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,paved,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,nests:()=>anchors.nests??empty,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,
     lavaZ:x=>-256-(x-223)*.38,
     get roadMetres(){return this.route.reduce((n,[x,z],i,p)=>i?n+hypot(x-p[i-1][0],z-p[i-1][1]):0,0)}
