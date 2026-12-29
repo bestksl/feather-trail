@@ -3,7 +3,7 @@
 const RallySound=(()=>{
   function create(ctx,bus,white,ignite=true){
     const born=ctx.currentTime,voices=[],beds=[];
-    let closed=false,bank,next=born,lastShift=0,throttle=0,dump=0,cutUntil=0;
+    let closed=false,bank,next=born,lastShift=null,throttle=0,dump=0,cutUntil=0,rejoin=0,below=0,blip=0;
     function gain(level,to){
       const g=ctx.createGain();g.gain.value=level;g.connect(to);return g;
     }
@@ -42,7 +42,7 @@ const RallySound=(()=>{
       const t=ctx.currentTime;
       if(ignite&&t-born<.32)shot(bank,.02,1.425,.99,1.045,t);
       // Each loop has cyclic padding on both ends for AAC decoder delay.
-      for(const [start,end,rpm] of [[1.62,2.62,1500],[2.86,3.74,3450],[3.98,4.98,5900]]){
+      for(const [start,end,rpm] of [[1.62,2.62,1500],[2.86,3.74,3350],[3.98,4.98,5460]]){
         const s=ctx.createBufferSource(),v=gain(0,intake);
         s.buffer=bank;s.loop=true;s.loopStart=start;s.loopEnd=end;
         s.connect(v);s.start(t,start);
@@ -51,39 +51,51 @@ const RallySound=(()=>{
     }
     function update(r,t=ctx.currentTime){
       if(closed)return;
+      if(lastShift===null)lastShift=r.shifts;
       const shifting=lastShift!==r.shifts;
       if(!shifting&&t<next)return;
       next=t+.031;
       const age=t-born,load=r.load,speed=Math.abs(r.speed);
       const start=ignite&&age<1.42&&speed<2;
       const bark=start?Math.sin(Math.min(1,age/1.42)*Math.PI)**2:0;
-      const rpm=Math.max(r.rpm,1480+2130*bark)+Math.sin(age*18)*27;
+      let rpm=Math.max(r.rpm,1480+2550*bark)+Math.sin(age*18)*23;
       if(shifting){
         lastShift=r.shifts;
-        cutUntil=t+(r.up?.076:.051);
+        const hard=r.up&&load>.38;
+        cutUntil=t+(hard?.083:r.up?.064:.048);
+        rejoin=cutUntil+(hard?.089:.042);
+        const hit=hard?load:0;
+        blip=r.up?0:Math.min(1,speed/17)*Math.max(0,1-load);
+        below=hard?Math.max(0,(6-r.gear)*.009+.062)*load:0;
         // Cut the drive for the dog-box, then catch it again in the next gear.
         engine.gain.cancelScheduledValues(t);
-        engine.gain.setTargetAtTime(.074,t,.006);
-        engine.gain.setTargetAtTime(1,cutUntil,.018);
-        if(bank&&r.up&&load>.38)shot(bank,5.124,.196,.86,.96+lastShift%3*.063,t);
-        shot(white,1.8,.046,.082,.42,t);
-        dump=.136;
+        engine.gain.setTargetAtTime(hard?.018:r.up?.07:.55,t,.004);
+        engine.gain.setTargetAtTime(1+.135*hit,cutUntil,.006);
+        engine.gain.setTargetAtTime(1,rejoin,.023);
+        if(bank&&hard)shot(bank,5.116,.231,.86+.14*load,1.04+(lastShift%3)*.052,t+.012);
+        else if(speed>4)shot(white,1.8,.022,r.up?.059:.024,.48,t);
+        dump=hard?.052:0;
       }
-      if(throttle-load>.11&&rpm>3500)dump=Math.max(.21,dump);
+      // The drive unloads for a fraction of a second, then catches. Let the
+      // gearbox pitch dip during the cut, independently of frame cadence.
+      if(t<rejoin&&below)rpm*=1-below*Math.min(1,(rejoin-t)/.101);
+      const revMatch=blip*Math.max(0,1-Math.abs(t-cutUntil)/.081);
+      rpm+=revMatch*1160;
+      if(throttle-load>.11&&rpm>3500)dump=Math.max(.15,dump);
       throttle=load;
       const wet=bank?1:0;
-      const power=load*(.65+.35*Math.min(1,rpm/6650));
-      const level=(.46+.18*speed/(speed+5)+power*.61)*(start&&bank?.42+.4*age:1);
-      if(t>=cutUntil)engine.gain.setTargetAtTime(r.limiting?.41+.54*Math.abs(Math.sin(age*59)):1,t,.014);
+      const power=load*(.65+.35*Math.min(1,rpm/6650))+.41*revMatch;
+      const level=(.51+.13*speed/(speed+5)+power*.61)*(start&&bank?.42+.4*age:1);
+      if(t>=rejoin)engine.gain.setTargetAtTime(r.limiting?.41+.54*Math.abs(Math.sin(age*59)):1,t,.014);
       motor.gain.setTargetAtTime((wet?.066+.068*power:.134+.178*power+.14*bark)*level,t,.021);
-      source.frequency.setTargetAtTime(rpm/60,t,shifting?.014:.022);
-      intake.frequency.setTargetAtTime(850+rpm*.28+load*5900+bark*2300,t,.04);
+      source.frequency.setTargetAtTime(rpm/60,t,t<rejoin?.009:.018);
+      intake.frequency.setTargetAtTime(930+rpm*.31+load*6450+bark*2800+revMatch*2900,t,.04);
       if(bank){
         const lo=Math.max(0,Math.min(1,(rpm-1840)/1320));
-        const hi=Math.max(0,Math.min(1,(rpm-3760)/1420));
+        const hi=Math.max(0,Math.min(1,(rpm-3510)/1480));
         for(let i=0;i<beds.length;i++){
           const b=beds[i],weight=i===0?1-lo:i===1?lo-hi:hi;
-          b.rate.setTargetAtTime(Math.max(.55,Math.min(1.79,rpm/b.rpm)),t,.023);
+          b.rate.setTargetAtTime(Math.max(.55,Math.min(1.79,rpm/b.rpm*(i===2?1+.097*power:1))),t,t<rejoin?.010:.017);
           b.gain.setTargetAtTime(Math.sqrt(weight)*level*.94,t,.023);
         }
       }
@@ -94,7 +106,7 @@ const RallySound=(()=>{
       tyre.frequency.setTargetAtTime(760+speed*11+slip*216+Math.sin(age*23)*54,t,.037);
       rub.gain.setTargetAtTime(slip*(.44-.28*loose),t,.04);
       turbo.frequency.setTargetAtTime(1450+rpm*.28,t,.07);
-      spool.gain.setTargetAtTime(.083*power+dump,t,.027);dump*=.68;
+      spool.gain.setTargetAtTime(.048*power+dump,t,.027);dump*=.58;
     }
     function stop(){
       if(closed)return;
