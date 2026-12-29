@@ -56,7 +56,7 @@ const FieldMap=(()=>{
     const route=points=>{line(points,place===7?12:sc*2.65,'#392917');line(points,place===7?7:sc*1.55,'#e4c38b')};
     const samples=(a,b,f)=>Array.from({length:Math.ceil(b-a)+1},(_,i)=>f(Math.min(a+i,b)));
     const lakeBlue='#285968';
-    if(place===8)Beiyan.chart({g,line,px,pz});
+    if(place===8)Beiyan.chart({g,px,pz,factor});
     else if(place===7)Heng.chart({g,line,route,samples,px,pz,dots:false});
     else if(place<2){
       const grove=!place&&TrailGS.active;
@@ -154,7 +154,7 @@ const FieldMap=(()=>{
     }
     g.strokeStyle='#fff5c580';g.lineWidth=2;g.setLineDash([7,7]);
     if(place===7){const hb=Heng.bounds;g.strokeRect(px(hb.x0),pz(hb.z0),(hb.x1-hb.x0)*hengScale(),(hb.z1-hb.z0)*hengScale())}
-    else g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
+    else if(place!==8)g.strokeRect(px(b.x0),pz(b.z0),(b.x1-b.x0)*sc,(b.z1-b.z0)*sc);
     g.setLineDash([]);
     if(place!==7&&place!==8)for(const s of plan.stations){
       g.beginPath();g.arc(px(s.x),pz(s.z),12,0,2*Math.PI);g.fillStyle='#26312c';g.fill();
@@ -341,6 +341,14 @@ const FieldMap=(()=>{
       g.lineWidth=key?3:2;g.strokeStyle=key?'#f9d18b':'#193225';g.stroke();
     }
   }
+  function lakeDots(g,dots,factor=1,left=0,top=0){
+    if(factor===1)Beiyan.chart({g,px,pz,titlesOnly:true});
+    g.save();g.lineWidth=3;g.strokeStyle='#12352e';g.fillStyle='#ffe7a8';
+    for(const d of dots){
+      g.beginPath();g.arc(left+d.x*factor,top+d.y*factor,6.4,0,2*Math.PI);g.fill();g.stroke();
+    }
+    g.restore();
+  }
   function makeLabels(){
     const overlay=document.createElement('canvas');
     overlay.width=overlay.height=size;
@@ -348,9 +356,6 @@ const FieldMap=(()=>{
     g.font=heng()?'bold 28px sans-serif':!Trail.parks[place]&&Shushan.big?'bold 17px sans-serif':'bold 23px sans-serif';g.textAlign='center';g.textBaseline='middle';
     const dots=stops(place).map((s,i)=>({s,i,x:px(s.x),y:pz(s.z),shift:s.offset||offsets[i]}));
     const boxes=[];
-    if(place===8)for(const d of dots){
-      g.beginPath();g.arc(d.x,d.y,5.4,0,2*Math.PI);g.fillStyle='#ffd98e';g.fill();
-    }
     if(heng())canalDots(g,dots);
     for(const {s,i,x,y,shift:[dx,dy]} of dots){
       if(heng()&&!hengMajor.includes(i))continue;
@@ -375,6 +380,7 @@ const FieldMap=(()=>{
     }
     g.lineWidth=5;g.strokeStyle='#0e271ed9';g.stroke();
     g.lineWidth=2;g.strokeStyle='#ffe6a7';g.stroke();
+    if(place===8)lakeDots(g,dots);
     g.lineJoin='round';g.lineWidth=7;g.strokeStyle='#112c22';g.fillStyle='#fff2c4';
     for(const {s,tx,ty} of boxes){
       g.strokeText(s.name,tx,ty);g.fillText(s.name,tx,ty);
@@ -588,9 +594,6 @@ const FieldMap=(()=>{
       const sites=stops(place);
       const overview=place===8?[0,1,2,3,4,5,7,8,10,11,12,14]:heng()?hengMajor:major;
       const dots=sites.map((s,i)=>({s,i,x:px(s.x),y:pz(s.z)}));
-      if(place===8)for(const d of dots){
-        c.beginPath();c.arc(left+d.x*factor,top+d.y*factor,6,0,2*Math.PI);c.fillStyle='#ffd98e';c.fill();
-      }
       if(heng())canalDots(c,dots,factor,left,top);
       targets=dots.map(d=>({...d,tx:Infinity,ty:Infinity,w:0}));
       const used=[],priority=[sites.indexOf(Waypoint.goal),...overview,...dots.keys()];
@@ -599,7 +602,14 @@ const FieldMap=(()=>{
         const d=dots[i],a=left+d.x*factor,b=top+d.y*factor;
         if(a<0||b<0||a>size||b>size)continue;
         const name=d.s.name,w=c.measureText(name).width/2,h=font*.72;
-        for(const [u,v] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[1,1],[-1,-1],[0,-2],[0,2]]){
+        const shifts=[[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[1,1],[-1,-1],[0,-2],[0,2]];
+        if(place===8&&factor===1){
+          // Prefer labels outside the circuit so they do not conceal the bridges.
+          const [dx,dy]=d.s.offset;
+          const ty=i===4?73+h:i===5?83+3*h:b+dy-8;
+          shifts.unshift([i===4?(w+109)/(w+12):dx/(w+12),(ty-b)/(h+10)]);
+        }
+        for(const [u,v] of shifts){
           const tx=a+u*(w+12),ty=b+v*(h+10);
           if((heng()||place===8)&&ty-h<70)continue;
           if(tx<w+6||tx>size-w-6||ty<h+6||ty>size-h-6||tx+w>size-148&&ty+h>size-64||tx+w>size-58&&ty-h<56)continue;
@@ -615,6 +625,7 @@ const FieldMap=(()=>{
         c.strokeStyle='#ffeeae';c.lineWidth=1.7;
         c.beginPath();c.moveTo(a,b);c.lineTo(clamp(a,tx-w+2,tx+w-2),ty);c.stroke();
       }
+      if(place===8)lakeDots(c,dots,factor,left,top);
       c.strokeStyle='#102c25';c.lineWidth=6;c.fillStyle='#fff2c4';
       for(const {tx,ty,name} of used){c.strokeText(name,tx,ty);c.fillText(name,tx,ty)}
     }
