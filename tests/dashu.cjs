@@ -1,4 +1,5 @@
 // Exercise the expanded day and night park including rendered collision footprints.
+require('./zoo-animals.cjs');
 const T=require('../web/three.js'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
@@ -163,11 +164,14 @@ for(const [night,season] of [[false,1],[true,3]]){
   const view=new T.PerspectiveCamera();
   view.position.set(-845,38.62,923);
   land.tick(0,view,false);
-  assert.ok(monkeys.visible&&monkeys.count>0&&monkeys.count<=monkeys.instanceMatrix.count);
-  const initial=monkeys.instanceMatrix.array.slice();
+  const troop=monkeys.children[0];
+  assert.ok(monkeys.visible&&troop?.isSkinnedMesh&&troop.geometry.index.count>0);
+  const pose=()=>troop.skeleton.bones.flatMap(b=>[...b.position.toArray(),...b.quaternion.toArray()]);
+  const initial=pose();
   land.tick(1,view,false);
-  assert.equal(initial.some((v,i)=>monkeys.instanceMatrix.array[i]!==v),!night);
-  assert.ok(monkeys.instanceMatrix.array.every(Number.isFinite));
+  const after=pose();
+  assert.equal(initial.some((v,i)=>after[i]!==v),!night);
+  assert.ok(after.every(Number.isFinite));
   assert.ok(P.clear(-843,923)&&!P.clear(-838,923));
   if(!night){
     const resident=land.roost.members.find(p=>p.stop===29&&p.branches?.length>=4);
