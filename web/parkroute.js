@@ -95,9 +95,16 @@ const ParkRoute=(()=>{
       const rise=abs(ground(cx+a,cz+b,place)-ground(cx-a,cz-b,place));
       if(rise<=.4*bikeGrade)continue;
       if(riding)return FOOT;
-      // The inner edge of the TV tower's helical stairs reaches 79%.
-      if(rise>.4*walkGrade&&!(mountain&&rise<=.4*towerGrade&&
-          hypot(cx-Shushan.tower.x,cz-Shushan.tower.z)<=Shushan.tower.stairOut))return BLOCKED;
+      if(rise>.4*walkGrade){
+        // At a rail the +/-20 cm probe can be on the ground 18 m below
+        // the gallery, even when stepping away from the edge. Check the
+        // substep on the smooth helix (79% along the inner rail). The
+        // swept footprint still enforces all rail and mast clearances.
+        const t=mountain&&Shushan.tower;
+        if(!t||hypot(cx-t.x,cz-t.z)>t.stairOut+.24)return BLOCKED;
+        const h=ground(x+dx*i/n,z+dz*i/n,place);
+        if(abs(ground(x+dx*(i+1)/n,z+dz*(i+1)/n,place)-h)>towerGrade*d/n+1e-7)return BLOCKED;
+      }
       mode=FOOT;
     }
     return mode;

@@ -1730,6 +1730,8 @@ const Dashu5Scene=(()=>{
     }
     canopy.needsUpdate=true;
     ridge=yield* Ridge.assemble(scene,images,night,obstacles,occluders,{basalt,bark,season,summitOnly:true});
+    // Keep meadow clumps rooted next to the pad off the first landing.
+    hardscape.push({x:S.tower.x,z:S.tower.z,r:S.tower.stairOut+.68});
     for(const o of scene.children)if(o.name==='大蜀山发射台')o.name='大蜀山电视塔';
     // 5.0 entrance architecture rebuilt from real entrance photos: north's
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;

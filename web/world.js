@@ -287,6 +287,8 @@ const World = (() => {
     if(place===6)return Laoshan.board(x,z)?'wood':
       verge&&SceneQuality.level!=='low'&&land?.meadowAt?.(x,z)?'grass':'gravel';
     if(place>=4){
+      const t=Shushan.tower;
+      if(t&&(x-t.x)**2+(z-t.z)**2<(t.stairOut+.7)**2)return 'gravel';
       if(Shushan.board(x,z))return 'wood';
       return Shushan.trail(x,z,verge)<1.4||verge&&Shushan.yard?.(x,z)?'gravel':'grass';
     }
@@ -485,6 +487,23 @@ const World = (() => {
     cam.x=x;cam.z=z;
     return true;
   }
+  // Slide against a curved rail in its local tangent. Try the intended
+  // step first, so the gallery door and east entrance stay open.
+  function railSlide(dx,dz){
+    if(cam.place!==4&&cam.place!==5)return false;
+    const t=Shushan.tower;
+    if(!t)return false;
+    const x=cam.x-t.x,z=cam.z-t.z,r=Math.hypot(x,z);
+    if(r<t.deckIn||r>t.stairOut+.42)return false;
+    const want=Math.hypot(x+dx,z+dz);
+    if(!(r<=t.deckOut&&(want<t.deckIn||want>t.deckOut)||
+        r>=t.stairIn&&r<=t.stairOut&&(want<t.stairIn||want>t.stairOut)||
+        r>t.stairOut&&want<t.stairOut+.32))return false;
+    const a=(x*dz-z*dx)/(r*r);
+    if(Math.abs(a)*r<.12*Math.hypot(dx,dz))return false;
+    const c=Math.cos(a)-1,s=Math.sin(a);
+    return advance(x*c-z*s,z*c+x*s);
+  }
   function walk(side,forward,dt,aim,slow=false){
     cam.steep=false;
     const target=Number(cam.crouched);
@@ -514,6 +533,7 @@ const World = (() => {
       // Test the intended direction first. Slide along solid obstacles,
       // but never split a blocked climb into two easier axis steps.
       if(advance(dx/n,dz/n))continue;
+      if(!cam.steep&&railSlide(dx/n,dz/n))continue;
       if(cam.steep||!dx||!dz)break;
       if(!advance(dx/n,0)&&!advance(0,dz/n))break;
     }

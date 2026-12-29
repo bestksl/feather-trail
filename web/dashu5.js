@@ -208,6 +208,8 @@ const Dashu5=(()=>{
   const lakeD=(x,z)=>radius(lake,x,z);
   // Flat pads and local cut banks give every station a clean landing without
   // moving it away from its target coordinate. Lake beds sit below the water.
+  // Keep the west passage open between the service hall and the spiral.
+  const transmitterHall={x:stations[11].x-24.1,z:stations[11].z-1,halfX:5.5,halfZ:12};
   function ground(x,z){
     let h=elevation(x,z);
     // Provide headroom for the chase camera as well as the rider.
@@ -343,9 +345,9 @@ const Dashu5=(()=>{
     // 塔基、楼梯起步与大厅台基都改用这同一基准。
     {
       const tx=stations[11].x-9,tz=stations[11].z-1;
-      const bx=stations[11].x-22.5,bz=stations[11].z-1;
+      const b=transmitterHall;
       const rr=(cx,cz,hx,hz)=>{const dx=max(0,abs(x-cx)-hx),dz=max(0,abs(z-cz)-hz);return hypot(dx,dz)};
-      const d=min(rr(bx,bz,6.5,12.2),max(0,hypot(x-tx,z-tz)-8.5));
+      const d=min(rr(b.x,b.z,b.halfX+1,b.halfZ+.2),max(0,hypot(x-tx,z-tz)-8.5));
       if(d<6)h+=(211-h)*smooth((6-d)/6);
     }
     if(x> -134&&x<4&&z> -22&&z<59)for(const p of lookouts){
@@ -364,6 +366,8 @@ const Dashu5=(()=>{
   function floor(x,z){return deckHeight(x,z)??ground(x,z)}
   function walkable(x,z,r=.24){
     if(!(x>westEdge&&x<east&&z>north&&z<limit))return false;
+    const hall=tower.station;
+    if(abs(x-hall.x)<hall.halfX+.1+r&&abs(z-hall.z)<hall.halfZ+.1+r)return false;
     if(fenced(x,z,r)||basin(x,z,1.012))return false;
     if(court(x,z)){
       const [u,q]=campus(x,z);
@@ -456,7 +460,7 @@ const Dashu5=(()=>{
   const oldTower=base.tower;
   const towerBase=211;
   const tower={...oldTower,x:stations[11].x-9,z:stations[11].z-1,base:towerBase,top:towerBase+18,perch:towerBase+96,
-    station:{x:stations[11].x-22.5,z:stations[11].z-1,halfX:5.5,halfZ:12}};
+    station:transmitterHall};
   tower.stairY=a=>oldTower.stairY(a)+towerBase-base.peak;
   // 电视塔的螺旋楼梯和塔顶环形瞭望廊（4.0 原版可走）在 5.0 搬家时被
   // walkable 挡掉了。恢复 towerFloor/towerTurn：沿外圈楼梯上塔顶环廊，
