@@ -9,14 +9,8 @@ assert.equal(root.hostname,'127.0.0.1');
   try{
     const out=process.env.ECOLOGY_PROOF;
     if(out)fs.mkdirSync(out,{recursive:true});
-    const page=await browser.newPage({viewport:{width:844,height:390},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-    const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.addInitScript(()=>{
-      let seed=10871;
-      Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-    });
-    await page.goto(root.origin+'/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
-    await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&!dialog.open,null,{timeout:90000});
+    const errors=[];
+    const page=await require('./ecology-visit.cjs')(browser,root,'shushan',errors);
     const report=await page.evaluate(async()=>{
       FramePace.frame=()=>false;await World.preload([4]);
       const t=3,frame=World.flock(t);

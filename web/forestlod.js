@@ -110,11 +110,15 @@ const ForestLOD=(()=>{
       // The peach orchard has its own four-way fans. Do not double them.
       if(kind===4||h<4.6)return;
       const n=fine&&!light?5:2;
+      // Vary the origin and sweep of the decorative forks without moving
+      // the real perches or changing the shape of a photographed tree.
+      const habit=perchRoots.has(tree.id)?0:sin(phase+2.37);
       for(let j=0;j<n;j++){
-        const a=phase+2.39996*j,f=sin(phase*2+j*4.2);
-        const dx=cos(a),dz=sin(a),k=h*(pine?.17:oak?.23:.15)*(.93+.19*f);
-        const base=y+h*((pine?.34:.29)+j*.055+.033*f);
-        const u=x+dx*k*.53,v=base+k*(pine?.11:.43+.19*f),w=z+dz*k*.53;
+        const f=sin(phase*2+j*4.2),sweep=habit*cos(j*2.7);
+        const a=phase+2.39996*j+.47*sweep;
+        const dx=cos(a),dz=sin(a),k=h*(pine?.17:oak?.23:.15)*(.93+.19*f+.15*sweep);
+        const base=y+h*((pine?.34:.29)+j*.055+.033*f+.058*sweep+.042*abs(habit));
+        const u=x+dx*k*.53,v=base+k*(pine?.11+.16*sweep:.43+.19*f-.21*sweep),w=z+dz*k*.53;
         const tipX=x+dx*k+dz*f*k*.21,tipY=v+k*(pine?.06:.32+.22*f),tipZ=z+dz*k-dx*f*k*.21;
         if(overlaps(u,v,w,k*1.4+.3))continue;
         const rad=r*(.43+.08*f);
@@ -125,7 +129,7 @@ const ForestLOD=(()=>{
           stem(u,v,w,sx,v+k*.48,sz,rad*.36,0xb2997e);
           if(!winter)fan(fans,sx,v+k*.54,sz,k*.72,k*.51,a+.7,-.45,tone);
         }
-        if(!winter||pine)fan(fans,tipX,tipY+k*.13,tipZ,k*(pine?1.25:1.12),k*(pine?.46:.77),a,.45+.25*f,tone);
+        if(!winter||pine)fan(fans,tipX,tipY+k*.13,tipZ,k*(pine?1.25:1.12),k*(pine?.46:.77),a,.45+.25*f-.34*sweep,tone);
       }
     }
 

@@ -29,7 +29,10 @@ const host=new URL(process.argv[2]);assert.equal(host.hostname,'127.0.0.1');
         const all=g=>g.concat(g.offscreen||[]);
         const log=[];
         let t=1;
-        for(let run=0;run<(river?14:3)&&stages.some(s=>!sightings[s]);run++){
+        // A perched owl may face forward for an entire visit. Survey more
+        // outings for the rear pose without forcing its orientation or gaze.
+        const visits=river?14:night?12:3;
+        for(let run=0;run<visits&&stages.some(s=>!sightings[s]);run++){
           if(run){
             World.center(cam.place,null,!river);t=1;
             await World.preload(ids);
