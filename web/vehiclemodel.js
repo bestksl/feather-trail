@@ -7,7 +7,8 @@ const VehicleModel=(()=>{
     bike:{width:.74,length:1.80,height:1.35,seats:[[0,.74,.06],[0,.75,.39]]},
     cycle:{width:.72,length:1.84,height:1.14,seats:[[0,.83,.17]]},
     trike:{width:1.52,length:2.94,height:1.90,seats:[[0,.85,-.4],[-.32,.85,.46],[.32,.85,.46]]},
-    jeep:{width:2.12,length:4.10,height:2.14,seats:[[-.42,.87,-.35],[.42,.87,-.35],[-.42,.87,.63],[.42,.87,.63]]}
+    jeep:{width:2.12,length:4.10,height:2.14,seats:[[-.42,.87,-.35],[.42,.87,-.35],[-.42,.87,.63],[.42,.87,.63]]},
+    wrc:{width:1.875,length:4.128,height:1.58,seats:[[-.35,.52,.035],[.35,.52,.035]]}
   };
   const ink=0x192329,iron=0x37464c,steel=0x8e9ca1,chrome=0xd2d9d6,coal=0x10171b,
     ivory=0xfff2cf,amber=0xff9a2c,ruby=0xef3227,seat=0x543a32,tan=0xa5643c,
@@ -106,7 +107,7 @@ const VehicleModel=(()=>{
       geo.setIndex(idx);geo.computeBoundingSphere();
       return geo;
     }
-    return {box,rod,bubble,annulus,geometry,get vertices(){return pos.length/3}};
+    return {box,rod,bubble,annulus,geometry,polygon,get vertices(){return pos.length/3}};
   }
   // Tyres, cast rims, brake discs and tread share the same axle.
   function wheel(radius,width,hub,bike){
@@ -603,32 +604,35 @@ const VehicleModel=(()=>{
     roll(0,2.008,-.179,1.235,.128,0xd38a34);
   }
 
-  const makers={bike,cycle,trike,jeep};
+  const makers={bike,cycle,trike,jeep,wrc:parts=>RallyModel.body(parts)};
   function create(kind,team=0){
     if(!Object.hasOwn(makers,kind))throw new RangeError('Unknown vehicle');
     const group=new T.Group(),dim=specs[kind],single=kind==='bike',big=kind==='jeep',pedals=kind==='cycle';
     group.name='Vehicle-'+kind;
-    const mark=team===1?0xef4934:0x318ed5,key=kind+'-'+mark;
-    const radius=pedals?cycleRadius:big?.412:single?.226:.332,width=pedals?.048:big?.286:single?.127:.152;
-    // Retain at most eight CPU-only templates. Copies own their GPU resources,
+    const rally=kind==='wrc',mark=team===1?0xef4934:0x318ed5,key=rally?kind:kind+'-'+mark;
+    const radius=rally?.335:pedals?cycleRadius:big?.412:single?.226:.332,width=rally?.205:pedals?.048:big?.286:single?.127:.152;
+    // Retain CPU-only templates. Copies own their GPU resources,
     // so removing a portrait or a remote rider cannot invalidate another car.
     if(!templates.has(key)){
       const parts=batch();
-      makers[kind](parts,mark);
-      templates.set(key,{hull:parts.geometry(),
-        wheel:pedals?cycleWheel():wheel(radius,width,big?0xfbaf39:mark,single),
-        drive:pedals?transmission():null});
+      const paint=makers[kind](parts,mark);
+      const hull=parts.geometry();
+      if(rally)RallyModel.wrap(hull,paint);
+      templates.set(key,{hull,
+        wheel:rally?RallyModel.wheel(batch()):pedals?cycleWheel():wheel(radius,width,big?0xfbaf39:mark,single),
+        drive:pedals?transmission():null,paint});
     }
     const source=templates.get(key);
     const material=new T.MeshLambertMaterial({vertexColors:true});
-    const hull=new T.Mesh(source.hull.clone(),material);
+    const hull=new T.Mesh(source.hull.clone(),rally?RallyModel.paint(source.paint):material);
     hull.name='Coachwork';hull.receiveShadow=true;group.add(hull);
-    const axles=big?[[-.826,-1.261],[.826,-1.261],[-.826,1.217],[.826,1.217]]:
+    const axles=rally?[[-.835,-1.27],[.835,-1.27],[-.835,1.27],[.835,1.27]]:
+      big?[[-.826,-1.261],[.826,-1.261],[-.826,1.217],[.826,1.217]]:
       single?[[0,-.616],[0,.628]]:pedals?[[0,-.55],[0,.55]]:[[0,-1.106],[-.638,.819],[.638,.819]];
     const tyres=new T.InstancedMesh(source.wheel.clone(),material,axles.length);
     tyres.name='Tyres';tyres.receiveShadow=true;group.add(tyres);
-    const transfer=new T.Matrix4();
-    let angle=0,drive;
+    const transfer=new T.Matrix4(),spin=rally?new T.Matrix4():null;
+    let angle=0,drive,steer=0;
     if(pedals){
       group.userData.pedalPhase=0;
       drive=source.drive.geometry.clone();
@@ -664,7 +668,9 @@ const VehicleModel=(()=>{
       angle=(angle-distance/radius)%TAU;
       for(let i=0;i<axles.length;i++){
         const [x,z]=axles[i];
-        transfer.makeRotationX(angle).setPosition(x,radius,z);
+        if(rally&&z<0)transfer.makeRotationY(-steer).multiply(spin.makeRotationX(angle));
+        else transfer.makeRotationX(angle);
+        transfer.setPosition(x,radius,z);
         tyres.setMatrixAt(i,transfer);
       }
       tyres.instanceMatrix.needsUpdate=true;
@@ -686,7 +692,12 @@ const VehicleModel=(()=>{
     // A row of parked cycles receives zero-distance updates from the scene.
     // The axle transforms are already uploaded by roll(0) at construction.
     group.userData.roll=pedals?distance=>{if(distance)roll(distance)}:roll;
+    if(rally){
+      const pose=RallyModel.suspension(hull,source.paint);
+      group.userData.drive=(r,distance)=>{steer=r.axle;roll(distance);pose(r)};
+    }
     group.userData.dispose=()=>{
+      if(rally){hull.material.map?.dispose();hull.material.dispose()}
       tyres.dispose();shade.dispose();material.dispose();shade.material.dispose();
       hull.geometry.dispose();tyres.geometry.dispose();shade.geometry.dispose();drive?.dispose();
     };
