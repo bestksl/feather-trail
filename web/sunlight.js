@@ -13,10 +13,11 @@ const FieldLight=(()=>{
     void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`;
   const shared=`
     varying vec2 uv0;
-    uniform sampler2D colour,zScene,zSun,air,grain;
+    uniform sampler2D colour,air,grain;
+    uniform highp sampler2D zScene,zSun;
     uniform mat4 inverseClip,shadowClip;
     uniform vec3 eye,sun;
-    uniform vec2 pixel,stepUV,subPixel;
+    uniform vec2 pixel,subPixel;
     uniform float seconds,power,winter;
     vec3 pointAt(vec2 uv){
       vec4 w=inverseClip*vec4(uv*2.-1.,texture2D(zScene,uv).r*2.-1.,1.);
@@ -28,8 +29,7 @@ const FieldLight=(()=>{
     }
     float gaps(vec2 uv){
       vec2 wind=vec2(seconds*.00023,0.);
-      // Subtract the atlas translation so the pattern stays on the same
-      // patch of earth as the shadow camera recentres along a path.
+      // Keep the gaps between shafts fixed as the sun camera recentres.
       vec2 g=texture2D(grain,(uv-.5*shadowClip[3].xy+wind)*.51).rg;
       return smoothstep(.23,.76,.6*g.x+.4*g.y);
     }
@@ -41,8 +41,14 @@ const FieldLight=(()=>{
     void main(){
       vec3 delta=pointAt(uv0)-eye;
       float d=min(length(delta),32.);
+      // Near surfaces and rays looking away from the sun cannot pick up
+      // shafts. Still write their depth so the upsampler sees the edge.
+      vec3 ray=normalize(delta);
+      if(d<3.||dot(ray,sun)<.42){
+        gl_FragColor=vec4(0.,0.,d/32.,1.);return;
+      }
       vec3 from=(shadowClip*vec4(eye,1.)).xyz*.5+.5;
-      vec3 inc=(shadowClip*vec4(normalize(delta),0.)).xyz*.5*d/float(samples);
+      vec3 inc=(shadowClip*vec4(ray,0.)).xyz*.5*d/float(samples);
       float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
       vec3 q=from+inc*jitter;
       float sum=0.,reach=0.;
@@ -72,37 +78,27 @@ const FieldLight=(()=>{
         vec2 flip=vec2(subPixel.x,-subPixel.y);
         vec3 aa=texture2D(colour,uv0+subPixel).rgb+texture2D(colour,uv0-subPixel).rgb+
           texture2D(colour,uv0+flip).rgb+texture2D(colour,uv0-flip).rgb;
-        c=mix(c,.25*aa,.57);
+        c=mix(c,.25*aa,.34);
       }
-      vec3 warm=mix(vec3(1.,.764,.435),vec3(1.,.9,.78),winter);
-      float facing=max(0.,dot(ray,sun));
-      vec3 q=(shadowClip*vec4(p,1.)).xyz*.5+.5;
-      float reach=1.-smoothstep(11.,27.,d);
-      if(reach>.0){
-        vec2 off=stepUV;
-        float lit=.36*lightAt(q);
-        lit+=.16*(lightAt(q+vec3(off,0.))+lightAt(q-vec3(off,0.))+
-                  lightAt(q+vec3(off.x,-off.y,0.))+lightAt(q+vec3(-off.x,off.y,0.)));
-        lit*=gaps(q.xy);
-        c*=mix(vec3(1.),vec3(.54,.59,.68)+lit*warm,reach*min(1.,power));
+      // Both maps already shade the ground and fog the distance. The sun
+      // depth atlas only lights air, never projects its texels on the path.
+      float facing=dot(ray,sun);
+      if(facing>.46&&d>3.5){
+        float limit=min(1.,d/32.);
+        vec2 beam=vec2(0.);
+        for(int j=0;j<4;j++){
+          vec2 v=vec2(float(j-2*(j/2)),float(j/2))-.5;
+          vec3 sampleAir=texture2D(air,uv0+v*pixel).rgb;
+          float w=1./(.07+abs(sampleAir.b-limit));
+          beam+=vec2(max(0.,sampleAir.r-.22*sampleAir.g),1.)*w;
+        }
+        vec3 warm=mix(vec3(1.,.764,.435),vec3(1.,.9,.78),winter);
+        float angle=smoothstep(.46,1.,facing);
+        float shaft=power*angle*angle*smoothstep(3.5,14.,d)*beam.x/max(.001,beam.y);
+        // Preserve sky colour and detail even when looking over open water.
+        vec3 room=max(vec3(0.),vec3(1.)-c);
+        c+=warm*room*shaft*(1.-.80*smoothstep(45.,180.,d));
       }
-      float limit=min(1.,d/32.);
-      vec2 beam=vec2(0.);
-      for(int j=0;j<4;j++){
-        vec2 v=vec2(float(j-2*(j/2)),float(j/2))-.5;
-        vec3 sampleAir=texture2D(air,uv0+v*pixel).rgb;
-        float w=1./(.07+abs(sampleAir.b-limit));
-        beam+=vec2(sampleAir.r+.029*sampleAir.g,1.)*w;
-      }
-      float haze=power*(.165+1.34*pow(facing,5.))*beam.x/max(.001,beam.y);
-      c*=exp(-power*.016*min(d,19.));
-      c+=warm*haze*.62+vec3(.37,.49,.53)*power*.04*smoothstep(0.,22.,d);
-      c+=warm*pow(facing,55.)*(.059+.23*dot(c,vec3(.23,.67,.10)))*power*smoothstep(4.,25.,d);
-      float y=dot(c,vec3(.23,.67,.10));
-      c=mix(vec3(y),c,.91);
-      c*=mix(vec3(.948,1.005,1.025),vec3(1.059,1.01,.959),smoothstep(.037,.57,y));
-      c=1.24*c/(1.+.335*c);
-      c=pow(max(c,vec3(0.)),vec3(1.047));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`;
@@ -139,7 +135,7 @@ const FieldLight=(()=>{
     for(const [name,value] of Object.entries({
       colour:null,zScene:null,zSun:shade.depthTexture,air:fog.texture,grain:noise,
       inverseClip:new T.Matrix4(),shadowClip:new T.Matrix4(),eye:camera.position,
-      sun,pixel:new T.Vector2(),subPixel:new T.Vector2(),stepUV:new T.Vector2(.66/res,.66/res),seconds:0,samples:16,
+      sun,pixel:new T.Vector2(),subPixel:new T.Vector2(),seconds:0,samples:16,
       power:1,winter:cold?1:0,economy:false
     }))u[name]={value};
     function pass(fragmentShader,name){
@@ -249,7 +245,7 @@ const FieldLight=(()=>{
         fog.setSize(Math.max(1,Math.round(source.width*ratio)),Math.max(1,Math.round(source.height*ratio)));
         u.pixel.value.set(1/fog.width,1/fog.height);
         u.subPixel.value.set(.43/source.width,.43/source.height);
-        u.power.value=cold?1.18:1.43;
+        u.power.value=cold?.78:1.12;
         renderer.setRenderTarget(fog);renderer.render(shafts,lens);
         renderer.setRenderTarget(null);renderer.render(finish,lens);
       }finally{
