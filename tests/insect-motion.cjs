@@ -23,7 +23,7 @@ assert.equal(MacroField.species.length,48);
 assert.equal(MacroField.routes.length,9);
 for(const ids of MacroField.routes)assert.equal(new Set(ids).size,10);
 for(const {id,sites,size} of MacroField.species){
-  assert(sites.length>0&&size>0,'unreachable insect '+id);
+  assert(sites[0]>0&&size>0,'requires hidden woods card '+id);
   const bug=Insects.create(id,false);
   assert(!bug.detailed);
   const s={id,bug,foot:new THREE.Vector3(),contact:{position:new THREE.Vector3(),material:{}}};

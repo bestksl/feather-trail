@@ -11,10 +11,13 @@ const MacroField=(()=>{
     [5,14,4,7,16, 21,32,35,37,47],
     [3,0,1,11,15, 22,23,26,29,45],
     [9,10,8,13,16, 24,25,39,40,42],
-    [1,2,6,12,17, 18,26,33,41,46],
+    [1,2,6,12,17, 28,26,33,41,46],
     [6,7,5,12,0, 32,30,34,38,45],
-    [6,5,7,0,12, 31,33,35,27,47]
+    [6,5,7,0,12, 31,33,35,27,36]
   ];
+  // The scanned trail (0) is retained for existing saves and direct links.
+  // Suggest a regular home destination first for every field-guide entry.
+  const guideOrder=routes.map((_,i)=>(i+1)%routes.length);
   const species=[
     ['七星瓢虫','Coccinella septempunctata','leaf','沿着叶脉找一颗红色的小圆点。','左右鞘翅合拢时，靠近头部的两块半斑拼成一颗完整黑斑。'],
     ['中华蜜蜂','Apis cerana cerana','daisy','在白色花瓣之间寻找采粉的身影。','工蜂后足有花粉篮，采到的花粉会被整理成团带回巢中。'],
@@ -66,7 +69,7 @@ const MacroField=(()=>{
     ['竹木蜂','Xylocopa nasalis','daisy','在白花上找一只黑亮、翅膀泛蓝的大蜂。','木蜂能用大颚咬开植物材料筑巢，竹木蜂常借用竹秆内的空腔。'],
     ['白星花金龟','Protaetia brevitarsis','daisy','留意花心里带白色碎斑的铜色甲壳。','鞘翅有不规则的浅色斑纹。花金龟飞行时，后翅能从鞘翅侧面的缺口伸出。']
   ].map(([name,latin,kind,hint,fact],id)=>({id,name,latin,kind,hint,fact,
-    sites:routes.map((ids,i)=>ids.includes(id)?i:-1).filter(i=>i>=0),
+    sites:guideOrder.filter(i=>routes[i].includes(id)),
     size:Insects.sizes[id],unit:Insects.span(id)?'翼展':'体长'}));
   return {species,patches,names,routes};
 })();

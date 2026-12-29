@@ -26,7 +26,7 @@ async function load(page,albumKey='one',storage='indexedDB'){
     if(storage!=='indexedDB')Object.defineProperty(window,'indexedDB',{value:undefined});
     if(storage==='memory')Object.defineProperty(window,'localStorage',{value:undefined});
     window.calls=[];
-    await MacroAlbum.init(MacroField.species,id=>calls.push(id),()=>calls.push('close'),MacroStage.thumbnail);
+    await MacroAlbum.init(MacroField.species,(id,site)=>{calls.push(id);window.lastSite=site},()=>calls.push('close'),MacroStage.thumbnail);
     window.shot=async(id,score,insect=0)=>{
       const c=document.createElement('canvas'),ctx=c.getContext('2d');
       c.width=640;c.height=400;ctx.fillStyle='#355441';ctx.fillRect(0,0,640,400);
@@ -90,6 +90,13 @@ async function swipeList(p){
     await p.evaluate(()=>MacroAlbum.open());
     await p.waitForFunction(()=>[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
     assert.equal(await p.locator('[data-insect]').count(),48);
+    assert.equal(await p.locator('#maSite option[value="0"]').count(),0);
+    assert.doesNotMatch(await p.innerText('#maList'),/林荫步道/);
+    for(const [id,name] of [[28,'姥山岛'],[36,'北雁湖']]){
+      await p.click('[data-insect="'+id+'"]');
+      assert.equal((await p.innerText('.maSites')).trim(),name);
+      await p.evaluate(()=>MacroAlbum.open('guide'));
+    }
     await capture(p,'desktop');
     await p.selectOption('#maSite','5');
     assert.equal(await p.locator('[data-insect]').count(),10);
@@ -97,6 +104,7 @@ async function swipeList(p){
     assert.match(await p.textContent('.maSide'),/独角仙.*大蜀山夜观.*寻找线索.*观察笔记/);
     await p.click('#macroSeek');
     assert.deepEqual(await p.evaluate(()=>[MacroAlbum.opened,calls]),[false,[9]]);
+    assert.equal(await p.evaluate(()=>lastSite),5);
     await p.evaluate(()=>MacroAlbum.open('guide',0));
     await p.click('#macroClose');
     await p.evaluate(()=>MacroAlbum.open('album'));
@@ -113,6 +121,7 @@ async function swipeList(p){
     await p.click('[data-view="lit"]');
     assert.equal(await p.locator('[data-insect]').count(),1);
     await p.click('[data-insect="0"]');await p.click('#maBest');
+    assert.match(await p.textContent('.maSide'),/林荫步道/);
     assert.match(await p.textContent('.maSide'),/92.*100 mm.*1\/640.*ISO 280.*18.7 cm/);
     await p.click('#maInspect');await p.keyboard.press('Escape');
     assert.ok(await p.evaluate(()=>MacroAlbum.opened));

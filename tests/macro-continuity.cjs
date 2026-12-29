@@ -35,6 +35,9 @@ async function check(browser,mobile){
         plant.children[0].geometry===surface&&world.equals(root.matrixWorld)&&
         [bug.root,plant].every(o=>o.scale.toArray().every(v=>v===1));
       window.sameField=()=>sameSubject()&&cam.x===x&&cam.z===z;
+      const matrix=plant.matrixWorld.clone();
+      window.originalStem=()=>scene.children.some(o=>o!==root&&o.visible&&o.name===plant.name&&
+        o.children.length===1&&o.matrixWorld.elements.every((v,i)=>Math.abs(v-matrix.elements[i])<1e-8));
       window.resources=()=>[renderer.info.memory.geometries,renderer.info.memory.textures];
       MacroStage.create=c=>{
         const stage=create(c),set=stage.setCamera,draw=stage.draw;
@@ -132,6 +135,7 @@ async function check(browser,mobile){
     });
     await p.waitForFunction(()=>!$('macroCue').hidden&&$('macroCue').classList.contains('bearing'));
     assert.match(await p.getAttribute('#macroCue','data-tip'),/中华蜜蜂.*后方.*米/);
+    assert(await p.evaluate(()=>FieldInsects.current.id===1&&originalStem()),'the previous flower vanished or changed pose');
     await capture('bearing');
     console.log('PASS',viewport.width,'800 mm discovery, 100 mm approach, same flower, no premature exposure, next clue');
     assert.deepEqual(errors,[]);

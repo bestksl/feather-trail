@@ -15,8 +15,10 @@ async function check(browser,width,height,phone,site){
   };
   try{
     const entry=new URL(url);
+    if(site===0)entry.searchParams.set('map','woods');
     await p.goto(entry.href,{timeout:45000});
-    await p.waitForSelector('#enterSite:enabled');
+    if(site===0)await p.waitForFunction(()=>window.XY_ENTERED&&ready,null,{timeout:90000});
+    else await p.waitForSelector('#enterSite:enabled');
     await p.evaluate(()=>{
       const create=MacroStage.create,save=MacroAlbum.save;
       window.shots=[];window.motion=0;window.exposures=0;
@@ -42,7 +44,7 @@ async function check(browser,width,height,phone,site){
         const result=await save(photo);shots.push(photo);return result;
       };
     });
-    await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#startGame');
+    if(site!==0){await tap('[data-scene="'+site+'"]');await tap('#enterSite');await tap('#startGame')}
     await require('./find-insect.cjs')(p);await tap('#macroOpen');await tap('[data-loadout=macro]');
     await p.waitForFunction(()=>$('microAf').className==='locked');
     assert.ok(await p.evaluate(site=>{
