@@ -30,7 +30,7 @@ function worldPoint(r,i,len){
   for(const b of birds){
     const id=b.id,key=W.behavior(id).key;
     if(!['walk','game','soil','wag','seed','thrush'].includes(key)||[1,4,9,22].includes(id))continue;
-    const walking=['walk','game','soil','wag'].includes(key);
+    const walking=['walk','game','soil'].includes(key)||id>=300&&id<=303;
     if(walking)walkers++;else hoppers++;
     const {width,height}=await sharp('web/assets/'+id+'.webp').metadata();
     images[id]={width,height};await masksFor(id,images[id]);

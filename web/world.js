@@ -744,8 +744,6 @@ const World = (() => {
     const plumage=a.action?.tail!=null||a.action?.crest!=null;
     if((plumage||a.footwork)&&(a.dx||a.dz))a.flip=((a.dx||0)*Math.cos(cam.yaw)+(a.dz||0)*Math.sin(cam.yaw)>0)!==(facing>0);
     const flip=a.flip,w=base*a.poseX,h=restH*a.poseY;
-    if(water?.wading&&(water.strike||water.contact))
-      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
     // A bird that fills the finder needs the same joints at 25 m as at
     // 5 m. Cull before posing and ease the extra motion in over 10–41 px.
@@ -757,6 +755,28 @@ const World = (() => {
     const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
     const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     let glance=null,tilt=a.tilt;
+    if(a.reach&&masks[plate]&&depth>.08){
+      const size=s*Math.max(base,restH);
+      if(size>10&&Math.abs(s*local.x)<cam.w*.5+size*1.6&&Math.abs(s*local.y)<cam.h*.5+size){
+        const compact=size<78,rigKey='bank:'+(form?.key??id)+':'+key+(compact?':small':'');
+        let rig=rigs.get(rigKey);
+        if(rig===undefined){
+          rig=BirdFlight.folded(b,im,masks[plate],eye,facing>0,false,compact,true);
+          if(rig)rigs.set(rigKey,rig);
+        }
+        if(rig){
+          const frame=rig.pose(a,camera,cam,scale(),base,reduce?0:Math.min(1,(size-10)/34));
+          if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
+          return {id,key,x,y,z,mode,air,wing,flight:false,rig,rigKey,length:base,plate,water,dx:a.dx,dz:a.dz,
+            inFrame:frame.visible,maskKey:id,tree:a.tree,guest:a.guest,shared:a.shared,wait:a.wait,
+            fish:a.fish,spray:a.spray,action:a.action,stage:a.action?.stage,flip,...frame};
+        }
+      }
+    }
+    if(water?.wading&&(water.strike||water.contact)){
+      Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
+      tilt=a.tilt;
+    }
     if(a.climb&&masks[plate]&&depth>.08){
       const size=s*body;
       if(size>7&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
@@ -771,7 +791,7 @@ const World = (() => {
     }
     // The same world-space heading is used at wide angle and in the
     // finder. Keep a cheap silhouette for dots, never skin off-screen.
-    if(a.bearing!=null&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&
+    if(a.bearing!=null&&!a.reach&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&
         a.action?.crest==null&&a.action?.probe==null){
       const size=s*Math.max(base,restH);
       if(depth>.08&&size>(water?.run?4:10)&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
@@ -1470,7 +1490,8 @@ const World = (() => {
       const count=wading||idle||wavePhase!=null||settle!=null?1:rail||spin?2:3;
       // Broader, dimmer rings stay legible at a grazing camera angle.
       // All visible individuals share just these two geometries.
-      const shape=ringShapes[stroke?1:0]??=new T.RingGeometry(stroke?.824:.955,1,40).rotateX(-Math.PI/2);
+      const broad=stroke||b.water.bank;
+      const shape=ringShapes[broad?1:0]??=new T.RingGeometry(broad?.824:.955,1,40).rotateX(-Math.PI/2);
       for(let j=0;j<count;j++){
         let ring=wakes[used++];
         if(!ring){
@@ -1518,12 +1539,13 @@ const World = (() => {
           const fx=b.flip?1-b.pivotX:b.pivotX;
           const offset=Fishing.billReach(b.id,fx,b.height/b.width,skim)*(b.flip?-b.width:b.width);
           ring.position.set(b.x+offset*Math.cos(cam.yaw),line+.013,b.z+offset*Math.sin(cam.yaw));
-        }else if(foot)ring.position.set(foot.x,line+.019,foot.z);
+        }else if(foot)ring.position.set(foot.x,line+(b.water.bank||b.water.watch!=null||b.water.lower!=null?.0015:.019),foot.z);
         else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
-        const radius=wavePhase!=null?.022+(skim!=null?.225:.146)*wavePhase:rippleAge!=null?r*.81:foot?r*.44:r;
+        const radius=b.water.bank?Math.min(1,Math.max(.39,(b.length??.28)*2))*(.016+.205*f):
+          wavePhase!=null?.022+(skim!=null?.225:.146)*wavePhase:rippleAge!=null?r*.81:foot?r*.44:r;
         ring.scale.set(radius,1,radius*.8);
-        ring.material.opacity=(wavePhase!=null?.69:wading?.37:.34+.28*feed+.38*splash)*(1-f);
+        ring.material.opacity=(b.water.bank?.43:wavePhase!=null?.69:wading?.37:.34+.28*feed+.38*splash)*(1-f);
       }
     }
     for(;used<wakes.length;used++)wakes[used].visible=false;
@@ -1547,7 +1569,11 @@ const World = (() => {
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
     const swallow=b.action?.swallow??0;
     prey.visible=true;prey.userData.flex(t,(1-swallow)*(b.action?.twitch??1));
-    if(b.rig){
+    if(b.rig?.grip){
+      prey.position.copy(b.rig.grip);
+      prey.rotation.set(.09,.94-.83*swallow,-.56+2.96*swallow+.052*Math.sin(t*9));
+      prey.scale.setScalar(.202*b.fish);
+    }else if(b.rig){
       const bill=b.rig.bill;
       prey.position.set(bill.cx,bill.cy,0);
       prey.rotation.set(.12,1.16,-.54+.036*Math.sin(9*t));
@@ -1599,7 +1625,7 @@ const World = (() => {
           mesh=new T.Mesh(b.rig.geometry,rigMaterial(texture(b),b.action?.aboveHaze));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
-          if(b.water)clipWater(mesh);
+          if(b.water||b.rig.grip)clipWater(mesh);
           if(b.gait&&!b.gait.nurse){
             const shade=footShadow();shade.rotation.x=-Math.PI/2;mesh.add(shade);
           }
