@@ -372,12 +372,18 @@ const Beiyan=(()=>{
       }
       if(h>top)top=h;
       pos.push(x0+i*dx,y,z0+j*dz);
-      const gradient=((row[i+1]??h)-(row[i-1]??h))*.009+((rows[j+1]?.[i]??h)-(rows[j-1]?.[i]??h))*.004;
+      // Light the surveyed facets from the same north-west sun as the
+      // lakeshore. A coarser sample keeps the broad folds legible in haze.
+      const sx=((row[i+1]??h)-(row[i-1]??h))/(2*dx);
+      const sz=((rows[j+1]?.[i]??h)-(rows[j-1]?.[i]??h))/(2*dz);
+      const slope=(sx*.66+sz*.59)/hypot(1,sx,sz);
+      const valley=((row[i+3]??h)+(row[i-3]??h)+(rows[j+3]?.[i]??h)+(rows[j-3]?.[i]??h))*.25-h;
+      const gradient=Math.max(-.48,Math.min(.42,1.54*slope-.009*valley));
       const patches=.46+.22*sin(i*.71+cos(j*.77))+.19*cos(j*1.21-i*.45)+.13*sin(i*2.3+j*1.83);
       const growth=unit(patches-.14*unit((y-135)/89)+gradient*.36);
       shade.copy(evergreen).lerp(canopyLight,growth*growth*(3-2*growth));
-      shade.multiplyScalar(Math.max(.62,1.+gradient*.9+.066*sin(i*2.3+j*8.1)));
-      shade.lerp(veil,.13+.23*unit(1-y/160));
+      shade.multiplyScalar(Math.max(.48,1.+gradient+.066*sin(i*2.3+j*8.1)));
+      shade.lerp(veil,.082+.21*unit(1-y/160)+.085*unit((peak[1]-z0-j*dz)/695));
       // Approach the colour of the distant park belt near ground level.
       shade.lerp(veil,.32*unit(1-y/85));
       colors.push(shade.r,shade.g,shade.b);
@@ -409,7 +415,7 @@ const Beiyan=(()=>{
         // The far ridge keeps broad stands; break up the finer crowns
         // when zoomed in without adding a separate texture or pass.
         float glade=smoothstep(.405,.685,.51+groves.x+.48*speck.x+.32*leaf.x);
-        diffuseColor.rgb*=1.+(groves.x*.29+groves.y*.14+speck.x*.43+speck.y*.24+leaf.x*.42+leaf.y*.33)*textureScale;
+        diffuseColor.rgb*=1.+(groves.x*.37+groves.y*.17+speck.x*.50+speck.y*.29+leaf.x*.54+leaf.y*.36)*textureScale;
         diffuseColor.rgb+=vec3(.032,.021,-.007)*(glade-.5)*textureScale;
         diffuseColor.rgb+=vec3(.039,.035,.024)*trail*(1.-smoothstep(-340.,30.,uvh.x));`);
     };
@@ -435,11 +441,11 @@ const Beiyan=(()=>{
       if(h<80)continue;
       const next=pos[(k+1)*3+1],n=7;
       for(let l=0;l<n&&count<canopy.instanceMatrix.count;l++){
-        const u=(l+.34*sin(k*2+l))/n,tint=sin(k*83.3+l*12.9),v=8+tint*2.2;
+        const u=(l+.34*sin(k*2+l))/n,tint=sin(k*83.3+l*12.9),v=9+tint*2.6+2.3*cos(i*1.37+j*5.1);
         const x=pos[k*3]+u*dx,z=pos[k*3+2];
         if(h>228&&hypot(x-peak[0],z-peak[1])<38)continue;
-        obj.position.set(x,h+(next-h)*u-2,z);
-        obj.rotation.set(.08,-.69+.23*tint,0);obj.scale.set(v*1.51,v,1);obj.updateMatrix();
+        obj.position.set(x,h+(next-h)*u-1.35,z);
+        obj.rotation.set(.08,-.69+.23*tint,.16*tint);obj.scale.set(v*1.35,v,1);obj.updateMatrix();
         canopy.setMatrixAt(count,obj.matrix);
         col.fromArray(colors,k*3).lerp(nextTint.fromArray(colors,(k+1)*3),u).multiplyScalar(.96+.12*tint);
         canopy.setColorAt(count++,col);
@@ -1951,8 +1957,9 @@ const Beiyan=(()=>{
         const u=x+random()*28-14,v=z+random()*37-18;
         if(road(u,v)<3.6||wet(u,v)||platform(u,v,2)||occupied(u,v))continue;
         const w=Math.min(.89+random()*.55,1.92*shore(u,v)),h=.21+random()*.54,a=random()*PI;
-        const tile=!winter&&j%4===0?6+Math.floor(random()*2):j%5;
-        if(w>.28)spray(u,v,w,h,a,tile,grassTint);
+        // Winter changes the grass atlas, not the seed for the entire bank.
+        const tile=j%4===0?6+Math.floor(random()*2):j%5;
+        if(w>.28)spray(u,v,w,h,a,winter?j%5:tile,grassTint);
       }
     }
     // Scatter reed beds by arclength on both shores of each surveyed bay.
@@ -2020,7 +2027,8 @@ const Beiyan=(()=>{
         if(swimmingWater(u,v))pools.push([u,.018,v]);
         if(swimmingWater(u+2,v))flats.push([u+2,-.025,v]);
       }
-      if(winter)continue;
+      // Keep the same draws for the next perch, reeds and fish in winter.
+      // Only the visible pads and their feeding anchors are seasonal.
       const clusters=z< -700?13:6;
       for(let i=0;i<clusters;i++){
         const a=i*2.4,d=2.4+random()*(z< -700?8:2.7),cx=x+d*sin(a),cz=z+d*cos(a);
@@ -2030,8 +2038,9 @@ const Beiyan=(()=>{
           const s=j===0?.15+.044*random():.12+Math.min(.2,.061*j)*random();
           if(!swimmingWater(u,v)||hypot(u-x,v-z)<1.7||hypot(u+300,v-337)<.8)continue;
           const y=.008+random()*.016,rot=random()*2*PI;
-          pads.push({x:u,y,z:v,s,rot});
           const tint=autumn?pick([0x9d9149,0x859257,0x8d8250]):pick([0x5a884f,0x839b53,0x548566,0x75a460]);
+          if(winter)continue;
+          pads.push({x:u,y,z:v,s,rot});
           put('pad',u,y,v,s,s,s*.94,tint,rot,0,0,true);
           if(summer&&j===0)put('bloom',u,y,v,.123,.14,.123,i%2?0xffc3ea:0xfff5f8,rot,0,0,true);
         }
@@ -2281,7 +2290,7 @@ const Beiyan=(()=>{
     let connector,warmup;
     function buildApproach(){
       warmup=null;
-      if(!connector)connector=link.create(streetGroup,T,season,leaves,city);
+      if(!connector)connector=link.create(streetGroup,T,season,leaves,city,grass);
     }
     const streetGroup=new T.Group();
     scene.add(streetGroup);
@@ -2292,7 +2301,7 @@ const Beiyan=(()=>{
         reflection.update(camera);
         const {x,z}=camera.position;
         if(school.mesh.visible)school.update(time.value);
-        if(Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
+        if(Math.abs(x-lastX)+Math.abs(z-lastZ)<4)return;
         lastX=x;lastZ=z;
         if(link&&!connector&&z< -445){
           if(z< -640){
@@ -2306,8 +2315,12 @@ const Beiyan=(()=>{
         school.mesh.visible=posts.some(([a,,b])=>(a-x)**2+(b-z)**2<66**2);
         for(const cell of near){
           const d2=(x-cell.x)**2+(z-cell.z)**2;
-          if(cell.bark)cell.mesh.geometry=d2<365**2?pole:farPole;
-          else cell.mesh.visible=d2<cell.radius**2;
+          // A small hysteresis band prevents whole batches from oscillating
+          // between two detail levels while turning near a tile boundary.
+          const limit=(cell.bark?365:cell.radius)+(cell.active===undefined?0:cell.active?6:-6);
+          cell.active=d2<limit*limit;
+          if(cell.bark)cell.mesh.geometry=cell.active?pole:farPole;
+          else cell.mesh.visible=cell.active;
         }
       },
       dispose(){if(warmup!=null)cancelIdleCallback(warmup);connector?.dispose();birdPlane.dispose();reflection.dispose();textures.forEach(t=>t.dispose());farPole.dispose()}};

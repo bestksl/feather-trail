@@ -181,11 +181,21 @@ const ShuLink=(()=>{
     g.restore();
   }
 
-  function create(scene,T,season=1,leaves,city){
+  function create(scene,T,season=1,leaves,city,meadow){
     const tint=new T.Color(),dummy=new T.Object3D(),cube=new T.BoxGeometry();
     const blocks=[],trunks=[],crowns=[],homes=[];
     const positions=[],styles=[],faces=[],colors=[];
     const img=typeof document!=='undefined'?document.createElement('canvas'):null;
+    // One lazy contact mask for the full surveyed stretch. R is cast shade,
+    // G is the paved apron, with no new draws or frame-to-frame repaints.
+    const mask=img&&meadow?document.createElement('canvas'):null;
+    let paint,cover;
+    if(mask){
+      mask.width=1024;mask.height=384;
+      paint=mask.getContext('2d');
+      paint.setTransform(1/3,0,0,.25,136,592);
+      cover=new T.CanvasTexture(mask);cover.flipY=false;
+    }
     function add(mesh,name){
       mesh.name='山湖接驳 · '+name;
       scene.add(mesh);
@@ -199,16 +209,14 @@ const ShuLink=(()=>{
     // A continuous embankment under both carriageways, with its outermost
     // row sunk just below the level lake district. No gaps at junctions.
     function terrain(){
-      const p=[],ix=[],rgb=[],grid=new Map(),step=12;
-      const grass=[0x82a65c,0x62874b,0x999349,0x948461][season];
+      const p=[],ix=[],uv=[],grid=new Map(),step=12;
       function vertex(x,z){
         const key=x*8192+z;
         if(grid.has(key))return grid.get(key);
         const i=p.length/3,d=bankDistance(x,z);
         p.push(x,ground(x,z,d)-.055,z);
-        tint.setHex(grass).multiplyScalar((.87+.09*sin(x*.26+z*.19)+.12*cos(z*.48-x*.31))*
-          (.74+.26*ease(d,11,27)));
-        rgb.push(tint.r,tint.g,tint.b);
+        // The underlying 13.2 km meadow uses exactly this world-space UV.
+        uv.push(x/7,z/7);
         grid.set(key,i);return i;
       }
       for(let z=-2328;z< -1016;z+=step)for(let x=-516;x<2676;x+=step){
@@ -216,8 +224,23 @@ const ShuLink=(()=>{
         const a=vertex(x,z),b=vertex(x+step,z),c=vertex(x,z+step),d=vertex(x+step,z+step);
         ix.push(a,c,b,b,c,d);
       }
-      const g=geometry(p,ix);g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
-      add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true})),'路堤与林缘');
+      const g=geometry(p,ix);g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      const mat=meadow?.clone()||new T.MeshLambertMaterial({color:[0x82a65c,0x62874b,0x999349,0x948461][season]});
+      if(meadow)mat.onBeforeCompile=meadow.onBeforeCompile;
+      if(cover)mat.onBeforeCompile=s=>{
+        meadow.onBeforeCompile(s);
+        s.uniforms.corridor={value:cover};
+        s.vertexShader='varying float bankHeight;\n'+s.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n bankHeight=position.y;');
+        s.fragmentShader='uniform sampler2D corridor;varying float bankHeight;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 uvRoad=(landXZ+vec2(408.,2368.))/vec2(3072.,1536.);
+          vec2 local=texture2D(corridor,uvRoad).rg;
+          float contact=smoothstep(.82,1.45,bankHeight);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.22,.215,.19)*(.86+.25*sunlit),local.g*contact);
+          diffuseColor.rgb*=1.-.76*local.r*contact;`);
+      };
+      add(new T.Mesh(g,mat),'路堤与林缘');
     }
     terrain();
     // A section has a mitered normal at each survey vertex. Insert stations
@@ -351,6 +374,11 @@ const ShuLink=(()=>{
     function viaduct([a,b]){
       const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,l=length(a,b);
       const u=(b[0]-a[0])/l,v=(b[1]-a[1])/l,angle=atan2(-v,u),top=20.7;
+      if(paint){
+        paint.save();paint.translate(x+6,z+7);paint.rotate(-angle);
+        paint.fillStyle='#bf0000';paint.fillRect(-225,-10,450,20);
+        paint.restore();
+      }
       function at(s,t,y,w,h,d,c,roll=0){
         box(x+u*s-v*t,y,z+v*s+u*t,w,h,d,c,angle,roll);
       }
@@ -371,9 +399,13 @@ const ShuLink=(()=>{
         }
         at(side*43,0,top-2.45,2.9,1.18,16.3,0xc6c1b2);
         // A low sloped approach returns to the existing expressway.
-        const drop=top-.79,angle=atan2(-side*drop,192),len=hypot(192,drop);
-        at(side*151,0,top-drop*.5-.51,len,1.06,17.5,0x818384,angle);
-        for(const t of [-8.4,8.4])at(side*151,t,top-drop*.5+.38,len,.82,.6,0xc5bfb0,angle);
+        const drop=top-.79,slope=atan2(-side*drop,192),len=hypot(192,drop);
+        at(side*151,0,top-drop*.5-.51,len,1.06,17.5,0x818384,slope);
+        for(const t of [-8.4,8.4])at(side*151,t,top-drop*.5+.38,len,.82,.6,0xc5bfb0,slope);
+        // Continue the 6/14 m marking rhythm onto the inclined asphalt.
+        for(let s=63;s<245;s+=14)for(const t of [-3.8,0,3.8]){
+          at(side*s,t,top-(s-55)*drop/192+.048,6,.035,.15,pearl,slope);
+        }
         for(let i=0;i<5;i++){
           const s=55+19.2+i*38.4,h=top-(s-55)*drop/192;
           at(side*s,0,h/2-1.14,38.5,h-1.7,16.9,0x7c806a);
@@ -390,11 +422,16 @@ const ShuLink=(()=>{
     ];
     function tree(x,z,h){
       const y=ground(x,z)-.17,c=leafPalettes[season][Math.floor(rnd()*4)],a=rnd()*PI;
-      put(trunks,x,y+h*.32,z,h*.047,h*.65,h*.047,0x59473a);
-      const w=h*(.65+.35*rnd());
+      put(trunks,x,y+h*.32,z,h*.042,h*.65,h*.042,0x59473a);
+      const w=h*(.71+.39*rnd());
+      if(paint){
+        paint.fillStyle=season===3?'#7a0000a0':'#c10000c0';
+        paint.beginPath();paint.ellipse(x+h*.45,z+h*.41,w*.79,w*.58,.74,0,2*PI);paint.fill();
+        paint.fillRect(x-1.8,z-1.8,4.6,4.6);
+      }
       if(leaves){
-        for(let i=0;i<2;i++)put(crowns,x,y+h*.746,z,w,h*.78,1,c,a+i*1.57,.16*rnd()-.08,-.19-.35*rnd());
-        put(crowns,x,y+h*.64,z,w*.87,w*.87,1,c,a,0,-1.29);
+        for(let i=0;i<2;i++)put(crowns,x,y+h*.694,z,w,h*.82,1,c,a+i*1.57,.26*rnd()-.13,-.19-.35*rnd());
+        put(crowns,x,y+h*.65,z,w*.91,w*.91,1,c,a,0,-1.29);
       }else put(crowns,x,y+h*.73,z,w*.8,h*.66,w*.77,c,a);
     }
     function clear(x,z,r){
@@ -423,17 +460,52 @@ const ShuLink=(()=>{
     // Low concrete shop fronts and apartment bays fill sparse sections of
     // the urban fringe. The surveyed buildings belong to the lake scene.
     function block(x,z,w,d,h,a,i){
-      const y=ground(x,z),color=[0xd4cdbe,0xc7c9c5,0xe5decf,0xcbc5bb][i%4];
-      put(homes,x,y+h/2-2,z,w,h+4,d,color,a);
-      put(homes,x,y+h+.27,z,w+.7,.54,d+.68,0x888c90,a);
-      put(homes,x,y+h+1,z,w*.28,2.1,d*.44,0xc7c3bc,a);
-      box(x,y+3.79,z,w+.25,.54,d+2.2,i%2?0x367671:0xa45540,a);
+      const y=ground(x,z),color=[0xd4cdbe,0xbec8c8,0xe5decf,0xb2a497,0xcbd0cc][i%5];
+      const axis=cos(a),across=sin(a);
+      function unit(u,v,b,t,width,depth,c){
+        put(homes,x+axis*u+across*v,y+(b+t)/2,z+axis*v-across*u,width,t-b,depth,c,a);
+      }
+      if(paint){
+        paint.save();paint.translate(x,z);paint.rotate(-a);
+        paint.fillStyle='#00de00';paint.fillRect(-w*.5-6,-d*.5-7,w+12,d+14);
+        paint.fillStyle='#e00000a8';
+        for(const t of [.22,.58,.96])paint.fillRect(-w*.5+t*h*.75,-d*.5+t*h*.82,w,d);
+        paint.restore();
+      }
+      // Stepped wings, rooftop plant and darker stairwells break up the
+      // roofline. The plinth is buried far enough to meet the sloping verge.
+      unit(0,0,-5,h,w,d,color);
+      unit(0,0,h-.08,h+.44,w+.7,d+.68,[0x777c7d,0x989790,0x63737b][i%3]);
+      const side=i%2?1:-1;
+      unit(side*w*.22,-d*.07,h+.38,h+2.4,w*.23,d*.38,0xb4afa7);
+      if(i%3!==1)unit(-side*w*.22,0,-5,h+1.2,w*.18,d+1.4,0x7c8182);
+      if(i%3!==2)unit(-side*w*.47,0,-5,h*.61,w*.41,d+2.1,0xc1bbb1);
+      box(x,y+3.79,z,w+.25,.54,d+2.2,[0x447369,0x9e5946,0x5b7580][i%3],a);
       box(x,y+.82,z,w+.07,2.5,d+.17,0x425660,a);
     }
-    for(let i=0;i<8;i++)block(-113,-1497-60*i,39,17,10+3*(i%3),1.563,i);
+    for(let i=0;i<8;i++)block(-114+4*sin(i*3.68),-1497-60*i,35+6*cos(i*2.4),17,10+3*(i%3),1.563,i);
     for(let i=0;i<16;i++){
-      const x=411+i*47,z=-2044-.089*x-(i%2?68:-48);
-      if(abs(x-806)>48)block(x,z,29+rnd()*11,17,13+i%4*4.2,.089,i);
+      const x=411+i*47+8*cos(i*1.7),z=-2044-.089*x-(i%2?68:-48)+6*sin(i*4.33);
+      if(abs(x-806)>48)block(x,z,26+rnd()*16,15+4*rnd(),[16,24,20,13,26,17,12][i%7],.089,i);
+    }
+    // Irregular shelter belts along the outer cuts, leaving the planted
+    // avenue, access streets and all surveyed carriageways unobstructed.
+    for(let i=0;i<54;i++){
+      const x=64+i*15,side=i%2?1:-1;
+      const z=-2054-.089*x+side*(77+rnd()*54);
+      for(let j=0;j<6;j++){
+        const a=x+44*(rnd()-.5),b=z+31*(rnd()-.5);
+        if(clear(a,b,54)&&a<815)tree(a,b,5+12*rnd());
+      }
+    }
+    // Along the mountain side, smaller outlying copses carry the tree
+    // line into the foot of the relief without tessellating the entire DEM.
+    for(let i=0;i<27;i++){
+      const x=398+i*38,z=-2281-185*rnd();
+      for(let j=0;j<6;j++){
+        const a=x+87*(rnd()-.5),b=z+54*(rnd()-.5);
+        if(clear(a,b,102))tree(a,b,10+14*rnd());
+      }
     }
     for(let i=0;i<37;i++){
       const x=1240+i*27;
@@ -514,9 +586,9 @@ const ShuLink=(()=>{
     }
     instances(blocks,cube,solid,'G4001 跨线桥与路灯');
     instances(homes,cube,city||solid,'沿街建筑');
-    instances(trunks,new T.CylinderGeometry(.31,.52,1,5,1,true),solid,'行道树干');
+    instances(trunks,new T.CylinderGeometry(.31,.52,1,4,1,true),solid,'行道树干');
     instances(crowns,leaves?new T.PlaneGeometry():new T.DodecahedronGeometry(.5),leaves||solid,'行道树冠');
-    return {dispose(){atlas?.dispose()}};
+    return {dispose(){atlas?.dispose();cover?.dispose()}};
   }
   return {lake,gate,contains,distance,floor,ground,path,route,rideLane,chart,create};
 })();

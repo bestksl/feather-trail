@@ -393,9 +393,17 @@ const World = (() => {
       preload([6],'low').catch(()=>{});
     }
     if(typeof FieldFlock!=='undefined'&&(place<4||place===6||place===8)){
-      const island=place===6;
-      const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):[cam];
-      const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place));
+      const island=place===6,lake=place===8;
+      // The lake spawn is over water with no nearby escape branches.
+      // Vary each search centre once per outing. trailFlock still rolls
+      // just once and only uses real branches and clear feeding strips.
+      const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):
+        lake?Beiyan.plan.stations.map(({x,z,yaw})=>{
+          const angle=Math.random()*2*Math.PI,d=2+Math.random()*6;
+          return {x:x+d*Math.cos(angle),z:z+d*Math.sin(angle),yaw};
+        }):[cam];
+      const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place))&&
+        (!lake||Beiyan.waterDist(x,z)>.5);
       const supports=island?Laoshan.spots(4,false):Trail.perches(place);
       const seats=FieldFlock.trailFlock(starts,supports,footing,dry);
       land.roost=seats.length?FieldFlock.dayFlock(seats,footing):null;

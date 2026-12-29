@@ -92,7 +92,7 @@ const FieldAir=(()=>{
           float gaps=texture2D(mask,coords.zw,1.15).a;
           float sun=smoothstep(.18,.81,1.-mix(crown,gaps,.4-.31*shade.y));
           float glade=.7*sun+.30*shade.z;
-          float exposureShift=(glade-.405)*.79;
+          float exposureShift=(glade-.46)*.65;
           float amount=min(shade.w,shade.x*1.34)*exposureShift*${winter?'.42':'1.'}
              +shade.y*(.22*max(0.,gaps-.39)*(.36+.64*sun));
           vec3 tint=amount<0.?vec3(.026,.054,.11):mix(vec3(1.,.823,.407),vec3(.69,.97,1.),shade.y*.84);
@@ -276,6 +276,9 @@ const FieldAir=(()=>{
     const geo=new T.BufferGeometry();
     const pos=attribute(geo,'position',T.BufferAttribute,3,count+4);
     const cover=attribute(geo,'cover',T.BufferAttribute,2,count+4);
+    // Fade light to zero at exposed edges of this moving grid. A sloped
+    // path often supports just one quad, which otherwise reads as a bright tile.
+    const neighbours=mask?new Uint8Array(count):null;
     // Four spare vertices share the light pass. Only their uniform changes.
     for(let i=0;i<4;i++){
       pos.setXYZ(count+i,i&1?1:-1,0,i&2?1:-1);
@@ -352,13 +355,13 @@ const FieldAir=(()=>{
         return false;
       });
       let index=0,instances=0;
+      neighbours?.fill(0);
       for(let a=0;a<count;a++){
         const i=cx-half+a%size,j=cz-half+floor(a/size);
         const cell=cells[(i%size+size)%size+size*((j%size+size)%size)];
         if(reset||cell.i!==i||cell.j!==j)sample(cell,i,j);
         samples[a]=cell;
         pos.setXYZ(a,cell.x,Number.isFinite(cell.y)?cell.y+.015:0,cell.z);
-        cover.setXY(a,cell.tree,cell.bank);
       }
       const mid=samples[(count-1)/2];
       foliage=mid.tree;shore=mid.bank;
@@ -366,7 +369,9 @@ const FieldAir=(()=>{
         const a=samples[k],b=samples[k+1],c=samples[k+size],d=samples[k+size+1];
         if(!a.ready)detail(a,b,c,d);
         if(!a.flat)continue;
-        if(light&&a.tree+b.tree+c.tree+d.tree+a.bank+b.bank+c.bank+d.bank>.01){
+        if(light&&a.paved===b.paved&&a.paved===c.paved&&a.paved===d.paved&&
+            a.tree+b.tree+c.tree+d.tree+a.bank+b.bank+c.bank+d.bank>.01){
+          neighbours[k]++;neighbours[k+1]++;neighbours[k+size]++;neighbours[k+size+1]++;
           const idx=geo.index.array;
           idx[index++]=k;idx[index++]=k+size;idx[index++]=k+1;
           idx[index++]=k+1;idx[index++]=k+size;idx[index++]=k+size+1;
@@ -382,6 +387,13 @@ const FieldAir=(()=>{
       gi.instanceCount=instances;verge.visible=instances>0;
       grade.needsUpdate=shape.needsUpdate=anchor.needsUpdate=true;
       if(light){
+        for(let k=0;k<count;k++){
+          const cell=samples[k];
+          // All four quads must meet. Keep the existing paving shader's
+          // dapple dominant on roads and avoid spanning different heights.
+          const gain=neighbours[k]===4?(cell.paved?.22:.68):0;
+          cover.setXY(k,cell.tree*gain,cell.bank*gain);
+        }
         surfaceIndices=index;
         geo.index.array.set([count,count+2,count+1,count+1,count+2,count+3],index);
         pos.needsUpdate=cover.needsUpdate=geo.index.needsUpdate=true;

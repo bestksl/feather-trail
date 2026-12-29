@@ -383,6 +383,29 @@ const Dashu5Scene=(()=>{
       }
       mesh(geometry(p,uv,ix),terrain,'远山');
     }
+    // Mark only coarse cells along the surveyed waterline. Long spokes on
+    // shallow coves can otherwise skip several cells between radial samples.
+    const shoreCells=new Set();
+    for(const lake of S.lakes){
+      const ring=lake.outline;
+      for(let i=0;i<ring.length;i++){
+        const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+        const steps=max(1,Math.ceil(hypot(u-x,v-z)/2));
+        for(let k=0;k<steps;k++){
+          const a=x+(u-x)*k/steps,b=z+(v-z)*k/steps;
+          for(let m=floor((a-1.25)/8);m<=floor((a+1.25)/8);m++)
+            for(let n=floor((b-1.25)/8);n<=floor((b+1.25)/8);n++)shoreCells.add(m*1024+n);
+        }
+      }
+    }
+    const shoreline=(x,z)=>shoreCells.has(floor(x/8)*1024+floor(z/8));
+    // On an internal grid line both adjacent cells must sample the same
+    // bank height. Only join the coarse triangle at the outermost edge.
+    function bankWeight(x,z){
+      if(x%8===0&&(!shoreline(x-1,z)||!shoreline(x,z)))return 0;
+      if(z%8===0&&(!shoreline(x,z-1)||!shoreline(x,z)))return 0;
+      return 1;
+    }
     for(let x=-2560;x<1440;x+=160)for(let z=-1760;z<1440;z+=160){
       if(z===-1760)yield 74;
       const street=(x===0||x===160)&&z<=-1280;
@@ -415,7 +438,9 @@ const Dashu5Scene=(()=>{
       let sub;
       for(let i=1;i<=n;i++)for(let j=1;j<=n;j++){
         const a=x+j*span,b=z+i*span,k=i*(n+1)+j;
-        if(gardenPatch||stairGap(a-span*.5,b-span*.5)>span*.72+9){
+        const shore=shoreline(a-span*.5,b-span*.5);
+        const steps=!gardenPatch&&stairGap(a-span*.5,b-span*.5)<=span*.72+9;
+        if(!steps&&(!shore||gardenPatch)){
           ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
           continue;
         }
@@ -424,11 +449,12 @@ const Dashu5Scene=(()=>{
         for(let l=0;l<=span;l++)for(let m=0;m<=span;m++){
           const u=a-span+m,v=b-span+l,t=first+l*(span+1)+m;
           const raw=((span-max(l,m))*p[(k-n-2)*3+1]+min(l,m)*p[k*3+1]+abs(l-m)*p[(l>m?k-1:k-n-1)*3+1])/span;
-          const d=stairGap(u,v),bed=ground(u,v)-.005;
+          const d=steps?stairGap(u,v):Infinity,bed=ground(u,v)-.005;
           // Keep the render mesh under both ribbons where paths cross.
           const cut=max(0,min(1,(2.45-d)*1.45));
-          const apron=max(0,min(1,1-S.carriageGap(u,v)))*max(0,min(1,(9-d)*.5));
-          p.push(u,raw+(bed-raw)*min(1,max(0,(9-d)*.29))-.175*cut-.23*apron,v);
+          const apron=steps?max(0,min(1,1-S.carriageGap(u,v)))*max(0,min(1,(9-d)*.5)):0;
+          const bank=shore?bankWeight(u,v):0;
+          p.push(u,raw+(bed-raw)*min(1,max(bank,(9-d)*.29))-.175*cut-.23*apron,v);
           uv.push(u/7,v/7);
           if(l*m)ix.push(t-span-2,t-1,t,t-span-2,t,t-span-1);
         }
@@ -468,7 +494,9 @@ const Dashu5Scene=(()=>{
       const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
         lakeRay=mvPosition.xyz*mat3(viewMatrix);
-        lakeRim=length(modelMatrix[0].xyz)>100.?position.xy*1.06:vec2(0.);`);
+        // A circle's UV remains a unit disk even after its rim is moved
+        // onto the survey. The mesh scale is in metres, not a lake radius.
+        lakeRim=(uv-.5)*2.12;`);
       shader.fragmentShader=vary+`
         uniform sampler2D sky,waves;
         uniform vec3 deep,shallow;
@@ -482,8 +510,9 @@ const Dashu5Scene=(()=>{
         vec3 swell=texture2D(waves,wind*vec2(.012,.005)-time*vec2(.006,.001)).rgb-.5;
         // Long wave fronts across the light. Their heights share the
         // filtered blue channel of each slope sample, even at the horizon.
-        vec3 a=texture2D(waves,wind*vec2(.009,.054)+swell.xy*.005-time*vec2(.001,.009)).rgb-.5;
-        vec3 b=texture2D(waves,vec2(.043*p.x-.016*p.y,.017*p.x+.113*p.y)-time*vec2(.008,-.018)).rgb-.5;
+        vec2 flow=wind+vec2(3.2*swell.x+1.3*swell.z,1.4*swell.y);
+        vec3 a=texture2D(waves,flow*vec2(.009,.054)-time*vec2(.001,.009)).rgb-.5;
+        vec3 b=texture2D(waves,vec2(.043*p.x-.016*p.y,.017*p.x+.113*p.y)+a.xy*.017-time*vec2(.008,-.018)).rgb-.5;
         vec2 slope=(swell.xy*.078+a.xy*.144+b.xy*.134)*(.92+.48*swell.z);
         vec3 r=reflect(d,normalize(vec3(slope.x,1.,slope.y)));
         float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
@@ -491,9 +520,9 @@ const Dashu5Scene=(()=>{
         vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
         ${night?'reflection=vec3(.036,.098,.138)*dot(reflection,vec3(.26,.62,.12));':
           'reflection=mix(reflection,vec3(.072,.54,.84),.55);'}
-        float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
+        float shallows=smoothstep(.77,1.03,length(lakeRim)+swell.z*.044+a.x*.018);
         float pool=smoothstep(-.21,.28,swell.z+.26*a.z);
-        vec3 body=mix(deep,shallow,shallows+.16*pool*(1.-shallows))*(.87+.27*pool+.23*a.y);
+        vec3 body=mix(deep,shallow,shallows+.11*pool*(1.-shallows))*(.91+.15*pool+.15*a.y+.08*b.x);
         float fresnel=1.-clamp(abs(r.y)*.62+abs(d.y)*.38,0.,1.);
         fresnel*=fresnel;
         float gloss=.055+.66*fresnel*fresnel;
@@ -522,14 +551,24 @@ const Dashu5Scene=(()=>{
     water.customProgramCacheKey=()=>`dashu-water-${night?'night':winter?'winter':'day'}`;
     let shoreSample;
     for(const l of S.lakes){
-      const pool=new T.CircleGeometry(1,96),verts=pool.attributes.position;
+      // A straight chord across two unequal survey radii can cut off a
+      // cove. Interpolate the same angles as ground(), then tuck the last
+      // few centimetres into the rendered bank, never across a walkway.
+      const pool=new T.CircleGeometry(1,l.radial.length*4),verts=pool.attributes.position;
       for(let j=1;j<verts.count;j++){
         const x=verts.getX(j),y=verts.getY(j),r=l.edge(Math.atan2(-y,x));
-        verts.setXY(j,x*r,y*r);
+        let end=r;
+        const limit=r+4;
+        while(r>0&&end<limit){
+          const u=l.x+x*end,v=l.z-y*end;
+          if(terrainAt(u,v)>l.y+.025||end>=r*1.06&&S.trail(u,v,true)<.35)break;
+          end+=.25;
+        }
+        verts.setXY(j,x*end,y*end);
       }
       const part=mesh(pool,water,'水岸');
       shoreSample??=part;
-      part.rotation.x=-PI/2;part.scale.set(l.rx*1.06,l.rz*1.06,1);part.position.set(l.x,l.y,l.z);
+      part.rotation.x=-PI/2;part.position.set(l.x,l.y,l.z);
     }
     const boxes=[],rocks=[],clusters=new Map(),matrix=new T.Object3D(),ink=new T.Color();
     function instances(list,g,m,name,solid=false){
@@ -804,6 +843,8 @@ const Dashu5Scene=(()=>{
     }
     lanes.clear();
     const leaf=texture('bough'),leaves=lambert({map:leaf,alphaTest:.41,side:T.DoubleSide});
+    leaf.wrapS=leaf.wrapT=T.ClampToEdgeWrapping;
+    const bough=ForestLOD.bough();
     const wood=lambert({map:bark});
     // Keep the original material for decks and buildings. Only forest
     // meshes participate in the per-tree distance test.
@@ -812,7 +853,8 @@ const Dashu5Scene=(()=>{
     function foliageShader(shader){
       woodlandAir(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        vec4 leafTex=texture2D(map,vMapUv);
+        // Use the existing mip chain to filter sub-pixel leaves in motion.
+        vec4 leafTex=texture2D(map,vMapUv,.36);
         float l=dot(leafTex.rgb,vec3(.26,.63,.11));
         ${winter?`
         // Powder catches the upper, exposed sprays first. Keep the inner
@@ -832,7 +874,7 @@ const Dashu5Scene=(()=>{
         // legible without relying on extra lights, meshes or shadow maps.
         // The linear ramp rolls off before backlit yellow leaves clip in the lens.
         float sunlit=clamp((l+.117*(vMapUv.y-.5)-.049)*5.32,0.,1.);
-        leafTex.rgb=leafTex.rgb*mix(vec3(.72,1.19,1.97),vec3(1.95,1.65,1.16),sunlit)
+        leafTex.rgb=leafTex.rgb*mix(vec3(.72,1.19,1.97),${season===0?'vec3(2.19,1.78,1.06)':'vec3(1.85,1.59,1.19)'},sunlit)
           +mix(vec3(.018,.033,.071),vec3(.092,.076,.023),sunlit);
         `}
         diffuseColor*=leafTex;`);
@@ -991,7 +1033,7 @@ const Dashu5Scene=(()=>{
       if(fork!==0)sprout(elbow,-side*(.35+rand()),s*.44,fork===2?-.23:.29,.034);
       if(fork>=2)sprout(bud,side*1.46,s*.18,.21,.015);
       if(fork===3)sprout(knee,-side*1.38,s*.48,.62,.043);
-      if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI]);
+      if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI,0,x,z]);
       const tip=point(1,r,0);
       tip.style=style;
       // Limit foot travel to this branch's heel/contact/toe saddle.
@@ -1415,8 +1457,10 @@ const Dashu5Scene=(()=>{
       const y=ground(x,z);
       const near=stations.some(s=>abs(s.x-x)<14&&abs(s.z-z)<14);
       if(near&&margin>1.4)return;
-      const bloom=season===0&&pick()<.055;
-      const tone=bloom?0xf5b3ba:hues[floor(3*pick())];
+      // Seasonal colour and leaf loss must not advance the layout stream.
+      // Keep the summer draws for every trunk, rock and trail shoulder.
+      const tint=pick(),bloom=season===0&&tint<.055;
+      const tone=bloom?0xf5b3ba:hues[floor(3*tint)];
       const patch=cell(x,z);
       if(depth>4&&margin>3.2&&!near&&pick()<.26){
         const h=5.1+5.6*pick(),r=.068+.085*pick();
@@ -1428,9 +1472,9 @@ const Dashu5Scene=(()=>{
       }
       const r=min(margin*.91,near?.52:depth<3?1.26:3.4,(.46+pick()*1.48)*(depth>4?1.95:1));
       const angle=pick()*PI;
-      if(winter&&pick()>.48)return;
-      for(let k=0;k<2;k++)patch.leaves.push([x,y+r*.29,z,r*1.82,r*1.24,1,tone,angle+k*1.58]);
-      if(depth>4&&pick()<.41)patch.leaves.push([x+.27*r,y+.84*r,z,r*1.66,r*1.22,1,tone,angle+.93]);
+      const leafy=!winter||(forestSeed&255)<123;
+      if(leafy)for(let k=0;k<2;k++)patch.leaves.push([x,y+r*.29,z,r*1.82,r*1.24,1,tone,angle+k*1.58]);
+      if(depth>4&&pick()<.41&&leafy)patch.leaves.push([x+.27*r,y+.84*r,z,r*1.66,r*1.22,1,tone,angle+.93,0,x,z]);
       if(depth<5&&pick()<.31&&margin>1.08){
         const size=min(.99,r)*(.48+pick()*.68);
         bank(x,z).stone.push([x,y,z,size,size*(.56+pick()*.54),size*.83,winter?0xd3d8d5:0x908b75,angle,.28-pick()*.56]);
@@ -1508,10 +1552,11 @@ const Dashu5Scene=(()=>{
             for(const depth of [1+pick()*2.2,3.6+pick()*6,10+pick()*17]){
               if(pick()<density)pocket(...pos(depth),depth);
             }
-            if(!winter&&pick()<density){
+            if(pick()<density){
               const [u,v]=pos(.42+pick()*.66);
               if(S.trail(u,v,true)<.38||openView(u,v))continue;
               const scale=.25+.45*pick(),angle=pick()*PI;
+              if(winter)continue;
               for(let j=0;j<2;j++)bank(u,v).fern.push([u,ground(u,v)+scale*.36,v,scale*1.72,scale,1,
                 season===2?0xb5934f:0xb2d966,angle+1.57*j]);
             }
@@ -1856,28 +1901,38 @@ const Dashu5Scene=(()=>{
           im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
         }
       }
-      // Forked orchard trees. Use the same bark and cutout boughs as
-      // the woodland, with flatter, asymmetric fans on the branch tips.
+      // Stable orchard spacing and forks, independent of the wildlife seed.
       {
         const st=stations[27],sprays=[],roots=[],settling=[];
-        const colours=[[0xffbcce,0xf595ab,0xffdfdc],[0xb1ca68,0x99b762,0x759449],
+        const colours=[[0xffc4bd,0xee98a1,0xffe2d1],[0xb1ca68,0x99b762,0x759449],
           [0xd9ac51,0xca7738,0xc98746],[0xc4cfce,0x94a4a5,0xdadede]][season];
+        const nearby=[];
+        for(const b of clusters.values())if(abs(b.x-st.x)<90&&abs(b.z-st.z)<90)
+          for(const [x,,z] of b.near)if(abs(x-st.x)<24&&abs(z-st.z)<24)nearby.push([x,z]);
         for(let k=0;k<90;k++){
           const a=k*2.399,rr=7.2+14*((k*13)%23)/22,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
-          if(S.trail(x,z,true)<1.3||!S.walkable(x,z)||S.board(x,z))continue;
-          const y=terrainAt(x,z),h=2.8+1.0*((k*5)%6)/5,batch=cell(x,z);
+          if(S.trail(x,z,true)<1.4||!S.walkable(x,z)||S.board(x,z)||
+             nearby.some(([u,v])=>(x-u)**2+(z-v)**2<2.1**2))continue;
+          nearby.push([x,z]);
+          const y=terrainAt(x,z),h=3.32+.64*sin(3.79*k),batch=cell(x,z);
           shade.fillStyle='rgba(17,24,19,.53)';shade.beginPath();
           shade.ellipse((x+2480-h*.24)*.384,(z+2000+h*.47)*.384,.82,1.04,.42,0,PI*2);
           shade.fill();
-          addTrunk(batch,[x,y+h*.25-.09,z,.16,h*.54+.24,.16,0x99735c],y,h,4);
+          addTrunk(batch,[x,y+h*.21-.08,z,.16,h*.42+.2,.16,0x99735c],y,h,4);
           batch.far.push([x,y+h*.68,z,4.9,h*1.3,1,colours[k%3]]);
-          for(let j=0;j<4;j++){
-            const aa=j*1.571+k*.4,rd=.82+.45*((k+j)%3)/2;
-            const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.72+.22*sin(aa*3));
-            limb(batch,[[x,y+h*.4,z],[x+.36*(u-x),y*.48+t*.52+.28,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
-            roots.push(x,z,x,z);
+          const forks=3+k%3;
+          for(let j=0;j<forks;j++){
+            const seed=2.71*k+5.12*j,aa=j*2*PI/forks+k*.4+.21*sin(seed),rd=.98+.31*cos(seed*2.4);
+            const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.74+.14*sin(seed*1.71));
+            limb(batch,[[x,y+h*.39,z],[x+.36*(u-x),y*.48+t*.52+.21,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
             if(!night&&(season===0||season===2))settling.push(u,t,v,t-terrainAt(u+1.8,v-.68));
-            for(let l=0;l<2;l++)sprays.push([u,t+.14,v,2.14,1.48,1,colours[(k+j+l)%3],aa+l*1.57,.26*sin(k+j)]);
+            const size=(winter?.72:1)*(.98+.15*sin(seed+.63));
+            for(let l=0;l<3;l++){
+              const yaw=aa+2*PI*l/3+.17*sin(seed+l),offset=.22*size;
+              roots.push(x,z);
+              sprays.push([u+sin(yaw)*offset,t+.08+.15*cos(seed+l),v+cos(yaw)*offset,
+                1.87*size,1.46*size,size,colours[(k+j+l)%3],yaw,.32*sin(seed+l)]);
+            }
           }
         }
         canopy.needsUpdate=true;
@@ -1892,11 +1947,18 @@ const Dashu5Scene=(()=>{
             vec4 flower=texture2D(map,vMapUv);
             float shade=dot(flower.rgb,vec3(.26,.63,.11));
             float petal=smoothstep(.01,.32,shade+.14*(vMapUv.y-.53));
-            vec3 blossom=mix(vec3(.46,.39,.59),vec3(1.36,1.26,1.18),petal);
+            vec3 blossom=mix(vec3(.51,.41,.42),vec3(1.32,1.27,1.19),petal);
             diffuseColor*=vec4(blossom,flower.a);
           `);
         };
-        const flowers=new T.PlaneGeometry();
+        // Each bough curves around its own tip. Three lobes share a single
+        // instanced draw and the same LOD anchor as their trunk and forks.
+        const flowers=new T.PlaneGeometry(1,1,2,2),pos=flowers.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const x=pos.getX(i),y=pos.getY(i);
+          pos.setXYZ(i,x*(1-.24*y),y-.24*x*x,.16+.13*y-1.12*x*x-.74*y*y);
+        }
+        flowers.computeVertexNormals();
         flowers.setAttribute('trunkXZ',new T.InstancedBufferAttribute(new Float32Array(roots),2));
         orchard=instances(sprays,flowers,bloom,'桃花岛 · 花冠');
       }
@@ -2328,11 +2390,15 @@ const Dashu5Scene=(()=>{
         const color=i%8===4?new T.Color(0xe5d7ac):(i%8===2||i%8===6?dark:white).color;
         bodies.setColorAt(i,color);heads.setColorAt(i,color);
         wings.setColorAt(i*2,color);wings.setColorAt(i*2+1,color);
-        const rx=11+(i%5)*3.5,rz=9+(i%3)*4.5;
+        // Nested circuits and two flight levels keep passing pairs apart
+        // even when the faster bird laps its neighbour. The outermost
+        // wing still clears the curved net at the top of the glide.
+        const lane=i%5,rx=11+lane*3.5,rz=9+lane*2.25;
         const roof=18*Math.sqrt(1-Math.max((rx+1)/30,(rz+1)/26)**2);
-        const size=.60+.045*(i%5);
-        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,h:wy+min(9+(i%5)*2.8,roof+2.4),
-          size,beat:2.72/size,period:7+i%3,off:i*.47});
+        const size=.60+.045*lane;
+        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,
+          h:wy+min(9+lane*2.8,roof+2.4)-(i<5?2.9:0),
+          size,beat:2.72/size*(1+.037*sin(i*2.37)),period:7+i%3,off:i*.47});
       }
       const prevTick=districtTick;
       districtTick=(lx,lz,t)=>{
@@ -2382,7 +2448,7 @@ const Dashu5Scene=(()=>{
     // 5.0 scenic polish: summit square, bridge lookouts/interpretation, zoo
     // peacock garden + info boards, and light trailside flowers. Kept off the
     // mapped trails; no height/grid or route changes.
-    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush});
+    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt});
     yield 83;
     // 全山定位：其余还没有站牌的站，各立一块小木牌（站名 + 海拔）。
     // 西扩、山门、开福寺、动物园已有设计过的牌，不重复；6 个登山路标站沿用原路标。
@@ -2494,7 +2560,18 @@ const Dashu5Scene=(()=>{
         a.limbs=mesh(sticks,branches,'栖枝',true);
         a.wood=null;
       }
-      a.cards=instances(a.leaves,plane,leaves,'林冠');
+      // Resolve after night-time pruning so branch-tip sprays cannot lose
+      // their parent index. Only the two root coordinates vary per instance.
+      if(a.leaves.length){
+        const roots=new Float32Array(2*a.leaves.length);
+        for(let i=0;i<a.leaves.length;i++){
+          const fan=a.leaves[i];
+          roots[2*i]=fan[9]??fan[0];roots[2*i+1]=fan[10]??fan[2];
+        }
+        const foliage=bough.clone();
+        foliage.setAttribute('trunkXZ',new T.InstancedBufferAttribute(roots,2));
+        a.cards=instances(a.leaves,foliage,leaves,'林冠');
+      }
 
       a.parts=[a.trunks,a.limbs,a.cards].filter(Boolean);
       for(const m of a.parts)m.visible=false;

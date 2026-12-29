@@ -34,7 +34,7 @@ function nursery(season=1,n=1){
     forest.update(camera,altitude,bird,freeze);
     return twigs.count;
   }
-  return {frame,twigs,remote,local,fans};
+  return {frame,twigs,remote,local,fans,camera,forest};
 }
 const {frame,twigs,remote}=nursery();
 const full=frame(),stable=twigs.instanceMatrix.version;
@@ -58,9 +58,15 @@ assert.equal(dense.frame(),6*25+6*4);
 SceneQuality.level='low';
 assert.equal(dense.frame(0,false,true),6*25+6*4,'exposure freezes the preview choice');
 assert.equal(dense.frame(),3*7+9*4);
-SceneQuality.level='high';FramePace.scale=.8;
-assert.equal(dense.frame(),3*7+9*4);
-FramePace.scale=1;
+SceneQuality.level='high';
+assert.equal(dense.frame(),6*25+6*4);
+const versions=[dense.twigs,dense.fans].map(m=>m.instanceMatrix.version);
+for(const scale of [.9,.8,.7,.84,.83,1]){
+  FramePace.scale=scale;
+  assert.equal(dense.frame(),6*25+6*4);
+  assert.deepEqual([dense.twigs,dense.fans].map(m=>m.instanceMatrix.version),versions,
+    'resolution changes must not rebuild branches on a stationary camera');
+}
 const snow=nursery(3);
 assert.ok(snow.frame()>0);
 assert.equal(snow.fans.count,0,'no new deciduous leaf sprays in winter');
@@ -72,4 +78,28 @@ snow.frame(60,true,false,62,-.4);
 assert.ok(snow.remote.visible,'keep a distant subject tree in detail even from above');
 snow.frame();
 assert.ok(snow.local.visible&&!snow.remote.visible,'restore the local grove on descent');
+// A camera pass and its reflections must choose the same crown.
+const shot=nursery(),canopy=shot.fans.geometry.attributes.position;
+assert.equal(canopy.count,9);
+assert.ok(canopy.getX(4)===0&&canopy.getY(4)===0&&canopy.getZ(4)===0,'branch tip moved');
+assert.ok(Math.abs(canopy.getZ(3))>.1&&Math.abs(canopy.getZ(7))>.06,'edge-on bough is flat');
+const programs=['leaves','far','trunk','limb','orchard'].map(kind=>{
+  const mat=new THREE.MeshLambertMaterial(),shader={...THREE.ShaderLib.lambert,uniforms:{}};
+  shot.forest.install(mat,kind);
+  mat.onBeforeCompile(shader);
+  return shader;
+});
+const {treeOrigin,treeRange}=programs[0].uniforms;
+assert.ok(programs.every(p=>p.uniforms.treeOrigin===treeOrigin&&p.uniforms.treeRange===treeRange));
+assert.ok(programs[0].vertexShader.includes('detailWeight(trunkXZ)'),'loose spray has its own LOD');
+assert.ok(programs[4].vertexShader.includes('detailWeight(trunkXZ)')&&
+  programs[4].fragmentShader.includes('treeFade'),'orchard must fade from its own root');
+assert.equal(shot.frame(2),full);
+assert.equal(treeOrigin.value.y,2);
+assert.equal(treeRange.value,96);
+assert.equal(shot.frame(0,false,false,42),0);
+assert.equal(treeRange.value,48);
+assert.equal(shot.frame(0,false,false,62),0);
+assert.equal(treeRange.value,0);
+assert.ok(shot.frame(0,true)>full,'AF not restored');
 console.log('PASS forest budget, hysteresis, distant focus, freeze, altitude and winter');

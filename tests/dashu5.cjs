@@ -94,11 +94,13 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           }
         }
         if(!(beats[0]>beats[1]&&beats[1]>=8))throw Error('aviary beat counts '+beats);
-        for(const t of [0,4,7,11,15,18,23]){
+        // The old crossing ellipses put birds 5 and 10 only 7 cm apart at 407 s.
+        for(const t of [0,4,7,11,15,18,23,407,1100,3600]){
           World.field.prepare(t,[],camera);
           if(!wings.visible||!body.visible)throw Error('aviary hidden near entrance');
           for(let i=0;i<body.count;i++){
             const c=at(body,i),v=at(head,i).sub(c);
+            for(let j=0;j<i;j++)if(c.distanceTo(at(body,j))<1.2)throw Error('aviary collision '+[t,i,j]);
             if((c.x-birds.x)*v.z-(c.z-birds.z+26)*v.x<1)throw Error('backwards aviary bird');
             for(const side of [-1,1]){
               const p=at(wings,2*i+(side>0?1:0),side*.37);

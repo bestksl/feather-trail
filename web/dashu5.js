@@ -209,25 +209,33 @@ const Dashu5=(()=>{
     }
     for(const l of lakeData){
       if(abs(x-l.x)>140||abs(z-l.z)>140)continue;
-      const r=radius(l,x,z);
+      const shore=max(.01,edgeOf(l,Math.atan2(z-l.z,x-l.x)));
+      const d=hypot(x-l.x,z-l.z),r=d/shore,edge=d-shore;
       if(trailLakes.has(l)){
-        if(r<1)h=l.y-.22-.73*smooth((1-r)*10);
+        if(r<1)h=l.y-.14-.81*smooth((1-r)*10);
         else if(r<1.5){
-          const edge=hypot(x-l.x,z-l.z)*(1-1/r);
-          h+=(l.y-.22-h)*smooth(1-edge/2);
+          h+=(l.y-.14-h)*smooth(1-edge/2);
         }
       }else if(l===peachLake&&r<1.5){
         // The lakeside path is only 5.6 m from the water. A percentage
         // of the long radius cut into the path on its long side. Measure
         // this bank in metres, with a shallow toe below the waterline.
-        const edge=hypot(x-l.x,z-l.z)-edgeOf(l,Math.atan2(z-l.z,x-l.x));
         if(edge<4){
           const toe=l.y-.21-.74*smooth(-edge/2.6);
           h=toe+(h-toe)*smooth(edge/4);
         }
-      }else if(r<1.26){
-        const target=l.y-.95;
-        h+=(target-h)*smooth((1.25-r)/.14)*smooth((1.25-r)/.10);
+      }else if(r<1.25){
+        // Keep the surveyed waterline at the foot of the bank. The old
+        // flat bed extended past the water mesh, leaving a dry trench.
+        const toe=l.y-.14-.81*smooth(-edge/1.45);
+        h=toe+(h-toe)*smooth(edge/min(3.6,shore*.18));
+      }
+      // A low strand rises through the edge of the water on the flat,
+      // wooded banks. Fade it into the original ground before the paths.
+      if(edge>=0&&edge<max(4,shore*.24)){
+        const foot=l===peachLake?.21:.14;
+        const lip=l.y-foot+(.2+foot)*smooth(edge/min(1.6,shore*.066));
+        h+=max(0,lip-h)*smooth((max(4,shore*.24)-edge)/max(2,shore*.1));
       }
     }
     if(court(x,z)){
