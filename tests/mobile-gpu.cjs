@@ -47,11 +47,11 @@ async function check(browser,mode,mobile=true){
         };
         gl.generateMipmap=function(...args){mips++;return generate.apply(this,args)};
         const before=r.getScissor(new THREE.Vector4());
-        function draw(mode){
+        function draw(mode,subject=null){
           camera.dataset.finder=mode==='dot'?'dot':'evf';
           cam.thermal=mode==='heat';
           sceneY=screenY=taps=-1;mips=0;
-          World.draw(20,group,null,0,mode==='photo',mode!=='travel');
+          World.draw(20,group,subject,0,mode==='photo',mode!=='travel');
           if(r.getScissorTest()||!r.getScissor(new THREE.Vector4()).equals(before)||r.getRenderTarget())
             throw Error('Leaked clipping or target after '+mode);
           if(gl.getError()!==gl.NO_ERROR)throw Error('GL error during '+mode);
@@ -67,6 +67,18 @@ async function check(browser,mode,mobile=true){
           const dot=draw('dot'),full=pixels();
           const evf=draw('evf'),cropped=pixels();
           const diff=full.reduce((n,v,i)=>n+(v!==cropped[i]),0);
+          // A vertical streak can sample below the visible bottom row.
+          // Apply the maximum trail to the same frozen pose in both views.
+          const bird=group.find(b=>b.eye&&b.depth>0);
+          const original=bird.flight,streak=cam.streak;
+          let sweep,sweepDiff;
+          try{
+            bird.flight=true;cam.streak=[0,cam.h];
+            draw('dot',bird.key);
+            const all=pixels();
+            sweep=draw('evf',bird.key);
+            sweepDiff=pixels().reduce((n,v,i)=>n+(v!==all[i]),0);
+          }finally{bird.flight=original;cam.streak=streak}
           const travel=draw('travel'),photo=draw('photo');
           const busy=Object.getOwnPropertyDescriptor(FieldMedia,'busy');
           let video;
@@ -76,11 +88,13 @@ async function check(browser,mode,mobile=true){
           }finally{Object.defineProperty(FieldMedia,'busy',busy)}
           draw('heat');
           const heat=draw('heat'),again=draw('evf');
-          return {w,h,diff,evf,dot,travel,photo,video,heat,again};
+          return {w,h,diff,sweepDiff,sweep,evf,dot,travel,photo,video,heat,again};
         }finally{r.render=render;gl.generateMipmap=generate;cam.thermal=false;camera.dataset.finder='evf'}
       });
       console.log(mobile?'touch':'desktop',mode,stats);
       assert.equal(stats.diff,0);
+      assert.equal(stats.sweepDiff,0);
+      assert.equal(stats.sweep.sceneY,stats.evf.sceneY-Math.ceil(stats.h*.026));
       assert.equal(stats.evf.sceneY,Math.floor(stats.h*.18)-24);
       assert.equal(stats.evf.screenY,Math.floor(stats.h*.18));
       assert.ok(stats.evf.mips>0);
