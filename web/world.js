@@ -324,6 +324,10 @@ const World = (() => {
   function dispose(){
     if(!scene)return;
     programsReady=false;
+    // Three r160 keeps the last instanced raycast's geometry and material
+    // on a shared scratch mesh. Its shader callbacks can retain a whole
+    // retired forest even after dispose(). Leave only an empty batch there.
+    new T.InstancedMesh(undefined,undefined,0).raycast(occlusion,[]);
     dropLight();dropStill();dropPrint();dropCopy();
     air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
@@ -343,7 +347,10 @@ const World = (() => {
     spriteTex.forEach(tex=>tex.dispose());spriteTex.clear();
     for(const r of rigs.values())if(!geometries.has(r.geometry))r.geometry.dispose();
     if(restSample){
-      restSample.traverse(o=>{o.geometry.dispose();o.material.dispose()});
+      restSample.traverse(o=>{
+        if(o.isInstancedMesh)o.dispose();
+        o.geometry.dispose();o.material.dispose();
+      });
       restSample.material.map.dispose();restSample=null;
     }
     for(const copy of warmBirds.children)copy.material.dispose();
@@ -1272,9 +1279,22 @@ const World = (() => {
       // Compile their articulated, perched, shadow and food materials too.
       restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
       restSample.add(footShadow());
-      restSample.add(new T.Mesh(new T.PlaneGeometry(),rigMaterial(restSample.material.map)));
-      restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()));
-      restSample.add(new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})));
+      const map=restSample.material.map,side=T.DoubleSide;
+      const sample=material=>restSample.add(new T.Mesh(new T.PlaneGeometry(),material));
+      sample(rigMaterial(map));
+      sample(new T.MeshBasicMaterial());
+      sample(new T.MeshBasicMaterial({side}));
+      sample(new T.MeshBasicMaterial({side,vertexColors:true}));
+      // A new insect replaces the previous one as the player walks.
+      // Retain just their common shader variants, not the old models.
+      if(typeof FieldInsects!=='undefined'){
+        sample(new T.MeshPhongMaterial({side,vertexColors:true}));
+        sample(new T.MeshPhongMaterial({side,vertexColors:true,map,bumpMap:map}));
+        sample(new T.MeshPhongMaterial({map,side,transparent:true,alphaTest:.06,forceSinglePass:true}));
+        sample(new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+        const trace=new T.MeshBasicMaterial({map,side,transparent:true,depthWrite:false,forceSinglePass:true});
+        restSample.add(new T.InstancedMesh(new T.PlaneGeometry(),trace,1));
+      }
     }
     renderer.compile(restSample,camera,scene);
     for(const sample of land.lensSamples||[])renderer.compile(sample,camera,scene);
