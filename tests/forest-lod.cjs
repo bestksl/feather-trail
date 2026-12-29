@@ -28,7 +28,16 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
       const version=()=>parts.map(o=>o.instanceMatrix.version).join('-');
       const check=(value,msg)=>{if(!value)throw Error(msg)};
       check(parts.length===3&&roots&&branches.length,'missing forest batches');
-      for(const m of branches)check(m.geometry.getAttribute('trunkXZ').count===m.geometry.getAttribute('position').count,'detached branch');
+      const axis=new THREE.Vector3(),offset=new THREE.Vector3(),point=new THREE.Vector3();
+      for(const m of branches){
+        const {position,trunkXZ,branchOffset}=m.geometry.attributes;
+        check(trunkXZ.count===position.count&&branchOffset?.count===position.count,'detached branch');
+        for(let i=0;i<position.count;i++){
+          point.fromBufferAttribute(position,i).sub(offset.fromBufferAttribute(branchOffset,i));
+          if(i%6===0)axis.copy(point);
+          else check(point.distanceToSquared(axis)<1e-6,'branch ring has no common centre');
+        }
+      }
       const grass=scene.getObjectByName('林缘 · 风草');
       check(grass?.geometry.isInstancedBufferGeometry&&grass.geometry.instanceCount<=39*39,'unbounded meadow');
       const {anchor,shape}=grass.geometry.attributes;
@@ -107,7 +116,7 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
         renderer.readRenderTargetPixels(rt,0,0,size,size,rgba);
         return (x,y)=>rgba[4*(x+size*y)+1]>0;
       }
-      let ink=0,drift=0;
+      let ink=0,drift=0,widths;
       try{
         const first=mask(0),turned=mask(Math.PI/2);
         for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -115,6 +124,29 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
           if(first(x,y)!==turned(y,size-1-x))drift++;
         }
         check(ink>400&&drift<ink*.015,'unstable distant silhouette '+drift+'/'+ink);
+        // At (0,0) the mobile LOD band runs from 84 to 96 m. Isolate a
+        // horizontal strip so the measured thickness excludes foliage.
+        testScene.remove(stand);
+        const bark=new THREE.MeshBasicMaterial(),strip=new THREE.PlaneGeometry(2,.2);
+        const forest=ForestLOD.create({scene:testScene,clusters:new Map(),perchRoots:new Map(),
+          mobile:true,wood:bark,fronds:bark,canopy:bark});
+        forest.install(bark,'limb');
+        strip.setAttribute('trunkXZ',new THREE.BufferAttribute(new Float32Array(8),2));
+        strip.setAttribute('branchOffset',new THREE.Int16BufferAttribute([0,3277,0,0,3277,0,0,-3277,0,0,-3277,0],3,true));
+        testScene.add(new THREE.Mesh(strip,bark));
+        lens.fov=2;lens.updateProjectionMatrix();lens.rotation.z=0;
+        widths=[84,93,94.5,96].map(distance=>{
+          lens.position.z=distance;lens.updateMatrixWorld(true);
+          forest.update(lens,1.6,null,false);
+          const inside=mask(0);
+          let width=0;
+          for(let y=0;y<size;y++)if(inside(size/2,y))width++;
+          return width;
+        });
+        for(const part of testScene.children){part.geometry.dispose();part.dispose?.()}
+        bark.dispose();
+        check(widths[0]>widths[1]&&widths[1]>widths[2]&&widths[2]>0&&widths[3]===0,
+          'abrupt branch cutoff '+widths);
       }finally{renderer.setRenderTarget(prev);rt.dispose();stand.dispose()}
       // Find a real resident rather than assuming a particular bird or perch.
       let shot,subject;
@@ -167,7 +199,7 @@ const {chromium}=require('playwright'),server=require('../preview/server.cjs').c
         if(short)break;
       }
       check(short>0,'no feeding patch tested');
-      return {views,ink,drift,peak,n,ms,short,bird:subject.id,depth:subject.depth,shot};
+      return {views,ink,drift,widths,peak,n,ms,short,bird:subject.id,depth:subject.depth,shot};
     });
     const {shot,...stats}=result;
     assert.deepEqual(errors,[]);
