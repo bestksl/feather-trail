@@ -4,6 +4,8 @@ window.FieldAccount=(()=>{
   const online=!document.documentElement.hasAttribute('data-offline')&&/^https?:$/.test(location.protocol);
   let user=null,enabled=false,cloud=[],cloudSave=false,tasks=Promise.resolve(),error='',busy=false;
   const pendingPrefs=new Map();
+  let cameraRecord,cameraBase,writingCamera,cameraRetry;
+  const cameraID=p=>[p?.body,p?.optic,p?.sight].join('/');
   const by=id=>document.getElementById(id);
   const prefix=()=>user?'xy:player:'+user.albumKey+':':'xy:';
   const key=k=>['volume','quality','finderSeen','gyroGain','gyroEnabled','mouseGain'].includes(k)?'xy:'+k:prefix()+k;
@@ -17,6 +19,7 @@ window.FieldAccount=(()=>{
       const build=document.documentElement.dataset.build;
       if(build&&(path==='rank'||path==='rank?board=journal'||path==='history'))opts.headers={'X-Game-Build':build};
       if(body)Object.assign(opts,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      if(path==='preferences')opts.keepalive=true;
       const r=await (session?.response||fetch('/api/'+path,opts));
       if(initial&&r.status===404)return {enabled:false};
       if(signal&&!r.ok)
@@ -273,24 +276,40 @@ window.FieldAccount=(()=>{
     enabled=true;user=data.user;cloud=data.birds||[];if(typeof data.cloudSave==='boolean')cloudSave=data.cloudSave;
     if(!user)return;
     rememberDevice(data).catch(()=>{});
-    for(const part of ['skin','camera']){
-      try{
-        const changes=JSON.parse(localStorage.getItem(key('unsent-'+part)));
-        if(changes)pendingPrefs.set(part,changes);
-      }catch{}
-    }
-    cachePrefs(user.preferences);
-  }).finally(()=>accountStage('')):Promise.resolve();
-  function cachePrefs(prefs){
-    prefs=Object.assign({},prefs,...pendingPrefs.values());
     try{
-      if(prefs.skin)localStorage.setItem(key('playerSkin'),prefs.skin);
-      if(prefs.body){
-        const {body,optic}=Shelf.choose(prefs.body,prefs.optic);
-        if(body.id===prefs.body&&optic.id===prefs.optic){
-          for(const k of ['body','optic','sight'])localStorage.setItem(key(k),prefs[k]);
+      const skin=JSON.parse(localStorage.getItem(key('unsent-skin')))?.skin;
+      if(skin)pendingPrefs.set('skin',{skin});
+    }catch{}
+    try{
+      cameraRecord=localStorage.getItem(key('unsent-camera'));
+      const saved=JSON.parse(cameraRecord);
+      if(saved?.body){
+        const {body,optic}=Shelf.choose(saved.body,saved.optic);
+        if(body.id===saved.body&&['dot','evf'].includes(saved.sight)){
+          if(Array.isArray(saved.base))cameraBase=saved.base;
+          pendingPrefs.set('camera',{body:body.id,optic:optic.id,sight:saved.sight});
+          reconcileCamera();
         }
       }
+    }catch{}
+    cachePrefs();
+  }).finally(()=>accountStage('')):Promise.resolve();
+  function camera(){
+    const prefs=pendingPrefs.get('camera')||user?.preferences;
+    if(!prefs?.body)return;
+    const rig=Shelf.choose(prefs.body,prefs.optic);
+    // A retired lens should only change the lens, never the camera brand.
+    if(rig.body.id===prefs.body)return {...rig,sight:prefs.sight==='dot'?'dot':'evf'};
+  }
+  function cachePrefs(){
+    const skin=pendingPrefs.get('skin')?.skin||user.preferences?.skin;
+    try{if(skin)localStorage.setItem(key('playerSkin'),skin)}catch{}
+    const rig=camera();
+    if(!rig)return;
+    try{
+      localStorage.setItem(key('body'),rig.body.id);
+      localStorage.setItem(key('optic'),rig.optic.id);
+      localStorage.setItem(key('sight'),rig.sight);
     }catch{}
   }
   function absorb(data,reset=false){
@@ -319,14 +338,49 @@ window.FieldAccount=(()=>{
   function remember(part,changes){
     const name=key('unsent-'+part);
     if(changes)pendingPrefs.set(part,changes);else pendingPrefs.delete(part);
+    if(part==='camera'){
+      clearTimeout(cameraRetry);
+      // A rapid second selection can precede the first server response.
+      // Either state may be the last one acknowledged when this page closes.
+      try{
+        if(changes){
+          cameraBase=[cameraID(user.preferences)];
+          if(writingCamera)cameraBase.push(cameraID(writingCamera));
+          const record=JSON.stringify({...changes,base:cameraBase});
+          localStorage.setItem(name,record);
+          cameraRecord=record;
+        }else if(localStorage.getItem(name)===cameraRecord)localStorage.removeItem(name);
+      }catch{cameraRecord=null}
+      return;
+    }
     try{
       if(changes)localStorage.setItem(name,JSON.stringify(changes));
       else localStorage.removeItem(name);
     }catch{}
   }
+  // Only replay an explicit choice against a known account state. A newer
+  // choice from a different tab/device takes precedence over an old retry.
+  function reconcileCamera(){
+    const changes=pendingPrefs.get('camera');
+    if(!changes)return;
+    const current=cameraID(user.preferences);
+    if(current===cameraID(changes)||(cameraBase&&!cameraBase.includes(current)))remember('camera',null);
+  }
   async function upload(part,changes){
     if(pendingPrefs.get(part)!==changes)return;
-    absorb(await api('preferences',{...changes,uid:user.id}));
+    if(part==='camera'){
+      try{
+        if(cameraRecord&&localStorage.getItem(key('unsent-camera'))!==cameraRecord){
+          pendingPrefs.delete(part);
+          return;
+        }
+      }catch{}
+      writingCamera=changes;
+    }
+    try{
+      absorb(await api('preferences',{...changes,uid:user.id}));
+      if(part==='camera'&&cameraID(user.preferences)!==cameraID(changes))throw Error('器材保存未确认。');
+    }finally{if(part==='camera')writingCamera=null}
     if(pendingPrefs.get(part)===changes)remember(part,null);
     overlay();showProgress();
   }
@@ -334,7 +388,14 @@ window.FieldAccount=(()=>{
     if(!user)return;
     const part=changes.skin?'skin':'camera';
     remember(part,changes);
-    schedule(()=>upload(part,changes)).catch(()=>toast('搭配已存本机，联网后请点「同步存档」。',3300));
+    schedule(()=>upload(part,changes)).catch(e=>{
+      if(pendingPrefs.get(part)!==changes)return;
+      if(part==='camera'){
+        if((e.transient||e.status>=500||e.status===429)&&navigator.onLine!==false)
+          cameraRetry=setTimeout(()=>{if(!document.hidden&&pendingPrefs.get(part)===changes)sync(true).catch(()=>{})},5000);
+        toast('器材尚未同步，联网后会自动重试。',3300);
+      }else toast('搭配已存本机，联网后请点「同步存档」。',3300);
+    });
   }
   async function syncSave(){
     if(!user)throw Error('请先登录。');
@@ -342,7 +403,7 @@ window.FieldAccount=(()=>{
     await sync(true);
     await schedule(async()=>{
       for(const [part,changes] of pendingPrefs)await upload(part,changes);
-      cachePrefs(user.preferences);
+      cachePrefs();
     });
     return '已同步 · 鸟类图鉴 '+cloud.length+' 种';
   }
@@ -411,6 +472,11 @@ window.FieldAccount=(()=>{
       saveDelta(unsynced(pendingBirds()));
       clearTimeout(retryTimer);retryTimer=null;retryDelay=5000;
       overlay();showProgress();if(window.XY_ENTERED)updateGoal();
+      if(force&&pendingPrefs.has('camera')){
+        reconcileCamera();
+        const changes=pendingPrefs.get('camera');
+        if(changes)await upload('camera',changes);
+      }
     }).catch(e=>{
       if(delta.length&&(e.transient||e.status>=500||e.status===429))retryJournal();
       throw e;
@@ -472,6 +538,8 @@ window.FieldAccount=(()=>{
     window.addEventListener('resize',scheduleFit);
     window.visualViewport?.addEventListener('resize',scheduleFit);
     window.visualViewport?.addEventListener('scroll',scheduleFit);
+    const unsent=pendingPrefs.get('camera');
+    if(unsent)schedule(()=>upload('camera',unsent)).catch(()=>{});
     changed();identify();
     by('accountOpen').hidden=false;
     by('rankOpen').hidden=!enabled;
@@ -495,7 +563,9 @@ window.FieldAccount=(()=>{
     window.addEventListener('storage',e=>{if(e.key==='xy:account-change')location.reload()});
     window.addEventListener('online',()=>{if(user)sync(true).catch(()=>{})});
     document.addEventListener('visibilitychange',()=>{
-      if(user&&!document.hidden&&pendingBirds().length)sync().catch(()=>{});
+      if(!user||document.hidden)return;
+      if(pendingPrefs.has('camera'))sync(true).catch(()=>{});
+      else if(pendingBirds().length)sync().catch(()=>{});
     });
     try{
       const next=sessionStorage.getItem('xy:after-login');
@@ -1028,5 +1098,5 @@ window.FieldAccount=(()=>{
     for(const tab of tabs)tab.onclick=()=>show(tab.dataset.board);
     show(initial);
   }
-  return {ready,init,key,changed,reset,undo,preferences,syncSave,whenSaved:()=>tasks,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get enabled(){return enabled}};
+  return {ready,init,key,changed,reset,undo,preferences,syncSave,whenSaved:()=>tasks,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get camera(){return camera()},get enabled(){return enabled}};
 })();
