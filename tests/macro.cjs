@@ -67,6 +67,32 @@ async function approach(p,id,touch=false){
   await lock(p);
   assert.equal(await p.evaluate(()=>speciesId()),id);
 }
+async function guideRoute(browser,id,place,site,touch){
+  const p=await setup(browser,touch?844:1280,touch?390:720,touch);
+  const press=s=>touch?p.tap(s):p.click(s);
+  try{
+    await press('#homeGuide');await press('#microLink');await p.waitForSelector('#maSite');
+    assert.equal(await p.locator('[data-insect]').count(),48);
+    assert.doesNotMatch(await p.textContent('#maList'),/林荫步道/);
+    assert.equal(await p.locator('#maSite option[value="0"]').count(),0);
+    const card='[data-insect="'+id+'"]';
+    assert.ok((await p.textContent(card)).includes(site));
+    if(touch)await p.selectOption('#maSite',String(place));
+    await press(card);await p.waitForSelector('#macroSeek');
+    assert.equal(await p.textContent('.maSites'),site);
+    await press('#macroSeek');
+    await p.waitForFunction(([place,id])=>ready&&cam.place===place&&FieldInsects.searching&&
+      FieldInsects.seeking?.id===id,[place,id],{timeout:45000});
+    await approach(p,id,touch);
+    await capture(p,'macro-site-'+place);
+    await press('#microShoot');await p.waitForSelector('#microReceipt');
+    assert.deepEqual(await p.evaluate(id=>{
+      const photo=MacroAlbum.best(id);
+      return [photo.place,photo.score>0];
+    },id),[place,true]);
+    console.log('PASS home guide to',site,'found, focused and saved',id);
+  }finally{await p.close()}
+}
 async function desktop(browser){
   const p=await setup(browser,1366,768);
   await p.click('[data-scene="4"]');await p.click('#enterSite');await p.click('#startGame');await require('./find-insect.cjs')(p);await p.keyboard.press('z');await lock(p);await fit(p);
@@ -224,6 +250,8 @@ async function phone(browser,width,height){
   try{
     await desktop(browser);
     await phone(browser,844,390);await phone(browser,320,568);
+    await guideRoute(browser,28,6,'姥山岛',false);
+    await guideRoute(browser,36,8,'北雁湖',true);
     assert.deepEqual(errors,[]);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e,errors.slice(0,5));process.exitCode=1});

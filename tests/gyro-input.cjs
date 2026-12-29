@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const url=new URL(process.argv[2]);
 assert.ok(url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.port&&!url.username&&!url.password);
-url.search='?map=shushan&v=4&season=summer&spot=ring';
+url.search='?map=hengpaitou';
 async function run(browser,width,height){
   const rotated=width<height,errors=[];
   const ctx=await browser.newContext({viewport:{width,height},deviceScaleFactor:2,isMobile:true,
@@ -46,7 +46,7 @@ async function run(browser,width,height){
       assert.ok(Math.hypot(x-u,y-v)<.15,label+' expected '+[x,y]+' got '+[u,v]);
     };
     await page.goto(url.href,{waitUntil:'domcontentloaded'});
-    await wait(()=>typeof ready!=='undefined'&&ready&&cam.place===4&&group.length>=3);
+    await page.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===7&&group.length>=3,null,{timeout:45000});
     assert.equal(await page.evaluate(()=>turned),rotated);
     assert.ok(await page.isVisible('#gyro'));
     assert.deepEqual(await page.evaluate(()=>window.prompts),[]);
@@ -74,23 +74,26 @@ async function run(browser,width,height){
     await tap('#af');await wait(()=>!hold&&!travel);
     await near([u,v],'lowering preserves pan');
     await settle();
-    // Aim with the sensor alone. Read a point on the pitta's breast and
-    // rotate the simulated telephone by the same angles, then tap the lens.
-    const [yaw,pitch]=await page.evaluate(()=>{
-      const bird=group.find(o=>o.id===18);
-      const x=bird.left+bird.sw*(.5+bird.eye[0])*.5;
-      const y=bird.sy+bird.sh*(.5+bird.eye[1])*.5;
-      if(!World.onBird(bird,x,y))throw new Error('Starting bird hidden');
-      const [az,el]=World.point(x,y);
-      return [(az-cam.yaw)*180/Math.PI,(el-cam.pitch)*180/Math.PI];
+    // Species rotate. Use a visible perched bird and require
+    // the same individual to lock and the same species to reach the album.
+    const [yaw,pitch,key,id]=await page.evaluate(()=>{
+      for(const bird of group.filter(b=>b.visible&&!b.flight).sort((a,b)=>b.sw-a.sw)){
+        if(!World.focusPoint(bird,group))continue;
+        const x=bird.left+bird.sw*bird.focusAnchor[0];
+        const y=bird.sy+bird.sh*bird.focusAnchor[1];
+        if(!World.onBird(bird,x,y))continue;
+        const [az,el]=World.point(x,y);
+        return [World.angle(az-cam.yaw)*180/Math.PI,(el-cam.pitch)*180/Math.PI,bird.key,bird.id];
+      }
+      throw new Error('Starting bird hidden');
     });
     await orient(yaw,pitch-15);await settle();
-    await tap('#af');await wait(()=>lock===18);
+    await tap('#af');await page.waitForFunction(k=>lock===k,key);
     await tap('#shutter');await wait(()=>!shooting&&photos.length===1);
     assert.deepEqual(await page.evaluate(async()=>{
       const [photo]=await BirdAlbum.list();
       return [photo.bird,photo.gyro,photo.mm,photo.score>0];
-    }),[18,true,initial+50,true]);
+    }),[id,true,initial+50,true]);
     await tap('#af');await wait(()=>!hold&&!travel);
     await orient(0,-15);await settle();
     await near([u,v],'sensor round trip');
