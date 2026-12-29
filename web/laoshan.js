@@ -4276,13 +4276,15 @@ const Laoshan=(()=>{
         wet:(x,z)=>Laoshan.floor(x,z)<-.05};
       // The reservoir is ~19 m above the lake, so its fishing ground must
       // have its own waterline. Fishing.grounds() already supports basins.
-      const pondFeeding={line:pondWater,posts:[[postX,postTop+.045,postZ],...pondPosts],
-        shoals:[[pond.x-4,pondWater-.025,worldZ(pond.z+2)],[pond.x+4,pondWater-.025,worldZ(pond.z-1)]],
-        wet:(x,z)=>Laoshan.pondD(x,z)<1.02&&Laoshan.floor(x,z)<pondWater+.05};
+      const pondWet=(x,z)=>Laoshan.pondD(x,z)<1.02&&Laoshan.floor(x,z)<pondWater+.05;
+      const pondFeeding={line:pondWater,posts:[[postX,postTop+.045,postZ],...pondPosts],wet:pondWet,
+        shoals:Fishing.margins(scene,Laoshan.pond,pondWater,Laoshan.pondD,pondWet,[2.67,-.25])};
       const stake=[tiger.x-2,tiger.water+1.24,tigerZ+8];
       put(stems,cyl,stake[0],stake[1]-1.32,tiger.z+8,.106,2.64,.106,0x796349);
-      const tigerFeeding={line:tiger.water,posts:[stake],shoals:[[83,tiger.water-.025,tigerZ+7]],
-        wet:(x,z)=>tigerD(x,z+gap)<.94&&Laoshan.bed(x,z)<tiger.water-.04};
+      const tigerRadius=(x,z)=>tigerD(x,z+gap);
+      const tigerWet=(x,z)=>tigerRadius(x,z)<.98&&Laoshan.bed(x,z)<tiger.water-.04;
+      const tigerFeeding={line:tiger.water,posts:[stake],wet:tigerWet,
+        shoals:Fishing.margins(scene,{...tiger,z:tigerZ},tiger.water,tigerRadius,tigerWet,[.93])};
       return {update(t,camera){rippleTime.value=t;school.update(t,camera)},feeding,basins:[{feeding:pondFeeding,fish},{feeding:tigerFeeding,fish}],fish,fishMesh,pads,padMesh,schools};
     })();
     for(let j=0;j<86;j++){

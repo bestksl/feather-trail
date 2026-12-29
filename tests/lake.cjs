@@ -61,9 +61,10 @@ async function run(browser,width,height,mobile,direct){
  await tap('#album');await tap('[data-shot="0"]');assert.match(await p.textContent('#panelMeta'),/金秋湖畔/);await tap('#close');
  await tap('#place');await p.waitForFunction(()=>!document.getElementById("atlas").hidden&&[...document.querySelectorAll('.region img')].every(im=>im.complete&&im.naturalWidth));
  await shot('map');
- assert.equal(await p.textContent('[data-scene="3"] small'),'已拍 1 / '+await p.evaluate(()=>localBirds(3).length));
- await tap('[data-scene="0"]');await tap('#enterSite');await tap('#startGame');
- await p.waitForFunction(()=>cam.place===0&&ready&&TrailGS.active);
+ assert.equal(await p.textContent('[data-scene="3"] small'),'已拍 1/'+await p.evaluate(()=>localBirds(3).length));
+ assert.equal(await p.locator('[data-scene="0"]').count(),0);
+ await tap('[data-scene="4"]');await tap('#enterSite');await tap('#startGame');
+ await p.waitForFunction(()=>cam.place===4&&ready&&!TrailGS.active);
  assert.equal(await p.evaluate(()=>$('scene').getContext('webgl2').getError()),0);
  assert.deepEqual(errors,[]);console.log(width,'lake AF, capture, album, map progress, return to forest passed');
  await p.goto('about:blank');await ctx.close();

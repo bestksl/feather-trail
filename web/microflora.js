@@ -11,13 +11,10 @@ const Microflora=(()=>{
 
   // One shared greyscale relief atlas. Pigments are applied in linear light
   // per vertex so the same folded lamina can be young, mature or autumnal.
-  let master;
-  function atlas(){
-    if(master)return master.clone();
-    if(typeof document==='undefined')return null;
-    const canvas=document.createElement('canvas');
+  function paint(canvas,r){
+    const tau=Math.PI*2;
     canvas.width=canvas.height=1024;
-    const g=canvas.getContext('2d'),r=random('botany');
+    const g=canvas.getContext('2d',{willReadFrequently:true});
     const grey=v=>'rgb('+v+','+v+','+v+')';
     function stroke(v,w,x,y,a,b,c,d){
       g.lineWidth=w;g.strokeStyle=grey(v);g.beginPath();
@@ -101,9 +98,54 @@ const Microflora=(()=>{
       raw.data[i]+=grit;raw.data[i+1]+=grit;raw.data[i+2]+=grit;
     }
     g.putImageData(raw,0,0);g.fillStyle='white';g.fillRect(990,990,34,34);
+    return canvas;
+  }
+  // Generate the relief once during map loading. Transfer the result, not
+  // a million pixels through JS, and release the worker as soon as it lands.
+  let master,worker;
+  const pending=new Set();
+  function prepare(){
+    if(master||typeof document==='undefined')return;
+    const canvas=document.createElement('canvas');
+    // WebGL2 allocates immutable texture storage on first use. Keep the
+    // dimensions fixed even if the first draw beats the worker.
+    canvas.width=canvas.height=1024;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle='#dedede';ctx.fillRect(0,0,1024,1024);
     master=new T.CanvasTexture(canvas);master.colorSpace=T.SRGBColorSpace;
     master.flipY=false;master.anisotropy=4;
-    return master.clone();
+    let timer,url;
+    function finish(image){
+      clearTimeout(timer);worker?.terminate();worker=null;
+      if(image){
+        ctx.drawImage(image,0,0);image.close();
+      }else paint(canvas,random('botany'));
+      master.needsUpdate=true;
+      for(const tex of pending)tex.needsUpdate=true;
+      pending.clear();
+    }
+    if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined'||
+       !OffscreenCanvas.prototype.transferToImageBitmap){finish();return}
+    try{
+      // Self-contained for both the HTTP bundle and offline single-file game.
+      const code='const paint='+paint+',random='+random+';'+
+        'const image=paint(new OffscreenCanvas(1,1),random("botany")).transferToImageBitmap();'+
+        'postMessage(image,[image]);';
+      url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+      worker=new Worker(url);
+      worker.onmessage=e=>finish(e.data);
+      worker.onerror=e=>{e.preventDefault();finish()};
+      worker.onmessageerror=()=>finish();
+      timer=setTimeout(finish,5000);
+    }catch{finish()}
+    finally{if(url)URL.revokeObjectURL(url)}
+  }
+  function atlas(){
+    if(!master)prepare();
+    if(!master)return null;
+    const tex=master.clone();
+    if(worker)pending.add(tex);
+    return tex;
   }
 
   // Paired buffers for diffuse tissue and glossy drops. Hundreds of florets
@@ -169,6 +211,7 @@ const Microflora=(()=>{
       }
       const mesh=new T.Mesh(geo,mat);mesh.receiveShadow=shadow;mesh.castShadow=shadow&&!dew;
       group.add(mesh);
+      return mesh;
     }
     return {grid,stem,grain,finish};
   }
@@ -190,12 +233,19 @@ const Microflora=(()=>{
     const a=(r()-.5)*.86+(r()<.5?1.03:-1.03);
     const length=Math.min(reed?181:146,size*(reed?3.15:1.78));
     const hue=color(reed?0x6da055:0x579f30),tip=color(reed?0xa1be60:0xabca52);
+    const half=(v,d)=>.5*size*(.008+pow(sin(PI*v),reed?.43:.74)*(1-.16*d)*(reed?.61:1))*
+      (1+(reed?0:.013*sin(v*PI*42)));
+    const surface=(v,d,f)=>size*(-.027*abs(f)-.029*f*f-.052*d*d+.022*f*f*sin(12*v+f)+.028*f*d);
     const shape=(u,v)=>{
-      const f=2*u-1,s=sin(PI*v),d=2*v-1;
-      const taper=.008+pow(s,reed?.43:.74)*(1-.16*d)*(reed?.61:1);
-      const x=.5*size*f*taper*(1+(reed?0:.013*sin(v*PI*42)));
-      const y=size*(-.027*abs(f)-.029*f*f-.052*d*d+.022*f*f*sin(12*v+f)+.028*f*d);
-      return point(new V(),a,x+size*.047*d*d,length*(v-.5),y);
+      const f=2*u-1,d=2*v-1;
+      return point(new V(),a,half(v,d)*f+size*.047*d*d,length*(v-.5),surface(v,d,f));
+    };
+    // Invert the same leaf coordinates for the walking insect's six claws.
+    // No per-frame ray casts through the thousands of plant triangles.
+    b.support=(x,z)=>{
+      const v=Math.max(0,Math.min(1,.5+(x*sin(a)-z*cos(a))/length)),d=2*v-1;
+      const f=(x*cos(a)+z*sin(a)-size*.047*d*d)/half(v,d);
+      return surface(v,d,Math.min(1,Math.max(-1,f)));
     };
     b.grid(20,64,reed?3:0,(u,v)=>{
       const f=abs(2*u-1);
@@ -226,6 +276,7 @@ const Microflora=(()=>{
     const face=color(white?0xfffdf1:pink?0xfa72a1:0xffb317);
     const edge=color(white?0xfffffe:pink?0xffc3cf:0xffdd58);
     const radius=(white?.147:pink?.129:.158)*size;
+    b.support=(x,z)=>-size*.022*Math.min(2.25,(Math.hypot(x,z)/radius)**3);
     const phase=r()*tau;
     for(let i=0;i<petals;i++){
       const a=phase+tau*(i+.075*r())/petals;
@@ -272,6 +323,11 @@ const Microflora=(()=>{
 
   function limb(b,size,r){
     const radius=.29*size,angle=.73+.38*r(),length=Math.min(174,2.29*size);
+    b.support=(x,z)=>{
+      const d=2*(x*sin(angle)-z*cos(angle))/length;
+      const w=(x*cos(angle)+z*sin(angle)-size*.075*d*d)/(radius*(1-.19*d));
+      return shape(.5+Math.asin(Math.max(-.97,Math.min(.97,w)))/tau,(d+1)*.5).y;
+    };
     function shape(u,v){
       const a=(u-.5)*tau,d=(v-.5)*2;
       const age=1-.19*d;
@@ -309,16 +365,20 @@ const Microflora=(()=>{
     // The supporting branch forks downhill, away from the landing.
     return shape(0,.12);
   }
-  function perch(kind,size=60,seed=42){
+  function perch(kind,size=60,seed=42,soil=null){
     const group=new T.Group(),b=batch(group),water=batch(group,true),r=random(seed);
     group.name='macro-'+kind;
     const bark=kind==='bark',reed=kind==='reed',leaf=kind==='leaf'||reed;
     const top=bark?limb(b,size,r):leaf?landingLeaf(b,water,size,reed,r):bloom(b,size,kind,r);
+    group.userData.support=b.support;
     const hue=color(bark?0x916945:reed?0x91aa52:0x72953f);
     const light=color(bark?0xbd986a:0xb0c972);
     const upper=bark?size*.178:1.45+.009*size,phase=r()*tau;
     const dx=(r()-.5)*36,dz=(r()-.5)*24;
-    const pos=f=>new V(top.x+dx*f+14*sin(f*3.2)*f,top.y-(280+top.y)*f,top.z+dz*f);
+    // Use the actual ground under the bent stem, not the height below the
+    // insect. Sink the root slightly through the terrain on steep banks.
+    const bottom=soil?Math.min(top.y-20,soil(top.x+dx+14*sin(3.2),top.z+dz)-36):-280;
+    const pos=f=>new V(top.x+dx*f+14*sin(f*3.2)*f,top.y+(bottom-top.y)*f,top.z+dz*f);
     for(let j=0;j<8;j++){
       const s=j/8,rad=upper*(1+s*.48),p=pos(s),q=pos((j+1)/8);
       b.stem(p,q,rad,rad+upper*.066,hue,light.clone().lerp(hue,.86),10,bark?2:3);
@@ -333,7 +393,20 @@ const Microflora=(()=>{
         blade(b,p,a,41+52*r(),reed?13:23+14*r(),-9+15*r(),10+11*r(),hue,r,true);
       }
     }
-    b.finish(true);water.finish();
+    if(soil){
+      // Fan a few blades out from the same tuft. Keep the side facing the
+      // path low, so even subjects on fallen bark can be seen at eye level.
+      const root=pos(1),green=color(reed?0x739243:0x608138);
+      for(let j=0;j<19;j++){
+        const a=phase+2.4*j,p=point(root,a,0,12+r()*69,0);
+        p.y=soil(p.x,p.z)-21;
+        const ht=Math.min((-p.y)*.78,62+r()*126)*(cos(a)>0?1:.62);
+        blade(b,p,a,36+r()*87,4+8*r(),ht,ht*(.14+.32*r()),green,r);
+      }
+    }
+    b.finish(true);
+    const dew=water.finish();
+    if(soil&&dew)dew.visible=false;
     return group;
   }
 
@@ -422,5 +495,5 @@ const Microflora=(()=>{
     return group;
   }
 
-  return {perch,garden};
+  return {prepare,perch,garden};
 })();

@@ -342,6 +342,16 @@
 #walkMap .pinHint svg{width:34px;height:34px;margin-bottom:5px;color:#ffda78}
 #walkMap .pinHint strong{font-size:clamp(16px,calc(var(--rail)*.095),20px);color:#fff9e8}
 #walkMap .pinHint small{font-size:inherit;color:#ffdc87}
+#mapRegion{border:1px solid #ffde835e;color:#ffe49c;border-radius:22px;background:#284738;
+  font:650 14px/1.2 var(--sans,sans-serif);padding:0 12px;min-height:42px;min-width:122px;
+  margin-top:7px;white-space:nowrap;touch-action:manipulation}
+#mapRegion:active{background:#3e6350}
+#walkMap.regionOpen #walkChart{cursor:grab}
+#walkMap.regionOpen #walkChart:active{cursor:grabbing}
+@media (max-height:365px),(max-width:365px){
+  #walkMap .pinHint:has(#mapRegion:not([hidden])) svg{display:none}
+  #walkMap #mapRegion{margin-top:1px;min-height:38px}
+}
 #waypoint:not([hidden])+.pinHint{display:none}
 #camera.readingMap #minimap canvas{border-color:#ffe492}
 @media(pointer:coarse),(max-width:860px) and (orientation:landscape){

@@ -35,6 +35,9 @@ function persistSites(){
 const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
 const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id):(i===7&&(b.id===174||b.id===160))||i===4&&b.id===160||Wildlife.visits(i,b.id);
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
+// Pick a playable home for legacy records without rewriting the site stored
+// in the original photo. The active area's own list takes precedence.
+const guidePlace=b=>b.place||[4,8,5,...Atlas.otherRegions].find(i=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
 const residentGoal=i=>residents(i).find(b=>!recorded(i,b))?.id;
@@ -697,7 +700,7 @@ function track(dt){
   else if(!stable)status='稳住镜头';
   else if(detected)status=phase==='body'?'识别主体':'识别鸟眼';
   else if(Pursuit.lost)status='脱焦 · 找回主体';
-  else if(FieldInsects.searching)status=FieldInsects.target(x,y)?'昆虫 · 按快门进入特写':'点昆虫进特写 · 快门拍普通照';
+  else if(FieldInsects.searching)status=FieldInsects.target(x,y)?'昆虫 · 按快门对焦放大':'点按昆虫放大 · 快门拍普通照';
   else if(scenery)status=AutoShot.active?'自动 · 等待鸟类合焦':'景物合焦';
   else status='寻找焦点';
   const label=$('focusState').lastElementChild;
@@ -950,6 +953,7 @@ function lakeClue(id){
 }
 async function locationChange(id,goal,staged,crossing){
   FieldMedia.stop();
+  Microflora.prepare();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
   Waypoint.clear();FieldDrive.visit(id);
   const ticket=++placeTicket;
@@ -965,7 +969,7 @@ async function locationChange(id,goal,staged,crossing){
     Atlas.loading(id);
     if(crossing){
       Atlas.hideNote();
-      $('loadPlace').textContent='大蜀山·北雁湖';
+      $('loadPlace').textContent='超级大蜀山';
       $('loadTech').textContent=id===4?'南门 · 进入山林':'南门 · 前往北雁湖';
     }
   }
@@ -1708,6 +1712,12 @@ document.onkeydown=e=>{
   if(cam.aboard&&key==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
   if(key==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&key==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
+  if(cam.ride?.kind==='wrc'&&['q','e','m',' '].includes(key)){
+    e.preventDefault();
+    if(key===' ')keys.add(key);
+    else if(!e.repeat)FieldDrive.key(key);
+    return;
+  }
   if(key==='e'&&!e.repeat){e.preventDefault();CameraPower.change();return}
   const arrow=arrows.includes(e.key);
   if(arrow||Object.hasOwn(walkKeys,key)){
@@ -1904,7 +1914,7 @@ function chooseBird(id,preferredSite){
   }
   dialog.close();
   const place=Number.isInteger(preferredSite)&&habitats[preferredSite]&&belongsHere(preferredSite,b)?preferredSite:
-    window.XY_ENTERED&&belongsHere(cam.place,b)?cam.place:b.place;
+    window.XY_ENTERED&&belongsHere(cam.place,b)?cam.place:guidePlace(b);
   if(!$('atlas').hidden){queuedGoal=id;Atlas.go(place,id);return}
   if(place!==6)Atlas.follow(id);
   if(place!==cam.place||(Atlas.seasonal(place)&&cam.season!==Atlas.season))locationChange(place,id);

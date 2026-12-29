@@ -1982,6 +1982,7 @@ const Beiyan=(()=>{
         if(w>.27)spray(x,z,w,height,angle+i*1.05,tile,tint,base);
       }
     }
+    const sandBanks=[];
     for(const l of edges)for(let j=1;j<l.length;j++){
       const [x,z]=l[j-1],[u,v]=l[j],d=hypot(u-x,v-z);
       const a=atan2(v-z,u-x);
@@ -2006,9 +2007,16 @@ const Beiyan=(()=>{
           if(fringe<-.72)put('stone',cx+ex*1.29+cos(a)*.86,.084,cz+ez*1.29+sin(a)*.86,
             w*.57,h*.59,.74,0x797766,.38-a,.27,0,true);
         }
+        // Follow the surveyed edge, including small islands. Offshore
+        // lookouts and fish schools are never standing places for herons.
+        if(k<1||hypot(cx+300,cz-337)<36){
+          const u=cx+ex*2.34,v=cz+ez*2.34;
+          if(swimmingWater(u,v)&&shore(u,v)>2.16&&
+            !sandBanks.some(p=>Math.abs(u-p[2])<14&&hypot(u-p[2],v-p[3])<14))
+            sandBanks.push([cx,cz,u,v]);
+        }
         if(j%3===0&&k<1){
           const bx=cx+ex*3.2,bz=cz+ez*3.2;
-          if(swimmingWater(bx,bz))flats.push([bx,-.025,bz]);
           if(swimmingWater(bx+ex*8,bz+ez*8))pools.push([bx+ex*8,.018,bz+ez*8]);
         }
       }
@@ -2028,7 +2036,6 @@ const Beiyan=(()=>{
       for(let j=0;j<10;j++){
         const a=2.4*j,u=x+7*sin(a),v=z+7*cos(a);
         if(swimmingWater(u,v))pools.push([u,.018,v]);
-        if(swimmingWater(u+2,v))flats.push([u+2,-.025,v]);
       }
       // Keep the same draws for the next perch, reeds and fish in winter.
       // Only the visible pads and their feeding anchors are seasonal.
@@ -2221,7 +2228,10 @@ const Beiyan=(()=>{
     seed=fishSeed;
     parkLight.value=parkMask();
     // Keep the first wetland encounter in the approach to the observation deck.
-    pools.unshift([-293,.018,336],[-295,.018,333]);flats.unshift([-300,-.025,337],[-314,-.025,333]);
+    pools.unshift([-293,.018,336],[-295,.018,333]);
+    const approach=p=>hypot(p[2]+300,p[3]-337);
+    sandBanks.sort((a,b)=>approach(a)-approach(b));
+    flats.push(...Fishing.shallows(scene,0,sandBanks));
     for(const {k,items,local,x,z} of batches.values()){
       const mesh=new T.InstancedMesh(...forms[k],items.length);
       const c=new T.Color();

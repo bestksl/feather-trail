@@ -34,7 +34,7 @@
     "test:shu-seasons": "node tests/forest-seasons.cjs && node tests/peach-bank.cjs && node tests/lake-seasons.cjs && node tests/lake-flock.cjs",
     "test:forest": "node tests/forest-budget.cjs && node tests/isolated.cjs tests/forest-lod.cjs",
     "test:road-links": "python3 tests/loopback.py tests/road-links.cjs",
-    "test:dashu5": "node tests/dashu5data.cjs && python3 tests/loopback.py tests/dashu5.cjs && python3 tests/loopback.py tests/ark-bridge.cjs && node tests/isolated.cjs tests/default-entry.cjs"
+    "test:dashu5": "node tests/dashu5data.cjs && python3 tests/loopback.py tests/dashu5.cjs && python3 tests/loopback.py tests/summit-stairs.cjs && python3 tests/loopback.py tests/ark-bridge.cjs && node tests/isolated.cjs tests/default-entry.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1",

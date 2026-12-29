@@ -25,7 +25,8 @@ function check(place,season=1){
   scene.updateMatrixWorld(true);
   const sites=InsectSites.layout(place);
   const ids=MacroField.routes[place];
-  assert.deepEqual(sites.map(p=>p.id),place===2||place===3?ids.concat(ids):ids);
+  assert.equal(new Set(ids).size,10);
+  assert.deepEqual(sites.map(p=>p.id),ids);
   const [spawnX,spawnZ]=expanded?[Shushan.stations[22].x,Shushan.stations[22].z]:place===7?[Heng.plan.spawn.x,Heng.plan.spawn.z]:place===6?[-14.5,27]:[0,place>=4?16:place===3?13.9:11.6];
   const distance=p=>Math.hypot(p.x-spawnX,p.z-spawnZ);
   assert.equal(distance(sites[0]),Math.min(...sites.map(distance)));
@@ -36,7 +37,8 @@ function check(place,season=1){
     const {x,y,z,yaw}=p;
     const note='place '+place+' insect '+p.id+' at '+[x,y,z].join(',');
     for(const q of sites)if(p!==q){
-      assert(Math.hypot(x-q.x,z-q.z)>(TrailGS.active?3:5.5),note+' spacing');
+      // Fit opposite verges in the 2.96 m scan while leaving room for a 1.2 m approach.
+      assert(Math.hypot(x-q.x,z-q.z)>(TrailGS.active?1.72:5.5),note+' spacing');
     }
     const board=place===7?Math.abs(z+48)<1.8:place===6?Laoshan.board(x,z):place>=4?Shushan.board(x,z):Trail.board(x,z,place);
     assert(!board,note+' on decking');
@@ -87,4 +89,4 @@ for(mobile of [false,true]){
     else check(place);
   }
 }
-console.log(expanded?'PASS Dashu insects, day and night, desktop and mobile':'PASS 50 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');
+console.log(expanded?'PASS Dashu insects, day and night, desktop and mobile':'PASS 80 insect sites plus fallback forest, desktop and mobile: access, spacing, elevation and line of sight');

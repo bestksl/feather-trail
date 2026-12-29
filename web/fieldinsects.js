@@ -6,19 +6,8 @@ const FieldInsects=(()=>{
   const range=(p,cam)=>Math.hypot(p.x-cam.x,p.z-cam.z);
   const projected=new T.Vector3();
   // The walking scene stays clean until the macro kit is selected.
-  let cue;
-  function guide(cam){
-    if(!searching)return;
-    const s=current;
-    if(!s?.root.visible||cam.ride||cam.aboard||cam.binocular||World.screened(s.point.x,s.point.z)){
-      cue.hidden=true;return;
-    }
-    s.bug.root.getWorldPosition(projected).project(World.field.camera);
-    const {x,y,z}=projected;
-    if(Math.abs(z)>=1||Math.abs(x)>.96||Math.abs(y)>.94){cue.hidden=true;return}
-    const d=range(s.point,cam),close=d<=near;
-    const u=Math.round(cam.w*(1+x)*.5),v=Math.round(cam.h*(1-y)*.5);
-    const text=close?'点昆虫进特写':'靠近 · '+World.metres(d).toFixed(1)+' 米';
+  let cue,lowerGaze;
+  function label(text,u,v){
     if(cue.dataset.tip!==text)cue.dataset.tip=text;
     if(cue.hidden)cue.hidden=false;
     if(cue.u!==u||cue.v!==v){
@@ -26,32 +15,62 @@ const FieldInsects=(()=>{
       cue.style.transform='translate('+u+'px,'+v+'px)';
     }
   }
+  function direction(cam){
+    // Only an explicit field-guide selection should leave a bearing. Never
+    // point at a different species just because it is closer to the trail.
+    if(!seeking||hold||travel||!$('toast').hidden){cue.hidden=true;return}
+    const d=World.metres(range(seeking,cam));
+    const {az,el}=World.bearing(seeking.x,seeking.y+seeking.height,seeking.z);
+    const turn=Math.round(az*4/Math.PI);
+    const arrow=turn===0&&el<-.18?'向下看':turn===0&&el>.18?'向上看':
+      ['前方','右前方','右侧','右后方','后方','左后方','左侧','左前方'][(turn+8)%8];
+    const distance=d>1000?(d/1000).toFixed(1)+' 公里':(d<10?d.toFixed(1):Math.round(d))+' 米';
+    if(!cue.classList.contains('bearing'))cue.classList.add('bearing');
+    label(MacroField.species[seeking.id].name+' · '+arrow+' '+distance,Math.round(cam.w/2),Math.round(cam.h*.22));
+  }
+  function guide(cam){
+    if(!searching)return;
+    const s=current;
+    if(cam.ride||cam.aboard||cam.binocular){cue.hidden=true;return}
+    if(!s?.root.visible||seeking&&s.point!==seeking||World.screened(s.point.x,s.point.z))return direction(cam);
+    s.bug.root.getWorldPosition(projected).project(World.field.camera);
+    const {x,y,z}=projected;
+    if(Math.abs(z)>=1||Math.abs(x)>.96||Math.abs(y)>.94)return direction(cam);
+    const d=range(s.point,cam),close=d<=near;
+    const u=Math.round(cam.w*(1+x)*.5),v=Math.round(cam.h*(1-y)*.5);
+    const text=close?'点按举镜':'靠近 · '+World.metres(d).toFixed(1)+' 米';
+    if(cue.classList.contains('bearing'))cue.classList.remove('bearing');
+    label(text,u,v);
+  }
+  // Keep the same leaf, contact point, limbs and size at every focal length.
+  // Only subpixel features (cornea, hairs, dew) are added as we approach.
+  function refine(s){
+    if(s!==current||s.bug.detailed)return;
+    s.bug.refine();
+    for(const mesh of s.plant.children)mesh.visible=true;
+  }
   function fieldAppearance(s,d){
-    const size=Insects.sizes[s.id];
-    const moving=s.airborne||s.phase==='爬行';
-    const gain=(moving?.14:0)+(searching?.22:0);
-    const zoom=Math.max(1,World.cam.mm/World.wide);
-    // Give small subjects a readable silhouette against litter. Keep this
-    // aid independent of zoom so the insect grows naturally on lifting.
-    const extra=searching?Math.min(6,185/size):Math.min(2.5,50/size)/(zoom*zoom);
-    const k=1+extra*Math.min(1,d/2.5);
-    const leaf=searching?Math.min(2.35,k):1;
-    s.plant.scale.set(leaf,1,leaf);
-    s.bug.root.scale.setScalar(k);
-    for(const [material,base] of s.reflectors)material.color.copy(base).multiplyScalar(1+gain);
+    if(s.bug.detailed||s.warming||!(searching||d<1.65||World.cam.mm>World.wide*1.35))return;
+    s.warming=true;
+    const work=()=>refine(s);
+    if(window.requestIdleCallback)requestIdleCallback(work,{timeout:160});
+    else requestAnimationFrame(work);
   }
-  function restore(s){
-    s.bug.root.scale.setScalar(1);
-    s.plant.scale.setScalar(1);
-    for(const [material,base] of s.reflectors)material.color.copy(base);
-    s.bug.root.updateMatrixWorld(true);
+  function gaze(cam){
+    // The first drag, lift or gyro update takes precedence over the hint.
+    if(hold||travel||pointers.size||cam.pitch!==lowerGaze.last){lowerGaze=null;return}
+    const f=reduced.matches?1:Math.min(1,(performance.now()-lowerGaze.start)/230);
+    cam.pitch=lowerGaze.from+(-.42-lowerGaze.from)*f*f*(3-2*f);
+    World.project();lowerGaze.last=cam.pitch;
+    if(f===1)lowerGaze=null;
   }
-  function search(on){
+  function search(on,keepAim=false){
     if(on!==searching&&(hold||travel))releaseAll();
     searching=on;
     CameraKit.fieldMacro(on);
     AutoShot.suspend(on);
     if(!on)seeking=null;
+    lowerGaze=null;
     const hud=document.getElementById('camera'),swap=document.getElementById('macroOpen');
     if(!cue){
       cue=document.createElement('span');cue.id='macroCue';
@@ -62,7 +81,8 @@ const FieldInsects=(()=>{
     if(on&&World.cam.thermal)KitSwap.heat(false);
     if(on){
       Atlas.hideNote();hideTips();
-      if(World.cam.pitch>-.34){World.cam.pitch=-.42;World.project()}
+      const from=World.cam.pitch;
+      if(!keepAim&&from>-.34)lowerGaze={from,last:from,start:performance.now()};
       toast(touchDisplay.matches?'举镜取景 · 点昆虫拍特写':'右键或 F 举镜 · 点击昆虫拍特写',2400);
     }
     swap.title=on?'选择装备 · 当前为微距套装':'选择装备';
@@ -87,22 +107,19 @@ const FieldInsects=(()=>{
   function place(p){
     clear();
     const root=new T.Group();
-    // Stems are 280 mm long. Keep a section in the soil on sloping banks.
+    // Model units are millimetres. The perch and insect share the same frame.
     root.position.set(p.x,p.y+p.height,p.z);
     root.scale.setScalar(.001);root.rotation.y=p.yaw;
     root.name='field-insect';root.userData.id=p.id;
     scene.add(root);
     const index=MacroField.routes[site].indexOf(p.id);
-    current=MacroStage.makeSpot(root,site,p.id,new T.Vector3(),.23*Math.sin([2,1,3,0,4][index]*4.5+site));
+    const rotation=.23*Math.sin(([2,1,3,0,4][index]??index)*4.5+site);
+    current=MacroStage.makeSpot(root,site,p.id,new T.Vector3(),rotation,undefined,p);
     Object.assign(current,{root,point:p,start:p.start??null,depart:p.depart});
-    current.reflectors=new Map();
-    current.bug.root.traverse(o=>{
-      for(const m of [].concat(o.material||[]))if(m.color&&!current.reflectors.has(m))current.reflectors.set(m,m.color.clone());
-    });
     root.updateMatrixWorld(true);
   }
   function nearest(cam){
-    if(seeking&&range(seeking,cam)<=near)return seeking;
+    if(seeking&&range(seeking,cam)<show)return seeking;
     let closest;
     for(const p of sites)if(!closest||range(p,cam)<range(closest,cam))closest=p;
     if(!closest)return;
@@ -119,7 +136,7 @@ const FieldInsects=(()=>{
       const cam=World.cam,d=range(seeking,cam);
       const angle=World.bearing(seeking.x,cam.y,seeking.z).az;
       const dir=['前方','右前方','右侧','右后方','后方','左后方','左侧','左前方'][(Math.round(angle*4/Math.PI)+8)%8];
-      toast(MacroField.species[id].name+' · '+dir+' '+World.metres(d).toFixed(1)+' 米 · '+(d>near?'走近后点昆虫进特写':'对准后点昆虫进特写'),4000);
+      toast(MacroField.species[id].name+' · '+dir+' '+World.metres(d).toFixed(1)+' 米 · '+(d>near?'走近后点按举镜':'对准后点按举镜'),4000);
     }
   }
   // Only used on an empty long-lens focus point. Feather the transition
@@ -136,8 +153,8 @@ const FieldInsects=(()=>{
     const u=Math.min(1,(.16-d)/.1);
     return fallback+(depth-fallback)*u*u*(3-2*u);
   }
-  function target(x=World.cam.w/2,y=World.cam.h/2){
-    if(!current?.root.visible||range(current.point,World.cam)>near)return false;
+  function target(x=World.cam.w/2,y=World.cam.h/2,allowDistant=false){
+    if(!current?.root.visible||range(current.point,World.cam)>(allowDistant?show:near))return false;
     current.bug.root.getWorldPosition(projected).project(World.field.camera);
     const {w,h}=World.cam;
     return Math.abs(projected.z)<1&&Math.abs(projected.x)<1&&Math.abs(projected.y)<1&&
@@ -147,6 +164,7 @@ const FieldInsects=(()=>{
   function step(cam,t){
     if(!scene)return;
     if(searching&&(cam.ride||cam.aboard||LiveRoom.self))search(false);
+    if(lowerGaze)gaze(cam);
     const p=nearest(cam);
     if(p&&range(p,cam)<show&&current?.point!==p){
       if(current)remember();
@@ -175,6 +193,6 @@ const FieldInsects=(()=>{
     const route=MacroField.routes[site];
     return route[(route.indexOf(current.id)+d+route.length)%route.length];
   }
-  return {visit,dispose,step,seek,nearby,restore,next,search,target,focusDistance,get searching(){return searching},
+  return {visit,dispose,step,seek,nearby,refine,next,search,target,focusDistance,get searching(){return searching},
     get current(){return current},get seeking(){return seeking}};
 })();

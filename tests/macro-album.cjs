@@ -89,10 +89,10 @@ async function swipeList(p){
     await load(p);
     await p.evaluate(()=>MacroAlbum.open());
     await p.waitForFunction(()=>[...document.querySelectorAll('#maList img')].every(i=>i.naturalWidth>0));
-    assert.equal(await p.locator('[data-insect]').count(),18);
+    assert.equal(await p.locator('[data-insect]').count(),48);
     await capture(p,'desktop');
     await p.selectOption('#maSite','5');
-    assert.equal(await p.locator('[data-insect]').count(),5);
+    assert.equal(await p.locator('[data-insect]').count(),10);
     await p.click('[data-insect="9"]');
     assert.match(await p.textContent('.maSide'),/独角仙.*大蜀山夜观.*寻找线索.*观察笔记/);
     await p.click('#macroSeek');
@@ -174,6 +174,6 @@ async function swipeList(p){
     assert.match(await p.textContent('#maWarning'),/仅在本次/);
     assert.ok((await download(p,'#macroDownload')).length);
     assert.deepEqual(errors,[]);
-    console.log('Macro journal OK: 18 models, sites, seek/close, best shot, originals, backup, account isolation, storage fallbacks, touch and rotation.');
+    console.log('Macro journal OK: 48 models, sites, seek/close, best shot, originals, backup, account isolation, storage fallbacks, touch and rotation.');
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -42,7 +42,7 @@ const ShuRegion=(()=>{
     if(Math.hypot(cam.x-goal.x,cam.z-goal.z)>2*scale()){
       toast('南门接驳点在前方，请沿道路靠近');return false;
     }
-    const trip={site:goal.crossTo,index:goal.stopIndex,kind:cam.ride?.kind,auto,
+    const trip={site:goal.crossTo,index:goal.stopIndex,pin:goal.pin,kind:cam.ride?.kind,auto,
       pitch:cam.pitch,walked:cam.walked};
     busy=true;
     if(notice)notice.hidden=true;
@@ -75,12 +75,16 @@ const ShuRegion=(()=>{
     // return once the arrival message has had time to appear.
     returnAfter=performance.now()+1800;
     if(trip.kind)FieldDrive.resume(trip.kind);
+    if(trip.pin){
+      if(Waypoint.pin(trip.pin.x,trip.pin.z)&&Waypoint.goal&&trip.auto)Waypoint.guide(Waypoint.goal);
+      return;
+    }
     if(trip.index==null){
       toast(trip.site===8?'已到望江西路 · 向西沿路前往北雁湖':'已到大蜀山南门');return;
     }
     const station=destination(trip.site,trip.index);
     if(!Waypoint.mark(station)||!Waypoint.goal)return;
-    if(trip.auto)FieldDrive.navigate(station);
+    if(trip.auto)Waypoint.guide(station);
     else toast('已进入'+title(trip.site)+'区域 · 继续前往'+station.name);
   }
   // Walking and independent driving can use the same transfer, without
@@ -165,5 +169,181 @@ const ShuRegion=(()=>{
     }
     g.restore();return hits;
   }
-  return {enabled,other,title,coord,stations,remote,connect,approach,enter,continueTrip,arrive,tick,overview};
+  // One projected sheet for both scenes. Its origin and dimensions are in
+  // metres. Loading the second survey never creates another WebGL world.
+  const extent=6200;
+  const uv=(x,z)=>[(x+1420)/extent,(z+4840)/extent];
+  function local(site,x,z){
+    if(site===8)return {x,z};
+    return {x:(x-summit[0])*.75/kx-38.56,z:(z-summit[1])*.75/kz+1.03};
+  }
+  function markSheet(u,v,targets,tolerance){
+    const x=u*extent-1420,z=v*extent-4840;
+    let best=tolerance,near,tag;
+    if(tolerance)for(const d of targets){
+      const distance=Math.hypot(u-d.u,v-d.v);
+      if(distance<best){best=distance;near=d}
+      if(Math.abs(d.tx-u)<=d.w&&Math.abs(d.ty-v)<=d.h)tag=d;
+    }
+    const station=near||tag;
+    if(station)return Waypoint.mark(remote(station.site,station.i));
+    const site=ShuLink.contains(x,z)||z>-1760?8:4;
+    const pin=local(site,x,z);
+    if(site===cam.place)return Waypoint.pin(pin.x,pin.z);
+    if(!(site===8?Beiyan.walkable(pin.x,pin.z):Shushan.walkable(pin.x,pin.z))){
+      toast('这里无法落脚，请点附近的路或站点');return false;
+    }
+    return Waypoint.mark({...interchange(cam.place),name:title(site)+'标记点',crossTo:site,pin,started:cam.walked});
+  }
+  let survey;
+  function prepareSheet(){
+    const d=Dashu5Data,{westEdge,north,east,limit}=d.bounds,H=d.height;
+    const shade=document.createElement('canvas');
+    shade.width=H[0].length;shade.height=H.length;
+    const c=shade.getContext('2d');
+    // North-west illumination from the same elevation samples as the game.
+    for(let j=0;j<H.length;j++)for(let i=0;i<H[j].length;i++){
+      const h=H[j][i],s=(h-H[j][Math.max(0,i-1)])+(h-H[Math.max(0,j-1)][i]);
+      c.globalAlpha=Math.min(1,i/6,j/5,(H.length-1-j)/6,(H[j].length-1-i)/6);
+      c.fillStyle='hsl('+(144-h*.29)+' 29% '+(26+h*.114+Math.min(8,Math.max(-8,s*.68)))+'%)';
+      c.fillRect(i,j,1,1);
+    }
+    const line=(path,points)=>{
+      for(let j=0;j<points.length;j++){
+        const [x,z]=points[j];
+        if(j)path.lineTo(x,z);else path.moveTo(x,z);
+      }
+      return path;
+    };
+    const roads=new Path2D(),walks=new Path2D(),water=new Path2D();
+    for(const r of d.roads)line(r.kind==='avenue'?roads:walks,r.pts.map(p=>project(...p)));
+    for(const l of d.lakes)line(water,l.edge.map((r,i)=>{
+      const a=i*Math.PI*2/l.edge.length;
+      return project(l.x+r*Math.cos(a),l.z+r*Math.sin(a));
+    })).closePath();
+    const G=BeiyanGeo,lake=new Path2D(),park=line(new Path2D(),G.park),isles=new Path2D();
+    const streets=new Path2D(),blocks=new Path2D();
+    for(const rings of G.streets.surface)for(const points of rings)line(streets,points).closePath();
+    for(const [x,z,u,v,w] of G.buildings){
+      const k=w/Math.hypot(u,v);
+      if(!Number.isFinite(k))continue;
+      line(blocks,[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>[x+(a*u-b*v*k)/2,z+(a*v+b*u*k)/2])).closePath();
+    }
+    for(const path of G.pools)line(lake,path).closePath();
+    for(const path of G.islands)line(isles,path).closePath();
+    for(const path of G.paths)line(walks,path);
+    for(const i of G.bridges)if(G.paths[i])line(roads,G.paths[i]);
+    const dots=[];
+    for(const site of [4,8])stations(site).forEach((p,i)=>{
+      const [u,v]=uv(...coord(site,p));
+      dots.push({site,i,u,v,name:p.name});
+    });
+    return {shade,roads,walks,water,park,lake,isles,dots,streets,blocks,link:line(new Path2D(),ShuLink.path()),
+      from:project(westEdge,north),to:project(east,limit)};
+  }
+  // Paint into the map's existing 720 px cache. Only the player and active
+  // trip are redrawn on live ticks, even when zoomed into the other region.
+  function chart(canvas,width,centre,zoom){
+    const c=canvas.getContext('2d'),s=720*zoom,m=s/extent;
+    const X=u=>360+(u-centre[0])*s,Z=v=>360+(v-centre[1])*s;
+    const P=x=>X((x+1420)/extent),Q=z=>Z((z+4840)/extent);
+    const {shade,roads,walks,water,park,lake,isles,dots,streets,blocks,link,from,to}=survey??=prepareSheet();
+    c.save();c.setTransform(1,0,0,1,0,0);
+    const wash=c.createLinearGradient(0,0,160,680);
+    wash.addColorStop(0,'#284b3d');wash.addColorStop(1,'#133435');c.fillStyle=wash;c.fillRect(0,0,720,720);
+    c.save();c.setTransform(m,0,0,m,P(0),Q(0));
+    c.strokeStyle='#bbdebc15';c.lineWidth=1/m;c.beginPath();
+    const interval=zoom>3?250:500;
+    for(let j=-5000;j<5000;j+=interval){c.moveTo(j,-5000);c.lineTo(j,1800);c.moveTo(-2000,j);c.lineTo(5000,j)}
+    c.stroke();
+    fill(streets,'#91aca32d');fill(blocks,'#a0b8b02a');
+    c.drawImage(shade,from[0],from[1],to[0]-from[0],to[1]-from[1]);
+    c.lineJoin='round';c.lineCap='round';
+    function fill(shape,color){c.fillStyle=color;c.fill(shape,'evenodd')}
+    function stroke(shape,color,w){c.strokeStyle=color;c.lineWidth=w/m;c.stroke(shape)}
+    fill(park,'#466e49');stroke(park,'#749464',1.5);
+    for(const p of [lake,water]){
+      fill(p,'#246879');stroke(p,'#87c0b3',1.8);
+    }
+    fill(isles,'#74985e');
+    stroke(walks,'#cecd9b',Math.min(3,1.2*Math.sqrt(zoom)));
+    stroke(roads,'#254137',6);stroke(roads,'#ead49c',3.4);
+    c.restore();
+    ShuLink.chart(c,P,Q,1/Math.sqrt(zoom));
+    const selected=Waypoint.goal;
+    c.save();c.setTransform(m,0,0,m,P(0),Q(0));c.lineJoin='round';c.lineCap='round';
+    stroke(link,'#152f2e',9);
+    stroke(link,selected?.crossTo?'#74ffdb':'#f7cd7b',5);
+    c.restore();
+    const dest=selected?.crossTo?(selected.pin||destination(selected.crossTo,selected.stopIndex)):selected;
+    const targetSite=selected?.crossTo||cam.place;
+    const targets=dots.map(d=>({...d,x:X(d.u),y:Z(d.v)})).filter(d=>d.x>-10&&d.x<730&&d.y>-10&&d.y<730);
+    const used=[],font=Math.max(19,Math.min(31,12*720/width));
+    c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';
+    const label=(name,x,y,color,size,priority=false)=>{
+      const h=size*.69;
+      c.font='bold '+size+'px sans-serif';
+      const w=c.measureText(name).width/2;
+      if(x-w<8||x+w>712||y-h<64||y+h>651||used.some(p=>Math.abs(p.x-x)<p.w+w+12&&Math.abs(p.y-y)<p.h+h+8))return;
+      if(!priority&&targets.some(t=>Math.abs(t.x-x)<w+9&&Math.abs(t.y-y)<h+7))return;
+      used.push({x,y,w,h});
+      c.strokeStyle='#132e27';c.lineWidth=7;c.fillStyle=color;
+      c.strokeText(name,x,y);c.fillText(name,x,y);
+      return {tx:centre[0]+(x-360)/s,ty:centre[1]+(y-360)/s,w:(w+5)/s,h:h/s};
+    };
+    if(zoom<=1.72){
+      label('大蜀山',P(2050),Q(-4050),'#ffeeaf',font*1.32,true);
+      label('北雁湖',P(1090),Q(390),'#adf3ee',font*1.32,true);
+    }
+    function dot(x,y,r,color){
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
+      c.strokeStyle='#102b21';c.lineWidth=2.6;c.stroke();
+    }
+    const major={4:[23,5,22,29,25,36,37,2,11,1,0,21],8:[4,0,8,12,14,2,7,11]};
+    const priority=d=>{
+      if(targetSite===d.site&&destination(d.site,d.i)===dest)return -1;
+      const rank=major[d.site].indexOf(d.i);
+      return rank===-1?99:rank;
+    };
+    targets.sort((a,b)=>priority(a)-priority(b));
+    const zoomed=zoom>2;
+    for(const d of targets){
+      const big=priority(d)<(zoomed?99:5);
+      dot(d.x,d.y,big?8:zoomed?6:4.5,d.site===8?'#93e5db':'#ffda82');
+    }
+    for(const d of targets){
+      if(!zoomed&&priority(d)>(zoom>1.4?11:5))continue;
+      const w=d.name.length*font/2+14,h=font*.74+10;
+      for(const [a,b] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[-1,1],[-1,-1],[1,1],[0,-1.65],[0,1.65]]){
+        const box=label(d.name,d.x+w*a,d.y+h*b,'#fff6d4',font,priority(d)<2);
+        if(box){Object.assign(d,box);break}
+      }
+    }
+    label('望江西路',P(1020),Q(-1890),'#fae2a5',font*.84);
+    label('浮山路',P(-540),Q(-1520),'#fae2a5',font*.84);
+    if(dest){
+      const [x,z]=coord(targetSite,dest);
+      dot(P(x),Q(z),13,'#ff9b56');
+    }
+    const metres=[1000,500,250,100,50].find(n=>n*m<142)||50;
+    c.fillStyle='#102d26e8';c.fillRect(548,656,172,64);c.fillRect(658,0,62,57);
+    c.fillStyle='#fff2c4';c.font='bold 23px sans-serif';
+    c.fillText('N',689,30);c.fillText(metres===1000?'1 km':metres+' m',634,678);
+    c.fillRect(634-metres*m/2,696,metres*m,3);
+    c.restore();
+    return targets;
+  }
+  function live(c,centre,zoom){
+    const [ox,oz]=uv(...coord(cam.place,{x:0,z:0})),m=zoom*720/extent;
+    const mx=cam.place===8?m:m*kx/.75,mz=cam.place===8?m:m*kz/.75;
+    const X=x=>360+(ox-centre[0])*720*zoom+x*mx;
+    const Z=z=>360+(oz-centre[1])*720*zoom+z*mz;
+    Waypoint.draw(c,X,Z,true,1,null);
+    window.PeerDemo?.map(c,X,Z,true);
+    c.save();c.translate(X(cam.x),Z(cam.z));c.rotate(cam.yaw);
+    c.fillStyle='#fff9c5';c.strokeStyle='#0e251e';c.lineWidth=5;
+    c.beginPath();c.moveTo(0,-22);c.lineTo(14,15);c.lineTo(0,9);c.lineTo(-14,15);c.closePath();c.stroke();c.fill();c.restore();
+  }
+  return {enabled,other,title,coord,stations,remote,connect,approach,enter,continueTrip,arrive,tick,overview,
+    uv,extent,chart,live,markSheet};
 })();

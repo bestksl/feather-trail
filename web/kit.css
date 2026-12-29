@@ -139,6 +139,8 @@
 }
 #camera.searchingInsects.aiming #macroCue::after{bottom:29px}
 #camera.searchingInsects.aiming #macroCue::before{inset:-23px}
+#macroCue.bearing::before{display:none}
+#macroCue.bearing::after{bottom:auto;top:0;padding:5px 10px;border-radius:20px}
 #camera.searchingInsects.aiming #onboard{display:none!important}
 #camera.exchanging.aiming #carried{
   z-index:132;opacity:var(--swap-fade,0);transform:translateY(var(--swap-drop,100%))

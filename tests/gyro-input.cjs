@@ -18,6 +18,7 @@ async function run(browser,width,height){
     });
     await ctx.routeWebSocket('**/*',ws=>{errors.push('WebSocket');ws.close()});
     await ctx.addInitScript(()=>{
+      localStorage.setItem('xy:body','canon');localStorage.setItem('xy:optic','zoom');
       window.prompts=[];
       Object.defineProperty(DeviceOrientationEvent,'requestPermission',{value:async function(){
         window.prompts.push(navigator.userActivation.isActive);

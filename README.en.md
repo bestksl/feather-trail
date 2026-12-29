@@ -2,7 +2,7 @@
 
 [![3D Gaussian Splatting](docs/badges/3dgs.svg)](docs/technical.md#高斯林荫步道) [![WebGL 2](docs/badges/webgl2.svg)](web/gaussian.js) [![Three.js](docs/badges/threejs.svg)](web/world.js) [![Web Audio](docs/badges/web-audio.svg)](web/sound.js)
 
-**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **420 bird species** and **18 insect species** across Hefei, China. The interface is in Chinese.
+**Wings of the Wild is a first-person 3D wildlife photography game by [Light Witness Lab](https://github.com/light-witness-lab).** Follow birdsong up Mount Dashu, watch cormorants from a ferry on Lake Chaohu, or look for a red dragonfly in the reeds. Build two field guides with your own photographs of **420 bird species** and **48 insect species** across Hefei, China. The interface is in Chinese.
 
 **[Play online in your browser](https://180.184.86.243:8443/)** · Solo, AI teams or multiplayer for up to six players.
 
@@ -41,7 +41,7 @@ Join AI photographers on Mount Dashu to photograph an azure-winged magpie. Track
 | --- | --- |
 | Cherry Blossom Trail · Swallowtail | Niujiao Daxu · Red dragonfly |
 
-In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Tap **微距** or press **Z** to switch to macro and tap the butterfly’s eye. When it takes off, drag to keep it in frame. Once the focus box turns green, tap for one shot or hold for continuous shooting. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
+In **器材**, equip camera A with a telephoto lens and camera B with a macro prime. Keep the butterfly in view and select **装备 → 微距套装** or press **Z**. Walk closer, tap the butterfly to magnify it and tap its eye to focus. When it takes off, drag to keep it in frame. Once the focus box turns green, tap for one shot or hold for continuous shooting. Switch back to the telephoto kit to pick up where you left off, with the same focal length and viewing angle. [See both camera kits in the game](docs/screenshots/README.md#双机双镜与微距拍虫).
 
 ## 3D Gaussian Splatting through a telephoto lens
 

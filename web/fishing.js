@@ -261,6 +261,62 @@ const Fishing=(()=>{
   }
   const kind=id=>!bills.has(id)?null:id===0||id>=178&&id<=181?'posts':'shoals';
   const roll=x=>{const v=sin(x*12.9898+78.233)*43758.5453;return v-Math.floor(v)};
+  // A fish orbit isn't a place to stand. Make the bottom and the wading
+  // contacts together, starting at the *actual* outline of the lake. A
+  // gently exposed lip gives way to 2.5 cm of water across the entire
+  // four-step feeding lane. All these banks share one static draw.
+  function shallows(scene,line,edges){
+    const pos=[],indices=[],colors=[],seats=[];
+    for(const [x,z,u,v] of edges){
+      const d=hypot(u-x,v-z),dx=(u-x)/d,dz=(v-z)/d;
+      if(!(d>.55&&d<3))continue;
+      const angle=x*.817+z*1.34;
+      const half=1.42+.34*sin(angle);
+      for(let i=0;i<5;i++){
+        const a=i===0?-.36:i===1?d*.27:i===2?d-.48:i===3?d+.52:d+1.24;
+        for(let j=-3;j<=3;j++){
+          const t=j/3,lip=sin(angle+i*4.53+j*1.74),end=j===3||j===-3;
+          const b=t*half*(1.18-.078*i+.13*lip);
+          const r=a+(i<2?.18:i===4?.23:.026)*lip;
+          const h=i===0?.082:i===1?.014+.047*lip:i===4?-.74:-.025;
+          pos.push(x+dx*r-dz*b,line+(end?min(-.24,h):h),z+dz*r+dx*b);
+          const k=.81+.14*lip-.067*i;
+          colors.push(.26*k,.222*k,.147*k);
+          const n=pos.length/3-1;
+          if(i&&j>-3)indices.push(n-8,n-7,n,n-8,n,n-1);
+        }
+      }
+      seats.push([u,line-.025,v]);
+    }
+    if(seats.length){
+      const geometry=new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+      geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      geometry.setIndex(indices);geometry.computeVertexNormals();
+      const shelf=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+      shelf.name='岸缘 · 涉禽浅滩';scene.add(shelf);
+    }
+    return seats;
+  }
+  // Small basins have a continuous, irregular radial outline. Search once
+  // when building the map, leaving piers clear and the open centre for ducks.
+  function margins(scene,lake,line,radius,wet,sectors){
+    const edges=[];
+    for(const sector of sectors)for(let j=0;j<13;j++){
+      const a=sector+(j%2?1:-1)*Math.ceil(j/2)*.094,c=cos(a),s=sin(a);
+      let lo=0,hi=lake.radial?max(...lake.radial)+1:2*max(lake.rx,lake.rz);
+      for(let t=0;t<15;t++){
+        const m=(lo+hi)/2;
+        if(radius(lake.x+c*m,lake.z+s*m)<1)lo=m;else hi=m;
+      }
+      const x=lake.x+c*lo,z=lake.z+s*lo;
+      const distance=min(2.52,max(1.08,lo*.048)),u=x-c*distance,v=z-s*distance;
+      if(!wet(u,v)||!wet(u+.41,v)||!wet(u-.41,v)||!wet(u,v-.41)||!wet(u,v+.41))continue;
+      if(edges.some(p=>hypot(u-p[2],v-p[3])<2.4))continue;
+      edges.push([x,z,u,v]);break;
+    }
+    return shallows(scene,line,edges);
+  }
   // Predict the positions from the same orbits as the lake's instanced fish.
   // Small prey may approach the post from either side of a passing school.
   function target(at,life,time,seed,king){
@@ -326,7 +382,8 @@ const Fishing=(()=>{
     }
     function pose(a,t,p){
       const basin=seats.get(a.at);
-      if(basin?.feeding.shoals.includes(a.at)&&kind(a.id)==='shoals')p.water={wading:true,line:basin.feeding.line,feed:0,landed:-Infinity};
+      if(basin&&!p.water&&basin.feeding.shoals.includes(a.at))
+        p.water={wading:true,line:basin.feeding.line,feed:0,landed:-Infinity};
       const event=plan(a,t);
       if(!event)return;
       const {time,hit,dive,fly,c,s}=event,age=t-time;
@@ -499,5 +556,5 @@ const Fishing=(()=>{
     fish.material.depthWrite=false;scene.add(fish);
     return fish;
   }
-  return {grounds,effects,bills,alignStrike,catchMesh,school,scatter,probe,billReach,dry,minnow};
+  return {grounds,shallows,margins,effects,bills,alignStrike,catchMesh,school,scatter,probe,billReach,dry,minnow};
 })();

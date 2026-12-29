@@ -19,9 +19,36 @@ function spot(id,real=false){
   return {id,foot,bug,contact,start:null};
 }
 const {tick}=InsectMotion;
+assert.equal(MacroField.species.length,48);
+assert.equal(MacroField.routes.length,9);
+for(const ids of MacroField.routes)assert.equal(new Set(ids).size,10);
+for(const {id,sites,size} of MacroField.species){
+  assert(sites.length>0&&size>0,'unreachable insect '+id);
+  const bug=Insects.create(id,false);
+  assert(!bug.detailed);
+  const s={id,bug,foot:new THREE.Vector3(),contact:{position:new THREE.Vector3(),material:{}}};
+  tick(s,0,false);
+  const root=bug.root.matrixWorld.clone(),eye=bug.eye.clone(),base=new Set();
+  bug.root.traverse(o=>{if(o.isMesh)base.add(o.geometry)});
+  bug.refine();tick(s,0,true);
+  assert(bug.detailed&&root.equals(bug.root.matrixWorld)&&eye.equals(bug.eye),'detail shifted pose '+id);
+  const after=new Set();
+  bug.root.traverse(o=>{
+    if(!o.isMesh)return;
+    const pos=o.geometry.attributes.position.array;
+    assert(pos.every(Number.isFinite),'invalid vertex on '+id);
+    after.add(o.geometry);
+  });
+  assert(after.size>base.size&&[...base].every(g=>after.has(g)),'detail replaced body '+id);
+  bug.refine();
+  let count=0;
+  bug.root.traverse(o=>{if(o.isMesh&&!after.has(o.geometry))count++});
+  assert.equal(count,0,'detail attached twice');
+  bug.dispose();
+}
 const actors=MacroField.species.map(({id})=>spot(id));
 const flights=actors.map(()=>0);
-for(let i=0;i<2000;i++){
+for(let i=0;i<3200;i++){
   for(const s of actors){
     const old=s.start;
     tick(s,i/10,false);
@@ -36,7 +63,8 @@ for(let i=0;i<2000;i++){
   }
 }
 for(const id of [0,9,10,11,17])assert.equal(flights[id],0);
-for(const id of [1,2,3,4,5,6,7,14,15])assert(flights[id]>=3);
+for(const id of [1,2,3,4,5,6,7,14,15,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,42,43,45,46])
+  assert(flights[id]>=3);
 for(const id of [0,9,10,11,17]){
   const s=spot(id,true),root=s.bug.root;
   const legs=root.children[0].children[1].children[0].geometry.attributes.position;
@@ -60,7 +88,7 @@ for(const id of [0,9,10,11,17]){
   s.bug.dispose();
 }
 // Switching lenses at the same instant may not move, turn or land a subject.
-for(const id of [0,3,5,9,12,16]){
+for(const {id} of MacroField.species){
   const s=spot(id);
   tick(s,0,false);
   for(const t of [3.1,10.9,30.5,39.8]){
@@ -106,4 +134,4 @@ for(const id of [0,3,6,9]){
   tick(s,8,true);assert.equal(s.start,null);assert.equal(s.flight,0);
   assert.equal(s.contact.material.opacity,1);
 }
-console.log('PASS insect motion: all 7 habitats, 18 species, staggered flights, walking legs, lens continuity and manual takeoff');
+console.log('PASS insect motion: all 9 habitats, 48 species, staggered flights, walking legs, lens continuity and manual takeoff');

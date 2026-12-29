@@ -4112,8 +4112,10 @@ const Heng=(()=>{
         padMesh.setColorAt(i,tint.set(p.c));
       });
       padMesh.instanceColor.needsUpdate=true;scene.add(padMesh);
-      const feeding={line:W,posts:lakeStakes,shoals:[[7.6,W-.025,86.3],[-36,W-.025,93]],
-        wet:(x,z)=>lakeD(x,z)<.97&&!deckAt(x,z)};
+      const shoreline=(x,z)=>max(lakeD(x,z),1+(floor(x,z)-W)/7.4);
+      const wet=(x,z)=>shoreline(x,z)<.997&&!deckAt(x,z);
+      const feeding={line:W,posts:lakeStakes,wet,
+        shoals:Fishing.margins(scene,lake,W,shoreline,wet,[-.837,-2.583])};
       const canal={line:feedWater,posts:beats.flat(),shoals:[],
         wet:(x,z)=>canalEdge(x,z)<-1&&waterAt(x,z)===feedWater};
       const minnows=[];

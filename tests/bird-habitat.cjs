@@ -52,6 +52,32 @@ for(const [site,[place]] of habitats.entries()){
     site===8?Beiyan.create(scene,images,1,renderer):site===2||site===3?maps.Lowlands.build(scene,site,obstacles,[],images):null;
   const trunks=(field?.obstacles||obstacles).filter(o=>o.bark).map(o=>o.bark);
   const members=field?.roost?.members||[];
+  // Trace through the rendered contact surface rather than assuming every
+  // wet coordinate is shallow enough for a standing bird.
+  if([2,3,6,7,8].includes(site)){
+    scene.updateMatrixWorld(true);
+    const beds=scene.getObjectsByProperty('name','岸缘 · 涉禽浅滩');
+    const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0);
+    const life=field.lakeLife;
+    let n=0;
+    for(const {feeding} of [life,...(life.basins||[])])for(const [x,y,z] of feeding.shoals){
+      n++;
+      assert.ok(feeding.wet(x,z)&&feeding.line>y&&feeding.line-y<.06,place+' deep contact');
+      if(site===2||site===7)assert.ok(Trail.floor(x,z,site)<=y,place+' buried wader');
+      for(const [u,v] of [[0,0],[.38,0],[-.38,0],[0,.38],[0,-.38]]){
+        ray.set(new THREE.Vector3(x+u,y+1,z+v),down);
+        const hit=ray.intersectObjects(beds,false)[0];
+        assert.ok(hit&&Math.abs(hit.point.y-y)<.003,place+' missing shoal '+[x,y,z,u,v]);
+      }
+    }
+    assert.ok(n>=(site===8?40:2),place+' lost shoreline encounters');
+  }
+  for(const a of members.filter(m=>m.pond)){
+    for(let i=0;i<40;i++){
+      const p=field.roost.sample(a,i*.53,{yaw:i});
+      assert.ok(Math.cos(p.bearing-Math.atan2(p.dz,p.dx))>.999,'swimming backwards');
+    }
+  }
   const roster=new Map();
   function add(id,path){
     assert.ok(Catalog[id],place+' '+id);

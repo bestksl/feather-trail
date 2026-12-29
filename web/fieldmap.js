@@ -542,7 +542,7 @@ const FieldMap=(()=>{
     for(const site of [ShuRegion.other(),cam.place]){
       ShuRegion.stations(site).forEach((point,i)=>list.push({site,i,point}));
     }
-    panel('大蜀山·北雁湖','选站后可经南门沿路骑行',
+    panel('超级大蜀山','选站后可经南门沿路骑行',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" aria-label="山湖总览，北朝上"></canvas>'+
       '<div class="stopPicker"><button id="regionStops">← 返回'+ShuRegion.title(cam.place)+'地图</button>'+
       '<input id="findStop" type="search" placeholder="搜索两区站名" aria-label="搜索两区站名" autocomplete="off">'+
@@ -596,7 +596,7 @@ const FieldMap=(()=>{
       '<button id="mapStops" aria-haspopup="dialog">选站</button>'+
       '<button id="mapClose" aria-label="收起地图">'+icon('close')+'</button></div>'+
       '<div id="mapChoice"><div class="pinHint">'+icon('pin')+'<strong>点地图选目的地</strong>'+
-      '<span>长按放大，拖动微调</span><small></small></div></div>'+
+      '<span>长按放大，拖动微调</span><small></small><button id="mapRegion" hidden></button></div></div>'+
       '<div class="mapTools"><button id="mapOut" aria-label="缩小">'+icon('minus')+'</button>'+
       '<button id="mapFollow" title="回到我的位置" aria-label="回到我的位置">'+icon('focus')+'</button>'+
       '<button id="mapIn" aria-label="放大">'+icon('plus')+'</button></div></div>';
@@ -703,7 +703,94 @@ const FieldMap=(()=>{
       }
     }
     let level=0,drag=null,centre=null,frame=0,then=0,view=null;
+    let joined=false,request=null,glide=null,credit='';
+    const switcher=$('mapRegion');
+    const canJoin=()=>typeof ShuRegion!=='undefined'&&ShuRegion.enabled();
+    function syncRegion(){
+      const yes=canJoin(),hint=choice.querySelector('.pinHint');
+      switcher.hidden=!yes;
+      sheet.querySelector('.mapScale').textContent=joined?'山湖全图 · © OpenStreetMap contributors':credit;
+      if(!yes)return;
+      const name=ShuRegion.title(ShuRegion.other());
+      switcher.disabled=!!request;
+      switcher.textContent=request?'正在连接…':joined?'回到我的位置':'查看'+name+(cam.place===8?' ↗':' ↙');
+      hint.querySelector('strong').textContent=joined?'山湖全图':'点地图选目的地';
+      hint.querySelector('span').textContent=joined?'点选站点或长按标记':'上下拖动 · 双指缩放';
+      hint.querySelector('small').textContent=joined?'可经南门跨区导航':'大蜀山与北雁湖相连';
+      sheet.classList.toggle('regionOpen',joined);
+    }
+    // Convert a local viewport into the shared survey without changing the
+    // photographed scene or requiring a second GPU context. A stale network
+    // response must never reopen a closed map or steal the next gesture.
+    async function linkMap(gesture){
+      if(!canJoin()||joined||request)return;
+      const stamp=request={place:cam.place};
+      syncRegion();
+      try{
+        await ShuRegion.connect();
+        if(request!==stamp||sheet.hidden||!canJoin()||cam.place!==stamp.place||pinch)return;
+        const kx=px(1)-px(0),kz=pz(1)-pz(0);
+        joined=true;cacheKey='';targets=null;
+        if(gesture){
+          const [cx,cz]=gesture.view;
+          const point={x:(cx*size-px(0))/kx,z:(cz*size-pz(0))/kz};
+          const origin=ShuRegion.uv(...ShuRegion.coord(cam.place,point));
+          factor=clamp(factor*kx*units()*ShuRegion.extent/size,1,levels[maxLevel()]);
+          gesture.view=origin;
+          panTo(gesture);
+          if(gesture.released)finishPan(gesture);
+        }else{
+          cancel();factor=1;centre=[.5,.5];
+        }
+        syncZoom();drawLive();
+      }catch(e){
+        if(request===stamp){
+          joined=false;centre=null;factor=1;cacheKey='';syncZoom();drawLive();
+          toast('暂时无法连接两地，仍可使用当前地图');
+        }
+      }finally{
+        if(request===stamp){request=null;syncRegion()}
+      }
+    }
+    function panTo(gesture){
+      const {point,start,width,view}=gesture,k=1/(width*factor);
+      centre=[view[0]-(point.x-start.x)*k,view[1]-(point.y-start.y)*k];
+      $('mapFollow').classList.remove('following');
+    }
+    // The mountain is north-east of the lake. One deliberate vertical
+    // sweep in the overview should reach it even on a narrow phone. Slow
+    // drags, diagonal gestures and close zooms keep exact finger tracking.
+    function finishPan(gesture){
+      const {start,point,width}=gesture,dx=point.x-start.x,dy=point.y-start.y;
+      if(!joined||factor>3.1||Math.abs(dy)<width*.36||Math.abs(dx)>.36*Math.abs(dy)||
+          performance.now()-gesture.began>750)return;
+      const north=dy>0;
+      glide={time:performance.now(),from:view||centre,zoom:factor,
+        to:north?ShuRegion.uv(1670,-2960):ShuRegion.uv(0,-50),end:north?1.34:2.64};
+      if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+        centre=glide.to;factor=glide.end;glide=null;syncZoom();
+      }
+    }
+    function localMap(){
+      request=null;joined=false;centre=null;cacheKey='';cancel();
+      syncRegion();zoom(1);
+    }
+    switcher.onclick=()=>joined?localMap():linkMap(null);
     function drawLive(){
+      if(joined){
+        if(!canJoin()){localMap();return}
+        const margin=.31/factor;
+        view=centre.map(n=>clamp(n,margin,1-margin));
+        const width=chart.clientWidth||360;
+        const key=['region',...view,factor,width,Waypoint.revision].join('/');
+        if(cacheKey!==key){
+          targets=ShuRegion.chart(source,width,view,factor);
+          cacheKey=key;
+        }
+        g.drawImage(source,0,0);
+        ShuRegion.live(g,view,factor);
+        return;
+      }
       const island=cam.place===6;
       let here;
       if(island)here=Ferry.overview(source);
@@ -718,12 +805,19 @@ const FieldMap=(()=>{
     }
     function tick(now){
       if(!ready||travel||hold||dialog.open||Scouting.active||document.hidden){close();return}
+      if(glide){
+        const t=clamp((now-glide.time)/320,0,1),f=t*t*(3-2*t);
+        centre=glide.from.map((v,i)=>v+(glide.to[i]-v)*f);
+        factor=glide.zoom+(glide.end-glide.zoom)*f;
+        if(t===1)glide=null;
+        syncZoom();
+      }
       if(now-then>=50){drawLive();then=now}
       frame=requestAnimationFrame(tick);
     }
     function cancel(){
       if(drag)clearTimeout(drag.timer);
-      drag=null;pinch=null;lens.hidden=true;cacheKey="";
+      drag=null;pinch=null;glide=null;lens.hidden=true;cacheKey="";
     }
     function zoom(next){
       cancel();
@@ -732,14 +826,15 @@ const FieldMap=(()=>{
     }
     function syncZoom(){
       level=0;while(level<maxLevel()&&levels[level+1]<=factor)level++;
-      if(factor===1)centre=null;
+      if(factor===1)centre=joined?[.5,.5]:null;
       $('mapIn').disabled=factor>=levels[maxLevel()];
-      $('mapOut').disabled=factor<=1;
+      $('mapOut').disabled=factor<=1&&(joined||!canJoin());
       $('mapFollow').classList.toggle('following',!centre);
       chart.dataset.zoom=String(+factor.toFixed(2));
       $('mapFollow').title='回到我的位置 · '+chart.dataset.zoom+'×';
     }
     function stepZoom(direction){
+      if(direction<0&&factor<=1&&!joined&&canJoin()){linkMap(null);return}
       const next=direction>0?level+1:factor===levels[level]?level-1:level;
       zoom(next);
     }
@@ -759,7 +854,10 @@ const FieldMap=(()=>{
       const c=lens.getContext('2d');
       c.fillStyle='#112c23';c.fillRect(0,0,w,w);
       // Read the original chart, not the scaled screen. No new scene render.
-      c.drawImage(cam.place===6?source:layer,u*size-span/2,v*size-span/2,span,span,0,0,w,w);
+      if(joined){
+        const square=span*factor;
+        c.drawImage(source,x*size/width-square/2,y*size/width-square/2,square,square,0,0,w,w);
+      }else c.drawImage(cam.place===6?source:layer,u*size-span/2,v*size-span/2,span,span,0,0,w,w);
       c.beginPath();c.arc(w/2,w/2,15,0,Math.PI*2);
       c.lineWidth=10;c.strokeStyle='#11251e';c.stroke();
       c.lineWidth=5;c.strokeStyle='#ffdf78';c.stroke();
@@ -768,6 +866,7 @@ const FieldMap=(()=>{
     chart.oncontextmenu=e=>e.preventDefault();
     chart.onpointerdown=e=>{
       if(e.button||pinch)return;
+      if(glide){glide=null;drawLive()}
       if(drag){
         if(drag.id===e.pointerId)return;
         e.preventDefault();chart.setPointerCapture(e.pointerId);
@@ -780,7 +879,7 @@ const FieldMap=(()=>{
       e.preventDefault();chart.setPointerCapture(e.pointerId);
       const r=chart.getBoundingClientRect(),point=position(e),width=chart.clientWidth;
       const mid=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
-      drag={start:point,point,id:e.pointerId,view,width,origin:{x:mid.x-width/2,y:mid.y-width/2}};
+      drag={start:point,point,id:e.pointerId,view,width,began:performance.now(),origin:{x:mid.x-width/2,y:mid.y-width/2}};
       if(!cam.aboard)drag.timer=setTimeout(magnify,250);
     };
     chart.onpointermove=e=>{
@@ -798,24 +897,26 @@ const FieldMap=(()=>{
       if(!lens.hidden){magnify();return}
       if(!drag.pan&&Math.hypot(dx,dy)<8)return;
       clearTimeout(drag.timer);
-      if(factor===1&&!cam.aboard){magnify();return}
+      if(factor===1&&!cam.aboard&&!joined&&!canJoin()){magnify();return}
       drag.pan=true;
-      const k=1/(drag.width*factor);
-      centre=[drag.view[0]-dx*k,drag.view[1]-dy*k];
-      $('mapFollow').classList.remove('following');
+      panTo(drag);
+      if(!joined&&canJoin()&&(factor===1||centre.some(n=>n<.45/factor||n>1-.45/factor)))linkMap(drag);
     };
     chart.onpointerup=e=>{
       if(pinch&&(drag.id===e.pointerId||pinch.second===e.pointerId)){
         cancel();drawLive();return;
       }
       if(drag?.id!==e.pointerId)return;
-      const {width,pan}=drag,{x,y,k,u,v}=locate(position(e)),precise=!lens.hidden;
+      const gesture=drag,{width,pan}=drag,{x,y,k,u,v}=locate(position(e)),precise=!lens.hidden;
       cancel();
-      if(pan||x<0||y<0||x>width||y>width)return;
+      if(pan){gesture.released=true;drawLive();finishPan(gesture);return}
+      if(x<0||y<0||x>width||y>width)return;
       if(cam.aboard)zoom((level+1)%(maxLevel()+1));
       else{
         hideTips();
-        if(pick(u,v,precise?0:Math.min(23,9*size*k),targets||labels?.boxes))drawLive();
+        if(joined){
+          if(ShuRegion.markSheet(u,v,targets,precise?0:Math.min(.036,12*k)))drawLive();
+        }else if(pick(u,v,precise?0:Math.min(23,9*size*k),targets||labels?.boxes))drawLive();
       }
     };
     chart.onlostpointercapture=chart.onpointercancel=e=>{if(drag?.id===e.pointerId||pinch?.second===e.pointerId)cancel()};
@@ -825,6 +926,7 @@ const FieldMap=(()=>{
     $('mapOut').onclick=()=>stepZoom(-1);
     chart.onwheel=e=>{
       if(!e.deltaY||drag)return;
+      glide=null;
       e.preventDefault();
       const r=chart.getBoundingClientRect(),p=position(e),mid=position({clientX:r.left+r.width/2,clientY:r.top+r.height/2});
       const next=clamp(factor*Math.exp(-e.deltaY*.002),1,levels[maxLevel()]);
@@ -832,7 +934,10 @@ const FieldMap=(()=>{
       centre=[view[0]+(p.x-mid.x)*delta,view[1]+(p.y-mid.y)*delta];
       factor=next;syncZoom();drawLive();
     };
-    $('mapFollow').onclick=()=>{centre=null;cancel();if(factor===1)factor=1.5;syncZoom();drawLive()};
+    $('mapFollow').onclick=()=>{
+      if(joined||request){localMap();return}
+      centre=null;cancel();if(factor===1)factor=1.5;syncZoom();drawLive();
+    };
     $('mapClose').onclick=close;
     $('mapSize').onclick=()=>{
       cancel();
@@ -847,6 +952,7 @@ const FieldMap=(()=>{
     function close(){
       if(sheet.hidden)return;
       cancelAnimationFrame(frame);cancel();sheet.hidden=true;
+      request=null;joined=false;sheet.classList.remove('regionOpen');
       camera.insertBefore(hud,anchor);
       trigger.setAttribute('aria-expanded','false');
       camera.classList.remove('readingMap');
@@ -860,12 +966,12 @@ const FieldMap=(()=>{
       const hint=choice.querySelector('.pinHint');
       hint.querySelector('strong').textContent=cam.aboard?'游船航线':'点地图选目的地';
       hint.querySelector('span').textContent=cam.aboard?'点地图放大查看':'双指缩放 · 长按精调';
-      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
-      sheet.querySelector('.mapScale').textContent=cam.place===8?'北雁湖 · © OpenStreetMap contributors · ODbL':cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
+      hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':cam.ride?.kind==='wrc'?'可开启赛车导航':'可坐观光车或沿路骑行';
+      credit=cam.place===8?'北雁湖 · © OpenStreetMap contributors · ODbL':cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
         cam.place===6?'岛区 · © OpenStreetMap contributors':
         [4,5].includes(cam.place)&&Shushan.v5?'大蜀山 · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
-      centre=null;zoom(0);then=performance.now();
+      syncRegion();centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);
     }
     window.addEventListener('keydown',e=>{

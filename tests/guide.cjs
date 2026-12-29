@@ -55,7 +55,7 @@ async function test(browser,width,height,save){
     await click('#guideNext');await click('#guidePrev');
     // One region, independent start points. A kingfisher belongs to both
     // areas but the totals and filters count each permanent species ID once.
-    const combined={label:'大蜀山·北雁湖'};
+    const combined={label:'超级大蜀山'};
     await p.selectOption('#guideSite',combined);
     const union=await p.evaluate(()=>new Set([4,5,8].flatMap(i=>localBirds(i).map(b=>b.id))).size);
     assert.equal(await p.textContent('#resultCount'),'共 '+union+' 种');

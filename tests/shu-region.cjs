@@ -4,7 +4,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),root=path.resolve(__dirname,'../dist/online');
 (async()=>{
- const browser=await chromium.launch({headless:true,args:['--mute-audio']});
+ const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,args:['--mute-audio']});
  try{
   const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},serviceWorkers:'block'});
   const errors=[],parts=[];
@@ -104,7 +104,8 @@ const path=require('node:path'),root=path.resolve(__dirname,'../dist/online');
   await transition(8,exit);
   await step('south gate → lake');
   assert.ok(await p.evaluate(()=>Math.hypot(cam.x+306,cam.z-348)<.1));
-  assert.ok(await p.evaluate(()=>Math.abs(cam.walked-19008)<2),'unexpected total ride distance');
+  // The old 19,008 m trip doubled back down the same spur north of the lake.
+  assert.ok(await p.evaluate(()=>Math.abs(cam.walked-18921)<2),'unexpected total ride distance');
   assert.deepEqual(parts,['/boot-beiyan.js','/boot-mountain.js']);
   // Approach the gate without a pin. A walk to the gate alone must not
   // switch areas until the player taps the crossing prompt.

@@ -67,7 +67,9 @@ async function run(browser,mobile){
     assert.ok(await p.evaluate(()=>!document.fullscreenElement),'manual exit survives map changes');
     await p.reload(load);
     await checkPicker(p,alternate);
-    await click('[data-scene="0"]');await enter(0);
+    assert.equal(await p.locator('[data-scene="0"]').count(),0);
+    const legacy=new URL(url);legacy.searchParams.set('map','woods');
+    await p.goto(legacy.href,load);await arrive(0);
     assert.equal(await p.evaluate(()=>TrailGS.active&&TrailGS.quality),alternate);
     await click('#density');
     assert.equal(await p.evaluate(()=>TrailGS.quality),initial);
