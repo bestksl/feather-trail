@@ -614,7 +614,15 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       // Check both levels at the same coordinates, including auto-ride.
       walk([[192.7,-1078],[192.9,-1057]]);
       if(cam.y<34||World.clear(194,-1067))throw Error('lost upper deck or railing');
-      walk([[176,-1067],[210,-1067]]);
+      // Compare visual tyre contact to the actual boards, not to the
+      // walking grade hidden underneath. The same x,z also has a road.
+      const span=World.field.scene.getObjectByName('北麓林廊 · 三向步阶');
+      const axleX=192.8,axleZ=-1067;
+      const deck=new THREE.Raycaster(new THREE.Vector3(axleX,35,axleZ),new THREE.Vector3(0,-1,0),0,4).intersectObject(span)[0];
+      if(!deck||Math.abs(FieldDrive.surface(axleX,axleZ)-deck.point.y)>.002)throw Error('vehicle contact inside bridge');
+      walk([[176,axleZ],[axleX,axleZ]]);
+      if(Math.abs(FieldDrive.surface(axleX,axleZ)-World.footing(axleX,axleZ))>.001)throw Error('deck offset below bridge');
+      walk([[axleX,axleZ],[210,axleZ]]);
       FieldDrive.navigate({name:'桥下',x:176,z:-1067});
       let frames=0;
       while(FieldDrive.cruise&&++frames<200){

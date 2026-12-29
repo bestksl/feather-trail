@@ -45,7 +45,9 @@ const RallyDrive=(()=>{
     r.jerk=damp(r.jerk,0,11,dt);
     const roadRPM=redline*speed/tops[r.gear];
     if(r.gear&&r.auto&&!r.cool){
-      if(roadRPM>=5300+2410*r.load&&gas>.14)shift(r,1);
+      // The stick recentres over several frames. As its load falls so
+      // does the shift threshold, which must not trigger an upshift on lift.
+      if(gas>.14&&gas+.01>=r.load&&roadRPM>=5300+2410*gas)shift(r,1);
       else if(r.gear>1&&roadRPM<2650+1550*r.load)shift(r,-1);
     }
     if(r.gear>1&&speed<1.5&&!r.cut)r.gear=1;
