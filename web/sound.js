@@ -403,6 +403,9 @@
     motorFailed = false;
     motorTick(r, ignition);
   }
+  function motorPark(r) {
+    motor?.park(r);
+  }
   function motorStop() {
     driving = false;
     releaseMotor();
@@ -561,7 +564,7 @@
       track.stop();
     }};
   }
-  window.BirdSound = { prepareMotor, motorStart, motorTick, motorStop,
+  window.BirdSound = { prepareMotor, motorStart, motorTick, motorPark, motorStop,
     shuttle, unlock, capture, enable, focus, shutter, success, zoom, scene, takeoff, footstep,
     record, call, stop, splash, updateField, breeze, bankDistance };
 })();

@@ -314,9 +314,11 @@ const Macro=(()=>{
     if(!stage){close();return}
     prev=0;progress();root.focus({preventScroll:true});
   }
-  function seek(id){
+  function seek(id,selected){
     const place=stage?site:wasInField?cam.place:Atlas.selected;
-    visit(routes[place].includes(id)?place:species[id].sites[0],id);
+    const sites=species[id].sites;
+    const local=sites.includes(place)&&(place!==0||wasInField);
+    visit(selected>0&&sites.includes(selected)?selected:local?place:sites[0],id);
   }
   function progress(){
     $('microProgress').textContent=MacroAlbum.count+' / '+species.length;

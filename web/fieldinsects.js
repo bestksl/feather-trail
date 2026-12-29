@@ -98,11 +98,30 @@ const FieldInsects=(()=>{
   }
   function dispose(){
     if(searching)search(false);
+    for(const point of sites)if(point.host){
+      point.host.removeFromParent();MacroStage.free(point.host);point.host=null;
+    }
     clear();scene=null;sites=[];seeking=null;
   }
   function visit(place,map){
     dispose();site=place;scene=map;
     sites=InsectSites.layout(place);
+    sites.forEach((p,i)=>p.rotation=.23*Math.sin(([2,1,3,0,4][i]??i)*4.5+site));
+  }
+  function neighbouringPlants(cam){
+    // Passing a different flower must not pull the first one out of the
+    // ground. Build at most one lightweight neighbouring stem per frame.
+    let next,closest=show+4;
+    for(const p of sites){
+      const d=range(p,cam),active=current?.point===p&&current.root.visible;
+      if(p.host)p.host.visible=!active&&d<show+4;
+      else if(!active&&d<closest){closest=d;next=p}
+    }
+    if(!next)return;
+    const p=next,host=p.host=MacroStage.perch(site,p.id,p.rotation,p,true);
+    host.position.set(p.x,p.y+p.height,p.z);
+    host.scale.setScalar(.001);host.rotation.y=p.yaw+p.rotation;
+    scene.add(host);
   }
   function place(p){
     clear();
@@ -112,9 +131,7 @@ const FieldInsects=(()=>{
     root.scale.setScalar(.001);root.rotation.y=p.yaw;
     root.name='field-insect';root.userData.id=p.id;
     scene.add(root);
-    const index=MacroField.routes[site].indexOf(p.id);
-    const rotation=.23*Math.sin(([2,1,3,0,4][index]??index)*4.5+site);
-    current=MacroStage.makeSpot(root,site,p.id,new T.Vector3(),rotation,undefined,p);
+    current=MacroStage.makeSpot(root,site,p.id,new T.Vector3(),p.rotation,undefined,p);
     Object.assign(current,{root,point:p,start:p.start??null,depart:p.depart});
     root.updateMatrixWorld(true);
   }
@@ -126,6 +143,7 @@ const FieldInsects=(()=>{
     // A short hysteresis avoids swapping animals on every footstep at a boundary.
     const old=current?.point;
     if(!old)return closest;
+    if(old!==closest&&cam.mm>World.wide*1.35&&target(undefined,undefined,true))return old;
     const limit=range(closest,cam)<=near?near:show;
     return range(old,cam)<range(closest,cam)+.55&&range(old,cam)<=limit?old:closest;
   }
@@ -177,6 +195,7 @@ const FieldInsects=(()=>{
         fieldAppearance(current,range(current.point,cam));
       }
     }
+    neighbouringPlants(cam);
     guide(cam);
   }
   function remember(){

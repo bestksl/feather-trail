@@ -221,11 +221,13 @@ const MacroAlbum=(()=>{
     portraits(revision);
   }
   const portrait=b=>'<img data-model="'+b.id+'" alt="'+escape(b.name)+'">';
-  const localList=b=>b.sites.map(i=>places[i]).join('、');
+  // Map zero remains a valid historical photo location, not a new trip
+  // offered by the guide. Never renumber the saved place IDs.
+  const localList=b=>b.sites.filter(i=>i!==0).map(i=>places[i]).join('、');
   const order=()=>[...photos.values()].sort((a,b)=>b.time-a.time);
   function card(b,shot){
     const p=shot||champions.get(b.id);
-    const site=places[p?p.place:where>=0?where:b.sites[0]];
+    const site=places[where>0?where:p?.place||b.sites[0]];
     return '<span class="maArt '+(p?'maFilled':'')+'">'+
       (p?'<img alt="" loading="lazy" src="'+p.thumb+'">':portrait(b))+
       '<span class="maMark">'+(shot?places[p.place]+(p.flight?' · 飞版':''):'NO. '+String(b.id+1).padStart(2,'0'))+'</span>'+
@@ -243,7 +245,7 @@ const MacroAlbum=(()=>{
       '<button data-macro-photo="'+i+'">'+card(insects[item.insect],item)+'</button>').join('');
     const empty=guide?'没有符合条件的昆虫。':'相册还是空的。选一种昆虫，去拍第一张吧。';
     const menu=guide?'<div class="maFilters"><select id="maSite" aria-label="栖息地点"><option value="-1">全部地点</option>'+
-      places.map((name,i)=>'<option value="'+i+'">'+name+'</option>').join('')+'</select>'+
+      places.map((name,i)=>i?'<option value="'+i+'">'+name+'</option>':'').join('')+'</select>'+
       [['all','全部'],['lit','已拍'],['open','未拍']].map(([key,label])=>'<button data-view="'+key+'" aria-pressed="'+(key===filter)+'">'+label+'</button>').join('')+
       '<small>共 '+entries.length+' 种</small></div>':'';
     replace(tab,menu+'<div class="maScroll" id="maList">'+
@@ -337,7 +339,7 @@ const MacroAlbum=(()=>{
     if(!root||root.hidden||busy)return;
     root.hidden=true;content.replaceChildren();revision++;
     document.removeEventListener('keydown',keys,true);
-    if(id!=null)seek(id);
+    if(id!=null)seek(id,where);
     else{previousFocus?.focus({preventScroll:true});onClose()}
   }
   function open(tab='guide',id=null){

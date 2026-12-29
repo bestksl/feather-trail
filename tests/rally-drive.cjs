@@ -22,12 +22,14 @@ const {chromium}=require('playwright');
         if(f.name==='render'&&typeof ready!=='undefined'&&ready&&!dialog.open)return;
         f(t);
       });
-      window.sounds={starts:0,playing:0,loops:0};
+      window.sounds={starts:0,playing:0,loops:0,rates:[]};
       const start=AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start=function(...args){
         if(Math.abs(this.buffer?.duration-5.5)<.045){
           if(this.loop){
             sounds.playing++;sounds.loops++;
+            sounds.context=this.context;
+            sounds.rates.push(this.playbackRate);
             this.addEventListener('ended',()=>sounds.playing--);
           }else if(args[1]<.11)sounds.starts++;
         }
@@ -123,6 +125,37 @@ const {chromium}=require('playwright');
     });
     assert.deepEqual(straight.gears,[1,2,3,4,5,6]);
     assert.ok(straight.v>175&&!straight.blocked);
+    // Follow the playback rate of the actual high-rev loop while coasting
+    // in sixth. Pull away again without a fresh ignition or a new buffer.
+    // move() advances simulation in batches, but Web Audio runs in real
+    // time. Allow a full mixer update and its pitch ramp at each endpoint.
+    const highRate=async()=>{
+      const now=await p.evaluate(()=>sounds.context.currentTime);
+      await p.waitForFunction(t=>sounds.context.currentTime>=t,now+.045);
+      await p.evaluate(()=>BirdSound.motorTick(FieldDrive.rally));
+      await p.waitForFunction(t=>sounds.context.currentTime>=t,now+.22);
+      return p.evaluate(()=>sounds.rates[2].value);
+    };
+    const pull=await highRate();
+    assert.ok(pull>1.2);
+    const coast=await move(144);
+    assert.ok(!coast.blocked&&coast.gear===6&&coast.kmh<straight.v-18&&coast.kmh>140);
+    assert.ok(coast.y>.052&&coast.y<.09);
+    const lifted=await highRate();
+    assert.ok(lifted<pull-.13,JSON.stringify({pull,lifted}));
+    await touch('Start',gas);
+    const again=await move(70);
+    assert.ok(!again.blocked&&again.kmh>coast.kmh&&again.load>.9);
+    assert.ok(await highRate()>lifted+.08);
+    await touch('End',gas);
+    // Gameplay freezes in help. No further calls to move() or FieldDrive.step
+    // should be necessary for the high-RPM layer and dashboard to settle.
+    await tap('#help');
+    await p.waitForFunction(()=>dialog.open&&sounds.rates[2].value<.58&&sounds.rates[0].value<1.05);
+    assert.equal(await p.evaluate(()=>FieldDrive.rally.rpm),1480);
+    assert.equal(await p.textContent('#rallySpeed'),'0');
+    await tap('#close');
+    assert.equal(await p.evaluate(()=>sounds.starts),1);
     const bank=await p.evaluate(()=>{
       FieldDrive.brake();const r=FieldDrive.rally;
       Object.assign(cam,{x:-306,z:348,yaw:.62});r.gear=6;r.speed=53;
