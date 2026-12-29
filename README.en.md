@@ -24,7 +24,7 @@ At [Beiyan Lake](https://180.184.86.243:8443/?map=beiyanhu), watch for a swimmer
 
 Choose a side of the **超级大蜀山** card, then pick a starting point. To go from the lake to the summit in daytime solo play, open the map and choose **选站 → 山湖总览 → 蜀山之巅**. The route continues uphill through the south gate.
 
-| Sun in the trees | Fireflies at night |
+| Sunlight by day | Fireflies at night |
 | --- | --- |
 | [![Spring light through the trees by South Lake](docs/screenshots/field-1229/preview/trail-light.webp)](docs/screenshots/field-1229/trail-light.webp) | [![Fireflies on the same trail after dark](docs/screenshots/field-1229/preview/trail-night.webp)](docs/screenshots/field-1229/trail-night.webp) |
 
@@ -124,7 +124,7 @@ The telephoto system simulates **17 cameras, 72 interchangeable lenses and 254 c
 
 The starting kit pairs a Nikon Z8 and 800 mm f/6.3 lens with a second camera and 100 mm macro prime. When you spot a butterfly, keep it in view and select **装备 → 微距套装** or press **Z**. Walk closer, tap the insect to magnify it, then tap its eye to focus. Switch back to the telephoto kit to restore the previous focal length and viewing angle.
 
-| Hoverfly in focus | Macro photo score |
+| Focus on the eye | View the scores |
 | --- | --- |
 | [![Focusing on a hoverfly’s compound eye](docs/screenshots/field-1229/preview/compound-eye.webp)](docs/screenshots/field-1229/compound-eye.jpg) | [![The hoverfly photo and its score](docs/screenshots/field-1229/preview/macro-score.webp)](docs/screenshots/field-1229/macro-score.jpg) |
 
@@ -132,7 +132,7 @@ Butterflies visit flowers by day. On Mount Dashu, look for rhinoceros beetles on
 
 ## Where to look for birds
 
-| Zhongmiao pier | Wenfeng Pagoda |
+| Lakeside pier | Island pagoda |
 | --- | --- |
 | [![The ferry and speedboats at the end of Zhongmiao pier](docs/screenshots/field-1229/preview/wharf.webp)](docs/screenshots/field-1229/wharf.webp) | [![Wenfeng Pagoda above the trees on Laoshan Island](docs/screenshots/field-1229/preview/pagoda.webp)](docs/screenshots/field-1229/pagoda.webp) |
 

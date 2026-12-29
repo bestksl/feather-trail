@@ -152,9 +152,9 @@
 | --- | --- |
 | [![北雁湖，普通鸬鹚在桩头展开双翅](field-1229/preview/cormorant.webp)](field-1229/cormorant.webp) | [![巢湖上空的红嘴鸥](field-1229/preview/gull.webp)](field-1229/gull.webp) |
 
-| 斑头鸺鹠 · 夜里的树枝 | 夜鹭幼鸟 · 水边的木桩 |
+| 斑头鸺鹠 · 夜里的树枝 | 夜鹭 · 水边的木桩 |
 | --- | --- |
-| [![大蜀山夜观，斑头鸺鹠回望镜头](field-1229/preview/owl.webp)](field-1229/owl.webp) | [![大蜀山夜观，木桩上的夜鹭幼鸟](field-1229/preview/night-heron.webp)](field-1229/night-heron.webp) |
+| [![大蜀山夜观，斑头鸺鹠回望镜头](field-1229/preview/owl.webp)](field-1229/owl.webp) | [![大蜀山夜观，木桩上的夜鹭](field-1229/preview/night-heron.webp)](field-1229/night-heron.webp) |
 
 ## 从选镜头到按快门
 
