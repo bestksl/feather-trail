@@ -11,9 +11,14 @@ const Dashu5Scene=(()=>{
     const lambert=o=>new T.MeshLambertMaterial(o);
     scene.fog.density=night?.0019:.00096;
     sun.castShadow=false;
+    const fixtures=[];
     function mesh(g,m,name,solid=false,parent=scene){
       const part=new T.Mesh(g,m);part.name=name;parent.add(part);
-      if(solid)occluders.push(part);
+      fixtures.push(part);
+      if(solid){
+        if(parent===scene)part.userData.fixedOccluder=true;
+        occluders.push(part);
+      }
       return part;
     }
     // Bake a detached group of untextured, opaque props with private
@@ -628,7 +633,10 @@ const Dashu5Scene=(()=>{
         matrix.position.set(x,y,z);matrix.scale.set(w,h,d);matrix.rotation.set(0,yaw,tilt,'YXZ');matrix.updateMatrix();
         item.setMatrixAt(i,matrix.matrix);item.setColorAt(i,ink.set(color));
       });
-      item.name=name;scene.add(item);if(solid)occluders.push(item);
+      // These batches store world positions in the instances themselves.
+      item.matrixAutoUpdate=item.matrixWorldAutoUpdate=false;
+      item.name=name;scene.add(item);
+      if(solid){item.userData.fixedOccluder=true;occluders.push(item)}
       return item;
     }
     // A few low, curved rushes break up the two most visible bare banks in
@@ -1734,7 +1742,8 @@ const Dashu5Scene=(()=>{
     // 5.0 entrance architecture rebuilt from real entrance photos: north's
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;
     // south and west are the actual compact road entries with booths/barriers.
-    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths,contacts:entriesByStop,twig});
+    const lensSamples=[];
+    Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths,contacts:entriesByStop,twig,lensSamples});
     let pathAt;
     if(!night){
       // Use the outside spawn, not the survey pin behind the gate. Cache
@@ -1784,6 +1793,7 @@ const Dashu5Scene=(()=>{
           fence.setMatrixAt(i,post.matrix);fence.setColorAt(i,tint.setHex(c));
         });
         fence.computeBoundingSphere();
+        fence.matrixAutoUpdate=fence.matrixWorldAutoUpdate=false;
         scene.add(fence);verge.push(fence);
       }
       batches.clear();
@@ -2511,7 +2521,7 @@ const Dashu5Scene=(()=>{
     // 5.0 scenic polish: summit square, bridge lookouts/interpretation, zoo
     // peacock garden + info boards, and light trailside flowers. Kept off the
     // mapped trails; no height/grid or route changes.
-    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt});
+    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt,lensSamples});
     yield 83;
     // 全山定位：其余还没有站牌的站，各立一块小木牌（站名 + 海拔）。
     // 西扩、山门、开福寺、动物园已有设计过的牌，不重复；6 个登山路标站沿用原路标。
@@ -2737,6 +2747,13 @@ const Dashu5Scene=(()=>{
         Foothills5.reserved(x-S.zooDx,z-S.zooDz)||hypot(x+48,z)<27||
         x>228&&x<590&&abs(z-S.lavaZ(x))<12||abs(x-145)<35&&abs(z+1391)<126
     });
+    // Paths, terrain, perches and props receive their final local transforms
+    // during construction. Keep parent motion, shader wind and LOD switches.
+    for(const part of fixtures){
+      part.updateMatrix();part.matrixAutoUpdate=false;
+      if(part.parent===scene&&!part.children.length)part.matrixWorldAutoUpdate=false;
+    }
+    fixtures.length=0;
     const localBirds=[...new Set(seats.map(a=>a.id))];
     // Publish the new perch sets together. An older scene can finish disposing later.
     Object.assign(anchors,A);
@@ -2747,9 +2764,10 @@ const Dashu5Scene=(()=>{
       for(const spots of seat.fields||[seat.spots])for(const p of spots)
         if(p.soil)p[1]=p.soil(p[0],p[2])+.013;
     }
-    // These three programs are outside the gate's frustum, but often come
-    // into view together at the western ponds. Reuse one existing mesh each.
-    const lensSamples=[shoreSample,rushes[0],roadTiles.find(t=>t.piece.material===asphalt)?.piece].filter(Boolean);
+    // These programs first come into view together on a turn from the gate.
+    for(const sample of [...ridge.lensSamples,shoreSample,rushes[0],patches.find(t=>t.part.material===grass)?.part,
+        roadTiles.find(t=>t.piece.material===asphalt)?.piece])
+      if(sample)lensSamples.push(sample);
     return {terrainAt,walkPaths,pathAt,obstacles,occluders,lakeLife,lensSamples,nests:A.nests,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
       tick(t,camera,reduce,group,output,locked,capture,frame=1){
         this.tend?.(t,camera,group,reduce);

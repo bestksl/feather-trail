@@ -1,5 +1,28 @@
 'use strict';
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+// A press may save several JPEGs asynchronously. Only skip redundant writes
+// once all site lists and their collection markers have reached storage.
+{
+  const source=fs.readFileSync(require.resolve('../web/game.js'),'utf8');
+  const lakeRecords=new Set([6]),mountainRecords=new Set(),islandRecords=new Set();
+  const writes=[],press={};
+  let fail=false;
+  const persist=vm.runInNewContext(source.slice(source.indexOf('function persistSites('),
+    source.indexOf('const recorded='))+'\npersistSites',{
+    lakeRecords,mountainRecords,islandRecords,db:{collection:3},
+    store:{set(key,value){writes.push([key,value]);return !(fail&&key==='lakeBirds')}}
+  });
+  for(let i=0;i<15;i++)persist(press);
+  assert.equal(writes.length,6);
+  assert.deepEqual(writes.slice(0,2),[['lakeBirds','6'],['lakeBirdsCollection','3']]);
+  lakeRecords.add(27);fail=true;persist(press);
+  fail=false;persist(press);persist(press);
+  assert.equal(writes.length,18);
+  assert.deepEqual(writes[12],['lakeBirds','6,27']);
+  persist({});lakeRecords.clear();persist();
+  assert.equal(writes.length,30);
+  assert.deepEqual(writes[24],['lakeBirds','']);
+}
 const label={},button={querySelector:()=>label,setAttribute(k,v){this[k]=v}};
 let now=0,saved=0;
 const store=new Map();

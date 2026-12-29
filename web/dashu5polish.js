@@ -36,7 +36,7 @@ const Dashu5Polish=(()=>{
     });
     return patch;
   }
-  function build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt}){
+  function build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt,lensSamples}){
     const {sin,cos,PI,abs,hypot,min,max}=Math;
     const wood=lambert({color:0x56412f}),wood2=lambert({color:0x6b5038}),stone=lambert({color:0xb3aa95}),stone2=lambert({color:0xc6bea8}),gold=lambert({color:0xba9a5d});
     const metal=lambert({color:0x2e3835});
@@ -432,6 +432,7 @@ const Dashu5Polish=(()=>{
       }
       if(pads.length){
         const im=new T.InstancedMesh(new T.CircleGeometry(1,10),lambert({color:0xffffff,side:T.DoubleSide}),pads.length);im.name='西扩湖岸 · 睡莲叶';const dm=new T.Object3D(),col=new T.Color(),cs=season===2?[0x8b8345,0x807440,0x736335,0x847c42]:[0x4f7b51,0x5e8b54,0x436b47,0x6c915a];
+        lensSamples.push(im);
         pads.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.rotation.set(-PI/2,0,i*.7);dm.scale.set(p[3],p[3]*.8,1);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(cs[i%4]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
       }
       if(blooms.length){const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0xffffff}),blooms.length);im.name='西扩湖岸 · 睡莲花';const dm=new T.Object3D(),col=new T.Color(),cs=[0xf4c9d4,0xf0a9ba,0xf7e4e8];blooms.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.scale.setScalar(p[3]);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(cs[i%3]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);}
@@ -439,6 +440,7 @@ const Dashu5Polish=(()=>{
         const tint=[0x89a163,0x70894c,0xb39b5e,0x998262][season];
         const im=new T.InstancedMesh(new T.ConeGeometry(.045,1,5),lambert({color:tint}),reeds.length);
         im.name='西扩湖岸 · 香蒲芦苇';
+        lensSamples.push(im);
         const dm=new T.Object3D();
         reeds.forEach(([x,y,z,h],i)=>{
           dm.position.set(x,y+h/2,z);dm.scale.set(1,h,1);

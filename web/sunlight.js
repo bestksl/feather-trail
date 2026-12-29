@@ -244,7 +244,7 @@ const FieldLight=(()=>{
       surface.shoreHeight.value=pool.y;
       surface.shoreBlend.value=Math.min(1,(40-pos.y+pool.y)/14);
     }
-    function draw(t,source,reduced,dynamic,forest=0){
+    function draw(t,source,reduced,dynamic,forest=0,present){
       u.forest.value=forest;
       u.forwardGain.value=wide?(cold?.78:1.12):forest*(night?.067:cold?.30:.39);
       const pos=camera.position;
@@ -296,7 +296,9 @@ const FieldLight=(()=>{
         u.pixel.value.set(1/fog.width,1/fog.height);
         u.subPixel.value.set(.43/source.width,.43/source.height);
         renderer.setRenderTarget(fog);renderer.render(shafts,lens);
-        renderer.setRenderTarget(null);renderer.render(finish,lens);
+        renderer.setRenderTarget(null);
+        if(present)present(finish,lens);
+        else renderer.render(finish,lens);
       }finally{
         renderer.setRenderTarget(null);
         source.texture.generateMipmaps=true;

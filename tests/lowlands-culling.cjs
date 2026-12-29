@@ -35,6 +35,39 @@ function checkGround(scene,land,id){
   return patches;
 }
 
+// The compact woodland fallback and the orchard used to draw every tree
+// and terrain triangle in a single batch of each type. Preserve the exact
+// original totals, including off-screen instances and their shadows.
+for(const [id,triangles,instances] of [[0,522254,13873],[1,518318,13739]]){
+  const scene=new T.Scene(),land=Habitat.create(scene,id,images);
+  scene.updateMatrixWorld(true);
+  checkGround(scene,land,id);
+  const cam=new T.PerspectiveCamera(58,1.6,.046,165);
+  cam.position.set(0,1.62,11.6);cam.zoom=380/62;
+  cam.updateMatrixWorld();cam.updateProjectionMatrix();
+  const frustum=new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+  let total=0,count=0,submitted=0;
+  scene.traverse(o=>{
+    if(!o.geometry)return;
+    const cost=(o.geometry.index?.count??o.geometry.attributes.position.count)/3*(o.count??1);
+    count+=o.isInstancedMesh?o.count:0;
+    total+=cost;
+    if(!o.frustumCulled||frustum.intersectsObject(o))submitted+=cost;
+    if(o.isInstancedMesh)assert.ok(o.visible&&o.receiveShadow);
+  });
+  assert.equal(total,triangles);assert.equal(count,instances);
+  assert.ok(submitted<total*.65,'the long lens should leave most distant cells off the draw list');
+  const indexed=SightIndex.build(land.occluders);
+  for(let i=0;i<120;i++){
+    const direction=new T.Vector3(.8*Math.sin(i),.3*Math.sin(i*.334),-1).normalize();
+    const probe=new T.Raycaster(cam.position,direction,.02,35);
+    assert.equal(indexed(probe),land.occluders.some(o=>probe.intersectObject(o,false).length>0));
+  }
+  console.log('PASS compact habitat',id,submitted,'of',total,'triangles in view,',count,'instances');
+  land.dispose();
+}
+
 // Exact totals include the gate, the gallery, the museum and levee,
 // plus the homes with material-based tiles in place of individual rods.
 // Six benches and two planting beds. The pavilion now has four real

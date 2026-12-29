@@ -1099,7 +1099,7 @@ const PeerBody=(()=>{
     const bounds=new T.Sphere(),individual=new T.Sphere(new T.Vector3(),1.65);
     // Vertex colours and indices stay on the GPU during motion. Re-upload
     // them only when a slot changes appearance, detail level or topology.
-    const slots=Array.from({length:cap},()=>({}));
+    const slots=Array.from({length:cap},()=>({box:new T.Box3()}));
     let degenerate=false,previous=-1;
     function update(list,floor){
       let changed=previous!==list.length||degenerate,slot=0;
@@ -1133,7 +1133,10 @@ const PeerBody=(()=>{
         Y+=p.hop||0;
         individual.center.set(X,Y+1,Z);
         bounds.union(individual);
+        entry.first=at*3;entry.start=count;
         const stairs=body(p,lod,floor,base,style,kit,gear);
+        entry.end=at*3;entry.stop=count;
+        entry.box.makeEmpty();
         Y=base;
         if(p.rider)continue;
         if(stairs){
@@ -1166,7 +1169,35 @@ const PeerBody=(()=>{
       return count/3+shadow.count*2;
     }
     function hide(){mesh.visible=shadow.visible=false}
-    return {update,hide,blocks:ray=>mesh.visible&&ray.intersectObject(mesh,false).length>0};
+    // Photographers share a draw call. A ray through the gap between two
+    // players can hit the batch sphere even when both are metres away.
+    // Bound the posed vertices (including gear) once on the first such ray.
+    const hit=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+    const identity=new T.Matrix4();
+    function blocks(probe){
+      if(!mesh.visible||!probe.layers.test(mesh.layers))return false;
+      if(!mesh.matrixWorld.equals(identity)||mesh.material!==mat||mat.side!==T.FrontSide)
+        return probe.intersectObject(mesh,false).length>0;
+      const {ray,near,far}=probe;
+      if(!ray.intersectsSphere(bounds))return false;
+      for(let i=0;i<previous;i++){
+        const {box,first,end,start,stop}=slots[i];
+        if(first===end)continue;
+        if(box.isEmpty())box.setFromArray(pos.subarray(first,end)).expandByScalar(1e-7);
+        if(!box.containsPoint(ray.origin)&&
+          (!ray.intersectBox(box,hit)||hit.distanceToSquared(ray.origin)>far*far))continue;
+        // Same front faces and distance range as Mesh.raycast. Only a
+        // yes/no answer is needed, with no UVs or sorted hit list.
+        for(let k=start;k<stop;k+=3){
+          a.fromArray(pos,ix[k]*3);b.fromArray(pos,ix[k+1]*3);c.fromArray(pos,ix[k+2]*3);
+          if(!ray.intersectTriangle(a,b,c,true,hit))continue;
+          const distance=hit.distanceTo(ray.origin);
+          if(distance>=near&&distance<=far)return true;
+        }
+      }
+      return false;
+    }
+    return {update,hide,blocks};
   }
   return {create,rig,optics};
 })();

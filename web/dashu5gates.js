@@ -5,7 +5,7 @@
 // 大蜀山西出入口 road gate with its blue tree sign, round kiosk and guard
 // booth. Only north has a forecourt; the other two are compact road entries.
 const Dashu5Gates=(()=>{
-  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites,walkPaths,contacts,twig}){
+  function build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites,walkPaths,contacts,twig,lensSamples}){
     const {cos,sin,PI,abs,hypot,min,max}=Math;
     const site=i=>gateSites.find(s=>s.i===i);
     const N=site(22),S=site(23),W=site(24);
@@ -244,6 +244,7 @@ const Dashu5Gates=(()=>{
       mesh(new T.CylinderGeometry(.25,.25,.05,10),lambert({color:0xb09258}),'入口垃圾桶沿',false,pg).position.y=.81;
       addObstacle(s,u,d,.3);
     }
+    let bedSample;
     function bed(s,g,u,d,w,dpt){
       const pg=prop(s,g,u,d);
       // A level planter needs a deeper footing at the downhill corners.
@@ -254,7 +255,9 @@ const Dashu5Gates=(()=>{
       const stone=weathered(0xa39c8e),earth=lambert({map:soil,color:season===3?0xd6d4c9:0x687b40});
       mesh(new T.BoxGeometry(w+.18,hi-lo,dpt+.18),stone,'入口花池沿',false,pg).position.y=(hi+lo)/2;
       mesh(new T.BoxGeometry(w+.29,.082,dpt+.29),weathered(0xdcd5c4),'入口花池压顶',false,pg).position.y=hi+.026;
-      mesh(new T.BoxGeometry(w-.16,.09,dpt-.16),earth,'入口花池土',false,pg).position.y=hi+.042;
+      const soilTop=mesh(new T.BoxGeometry(w-.16,.09,dpt-.16),earth,'入口花池土',false,pg);
+      soilTop.position.y=hi+.042;
+      if(!bedSample){bedSample=soilTop;lensSamples.push(soilTop)}
       const tones=[0xffdb90,0xeebf9a,0xfbeed4,0xd0b3de,0xe6a58c],spots=[];
       for(let j=0;j<9;j++)for(let k=0;k<9;k++){
         const x=(k-4)*(w-.64)/8+.062*sin(31*j+13*k),z=(j-4)*(dpt-.64)/8+.074*cos(14*j+k);

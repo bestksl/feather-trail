@@ -281,6 +281,10 @@
 #camera.lifting #finderHud{visibility:visible;opacity:var(--seat);transition:none}
 #camera.lifting :is(#reticle,#focusState,.settings,.zoom,#onboard,.fvStamp,.fvTop,.fvGuides,.fvGate,.fvDot){opacity:var(--through);transition:none}
 #camera.lifting :is(.zoom,.zoom *, .settings,.settings *){pointer-events:none}
+/* Composite the glass and its inset shadows during the lift. Drop the
+   extra layers as soon as the camera seats or returns to the hand. */
+#camera.lifting .fvCup,#camera.lifting .fvHousing{will-change:opacity,transform}
+#camera.lifting .fvCup:before,#camera.lifting .fvCup:after{will-change:opacity}
 #camera.lifting .fvHousing{transform:translateY(calc((1 - var(--iris))*35%))}
 #camera.lifting .fvCup{
  transform:translate(-50%,-50%) scale(calc(.96 + .04*var(--iris)));

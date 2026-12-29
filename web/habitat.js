@@ -28,7 +28,14 @@ const Habitat=(()=>{
       twig:new T.CylinderGeometry(.62,1,1,7),log:new T.CylinderGeometry(.91,1,1,9),
       block:new T.BoxGeometry(1,1,1),pine:new T.ConeGeometry(1,1,8),far:new T.IcosahedronGeometry(1)};
     const add=(kind,x,y,z,w,h,d,c,q=identity)=>{
-      (batch[kind]??=[]).push([m.compose(new V(x,y,z),q,new V(w,h,d)).clone(),c?.isColor?c:new C(c)]);
+      // Keep distant silhouettes together. The dense, near-field objects
+      // otherwise submit the whole park even at the narrowest focal length.
+      const cells=batch[kind]??=new Map();
+      const split=marsh?kind==='rock':kind==='leaf'||kind==='twig'||kind==='spray';
+      const span=marsh?18:10;
+      const key=split?Math.floor(x/span)+65536*Math.floor(z/span):0;
+      if(!cells.has(key))cells.set(key,[]);
+      cells.get(key).push([m.compose(new V(x,y,z),q,new V(w,h,d)).clone(),c?.isColor?c:new C(c)]);
     };
     const rod=(a,b,radius,c,kind='twig')=>{
       const mid=a.clone().lerp(b,.5),v=b.clone().sub(a),h=v.length();
@@ -218,8 +225,7 @@ const Habitat=(()=>{
           diffuseColor.rgb=mix(diffuseColor.rgb,leaf.rgb,leaf.a*(.46+.48*grain.g));`);
       };
     }
-    if(marsh)Lowlands.ground(scene,terrain,groundMaterial);
-    else{const floor=new T.Mesh(terrain,groundMaterial);floor.receiveShadow=true;scene.add(floor)}
+    Lowlands.ground(scene,terrain,groundMaterial,null,marsh?5:6,marsh?7:6);
     const waterGeo=(marsh?new T.PlaneGeometry(340,474):new T.PlaneGeometry(78,84)).rotateX(-PI/2);
     if(marsh)waterGeo.translate(0,0,114);
     const water=new T.Mesh(waterGeo,new T.ShaderMaterial({
@@ -410,10 +416,10 @@ const Habitat=(()=>{
     }
     // Bank stones, meadow flowers, coarse grass blades and river reeds.
     // Group vegetation into cells so the long lens only submits nearby patches
-    // in its field of view. The compact original maps use a single batch.
+    // in its field of view.
     const patches=[];
     function patch(x,z){
-      const cell=marsh?Math.floor((x+32)/12)+8*Math.floor((z+44)/12):0;
+      const cell=Math.floor((x+32)/12)+8*Math.floor((z+44)/12);
       return patches[cell]??={blades:[],tints:[],flex:[]};
     }
     function tuft(x,y,z,h,n,c,reed=false){
@@ -600,7 +606,10 @@ const Habitat=(()=>{
       grass.setAttribute('position',new T.Float32BufferAttribute(blades,3));
       grass.setAttribute('color',new T.Float32BufferAttribute(tints,3));
       grass.setAttribute('flex',new T.Uint8BufferAttribute(flex,1,true));
+      // Allow the full wind excursion in gladeStems at the edge of a cell.
+      grass.computeBoundingSphere();grass.boundingSphere.radius+=.5;
       const meadow=new T.Mesh(grass,grassMaterial);meadow.castShadow=marsh;
+      meadow.matrixAutoUpdate=meadow.matrixWorldAutoUpdate=false;
       scene.add(meadow);
     });
     patches.length=0;
@@ -609,13 +618,19 @@ const Habitat=(()=>{
       mat.onBeforeCompile(shader);
       gladeBranches(shader,scene,'cluster');
     };
-    for(const [kind,objs] of Object.entries(batch)){
-      const mesh=new T.InstancedMesh(shapes[kind],kind==='leaf'||kind==='spray'?leavesMat:mat,objs.length);
+    for(const [kind,cells] of Object.entries(batch))for(const objs of cells.values()){
+      const foliage=kind==='leaf'||kind==='spray';
+      const mesh=new T.InstancedMesh(shapes[kind],foliage?leavesMat:mat,objs.length);
       for(let i=0;i<objs.length;i++){mesh.setMatrixAt(i,objs[i][0]);mesh.setColorAt(i,objs[i][1])}
+      mesh.matrixAutoUpdate=mesh.matrixWorldAutoUpdate=false;
+      mesh.computeBoundingBox();mesh.boundingSphere=mesh.boundingBox.getBoundingSphere(new T.Sphere());
+      if(foliage)mesh.boundingSphere.radius+=.3; // gladeBranches, cluster bend
       mesh.receiveShadow=true;mesh.castShadow=!['pine','far'].includes(kind);
       if(kind==='far')distant.push(mesh);
       scene.add(mesh);
-      if(['twig','log','block','rock','spray'].includes(kind))occluders.push(mesh);
+      if(['twig','log','block','rock','spray'].includes(kind)){
+        mesh.userData.fixedOccluder=true;occluders.push(mesh);
+      }
     }
     let splats;
     function setSplats(enabled){

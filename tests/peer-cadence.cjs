@@ -110,6 +110,30 @@ const kit={...actor,lod:2,skin:'ember',rig:32,gait:0};
 assert.notDeepEqual(pose(kit),pose({...kit,signal:1}));
 assert.deepEqual(pose({...kit,lift:1}),pose({...kit,lift:1,signal:1}),'both hands on the raised camera');
 
+// Wide gaps between players and the long lens on a moving photographer
+// exercise both the per-pose bounds and the exact mesh test.
+{
+  const people=stage.getObjectByName('Photographers');
+  let rays=0,hits=0;
+  for(const t of [0,.9,1.8]){
+    model.update(Array.from({length:6},(_,i)=>({...kit,id:i,step:t+i,
+      x:(i-2.5)*2.4+Math.sin(t+i)*.55,z:-4-(i%2),yaw:t-i*.45,
+      lift:(i%3)*.5,gait:i%2,lod:i%3,sprint:i%2,hop:i%2?t*.3:0})),x=>x*.02);
+    stage.updateMatrixWorld(true);
+    for(let i=-15;i<=15;i++)for(const y of [.18,.77,1.28,1.6,2.1]){
+      const ray=new THREE.Raycaster(new THREE.Vector3(0,y,0),
+        new THREE.Vector3(i*.11,0,-1).normalize(),.02,i%7?12:3);
+      const expected=ray.intersectObject(people,false).length>0;
+      assert.equal(model.blocks(ray),expected);
+      rays++;hits+=Number(expected);
+    }
+  }
+  assert.ok(hits>0&&hits<rays/2);
+  model.hide();
+  assert.equal(model.blocks(new THREE.Raycaster()),false);
+  console.log('PASS photographer occlusion matches Three,',hits,'hits in',rays,'rays');
+}
+
 // Exercise the actual local follow and discovery paths, with no socket.
 let crew;
 Object.assign(env,{ready:true,target:null,BirdRace:{running:false},dialog:{open:false},
