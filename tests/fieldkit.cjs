@@ -12,11 +12,11 @@ assert.ok(offline||url.protocol==='http:'&&url.hostname==='127.0.0.1');
 const catalogs=Object.fromEntries(['canon','nikon','sony','om'].map(id=>[id,require('../art/'+id+'.json')]));
 // Fixed-lens cameras are specified here in 35 mm equivalents.
 const fixed={p1000:[24,3000],p1100:[24,3000],rx10:[24,600]};
-const mounts={canon:'canon',r1:'canon',nikon:'nikon',z8:'nikon',z70:'nikon',
-  sony:'sony',a1:'sony',a7v:'sony',a9iii:'sony',om:'om'};
+const mounts={canon:'canon',r1:'canon',r7:'canon',r10:'canon',r6ii:'canon',r8:'canon',
+  nikon:'nikon',z8:'nikon',z70:'nikon',sony:'sony',a1:'sony',a7v:'sony',a9iii:'sony',om:'om'};
 const bodyIds=[...Object.keys(mounts),...Object.keys(fixed)].sort();
-const compatible=id=>catalogs[mounts[id]].map(l=>{
-  const crop=Math.max(id==='z70'?1.5:1,l.crop);
+const compatible=id=>catalogs[mounts[id]].filter(l=>l.max*Math.max(mounts[id]==='nikon'?1.5:1,l.crop)>=200).map(l=>{
+  const crop=Math.max(id==='z70'?1.5:id==='r7'||id==='r10'?1.6:1,l.crop);
   return {id:l.id,near:Math.round(l.min*crop),far:Math.round(l.max*crop)};
 }).filter(l=>l.far>=200);
 
@@ -95,7 +95,7 @@ async function check(browser,width,height,mobile){
     assert.equal(await p.getAttribute('[data-sight=dot]','aria-pressed'),'true');
     await shot('kit');
     await close('#close');
-    assert.deepEqual(await current(),['canon','zoom','evf',380],'cancel must discard the draft');
+    assert.deepEqual(await current(),['z8','863','evf',800],'cancel must discard the draft');
   }
 
   async function choose(id,optic,mode){
@@ -204,7 +204,7 @@ async function check(browser,width,height,mobile){
 
   try{
     await p.goto(url.href);await loaded();await shot('start');
-    assert.deepEqual(await current(),['canon','zoom','evf',380]);
+    assert.deepEqual(await current(),['z8','863','evf',800]);
     await inspectMenu();
     await capture(mobile?'dot':'evf');
     for(const [brand,code,mode,min,max] of [

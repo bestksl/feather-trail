@@ -24,6 +24,8 @@ url.searchParams.set('map','woods');
     await touch('touchEnd');await p.waitForTimeout(100);
   };
   const lastPackShot=process.argv.includes('--last-shot');
+  // This suite drags a zoom ring. The starter NIKKOR 800 mm is a prime.
+  await p.addInitScript(()=>{localStorage.setItem('xy:body','canon');localStorage.setItem('xy:optic','zoom')});
   if(lastPackShot)await p.addInitScript(()=>sessionStorage.setItem('xy:field.pack',JSON.stringify({used:199,second:false})));
   await p.goto(url.href,{timeout:60000,waitUntil:'domcontentloaded'});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:50000});
