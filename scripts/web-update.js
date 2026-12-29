@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['白天单人游览时，打开山湖总览，从南门步行或骑车往返大蜀山和北雁湖。','去雪林里的观景桥看猛兽，或走上桃花岛木台看水鸟。','大蜀山的听声、对焦和地图距离采用同一比例。'];
+  const notes=['从北雁湖望蜀台望出去，跟着橙色浮球找游泳的大爷。','往远处看，一艘单人皮划艇正划过湖面。','沿湖有 15 位钓友，等鱼漂一动，拍下提竿的瞬间。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

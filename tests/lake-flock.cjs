@@ -15,7 +15,7 @@ const Atlas={season:0};
 let seed=932;
 const math=Object.create(Math);
 math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-const code=['patina','catalog','wildlife','shulink','beiyangeo','fishing','beiyanhu','flight','trail',
+const code=['patina','catalog','wildlife','shulink','beiyangeo','fishing','beiyanlife','beiyanhu','flight','trail',
   'shushan','parkroute','occlusion','world'].map(n=>fs.readFileSync(require.resolve('../web/'+n+'.js'),'utf8')).join('\n');
 const {World,Beiyan,Wildlife}=vm.runInNewContext(code+'\n;({World,Beiyan,Wildlife})',{
   THREE:{...THREE,WebGLRenderer:Renderer},Math:math,window:{},document,Image:class {},atob,Atlas,
