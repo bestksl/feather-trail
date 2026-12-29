@@ -299,41 +299,72 @@ const Beiyan=(()=>{
     stroke(ends,'#22352f',1.3/t);fill(ends,'#ffb86c');
     g.restore();
   }
+  // Treeless meadow margins cannot inherit a seat from a nearby branch.
+  // Scatter possible feeding points on both verges, never on the path or
+  // the shelter. The wildlife system chooses the occupants each visit.
+  function meadowSeats(){
+    const points=[],walk=spurs[7];
+    for(let i=3;i<=4;i++){
+      const [x,z]=walk[i-1],[u,v]=walk[i],d=hypot(x-u,z-v);
+      for(let j=0;j<12;j++){
+        const s=i===3?d-11-6.8*j:11+6.8*j;
+        const w=(j%2?1:-1)*(3.7+1.6*(1+sin(8*i+2.68*j)));
+        const a=x+((u-x)*s-(v-z)*w)/d,b=z+((v-z)*s+(u-x)*w)/d;
+        if(road(a,b)>3.4&&hypot(a+378,b-637)>7&&inPark(a,b)&&!wet(a,b))points.push([a,b]);
+      }
+    }
+    return points;
+  }
   const spots=[],posts=[],pools=[],flats=[];
   const birds=(id,water)=>!water?spots:id===7||id===8?pools:id===26||id===0?posts:flats;
 
   // A single distant relief mesh, with independent aerial perspective. No
   // Shushan scene, buildings, physics, terrain textures or actors are loaded.
-  function skyline(scene,T,pigment,crown,air){
+  function skyline(scene,T,pigment,crown,season){
+    // The summit is beyond the local fog range. Resolve deciduous and
+    // evergreen stands in world space, then add a light, season-tinted veil.
+    // Vertex colours are shared by the terrain, skyline and lake reflection.
+    const [evergreen,canopyLight,veil]=[
+      [0x366648,0x7fa55a,0x9bbdc0],
+      [0x184b39,0x518236,0x83acba],
+      [0x405a38,0xc3772e,0xc3b198],
+      [0x3e5651,0x866959,0x98adb9]
+    ][season].map(rgb=>new T.Color(rgb));
+    const shade=new T.Color();
+    const unit=x=>Math.max(0,Math.min(1,x));
     const [dx,dz]=G.step,[x0,z0]=G.origin,rows=G.relief,w=rows[0].length;
     const pos=[],colors=[],faces=[],visible=[];
     let top=0;
     rows.forEach((row,j)=>row.forEach((h,i)=>{
       const k=j*w+i,edge=Math.min(i,j,w-1-i,rows.length-1-j);
-      const y=edge?Math.max(-8,(h-28)*Math.min(1,edge/5)):-65;
+      // Sink the low DEM apron beneath the district, leaving the
+      // residential blocks and streets on a continuous ground plane.
+      const dist=hypot(x0+i*dx-peak[0],z0+j*dz-peak[1]);
+      const toe=unit((1610-dist)/620);
+      const y=Math.max(-8,(h-20)*toe*unit(edge/5)-8);
       if(h>top)top=h;
       pos.push(x0+i*dx,y,z0+j*dz);
       const gradient=((row[i+1]??h)-(row[i-1]??h))*.009+((rows[j+1]?.[i]??h)-(rows[j-1]?.[i]??h))*.004;
-      const shade=new T.Color(0x637984).lerp(new T.Color(0x445f83),Math.min(1,Math.max(0,(y-10)/208)));
-      shade.multiplyScalar(1.02+gradient*1.07+.058*sin(i*2.3+j*8.1));
-      // Dissolve the flat perimeter into exactly the horizon colour. Keep
-      // the forested hill, never the rectangular edge of the DEM tile.
-      const dist=hypot(x0+i*dx-peak[0],z0+j*dz-peak[1]);
-      // Fade around the foot of the hill as well as down its slope, so
-      // the lower forest still meets the city in oblique aerial views.
-      const toe=Math.max(0,Math.min(1,(1460-dist)/660));
-      const blend=Math.min(1,Math.max(toe*.68,(y-20)/77),edge*.25);
-      shade.lerp(air,1-blend*blend*(3-2*blend)*(.34+.34*Math.min(1,Math.max(0,y)/177)));
+      const patches=.46+.22*sin(i*.71+cos(j*.77))+.19*cos(j*1.21-i*.45)+.13*sin(i*2.3+j*1.83);
+      const growth=unit(patches-.14*unit((y-135)/89)+gradient*.36);
+      shade.copy(evergreen).lerp(canopyLight,growth*growth*(3-2*growth));
+      shade.multiplyScalar(Math.max(.62,1.+gradient*.9+.066*sin(i*2.3+j*8.1)));
+      shade.lerp(veil,.13+.23*unit(1-y/160));
+      // Approach the colour of the distant park belt near ground level.
+      shade.lerp(veil,.32*unit(1-y/85));
       colors.push(shade.r,shade.g,shade.b);
-      // Both passes can omit the completely air-coloured DEM apron.
-      visible.push(blend>.001);
+      // Keep triangles crossing the ground, omit the buried apron.
+      visible.push(y>0);
       if(i&&j&&(visible[k]||visible[k-w]||visible[k-1]||visible[k-w-1]))
         faces.push(k-w-1,k-1,k,k,k-w,k-w-1);
     }));
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(faces);
-    const mat=new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide});
+    // Only the low toe is translucent. Keep a continuous approach from
+    // the urban tree belt to the surveyed relief without a cut-out edge.
+    const mat=new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide,transparent:true});
+    mat.forceSinglePass=true;
     mat.onBeforeCompile=s=>{
       s.uniforms.pigment={value:pigment};
       s.vertexShader='varying vec3 hillside;\n'+s.vertexShader.replace('#include <begin_vertex>',
@@ -344,9 +375,14 @@ const Beiyan=(()=>{
         vec2 groves=texture2D(pigment,uvh*vec2(.0026,.0038)).rg-.5;
         vec2 speck=texture2D(pigment,uvh*vec2(.014,.017)+groves.x*.024).rg-.5;
         vec2 leaf=texture2D(pigment,mat2(.034,.011,-.01,.036)*uvh).rg-.5;
-        float textureScale=smoothstep(30.,126.,hillside.y);
+        diffuseColor.a*=smoothstep(.78,23.+groves.x*9.,hillside.y);
+        float textureScale=mix(.42,1.,smoothstep(8.,102.,hillside.y));
         float trail=1.-smoothstep(.15,1.95,abs(hillside.y-119.-7.*sin(uvh.x*.009)-6.*groves.x));
-        diffuseColor.rgb*=1.+(groves.x*.24+groves.y*.16+speck.x*.31+speck.y*.26+leaf.x*.33+leaf.y*.28)*textureScale;
+        // The far ridge keeps broad stands; break up the finer crowns
+        // when zoomed in without adding a separate texture or pass.
+        float glade=smoothstep(.405,.685,.51+groves.x+.48*speck.x+.32*leaf.x);
+        diffuseColor.rgb*=1.+(groves.x*.29+groves.y*.14+speck.x*.43+speck.y*.24+leaf.x*.42+leaf.y*.33)*textureScale;
+        diffuseColor.rgb+=vec3(.032,.021,-.007)*(glade-.5)*textureScale;
         diffuseColor.rgb+=vec3(.039,.035,.024)*trail*(1.-smoothstep(-340.,30.,uvh.x));`);
     };
     const hill=new T.Mesh(geo,mat);hill.name='大蜀山 · 东北远眺';scene.add(hill);
@@ -496,8 +532,8 @@ const Beiyan=(()=>{
       t.needsUpdate=true;textures.push(t);return t;
     }
     const time={value:0},winter=season===3,autumn=season===2;
-    const air=new T.Color([0xc1d7eb,0xb1cee6,0xe8d1b9,0xc9d8e6][season]);
-    scene.fog=new T.FogExp2(air,.00059);
+    const air=new T.Color([0xc6e0e4,0xa6cfe4,0xf1d3ad,0xc9d8e6][season]);
+    scene.fog=new T.FogExp2(air,[.00054,.00048,.00051,.00059][season]);
     scene.add(new T.HemisphereLight(0xfff9ec,0xb2cabf,1.74));
     const sun=new T.DirectionalLight(autumn?0xffdda1:0xfff3d8,1.83);
     sun.position.set(-.66,.52,-.59).normalize();scene.add(sun);
@@ -526,10 +562,10 @@ const Beiyan=(()=>{
         }`
     }));
     sky.frustumCulled=false;sky.renderOrder=6;scene.add(sky);
-    const bough=texture(images.bough),hill=skyline(scene,T,pigment,bough,air);
+    const bough=texture(images.bough),hill=skyline(scene,T,pigment,bough,season);
     // A shared, stationary shore mask covers the park, not the whole city.
-    // R = bank influence, G = canopy shade, B = path verge. Each material
-    // takes just one lookup and there is no per-frame shadow map.
+    // R = bank, G = shade, B = verge, A = inverse flower cover. The lake
+    // and turf share this single lookup without a per-frame shadow map.
     function parkMask(){
       const c=document.createElement('canvas');c.width=960;c.height=1200;
       const ctx=c.getContext('2d');
@@ -551,11 +587,27 @@ const Beiyan=(()=>{
       bands(roads,[[11,38],[8,66],[6,87],[4,56]],b=>'rgb(0,0,'+b+')');
       const brush=document.createElement('canvas');brush.width=brush.height=32;
       const g=brush.getContext('2d'),shade=g.createRadialGradient(16,16,0,16,16,16);
-      shade.addColorStop(0,'#009800');shade.addColorStop(.6,'#004000');shade.addColorStop(1,'#000000');
+      shade.addColorStop(0,winter?'#006900':'#00a800');
+      shade.addColorStop(.54,winter?'#003100':'#005d00');shade.addColorStop(1,'#000000');
       g.fillStyle=shade;g.fillRect(0,0,32,32);
       for(const o of obstacles)if(o.bark){
-        const r=Math.max(3,Math.min(10,o.r*49));
-        ctx.drawImage(brush,o.x-r*.68,o.z-r*.75,2*r,2*r);
+        // Cast along the sunlight, with a smaller patch at the trunk.
+        const r=Math.max(3,Math.min(10,o.r*44));
+        ctx.drawImage(brush,o.x-r*.41,o.z-r*.43,2*r,1.95*r);
+        ctx.drawImage(brush,o.x-r*.43,o.z-r*.43,r*.86,r*.86);
+      }
+      // Retain the actual drifts of cosmos after the individual flower
+      // cards leave the near-detail cells. Card depth encodes tile + 1.
+      if(summer||autumn){
+        const flower=g.createRadialGradient(16,16,0,16,16,16);
+        flower.addColorStop(0,'#0009');flower.addColorStop(1,'#0000');
+        g.clearRect(0,0,32,32);g.fillStyle=flower;g.fillRect(0,0,32,32);
+        ctx.globalCompositeOperation='destination-out';
+        for(const {k,items} of batches.values())if(k==='reed')for(const [matrix] of items){
+          const m=matrix.elements;
+          if(Math.abs(m[8]*m[8]+m[10]*m[10]-49)<.01)
+            ctx.drawImage(brush,m[12]-2,m[14]-2,4,4);
+        }
       }
       const t=new T.CanvasTexture(c);
       t.flipY=false;t.name='北雁湖 · 水际与林荫';textures.push(t);return t;
@@ -618,26 +670,50 @@ const Beiyan=(()=>{
     });
     const soil=texture(images['soil-small']);
     const summer=season===1;
-    const grass=new T.MeshLambertMaterial({map:soil,color:[0xc7d592,0xa8ba86,0xe0bc80,0xcac4a1][season]});
+    // Shade, new growth and sun-cured tips change independently. Pick the
+    // palette once per scene, keeping the fragment shader shared year-round.
+    const [grassRoot,grassTip,leafLitter,dampBank]=[
+      [0x53833f,0xb2c965,0x867248,0x60783a],
+      [0x316b40,0x93ab4f,0x776442,0x416539],
+      [0x66733c,0xc6a750,0xaf6935,0x79733d],
+      [0x776847,0xbfa675,0x89603c,0x766943]
+    ][season].map(color=>({value:new T.Color(color)}));
+    // Match roads and verges to the ground. At several kilometres a
+    // separate white fog layer otherwise cuts straight across the skyline.
+    const districtFog=`
+        #ifdef FOG_EXP2
+          float d=fogDensity*vFogDepth;
+          float haze=(1.-exp(-d*d))*mix(.53,1.,smoothstep(3350.,5700.,vFogDepth));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,haze);
+        #else
+          #include <fog_fragment>
+        #endif`;
+    const grass=new T.MeshLambertMaterial({map:soil});
     grass.onBeforeCompile=s=>{
-      s.uniforms.grain={value:pigment};
-      s.uniforms.parkLight=parkLight;
-      s.uniforms.bloomSeason={value:autumn?1:summer?.72:0};
-      s.fragmentShader='uniform float bloomSeason;uniform sampler2D grain,parkLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-        vec3 mask=texture2D(parkLight,.5+vMapUv*7./vec2(1600.,2000.)).rgb;
-        vec3 soil=texture2D(map,vMapUv).rgb;
-        float patchiness=texture2D(grain,vMapUv*.071).r;
-        vec2 blades=texture2D(grain,vMapUv*1.43).rg;
-        float warm=smoothstep(.29,.69,patchiness+.13*blades.x);
-        vec3 turf=mix(vec3(.139,.233,.084),vec3(.373,.466,.164),warm);
-        turf=mix(turf,vec3(.17,.214,.085),mask.r*.58);
-        turf=mix(turf,vec3(.44,.35,.19),mask.b*smoothstep(.32,.71,blades.y)*.68);
-        vec2 delta=vMapUv*7.-vec2(-378.,637.);
-        float meadow=length(mat2(.6,.8,-.8,.6)*delta/vec2(139.,105.));
-        float blooms=(1.-smoothstep(.64,1.,meadow))*bloomSeason*(1.-mask.b);
-        turf=mix(turf,vec3(.78,.29,.049),.61*blooms*smoothstep(.53,.82,blades.y*.5+patchiness*.46+.23*blades.x));
-        diffuseColor.rgb*=(turf*(.64+patchiness*.50)+soil*.32)*(1.-.49*mask.g);
-        diffuseColor.rgb*=.54+.55*texture2D(grain,vMapUv*.34).r+.23*blades.x+.18*blades.y;`);
+      Object.assign(s.uniforms,{grain:{value:pigment},parkLight,grassRoot,grassTip,leafLitter,dampBank});
+      s.fragmentShader='uniform vec3 grassRoot,grassTip,leafLitter,dampBank;uniform sampler2D grain,parkLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+        vec2 landXZ=vMapUv*7.;
+        vec4 mask=texture2D(parkLight,.5+landXZ/vec2(1600.,2000.));
+        // Rotate each frequency away from the square UV grid. Warp the
+        // finer layers by broader ones to break up repeating motifs.
+        vec2 field=texture2D(grain,mat2(.0019,.0011,-.0011,.0019)*landXZ).rg-.5;
+        vec2 tuft=texture2D(grain,mat2(.013,-.009,.009,.013)*landXZ+.46*field.r).rg-.5;
+        vec3 matting=texture2D(grain,mat2(.082,.052,-.052,.082)*landXZ+.24*tuft.r).rgb-.5;
+        vec2 blade=texture2D(grain,mat2(.32,-.19,.19,.32)*landXZ+.18*matting.r).gb-.5;
+        vec3 soil=texture2D(map,vMapUv*2.16+matting.r*.17).rgb;
+        float sunlit=smoothstep(-.23,.26,.65*field.r+.64*tuft.r+.44*field.g+.49*matting.r);
+        vec3 turf=mix(grassRoot,grassTip,.13+.72*sunlit);
+        turf=mix(turf,dampBank,.78*mask.r);
+        float dry=tuft.g*.47+matting.r*.53+matting.g*.36+blade.y*.21;
+        float verge=smoothstep(.09,.85,mask.b+dry*.43);
+        float fallen=smoothstep(.32,.87,mask.g+dry*1.07);
+        turf=mix(turf,leafLitter*(.54+soil*2.9),fallen*.72);
+        turf=mix(turf,vec3(.295,.211,.112)+soil*.84,verge*.69);
+        float bloom=(1.-mask.a)*(1.-verge);
+        turf=mix(turf,vec3(.91,.33,.038),bloom*clamp(.55+dry,.17,1.));
+        float dapple=mask.g*(.44+.6*matting.r+.39*tuft.g);
+        float relief=1.+.43*tuft.g+.41*matting.g+.28*matting.b+.39*blade.x+.6*blade.y;
+        diffuseColor.rgb*=(turf*max(.36,relief)+soil*.14)*(1.-dapple);`).replace('#include <fog_fragment>',districtFog);
     };
     // Cut holes in one continuous ground surface, then restore the three islands.
     function surface(ring,holes,water=false){
@@ -650,7 +726,7 @@ const Beiyan=(()=>{
       const m=new T.Mesh(g,water?lakeSurface:grass);
       m.name=water?'北雁湖 · 风纹':'北雁湖 · 草甸';scene.add(m);
     }
-    surface([[-2700,-2700],[2700,-2700],[2700,2700],[-2700,2700],[-2700,-2700]],G.pools);
+    surface([[-6600,-6600],[6600,-6600],[6600,6600],[-6600,6600],[-6600,-6600]],G.pools);
     for(const island of G.islands)surface(island,[]);
     G.pools.forEach((l,i)=>surface(l,i?[]:G.islands,true));
 
@@ -688,6 +764,11 @@ const Beiyan=(()=>{
       limbP.setXYZ(i,limbP.getX(i)-.43,.008,limbP.getZ(i)+.38);
     }
     limb.computeVertexNormals();
+    // The local -Z edge faces up when a limb is tilted out from the trunk.
+    // Interpolate along that edge between the tip and the bent middle ring.
+    const tip=new T.Vector3().fromBufferAttribute(limbP,2);
+    const fork=new T.Vector3().fromBufferAttribute(limbP,7);
+    const perchPoint=tip.lerp(fork,(tip.y-.27)/(tip.y-fork.y));
     // A folded fan in close foliage catches light on two faces. Keep
     // the two-triangle silhouette for the distant and reflected canopy.
     const fan=new T.PlaneGeometry(1,1,2,1);
@@ -905,7 +986,8 @@ const Beiyan=(()=>{
               pavers.push(x+s*u,y,z+t*u);paverUV.push(u,arc);
             }else{
               ways.push(x+s*u,y,z+t*u);tints.push(pig.r,pig.g,pig.b);
-              stoneUV.push(u,arc);
+              // Keep width and joint spacing constant across every triangle.
+              stoneUV.push(u,arc,width,color===limestone?.96:run?0:main?3.6:1.48);
             }
           }
         };
@@ -950,17 +1032,30 @@ const Beiyan=(()=>{
     const paving=new T.BufferGeometry();
     paving.setAttribute('position',new T.Float32BufferAttribute(ways,3));
     paving.setAttribute('color',new T.Float32BufferAttribute(tints,3));
-    paving.setAttribute('uv',new T.Float32BufferAttribute(stoneUV,2));
+    paving.setAttribute('laneData',new T.Float32BufferAttribute(stoneUV,4));
     paving.computeVertexNormals();
     const asphalt=new T.MeshLambertMaterial({vertexColors:true});
     asphalt.onBeforeCompile=s=>{
-      solid.onBeforeCompile(s);
-      s.vertexShader='varying vec2 lane;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lane=uv;');
-      s.fragmentShader='varying vec2 lane;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      s.uniforms.grain={value:pigment};
+      s.vertexShader='attribute vec4 laneData; varying vec4 lane; varying vec2 groundPos;\n'+
+        s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n lane=laneData; groundPos=position.xz;');
+      s.fragmentShader='uniform sampler2D grain; varying vec4 lane; varying vec2 groundPos;\n'+
+        s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
-        vec2 fleck=texture2D(grain,lane*.53).rg-.5;
-        float margin=smoothstep(2.25,2.56,abs(lane.x));
-        diffuseColor.rgb*=1.+dot(fleck,vec2(.29,.38))-.2*margin;
+        vec4 grit=texture2D(grain,groundPos*.64)-.5;
+        vec2 dust=texture2D(grain,lane.xy*vec2(.21,.073)).rg-.5;
+        float edge=lane.z-abs(lane.x);
+        float shoulder=1.-smoothstep(.1,.56,edge+.15*dust.x);
+        float kerb=step(.5,lane.w)-step(1.,lane.w);
+        float apron=1.-smoothstep(.002,.026,abs(edge-.143));
+        // Narrow joints across the kerb and promenade, never the rubber track.
+        // Fade the recess and bevel when their width falls below one pixel.
+        float spacing=max(lane.w,.96);
+        float joint=abs(fract(lane.y/spacing+.5)-.5)*spacing;
+        float aa=min(.25,fwidth(lane.y));
+        float cut=(1.-smoothstep(.005,.015+aa,joint))*.027/(.027+aa)*step(.5,lane.w);
+        float wear=dot(grit.ga,vec2(.54,.31))+.22*grit.r+.28*dust.x+.16*dust.y;
+        diffuseColor.rgb*=1.+wear-.34*cut-.23*apron+shoulder*(.39*kerb-.21);
       `);
     };
     scene.add(new T.Mesh(paving,asphalt));
@@ -968,12 +1063,13 @@ const Beiyan=(()=>{
     // seamless tile at creation so the fragment shader never searches for cells.
     function stonePath(){
       const slab=document.createElement('canvas');slab.width=slab.height=512;
-      const pen=slab.getContext('2d'),size=8,scale=slab.width/size;
+      const pen=slab.getContext('2d'),size=9,scale=slab.width/size;
       let state=1510411869;
       const rnd=()=>(state=Math.imul(1664525,state)+1013904223>>>0)/4294967296;
       const sites=Array.from({length:size*size},(_,i)=>
-        [i%size+.09+.82*rnd(),Math.floor(i/size)+.09+.82*rnd()]);
-      pen.fillStyle=['#526a39','#54673d','#73683e','#655c49'][season];pen.fillRect(0,0,512,512);
+        [i%size+.06+.88*rnd(),Math.floor(i/size)+.06+.88*rnd()]).filter(()=>rnd()>.095);
+      const earth=['#505936','#485131','#5b4b32','#564d43'][season];
+      pen.fillStyle=earth;pen.fillRect(0,0,512,512);
       pen.lineJoin='round';
       for(const [x,z] of sites){
         let shape=[[-2,-2],[2,-2],[2,2],[-2,2]];
@@ -990,36 +1086,65 @@ const Beiyan=(()=>{
           }
           shape=clip;
         }
-        const grey=138+Math.floor(43*rnd()),warm=Math.floor(12*rnd())-4;
-        const shade='rgb('+(grey+warm)+','+grey+','+(grey-4-warm)+')';
-        const grout=2+2.1*rnd();
+        const grey=138+Math.floor(39*rnd()),warm=Math.floor(16*rnd())-6;
+        const shade=k=>'rgb('+(grey+warm+k)+','+(grey+k)+','+(grey-4-warm+k)+')';
+        const grout=.66+1.14*rnd(),tilt=18*rnd()-9;
         for(const i of [-size,0,size])for(const j of [-size,0,size]){
           if(x+i< -1.6||x+i>size+1.6||z+j< -1.6||z+j>size+1.6)continue;
+          const cx=(x+i)*scale,cy=(z+j)*scale;
+          const face=pen.createLinearGradient(cx-26,cy-17,cx+28,cy+24);
+          face.addColorStop(0,shade(-tilt));face.addColorStop(.7,shade(tilt));
+          face.addColorStop(1,shade(tilt-11));
           pen.beginPath();
-          for(const [s,t] of shape)pen.lineTo((x+i+.949*s)*scale,(z+j+.949*t)*scale);
-          pen.closePath();pen.fillStyle=shade;pen.fill();
-          pen.lineWidth=grout+1.4;pen.strokeStyle='#dedacc';pen.stroke();
-          pen.lineWidth=grout;pen.strokeStyle='#464939';pen.stroke();
+          for(const [s,t] of shape)pen.lineTo(cx+.986*s*scale,cy+.986*t*scale);
+          pen.closePath();pen.fillStyle=face;pen.fill();
+          pen.lineWidth=grout+4.4;pen.strokeStyle='#38312938';pen.stroke();
+          pen.lineWidth=grout+1.5;pen.strokeStyle='#eadbc86b';pen.stroke();
+          pen.lineWidth=grout;pen.strokeStyle=earth;pen.stroke();
+        }
+      }
+      // Fallen cypress sprays occupy the tile's spare alpha channel. The
+      // shader collects them at the verges without another pass or sampler.
+      if(autumn||winter){
+        pen.globalCompositeOperation='destination-out';
+        pen.strokeStyle='#000c';
+        for(let i=0;i<(autumn?81:37);i++){
+          const x=rnd()*512,y=rnd()*512;
+          for(let j=0;j<4;j++){
+            const u=(x+24*rnd())%512,v=(y+24*rnd())%512;
+            const a=rnd()*PI*2,l=5+8*rnd(),p=cos(a),q=sin(a);
+            pen.lineWidth=1.2;pen.beginPath();pen.moveTo(u,v);pen.lineTo(u+l*p,v+l*q);
+            for(let n=1;n<l-1;n+=1.5){
+              const w=n*(l-n)*.093;
+              pen.moveTo(u+n*p,v+n*q);pen.lineTo(u+(n+2)*p-w*q,v+(n+2)*q+w*p);
+              pen.moveTo(u+n*p,v+n*q);pen.lineTo(u+(n+2)*p+w*q,v+(n+2)*q-w*p);
+            }
+            pen.stroke();
+          }
         }
       }
       const stones=texture(slab);stones.anisotropy=4;
       const m=new T.MeshLambertMaterial({map:stones});
       m.onBeforeCompile=s=>{
         s.uniforms.dust={value:pigment};
+        s.uniforms.jointTint={value:new T.Color(earth)};
+        s.uniforms.needleTint={value:new T.Color(winter?0x956341:0xc56b2d)};
         s.vertexShader='varying vec2 stonePos;\n'+s.vertexShader.replace('#include <begin_vertex>',
           '#include <begin_vertex>\n stonePos=position.xz;');
-        s.fragmentShader='uniform sampler2D dust;varying vec2 stonePos;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-          vec3 grit=texture2D(dust,stonePos*.47).rgb-.5;
+        s.fragmentShader='uniform sampler2D dust;uniform vec3 jointTint,needleTint;varying vec2 stonePos;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+          vec4 grit=texture2D(dust,stonePos*.58)-.5;
           vec3 wear=texture2D(dust,stonePos*.094).rgb-.5;
-          float side=abs(vMapUv.x)+.42*wear.r+.26*grit.g;
+          float side=abs(vMapUv.x)+.47*wear.r+.17*grit.g;
+          vec2 tc=mat2(.122,-.065,.052,.168)*stonePos+.018*wear.rb+.003*grit.rg;
+          vec4 slab=texture2D(map,tc);
           if(side>1.52)discard;
-          vec2 tc=stonePos*vec2(.107,.152)+.027*wear.rg+.005*grit.xy;
-          vec3 flag=texture2D(map,tc).rgb;
-          float moss=1.-smoothstep(.05,.23,flag.g);
-          vec3 seams=vec3(.051,.089,.026)*max(.21,.98+grit.r+wear.y);
-          flag=mix(flag,seams,moss*smoothstep(-.34,.16,wear.b+grit.r*.83));
-          diffuseColor.rgb*=flag*(.91+grit.g*.35+wear.b*.49+.21*grit.r);
-          diffuseColor.rgb*=1.-.41*smoothstep(1.12,1.56,side);
+          float verge=smoothstep(.78,1.58,side);
+          float soil=(1.-smoothstep(.064,.18,slab.g))*.66+verge*.43;
+          vec3 flag=mix(slab.rgb,jointTint,min(1.,soil)*smoothstep(-.28,.18,wear.g+grit.r));
+          float litter=(1.-slab.a)*(.36+.93*verge);
+          flag=mix(flag,needleTint*(1.+wear.r),min(1.,litter));
+          diffuseColor.rgb*=flag*(.96+grit.g*.44+grit.a*.13+wear.r*.37+.24*grit.r);
+          diffuseColor.rgb*=1.-.35*verge;
         `);
       };
       const g=new T.BufferGeometry();
@@ -1409,6 +1534,9 @@ const Beiyan=(()=>{
       const street=new T.Mesh(mesh,new T.MeshBasicMaterial({
         vertexColors:true,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2
       }));
+      street.material.onBeforeCompile=s=>{
+        s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',districtFog);
+      };
       street.name='北雁湖 · 城市道路';scene.add(street);
       // One instance batch for all distant crowns. A position hash keeps
       // the canopy varied without touching the encounter seed.
@@ -1421,7 +1549,12 @@ const Beiyan=(()=>{
           next-=d;
         }
       }
-      const crowns=new T.InstancedMesh(card,leaves,row.length);
+      const avenue=leaves.clone();
+      avenue.onBeforeCompile=s=>{
+        leaves.onBeforeCompile(s);
+        s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',districtFog);
+      };
+      const crowns=new T.InstancedMesh(card,avenue,row.length);
       row.forEach(([x,z,yaw],i)=>{
         const f=sin(x*.423+z*.874),h=8.3+1.8*f;
         dummy.position.set(x,grade+h*.31,z);dummy.scale.set(13.2+f,h,1);
@@ -1470,7 +1603,7 @@ const Beiyan=(()=>{
         diffuseColor.rgb=mix(wall,diffuseColor.rgb*.52,facade.z);`)
       .replace('#include <opaque_fragment>',`
         float dist=length(vViewPosition);
-        float haze=1.-exp(-dist*(.00026+.000000043*dist));
+        float haze=1.-exp(-dist*(.00022+.000000019*dist));
         outgoingLight=mix(outgoingLight,air,haze);
         #include <opaque_fragment>`);
     };
@@ -1535,7 +1668,7 @@ const Beiyan=(()=>{
             g.quadraticCurveTo(x+dx*.12-w,y-tall,x+dx,endY);
             g.quadraticCurveTo(x+dx*.15+w,y-.95*tall,x+w,y);g.fill();
           }
-          if(k===5||k===7){
+          if(season!==3&&(k===5||k===7)){
             const x=base+bend+rnd()*11,y=109-h*(.99+.13*thick);
             g.strokeStyle=dry?'#937545':'#778141';g.lineWidth=1.4;
             g.beginPath();g.moveTo(base,120);g.quadraticCurveTo(base,y+12,x,y);g.stroke();
@@ -1555,7 +1688,8 @@ const Beiyan=(()=>{
         g.strokeStyle='#83904b';g.lineWidth=1.7;
         g.beginPath();g.moveTo(x+10,241);g.quadraticCurveTo(x-3,y+28,x,y);g.stroke();
         g.save();g.translate(x,y);g.scale(.58+.43*rnd(),.41+rnd()*.43);g.rotate((rnd()-.5)*.69);
-        g.fillStyle=['#da701c','#ffbd32','#ffd343','#ef8e2c','#ffa538'][i%5];
+        g.fillStyle=(season===0?['#fff3d1','#fff5d9','#f9e499','#ffdfd0','#fbefcc']:
+          ['#da701c','#ffbd32','#ffd343','#ef8e2c','#ffa538'])[i%5];
         for(let j=0;j<7;j++){
           g.rotate(2*PI/7);g.beginPath();g.ellipse(0,4,2.5,4.4,0,0,2*PI);g.fill();
         }
@@ -1583,7 +1717,7 @@ const Beiyan=(()=>{
             g.quadraticCurveTo(u+.48*dx,v-h,u+dx,v-.63*h);
             g.quadraticCurveTo(u+.45*dx,v-h-4,u,v-3);g.fill();
           }
-          if(j%(dry?2:5)===0&&k!==0){
+          if(dry&&j%2===0&&k!==0){
             g.save();g.translate(x+bend,y);g.rotate(.24+rnd()*.88);
             for(let i=0;i<32;i++){
               g.strokeStyle=i%3?'#e0bd78':'#ffefc3';g.lineWidth=1.7;
@@ -1667,7 +1801,7 @@ const Beiyan=(()=>{
       [0xd4eea6,0xe6f2a5,0xb3e3b5,0xb1dbad],
       [0xadcb9b,0xcad88f,0x83b09d,0x9cc4ae],
       [0xffb96d,0xeac778,0xff966b,0xadbd8f],
-      [0xf5b26f,0xd39158,0xa9846a,0x91a5ac]
+      [0xbb9d86,0xb69983,0x8a705c,0x8da597]
     ][season];
     const damClearance=index([[ring[132],ring[131]]],12);
     const occupied=(x,z)=>hypot(x+184,z+943)<6||damClearance(x,z)<11||hypot(x+378,z-637)<7||hypot(x+550,z-12)<13;
@@ -1684,7 +1818,7 @@ const Beiyan=(()=>{
       const r=.06+.012*h,angle=random()*PI;
       // Narrow, clustered bald cypress among the wider deciduous crowns.
       const cypress=!perch&&sin(x*.033+z*.021)+cos(z*.049)>.91&&z<370;
-      const tint=cypress&&winter?pick([0xd59861,0xd7a471,0xe1a256]):cypress&&autumn?pick([0xf69b55,0xf17339,0xe9835f]):pick(palette);
+      const tint=cypress&&winter?pick([0xa48976,0xc5a882,0x987b69]):cypress&&autumn?pick([0xf69b55,0xf17339,0xe9835f]):pick(palette);
       obstacles.push({x,z,r,bark:[x,grade+rise(x,z)+h*.32,z,r]});
       put('trunk',x,grade+.301*h,z,2*r,.624*h,2*r,0x695744,angle);
       const breadth=cypress?.54:.88+random()*.46;
@@ -1727,7 +1861,7 @@ const Beiyan=(()=>{
         const a=angle+j*2.1,len=(cypress?.92:1.22)+random()*(cypress?.89:1.59);
         const u=len*sin(a),v=len*cos(a),y=grade+Math.max(2.2,h*(.27+.078*j)),rise=.61+random()*1.19;
         put('limb',x+u/2,y+rise*.5,z+v/2,r*.83,hypot(len,rise),r*.83,0x644f3e,a,atan2(len,rise),0,true);
-        if(j===0&&spots.length<460)spots.push([x+u*.77,y+rise*.77+.046+floor(x,z)-grade,z+v*.77]);
+        if(j===0&&spots.length<460)spots.push(perchPoint.clone().applyMatrix4(dummy.matrix).toArray());
         const lateral=2.43+random();
         put('bud',x+u,y+rise,z+v,lateral,2.69,lateral*.81,tint,a,.31+.17*j,.23*cos(a),true);
         if(lane<13)put('bud',x+u,y+rise,z+v,3.03,3.11,2.16,tint,a+1.52,-.47,.17*sin(a),true);
@@ -1788,10 +1922,16 @@ const Beiyan=(()=>{
       }
     }
     // Scatter reed beds by arclength on both shores of each surveyed bay.
+    const reedTints=[
+      [0xe0efb7,0xcedda4,0xe3e8bb,0xfff5cc],
+      [0xc8e496,0xbfd68e,0xdef9ac,0xd7edbe],
+      [0xffda9f,0xe9c889,0xe3d5aa,0xfff6dc],
+      [0xc9bda8,0xcebfa8,0xd4c7ac,0xe6dac2]
+    ][season];
     function reeds(x,z){
       if(road(x,z)<4.1||platform(x,z,2))return;
       const h=1.22+random()*1.47,angle=random()*PI;
-      const tint=pick([0xe9d7ba,0xcbd6bb,0xe3e5be,0xfff6e8]);
+      const tint=pick(reedTints);
       const base=wet(x,z)?0:grade,w=Math.min(2.42,1.92*shore(x,z));
       for(let i=0;i<3;i++){
         const height=h*(.67+random()*.49),tile=8+Math.floor(random()*4);
@@ -1906,12 +2046,15 @@ const Beiyan=(()=>{
           const t=k/16,u=x+dx*(.46*t+.54*t*t),v=y+dy*(1.7*t-.7*t*t);
           const l=(11+16*random())*(1-.66*t),sign=k%2?1:-1;
           g.strokeStyle=grey(Math.floor(115+70*t+62*random()));
-          g.lineWidth=2.7+random()*1.8;
+          g.lineWidth=(winter?1.49:2.7)+random()*1.8;
           g.beginPath();g.moveTo(u,v);g.lineTo(u+l*sign,v+side*(8+l*.42));g.stroke();
           for(let n=0;n<6;n++){
             const a=u+n*l*sign/6,b=v+side*n*(8+l*.42)/6;
-            g.lineWidth=1.76;g.beginPath();g.moveTo(a,b);
-            g.lineTo(a+sign*(3+random()*6),b+side*(n%2?6:-4+random()*3));g.stroke();
+            // Let sky through after needle drop. Consume the same random
+            // values so the curve and tree spacing do not change by season.
+            g.lineWidth=winter?.88:1.76;g.beginPath();g.moveTo(a,b);
+            g.lineTo(a+sign*(3+random()*6),b+side*(n%2?6:-4+random()*3));
+            if(!winter||n===4)g.stroke();
           }
         }
       }
@@ -1927,7 +2070,7 @@ const Beiyan=(()=>{
         [0x9bbc60,0x91b951,0xb5ca68],
         [0x79a24b,0x668f49,0x8baa43],
         [0xec943e,0xc56335,0xdcb362,0xb25428],
-        [0xc46f37,0xda8553,0xb64a28,0xe5ac58]
+        [0xa0846e,0xb19577,0x886955,0xa69082]
       ][season],line=G.paths[3];
       const next=[0,2.23];
       for(let i=8;i<23;i++){
@@ -1960,7 +2103,7 @@ const Beiyan=(()=>{
                 .081,w*.74,.081,wood,az,atan2(length,up),0,true);
               put('needle',a,y,b,w,w*.57,w*.42,j%5?dye:pick(dyes),az-PI/2,(j%2?1:-1)*(.57+random()*.64),pitch, true);
               // Softer interior foliage fills in the gaps between the long sprays.
-              if(j%6===3)put('leaf',a+.28*length*sin(az),y,b+.28*length*cos(az),
+              if(!winter&&j%6===3)put('leaf',a+.28*length*sin(az),y,b+.28*length*cos(az),
                 w*1.32,w*1.17,1,dye,az,.46*sin(j));
             }
           }
@@ -1980,7 +2123,7 @@ const Beiyan=(()=>{
           const offset=4.1+random()*1.38,a=x+nz*p-nx*offset,b=z-nx*p-nz*offset;
           if(road(a,b)<3.54||wet(a,b)||shore(a,b)<1.1)continue;
           const h=1.42+random()*1.08;
-          for(const q of [0,1.33])spray(a,b,1.81,h*(1-.16*q),atan2(nx,nz)+q,9+i%3,pick([0xddcf9b,0xffefd3,0xf4dfb6]));
+          for(const q of [0,1.33])spray(a,b,1.81,h*(1-.16*q),atan2(nx,nz)+q,9+i%3,pick(reedTints));
           spray(a+nx*.85,b+nz*.85,1.41,.74,atan2(nx,nz),i%4,grassTint);
         }
       }
@@ -2117,5 +2260,5 @@ const Beiyan=(()=>{
       },
       dispose(){birdPlane.dispose();reflection.dispose();textures.forEach(t=>t.dispose());farPole.dispose()}};
   }
-  return {plan,chart,board,walkable,floor,road,waterDist,swimmingWater,spots,birds,route,create};
+  return {plan,chart,board,walkable,floor,road,waterDist,swimmingWater,spots,birds,meadowSeats,route,create};
 })();

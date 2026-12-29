@@ -42,6 +42,12 @@ for(let x=-710;x<710;x+=10)for(let z=-970;z<970;z+=10){
   }
 }
 assert.ok(knolls>500);
+const meadow=B.meadowSeats();
+assert.ok(meadow.length>=16&&meadow.length<=24);
+for(const [x,z] of meadow){
+  assert.ok(B.walkable(x,z)&&B.road(x,z)>3.4&&!B.board(x,z)&&B.waterDist(x,z)>1.7);
+  assert.ok(Math.hypot(x+378,z-637)>7);
+}
 const checked=new Set();
 assert.equal(stations.length,15);
 for(const start of stations)for(const stop of stations){
