@@ -353,7 +353,7 @@ const World = (() => {
       else land=Habitat.create(scene,place,images);
       if(typeof ParkRoute!=='undefined')ParkRoute.reset(land.obstacles,true);
       scene.updateMatrixWorld(true);
-      if(land.walkPaths)land.pathAt=Trail.pathIndex(T,land.walkPaths);
+      if(land.walkPaths&&!land.pathAt)land.pathAt=Trail.pathIndex(T,land.walkPaths);
       // Index the dense polder, mountain, island and dam during loading.
       if(place===2||place>=4)land.blockedRay=SightIndex.build(land.occluders);
       renderer.shadowMap.needsUpdate=true;
@@ -548,7 +548,7 @@ const World = (() => {
         a.tilt=-a.tilt;
       }else{
         a.flip=a.face!==1;
-        if(a.water?.feed&&Wildlife.facing(id)<0)a.tilt=-a.tilt;
+        if((a.water?.feed||a.water?.shake)&&Wildlife.facing(id)<0)a.tilt=-a.tilt;
       }
     }
     // Secondary actors are dropped from the render list out of frame.
@@ -1184,18 +1184,18 @@ const World = (() => {
       if(b.spray&&b.depth>0&&b.depth<65){
         const {age,x,y,z,king}=b.spray;
         const splash=sprays[hits++]??=Fishing.effects(scene);
-        splash.update(age,x,y,z,king);
+        splash.update(age,x,y,z,king,b.depth<25?b.spray.drops:null);
         Fishing.scatter(land.lakeLife?.fishMesh,b.spray);
       }
       if(!b.water||!b.inFrame||b.depth>50)continue;
-      const {line,feed,landed,rippleAge}=b.water;
+      const {line,feed,landed,rippleAge,wavePhase,skim}=b.water;
       if(rippleAge>=1.4)continue;
       const d=Math.hypot(b.dx,b.dz)||1;
       const splash=reduce?0:Math.max(0,1-(t-landed)/1.3);
       // A stationary egret leaves no permanent halo. A strike or touchdown
       // sends out a single short-lived ripple on the upstream side.
       const wading=b.water.wading;
-      if(wading&&(reduce||!splash))continue;
+      if(wading&&(reduce||!splash&&wavePhase==null))continue;
       for(let j=0;j<(wading?1:3);j++){
         let ring=wakes[used++];
         if(!ring){
@@ -1203,16 +1203,22 @@ const World = (() => {
             new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
           wakes.push(ring);scene.add(ring);
         }
-        const f=rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1;
+        const f=wavePhase??(rippleAge!=null?Math.min(1,(rippleAge+.19*j)/1.4):wading?1-splash:((reduce?0:t*.57)+j/3+b.id*.371)%1);
         const r=(.15+.74*f)*(1+.42*splash+.2*feed),lag=b.mode==='swim'?f*.78:0;
         ring.visible=true;
         const foot=b.water.impact;
-        if(foot)ring.position.set(foot.x,line+.019,foot.z);
+        if(skim!=null){
+          // Use the same mirrored, foreshortened plate as the feeding
+          // pose, so the wave meets the bill from either shore.
+          const fx=b.flip?1-b.pivotX:b.pivotX;
+          const offset=Fishing.billReach(b.id,fx,b.height/b.width,skim)*(b.flip?-b.width:b.width);
+          ring.position.set(b.x+offset*Math.cos(cam.yaw),line+.013,b.z+offset*Math.sin(cam.yaw));
+        }else if(foot)ring.position.set(foot.x,line+.019,foot.z);
         else ring.position.set(b.x-lag*b.dx/d,line+.019,b.z-lag*b.dz/d);
         ring.rotation.y=Math.atan2(-b.dz,b.dx);
-        const radius=rippleAge!=null?r*.81:foot?r*.44:r;
+        const radius=wavePhase!=null?.022+(skim!=null?.225:.146)*wavePhase:rippleAge!=null?r*.81:foot?r*.44:r;
         ring.scale.set(radius,1,radius*.8);
-        ring.material.opacity=(wading?.37:.34+.28*feed+.38*splash)*(1-f);
+        ring.material.opacity=(wavePhase!=null?.69:wading?.37:.34+.28*feed+.38*splash)*(1-f);
       }
     }
     for(;used<wakes.length;used++)wakes[used].visible=false;
@@ -1234,7 +1240,7 @@ const World = (() => {
     if(!b.fish){if(prey)prey.visible=false;return}
     if(!prey){prey=mesh.userData.prey=Fishing.catchMesh();mesh.add(prey)}
     const swallow=b.action?.swallow??0;
-    prey.visible=true;prey.userData.flex(t,1-swallow);
+    prey.visible=true;prey.userData.flex(t,(1-swallow)*(b.action?.twitch??1));
     if(b.rig){
       const bill=b.rig.bill;
       prey.position.set(bill.cx,bill.cy,0);
@@ -1244,12 +1250,14 @@ const World = (() => {
       const [u,v,throatX,throatY]=gripFor(b.id,b.egretRight);
       // Turn the minnow head first, then draw it behind the opaque bill.
       // Use the plate's aspect ratio and facing, including mirrored egrets.
-      const k=Math.max(0,(swallow-.38)/.62),turn=Math.min(1,swallow/.58);
+      const {align=0,beat=0}=b.action||{};
+      const slide=Math.max(0,(swallow-.38)/.62),turn=align?.57*align+.43*swallow:Math.min(1,swallow/.58);
+      const k=slide+(1-slide)*(.14*align+.035*beat);
       const direction=throatX>u?1:-1;
       const angle=Math.atan2((v-throatY)*b.height/b.width,Math.abs(throatX-u));
       const size=(Wildlife.behavior(b.id).key==='stalk'?.18:.235)*(swallow?1:b.fish);
       prey.position.set(u+(throatX-u)*k-.5,.5-v-(throatY-v)*k,-.11*size*b.width);
-      const pitch=(-1.12+.035*Math.sin(t*9))*(1-turn)+angle*turn;
+      const pitch=(-1.12+.035*Math.sin(t*9)-.65*beat)*(1-turn)+angle*turn;
       prey.rotation.set(0,0,direction>0?pitch:Math.PI-pitch);
       prey.scale.set(size,size*b.width/b.height,size*b.width);
     }
@@ -1283,38 +1291,25 @@ const World = (() => {
         if(b.gait&&mesh.children.length){
           const shadow=mesh.children[0];
           shadow.position.y=(.003-(b.gait.rise||0))/b.length;
-          shadow.scale.set(.63,.38,1);
+          // Keep the shadow broader than the planted toes, including
+          // during a short hop. It shares the existing contact pass.
+          if(b.id===4)shadow.scale.set(.91,.57,1);
+          else shadow.scale.set(.63,.38,1);
           // The last successful probe lifts a grain or grub at the actual
           // tip. Only a visible close-up needs these few triangles.
           const bite=b.gait.bite;
           let food=mesh.userData.food;
-          if(bite>=0&&bite<1&&b.depth<26){
-            const grain=b.id===4;
-            if(!food){
-              food=mesh.userData.food=new T.Mesh(new T.SphereGeometry(1,8,4),
-                new T.MeshBasicMaterial({color:grain?0xc39b53:b.id===22?0x88543d:0x9b873e}));
-              mesh.add(food);
-            }
-            food.visible=true;
-            mesh.worldToLocal(food.position.copy(b.rig.bill));
-            food.rotation.set(.36,.54*Math.sin(6*bite),.46);
-            const size=Math.min(1,.2+bite*12,(1-bite)*4);
-            food.scale.set(.013,.009,grain?.016:.042).multiplyScalar(size);
-            food.position.lerp(b.rig.mouth,Math.max(0,bite*4-3));
+          const close=b.depth<26&&(b.sw>22||capture);
+          if(bite>=0&&bite<1&&close){
+            if(!food){food=mesh.userData.food=BirdFlight.morsel(b.id);mesh.add(food)}
+            food.userData.hold(b,bite);
           }else if(food)food.visible=false;
-          // Only allocate the dislodged leaf for a visible foraging bird.
-          const u=b.gait.rake;
-          let leaf=mesh.userData.leaf;
-          if(u>0&&u<1){
-            if(!leaf){
-              leaf=mesh.userData.leaf=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xa86d33}));
-              mesh.add(leaf);
-            }
-            leaf.visible=true;
-            leaf.scale.set(.103,.012,.055).multiplyScalar(Math.min(1,u*10,(1-u)*7));
-            leaf.position.set(.47-.31*u,.015+.62*u*(1-u),.04+.16*u);
-            leaf.rotation.set(4*u,.8*u,-5*u);
-          }else if(leaf)leaf.visible=false;
+          const {rake,midge,shell}=b.gait;
+          let trace=mesh.userData.trace;
+          if(close&&(rake>-.49&&rake<1||midge!=null||shell>=0)){
+            if(!trace){trace=mesh.userData.trace=BirdFlight.forageTrace(b.id);mesh.add(trace)}
+            trace.userData.pose(b);
+          }else if(trace)trace.visible=false;
         }
         continue;
       }

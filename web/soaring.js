@@ -44,12 +44,23 @@ const Soaring=(()=>{
     const w=turn/(river?(high?-28:36):(high?-11.8:13.2)),phase=w*t+(high?1.95:-.42);
     const a=river?phase:phase+.34*sin(phase+.16*t),omega=river?w:w+.34*(w+.16)*cos(phase+.16*t);
     const c=cos(a),s=sin(a),rx=river?15:high?9:8.8,rz=river?16:high?7.7:9.2;
-    const x=(river?(high?-4:3):high?-5:-10.2)-rx*c,z=(river?(high?-17:-6):high?1:-.55)+rz*s;
-    const dx=omega*rx*s,dz=omega*rz*c;
+    // The river thermal drifts between laps. Include the moving centre in
+    // the heading so neither a telephoto pan nor a repeat shot sees a skid.
+    const kite=river&&!high;
+    const x=(river?(high?-4:3):high?-5:-10.2)-rx*c+(kite?3.1*sin(.078*t):0);
+    const z=(river?(high?-17:-6):high?1:-.55)+rz*s+(kite?2.4*cos(.123*t):0);
+    const dx=omega*rx*s+(kite?3.1*.078*cos(.078*t):0);
+    const dz=omega*rz*c-(kite?2.4*.123*sin(.123*t):0);
     const swell=t*.25+(high?1.5:0);
     const y=(river?(high?24:17):Shushan.peak+(Shushan.big?18:0)+(high?.95:-3.45))+1.13*s+.66*sin(swell);
     const climb=1.13*omega*c+.165*cos(swell);
     const bird=glide(t,high,shared,a,x,y,z,dx,dz,climb);
+    if(kite){
+      const gust=.5+.5*cos(t*.63+.82*sin(t*.21));
+      bird.action.bank-=.18*gust;
+      bird.action.brake=.32*gust;
+      bird.action.sweep=.09*(1-gust);
+    }
     // The near eagle crosses directly over the lower lookout. Keep the
     // extended primaries in a handheld frame throughout this route.
     if(!river&&!high)bird.size=.886;
@@ -100,6 +111,22 @@ const Soaring=(()=>{
     [17.43,1.63,.54,.04,4,1.55,.2],[19,10,4,.9,7,3,1],
     [22,39,17,6,12,4,2],[33,225,53,23,15,2,0]
   ];
+  // A miss allows a banking turn back across the pool. The lateral
+  // offset and its first two derivatives vanish at both ends.
+  function huntPath(s,bend){
+    const i=hunt.findIndex(k=>k[0]>s),a=hunt[i-1],b=hunt[i],dt=b[0]-a[0],f=(s-a[0])/dt;
+    const h=f*f*(3-2*f),g=f*(1-f),dh=6*g/dt;
+    const v=k=>a[k]+(b[k]-a[k])*h+dt*g*((1-f)*a[k+3]-f*b[k+3]);
+    const d=k=>(b[k]-a[k])*dh+(1-f)*(1-3*f)*a[k+3]+f*(3*f-2)*b[k+3];
+    let side=v(3),cross=d(3),roll=0;
+    if(bend&&s>18.1&&s<21.1){
+      const w=PI/3,u=(s-18.1)*w,k=sin(u),c=cos(u);
+      side+=bend*k*k*k;
+      cross+=3*w*bend*k*k*c;
+      roll=Math.atan(3*w*w*bend*k*(2*c*c-k*k)/9.81);
+    }
+    return {run:v(1),height:v(2),side,speed:d(1),rise:d(2),cross,roll};
+  }
   // Commit to a fish's position at expected contact. Favour a long run
   // out over water. A narrow or obstructed channel can lose a whole pass.
   function strike(school,time,lap){
@@ -118,10 +145,31 @@ const Soaring=(()=>{
       let d=8;
       while(d<32&&wet(x+d*c,z+d*s))d+=4;
       if(d<=best)continue;
-      best=d;school.plan={x,z,c,s,caught:sin(phase*13.73)<.54,length:f.size};
+      // The first grip follows the swimming fish's actual tangent. Rotate
+      // the head forward only once the catch has cleared the surface.
+      const fx=-sin(a)*f.w,fz=cos(a)*f.flat*(f.fz??1)*f.w;
+      const yaw=Math.atan2(s*fx-c*fz,c*fx+s*fz);
+      best=d;school.plan={x,z,c,s,yaw,caught:sin(phase*13.73)<.54,length:f.size};
       if(d>=32)break;
     }
-    return school.plan;
+    // Probe only once per missed strike. Keep the original climb where
+    // a pier or a narrow inlet blocks the turn.
+    const plan=school.plan;
+    if(plan&&!plan.caught){
+      const side=plan.yaw>0?1:-1;
+      for(const bend of [3.65*side,-3.65*side]){
+        let clear=true;
+        for(let i=0;i<=12;i++){
+          const p=huntPath(18.1+i*.25,bend);
+          const px=x+p.run*plan.c-p.side*plan.s,pz=z+p.run*plan.s+p.side*plan.c;
+          if(!wet(px,pz)||!wet(px-plan.s,pz+plan.c)||!wet(px+plan.s,pz-plan.c)){
+            clear=false;break;
+          }
+        }
+        if(clear){plan.bend=bend;break}
+      }
+    }
+    return plan;
   }
   function fishing(t,bay,shared,school){
     const period=school?.period??(bay?41:37),offset=school?.offset??(bay?6:10);
@@ -129,19 +177,16 @@ const Soaring=(()=>{
     if(s>=33)return;
     const target=school&&strike(school,lap*period+17-offset,lap);
     if(school&&!target)return;
-    const i=hunt.findIndex(k=>k[0]>s),a=hunt[i-1],b=hunt[i],dt=b[0]-a[0],f=(s-a[0])/dt;
-    const h=f*f*(3-2*f),g=f*(1-f),dh=6*g/dt;
-    const v=k=>a[k]+(b[k]-a[k])*h+dt*g*((1-f)*a[k+3]-f*b[k+3]);
-    const d=k=>(b[k]-a[k])*dh+(1-f)*(1-3*f)*a[k+3]+f*(3*f-2)*b[k+3];
+    const path=huntPath(s,target?.bend);
     const dir=lap%2?1:-1,drift=1.6*sin(lap*4.13);
     const cx=target?.x??(bay?24+drift:-27),cz=target?.z??(bay?2:103+drift);
     const surface=school?.lake.y??-.24;
     const ux=target?.c??(bay?0:dir),uz=target?.s??(bay?dir:0);
     const vx=target?-uz:bay?1:0,vz=target?ux:bay?0:1;
-    const x=cx+ux*v(1)+vx*v(3),z=cz+uz*v(1)+vz*v(3);
-    const da=ux*d(1)+vx*d(3),dc=uz*d(1)+vz*d(3);
+    const x=cx+ux*path.run+vx*path.side,z=cz+uz*path.run+vz*path.side;
+    const da=ux*path.speed+vx*path.cross,dc=uz*path.speed+vz*path.cross;
     const age=s-17,caught=(target?.caught??lap%3!==1)&&age>=0;
-    const p=glide(t,true,shared,s,x,v(2)+surface,z,da,dc,d(2));
+    const p=glide(t,true,shared,s,x,path.height+surface,z,da,dc,path.rise);
     const ramp=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
     const tuck=ramp((s-15)/.62)*ramp((16.94-s)/.52);
     const flare=ramp((s-16.56)/.41)*ramp((17.59-s)/.53);
@@ -152,7 +197,7 @@ const Soaring=(()=>{
     m.reach=reach;
     m.bank=.12*cos(s*.32)*(1-flare)-.29*tuck+.115*flare;
     m.sweep=.25*tuck+.29*reach;
-    m.pitch=Math.atan2(d(2),hypot(da,dc))*.93*(1-flare)+.14*flare;
+    m.pitch=Math.atan2(path.rise,hypot(da,dc))*.93*(1-flare)+.14*flare;
     m.shoulder=.83*power*cos(beat)+flare*.69+.35*reach;
     m.tip=.99*power*cos(beat-.55)+flare*.66+.075*reach;
     m.tuck=tuck;m.brake=flare;m.glide=1-power;m.pull=.4*tuck+power*Math.max(0,-sin(beat));
@@ -160,15 +205,88 @@ const Soaring=(()=>{
     m.hitX=cx;m.hitZ=cz;
     if(target){
       m.talons=true;
+      m.leadFoot=target.yaw>0?-1:1;
+      m.ankleYaw=-m.leadFoot*PI/2+(target.yaw+m.leadFoot*PI/2)*ramp((age+.31)/.31);
+      m.closeGrip=ramp((age+.25)/.25);
+      const check=ramp((s-12.2)/.9)*ramp((15.25-s)/.53);
+      m.brake+=check*(.58+.08*cos(beat));
+      m.bank+=check*.063*sin(s*6+lap);
+      m.sweep-=.082*check;
+      // Drop the feet to brake, sight down the approach, then fold the
+      // legs against the belly before committing to the plunge.
+      const aim=ramp((age+3.85)/.62)*ramp((-1.89-age)/.59);
+      m.pitch-=.24*aim;
+      m.grip=Math.max(m.grip,.75*aim);
+      m.foldLeg=-.72*aim;
+      if(!caught&&age>=0){
+        // Toes reopen after closing on water. Staggered empty kicks
+        // trail the body before the legs tuck away for the next patrol.
+        const open=ramp((age-.13)/.23),fold=ramp((age-.95)/.49);
+        const kick=open*(1-fold);
+        m.closeGrip=1-kick;
+        m.ankleYaw+=(-m.leadFoot*PI/2-m.ankleYaw)*open;
+        m.grip=Math.max(m.grip,(.87+.083*sin(age*17))*(1-fold));
+        m.foldLeg=-open*(.53+.26*cos(17*age)+.47*fold);
+        m.kick=.081*kick*sin(17*age)*m.leadFoot;
+        m.bank+=path.roll;
+        m.brake+=.35*Math.abs(path.roll);
+        m.sweep+=.19*Math.abs(path.roll);
+      }
+      if(age>0&&age<1.6){
+        const shake=ramp((age-.34)/.26)*ramp((1.6-age)/.65);
+        m.bank+=shake*(.121*sin(21*age)+.042*sin(32*age));
+        m.sweep+=shake*.071*cos(beat);
+      }
       if(age>=0&&age<1.36)p.spray={x:cx,y:surface,z:cz,age,king:true};
-      if(caught)p.fish=target.length;
+      if(caught){
+        p.fish=target.length;
+        const settle=ramp((age-.33)/1.02);
+        m.struggle=Math.exp(-age*1.32);
+        m.ankleYaw=target.yaw*(1-settle)+.20*sin(19*age)*m.struggle;
+        m.grip+=.068*sin(18*age)*m.struggle-.11*settle;
+      }
     }
     m.stage=age>=0?(caught?'携鱼爬升':'拉起'):s>15?'俯冲':s>13?'悬停':'巡水';
-    p.y=v(2)+surface+.024*power*sin(beat);p.size=1.1;
+    if(target&&!caught&&age>.45)m.stage=age<1.44?'空爪甩水':target.bend&&age<4.1?'回旋巡水':'巡水';
+    p.y=path.height+surface+.024*power*sin(beat);p.size=1.1;
     p.wing=m.wing=m.tip>.28?0:m.tip<-.32?2:1;
     return p;
   }
 
+  // A short train of water released by the talons, distinct from the
+  // rings at impact. A single lazy batch, sampled analytically for reshoots.
+  function runoff(mesh,b,feet){
+    const t=b.action.impact;
+    let drops=mesh.userData.runoff;
+    if(!(t>.14&&t<1.42)){
+      if(drops)drops.visible=false;
+      return;
+    }
+    if(!drops){
+      drops=mesh.userData.runoff=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1),
+        new THREE.MeshBasicMaterial({color:0xd6f4ff,transparent:true,opacity:.84,depthWrite:false}),32);
+      drops.frustumCulled=false;
+      mesh.add(drops);
+    }
+    const {dummy,down,inv}=feet.userData;
+    down.set(0,-1,0).applyQuaternion(inv.copy(b.rig?.q??mesh.quaternion).invert());
+    let count=0;
+    for(let i=0;i<32;i++){
+      const age=t-.14-.86*(i/32)**1.6,span=.24+.15*sin(i*3.8)**2;
+      if(age<=0||age>=span)continue;
+      const side=sin(i*2.4),r=(.004+.006*cos(i*4.28)**2)*(1-(age/span)**2);
+      dummy.position.set(.058*side,-.207*feet.scale.y,.04*cos(i*2.4))
+        .applyQuaternion(feet.quaternion).add(feet.position)
+        .addScaledVector(down,age*(.48+4.905*age)/b.length);
+      dummy.position.x-=age*(.48+2.8*age+.32*cos(i*3.4));
+      dummy.position.z+=age*side*.85;
+      dummy.scale.set(r,r*(1.25+3*age),r);
+      dummy.rotation.set(.18*side,0,-.51);dummy.updateMatrix();
+      drops.setMatrixAt(count++,dummy.matrix);
+    }
+    drops.count=count;drops.visible=count>0;
+    drops.instanceMatrix.needsUpdate=true;
+  }
   // The expanded maps reuse the water effects and prey mesh pool. Attach
   // the catch to the feet in the flight rig, including on repeat exposures.
   function grip(mesh,b){
@@ -177,36 +295,65 @@ const Soaring=(()=>{
     if(grip<.01){
       if(feet)feet.visible=false;
       if(fish)fish.visible=false;
+      if(mesh.userData.runoff)mesh.userData.runoff.visible=false;
       return;
     }
     if(!feet){
-      const T=THREE,dummy=new T.Object3D(),color=new T.Color();
+      const T=THREE,color=new T.Color();
       feet=mesh.userData.feet=new T.InstancedMesh(new T.CylinderGeometry(1,.72,1,7),
         new T.MeshBasicMaterial(),10);
-      let i=0;
-      function bone(x,y,z,r,len,tilt,tint){
-        dummy.position.set(x,y,z);dummy.rotation.z=tilt;
-        dummy.scale.set(r,len,r);dummy.updateMatrix();
-        feet.setMatrixAt(i,dummy.matrix);feet.setColorAt(i++,color.set(tint));
-      }
-      for(const s of [-1,1]){
-        bone(0,-.095,.042*s,.018,.2,0,0xafa68e);
-        for(const d of [-1,1]){
-          bone(.022*d,-.193,.042*s,.009,.064,-1.04*d,0x998c6b);
-          bone(.044*d,-.223,.042*s,.006,.039,-.18*d,0x242522);
-        }
-      }
+      feet.userData={dummy:new T.Object3D(),down:new T.Vector3(),inv:new T.Quaternion(),
+        up:new T.Vector3(0,1,0),along:new T.Vector3(),across:new T.Vector3()};
+      const tint=[0xafa68e,0x998c6b,0x242522,0x998c6b,0x242522];
+      for(let i=0;i<10;i++)feet.setColorAt(i,color.set(tint[i%5]));
+      feet.frustumCulled=false;
       mesh.add(feet);
     }
     feet.visible=true;feet.scale.y=grip;
     feet.position.set(-.325,-.128,0);
-    feet.rotation.z=reach*(1.01-Math.min(0,pitch)*.68);
-    if(!b.fish){if(fish)fish.visible=false;return}
-    if(!fish){fish=mesh.userData.prey=Fishing.catchMesh();mesh.add(fish)}
-    fish.visible=true;fish.scale.setScalar(b.fish/b.length);
-    fish.position.set(0,-.213*grip,0).applyQuaternion(feet.quaternion).add(feet.position);
-    fish.rotation.set(0,.18*sin(19*impact)*Math.exp(-impact),-.12+.09*sin(15*impact));
-    fish.userData.flex(impact);
+    feet.rotation.z=reach*(1.01-Math.min(0,pitch)*.68)+b.action.foldLeg;
+    const {dummy,down,up,inv,along,across}=feet.userData;
+    const yaw=b.action.ankleYaw;
+    if(b.fish){
+      if(!fish){fish=mesh.userData.prey=Fishing.catchMesh();mesh.add(fish)}
+      fish.visible=true;fish.scale.setScalar(b.fish/b.length);
+      fish.position.set(0,-.213*grip,0).applyQuaternion(feet.quaternion).add(feet.position);
+      fish.rotation.set(.31*sin(25*impact)*b.action.struggle,yaw,-.11+.18*sin(15*impact)*b.action.struggle);
+      fish.userData.flex(impact,.17+1.36*b.action.struggle);
+      inv.copy(feet.quaternion).invert().multiply(fish.quaternion);
+    }else{
+      if(fish)fish.visible=false;
+      inv.setFromAxisAngle(up,yaw);
+    }
+    // One foot slides ahead of the other as the fish turns. Each shank
+    // runs from a fixed hip to its own grasp, including on a missed pass.
+    // Compute contacts in metres on the fish, then transform them into
+    // the rotating and extending leg frame. Plate width plays no role.
+    const size=(b.fish??0)/b.length;
+    along.set(b.fish?.18*size:.042,0,0).applyQuaternion(inv).multiplyScalar(b.action.leadFoot);
+    across.set(0,0,b.fish?.095*size:.035+.024*(1-b.action.closeGrip)).applyQuaternion(inv);
+    if(b.fish){along.y/=grip;across.y/=grip}
+    let index=0;
+    function bone(x,y,z,u,v,w,r){
+      down.set(u-x,v-y,w-z);
+      dummy.scale.set(r,down.length(),r);
+      dummy.quaternion.setFromUnitVectors(up,down.normalize());
+      dummy.position.set((x+u)*.5,(y+v)*.5,(z+w)*.5);
+      dummy.updateMatrix();feet.setMatrixAt(index++,dummy.matrix);
+    }
+    for(const side of [-1,1]){
+      const kick=side*(b.action.kick||0);
+      const x=side*along.x+kick,y=side*along.y-.213+Math.abs(kick)*.24,z=side*along.z;
+      const pad=b.fish?.081*size:.027;
+      bone(0,0,.042*side,x,y+pad,z,.018);
+      for(const toe of [-1,1]){
+        const u=x+toe*across.x,v=y+toe*across.y,w=z+toe*across.z;
+        bone(x,y+pad,z,u,v+.008,w,.01);
+        bone(u,v+.008,w,u-.24*toe*across.x,v-.83*pad,w-.24*toe*across.z,.006);
+      }
+    }
+    feet.instanceMatrix.needsUpdate=true;
+    runoff(mesh,b,feet);
   }
   // A single small mesh closes the last metre to the moving bill. No
   // ambient insect system or independent frame clock in the bird camera.
@@ -230,7 +377,7 @@ const Soaring=(()=>{
     wing.setY(8,beat);wing.setY(11,beat);wing.needsUpdate=true;
     prey.visible=true;
     prey.position.set(cx+d*(b.id===222?5.6:3.2),cy+d*.28*sin(u*42),d*.44*sin(u*31));
-    prey.scale.setScalar(.014*Math.min(1,(.29-u)*21,(u+.033)*37)/b.length);
+    prey.scale.setScalar(Math.min(.014/b.length,.061)*Math.min(1,(.29-u)*21,(u+.033)*37));
     prey.rotation.y=.54*sin(29*u);
   }
   function glide(t,high,shared,a,x,y,z,dx,dz,climb){

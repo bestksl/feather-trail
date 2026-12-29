@@ -1,6 +1,6 @@
 // node tests/isolated.cjs tests/fishing-browser.cjs
 'use strict';
-const assert=require('node:assert/strict'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),{chromium}=require('playwright');
 const server=require('../preview/server.cjs').createServer();
 (async()=>{
   const browser=await chromium.launch({headless:true,args:["--mute-audio"]});
@@ -15,7 +15,7 @@ async function check(browser,version){
     p.on('pageerror',e=>errors.push(e.message));
     await p.goto('http://127.0.0.1:'+server.address().port+'/?map=shushan&v='+version+'&season=summer',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>window.XY_ENTERED&&typeof ready!=='undefined'&&ready&&cam.place===4&&!dialog.open,null,{timeout:90000});
-    const result=await p.evaluate(async()=>{
+    const result=await p.evaluate(async capture=>{
       FramePace.frame=()=>false;PeerDemo.mode('off');lower(true);Pursuit.reset();clearFocus();hideTips();
       await World.preload([0,6]);
       // Repeatable encounter, but keep the actual wildlife, renderer, camera and storage.
@@ -57,25 +57,29 @@ async function check(browser,version){
         }
       }
       if(!impact)throw Error('no visible catch at water posts '+[cx,cy,cz]);
-      function aim(s){
+      function aim(s,detail=false){
         clock=impact+s;
         Object.assign(cam,wide);
         const b=find(World.flock(clock));if(!b)throw Error('missing at '+[s,x,y,z]);
-        cam.mm=tele=180;
+        cam.mm=tele=detail?800:180;
         cam.yaw=Math.atan2(b.x-x,z-b.z);
-        cam.pitch=Math.atan2(b.y-y+(b.flight?.05:.215),Math.hypot(b.x-x,z-b.z));
+        cam.pitch=Math.atan2(b.y-y+(detail?.06:b.flight?.05:.215),Math.hypot(b.x-x,z-b.z));
         group=World.flock(clock);
         World.draw(clock,group,b.key,1,true);
         return find(group);
       }
       const seen=[];
+      let droplets;
       for(const s of [-2,-.154,.079,.29,.53,1.42]){
         const b=aim(s);
         seen.push({key:b.key,id:b.id,stage:b.stage,visible:b.visible,fish:!!b.fish,
           species:b.rig?.geometry.userData.species,eye:World.eyeVisible(b,group),focus:World.focusPoint(b,group)});
         if(s===.079){
+          droplets=b.spray?.drops;
           if(!b.spray||World.launch(b,clock)||World.expose(clock,b.key,tele,true,evaluateShot,true))throw Error('submerged bird was actionable');
         }
+        if(s===.53&&(!droplets||droplets.length!==12||droplets!==b.spray?.drops||
+           droplets.some(d=>!Object.values(d).every(Number.isFinite))))throw Error('invalid return droplets');
         if(s===.29||s===1.42){
           if(!hold){lift('key');travel=null}
           clearFocus();Pursuit.reset();
@@ -85,10 +89,32 @@ async function check(browser,version){
         }
       }
       const list=await db.list(),book=await db.journal();
+      const detail=[],frames=[];
+      for(let j=72;j<155&&detail.length<3;j++){
+        const s=j/50;
+        const b=find(World.flock(impact+s));
+        if(!b||!b.fish||b.stage!==['甩鱼','调鱼','吞鱼'][detail.length])continue;
+        if(b.stage==='甩鱼'&&b.action.beat<.84||b.stage==='调鱼'&&b.action.align<.7||
+           b.stage==='吞鱼'&&b.action.swallow<.54)continue;
+        const q=aim(s,true);
+        let attached=false;
+        World.field.scene.traverseVisible(mesh=>{
+          const prey=mesh.userData.prey;
+          if(!prey?.visible||mesh.geometry.type!=='PlaneGeometry')return;
+          const [u,v,tx,ty]=Fishing.bills.get(0),p=prey.position;
+          const dx=tx-u,dy=ty-v,ax=p.x+.5-u,ay=.5-p.y-v;
+          const k=(ax*dx+ay*dy)/(dx*dx+dy*dy);
+          if(k>=-1e-6&&k<=1.001&&Math.abs(ax*dy-ay*dx)<1e-6)attached=true;
+        });
+        if(capture)frames.push(World.field.renderer.domElement.toDataURL('image/jpeg',.95));
+        detail.push({stage:q.stage,s,attached,eye:World.eyeVisible(q,group),foot:Math.hypot(q.x-cx,q.y-cy,q.z-cz)<.001});
+      }
       const bird=aim(3.4);
-      return {seen,view:[x,y,z],impact,album:list.map(p=>[p.bird,Number.isFinite(p.score),p.src.length>5000]),guide:!!book[0],
+      return {seen,detail,frames,view:[x,y,z],impact,album:list.map(p=>[p.bird,Number.isFinite(p.score),p.src.length>5000]),guide:!!book[0],
         launched:World.launch(bird,clock)};
-    });
+    },!!process.env.WATER_PROOF);
+    result.frames.forEach((frame,i)=>fs.writeFileSync(process.env.WATER_PROOF+'-v'+version+'-'+['beat','align','swallow'][i]+'.jpg',Buffer.from(frame.split(',')[1],'base64')));
+    delete result.frames;
     console.log(JSON.stringify({version,result,errors}));
     await p.close();
     assert.deepEqual(errors,[]);
@@ -101,5 +127,7 @@ async function check(browser,version){
     assert.equal(seen[5].stage,'衔鱼');
     for(const b of [seen[3],seen[5]])assert.ok(b.eye&&b.fish&&b.saved&&b.lock===b.key);
     assert.deepEqual(result.album,[[0,true,true],[0,true,true]]);
+    assert.deepEqual(result.detail.map(d=>d.stage),['甩鱼','调鱼','吞鱼']);
+    assert.ok(result.detail.every(d=>d.attached&&d.eye&&d.foot));
     assert.ok(result.guide&&result.launched);
 }

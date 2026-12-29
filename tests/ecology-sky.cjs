@@ -21,18 +21,20 @@ const {S,W,P,Trail,Soaring,Habitat,Catalog,Heng,Laoshan,SightIndex,BirdFlight}=v
 const noop=()=>{};
 async function optics(id){
   const bird={...Catalog[id],id},sharp=require('sharp');
-  if(id===2)Object.assign(bird,require('../art/rest-frames.json')[id],{length:.39});
+  if(id===2)Object.assign(bird,require('../art/rest-frames.json')[id]);
   const source=sharp(__dirname+'/../web/assets/'+id+'.webp');
   const image=await source.metadata();
   const mask=await source.ensureAlpha().resize(96,96,{fit:'fill'}).extractChannel('alpha').raw().toBuffer();
   const rig=BirdFlight.make(bird,image,mask,bird.eye,bird.right);
   const camera=new THREE.PerspectiveCamera(),cam={w:844,h:390},focal=cam.w*380/36,mesh=new THREE.Group();
-  return (p,view,blocks)=>{
+  function project(p,view,blocks){
+    const base=bird.plateMm/1000*p.size;
+    const length=bird.length*p.size*rig.bodyScale;
+    const height=base*image.height/image.width;
     camera.position.set(view.x,view.y,view.z);
-    camera.lookAt(p.x,p.y+.24,p.z);camera.updateMatrixWorld();
-    const base=bird.length*p.size;
-    const length=base*(id===2?1.22:1.28)*rig.bodyScale;
-    const frame=BirdFlight.project(rig,p,camera,cam,focal,length,0,0,base*image.height/image.width);
+    const lift=p.action.impact==null?height*.37+.09*length:.22*length;
+    camera.lookAt(p.x,p.y+lift,p.z);camera.updateMatrixWorld();
+    const frame=BirdFlight.project(rig,p,camera,cam,focal,length,0,0,height);
     if(p.action.gnat!=null){
       Soaring.gnat(mesh,{...p,id,rig,length});
       const bug=mesh.userData.prey;
@@ -45,6 +47,8 @@ async function optics(id){
     const far=ray.length()*frame.depth-.035;
     return !blocks?.(new THREE.Raycaster(camera.position,ray.normalize(),.02,far));
   };
+  project.rig=rig;
+  return project;
 }
 const at=(cam,t)=>{
   const g=[];
@@ -66,7 +70,7 @@ async function orchard(){
   P.reset(land.obstacles,true);
   W.reset(1,false,-1,[],null,[],{birds:Catalog,floor:Trail.floor,someInBox:P.someInBox});
   for(const id of [186,222])assert.ok(W.exchange(id));
-  let hover=0,skims=0,steady=0,last,anchor;
+  let hover=0,skims=0,steady=0,last,anchor,bankMin=1,bankMax=-1;
   const strokes=new Set(),first={};
   for(let i=0;i<180*30;i++){
     const t=i/30;
@@ -76,6 +80,7 @@ async function orchard(){
       if(!last)anchor=k;
       assert.ok(Math.hypot(k.x-anchor.x,k.y-anchor.y,k.z-anchor.z)<.04);
       strokes.add(k.wing);
+      bankMin=Math.min(bankMin,k.action.bank);bankMax=Math.max(bankMax,k.action.bank);
       steady=Math.max(steady,++hover);
       first.hover??=[t,k.x,k.y,k.z];
       if(hover%10===1)focus(k,{x:-1,y:1.62,z:12});
@@ -91,7 +96,8 @@ async function orchard(){
       assert.deepEqual(W.sample(222,t),s);
     }
   }
-  console.log('orchard',first,steady,strokes.size,skims);
+  console.log('orchard',first,steady,strokes.size,skims,{bankMin,bankMax});
+  assert.ok(bankMin<-.05&&bankMax>.05);
   assert.ok(steady>45&&strokes.size===3&&skims>0);
   land.dispose();
 }
@@ -136,7 +142,7 @@ async function mountain(){
     assert.ok(near(station)<60);
     cam.y=S.floor(cam.x,cam.z)+1.62;
     const read=t=>at(cam,t).find(b=>b.key==='hunt-160');
-    let hits=0,miss=0,lowest=Infinity,dives=0,visible=0;
+    let hits=0,miss=0,lowest=Infinity,dives=0,visible=0,turns=0;
     for(let i=0;i<3000;i++){
       const t=i/10,p=read(t);
       if(!p)continue;
@@ -149,25 +155,68 @@ async function mountain(){
       const hit=t-p.action.impact,q=read(hit);
       if(dives===1&&process.argv.includes('--perf'))sampleCost(cam,hit-.5);
       assert.equal(read(hit-.7).action.stage,'俯冲');
-      assert.equal(read(hit-2.7).action.stage,'悬停');
+      const aim=read(hit-2.7);
+      assert.equal(aim.action.stage,'悬停');
+      assert.ok(aim.action.pitch<-.24&&aim.action.grip>.7&&aim.action.foldLeg<-.6);
       assert.equal(S.basin(q.x,q.z),lake);
       assert.ok(Math.abs(q.y-lake.y)<1e-5&&!S.pierAt(q.x,q.z));
-      assert.ok(life.fish.some(f=>{
+      const prey=life.fish.find(f=>{
         const a=f.a+hit*f.w;
         return Math.hypot(f.cx+Math.cos(a)*f.r-q.x,f.cz+Math.sin(a)*f.r*f.flat-q.z)<.001;
-      }));
+      });
+      assert.ok(prey);
       const pull=read(hit+.48);
       assert.ok(pull.spray&&pull.spray.y===lake.y&&pull.y>lake.y);
       if(focus(pull,cam,blocks))visible++;
       assert.deepEqual(read(hit+.48),pull);
-      Soaring.grip(mesh,{...pull,length:1});
+      const rig=focus.rig,length=Catalog[160].length*pull.size*rig.bodyScale;
+      const grip=p=>Soaring.grip(mesh,{...p,rig,length});
+      grip(pull);
       assert.ok(mesh.userData.feet.visible);
+      const runoff=mesh.userData.runoff;
+      assert.ok(runoff.visible&&runoff.count>0&&runoff.count<=32);
+      const drops=runoff.instanceMatrix.array.slice(0,16*runoff.count);
+      assert.ok(drops.every(Number.isFinite));
       if(pull.action.catchFish){
         hits++;
-        assert.ok(mesh.userData.prey.visible&&mesh.userData.prey.position.y<-.22);
-      }else{miss++;assert.ok(!mesh.userData.prey?.visible)}
+        const fish=mesh.userData.prey;
+        assert.ok(fish.visible&&fish.position.y<-.22);
+        assert.ok(Math.abs(fish.scale.x*length-prey.size)<1e-5);
+        const a=prey.a+hit*prey.w,fx=-Math.sin(a)*prey.w,fz=Math.cos(a)*prey.flat*prey.w;
+        const tangent=Math.atan2(q.dz*fx-q.dx*fz,q.dx*fx+q.dz*fz);
+        assert.ok(Math.abs(tangent-q.action.ankleYaw)<1e-6,'wrong fish heading at contact');
+        grip(read(hit+1.65));
+        assert.ok(fish.visible&&Math.abs(fish.rotation.y)<.03&&!runoff.visible,'late grip');
+      }else{
+        miss++;assert.ok(!mesh.userData.prey?.visible);
+        const first=read(hit+.46),second=read(hit+.65),bank=read(hit+2.6);
+        assert.ok(first.action.kick*second.action.kick<-.005);
+        for(const kick of [first,second]){
+          grip(kick);
+          assert.equal(kick.action.stage,'空爪甩水');
+          assert.ok(mesh.userData.feet.visible&&runoff.visible&&!mesh.userData.prey?.visible);
+          assert.ok(mesh.userData.feet.instanceMatrix.array.every(Number.isFinite));
+        }
+        grip(bank);assert.ok(!mesh.userData.feet.visible&&!runoff.visible);
+        if(bank.action.stage==='回旋巡水'){
+          turns++;
+          assert.ok(Math.abs(bank.action.bank)>.65);
+          for(let i=0;i<=90;i++){
+            const t=hit+1.1+i/30,a=read(t),b=read(t+.0001);
+            assert.ok(S.basin(a.x,a.z)===lake&&!S.pierAt(a.x,a.z));
+            assert.ok(Math.hypot((b.x-a.x)*1e4-a.dx,(b.z-a.z)*1e4-a.dz)<.002);
+          }
+        }
+        assert.equal(read(hit+4.2).action.stage,'巡水');
+        assert.deepEqual(read(hit+.65),second);
+      }
+      grip(aim);assert.ok(mesh.userData.feet.visible&&!runoff.visible&&!mesh.userData.prey?.visible);
+      grip(read(hit-1));
+      assert.ok(!mesh.userData.feet.visible&&!mesh.userData.prey?.visible&&!runoff.visible);
+      grip(pull);
+      assert.deepEqual(runoff.instanceMatrix.array.slice(0,16*runoff.count),drops);
     }
-    console.log(station.name,near(station),[lake.x,lake.y,lake.z],{dives,hits,miss,lowest,visible});
+    console.log(station.name,near(station),[lake.x,lake.y,lake.z],{dives,hits,miss,turns,lowest,visible});
     assert.ok(dives>=4&&hits>0&&miss>0&&visible>0&&lowest>=0);
   }
   land.dispose?.();
@@ -209,6 +258,8 @@ async function river(){
     if(i%10===0)focus(sky[0],cam);
   }
   assert.ok(phases.has('盘旋'));
+  const first=at(cam,0)[0],next=at(cam,36)[0];
+  assert.ok(Math.hypot(next.x-first.x,next.z-first.z)>1,'thermal did not drift');
   console.log(cam.name,phases);
 }
 (async()=>{

@@ -1417,11 +1417,12 @@ const Dashu5Scene=(()=>{
     // grey four-column, three-bay 蜀山森林公园 arch plus 雪霁山庄/半边街;
     // south and west are the actual compact road entries with booths/barriers.
     Dashu5Gates.build({T,scene,finish,night,season,texture,mesh,lambert,geometry,entryPath,northPath,soil,ground,paving,obstacles,occluders,grow,gateSites:S.gateSites,walkPaths,contacts:entriesByStop,twig});
+    let pathAt;
     if(!night){
       // Use the outside spawn, not the survey pin behind the gate. Cache
       // just the paving triangles so a hop follows the same slope as a shoe.
       const surface=Trail.pathIndex(T,walkPaths.filter(m=>m.name==='入口前场铺装'));
-      const top=(x,z)=>surface(x,z,terrainAt(x,z));
+      const top=(x,z)=>(pathAt||surface)(x,z,terrainAt(x,z));
       for(const g of S.gateSites){
         const st=S.entranceSpawn(g.i),near=obstacles.filter(o=>hypot(o.x-st.x,o.z-st.z)<o.r+24);
         const clear=(x,z)=>surface(x,z,-Infinity)>-Infinity&&S.walkable(x,z)&&
@@ -2293,7 +2294,14 @@ const Dashu5Scene=(()=>{
     const localBirds=[...new Set(seats.map(a=>a.id))];
     // Publish the new perch sets together. An older scene can finish disposing later.
     Object.assign(anchors,A);
-    return {terrainAt,walkPaths,obstacles,occluders,lakeLife,nests:A.nests,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
+    // At a road crossing the pedestrian paving may be below another
+    // ribbon. Share the complete shoe-contact index with feeding birds.
+    pathAt=Trail.pathIndex(T,walkPaths);
+    for(const seat of seats)if(seat.spots&&seat.flock){
+      for(const spots of seat.fields||[seat.spots])for(const p of spots)
+        if(p.soil)p[1]=p.soil(p[0],p[2])+.013;
+    }
+    return {terrainAt,walkPaths,pathAt,obstacles,occluders,lakeLife,nests:A.nests,compact:false,localBirds,roost:S.dayFlock(seats,ground),setSplats:()=>0,
       tick(t,camera,reduce,group,output,locked,capture,frame=1){
         this.tend?.(t,camera,group,reduce);
         uniforms.time.value=reduce?0:t;school.update(uniforms.time.value);
