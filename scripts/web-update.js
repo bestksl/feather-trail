@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['小鸟起跳前会屈腿蓄力，落枝后再站稳。','啄木鸟分段攀爬，抓稳树干再叩击。','队友发现鸟时会抬手示意，跑动和登阶更连贯。'];
+  const notes=['入口的树麻雀会在近处啄食，受惊后分批飞离。','林间看亲鸟轮流喂雏，水边看鸳鸯结伴、鹗俯冲捕鱼。','大蜀山的山雾、月色和水波更细腻，湖边首次举镜更流畅。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
