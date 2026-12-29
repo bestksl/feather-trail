@@ -130,7 +130,9 @@ async function run(browser,width,height){
   }finally{await ctx.close()}
 }
 (async()=>{
-  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,headless:true,
+  // Playwright's headless shell can report only a null orientation even
+  // with a CDP override. Full Chromium and Chrome deliver the actual angles.
+  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||'chromium',headless:true,
     args:['--disable-background-networking','--disable-component-update','--disable-sync']});
   try{for(const profile of [[844,390],[320,568]])await run(browser,...profile)}
   finally{await browser.close()}
