@@ -4,9 +4,9 @@ const MacroStage=(()=>{
   'use strict';
   const T=THREE,V=T.Vector3,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const spread=id=>MacroField.species[id].unit==='翼展';
-  const elevation=id=>spread(id)?1.03:[7,11,12].includes(id)?.48:.66;
-  const heading=id=>spread(id)?-.27:[11,12,7].includes(id)?-1.23:-.89;
-  const lift=id=>Insects.sizes[id]*(spread(id)?.057:[0,1,14,16,17].includes(id)?.25:.16);
+  const elevation=id=>spread(id)?1.03:[7,11,12].includes(Insects.form(id))?.48:.66;
+  const heading=id=>spread(id)?-.27:[11,12,7].includes(Insects.form(id))?-1.23:-.89;
+  const lift=id=>Insects.sizes[id]*(spread(id)?.057:[0,1,14,16,17].includes(Insects.form(id))?.25:.16);
   const colorSets=[
     ['#293718','#57702b','#a6984a'],['#255638','#8e9e40','#f7caaf'],
     ['#314f4b','#588c71','#c5d6ab'],['#663519','#b48b35','#f6d38f'],
@@ -62,7 +62,7 @@ const MacroStage=(()=>{
   const fragment=`
     varying vec2 uv0;
     uniform sampler2D photo,depth;
-    uniform float focus,diameter,aspect;
+    uniform float focus,diameter,aspect,lens;
     uniform vec2 clip,streak;
     float distZ(vec2 p){
       float z=texture2D(depth,p).x;
@@ -91,16 +91,18 @@ const MacroStage=(()=>{
         col=sum/total;
       }
       vec2 edge=uv0-.5;
-      col*=1.04-.53*dot(edge,edge);
+      col*=mix(1.,1.04-.53*dot(edge,edge),lens);
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
     }`;
-  function makeSpot(parent,site,id,foot,rotation,shadow=shade()){
-    const sp=MacroField.species[id],bug=Insects.create(id);
-    const width=sp.kind==='bark'?Math.max(54,sp.size*1.25):sp.kind==='reed'?40:clamp(sp.size*1.26,40,96);
-    const plant=Microflora.perch(sp.kind,width,37*site+MacroField.routes[site].indexOf(id)+1);
+  function makeSpot(parent,site,id,foot,rotation,shadow=shade(),point=null){
+    const sp=MacroField.species[id],bug=Insects.create(id,!point);
+    const width=sp.kind==='bark'?Math.max(54,sp.size*1.55):sp.kind==='reed'?40:clamp(sp.size*1.26,40,96);
+    const angle=(point?.yaw||0)+rotation,c=Math.cos(angle)*.001,s=Math.sin(angle)*.001;
+    const soil=point?(x,z)=>1000*(Trail.floor(point.x+c*x+s*z,point.z+c*z-s*x,site)-point.y-point.height):null;
+    const plant=Microflora.perch(sp.kind,width,37*site+MacroField.routes[site].indexOf(id)+1,soil);
     plant.position.copy(foot);plant.rotation.y=rotation;
-    const contact=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({
+    const contact=new T.Mesh(new T.PlaneGeometry(1,1,6,6),new T.MeshBasicMaterial({
       map:shadow,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
     contact.rotation.x=-Math.PI/2;contact.position.copy(foot);contact.position.y+=.15;
     const width0=sp.size*(spread(id)?.48:1);
@@ -109,7 +111,9 @@ const MacroStage=(()=>{
     parent.add(plant,contact,bug.root);
     parent.updateMatrixWorld(true);
     const bounds=new T.Box3().setFromObject(plant);
-    return {id,bug,foot,contact,plant,bounds,center:foot.clone().add(new V(0,lift(id),0)),start:null,flight:0};
+    const cos=Math.cos(rotation),sin=Math.sin(rotation),height=plant.userData.support;
+    const support=(x,z)=>height(x*cos-z*sin,z*cos+x*sin);
+    return {id,bug,foot,contact,plant,bounds,support,center:foot.clone().add(new V(0,lift(id),0)),start:null,flight:0};
   }
   function standaloneRenderer(canvas){
     const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:true,powerPreference:'high-performance'});
@@ -128,6 +132,7 @@ const MacroStage=(()=>{
     target.depthTexture=new T.DepthTexture(1,1);
     const uniforms={photo:{value:target.texture},depth:{value:target.depthTexture},focus:{value:260},diameter:{value:.1},aspect:{value:1},clip:{value:new T.Vector2(1,3500)}};
     uniforms.streak={value:new T.Vector2()};
+    uniforms.lens={value:1};
     const material=new T.ShaderMaterial({uniforms,defines:{SAMPLES:touchDisplay.matches?14:23},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:fragment,depthTest:false,depthWrite:false});
     screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
@@ -152,7 +157,8 @@ const MacroStage=(()=>{
         spots.push(makeSpot(scene,site,ids[index],foot,.23*Math.sin(j*4.5+site),shadow));
       }
     }
-    let state;
+    let state,glideDepth;
+    const offset=new V();
     function setCamera(view){
       state=view;
       const {at,mm,ratio,tilt,az,aspect}=view;
@@ -163,7 +169,27 @@ const MacroStage=(()=>{
       if(anchor)anchor.localToWorld(camera.position);
       camera.near=Math.max(.5,Math.min(distance*.18,28))*unit;
       camera.far=field?field.camera.far:distance+2200;
-      camera.lookAt(worldPoint(at));camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+      const aim=worldPoint(at);
+      camera.lookAt(aim);glideDepth=0;
+      const from=view.origin,u=view.mix??1;
+      if(from&&u<1){
+        // Interpolate image scale in stops. In camera space the subject
+        // glides from the tapped pixel to the centre. A world-space lerp
+        // would sweep it out of frame when starting on a long prime.
+        offset.copy(aim).applyMatrix4(from.matrixWorldInverse);
+        const depth=Math.max(.01,-offset.z),wide=1/from.projectionMatrix.elements[5];
+        const tight=(view.sensor||36)/(2*aspect*mm*(1+ratio));
+        const tan=wide*Math.pow(tight/wide,u);
+        const z=depth*Math.pow(distance*unit/depth,u);
+        const scale=-(1-u)*z*tan/(depth*wide);
+        camera.fov=360/Math.PI*Math.atan(tan);
+        camera.quaternion.slerp(from.quaternion,1-u);
+        offset.set(offset.x*scale*aspect/from.aspect,offset.y*scale,z);
+        camera.position.copy(aim).add(offset.applyQuaternion(camera.quaternion));
+        camera.near=from.near+(camera.near-from.near)*u;
+        glideDepth=z/unit;
+      }
+      camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
       uniforms.clip.value.set(camera.near/unit,camera.far/unit);
     }
     const rest={x:0,y:0,z:0,pitch:0,yaw:0,roll:0,beat:0,stage:'停栖'};
@@ -220,10 +246,12 @@ const MacroStage=(()=>{
       }else if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
       if(!hasDepth){renderer.render(scene,camera);return}
       target.setSize(width,height);
-      uniforms.focus.value=focus;uniforms.aspect.value=aspect;
+      const lens=state.mix??1;
+      uniforms.focus.value=glideDepth||focus;uniforms.aspect.value=aspect;
+      uniforms.lens.value=lens;
       if(state.streak)uniforms.streak.value.copy(state.streak);
       else uniforms.streak.value.set(0,0);
-      uniforms.diameter.value=.32*mm*ratio/((state.sensor||36)*aperture);
+      uniforms.diameter.value=lens*lens*.32*mm*ratio/((state.sensor||36)*aperture);
       renderer.setRenderTarget(target);
       try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
       renderer.render(screen,ortho);

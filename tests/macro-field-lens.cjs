@@ -79,6 +79,9 @@ async function check(browser,width,height,mobile,mm){
       if(mobile){
         const b=await p.locator('#shutter').boundingBox();
         await touch('touchStart',finger,{id:2,x:b.x+b.width/2,y:b.y+b.height/2});
+        // Release the shutter finger before waiting for the write queue.
+        // Leaving it down starts a continuous burst.
+        await touch('touchEnd',finger);
       }else{await p.mouse.down({button:'left'});await p.mouse.up({button:'left'})}
       await p.waitForFunction(()=>!shooting&&photos.length===1);
       if(mobile)await touch('touchEnd');else await p.mouse.up({button:'right'});

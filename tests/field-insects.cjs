@@ -111,7 +111,7 @@ async function exercise(browser,touch){
     await capture('near');
     await tap('#macroOpen');await tap('[data-loadout=macro]');
     await p.waitForFunction(()=>!KitSwap.busy&&FieldInsects.searching&&!Macro.active);
-    await p.waitForFunction(()=>cam.pitch<-.34&&$('toast').offsetWidth>0);
+    await p.waitForFunction(()=>Math.abs(cam.pitch+.42)<1e-5&&$('toast').offsetWidth>0);
     const hint=await p.locator('#toast').boundingBox();
     assert.ok(hint.x+hint.width<viewport.width*.35||hint.x>viewport.width*.65,'hint in central view');
     await capture('flower');
