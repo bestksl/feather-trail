@@ -1708,6 +1708,12 @@ document.onkeydown=e=>{
   if(cam.aboard&&key==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
   if(key==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&key==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
+  if(cam.ride?.kind==='wrc'&&['q','e','m',' '].includes(key)){
+    e.preventDefault();
+    if(key===' ')keys.add(key);
+    else if(!e.repeat)FieldDrive.key(key);
+    return;
+  }
   if(key==='e'&&!e.repeat){e.preventDefault();CameraPower.change();return}
   const arrow=arrows.includes(e.key);
   if(arrow||Object.hasOwn(walkKeys,key)){
