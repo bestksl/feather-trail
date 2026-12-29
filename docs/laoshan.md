@@ -65,7 +65,9 @@
 
 凤凰矶的临水轮廓取自 [中庙寺建筑边界](https://www.openstreetmap.org/way/416999151) 与[湖岸线](https://www.openstreetmap.org/way/684317476) 的公共节点，数据来自 [© OpenStreetMap contributors，ODbL](https://www.openstreetmap.org/copyright)，于 2026-12-29 经 Overpass 读取。以北纬 31.5846158°、东经 117.4614679° 为局部原点，对应游戏平面 (−131, −120)。每度经差向西取 94,855 米，每度纬差向北取 110,880 米。东侧接岸和老街入口保留游戏通路。
 
-三进布局参考[巢湖市旅游局的介绍](https://www.sohu.com/a/159581493_263724)。石门、侧廊与藏经阁参考[临湖正面实拍](https://you.ctrip.com/travels/youyouctripstar10000/4008329.html)、[东院航拍](https://hk.trip.com/moments/detail/chaohu-187-124361560/)、[广场一侧实拍](https://m.thepaper.cn/newsDetail_forward_14535730)和[西侧临湖照片](https://www.ccisp.org/hefei.html)。殿阁高度、院内开间、岸石和植被按照片估算。游戏中没有嵌入这些照片。
+三进布局参考[巢湖市旅游局的介绍](https://www.sohu.com/a/159581493_263724)。石门、侧廊与藏经阁参考[临湖正面实拍](https://you.ctrip.com/travels/youyouctripstar10000/4008329.html)、[东院航拍](https://hk.trip.com/moments/detail/chaohu-187-124361560/)、[广场一侧实拍](https://m.thepaper.cn/newsDetail_forward_14535730)和[西侧临湖照片](https://www.ccisp.org/hefei.html)。[中庙姥山岛景区的图文介绍](https://www.sohu.com/a/243034057_263724)可核对山门的斗杆、竖额和两侧题字。殿阁高度、院内开间、岸石和植被按照片估算。游戏中没有嵌入这些照片。
+
+从老街看，广场左手是通往东院的红墙门楼，右手是三层藏经阁。沿东院走到临湖平台，转到「巢湖中廟」石门前，可从两根斗杆之间沿台阶穿过门洞，进入大雄宝殿前院。游戏里石门两端各设五级踏步，每级高 13 厘米。这里的尺寸按角色行走需要设置。
 
 ## 坐船去哪里
 

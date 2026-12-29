@@ -56,7 +56,9 @@ const Dashu5=(()=>{
     if(ascentNames.has(s.name))s.ascent=s.name==='登山石阶'?'登山石阶':'登山步道';
   }
   for(const i in gateYaw)stations[i].yaw=gateYaw[i];
-  for(const i of [36,41,42,43])stations[i].pitch=-.015;
+  // Frame the stone arch above the ticket lane on wide phone screens.
+  stations[36].pitch=.115;
+  for(const i of [41,42,43])stations[i].pitch=-.015;
   // Three 5.0 entrances. All dimensions are in the local gate frame: u is
   // lateral metres, d is metres outside the gate (front). Only north has a
   // full forecourt; the south and west entries are the real narrow roadside
