@@ -2244,6 +2244,7 @@ const Beiyan=(()=>{
     }
     const reflection=shoreView(T,renderer,batches,forms,hill,scene.fog,lakeSurface.uniforms);
     const school=Fishing.school(scene,fish,0);
+    const visitors=BeiyanLife.create(T,scene,plan,floor,season,obstacles);
     const feeding={line:0,wet:swimmingWater,posts,shoals:flats};
     const lakeLife={pads,feeding,fish,fishMesh:school.mesh};
     // Project the actual, current bird plate onto the water plane. It is
@@ -2298,9 +2299,10 @@ const Beiyan=(()=>{
     const streetGroup=new T.Group();
     scene.add(streetGroup);
     let lastX=Infinity,lastZ=Infinity;
-    return {obstacles,occluders,lakeLife,waterBird,setSplats:()=>0,
+    return {obstacles,occluders,lakeLife,waterBird,blocksBoat:visitors.blocks,setSplats:()=>0,
       tick(t,camera,reduce){
         time.value=reduce?0:t;
+        visitors.tick(time.value,camera);
         reflection.update(camera);
         const {x,z}=camera.position;
         if(school.mesh.visible)school.update(time.value);
