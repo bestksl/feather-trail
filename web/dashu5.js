@@ -1,4 +1,5 @@
-// Dashu 5.0: the 0.75x target world. All metres here are game metres.
+// Dashu 5.0 stores 0.75 map units per metre. Keep the survey coordinates
+// intact for all geometry and routing, including saved bike positions.
 // Stations, roads and lakes come from the 5.0 target; height is the calibrated
 // real 30 m elevation grid scaled by the same 0.75.
 const Dashu5=(()=>{
@@ -29,9 +30,9 @@ const Dashu5=(()=>{
     '环山路':'环山路的林荫与坡地交错，慢慢走，留意树梢和路肩的鸟。',
     '火山瀑':'沿火山瀑林径看玄武岩坡，岩缝和灌木间常有小鸟落脚。',
     '蜀峰湾':'沿湖岸走，水面、芦苇和树梢都会有鸟；向南接湖畔疏林。',
-    '蜀山之巅':'主峰 213 米。向东看蜀峰湾和合肥天际线，向南是电视塔观景层。',
+    '蜀山之巅':'主峰海拔 284 米。向东看蜀峰湾和合肥天际线，向南是电视塔观景层。',
     '北门':'从北门的山门进山，沿林荫路接环山路，向西可以登上主峰。',
-    '南门':'从南门沿石阶入山，过了南坡花谷就是南湖栈桥。',
+    '南门':'沿斑马线过望江西路，向左转，经过岗亭沿山路入园。',
     '西入口':'从西入口进山，先走林荫道，再沿环山路向西坡的观景台。',
     '开福寺山门':'穿过山门进入寺院，回望玉兰大道和远处的主峰。',
     '开福寺观景台':'向西看主峰和电视塔，山下的道路与寺院的屋脊同框。',
@@ -46,7 +47,9 @@ const Dashu5=(()=>{
   // 南门是望江西路边的窄道口，不设牌楼也不向园内退。原门位仍在 4 m
   // 服务路上：5.0 高程栅格此处为 57.5 m，与 southGate.y 一致。
   const southGate={x:-60.6,z:557.5,y:57.5,dir:-1.13};
-  const gateYaw={22:-Math.PI/4,23:Math.atan2(southGate.x-stations[23].x,-(southGate.z-stations[23].z)),24:2.6770152447639575,36:0,41:0,42:Foothills5.deerYaw,43:3.07};
+  const southStop=stations[23],serviceEntry=D.roads.find(r=>r.id===266505015).pts[0];
+  const southCrossing=[[southStop.x,southStop.z],serviceEntry];
+  const gateYaw={22:-Math.PI/4,23:Math.atan2(serviceEntry[0]-southStop.x,southStop.z-serviceEntry[1]),24:2.6770152447639575,36:0,41:0,42:Foothills5.deerYaw,43:3.07};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
@@ -144,6 +147,11 @@ const Dashu5=(()=>{
   const ring=ring0;
   const route=ring?ring.points.slice():network[0];
   const bikePaths=roads.filter(r=>['ring','avenue','service'].includes(r.kind)).map(r=>r.points);
+  // Station 24 lies on the eastbound carriageway. Cross to the opposite
+  // lane at the service road leading directly through the guard booth.
+  // Reuse the avenue surface for the stripes, avoiding a second road deck.
+  network.push(southCrossing);
+  bikePaths.push(southCrossing);
   // 5.0 entrance roadworks. The old north approach is only 3.2 m wide and
   // starts at the gate; widen it to a proper entry drive and add a broad
   // outside avenue with a drop-off loop. South and west stay on their real
@@ -673,9 +681,9 @@ const Dashu5=(()=>{
     return {x,z,yaw};
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
-  const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
+  const big={big:true,v5:true,scale:D.scale,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
     lookouts,crossing,northRoad,underpass,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
-    gateSites,entranceYard,entranceSpawn,
+    gateSites,entranceYard,entranceSpawn,southCrossing,
     get perimeter(){return (perimeter??=makePerimeter()).runs},
     stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,nests:()=>anchors.nests??empty,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,

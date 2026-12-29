@@ -629,17 +629,20 @@ const Dashu5Scene=(()=>{
     dapple(asphalt,'avenue');
     const shadeAvenue=asphalt.onBeforeCompile;
     const [crossX,crossZ]=S.axis(0,-39);
+    const [[ax,az],[bx,bz]]=S.southCrossing,span=hypot(bx-ax,bz-az);
     asphalt.onBeforeCompile=shader=>{
       shadeAvenue(shader);
       shader.uniforms.grit={value:soil};
       shader.uniforms.gateCrossing={value:new T.Vector4(crossX,crossZ,cos(S.bearing),-sin(S.bearing))};
-      shader.fragmentShader='uniform sampler2D grit;uniform vec4 gateCrossing;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.uniforms.southCrossing={value:new T.Vector4((ax+bx)/2,(az+bz)/2,(bz-az)/span,(ax-bx)/span)};
+      shader.fragmentShader='uniform sampler2D grit;uniform vec4 gateCrossing,southCrossing;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         float speckle=texture2D(grit,terrainXZ*.66).g;
-        vec2 delta=terrainXZ-gateCrossing.xy;
-        float along=dot(delta,gateCrossing.zw);
-        float across=dot(delta,vec2(-gateCrossing.w,gateCrossing.z));
-        if(abs(along)<2.95&&abs(across)<17.&&vMapUv.x<.81){
+        vec4 crossing=terrainXZ.x<0.?southCrossing:gateCrossing;
+        vec2 delta=terrainXZ-crossing.xy;
+        float along=dot(delta,crossing.zw);
+        float across=dot(delta,vec2(-crossing.w,crossing.z));
+        if(abs(along)<2.95&&abs(across)<(terrainXZ.x<0.?14.:17.)&&vMapUv.x<.81){
           float bar=1.-smoothstep(.215,.28,abs(fract(across)-.5));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.61,.52),bar);
         }
@@ -2303,7 +2306,7 @@ const Dashu5Scene=(()=>{
         const gy=ground(sx,sz),g=new T.Group();g.position.set(sx,gy,sz);g.rotation.y=Math.atan2(st.x-sx,st.z-sz);scene.add(g);
         for(const px of [-.61,.61])signLeg(g,px,.09,1.28,postMat,'站点牌 · '+st.name+' · 柱');
         const c=document.createElement('canvas');c.width=512;c.height=196;const q=c.getContext('2d');
-        Patina.sign(q,st.name,'trail','海拔 '+st.H.toFixed(1)+' m');
+        Patina.sign(q,st.name,'trail','海拔 '+(st.H/S.scale).toFixed(1)+' m');
         const b=mesh(Patina.board(T,1.5,.575,.108),new T.MeshBasicMaterial({map:texture(c)}),'站点牌 · '+st.name,false,g);b.position.set(0,1.34,0);
       }
     }
@@ -2348,7 +2351,7 @@ const Dashu5Scene=(()=>{
         for(const r of [-2.38,2.38]){
           const x=st.x+s*d+c*r,z=st.z-c*d+s*r;
           if(S.trail(x,z,true)<.88||obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+.83))continue;
-          const y=ground(x,z),rise=Math.round(S.peak-y);
+          const y=ground(x,z),rise=Math.round((S.peak-y)/S.scale);
           const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
           const g=canvas.getContext('2d');
           Patina.sign(g,st.ascent+' ↑','trail','距山顶高差 '+rise+' 米',72);

@@ -16,7 +16,10 @@ const Beiyan=(()=>{
   ];
   const roads=G.paths.concat(spurs);
   const decks=spurs.slice(0,7).map(p=>p.at(-1));
-  const peak=[2242,-2948];
+  // Peak node 2720857095 projected into the lake survey (not a separate backdrop).
+  const peak=[(117.1707934-117.147)*94686,(31.814-31.840586)*110880];
+  const link=typeof ShuLink==='undefined'?null:ShuLink;
+  const district=(x,z,r=0)=>z< -949&&!!link&&link.contains(x,z,r);
   const stops=[
     ['望蜀台',decks[0],peak],['西岸芦湾',decks[1],peak],['观鸟小屋',decks[2],[-140,-510]],
     ['睡莲塘',G.paths[3][24],[-452,-764]],['北入口景观桥',decks[6],[-172,-550]],
@@ -94,7 +97,7 @@ const Beiyan=(()=>{
     return Math.abs(a*dx+b*dz-12)<7.9+r&&Math.abs(a*dz-b*dx-5.9)<4.35+r;
   }
   const board=(x,z)=>road(x,z,true)<1.67||platform(x,z);
-  const walkable=(x,z)=>board(x,z)||road(x,z)<1.65||inPark(x,z)&&!wet(x,z)&&shore(x,z)>.35;
+  const walkable=(x,z,r=0)=>district(x,z,r)||board(x,z)||road(x,z)<1.65||inPark(x,z)&&!wet(x,z)&&shore(x,z)>.35;
   const swimmingWater=(x,z)=>wet(x,z)&&shore(x,z)>1.7&&road(x,z)>2.8&&!platform(x,z,1);
   // Below the dam, keep the open sightline from the straw hat across
   // the reservoir. The side margins lead gradually back into woodland.
@@ -136,7 +139,7 @@ const Beiyan=(()=>{
     return f+g<1?a[k]*(1-f-g)+a[k+1]*f+a[k+nx]*g:
       a[k+nx+1]*(f+g-1)+a[k+1]*(1-g)+a[k+nx]*(1-f);
   }
-  const floor=(x,z)=>board(x,z)?grade+.045:grade+rise(x,z);
+  const floor=(x,z)=>z< -960&&link?link.floor(x,z):board(x,z)?grade+.045:grade+rise(x,z);
   const waterDist=(x,z)=>wet(x,z)?0:shore(x,z);
   // Split long embankments at access junctions. Preserve every turn on the
   // islands so the drive controller never interpolates across open water.
@@ -167,7 +170,17 @@ const Beiyan=(()=>{
     }
     return [...nodes.values()];
   }
+  const portal={x:-175,z:-950};
   function route(start,end){
+    const from=district(start.x,start.z),to=district(end.x,end.z);
+    if(!from&&!to)return parkRoute(start,end);
+    const section=link.rideLane(link.route(from?start:portal,to?end:portal)).map(([x,z])=>({x,z}));
+    if(!section.length||from&&to)return section;
+    const park=from?parkRoute(portal,end):parkRoute(start,portal);
+    if(!park.length)return [];
+    return from?section.concat(park.slice(1)):park.concat(section.slice(1));
+  }
+  function parkRoute(start,end){
     network??=graph();
     const nearest=p=>network.reduce((a,b)=>hypot(p.x-b.x,p.z-b.z)<hypot(p.x-a.x,p.z-a.z)?b:a);
     const from=nearest(start),to=nearest(end),cost=new Map([[from,0]]),prev=new Map(),open=new Set([from]);
@@ -189,7 +202,7 @@ const Beiyan=(()=>{
   }
   // Keep the survey in the same north-up coordinates as the station hit tests.
   // Cache paths once so moving the zoomed map never repeats polygon queries.
-  let chartInk;
+  let chartInk,chartScale;
   function chart({g,px,pz,factor=1,titlesOnly=false}){
     g.save();g.lineJoin='round';g.lineCap='round';
     const fill=(path,color)=>{g.fillStyle=color;g.fill(path,'evenodd')};
@@ -198,6 +211,13 @@ const Beiyan=(()=>{
       // Keep the lake name and the off-map landmark out of the moving minimap.
       g.textAlign='center';g.textBaseline='middle';g.font='bold 22px sans-serif';
       g.fillStyle='#c1e5e8';g.fillText('北雁湖',px(-164),pz(-282));
+      if(pz(-2000)>0){
+        g.font='bold 22px sans-serif';g.lineWidth=6;g.strokeStyle='#20332b';g.fillStyle='#ffe9be';
+        for(const [label,x,z] of [['望江西路',1190,-2320],['浮山路',123,-1450],['大蜀山南门',1970,-1975]]){
+          g.strokeText(label,px(x),pz(z));g.fillText(label,px(x),pz(z));
+        }
+        g.restore();return;
+      }
       const ridge=new Path2D();
       g.translate(px(664),pz(-522));
       ridge.moveTo(-59,0);ridge.quadraticCurveTo(-20,-6,-6,-20);
@@ -207,7 +227,8 @@ const Beiyan=(()=>{
       g.fillStyle='#bcd8ca';g.font='bold 20px sans-serif';g.fillText('大蜀山 ↗',0,19);
       g.restore();return;
     }
-    if(!chartInk){
+    if(!chartInk||chartScale!==px(0)){
+      chartScale=px(0);
       const path=()=>new Path2D();
       function trace(p,points){
         points.forEach(([x,z],i)=>i?p.lineTo(px(x),pz(z)):p.moveTo(px(x),pz(z)));
@@ -297,6 +318,7 @@ const Beiyan=(()=>{
     g.lineCap='butt';stroke(bridges,'#21362d',8.2/t);stroke(bridges,'#ffae5e',5.2/t);
     if(factor>=2.25)stroke(boards,'#79401dbd',.65/t);
     stroke(ends,'#22352f',1.3/t);fill(ends,'#ffb86c');
+    if(link)link.chart(g,px,pz,factor);
     g.restore();
   }
   // Treeless meadow margins cannot inherit a seat from a nearby branch.
@@ -341,7 +363,13 @@ const Beiyan=(()=>{
       // residential blocks and streets on a continuous ground plane.
       const dist=hypot(x0+i*dx-peak[0],z0+j*dz-peak[1]);
       const toe=unit((1610-dist)/620);
-      const y=Math.max(-8,(h-20)*toe*unit(edge/5)-8);
+      let y=Math.max(-8,(h-20)*toe*unit(edge/5)-8);
+      if(link&&y>0){
+        // A DEM triangle can span 81 m. Clear a full cell either side of
+        // the road so a steep hillside cannot cut across the dual carriageway.
+        const X=x0+i*dx,Z=z0+j*dz,t=unit((link.distance(X,Z)-82)/83);
+        y-=Math.max(0,y-link.ground(X,Z)+3)*(1-t*t*(3-2*t));
+      }
       if(h>top)top=h;
       pos.push(x0+i*dx,y,z0+j*dz);
       const gradient=((row[i+1]??h)-(row[i-1]??h))*.009+((rows[j+1]?.[i]??h)-(rows[j-1]?.[i]??h))*.004;
@@ -1545,7 +1573,11 @@ const Beiyan=(()=>{
         let next=6;
         for(let i=1;i<line.length;i++){
           const [x,z]=line[i-1],[u,v]=line[i],d=hypot(u-x,v-z);
-          for(;next<d;next+=15)row.push([x+(u-x)*next/d,z+(v-z)*next/d,atan2(z-v,u-x)]);
+          for(;next<d;next+=15){
+            const X=x+(u-x)*next/d,Z=z+(v-z)*next/d;
+            if(link&&Z< -920&&link.distance(X,Z)<22)continue;
+            row.push([X,Z,atan2(z-v,u-x)]);
+          }
           next-=d;
         }
       }
@@ -1557,7 +1589,7 @@ const Beiyan=(()=>{
       const crowns=new T.InstancedMesh(card,avenue,row.length);
       row.forEach(([x,z,yaw],i)=>{
         const f=sin(x*.423+z*.874),h=8.3+1.8*f;
-        dummy.position.set(x,grade+h*.31,z);dummy.scale.set(13.2+f,h,1);
+        dummy.position.set(x,(link&&z< -1010?link.ground(x,z):grade)+h*.31,z);dummy.scale.set(13.2+f,h,1);
         dummy.rotation.set(-.58+.11*f,yaw+.31*f,.08*f,'YXZ');dummy.updateMatrix();
         crowns.setMatrixAt(i,dummy.matrix);
         crowns.setColorAt(i,color.setHex(winter?0xc5aca1:autumn?0xe4b277:0x91af8c).multiplyScalar(1+.18*f));
@@ -1610,6 +1642,8 @@ const Beiyan=(()=>{
     forms.city=[cube,city];
     for(const [x,z,dx,dz,w,kind,metres] of G.buildings){
       const d=hypot(dx,dz),a=atan2(dx,dz),key=Math.floor(x/226)*73+Math.floor(z/205)*17;
+      if(link&&z< -900&&link.distance(x,z)<18+.5*hypot(w,d))continue;
+      const base=link&&z< -1010?link.ground(x,z)-grade:0;
       const group=.5+.5*sin(key);
       const flat=kind===1&&Math.min(w,d)>=9&&Math.max(w,d)>=19;
       // Dense west and south estates frame the view. The northern lakefront
@@ -1623,17 +1657,17 @@ const Beiyan=(()=>{
         kind===2?3:Math.min(w,d)<10?2:3+Math.round(3*group);
       const h=metres||floors*3.15;
       const tint=flat?[0xeeeae2,0xd5d8d8,0xe7d2bd,0xe8e8e2][Math.round(group*3)]:kind===2?0xa8b6be:0xd3c8b6;
-      put('city',x,h/2,z,w,h,d,tint,a);
+      put('city',x,base+h/2,z,w,h,d,tint,a);
       if(lowRise){
-        put('city',x,h+.25,z,w+.43,.8,d+.45,0x515d68,a);
+        put('city',x,base+h+.25,z,w+.43,.8,d+.45,0x515d68,a);
         continue;
       }
       if(!flat)continue;
       // Raised stair cores and a pair of slightly recessed, darker bays.
-      put('city',x,h+1.1,z,w*(.27+group*.32),2.2,d*.54,0xb2b4ae,a);
+      put('city',x,base+h+1.1,z,w*(.27+group*.32),2.2,d*.54,0xb2b4ae,a);
       for(const side of [-1,1]){
         const across=w>d?side*w*.28:0,along=w>d?0:side*d*.28;
-        put('city',x+across*cos(a)+along*sin(a),h*.5,z+along*cos(a)-across*sin(a),
+        put('city',x+across*cos(a)+along*sin(a),base+h*.5,z+along*cos(a)-across*sin(a),
           w>d?w*.13:w+1.35,h+.74,w>d?d+1.35:d*.13,group<.6?0x777e84:0x988372,a);
       }
     }
@@ -2242,6 +2276,15 @@ const Beiyan=(()=>{
       mesh.visible=true;
       mesh.material.uniforms.plate.value=body.material.map;
     }
+    // Keep the full road geometry out of the lake spawn draw list. Build
+    // once as we reach the north shore, not while panning over the water.
+    let connector,warmup;
+    function buildApproach(){
+      warmup=null;
+      if(!connector)connector=link.create(streetGroup,T,season,leaves,city);
+    }
+    const streetGroup=new T.Group();
+    scene.add(streetGroup);
     let lastX=Infinity,lastZ=Infinity;
     return {obstacles,occluders,lakeLife,waterBird,setSplats:()=>0,
       tick(t,camera,reduce){
@@ -2251,6 +2294,15 @@ const Beiyan=(()=>{
         if(school.mesh.visible)school.update(time.value);
         if(Math.abs(x-lastX)+Math.abs(z-lastZ)<8)return;
         lastX=x;lastZ=z;
+        if(link&&!connector&&z< -445){
+          if(z< -640){
+            if(warmup!=null)cancelIdleCallback(warmup);
+            buildApproach();
+          }else if(warmup==null&&typeof requestIdleCallback==='function'){
+            warmup=requestIdleCallback(buildApproach,{timeout:1800});
+          }
+        }
+        streetGroup.visible=z< -555;
         school.mesh.visible=posts.some(([a,,b])=>(a-x)**2+(b-z)**2<66**2);
         for(const cell of near){
           const d2=(x-cell.x)**2+(z-cell.z)**2;
@@ -2258,7 +2310,7 @@ const Beiyan=(()=>{
           else cell.mesh.visible=d2<cell.radius**2;
         }
       },
-      dispose(){birdPlane.dispose();reflection.dispose();textures.forEach(t=>t.dispose());farPole.dispose()}};
+      dispose(){if(warmup!=null)cancelIdleCallback(warmup);connector?.dispose();birdPlane.dispose();reflection.dispose();textures.forEach(t=>t.dispose());farPole.dispose()}};
   }
-  return {plan,chart,board,walkable,floor,road,waterDist,swimmingWater,spots,birds,meadowSeats,route,create};
+  return {plan,chart,board,walkable,floor,road,district,waterDist,swimmingWater,spots,birds,meadowSeats,route,create};
 })();

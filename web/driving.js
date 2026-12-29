@@ -10,6 +10,7 @@ window.FieldDrive=(()=>{
   let cars=new Map(),container,riders,lastTick=-1,localSeats=0,portraits=null;
   // The eastern railing is on the same viewing deck as the road terminus.
   const mountain=()=>cam.place===4||cam.place===5;
+  const units=()=>ParkRoute.units(cam.place);
   const walkOnly=(x,z)=>mountain()&&ParkRoute.walkOnly(x,z);
   const atPeak=()=>mountain()&&Shushan.summitDeck(cam.x,cam.z);
   function surface(x,z){
@@ -142,7 +143,7 @@ window.FieldDrive=(()=>{
     const guide=self?'左摇杆或 WASD 驾驶。队友可在 8 米内搭乘。':
       collect?'这里需要步行。召唤后自动走到附近可骑行处上车，途中可随时停下。':
       !parked?'点「地图导航」选目的地，再点「沿路骑行」。也可以召唤小电驴自己骑。':
-      (far?'停在 '+Math.round(bikeRange())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点地图选站，再点「沿路骑行」可骑到目的地。';
+      (far?'停在 '+Math.round(bikeRange()/units())+' 米外，召唤后原地上车。':'车就在身边，骑上后可带一位队友。')+'点地图选站，再点「沿路骑行」可骑到目的地。';
     panel('我的小电驴',atPeak()?'蜀山之巅':habitats[cam.place][0],
       '<div id="motorChoices"><button data-car="bike" aria-label="小电驴，双人座"><img alt="青绿色双座小电驴"><div><b>小电驴</b><span>双人座</span></div></button>'+
       '<div><b>随时出发</b><p id="driveGuide">'+guide+'</p></div></div>'+
@@ -191,10 +192,12 @@ window.FieldDrive=(()=>{
       if(dialog.open)dialog.close();
     }else toast('暂时无法连接车队，请稍后重试');
   }
-  function mount(p){
-    if(dialog.open)dialog.close();
-    releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
-    if(FieldInsects.searching)FieldInsects.search(false);
+  function mount(p,silent=false){
+    if(!silent){
+      if(dialog.open)dialog.close();
+      releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
+      if(FieldInsects.searching)FieldInsects.search(false);
+    }
     ride.hidden=true;selected=p.kind;
     speed=orbit=tilt=rig.vx=rig.vy=0;
     guide=null;
@@ -207,8 +210,20 @@ window.FieldDrive=(()=>{
     by('tripBrake').hidden=!!p.seat;by('summitRide').hidden=!!p.seat||!mountain();
     by('stick').setAttribute('aria-label','驾驶摇杆');
     camera.classList.toggle('passenger',!!p.seat);
-    toast(p.seat?'搭乘中 · 拖动画面环顾':touchDisplay.matches?'左摇杆驾驶 · 右手滑屏环顾':'W / S 前进倒车 · A / D 转弯 · 空格停车',2000);
+    if(!silent)toast(p.seat?'搭乘中 · 拖动画面环顾':touchDisplay.matches?'左摇杆驾驶 · 右手滑屏环顾':'W / S 前进倒车 · A / D 转弯 · 空格停车',2000);
     World.project();
+  }
+  // The region change has already placed the rider on the new road. Do
+  // not summon a second vehicle, teleport to parking or overwrite a save.
+  function resume(kind){
+    if(cam.ride||cam.aboard||LiveRoom.self||(kind!=='bike'&&kind!=='cycle'))return false;
+    if(kind==='cycle'){
+      cycles??=mountain()?placeCycles():[];
+      borrowed={x:cam.x,z:cam.z,yaw:cam.yaw,kind,driver:'cycle'+cycles.length,team:0,parked:true};
+      cycles.push(borrowed);
+    }
+    mount({kind,driver:0,seat:0},true);
+    return true;
   }
   function walk(){
     if(!cam.ride)return;
@@ -300,9 +315,12 @@ window.FieldDrive=(()=>{
     const distance=kind==='jeep'?6.15:kind==='trike'?5.2:4.25;
     const y=cam.y+(kind==='jeep'?.06:-.18);
     const x=cam.x-Math.sin(yaw)*distance,z=cam.z+Math.cos(yaw)*distance;
-    const h=Math.max(surface(x,z)+1.3,y+distance*(.42-tilt));
+    // On the long, open approach keep the horizon and overhead signs
+    // in frame. Ease back to the park camera before both junctions.
+    const open=cam.place===8?clamp(Math.min((-cam.z-940)/80,(2250-cam.x)/80),0,1):0;
+    const h=Math.max(surface(x,z)+1.3,y+distance*(.42-.18*open-tilt));
     view.position.set(x,h,z);
-    view.lookAt(cam.x,y,cam.z);
+    view.lookAt(cam.x,y+.24*open,cam.z);
   }
   function safe(x,z,yaw,kind){
     const spec=specs[kind],r=spec.width*.45,d=spec.length*.5-r;
@@ -378,7 +396,7 @@ window.FieldDrive=(()=>{
       Waypoint.detour(point);
       return;
     }
-    const index=typeof destination==='number'?destination:Shushan.stations.indexOf(destination);
+    const index=typeof destination==='number'?destination:destination?.crossTo?23:Shushan.stations.indexOf(destination);
     const station=typeof destination==='number'?Shushan.stations[index]:destination;
     if(!station)return;
     const goal=[station.x,station.z];
@@ -413,21 +431,25 @@ window.FieldDrive=(()=>{
     startRoute(path,station);
   }
   function startRoute(path,station,pickup=false,transfer=null){
+    // Path vertices stay in the local survey grid. Remaining lengths,
+    // braking distance, odometer and speeds are all in metres or m/s.
+    const scale=units();
     if(path.length===1){
       if(cam.ride)brake();
+      if(station.crossTo&&typeof ShuRegion!=='undefined'&&ShuRegion.arrive(station,true))return;
       Waypoint.clear();
-      const gap=Math.hypot(cam.x-station.x,cam.z-station.z);
+      const gap=Math.hypot(cam.x-station.x,cam.z-station.z)/scale;
       toast(gap>.01?'已到可骑行边缘 · 距'+station.name+' '+Math.ceil(gap)+' 米':'已到'+station.name);return;
     }
-    const remaining=new Float32Array(path.length);
+    const remaining=new Float64Array(path.length);
     for(let i=path.length-2;i>=0;i--){
-      remaining[i]=remaining[i+1]+Math.hypot(path[i+1][0]-path[i][0],path[i+1][1]-path[i][1]);
+      remaining[i]=remaining[i+1]+Math.hypot(path[i+1][0]-path[i][0],path[i+1][1]-path[i][1])/scale;
     }
     if(cam.ride)brake();
     if(!cam.ride)mount({kind:'bike',driver:0,seat:0});
     rig.vx=rig.vy=0;
     const [x,z]=path[path.length-1];
-    const gap=Math.hypot(x-station.x,z-station.z);
+    const gap=Math.hypot(x-station.x,z-station.z)/scale;
     guide={path,remaining,index:1,station,gap,pickup,transfer,distance:remaining[0]};
     cam.ride.arrived=null;cam.ride.approach=pickup;
     cam.yaw=Math.atan2(path[1][0]-cam.x,cam.z-path[1][1]);
@@ -460,6 +482,7 @@ window.FieldDrive=(()=>{
       toast('已骑上小电驴 · 拖动摇杆出发');
       return;
     }
+    if(station.crossTo&&typeof ShuRegion!=='undefined'&&ShuRegion.arrive(station,true))return;
     Waypoint.clear();
     cam.ride.arrived=station;
     const edge=gap>.01;
@@ -470,25 +493,26 @@ window.FieldDrive=(()=>{
   }
   // Follow the path by arc length, including short turns and irregular frames.
   // A look-ahead target rounds the heading without cutting across obstacles.
-  function followPath(dt){
+  function followPath(dt,scale){
     const {path,remaining}=guide;
     const clear=World.clear;
-    let left=dt*Math.max(0,speed);
+    let left=dt*Math.max(0,speed)*scale,travelled=0;
     while(left>0){
       const i=guide.index,[x,z]=path[i],dx=x-cam.x,dz=z-cam.z,d=Math.hypot(dx,dz);
       const step=Math.min(d,left,.16),f=d>0?step/d:1;
       const u=cam.x+dx*f,v=cam.z+dz*f;
       if(!clear(u,v)||!continuous(u,v)||cam.place===7&&!guide.pickup&&!Heng.rideLane(u,v,.09)){
-        brake();cam.blocked=true;toast('前方被挡，已停车。请换个位置再选站');return;
+        brake();cam.blocked=true;toast('前方被挡，已停车。请换个位置再选站');return travelled/scale;
       }
-      cam.x=u;cam.z=v;left-=step;
-      guide.distance=remaining[i]+d-step;
-      if(step===d&&++guide.index===path.length){arrive();return}
+      cam.x=u;cam.z=v;left-=step;travelled+=step;
+      guide.distance=remaining[i]+(d-step)/scale;
+      if(step===d&&++guide.index===path.length){arrive();return travelled/scale}
     }
     let next=guide.index;
     while(next+1<path.length&&guide.distance-remaining[next]<Math.min(3,.3*speed))next++;
     const [x,z]=path[next],heading=Math.atan2(x-cam.x,cam.z-z);
     cam.yaw=World.angle(cam.yaw+World.angle(heading-cam.yaw)*-Math.expm1(-dt*9));
+    return travelled/scale;
   }
   function guided(dt){
     const route=Shushan.route,n=route.length;
@@ -512,7 +536,8 @@ window.FieldDrive=(()=>{
   function step(side,forward,dt){
     if(!(dt>0))return 0;
     const {kind,seat,driver}=cam.ride;
-    const x=cam.x,z=cam.z;
+    const x=cam.x,z=cam.z,scale=units();
+    let routeMetres;
     cam.blocked=cam.steep=false;
     if(seat){
       const p=LiveRoom.players.find(a=>a.id===driver);
@@ -520,7 +545,7 @@ window.FieldDrive=(()=>{
         const k=Math.hypot(p.x-x,p.z-z)>4?1:-Math.expm1(-dt*17);
         cam.x+=(p.x-x)*k;cam.z+=(p.z-z)*k;
         cam.yaw=World.angle(cam.yaw+World.angle(p.yaw-cam.yaw)*k);
-        speed+=(Math.hypot(cam.x-x,cam.z-z)/dt-speed)*Math.min(1,dt*3);
+        speed+=(Math.hypot(cam.x-x,cam.z-z)/scale/dt-speed)*Math.min(1,dt*3);
       }
     }else{
       if(Math.abs(side)>.09||Math.abs(forward)>.09){guide=null;cam.ride.arrived=null}
@@ -536,13 +561,13 @@ window.FieldDrive=(()=>{
       const goal=(throttle<0?.45:1)*throttle*max*(keys.has('slow')?.38:1);
       const accel=(goal*speed<0||!throttle||guide&&speed>goal?16:8)*dt;
       speed+=clamp(goal-speed,-accel,accel);
-      if(guide?.path)followPath(dt);
+      if(guide?.path)routeMetres=followPath(dt,scale);
       else if(guide)guided(dt);
       else{
         const next=World.angle(cam.yaw+side*dt*(speed<-.12?-1:1)*(1.84-Math.abs(speed)*.061));
         if(safe(x,z,next,kind))cam.yaw=next;
-        const steps=Math.max(1,Math.ceil(Math.abs(speed*dt)/.12));
-        const dx=speed*dt*Math.sin(cam.yaw)/steps,dz=-speed*dt*Math.cos(cam.yaw)/steps;
+        const run=speed*dt*scale,steps=Math.max(1,Math.ceil(Math.abs(run)/.12));
+        const dx=run*Math.sin(cam.yaw)/steps,dz=-run*Math.cos(cam.yaw)/steps;
         for(let i=0;i<steps;i++){
           if(!rideable(cam.x+dx,cam.z+dz)){
             speed=0;cam.blocked=cam.steep=true;break;
@@ -554,7 +579,7 @@ window.FieldDrive=(()=>{
         }
       }
     }
-    const distance=Math.hypot(cam.x-x,cam.z-z);
+    const distance=routeMetres??Math.hypot(cam.x-x,cam.z-z)/scale;
     if(!cam.ride)return distance;
     if(Math.abs(speed)>.5&&performance.now()>resetAt){
       const k=-Math.expm1(-dt*3);orbit*=1-k;tilt*=1-k;
@@ -565,7 +590,13 @@ window.FieldDrive=(()=>{
     const count=LiveRoom.self?LiveRoom.players.filter(p=>p.driver===driver).length:1+localSeats;
     const put=(id,t)=>{if(by(id).textContent!==t)by(id).textContent=t};
     put('tripSpeed',String(Math.round(Math.abs(speed)*3.6)));
-    put('tripDetail',Waypoint.planning?'正在寻路 · '+Waypoint.goal.name:guide?.path?(cam.ride.approach?'步行 · ':'')+guide.station.name+(guide.gap>.01?'附近':'')+'　'+Math.ceil(guide.distance)+' m':(cam.steep?'前方禁骑 · 可选沿路骑行绕路':cam.blocked?'请绕行':seat?'乘客':types[kind].name)+' · '+count+'/'+specs[kind].seats.length+' 人');
+    if(Waypoint.planning)put('tripDetail','正在寻路 · '+Waypoint.goal.name);
+    else if(guide?.path){
+      const {station,gap,distance}=guide,range=Math.ceil(distance)+' m';
+      // Only the leg to the interchange is loaded in the current scene.
+      put('tripDetail',station.crossTo&&station.name!=='南门'?'南门 '+range+' → '+station.name:
+        (cam.ride.approach?'步行 · ':'')+station.name+(gap>.01?'附近':'')+'　'+range);
+    }else put('tripDetail',(cam.steep?'前方禁骑 · 可选沿路骑行绕路':cam.blocked?'请绕行':seat?'乘客':types[kind].name)+' · '+count+'/'+specs[kind].seats.length+' 人');
     by('summitRide').hidden=!!seat||(!mountain()&&!guide);
     put('summitRide',guide?.path?'取消导航':guide?'取消巡航':atPeak()?'到站下车':'自动上山');
     put('tripWalk',cam.ride.approach?'停止带路':'下车');
@@ -709,6 +740,6 @@ window.FieldDrive=(()=>{
   button.onclick=menu;
   by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
   by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
-  return {blocks,menu,parkForShuttle(){dismount(true,true)},navigate,rideTrail,get viewYaw(){return cam.ride?cam.yaw+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+  return {blocks,menu,parkForShuttle(){dismount(true,true)},resume,navigate,rideTrail,get viewYaw(){return cam.ride?cam.yaw+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
     surface,get chosen(){return borrowed?'cycle':'bike'},get parked(){return !!parked},get fleet(){return container},get cruise(){return !!guide}};
 })();

@@ -24,14 +24,17 @@ const FieldMap=(()=>{
   // Draw once per place. Use the same metre scale and axis convention
   // as the mountain, with a different origin for each park. Expanded
   // lowland parks declare their own bounds and fit the whole chart at 720 px.
-  let place=-1;
+  let place=-1,approach=false;
+  const corridor={x0:-830,z0:-2540,x1:2490,z1:1030};
+  const units=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
+  const extended=cam=>cam.place===8&&(cam.z< -965||Waypoint.goal?.crossTo===4||FieldDrive.trip?.station?.crossTo===4);
   let shushanLeft,shushanTop,shushanScale;
   // Fit both banks on the same chart without distorting the river.
   const hengScale=()=>size/Math.max(Heng.bounds.x1-Heng.bounds.x0,Heng.bounds.z1-Heng.bounds.z0);
   const hengLeft=()=>(Heng.bounds.x0+Heng.bounds.x1-size/hengScale())/2;
   const hengTop=()=>(Heng.bounds.z0+Heng.bounds.z1-size/hengScale())/2;
   const heng=()=>place===7;
-  const bounds=()=>{const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
+  const bounds=()=>{if(approach&&place===8)return corridor;const p=Trail.parks[place];if(!p)return null;return p.bounds||{x0:-72,z0:(p.cz||0)-72,x1:72,z1:(p.cz||0)+72}};
   const lowScale=()=>{const b=bounds();return b?Math.min(size/(b.x1-b.x0),size/(b.z1-b.z0)):5};
   const lowOff=()=>{const b=bounds(),s=lowScale();return [(size-(b.x1-b.x0)*s)/2,(size-(b.z1-b.z0)*s)/2]};
   const left=()=>heng()?hengLeft():bounds()?bounds().x0:shushanLeft;
@@ -392,7 +395,8 @@ const FieldMap=(()=>{
   function draw(canvas,cam,big){
     const plan=Trail.parks[cam.place];
     const edge=plan||Shushan.westBound();
-    if(place!==cam.place||!layer||edge!==westEdge){
+    if(place!==cam.place||!layer||edge!==westEdge||approach!==extended(cam)){
+      approach=extended(cam);
       westEdge=edge;
       place=cam.place;labels=null;mountainBase=null;
       if(plan)lowland(plan);else relief();
@@ -422,7 +426,7 @@ const FieldMap=(()=>{
         const metres=place===8?200:place<2?(lowScale()>30?3:10):40,bar=metres*lowScale();
         g.fillRect(688-bar,648,bar,3);g.font='21px sans-serif';g.fillText(metres+' m',688-bar/2,631);
       }else{
-        const metres=Shushan.big?400:100,bar=metres*shushanScale;
+        const metres=Shushan.big?400:100,bar=metres*shushanScale*units();
         g.fillRect(694-bar,665,bar,3);g.font='21px sans-serif';g.fillText(metres+' m',694-bar/2,654);
       }
       labels??=makeLabels();
@@ -477,15 +481,17 @@ const FieldMap=(()=>{
   }
   function open(cam){
     const plan=Trail.parks[cam.place],stations=stops(cam.place);
+    const joined=typeof ShuRegion!=='undefined'&&ShuRegion.enabled();
     const title=(plan?.title||(Shushan.v5?'大蜀山 5.0':'大蜀山'))+' · 选站';
     panel(title,'点地名或地图选位置',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" role="img" aria-label="'+title+'，北朝上，箭头为当前位置"></canvas>'+
-      '<div class="stopPicker"><input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
+      '<div class="stopPicker">'+(joined?'<button type="button" id="regionStops">山湖总览 · 去'+ShuRegion.title(ShuRegion.other())+' →</button>':'')+
+      '<input id="findStop" type="search" placeholder="搜索站名" aria-label="搜索站名" autocomplete="off">'+
       '<div class="stationList">'+
       (cam.place===7&&Math.hypot(cam.x-24,cam.z+4)<55?
         '<button id="openSill"><strong>小坝放水</strong><small>约 10 秒</small></button>':'')+
       stations.map((s,i)=>{
-        const d=Math.round(Math.hypot(s.x-cam.x,s.z-cam.z));
+        const d=Math.round(Math.hypot(s.x-cam.x,s.z-cam.z)/units());
         return '<button data-stop="'+i+'" title="'+(cam.place===5?s.night:s.day)+'"><strong>'+s.name+'</strong><small>'+d+' m</small></button>';
       }).join('')+'</div><p id="noStops" hidden>没找到这个站点</p></div></div>','parkMenu');
     const canvas=$('parkPlan'),buttons=[...dialog.querySelectorAll('[data-stop]')];
@@ -493,6 +499,15 @@ const FieldMap=(()=>{
     if(release)release.onclick=()=>{
       dialog.close();World.releaseWater(clock);
       toast('小坝正在放水 · 看坝脚的乱石浅滩',2000);
+    };
+    if(joined)$('regionStops').onclick=async e=>{
+      const button=e.currentTarget;
+      button.disabled=true;
+      try{
+        await ShuRegion.connect();
+        if(dialog.open&&button.isConnected&&ShuRegion.enabled())districtPicker(cam);
+      }catch{toast('暂未载入相邻区域，请稍后重试')}
+      finally{button.disabled=false}
     };
     let highlighted;
     function preview(station){
@@ -520,6 +535,45 @@ const FieldMap=(()=>{
       const matches=buttons.filter(el=>!el.hidden);
       $('noStops').hidden=!!matches.length;
       preview(matches.length===1?stations[matches[0].dataset.stop]:null);
+    };
+  }
+  function districtPicker(cam){
+    const list=[];
+    for(const site of [ShuRegion.other(),cam.place]){
+      ShuRegion.stations(site).forEach((point,i)=>list.push({site,i,point}));
+    }
+    panel('大蜀山·北雁湖','选站后可经南门沿路骑行',
+      '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" aria-label="山湖总览，北朝上"></canvas>'+
+      '<div class="stopPicker"><button id="regionStops">← 返回'+ShuRegion.title(cam.place)+'地图</button>'+
+      '<input id="findStop" type="search" placeholder="搜索两区站名" aria-label="搜索两区站名" autocomplete="off">'+
+      '<div class="stationList">'+list.map(({site,i,point})=>'<button data-region="'+site+'" data-stop="'+i+'"><strong>'+
+        point.name+'</strong><small>'+ShuRegion.title(site)+'</small></button>').join('')+
+      '</div><p id="noStops" hidden>没找到这个站点</p></div></div>','parkMenu');
+    const canvas=$('parkPlan'),buttons=[...dialog.querySelectorAll('[data-region]')];
+    const hits=ShuRegion.overview(canvas);
+    function choose({site,i}){
+      if(Waypoint.mark(ShuRegion.remote(site,i)))confirmSelection();
+    }
+    $('regionStops').onclick=()=>open(cam);
+    canvas.onclick=e=>{
+      const x=e.offsetX*720/canvas.clientWidth,z=e.offsetY*720/canvas.clientHeight;
+      const gap=p=>Math.hypot(p.x-x,p.z-z);
+      const near=hits.reduce((a,b)=>gap(a)<gap(b)?a:b);
+      if(gap(near)<=22)choose(near);
+    };
+    buttons.forEach((el,k)=>{
+      el.onclick=()=>choose(list[k]);
+      el.onpointerenter=el.onfocus=()=>ShuRegion.overview(canvas,list[k]);
+    });
+    $('findStop').oninput=e=>{
+      const q=e.target.value.trim();
+      let n=0,first;
+      buttons.forEach((el,k)=>{
+        el.hidden=!(ShuRegion.title(list[k].site)+list[k].point.name).includes(q);
+        if(!el.hidden){n++;first=list[k]}
+      });
+      $('noStops').hidden=!!n;
+      ShuRegion.overview(canvas,n===1?first:null);
     };
   }
   // The chart and the field share one waypoint. Choosing a place only marks
@@ -638,7 +692,7 @@ const FieldMap=(()=>{
       g.save();g.translate(sx(cam.x),sz(cam.z));g.rotate(cam.yaw);
       g.fillStyle='#ffed97';g.strokeStyle='#10271d';g.lineWidth=4;
       g.beginPath();g.moveTo(0,-18);g.lineTo(12,12);g.lineTo(0,7);g.lineTo(-12,12);g.closePath();g.stroke();g.fill();g.restore();
-      const scale=(place===8?lowScale():heng()?hengScale():shushanScale)*factor;
+      const scale=(place===8?lowScale():heng()?hengScale():shushanScale*units())*factor;
       const metres=[500,250,200,100,50,25,20,10].find(m=>m*scale<125),bar=metres*scale;
       g.fillStyle='#0e261edb';g.fillRect(574,656,146,64);g.fillRect(662,0,58,56);
       g.fillStyle='#ffefc0';g.font='bold 23px sans-serif';g.textAlign='center';
@@ -653,7 +707,7 @@ const FieldMap=(()=>{
       const island=cam.place===6;
       let here;
       if(island)here=Ferry.overview(source);
-      else{if(!detailMap()||place!==cam.place||!layer)draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
+      else{if(!detailMap()||place!==cam.place||!layer||approach!==extended(cam))draw(source,cam,true);here=[px(cam.x)/size,pz(cam.z)/size]}
       const span=1/factor,bound=n=>clamp(n,span/2,1-span/2);
       // Do not let follow mode move a point out from under a held finger.
       const [x,z]=drag&&!drag.pan?drag.view:(centre||here).map(bound);
@@ -809,7 +863,7 @@ const FieldMap=(()=>{
       hint.querySelector('small').textContent=cam.aboard?'':LiveRoom.self?'跟着箭头自己走':'可坐观光车或沿路骑行';
       sheet.querySelector('.mapScale').textContent=cam.place===8?'北雁湖 · © OpenStreetMap contributors · ODbL':cam.place===7?'横排头 · © OpenStreetMap contributors · ODbL':
         cam.place===6?'岛区 · © OpenStreetMap contributors':
-        [4,5].includes(cam.place)&&Shushan.v5?'大蜀山 0.75× · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
+        [4,5].includes(cam.place)&&Shushan.v5?'大蜀山 · © OpenStreetMap contributors':'游戏内尺度改编 · 非现实等比';
       $('mapStops').textContent=cam.aboard?'航线':'选站';
       centre=null;zoom(0);then=performance.now();
       frame=requestAnimationFrame(tick);

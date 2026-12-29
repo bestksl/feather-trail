@@ -24,7 +24,7 @@ async function test(browser,width,height,save){
   const click=s=>touch?p.tap(s):p.click(s);
   const shot=async name=>{
     if(!capture)return;
-    await p.waitForFunction(()=>[...document.querySelectorAll('dialog img')].every(i=>i.complete&&i.naturalWidth));
+    await p.waitForFunction(()=>[...document.querySelectorAll('dialog[open] img')].every(i=>i.complete&&i.naturalWidth));
     await p.waitForTimeout(250);
     await p.screenshot({path:path.join(capture,'guide-'+width+'-'+name+'.jpg'),quality:92});
   };
@@ -53,6 +53,23 @@ async function test(browser,width,height,save){
     assert.match(await p.textContent('#dialog'),/黑鹳/);
     await click('#back');await click('[data-state=all]');
     await click('#guideNext');await click('#guidePrev');
+    // One region, independent start points. A kingfisher belongs to both
+    // areas but the totals and filters count each permanent species ID once.
+    const combined={label:'大蜀山·北雁湖'};
+    await p.selectOption('#guideSite',combined);
+    const union=await p.evaluate(()=>new Set([4,5,8].flatMap(i=>localBirds(i).map(b=>b.id))).size);
+    assert.equal(await p.textContent('#resultCount'),'共 '+union+' 种');
+    assert.equal(await p.textContent('#panelMeta'),'0 / '+union+' 种已拍');
+    await checkLayout();await shot('combined');
+    assert.ok(await p.locator('#guideScroll').evaluate(el=>el.scrollHeight<=el.clientHeight+1),'combined guide must fit both rows');
+    for(const [id,site] of [[0,'大蜀山'],[6,'北雁湖'],[27,'大蜀山夜观']]){
+      await p.fill('#findBird',String(id+1));
+      await click('[data-id="'+id+'"]');
+      assert.ok((await p.innerText('#panelMeta')).startsWith(site));
+      await click('#back');
+      assert.equal(await p.innerText('#guideSite option:checked'),combined.label);
+    }
+    await p.fill('#findBird','');
     await p.selectOption('#guideRank','3');await p.selectOption('#guideSite','3');
     assert.ok(await p.locator('[data-id="31"]').count()===1);
     await p.selectOption('#guideRank','-1');await p.selectOption('#guideSite','-1');
@@ -72,7 +89,13 @@ async function test(browser,width,height,save){
       await click('#cancelRestore');await load(save);await click('#confirmRestore');
       await click('#openRestored');await click('[data-state=lit]');
       const prev=JSON.parse(save.toString()).photos[0];
-      assert.deepEqual(await p.evaluate(()=>[anyCount(),photos.length,journal[18].score,photos[0].src,mountainRecords.has(18)]),[1,1,prev.score,prev.src,true]);
+      // Only thumbnails are resident after restore. Read back the full file
+      // through the same lazy path as the guide detail view.
+      assert.deepEqual(await p.evaluate(async src=>[anyCount(),photos.length,journal[18].score,
+        (await db.original(photos[0].id)).src===src,mountainRecords.has(18)],prev.src),[1,1,prev.score,true,true]);
+      await p.selectOption('#guideSite',combined);
+      assert.equal(await p.textContent('#panelMeta'),'1 / '+union+' 种已拍');
+      assert.equal(await p.textContent('#resultCount'),'共 1 种');
       await p.reload();await p.waitForFunction(()=>$('homeCount').textContent==='1 / 420');
       await click('#homeGuide');await click('[data-state=lit]');await click('[data-id="18"]');
       await shot('restored');await click('#follow');
@@ -87,7 +110,12 @@ async function test(browser,width,height,save){
       await p.fill('#findBird','Pitta nympha');await click('[data-id="18"]');await click('#follow');
       await p.waitForFunction(()=>ready&&target===18&&cam.place===4);
       assert.ok(await p.evaluate(()=>Math.hypot(cam.x-Shushan.stations[0].x,cam.z-Shushan.stations[0].z)<.01));
-      const eye=await p.evaluate(()=>{
+      const eye=await p.evaluate(async()=>{
+        // The pitta is now a rotating visitor. Bring it in on a real perch
+        // before aiming, without waiting through its random encounter rounds.
+        await World.preload([18]);
+        if(!Wildlife.ids().includes(18)&&!Wildlife.exchange(18,null,cam))throw Error('No pitta perch');
+        group=World.flock(clock);
         let b=group.find(o=>o.key===18);
         // The new trailhead is outside some sight lines. Find a clear
         // viewpoint for this shot without changing the bird or AF state.
@@ -147,6 +175,15 @@ async function test(browser,width,height,save){
     assert.ok(await p.evaluate(id=>id===target&&Wildlife.visits(6,id),tip));
     await p.reload();await p.waitForFunction(()=>$('homeGuide').disabled===false);
     assert.equal(await p.evaluate(()=>Guide.notes(22).length),3);
+    // For shared species the selected launch point wins, even if a bird's
+    // historical home in the catalog is a different map altogether.
+    await click('[data-scene="8"]');await click('#homeGuide');await p.selectOption('#guideSite',combined);
+    await click('[data-id="0"]');
+    assert.match(await p.textContent('#panelMeta'),/北雁湖/);
+    assert.match(await p.textContent('.detail'),/望蜀台/);
+    await click('#follow');
+    await p.waitForFunction(()=>ready&&target===0&&cam.place===8);
+    assert.ok(await p.evaluate(()=>Math.hypot(cam.x-Beiyan.plan.spawn.x,cam.z-Beiyan.plan.spawn.z)<.01));
     assert.deepEqual(errors,[]);
     console.log(width,height,'grey cards, pagination, filters, watch, backup and interface passed');
     return save;

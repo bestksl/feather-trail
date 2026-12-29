@@ -278,7 +278,7 @@ const World = (() => {
   // margin than feet on paths where the cart travels next to the walker.
   function groundKind(x,z,verge=false){
     const place=cam.place;
-    if(place===8)return Beiyan.board(x,z)?'wood':Beiyan.road(x,z)<2?'gravel':'grass';
+    if(place===8)return Beiyan.board(x,z)?'wood':(Beiyan.district?.(x,z)||Beiyan.road(x,z)<2)?'gravel':'grass';
     if(place===7)return Heng.woodAt(x,z)?'wood':Heng.road(x,z)<(verge?4.5:1.5)?'gravel':'grass';
     if(place===6)return Laoshan.board(x,z)?'wood':'gravel';
     if(place>=4){
@@ -474,7 +474,10 @@ const World = (() => {
     const effort=Math.hypot(side,forward);
     const strideSpeed=TrailGS.active?1.94:3.05,stanceSpeed=1-.44*cam.stance;
     const speed=(aim?(TrailGS.active?.61:.85):strideSpeed)*(slow?.39:1)*stanceSpeed;
-    const step=speed*dt/Math.max(1,effort);
+    // Mountain meshes store 75 map units per 100 metres. Keep physical
+    // speed, gait, stamina and the trip meter independent of scene units.
+    const units=typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
+    const step=speed*dt*units/Math.max(1,effort);
     const dx=(side*Math.cos(cam.yaw)+forward*Math.sin(cam.yaw))*step;
     const dz=(side*Math.sin(cam.yaw)-forward*Math.cos(cam.yaw))*step;
     const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
@@ -495,8 +498,8 @@ const World = (() => {
       if(cam.steep||!dx||!dz)break;
       if(!advance(dx/n,0)&&!advance(0,dz/n))break;
     }
-    const moved=Math.hypot(cam.x-oldX,cam.z-oldZ);
-    cam.blocked=!vault&&effort>.53&&moved<step*.1;
+    const moved=Math.hypot(cam.x-oldX,cam.z-oldZ)/units;
+    cam.blocked=!vault&&effort>.53&&moved*units<step*.1;
     cam.walked+=moved;cam.stride+=moved*3.98;
     cam.y=1.62-.62*cam.stance+footing(cam.x,cam.z);
     if(cam.jumpTime>0){

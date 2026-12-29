@@ -4,7 +4,8 @@ const Waypoint=(()=>{
   const label=by('navName'),range=by('navDistance'),auto=by('navAuto'),manual=by('navManual');
   let goal=null,search=null,revision=0,angle,metres;
   const mountain=()=>cam.place===4||cam.place===5;
-  const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z);
+  const units=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
+  const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z)/units();
   function pause(){
     search=null;
     auto.textContent='沿路骑行';
@@ -21,7 +22,8 @@ const Waypoint=(()=>{
     pause();goal=point;revision++;
     angle=metres=null;
     label.textContent=point.name;
-    shuttle.hidden=auto.hidden=!!LiveRoom.self;
+    auto.hidden=!!LiveRoom.self;
+    shuttle.hidden=auto.hidden||!!point.crossTo;
     auto.title='骑小电驴前往，推摇杆可接管';
     tick();
     return true;
@@ -52,9 +54,12 @@ const Waypoint=(()=>{
   function tick(){
     syncShuttle();
     if(!goal)return;
-    if(FieldDrive.cruise){if(!hud.hidden)hud.hidden=true;return}
     const d=distance(goal);
-    if(d<=1.8){
+    if(goal.crossTo)ShuRegion.approach(goal,d);
+    if(FieldDrive.cruise){if(!hud.hidden)hud.hidden=true;return}
+    if(goal.crossTo&&d<=1.8){
+      if(cam.walked>goal.started+.03&&!hold&&!travel&&!cam.jumpTime&&!FieldMap.visible&&!dialog.open&&ShuRegion.arrive(goal,false))return;
+    }else if(d<=1.8){
       const name=goal.name;
       clear();toast('已到达 · '+name,2200);return;
     }
@@ -64,7 +69,11 @@ const Waypoint=(()=>{
     const bearing=Math.round((Math.atan2(goal.x-cam.x,cam.z-goal.z)-FieldDrive.viewYaw)*180/Math.PI);
     if(angle!==bearing){angle=bearing;arrow.style.transform='rotate('+angle+'deg)'}
     const m=Math.max(1,Math.round(d));
-    if(metres!==m){metres=m;range.textContent=m+' m'}
+    if(metres!==m){
+      metres=m;
+      range.textContent=(goal.crossTo&&goal.name!=='南门'?'至南门 ':'')+
+        (goal.crossTo&&m>=1000?(m/1000).toFixed(1)+'km':m+(goal.crossTo?'m':' m'));
+    }
   }
   function draw(g,X,Z,big,zoom=1,labels=null){
     // Project the remaining route on both the live chart and minimap.
@@ -132,7 +141,8 @@ const Waypoint=(()=>{
   function* pathTo(target){
     let origin=cam;
     const result=[];
-    if(cam.place===8&&Math.hypot(target.x-cam.x,target.z-cam.z)>25){
+    if(cam.place===8&&(Math.hypot(target.x-cam.x,target.z-cam.z)>25||
+      Beiyan.district?.(cam.x,cam.z)||Beiyan.district?.(target.x,target.z))){
       const link=Beiyan.route(cam,target);
       if(link.length){
         const entry=yield* legTo(cam,link[0],false);
@@ -279,7 +289,7 @@ const Waypoint=(()=>{
   }
   let running=null;
   function onRoad(x,z,p){
-    if(p===8)return Beiyan.road(x,z)<1.6||Beiyan.board(x,z);
+    if(p===8)return Beiyan.road(x,z)<1.6||Beiyan.board(x,z)||Beiyan.district?.(x,z,.48);
     if(p===7)return Heng.rideLane(x,z);
     if(p===6)return Ferry.onShore(z)&&Laoshan.path(x,z)<1.35;
     if(mountain())return !ParkRoute.walkOnly(x,z)&&(Shushan.road(x,z)<1.7||Shushan.trail(x,z)<1);
@@ -338,7 +348,7 @@ const Waypoint=(()=>{
       if(!point){endShuttle();toast('下车点暂不可用，请重新选站');return}
       trip.arrived=true;cancel.hidden=true;coolUntil=Date.now()+SHUTTLE_COOLDOWN;syncShuttle();
       if(cam.ride)FieldDrive.parkForShuttle();
-      const dx=target.x-point.x,dz=target.z-point.z,gap=Math.hypot(dx,dz);
+      const dx=target.x-point.x,dz=target.z-point.z,gap=Math.hypot(dx,dz)/units();
       const yaw=gap>1.8?Math.atan2(dx,-dz):target.yaw??cam.yaw;
       Object.assign(cam,point,{y:World.footing(point.x,point.z)+1.62,yaw,pitch:gap>1.8?-.045:target.pitch??-.035,stance:0,crouched:false,
         velocityX:0,velocityZ:0,bob:0,sway:0,flushRadius:5.2,blocked:false,steep:false});
@@ -357,7 +367,7 @@ const Waypoint=(()=>{
     trip.frame=requestAnimationFrame(transit);
   }
   shuttle.onclick=()=>{
-    if(!goal||running||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
+    if(!goal||goal.crossTo||running||!ready||hold||travel||cam.aboard||LiveRoom.self||dialog.open)return;
     if(shuttleWait()>0){toast('观光车冷却中 · 还需 '+Math.ceil(shuttleWait()/1000)+' 秒');return}
     if(cam.jumpTime){toast('落地后再乘车');return}
     const stop=shuttleStop(goal);
@@ -365,7 +375,7 @@ const Waypoint=(()=>{
     if(distance(stop)<1.8){FieldMap.close();toast('已在最近下车点 · 请跟箭头步行');return}
     FieldMap.close();releaseAll();stopScan();hideTips();rig.vx=rig.vy=0;
     if(FieldInsects.searching)FieldInsects.search(false);
-    const gap=Math.hypot(goal.x-stop.x,goal.z-stop.z);
+    const gap=Math.hypot(goal.x-stop.x,goal.z-stop.z)/units();
     by('shuttleName').textContent=goal.name;
     by('shuttleNote').textContent=gap>1.8?'下车后步行约 '+Math.ceil(gap)+' 米':'预计 3 秒到站';
     panel.hidden=cancel.hidden=false;cancel.focus({preventScroll:true});
@@ -384,6 +394,7 @@ const Waypoint=(()=>{
     FieldMap.close();
     if(search){pause();return}
     releaseAll();stopScan();rig.vx=rig.vy=0;
+    if(goal.crossTo&&distance(goal)<=1.8&&ShuRegion.arrive(goal,true))return;
     FieldDrive.navigate(goal);
     tick();
   };

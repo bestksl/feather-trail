@@ -841,7 +841,7 @@ function advance(dt,now,elapsed=dt){
       const edge=bounds?(cam.x<bounds.x0+1.2||cam.x>bounds.x1-1.2||cam.z<bounds.z0+1.2||cam.z>bounds.z1-1.2):TrailGS.active?(Math.abs(cam.x)>1.36||cam.z>14||cam.z<2.5):Math.abs(cam.x)>16.8||Math.abs(cam.z)>20.8;
       const water=cam.x>Trail.shore(cam.z)-1&&cam.x<Trail.far(cam.z,cam.place)+1;
       if(cam.steep)toast('坡太陡了，请沿步道绕行');
-      else toast(cam.place===7?(cam.z< -190?'过淠河走北侧淠河桥，过总干渠走景区入口旁的跨渠桥':Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':cam.x>Heng.bounds.x1-1.5||cam.x<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'前方是淠河浅滩，过河请走北侧弯堤路和淠河桥'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(Shushan.big&&Shushan.basin(cam.x,cam.z,1.05)?'已到水岸，沿岸边步道绕行':!Shushan.big&&cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||cam.z>Shushan.limit-1.5||cam.z<(Shushan.north??-Shushan.limit)+1.5?'已到山林边缘，点小地图可选落脚点':'前方有障碍，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
+      else toast(cam.place===8?(cam.z< -950?'请沿接驳道路行进，打开地图可选山湖站点':'前方是湖岸或障碍，请沿步道绕行'):cam.place===7?(cam.z< -190?'过淠河走北侧淠河桥，过总干渠走景区入口旁的跨渠桥':Heng.inCanal(cam.x,cam.z)?'已到淠河总干渠边，可从进水闸闸桥、思源桥、清渠桥或湖东桥过渠':Heng.lakeD(cam.x,cam.z)<1.02?'已到丰源湖边，沿环湖步道可绕行':cam.x>Heng.bounds.x1-1.5||cam.x<Heng.bounds.x0+1.5||cam.z>Heng.bounds.z1-1.5||cam.z<Heng.bounds.z0+1.5?'已到横排头边界，转身继续探索':'前方是淠河浅滩，过河请走北侧弯堤路和淠河桥'):cam.place===6?'前方是水岸或障碍，沿小路走，去码头乘船':cam.place>=4?(Shushan.big&&Shushan.basin(cam.x,cam.z,1.05)?'已到水岸，沿岸边步道绕行':!Shushan.big&&cam.x>Shushan.bank(cam.z)-1?'已到蜀峰湾岸边，沿岸观察水鸟':Shushan.lakeD(cam.x,cam.z)<1.02?'已到南湖岸边，沿环湖步道可绕行':cam.x<Shushan.westBound()+1.5||cam.z>Shushan.limit-1.5||cam.z<(Shushan.north??-Shushan.limit)+1.5?'已到山林边缘，点小地图可选落脚点':'前方有障碍，侧移绕行'):cam.place===3?(cam.z<-1.59?'已到湖岸，可沿岸寻找水鸟':Trail.lake3D(cam.x,cam.z)<1.02?'已到镜秋湖边，沿环湖步道可绕行':edge?'已到公园边界，转身继续探索':'前面有长椅或树木，试试侧移绕开'):edge?(cam.place===2?'已到圩田边界，转身继续探索':'已到步道边界，转身继续探索'):cam.place===2&&Trail.lake2D(cam.x,cam.z)<1.02?'已到横城湖边，沿环湖步道可绕行':cam.place===2&&Trail.pond(cam.x,cam.z)<1?'已到莲塘，沿岸行走可绕到另一侧':water?'前方是水岸，可从木桥过河':'前方有障碍，试试侧移绕开');
       lastHint=now;
     }
   }else blockedAt=0;
@@ -856,6 +856,7 @@ function advance(dt,now,elapsed=dt){
     $('needle').style.transform='rotate('+(-deg)+'deg)';
   }
   Waypoint.tick();
+  if(typeof ShuRegion!=='undefined')ShuRegion.tick();
   if(cam.place===6&&!hold)Ferry.paint();
   else if(!hold)FieldMap.paint(cam);
   // Freeze one room instant for observation, AF, EVF and every pass of the
@@ -945,7 +946,7 @@ function lakeClue(id){
   if(id===7||id===8)return '走到湖岸，沿着水面的波纹找'+birds[id].name+'。';
   return '从长椅靠背开始，抬头看看两侧的树枝。';
 }
-async function locationChange(id,goal,staged){
+async function locationChange(id,goal,staged,crossing){
   FieldMedia.stop();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
   Waypoint.clear();FieldDrive.visit(id);
@@ -958,7 +959,14 @@ async function locationChange(id,goal,staged){
     TrailGS.stopUpgrade();World.stopRefinement();
   }
   // Atlas.first already opened the first transition while the engine loaded.
-  if(ticket>1)Atlas.loading(id);
+  if(ticket>1){
+    Atlas.loading(id);
+    if(crossing){
+      Atlas.hideNote();
+      $('loadPlace').textContent='大蜀山·北雁湖';
+      $('loadTech').textContent=id===4?'南门 · 进入山林':'南门 · 前往北雁湖';
+    }
+  }
   try{
     if(window.XY_BOOT){
       await Promise.all([window.XY_BOOT.scene?.(id),ticket>1&&window.XY_BOOT.prepare(id)]);
@@ -983,7 +991,7 @@ async function locationChange(id,goal,staged){
     window.FieldLoad?.stop();
     $('loadError').hidden=false;
     $('retrySite').onclick=()=>Atlas.open(null,i=>locationChange(i));
-    $('retry').onclick=()=>locationChange(id,goal);return;
+    $('retry').onclick=()=>locationChange(id,goal,null,crossing);return;
   }
   if(ticket!==placeTicket)return;
   lastWarning=lastFlush=-Infinity;
@@ -997,9 +1005,10 @@ async function locationChange(id,goal,staged){
   // override the first view, never the entrance used by Home or re-entry.
   if(mountain){
     const entry=Atlas.takeGate();
-    cam.entrance=LiveRoom.self?0:entry??22;
+    cam.entrance=LiveRoom.self?0:crossing?23:entry??22;
   }
   clock=0;lastSinger=null;chosenSpecies=goal??null;World.resize();World.center(id,staged,true);
+  if(crossing)ShuRegion.enter(crossing);
   if(ticket===1&&mountain&&!LiveRoom.self){
     const spot=new URLSearchParams(location.search).get('spot');
     const views={peak:5,bay:2,lakeside:40,bridge:30,banbian:29,zoo:36,aviary:41,giraffe:42,monkeys:43,kaifu:20,'kaifu-gate':21,ring:0};
@@ -1042,6 +1051,7 @@ async function locationChange(id,goal,staged){
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
   PanGyro.reset();ready=true;defaultGyro();window.XY_ENTERED=true;window.PlayerActivity?.stage?.('enter');Atlas.arrived();BirdRace.arrive();
+  if(crossing)ShuRegion.continueTrip(crossing);
   CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
   setTimeout(()=>{
@@ -1764,8 +1774,14 @@ function mountainProgress(){
 }
 function showPeriod(){
   const i=Atlas.selected,button=$('periodProgress');
-  button.hidden=i!==4&&i!==5;
+  button.hidden=i!==4&&i!==5&&i!==8;
   if(button.hidden)return;
+  if(i===8){
+    button.textContent='北雁湖 · 已拍 '+count(i)+'/'+localBirds(i).length;
+    button.title='查看北雁湖图鉴';
+    button.disabled=!packReady;button.onclick=()=>Guide.open(i);
+    return;
+  }
   const {n,total}=mountainProgress(),period=i===4?'日间':'夜观';
   button.textContent='全时段 '+n+'/'+total+'\n'+period+' '+count(i)+'/'+localBirds(i).length;
   button.title='查看大蜀山'+period+'图鉴';
@@ -2069,7 +2085,7 @@ function help(){
   const bikeMap=(cam.place===4||cam.place===5)&&!LiveRoom.self;
   steps.splice(1,0,['pin','地图',(phone?'点左上角地名换地图，点小地图展开。':'按 M 选地图，按 N 展开实时地图。')+
     '轻点选目的地，长按放大，拖动微调后松手。选「自己走」跟着箭头走。'+(LiveRoom.self?'':'选「观光车直达」约 3 秒到附近路边，跟箭头步行到目的地；每次乘车后冷却 30 秒。选「沿路骑行」会沿缓坡绕行，禁骑区停在附近。停车后点「下车」。'+(phone?'推摇杆可接管。':'按 WASD 可接管。'))+
-    (cam.place===6?'岛岸、山体与站点按公开数据 1:1 重构，仅作游戏导览，不用于实地导航。':cam.place===4||cam.place===5?'大蜀山按游戏比例缩放，请走门洞或路口，沿路围栏不可穿越。':'地图为游戏内尺度改编，不是现实等比地图，不能用于实地导航。')]);
+    (cam.place===6?'岛岸、山体与站点按公开数据 1:1 重构，仅作游戏导览，不用于实地导航。':ShuRegion.enabled()?'选站后打开山湖总览，可经南门来往两区。导航按米计，路线仅供游戏使用。':cam.place===4||cam.place===5?'请走门洞或路口，沿路围栏不可穿越。':'地图为游戏内尺度改编，不是现实等比地图，不能用于实地导航。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'举镜后，在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);

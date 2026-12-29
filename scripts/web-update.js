@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['新增北雁湖，沿花田、杉林和三座桥寻找湿地水鸟。','巢湖中庙岸边能看见倒影，快艇和游船驶过会带起水花。','九张地图的风声和树影更自然了。停下脚步，看看麻雀轮流上树、落地觅食。'];
+  const notes=['大蜀山和北雁湖合为一张地图卡，可选山、湖出发。','打开选站里的山湖总览，沿浮山路骑到大蜀山。','两区共用里程表，上山下湖都不用换车。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
