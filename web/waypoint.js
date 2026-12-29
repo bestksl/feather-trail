@@ -2,7 +2,7 @@
 const Waypoint=(()=>{
   const by=id=>document.getElementById(id),hud=by('waypoint'),arrow=by('navArrow');
   const label=by('navName'),range=by('navDistance'),auto=by('navAuto'),manual=by('navManual');
-  let goal=null,search=null,revision=0,angle,metres;
+  let goal=null,search=null,revision=0,angle,metres,start=null;
   const mountain=()=>cam.place===4||cam.place===5;
   const units=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
   const distance=p=>Math.hypot(p.x-cam.x,p.z-cam.z)/units();
@@ -40,10 +40,22 @@ const Waypoint=(()=>{
     toast('这里无法落脚，请点附近的路或站点');
     return false;
   }
+  // Gate forecourts and signed stations are distinct. Capture the actual
+  // arrival point before a photo link changes the first camera position.
+  function rememberStart(crossing){
+    start=null;
+    if(LiveRoom.self)return;
+    const {place,x,z,yaw,pitch}=cam;
+    if(place===8&&crossing)start={x,z,yaw,pitch,name:'大蜀山南门'};
+    if(mountain()&&Shushan.big){
+      const station=Shushan.stations[cam.entrance??22];
+      if(station)start=station.x===x&&station.z===z?station:{x,z,yaw,pitch,name:station.name};
+    }
+  }
   function home(){
     if(cam.aboard)return;
     const park=Trail.parks[cam.place];
-    const point=cam.place===6?Ferry.station(0):park?park.spawn||park.stations[0]:
+    const point=start&&!LiveRoom.self?start:cam.place===6?Ferry.station(0):park?park.spawn||park.stations[0]:
       mountain()?Shushan.stations[LiveRoom.self?0:cam.entrance||(Shushan.big?22:0)]:
       {x:0,z:11.6,yaw:0,pitch:-.027,name:'步道起点'};
     const marked=mark(point);
@@ -54,6 +66,10 @@ const Waypoint=(()=>{
   function tick(){
     syncShuttle();
     if(!goal)return;
+    if(goal.crossTo&&!ShuRegion.enabled()){
+      if(FieldDrive.cruise)FieldDrive.brake();
+      clear();toast('当前模式暂停跨区，已取消接驳导航');return;
+    }
     const d=distance(goal);
     if(goal.crossTo)ShuRegion.approach(goal,d);
     if(FieldDrive.cruise){if(!hud.hidden)hud.hidden=true;return}
@@ -68,10 +84,10 @@ const Waypoint=(()=>{
     if(manual.textContent!==action)manual.textContent=action;
     const bearing=Math.round((Math.atan2(goal.x-cam.x,cam.z-goal.z)-FieldDrive.viewYaw)*180/Math.PI);
     if(angle!==bearing){angle=bearing;arrow.style.transform='rotate('+angle+'deg)'}
-    const m=Math.max(1,Math.round(d));
+    const m=goal.crossTo&&d<=1.8?0:Math.max(1,Math.round(d));
     if(metres!==m){
       metres=m;
-      range.textContent=(goal.crossTo&&goal.name!=='南门'?'至南门 ':'')+
+      range.textContent=m===0?'已到南门':(goal.crossTo&&goal.name!=='南门'?'至南门 ':'')+
         (goal.crossTo&&m>=1000?(m/1000).toFixed(1)+'km':m+(goal.crossTo?'m':' m'));
     }
   }
@@ -401,7 +417,11 @@ const Waypoint=(()=>{
   manual.onclick=()=>{
     pause();
     FieldMap.close();
+    // A deliberate tap is enough consent to return at the crossing. A
+    // passive pin or an arrival in the other scene never triggers a bounce.
+    if(goal?.crossTo&&ready&&!hold&&!travel&&!cam.jumpTime&&!dialog.open&&distance(goal)<=1.8)
+      ShuRegion.arrive(goal,false);
   };
   by('navClear').onclick=()=>clear();
-  return {shuttleStop,mark,pin,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
+  return {shuttleStop,mark,pin,rememberStart,home,clear,detour,pause,draw,plan,tick,pathTo,get goal(){return goal},get revision(){return revision},get planning(){return !!search},get shuttleCooldown(){return shuttleWait()}};
 })();

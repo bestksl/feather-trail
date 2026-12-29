@@ -27,7 +27,7 @@ const FieldMap=(()=>{
   let place=-1,approach=false;
   const corridor={x0:-830,z0:-2540,x1:2490,z1:1030};
   const units=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
-  const extended=cam=>cam.place===8&&(cam.z< -965||Waypoint.goal?.crossTo===4||FieldDrive.trip?.station?.crossTo===4);
+  const extended=cam=>cam.place===8&&ShuLink.supported&&(cam.z< -965||Waypoint.goal?.crossTo===4||FieldDrive.trip?.station?.crossTo===4);
   let shushanLeft,shushanTop,shushanScale;
   // Fit both banks on the same chart without distorting the river.
   const hengScale=()=>size/Math.max(Heng.bounds.x1-Heng.bounds.x0,Heng.bounds.z1-Heng.bounds.z0);

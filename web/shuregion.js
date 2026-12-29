@@ -4,8 +4,7 @@ const ShuRegion=(()=>{
   const summit=[(117.1707934-117.147)*94686,(31.814-31.840586)*110880],kx=94686/(111320*Math.cos(31.840586*Math.PI/180)),kz=110880/111320;
   const scale=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
   const project=(x,z)=>[summit[0]+(x+38.56)*kx/.75,summit[1]+(z-1.03)*kz/.75];
-  const legacy=typeof location!=='undefined'&&new URLSearchParams(location.search).get('v')==='4';
-  const enabled=()=> (cam.place===8&&!legacy||cam.place===4&&Shushan.v5)&&!LiveRoom.self&&!BirdRace.running;
+  const enabled=()=> (cam.place===8?ShuLink.open():cam.place===4&&Shushan.v5&&!LiveRoom.self&&!BirdRace.running);
   const other=()=>cam.place===8?4:8;
   const title=site=>site===8?'北雁湖':'大蜀山';
   const stations=site=>site===8?Beiyan.plan.stations:Shushan.stations;
@@ -27,7 +26,7 @@ const ShuRegion=(()=>{
     if(cam.place===site)return goal;
     return {...interchange(cam.place),name:goal.name,crossTo:site,stopIndex:index,started:cam.walked};
   }
-  let busy=false,notice,shown=false,preparing=null;
+  let busy=false,notice,returnAfter=0,preparing=null;
   function approach(goal,distance){
     if(distance>350||busy||preparing===goal)return;
     preparing=goal;
@@ -61,18 +60,20 @@ const ShuRegion=(()=>{
     return true;
   }
   function enter(trip){
-    const {x,z}=interchange(trip.site);
+    const gate=interchange(trip.site),{x,z}=gate;
     // Face the continuation of the crossing, including on foot.
-    let yaw=0;
+    let yaw=gate.yaw??0;
     if(trip.site===8){
       const [,next]=ShuLink.path(false);
       if(next)yaw=Math.atan2(next[0]-x,z-next[1]);
     }
     Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw,pitch:trip.pitch,walked:trip.walked});
     World.project();
-    shown=true;
   }
   function continueTrip(trip){
+    // Do not let a double tap undo a crossing. Re-enable an explicit
+    // return once the arrival message has had time to appear.
+    returnAfter=performance.now()+1800;
     if(trip.kind)FieldDrive.resume(trip.kind);
     if(trip.index==null){
       toast(trip.site===8?'已到望江西路 · 向西沿路前往北雁湖':'已到大蜀山南门');return;
@@ -94,8 +95,7 @@ const ShuRegion=(()=>{
       return;
     }
     const d=dToGate();
-    if(d>13)shown=false;
-    if(d>(cam.ride?11:3)||shown){if(notice&&!notice.hidden)notice.hidden=true;return}
+    if(d>(cam.ride?11:3)||performance.now()<returnAfter){if(notice&&!notice.hidden)notice.hidden=true;return}
     if(!notice){
       notice=document.createElement('button');notice.id='shuTransfer';
       camera.append(notice);

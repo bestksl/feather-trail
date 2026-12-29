@@ -18,7 +18,7 @@ const Beiyan=(()=>{
   const decks=spurs.slice(0,7).map(p=>p.at(-1));
   // Peak node 2720857095 projected into the lake survey (not a separate backdrop).
   const peak=[(117.1707934-117.147)*94686,(31.814-31.840586)*110880];
-  const link=typeof ShuLink==='undefined'?null:ShuLink;
+  const link=typeof ShuLink!=='undefined'&&ShuLink.supported?ShuLink:null;
   const district=(x,z,r=0)=>z< -949&&!!link&&link.contains(x,z,r);
   const stops=[
     ['望蜀台',decks[0],peak],['西岸芦湾',decks[1],peak],['观鸟小屋',decks[2],[-140,-510]],
@@ -172,6 +172,8 @@ const Beiyan=(()=>{
   }
   const portal={x:-175,z:-950};
   function route(start,end){
+    // In the older world, never snap a missing connector to a park path.
+    if(!link&&(start.z<portal.z&&!walkable(start.x,start.z)||end.z<portal.z&&!walkable(end.x,end.z)))return [];
     const from=district(start.x,start.z),to=district(end.x,end.z);
     if(!from&&!to)return parkRoute(start,end);
     const section=link.rideLane(link.route(from?start:portal,to?end:portal)).map(([x,z])=>({x,z}));
@@ -211,9 +213,9 @@ const Beiyan=(()=>{
       // Keep the lake name and the off-map landmark out of the moving minimap.
       g.textAlign='center';g.textBaseline='middle';g.font='bold 22px sans-serif';
       g.fillStyle='#c1e5e8';g.fillText('北雁湖',px(-164),pz(-282));
-      if(pz(-2000)>0){
+      if(link&&pz(-2000)>0){
         g.font='bold 22px sans-serif';g.lineWidth=6;g.strokeStyle='#20332b';g.fillStyle='#ffe9be';
-        for(const [label,x,z] of [['望江西路',1190,-2320],['浮山路',123,-1450],['大蜀山南门',1970,-1975]]){
+        for(const [label,x,z] of [['望江西路',1190,-2320],['浮山路',123,-1450],[link.open()?'大蜀山南门':'南门接驳暂停',1970,-1975]]){
           g.strokeText(label,px(x),pz(z));g.fillText(label,px(x),pz(z));
         }
         g.restore();return;
@@ -224,7 +226,7 @@ const Beiyan=(()=>{
       ridge.quadraticCurveTo(1,-24,9,-19);ridge.quadraticCurveTo(32,-3,59,0);
       ridge.moveTo(0,-22);ridge.lineTo(0,-35);ridge.moveTo(-3,-26);ridge.lineTo(3,-26);
       stroke(ridge,'#94beb0',2.3);
-      g.fillStyle='#bcd8ca';g.font='bold 20px sans-serif';g.fillText('大蜀山 ↗',0,19);
+      g.fillStyle='#bcd8ca';g.font='bold 20px sans-serif';g.fillText(link?.open()?'大蜀山 ↗':'远眺大蜀山',0,19);
       g.restore();return;
     }
     if(!chartInk||chartScale!==px(0)){
@@ -2301,6 +2303,8 @@ const Beiyan=(()=>{
         reflection.update(camera);
         const {x,z}=camera.position;
         if(school.mesh.visible)school.update(time.value);
+        // A race can finish while the player is stopped at the gate.
+        if(z< -555)connector?.updateSigns?.();
         if(Math.abs(x-lastX)+Math.abs(z-lastZ)<4)return;
         lastX=x;lastZ=z;
         if(link&&!connector&&z< -445){

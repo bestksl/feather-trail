@@ -4,7 +4,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const path=require('node:path'),root=path.resolve(__dirname,'../dist/online');
 (async()=>{
- const browser=await chromium.launch();
+ const browser=await chromium.launch({headless:true,args:['--mute-audio']});
  try{
   const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},serviceWorkers:'block'});
   const errors=[],parts=[];
@@ -108,8 +108,17 @@ const path=require('node:path'),root=path.resolve(__dirname,'../dist/online');
   assert.deepEqual(parts,['/boot-beiyan.js','/boot-mountain.js']);
   // Approach the gate without a pin. A walk to the gate alone must not
   // switch areas until the player taps the crossing prompt.
-  await p.goto('https://wild.test/?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+  await p.goto('https://wild.test/?season=summer&v=5',{waitUntil:'domcontentloaded'});
+  for(const button of ['#enterSite','[data-gate="23"]','[data-count="0"]','#startGame'])await p.tap(button);
   await p.waitForFunction(()=>window.XY_ENTERED&&ready&&cam.place===4&&!dialog.open);
+  const atStart=async name=>{
+    await p.keyboard.press('r');
+    assert.ok(await p.evaluate(()=>!Waypoint.goal));
+    assert.equal(await p.textContent('#toast'),'已到达 · '+name);
+  };
+  assert.ok(await p.evaluate(()=>cam.entrance===23&&
+    Math.hypot(cam.x-Shushan.stations[23].x,cam.z-Shushan.stations[23].z)>20));
+  await atStart('南门');
   await p.evaluate(()=>{
     const {x,z}=Shushan.stations[23];
     Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw:Math.PI,walked:31});
@@ -124,7 +133,27 @@ const path=require('node:path'),root=path.resolve(__dirname,'../dist/online');
     Math.abs(cam.walked-31)<.1&&Math.hypot(cam.x-ShuLink.gate[0],cam.z-ShuLink.gate[1])<.1));
   assert.equal(await p.isVisible('#shuTransfer'),false);
   await shot('walk8');
+  await atStart('大蜀山南门');
+  await p.waitForSelector('#shuTransfer',{state:'visible'});
+  assert.equal(await p.textContent('#shuTransfer'),'进入大蜀山 →');
+  for(const button of ['#minimap','#mapStops','#regionStops'])await p.tap(button);
+  await p.fill('#findStop','南门');
+  await p.tap('[data-region="4"][data-stop="23"]');
+  assert.equal(await p.textContent('#navDistance'),'已到南门');
+  assert.equal(await p.evaluate(()=>cam.place),8);
+  await p.tap('#navManual');
+  await p.waitForFunction(()=>ready&&cam.place===4&&!dialog.open);
+  assert.ok(await p.evaluate(()=>!cam.ride&&!Waypoint.goal&&cam.entrance===23&&
+    Math.abs(cam.walked-31)<.1&&Math.abs(cam.yaw-Shushan.stations[23].yaw)<.01));
+  await atStart('南门');
   console.log('PASS manual crossing on foot preserves season and distance');
+  await p.goto('https://wild.test/?map=beiyanhu&season=summer&v=4',{waitUntil:'domcontentloaded'});
+  await p.waitForFunction(()=>window.XY_ENTERED&&ready&&cam.place===8&&!dialog.open);
+  await atStart('望蜀台');
+  assert.ok(await p.evaluate(()=>!ShuRegion.enabled()&&!Beiyan.walkable(...ShuLink.gate)&&
+    !Beiyan.route(cam,{x:ShuLink.gate[0],z:ShuLink.gate[1]}).length));
+  await p.tap('#minimap');await p.tap('#mapStops');
+  assert.equal(await p.locator('#regionStops').count(),0);
   assert.deepEqual(errors,[]);
   console.log('PASS two-way mountain/lake transfer on mobile, continuous riding, season, odometer and on-demand bundles');
  }finally{await browser.close()}

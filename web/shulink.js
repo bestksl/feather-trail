@@ -3,6 +3,15 @@
 // The crossings at the reservoir and south gate and the grades are game design.
 const ShuLink=(()=>{
   const {hypot,min,max,abs,sqrt,cos,sin,atan2,PI}=Math;
+  // Match SHUSHAN5 even on a direct lake launch, before the mountain
+  // bundle is requested. A build hash in v is not a map version.
+  const supported=(()=>{
+    if(typeof location==='undefined')return true;
+    const q=new URLSearchParams(location.search),map=q.get('map'),v=q.get('v');
+    return v!=='4'&&(v!=='5'||!map||map==='shushan'||map==='night'||map==='beiyanhu');
+  })();
+  const open=()=>supported&&(typeof Shushan==='undefined'||!!Shushan.v5)&&
+    (typeof LiveRoom==='undefined'||!LiveRoom.self)&&(typeof BirdRace==='undefined'||!BirdRace.running);
   const lake=[-175,-950],gate=[2252.848472787218,-2177.618842055139];
   const fushan=[ // 321575067 from Xiyou Rd to the eastbound carriageway
     [-151.94,-987.96],[-154.52,-1384.78],[-154.94,-1450.47],[-154.98,-1456.94],
@@ -535,19 +544,22 @@ const ShuLink=(()=>{
       tree(-220+i*10,-2098-16*rnd(),8+5*rnd());
     }
     // One shared atlas and one draw for all road names and destinations.
-    let atlas;
+    let atlas,updateSigns;
     if(img){
       img.width=512;img.height=1024;
       const g=img.getContext('2d'),p=[],ix=[],uv=[];
       let row=0;
-      function sign(x,z,angle,label,en,y=4.95,green=false){
-        const h=1.23,w=4.86,base=ground(x,z),bottom=base+y;
-        const left=cos(angle),north=-sin(angle),k=p.length/3;
-        const u=sin(angle)*.1,v=cos(angle)*.1;
+      function paintSign(row,label,en,green=false){
         g.fillStyle=green?'#1f6756':'#165782';g.fillRect(0,row*128,512,128);
         g.strokeStyle='#f6f7e9';g.lineWidth=4;g.strokeRect(6,row*128+6,500,116);
         g.fillStyle='#fffce8';g.textAlign='center';g.font='bold 57px sans-serif';
         g.fillText(label,256,row*128+69,476);g.font='25px sans-serif';g.fillText(en,256,row*128+106,473);
+      }
+      function sign(x,z,angle,label,en,y=4.95,green=false){
+        const h=1.23,w=4.86,base=ground(x,z),bottom=base+y;
+        const left=cos(angle),north=-sin(angle),k=p.length/3;
+        const u=sin(angle)*.1,v=cos(angle)*.1;
+        paintSign(row,label,en,green);
         for(const i of [0,1,2,3]){
           const t=w*(i%2-.5),b=i<2?0:1;
           p.push(x+u+t*left,bottom+b*h,z+v+t*north);
@@ -563,16 +575,32 @@ const ShuLink=(()=>{
         box(x+left*r,base+(y+h)*.5,z+north*r,.19,y+h+.24,.19,steel,angle);
         box(x+left*r*.5,bottom+h*.47-v,z+north*r*.5,3,.14,.14,steel,angle);
       }
-      sign(-147,-1008,0,'↑ 浮山路','FUSHAN RD   /   大蜀山  3.4 km');
+      const outward=[
+        ['↑ 浮山路','FUSHAN RD   /   大蜀山  3.4 km'],
+        ['望江西路 →','WANGJIANG RD W   /   大蜀山'],
+        ['← 大蜀山南门','DASHU MOUNTAIN   /   南门']
+      ];
+      sign(-147,-1008,0,...outward[0]);
       sign(-159,-1024,PI,'↑ 北雁湖','BEIYAN LAKE   /   北入口');
-      sign(-148,-2007,0,'望江西路 →','WANGJIANG RD W   /   大蜀山');
+      sign(-148,-2007,0,...outward[1]);
       sign(-126,-2061,PI/2,'← 浮山路','FUSHAN RD   /   北雁湖');
       sign(286,-2073,-PI/2,'G4001   合肥绕城','HEFEI RING EXPRESSWAY',5.3,true);
       sign(313,-2093,PI/2,'G4001   合肥绕城','HEFEI RING EXPRESSWAY',5.3,true);
-      sign(2246,-2171,-PI/2,'← 大蜀山南门','DASHU MOUNTAIN   /   南门');
+      sign(2246,-2171,-PI/2,...outward[2]);
       sign(2222,-2197,PI/2,'↑ 北雁湖','BEIYAN LAKE   /   3.5 km');
       const gSigns=geometry(p,ix);gSigns.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
       atlas=new T.CanvasTexture(img);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4;
+      // A race can start or end mid-ride. Keep the return road intact
+      // and repaint only the three outbound signs on a change of mode.
+      let active=true;
+      updateSigns=()=>{
+        const available=open();
+        if(active===available)return;
+        active=available;
+        [0,2,6].forEach((slot,i)=>paintSign(slot,...(active?outward[i]:['南门接驳暂停','TRANSFER CLOSED'])));
+        atlas.needsUpdate=true;
+      };
+      updateSigns();
       add(new T.Mesh(gSigns,new T.MeshBasicMaterial({map:atlas})),'指路牌');
     }
     const solid=new T.MeshLambertMaterial();
@@ -588,7 +616,7 @@ const ShuLink=(()=>{
     instances(homes,cube,city||solid,'沿街建筑');
     instances(trunks,new T.CylinderGeometry(.31,.52,1,4,1,true),solid,'行道树干');
     instances(crowns,leaves?new T.PlaneGeometry():new T.DodecahedronGeometry(.5),leaves||solid,'行道树冠');
-    return {dispose(){atlas?.dispose();cover?.dispose()}};
+    return {updateSigns,dispose(){atlas?.dispose();cover?.dispose()}};
   }
-  return {lake,gate,contains,distance,floor,ground,path,route,rideLane,chart,create};
+  return {supported,open,lake,gate,contains,distance,floor,ground,path,route,rideLane,chart,create};
 })();
