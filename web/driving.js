@@ -174,7 +174,7 @@ window.FieldDrive=(()=>{
     if(!box||!dialog.open)return;
     const nearby=players.filter(p=>p.team===self.team&&p.id!==self.id&&p.kind&&p.driver===p.id);
     const rows=nearby.map(p=>{
-      const dist=Math.hypot(cam.x-p.x,cam.z-p.z);
+      const dist=World.metres(Math.hypot(cam.x-p.x,cam.z-p.z));
       const full=players.filter(q=>q.driver===p.id).length>=specs[p.kind].seats.length;
       const text='搭乘 '+p.name+' 的'+types[p.kind].name+'　'+(full?'满座':dist>=8?'请靠近至 8 米内':Math.round(dist)+' m');
       return {id:p.id,off:full||dist>=8,text};

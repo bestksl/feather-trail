@@ -3,7 +3,7 @@ const CallTrail=(()=>{
   const RECENT=20000,RADIUS=60,RELEASE=72;
   let trail=null,recent=[],showUntil=0;
   const same=(a,b)=>a&&b&&a.id===b.id&&a.key===b.key;
-  const distance=b=>Math.hypot(b.x-cam.x,b.y-cam.y,b.z-cam.z);
+  const distance=b=>World.metres(Math.hypot(b.x-cam.x,b.y-cam.y,b.z-cam.z));
   const local=b=>!!b&&distance(b)<=RADIUS;
   const find=(group,s)=>group.find(b=>same(b,s))||group.offscreen?.find(b=>same(b,s));
   const settled=b=>!b.flight&&!b.action?.feeding&&!b.fish&&!(b.water?.feed>.12);

@@ -184,6 +184,10 @@ const World = (() => {
   let renderer,scene,land,air,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
   const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Projection, AF and saved poses stay in scene units. Player-facing
+  // distances use the current survey, including after a region change.
+  const unitsPerMetre=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
+  const metres=length=>length/unitsPerMetre();
   const occlusion=new T.Raycaster(),centerRay=new T.Vector2(0,0);
   const spriteTex=new Map(),rigs=new Map();
   function init(){
@@ -484,7 +488,7 @@ const World = (() => {
     const speed=(aim?(TrailGS.active?.61:.85):strideSpeed)*(slow?.39:1)*stanceSpeed;
     // Mountain meshes store 75 map units per 100 metres. Keep physical
     // speed, gait, stamina and the trip meter independent of scene units.
-    const units=typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
+    const units=unitsPerMetre();
     const step=speed*dt*units/Math.max(1,effort);
     const dx=(side*Math.cos(cam.yaw)+forward*Math.sin(cam.yaw))*step;
     const dz=(side*Math.sin(cam.yaw)-forward*Math.cos(cam.yaw))*step;
@@ -540,7 +544,7 @@ const World = (() => {
   function bearing(x,y,z){
     const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z;
     return {az:angle(Math.atan2(dx,-dz)-(cam.ride?FieldDrive.viewYaw:cam.yaw)),el:Math.atan2(dy,Math.hypot(dx,dz))-cam.pitch,
-      range:Math.hypot(dx,dy,dz)};
+      range:metres(Math.hypot(dx,dy,dz))};
   }
   // Legacy movement weights, also used by minimal previews without a catalog.
   const motionScale=[.46,.47,.39,.36,.41,.77,.84,.68,.73, .56,.38,.48,.48,.46,.39,1.06,.71,.94,
@@ -1653,5 +1657,5 @@ const World = (() => {
     cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
-    bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
+    metres,bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();
