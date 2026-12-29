@@ -11,14 +11,16 @@ const draw=new Proxy({canvas:{}},{get:(o,k)=>o[k]??(()=>draw)});
 const document={createElement:()=>({getContext:()=>draw})};
 const images=new Proxy({},{get:()=>({width:64,height:64,naturalWidth:64})});
 const TrailGS={active:false};
-const files=['patina','groundcover','fishing','grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshanheight','laoshan','heng','catalog','soaring','wildlife'];
+const files=['patina','groundcover','fishing','grove','green','woodland','lakebench','laketrees','lake','lowlands','trail','ridge','shushan','laoshanheight','laoshan','heng','shulink','beiyangeo','beiyanhu','catalog','soaring','wildlife'];
 const code=files.map(src).join('\n').replace('return {visit,append,ids:', 'return {sample,visit,append,ids:').replace('stride,grove,behavior,',
  'territory,visit,depart,bankSeat,surveyLake,actors:()=>actors,main:()=>room.main,stride,grove,behavior,');
 const world=src('world');
 const registry=world.slice(world.indexOf('const habitats ='),world.indexOf('const flightWidth='));
-const maps=vm.runInNewContext(code+'\n'+registry+'\n({habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Lowlands,Wildlife,Soaring})',
+const maps=vm.runInNewContext(code+'\n'+registry+'\n({habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Beiyan,Lowlands,Wildlife,Soaring})',
  {THREE,document,atob,matchMedia:()=>({matches:false}),TrailGS,Math:math,setTimeout});
-const {habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Wildlife:sim,Soaring}=maps;
+const {habitats,birds,Catalog,Trail,Heng,Shushan,Laoshan,Beiyan,Wildlife:sim,Soaring}=maps;
+const renderer={autoClear:true,getRenderTarget(){},getClearAlpha(){},getClearColor(){},
+  setRenderTarget(){},setClearColor(){},render(){}};
 const rows=[],faults=[];
 const asPoint=b=>[b.x,b.y,b.z];
 const point=p=>p.map(x=>Number(x.toFixed(3))).join(',');
@@ -32,6 +34,7 @@ function wet(site,[x,y,z]){
     case 4:case 5:return x>=Shushan.bank(z)-.49||Shushan.lakeD(x,z)<=1;
     case 6:return Laoshan.bed(x,z)<=Laoshan.waterAt(x,z);
     case 7:return Heng.waterDist(x,z)<=0;
+    case 8:return Beiyan.waterDist(x,z)<=0;
     default:throw Error('Unmapped site '+site);
   }
 }
@@ -46,7 +49,7 @@ for(const [site,[place]] of habitats.entries()){
   const scene=new THREE.Scene();
   const obstacles=[];
   const field=site===4||site===5?Shushan.create(scene,images,site===5,1):site===7?Heng.create(scene,images):site===6?Laoshan.create(scene,images):
-    site===2||site===3?maps.Lowlands.build(scene,site,obstacles,[],images):null;
+    site===8?Beiyan.create(scene,images,1,renderer):site===2||site===3?maps.Lowlands.build(scene,site,obstacles,[],images):null;
   const trunks=(field?.obstacles||obstacles).filter(o=>o.bark).map(o=>o.bark);
   const members=field?.roost?.members||[];
   const roster=new Map();
@@ -80,7 +83,7 @@ for(const [site,[place]] of habitats.entries()){
       if(!p||p.length<3||!p.every(Number.isFinite))throw Error(label+' '+stage+' invalid point');
       const inWater=wet(site,p);
       if(inWater){
-        const [x,y,z]=p,water=site===7?Heng.waterAt(x,z):site===6?Laoshan.waterAt(x,z):
+        const [x,y,z]=p,water=site===8?0:site===7?Heng.waterAt(x,z):site===6?Laoshan.waterAt(x,z):
           (site===4||site===5)&&Shushan.lakeD(x,z)<=1?(Shushan.lake.y??-.24):Trail.water;
         if(y<water-.055||habitat==='游禽'&&Math.abs(y-water)>.055)bad.push(stage+' water height '+point(p));
       }

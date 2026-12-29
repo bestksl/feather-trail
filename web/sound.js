@@ -61,11 +61,14 @@
     if (!audible()) return;
     const t = ctx.currentTime, wind = volumeOf(gust);
     const leaves = volumeOf(foliage), bankEdge = volumeOf(shore);
-    const hz = weather[habitat][0] * .82 + wind * 182 + leaves * (32 + wind * 105);
+    // The treetops rustle as the front arrives. Preserve the peak while
+    // making lulls audible without turning up the ambient sound bus.
+    const front = wind * wind * (3 - 2 * wind);
+    const hz = weather[habitat][0] * .78 + front * 209 + leaves * (28 + front * 146);
     // Give an actual recording a little space without touching its envelope,
     // stereo position, or the bus shared by the shutter and video capture.
     const duck = current?.node ? .8 : 1;
-    const level = (.063 + wind * .014 + leaves * .003 - bankEdge * .004)
+    const level = (.053 + front * .02 + leaves * (.002 + front * .005) - bankEdge * .004)
       * (night ? .84 : 1) * duck;
     if (Math.abs(hz - airHz) >= 2) {
       air.frequency.setTargetAtTime(hz, t, .28);

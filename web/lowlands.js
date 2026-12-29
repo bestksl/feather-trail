@@ -871,11 +871,13 @@ const Lowlands=(()=>{
       }
       g.setIndex(indices);
     }
+    leaf.onBeforeCompile=s=>gladeBranches(s,scene,'crown',false,season);
     let reeds;
     if(batches.rush){
       const map=Heng.reedTexture();
       assets.push(map);
       reeds=new T.MeshLambertMaterial({map,side:T.DoubleSide,alphaTest:.33});
+      reeds.onBeforeCompile=s=>gladeBranches(s,scene,'reed');
       kinds.rush=kinds.spray;
     }
     const cells=[];

@@ -284,7 +284,8 @@ const World = (() => {
     const place=cam.place;
     if(place===8)return Beiyan.board(x,z)?'wood':(Beiyan.district?.(x,z)||Beiyan.road(x,z)<2)?'gravel':'grass';
     if(place===7)return Heng.woodAt(x,z)?'wood':Heng.road(x,z)<(verge?4.5:1.5)?'gravel':'grass';
-    if(place===6)return Laoshan.board(x,z)?'wood':'gravel';
+    if(place===6)return Laoshan.board(x,z)?'wood':
+      verge&&SceneQuality.level!=='low'&&land?.meadowAt?.(x,z)?'grass':'gravel';
     if(place>=4){
       if(Shushan.board(x,z))return 'wood';
       return Shushan.trail(x,z,verge)<1.4||verge&&Shushan.yard?.(x,z)?'gravel':'grass';
@@ -438,6 +439,7 @@ const World = (() => {
     air=FieldAir.create({T,scene,floorAt:surfaceHeight,reduced:reduce,
       shadedGround:place===8||place===4&&Shushan.big,
       treeTops:place===4||place===5||place===6,
+      meadow:place===1||place===2||place===3||place===6||place===7||place===8,
       season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
       low:SceneQuality.level==='low',
       walkable:(x,z)=>Trail.walkable(x,z,place,.08),

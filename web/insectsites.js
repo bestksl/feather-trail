@@ -35,7 +35,12 @@ const InsectSites=(()=>{
     ]:place===3?[
       [-51,1,-49,1],[45,4,47,4],[-52,37,-54,37],[1.8,47,0,47],[51,42,53,42]
     ]:[];
-    const points=(place===4||place===5)&&Shushan.big?[
+    // 5.0 moved the gate and resurveyed the trails. Use actual verges
+    // by the north gate, waterfall, peach grove, pine ridge and lake.
+    const points=(place===4||place===5)&&Shushan.v5?[
+      [483.75,-757.75,483.75,-760.25],[227.75,-251.75,227.75,-254.25],
+      [-1580,-259,-1581.875,-256.5],[135.5,-463,137.375,-460.5],[1130.5,-100,1130.5,-102.5]
+    ]:(place===4||place===5)&&Shushan.big?[
       [143,-1246,145,-1248],[461,-383,457.5,-382.5],[101,744,96,742.5],
       [1092,12,1096.5,12],[1084,-544,1087.5,-544.5]
     ]:place===0&&TrailGS.active?grove:patches[place].concat(extra);

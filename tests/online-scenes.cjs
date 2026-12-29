@@ -107,13 +107,23 @@ async function lakeTour(p){
         throw e;
       });
       assert.equal(await p.evaluate(()=>cam.place),id);
-      // Each boot path, including maps that never load the mountain, must
-      // mount the same bounded field layer exactly once.
+      // No duplicate batches or duplicate scene clocks in any split bundle.
+      // Autumn leaves use the verge atlas. At night the fireflies take over.
       const air=await p.evaluate(()=>{
         const layers=World.field.scene.children.filter(m=>m.name.startsWith('FieldAir · '));
-        return [layers.filter(m=>m.geometry.isInstancedBufferGeometry).length,layers.length];
+        const names=layers.map(m=>m.name.split(' · ')[1]).sort();
+        const moving=layers.filter(m=>m.geometry.isInstancedBufferGeometry);
+        for(const m of moving){
+          if(m.material.uniforms.seconds.value!==clock)throw Error('Stale field clock '+m.name);
+          const attr=m.geometry.attributes.origin||m.geometry.attributes.anchor;
+          if(m.geometry.instanceCount>attr.count||attr.count>(m.geometry.attributes.origin?361:2250))
+            throw Error('Unbounded field batch '+m.name);
+        }
+        return {names,batches:moving.length};
       });
-      assert.deepEqual(air,[1,site==='night'?1:2],site+' field layers');
+      const drift=site!=='autumn'&&site!=='night';
+      assert.deepEqual(air,{names:drift?['drift','light','verge']:site==='night'?['verge']:['light','verge'],
+        batches:drift?2:1},site+' field layers');
       // Exercise each split bundle inside trees, including scenes whose
       // normal spawn is an exposed pier or a paved entrance.
       const woodland=await p.evaluate(id=>{

@@ -13,7 +13,7 @@ const place=process.argv.includes('--heng')?7:4;
 url.search='?season=summer';
 
 async function walkBack(p,touch){
-  const start=await p.evaluate(()=>cam.z);
+  const start=await p.evaluate(()=>[cam.x,cam.z]);
   let release;
   if(touch){
     const cdp=await p.context().newCDPSession(p);
@@ -29,7 +29,7 @@ async function walkBack(p,touch){
     release=()=>p.keyboard.up('s');
   }
   try{
-    await p.waitForFunction(z=>Math.abs(cam.z-z)>4,start);
+    await p.waitForFunction(([x,z])=>Math.hypot(cam.x-x,cam.z-z)>4,start);
   }finally{await release()}
   await p.waitForFunction(()=>!rig.vx&&!rig.vy);
   await p.locator('#insectHint').waitFor({state:'hidden'});
@@ -71,8 +71,17 @@ async function exercise(browser,touch){
     // Face the mountain flower away from the minimap before recording
     // the starting pose. At Heng keep the unmodified spawn orientation.
     if(place===4)await p.evaluate(()=>{
+      if(!FieldInsects.current?.root.visible)throw Error('No insect at the mountain entrance');
       const {x,z}=FieldInsects.current.point;
       cam.yaw=Math.atan2(x-cam.x,cam.z-z);World.project();
+      // 5.0 starts on a wide, paved forecourt. Walk to the lawn, using
+      // normal collision checks instead of placing a flower in the road.
+      if(Shushan.v5){
+        const distance=()=>Math.hypot(x-cam.x,z-cam.z);
+        for(let i=0;i<180&&distance()>2.55;i++)World.walk(0,1,1/60,false);
+        World.walk(0,0,1/60,false);
+        if(distance()>2.55)throw Error('The new gate blocks the first insect');
+      }
     });
     const ref=await p.evaluateHandle(()=>{
       const scene=World.field.scene,canvas=document.getElementById('scene');
