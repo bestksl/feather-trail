@@ -181,7 +181,7 @@ const World = (() => {
   const cam={frame:1,x:0,y:1.62,z:11.6,yaw:0,pitch:0,mm:wide,place:0,w:0,h:0,dpr:1,
     crouched:false,stance:0,flushRadius:5.2,velocityX:0,velocityZ:0,
     tint:[1,1,1],streak:null,swayFactor:1,bob:0,stride:0,sway:0,walked:0,blocked:false};
-  let renderer,scene,land,enabled=false,splatCount=0,flockMeshes=new Map();
+  let renderer,scene,land,air,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
   const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const occlusion=new T.Raycaster(),centerRay=new T.Vector2(0,0);
@@ -222,6 +222,7 @@ const World = (() => {
     cam.w=canvas.clientWidth;cam.h=canvas.clientHeight;
     const edge=Math.max(cam.w,cam.h),dpr=devicePixelRatio||1;
     mobilePreview=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+    if(air&&highPreview!==(SceneQuality.level==='high'))startAir();
     highPreview=SceneQuality.level==='high';
     // Allow the desktop HD preview to shed supersampling on slow frames.
     // Original photo exports still use previewRatio, independent of this tier.
@@ -267,6 +268,21 @@ const World = (() => {
     const h=belowBridge(x,z)?Shushan.ground(x,z):land?.terrainAt?.(x,z)??Trail.floor(x,z,cam.place);
     return land?.pathAt?land.pathAt(x,z,h):h;
   }
+  // Use the same surfaces for footsteps and planting. Give plants a wider
+  // margin than feet on paths where the cart travels next to the walker.
+  function groundKind(x,z,verge=false){
+    const place=cam.place;
+    if(place===8)return Beiyan.board(x,z)?'wood':Beiyan.road(x,z)<2?'gravel':'grass';
+    if(place===7)return Heng.woodAt(x,z)?'wood':Heng.road(x,z)<(verge?4.5:1.5)?'gravel':'grass';
+    if(place===6)return Laoshan.board(x,z)?'wood':'gravel';
+    if(place>=4){
+      if(Shushan.board(x,z))return 'wood';
+      return Shushan.trail(x,z,verge)<1.4||verge&&Shushan.yard?.(x,z)?'gravel':'grass';
+    }
+    if(Trail.board(x,z,place))return 'wood';
+    const d=place===3?Trail.parkPath(x,z):place===2?Trail.dike(x,z):Trail.creekPath(x,z,place);
+    return d<(verge?1.86:1.37)?'gravel':'grass';
+  }
   function home(){
     attention?.clear();
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
@@ -287,6 +303,7 @@ const World = (() => {
   function dispose(){
     if(!scene)return;
     dropStill();dropPrint();dropCopy();
+    air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
     window.FieldDrive?.dispose();
     if(typeof ParkRoute!=='undefined')ParkRoute.reset();
@@ -394,6 +411,19 @@ const World = (() => {
       typeof ParkRoute==='undefined'?null:{birds,floor:place===7?Heng.flightFloor:Trail.floor,someInBox:ParkRoute.someInBox});
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
     if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload,land.lakeLife);
+    if(!air)startAir();
+  }
+  function startAir(){
+    if(typeof FieldAir==='undefined')return;
+    const place=cam.place;
+    air?.dispose();
+    air=FieldAir.create({T,scene,floorAt:footing,reduced:reduce,
+      season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
+      low:SceneQuality.level==='low',
+      walkable:(x,z)=>Trail.walkable(x,z,place,.08),
+      surface:(x,z)=>groundKind(x,z,true),
+      bank:(x,z)=>window.BirdSound?.bankDistance?.(x,z,place)??Infinity,
+      nearby:typeof ParkRoute==='undefined'?null:ParkRoute.someInBox});
   }
   function setSplats(on){
     enabled=!!on;if(land)splatCount=land.setSplats(enabled);
@@ -484,7 +514,7 @@ const World = (() => {
     if(cam.jumpTime>0)lastFoot=cam.walked;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
-      const material=cam.place===8?(Beiyan.board(cam.x,cam.z)?'wood':Beiyan.road(cam.x,cam.z)<2?'gravel':'grass'):cam.place===7?(Heng.woodAt(cam.x,cam.z)?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Trail.creekPath(cam.x,cam.z,cam.place))<1.37?'gravel':'grass';
+      const material=groundKind(cam.x,cam.z);
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;
@@ -1369,6 +1399,7 @@ const World = (() => {
     }
     window.PeerDemo?.update(scene,cam,t,group);
     land.tick(t,lens,reduce,group,output,locked,capture,cam.frame);
+    air?.tick(cam,t,capture,window.BirdSound,FramePace.atMinimum);
     surface(t,group);
   }
   function draw(t,group,locked,settling=0,capture=false,eyecup=false,lift=null,output=null){

@@ -46,6 +46,9 @@ const FieldFlock=(()=>{
           r=open;
         }
       }
+      return lane(d,r);
+    }
+    function lane(d,r,replace){
       const u=x+d*s+r*c-.28,v=z-d*c+r*s;
       for(const dx of [-.12,.28,.72]){
         if(!valid(u+dx,v)||abs(paving(u+dx,v)-paving(u,v))>.14)return;
@@ -58,24 +61,67 @@ const FieldFlock=(()=>{
         if(!valid(x,z)||!valid(x+hopLength,z)||
           !valid(x+hopLength/2,z-hopSway)||!valid(x+hopLength/2,z+hopSway))return;
       }
-      if(reserved.some(([a,b])=>abs(u-a)<1.04&&abs(v-b)<.69))return;
-      reserved.push([u,v]);
-      return offsets.map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving}));
+      if(reserved.some(([a,b,owner])=>owner!==replace&&abs(u-a)<1.04&&abs(v-b)<.69))return;
+      const spots=offsets.map(k=>Object.assign([u+k,paving(u+k,v+k)+.013,v+k],{soil:paving}));
+      if(replace)reserved.splice(reserved.findIndex(q=>q[2]===replace),1);
+      reserved.push([u,v,spots]);
+      return spots;
     }
     // Scatter a loose group rather than lining up on a grid. A narrow
     // gate may reject several candidates along the edge of the path.
-    for(let i=0;i<64&&seats.length<count&&places.length;i++){
+    for(let i=0;i<64&&seats.length<count&&seats.length<places.length;i++){
       const row=rand(-.5,1.95),col=rand(-1.86,1.86);
       const near=flock&&i<26?(seats.length<min(3,count-1)&&i<13?1:2):0;
       const spots=strip(row,col,near);
       if(!spots)continue;
       const alt=strip(row+3,-col)??strip(row+3,col);
       const id=flock?4:other;
-      const refuge=places.pop(),rests=[refuge];
       seats.push({id,stop,flock:flock?'sparrow':'forager',feeding:true,
-        tolerance:near?.395+.061*abs(offset):1,spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],refuge,rests,
+        tolerance:near?.395+.061*abs(offset):1,spots,fields:alt?[spots,alt]:null,patch:alt?patch:null,home:spots[0],
         startHigh:seats.length>0&&rng()<.26,phase:rand(0,6.28),size:rand(.94,1.06),face:rng()<.5?-1:1});
     }
+    // Keep the encounter roll, population and individual clocks intact.
+    // Where the ground flock would be behind the handheld lens or thumb
+    // controls, try the gaps on either side. Use the same paving,
+    // dry-foot checks and reserved lanes as the original food patch.
+    const first=seats[0];
+    if(!first)return seats;
+    const pitch=station.pitch||0;
+    if(flock){
+      let left=false,right=false;
+      const hidden=[];
+      for(const a of seats){
+        if(a.startHigh)continue;
+        const dx=a.home[0]+.28-x,dz=a.home[2]-z,d=dx*s-dz*c;
+        const slope=(dx*c+dz*s)/d;
+        if(d>4.55+6*pitch&&d<6.9&&abs(slope+.16)<.075)left=true;
+        else if(d>4.85+6*pitch&&d<6.9&&abs(slope-.41)<.085)right=true;
+        else if(d<7.2)hidden.push(a);
+      }
+      for(const side of first.face>0?[-1,1]:[1,-1]){
+        if(!hidden.length||(side<0?left:right))continue;
+        const a=hidden[0],slope=side<0?-.16+.055*offset:.41+.075*offset;
+        // The hand rises higher on the right. Leave room for the entire
+        // hopping strip, including the end closest to the photographer.
+        const d=(side<0?4.62:4.98)+6*max(0,pitch)+a.phase*.17;
+        const spots=lane(d,d*slope,a.spots);
+        if(!spots)continue;
+        hidden.shift();
+        a.spots=spots;a.home=spots[0];
+        if(a.fields)a.fields[0]=spots;
+      }
+    }
+    // Let elevated starters pick first from the shuffled real supports.
+    // Give each just one reservation before distributing spare refuges.
+    const eye=first.home[1]+1.62;
+    for(const bird of seats)if(bird.startHigh){
+      const j=places.findIndex(([u,h,v])=>{
+        const d=(u-x)*s-(v-z)*c;
+        return d>4&&d<19&&abs((u-x)*c+(v-z)*s)<.58*d&&abs(h-eye-pitch*d)<.26*d;
+      });
+      if(j>=0)bird.refuge=places.splice(j,1)[0];
+    }
+    for(const bird of seats)bird.rests=[bird.refuge??=places.pop()];
     for(const bird of seats)if(places.length)bird.rests.push(places.pop());
     return seats;
   }

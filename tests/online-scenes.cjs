@@ -93,6 +93,13 @@ async function lakeTour(p){
         throw e;
       });
       assert.equal(await p.evaluate(()=>cam.place),id);
+      // Each boot path, including maps that never load the mountain, must
+      // mount the same bounded field layer exactly once.
+      const air=await p.evaluate(()=>{
+        const layers=World.field.scene.children.filter(m=>m.name.startsWith('FieldAir · '));
+        return [layers.filter(m=>m.geometry.isInstancedBufferGeometry).length,layers.length];
+      });
+      assert.deepEqual(air,[1,site==='night'?1:2],site+' field layers');
       const expected=[];
       if([4,5,7].includes(id))expected.push('/boot-mountain.js');
       if(id===8)expected.push('/boot-beiyan.js');
