@@ -46,7 +46,7 @@ function inspect(sample,t,i,cache){
   return p;
 }
 for(let id=0;id<C.length;id++){
-  if(!W.duck(id)||id===80||id===81)continue; // tested through real marsh paths by rail-run
+  if(!W.duck(id)||id===80)continue; // coots also take ordinary open-water crossings
   const a={id,phase:.52+id*.23,face:-1,size:1,at:[0,.2,0],heading:[-1,0],landed:0};
   W.start(a,[11,.2,.37],1,'swim');
   const tr=a.trip,read=t=>W.sample(id,t,a),cache={};
