@@ -13,6 +13,7 @@ async function run(browser,mobile){
     p.setDefaultTimeout(15000);
     p.on('pageerror',err=>errors.push(err.message));
     p.on('console',m=>{if(/GL_INVALID|CONTEXT_LOST|Shader Error/i.test(m.text()))errors.push(m.text().slice(0,200))});
+    await p.addInitScript(()=>{localStorage.setItem('xy:body','canon');localStorage.setItem('xy:optic','zoom')});
     await p.goto(url.href);
     await tap(mobile?'[data-season=summer]':'[data-season=autumn]');
     await tap('#enterSite');await tap('#startGame');

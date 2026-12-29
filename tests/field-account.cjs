@@ -218,7 +218,7 @@ async function logout(p){
   await logout(a);
   await credentials(a,'register','a'+login,password);
   assert.deepEqual(await summary(a),['山雀',0,0,0]);
-  assert.deepEqual(await a.evaluate(()=>[PeerDemo.skin,Shelf.saved().body.id,store.get('sight','evf')]),['pine','canon','evf']);
+  assert.deepEqual(await a.evaluate(()=>[PeerDemo.skin,CameraKit.body.id,CameraKit.optic.id,CameraKit.mode]),['pine','z8','863','evf']);
   assert.deepEqual(errors,[]);
   console.log('PASS account UI, merge twice, private ranking, nickname visibility, remote-only journal, reset and undo, recovery, cross-device undo on refresh, explicit network fallback, guest and second account isolation');
  }catch(e){

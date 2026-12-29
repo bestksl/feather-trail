@@ -64,7 +64,7 @@ async function check(browser){
     assert.deepEqual(calls,{linkProgram:0,createFramebuffer:0,getImageData:0});
     assert.ok(enabled&&rows.length>=2);
     assert.ok(rows.every(r=>r[3]>.35||r[2]===62));
-    assert.ok(rows.every(r=>r[3]<.82||Math.abs(r[2]-380)<.001));
+    assert.ok(rows.every(r=>r[3]<.82||Math.abs(r[2]-800)<.001));
     const gap=Math.max(...rows.slice(1).map((row,i)=>row[0]-rows[i][0]));
     const switchMs=rows.find(row=>row[2]>64)[1];
     console.log('lift',number,'frames',rows.length,'max gap',gap.toFixed(1),'ms, lens draw',switchMs.toFixed(1),'ms',calls);

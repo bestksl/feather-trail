@@ -41,7 +41,11 @@ const Shelf=(()=>{
     });
   }
   function choose(id,code){
-    const body=bodies.find(b=>b.id===id)||bodies.find(b=>b.id==='canon');
+    // Only a missing body uses the starter kit. Keep existing players' mounts
+    // even if their old lens is no longer sold.
+    const known=bodies.find(b=>b.id===id);
+    const body=known||bodies.find(b=>b.id==='z8');
+    if(!known)code='863';
     const options=lenses(body);
     // Only remap the active rig. Existing photos retain their original metadata.
     const legacy=body.id==='sony'&&code==='863'?'sel400800g':null;

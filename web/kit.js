@@ -79,7 +79,7 @@ const CameraKit=(()=>{
     body=start.body;optic=start.optic;initialMM=start.legacyMM;
     mode=start.sight;
     const id=store.get('macroBody',body.id);
-    const b=bodies.find(o=>o.id===id&&!o.fixed)||bodies.find(o=>o.id==='canon');
+    const b=bodies.find(o=>o.id===id&&!o.fixed)||Shelf.choose().body;
     const choices=macroLenses(b);
     macro=macroKit(b,choices.find(o=>o.mm===Number(store.get('macroMM',100)))||choices[1]);
     shortcut();
@@ -181,19 +181,21 @@ const CameraKit=(()=>{
     $('kitSave').onclick=()=>{
       if(Endurance.locked){preview();return}
       const a=drafts.tele,wasField=!!field;
-      if(wasField)fieldMacro(false);
       const changed=a.b!==body||a.l.id!==optic.id||a.m!==mode||a.preset;
+      // Checkpoint the confirmed kit before mounting assets. A phone can
+      // terminate a background tab without a pagehide or unload event.
+      if(changed||(!isMacro&&!FieldAccount.camera)){
+        FieldAccount.preferences({body:a.b.id,optic:a.l.id,sight:a.m});
+        store.set('body',a.b.id);store.set('optic',a.l.id);store.set('sight',a.m);
+      }
+      if(wasField)fieldMacro(false);
+      setMacro(drafts.macro.b,drafts.macro.l);
       if(changed){
         const install=a.m!==mode||a.m==='dot'&&a.b!==body;
         if(mounted)zoom.set(idPair(body,optic),tele);
         body=a.b;optic=a.l;mode=a.m;pendingPreset=a.preset;initialMM=0;
-        store.set('body',body.id);store.set('optic',optic.id);store.set('sight',mode);
         if(mounted)sync(a.preset?.mm,install,a.preset?.iris);
       }
-      // A player can confirm a locally restored kit before it has a cloud copy.
-      if(changed||(!isMacro&&!FieldAccount.camera))
-        FieldAccount.preferences({body:body.id,optic:optic.id,sight:mode});
-      setMacro(drafts.macro.b,drafts.macro.l);
       if(wasField)fieldMacro(true);
       dialog.close();resume();
       if(Macro.active)Macro.updateKit();
