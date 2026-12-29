@@ -40,8 +40,12 @@ const Atlas=(()=>{
     ['横排头','六安 · 裕安区  /  淠河','看小坝放水，等小白鹭涉水追鱼。抬头找掠过白色闸楼的黑鸢。','hengpaitou','hengpaitou'],
     ['北雁湖','合肥 · 高新区  /  斑鸠堰河','从望蜀台隔湖找大蜀山的电视塔，沿湖骑到东侧三座小桥，等翠鸟从木桩上俯冲入水。','beiyanhu','beiyanhu']
   ];
-  const ids=[4,8,7,6,2,3,0,1];
-  const seasonal=i=>i===4||i===5||i===7||i===8;
+  // The picker and guide are available before either scene bundle arrives.
+  // Keep the scene IDs for deep links, save data, and per-area downloads.
+  const shushanLake={name:'大蜀山·北雁湖',sites:[4,5,8]};
+  const title=i=>shushanLake.sites.includes(i)?shushanLake.name:data[i][0];
+  const otherRegions=[7,6,2,3,0,1];
+  const seasonal=i=>shushanLake.sites.includes(i)||i===7;
   const seasons=['spring','summer','autumn','winter'];
   const caption=['春日','盛夏','金秋','冬雪'];
   const draw=n=>Math.floor(crypto.getRandomValues(new Uint32Array(1))[0]*n/4294967296);
@@ -191,7 +195,7 @@ const Atlas=(()=>{
       return;
     }
     if(i===4&&draft<0){
-      el('aboutSite').textContent='从半边街上山，登电视塔远眺合肥。到开福寺听林间鸟鸣，再去动物园看长颈鹿和松鼠猴。';
+      el('aboutSite').textContent='从半边街上山，登电视塔远眺合肥。沿途逛开福寺和动物园，或去北雁湖等翠鸟。';
       return;
     }
     el('aboutSite').textContent=i===4&&draft>=2?
@@ -203,9 +207,9 @@ const Atlas=(()=>{
   }
   function select(i){
     selected=i;window.XY_BOOT?.select(i);
-    const [name,location]=data[i];
-    el('destination').textContent=name;
-    el('district').textContent=location;
+    root.classList.toggle('shushanLake',shushanLake.sites.includes(i));
+    el('destination').textContent=title(i);
+    el('district').textContent=data[i][1];
     description(i);
     el('period').hidden=i!==4&&i!==5;
     // Point to night mode without adding a second set of controls on phones.
@@ -229,13 +233,14 @@ const Atlas=(()=>{
     const priority=i===(place??4)?'high':'low';
     return '<button class="region" data-scene="'+i+'"><img alt="" fetchpriority="'+priority+'" src="'+path(art)+'">'+
       '<span>'+data[i][0]+'</span><b class="mapStage">'+
-      (i===4?summit+'44 站 · 全山':i===8?'环湖 5.6 km':i===6?'1:1 重构':excavator+'可游览')+'</b></button>';
+      (i===4?summit+'44 站 · 全山':i===8?'15 站 · 环湖':i===6?'1:1 重构':excavator+'可游览')+'</b></button>';
   }
   function open(place,enter){
     current=place;
     if(!el('regions').children.length){
       el('atlasBrand').innerHTML=document.querySelector('header .brand').innerHTML;
-      el('regions').innerHTML=ids.map(i=>regionCard(i,place)).join('');
+      el('regions').innerHTML='<div class="pairedRegion" role="group" aria-label="'+shushanLake.name+'，选择出发地">'+
+        regionCard(4,place)+regionCard(8,place)+'</div>'+otherRegions.map(i=>regionCard(i,place)).join('');
       root.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>select(+b.dataset.scene));
       el('sunrise').onclick=()=>select(4);el('moonlight').onclick=()=>select(5);
     }
@@ -281,8 +286,8 @@ const Atlas=(()=>{
     el('loading').classList.toggle('entering',!progress);
     el('loading').classList.toggle('lakeLoading',i===3);
     el('loadError').hidden=true;
-    el('loadPlace').textContent=data[i][0];
-    el('loadTech').textContent=i===8?'北雁湖 · 环湖观鸟':i===7?'淠河 · 分流岛观鹰':i===6?'巢湖 · 水上观鸟':i>=4?caption[season]+' · '+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
+    el('loadPlace').textContent=title(i);
+    el('loadTech').textContent=i===8?'北雁湖 · '+caption[season]:i===7?'淠河 · 分流岛观鹰':i===6?'巢湖 · 水上观鸟':i>=4?'大蜀山 · '+caption[season]+(i===5?'夜观':'日间'):classic?'自然观察':i===0?'3D 高斯泼溅':data[i][1];
     el('loadStage').textContent=progress&&!i&&!classic?'正在加载高斯林景':'正在准备观鸟地';
     el('loadState').textContent='加载中…';
     const coverView=el('atlasView'),panel=el('loadView');
@@ -315,5 +320,5 @@ const Atlas=(()=>{
     select(place);
     enterSelected();
   }
-  return {seasonal,first,open,startField,mountGates,hasGate,takeGate,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
+  return {shushanLake,seasonal,first,open,startField,mountGates,hasGate,takeGate,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();

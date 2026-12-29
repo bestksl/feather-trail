@@ -47,7 +47,7 @@ const Scouting=(()=>{
     if(log.textContent!==badge)log.textContent=badge;
     if(active){
       const b=sight();
-      const label=b?birds[b.id].name+' · '+Math.round(b.depth)+' m':'4× 双筒 · 寻找停鸟';
+      const label=b?birds[b.id].name+' · '+Math.round(World.bearing(b.x,b.y,b.z).range)+' m':'4× 双筒 · 寻找停鸟';
       if(by('scopeInfo').textContent!==label)by('scopeInfo').textContent=label;
     }
   }

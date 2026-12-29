@@ -67,7 +67,7 @@ const BirdWalk=(()=>{
     const current=plan===active;
     const done=current&&complete();
     const rows=plan.stops.map(({point,id,bird,radius},i)=>{
-      const distance=Math.round(dist(cam,point));
+      const distance=Math.round(World.metres(dist(cam,point)));
       const note=id?(bird==null?'已拍风景':'已拍 · '+birds[bird].name):cam.place===5?point.night:point.day;
       return '<button data-walk="'+i+'"><b>'+(id?'✓':i+1)+'</b><span><strong>'+point.name+'</strong><small>'+note+'</small></span><em>'+
         (dist(cam,point)<=radius?'已到站':distance+' m')+'</em></button>';

@@ -94,11 +94,13 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           }
         }
         if(!(beats[0]>beats[1]&&beats[1]>=8))throw Error('aviary beat counts '+beats);
-        for(const t of [0,4,7,11,15,18,23]){
+        // The old crossing ellipses put birds 5 and 10 only 7 cm apart at 407 s.
+        for(const t of [0,4,7,11,15,18,23,407,1100,3600]){
           World.field.prepare(t,[],camera);
           if(!wings.visible||!body.visible)throw Error('aviary hidden near entrance');
           for(let i=0;i<body.count;i++){
             const c=at(body,i),v=at(head,i).sub(c);
+            for(let j=0;j<i;j++)if(c.distanceTo(at(body,j))<1.2)throw Error('aviary collision '+[t,i,j]);
             if((c.x-birds.x)*v.z-(c.z-birds.z+26)*v.x<1)throw Error('backwards aviary bird');
             for(const side of [-1,1]){
               const p=at(wings,2*i+(side>0?1:0),side*.37);
@@ -377,15 +379,15 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
       for(const o of World.field.scene.children){if(o.name==='乔木')ntree+=o.count;if(o.name==='林冠')canopy+=o.count;if(o.name==='林下蕨丛')ferns+=o.count;}
       const c=World.cam;Object.assign(c,{x:from.x,z:from.z,y:1.62+S.floor(from.x,from.z)});
       let steps=0,stalled=0;const q=ParkRoute.plan(from.x,from.z,21);
-      for(let t=0;t<420&&steps<q.length-1;t++){
+      for(let t=0;t<420/ParkRoute.units(c.place)&&steps<q.length-1;t++){
         while(steps<q.length-1&&Math.hypot(q[steps][0]-c.x,q[steps][1]-c.z)<.8)steps++;
         if(steps>=q.length-1)break;
         c.yaw=Math.atan2(q[steps][0]-c.x,c.z-q[steps][1]);
         if(World.walk(0,1,1/30,false)<1e-5)stalled++;
       }
-      const bb=S.zooBridge,bi=33,bp0=bb.pts[0],bp1=bb.pts[bb.pts.length-1];
+      const bb=S.zooBridge,bi=bb.mast,bp0=bb.pts[0],bp1=bb.pts[bb.pts.length-1];
       const bridgePlan=ParkRoute.planTo(bp0[0],bp0[1],bp1);
-      const bridge={len:+bb.total.toFixed(0),n:bb.pts.length,rise:+(bb.ys[bi]-S.ground(bb.pts[bi][0],bb.pts[bi][1])).toFixed(1),
+      const bridge={deck:+((bb.ys[bi]+.04)/S.scale).toFixed(2),len:+bb.total.toFixed(0),n:bb.pts.length,rise:+(bb.ys[bi]-S.ground(bb.pts[bi][0],bb.pts[bi][1])).toFixed(1),
         floor:+(S.floor(bb.pts[bi][0],bb.pts[bi][1])-bb.ys[bi]).toFixed(2),plan:bridgePlan?bridgePlan.length:0};
       const tt=S.tower,ta=tt.start-.09,tb=tt.start+5.42;
       const tg=[tt.x+Math.cos(ta)*(tt.stairOut+.5),tt.z+Math.sin(ta)*(tt.stairOut+.5)];
@@ -412,7 +414,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
     assert.ok(data.ntree>=20000&&data.canopy>=80000&&data.ferns>=4000,'forest density');
     assert.ok(data.walked.steps>30&&data.walked.stalled===0,'walk '+JSON.stringify(data.walked));
     assert.deepEqual(data.shuttleBad,[],'shuttle stops');assert.deepEqual(data.rideBad,[],'bike routes');
-    assert.equal(data.bridge.n,61);assert.ok(data.bridge.len>=360&&data.bridge.len<=380,'bridge length');assert.ok(data.bridge.rise>=12,'bridge deck');assert.equal(data.bridge.floor,0);assert.ok(data.bridge.plan>100,'bridge plan');
+    assert.equal(data.bridge.n,61);assert.ok(data.bridge.len>=360&&data.bridge.len<=380,'bridge length');assert.equal(data.bridge.deck,81.5,'tower deck elevation');assert.ok(data.bridge.rise>10&&data.bridge.rise<12,'deck clearance at tower');assert.equal(data.bridge.floor,0);assert.ok(data.bridge.plan>100,'bridge plan');
     for(const s of data.out){assert.ok(s.w&&s.zone!=null&&s.c&&Math.abs(s.f-s.H)<.15);assert.ok(s.t<2);}
     for(let i=0;i<44;i++)assert.ok(data.out[i].zone===i,i);
     assert.ok(data.tower);assert.ok(data.bounds[1]-data.bounds[0]===3880);
@@ -536,7 +538,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           if(depth()<threshold-.2)throw Error('walked through rail '+[i,sign,depth()]);
         }
         place(0,g.spawn);
-        for(let k=0;k<(g.spawn-threshold+3)*7;k++)World.walk(0,1,.05,false);
+        for(let k=0;k<(g.spawn-threshold+3)*7/ParkRoute.units(cam.place);k++)World.walk(0,1,.05,false);
         if(depth()>threshold-2)throw Error('walk stopped short '+i);
         place(0,g.spawn);
         FieldDrive.navigate({...point(0,threshold-5),name:'门内'});
@@ -569,7 +571,7 @@ const site=new URL(process.argv[2]);assert.equal(site.hostname,'127.0.0.1');
           // Same substeps, sliding, terrain and collider checks as the joystick.
           for(let j=0;j<n;j++){
             const y=cam.y;
-            World.walk(0,1,length/n/3.05,false);
+            World.walk(0,1,length/n/(3.05*ParkRoute.units(cam.place)),false);
             if(Math.abs(cam.y-y)>.85)throw Error('abrupt height change '+[cam.x,cam.z,y,cam.y]);
             if(surfaced&&pavement(cam.x,cam.z,-999)<=bed(cam.x,cam.z,-999))
               throw Error('lost paved approach '+[cam.x,cam.z]);

@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['新增北雁湖，沿花田、杉林和三座桥寻找湿地水鸟。','巢湖中庙岸边能看见倒影，快艇和游船驶过会带起水花。','九张地图的风声和树影更自然了。停下脚步，看看麻雀轮流上树、落地觅食。'];
+  const notes=['白天单人游览时，打开山湖总览，从南门步行或骑车往返大蜀山和北雁湖。','去雪林里的观景桥看猛兽，或走上桃花岛木台看水鸟。','大蜀山的听声、对焦和地图距离采用同一比例。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

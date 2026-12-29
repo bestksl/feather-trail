@@ -106,7 +106,7 @@ const maps=['woods','orchard','niujiao','autumn','shushan','night','laoshan','he
                 if(!inside([a,b])||!inside([c,h])){start=true;continue}
                 if(start)Object.assign(cam,{x:a,z:b,y:World.footing(a,b)+1.62,blocked:false});
                 cam.yaw=Math.atan2(dx,-dz);
-                World.walk(0,1,d/n/(TrailGS.active?1.94:3.05),false);
+                World.walk(0,1,d/n/(TrailGS.active?1.94:3.05)/ParkRoute.units(cam.place),false);
                 if(hypot(cam.x-c,cam.z-h)>.003){
                   if(blocks.length<12)blocks.push([i,name,+cam.x.toFixed(2),+cam.z.toFixed(2),cam.steep]);
                   start=true;

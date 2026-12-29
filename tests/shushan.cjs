@@ -69,10 +69,10 @@ async function run(browser,width,height,mobile){
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:45000});
     await p.waitForFunction(()=>!document.querySelector('#atlas').hidden&&
       [...document.querySelectorAll('#atlasView,.region img')].every(im=>im.complete&&im.naturalWidth));
-    assert.equal(await p.textContent('#destination'),'大蜀山');
+    assert.equal(await p.textContent('#destination'),'大蜀山·北雁湖');
     assert.equal(await p.getAttribute('#sunrise','aria-pressed'),'true');
     assert.match(await p.textContent('#aboutSite'),/环山路|蜀峰湾|火山|电视塔/);
-    assert.deepEqual(await p.locator('[data-scene]').evaluateAll(nodes=>nodes.map(n=>+n.dataset.scene).sort()),[0,1,2,3,4,6,7]);
+    assert.deepEqual(await p.locator('[data-scene]').evaluateAll(nodes=>nodes.map(n=>+n.dataset.scene).sort()),[0,1,2,3,4,6,7,8]);
     assert.equal(await p.getAttribute('[data-season=random]','aria-pressed'),'true');
     await shot('menu');
     await enter(4);

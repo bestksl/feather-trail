@@ -137,11 +137,41 @@ visit.step(t+12.1,null,viewer(visitor.x-1,0,1,visitor.z));
 assert.equal(visit.sample(143,t+12.1).mode,'flight');
 visit.step(t+26);assert.ok(visit.ids().includes(143));
 
+// Use the game's survey conversion for both listening and bearing. No
+// renderer is started, and we can change the map during one test run.
+function listener(position){
+  const scripts=['hearing','parkroute','world'].map(name=>
+    fs.readFileSync(path.join(__dirname,'../web',name+'.js'),'utf8')).join('\n');
+  const state=vm.runInNewContext(scripts+'\nconst {cam}=World;({World,cam,CallTrail})',{
+    THREE:require('../web/three.js'),Wildlife:{residents:[]},Shushan:{scale:.75},
+    document:{getElementById(){}},matchMedia:()=>({matches:false})});
+  Object.assign(state.cam,position);
+  return state;
+}
+{
+  const {World,cam,CallTrail:calls}=listener({x:0,y:0,z:0});
+  const bird={x:0,y:18,z:-24,id:4,key:4};
+  for(const place of [0,4,8,5,6,7,1,2,3]){
+    cam.place=place;
+    const mountain=place===4||place===5;
+    const {az,el,range}=World.bearing(bird.x,bird.y,bird.z);
+    assert.equal(range,mountain?40:30);
+    assert.equal(az,0);assert.equal(el,Math.atan2(18,24));
+    assert.equal(calls.local({...bird,y:0,z:50}),!mountain);
+    calls.heard(4,4,2);
+    assert.equal(calls.options([bird])[0].range,range);
+    calls.start(bird);
+    assert.equal(calls.cue([bird],1).range,range);
+    assert.equal(!!calls.cue([{...bird,y:0,z:55}],2),!mountain);
+    calls.reset();
+  }
+  console.log('PASS live map changes preserve heading and elevation, with metric song and tracking radii');
+}
+
 // Keep one keyed caller in its original territory through a real approach,
 // ordinary moves and offscreen rotations. Other birds remain independent.
 {
-  const tracking=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/hearing.js'),'utf8')+'\nCallTrail',{
-    World:{bearing:(x,y,z)=>({az:0,el:0,range:x}),scale:()=>100},cam:{w:640,h:320}});
+  const tracking=listener({x:0,y:1,z:0,w:640,h:320}).CallTrail;
   const w=setup([[0,1,0],[3,1,0],[6,1,0],[9,1,0]],tracking);
   tracking.start({id:18,key:18,x:0,y:1,z:0});
   let alarms=0,maxRange=0;
@@ -184,8 +214,7 @@ visit.step(t+26);assert.ok(visit.ids().includes(143));
 // over a nearby perch behind the photographer.
 {
   const ear={x:0,y:1.6,z:0,w:844,h:390};
-  const calls=vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../web/hearing.js'),'utf8')+'\nCallTrail',{
-    cam:ear,World:{scale:()=>100,bearing:(x,y,z)=>({az:0,el:0,range:Math.hypot(x-ear.x,y-ear.y,z-ear.z)})}});
+  const calls=listener(ear).CallTrail;
   const bird=(id,key,x)=>({id,key,x,y:ear.y,z:0});
   const far=bird(19,19,400),near=bird(19,'loop',-14),peer=bird(23,'second',21),edge=bird(21,21,60);
   const field=[far,edge,peer, {...bird(18,18,1),flight:true},{...bird(0,0,2),action:{feeding:true}},

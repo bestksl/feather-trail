@@ -56,7 +56,9 @@ for w in ways.values():
     # Low sheds disappear behind the park belt. Keep outlying residential
     # estates and larger footprints to give each shore its own skyline.
     if not (-940 < x < 1160 and -1230 < z < 1170):
-        if poly.area < 240 or use not in ('residential', 'apartments', 'commercial', 'yes'):
+        # Keep the low street fronts in the gap between the estates and the hill.
+        front = -2080 < z < -700 and 0 < x < 1800 and use in ('industrial', 'retail', 'school', 'house')
+        if not (front and poly.area >= 115) and (poly.area < 240 or use not in ('residential', 'apartments', 'commercial', 'yes')):
             continue
     a, b, c = list(poly.minimum_rotated_rectangle.exterior.coords)[:3]
     kind = 1 if use in ('residential', 'apartments') else 2 if use in ('warehouse', 'industrial') else 0
@@ -64,20 +66,34 @@ for w in ways.values():
         height = round(float(tags.get('height') or 3.1 * float(tags.get('building:levels', 0))))
     except ValueError:
         height = 0
+    if not height and use == 'house' and z < -1230:
+        height = 7
     buildings.append([x, z, round(b[0]-a[0]), round(b[1]-a[1]),
                       round(hypot(c[0]-b[0], c[1]-b[1])), kind, height])
 
 # Render only the surface street network outside the playable park. Union the
 # carriageways before clipping so neighbouring ways share their intersections.
-extent = box(-1940, -1690, 1940, 1690)
+# Include the Fushan Rd to Wangjiang West Rd approach in the skyline.
+# These roads are scenery; only the paths inside the park are navigable.
+extent = box(-1940, -1690, 1940, 1690).union(box(-460, -2240, 2350, -1500))
 widths = {'motorway': 14, 'trunk': 12, 'primary': 11, 'secondary': 9, 'tertiary': 7}
 lanes = []
 for way in ways.values():
     tags = way.get('tags', {})
     kind = tags.get('highway')
-    if kind not in widths or tags.get('tunnel') == 'yes' or tags.get('layer', '0') != '0':
+    if tags.get('tunnel') == 'yes' or tags.get('layer', '0') != '0':
         continue
-    width = widths[kind]
+    if kind in ('service', 'residential'):
+        # Only retain local streets on the approach. Exclude short driveways.
+        line = points(way)
+        if len(line) < 2 or LineString(line).length < 88 or not any(
+                -2110 < z < -610 and 15 < x < 1710 for x, z in line):
+            continue
+        width = 6 if kind == 'service' else 8
+    elif kind in widths:
+        width = widths[kind]
+    else:
+        continue
     if tags.get('lanes', '').isdigit():
         width = min(19, max(5, 3.3 * int(tags['lanes']) + .6))
     if kind == 'tertiary' and 'oneway' not in tags:
@@ -106,7 +122,7 @@ def rings(shape):
 
 
 # Space the tree belts along real verges, leaving crossings and facades open.
-verge = asphalt.buffer(5, join_style='bevel').boundary.intersection(box(-1120, -1170, 1130, 1060))
+verge = asphalt.buffer(5, join_style='bevel').boundary.intersection(box(-1120, -1170, 1130, 1060).union(box(-290, -2200, 1860, -1000)))
 verge = verge.difference(mask.buffer(4, join_style='mitre'))
 trees = [coords(l.simplify(1.3)) for l in get_parts(verge) if l.length >= 48]
 streets = dict(surface=rings(asphalt), kerbs=rings(kerbs), trees=trees)

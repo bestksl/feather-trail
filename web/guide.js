@@ -2,6 +2,22 @@
 const Guide=(()=>{
   const rarity=['常见','少见','稀有','珍稀'];
   const mountain=site=>site===4||site===5;
+  // A guide filter, never a scene or a saved place. Shared species appear
+  // once, with the same local completion rules as each area's own checklist.
+  const combined=-2,{sites,name}=Atlas.shushanLake;
+  const areas=b=>sites.filter(i=>belongsHere(i,b));
+  const included=(site,b)=>site===combined?areas(b).length>0:site<0||belongsHere(site,b);
+  const photographed=(site,b)=>site===combined?areas(b).some(i=>recorded(i,b)):site<0?!!journal[b.id]:recorded(site,b);
+  function startArea(b){
+    const available=areas(b),preferred=ready?cam.place:Atlas.selected;
+    return available.includes(preferred)?preferred:available[0];
+  }
+  function siteOptions(){
+    const option=i=>'<option value="'+i+'">'+habitats[i][0]+'</option>';
+    return '<option value="-1">所有地图</option><option value="'+combined+'">'+name+'</option>'+
+      '<optgroup label="分区">'+sites.map(option).join('')+'</optgroup>'+
+      habitats.map((_,i)=>sites.includes(i)?'':option(i)).join('');
+  }
   const seasonText=(b,site)=>(mountain(site)||site===8)?({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||'四季':'';
   const number=b=>String(b.id+1).padStart(3,'0');
   const tier=b=>b.tier==null?'常驻':rarity[b.tier];
@@ -39,8 +55,8 @@ const Guide=(()=>{
   const pageSize=()=>touchDisplay.matches||innerHeight<580||innerWidth<720?8:15;
   let filter;
   function card(b,site,inGuide=false){
-    const p=journal[b.id],done=site>=0?recorded(site,b):!!p;
-    const status=done&&p?'最佳 '+Number(p.score)+' 分':site<0?habitats[b.place][0]:
+    const p=journal[b.id],done=photographed(site,b);
+    const status=done&&p?'最佳 '+Number(p.score)+' 分':site===combined?areas(b).map(i=>habitats[i][0]).join(' / '):site<0?habitats[b.place][0]:
       !inGuide&&b.tier!=null&&site!==7&&!(site===4&&Wildlife.grove(b.id))?'正在来访':localHint(b.id,site)||'本地待拍';
     return '<button class="birdCard '+(done?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(done?'已拍':'未拍')+'，'+status+'">'+
       (inGuide?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
@@ -52,13 +68,13 @@ const Guide=(()=>{
   // Photo records and all display data are read again from the current album.
   function navigation({site,q,state,rank,page,bird}){
     const index=(n,max)=>Number.isInteger(n)&&n>=0&&n<max?n:-1;
-    site=index(site,habitats.length);
+    if(site!==combined)site=index(site,habitats.length);
     const term=typeof q==='string'&&q.length<=70?q.trim().toLowerCase().replace(/^#/,''):'';
     const known=term&&birds.some(b=>b.name.includes(term)||b.latin.toLowerCase().includes(term)||
       b.family?.includes(term)||(/^\d{1,3}$/.test(term)&&Number(term)===b.id+1));
     const result={site,q:known?q:'',state:['lit','unseen','new'].includes(state)?state:'all',
       rank:index(rank,rarity.length+1),page:Math.max(0,index(page,birds.length))};
-    if(index(bird,birds.length)>=0&&(site<0||belongsHere(site,birds[bird])))result.bird=bird;
+    if(index(bird,birds.length)>=0&&included(site,birds[bird]))result.bird=bird;
     return result;
   }
   function resume(target){
@@ -73,7 +89,7 @@ const Guide=(()=>{
     panel('我的图鉴',anyCount()+' / '+birds.length+' 种已拍',
       '<div class="guideTools"><div class="indexTabs">'+[['all','全部'],['lit','已拍'],['unseen','未拍'],['new','新增']].map(([k,v])=>'<button data-state="'+k+'">'+v+'</button>').join('')+'</div>'+
       '<label class="guideFind">'+icon('search')+'<input type="search" id="findBird" maxlength="70" placeholder="鸟名、学名、编号" aria-label="搜索鸟名、学名或编号"></label>'+
-      '<select id="guideSite" aria-label="按观鸟地筛选"><option value="-1">所有地图</option>'+options(habitats.map(h=>h[0]))+'</select>'+
+      '<select id="guideSite" aria-label="按观鸟地筛选">'+siteOptions()+'</select>'+
       '<select id="guideRank" aria-label="按稀有度筛选"><option value="-1">稀有度</option>'+options([...rarity,'常驻'])+'</select>'+
       '<button class="exportBtn" id="manageSave">'+icon('download')+'备份与恢复</button></div>'+
       '<div id="guideScroll"><div class="birdGrid" id="guideGrid"></div></div><div class="guideFoot"><span id="resultCount" aria-live="polite"></span><div class="pager">'+
@@ -94,9 +110,10 @@ const Guide=(()=>{
   }
   function render(){
     const {state,site,rank}=filter,q=filter.q.toLowerCase().trim().replace(/^#/,'');
-    $('panelMeta').textContent=(site<0?anyCount()+' / '+birds.length:count(site)+' / '+localBirds(site).length)+' 种已拍';
-    const list=birds.filter(b=>(state==='new'?b.id>=360:state==='all'||(site<0?!!journal[b.id]:recorded(site,b))===(state==='lit'))&&
-      (site<0||belongsHere(site,b))&&(rank<0||(b.tier??4)===rank)&&
+    const roster=birds.filter(b=>included(site,b));
+    $('panelMeta').textContent=roster.filter(b=>photographed(site,b)).length+' / '+roster.length+' 种已拍';
+    const list=roster.filter(b=>(state==='new'?b.id>=360:state==='all'||photographed(site,b)===(state==='lit'))&&
+      (rank<0||(b.tier??4)===rank)&&
       (!q||b.name.includes(q)||b.latin.toLowerCase().includes(q)||b.family?.includes(q)||Number(q)===b.id+1));
     const size=pageSize(),pages=Math.max(1,Math.ceil(list.length/size));
     const page=filter.page=clamp(filter.page,0,pages-1);
@@ -141,8 +158,8 @@ const Guide=(()=>{
       (!actions.length&&!moments.length?'<div class="captionLine">拍摄时自动记录不同动作</div>':'');
   }
   function detail(id,selection=-1,fromGuide=false){
-    const b=birds[id],site=selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:b.place;
-    const p=(selection<0||recorded(site,b))?journal[id]:null,shot=p&&photos.find(x=>x.id===p.id);
+    const b=birds[id],site=selection===combined?startArea(b):selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:b.place;
+    const p=photographed(selection,b)?journal[id]:null,shot=p&&photos.find(x=>x.id===p.id);
     const preview=p&&validImage(shot?.src||p.thumb);
     const season=(mountain(site)||site===8)&&Wildlife.periods(id);
     const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
@@ -172,7 +189,7 @@ const Guide=(()=>{
     }
     if($('guideLogin'))$('guideLogin').onclick=()=>FieldAccount.loginGuide(
       navigation({...(fromGuide?filter:{site:selection}),bird:id}));
-    $('follow').onclick=()=>chooseBird(id,selection>=0?selection:undefined);
+    $('follow').onclick=()=>chooseBird(id,selection===-1?undefined:site);
     if(!clip)return;
     const link=(href,text)=>{
       const a=document.createElement('a');

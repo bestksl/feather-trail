@@ -2,30 +2,83 @@
 // tree choose their LOD from the same root, including the off-centre sprays.
 const ForestLOD=(()=>{
   const T=THREE,{sin,cos,abs,min,max,floor}=Math;
+  // The middle of each bough remains on its branch. A shallow cup is
+  // still visible edge-on, with no extra foliage instances or draws.
+  function bough(){
+    const g=new T.PlaneGeometry(1,1,2,2),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i);
+      p.setXYZ(i,x*(1-.38*y*y),y-.14*x*x,-.51*x*x-.29*y*y);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
   function create({scene,clusters,ground,mobile,wood,season,seasonKey=season,treeKey,perchRoots,fronds,canopy}){
     const radius=mobile?96:134,spread=18;
-    const range={value:radius},focus={value:new T.Vector2(1e5,1e5)};
+    const range={value:radius},focus={value:new T.Vector2(1e5,1e5)},origin={value:new T.Vector2()};
     function install(material,kind){
       const previous=material.onBeforeCompile;
       material.customProgramCacheKey=()=> 'forest-'+kind+'-'+seasonKey;
       material.onBeforeCompile=shader=>{
         previous.call(material,shader);
-        shader.uniforms.treeRange=range;shader.uniforms.treeFocus=focus;
-        const far=kind==='far',anchor=kind==='limb'||kind==='orchard';
+        shader.uniforms.treeRange=range;shader.uniforms.treeFocus=focus;shader.uniforms.treeOrigin=origin;
+        const far=kind==='far',anchor=kind==='limb'||kind==='leaves'||kind==='orchard';
+        const leaf=far||kind==='leaves'||kind==='orchard';
+        // Overlap the crowns inside the existing submission radius. Erode
+        // their silhouettes in texture space so the pattern stays attached
+        // to the tree when the camera pans, including in a mirror pass.
+        if(leaf)shader.fragmentShader='varying float treeFade;\n'+shader.fragmentShader
+          .replace('#include <alphatest_fragment>',`
+            vec2 edgeUv=vMapUv-.5;
+            diffuseColor.a-=(1.-treeFade)*(.76+dot(edgeUv,edgeUv));
+            #include <alphatest_fragment>`);
         shader.vertexShader=`
           uniform float treeRange;
-          uniform vec2 treeFocus;
+          uniform vec2 treeFocus,treeOrigin;
+          ${leaf?'varying float treeFade;':''}
           ${anchor?'attribute vec2 trunkXZ;':''}
-          bool detailed(vec2 root){
-            vec2 d=root-cameraPosition.xz;
-            float r=treeRange-${spread}.0*fract(dot(root,vec2(.133,.219)));
-            return (r>0. && dot(d,d)<r*r) || all(lessThan(abs(root-treeFocus),vec2(.004)));
+          ${kind==='limb'?'attribute vec3 branchOffset;':''}
+          float detailWeight(vec2 root){
+            vec2 d=root-treeOrigin;
+            float r=max(0.,treeRange-${spread}.0*fract(dot(root,vec2(.133,.219))));
+            float gap=r*r-dot(d,d);
+            float fade=clamp(gap/max(144.,24.*r-144.),0.,1.);
+            return all(lessThan(abs(root-treeFocus),vec2(.004)))?1.:fade;
           }
         `+shader.vertexShader.replace('#include <project_vertex>',`
-          ${far?`vec4 mvPosition=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);
-            mvPosition.xy+=position.xy*vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+          float treeLevel=detailWeight(${anchor?'trunkXZ':'instanceMatrix[3].xz'});
+          ${leaf?`treeFade=min(1.,${far?'(1.-treeLevel)':'treeLevel'}*1.65);`:''}
+          ${kind==='trunk'?'transformed.xz*=min(1.,treeLevel*2.);':''}
+          ${kind==='limb'?'transformed-=branchOffset*(1.-min(1.,treeLevel*2.));':''}
+          ${far?`// Face the observer's position, so a pan or a tilted lens
+            // cannot rotate a whole hillside of trees in world space.
+            vec3 centre=instanceMatrix[3].xyz;
+            vec3 eye=cameraPosition-centre;
+            eye*=inversesqrt(max(.0001,dot(eye,eye)));
+            vec3 across=dot(eye.xz,eye.xz)>.000001?
+                normalize(vec3(eye.z,0.,-eye.x)):vec3(1.,0.,0.);
+            vec3 rise=cross(eye,across);
+            vec2 extent=vec2(instanceMatrix[0].x,instanceMatrix[1].y);
+            float above=eye.y*eye.y;
+            extent.y=mix(extent.y,min(extent.y,extent.x),above);
+            float lean=fract(dot(instanceMatrix[3].xz,vec2(.179,.317)))-.5;
+            vec2 card=(position.xy+vec2(.23*lean*(position.y+.5),0.))*extent;
+            vec4 mvPosition=modelViewMatrix*vec4(centre+across*card.x+rise*card.y,1.);
+            #ifdef USE_MAP
+              vMapUv.x=lean<0.?1.-vMapUv.x:vMapUv.x;
+            #endif
             gl_Position=projectionMatrix*mvPosition;`:'#include <project_vertex>'}
-          if(${far?'':'!'}detailed(${anchor?'trunkXZ':'instanceMatrix[3].xz'}))gl_Position=vec4(2.,2.,2.,1.);`);
+          if(${leaf?'treeFade<=0.':'treeLevel<=0.'})gl_Position=vec4(2.,2.,2.,1.);`);
+        // bough.webp has a transparent lower fifth. Extend the fork down
+        // to its foot in that space so a far tree needs no extra geometry.
+        if(far&&material.map)shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+          float stem=1.-smoothstep(.27,.31,vMapUv.y);
+          float edge=abs(vMapUv.x-.5+.19*vMapUv.y);
+          stem*=1.-smoothstep(.009,.022,edge);
+          float trunk=stem*(1.-diffuseColor.a);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.086,.068,.052),trunk);
+          diffuseColor.a+=trunk;
+          #include <color_fragment>`);
         if(kind==='trunk')shader.vertexShader=shader.vertexShader.replace('#include <uv_vertex>',
           '#include <uv_vertex>\nvMapUv.y*=max(1.,instanceMatrix[1].y*.45);');
       };
@@ -43,7 +96,7 @@ const ForestLOD=(()=>{
     // 6 detailed trees x (10 root pieces + 15 fork pieces + 2 shoots)
     // plus 24 middle-distance trees x 4. Each pool has spare headroom.
     const twigs=pool('近林 · 根与枝',new T.CylinderGeometry(.33,1,1,5,1,true),wood,288);
-    const fans=pool('近林 · 透光枝梢',new T.PlaneGeometry(1,1),canopy,128);
+    const fans=pool('近林 · 透光枝梢',bough(),canopy,128);
     const ferns=pool('近林 · 根际',new T.PlaneGeometry(1,1),fronds,24);
     const pools=[twigs,fans,ferns],dummy=new T.Object3D(),ink=new T.Color();
     const up=new T.Vector3(0,1,0),dir=new T.Vector3(),axis=new T.Vector3();
@@ -107,7 +160,7 @@ const ForestLOD=(()=>{
           if(!winter)fan(fans,xx,yy+.045,zz,.26,.19,a,-.17,tone);
         }
       }
-      // The peach orchard has its own four-way fans. Do not double them.
+      // The peach orchard has its own flower clusters. Do not double them.
       if(kind===4||h<4.6)return;
       const n=fine&&!light?5:2;
       // Vary the origin and sweep of the decorative forks without moving
@@ -151,7 +204,7 @@ const ForestLOD=(()=>{
     function drawCells(camera){
       for(const m of active)m.visible=false;
       active.length=0;
-      const {x,z}=camera.position,r=range.value+.01;
+      const {x,y:z}=origin.value,r=range.value+.01;
       frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       if(focusCell!=null)show(focusCell);
       if(!range.value)return;
@@ -163,19 +216,27 @@ const ForestLOD=(()=>{
     }
     const facing=new T.Vector3(),previous=new T.Vector3();
     function update(camera,altitude,bird,freeze){
-      range.value=radius*min(1,max(0,(96-altitude)/36));
+      // Past the canopy the crossed vertical fans read as an X. Retain
+      // close detail on the 18 m deck and on the tracked bird at any height.
+      const {x,z}=camera.position;
+      // The main camera and water reflections use the same distance for LOD.
+      origin.value.set(x,z);
+      range.value=radius*min(1,max(0,(60-altitude)/36));
       choose(camera,altitude,bird,freeze);
       drawCells(camera);
     }
     function choose(camera,altitude,bird,freeze){
-      const {x,z}=camera.position,high=altitude>=25,key=bird?.tree,subject=bird&&!bird.flight?bird.key:null;
+      const {x,y:z}=origin.value,key=bird?.tree,subject=bird&&!bird.flight?bird.key:null;
+      // Varying ground height must not cycle all the fine branches at 25 m.
+      const high=lastHigh===undefined?altitude>=25:lastHigh?altitude>24:altitude>=26;
       const moving=(x-lastX)**2+(z-lastZ)**2;
       facing.setFromMatrixColumn(camera.matrixWorld,2).negate();
       const turn=previous.dot(facing);
       const refocus=key!==lastKey||subject!==lastBird;
       if(freeze&&!refocus&&moving<4&&turn>.95&&high===lastHigh)return;
-      const light=mobile&&((typeof FramePace!=='undefined'&&FramePace.scale<.84)||
-        (typeof SceneQuality!=='undefined'&&SceneQuality.level==='low'));
+      // FramePace varies render resolution, sometimes several times while
+      // standing still. Only an explicit quality change can prune a tree.
+      const light=mobile&&typeof SceneQuality!=='undefined'&&SceneQuality.level==='low';
       if(moving<.36&&turn>.994&&!refocus&&light===lastLight&&abs(lastZoom-camera.zoom)<.2&&lastHigh===high)return;
       lastX=x;lastZ=z;previous.copy(facing);lastKey=key;lastLight=light;lastZoom=camera.zoom;lastHigh=high;
       lastBird=subject;
@@ -208,14 +269,14 @@ const ForestLOD=(()=>{
           if(priority||d<=(old===2?16:12))near.push(tree);else middle.push(tree);
         }
       }
-      if(altitude<25){
+      if(!high){
         for(let a=floor((x-38)/128);a<=floor((x+38)/128);a++)
           for(let b=floor((z-38)/128);b<=floor((z+38)/128);b++){
             const id=a*256+b;
             if(id!==focusCell)scan(clusters.get(id),false);
           }
       }
-      if(target)scan(clusters.get(focusCell),altitude>=25);
+      if(target)scan(clusters.get(focusCell),high);
       near.sort((a,b)=>b.score-a.score);
       if(near.length>limit)middle.push(...near.splice(limit));
       middle.sort((a,b)=>b.score-a.score);
@@ -233,5 +294,5 @@ const ForestLOD=(()=>{
     }
     return {install,update};
   }
-  return {create};
+  return {create,bough};
 })();
