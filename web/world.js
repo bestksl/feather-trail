@@ -82,8 +82,8 @@ const World = (() => {
     try{masks[key]=g.getImageData(0,0,size,size).data}catch{/* Raw file URL */}
   }
   function insideMask(b,x,y){
-    if(b.rig)return BirdFlight.hit(b,x,y);
     if(b.water&&y>b.water.cut)return false;
+    if(b.rig)return BirdFlight.hit(b,x,y);
     const fx=(x-b.left)/b.sw;
     let v=(y-b.sy)/b.sh,u=b.flip?1-fx:fx;
     if(b.tilt){
@@ -451,6 +451,9 @@ const World = (() => {
   // Resolve each component separately so a diagonal step slides along a bank.
   // Substeps prevent tunnelling through trunks after a long animation frame.
   function clear(x,z,radius=.24){
+    // The first foraging route can be sampled while terrain is loading.
+    // Stay on its reserved strip until there is a map to check against.
+    if(!land)return false;
     if(land.openGround)return land.openGround(x,z,radius);
     if(!Trail.walkable(x,z,cam.place,radius))return false;
     if(typeof ParkRoute!=='undefined')return ParkRoute.clearOfObstacles(x,z,radius,belowBridge(x,z));
@@ -566,7 +569,7 @@ const World = (() => {
     for(const key of Object.keys(images)){
       const id=Number(key);
       if(!(id>=30)||live.has(id)||images[id].cancel)continue;
-      attention?.forget(id);
+      attention?.forget(id);feathers.delete(id);
       const mesh=flockMeshes.get(id);
       if(mesh){
         mesh.traverse(o=>{o.geometry.dispose();o.material.dispose()});
@@ -588,6 +591,16 @@ const World = (() => {
   }
   const feathers=new Map();
   let flightCenter,attention;
+  let restCenter;
+  function foldedRig(key,b,im,plate,eye,facing,water,compact){
+    const k='folded:'+(im.form?.key??plate)+':'+key+(water?':float':'')+(compact?':small':'');
+    if(!rigs.has(k)){
+      const rig=BirdFlight.folded(b,im,masks[plate],eye,facing>0,water,compact);
+      if(!rig)return null;
+      rig.key=k;rigs.set(k,rig);
+    }
+    return rigs.get(k);
+  }
   function owlAlarm(a,t){return attention?.owlAlarm(a,t,cam,screened)??0}
   function pose(b,t,a=Wildlife.sample(b.id,t),key=b.id){
     const id=b.id,model=Wildlife.flightModel(id);
@@ -667,7 +680,12 @@ const World = (() => {
       const restX=(eye[0]-b.fx)*base*((sign>0)===right?1:-1);
       const restY=(b.fy-eye[1])*restH;
       const length=axis*rig.bodyScale;
-      const frame=BirdFlight.project(rig,a,camera,cam,scale(),length,restX,restY,restH);
+      let contact;
+      if(a.bearing!=null&&masks[plate]){
+        const seat=foldedRig(key,b,im,plate,eye,facing,a.floating);
+        if(seat)contact=seat.pose(a,camera,cam,scale(),base,0,false,true);
+      }
+      const frame=BirdFlight.project(rig,a,camera,cam,scale(),length,restX,restY,restH,contact);
       if(a.submerged)frame.visible=false;
       return {id,key,x,y,z,mode,air,guest:a.guest,wing,flight,rig,rigKey,length,fish:a.fish,spray:a.spray,
         flip:a.dx*Math.cos(cam.yaw)+a.dz*Math.sin(cam.yaw)<0,
@@ -684,7 +702,7 @@ const World = (() => {
     if(water&&!water.wading){
       // Project the local path tangent, not the end-to-end chord. Including
       // the depth derivative keeps the sign correct at the edges of the FOV.
-      const p=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+      const p=(restCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
       const m=camera.matrixWorldInverse.elements;
       const side=(a.dx*m[0]+a.dz*m[8])*(-p.z)+p.x*(a.dx*m[2]+a.dz*m[10]);
       const speed=Math.hypot(a.dx,a.dz);
@@ -700,8 +718,38 @@ const World = (() => {
     if(water?.wading&&(water.strike||water.contact))
       Fishing.alignStrike(a,b,w,h,gripFor(id,egretRight),camera.matrixWorld.elements);
     if(a.rear&&!images['owl'+id]?.naturalWidth)a.rear=false;
-    let glance=null;
-    if(!reduce&&!water&&!a.action?.feeding&&(x-cam.x)**2+(z-cam.z)**2<169){
+    // A bird that fills the finder needs the same joints at 25 m as at
+    // 5 m. Cull before posing and ease the extra motion in over 10–41 px.
+    const local=(restCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+    const depth=-local.z,s=scale()/Math.max(.01,depth);
+    const sw=s*w,sh=s*h;
+    const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
+    const left=cam.w/2+s*local.x-pivotX*sw,sy=cam.h/2-s*local.y-pivotY*sh;
+    const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
+    const visible=inFrame&&!(water?.dive&&water.feed>=.99);
+    let glance=null,tilt=a.tilt;
+    // The same world-space heading is used at wide angle and in the
+    // finder. Keep a cheap silhouette for dots, never skin off-screen.
+    if(a.bearing!=null&&masks[plate]&&!a.rear&&!water?.wading&&!a.action?.feeding&&!a.fish&&
+        a.action?.crest==null&&a.action?.probe==null){
+      const size=s*Math.max(base,restH);
+      if(depth>.08&&size>10&&Math.abs(s*local.x)<cam.w*.5+size&&Math.abs(s*local.y)<cam.h*.5+size){
+        const rig=foldedRig(key,b,im,plate,eye,facing,a.floating,size<72);
+        if(rig){
+          const d=reduce?0:Math.max(0,Math.min(1,(size-10)/31));
+          const calling=typeof CallTrail!=='undefined'&&CallTrail.singing?.(id,key);
+          const frame=rig.pose(a,camera,cam,scale(),base,d*d*(3-2*d),calling);
+          const inFrame=frame.visible;
+          if(water){
+            water.cut=cam.h/2-s*(local.y+(water.line-a.y)/Math.max(.01,camera.matrixWorld.elements[5]));
+            if(water.dive&&water.feed>=.99)frame.visible=false;
+          }
+          return {id,key,x,y:a.y,z,mode,air,wing,flight:false,rig,rigKey:rig.key,length:base,plate,
+            heading:a.bearing,water,dx:a.dx,dz:a.dz,inFrame,maskKey:id,tree:a.tree,guest:a.guest,
+            shared:a.shared,wait:a.wait,action:a.action,stage:a.action?.stage,flip,...frame};
+        }
+      }
+    }else if(!reduce&&!water&&!a.action?.feeding&&(x-cam.x)**2+(z-cam.z)**2<169){
       const owl=Wildlife.owlStop(id)!=null;
       if(owl||b.motionScale<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
         attention??=BirdFlight.attention();
@@ -729,28 +777,21 @@ const World = (() => {
       glance=rig;
     }
     let [ex,ey]=glance?.eye||eye;
-    const pivotX=flip?1-b.fx:b.fx,pivotY=b.fy;
     // A bird leans about its feet. Use the same transform for the texture,
     // the eye and the inverse AF mask so it never slides off the perch.
-    if(a.tilt){
-      const c=Math.cos(a.tilt),s=Math.sin(a.tilt),dx=ex-b.fx,dy=(b.fy-ey)*h/w;
+    if(tilt){
+      const c=Math.cos(tilt),s=Math.sin(tilt),dx=ex-b.fx,dy=(b.fy-ey)*h/w;
       ex=b.fx+dx*c-dy*s;ey=b.fy-(dx*s+dy*c)*w/h;
     }
     const primary=[flip?1-ex:ex,ey];
     const other=glance?.far||BirdFlight.otherPupil(id);
     // Mirroring swaps the physical eyes. Order them in finder space.
     const pair=other?(flip?[[1-other[0],other[1]],primary]:[primary,[...other]]):null;
-    const local=new T.Vector3(x,y,z).applyMatrix4(camera.matrixWorldInverse);
-    const depth=-local.z,s=scale()/Math.max(.01,depth);
-    const sw=s*w,sh=s*h;
-    const left=cam.w/2+s*local.x-pivotX*sw,sy=cam.h/2-s*local.y-pivotY*sh;
     // The billboard's up vector is the lens up axis. Intersect it with
     // the actual water plane, so AF and the rendered silhouette agree.
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
-    const inFrame=depth>.08&&left+sw>0&&left<cam.w&&sy+sh>0&&sy<cam.h;
-    const visible=inFrame&&!(water?.dive&&water.feed>=.99);
     return {id,key,x,y,z,mode,air,visible,water,egretRight,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
-      action:a.action,stage:a.action?.stage,tree:a.tree,clinging:!!a.trunk,tilt:a.tilt,shared:a.shared,wait:a.wait,
+      action:a.action,stage:a.action?.stage,tree:a.tree,clinging:!!a.trunk,tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,plate,pair,eye:pair?pair[0]:primary};
   }
   // Independent routes (family flocks, shared rooms, swimmers) can
@@ -1372,6 +1413,16 @@ const World = (() => {
     return new T.MeshBasicMaterial({map,side:T.DoubleSide,color:light[cam.place],
       alphaTest:.105,transparent:true,depthWrite:true,forceSinglePass:true});
   }
+  function clipWater(mesh){
+    const line=mesh.userData.line={value:-1000};
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.waterLine=line;
+      shader.vertexShader='varying float altitude;\n'+shader.vertexShader.replace('#include <project_vertex>',
+        'altitude=(modelMatrix*vec4(position,1.)).y;\n#include <project_vertex>');
+      shader.fragmentShader='varying float altitude; uniform float waterLine;\n'+shader.fragmentShader.replace('#include <map_fragment>',
+        'if(altitude<waterLine)discard;\n#include <map_fragment>');
+    };
+  }
   function prepare(t,group,lens=camera,output=null,locked=cam.focusKey,capture=false){
     for(const o of flockMeshes.values())o.visible=false;
     for(const b of group){
@@ -1384,6 +1435,7 @@ const World = (() => {
           mesh=new T.Mesh(b.rig.geometry,rigMaterial(texture(b),b.action?.aboveHaze));
           // The deformed bounds were already projected for AF and culling.
           mesh.frustumCulled=false;
+          if(b.water)clipWater(mesh);
           if(b.gait&&!b.gait.nurse){
             const shade=footShadow();shade.rotation.x=-Math.PI/2;mesh.add(shade);
           }
@@ -1391,6 +1443,7 @@ const World = (() => {
         }
         mesh.visible=true;mesh.material.map=texture(b);mesh.scale.setScalar(b.length);
         catchInBill(mesh,b,t);
+        if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
         mesh.position.copy(b.rig.origin);mesh.quaternion.copy(b.rig.q);
         if(b.gait&&mesh.children.length){
           const shadow=mesh.children[0];
@@ -1421,16 +1474,7 @@ const World = (() => {
       let mesh=flockMeshes.get(key);
       if(!mesh){
         mesh=new T.Mesh(b.water?.feet?BirdFlight.waderBody(b.egretRight):new T.PlaneGeometry(1,1),restMaterial(texture(b)));
-        if(Wildlife.duck(b.id)){
-          const line=mesh.userData.line={value:-1000};
-          mesh.material.onBeforeCompile=shader=>{
-            shader.uniforms.waterLine=line;
-            shader.vertexShader='varying float altitude;\n'+shader.vertexShader.replace('#include <project_vertex>',
-              'altitude=(modelMatrix*vec4(position,1.)).y;\n#include <project_vertex>');
-            shader.fragmentShader='varying float altitude; uniform float waterLine;\n'+shader.fragmentShader.replace('#include <map_fragment>',
-              'if(altitude<waterLine)discard;\n#include <map_fragment>');
-          };
-        }
+        if(Wildlife.duck(b.id))clipWater(mesh);
         mesh.add(footShadow());
         if(b.water?.feet)mesh.userData.stepLegs=BirdFlight.waderLegs(mesh);
         flockMeshes.set(key,mesh);scene.add(mesh);

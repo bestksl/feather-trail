@@ -16,10 +16,12 @@ const files=['grove','lakebench','laketrees','lake','trail','wildlife'];
 const {sim,trail}=vm.runInNewContext(files.map(source).join('\n')+'\n({sim:Wildlife,trail:Trail})',
   {Math:math,TrailGS,Shushan,THREE:{}});
 const flyers=new Set(),swimmers=new Set(),calls=new Set(),moving=new Set();
+const takeoff=new Set(),approach=new Set(),walking=new Set();
+let hops=0,grooming=0;
 const residents=[
   [0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],[0,1,2,6,7,8],
   [18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],
-  [6,15,26,7,8,16,0,1,4,13,29,25]
+  [6,15,26,7,8,16,0,1,4,13,29,25],[6,0,8,15,26,7,29,1,4,13,22,23,19,10,2,9]
 ];
 assert.deepEqual(Array.from(sim.residents,a=>[...a]),residents);
 assert.equal(sim.populate([9]).length,0);
@@ -42,6 +44,7 @@ for(const [scene,gs] of [[0,true],[0,false],[1,false],[2,false],[3,false],[4,fal
     assert.equal(sim.populate(extra).length,0);
     assert.deepEqual(ids.map(i=>sim.sample(i,t0)),prior);
     let prev=new Map();
+    const contacts=new Map();
     for(let i=0;i<1800;i++){
       const t=t0+i/20;
       sim.step(t,(event,id)=>{if(event==='song')calls.add(id)});
@@ -55,26 +58,83 @@ for(const [scene,gs] of [[0,true],[0,false],[1,false],[2,false],[3,false],[4,fal
         if(b.mode==='flight'){
           flyers.add(id);
           assert.ok([0,1,2].includes(b.wing));
+          const {enter,leave,shoulder,tip,bank,pitch}=b.action;
+          assert.ok(enter>=0&&enter<=1&&leave>=0&&leave<=1);
+          assert.ok(Number.isFinite(shoulder+tip+bank+pitch));
+          if(enter<1)takeoff.add(id);
+          if(leave<1)approach.add(id);
         }else{
           if(b.mode==='swim'){
             swimmers.add(id);
             for(const bridge of bridges)assert.ok(Math.abs(b.z-bridge)>1.22,'do not swim through a bridge');
           }
           assert.equal(b.wing,-1);
-          if(old&&old.mode!=='flight'){
-            assert.equal(old.flip,b.flip,'only change profile in flight');
-            if(!duck)assert.deepEqual([old.x,old.y,old.z],[b.x,b.y,b.z]);
+          if(old&&old.mode!=='flight'&&!b.gait){
+            assert.equal(old.flip,b.flip,'changed profile without a flight or ground turn');
+            if(!duck)assert.ok(old.x===b.x&&old.z===b.z,'slipped off the perch');
           }
           if(b.mode==='rest'){
-            if(!b.guest){
-              spots[all.indexOf(id)].add(b.x);
-              if(scene>=4)assert.ok(Shushan.spots(id).some(p=>p[0]===b.x&&p[1]===b.y&&p[2]===b.z));
+            // "rest" includes walking, bobbing and tiny vertical hops.
+            // Measure occupancy and distinct seats at the actual touchdown.
+            let base=contacts.get(id);
+            if(!base||base.landed!==b.landed){
+              base=sim.sample(id,b.landed);
+              contacts.set(id,base);
             }
-            for(const a of frame.values())if(a.mode==='rest')assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>1.5);
+            if(b.gait){
+              const g=b.gait;
+              assert.ok(!low&&[1,4,9].includes(id));
+              assert.ok(Math.abs(b.y-g.soil(b.x,b.z)-g.clearance-g.rise)<1e-7);
+              assert.ok(Math.cos(g.heading)*b.dx+Math.sin(g.heading)*b.dz>.99999);
+              assert.equal(b.flip,(b.dx<0?-1:1)!==sim.facing(id));
+              if(old?.gait){
+                const step=Math.hypot(old.x-b.x,old.z-b.z);
+                assert.ok(step<.1,'ground jump '+[scene,id,t,step]);
+                if(step>.001)walking.add(id);
+              }
+            }else if(!duck){
+              // The wagtail's tail beat and the bulbul's quick rise
+              // use their own motion clocks instead of a branch-hop rig.
+              const lift=low?0:id===13?.052:id===1?.032:b.action?.hop?.043:0;
+              assert.ok(base.x===b.x&&base.z===b.z&&base.y<=b.y&&b.y<=base.y+lift);
+              if(b.action?.hop){
+                const {load,push,tuck,reach,land}=b.action.hop;
+                for(const v of [load,push,tuck,reach,land])assert.ok(v>=0&&v<=1);
+                if(tuck>.5){assert.ok(b.y>base.y);hops++}
+              }
+              if(b.action?.groomTime!=null){
+                const u=b.action.groomTime;
+                assert.ok(u>=0&&u<=1&&Math.abs(b.action.side)===1);
+                assert.equal(b.y,base.y);
+                if(u>0&&u<1)grooming++;
+              }
+            }
+            if(!b.guest){
+              spots[all.indexOf(id)].add(base.x);
+              if(scene>=4)assert.ok(Shushan.spots(id).some(p=>p[0]===base.x&&p[1]===base.y&&p[2]===base.z));
+            }
+            for(const [other,a] of frame)if(a.mode==='rest'){
+              const seat=contacts.get(other);
+              assert.ok(Math.hypot(seat.x-base.x,seat.z-base.z)>1.5);
+              assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>1,'bodies too close');
+            }
           }
         }
         if(low||b.mode!=='rest')assert.ok(b.poseX===1&&b.poseY===1);
-        assert.ok(Math.abs(b.poseX-1)<.03&&Math.abs(b.poseY-1)<.04);
+        // A sideways sweep shortens the profile only while bent down.
+        const sweep=sim.behavior(id).key==='sweep'?Math.min(1,Math.abs(b.tilt)/.57):0;
+        assert.ok(b.poseX>.97*(1-.23*sweep)&&b.poseX<1.03);
+        // The small breathing envelope applies before the bill reaches
+        // downward. Waterbirds also stretch when lifting a wet bill.
+        if(duck&&b.water){
+          const {feed,shake=0}=b.water,bow=b.action?.bow;
+          assert.ok(feed>=0&&feed<=1&&shake>=0&&shake<=1);
+          assert.ok(b.poseY>.96*(1-.025*feed-.10*(bow??0)));
+          assert.ok(b.poseY<1.04*(1+.025*feed+(bow==null?0:.061))+.108*shake);
+        }else{
+          const lean=b.action?.spread?0:b.tilt*sim.facing(id);
+          assert.ok(Math.abs(b.poseY/(1+.18*lean)-1)<.04);
+        }
         if(b.poseX!==1||b.poseY!==1)moving.add(id);
         frame.set(id,b);
       }
@@ -89,8 +149,24 @@ for(const [scene,gs] of [[0,true],[0,false],[1,false],[2,false],[3,false],[4,fal
   console.log(gs?'GS':scene,'resident count',all.length,'landing counts',spots.map(s=>s.size),'visitors',[...guests]);
 }
 assert.deepEqual([...swimmers].sort(),[7,8]);
-for(const set of [flyers,calls,moving])assert.equal(set.size,30);
-console.log('All 30 species fly, call and animate. Resting feet and facing stay fixed.');
+for(const set of [flyers,calls,moving,takeoff,approach])assert.equal(set.size,30);
+assert.deepEqual([...walking].sort(),[1,4,9]);
+assert.ok(hops&&grooming);
+// A visiting sparrow has phase zero. On some exact multiples of
+// 2.63 s, division and remainder used to disagree on which leg was
+// active, briefly moving the bird to the opposite end of the strip.
+const guest={id:4,at:[0,0,0],face:1,phase:0,landed:0};
+const soil=()=>0;
+for(let leg=1;leg<=20;leg++){
+  const t=leg*2.63;
+  for(const time of [t-1e-8,t,t+1e-8]){
+    const p={x:0,z:0};
+    sim.seedHops(guest,p,time,soil);
+    assert.ok(Math.abs(Math.hypot(p.x,p.z)-.27*(leg%2))<1e-7);
+    assert.equal(p.gait.hop,0);
+  }
+}
+console.log('All 30 original species fly, call and animate. Landings, hops, grooming and walking checked.');
 
 // Optional real Web Audio render. No speakers, network, or wall-clock waits.
 if(process.argv.includes('--audio'))(async()=>{
