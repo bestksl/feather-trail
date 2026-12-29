@@ -642,9 +642,15 @@ window.FieldDrive=(()=>{
       // Brake for the limit ahead. Compute the exact time at the next
       // knot so dense parts of a curve do not slow down or pulse at 30 Hz.
       const ceiling=Math.max(caps[i-1],caps[i]);
-      const cap=Math.min(dir<0?4:46,ceiling||4,Math.sqrt(caps[i]**2+17.6*rest));
-      const accel=clamp((cap-prev)/h,-10.5,dir<0?3.8:7.6);
-      const step=Math.min(rest,(prev+.5*accel*h)*h);
+      const half=4.4*h;
+      // v1² <= vEnd² + 2b(rest - (v0+v1)h/2), b = 8.8 m/s².
+      const safeNext=Math.sqrt(Math.max(0,caps[i]**2+17.6*rest-2*half*prev+half*half))-half;
+      const cap=Math.min(dir<0?4:46,ceiling||4,Math.max(0,safeNext));
+      // Solve the final braking arc in distance, including short reverse
+      // manoeuvres. Chasing a per-frame speed cap left a jolt at zero.
+      const stop=prev>0&&caps[i]===0&&2*rest<=prev*h;
+      const accel=stop&&rest>1e-7?-prev*prev/(2*rest):clamp((cap-prev)/h,-10.5,dir<0?3.8:7.6);
+      const step=stop||rest<1e-7?rest:Math.min(rest,(prev+.5*accel*h)*h);
       const elapsed=step===rest?2*step/Math.max(.00001,prev+Math.sqrt(Math.max(0,prev*prev+2*accel*step))):h;
       const v=prev+accel*elapsed;
       const f=span>0?1-(rest-step)/span:1;

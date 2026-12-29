@@ -165,7 +165,7 @@ const Guide=(()=>{
     const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
     const nearby=site===4&&Wildlife.grove(id);
     const visitor=id>=30||Wildlife.rotatingPitta(site,id);
-    const present=ready&&cam.place===site&&(nearby||Wildlife.ids().includes(id)||site===7&&World.foragingVisitors.includes(id)||site===4&&Soaring.ids().includes(id));
+    const present=ready&&cam.place===site&&(nearby||Wildlife.ids().includes(id)||trailVisitor(site,id)&&World.trailFlock||site===7&&World.foragingVisitors.includes(id)||site===4&&Soaring.ids().includes(id));
     const hint=localHint(id,site);
     const clip=audio.record(id);
     const label=clip?.behavior==='bill rattling'?'试听击嘴声':clip?.behavior==='begging call'?'试听乞食声':

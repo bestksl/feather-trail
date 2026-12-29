@@ -71,7 +71,10 @@ url.search='?map=woods';
           const b=group.find(b=>b.id===0);
           [cam.yaw,cam.pitch]=World.point(b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh);
         }
-        group=World.flock(clock);clearFocus();track(Handling.focusSeconds(tele)-.04);
+        group=World.flock(clock);clearFocus();
+        // Leave 40 ms of AF work outstanding, including the current
+        // camera body's acquisition speed (the starter body is now Z8).
+        track((Handling.focusSeconds(tele)-.04)/(CameraKit.drive.af*Endurance.focus));
       };
       const oldYaw=cam.yaw;
       mouseLook(10,0);const normal=cam.yaw-oldYaw;cam.yaw=oldYaw;

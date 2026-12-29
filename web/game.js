@@ -33,7 +33,10 @@ function persistSites(){
   }
 }
 const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
-const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id):(i===7&&(b.id===174||b.id===160))||i===4&&b.id===160||Wildlife.visits(i,b.id);
+// A passing flock shares the sparrow's guide entry with orchard residents.
+// Keep the site's total stable even on an outing when the flock didn't land.
+const trailVisitor=(i,id)=>id===4&&(i===0||i===2||i===3||i===6);
+const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id)||trailVisitor(i,b.id):(i===7&&(b.id===174||b.id===160))||i===4&&b.id===160||Wildlife.visits(i,b.id);
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
 // Pick a playable home for legacy records without rewriting the site stored
 // in the original photo. The active area's own list takes precedence.
@@ -924,6 +927,10 @@ async function addResident(bird,ticket){
   if(Wildlife.populate([bird.id]).length)group=World.flock(clock);
 }
 async function requestTarget(id){
+  if(trailVisitor(cam.place,id)){
+    toast(World.trailFlock?'有麻雀在这一带活动，留意步道和低枝。':'这次没有遇到雀群，春樱花径常有麻雀。',4600);
+    return;
+  }
   if(cam.place===4&&Wildlife.grove(id)){
     if(id===13){toast('秋冬沿环山路走走，留意林缘高枝上的白头鹎。',4800);return}
     toast(id===4||id===9?Guide.clue(birds[id],4):id===245?'沿湖往南走，找芦苇穗下的棕头鸦雀。':'从入口沿山路向前看，抬头找左侧树梢上的'+birds[id].name+'。',4800);
@@ -1923,6 +1930,7 @@ function chooseBird(id,preferredSite){
 function targets(i){
   const tip=Encounters.bulletin();
   const visitors=[...new Set(Wildlife.ids().filter(id=>id>=30||Wildlife.rotatingPitta(i,id)).concat(i===7||i===4?Soaring.ids():[],i===4?[224,3,4,245]:i===7?World.foragingVisitors:[]))].map(id=>birds[id]);
+  if(trailVisitor(i,4)&&World.trailFlock)visitors.push(birds[4]);
   const listed=new Set([...visitors,...residents(i)].map(b=>b.id));
   const unseen=localBirds(i).filter(b=>!recorded(i,b)).length;
   const next=pending(i);

@@ -9,7 +9,8 @@ const RoadGuide=(()=>{
 
   // Eight-neighbour searches produce repeated 45° doglegs. Only replace an
   // interval if the chord stays within the lane and the full shortcut is open.
-  function simplify(raw,car){
+  function* simplify(raw,car){
+    let until=performance.now()+3;
     const src=[];
     for(const p of raw){
       const n=src.length;
@@ -34,6 +35,7 @@ const RoadGuide=(()=>{
     if(src.length<3)return src;
     const out=[src[0]];
     for(let i=0;i<src.length-1;){
+      if(car&&performance.now()>until){yield;until=performance.now()+3}
       let k=i+1;
       if(gap(src[i],src[k])<10){
         while(k+1<src.length&&k<i+24&&gap(src[i],src[k+1])<23)k++;
@@ -81,9 +83,11 @@ const RoadGuide=(()=>{
     }
     return null;
   }
-  function round(src,car){
+  function* round(src,car){
     const out=[src[0]];
+    let until=performance.now()+3;
     for(let j=1;j+1<src.length;j++){
+      if(car&&performance.now()>until){yield;until=performance.now()+3}
       const part=curve(src[j-1],src[j],src[j+1],car);
       if(part)out.push(...part);
       else out.push(src[j]);
@@ -92,10 +96,10 @@ const RoadGuide=(()=>{
     return out;
   }
   function bike(raw){
-    const src=simplify(raw,false);
+    const src=simplify(raw,false).next().value;
     // Long survey roads are already curved. Preserve their calibrated
     // distance. The heading filter also works on unmodified routes.
-    return cam.place===4||cam.place===5||cam.place===8?src:round(src,false);
+    return cam.place===4||cam.place===5||cam.place===8?src:round(src,false).next().value;
   }
   // Sample the tangent at a distance on either side of the rider. Do not
   // change heading abruptly when crossing the next grid vertex.
@@ -131,14 +135,18 @@ const RoadGuide=(()=>{
     return path;
   }
   const radius=3.55;
-  const room=p=>RallyField.clear(p[0],p[1],p[2],.03);
+  // On narrow decks the wheel test is not monotone in track width. An
+  // offset tyre can miss a thin railing the actual tyre would hit.
+  const clear=(x,z,t)=>RallyField.clear(x,z,t,.03)&&
+    (cam.place===4||cam.place===5||cam.place===8||RallyField.clear(x,z,t));
+  const room=p=>clear(p[0],p[1],p[2]);
   function safe(a,b){
     const d=gap(a,b),da=angle(b[2]-a[2]);
     if(abs(da)*radius>d+1e-5||abs(angle(yaw(a,b)-a[2]-(b[3]<0?PI:0)))>.55*d/radius+.012)return false;
     const n=max(1,ceil(d/.18));
     for(let i=n;i>0;i--){
       const f=i/n;
-      if(!RallyField.clear(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+da*f,.03))return false;
+      if(!clear(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+da*f))return false;
     }
     return true;
   }
@@ -163,6 +171,12 @@ const RoadGuide=(()=>{
     }
     return out;
   }
+  const step=1.68;
+  function arcPoint(p,turn,dir,f){
+    const h=turn*f,half=h*.5;
+    const d=half?dir*step*f*sin(half)/half:dir*step*f;
+    return [p[0]+d*sin(p[2]+half),p[1]-d*cos(p[2]+half),angle(p[2]+h),dir];
+  }
   // Local hybrid A* around a blocked link, acute corner or a car pointing
   // away from the route. Nodes include heading and gear. Each edge is a
   // swept, steerable arc, never a free rotation or a jump to another lane.
@@ -170,15 +184,36 @@ const RoadGuide=(()=>{
     const direct=join(a,b);
     if(direct)return direct;
     const todo=ParkRoute.heap(),best=new Map();
-    const cost=p=>gap(p,b)+min(7,gap(p,b)*.7)*abs(angle(b[2]-p[2]))*.46;
+    // A near U-turn costs at least the signed change of heading times
+    // the turning radius. A distance-only search backs straight down a
+    // narrow road and runs out of room to turn at the destination.
+    const cost=p=>{
+      const d=gap(p,b),arc=radius*abs(angle(b[2]-p[2]));
+      return max(d,arc)+.72*min(d,arc);
+    };
     todo.push({p:a,g:0,f:0});
-    const span=gap(a,b),step=1.68;
+    const span=gap(a,b);
     let until=performance.now()+3;
-    for(let node=todo.pop(),loops=0;node&&loops++<820&&budget.left>0;node=todo.pop()){
+    for(let node=todo.pop(),loops=0;node&&loops<820&&budget.left>0;node=todo.pop()){
       if(performance.now()>=until){yield;until=performance.now()+3}
-      if(node.key&&best.get(node.key)<node.g)continue;
-      budget.left--;
       const {p}=node;
+      if(node.prev){
+        if(best.get(node.key)<=node.g)continue;
+        // Only the most promising arcs get expanded. Validate their swept
+        // interiors before closing a cell or trying to join the next road.
+        // A failed arc leaves the same cell available via another approach.
+        const arc=[];
+        for(let i=1;i<10;i++){
+          const v=arcPoint(node.prev.p,node.turn,p[3],i/10);
+          if(!room(v))break;
+          if(!(i%2))arc.push(v);
+          if(i===9)arc.push(p);
+        }
+        if(arc.length!==5)continue;
+        node.arc=arc;
+        best.set(node.key,node.g);
+      }
+      loops++;budget.left--;
       const end=join(p,b)||gap(p,b)<9&&join(p,b,-1);
       if(end){
         const parts=[end];
@@ -187,38 +222,63 @@ const RoadGuide=(()=>{
       }
       for(const dir of [1,-1])for(const steer of [0,-1,1,-.5,.5]){
         const da=dir*steer*step/(radius+.12);
-        const advance=f=>{
-          const h=da*f;
-          const d=h?dir*step*f*sin(h/2)/(h/2):dir*step*f;
-          return [...shift(p,p[2]+h/2,d),angle(p[2]+h),dir];
-        };
-        const q=advance(1);
+        const q=arcPoint(p,da,dir,1);
         if(gap(q,b)>span+10||gap(q,a)>span+12)continue;
         const key=[Math.round(q[0]*1.6),Math.round(q[1]*1.6),Math.round(q[2]*5),dir].join(',');
         const g=node.g+step*(dir>0?1:1.55)+abs(steer)*.24+(p[3]!==dir?3:0);
-        if(best.get(key)<=g)continue;
-        const arc=[];
-        for(let i=1;i<=10;i++){
-          const v=i===10?q:advance(i/10);
-          if(!room(v))break;
-          if(!(i%2))arc.push(v);
-        }
-        if(arc.length!==5)continue;
-        best.set(key,g);todo.push({p:q,key,g,f:g+1.5*cost(q),prev:node,arc});
+        if(best.get(key)<=g||!room(q))continue;
+        todo.push({p:q,key,g,f:g+1.5*cost(q),prev:node,turn:da});
       }
     }
     return null;
   }
+  // A foot/bike grid may hug either handrail. Use the surveyed bridge
+  // axis for the car, with straight lead-ins, then check every wheel.
+  function decks(raw){
+    const site=cam.place;
+    if(site!==2&&site!==7)return raw;
+    const spans=site===2?Trail.bridgesAt(2).map(z=>[Trail.shore(z),Trail.far(z,2),z]):
+      [[49,70.5,50],[48.5,70.8,72],[48.5,70.8,104],[-27.5,3.5,81.2],[44.8,64,33.5]];
+    return raw.map(([x,z],i)=>{
+      if(!i||i===raw.length-1)return raw[i];
+      const span=spans.find(([lo,hi,h])=>x>=lo-1.5&&x<=hi+1.5&&abs(z-h)<1.14);
+      return span?[x,span[2]]:raw[i];
+    });
+  }
+  // A tight S made of two valid arcs can still demand instant steering
+  // reversal. Replace it with a longer tangent-matched curve when the full
+  // swept body fits. Keep the original path on narrow bridges and at stops.
+  function* easeTurns(path){
+    const out=[path[0]];
+    let until=performance.now()+3;
+    for(let i=1;i<path.length;i++){
+      if(performance.now()>until){yield;until=performance.now()+3}
+      const a=out.at(-1),b=path[i],c=path[i+1];
+      if(!c||c[3]!==b[3]||gap(a,b)<.001||gap(b,c)<.001){out.push(b);continue}
+      const left=angle(b[2]-a[2])/gap(a,b),right=angle(c[2]-b[2])/gap(b,c);
+      if(abs(left-right)<.13){out.push(b);continue}
+      let lo=out.length-1,hi=i+1;
+      while(lo>0&&out[lo][3]===b[3]&&gap(b,out[lo-1])<3.4&&lo>out.length-12)lo--;
+      while(hi+1<path.length&&path[hi+1][3]===b[3]&&gap(b,path[hi+1])<3.4&&hi<i+12)hi++;
+      const end=path[hi],len=gap(out[lo],end);
+      if(len<2.2||len>7){out.push(b);continue}
+      const curve=join(out[lo],end,b[3]);
+      if(!curve||!curve.some(p=>gap(b,p)<.54)){out.push(b);continue}
+      out.length=lo+1;out.push(...curve);i=hi;
+    }
+    return out;
+  }
   function* rally(raw){
     const start=[cam.x,cam.z,cam.yaw,1],result=[start];
     if(!RallyField.clear(start[0],start[1],start[2]))return result;
-    const src=simplify(raw,true);
+    const src=yield* simplify(decks(raw),true);
     if(src.length<2)return result;
-    const ref=reference(round(src,true)),last=ref.length-1;
+    const ref=reference(yield* round(src,true)),last=ref.length-1;
     // Back the start of a repair up a few metres to give the vehicle enough
     // room to turn before the obstacle. Avoid a global car grid on long trips.
     ref[0]=start;
     const bad=new Uint8Array(ref.length);
+    yield;
     let until=performance.now()+3;
     for(let i=1;i<=last;i++){
       if(!safe(ref[i-1],ref[i]))bad[i]=1;
@@ -246,7 +306,7 @@ const RoadGuide=(()=>{
       }
       if(!patch)break;
     }
-    return result;
+    return yield* easeTurns(result);
   }
   // Speed limits along the entire route. Lateral acceleration and steering
   // rate both constrain curves. Propagate braking backwards through straights
@@ -257,10 +317,18 @@ const RoadGuide=(()=>{
     for(let i=1;i<n;i++){
       const a=path[i-1],b=path[i],d=remaining[i-1]-remaining[i];
       if(car){
-        const k=abs(angle(b[2]-a[2]))/max(.001,d);
+        const bend=angle(b[2]-a[2])/max(.001,d),k=abs(bend);
         const v=min(b[3]<0?4:46,sqrt(7.4/max(k,.001)),1.32/max(k,.001));
         cap[i-1]=min(cap[i-1],v);cap[i]=min(cap[i],v);
         if(i>1&&a[3]!==b[3])cap[i-1]=0;
+        else if(i>1){
+          const span=remaining[i-2]-remaining[i-1];
+          const last=angle(a[2]-path[i-2][2])/max(.001,span);
+          // Brake ahead of a hairpin where there isn't enough lateral
+          // room for a wider arc. Bound the change in yaw rate per metre.
+          const dk=abs(bend-last);
+          if(dk>.025)cap[i-1]=min(cap[i-1],sqrt(5.6*(span+d)*.5/dk));
+        }
       }else if(i+1<n){
         const delta=abs(angle(yaw(b,path[i+1])-yaw(a,b)));
         const span=min(d,remaining[i]-remaining[i+1]);
