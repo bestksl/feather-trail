@@ -173,7 +173,18 @@ const Dashu5=(()=>{
     roads.push(avenue,ringRoad);network.push(avenue.points,ringRoad.points);bikePaths.push(avenue.points,ringRoad.points);
   }
   const lakeData=D.lakes.map(l=>{const o={...l,radial:l.edge,outline:[]};o.edge=a=>edgeOf(o,a);return o});
-  for(const l of lakeData)l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
+  for(const l of lakeData){
+    l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
+    // At a narrow inlet the bank runs almost parallel to a survey ray.
+    // A radial margin alone can shrink to a few centimetres across it.
+    l.inlets=[];
+    for(let i=0;i<l.radial.length;i++){
+      const j=(i+1)%l.radial.length;
+      if(abs(l.radial[i]-l.radial[j])<4)continue;
+      const [x,z]=l.outline[i],[u,v]=l.outline[j],a=u-x,b=v-z;
+      l.inlets.push({x,z,a,b,inv:1/(a*a+b*b)});
+    }
+  }
   // On slender inlets a relative bank width can flood the path even
   // several metres inland. These shores use a short, metre-based toe.
   const trailLakes=new Set([[784,-54],[1036,41],[1080,-72],[-1482,-404],[-1346,-750]].map(
@@ -232,6 +243,14 @@ const Dashu5=(()=>{
       }
       // A low strand rises through the edge of the water on the flat,
       // wooded banks. Fade it into the original ground before the paths.
+      if(h<l.y+.2&&l.inlets.length&&edge> -Math.min(shore,24)){
+        let d2=9;
+        for(const e of l.inlets){
+          const dx=x-e.x,dz=z-e.z,t=clamp((dx*e.a+dz*e.b)*e.inv);
+          d2=min(d2,(dx-e.a*t)**2+(dz-e.b*t)**2);
+        }
+        h+=(l.y+.2-h)*smooth((edge>=0?9-d2:4-d2)/(edge>=0?7:3.55));
+      }
       if(edge>=0&&edge<max(4,shore*.24)){
         const foot=l===peachLake?.21:.14;
         const lip=l.y-foot+(.2+foot)*smooth(edge/min(1.6,shore*.066));

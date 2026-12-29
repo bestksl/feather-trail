@@ -559,7 +559,7 @@ const Dashu5Scene=(()=>{
         const x=verts.getX(j),y=verts.getY(j),r=l.edge(Math.atan2(-y,x));
         let end=r;
         const limit=r+4;
-        while(r>0&&end<limit){
+        while(r>.01&&end<limit){
           const u=l.x+x*end,v=l.z-y*end;
           if(terrainAt(u,v)>l.y+.025||end>=r*1.06&&S.trail(u,v,true)<.35)break;
           end+=.25;
