@@ -8,7 +8,8 @@ const FieldLight=(()=>{
     enabled=!!on;
     try{localStorage.setItem(key,enabled?'on':'off')}catch{}
   }
-  const supported=place=>place===8||place===4&&typeof Shushan!=='undefined'&&Shushan.big;
+  const supported=place=>place>=0&&place<=8;
+  const landscape=place=>place===8||place===4&&typeof Shushan!=='undefined'&&Shushan.v5;
   const vertexShader=`varying vec2 uv0;
     void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}`;
   const shared=`
@@ -16,22 +17,28 @@ const FieldLight=(()=>{
     uniform sampler2D colour,air,grain;
     uniform highp sampler2D zScene,zSun;
     uniform mat4 inverseClip,shadowClip;
-    uniform vec3 eye,sun;
+    uniform vec3 eye,sun,tint;
     uniform vec2 pixel,subPixel;
-    uniform float seconds,power,winter;
+    uniform float seconds,power,forwardGain,forest;
+    uniform bool trail,wideLight;
     vec3 pointAt(vec2 uv){
       vec4 w=inverseClip*vec4(uv*2.-1.,texture2D(zScene,uv).r*2.-1.,1.);
-      return w.xyz/w.w;
+      vec3 p=w.xyz/w.w;
+      // The scanned trail paints the floor onto its panorama without
+      // writing depth. Stop at the trail plane before it reaches our feet.
+      if(trail&&p.y<0.)p=mix(eye,p,eye.y/(eye.y-p.y));
+      return p;
     }
     float lightAt(vec3 q){
       float dep=texture2D(zSun,q.xy).r;
       return smoothstep(-.00035,.00047,dep-q.z+.00062);
     }
-    float gaps(vec2 uv){
+    vec2 gaps(vec2 uv){
       vec2 wind=vec2(seconds*.00023,0.);
       // Keep the gaps between shafts fixed as the sun camera recentres.
       vec2 g=texture2D(grain,(uv-.5*shadowClip[3].xy+wind)*.51).rg;
-      return smoothstep(.23,.76,.6*g.x+.4*g.y);
+      float gap=.6*g.x+.4*g.y;
+      return vec2(smoothstep(.23,.76,gap),smoothstep(.50,.81,gap));
     }
   `;
   // Integrate only the first 32 metres. The low resolution buffer carries
@@ -41,28 +48,44 @@ const FieldLight=(()=>{
     void main(){
       vec3 delta=pointAt(uv0)-eye;
       float d=min(length(delta),32.);
-      // Near surfaces and rays looking away from the sun cannot pick up
-      // shafts. Still write their depth so the upsampler sees the edge.
+      // Keep the original forward scattering in RG. A uses the same sun
+      // samples for narrower shafts under trees, even across the trail.
       vec3 ray=normalize(delta);
-      if(d<3.||dot(ray,sun)<.42){
-        gl_FragColor=vec4(0.,0.,d/32.,1.);return;
+      float facing=dot(ray,sun);
+      if(d<3.||(forest<=0.&&facing<.42)){
+        gl_FragColor=vec4(0.,0.,d/32.,0.);return;
       }
+      float stride=d/float(samples);
+      float span=16.+16.*smoothstep(.10,.42,facing);
       vec3 from=(shadowClip*vec4(eye,1.)).xyz*.5+.5;
-      vec3 inc=(shadowClip*vec4(ray,0.)).xyz*.5*d/float(samples);
+      vec3 inc=(shadowClip*vec4(ray,0.)).xyz*.5*stride;
       float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
       vec3 q=from+inc*jitter;
-      float sum=0.,reach=0.;
+      float sum=0.,reach=0.,total=0.,core=0.;
       for(int i=0;i<24;i++){
         if(i>=samples)break;
-        float t=(float(i)+jitter)*d/float(samples);
-        float f=smoothstep(.25,2.,t)*exp2(-.091*t);
-        float lit=lightAt(q);
+        float t=(float(i)+jitter)*stride;
+        if(t>span)break;
         float edge=1.-smoothstep(.39,.50,max(abs(q.x-.5),abs(q.y-.5)));
-        sum+=f*edge*lit*(.08+.92*gaps(q.xy));
-        reach+=f*edge*lit;
+        float f=smoothstep(.25,2.,t)*exp2(-.091*t)*edge;
+        float lit=f*lightAt(q);
+        vec2 gap=gaps(q.xy);
+        sum+=lit*(.08+.92*gap.x);
+        reach+=lit;
+        total+=f;
+        core+=lit*gap.y*smoothstep(1.,4.,t)*(1.-smoothstep(span-4.,span,t));
         q+=inc;
       }
-      gl_FragColor=vec4(vec2(sum,reach)*d*(.073/float(samples)),d/32.,1.);
+      // A shaft needs both shade and light. Suppress unbroken sun over
+      // clearings, then roll off the brightest cores instead of clipping.
+      float broken=1.-smoothstep(.53,.97,reach/max(total,.001));
+      float flux=max(0.,core-.085*reach)*stride*.52;
+      float beam=broken*mix(.53,1.,smoothstep(-1.,.1,facing))*flux/(1.+flux);
+      // Keep the gaps between neighbouring shafts dark. On the smaller
+      // trails the painted sky already includes its own forward glow.
+      beam*=.27+.73*smoothstep(.02,.30,beam);
+      float fill=wideLight?1.:.12+.88*broken;
+      gl_FragColor=vec4(vec2(sum,reach)*stride*.073*fill,d/32.,beam);
     }`;
   const resolve=shared+`
     uniform bool economy;
@@ -80,30 +103,46 @@ const FieldLight=(()=>{
           texture2D(colour,uv0+flip).rgb+texture2D(colour,uv0-flip).rgb;
         c=mix(c,.25*aa,.34);
       }
-      // Both maps already shade the ground and fog the distance. The sun
+      // Maps already shade the ground and fog the distance. The sun
       // depth atlas only lights air, never projects its texels on the path.
       float facing=dot(ray,sun);
-      if(facing>.46&&d>3.5){
+      if((facing>.46||forest>0.)&&d>3.5){
         float limit=min(1.,d/32.);
-        vec2 beam=vec2(0.);
+        vec3 beam=vec3(0.);
         for(int j=0;j<4;j++){
-          vec2 v=vec2(float(j-2*(j/2)),float(j/2))-.5;
-          vec3 sampleAir=texture2D(air,uv0+v*pixel).rgb;
+          // In economy mode keep just the opposing depth samples.
+          if(economy&&j>=2)break;
+          vec2 v=economy?vec2(float(j)-.5):vec2(float(j-2*(j/2)),float(j/2))-.5;
+          vec4 sampleAir=texture2D(air,uv0+v*pixel);
           float w=1./(.07+abs(sampleAir.b-limit));
-          beam+=vec2(max(0.,sampleAir.r-.22*sampleAir.g),1.)*w;
+          beam+=vec3(max(0.,sampleAir.r-.22*sampleAir.g),sampleAir.a,1.)*w;
         }
-        vec3 warm=mix(vec3(1.,.764,.435),vec3(1.,.9,.78),winter);
         float angle=smoothstep(.46,1.,facing);
-        float shaft=power*angle*angle*smoothstep(3.5,14.,d)*beam.x/max(.001,beam.y);
-        // Preserve sky colour and detail even when looking over open water.
+        // The wide view keeps its distance fade. Light integrated in the
+        // first few metres continues across distant leaves and sky gaps.
+        // Applying the long-range fade to it outlines every leaf at night.
+        float forward=forwardGain*angle*angle*beam.x*(1.-.80*smoothstep(45.,180.,d));
+        float local=power*forest*beam.y*smoothstep(-.54,.02,ray.y);
+        float shaft=smoothstep(3.5,14.,d)*(forward+local)/max(.001,beam.z);
         vec3 room=max(vec3(0.),vec3(1.)-c);
-        c+=warm*room*shaft*(1.-.80*smoothstep(45.,180.,d));
+        c+=tint*room*shaft;
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`;
   function create(renderer,scene,camera,cam,mobile,reduce){
-    const T=THREE,park=cam.place===8,cold=cam.season===3;
+    const T=THREE,place=cam.place,cold=cam.season===3,night=place===5;
+    const wide=landscape(place),splats=scene.userData.trailSplats;
+    // Use the sky disc where it differs from a local shadow light. The
+    // island, dam and lakeside already aim their key light at the disc.
+    const light=scene.children.find(o=>o.isDirectionalLight);
+    const sun=scene.userData.skyAxis||new T.Vector3().subVectors(light.position,light.target.position).normalize();
+    const dusk=place===2||place===3||cam.season===2&&!wide;
+    // Three blends stock fog after output conversion. A linear lens
+    // target therefore lifts the black level much more on misty paths.
+    const pathFog=!wide&&!night&&scene.fog?.isFogExp2?scene.fog:null;
+    const tint=night?new T.Vector3(.81,.90,1):cold?new T.Vector3(1,.90,.78):
+      dusk?new T.Vector3(1,.64,.30):place===1?new T.Vector3(1,.78,.65):new T.Vector3(1,.764,.435);
     const res=mobile?768:1024;
     const shade=new T.WebGLRenderTarget(res,res);
     shade.depthTexture=new T.DepthTexture(res,res);
@@ -114,11 +153,9 @@ const FieldLight=(()=>{
     const centre=new T.Vector3(),anchor=new T.Vector3(),facing=new T.Vector3(),dir=new T.Vector3();
     const pools=[];
     let surface;
-    if(!park)scene.traverse(o=>{
+    if(place===4&&wide)scene.traverse(o=>{
       if(o.material?.userData?.shoreLight){pools.push(o);surface=o.material.userData.shoreLight}
     });
-    const sun=park?new T.Vector3(-.66,.52,-.59):new T.Vector3(.45,cold?.37:.45,-1);
-    sun.normalize();
     const quad=new T.PlaneGeometry(2,2),lens=new T.OrthographicCamera(-1,1,1,-1,0,1);
     // No random calls shared with wildlife, including when switching quality.
     const size=128,data=new Uint8Array(size*size*4);
@@ -136,7 +173,8 @@ const FieldLight=(()=>{
       colour:null,zScene:null,zSun:shade.depthTexture,air:fog.texture,grain:noise,
       inverseClip:new T.Matrix4(),shadowClip:new T.Matrix4(),eye:camera.position,
       sun,pixel:new T.Vector2(),subPixel:new T.Vector2(),seconds:0,samples:16,
-      power:1,winter:cold?1:0,economy:false
+      power:night?.105:cold?.39:(wide||place===6)?.56:.37,
+      forwardGain:0,forest:0,tint,trail:!!splats,wideLight:wide,economy:false
     }))u[name]={value};
     function pass(fragmentShader,name){
       const plane=new T.Mesh(quad,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,
@@ -149,7 +187,7 @@ const FieldLight=(()=>{
     const hidden=[],visible=[];
     // Most of the mountain lies far outside every pond. Reject those
     // bounding squares before any polar lookup in the shoreline survey.
-    const bounds=park?[]:Shushan.lakes.map(l=>({lake:l,limit:85+Math.max(...l.radial)}));
+    const bounds=surface?Shushan.lakes.map(l=>({lake:l,limit:85+Math.max(...l.radial)})):[];
     function bank(){
       const eye=camera.position;
       let pool=null,nearest=85;
@@ -203,7 +241,9 @@ const FieldLight=(()=>{
       surface.shoreHeight.value=pool.y;
       surface.shoreBlend.value=Math.min(1,(40-pos.y+pool.y)/14);
     }
-    function draw(t,source,reduced,dynamic){
+    function draw(t,source,reduced,dynamic,forest=0){
+      u.forest.value=forest;
+      u.forwardGain.value=wide?(cold?.78:1.12):forest*(night?.067:cold?.30:.39);
       const pos=camera.position;
       // Anchored in the world, independent of yaw. A turn in place costs
       // no extra shadow pass, and the active volume fits inside the atlas.
@@ -211,6 +251,9 @@ const FieldLight=(()=>{
       try{
         if(!loaded||centre.distanceToSquared(pos)>64){
           hideFlock(dynamic);
+          // The scanned trail has solid branch proxies. Its translucent
+          // colour splats are sorted for the player, never for the sun.
+          if(splats?.visible){splats.visible=false;visible.push(splats)}
           centre.copy(pos);
           sunCamera.position.copy(centre).addScaledVector(sun,64);
           sunCamera.lookAt(centre);sunCamera.updateMatrixWorld(true);
@@ -234,7 +277,10 @@ const FieldLight=(()=>{
         // Restore mip generation before the optical blur reads it again.
         source.texture.generateMipmaps=false;
         renderer.setRenderTarget(source);
-        renderer.render(scene,camera);
+        const density=pathFog?.density;
+        if(pathFog)pathFog.density=density*.77;
+        try{renderer.render(scene,camera)}
+        finally{if(pathFog)pathFog.density=density}
         u.colour.value=source.texture;u.zScene.value=source.depthTexture;
         u.inverseClip.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
         u.seconds.value=reduce?0:t;
@@ -245,7 +291,6 @@ const FieldLight=(()=>{
         fog.setSize(Math.max(1,Math.round(source.width*ratio)),Math.max(1,Math.round(source.height*ratio)));
         u.pixel.value.set(1/fog.width,1/fog.height);
         u.subPixel.value.set(.43/source.width,.43/source.height);
-        u.power.value=cold?.78:1.12;
         renderer.setRenderTarget(fog);renderer.render(shafts,lens);
         renderer.setRenderTarget(null);renderer.render(finish,lens);
       }finally{
@@ -260,5 +305,5 @@ const FieldLight=(()=>{
       fog.dispose();reflected.dispose();shade.dispose();noise.dispose();
     }};
   }
-  return {create,supported,set,get enabled(){return enabled}};
+  return {create,supported,landscape,set,get enabled(){return enabled}};
 })();

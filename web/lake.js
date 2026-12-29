@@ -26,6 +26,7 @@ const LakePark=(()=>{
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00023;sun.shadow.normalBias=.016;
     scene.add(sun,sun.target,new T.HemisphereLight(0xe1edff,0x8897a5,2.05));
     scene.fog=new T.FogExp2(0xf5c888,.0117);
+    scene.userData.skyAxis=new T.Vector3(.601,.308,-.799).normalize();
     const uniforms={light:{value:1},sky:{value:sky},time:{value:0}};
     const horizon=`
       uniform sampler2D sky;

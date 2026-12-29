@@ -63,7 +63,7 @@ async function test(browser,site){
     assert.ok(entrance.groundP95<10,'light pass repainted the foreground');
     const shots=await p.evaluate(async site=>{
       const {renderer}=World.field;
-      const [x,z,yaw]=site==='shushan'?[-699,-60,.28]:[-513,-721,-.26];
+      const [x,z,yaw]=site==='beiyanhu'?[-513,-721,-.26]:[-699,-60,.28];
       if(!World.clear(x,z))throw Error('walkable test spot missing');
       Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw,pitch:.07});
       const c=document.createElement('canvas');c.width=126;c.height=60;
@@ -85,6 +85,33 @@ async function test(browser,site){
     assert.ok(shots[3].textures<=shots[1].textures+2);
     assert.ok((await p.evaluate(()=>passes['山湖光影']))>=2);
     console.log(site,'effect switch',shots);
+    // All rays in the centre crop face at least 70 degrees away from
+    // the light. Only the woodland term can produce a shaft here.
+    const side=await p.evaluate(site=>{
+      const yaw=cam.yaw;
+      const c=document.createElement('canvas');c.width=200;c.height=92;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      function read(on){
+        FieldLight.set(on);World.project();World.draw(clock,World.flock(clock),null);
+        ctx.drawImage(canvas,0,0,c.width,c.height);
+        return ctx.getImageData(80,28,40,36).data;
+      }
+      const az=site==='beiyanhu'?Math.atan2(-.66,.59):Math.atan2(site==='night'?.44:.45,1);
+      try{
+        const deltas=[];
+        for(const sign of [-1,1]){
+          cam.yaw=az+sign*Math.PI/2;
+          const a=read(false),b=read(true);
+          for(let i=1;i<a.length;i+=4)deltas.push(b[i]-a[i]);
+        }
+        deltas.sort((a,b)=>a-b);
+        const at=f=>deltas[Math.floor(deltas.length*f)];
+        return {median:at(.5),p98:at(.98)};
+      }finally{cam.yaw=yaw;World.project();FieldLight.set(true)}
+    },site);
+    console.log(site,'lateral shafts',side);
+    assert.ok(side.p98>=6&&side.p98-side.median>=5,'no distinct shafts across the path');
+    assert.ok(side.median<12,'broad veil over the neighbouring shadows');
     await p.tap('#settingsBtn');await p.tap('[data-level=low]');
     assert.ok(await p.isDisabled('#fieldLight'));
     await wait();
@@ -97,7 +124,8 @@ async function test(browser,site){
     if(process.env.FIELD_BENCH){
       for(const bank of site==='shushan'?[false,true]:[false]){
         const result=await p.evaluate(async bank=>{
-          const points=bank?[-1473.667,-395.035,-2.35]:cam.place===8?[-512,-717,.12]:[-699,-60,.28];
+          const points=bank?[-1473.667,-395.035,-2.35]:cam.place===8?[-512,-717,.12]:
+            cam.place===5?[-699,-60,-1.16]:[-699,-60,.28];
           const [sx,sz,a]=points;
           const {renderer}=World.field;
           const frames=async n=>{for(let i=0;i<n;i++)await new Promise(requestAnimationFrame)};
@@ -146,6 +174,6 @@ async function test(browser,site){
 }
 (async()=>{
   const browser=await chromium.launch({headless:true,args:['--mute-audio']});
-  try{for(const site of ['shushan','beiyanhu'])await test(browser,site)}
+  try{for(const site of ['shushan','beiyanhu','night'])await test(browser,site)}
   finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -1225,6 +1225,8 @@ const ShushanLocal=(()=>{
     const sun=new T.DirectionalLight(night?0xe1ebef:[0xffebb5,0xffe0a6,0xffd59a,0xffefdc][season],night?1.06:winter?2.42:4.31);
     sun.position.set(-56,32,-28);sun.target.position.set(-90,0,0);
     if(night)sun.position.set(-68,15.5,-50);
+    // Match the disc in the sky shader, independent of the local shadow rig.
+    scene.userData.skyAxis=(night?new T.Vector3(.44,.31,-1):new T.Vector3(.45,winter?.37:.45,-1)).normalize();
     sun.castShadow=true;sun.shadow.mapSize.setScalar(mobile?1024:2048);
     Object.assign(sun.shadow.camera,{left:-115,right:115,top:115,bottom:-115,near:1,far:260});
     sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.028;

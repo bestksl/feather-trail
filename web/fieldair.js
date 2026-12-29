@@ -247,7 +247,7 @@ const FieldAir=(()=>{
         }`
     });
   }
-  function create({T,scene,floorAt,walkable,surface,bank=()=>Infinity,nearby,season=1,night=false,reduced=false,low=false,shadedGround=false}){
+  function create({T,scene,floorAt,walkable,surface,bank=()=>Infinity,nearby,season=1,night=false,reduced=false,low=false,shadedGround=false,treeTops=false}){
     const time={value:0},motion={value:0};
     const ripple={value:new T.Vector4(0,0,0,-1)};
     const downwash={value:new T.Vector4(0,0,0,-10)},tread={value:new T.Vector4(0,0,0,-10)};
@@ -293,6 +293,22 @@ const FieldAir=(()=>{
     // The route index can yield one trunk in several adjacent buckets.
     // Deduplicate once per stride instead of querying it per vertex.
     const trunks=new Set(),root={paved:false};
+    // Cache canopy density at the four corners of the viewer's 2 m cell.
+    // A lone tree (or a row of distant trees across a plaza) isn't a wood.
+    const woodCorners=low?null:new Float32Array(4);
+    let woodland=0;
+    function canopyAt(x,z,y){
+      let density=0;
+      for(const o of trunks){
+        // Only the mountain and island also store trees as tall cylinders.
+        // Elsewhere those can be lamp posts or bridge supports.
+        if(!o.bark&&!o.crown&&!o.isTree&&!(treeTops&&o.top>y+1.6))continue;
+        density+=max(0,1-((o.x-x)**2+(o.z-z)**2)/256);
+        if(density>=1.7)return 1;
+      }
+      const u=clamp((density-1)/.7);
+      return u*u*(3-2*u);
+    }
     function sample(cell,i,j){
       const x=i*step+1,z=j*step;
       cell.i=i;cell.j=j;cell.x=x;cell.z=z;
@@ -351,9 +367,11 @@ const FieldAir=(()=>{
       const x=cx*step+1,z=cz*step;
       trunks.clear();
       nearby?.(x-38,z-38,x+38,z+38,o=>{
-        if(o.bark||o.crown||o.r>.095&&o.r<.72&&Number.isFinite(o.top))trunks.add(o);
+        if(o.bark||o.crown||o.isTree||o.r>.095&&o.r<.72&&Number.isFinite(o.top))trunks.add(o);
         return false;
       });
+      if(woodCorners)for(let k=0;k<4;k++)
+        woodCorners[k]=canopyAt(x+(k&1?1:-1),z+(k&2?1:-1),y);
       let index=0,instances=0;
       neighbours?.fill(0);
       for(let a=0;a<count;a++){
@@ -440,6 +458,10 @@ const FieldAir=(()=>{
     function tick(cam,t,capture,sound,lightweight=low,fish){
       const cx=floor(cam.x/step),cz=Math.round(cam.z/step);
       if(cx!==centerX||cz!==centerZ||abs(cam.y-eyeY)>1.8)refresh(cx,cz,cam.y);
+      if(woodCorners){
+        const u=cam.x/step-cx,v=cam.z/step-cz+.5;
+        woodland=(1-v)*((1-u)*woodCorners[0]+u*woodCorners[1])+v*((1-u)*woodCorners[2]+u*woodCorners[3]);
+      }
       viewer=cam;
       if(t<time.value){start=-10;nextRise=0;downwash.value.w=tread.value.w=-10}
       time.value=reduced?0:t;
@@ -464,7 +486,7 @@ const FieldAir=(()=>{
       }
       atlas.dispose();mask?.dispose();
     }
-    return {tick,stir,dispose};
+    return {tick,stir,dispose,get woodland(){return woodland}};
   }
   return {create,gust};
 })();

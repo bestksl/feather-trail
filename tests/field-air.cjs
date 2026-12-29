@@ -31,7 +31,30 @@ function create(opts={},fish){
     const n=scene.children.length;air.dispose();
     assert.equal(scene.children.length,0);assert.equal(calls,3*n);
   }
-  return {tick,stir:air.stir,close,cam,levels,pieces,verge,light};
+  return {tick,stir:air.stir,close,cam,levels,pieces,verge,light,get woodland(){return air.woodland}};
+}
+{
+  let scans=0;
+  const nearby=(x,z,u,v,add)=>{
+    scans++;
+    for(const dx of [-2,2])add({x:dx,z:0,r:.2,isTree:true});
+  };
+  const path=create({night:true,nearby});
+  assert.equal(path.woodland,1,'moonbeams use the same woods as sunlight');
+  path.cam.x=8-.001;path.tick(1);
+  const before=path.woodland;
+  assert.ok(before>0&&before<1,'soft forest edge');
+  path.cam.x=8+.001;path.tick(2);
+  assert.ok(Math.abs(before-path.woodland)<.002,'no jump across cells');
+  const n=scans;
+  for(let i=1;i<20;i++){path.cam.x=8+i*.09;path.tick(2+i*.01)}
+  assert.equal(scans,n,'reuse the tree index while moving within a cell');
+  path.cam.x=32;path.tick(3);assert.equal(path.woodland,0);
+  path.close();
+  const posts=(x,z,u,v,add)=>{for(const dx of [-2,2])add({x:dx,z:0,r:.18,top:7})};
+  for(const [opts,value] of [[{},0],[{nearby:posts},0],[{nearby:posts,treeTops:true},1],[{low:true,nearby},0]]){
+    const trial=create(opts);assert.equal(trial.woodland,value);trial.close();
+  }
 }
 {
   const {cam,tick,close,verge,light,levels,pieces}=create();
