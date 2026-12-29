@@ -233,6 +233,10 @@ const Wildlife=(()=>{
       if(a.at.layer==='ground')delay=Math.max(delay,5.2);
       if(behavior(a.id).key==='aerial')delay=.32+.18*Math.sin(t+a.phase);
     }
+    // Each bird has a consistent margin during this encounter. Keep
+    // the original radius for guided subjects and motion reduction.
+    if(a.tolerance==null&&!low&&owlStop(a.id)==null&&!rail(a.id))
+      a.tolerance=.991+.033*Math.sin(a.id*3.06+.79)+.022*Math.cos((a.phase||0)*3.41+a.id);
     a.landed=t;a.due=t+delay;a.look=t+range(1.3,3.8)/cadence(a.id);
     a.span=range(.75,1.55)/cadence(a.id);a.stretch=range(-.032,.024);
   }
@@ -1266,7 +1270,11 @@ const Wildlife=(()=>{
     // Use the eye on the observer's side instead of pointing the bill
     // straight at the camera. Only owls have the separate long swivel.
     const side=angle<0?-1:1,behind=Math.abs(angle)>1.76;
-    const yaw=side*Math.min(1.92,Math.max(-.28,Math.abs(angle)-.69));
+    const watch=rhythm(a.id).watch,elapsed=t-n.start;
+    // Fix the nearer eye, then make a small correction with the bill.
+    const adjust=.093*ease((elapsed-1.83*watch)/.114)*ease((.59+2*watch-elapsed)/.18);
+    const yaw=side*Math.min(1.79+.148*Math.sin(4.11*a.id+a.phase),
+      Math.max(-.28,Math.abs(angle)-.69))+side*adjust;
     const pitch=Math.max(-.18,Math.min(.24,Math.atan2(n.y-p.y,Math.hypot(dx,dz))));
     p.notice={amount:k,yaw:yaw*k,pitch:pitch*k};
     if(p.gait){
@@ -1553,7 +1561,15 @@ const Wildlife=(()=>{
       }
       // An underwater bird has to surface before it can take off.
       if(diver(a.id)&&forage(a,t)>.12)continue;
-      let level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened);
+      const margin=viewer?.walked>0&&!a.callHome?a.tolerance:1;
+      let level=entering||a.entryGap!=null?0:alarm(a.id,...at,viewer,screened,false,margin);
+      // A short refuge or a return to the only safe branch should not
+      // trigger a fresh flight while the photographer stands still.
+      if(viewer&&a.disturbed){
+        const start=a.disturbed;
+        if(Math.hypot(viewer.x-start.x,viewer.z-start.z)>1.36||a.callHome)a.disturbed=null;
+        else if(level===2)level=0;
+      }
       // A nearby owl can identify a stationary observer even when the
       // photographer hasn't walked far enough to trigger the usual alarm.
       // Keep the close-range safety response for someone rushing the tree.
@@ -1590,6 +1606,7 @@ const Wildlife=(()=>{
       if(level===2){
         a.at=at;
         flee(a,t,viewer);
+        if(a.trip&&viewer&&!a.callHome&&a.tolerance!=null)a.disturbed={x:viewer.x,z:viewer.z};
         emit?.('wings',a.id,...at);
         notify?.(2,a.id);
         continue;
@@ -2301,7 +2318,7 @@ const Wildlife=(()=>{
       // Only hop vertically at a narrow twig contact, never off its end.
       p.y+=lift*(fast?.043:.032);
       dip=(key==='nectar'?.56:key==='fruit'?.39:fast?.33:.18)*(busy?pulse(.671,.098):pulse(.75,.15));
-      if(key==='wag')dip+=.13*Math.sin(4*Math.PI*u);
+      if(key==='wag')dip+=.047*Math.sin(4*Math.PI*u);
       stage=lift>.15?'跳跃':dip>.23?'探啄':'观察';
     }else if(key==='dry'||key==='plunge'||key==='pounce'||key==='sally'||key==='raptor'||key==='quarter'){
       dip=(key==='dry'?.55:.21)*pulse(.54,.28);
@@ -2315,6 +2332,7 @@ const Wildlife=(()=>{
       p.tilt-=restFace[id]*dip;p.poseY*=1-.18*dip;
       p.action={stage};
       if(hop)p.action.hop=hop;
+      if(key==='wag')p.action.tail=streamTail(id,elapsed,a.phase,hop?.tuck||0);
       if(busy)p.action.scan=(scan-pulse(.88,.105))*(variation<0?-1:1);
     }
   }
@@ -2476,6 +2494,16 @@ const Wildlife=(()=>{
       p.action.tail*=1-.81*follow;
       if(follow>.22)p.action.stage='抬头追虫';
     }
+  }
+  // Forktails, water redstarts and rock thrushes visit the same stones
+  // as wagtails. Hops and a short tail flick replace a constant pump.
+  function streamTail(id,t,phase,lift){
+    if(id===1||id>=300&&id<=303)return tailBeat(t*rhythm(id).tempo,phase);
+    const fork=id===282||id===388||id===389,redstart=id===292||id===293;
+    const span=fork?1.88:redstart?1.29:3.33;
+    const u=(t*rhythm(id).tempo+.39*phase)%span;
+    const pulse=(c,d)=>Math.abs(u-c)<d?Math.cos((u-c)*Math.PI/(2*d))**2:0;
+    return (fork?1.37:redstart?.94:.52)*(pulse(.33,.162)-.45*pulse(.56,.134))-.51*lift;
   }
   function tailBeat(t,phase){
     return Math.sin(10.7*t+phase+1.7*(1-Math.exp(-4*t)))*(.62+.38*Math.cos(2.4*t+phase));
@@ -2658,7 +2686,8 @@ const Wildlife=(()=>{
     const black=a.id===22,soil=a.at.soil,sign=a.face;
     const style=behavior(a.id).key;
     if(style==='seed')return seedHops(a,p,t,soil);
-    if(style==='walk'||style==='game'||style==='soil'||style==='wag')return walkGround(a,p,t,soil,style);
+    if(style==='walk'||style==='game'||style==='soil'||style==='wag'&&a.id>=300&&a.id<=303)
+      return walkGround(a,p,t,soil,style);
     const span=4.5+.5*Math.cos(a.phase);
     const time=Math.max(0,t-a.landed),cycle=Math.floor(time/span),u=Math.max(0,time-cycle*span);
     const roll=.5+.5*Math.sin(a.phase*13+cycle*17.1);
@@ -2685,6 +2714,7 @@ const Wildlife=(()=>{
       p.poseY*=1-.12*peck;
     }
     p.action={stage:lift>.04?'跳跃':walk>0&&walk<2?'行走':peck>.16?'啄食':'警戒'};
+    if(style==='wag')p.action.tail=streamTail(a.id,time,a.phase,lift);
     if(black)listen(a,p,u,1.83,cycle);
     else groundHop(a,p,t,soil,heading,.082*lift,peck,
       branchHop((u-.86)/.23)||branchHop((u-1.19)/.2)||branchHop((u-3.14)/.31));

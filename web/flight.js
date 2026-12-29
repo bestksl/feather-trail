@@ -2406,7 +2406,10 @@ const BirdFlight=(()=>{
       const relax=1-turnBack;
       const puff=.022*active*breathe+.081*rustle*free+.097*shake+.057*call;
       const lean=feet?-peckAngle*peck-.056*(feet.lean||0):(a.tilt||0)*(right?1:-1);
-      const bow=(water||feet?1:.57)*lean-.088*load-.039*steady+.048*push+.051*flutter-.089*stretch+.05*sky;
+      // Shift the crown toward food while the shoulder stays over
+      // the branch. Preserve the independent walking and swimming rigs.
+      const inspect=!water&&!feet?clamp(-lean*1.63,0,1):0;
+      const bow=(water||feet?1:.33)*lean-.088*load-.039*steady+.048*push+.051*flutter-.089*stretch+.05*sky;
       const ca=cos(bow),sa=sin(bow);
       const rise=radius*(.041*active*breathe-.46*load+.18*push+.07*rustle+.073*waterBeat+
         (feet?.105*(feet.beat||0)-.23*(feet.load||0):0));
@@ -2416,7 +2419,7 @@ const BirdFlight=(()=>{
         .16*(action?.tail||0)+.036*rustle*sin(39*t+phase)+drive*(.115+.061*stroke);
       const headYaw=(a.notice?.yaw||0)-.033*scull+relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
         cock*.73+sky*(.36+style*.24)-.58*stretch)+.18*flutter;
-      const headPitch=bow+(a.notice?.pitch||0)-.99*lower+.29*swallow+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.43*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
+      const headPitch=bow+(a.notice?.pitch||0)-.99*lower+.29*swallow+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.67*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
         .167*turnBack-.69*strokes-.34*wing+.056*flutter+sky*.61-cock*.22+.16*stretch;
       const roll=side*(cock*(.37+.132*style)-.17*sky+.117*stretch)+.09*seek+.38*(feet?.cock||0);
       const cr=cos(roll),sr=sin(roll);
@@ -2424,11 +2427,12 @@ const BirdFlight=(()=>{
       const neckX=hinge*ca-(fy-ey)*sa+sway;
       const neckY=(fy-ey)*ca+hinge*sa+rise;
       const reach=rail?.051*waterBeat+.103*drive:(feet?.reach||0)/length;
-      let hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes+.64*peck-.29*alert)+reach;
+      let hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes+.64*peck-.29*alert+.46*inspect)+reach;
       let hy=neckY+radius*(.075*abs(seek)+.123*call+.065*waterBeat-.18*strokes+.12*turnBack+.47*stretchUp);
       // Reach with the neck. The breast settles only a little. Locate the
       // actual bill tip of this plate and sample the soil *below the bill*.
-      let neckDrop=.47*radius*stretchUp;
+      let neckDrop=(.47*stretchUp-.49*inspect)*radius;
+      hy-=.49*radius*inspect;
       if(peck>0){
         const ahead=(hx+rest[tip]*cp-rest[tip+1]*sp)*length;
         const floor=feet.soil(origin.x+vx*ahead,origin.z+vy*ahead);
