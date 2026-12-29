@@ -155,7 +155,12 @@ async function run(browser,width,height,mobile){
     await enter(2);
     await p.waitForFunction(()=>Wildlife.residents[2].every(id=>Wildlife.ids().includes(id)));
     await tap('#task');
-    assert.equal(await p.locator('.birdCard').evaluateAll(a=>a.filter(b=>+b.dataset.id<30).length),9);
+    // The wetland also offers the tree sparrow when its feeding flock is
+    // present. All nine original residents must still be selectable once.
+    const wetland=await p.locator('.birdCard').evaluateAll(a=>a.map(b=>+b.dataset.id).filter(id=>id<30));
+    const expected=[6,7,8,15,16,17,24,25,26];
+    if(await p.evaluate(()=>!!World.trailFlock))expected.unshift(4);
+    assert.deepEqual(wetland.sort((a,b)=>a-b),expected);
     assert.deepEqual(errors,[]);
     console.log(width,height,'day/night, map, album, guide and wetland passed');
     await p.goto('about:blank');

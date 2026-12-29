@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['登录后，长焦套装跟着账号走。','换个浏览器，机身、镜头和取景方式照旧。','断网时换了器材，恢复联网后会自动补存。'];
+  const notes=['在超级大蜀山和北雁湖之间沿路导航。','选一辆拉力赛车，踩下踏板就能接管。','湖畔有鹭鸟追鱼，花草间藏着 48 种昆虫。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
