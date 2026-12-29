@@ -90,6 +90,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
           clock+=1/30;group=World.flock(clock);
           b=group.find(b=>b.key===key);
           if(!b)break;
+          // A receding gull can cross ten metres during the pan. Reframe
+          // once at mid-pan using its new range, then reacquire normally.
+          if(j===6)setZoom(Math.round(b.depth*24));
           [cam.yaw,cam.pitch]=World.point(...eye(b));
           group=World.flock(clock);
           b=group.find(b=>b.key===key);

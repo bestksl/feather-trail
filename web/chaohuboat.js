@@ -538,31 +538,34 @@ const ChaohuBoat=(()=>{
       body.position.set(fastMode?px:0,fastMode?.78:3.98,fastMode?pz:-10.32);
     }};
   }
-  // Keep the wind ripples at their original scale. Four repeats occupy
-  // the red/green/alpha channels, while the blue channel stores one depth
-  // chart for both land masses. No extra texture or reflection pass.
+  // RG are slopes of the same periodic wave field. B stores the island
+  // and mainland heights. A covers the projecting cape in the chart gap.
   const chart={xmin:-630,zmin:-970,width:1500,length:1500,depth:108};
-  function lakeMap(){
-    const tile=128,n=tile*4,pix=new Uint8Array(n*n*4),fields=new Float32Array(tile*tile*3);
+  function lakeMap(shoreline){
+    const tile=256,n=512,pix=new Uint8Array(n*n*4);
+    const slopes=new Float32Array(tile*tile*2);
+    // Sum the partial derivatives of short, crossing wave trains once at
+    // load time. Integer wave vectors close the seam. The GPU filters these
+    // signed slopes down to still water without averaging wrapped angles.
+    const sine=Float32Array.from({length:tile},(_,i)=>sin(2*PI*i/tile));
     let seed=67482;
-    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5;
-    for(let tiles=4;tiles<=64;tiles*=2){
-      const noise=Float32Array.from({length:tiles*tiles*3},rand);
-      for(let j=0;j<tile;j++)for(let i=0;i<tile;i++){
-        const x=i*tiles/tile,y=j*tiles/tile;
-        for(let k=0;k<3;k++){
-          let sum=0;
-          for(let u=x|0;u<=(x|0)+1;u++)for(let v=y|0;v<=(y|0)+1;v++){
-            const a=abs(x-u),b=abs(y-v);
-            sum+=noise[((u%tiles)+(v%tiles)*tiles)*3+k]*(1-a*a*(3-2*a))*(1-b*b*(3-2*b));
-          }
-          fields[(i+j*tile)*3+k]+=sum*(k===2?1/Math.sqrt(tiles):.33);
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    for(let k=0;k<32;k++){
+      const angle=(rand()-.5)*2.48,r=6+rand()*21;
+      const u=Math.round(sin(angle)*r),v=Math.round(cos(angle)*r);
+      const scale=.044/Math.hypot(u,v),phase=Math.floor(rand()*tile);
+      for(let j=0;j<tile;j++){
+        let q=j*tile*2;
+        for(let i=0,t=phase+j*v;i<tile;i++,t+=u){
+          const wave=sine[t&255]*scale;
+          slopes[q++]+=wave*u;slopes[q++]+=wave*v;
         }
       }
     }
     for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-      const p=(i+j*n)*4,q=3*((i%tile)+(j%tile)*tile);
-      for(let k=0;k<3;k++)pix[p+(k===2?3:k)]=max(0,min(255,(.5+fields[q+k])*255));
+      const p=(i+j*n)*4,q=2*((i%tile)+(j%tile)*tile);
+      pix[p]=max(0,min(255,(.5+slopes[q])*255));
+      pix[p+1]=max(0,min(255,(.5+slopes[q+1])*255));
       const x=chart.xmin+(i+.5)*chart.width/n,z=chart.zmin+(j+.5)*chart.length/n;
       // Encode the sheltered green shallows in the existing lake chart.
       // Raising the rendered lake bed here leaks mud through the surface
@@ -591,6 +594,19 @@ const ChaohuBoat=(()=>{
       }
       pix[p+2]=max(0,min(255,Math.round((depth+4)*255/chart.depth)));
     }
+    // Zhongmiao extends past the southern edge of the main height map.
+    // Store its metre grid in the spare channel, including the courtyards
+    // and roof heights supplied by the same builders as the visible halls.
+    for(let j=81;j<384;j++)for(let i=33;i<339;i++){
+      const x=i-383.5,z=j-239.5,h=Laoshan.bed(x,z);
+      if(h>0)pix[(j*n+i)*4+3]=Math.round((4+h)*8);
+    }
+    for(const [x,z,w,d,h] of shoreline?.halls||[]){
+      for(let j=Math.floor(z-d/2);j<z+d/2;j++)for(let i=Math.floor(x-w/2);i<x+w/2;i++){
+        const p=((j+240)*n+i+384)*4+3;
+        pix[p]=max(pix[p],min(255,Math.round((4+h)*8)));
+      }
+    }
     const tex=new T.DataTexture(pix,n,n);
     tex.wrapS=tex.wrapT=T.RepeatWrapping;
     tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
@@ -611,9 +627,17 @@ const ChaohuBoat=(()=>{
     uniform vec4 course,moored;
     uniform sampler2D lake;
     varying vec3 world;
-    float bed(vec2 p){
+    float bed(vec2 p,float blur){
       if(p.y<144.-${Laoshan.gap}.)p.y+=${Laoshan.gap}.;
-      else if(p.y<144.)return -4.;
+      else if(p.y<144.){
+        if(p.y< -161.||p.x< -353.||p.x> -43.)return -4.;
+        vec2 cape=(p+vec2(384.,240.))/512.;
+        #if __VERSION__ >= 300
+          return textureLod(lake,cape,blur).a*31.875-4.;
+        #else
+          return texture2D(lake,cape,-9.+blur).a*31.875-4.;
+        #endif
+      }
       vec2 uv=(p-vec2(${chart.xmin}.,${chart.zmin}.))/vec2(${chart.width}.,${chart.length}.);
       vec2 edge=min(uv,1.-uv);
       // Only periodic wave samples may wrap. Fade terrain back to deep lake
@@ -634,66 +658,82 @@ const ChaohuBoat=(()=>{
       vec3 ray=world-cameraPosition;
       float dist=length(ray);
       vec3 view=-ray/dist;
-      // Long wavelets crossed by two fields of shorter wind wrinkles.
-      // Break the regular sampling grid in distant oblique views.
-      vec2 swell=texture2D(lake,mat2(.0013,-.0021,.0017,.0023)*p+time*.002).rg-.5;
-      vec2 wind=p+swell*1.6;
-      vec2 q=mat2(.058,-.017,.041,.219)*p+swell*.074;
-      // Retain some anisotropic chop beyond the near normal map.
-      // Reuse both channels to break up long streaks at glancing angles.
-      vec3 a=texture2D(lake,.5*(q+vec2(.021,-.097)*time),-.78).rga;
-      vec3 b=texture2D(lake,.5*(mat2(2.28,.53,-.53,2.28)*q+vec2(-.057,.139)*time)).rga;
-      vec3 c=texture2D(lake,.5*(mat2(6.7,-1.08,1.08,6.7)*q-vec2(.083,.262)*time)).rga;
-      vec3 noise=a+.69*b+.38*c-1.035+vec3(swell*.205,0.);
-      vec2 chop=texture2D(lake,mat2(.0042,.013,-.0063,.019)*wind+time*vec2(.008,-.013),-.45).rg-.5;
-      chop*=1.-.83*smoothstep(95.,460.,cameraPosition.y);
-      noise.xy+=chop*mix(.19,.64,smoothstep(20.,220.,dist));
-      float shore=bed(p);
-      float shallows=smoothstep(-3.65,.95,shore);
-      vec2 tilt=noise.xy*vec2(.183,.316);
+      // Advection in metres. Broad gusts bend the shorter trains, whose
+      // directions and wavelengths differ so their crests rarely coincide.
+      vec2 swell=texture2D(lake,mat2(.00071,-.00028,.00031,.00092)*p+time*vec2(-.001,.0006)).rg-.5;
+      vec2 wind=p+swell*1.05;
+      vec2 chop=texture2D(lake,mat2(.0025,.0017,-.0013,.0034)*wind+time*vec2(.002,-.004)).rg-.5;
+      vec2 q=p+swell*.68+chop*.16;
+      vec2 a=texture2D(lake,.015*q+time*vec2(.002,-.015),-.46).rg-.5;
+      vec2 b=texture2D(lake,mat2(.046,-.023,.023,.046)*q+time*vec2(-.006,-.028),-.22).rg-.5;
+      vec2 c=texture2D(lake,mat2(.158,.051,-.051,.158)*q+time*vec2(.021,-.061),-.33).rg-.5;
+      vec2 waves=a+.68*vec2(b.x-.53*b.y,b.y+.53*b.x)+.55*vec2(c.x+.32*c.y,c.y-.32*c.x);
+      float gust=clamp(.56+1.7*swell.y+.85*chop.x,.0,1.);
+      float farBank=smoothstep(50.,420.,dist);
+      waves+=chop*mix(.27,.56,farBank)+swell*.12;
+      vec3 noise=vec3(waves,a.x+b.y+c.x);
+      float shore=bed(p,0.);
+      float shallows=smoothstep(-3.85,.18,shore);
+      float rough=(.74+.53*gust)*(1.-.42*shallows);
+      vec2 tilt=waves*vec2(.36,.27)*rough;
       vec3 normal=normalize(vec3(tilt.x,1.,tilt.y));
       vec3 reflected=reflect(-view,normal);
       vec2 dir=normalize(ray.xz+vec2(.00001));
       float pitch=view.y/max(.001,length(view.xz));
-      float slope=max(.011,pitch+(tilt.y*1.19+tilt.x*.51)*clamp(pitch*7.,.19,1.));
-      float fresnel=pow(1.-clamp(dot(normal,view),.0,1.),3.);
-      vec3 sky=mix(vec3(.406,.734,.814),vec3(.059,.307,.551),smoothstep(.015,.41,reflected.y));
+      float slope=max(.016,pitch-dot(dir,tilt)*min(.086+pitch*2.48,1.35));
+      float facing=clamp(dot(normal,view),0.,1.);
+      float fresnel=pow(1.-facing,4.);
       float beam=clamp(dot(reflected,sun),0.,1.);
       float gold=pow(beam,12.);
-      sky+=vec3(.44,.192,.046)*gold;
-      // March only three fixed heights against a low-res island silhouette.
-      // Sampling reciprocal elevation also works from high up on the island.
-      vec2 stepXZ=(dir+tilt*.72)/slope;
-      float tree=bed(p+stepXZ*2.1);
-      float land=max(tree+.51,max(bed(p+stepXZ*10.5)-7.3,bed(p+stepXZ*22.)-18.6));
-      float mirror=smoothstep(-1.38,2.52,land+noise.z*2.2);
-      // A nearly horizontal ray can leap a kilometre between adjacent
-      // pixels. Soften those probes to prevent flicker at the waterline.
-      mirror*=smoothstep(.006,.081,slope)*(1.-.61*smoothstep(64.,320.,dist));
-      vec2 toTower=vec2(${Laoshan.towerX}.,${Laoshan.islandZ}.)-p;
-      float towerY=dot(toTower,dir)*slope;
-      float towerX=abs(dot(toTower,vec2(-dir.y,dir.x))+tilt.x*25.);
-      float tower=(1.-smoothstep(3.8,6.1,towerX))*smoothstep(99.,105.,towerY)*(1.-smoothstep(144.,150.,towerY));
-      vec3 trees=mix(vec3(.041,.146,.143),vec3(.169,.307,.183),clamp(.38+noise.z*.67-tree*.06,0.,1.));
-      sky=mix(sky,trees,mirror*.71);
-      sky=mix(sky,vec3(.53,.45,.38),tower*.82);
-      vec3 base=mix(vec3(.012,.176,.248),vec3(.068,.367,.282),shallows);
-      vec3 col=mix(base,sky,.068+.388*fresnel);
-      col+=noise.y*.066+chop.y*.053;
-      col+=vec3(.23,.159,.062)*gold*fresnel*(.48+noise.y);
-      // Wide sky flecks and narrow gold facets ride the same filtered
-      // ripple field as the hull reflections. No extra noise or textures.
-      float fleck=smoothstep(.312,.528,noise.z+.58*chop.y+.29*noise.y);
-      float gleam=.32*fleck*(.38+.62*fresnel)+pow(beam,80.)*.16+pow(beam,740.)*.65+pow(beam,2310.)*1.84;
-      col+=mix(vec3(.53,.834,.885),vec3(1.,.791,.435),gold)*gleam*(1.-.89*mirror);
-      vec2 dock=p+stepXZ*1.05;
-      float d=max(abs(dock.x)-1.5,abs(dock.y+${Laoshan.gap}.-86.5)-7.5);
-      d=min(d,max(abs(dock.x+21.5)-19.5,abs(dock.y-27.)-4.5));
-      col=mix(col,vec3(.064,.051,.032),.55*(1.-smoothstep(-.12,.24,d)));
-      if(moored.w>0.&&abs(p.y-moored.y)<22.){
-        vec2 side=abs(p-moored.xy+stepXZ*.82);
-        float shade=max(side.x-moored.z,side.y-moored.w);
-        col=mix(col,vec3(.039,.081,.076),.76*(1.-smoothstep(-.16,.5,shade+noise.y*.65)));
+      float high=smoothstep(.018,.42,reflected.y);
+      vec3 sky=mix(vec3(.535,.735,.812),vec3(.122,.364,.567),high);
+      sky+=vec3(.48,.24,.072)*gold;
+      // Probe only the two shores. In the channel we can skip all three
+      // height fetches, including on a full-screen telephoto shot.
+      vec2 stepXZ=(dir+tilt*.52)/slope;
+      float mirror=0.;
+      float coast=max(smoothstep(-470.,-220.,p.y),1.-smoothstep(-3230.,-3000.,p.y));
+      if(coast>0.&&dist<750.){
+        vec2 low=p+stepXZ*.83,mid=p+stepXZ*7.;
+        float tree=bed(low,.7),wall=bed(mid,1.9);
+        float land=max(tree-.44,max(wall-5.9,bed(p+stepXZ*20.,2.35)-16.5));
+        mirror=smoothstep(-1.52,2.56,land+noise.z*.87);
+        mirror*=coast*(1.-.46*farBank)*(1.-smoothstep(225.,750.,dist));
+        vec3 bank=mix(vec3(.024,.062,.065),vec3(.14,.205,.108),clamp(.49+noise.z*.96-tree*.026,0.,1.));
+        if(mid.y<144.&&mid.y> -220.){
+          bank=mix(vec3(.135,.11,.084),vec3(.395,.083,.038),smoothstep(5.,9.,wall));
+        }
+        sky=mix(sky,bank,.92*mirror);
+      }
+      if(dist<420.&&p.y< -3000.){
+        vec2 toTower=vec2(${Laoshan.towerX}.,${Laoshan.islandZ}.)-p;
+        float towerY=dot(toTower,dir)*slope;
+        float towerX=abs(dot(toTower,vec2(-dir.y,dir.x))+tilt.x*36.);
+        float tower=(1.-smoothstep(3.8,6.1,towerX))*smoothstep(99.,105.,towerY)*(1.-smoothstep(144.,150.,towerY));
+        sky=mix(sky,vec3(.25,.207,.161),tower*.54*(1.-farBank));
+      }
+      vec3 base=mix(vec3(.023,.135,.164),vec3(.105,.208,.129),shallows);
+      base*=.96+.16*swell.x+.11*chop.y;
+      float gloss=.055+.66*fresnel;
+      vec3 col=mix(base,sky,gloss);
+      col*=1.-.33*smoothstep(-.48,1.5,shore);
+      float facet=.7*waves.y+.65*waves.x;
+      col*=1.+.36*facet*(1.-.65*fresnel);
+      col+=vec3(.039,.057,.061)*smoothstep(.21,.49,facet+c.x*.42)*(1.-.65*mirror);
+      float shine=pow(beam,72.),spark=shine*shine;
+      spark*=spark;spark*=spark;
+      float gleam=shine*.108+spark*.49+spark*spark*spark*spark*2.36;
+      col+=vec3(1.,.835,.57)*gleam*(1.-.94*mirror);
+      if(coast>0.){
+        vec2 dock=p+stepXZ*1.05;
+        float d=max(abs(dock.x)-1.5,abs(dock.y+${Laoshan.gap}.-86.5)-7.5);
+        d=min(d,max(abs(dock.x+21.5)-19.5,abs(dock.y-27.)-4.5));
+        col=mix(col,vec3(.064,.051,.032),.55*(1.-smoothstep(-.12,.24,d)));
+        if(moored.w>0.&&abs(p.y-moored.y)<22.){
+          vec2 side=abs(p-moored.xy+stepXZ*.82);
+          float shade=max(side.x-moored.z,side.y-moored.w);
+          col=mix(col,vec3(.039,.081,.076),.76*(1.-smoothstep(-.16,.5,shade+noise.y*.65)));
+        }
       }
       // A soft hull reflection and froth along the bow blend into a V wake.
       vec2 rel=p-course.xy;
@@ -711,18 +751,26 @@ const ChaohuBoat=(()=>{
         col=mix(col,vec3(.039,.113,.113),.69*(1.-smoothstep(-.18,.21,awning)));
         col=mix(col,vec3(.382,.333,.228),.63*(1.-smoothstep(-.09,.14,mirrorHull)));
         col=mix(col,vec3(.015,.069,.064),.89*(1.-smoothstep(.13,.89,hull+noise.z*.46)));
-        float m=noise.z+.5;
-        float reach=mix(10.,32.-cruise*10.,throttle);
-        float wake=abs(x-1.18-max(0.,z+.9)*(.31-.075*throttle)+noise.x*.71);
-        float foam=(1.-smoothstep(.025,.32+max(0.,z)*.052,wake))*smoothstep(-2.,.3,z)*(1.-smoothstep(1.,reach,z));
-        float propwash=x+noise.x*.84+chop.y*.3;
-        foam+=.82*(1.-smoothstep(.49,1.39,propwash))*smoothstep(3.5,4.3,z)*(1.-smoothstep(4.,reach*.65,z));
-        foam*=1.+.38*chop.x+.24*noise.y;
-        foam+=(1.-smoothstep(.0,.48,abs(hull)))*smoothstep(-4.3,-1.62,z)*(1.-smoothstep(1.35,4.,z));
-        // When backing, the stern pushes up a short, broken rim of water.
-        float rim=abs(length(vec2(max(0.,x-1.05),z-3.84))-.42+noise.y*.24);
-        float reverse=(1.-smoothstep(.02,.43,rim))*smoothstep(3.4,4.,z)*astern;
-        col=mix(col,vec3(.74,.835,.78),clamp((foam*throttle+.55*reverse)*(.23+m),0.,.87));
+        if(throttle+astern>.005){
+          // The breaking bow wave fans out from the stem. The turbulent
+          // inner edge and the two propeller streams dissolve at different rates.
+          float reach=mix(7.,32.-cruise*10.,throttle);
+          float aft=max(0.,z-3.8);
+          float crest=1.25+max(0.,z+2.7)*(.225-.052*throttle);
+          float scatter=noise.x*.78+noise.z*.46;
+          float delta=x-crest+scatter*(.6+.073*max(0.,z));
+          float ridge=1.-smoothstep(.055,.34+max(0.,z)*.051,abs(delta));
+          float veil=(1.-smoothstep(.06,.62+.078*max(0.,z),abs(delta+.54)))*.52;
+          float foam=(ridge+veil)*smoothstep(-3.65,-1.65,z)*(1.-smoothstep(-1.,reach,z));
+          float churn=abs(x-.59-.033*aft+scatter*.61);
+          foam+=1.3*(1.-smoothstep(.12,.73+.1*aft,churn))*smoothstep(3.44,4.19,z)*(1.-smoothstep(4.,reach*.77,z));
+          foam+=1.28*(1.-smoothstep(.08,.79,abs(hull-.26+scatter*.45)))*smoothstep(-4.34,-3.31,z)*(1.-smoothstep(-2.1,3.87,z));
+          float wash=(1.-smoothstep(.06,.54,abs(length(vec2(max(0.,x-.88),z-3.83))-.46+scatter*.47)))*smoothstep(3.26,4.,z);
+          float bubbles=clamp(.55+1.38*noise.z+.65*noise.x+chop.y,.05,1.);
+          float froth=min(1.43,foam)*throttle+wash*astern;
+          col=mix(col,vec3(.116,.405,.423),.5*min(1.,froth));
+          col=mix(col,vec3(.82,.932,.89),min(.94,froth*bubbles));
+        }
       }
       // Match the adjacent terrain's exponential fog at long distances.
       float haze=dist*.000177;
@@ -730,47 +778,147 @@ const ChaohuBoat=(()=>{
       gl_FragColor=vec4(max(vec3(.001),col),1.);
       #include <colorspace_fragment>
     }`;
-  // Reflections of the waterbird posts. Project each flipped piling onto
-  // the water plane, then break up its edges using the lake's ripple field.
-  function pilings(uniforms){
-    const pos=[],coords=[],idx=[];
-    for(const point of Laoshan.spots(6)){
+  // One batch for posts and moored skiffs. Project the reflected heights
+  // onto the lake and let short waves break up the silhouettes.
+  function reflections(uniforms,boats,exhibits){
+    const pos=[],coords=[],widths=[],idx=[];
+    function strip(point,width){
       const n=pos.length/3;
-      for(let i=0;i<4;i++)pos.push(...point);
+      for(let i=0;i<4;i++){pos.push(...point);widths.push(width);}
       coords.push(-1,0,1,0,-1,1,1,1);
       idx.push(n,n+1,n+2,n+1,n+3,n+2);
     }
+    for(const point of Laoshan.spots(6))strip(point,0);
+    const posts=idx.length;
+    function skiff(x,z,yaw,size,covered){
+      // Short overlapping strips let the bow taper independently of yaw.
+      for(let i=-2;i<=2;i++){
+        const offset=i*size*1.98,h=covered&&abs(i)<2?2.12:1.06;
+        strip([x+sin(yaw)*offset,h*size,z+cos(yaw)*offset],(i===-2?1.27:1.69)*size);
+      }
+    }
+    for(const boat of boats||[])skiff(...boat);
+    for(const m of exhibits)skiff(m.position.x,m.position.z,m.rotation.y,.9,true);
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('beam',new T.Float32BufferAttribute(widths,1));
     geo.setAttribute('uv',new T.Float32BufferAttribute(coords,2));geo.setIndex(idx);
     const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,transparent:true,depthWrite:false,
       vertexShader:`
         varying vec2 q,p;
+        varying float vessel,fade;
+        attribute float beam;
         void main(){
           vec2 v=cameraPosition.xz-position.xz;
+          vessel=step(.1,beam);
+          fade=1.-smoothstep(35.,110.,length(v));
+          if(fade<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
           vec2 side=normalize(vec2(-v.y,v.x)+vec2(.00001));
           float h=uv.y*position.y;
-          float f=h/(cameraPosition.y+h);
-          p=position.xz+f*v+side*uv.x*(1.-f)*.44;
+          float f=h/(max(.08,cameraPosition.y)+h);
+          p=position.xz+f*v+side*uv.x*(1.-f)*max(.44,beam);
           q=uv;
           gl_Position=projectionMatrix*viewMatrix*vec4(p.x,.007,p.y,1.);
         }`,
       fragmentShader:`
         varying vec2 q,p;
+        varying float vessel,fade;
         uniform float time;
         uniform sampler2D lake;
         void main(){
-          vec2 a=texture2D(lake,.5*(vec2(.39,.97)*p+vec2(.081,-.31)*time)).rg-.5;
+          vec2 a=texture2D(lake,mat2(.158,.051,-.051,.158)*p+time*vec2(.021,-.061)).rg-.5;
           float x=abs(q.x+a.x*(.32+1.89*q.y));
-          float opacity=(1.-smoothstep(.19,.43,x))*(.67+a.y-.54*q.y);
-          opacity*=1.-smoothstep(35.,110.,length(cameraPosition.xz-p));
-          gl_FragColor=vec4(.055,.068,.054,max(0.,opacity));
+          float post=(1.-smoothstep(.19,.43,x))*(.67+a.y-.54*q.y);
+          float hull=(1.-smoothstep(.47,1.,x))*(.80+.94*a.y-.58*q.y)*(1.-smoothstep(.68,1.,q.y));
+          vec3 tint=mix(vec3(.055,.068,.054),vec3(.009,.029,.038),vessel);
+          gl_FragColor=vec4(tint,fade*clamp(mix(post,hull,vessel),0.,1.));
           #include <colorspace_fragment>
         }`
     });
     mat.forceSinglePass=true;
-    const reflections=new T.Mesh(geo,mat);
-    reflections.frustumCulled=false;return reflections;
+    const mesh=new T.Mesh(geo,mat);
+    mesh.frustumCulled=false;
+    return {mesh,posts};
+  }
+  // Analytic spray. Each instanced quad follows one short arc in the hull's
+  // frame. No particle objects, readbacks or buffer uploads while sailing.
+  function spray(uniforms){
+    const geo=new T.InstancedBufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3));
+    geo.setIndex([0,1,2,2,1,3]);
+    let seed=7031;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    const drops=[];
+    for(let i=0;i<480;i++){
+      // Signed origin encodes port/starboard and bow/stern.
+      const aft=i>=352;
+      drops.push((i%2?1:-1)*((aft?2:1)+rand()),rand(),rand(),rand());
+    }
+    // Two faces per section join the rising water to a feathered crest.
+    for(const side of [-1,1])for(let j=0;j<24;j++)for(const face of [-1,1])
+      drops.push(side*3,j,face,0);
+    geo.instanceCount=drops.length/4;
+    geo.setAttribute('drop',new T.InstancedBufferAttribute(new Float32Array(drops),4));
+    const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+      vertexShader:`
+        attribute vec4 drop;
+        uniform float time,throttle,cruise,astern;
+        varying vec2 corner,grain;
+        varying float opacity;
+        void main(){
+          float aft=step(2.,abs(drop.x)),along=fract(abs(drop.x)),side=sign(drop.x);
+          float drive=max(throttle,astern*aft*.54);
+          float beam=mix(1.,2.72,cruise),len=mix(1.,3.91,cruise);
+          if(abs(drop.x)>=3.){
+            float u=(drop.y+position.x*.5+.5)/24.;
+            float v=position.y*.5+.5;
+            float lift=sin(3.141593*u);
+            float pulse=.84+.13*sin(u*14.-time*7.+side)+.10*sin(u*41.-time*12.);
+            float wave=lift*pulse*throttle;
+            float width=mix(.37+.93*smoothstep(0.,.32,u),1.32-.77*(1.-smoothstep(.0,.16,u)),cruise);
+            float x=width*beam+(.48+1.15*u+.68*drop.z*(1.-v))*wave;
+            float z=(-3.91+u*5.53)*len;
+            float y=.016+wave*v*mix(.49,.76,cruise);
+            grain=vec2(1.84*u-.65*time,v*.11-.117*time);
+            corner=vec2(0.,v*.81);
+            opacity=throttle*lift*(.17+.51*v);
+            gl_Position=projectionMatrix*modelViewMatrix*vec4(side*x,y,z,1.);
+            return;
+          }
+          float x=mix(.94+along*.45,.52+along*.77,aft)*beam;
+          float z=mix(-3.45+along*1.18,3.97,aft)*len;
+          float burst=1.-abs(2.*along-1.);
+          float height=(.21+.96*drop.z*drop.z)*(.59+.51*burst)*mix(1.,.52,aft);
+          height*=mix(1.,1.28,cruise);
+          float life=sqrt(8.*height/9.81);
+          float age=fract(time/life+drop.y);
+          float arc=age*(1.-age);
+          float y=.025+4.*arc*height*drive;
+          x+=age*(1.17+2.64*drop.w)*drive*mix(1.,1.55,cruise);
+          z+=age*(2.72+1.86*drop.z+drop.y)*mix(throttle,.11,step(.01,astern))*mix(1.,2.32,cruise);
+          vec4 eye=modelViewMatrix*vec4(side*x,y,z,1.);
+          float mist=step(.67,drop.w);
+          float radius=mix(.007+.017*drop.y,.058+.072*age,mist)*mix(1.,1.46,cruise);
+          eye.xy+=position.xy*radius*vec2(1.,1.35-.5*mist);
+          corner=position.xy;
+          grain=drop.yz+corner*radius*.65+age*.11;
+          opacity=drive*min(1.,arc*8.)*mix(.91,.31,mist);
+          gl_Position=projectionMatrix*eye;
+        }`,
+      fragmentShader:`
+        varying vec2 corner,grain;
+        varying float opacity;
+        uniform sampler2D lake;
+        void main(){
+          float graininess=texture2D(lake,grain).g;
+          float f=max(0.,1.-dot(corner,corner))*smoothstep(.26,.67,graininess);
+          gl_FragColor=vec4(.823,.969,1.,min(.96,1.45*opacity*f));
+          #include <colorspace_fragment>
+        }`
+    });
+    const mesh=new T.Mesh(geo,mat);
+    mesh.name='巢湖 · 舷侧水花';mesh.visible=false;mesh.frustumCulled=false;
+    return mesh;
   }
   // Model -Z points to the bow. The liner lies bow-in beside the long
   // north edge of the pontoon, so the stern is already facing open water.
@@ -782,12 +930,13 @@ const ChaohuBoat=(()=>{
     if(port)return {x:-5.72,z:islandZ+14,yaw:PI};
     return fast?{x:-8,z:33.6,yaw:PI/2}:{x:-23,z:18,yaw:-PI/2};
   }
-  function create(scene,images,docks){
-    const boat=new T.Group(),map=paint(),{vessel,body,captain,hand,fast,cruise,choose}=launch(map),lake=lakeMap();
+  function create(scene,images,docks,shoreline){
+    const boat=new T.Group(),map=paint(),{vessel,body,captain,hand,fast,cruise,choose}=launch(map),lake=lakeMap(shoreline);
     let last=null,greeting=0;
     boat.userData.captain=captain;
     boat.name='Chaohu ferry';vessel.name='Wings of the Wild 07';boat.add(vessel);
     const uniforms={time:{value:0},sun:{value:Laoshan.sunDirection()},throttle:{value:0},astern:{value:0},cruise:{value:0},lake:{value:lake},course:{value:new T.Vector4()},moored:{value:new T.Vector4(0,0,0,0)}};
+    const splashes=spray(uniforms);boat.add(splashes);
     // At the 14 km far plane an ultrawide landscape view can see 31.6 km
     // diagonally. Keep that footprint, but use short triangles over the
     // harbours. Clipping one lake-sized triangle on mobile GPUs can put
@@ -800,7 +949,7 @@ const ChaohuBoat=(()=>{
     }
     const water=new T.Mesh(lakePlane,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader}));
     water.name='Chaohu lake';water.rotation.x=-PI/2;water.position.z=-1900;
-    water.renderOrder=2;scene.add(water,boat,pilings(uniforms));
+    water.renderOrder=2;scene.add(water,boat);
     // Spare launches lie stern-to on the south face in two small rafts.
     // All six share the same geometry and material as the working launch.
     const exhibits=[];
@@ -809,6 +958,8 @@ const ChaohuBoat=(()=>{
       m.name='中庙浮码头 · 备用艇';m.position.set(x,0,36.55+.17*cos(x));
       m.rotation.y=PI+.027*sin(x);scene.add(m);exhibits.push(m);
     }
+    const mirrors=reflections(uniforms,shoreline?.boats,exhibits);
+    scene.add(mirrors.mesh);
     let idle=null,fastMode=true;
     function select(isFast){
       fastMode=isFast;
@@ -827,6 +978,10 @@ const ChaohuBoat=(()=>{
     }
     function tick(t,camera,reduce,speed=0){
       const clock=reduce?0:t;
+      // Moorings are confined to the two shores. In mid-channel keep just
+      // the waterbird stakes from this batch, including in the viewfinder.
+      const bankZ=camera.position.z;
+      mirrors.mesh.geometry.setDrawRange(0,bankZ< -220&&bankZ> -3300?mirrors.posts:Infinity);
       if(idle){
         const z=camera.position.z;
         const range=200*min(4,max(1,camera.zoom||1));
@@ -866,7 +1021,13 @@ const ChaohuBoat=(()=>{
       hand.rotation.set(greeting*(1.99+.05*sin(5*clock)),0,-greeting*(.37+.21*sin(6*clock)),'ZXY');
       uniforms.time.value=clock;
       uniforms.astern.value+=(min(1,max(0,-speed)/2.7)-uniforms.astern.value)*factor;
-      uniforms.throttle.value+=(min(1,max(0,speed)/(fastMode?10.5:13.6))-uniforms.throttle.value)*factor;
+      const power=min(1,max(0,speed)/(fastMode?17:13.6));
+      // Let the last foam subside after the skipper cuts the engine.
+      if(power||uniforms.throttle.value){
+        uniforms.throttle.value+=(power-uniforms.throttle.value)*(power?factor:1-Math.sqrt(1-factor));
+        if(!power&&uniforms.throttle.value<.001)uniforms.throttle.value=0;
+      }
+      splashes.visible=!reduce&&max(uniforms.throttle.value,uniforms.astern.value)>.035;
       uniforms.course.value.set(boat.position.x,boat.position.z,cos(boat.rotation.y),-sin(boat.rotation.y));
       vessel.position.y=.019*sin(clock*1.72);
       const roll=fastMode?1:.42;

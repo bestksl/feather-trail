@@ -45,10 +45,11 @@ assert.ok(Math.abs(summit-109.6)<2,'Terrarium DEM summit '+summit);
 assert.ok(Math.abs(Laoshan.floor(84,Z(-592))-summit)<1.01,'DEM summit floor '+Laoshan.floor(84,Z(-592)));
 assert.ok(!Laoshan.walkable(-354,240)&&!Laoshan.walkable(0,431));
 assert.equal(Laoshan.floor(Laoshan.towerX,Laoshan.islandZ),103,'1:1 文峰塔 floor');
-// Rounded temple terrace, narrow neck, then two diverging seawalls.
-for(const [x,z] of [[-131,-157],[-165,-119],[-96,-119],[-306,125],[-60,125],[-46,162.5]])
+// The stepped tip / straight west flank of OSM 416999151 replace a wider
+// ellipse. The old -165 / -96 edge samples are both over water now.
+for(const [x,z] of [[-131,-157],[-158,-119],[-104,-119],[-158,-139],[-104,-151],[-117,-82],[-306,125],[-60,125],[-46,162.5]])
   assert(Laoshan.walkable(x,z),'headland gap '+[x,z]);
-for(const [x,z] of [[-154,-156],[-162,-76],[-94,-76],[-230,-20],[-70,15]])
+for(const [x,z] of [[-165,-119],[-96,-119],[-118,-80],[-154,-156],[-162,-76],[-94,-76],[-230,-20],[-70,15]])
   assert(!Laoshan.walkable(x,z),'filled in lake '+[x,z]);
 for(let x=-79;x<=-19;x++){
   assert(Laoshan.walkable(x,27));
@@ -227,6 +228,27 @@ for(const [title,z] of [['中 庙 码 头',196.212],['姥 山 岛',Z(87.75)]]){
   const posts=land.obstacles.filter(o=>Math.abs(Math.hypot(o.x-780,o.z-Z(-516))-3.68*.78)<.03);
   assert.equal(posts.length,8);
   for(const o of posts)assert(Math.abs(Laoshan.floor(o.x,o.z)-10.47)<.05,'临湖亭 plinth is not level');
+}
+// Walk from the old street through the land gate to the glazed apron,
+// then under the stone gate facing the lake. Check actual obstacle radii.
+{
+  const route=[[-131,-65],[-131,-84],[-143,-89],[-143,-141],[-137,-149],[-131,-153],
+    [-119,-151],[-119,-132]];
+  for(let i=1;i<route.length;i++){
+    const [x,z]=route[i-1],[u,v]=route[i];
+    const n=Math.ceil(Math.hypot(u-x,v-z)/.25);
+    for(let j=0;j<=n;j++){
+      const a=x+(u-x)*j/n,b=z+(v-z)*j/n;
+      assert(Laoshan.walkable(a,b)&&land.openGround(a,b,.42),'blocked Phoenix Rock walk '+[a,b]);
+      assert(Math.abs(Laoshan.floor(a,b)-3.95)<.01,'uneven Phoenix Rock '+[a,b]);
+    }
+  }
+  const library=land.shoreline.halls.find(([x,z,w,d,h])=>h>20);
+  assert(library&&library[1]+library[3]/2< -81&&library[1]+library[3]/2> -86,'library by the water');
+  assert(!land.openGround(-117,-85,.36),'missing library wall');
+  assert(land.shoreline.boats.filter(([,z])=>z< -3200).length>=45);
+  assert.equal(land.shoreline.boats.filter(([,z])=>z> -300).length,18);
+  assert(scene.getObjectByName('凤凰矶 · 临湖题字'));
 }
 // The Huai Army inscription should sit parallel to the gate wall,
 // clear of the coping at the top and the slope in front of the plaque.
