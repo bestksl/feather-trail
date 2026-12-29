@@ -932,14 +932,15 @@ const Laoshan=(()=>{
   // its seawall projects past the open-water boundary of the old port.
   // Phoenix Rock. Mirrored metre offsets from the common vertices of
   // OSM ways 416999151 / 684317476 (© OpenStreetMap contributors, ODbL).
-  // The east landing and street neck join the existing playable shore.
+  // The west wall of the library turns into the paved square. Follow the
+  // short return seen from the lake, not the building's inland outline.
   const sections=[
     [-159.3,-132.7,-122.7],[-157.5,-140.3,-116.3],[-156.3,-142.1,-112],
     [-153.4,-146.5,-105.7],[-152.4,-147.4,-103.5],[-142.2,-156.3,-103.4],
     [-139.2,-158.9,-103.4],[-124.8,-156.6,-103.6],[-120,-161,-103.6],
     [-114.3,-161,-103.7],[-104,-159,-103.4],[-95.5,-159,-103.1],
-    [-85.4,-159,-103.7],[-82.2,-159,-108],[-80.9,-159,-120.1],
-    [-80.7,-159,-128],[-77,-159,-128],[-73,-160,-113],[-70,-166,-101],[-66,-170,-94],
+    [-85.4,-159,-103.7],[-82.2,-159,-104.6],[-81,-159,-104.98],
+    [-80.2,-159,-105.1],[-77,-159,-104.65],[-73,-160,-101.8],[-70,-166,-98.2],[-66,-170,-94],
     [-58,-179,-92],[-23,-205,-85],[55,-262,-69],[118,-309,-57],
     [140,-325,-53],[150,-332,-51],[162,-341,-45.5],[185,-350,-45.5],[201,-350.8,-48],[205,-351,-48]
   ];
@@ -5078,9 +5079,13 @@ const Laoshan=(()=>{
       for(const dz of [-.2,.2])box(joinery,-66,squareY+.006,z+dz,35,.012,.14,0x847f71);
     }
     const seaWall=banks[0].slice().reverse().concat(banks[1]);
+    // Keep the masonry and parapet continuous through the west bend.
+    // Both wall builders switch at the same vertex on each bank.
+    const westTurnEnd=-66;
+    const templeBank=(x,z,a,b)=>max(z,b)<=(min(x,a)>-120?westTurnEnd:-77);
     for(let i=1;i<seaWall.length;i++){
       const [u,v]=seaWall[i-1],[a,b]=seaWall[i],x=(u+a)/2,z=(v+b)/2;
-      if(max(v,b)<=-77)continue; // Phoenix Rock has its own foundation and parapet.
+      if(templeBank(u,v,a,b))continue;
       const angle=Math.atan2(a-u,b-v),d=hypot(a-u,b-v),y=capeY(z,x);
       const segment=(batch,level,w,h,color,scale=1)=>
         box(batch,x,level,z,w,h,d+.05,color,angle,scale);
@@ -5395,8 +5400,9 @@ const Laoshan=(()=>{
     // a sandstone toe and light masonry courses rising clear of the water.
     for(let i=1;i<seaWall.length;i++){
       const [x,z]=seaWall[i-1],[a,b]=seaWall[i];
-      if(max(z,b)>-77)continue;
+      if(!templeBank(x,z,a,b))continue;
       const angle=Math.atan2(a-x,b-z),d=hypot(a-x,b-z),u=(x+a)/2,v=(z+b)/2;
+      const westTurn=u> -120&&v> -82.2;
       const dx=cos(angle),dz=-sin(angle);
       const strip=(batch,out,y,w,h,len,tint,k=1)=>
         box(batch,u+dx*out,y,v+dz*out,w,h,len,tint,angle,k);
@@ -5410,10 +5416,10 @@ const Laoshan=(()=>{
         box(plaster,x+.91*dx,1.91,z+.91*dz,.43,3.93,.42,0xc3b9a3,angle);
       }else{
         strip(stones,.21,1.84,1.13,4.04,d+.12,0xd79c78,1.5);
-        const foot=1.18+.43*sin(u*.42+v*.26);
+        const foot=westTurn?.48:1.18+.43*sin(u*.42+v*.26);
         dressedStone(cube,u+.46*dx,1.96+foot*.5,v+.46*dz,.77,3.92-foot,d+.12,0xd5cfc2,angle,1.21);
         strip(stones,.36,.19,1.24,.52,d+.12,0x63523f);
-        if(v< -144||u> -109){
+        if(v< -144||u> -109&&!westTurn){
           // Exposed bands of red conglomerate, tapered to the waterline.
           const count=Math.ceil(d/3.5);
           for(let k=0;k<count;k++){
@@ -5425,7 +5431,7 @@ const Laoshan=(()=>{
             }
           }
         }
-        if(v< -121||u> -108){
+        if(v< -121||u> -108&&!westTurn){
           for(let j=0;j<Math.ceil(d/2);j++){
             const f=(j+.5)/Math.ceil(d/2),s=sin(14*i+j*4.3);
             const reach=.7+.37*s;
@@ -5440,7 +5446,16 @@ const Laoshan=(()=>{
         const t=j/n;
         box(plaster,mix(x,a,t),4.45,mix(z,b,t),.22,1.15,.21,0xd7d2c0,angle);
       }
-      strip(plaster,0,4.36,.17,.83,d+.12,0xb9b6a9);
+      if(westTurn){
+        dressedStone(cube,u,4.35,v,.17,.81,d+.12,0xd3cec0,angle);
+        strip(plaster,0,4.77,.24,.095,d+.1,0xd7d2c0);
+      }else strip(plaster,0,4.36,.17,.83,d+.12,0xb9b6a9);
+      if(b===westTurnEnd){
+        // A capped end pier closes the angle against the thinner quay rail.
+        dressedStone(cube,a+.14,1.93,b-.11,1.46,4.1,1.48,0xb6afa1,angle);
+        box(plaster,a,4.46,b,.48,1.12,.48,0xc5bcaa,angle);
+        box(plaster,a,5.06,b,.59,.14,.59,0xd7d2c0,angle);
+      }
     }
     // Three courts of Zhongmiao, on the pier side of Phoenix Rock. Leave
     // the stone forecourt to the east open all the way to the lake steps.
@@ -5809,7 +5824,7 @@ const Laoshan=(()=>{
       lamp.dispose();
       // Tapered evergreens mark the corner of the square. Keep the
       // established western route between the stone curb and the library.
-      for(const [x,v,h] of [[-129.05,-81.39,3.43],[-129.13,-79.69,2.83],[-154.41,-94.06,3.95]]){
+      for(const [x,v,h] of [[-129.05,-81.39,3.43],[-104.12,-74.95,2.83],[-154.41,-94.06,3.95]]){
         stain(x,v,1.21,1.34,.76);
         put(stones,cyl,x,base+.34,v,.65,.75,.65,0x938775);
         put(wood,cyl,x,base+.92,v,.11,1.07,.11,0x604028);

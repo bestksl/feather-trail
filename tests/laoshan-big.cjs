@@ -49,7 +49,7 @@ assert.equal(Laoshan.floor(Laoshan.towerX,Laoshan.islandZ),103,'1:1 文峰塔 fl
 // ellipse. The old -165 / -96 edge samples are both over water now.
 for(const [x,z] of [[-131,-157],[-158,-119],[-104,-119],[-158,-139],[-104,-151],[-117,-82],[-306,125],[-60,125],[-46,162.5]])
   assert(Laoshan.walkable(x,z),'headland gap '+[x,z]);
-for(const [x,z] of [[-165,-119],[-96,-119],[-118,-80],[-154,-156],[-162,-76],[-94,-76],[-230,-20],[-70,15]])
+for(const [x,z] of [[-165,-119],[-96,-119],[-103,-80],[-154,-156],[-162,-76],[-94,-76],[-230,-20],[-70,15]])
   assert(!Laoshan.walkable(x,z),'filled in lake '+[x,z]);
 for(let x=-79;x<=-19;x++){
   assert(Laoshan.walkable(x,27));
@@ -259,6 +259,24 @@ for(const [title,z] of [['中 庙 码 头',196.212],['姥 山 岛',Z(87.75)]]){
   const library=land.shoreline.halls.find(([x,z,w,d,h])=>h>20);
   assert(library&&library[1]+library[3]/2< -81&&library[1]+library[3]/2> -86,'library by the water');
   assert(!land.openGround(-117,-85,.36),'missing library wall');
+  // Walk onto the square and round the library without crossing water
+  // or the old return wall. Check the rendered paving as well as the floor.
+  const apron=[[-118,-69],[-118,-81.8],[-106.2,-81.8],[-106.2,-91]];
+  for(let i=1;i<apron.length;i++){
+    const [x,z]=apron[i-1],[u,v]=apron[i],d=Math.hypot(u-x,v-z);
+    const ray=new T.Raycaster(new T.Vector3(x,4.59,z),new T.Vector3((u-x)/d,0,(v-z)/d),0,d);
+    assert.equal(ray.intersectObjects(land.occluders,false).length,0,'wall across west apron '+i);
+    for(let j=0;j<=Math.ceil(d/.25);j++){
+      const t=j/Math.ceil(d/.25),a=x+(u-x)*t,b=z+(v-z)*t;
+      assert(Laoshan.walkable(a,b)&&land.openGround(a,b,.42),'west apron gap '+[a,b]);
+      assert(Math.abs(land.terrainAt(a,b)-3.95)<.001,'west apron height '+[a,b]);
+    }
+  }
+  for(const [x,z] of [[-118,-80],[-111,-81],[-106.2,-81.8]]){
+    const down=new T.Raycaster(new T.Vector3(x,4.25,z),new T.Vector3(0,-1,0),0,.6);
+    const slab=down.intersectObjects(land.occluders,false)[0];
+    assert(slab&&Math.abs(slab.point.y-3.95)<.01,'missing west apron paving '+[x,z]);
+  }
   assert(land.shoreline.boats.filter(([,z])=>z< -3200).length>=45);
   assert.equal(land.shoreline.boats.filter(([,z])=>z> -300).length,18);
   assert(scene.getObjectByName('凤凰矶 · 临湖题字'));
