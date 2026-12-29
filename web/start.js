@@ -18,6 +18,7 @@
   }
   const fmt=n=>n>=1000000?(n/1e6).toFixed(2)+' MB':Math.ceil(n/1000)+' KB';
   function terrain(site,season){
+    if(site===8)return ['mountsky.webp','soil-small.webp','bough.webp'];
     if(site===7)return ['mountsky.webp','soil-small.webp'];
     if(site===6)return ['mountsky.webp','shushan-detail.webp','bough.webp','moss-small.webp'];
     if(site>=4)return ['mountsky.webp','bough.webp','shushan-detail.webp','leaves-small.webp','moss-small.webp',
@@ -50,7 +51,7 @@
     if(document.readyState==='loading')
       await new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true}));
     // Niujiao shares Heng's egret. Heng also uses the mountain flock.
-    await Promise.all((id===7?[0,2]:id===6?[1]:id===2?[2]:[0]).map(i=>part(scenes[i])));
+    await Promise.all((id===8?[3]:id===7?[0,2]:id===6?[1]:id===2?[2]:[0]).map(i=>part(scenes[i])));
   }
   let mesh;
   function forest(id){

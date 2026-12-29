@@ -7,7 +7,10 @@ const AiFlock=(()=>{
   // Allow room for a whole person even in a narrow, unrotated browser window.
   const spread=cam=>Math.min(.78,.75*cam.w/(2*World.scale())*cam.mm/World.wide);
   function slot(id,cam,angle){
-    const [offset,forward]=slots[id],s=Math.sin(angle),c=Math.cos(angle);
+    // Shorten the formation on the observation decks, keeping the
+    // central sightline to the kingfisher posts clear of photographers.
+    const [offset,depth]=slots[id],s=Math.sin(angle),c=Math.cos(angle);
+    const forward=cam.place===8&&Beiyan.board(cam.x,cam.z)?depth*.52:depth;
     const side=Math.sign(offset)*Math.min(Math.abs(offset),spread(cam)*forward);
     return {x:cam.x+c*side+s*forward,z:cam.z+s*side-c*forward};
   }

@@ -147,6 +147,7 @@ const Trail=(()=>{
   const parks={
     get 0(){return typeof TrailGS!=='undefined'&&TrailGS.active?groveStops:creek},
     1:creekStops(1),
+    get 8(){return Beiyan.plan},
     get 7(){return Heng.plan},
     2:{title:'牛角大圩',note:'沿丙子河穿过九座桥，西看风车花海，东逛果园。越过横城湖南侧的派河大堤，沿芦苇间的木栈道寻找白鹭。',cz:77.5,bounds:bounds2,stations:[
       station('水湾入口',0,11.6,.27,-.13,'从近岸的石头开始，沿水面找游动的野鸭。',-79,33),
@@ -259,6 +260,7 @@ const Trail=(()=>{
     marshOuter.push([36+d*cos(a),n%3===0?-.17:n%2?.43:1.26,-7+d*sin(a)/.68]);
   }
   const board=(x,z,p)=>{
+    if(p===8)return Beiyan.board(x,z);
     if(p===3)return pier(x,z)||pier3At(x,z);
     if(p===2)return pier2At(x,z)||paiDistance(x,z)<=1.5||
       (x>shore(z)-1.55&&x<far(z,2)+1.55&&(bridgesAt(2).some(b=>abs(b-z)<halfBridge)||outerBridges.some(b=>abs(b-z)<halfBridge)));
@@ -266,6 +268,7 @@ const Trail=(()=>{
     return false;
   };
   const walkable=(x,z,p,r)=>{
+    if(p===8)return Beiyan.walkable(x,z);
     if(p===7)return Heng.walkable(x,z);
     if(p===6)return Laoshan.walkable(x,z);
     if(p>=4)return Shushan.walkable(x,z,r);
@@ -312,6 +315,7 @@ const Trail=(()=>{
     return bank+max(0,-x-6,x-14)*.044*(1+sin(z*.34)*.53);
   }
   function floor(x,z,p){
+    if(p===8)return Beiyan.floor(x,z);
     if(p===7)return Heng.floor(x,z);
     if(p===6)return Laoshan.floor(x,z);
     if(p>=4)return Shushan.floor(x,z);
@@ -349,6 +353,7 @@ const Trail=(()=>{
     return place===0&&typeof TrailGS!=='undefined'&&TrailGS.active||x<shore(z)||x>far(z,place);
   }
   function perches(place){
+    if(place===8)return Beiyan.spots;
     if(place===7)return Heng.spots;
     if(place===6)return Laoshan.perches();
     if(place>=4)return Shushan.perches();

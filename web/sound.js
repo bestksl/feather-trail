@@ -53,7 +53,7 @@
     chorus.start(ctx.currentTime);
   }
 
-  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .023], [510, .017]];
+  const weather = [[560, .018], [430, .004], [720, .01], [510, .013], [480, .007], [355, .003], [570, .023], [510, .017], [540, .015]];
   let season=1;
   function scene(i, period=season) {
     stop();
@@ -371,6 +371,7 @@
   // Positive on shore, negative over water. Use the same banks as the
   // landscape, including the separate island and mainland coordinate sets.
   function bankDistance(x,z){
+    if(habitat===8)return Beiyan.waterDist(x,z);
     if(habitat===7)return Heng.waterDist(x,z);
     if(habitat===6)return z<144-Laoshan.gap?
       Math.min((1-Laoshan.radius(x,z))*438,(Laoshan.pondD(x,z)-1)*9):z-Laoshan.coast(x);

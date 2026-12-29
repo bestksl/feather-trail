@@ -1,11 +1,12 @@
 // Poses are sampled without mutating the simulation. Rendering, AF and the
 // shutter can all sample the same instant, even while new textures are loading.
 const Wildlife=(()=>{
-  const guestLists=[[3,4,5],[1,2],[0,1,2],[9,10,11],[3,4,5],[],[],[]];
+  const guestLists=[[3,4,5],[1,2],[0,1,2],[9,10,11],[3,4,5],[],[],[],[]];
   // The first three load first. Species can live at several sites
   // without duplicating their permanent guide IDs or textures.
   const residents=[[0,1,2,9,10,11],[3,4,5,12,13,14],[6,7,8,15,16,17,24,25,26],
-    [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],[6,15,26,7,8,16,0,1,4,13,29,25]];
+    [0,1,2,6,7,8],[18,19,20,21,22,23,0,1,10,11],[27,28,29],[6,7,8,15,26,29,16,25,0,1,10,13,19,23],[6,15,26,7,8,16,0,1,4,13,29,25],
+    [6,0,8,15,26,7,29,1,4,13,22,23,19,10,2,9]];
   // Guide IDs, not mesh IDs. Short-eared owl uses the ground-bird body,
   // and several daytime raptors share an owl mesh.
   const owlSites=new Map([
@@ -27,7 +28,8 @@ const Wildlife=(()=>{
     [146,148,151,167,169,177,182,184,188,192,203,212,213,226,228,229,230,232,233,237,239,242,244,248,251,255,265,269,274,278,386,406,408],
     [66,71,72,80,82,96,105,106],
     [30,31,33,34,37,38,39,40,43,44,45,46,47,50,51,61,64,67,68,71,72,92,96,98,99,101,107,113,114,116,117,120,123,124,135,137,153,174,189,222,223,330,332,360,363,374,375,376,377,385,403,418],
-    [32,33,34,35,36,37,38,39,40,41,42,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,62,63,64,67,68,71,72,73,74,75,76,77,78,80,81,90,91,92,95,96,97,98,99,105,106,108,110,111,112,113,114,115,120,125,127,128,131,133,136,179,180,181,196,219,220,222,273,303,330,332,354,360,361,362,374,376,385]
+    [32,33,34,35,36,37,38,39,40,41,42,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,62,63,64,67,68,71,72,73,74,75,76,77,78,80,81,90,91,92,95,96,97,98,99,105,106,108,110,111,112,113,114,115,120,125,127,128,131,133,136,179,180,181,196,219,220,222,273,303,330,332,354,360,361,362,374,376,385],
+    [42,46,48,49,52,53,54,55,56,57,58,59,60,62,71,72,73,74,75,76,77,78,80,81,83,90,108,131,132,136,149,151,185,196,201,205,212,219,220,222,223,224,229,233,245,247,324]
   ].map(ids=>new Set(ids));
   const riverVisitor=id=>additional[7].has(id);
   // This island has its own roster. Keep the original home map for every
@@ -408,6 +410,7 @@ const Wildlife=(()=>{
   // A second individual shares the guide entry but keeps its own feet,
   // heading, feeding phase and flight. Test the route once per move.
   function openWater(x,y,z){
+    if(site===8)return Beiyan.swimmingWater(x,z)&&Math.abs(y)<.05;
     if(site===7)return Heng.swimmingWater(x,z)&&Math.abs(Heng.waterAt(x,z)-y)<.05;
     if(site===6)return !Laoshan.board(x,z)&&Math.abs(Laoshan.waterAt(x,z)-y)<.05&&Laoshan.floor(x,z)<y;
     if(Trail.board(x,z,site))return false;
@@ -574,6 +577,7 @@ const Wildlife=(()=>{
         return [x+r*rx*Math.sin(a),y+.019,z+r*rz*Math.cos(a)];
       });
     }
+    if(site===8)return wet?Beiyan.birds(id,true):drySeats(species,Beiyan.spots);
     if(site===7)return wet?Heng.birds(id,true):drySeats(species,Heng.birds(id,false));
     if(site===6)return wet?Laoshan.spots(id,true):drySeats(species,Laoshan.spots(id,false));
     if(site===4&&Shushan.big&&!wet&&!owlSites.has(species)){
@@ -605,7 +609,7 @@ const Wildlife=(()=>{
   // A large lake has several groups of the same species. Keep one actor per
   // species for AF, field calls and the album, and reuse it for a local group
   // only after its old territory is well behind the observer.
-  const widePark=()=>site===2||site===3||site===6||site===7||((site===4||site===5)&&Shushan.big);
+  const widePark=()=>site===2||site===3||site===6||site===7||site===8||((site===4||site===5)&&Shushan.big);
   let lakeView=null,lastSurvey=0,lastArrival=0;
   const lakeDistance=p=>Math.hypot(p[0]-lakeView.x,p[2]-lakeView.z);
   function inView(p){
@@ -713,7 +717,7 @@ const Wildlife=(()=>{
     if(!free.length)return false;
     let preferred=free;
     // Mixed flocks share a patch, with independent feet and flight paths.
-    if(viewer&&extra&&(site===6||site===7)){
+    if(viewer&&extra&&(site===6||site===7||site===8)){
       const near=free.filter(p=>Math.hypot(p[0]-viewer.x,p[2]-viewer.z)<60);
       if(near.length)preferred=near;
     }
@@ -824,7 +828,7 @@ const Wildlife=(()=>{
   function openPassage(a,b){
     if(site===2&&a[2]<100&&b[2]<100)return true;
     const wetland=site===2&&a[2]>210&&b[2]>210;
-    if(site!==2&&site!==3&&site!==7)return true;
+    if(site!==2&&site!==3&&site!==7&&site!==8)return true;
     const n=Math.ceil(dist(a,b)*2);
     for(let i=1;i<n;i++){
       const x=a[0]+(b[0]-a[0])*i/n,z=a[2]+(b[2]-a[2])*i/n;
@@ -832,7 +836,7 @@ const Wildlife=(()=>{
         if(Trail.board(x,z,site)||Trail.islets.some(([u,v,w,d])=>Math.hypot((x-u)/w,(z-v)/d)<1.05))return false;
         continue;
       }
-      if(site===7?!Heng.swimmingWater(x,z)||Math.abs(Heng.waterAt(x,z)-a[1])>.05:
+      if(site===8?!Beiyan.swimmingWater(x,z):site===7?!Heng.swimmingWater(x,z)||Math.abs(Heng.waterAt(x,z)-a[1])>.05:
         Trail.board(x,z,site)||(site===2?Trail.lake2D(x,z)>=1:z>=-2.5&&Trail.lake3D(x,z)>=1))return false;
     }
     return true;
@@ -978,9 +982,10 @@ const Wildlife=(()=>{
   // A swallow can reach water only on an unobstructed sweep. Test the
   // trough and both shoulders once at take-off, never on a camera sample.
   function swallowPass(a,t){
-    if(!airspace||site!==1&&site!==6&&site!==7)return false;
+    if(!airspace||site!==1&&site!==6&&site!==7&&site!==8)return false;
     const [x,y,z]=a.at,angle=range(0,Math.PI*2);
     const wet=(u,v)=>{
+      if(site===8)return Beiyan.swimmingWater(u,v)?0:null;
       if(site===7)return Heng.swimmingWater(u,v)?Heng.waterAt(u,v):null;
       if(site===6)return !Laoshan.board(u,v)&&Laoshan.floor(u,v)<Laoshan.waterAt(u,v)?Laoshan.waterAt(u,v):null;
       return Math.abs(v)<20&&u>Trail.shore(v)+.3&&u<Trail.far(v,site)-.3&&!Trail.board(u,v,site)?Trail.water:null;
@@ -1068,7 +1073,7 @@ const Wildlife=(()=>{
           const angle=a.phase+i*Math.PI/4,[x,y,z]=a.at;
           const p=[x+2.2*Math.sin(angle),y,z+2.2*Math.cos(angle)];
           const [u,,v]=p;
-          const wet=site===7?Heng.swimmingWater(u,v)&&Math.abs(Heng.waterAt(u,v)-y)<.05:
+          const wet=site===8?Beiyan.swimmingWater(u,v):site===7?Heng.swimmingWater(u,v)&&Math.abs(Heng.waterAt(u,v)-y)<.05:
             site===6?Math.abs(Laoshan.waterAt(u,v)-y)<.05&&Laoshan.floor(u,v)<y&&!Laoshan.board(u,v)&&islandPassage(a.at,p):
             site===3?(v<-3||Trail.lake3D(u,v)<.96)&&!Trail.board(u,v,site):
             Trail.lake2D(u,v)<.96&&!Trail.board(u,v,site);
@@ -1166,6 +1171,7 @@ const Wildlife=(()=>{
     const dx=tr.to[0]-x,dz=tr.to[2]-z,arc=tr.arc?4*k*(1-k)*tr.arc:0;
     const px=x+dx*k-dz*arc,pz=z+dz*k+dx*arc;
     // The Heng spillway has a curved water profile, unlike the flat lake.
+    if(site===8)return [px,0,pz];
     if(site===7)return [px,Heng.waterAt(px,pz),pz];
     // Keep a swimmer's lateral distance from the changing shoreline.
     const curve=site!==2||z>100?0:Trail.shore(pz)-Trail.shore(z)*(1-k)-Trail.shore(tr.to[2])*k;
@@ -1717,7 +1723,7 @@ const Wildlife=(()=>{
       dip=.54*pulse(.53,.24);stage='理羽';
     }else if(id===16||id===25){
       const sweep=id===25,near=a.at.shore||site===2||
-        (site===7?a.at[1]-Heng.waterAt(p.x,p.z):site===6?a.at[1]-Laoshan.waterAt(p.x,p.z):1)<.2;
+        (site===8?a.at[1]:site===7?a.at[1]-Heng.waterAt(p.x,p.z):site===6?a.at[1]-Laoshan.waterAt(p.x,p.z):1)<.2;
       const move=!near?0:sweep?ease((u-.12)/.14)*ease((.89-u)/.16):
         pulse(.24,.085)+pulse(.48,.082)+pulse(.75,.12);
       const side=sweep?move*Math.sin((u-.25)*Math.PI*5.8):0;

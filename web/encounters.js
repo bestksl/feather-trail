@@ -34,6 +34,7 @@ const Encounters=(()=>{
     return weight*(b.season==='pass'?1.35:1)*(habitat==='water'&&fisher?1.65:1);
   }
   function habitat(cam){
+    if(cam.place===8)return Wildlife.fishingBank(cam)?'fishing':Beiyan.waterDist(cam.x,cam.z)<32?'water':'forest';
     if((cam.place===2||cam.place===6)&&Wildlife.fishingBank(cam))return 'fishing';
     if(cam.place!==4&&cam.place!==5)return null;
     if(atGate(cam))return 'gate';
@@ -94,7 +95,7 @@ const Encounters=(()=>{
     return report(visit.pool,journal,visit.place);
   }
   function migration(b,place,season){
-    if(place!==7)return 1;
+    if(place!==7&&place!==8)return 1;
     const g=guild(b);
     if(g==='duck')return season===3?3:season===1 ? .55 : 1;
     if(g==='shore')return season===0||season===2?2:1;

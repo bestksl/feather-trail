@@ -8,7 +8,8 @@ const World = (() => {
     ['大蜀山','晨光','shushan','1/1250',640],
     ['大蜀山夜观','月下','night','1/250',3200],
     ['巢湖姥山岛','湖上斜阳','laoshan','1/1600',500],
-    ['横排头','淠河晨曦','hengpaitou','1/2000',500]
+    ['横排头','淠河晨曦','hengpaitou','1/2000',500],
+    ['北雁湖','芦湾望蜀','beiyanhu','1/1600',500]
   ];
   const birds = [
     ["普通翠鸟","找亮蓝色的背影，常从枯枝低飞到苔石上。",0.5609,0.8731],
@@ -233,8 +234,8 @@ const World = (() => {
   function project(){
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
     // Preserve depth precision when surveying the lake from above.
-    camera.near=cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
-    camera.far=cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?4000:165;
+    camera.near=cam.place===8?Math.max(.09,(cam.y-8)*.024):cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
+    camera.far=cam.place===8?8100:cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?4000:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
     camera.zoom=cam.mm*cam.frame/wide;
@@ -270,8 +271,8 @@ const World = (() => {
     attention?.clear();
     Object.assign(cam,{x:0,z:cam.place===3?13.9:11.6,y:1.62,pitch:cam.place===3?.145:cam.place===2?-.13:-.027,yaw:cam.place===2?.27:0,
       frame:1,mm:wide,walked:0,bob:0,sway:0,stride:0,blocked:false,crouched:false,stance:0,flushRadius:flushBase(),velocityX:0,velocityZ:0});
-    if(cam.place===7){
-      const {x,z,yaw,pitch}=Heng.plan.spawn;
+    if(cam.place===7||cam.place===8){
+      const {x,z,yaw,pitch}=Trail.parks[cam.place].spawn;
       Object.assign(cam,{x,z,yaw,pitch,y:1.62+footing(x,z)});
     }else if(cam.place===6){
       Ferry.home(cam);
@@ -326,7 +327,7 @@ const World = (() => {
   }
   function center(place,staged,newOuting=false){
     // Some hosts supply only Atlas.season and use -1 for an unset choice.
-    const seasonal=place===4||place===5||place===7;
+    const seasonal=place===4||place===5||place===7||place===8;
     const season=seasonal&&Atlas.season>=0&&Atlas.season<=3?Atlas.season:1;
     // Leaving for the title and starting the same season is a fresh outing.
     // Returning from a map, a photo or the guide keeps the existing branches.
@@ -339,6 +340,8 @@ const World = (() => {
           console.warn('林地载入失败',error.message);
           scene=new T.Scene();land=Habitat.create(scene,place,images);
         }
+      }else if(place===8){
+        cam.season=season;land=Beiyan.create(scene,images,cam.season);
       }else if(place===7){
         cam.season=season;land=Heng.create(scene,images,cam.season);
       }else if(place===6){
@@ -366,7 +369,7 @@ const World = (() => {
         Heng.apronVisit(Math.random,{key:'reed-egret',x:39,z:245})];
       preload([6],'low').catch(()=>{});
     }
-    if(typeof FieldFlock!=='undefined'&&(place<4||place===6)){
+    if(typeof FieldFlock!=='undefined'&&(place<4||place===6||place===8)){
       const island=place===6;
       const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):[cam];
       const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place));
@@ -481,7 +484,7 @@ const World = (() => {
     if(cam.jumpTime>0)lastFoot=cam.walked;
     if(cam.walked-lastFoot>=.79){
       lastFoot=cam.walked;
-      const material=cam.place===7?(Heng.woodAt(cam.x,cam.z)?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Trail.creekPath(cam.x,cam.z,cam.place))<1.37?'gravel':'grass';
+      const material=cam.place===8?(Beiyan.board(cam.x,cam.z)?'wood':Beiyan.road(cam.x,cam.z)<2?'gravel':'grass'):cam.place===7?(Heng.woodAt(cam.x,cam.z)?'wood':Heng.road(cam.x,cam.z)<1.5?'gravel':'grass'):cam.place===6?(Laoshan.board(cam.x,cam.z)?'wood':'gravel'):cam.place>=4?(Shushan.board(cam.x,cam.z)?'wood':Shushan.trail(cam.x,cam.z)<1.4?'gravel':'grass'):Trail.board(cam.x,cam.z,cam.place)?'wood':(cam.place===3?Trail.parkPath(cam.x,cam.z):cam.place===2?Trail.dike(cam.x,cam.z):Trail.creekPath(cam.x,cam.z,cam.place))<1.37?'gravel':'grass';
       BirdSound.footstep(material,(aim?.39:.81)*(.4+.6*pace)*(1-.3*cam.stance));
     }
     project();return moved;
@@ -1178,7 +1181,7 @@ const World = (() => {
     shadow.renderOrder=-1;
     return shadow;
   }
-  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1];
+  const light=[0xf1f4e9,0xfff6f0,0xffefda,0xffe6ce,0xfff5dd,0xb2c6ef,0xfff5e5,0xfffcf1,0xfff9eb];
   // Pool water rings across species and sites. A dive leaves a faint
   // expanding disturbance even while the subject is entirely out of sight.
   const wakes=[],sprays=[],minnows=[];

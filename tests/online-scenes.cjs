@@ -3,6 +3,30 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/version.json');
+async function lakeTour(p){
+  await p.tap('#minimap');
+  await p.tap('#mapStops');
+  await p.fill('#findStop','三桥湿地');
+  assert.equal(await p.locator('[data-stop]:visible').count(),1);
+  await p.tap('[data-stop="8"]');
+  assert.equal(await p.evaluate(()=>Waypoint.goal?.name),'三桥湿地');
+  await p.evaluate(()=>{FieldMap.close();Waypoint.clear()});
+  const result=await p.evaluate(()=>{
+    const stops=Beiyan.plan.stations;
+    const reached=[];
+    for(const i of [13,14,1,2,3,4,5,6,7,8,9,10,11,12,0]){
+      const s=stops[i];
+      FieldDrive.navigate(i);
+      for(let j=0;j<1000&&Waypoint.planning;j++)Waypoint.plan(0,0);
+      if(!FieldDrive.trip||cam.ride?.approach)throw Error('No bike route to '+s.name);
+      for(let j=0;j<20000&&FieldDrive.cruise;j++)FieldDrive.step(0,0,.1);
+      if(cam.blocked||cam.steep||!cam.ride||Math.hypot(s.x-cam.x,s.z-cam.z)>.05)throw Error('Failed to ride to '+s.name);
+      reached.push(i);
+    }
+    return reached;
+  });
+  assert.equal(result.length,15);
+}
 (async()=>{
   // Fresh island visits don't load the mountain bundle. Both need these materials.
   const world=fs.readFileSync(path.join(base,'boot-world.js'),'utf8');
@@ -10,7 +34,7 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
   assert.match(world,/\bfunction groundLitter\s*\(/);
   const browser=await chromium.launch();
   try{
-    const sites=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou'];
+    const sites=['woods','orchard','niujiao','autumn','shushan','night','laoshan','hengpaitou','beiyanhu'];
     for(const [id,site] of sites.entries()){
       const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390},serviceWorkers:'block'});
       const errors=[],parts=[],pings=[],plates=[];
@@ -35,7 +59,7 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
           const js=fs.readFileSync(base+f,'utf8').replace('navigator.webdriver||','');
           return r.fulfill({contentType:'text/javascript',body:js});
         }
-        if(['/boot-mountain.js','/boot-island.js','/heng.js'].includes(f))parts.push(f);
+        if(['/boot-mountain.js','/boot-island.js','/heng.js','/boot-beiyan.js'].includes(f))parts.push(f);
         return r.fulfill({path:path.join(base,f==='/'?'index.html':f)});
       });
       await p.goto('https://wild.test/?map='+site+'&season=summer&v='+build,{waitUntil:'domcontentloaded'});
@@ -47,13 +71,24 @@ const base=path.resolve(__dirname,'../dist/online'),{build}=require(base+'/versi
       assert.equal(await p.evaluate(()=>cam.place),id);
       const expected=[];
       if([4,5,7].includes(id))expected.push('/boot-mountain.js');
+      if(id===8)expected.push('/boot-beiyan.js');
       if(id===6)expected.push('/boot-island.js');
       if(id===2||id===7)expected.push('/heng.js');
       assert.deepEqual(parts.sort(),expected);
       assert.ok(pings.every(h=>h['x-activity-mode']==='progress'));
       if(site==='shushan')assert.equal(plates.length,0);
+      if(site==='beiyanhu'){
+        await lakeTour(p);
+        // A fresh outing tests the normal photo path with no vehicle attached.
+        await p.reload({waitUntil:'domcontentloaded'});
+        await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open);
+      }
       await p.tap('#af');
       await p.waitForFunction(()=>hold&&!travel);
+      if(site==='beiyanhu'){
+        await p.tap('#shutter');
+        await p.waitForFunction(()=>photos.some(shot=>shot.place===8));
+      }
       if(site==='shushan'){
         await p.tap('#shutter');
         await p.waitForFunction(()=>photos.length);

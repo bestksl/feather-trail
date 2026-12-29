@@ -2,7 +2,7 @@
 const Guide=(()=>{
   const rarity=['常见','少见','稀有','珍稀'];
   const mountain=site=>site===4||site===5;
-  const seasonText=(b,site)=>mountain(site)?({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||'四季':'';
+  const seasonText=(b,site)=>(mountain(site)||site===8)?({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||'四季':'';
   const number=b=>String(b.id+1).padStart(3,'0');
   const tier=b=>b.tier==null?'常驻':rarity[b.tier];
   const locationText=(b,site)=>[habitats[site][0],seasonText(b,site)].filter(Boolean).join(' · ');
@@ -16,7 +16,13 @@ const Guide=(()=>{
     178:'从船上望向水边，黑白斑驳的大头上竖着蓬松羽冠。',
     301:'望向湖边，灰背下露出一片亮黄，尾羽格外修长。'
   };
-  const clue=(b,site)=>site===5&&b.id>=30&&Wildlife.owlStop(b.id)!=null?
+  const beiyanClues={
+    0:'站在望蜀台看荷叶旁的木桩，等蓝色身影俯冲入水。',
+    6:'在望蜀台和东湾水边留意迈着黑腿、停步探鱼的小白鹭。',
+    8:'从栈桥两侧向湖面看，找成对游动的绿头鸭。',
+    80:'沿睡莲塘和苇岛的荷叶边缘寻找红嘴黑色的小身影。'
+  };
+  const clue=(b,site)=>site===8?(beiyanClues[b.id]||b.clue):site===5&&b.id>=30&&Wildlife.owlStop(b.id)!=null?
     FieldMap.hint(b.id)+'。'+b.clue:site===4&&b.id===245?'沿湖向南看芦苇穗下的细枝，找棕红色圆头和短厚的嘴。':
     site===4&&b.id===224?'从入口往左上方找一顶红棕色小帽，留意眼侧的黑纹和细长的尾羽。':
     site===4&&b.id===4?'沿入口和环山路找成群跳着啄食的树麻雀。惊飞后退开几步，等它们陆续落回地面。':
@@ -138,7 +144,7 @@ const Guide=(()=>{
     const b=birds[id],site=selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:b.place;
     const p=(selection<0||recorded(site,b))?journal[id]:null,shot=p&&photos.find(x=>x.id===p.id);
     const preview=p&&validImage(shot?.src||p.thumb);
-    const season=mountain(site)&&Wildlife.periods(id);
+    const season=(mountain(site)||site===8)&&Wildlife.periods(id);
     const switchTo=season&&!Wildlife.present(id,Atlas.season)?'去'+Atlas.caption[season[1]]+'寻找':null;
     const nearby=site===4&&Wildlife.grove(id);
     const visitor=id>=30||Wildlife.rotatingPitta(site,id);
