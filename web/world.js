@@ -437,6 +437,7 @@ const World = (() => {
     air?.dispose();
     air=FieldAir.create({T,scene,floorAt:surfaceHeight,reduced:reduce,
       shadedGround:place===8||place===4&&Shushan.big,
+      treeTops:place===4||place===5||place===6,
       season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
       low:SceneQuality.level==='low',
       walkable:(x,z)=>Trail.walkable(x,z,place,.08),
@@ -1177,7 +1178,7 @@ const World = (() => {
   function daylightView(t,capture){
     try{
       daylight??=FieldLight.create(renderer,scene,camera,cam,mobilePreview,reduce);
-      daylight.draw(t,lensPass(capture,canvas).target,FramePace.atMinimum&&!capture,flockMeshes);
+      daylight.draw(t,lensPass(capture,canvas).target,FramePace.atMinimum&&!capture,flockMeshes,air?.woodland||0);
     }catch(error){
       renderer.setRenderTarget(null);
       dropLight();lightError=true;
@@ -1191,14 +1192,17 @@ const World = (() => {
     const enabled=highPreview&&renderer.capabilities.isWebGL2&&typeof FieldLight!=='undefined'&&
       FieldLight.enabled&&FieldLight.supported(cam.place);
     if(!enabled&&(daylight||lightError))dropLight();
-    const landscape=enabled&&!lightError&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup&&!output;
+    // Only the original two landscape views need a full pass in the open.
+    // Keep the light cache alive across gaps in the trees.
+    const lit=enabled&&!lightError&&!cam.aboard&&(FieldLight.landscape(cam.place)||air?.woodland>0);
+    const landscape=lit&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup&&!output;
     if(landscape&&warmed){daylightView(t,capture);return}
     // Before the eyecup opens the moving camera body covers the centre.
     // Keep the real perspective changing, deferring depth blur until visible.
     const moving=mobilePreview&&!capture&&lift!=null;
     // A lit walk already uses the lens framebuffer. During the lift, stay
     // on its warm shader variants and show just one unfiltered colour tap.
-    const quick=enabled&&!lightError&&!thermal&&!capture&&lift!=null&&(observe||moving&&lift<.65);
+    const quick=lit&&!thermal&&!capture&&lift!=null&&(observe||moving&&lift<.65);
     if(!renderer.capabilities.isWebGL2||(!quick&&(observe||moving&&lift<.65)&&warmed&&!thermal)){renderer.render(scene,camera);return}
     // Offscreen lighting and the depth pass generate different WebGL programs
     // from the wide view. Execute both once behind the map cover. Merely
