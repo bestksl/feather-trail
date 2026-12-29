@@ -36,7 +36,7 @@ const Dashu5Polish=(()=>{
     });
     return patch;
   }
-  function build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush}){
+  function build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt}){
     const {sin,cos,PI,abs,hypot,min,max}=Math;
     const wood=lambert({color:0x56412f}),wood2=lambert({color:0x6b5038}),stone=lambert({color:0xb3aa95}),stone2=lambert({color:0xc6bea8}),gold=lambert({color:0xba9a5d});
     const metal=lambert({color:0x2e3835});
@@ -255,24 +255,27 @@ const Dashu5Polish=(()=>{
           if(clear(bx,bz,.4))addBench(bx,bz,Math.atan2(px-bx,pz-bz),'观景桥 '+label);
         }
       }
-      // Small interpretive boards bolted beside the handrail. A visitor sees
-      // them along the walking direction; backs carry the same text.
+      // Face the deck from the outside of the rail, above the cap even
+      // on the sloped approaches. Use the same normal as the rail posts.
       const panels=[
         [13,'桥下 · 猛兽散放区',['东北虎 · 非洲狮 · 豹 · 羊','在桥上俯瞰林间行进的猛兽。','请留在栏杆内，不投喂、不喧哗。']],
         [29,'林下 · 黑熊与狼',['黑熊、狼和白虎也在这片林子安家。','黑熊偶尔会爬树、在水池里嬉水。']],
-        [42,'诺亚方舟 · 观景桥',['沿着弯曲的桥面，可以俯瞰林下的猛兽。','步道全长约 365 米，沿途有四处遮阳篷。']]
+        [42,'诺亚方舟 · 观景桥',['沿着弯曲的桥面，可以俯瞰林下的猛兽。','步道全长约 '+zb.metres+' 米，沿途有四处遮阳篷。']]
       ];
       for(const [i,title,lines] of panels){
         const a=bp[max(0,i-1)],b=bp[min(zn,i+1)],tx=b[0]-a[0],tz=b[1]-a[1],tl=hypot(tx,tz)||1;
-        const nx=-tz/tl,nz=tx/tl,px=bp[i][0]+nx*(zh-.1),pz=bp[i][1]+nz*(zh-.1);
-        const grp=new T.Group();grp.position.set(px,by[i]+1.42,pz);grp.rotation.y=Math.atan2(tx,tz);scene.add(grp);
+        const nx=-tz/tl,nz=tx/tl,px=bp[i][0]+nx*(zh+.10),pz=bp[i][1]+nz*(zh+.10);
+        const grp=new T.Group();grp.position.set(px,by[i]+1.77,pz);grp.rotation.y=Math.atan2(-nx,-nz);scene.add(grp);
+        // A short guard on the rail lets a visitor approach from either end
+        // without crossing the sign plane. It adds no scene raycasts.
+        for(let k=-2;k<=2;k++)obstacles.push({x:px+.36*k*nz,z:pz-.36*k*nx,r:.09});
         const c=document.createElement('canvas');c.width=640;c.height=300;const q=c.getContext('2d');
         Patina.panel(q,title,'trail');
         q.fillStyle='#f8e5ae';q.font='bold 41px sans-serif';q.textAlign='left';q.fillText(title,28,56,586);q.fillStyle='#c7a968';q.fillRect(26,70,588,2);
         q.fillStyle='#d8e1cb';q.font='22px sans-serif';lines.forEach((l,j)=>q.fillText(l,28,112+j*47,584));
         const mat=new T.MeshBasicMaterial({map:texture(c)});
         const bd=mesh(new T.PlaneGeometry(1.6,.75),mat,'观景桥 · 解说牌',false,grp);bd.position.set(0,0,.04);
-        const bb=mesh(new T.PlaneGeometry(1.6,.75),mat,'观景桥 · 解说牌',false,grp);bb.position.set(0,0,-.04);bb.rotation.y=PI;
+        mesh(new T.BoxGeometry(.105,.29,.17),metal,'观景桥 · 托架',false,grp).position.set(0,-.53,.037);
         mesh(new T.BoxGeometry(1.66,.81,.06),wood,'观景桥 · 解说牌框',false,grp).position.z=0;
       }
       // bridge lamps + one coin telescope at a canopy bay
@@ -390,33 +393,130 @@ const Dashu5Polish=(()=>{
     // ── 5. 西扩小湖岸线：睡莲/荷叶、香蒲、岸石与桃花岛亲水木台 ─────
     {
       const westLakes=S.lakes.filter(l=>l.x<-900&&l.x>-2150&&l.area>2500);
-      const pads=[],blooms=[],reeds=[],stones=[];
+      const pads=[],blooms=[],reeds=[],stones=[],sectorChord=2*sin(PI/72);
       for(const l of westLakes){
         for(let k=0;k<72;k++){
           const a=k/72*2*PI,r=l.edge(a);
-          if(k%2===0){const rr=r*(.82+.1*((k*3)%5)/4);pads.push([l.x+cos(a)*rr,l.y+.035,l.z+sin(a)*rr,.28+.16*((k*5)%4)/3]);}
-          if(k%8===0){const rr=r*.92;blooms.push([l.x+cos(a)*rr,l.y+.09,l.z+sin(a)*rr,.14]);}
-          if(k%5===0){const rr=r*(.98+.02*((k*3)%3));reeds.push([l.x+cos(a)*rr,l.y,l.z+sin(a)*rr,1.0+.45*((k*7)%4)/3]);}
-          if(k%4===0){const rr=r*1.02;stones.push([l.x+cos(a)*rr,l.z+sin(a)*rr]);}
+          // In narrow coves several survey rays converge on the same
+          // stone-sized patch. Keep room for foliage and its shoreline.
+          if(r*sectorChord<.55)continue;
+          if(season!==3&&k%(season===1?2:4)===0){
+            const rr=r*(.82+.1*((k*3)%5)/4),x=l.x+cos(a)*rr,z=l.z+sin(a)*rr;
+            // Inlet banks can cross a radial sample well inside the lake.
+            if(terrainAt(x,z)<l.y-.12){
+              pads.push([x,l.y+.035,z,.28+.16*((k*5)%4)/3]);
+              if(season===1&&k%8===0)blooms.push([x,l.y+.09,z,.14]);
+            }
+          }
+          // Root each stand below the waterline. Vary the offsets within
+          // a pocket instead of stamping one regular ring around the lake.
+          if(k%5===0){
+            const q=a+.033*sin(k*1.73+l.z),rr=l.edge(q)*(.975+.017*cos(k+l.x));
+            const x=l.x+cos(q)*rr,z=l.z+sin(q)*rr,bed=terrainAt(x,z);
+            if(bed<l.y+.08&&S.trail(x,z,true)>.55){
+              const h=l.y-bed+1.07+.23*sin(k*3.72+l.z);
+              reeds.push([x,bed-.08,z,h]);
+            }
+          }
+          if(k%4===0){
+            const q=a+.054*sin(k*2.54+l.x),rr=l.edge(q);
+            for(let offset=.1;offset<3;offset+=.25){
+              const x=l.x+cos(q)*(rr+offset),z=l.z+sin(q)*(rr+offset);
+              if(S.trail(x,z,true)<.68)break;
+              const y=terrainAt(x,z);
+              if(y<l.y-.055)continue;
+              stones.push([x,y,z]);break;
+            }
+          }
         }
       }
       if(pads.length){
-        const im=new T.InstancedMesh(new T.CircleGeometry(1,10),lambert({color:0xffffff,side:T.DoubleSide}),pads.length);im.name='西扩湖岸 · 睡莲叶';const dm=new T.Object3D(),col=new T.Color(),cs=[0x4f7b51,0x5e8b54,0x436b47,0x6c915a];
+        const im=new T.InstancedMesh(new T.CircleGeometry(1,10),lambert({color:0xffffff,side:T.DoubleSide}),pads.length);im.name='西扩湖岸 · 睡莲叶';const dm=new T.Object3D(),col=new T.Color(),cs=season===2?[0x8b8345,0x807440,0x736335,0x847c42]:[0x4f7b51,0x5e8b54,0x436b47,0x6c915a];
         pads.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.rotation.set(-PI/2,0,i*.7);dm.scale.set(p[3],p[3]*.8,1);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(cs[i%4]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
       }
       if(blooms.length){const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0xffffff}),blooms.length);im.name='西扩湖岸 · 睡莲花';const dm=new T.Object3D(),col=new T.Color(),cs=[0xf4c9d4,0xf0a9ba,0xf7e4e8];blooms.forEach((p,i)=>{dm.position.set(p[0],p[1],p[2]);dm.scale.setScalar(p[3]);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,col.setHex(cs[i%3]));});im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);}
-      if(reeds.length){const im=new T.InstancedMesh(new T.ConeGeometry(.045,1,5),lambert({color:0x7c9254}),reeds.length);im.name='西扩湖岸 · 香蒲芦苇';const dm=new T.Object3D();reeds.forEach((p,i)=>{dm.position.set(p[0],p[1]+p[3]/2,p[2]);dm.scale.set(1,p[3],1);dm.rotation.set(0,i*1.4,.06*((i%3)-1));dm.updateMatrix();im.setMatrixAt(i,dm.matrix);});im.instanceMatrix.needsUpdate=true;scene.add(im);}
-      if(stones.length){const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0x8e8b7f}),stones.length);im.name='西扩湖岸 · 岸石';const dm=new T.Object3D();stones.forEach((p,i)=>{const s=.3+.22*((i*5)%4)/3;dm.position.set(p[0],ground(p[0],p[1])+.13,p[1]);dm.scale.set(s,.55*s,s*1.15);dm.rotation.set(0,i*1.1,0);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);});im.instanceMatrix.needsUpdate=true;scene.add(im);}
+      if(reeds.length){
+        const tint=[0x89a163,0x70894c,0xb39b5e,0x998262][season];
+        const im=new T.InstancedMesh(new T.ConeGeometry(.045,1,5),lambert({color:tint}),reeds.length);
+        im.name='西扩湖岸 · 香蒲芦苇';
+        const dm=new T.Object3D();
+        reeds.forEach(([x,y,z,h],i)=>{
+          dm.position.set(x,y+h/2,z);dm.scale.set(1,h,1);
+          dm.rotation.set(0,i*1.4,.06*((i%3)-1));dm.updateMatrix();im.setMatrixAt(i,dm.matrix);
+        });
+        scene.add(im);
+      }
+      if(stones.length){
+        const im=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),lambert({color:0x8e8b7f}),stones.length);
+        im.name='西扩湖岸 · 岸石';
+        const dm=new T.Object3D();
+        stones.forEach(([x,y,z],i)=>{
+          const s=.39+.13*cos(i*1.79);
+          dm.position.set(x,y+s*.13,z);dm.scale.set(s,.55*s,s*1.15);
+          dm.rotation.set(0,i*1.1,0);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);
+        });
+        scene.add(im);
+      }
       // 桃花岛小湖：伸向水面的木质亲水台，和岸线植物一起补全“小湖边”的近景。
       const st=stations[27],lk=westLakes.slice().sort((a,b)=>hypot(a.x-st.x,a.z-st.z)-hypot(b.x-st.x,b.z-st.z))[0];
       if(lk){
-        const a0=Math.atan2(st.z-lk.z,st.x-lk.x),r0=lk.edge(a0),dx=cos(a0),dz=sin(a0),px=lk.x+dx*(r0-.62),pz=lk.z+dz*(r0-.62);
-        const y=lk.y+.18,g=new T.Group();g.position.set(px,y,pz);g.rotation.y=Math.atan2(dx,dz);scene.add(g);
-        mesh(new T.BoxGeometry(3.2,.16,2.3),wood,'桃花岛 · 亲水木台',false,g).position.y=.06;
-        for(const x of [-1.45,1.45]){mesh(new T.BoxGeometry(.1,.56,.1),wood,'桃花岛 · 亲水台栏柱',false,g).position.set(x,.39,.9);for(const z of [-.8,.65])mesh(new T.BoxGeometry(.1,.56,.1),wood,'桃花岛 · 亲水台栏柱',false,g).position.set(x,.39,z);}
-        mesh(new T.BoxGeometry(2.95,.1,.1),wood,'桃花岛 · 亲水台栏',false,g).position.set(0,.68,.9);
-        for(const x of [-1.45,1.45])mesh(new T.BoxGeometry(.1,.1,1.7),wood,'桃花岛 · 亲水台栏',false,g).position.set(x,.68,.05);
-        mesh(new T.BoxGeometry(1.55,.1,.4),wood2,'桃花岛 · 亲水台凳',false,g).position.set(0,.38,-.55);
+        // +v points uphill to the path. Stay on the walkable lip of the
+        // bank, with a level floor over the slope and an open inland end.
+        const angle=Math.atan2(st.z-lk.z,st.x-lk.x),r=lk.edge(angle),dx=cos(angle),dz=sin(angle);
+        const at=(u,v)=>[lk.x+dx*(r+v)+dz*u,lk.z+dz*(r+v)-dx*u];
+        const yaw=Math.atan2(dx,dz),top=st.H+.09,[cx,cz]=at(0,3.25);
+        // Index the visible boards themselves for footsteps, with no raised
+        // cosmetic layer above the collision surface.
+        const deck=new T.InstancedMesh(new T.BoxGeometry(4.2,.16,1/6),lambert({color:0xffffff}),21);
+        deck.name='桃花岛 · 亲水木台';
+        const matrix=new T.Matrix4(),tint=new T.Color();
+        for(let i=0;i<deck.count;i++){
+          deck.setMatrixAt(i,matrix.makeTranslation(0,0,(i-10)/6));
+          deck.setColorAt(i,tint.setHex([0x805c41,0x916c4c,0x886345,0x89674c,0x805e45][i%5]));
+        }
+        deck.position.set(cx,top-.08,cz);deck.rotation.y=yaw;
+        scene.add(deck);
+        walkPaths.push(deck);
+        hardscape.push({x:cx,z:cz,r:2.55});
+        kit('桃花岛 · 亲水台梁柱与围栏',part=>{
+          function block(u,v,y,w,h,d,color){
+            const [x,z]=at(u,v);
+            part(x,top+y,z,w,h,d,color,yaw);
+          }
+          function stop(u,v,r=.11){
+            const [x,z]=at(u,v);
+            obstacles.push({x,z,r});
+          }
+          const dark=0x503a2b,oak=0x805c3e;
+          for(const u of [-1.86,0,1.86]){
+            // Inset the beam ends and seat the posts inside each beam.
+            // No dark timber face should coincide with a visible plank.
+            block(u,3.25,-.25,.2,.22,3.42,dark);
+            for(const v of [1.75,3.36]){
+              const cap=-.31,h=top+cap-lk.y+.25;
+              block(u,v,cap-h/2,.18,h,.22,dark);
+            }
+          }
+          // Keep the lakeside rail back from the steep drop. Its posts and
+          // collision samples use the same coordinates, including corners.
+          function rail(u,v,x,z,join=false){
+            const w=abs(x-u),d=abs(z-v),n=Math.ceil((w+d)/.36);
+            for(const h of [.39,.83])block((x+u)/2,(z+v)/2,h,w+.09,.082,d+.09,h>.5?oak:dark);
+            for(let i=join?1:0;i<=n;i++){
+              const a=u+(x-u)*i/n,b=v+(z-v)*i/n;
+              stop(a,b);
+              if(i%3===0||i===n)block(a,b,.45,.11,.9,.11,dark);
+            }
+          }
+          rail(-1.98,1.78,1.98,1.78);
+          // The trail bends away from the left corner. Close that drop
+          // and leave the level, paved 3.2 m approach open to the station.
+          for(const u of [-1.98,1.98])rail(u,1.78,u,4.94,true);
+          rail(-1.98,4.94,-1.21,4.94,true);
+          block(-1.63,2.94,.38,.46,.095,1.45,oak);
+          for(const v of [2.41,3.47])block(-1.63,v,.17,.39,.34,.11,dark);
+          for(let i=0;i<=4;i++)stop(-1.63,2.36+i*.29,.21);
+        });
       }
     }
 

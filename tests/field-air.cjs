@@ -73,6 +73,22 @@ for(const mode of [{night:true},{low:true},{reduced:true},{season:3}]){
   assert.ok(trial.pieces().some(p=>p[0]<4&&p[3]<4));
   trial.close();
 }
+{
+  // No light discontinuity across any exposed edge, including interior holes.
+  const {cam,tick,light,close}=create({walkable:(x,z)=>Math.hypot(x-2,z-1)>2.4});
+  const {attributes:{cover},index,drawRange}=light.geometry;
+  for(const x of [0,2,4,-4]){
+    cam.x=x;tick(1,true);
+    const neighbours=new Uint8Array(225);
+    for(let k=0;k<drawRange.count;k+=6)
+      for(const v of [k,k+1,k+2,k+5])neighbours[index.getX(v)]++;
+    assert.ok(neighbours.some((n,i)=>n===4&&cover.getX(i)>0));
+    for(let i=0;i<225;i++)if(neighbours[i]<4)
+      assert.equal(cover.getX(i)+cover.getY(i),0,'exposed light edge must fade to zero');
+    assert.equal(cover.getX(225),-1,'reserved ripple vertices stay intact');
+  }
+  close();
+}
 for(const kind of ['wood','gravel']){
   const {pieces,levels,close}=create({surface:()=>kind,bank:()=>.45});
   assert.ok(pieces().every(p=>p[3]<4||p[3]===8),'no grass on '+kind);

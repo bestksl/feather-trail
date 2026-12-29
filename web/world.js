@@ -184,6 +184,10 @@ const World = (() => {
   let renderer,scene,land,air,enabled=false,splatCount=0,flockMeshes=new Map();
   const camera=new T.PerspectiveCamera(58,1,.046,165);
   const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+  // Projection, AF and saved poses stay in scene units. Player-facing
+  // distances use the current survey, including after a region change.
+  const unitsPerMetre=()=>typeof ParkRoute==='undefined'?1:ParkRoute.units?.(cam.place)??1;
+  const metres=length=>length/unitsPerMetre();
   const occlusion=new T.Raycaster(),centerRay=new T.Vector2(0,0);
   const spriteTex=new Map(),rigs=new Map();
   function init(){
@@ -278,7 +282,7 @@ const World = (() => {
   // margin than feet on paths where the cart travels next to the walker.
   function groundKind(x,z,verge=false){
     const place=cam.place;
-    if(place===8)return Beiyan.board(x,z)?'wood':Beiyan.road(x,z)<2?'gravel':'grass';
+    if(place===8)return Beiyan.board(x,z)?'wood':(Beiyan.district?.(x,z)||Beiyan.road(x,z)<2)?'gravel':'grass';
     if(place===7)return Heng.woodAt(x,z)?'wood':Heng.road(x,z)<(verge?4.5:1.5)?'gravel':'grass';
     if(place===6)return Laoshan.board(x,z)?'wood':'gravel';
     if(place>=4){
@@ -393,9 +397,17 @@ const World = (() => {
       preload([6],'low').catch(()=>{});
     }
     if(typeof FieldFlock!=='undefined'&&(place<4||place===6||place===8)){
-      const island=place===6;
-      const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):[cam];
-      const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place));
+      const island=place===6,lake=place===8;
+      // The lake spawn is over water with no nearby escape branches.
+      // Vary each search centre once per outing. trailFlock still rolls
+      // just once and only uses real branches and clear feeding strips.
+      const starts=island?Ferry.stops[0].map(([,x,z,yaw])=>({x,z,yaw})):
+        lake?Beiyan.plan.stations.map(({x,z,yaw})=>{
+          const angle=Math.random()*2*Math.PI,d=2+Math.random()*6;
+          return {x:x+d*Math.cos(angle),z:z+d*Math.sin(angle),yaw};
+        }):[cam];
+      const dry=(x,z)=>clear(x,z,.38)&&!(island?Laoshan.board(x,z):Trail.board(x,z,place))&&
+        (!lake||Beiyan.waterDist(x,z)>.5);
       const supports=island?Laoshan.spots(4,false):Trail.perches(place);
       const seats=FieldFlock.trailFlock(starts,supports,footing,dry);
       land.roost=seats.length?FieldFlock.dayFlock(seats,footing):null;
@@ -474,7 +486,10 @@ const World = (() => {
     const effort=Math.hypot(side,forward);
     const strideSpeed=TrailGS.active?1.94:3.05,stanceSpeed=1-.44*cam.stance;
     const speed=(aim?(TrailGS.active?.61:.85):strideSpeed)*(slow?.39:1)*stanceSpeed;
-    const step=speed*dt/Math.max(1,effort);
+    // Mountain meshes store 75 map units per 100 metres. Keep physical
+    // speed, gait, stamina and the trip meter independent of scene units.
+    const units=unitsPerMetre();
+    const step=speed*dt*units/Math.max(1,effort);
     const dx=(side*Math.cos(cam.yaw)+forward*Math.sin(cam.yaw))*step;
     const dz=(side*Math.sin(cam.yaw)-forward*Math.cos(cam.yaw))*step;
     const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.08));
@@ -495,8 +510,8 @@ const World = (() => {
       if(cam.steep||!dx||!dz)break;
       if(!advance(dx/n,0)&&!advance(0,dz/n))break;
     }
-    const moved=Math.hypot(cam.x-oldX,cam.z-oldZ);
-    cam.blocked=!vault&&effort>.53&&moved<step*.1;
+    const moved=Math.hypot(cam.x-oldX,cam.z-oldZ)/units;
+    cam.blocked=!vault&&effort>.53&&moved*units<step*.1;
     cam.walked+=moved;cam.stride+=moved*3.98;
     cam.y=1.62-.62*cam.stance+footing(cam.x,cam.z);
     if(cam.jumpTime>0){
@@ -529,7 +544,7 @@ const World = (() => {
   function bearing(x,y,z){
     const dx=x-cam.x,dy=y-cam.y,dz=z-cam.z;
     return {az:angle(Math.atan2(dx,-dz)-(cam.ride?FieldDrive.viewYaw:cam.yaw)),el:Math.atan2(dy,Math.hypot(dx,dz))-cam.pitch,
-      range:Math.hypot(dx,dy,dz)};
+      range:metres(Math.hypot(dx,dy,dz))};
   }
   // Legacy movement weights, also used by minimal previews without a catalog.
   const motionScale=[.46,.47,.39,.36,.41,.77,.84,.68,.73, .56,.38,.48,.48,.46,.39,1.06,.71,.94,
@@ -1672,5 +1687,5 @@ const World = (() => {
     cycleSeat:(bike,p)=>land?.roost?.cycleSeat?.(bike,p),get field(){return {scene,renderer,camera,prepare}},
     releaseWater:t=>land?.apron?.open(t),
     get foragingVisitors(){return cam.place===7?land.localBirds.filter(id=>id>=30):[]},peerSight,portrait,garage:()=>FieldDrive.previews(renderer),foreground,expose,trim,stopRefinement,refine:key=>land?.refine?.(key),birds,habitats,eyes,onBird,eyeVisible,focusPoint,cam,wide,finderFrame,resize,scale,point,project,sight,pan,home,angle,center,stageMountain,flock,draw,launch,
-    bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
+    metres,bearing,walk,clear,screened,owlAlarm,preload,cachedBird,beginOuting,chooseForm,file,snapshot,clamp,setSplats,tune,get splats(){return enabled},get splatCount(){return splatCount}};
 })();

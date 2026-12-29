@@ -48,7 +48,7 @@ window.LiveTags=(()=>{
         el.clear=World.peerSight(cam,{x:p.x,y:ground+1.66-.56*(p.stance||0),z:p.z});el.check=t;
       }
       if(!el.clear)continue;
-      const dist=Math.max(1,Math.round(Math.hypot(dx,dz)))+' m';
+      const dist=Math.max(1,Math.round(World.metres(Math.hypot(dx,dz))))+' m';
       const w=(small?59:72)+p.name.length*(small?10:12);
       const box={x:Math.max(4,Math.min(cam.w-w-4,x-w/2)),y,w,h:ht+2};
       for(let i=0;i<2&&used.some(a=>overlap(a,box));i++)box.y-=box.h;

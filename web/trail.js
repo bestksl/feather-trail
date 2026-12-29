@@ -268,7 +268,7 @@ const Trail=(()=>{
     return false;
   };
   const walkable=(x,z,p,r)=>{
-    if(p===8)return Beiyan.walkable(x,z);
+    if(p===8)return Beiyan.walkable(x,z,r);
     if(p===7)return Heng.walkable(x,z);
     if(p===6)return Laoshan.walkable(x,z);
     if(p>=4)return Shushan.walkable(x,z,r);

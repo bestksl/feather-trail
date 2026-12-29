@@ -380,6 +380,14 @@ const Wildlife=(()=>{
         !(place===7?Heng.deckAt(x,z):place===6?Laoshan.board(x,z):Trail.board(x,z,place))&&
         (place>=4||Trail.dryPerch([x,soil(x,z),z],place))&&
         (typeof World==='undefined'||!World.clear||World.clear(x,z,.55));
+      function groundSeat(u,v){
+        if(!clear(u,v)||!clear(u-.53,v)||!clear(u+.53,v)||Math.abs(soil(u+.53,v)-soil(u-.53,v))>.29)return false;
+        ground.push(Object.assign([u,soil(u,v)+.013,v],{soil,layer:'ground'}));
+        return true;
+      }
+      // Reserve part of the existing budget for open ground. Keep the
+      // entry perches first for initial encounters and spawn selection.
+      const meadow=site===8?Beiyan.meadowSeats():[];
       for(let i=0;i<points.length;i++){
         const p=points[i],[x,y,z]=p;
         if(!p.layer){
@@ -387,14 +395,13 @@ const Wildlife=(()=>{
           p.layer=h<1.5?'low':h<3?'fork':h<5?'crown':'top';
         }
         dry.push(p);
-        if(ground.length>=180)continue;
+        if(ground.length>=180-meadow.length)continue;
         for(let j=0;j<4;j++){
           const a=i*2.4+j*1.57,u=x+2.3*Math.cos(a),v=z+2.3*Math.sin(a);
-          if(!clear(u,v)||!clear(u-.53,v)||!clear(u+.53,v)||Math.abs(soil(u+.53,v)-soil(u-.53,v))>.29)continue;
-          ground.push(Object.assign([u,soil(u,v)+.013,v],{soil,layer:'ground'}));
-          break;
+          if(groundSeat(u,v))break;
         }
       }
+      for(const [x,z] of meadow)groundSeat(x,z);
       landSeats={dry,ground};
     }
     const {dry,ground}=landSeats;

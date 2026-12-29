@@ -162,6 +162,9 @@ assert.ok(moved);
 hasStages(11,['绕干','叩击']);
 W.invite([5]);
 const visits=new Set();
+// Changing stations moves the camera instantly. A guest already there
+// completes its visit around the original perch before a new one arrives.
+let origin=null;
 for(let i=0;i<3000;i++){
   const t=i/20;
   const st=S.stations[i<1000?0:i<2000?2:7];
@@ -169,9 +172,10 @@ for(let i=0;i<3000;i++){
   if(W.ids().includes(5)){
     const p=W.sample(5,t);
     note(5,p);
-    assert.ok(Math.hypot(p.x-st.x,p.z-st.z)<60||i%1000<200,'blue magpie not local');
-    if(p.mode==='rest')visits.add(st.name);
-  }
+    origin??=st;
+    assert.ok(Math.hypot(p.x-origin.x,p.z-origin.z)<60,'blue magpie not local');
+    if(p.mode==='rest'&&origin===st)visits.add(st.name);
+  }else origin=null;
 }
 assert.ok(visits.size);
 console.log('Blue magpie landings',...visits);

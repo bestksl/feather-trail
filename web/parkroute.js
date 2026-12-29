@@ -3,6 +3,9 @@
 // between bends of the summit road.
 const ParkRoute=(()=>{
   const {hypot,min,max,abs,ceil,floor,cos,sin,PI}=Math;
+  // Map coordinates per physical metre. Keep geometry, saves and live-room
+  // poses in their native coordinates, converting only at the motion/UI edge.
+  const units=place=>place===4||place===5?Shushan.scale??1:1;
   const distance=(a,b)=>hypot(a[0]-b[0],a[1]-b[1]);
   const station=i=>[Shushan.stations[i].x,Shushan.stations[i].z];
   let obstacles=[],bins,network;
@@ -417,5 +420,5 @@ const ParkRoute=(()=>{
     }
     return null;
   }
-  return {reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
+  return {units,reset,clear,clearOfObstacles,someInBox,walkOnly,passage,bikeLane,rideTo,refine,RIDE,FOOT,BLOCKED,plan,planTo,heap};
 })();

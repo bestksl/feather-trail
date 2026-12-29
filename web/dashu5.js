@@ -1,4 +1,5 @@
-// Dashu 5.0: the 0.75x target world. All metres here are game metres.
+// Dashu 5.0 stores 0.75 map units per metre. Keep the survey coordinates
+// intact for all geometry and routing, including saved bike positions.
 // Stations, roads and lakes come from the 5.0 target; height is the calibrated
 // real 30 m elevation grid scaled by the same 0.75.
 const Dashu5=(()=>{
@@ -29,9 +30,9 @@ const Dashu5=(()=>{
     '环山路':'环山路的林荫与坡地交错，慢慢走，留意树梢和路肩的鸟。',
     '火山瀑':'沿火山瀑林径看玄武岩坡，岩缝和灌木间常有小鸟落脚。',
     '蜀峰湾':'沿湖岸走，水面、芦苇和树梢都会有鸟；向南接湖畔疏林。',
-    '蜀山之巅':'主峰 213 米。向东看蜀峰湾和合肥天际线，向南是电视塔观景层。',
+    '蜀山之巅':'主峰海拔 284 米。向东看蜀峰湾和合肥天际线，向南是电视塔观景层。',
     '北门':'从北门的山门进山，沿林荫路接环山路，向西可以登上主峰。',
-    '南门':'从南门沿石阶入山，过了南坡花谷就是南湖栈桥。',
+    '南门':'沿斑马线过望江西路，向左转，经过岗亭沿山路入园。',
     '西入口':'从西入口进山，先走林荫道，再沿环山路向西坡的观景台。',
     '开福寺山门':'穿过山门进入寺院，回望玉兰大道和远处的主峰。',
     '开福寺观景台':'向西看主峰和电视塔，山下的道路与寺院的屋脊同框。',
@@ -46,7 +47,9 @@ const Dashu5=(()=>{
   // 南门是望江西路边的窄道口，不设牌楼也不向园内退。原门位仍在 4 m
   // 服务路上：5.0 高程栅格此处为 57.5 m，与 southGate.y 一致。
   const southGate={x:-60.6,z:557.5,y:57.5,dir:-1.13};
-  const gateYaw={22:-Math.PI/4,23:Math.atan2(southGate.x-stations[23].x,-(southGate.z-stations[23].z)),24:2.6770152447639575,36:0,41:0,42:Foothills5.deerYaw,43:3.07};
+  const southStop=stations[23],serviceEntry=D.roads.find(r=>r.id===266505015).pts[0];
+  const southCrossing=[[southStop.x,southStop.z],serviceEntry];
+  const gateYaw={22:-Math.PI/4,23:Math.atan2(serviceEntry[0]-southStop.x,southStop.z-serviceEntry[1]),24:2.6770152447639575,36:0,41:0,42:Foothills5.deerYaw,43:3.07};
   for(const s of stations){
     s.day=note[s.name]||('在'+s.name+'附近慢走，留意林缘和水岸的鸟群。');
     s.night='夜色里沿路慢走，林间有鸮鸣，水边也能听到夜鸟。';
@@ -144,6 +147,11 @@ const Dashu5=(()=>{
   const ring=ring0;
   const route=ring?ring.points.slice():network[0];
   const bikePaths=roads.filter(r=>['ring','avenue','service'].includes(r.kind)).map(r=>r.points);
+  // Station 24 lies on the eastbound carriageway. Cross to the opposite
+  // lane at the service road leading directly through the guard booth.
+  // Reuse the avenue surface for the stripes, avoiding a second road deck.
+  network.push(southCrossing);
+  bikePaths.push(southCrossing);
   // 5.0 entrance roadworks. The old north approach is only 3.2 m wide and
   // starts at the gate; widen it to a proper entry drive and add a broad
   // outside avenue with a drop-off loop. South and west stay on their real
@@ -165,7 +173,18 @@ const Dashu5=(()=>{
     roads.push(avenue,ringRoad);network.push(avenue.points,ringRoad.points);bikePaths.push(avenue.points,ringRoad.points);
   }
   const lakeData=D.lakes.map(l=>{const o={...l,radial:l.edge,outline:[]};o.edge=a=>edgeOf(o,a);return o});
-  for(const l of lakeData)l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
+  for(const l of lakeData){
+    l.outline=l.radial.map((r,i)=>[l.x+r*cos(i*PI/48),l.z+r*sin(i*PI/48)]);
+    // At a narrow inlet the bank runs almost parallel to a survey ray.
+    // A radial margin alone can shrink to a few centimetres across it.
+    l.inlets=[];
+    for(let i=0;i<l.radial.length;i++){
+      const j=(i+1)%l.radial.length;
+      if(abs(l.radial[i]-l.radial[j])<8)continue;
+      const [x,z]=l.outline[i],[u,v]=l.outline[j],a=u-x,b=v-z;
+      l.inlets.push({x,z,a,b,inv:1/(a*a+b*b)});
+    }
+  }
   // On slender inlets a relative bank width can flood the path even
   // several metres inland. These shores use a short, metre-based toe.
   const trailLakes=new Set([[784,-54],[1036,41],[1080,-72],[-1482,-404],[-1346,-750]].map(
@@ -201,25 +220,43 @@ const Dashu5=(()=>{
     }
     for(const l of lakeData){
       if(abs(x-l.x)>140||abs(z-l.z)>140)continue;
-      const r=radius(l,x,z);
+      const shore=max(.01,edgeOf(l,Math.atan2(z-l.z,x-l.x)));
+      const d=hypot(x-l.x,z-l.z),r=d/shore,edge=d-shore;
       if(trailLakes.has(l)){
-        if(r<1)h=l.y-.22-.73*smooth((1-r)*10);
+        if(r<1)h=l.y-.14-.81*smooth((1-r)*10);
         else if(r<1.5){
-          const edge=hypot(x-l.x,z-l.z)*(1-1/r);
-          h+=(l.y-.22-h)*smooth(1-edge/2);
+          h+=(l.y-.14-h)*smooth(1-edge/2);
         }
       }else if(l===peachLake&&r<1.5){
         // The lakeside path is only 5.6 m from the water. A percentage
         // of the long radius cut into the path on its long side. Measure
         // this bank in metres, with a shallow toe below the waterline.
-        const edge=hypot(x-l.x,z-l.z)-edgeOf(l,Math.atan2(z-l.z,x-l.x));
         if(edge<4){
           const toe=l.y-.21-.74*smooth(-edge/2.6);
           h=toe+(h-toe)*smooth(edge/4);
         }
-      }else if(r<1.26){
-        const target=l.y-.95;
-        h+=(target-h)*smooth((1.25-r)/.14)*smooth((1.25-r)/.10);
+      }else if(r<1.25){
+        // Keep the surveyed waterline at the foot of the bank. The old
+        // flat bed extended past the water mesh, leaving a dry trench.
+        const toe=l.y-.14-.81*smooth(-edge/1.45);
+        h=toe+(h-toe)*smooth(edge/min(3.6,shore*.18));
+      }
+      // A low strand rises through the edge of the water on the flat,
+      // wooded banks. Fade it into the original ground before the paths.
+      if(h<l.y+.2&&l.inlets.length&&edge> -8){
+        let d2=9;
+        for(const e of l.inlets){
+          const dx=x-e.x,dz=z-e.z,t=clamp((dx*e.a+dz*e.b)*e.inv);
+          d2=min(d2,(dx-e.a*t)**2+(dz-e.b*t)**2);
+        }
+        // Keep the wet side submerged, including between the survey rays.
+        const bank=l.y-.18+.38*smooth((edge+.12)/.48);
+        h+=max(0,bank-h)*smooth((9-d2)/7)*smooth((edge+8)/4);
+      }
+      if(edge>=0&&edge<max(4,shore*.24)){
+        const foot=l===peachLake?.21:.14;
+        const lip=l.y-foot+(.2+foot)*smooth(edge/min(1.6,shore*.066));
+        h+=max(0,lip-h)*smooth((max(4,shore*.24)-edge)/max(2,shore*.1));
       }
     }
     if(court(x,z)){
@@ -444,18 +481,26 @@ const Dashu5=(()=>{
     const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz,t=l?clamp(((x-ax)*dx+(z-az)*dz)/l):0;
     return hypot(x-ax-dx*t,z-az-dz*t);
   }
-  // 诺亚方舟观景桥：492 m × 0.75 = 369 m，S 形，单塔斜拉，跨北侧猛兽区。
+  // 诺亚方舟观景桥。引桥沿现有 S 形步道，牌面全长按游戏中的实际路线换算。
   // The centreline joins two real trail vertices: road54[11] and service134[33].
   const zooBridge=(()=>{
     const p0=[-786.3,232.66],p1=[-794.17,-104.99],N=60,AM=40;
     const dx=p1[0]-p0[0],dz=p1[1]-p0[1],L=hypot(dx,dz),nx=-dz/L,nz=dx/L;
     const h0=ground(p0[0],p0[1]),h1=ground(p1[0],p1[1]);
-    const pts=[],ys=[];let total=0;
+    const pts=[],distance=[0];let total=0;
     for(let i=0;i<=N;i++){
       const t=i/N,off=AM*sin(2*PI*t)*sin(PI*t),x=p0[0]+dx*t+nx*off,z=p0[1]+dz*t+nz*off;
-      pts.push([x,z]);ys.push(h0+(h1-h0)*t+18*Math.pow(sin(PI*t),1.25));
-      if(i){const [qx,qz]=pts[i-1];total+=hypot(x-qx,z-qz)}
+      pts.push([x,z]);
+      if(i){const [qx,qz]=pts[i-1];total+=hypot(x-qx,z-qz);distance.push(total)}
     }
+    // Fig. 9, 我国独塔斜拉桥, https://ptmc.tongji.edu.cn/yyljs/article/pdf/200703002#page=7
+    // The 20 + 72 + 40 m structure is only the central section. The deck
+    // datum is an elevation, not a clearance over the local terrain.
+    const mast=33,level=81.50*D.scale-.04,towerHeight=45*D.scale;
+    const first=distance[mast]-92*D.scale,last=distance[mast]+40*D.scale;
+    const ys=distance.map(d=>d<first?h0+(level-h0)*sin(PI*.5*d/first):
+      d>last?h1+(level-h1)*sin(PI*.5*(total-d)/(total-last)):level);
+    const metres=Math.round(total/D.scale);
     function heightAt(x,z){
       if(x<-850||x>-730||z<-125||z>255)return null;
       let best=Infinity,level=null;
@@ -467,9 +512,9 @@ const Dashu5=(()=>{
       }
       return best<=3.1*.5+.12?level:null;
     }
-    return {pts,ys,width:3.1,total,p0,p1,amplitude:AM,heightAt};
+    return {pts,ys,width:3.1,total,distance,metres,mast,towerHeight,p0,p1,amplitude:AM,heightAt};
   })();
-  roads.push({name:'诺亚方舟观景桥',kind:'bridge',width:zooBridge.width,points:zooBridge.pts});
+  roads.push({name:'诺亚方舟观景桥',kind:'bridge',raised:true,width:zooBridge.width,points:zooBridge.pts});
   network.push(zooBridge.pts);
   // © OpenStreetMap contributors, 2026-12-26. The northern crossing
   // connects three flights. Heights and the park connector are game grades.
@@ -673,9 +718,9 @@ const Dashu5=(()=>{
     return {x,z,yaw};
   }
   function cycleBay(i,side){const st=stations[i],d=i===22?2.4:-1;return {x:st.x+sin(st.yaw)*d+5.5*side*cos(st.yaw),z:st.z-cos(st.yaw)*d+5.5*side*sin(st.yaw)};}
-  const big={big:true,v5:true,scale:.75,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
+  const big={big:true,v5:true,scale:D.scale,peak,templeLift,zooDx,zooDz,zooLift,westEdge,westBound:()=>westEdge,north,limit,bank:()=>east,
     lookouts,crossing,northRoad,underpass,ground,deckHeight,floor,naturalGround,walkable,board,pierAt,yard,court,campus,axis,frontage,bearing,zooBridge,southGate,
-    gateSites,entranceYard,entranceSpawn,
+    gateSites,entranceYard,entranceSpawn,southCrossing,
     get perimeter(){return (perimeter??=makePerimeter()).runs},
     stations,network,bikePaths,roads,route,trail,road:trail,joined,carriageGap,tower,pavilion,lake,lakes:lakeData,lakeD,basin,zone,
     spots,anchors,nests:()=>anchors.nests??empty,perches:()=>anchors.tree??empty,forest,upland:forest,defaultBike,relocateBike,cycleBay,

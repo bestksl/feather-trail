@@ -20,7 +20,7 @@ window.LiveRoom=(()=>{
   }
   const teamClass=n=>n?'raceR':'raceB';
   const fmt=n=>Math.floor(n/60)+':'+String(n%60).padStart(2,'0');
-  const range=p=>Math.hypot(cam.x-p.x,cam.z-p.z);
+  const range=p=>World.metres(Math.hypot(cam.x-p.x,cam.z-p.z));
   const shown=()=>dialog.open&&el('liveRoster');
   const send=msg=>{
     if(socket?.readyState===WebSocket.OPEN&&socket.bufferedAmount<4096){socket.send(JSON.stringify(msg));return true}

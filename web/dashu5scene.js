@@ -69,10 +69,13 @@ const Dashu5Scene=(()=>{
         vec3 air=mix(vec3(.026,.063,.093),vec3(.059,.159,.153),amber);
         airLight=vec4(air,veil*(1.-.61*smoothstep(90.,225.,cameraPosition.y)));
         `:`
-        float reach=smoothstep(6.,86.,sqrt(range2));
-        // A cool, airy gap between near branches and the next stand of trees.
-        vec3 air=mix(vec3(.234,.41,.539),vec3(.914,.773,.486),amber*amber);
-        airLight=vec4(air,reach*(.021+.093*belt+.082*amber*amber));
+        float dist=sqrt(range2);
+        float reach=smoothstep(6.,86.,dist);
+        // Separate successive ridges even when looking down from the tower.
+        // Keep the local foreground clear and let scene fog handle the horizon.
+        float ridge=smoothstep(105.,630.,dist);
+        vec3 air=mix(${winter?'vec3(.425,.535,.61),vec3(1.,.787,.465)':'vec3(.234,.41,.539),vec3(.914,.773,.486)'},amber*amber);
+        airLight=vec4(air,reach*(.021+.093*belt+.082*amber*amber)+ridge*${winter?'.155':'.075'});
         `}
       `);
       shader.fragmentShader=data+shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -125,11 +128,14 @@ const Dashu5Scene=(()=>{
           trunkMatte:{value:footMap},shadowOrigin:{value:footCenter},
           sunPatches:uniforms.cloudField,gladeClock:uniforms.time,
           litterMap:{value:litter},rockMap:{value:basalt}});
-        const data='varying vec2 terrainXZ; varying float incline; varying vec2 breeze;\n';
+        const data='varying vec2 terrainXZ; varying float incline; varying vec2 breeze; varying float groundDetail;\n';
         shader.vertexShader='uniform float gladeClock;\n'+gladeWindGLSL+shader.vertexShader;
         shader.vertexShader=data+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
           terrainXZ=position.xz;incline=1.-abs(normal.y);
-          breeze=gladeWind(position.xz,gladeClock);`);
+          breeze=gladeWind(position.xz,gladeClock);`).replace('#include <project_vertex>',`#include <project_vertex>
+          // A telephoto view resolves finer snow and shadows than a panorama
+          // at the same distance. Include height for steep aerial views.
+          groundDetail=1.-smoothstep(13.,65.,length(mvPosition.xyz)/projectionMatrix[1][1]);`);
         shader.fragmentShader=data+(night?moonPatchGLSL:'')+'uniform vec2 shadowOrigin; uniform sampler2D canopy,duff,mossMap,rockMap,litterMap,sunPatches,trunkMatte;\n'+shader.fragmentShader;
         // Replace the map and shading chunks together. Installing a second
         // onBeforeCompile used to erase the entire moss / litter mix.
@@ -167,7 +173,11 @@ const Dashu5Scene=(()=>{
           `}
           vec3 scree=strata*vec3(.71,.76,.72)+vec3(.026);
           carpet=mix(carpet,scree,exposed*${night||winter?'1.':'(.61+.39*faceWeight)'});
-          ${winter?'carpet=mix(vec3(.67,.72,.77)*(.82+.31*mosaic+.36*humus.r),carpet,smoothstep(.15,.83,faceWeight+.35*mask+.11*(mosaic-.4)));':''}
+          ${winter?`
+          // Continuous snow on gentle ground. Rocks emerge on steep faces,
+          // independent of the cast shadows moving over the snow.
+          vec3 powder=vec3(.705,.732,.748)*(.95+.12*humus.r+.085*(mosaic-.5));
+          carpet=mix(powder,carpet,smoothstep(.055,.22,incline+.029*(strata.r-.3)));`:''}
           diffuseColor.rgb*=carpet;`;
         const path=`
           vec3 earth=texture2D(map,terrainXZ*.36).rgb;
@@ -190,14 +200,15 @@ const Dashu5Scene=(()=>{
           diffuseColor.rgb=mix(gravel*(1.10-.42*wear),verge,margin);
           ${winter?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.54,.56)*(.68+.48*mosaic+earth.r),.46+.48*margin);':''}`;
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-          float mask=1.-texture2D(canopy,(terrainXZ*vec2(1.,-1.)+vec2(2480.,2000.))/4000.).r;
+          float distant=1.-groundDetail;
+          float mask=1.-texture2D(canopy,(terrainXZ*vec2(1.,-1.)+vec2(2480.,2000.))/4000.,distant*${winter?'1.05':'.7'}).r;
           // A slight sway opens gaps in the shadows. Ground, steps and
           // paths share the same phase, even where their edges overlap.
           vec2 patchUV=terrainXZ*mat2(.068,.087,-.132,.049);
           patchUV+=vec2(.009,-.006)*breeze.y;
           // Sample independently of the canopy lookup on mobile GPUs.
-          vec2 leafGap=texture2D(sunPatches,patchUV).rg;
-          float mosaic=smoothstep(.22,.76,leafGap.x);
+          vec2 leafGap=texture2D(sunPatches,patchUV,2.4*distant).rg;
+          float mosaic=mix(smoothstep(.22,.76,leafGap.x),.5,distant*.82);
           ${floorMap?forest:type==='path'?path:'#include <map_fragment>'}`);
         shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
           vec2 leafUV=terrainXZ*mat2(.198,.117,-.117,.198);
@@ -229,16 +240,21 @@ const Dashu5Scene=(()=>{
           ${type==='path'?`
           diffuseColor.rgb+=vec3(.24,.191,.127)*(.58+.42*gap)*(1.-.86*margin);
           `:floorMap?'':'diffuseColor.rgb+=vec3(.059,.057,.051)*(.55+.45*gap);'}
+          `:winter?`
+          float gap=smoothstep(.35,.79,leafGap.x+.17*(leafGap.y-.5));
+          float shade=smoothstep(.01,.87,mask+.075*groundDetail*(.5-sunbreak))*(1.-.62*gap*groundDetail);
+          vec3 warm=mix(vec3(1.,.994,.985),vec3(1.21,1.065,.877),breeze.x);
+          diffuseColor.rgb*=mix(warm,vec3(.535,.637,.765),shade);
           `:`
           float gap=smoothstep(.54,.70,leafGap.x+.26*(leafGap.y-.5));
-          float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap);
+          float shade=smoothstep(.055,.71,mask+.19*(.5-sunbreak))*(1.-.97*gap*groundDetail);
           vec3 warm=mix(vec3(.84,.935,1.06),vec3(1.29,1.17,1.014),breeze.x);
-          diffuseColor.rgb*=mix(warm,vec3(.23,.417,.72),shade)*(.89+.22*mosaic);
+          diffuseColor.rgb*=mix(warm,vec3(.23,.417,.72),shade*(1.-.28*distant))*(.89+.22*mosaic);
           `}
           vec2 groundOffset=terrainXZ-cameraPosition.xz;
           float nearWood=1.-smoothstep(1225.,2500.,dot(groundOffset,groundOffset));
           float contact=texture2D(trunkMatte,.5+(terrainXZ-shadowOrigin)/128.).r;
-          diffuseColor.rgb*=1.-vec3(.99,.921,.793)*contact*nearWood;`);
+          diffuseColor.rgb*=1.-vec3(.99,.921,.793)*contact*nearWood*groundDetail;`);
       };
     }
     const detail=lambert({map:soil,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3});
@@ -367,6 +383,29 @@ const Dashu5Scene=(()=>{
       }
       mesh(geometry(p,uv,ix),terrain,'远山');
     }
+    // Mark only coarse cells along the surveyed waterline. Long spokes on
+    // shallow coves can otherwise skip several cells between radial samples.
+    const shoreCells=new Set();
+    for(const lake of S.lakes){
+      const ring=lake.outline;
+      for(let i=0;i<ring.length;i++){
+        const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length];
+        const steps=max(1,Math.ceil(hypot(u-x,v-z)/2));
+        for(let k=0;k<steps;k++){
+          const a=x+(u-x)*k/steps,b=z+(v-z)*k/steps;
+          for(let m=floor((a-1.25)/8);m<=floor((a+1.25)/8);m++)
+            for(let n=floor((b-1.25)/8);n<=floor((b+1.25)/8);n++)shoreCells.add(m*1024+n);
+        }
+      }
+    }
+    const shoreline=(x,z)=>shoreCells.has(floor(x/8)*1024+floor(z/8));
+    // On an internal grid line both adjacent cells must sample the same
+    // bank height. Only join the coarse triangle at the outermost edge.
+    function bankWeight(x,z){
+      if(x%8===0&&(!shoreline(x-1,z)||!shoreline(x,z)))return 0;
+      if(z%8===0&&(!shoreline(x,z-1)||!shoreline(x,z)))return 0;
+      return 1;
+    }
     for(let x=-2560;x<1440;x+=160)for(let z=-1760;z<1440;z+=160){
       if(z===-1760)yield 74;
       const street=(x===0||x===160)&&z<=-1280;
@@ -399,7 +438,9 @@ const Dashu5Scene=(()=>{
       let sub;
       for(let i=1;i<=n;i++)for(let j=1;j<=n;j++){
         const a=x+j*span,b=z+i*span,k=i*(n+1)+j;
-        if(gardenPatch||stairGap(a-span*.5,b-span*.5)>span*.72+9){
+        const shore=shoreline(a-span*.5,b-span*.5);
+        const steps=!gardenPatch&&stairGap(a-span*.5,b-span*.5)<=span*.72+9;
+        if(!steps&&(!shore||gardenPatch)){
           ix.push(k-n-2,k-1,k,k-n-2,k,k-n-1);
           continue;
         }
@@ -408,11 +449,12 @@ const Dashu5Scene=(()=>{
         for(let l=0;l<=span;l++)for(let m=0;m<=span;m++){
           const u=a-span+m,v=b-span+l,t=first+l*(span+1)+m;
           const raw=((span-max(l,m))*p[(k-n-2)*3+1]+min(l,m)*p[k*3+1]+abs(l-m)*p[(l>m?k-1:k-n-1)*3+1])/span;
-          const d=stairGap(u,v),bed=ground(u,v)-.005;
+          const d=steps?stairGap(u,v):Infinity,bed=ground(u,v)-.005;
           // Keep the render mesh under both ribbons where paths cross.
           const cut=max(0,min(1,(2.45-d)*1.45));
-          const apron=max(0,min(1,1-S.carriageGap(u,v)))*max(0,min(1,(9-d)*.5));
-          p.push(u,raw+(bed-raw)*min(1,max(0,(9-d)*.29))-.175*cut-.23*apron,v);
+          const apron=steps?max(0,min(1,1-S.carriageGap(u,v)))*max(0,min(1,(9-d)*.5)):0;
+          const bank=shore?bankWeight(u,v):0;
+          p.push(u,raw+(bed-raw)*min(1,max(bank,(9-d)*.29))-.175*cut-.23*apron,v);
           uv.push(u/7,v/7);
           if(l*m)ix.push(t-span-2,t-1,t,t-span-2,t,t-span-1);
         }
@@ -459,7 +501,9 @@ const Dashu5Scene=(()=>{
       const vary='varying vec3 lakeRay;varying vec2 lakeRim;\n';
       shader.vertexShader=vary+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
         lakeRay=mvPosition.xyz*mat3(viewMatrix);
-        lakeRim=length(modelMatrix[0].xyz)>100.?position.xy*1.06:vec2(0.);`);
+        // A circle's UV remains a unit disk even after its rim is moved
+        // onto the survey. The mesh scale is in metres, not a lake radius.
+        lakeRim=(uv-.5)*2.12;`);
       shader.fragmentShader=vary+`
         uniform sampler2D sky,waves,shoreImage;
         uniform mat4 shoreClip;
@@ -475,8 +519,9 @@ const Dashu5Scene=(()=>{
         vec3 swell=texture2D(waves,wind*vec2(.012,.005)-time*vec2(.006,.001)).rgb-.5;
         // Long wave fronts across the light. Their heights share the
         // filtered blue channel of each slope sample, even at the horizon.
-        vec3 a=texture2D(waves,wind*vec2(.009,.054)+swell.xy*.005-time*vec2(.001,.009)).rgb-.5;
-        vec3 b=texture2D(waves,vec2(.043*p.x-.016*p.y,.017*p.x+.113*p.y)-time*vec2(.008,-.018)).rgb-.5;
+        vec2 flow=wind+vec2(3.2*swell.x+1.3*swell.z,1.4*swell.y);
+        vec3 a=texture2D(waves,flow*vec2(.009,.054)-time*vec2(.001,.009)).rgb-.5;
+        vec3 b=texture2D(waves,vec2(.043*p.x-.016*p.y,.017*p.x+.113*p.y)+a.xy*.017-time*vec2(.008,-.018)).rgb-.5;
         vec2 slope=(swell.xy*.078+a.xy*.144+b.xy*.134)*(.92+.48*swell.z);
         vec3 r=reflect(d,normalize(vec3(slope.x,1.,slope.y)));
         float angle=atan(r.x,abs(r.z)<.00001?.00001:-r.z)*.15915494+.5;
@@ -484,9 +529,9 @@ const Dashu5Scene=(()=>{
         vec3 reflection=panorama(vec2(angle,clamp(.36+.27*high+.74*abs(r.y),.03,.994)));
         ${night?'reflection=vec3(.036,.098,.138)*dot(reflection,vec3(.26,.62,.12));':
           'reflection=mix(reflection,vec3(.072,.54,.84),.55);'}
-        float shallows=smoothstep(.88,1.01,length(lakeRim)+swell.z*.012);
+        float shallows=smoothstep(.77,1.03,length(lakeRim)+swell.z*.044+a.x*.018);
         float pool=smoothstep(-.21,.28,swell.z+.26*a.z);
-        vec3 body=mix(deep,shallow,shallows+.16*pool*(1.-shallows))*(.87+.27*pool+.23*a.y);
+        vec3 body=mix(deep,shallow,shallows+.11*pool*(1.-shallows))*(.91+.15*pool+.15*a.y+.08*b.x);
         float fresnel=1.-clamp(abs(r.y)*.62+abs(d.y)*.38,0.,1.);
         fresnel*=fresnel;
         float gloss=.055+.66*fresnel*fresnel;
@@ -526,14 +571,54 @@ const Dashu5Scene=(()=>{
     water.customProgramCacheKey=()=>`dashu-water-${night?'night':winter?'winter':'day'}`;
     let shoreSample;
     for(const l of S.lakes){
-      const pool=new T.CircleGeometry(1,96),verts=pool.attributes.position;
-      for(let j=1;j<verts.count;j++){
-        const x=verts.getX(j),y=verts.getY(j),r=l.edge(Math.atan2(-y,x));
-        verts.setXY(j,x*r,y*r);
+      // Keep the measured rays, including empty sectors at the mouth of a cove.
+      const count=l.radial.length*4,p=[0,0,0],uv=[.5,.5],ix=[];
+      for(let j=0;j<count;j++){
+        const a=2*PI*j/count,x=cos(a),y=sin(a),r=l.edge(-a);
+        let end=r>.01?r:0;
+        while(end>0&&end<r+9){
+          const u=l.x+x*end,v=l.z-y*end;
+          if(terrainAt(u,v)>l.y+.025||(end>=r*1.06&&S.trail(u,v,true)<.35))break;
+          end+=.25;
+        }
+        p.push(x*end,y*end,0);uv.push(.5+x*.5,.5+y*.5);
       }
-      const part=mesh(pool,water,'水岸');
+      // Two dry vertices can still span a deep notch. The terrain is planar
+      // between grid lines and their NW-SE diagonals, so only inspect those
+      // crossings. Extend toward the bank normal instead of along a long ray.
+      function seal(i,j,depth){
+        const x=l.x+p[3*i],z=l.z-p[3*i+1],dx=p[3*j]-p[3*i],dz=p[3*i+1]-p[3*j+1];
+        let low=0,at;
+        function cuts(start,delta){
+          for(let k=floor(min(start,start+delta))+1;k<max(start,start+delta);k++){
+            const t=(k-start)/delta,h=terrainAt(x+dx*t,z+dz*t)-l.y;
+            if(h<low){low=h;at=t}
+          }
+        }
+        cuts(x,dx);cuts(z,dz);cuts(x-z,dx-dz);
+        if(low>=0)return;
+        const len=hypot(dx,dz);
+        for(let d=.45;d<2.6;d+=.15){
+          const u=x+dx*at-dz*d/len,v=z+dz*at+dx*d/len;
+          if(S.trail(u,v,true)<.35)return;
+          if(terrainAt(u,v)<l.y+.04)continue;
+          const k=p.length/3;
+          p.push(u-l.x,l.z-v,0);
+          for(let c=0;c<2;c++)uv.push(uv[2*i+c]*(1-at)+uv[2*j+c]*at);
+          ix.push(j,i,k);
+          if(depth<3){seal(i,k,depth+1);seal(k,j,depth+1)}
+          return;
+        }
+      }
+      for(let i=1;i<=count;i++){
+        const j=i%count+1;
+        if((!p[i*3]&&!p[i*3+1])||(!p[j*3]&&!p[j*3+1]))continue;
+        ix.push(0,i,j);
+        seal(i,j,0);
+      }
+      const part=mesh(geometry(p,uv,ix),water,'水岸');
       shoreSample??=part;
-      part.rotation.x=-PI/2;part.scale.set(l.rx*1.06,l.rz*1.06,1);part.position.set(l.x,l.y,l.z);
+      part.rotation.x=-PI/2;part.position.set(l.x,l.y,l.z);
     }
     const boxes=[],rocks=[],clusters=new Map(),matrix=new T.Object3D(),ink=new T.Color();
     function instances(list,g,m,name,solid=false){
@@ -649,17 +734,20 @@ const Dashu5Scene=(()=>{
     dapple(asphalt,'avenue');
     const shadeAvenue=asphalt.onBeforeCompile;
     const [crossX,crossZ]=S.axis(0,-39);
+    const [[ax,az],[bx,bz]]=S.southCrossing,span=hypot(bx-ax,bz-az);
     asphalt.onBeforeCompile=shader=>{
       shadeAvenue(shader);
       shader.uniforms.grit={value:soil};
       shader.uniforms.gateCrossing={value:new T.Vector4(crossX,crossZ,cos(S.bearing),-sin(S.bearing))};
-      shader.fragmentShader='uniform sampler2D grit;uniform vec4 gateCrossing;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.uniforms.southCrossing={value:new T.Vector4((ax+bx)/2,(az+bz)/2,(bz-az)/span,(ax-bx)/span)};
+      shader.fragmentShader='uniform sampler2D grit;uniform vec4 gateCrossing,southCrossing;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         #include <map_fragment>
         float speckle=texture2D(grit,terrainXZ*.66).g;
-        vec2 delta=terrainXZ-gateCrossing.xy;
-        float along=dot(delta,gateCrossing.zw);
-        float across=dot(delta,vec2(-gateCrossing.w,gateCrossing.z));
-        if(abs(along)<2.95&&abs(across)<17.&&vMapUv.x<.81){
+        vec4 crossing=terrainXZ.x<0.?southCrossing:gateCrossing;
+        vec2 delta=terrainXZ-crossing.xy;
+        float along=dot(delta,crossing.zw);
+        float across=dot(delta,vec2(-crossing.w,crossing.z));
+        if(abs(along)<2.95&&abs(across)<(terrainXZ.x<0.?14.:17.)&&vMapUv.x<.81){
           float bar=1.-smoothstep(.215,.28,abs(fract(across)-.5));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.61,.52),bar);
         }
@@ -805,6 +893,8 @@ const Dashu5Scene=(()=>{
     }
     lanes.clear();
     const leaf=texture('bough'),leaves=lambert({map:leaf,alphaTest:.41,side:T.DoubleSide});
+    leaf.wrapS=leaf.wrapT=T.ClampToEdgeWrapping;
+    const bough=ForestLOD.bough();
     const wood=lambert({map:bark});
     // Keep the original material for decks and buildings. Only forest
     // meshes participate in the per-tree distance test.
@@ -813,9 +903,16 @@ const Dashu5Scene=(()=>{
     function foliageShader(shader){
       woodlandAir(shader);
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        vec4 leafTex=texture2D(map,vMapUv);
+        // Use the existing mip chain to filter sub-pixel leaves in motion.
+        vec4 leafTex=texture2D(map,vMapUv,.36);
         float l=dot(leafTex.rgb,vec3(.26,.63,.11));
-        ${winter?'float snow=smoothstep(.03,.24,l+.06*vMapUv.y);leafTex.rgb=mix(vec3(.05,.077,.12),vec3(.76,.84,.99),snow)*(.58+.42*snow+.31*l);':night?`
+        ${winter?`
+        // Powder catches the upper, exposed sprays first. Keep the inner
+        // foliage visible under the cap, even in the single-card far stand.
+        float snow=smoothstep(.052,.247,l+.149*(vMapUv.y-.36));
+        vec3 frost=mix(vec3(.42,.535,.68),vec3(.99,.945,.858),snow*vMapUv.y);
+        leafTex.rgb=mix(vec3(.052,.095,.136)+.29*leafTex.rgb,frost,snow);
+        `:night?`
         float silver=smoothstep(.052,.23,l+.17*(vMapUv.y-.57));
         leafTex.rgb=mix(leafTex.rgb*.93,vec3(.78,1.03,1.16)*l,.63)
           +mix(vec3(.021,.027,.066),vec3(.117,.194,.232),silver);
@@ -827,7 +924,7 @@ const Dashu5Scene=(()=>{
         // legible without relying on extra lights, meshes or shadow maps.
         // The linear ramp rolls off before backlit yellow leaves clip in the lens.
         float sunlit=clamp((l+.117*(vMapUv.y-.5)-.049)*5.32,0.,1.);
-        leafTex.rgb=leafTex.rgb*mix(vec3(.72,1.19,1.97),vec3(1.95,1.65,1.16),sunlit)
+        leafTex.rgb=leafTex.rgb*mix(vec3(.72,1.19,1.97),${season===0?'vec3(2.19,1.78,1.06)':'vec3(1.85,1.59,1.19)'},sunlit)
           +mix(vec3(.018,.033,.071),vec3(.092,.076,.023),sunlit);
         `}
         diffuseColor*=leafTex;`);
@@ -843,7 +940,8 @@ const Dashu5Scene=(()=>{
     }
     leaves.onBeforeCompile=foliageShader;
     crown.onBeforeCompile=foliageShader;
-    const palette=[[0x83ad47,0x668931,0x466b2c],[0x388a62,0x8aba53,0x30695c],[0x9e5b22,0xd49332,0x73632f],[0xc9d6de,0xe1ebef,0x81939e]][season];
+    const palette=[[0x83ad47,0x668931,0x466b2c],[0x388a62,0x8aba53,0x30695c],[0x9e5b22,0xd49332,0x73632f],[0xd5dfe4,0xf6f3e9,0xadbfc6]][season];
+    const spruceSnow=[0x98b7af,0xc9d8d0,0x829f99];
     function cell(x,z){
       const a=floor(x/128),b=floor(z/128),id=a*256+b;
       if(!clusters.has(id))clusters.set(id,{x:a*128+64,z:b*128+64,near:[],leaves:[],far:[]});
@@ -887,23 +985,27 @@ const Dashu5Scene=(()=>{
       if(bridgeNear(x,z)){h=min(h,4.5);w*=h/oldH}
       // The terrain seed is shared with the obstacle layout. Vary silhouettes
       // and light by stand without consuming more draws from that seed.
-      const stand=sin(x*.025+cos(z*.031))+cos(z*.019+x*.012)+angle*.35;
-      const pine=wild&&y>48&&stand>.78;
-      const slim=wild&&!pine&&stand<-.65;
+      const stand=sin(x*.025+cos(z*.031))+cos(z*.019+x*.012);
+      // Mix isolated broadleaf crowns into stands of conifers, and vary
+      // their spread in small groups. The trunks and bird anchors stay put.
+      const vigor=wild?sin(x*.081+z*.027+cos(z*.106)*1.7):0;
+      const form=stand*.68+angle*.78-.67;
+      const pine=wild&&y>48&&form>.88;
+      const slim=wild&&!pine&&form<-.53;
       // A sheltered crown grows upright, an exposed one spreads. Vary the
       // two fans independently but keep their common trunk and lower edge.
       // The same shortening reaches the distant stand and its baked shadow.
       const exposure=wild?.5+.5*sin(x*.71+z*1.17):0;
       const fork=wild?sin(z*.53-x*1.31):0;
-      const width=w*(pine?.61:slim?.68:1)*(wild?.79+.21*exposure:1);
-      const cut=exposure*(pine?.13:slim?.17:.27);
+      const width=w*(pine?.68:slim?.72:1)*(wild?.81+.27*exposure+.175*vigor:1);
+      const cut=exposure*(pine?.2:slim?.22:.265)-.119*vigor;
       const hue=!wild?(winter?0xfaffff:season===2?0xffac43:0xbbeab6):
-        pine?(winter?0xacc7c4:0x68a7ae):winter?tint:season===2?
+        pine?(winter?spruceSnow[floor(exposure*2.99)]:0x68a7ae):winter?tint:season===2?
         [0xef6b32,0xffb132,0xb2bc6a][floor(angle*.95)]:
         [0x80d3ad,0xe0ed85,0x8bd5da][floor(angle*.95)];
       // Project the crown away from the sun and keep a small shadow at
       // the stem. This stays in the park's existing baked canopy mask.
-      shade.fillStyle='rgba(14,22,15,.48)';shade.beginPath();
+      shade.fillStyle=winter?'rgba(21,27,32,.36)':'rgba(14,22,15,.48)';shade.beginPath();
       shade.ellipse((x+2480-h*.28)*.384,(z+2000+h*.61)*.384,width*.31,width*.43,.42,0,2*PI);
       shade.fill();
       shade.fillRect((x+2480)*.384-.52,(z+2000)*.384-.52,1.04,1.04);
@@ -934,14 +1036,17 @@ const Dashu5Scene=(()=>{
       [.23,.28,.69,-.1,-.2],[.31,.35,.56,.25,-.08]
     ];
     function limb(batch,points,radii,root=points[0]){
-      const {p,uv,ix,roots}=batch.wood??={p:[],uv:[],ix:[],roots:[]};
+      const {p,uv,ix,roots,offsets}=batch.wood??={p:[],uv:[],ix:[],roots:[],offsets:[]};
       const sides=6,base=p.length/3;
       for(let i=0;i<points.length;i++){
         const [x,y,z]=points[i],a=points[max(0,i-1)],b=points[min(points.length-1,i+1)];
         const dx=b[0]-a[0],dz=b[2]-a[2],n=hypot(dx,dz)||1;
         for(let j=0;j<sides;j++){
           const q=j*PI/3,r=radii[i],d=sin(q)*r/n;
-          p.push(x-dz*d,y+r*cos(q),z+dx*d);
+          // Keep the perch centreline fixed while the branch thins with its trunk.
+          const rx=-dz*d,ry=r*cos(q),rz=dx*d;
+          p.push(x+rx,y+ry,z+rz);
+          offsets.push(Math.round(rx*32767),Math.round(ry*32767),Math.round(rz*32767));
           roots.push(root[0],root[2]);
           uv.push(j/sides,i*.52);
           if(i){
@@ -981,7 +1086,7 @@ const Dashu5Scene=(()=>{
       if(fork!==0)sprout(elbow,-side*(.35+rand()),s*.44,fork===2?-.23:.29,.034);
       if(fork>=2)sprout(bud,side*1.46,s*.18,.21,.015);
       if(fork===3)sprout(knee,-side*1.38,s*.48,.62,.043);
-      if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI]);
+      if(!winter&&rand()<.62)batch.leaves.push([...bud,.84+rand()*.8,.63+rand()*.61,1,palette[floor(rand()*3)],rand()*PI,0,x,z]);
       const tip=point(1,r,0);
       tip.style=style;
       // Limit foot travel to this branch's heel/contact/toe saddle.
@@ -1405,8 +1510,10 @@ const Dashu5Scene=(()=>{
       const y=ground(x,z);
       const near=stations.some(s=>abs(s.x-x)<14&&abs(s.z-z)<14);
       if(near&&margin>1.4)return;
-      const bloom=season===0&&pick()<.055;
-      const tone=bloom?0xf5b3ba:hues[floor(3*pick())];
+      // Seasonal colour and leaf loss must not advance the layout stream.
+      // Keep the summer draws for every trunk, rock and trail shoulder.
+      const tint=pick(),bloom=season===0&&tint<.055;
+      const tone=bloom?0xf5b3ba:hues[floor(3*tint)];
       const patch=cell(x,z);
       if(depth>4&&margin>3.2&&!near&&pick()<.26){
         const h=5.1+5.6*pick(),r=.068+.085*pick();
@@ -1418,9 +1525,9 @@ const Dashu5Scene=(()=>{
       }
       const r=min(margin*.91,near?.52:depth<3?1.26:3.4,(.46+pick()*1.48)*(depth>4?1.95:1));
       const angle=pick()*PI;
-      if(winter&&pick()>.48)return;
-      for(let k=0;k<2;k++)patch.leaves.push([x,y+r*.29,z,r*1.82,r*1.24,1,tone,angle+k*1.58]);
-      if(depth>4&&pick()<.41)patch.leaves.push([x+.27*r,y+.84*r,z,r*1.66,r*1.22,1,tone,angle+.93]);
+      const leafy=!winter||(forestSeed&255)<123;
+      if(leafy)for(let k=0;k<2;k++)patch.leaves.push([x,y+r*.29,z,r*1.82,r*1.24,1,tone,angle+k*1.58]);
+      if(depth>4&&pick()<.41&&leafy)patch.leaves.push([x+.27*r,y+.84*r,z,r*1.66,r*1.22,1,tone,angle+.93,0,x,z]);
       if(depth<5&&pick()<.31&&margin>1.08){
         const size=min(.99,r)*(.48+pick()*.68);
         bank(x,z).stone.push([x,y,z,size,size*(.56+pick()*.54),size*.83,winter?0xd3d8d5:0x908b75,angle,.28-pick()*.56]);
@@ -1498,10 +1605,11 @@ const Dashu5Scene=(()=>{
             for(const depth of [1+pick()*2.2,3.6+pick()*6,10+pick()*17]){
               if(pick()<density)pocket(...pos(depth),depth);
             }
-            if(!winter&&pick()<density){
+            if(pick()<density){
               const [u,v]=pos(.42+pick()*.66);
               if(S.trail(u,v,true)<.38||openView(u,v))continue;
               const scale=.25+.45*pick(),angle=pick()*PI;
+              if(winter)continue;
               for(let j=0;j<2;j++)bank(u,v).fern.push([u,ground(u,v)+scale*.36,v,scale*1.72,scale,1,
                 season===2?0xb5934f:0xb2d966,angle+1.57*j]);
             }
@@ -1846,28 +1954,38 @@ const Dashu5Scene=(()=>{
           im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;scene.add(im);
         }
       }
-      // Forked orchard trees. Use the same bark and cutout boughs as
-      // the woodland, with flatter, asymmetric fans on the branch tips.
+      // Stable orchard spacing and forks, independent of the wildlife seed.
       {
         const st=stations[27],sprays=[],roots=[],settling=[];
-        const colours=[[0xffbcce,0xf595ab,0xffdfdc],[0xb1ca68,0x99b762,0x759449],
+        const colours=[[0xffc4bd,0xee98a1,0xffe2d1],[0xb1ca68,0x99b762,0x759449],
           [0xd9ac51,0xca7738,0xc98746],[0xc4cfce,0x94a4a5,0xdadede]][season];
+        const nearby=[];
+        for(const b of clusters.values())if(abs(b.x-st.x)<90&&abs(b.z-st.z)<90)
+          for(const [x,,z] of b.near)if(abs(x-st.x)<24&&abs(z-st.z)<24)nearby.push([x,z]);
         for(let k=0;k<90;k++){
           const a=k*2.399,rr=7.2+14*((k*13)%23)/22,x=st.x+cos(a)*rr,z=st.z+sin(a)*rr;
-          if(S.trail(x,z,true)<1.3||!S.walkable(x,z)||S.board(x,z))continue;
-          const y=terrainAt(x,z),h=2.8+1.0*((k*5)%6)/5,batch=cell(x,z);
+          if(S.trail(x,z,true)<1.4||!S.walkable(x,z)||S.board(x,z)||
+             nearby.some(([u,v])=>(x-u)**2+(z-v)**2<2.1**2))continue;
+          nearby.push([x,z]);
+          const y=terrainAt(x,z),h=3.32+.64*sin(3.79*k),batch=cell(x,z);
           shade.fillStyle='rgba(17,24,19,.53)';shade.beginPath();
           shade.ellipse((x+2480-h*.24)*.384,(z+2000+h*.47)*.384,.82,1.04,.42,0,PI*2);
           shade.fill();
-          addTrunk(batch,[x,y+h*.25-.09,z,.16,h*.54+.24,.16,0x99735c],y,h,4);
+          addTrunk(batch,[x,y+h*.21-.08,z,.16,h*.42+.2,.16,0x99735c],y,h,4);
           batch.far.push([x,y+h*.68,z,4.9,h*1.3,1,colours[k%3]]);
-          for(let j=0;j<4;j++){
-            const aa=j*1.571+k*.4,rd=.82+.45*((k+j)%3)/2;
-            const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.72+.22*sin(aa*3));
-            limb(batch,[[x,y+h*.4,z],[x+.36*(u-x),y*.48+t*.52+.28,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
-            roots.push(x,z,x,z);
+          const forks=3+k%3;
+          for(let j=0;j<forks;j++){
+            const seed=2.71*k+5.12*j,aa=j*2*PI/forks+k*.4+.21*sin(seed),rd=.98+.31*cos(seed*2.4);
+            const u=x+cos(aa)*rd,v=z+sin(aa)*rd,t=y+h*(.74+.14*sin(seed*1.71));
+            limb(batch,[[x,y+h*.39,z],[x+.36*(u-x),y*.48+t*.52+.21,z+.36*(v-z)],[u,t,v]],[.082,.06,.018]);
             if(!night&&(season===0||season===2))settling.push(u,t,v,t-terrainAt(u+1.8,v-.68));
-            for(let l=0;l<2;l++)sprays.push([u,t+.14,v,2.14,1.48,1,colours[(k+j+l)%3],aa+l*1.57,.26*sin(k+j)]);
+            const size=(winter?.72:1)*(.98+.15*sin(seed+.63));
+            for(let l=0;l<3;l++){
+              const yaw=aa+2*PI*l/3+.17*sin(seed+l),offset=.22*size;
+              roots.push(x,z);
+              sprays.push([u+sin(yaw)*offset,t+.08+.15*cos(seed+l),v+cos(yaw)*offset,
+                1.87*size,1.46*size,size,colours[(k+j+l)%3],yaw,.32*sin(seed+l)]);
+            }
           }
         }
         canopy.needsUpdate=true;
@@ -1882,11 +2000,18 @@ const Dashu5Scene=(()=>{
             vec4 flower=texture2D(map,vMapUv);
             float shade=dot(flower.rgb,vec3(.26,.63,.11));
             float petal=smoothstep(.01,.32,shade+.14*(vMapUv.y-.53));
-            vec3 blossom=mix(vec3(.46,.39,.59),vec3(1.36,1.26,1.18),petal);
+            vec3 blossom=mix(vec3(.51,.41,.42),vec3(1.32,1.27,1.19),petal);
             diffuseColor*=vec4(blossom,flower.a);
           `);
         };
-        const flowers=new T.PlaneGeometry();
+        // Each bough curves around its own tip. Three lobes share a single
+        // instanced draw and the same LOD anchor as their trunk and forks.
+        const flowers=new T.PlaneGeometry(1,1,2,2),pos=flowers.attributes.position;
+        for(let i=0;i<pos.count;i++){
+          const x=pos.getX(i),y=pos.getY(i);
+          pos.setXYZ(i,x*(1-.24*y),y-.24*x*x,.16+.13*y-1.12*x*x-.74*y*y);
+        }
+        flowers.computeVertexNormals();
         flowers.setAttribute('trunkXZ',new T.InstancedBufferAttribute(new Float32Array(roots),2));
         orchard=instances(sprays,flowers,bloom,'桃花岛 · 花冠');
       }
@@ -1954,69 +2079,150 @@ const Dashu5Scene=(()=>{
         }
       }
     }
-    // 5.0 动物园的“大骨架”：诺亚方舟观景桥（492 m×0.75≈369 m），
+    // 5.0 动物园的“大骨架”：诺亚方舟观景桥及两端引桥，
     // S 形、单臂斜拉主塔、帐篷式遮阳篷；桥下是猛兽散放区（东北虎/狮/豹/羊），
     // 并在入口放一块总导览牌列出其余展区——只做整体，不逐馆建模。
     if(S.zooBridge){
       const zb=S.zooBridge,bp=zb.pts,by=zb.ys,zn=bp.length-1,zhalf=zb.width*.5;
+      // Project the span and piers into the same low-resolution mask as
+      // the trees. A change in deck elevation also moves its cast shadow.
+      shade.save();
+      shade.scale(.384,.384);shade.translate(2480,2000);
+      shade.lineCap=shade.lineJoin='round';
+      shade.beginPath();
+      for(let i=0;i<=zn;i++){
+        const [x,z]=bp[i],h=max(0,by[i]-ground(x,z));
+        shade.lineTo(x-.28*h,z+.61*h);
+      }
+      shade.strokeStyle='rgba(21,27,32,.27)';shade.lineWidth=zb.width;shade.stroke();
+      function pierShadow(x,z,h,r){
+        shade.beginPath();shade.moveTo(x,z);shade.lineTo(x-.28*h,z+.61*h);
+        shade.lineWidth=2*r;shade.strokeStyle='rgba(21,27,32,.38)';shade.stroke();
+        shade.beginPath();shade.arc(x,z,1.65*r,0,2*PI);
+        shade.fillStyle='rgba(21,27,32,.51)';shade.fill();
+      }
       const nrm=bp.map((p,i)=>{
         const a=bp[max(0,i-1)],b=bp[min(zn,i+1)],tx=b[0]-a[0],tz=b[1]-a[1],l=hypot(tx,tz)||1;
         return [-tz/l,tx/l];
       });
       const ledge=bp.map((p,i)=>[p[0]+nrm[i][0]*zhalf,p[1]+nrm[i][1]*zhalf]);
       const redge=bp.map((p,i)=>[p[0]-nrm[i][0]*zhalf,p[1]-nrm[i][1]*zhalf]);
-      const vp=[],vix=[];
-      for(let i=0;i<=zn;i++){
-        vp.push(ledge[i][0],by[i]+.04,ledge[i][1],redge[i][0],by[i]+.04,redge[i][1]);
-        if(i<zn){const a=i*2;vix.push(a,a+1,a+2,a+1,a+3,a+2)}
-      }
-      const dg=new T.BufferGeometry();dg.setAttribute('position',new T.Float32BufferAttribute(vp,3));dg.setIndex(vix);dg.computeVertexNormals();
-      mesh(dg,lambert({color:0x847b69,side:T.DoubleSide}),'诺亚方舟观景桥 · 桥面');
-      const edgeMat=lambert({color:0x9d927a});
-      // Low rail posts + top rails along both edges.
-      const rposts=[];const rlseg=[];
-      for(const [edges,isLeft] of [[ledge,1],[redge,-1]]){
-        for(let i=0;i<=zn;i+=2)rposts.push([edges[i][0],by[i],edges[i][1]]);
-        for(let i=1;i<=zn;i++)for(const hh of [.62,1.12]){
-          rlseg.push(edges[i-1][0],by[i-1]+hh,edges[i-1][1],edges[i][0],by[i]+hh,edges[i][1]);
+      // Only the deck is a walking surface. Use its exact triangles for feet,
+      // while excluding the rail caps and shelters from the height index.
+      const vp=[],vix=[],rgb=[],deckUV=[],metres=zb.distance;
+      function ribbon(u0,h0,u1,h1,paint){
+        const color=new T.Color(paint);
+        for(let i=0;i<=zn;i++){
+          const [x,z]=bp[i],[nx,nz]=nrm[i],k=vp.length/3;
+          // Meet the +.125 m stone landing at either end.
+          const base=by[i]+((i===0||i===zn) ? .085 : 0);
+          vp.push(x+nx*u0,base+h0,z+nz*u0,x+nx*u1,base+h1,z+nz*u1);
+          deckUV.push(u0,metres[i],u1,metres[i]);
+          rgb.push(color.r,color.g,color.b,color.r,color.g,color.b);
+          if(i<zn)vix.push(k,k+1,k+2,k+1,k+3,k+2);
         }
       }
-      const rpm=new T.InstancedMesh(new T.BoxGeometry(.085,1.1,.085),edgeMat,rposts.length);rpm.name='诺亚方舟观景桥 · 栏杆柱';
-      const rdum=new T.Object3D();
-      rposts.forEach((p,i)=>{rdum.position.set(p[0],p[1]+.6,p[2]);rdum.rotation.set(0,0,0);rdum.scale.set(1,1,1);rdum.updateMatrix();rpm.setMatrixAt(i,rdum.matrix)});
-      rpm.instanceMatrix.needsUpdate=true;scene.add(rpm);
-      const rlgeo=new T.BufferGeometry();rlgeo.setAttribute('position',new T.Float32BufferAttribute(rlseg,3));
-      const railLines=new T.LineSegments(rlgeo,new T.LineBasicMaterial({color:0xc5b99b,transparent:true,opacity:.86}));
-      railLines.name='诺亚方舟观景桥 · 扶手';scene.add(railLines);
+      const inset=zhalf-.19,lip=winter?0xe2ebf1:0xb3a791,steel=0x546472;
+      ribbon(-inset,.04,inset,.04,winter?0xadb2af:0x978977);
+      for(const side of [-1,1]){
+        ribbon(inset*side,.04,zhalf*side,.04,lip);
+        ribbon(zhalf*side,.04,zhalf*side,-.39,steel);
+      }
+      ribbon(zhalf,-.39,-zhalf,-.39,0x3e4851);
+      const dg=new T.BufferGeometry();
+      dg.setAttribute('position',new T.Float32BufferAttribute(vp,3));
+      dg.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+      dg.setAttribute('uv',new T.Float32BufferAttribute(deckUV,2));
+      dg.setIndex(vix);dg.computeVertexNormals();
+      // Transverse boards follow the bend in metre coordinates. Filter the
+      // seams out at grazing angles instead of layering extra geometry.
+      const boards=lambert({map:soil,vertexColors:true,side:T.DoubleSide});
+      boards.customProgramCacheKey=()=> 'ark-deck-'+seasonKey;
+      boards.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+          `float grit=texture2D(map,vMapUv*vec2(.31,1.35)).g;
+          float row=vMapUv.y*3.125;
+          float footprint=fwidth(row);
+          float detail=1.-smoothstep(.04,.4,footprint);
+          float seam=1.-smoothstep(.007,.027+.5*footprint,abs(fract(row+.5)-.5));
+          float tone=fract(floor(row)*.618+.27)-.5;
+          float edge=abs(vMapUv.x);
+          float wear=smoothstep(.82,1.34,edge+.15*grit);
+          float channel=1.-smoothstep(.009,.024+fwidth(edge),abs(edge-1.295));
+          diffuseColor.rgb*=clamp(.82+.66*grit,.81,1.22);
+          if(edge<1.36){
+            diffuseColor.rgb*=1.+detail*(.125*tone-.42*seam)-.14*wear-.29*channel;
+            ${winter?'diffuseColor.rgb+=vec3(.26,.29,.32)*smoothstep(1.19,1.4,edge+.19*(grit-.24));':''}
+          }`);
+      };
+      walkPaths.push(mesh(dg,boards,'诺亚方舟观景桥 · 桥面'));
 
-      // 帐篷式遮阳篷：奶白色四坡小篷，一根中柱撑在桥面。
-      const canopyMat=lambert({color:0xe8dcc2,side:T.DoubleSide});
-      for(const ci of [8,17,45,52]){
-        const cx=bp[ci][0],cz=bp[ci][1],cy=by[ci];
-        const cpole=mesh(new T.CylinderGeometry(.045,.055,4.2,6),edgeMat,'观景桥 · 遮阳篷柱',false);
-        cpole.position.set(cx,cy+2.1,cz);
-        const roof=new T.Mesh(new T.ConeGeometry(3.35,1.15,4),canopyMat);
-        roof.name='观景桥 · 帐篷遮阳篷';roof.rotation.y=PI/4;roof.position.set(cx,cy+4.58,cz);scene.add(roof);
-        const hem=new T.Mesh(new T.TorusGeometry(2.35,.055,5,4),lambert({color:0xb39a65}));
-        hem.name='观景桥 · 篷边';hem.rotation.x=PI/2;hem.rotation.z=PI/4;hem.position.set(cx,cy+4.02,cz);scene.add(hem);
+      // Build all rigid details once. Piers, crossheads, railings and the
+      // four shelters share one static draw. Keep the 3.1 m walkway clear.
+      const frame=new T.Group(),metal=lambert({color:steel}),concrete=lambert({color:0x999c98});
+      const trim=lambert({color:lip}),canvas=lambert({color:winter?0xe5eef5:0xe8dcc2});
+      function part(i,u,h,g,m){
+        const [x,z]=bp[i],[nx,nz]=nrm[i],o=new T.Mesh(g,m);
+        o.position.set(x+nx*u,by[i]+h,z+nz*u);
+        o.rotation.y=Math.atan2(-nz,nx);frame.add(o);return o;
+      }
+      const mi=zb.mast,offset=zhalf+.98;
+      for(const i of [4,9,14,19,23,25,38,43,48,53,57]){
+        const h=by[i]-ground(...bp[i]);
+        if(h<.85)continue;
+        pierShadow(...bp[i],h,.82);
+        part(i,0,-.55,new T.BoxGeometry(2.85,.45,1.12),concrete);
+        part(i,0,-(h+1)/2,new T.CylinderGeometry(.48,.63,h-.42,6,1,true),concrete);
+      }
+      const rail=[];
+      for(const edges of [ledge,redge]){
+        for(let i=0;i<=zn;i++){
+          part(i,edges===ledge?zhalf:-zhalf,.59,new T.CylinderGeometry(.065,.065,1.12,4,1,true),metal);
+          if(i===0)continue;
+          const [ax,az]=edges[i-1],[bx,bz]=edges[i];
+          rail.push(ax,by[i-1]+.62,az,bx,by[i]+.62,bz);
+          const dir=new T.Vector3(bx-ax,by[i]-by[i-1],bz-az);
+          const bar=new T.Mesh(new T.BoxGeometry(.13,.105,dir.length()+.02),trim);
+          bar.position.set((ax+bx)/2,(by[i-1]+by[i])/2+1.12,(az+bz)/2);
+          bar.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),dir.normalize());
+          frame.add(bar);
+        }
+      }
+      for(const i of [8,17,45,52]){
+        for(const s of [-1,1])part(i,s*zhalf,2,new T.CylinderGeometry(.08,.09,4,5,1,true),metal);
+        part(i,0,3.96,new T.BoxGeometry(4.65,.17,.2),metal);
+        part(i,0,4.58,new T.ConeGeometry(3.35,1.15,4),canvas).rotation.y+=PI/4;
       }
 
-      // 单臂斜拉主塔 + 扇形拉索。塔高 51m×0.75=38.25m（从地面起算）。
-      const mi=33,mx=bp[mi][0],mz=bp[mi][1],my=ground(mx,mz),mtop=my+38.25;
-      const mast=mesh(new T.CylinderGeometry(.32,1.0,38.25,8),lambert({color:0xb9b9ae}),'诺亚方舟观景桥 · 主塔',false);
-      mast.position.set(mx,(my+mtop)/2,mz);
+      // Lean the upper pylon 30 degrees toward the short span. Its lower
+      // pier stays upright. Keep cable anchors outside the curved walkway.
+      const [ux,uz]=nrm[mi],mx=bp[mi][0]+ux*offset,mz=bp[mi][1]+uz*offset;
+      const my=ground(mx,mz),base=by[mi]+.04,stem=base-my,lean=zb.towerHeight*Math.tan(PI/6);
+      const axis=new T.Vector3(uz*lean,zb.towerHeight,-ux*lean),tip=new T.Vector3(mx,base,mz).add(axis);
+      pierShadow(mx,mz,stem,1.12);
+      shade.beginPath();shade.moveTo(mx-.28*stem,mz+.61*stem);
+      shade.lineTo(tip.x-.28*(tip.y-my),tip.z+.61*(tip.y-my));shade.lineWidth=1;shade.stroke();
+      shade.restore();canopy.needsUpdate=true;
+      part(mi,offset,.04-stem/2,new T.CylinderGeometry(.81,1,stem+.36,8),concrete);
+      const mast=part(mi,offset,.04,new T.CylinderGeometry(.32,.8,axis.length(),8),concrete);
+      mast.position.addScaledVector(axis,.5);
+      mast.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),axis.clone().normalize());
+      part(mi,(offset-zhalf)/2,-.59,new T.BoxGeometry(offset+zhalf+.26,.55,1.22),metal);
       const beacon=new T.Mesh(new T.SphereGeometry(.36,8,6),lambert({color:0xe14e35,emissive:night?0x9e2d17:0x3a100a}));
-      beacon.name='观景桥 · 塔顶灯';beacon.position.set(mx,mtop+.3,mz);scene.add(beacon);
-      const cables=[];
-      for(const k of [4,8,12,16,20,25])for(const sgn of [-1,1]){
-        const j=mi+sgn*k;if(j<0||j>zn)continue;
-        for(const [edges] of [[ledge],[redge]]){
-          const e=edges[j];cables.push(mx,mtop-1.5,mz,e[0],by[j]+1.12,e[1]);
-        }
+      beacon.name='观景桥 · 塔顶灯';beacon.position.copy(tip);beacon.position.y+=.3;scene.add(beacon);
+      function stay(j,side){
+        const anchor=part(j,side*(zhalf+.31),-.11,new T.BoxGeometry(.8,.47,.62),metal);
+        const [nx,nz]=nrm[j],end=anchor.position;
+        const start=tip.clone().addScaledVector(axis,j<mi?-.025*(j-24):-.02);
+        rail.push(start.x,start.y,start.z,end.x+side*.26*nx,end.y+.23,end.z+side*.26*nz);
       }
-      const cgeo=new T.BufferGeometry();cgeo.setAttribute('position',new T.Float32BufferAttribute(cables,3));
-      const clines=new T.LineSegments(cgeo,new T.LineBasicMaterial({color:0xe3dac1,transparent:true,opacity:.88}));
-      clines.name='观景桥 · 斜拉索';scene.add(clines);
+      for(let j=25;j<mi;j++)stay(j,1);
+      stay(38,-1);stay(38,1);
+      bakePaint(frame,'诺亚方舟观景桥 · 桥墩与上部结构');
+      const wires=new T.BufferGeometry();
+      wires.setAttribute('position',new T.Float32BufferAttribute(rail,3));
+      const lines=new T.LineSegments(wires,new T.LineBasicMaterial({color:0xafb4b1,transparent:true,opacity:.85}));
+      lines.name='诺亚方舟观景桥 · 护索与斜拉索';scene.add(lines);
 
       // 低多边形猛兽：有辨识度即可，不逐只做细。它们都在桥下的草地。
       function zooBeast(kind,x,z,yaw){
@@ -2073,7 +2279,7 @@ const Dashu5Scene=(()=>{
       let bsx=bpt[0]+bn[0]*5.0,bsz=bpt[1]+bn[1]*5.0;
       if(S.trail(bsx,bsz,true)<1.0||!S.walkable(bsx,bsz)){bsx=bpt[0]-bn[0]*5.0;bsz=bpt[1]-bn[1]*5.0}
       zooSign(bsx,bsz,bpt[0],bpt[1],'诺亚方舟 · 观景桥',[
-        '单臂斜拉桥 · 全长 365 m · 主塔 38.25 m',
+        '单塔斜拉桥 · 步道约 '+zb.metres+' 米 · 桥面以上塔高 '+Math.round(zb.towerHeight/S.scale)+' 米',
         'S 形桥身 · 帐篷式遮阳篷 · 4 顶',
         '桥下猛兽散放区：东北虎 · 非洲狮 · 豹 · 羊',
         '在桥上可俯瞰猛兽在林中穿行。'
@@ -2245,11 +2451,15 @@ const Dashu5Scene=(()=>{
         const color=i%8===4?new T.Color(0xe5d7ac):(i%8===2||i%8===6?dark:white).color;
         bodies.setColorAt(i,color);heads.setColorAt(i,color);
         wings.setColorAt(i*2,color);wings.setColorAt(i*2+1,color);
-        const rx=11+(i%5)*3.5,rz=9+(i%3)*4.5;
+        // Nested circuits and two flight levels keep passing pairs apart
+        // even when the faster bird laps its neighbour. The outermost
+        // wing still clears the curved net at the top of the glide.
+        const lane=i%5,rx=11+lane*3.5,rz=9+lane*2.25;
         const roof=18*Math.sqrt(1-Math.max((rx+1)/30,(rz+1)/26)**2);
-        const size=.60+.045*(i%5);
-        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,h:wy+min(9+(i%5)*2.8,roof+2.4),
-          size,beat:2.72/size,period:7+i%3,off:i*.47});
+        const size=.60+.045*lane;
+        flock.push({phase:i*1.37,speed:.28+(i%4)*.045,rx,rz,
+          h:wy+min(9+lane*2.8,roof+2.4)-(i<5?2.9:0),
+          size,beat:2.72/size*(1+.037*sin(i*2.37)),period:7+i%3,off:i*.47});
       }
       const prevTick=districtTick;
       districtTick=(lx,lz,t)=>{
@@ -2299,7 +2509,7 @@ const Dashu5Scene=(()=>{
     // 5.0 scenic polish: summit square, bridge lookouts/interpretation, zoo
     // peacock garden + info boards, and light trailside flowers. Kept off the
     // mapped trails; no height/grid or route changes.
-    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush});
+    Dashu5Polish.build({T,scene,bakePaint,night,season,texture,mesh,lambert,ground,S,stations,obstacles,bush,walkPaths,hardscape,terrainAt});
     yield 83;
     // 全山定位：其余还没有站牌的站，各立一块小木牌（站名 + 海拔）。
     // 西扩、山门、开福寺、动物园已有设计过的牌，不重复；6 个登山路标站沿用原路标。
@@ -2323,7 +2533,7 @@ const Dashu5Scene=(()=>{
         const gy=ground(sx,sz),g=new T.Group();g.position.set(sx,gy,sz);g.rotation.y=Math.atan2(st.x-sx,st.z-sz);scene.add(g);
         for(const px of [-.61,.61])signLeg(g,px,.09,1.28,postMat,'站点牌 · '+st.name+' · 柱');
         const c=document.createElement('canvas');c.width=512;c.height=196;const q=c.getContext('2d');
-        Patina.sign(q,st.name,'trail','海拔 '+st.H.toFixed(1)+' m');
+        Patina.sign(q,st.name,'trail','海拔 '+(st.H/S.scale).toFixed(1)+' m');
         const b=mesh(Patina.board(T,1.5,.575,.108),new T.MeshBasicMaterial({map:texture(c)}),'站点牌 · '+st.name,false,g);b.position.set(0,1.34,0);
       }
     }
@@ -2368,7 +2578,7 @@ const Dashu5Scene=(()=>{
         for(const r of [-2.38,2.38]){
           const x=st.x+s*d+c*r,z=st.z-c*d+s*r;
           if(S.trail(x,z,true)<.88||obstacles.some(o=>hypot(o.x-x,o.z-z)<o.r+.83))continue;
-          const y=ground(x,z),rise=Math.round(S.peak-y);
+          const y=ground(x,z),rise=Math.round((S.peak-y)/S.scale);
           const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
           const g=canvas.getContext('2d');
           Patina.sign(g,st.ascent+' ↑','trail','距山顶高差 '+rise+' 米',72);
@@ -2408,10 +2618,22 @@ const Dashu5Scene=(()=>{
         const {p,uv,ix,roots}=a.wood;
         const sticks=geometry(p,uv,ix);
         sticks.setAttribute('trunkXZ',new T.Float32BufferAttribute(roots,2));
+        sticks.setAttribute('branchOffset',new T.Int16BufferAttribute(a.wood.offsets,3,true));
         a.limbs=mesh(sticks,branches,'栖枝',true);
         a.wood=null;
       }
-      a.cards=instances(a.leaves,plane,leaves,'林冠');
+      // Resolve after night-time pruning so branch-tip sprays cannot lose
+      // their parent index. Only the two root coordinates vary per instance.
+      if(a.leaves.length){
+        const roots=new Float32Array(2*a.leaves.length);
+        for(let i=0;i<a.leaves.length;i++){
+          const fan=a.leaves[i];
+          roots[2*i]=fan[9]??fan[0];roots[2*i+1]=fan[10]??fan[2];
+        }
+        const foliage=bough.clone();
+        foliage.setAttribute('trunkXZ',new T.InstancedBufferAttribute(roots,2));
+        a.cards=instances(a.leaves,foliage,leaves,'林冠');
+      }
 
       a.parts=[a.trunks,a.limbs,a.cards].filter(Boolean);
       for(const m of a.parts)m.visible=false;

@@ -3635,6 +3635,6 @@ const SHUSHAN5=(()=>{try{
   // build for comparison and regression. The production cache-buster also
   // uses v=<build>, so only an explicit v=4 opts out; other maps ignore
   // the mountain switch entirely.
-  return (!map||map==='shushan'||map==='night')&&v!=='4';
+  return v!=='4'&&(v!=='5'||!map||map==='shushan'||map==='night'||map==='beiyanhu');
 }catch{return false}})();
 const Shushan=typeof Dashu==='undefined'?ShushanLocal:SHUSHAN5&&typeof Dashu5!=='undefined'?Dashu5.expand(ShushanLocal):Dashu.expand(ShushanLocal);
