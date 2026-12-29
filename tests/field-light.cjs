@@ -1,0 +1,121 @@
+// python3 tests/loopback.py tests/field-light.cjs
+// Count submitted game frames. Keep all pixel reads outside timed sections.
+'use strict';
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const url=new URL(process.argv[2]);
+assert.equal(url.hostname,'127.0.0.1');
+async function test(browser,site){
+  const p=await browser.newPage({viewport:{width:844,height:390},deviceScaleFactor:2,
+    isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('console',m=>{if(m.type()==='error'||/GL_INVALID|CONTEXT_LOST|Shader Error|Sunlight unavailable/.test(m.text()))errors.push(m.text().slice(-480))});
+  try{
+    url.search=new URLSearchParams({map:site,season:'summer',v:5});
+    await p.goto(url.href);
+    await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:90000});
+    await p.tap('#settingsBtn');
+    await p.waitForSelector('#fieldLight');
+    assert.ok(await p.isChecked('#fieldLight'));
+    await p.tap('#fieldLight');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('xy:fieldLight')),'off');
+    await p.tap('#resumeGame');
+    await p.evaluate(()=>{
+      const {renderer}=World.field,render=renderer.render,counts=window.passes={};
+      renderer.render=function(obj,eye){
+        if(obj.name==='林间散射'||obj.name==='山湖光影')counts[obj.name]=(counts[obj.name]||0)+1;
+        return render.call(this,obj,eye);
+      };
+    });
+    const wait=()=>p.evaluate(async()=>{for(let i=0;i<8;i++)await new Promise(requestAnimationFrame)});
+    await wait();
+    assert.deepEqual(await p.evaluate(()=>window.passes),{});
+    const shots=await p.evaluate(async site=>{
+      const {renderer}=World.field;
+      const [x,z,yaw]=site==='shushan'?[-699,-60,.28]:[-512,-717,.12];
+      if(!World.clear(x,z))throw Error('walkable test spot missing');
+      Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw,pitch:.07});
+      const c=document.createElement('canvas');c.width=126;c.height=60;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      const run=async on=>{
+        FieldLight.set(on);
+        for(let i=0;i<8;i++)await new Promise(requestAnimationFrame);
+        World.project();World.draw(clock,World.flock(clock),null);
+        ctx.drawImage(canvas,0,0,c.width,c.height);
+        const bytes=ctx.getImageData(0,0,c.width,c.height).data;
+        let sum=0;
+        for(let i=1;i<bytes.length;i+=4)sum+=bytes[i];
+        return {value:sum/(bytes.length/4),textures:renderer.info.memory.textures};
+      };
+      return [await run(false),await run(true),await run(false),await run(true)];
+    },site);
+    assert.ok(shots.every(s=>s.value>15&&s.value<245),JSON.stringify(shots));
+    assert.ok(Math.abs(shots[1].value-shots[0].value)>1);
+    assert.ok(shots[3].textures<=shots[1].textures+2);
+    assert.ok((await p.evaluate(()=>passes['山湖光影']))>=2);
+    console.log(site,'effect switch',shots);
+    await p.tap('#settingsBtn');await p.tap('[data-level=low]');
+    assert.ok(await p.isDisabled('#fieldLight'));
+    await wait();
+    const off=await p.evaluate(()=>passes['山湖光影']);
+    await wait();
+    assert.equal(await p.evaluate(()=>passes['山湖光影']),off);
+    await p.tap('[data-level=high]');await p.tap('#resumeGame');
+    await wait();
+    assert.ok((await p.evaluate(()=>passes['山湖光影']))>off);
+    if(process.env.FIELD_BENCH){
+      for(const bank of site==='shushan'?[false,true]:[false]){
+        const result=await p.evaluate(async bank=>{
+          const points=bank?[-1473.667,-395.035,-2.35]:cam.place===8?[-512,-717,.12]:[-699,-60,.28];
+          const [sx,sz,a]=points;
+          const {renderer}=World.field;
+          const frames=async n=>{for(let i=0;i<n;i++)await new Promise(requestAnimationFrame)};
+          const run=async on=>{
+            FieldLight.set(on);
+            Object.assign(cam,{x:sx,z:sz,y:World.footing(sx,sz)+1.62,yaw:a,pitch:bank?-.04:.06});
+            await frames(42);
+            const t0=performance.now(),draw=World.draw,times=[];
+            let last=t0;
+            World.draw=function(...args){
+              const now=performance.now();
+              if(!args[4]){times.push(now-last);last=now}
+              return draw(...args);
+            };
+            try{
+              while(last-t0<3500){
+                const f=(last-t0)/3500;
+                cam.yaw=a+.41*Math.sin(f*6.28);
+                cam.x=sx+Math.sin(f*6.28)*.6;cam.z=sz+.45*Math.cos(f*6.28);
+                await frames(1);
+              }
+            }finally{World.draw=draw}
+            times.sort((a,b)=>a-b);
+            return [on,Math.round(10000*times.length/(last-t0))/10,Math.round(times[Math.floor(times.length*.95)]*10)/10,canvas.width,canvas.height,renderer.info.memory.textures,FramePace.scale];
+          };
+          return [await run(false),await run(true),await run(true),await run(false)];
+        },bank);
+        console.log('FPS / P95 ms / width / height / textures / scale',site,bank?'water':'trees',JSON.stringify(result));
+      }
+      // The A/B cycle finishes with the unlit reference. Turn the feature
+      // back on before checking that the lens suspends and restores it.
+      await p.evaluate(()=>FieldLight.set(true));
+      await wait();
+    }
+    await p.tap('#af');
+    await p.waitForFunction(()=>hold&&!travel);
+    const held=await p.evaluate(()=>passes['山湖光影']);
+    await wait();
+    assert.equal(await p.evaluate(()=>passes['山湖光影']),held);
+    await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+    await wait();
+    assert.ok((await p.evaluate(()=>passes['山湖光影']))>held);
+    assert.deepEqual(errors,[]);
+    console.log('PASS',site,'high/low, realtime light, restore after EVF, no GPU errors');
+  }finally{await p.close()}
+}
+(async()=>{
+  const browser=await chromium.launch({headless:true,args:['--mute-audio']});
+  try{for(const site of ['shushan','beiyanhu'])await test(browser,site)}
+  finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

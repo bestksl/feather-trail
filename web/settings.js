@@ -71,6 +71,11 @@ const FieldSettings=(()=>{
     if(!$('fpsSwitch'))return;
     refreshLabel();
     $('fpsSwitch').setAttribute('aria-checked',String(shown));
+    const light=$('fieldLight');
+    if(light){
+      light.checked=FieldLight.enabled&&SceneQuality.level==='high';
+      light.disabled=SceneQuality.level!=='high';
+    }
     $('fpsValue').textContent=value;
     for(const b of dialog.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',String(b.dataset.level===SceneQuality.level));
     $('prefsHint').textContent=SceneQuality.level==='high'?
@@ -88,6 +93,8 @@ const FieldSettings=(()=>{
         </div>
       </div>
       <p id="prefsHint"></p>
+      ${!Macro.active&&typeof FieldLight!=='undefined'&&FieldLight.supported(cam.place)&&World.field.renderer.capabilities.isWebGL2?
+        '<label class="prefsRow lightPref"><input id="fieldLight" type="checkbox">实时光影<span>高清漫游时生效</span></label>':''}
       <div class="prefsRow"><strong>预览帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
         <button id="fpsSwitch" role="switch" aria-label="游戏中显示帧率"><span>常显</span><i></i></button>
       </div>
@@ -103,6 +110,8 @@ const FieldSettings=(()=>{
         <p>统计打开、首页就绪、选图、进图、首次操作和首次拍摄。进图并操作才计为活跃。游客使用浏览器随机编号，另汇总图鉴鸟种编号。统计记录最多保留 90 天，不含照片、位置和操作内容。可在此关闭本浏览器后续上报。</p>
       </details>`:''}`,'fieldPrefs');
     const activity=$('activityOpt');
+    const light=$('fieldLight');
+    if(light)light.onchange=()=>FieldLight.set(light.checked);
     const records=window.FieldLoad?.history;
     const film=window.FieldLoad?.film;
     if(film&&$('releaseNotes'))$('releaseNotes').append(film.cloneNode(true));
