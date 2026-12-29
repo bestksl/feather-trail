@@ -12,7 +12,7 @@ assert.equal(url.hostname,'127.0.0.1');
    await p.goto(url.href+'?map=shushan&v=4&spot=ring&season=summer',{waitUntil:'domcontentloaded'});
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&cam.place===4,null,{timeout:30000});
    await snap('home');await tap('#motor');await snap('garage');
-   assert.deepEqual(await p.locator('[data-car]').evaluateAll(nodes=>nodes.map(n=>n.dataset.car)),['bike']);
+   assert.deepEqual(await p.locator('[data-car]').evaluateAll(nodes=>nodes.map(n=>n.dataset.car)),['bike','wrc']);
    assert.match(await p.getAttribute('[data-car="bike"]','aria-label'),/小电驴/);
    assert.ok(await p.isEnabled('#mountCar'));
    assert.equal(await p.innerText('#mountCar'),'召唤并骑上');

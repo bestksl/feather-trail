@@ -1,0 +1,53 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),THREE=require('../web/three.js');
+const script=name=>fs.readFileSync(__dirname+'/../web/'+name+'.js','utf8');
+const {R,V}=vm.runInNewContext(['rally','rallymodel','vehiclemodel'].map(script).join('\n')+';({R:RallyDrive,V:VehicleModel})',{THREE});
+const v=V.create('wrc'),hull=v.getObjectByName('Coachwork'),tyres=v.getObjectByName('Tyres');
+assert.equal(v.children.length,3);
+assert.equal(tyres.count,4);
+let tris=0;
+for(const m of v.children){
+  tris+=m.geometry.index.count*(m.count||1)/3;
+  for(const a of Object.values(m.geometry.attributes))assert.ok(a.array.every(Number.isFinite));
+}
+assert.ok(tris<11000);
+const r=R.create();
+function run(time,side,gas,dirt=false,brake=false){
+  for(let t=0;t<Math.round(time*120);t++)R.tick(r,side,gas,brake,dirt,1/120);
+}
+run(.5,1,0);
+assert.equal(r.delta,0);
+let sprint=0;
+while(r.speed<100/3.6&&sprint<6){run(1/120,0,1);sprint+=1/120}
+assert.ok(sprint>3.45&&sprint<4.6);
+assert.equal(r.gear,3);
+assert.equal(R.shift(r,-1),false); // over-rev guard
+run(30,0,1);
+assert.equal(r.gear,6);
+assert.ok(r.speed*3.6>201&&r.speed*3.6<218);
+assert.ok(r.rpm<=R.limiter);
+R.stop(r);
+run(2,0,1,true);run(.9,1,1,true);
+assert.ok(r.slip>.44&&r.slip<.62);
+assert.ok(r.turn>1&&r.axle<0&&r.speed>8);
+v.userData.drive(r,.92);
+assert.ok(Math.abs(tyres.instanceMatrix.array[2])>.01);
+assert.ok(Math.abs(hull.rotation.z)>.005);
+run(1,0,1);
+assert.ok(Math.abs(r.slip)<.01&&Math.abs(r.turn)<.01);
+run(2,.2,1);
+assert.ok(Math.abs(r.slip)<.001);
+run(6,0,-1);
+assert.ok(r.speed<0&&r.gear===0);
+run(.5,1,-1);
+assert.ok(r.turn<0);
+R.stop(r);
+r.auto=false;
+run(4,0,1);
+assert.ok(r.limiting&&r.gear===1);
+assert.ok(R.shift(r,1));assert.ok(!R.shift(r,1));
+run(.3,0,1);assert.equal(r.gear,2);
+run(2,1,0,true,true);assert.equal(r.speed,0);
+for(let i=0;i<5;i++)v.userData.drive(r,0);
+v.userData.dispose();
+console.log('C3',tris,'triangles, three draws, 0–100',sprint.toFixed(2),'s, six gears, reverse, slide, recovery, brakes and manual limiter OK');

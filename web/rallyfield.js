@@ -1,0 +1,195 @@
+// Manual driving, using the same collision grid and footing as a photographer.
+// No route graph, parked-bike slot or slope restrictions for bicycles here.
+const RallyField=(()=>{
+  const {sin,cos,abs,min,max,hypot}=Math;
+  const by=id=>document.getElementById(id);
+  const axle=1.27,track=.79,sides=[-1,1];
+  const road=(x,z)=>{
+    if(cam.place===8)return Beiyan.board(x,z)||Beiyan.district(x,z)||Beiyan.road(x,z)<2;
+    if(cam.place===7)return Heng.woodAt(x,z)||Heng.road(x,z,true)<2.25;
+    if(cam.place===4||cam.place===5)return Shushan.board(x,z)||Shushan.road(x,z)<1.76||Shushan.yard?.(x,z);
+    return World.groundKind(x,z,true)==='wood'||cam.place===6&&World.groundKind(x,z,true)==='gravel';
+  };
+  // Three overlapping discs for the shell; shores on several maps only
+  // check a point. Verify the four tyre contacts independently of the body.
+  function clear(x,z,yaw){
+    if(!World.clear(x,z,.91))return false;
+    const s=sin(yaw),c=cos(yaw),y=World.footing(x,z);
+    for(const k of sides){
+      const u=x+s*k*axle,v=z-c*k*axle;
+      if(!World.clear(u,v,.923))return false;
+      const left=World.footing(u-c*track,v-s*track);
+      const right=World.footing(u+c*track,v+s*track);
+      if(abs(left-right)>1.19||abs((left+right)*.5-y)>1.07||
+        !Trail.walkable(u-c*track,v-s*track,cam.place,.08)||
+        !Trail.walkable(u+c*track,v+s*track,cam.place,.08))return false;
+    }
+    return true;
+  }
+  function startPoint(){
+    // Align with a clear exit. This is especially useful at a lakeside
+    // lookout where the initial camera is pointing over the water.
+    let best=null,score=-Infinity;
+    const base=cam.place===8&&hypot(cam.x+306,cam.z-348)<3?Math.atan2(-13,-17):cam.yaw;
+    function tryPoint(x,z,loss){
+      for(const angle of [0,.42,-.42,.82,-.82,1.24,-1.24,1.57,-1.57,2.1,-2.1,2.62,-2.62,Math.PI]){
+        const yaw=base+angle;
+        if(!clear(x,z,yaw))continue;
+        const s=sin(yaw),c=cos(yaw);
+        let room=0;
+        for(const d of [1.2,2.7,5,8,12]){
+          if(!clear(x+d*s,z-d*c,yaw))break;
+          room=d;
+        }
+        const merit=min(room,8)-abs(angle)*1.33-loss;
+        if(merit>score){best={x,z,yaw};score=merit}
+        if(room>=8&&score>=7)return;
+      }
+    }
+    tryPoint(cam.x,cam.z,0);
+    if(best)return best;
+    // In a doorway shorten the walk to the nearest open spot. Do not cross
+    // a bank, fence or building to spawn a vehicle on the other side.
+    for(const d of [1.25,2.5,4.5]){
+      for(let i=0;i<10;i++){
+        const a=base+i*Math.PI/5,s=sin(a),c=cos(a);
+        let ok=true;
+        for(let k=.21;k<d;k+=.21){
+          if(!World.clear(cam.x+s*k,cam.z-c*k)){ok=false;break}
+        }
+        const x=cam.x+s*d,z=cam.z-c*d;
+        if(ok&&ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,World.belowBridge(cam.x,cam.z))!==ParkRoute.BLOCKED)
+          tryPoint(x,z,d);
+        if(best)return best;
+      }
+    }
+  }
+  function create(){
+    const r=RallyDrive.create();
+    r.viewYaw=cam.yaw;r.lift=0;r.elevation=0;r.hudAt=-1;
+    r.lastX=r.soilX=cam.x;r.lastZ=r.soilZ=cam.z;
+    r.dirt=!road(cam.x,cam.z);
+    return r;
+  }
+  // Substep both the translation and the sweep of the corners. In particular,
+  // a 30 Hz frame at rally speeds must not skip a thin tree or a bridge lip.
+  function drive(r,side,forward,dt,scale){
+    const gas=pedals.gas!=null,brake=pedals.brake!=null;
+    const pedal=brake?-1:gas?1:forward;
+    const turn=clamp(side,-1,1);
+    const hand=keys.has(' ');
+    const steps=Math.max(1,Math.ceil(dt*max(72,(abs(r.speed)+3)*scale/.225)));
+    const h=dt/steps;
+    if(abs(cam.x-r.soilX)+abs(cam.z-r.soilZ)>.72){
+      r.dirt=!road(cam.x,cam.z);
+      r.soilX=cam.x;r.soilZ=cam.z;
+    }
+    let x=cam.x,z=cam.z,yaw=cam.yaw;
+    for(let i=0;i<steps;i++){
+      RallyDrive.tick(r,turn,pedal,hand,r.dirt,h);
+      const yaw0=yaw;
+      yaw+=r.delta;
+      const travel=yaw-r.slip,run=r.speed*scale*h;
+      x+=sin(travel)*run;z-=cos(travel)*run;
+      if(!run&&yaw===yaw0)continue;
+      if(i+1<steps&&abs(x-cam.x)+abs(z-cam.z)+2*abs(yaw-cam.yaw)<.11)continue;
+      const grade=abs(World.footing(x,z)-World.footing(cam.x,cam.z));
+      if(grade>.255||ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,World.belowBridge(cam.x,cam.z))===ParkRoute.BLOCKED||
+        !clear(x,z,yaw)){
+        cam.steep=grade>.255;cam.blocked=true;
+        const impact=min(1,abs(r.speed)/13),reverse=r.gear===0;
+        RallyDrive.stop(r);
+        r.braking=1;r.gear=reverse?0:1;r.pitch=-.041*impact;
+        break;
+      }
+      cam.x=x;cam.z=z;cam.yaw=yaw;
+    }
+  }
+  function update(r,dt){
+    const s=sin(cam.yaw),c=cos(cam.yaw);
+    const y=cam.y-1.62;
+    const front=World.footing(cam.x+s*axle,cam.z-c*axle);
+    const rear=World.footing(cam.x-s*axle,cam.z+c*axle);
+    const pitch=Math.atan((front-rear)/(2*axle));
+    const k=-Math.expm1(-dt*10);
+    r.elevation+=(pitch-r.elevation)*k;
+    // The camera follows the path more than the nose in a slide.
+    const target=cam.yaw-.76*r.slip;
+    r.viewYaw=World.angle(r.viewYaw+World.angle(target-r.viewYaw)*k);
+    r.lift=clamp((front+rear)*.5-y,-.06,.19);
+    r.slope=pitch;
+    r.bank=clamp(Math.atan((World.footing(cam.x+c*track,cam.z+s*track)-
+      World.footing(cam.x-c*track,cam.z-s*track))/(2*track)),-.58,.58);
+    BirdSound.motorTick(r);
+  }
+  function chase(view,r,orbit,tilt){
+    const yaw=r.viewYaw+orbit,power=min(1,abs(r.speed)/42);
+    const d=(cam.w<cam.h?7.5:6.32)+.36*power;
+    const x=cam.x-sin(yaw)*d,z=cam.z+cos(yaw)*d;
+    const rise=clamp(Math.sin(r.elevation)*cos(orbit)*d,-2.8,2.8);
+    const y=cam.y-1.62;
+    const ground=World.footing(x,z);
+    // Do not pull the view up to a footbridge while driving beneath it.
+    const supported=abs(ground-y+rise)<3.6?ground: y-rise;
+    const h=max(supported+1.18,y+2.68+.21*power-rise-d*tilt);
+    view.position.set(x,h,z);
+    view.fov=(cam.w<cam.h?69:53)+(reduced.matches?0:6.5*power);
+    view.zoom=1;
+    view.lookAt(cam.x,y+1.02+.04*power,cam.z);
+  }
+  const pedals={gas:null,brake:null};
+  function release(){
+    for(const id of ['gas','brake']){
+      pedals[id]=null;by('rally'+id)?.classList.remove('held');
+    }
+  }
+  function controls(get,shift){
+    for(const id of ['gas','brake']){
+      const button=by('rally'+id);
+      button.onpointerdown=e=>{
+        if(e.button!==0||!get()||pedals[id]!=null)return;
+        e.stopPropagation();e.preventDefault();
+        button.setPointerCapture(e.pointerId);
+        button.classList.add('held');pedals[id]=e.pointerId;
+      };
+      button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{
+        if(pedals[id]===e.pointerId){pedals[id]=null;button.classList.remove('held')}
+      };
+      button.oncontextmenu=e=>e.preventDefault();
+    }
+    by('rallyShiftDown').onclick=()=>shift(-1);
+    by('rallyShiftUp').onclick=()=>shift(1);
+    by('rallyGear').onclick=()=>shift(0);
+  }
+  function shift(r,dir){
+    if(!r)return;
+    if(!dir){
+      r.auto=!r.auto;
+      toast(r.auto?'自动换挡':'手动换挡 · 用 − / + 或 Q / E 换挡',1500);
+    }else{
+      r.auto=false;
+      if(!RallyDrive.shift(r,dir)&&!r.cool&&r.gear>1&&dir<0)toast('转速过高，减速后再降挡',1200);
+    }
+    r.hudAt=-1;hud(r);
+  }
+  function hud(r){
+    if(r.elapsed<r.hudAt)return;
+    r.hudAt=r.elapsed+.049;
+    const gear=by('rallyGear'),meter=by('rallyMeter');
+    const num=r.gear?''+r.gear:'R',mode=r.auto?'AUTO':'MAN';
+    if(gear.firstChild.textContent!==num)gear.firstChild.textContent=num;
+    if(gear.lastChild.textContent!==mode){
+      gear.lastChild.textContent=mode;
+      gear.setAttribute('aria-pressed',String(!r.auto));
+      by('rallyShift').hidden=r.auto;
+    }
+    const rpm=Math.round(r.rpm/50)*50;
+    by('rallyRPM').textContent=rpm+' RPM';
+    by('rallyBar').style.transform='scaleX('+min(1,r.rpm/RallyDrive.limiter).toFixed(3)+')';
+    meter.classList.toggle('redline',r.rpm>=7200);
+    const note=cam.blocked?'倒车绕行':r.slide>.42?'漂移':r.dirt?'越野':'WRC';
+    if(by('rallyNote').textContent!==note)by('rallyNote').textContent=note;
+  }
+  return {create,clear,startPoint,drive,update,chase,shift,hud,controls,release,road,
+    get engaged(){return pedals.gas!=null||pedals.brake!=null||keys.has(' ')}};
+})();
