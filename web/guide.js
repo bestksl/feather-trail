@@ -16,7 +16,7 @@ const Guide=(()=>{
     const option=i=>'<option value="'+i+'">'+habitats[i][0]+'</option>';
     return '<option value="-1">所有地图</option><option value="'+combined+'">'+name+'</option>'+
       '<optgroup label="分区">'+sites.map(option).join('')+'</optgroup>'+
-      habitats.map((_,i)=>sites.includes(i)?'':option(i)).join('');
+      Atlas.otherRegions.map(option).join('');
   }
   const seasonText=(b,site)=>(mountain(site)||site===8)?({'0,1':'春夏','2,3':'秋冬','0,2':'春秋'})[Wildlife.periods(b.id)?.join()]||'四季':'';
   const number=b=>String(b.id+1).padStart(3,'0');
@@ -56,7 +56,7 @@ const Guide=(()=>{
   let filter;
   function card(b,site,inGuide=false){
     const p=journal[b.id],done=photographed(site,b);
-    const status=done&&p?'最佳 '+Number(p.score)+' 分':site===combined?areas(b).map(i=>habitats[i][0]).join(' / '):site<0?habitats[b.place][0]:
+    const status=done&&p?'最佳 '+Number(p.score)+' 分':site===combined?areas(b).map(i=>habitats[i][0]).join(' / '):site<0?habitats[guidePlace(b)][0]:
       !inGuide&&b.tier!=null&&site!==7&&!(site===4&&Wildlife.grove(b.id))?'正在来访':localHint(b.id,site)||'本地待拍';
     return '<button class="birdCard '+(done?'lit':'unseen')+'" data-id="'+b.id+'" aria-label="'+b.name+'，'+(done?'已拍':'未拍')+'，'+status+'">'+
       (inGuide?'<small><b>'+number(b)+'</b><em data-tier="'+b.tier+'">'+tier(b)+'</em></small>':'')+
@@ -158,7 +158,7 @@ const Guide=(()=>{
       (!actions.length&&!moments.length?'<div class="captionLine">拍摄时自动记录不同动作</div>':'');
   }
   function detail(id,selection=-1,fromGuide=false){
-    const b=birds[id],site=selection===combined?startArea(b):selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:b.place;
+    const b=birds[id],site=selection===combined?startArea(b):selection>=0?selection:ready&&belongsHere(cam.place,b)?cam.place:guidePlace(b);
     const p=photographed(selection,b)?journal[id]:null,shot=p&&photos.find(x=>x.id===p.id);
     const preview=p&&validImage(shot?.src||p.thumb);
     const season=(mountain(site)||site===8)&&Wildlife.periods(id);

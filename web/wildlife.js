@@ -31,6 +31,16 @@ const Wildlife=(()=>{
     [32,33,34,35,36,37,38,39,40,41,42,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,62,63,64,67,68,71,72,73,74,75,76,77,78,80,81,90,91,92,95,96,97,98,99,105,106,108,110,111,112,113,114,115,120,125,127,128,131,133,136,179,180,181,196,219,220,222,273,303,330,332,354,360,361,362,374,376,385],
     [42,46,48,49,52,53,54,55,56,57,58,59,60,62,71,72,73,74,75,76,77,78,80,81,83,90,108,131,132,136,149,151,185,196,201,205,212,219,220,222,223,224,229,233,245,247,324]
   ].map(ids=>new Set(ids));
+  // The retired grove used to be the only location for these 22 visitors.
+  // Keep their original catalogue and album IDs (including old photos from
+  // site 0). Share the existing encounter budget at each new habitat.
+  for(const [site,ids] of [
+    [1,[288,299,310,311]],                    // orchard and seed trees
+    [2,[141,202,325,369]],                    // reeds, grass and farmland
+    [3,[266,306,321]],                        // leaf litter and scrub
+    [4,[285,300,337,351,358,412,413,417]],   // woodland slopes
+    [8,[209,329,391]]                         // lake margins and thickets
+  ])for(const id of ids)additional[site].add(id);
   const riverVisitor=id=>additional[7].has(id);
   // This island has its own roster. Keep the original home map for every
   // bird so pre-existing guides, saved photos and race eligibility are stable.

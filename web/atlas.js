@@ -32,19 +32,19 @@ const Atlas=(()=>{
   const data=[
     ['林荫步道','林间晨光  /  3D 高斯泼溅','在斑驳的树影下慢慢走，听大斑啄木鸟敲击树干。','menuwoods','woods-small'],
     ['春樱花径','花林  /  午后','穿过花树和木桥，在粉白花簇间找暗绿绣眼鸟的白色眼圈。','menuorchard','orchard'],
-    ['牛角大圩','合肥 · 包河区  /  湿地','穿过丙子河拱桥，在风车下看五色花田。沿横城湖向南翻过派河大堤，走上湿地栈道，等白鹭在芦洲间落脚。','menumarsh','marsh'],
-    ['金秋湖畔','湖岸  /  落日','穿过银杏长廊，沿湖走到望湖亭；再往南过红枫岗、芦苇湾和荷风栈道，绕镜秋湖走一整圈。','autumn','autumn'],
+    ['牛角大圩','合肥 · 包河区  /  湿地','过丙子河拱桥，沿风车花田走到湿地栈道，等白鹭在芦苇间落脚。','menumarsh','marsh'],
+    ['金秋湖畔','湖岸  /  落日','沿银杏长廊走到望湖亭，在水面被夕阳染金之前，去芦苇湾等一群野鸭。','menuautumn','autumn'],
     ['大蜀山','合肥 · 蜀山区  /  山林','沿环山路走进古火山的阔叶林，在覆苔的倒木旁寻觅仙八色鸫。穿过林间小径，去蜀峰湾等一只翠鸟。','menudashu','shushan'],
     ['大蜀山','合肥 · 蜀山区  /  夜观','沿山腰林径听领角鸮低鸣，在西峰云台的密林里找斑头鸺鹠。山下可到蜀峰湾等夜鹭。','night','night'],
     ['姥山岛','合肥 · 巢湖  /  湖岛','从中庙乘游船或快艇横渡巢湖。穿过渔村，沿山径去文峰塔听鸟。','menulaoshan','laoshan'],
-    ['横排头','六安 · 裕安区  /  淠河','看小坝放水，等小白鹭涉水追鱼。抬头找掠过白色闸楼的黑鸢。','hengpaitou','hengpaitou'],
-    ['北雁湖','合肥 · 高新区  /  斑鸠堰河','从望蜀台隔湖找大蜀山的电视塔，沿湖骑到东侧三座小桥，等翠鸟从木桩上俯冲入水。','beiyanhu','beiyanhu']
+    ['横排头','六安 · 裕安区  /  淠河','看小坝放水，等小白鹭涉水追鱼。抬头找掠过白色闸楼的黑鸢。','menuheng','hengpaitou'],
+    ['北雁湖','合肥 · 高新区  /  斑鸠堰河','从北雁湖望蜀台出发，沿栈桥找翠鸟。打开地图选大蜀山南门，可导航去大蜀山。','menulake','beiyanhu']
   ];
   // The picker and guide are available before either scene bundle arrives.
   // Keep the scene IDs for deep links, save data, and per-area downloads.
-  const shushanLake={name:'大蜀山·北雁湖',sites:[4,5,8]};
+  const shushanLake={name:'超级大蜀山',sites:[4,5,8]};
   const title=i=>shushanLake.sites.includes(i)?shushanLake.name:data[i][0];
-  const otherRegions=[7,6,2,3,0,1];
+  const otherRegions=[6,7,2,3,1];
   const seasonal=i=>shushanLake.sites.includes(i)||i===7;
   const seasons=['spring','summer','autumn','winter'];
   const caption=['春日','盛夏','金秋','冬雪'];
@@ -193,14 +193,15 @@ const Atlas=(()=>{
       };
       view.src=path(image);
     }
-    el('featureBird').hidden=i<4||image==='dashutrip';
-    el('featureBird').textContent=i===4?(draft===3?'开福寺':draft===2?'银喉长尾山雀':'仙八色鸫'):i===5?'领角鸮':i===6?'中庙码头':i===8?'普通翠鸟 · 望蜀台':i===7?'黑鸢 · 分流闸':'';
+    el('featureBird').hidden=i<4;
+    el('featureBird').textContent=i===4?(draft===3?'开福寺 · 雪后':'凤头鹰 · '+(draft<0||draft===2?'电视塔':'开福寺')):i===5?'电视塔 · 冬夜':
+      i===6?'中庙 · 姥山岛':i===8?'北雁湖 · 望蜀台':i===7?'黑鸢 · 分流闸':'';
     if(i===4&&draft===3){
       el('aboutSite').textContent='在环山路听银喉长尾山雀。打开地图，去「开福寺观景台」拍雪山红瓦，或从山门进院。';
       return;
     }
     if(i===4&&draft<0){
-      el('aboutSite').textContent='从半边街上山，登电视塔远眺合肥。沿途逛开福寺和动物园，或去北雁湖等翠鸟。';
+      el('aboutSite').textContent='从半边街上山，在电视塔追拍凤头鹰。沿路骑过南门，去北雁湖等翠鸟。';
       return;
     }
     el('aboutSite').textContent=i===4&&draft>=2?
@@ -217,9 +218,7 @@ const Atlas=(()=>{
     el('district').textContent=data[i][1];
     description(i);
     el('period').hidden=i!==4&&i!==5;
-    // Point to night mode without adding a second set of controls on phones.
-    const badge=el('regions').querySelector('[data-scene="4"] .mapStage');
-    if(badge)badge.lastChild.textContent=el('period').hidden?'日间 · 夜观':'44 站 · 全山';
+    root.dataset.sceneId=String(i);
     el('seasons').hidden=!seasonal(i);
     el('sunrise').setAttribute('aria-pressed',i===4);
     el('moonlight').setAttribute('aria-pressed',i===5);
@@ -227,18 +226,14 @@ const Atlas=(()=>{
     root.classList.toggle('isleCover',i===6);
     root.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.scene)===(i===5?4:i)));
   }
-  // The picker is interactive before the main icon library has loaded.
-  const excavator='<svg viewBox="0 0 30 22" fill="currentColor" aria-hidden="true">'+
-    '<path fill-rule="evenodd" d="M4 16h12a3 3 0 0 1 0 6H4a3 3 0 0 1 0-6Zm0 2a1 1 0 0 0 0 2h12a1 1 0 0 0 0-2ZM1 15V9h5V4h7l3 6v5Zm7-9v4h5.5l-2-4Z"/>'+
-    '<path d="m14 5 7-5 2 .5 5 12-2.5 1L21 4l-5.5 5ZM28 11l2 5-4 4h-6l-1-2 6-3Z"/></svg>';
-  const summit='<svg viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">'+
-    '<path d="M2 20 12 7l10 13H2ZM12 7V2l8 2.5-8 2M8 13l3 1 2-2 3 1"/></svg>';
+  // The region has two independently selectable starts, but one status.
+  // Keep each thumbnail separate from its full-screen image on slow phones.
   function regionCard(i,place){
     const art=data[i][3];
     const priority=i===(place??4)?'high':'low';
-    return '<button class="region" data-scene="'+i+'"><img alt="" fetchpriority="'+priority+'" src="'+path(art)+'">'+
-      '<span>'+data[i][0]+'</span><b class="mapStage">'+
-      (i===4?summit+'44 站 · 全山':i===8?'15 站 · 环湖':i===6?'1:1 重构':excavator+'可游览')+'</b></button>';
+    const patch=[4,6,7].includes(i)?'<b class="mapStage" title="已开放游览，细节仍在完善">建设中</b>':'';
+    return '<button class="region" type="button" data-scene="'+i+'"><img alt="" decoding="async" fetchpriority="'+priority+'" src="'+path(art)+'">'+
+      patch+'<span>'+data[i][0]+'</span></button>';
   }
   function open(place,enter){
     current=place;
@@ -251,9 +246,11 @@ const Atlas=(()=>{
     }
     el('returnSite').hidden=place==null;
     root.hidden=false;
-    selected=place??4;
+    // Legacy links and photo IDs still resolve. Do not offer the retired
+    // trail as a fresh departure when a legacy player opens the map.
+    selected=place||4;
     pickSeason(visited?season:preset);
-    select(place??4);
+    select(selected);
     function go(i,gate=null){
       if(el('enterSite').disabled)return;
       pendingGate=gate;
@@ -326,5 +323,5 @@ const Atlas=(()=>{
     select(place);
     enterSelected();
   }
-  return {shushanLake,seasonal,first,open,startField,mountGates,hasGate,takeGate,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
+  return {shushanLake,otherRegions,seasonal,first,open,startField,mountGates,hasGate,takeGate,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};
 })();

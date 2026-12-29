@@ -542,7 +542,7 @@ const FieldMap=(()=>{
     for(const site of [ShuRegion.other(),cam.place]){
       ShuRegion.stations(site).forEach((point,i)=>list.push({site,i,point}));
     }
-    panel('大蜀山·北雁湖','选站后可经南门沿路骑行',
+    panel('超级大蜀山','选站后可经南门沿路骑行',
       '<div class="trailPlan"><canvas id="parkPlan" width="720" height="720" aria-label="山湖总览，北朝上"></canvas>'+
       '<div class="stopPicker"><button id="regionStops">← 返回'+ShuRegion.title(cam.place)+'地图</button>'+
       '<input id="findStop" type="search" placeholder="搜索两区站名" aria-label="搜索两区站名" autocomplete="off">'+

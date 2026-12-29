@@ -35,6 +35,9 @@ function persistSites(){
 const recorded=(i,b)=>i===3?lakeRecords.has(b.id):i===6?islandRecords.has(b.id):i===4||i===5?mountainRecords.has(b.id):!!journal[b.id];
 const belongsHere=(i,b)=>i===4&&Wildlife.grove(b.id)?true:b.id<30?Wildlife.residents[i].includes(b.id):(i===7&&(b.id===174||b.id===160))||i===4&&b.id===160||Wildlife.visits(i,b.id);
 const localBirds=i=>birds.filter(b=>belongsHere(i,b));
+// Pick a playable home for legacy records without rewriting the site stored
+// in the original photo. The active area's own list takes precedence.
+const guidePlace=b=>b.place||[4,8,5,...Atlas.otherRegions].find(i=>belongsHere(i,b));
 const count=i=>localBirds(i).filter(b=>recorded(i,b)).length;
 const anyCount=()=>birds.filter(b=>journal[b.id]).length;
 const residentGoal=i=>residents(i).find(b=>!recorded(i,b))?.id;
@@ -966,7 +969,7 @@ async function locationChange(id,goal,staged,crossing){
     Atlas.loading(id);
     if(crossing){
       Atlas.hideNote();
-      $('loadPlace').textContent='大蜀山·北雁湖';
+      $('loadPlace').textContent='超级大蜀山';
       $('loadTech').textContent=id===4?'南门 · 进入山林':'南门 · 前往北雁湖';
     }
   }
@@ -1911,7 +1914,7 @@ function chooseBird(id,preferredSite){
   }
   dialog.close();
   const place=Number.isInteger(preferredSite)&&habitats[preferredSite]&&belongsHere(preferredSite,b)?preferredSite:
-    window.XY_ENTERED&&belongsHere(cam.place,b)?cam.place:b.place;
+    window.XY_ENTERED&&belongsHere(cam.place,b)?cam.place:guidePlace(b);
   if(!$('atlas').hidden){queuedGoal=id;Atlas.go(place,id);return}
   if(place!==6)Atlas.follow(id);
   if(place!==cam.place||(Atlas.seasonal(place)&&cam.season!==Atlas.season))locationChange(place,id);
