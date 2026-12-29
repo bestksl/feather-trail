@@ -49,32 +49,38 @@ function groundLitter(season,texture,blossom=false){
 function meadowAtlas(season,texture){
   const c=document.createElement('canvas');
   c.width=1024;c.height=256;
-  const g=c.getContext('2d'),fall=season===2;
+  paintMeadow(c.getContext('2d'),season,[0,1,2,3,4,5,6,7]);
+  const map=texture(c);map.anisotropy=1;
+  return map;
+}
+function paintMeadow(g,season,tiles,open=false){
+  const fall=season===2;
   let seed=672193;
   const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-  for(let k=0;k<8;k++){
-    g.save();g.translate((k%4)*256,(k>>2)*128);
+  for(let i=0;i<tiles.length;i++){
+    const k=tiles[i];
+    g.save();g.translate((i%4)*256,(i>>2)*128);
     g.beginPath();g.rect(8,6,240,116);g.clip();
     const colors=fall?['#654922','#a17a34','#d9a850','#f3d997']:
       ['#698840','#86ac4d','#bcd968','#f2ebb1'];
     const tilt=30*random()-15;
     // Build fans from shared roots. Short leaves cross the stems of a
     // taller row; both ends of the spray taper away before the atlas edge.
-    const fans=k<2?11:7+Math.floor(4*random());
+    const fans=k<2?15:11+Math.floor(4*random());
     for(let j=0;j<fans;j++){
-      const cx=29+(j+random())*198/fans;
-      const height=(69+random()*41)*Math.sin(Math.PI*cx/256)**.48;
-      const lean=tilt+(random()-.5)*19;
-      const blades=7+Math.floor(random()*6);
+      const cx=19+(j+random())*218/fans;
+      const height=(69+random()*43)*Math.sin(Math.PI*cx/256)**.32;
+      const lean=tilt+(random()-.5)*24;
+      const blades=(open?4:7)+Math.floor(random()*6);
       for(let l=0;l<blades;l++){
         const x=cx+(random()-.5)*10,y=119-random()*8;
         const arc=random()*2-1;
         const h=height*(.68+.31*random())*(1-.32*Math.abs(arc));
-        const w=(1.04+random()*2.55)*(k<2?.87:1);
+        const w=(.94+random()*2.34)*(open?.78:k<2?.94:1);
         const d=Math.max(10-x,Math.min(246-x,lean+arc*(13+.162*h)));
         const tip=x+d,knee=x+d*(.14+.18*random());
         const ink=g.createLinearGradient(x,y,tip,y-h);
-        ink.addColorStop(0,colors[0]);ink.addColorStop(.51,colors[1]);
+        ink.addColorStop(0,colors[0]);ink.addColorStop(.59,colors[1]);
         ink.addColorStop(1,colors[l%5?2:3]);g.fillStyle=ink;
         g.beginPath();g.moveTo(x-w,y);
         g.quadraticCurveTo(knee-w,y-h*.79,tip,y-h);
@@ -107,8 +113,6 @@ function meadowAtlas(season,texture){
     }
     g.restore();
   }
-  const map=texture(c);map.anisotropy=1;
-  return map;
 }
 
 // Wide patches of sun travel more slowly than the wind that ripples the
@@ -119,7 +123,123 @@ const gladeWindGLSL=`
     float across=dot(p,vec2(.096,-.038));
     float light=sin(across-.225*t)+.57*sin(p.y*.132+p.x*.038+.13*t);
     float gust=sin(2.67*across+.33*light-.94*t);
+    // Long lulls between stronger fronts. This envelope also drives the
+    // rustle heard by the walker (FieldAir.gust).
+    gust*=.67+.33*sin(.64*across+.35*light-.43*t);
     return vec2(smoothstep(-1.08,.89,light),gust);
+  }
+  float gladeFlow(vec2 wind){
+    return .13+.28*wind.y+.68*smoothstep(.06,1.,wind.y);
+  }
+`;
+
+// A single clock survives detail changes in the same scene. Staged maps
+// may compile before their first tick and must not inherit the old clock.
+function gladeClock(scene){
+  return scene.userData.gladeTime??={value:0};
+}
+
+// One near-field disturbance per source. Reuse it in both grass layers
+// without adding a simulation loop or tracking individual blades.
+function gladeContact(T,scene){
+  return scene.userData.gladeContact??={
+    motion:{value:0},downwash:{value:new T.Vector4(0,0,0,-10)},tread:{value:new T.Vector4(0,0,0,-10)}
+  };
+}
+const gladeContactGLSL=`
+  uniform vec4 downwash,tread;
+  // A single pulse per source. Distances are three dimensional, so
+  // wings high in a tree cannot disturb the ground underneath.
+  vec2 disturbance(vec3 p,vec4 source,float inverseRadius2){
+    float age=seconds-source.w;
+    if(age<0.||age>.74)return vec2(0.);
+    vec3 offset=p-source.xyz;
+    float strength=max(0.,1.-dot(offset,offset)*inverseRadius2);
+    float beat=smoothstep(0.,.13,age)*(1.-smoothstep(.13,.74,age));
+    return offset.xz*strength*beat;
+  }
+`;
+
+// Per-vertex flexibility is baked once into a byte. This also keeps
+// the two triangles of a reed and the grains at its tip together.
+function gladeStems(shader,scene){
+  shader.uniforms.wind=gladeClock(scene);
+  shader.vertexShader='uniform float wind;attribute float flex;\n'+gladeWindGLSL+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    vec2 d=position.xz-cameraPosition.xz;
+    if(flex>0.&&dot(d,d)<2304.){
+      vec2 air=gladeWind(position.xz,wind);
+      float gust=gladeFlow(air);
+      float wave=gust+.16*sin(dot(position.xz,vec2(1.46,-.55))-3.73*wind);
+      float bend=flex*(.69-.37*flex)*(1.-smoothstep(729.,2304.,dot(d,d)));
+      transformed+=vec3(wave,-.28*wave*wave,-.39*wave)*bend;
+      vColor.rgb*=vec3(1.+.31*gust,1.+.21*gust,1.-.04*gust);
+    }
+  `);
+}
+
+// Bend only foliage, after instancing. A metre of motion means the same
+// thing on a rotated fern, a crossed crown or a merged island thicket.
+// Trunks, landing branches, collision geometry and AF points stay put.
+function gladeBranches(shader,scene,kind='crown',night=false,season=1){
+  const reed=kind==='reed',fern=kind==='fern',cluster=kind==='cluster',merged=kind==='merged';
+  const transmit=!cluster&&!fern&&!reed;
+  shader.uniforms.boughTime=gladeClock(scene);
+  if(transmit){
+    const sun=scene.children.find(o=>o.isDirectionalLight);
+    shader.uniforms.boughSun={value:scene.userData.skyAxis||
+      sun.position.clone().sub(sun.target.position).normalize()};
+  }
+  shader.vertexShader=`
+    uniform float boughTime;
+    ${transmit?'uniform vec3 boughSun; varying float boughGlow;':''}
+    ${gladeWindGLSL}
+  `+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+    float boughD2=dot(mvPosition.xyz,mvPosition.xyz);
+    ${transmit?'boughGlow=0.;':''}
+    if(boughD2<5625.){
+      ${merged?`
+      vec2 root=cameraPosition.xz+(mvPosition.xyz*mat3(viewMatrix)).xz;
+      float bend=.132*smoothstep(.14,1.,uv.y);
+      `:`
+      vec2 root=(modelMatrix*instanceMatrix[3]).xz;
+      float sizeY=length(instanceMatrix[1].xyz);
+      ${fern?'float bend=min(.091,.077*sizeY)*smoothstep(.025,.72,position.y);':
+        cluster?'float bend=min(.16,.097*sizeY)*smoothstep(-.97,.81,position.y)*smoothstep(.036,.13,sizeY);':
+        reed?'float bend=min(.29,.31*sizeY)*uv.y*uv.y;':
+        'float bend=min(.32,.056*sizeY)*smoothstep(.16,1.,uv.y);'}
+      `}
+      // The heavy end of the twig responds a fraction later than grass.
+      vec2 air=gladeWind(root,boughTime-${reed||fern?'.08':'.32'});
+      float flutter=sin(dot(root,vec2(1.37,-.55))-3.67*boughTime+.81*position.x);
+      float push=gladeFlow(air)+(.09+.10*abs(air.y))*flutter;
+      float reach=1.-smoothstep(1156.,5625.,boughD2);
+      float offset=bend*reach*push;
+      mvPosition.xyz+=mat3(viewMatrix)*vec3(offset,-.21*abs(offset)*abs(push),-.39*offset);
+      gl_Position=projectionMatrix*mvPosition;
+      ${transmit?`
+      float back=dot(mvPosition.xyz,mat3(viewMatrix)*boughSun)*inversesqrt(max(.01,boughD2));
+      boughGlow=reach*smoothstep(.58,.992,back)*(.76+.16*air.y+.08*flutter);
+      `:''}
+    }`);
+  if(transmit){
+    const tint=night?'vec3(.016,.031,.036)':season===2?'vec3(.32,.139,.027)':
+      season===3?'vec3(.088,.077,.054)':'vec3(.26,.232,.041)';
+    shader.fragmentShader='varying float boughGlow;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      // Translucent tips, with the deep interior left in shadow.
+      float thin=smoothstep(.35,.94,vMapUv.y+.24*(1.-diffuseColor.a));
+      outgoingLight+=${tint}*boughGlow*thin*(.25+.75*smoothstep(.006,.136,diffuseColor.g));
+      #include <opaque_fragment>`);
+  }
+}
+// Reuse one canopy opening on the turf, on the moving blades and on the
+// margins of paths. The large breaks travel with the slower gust.
+const gladeSunGLSL=`
+  float gladeSun(float sky,vec2 leaves,vec2 breeze){
+    float opening=leaves.x+.13*(leaves.y-.5)+.14*(breeze.x-.5);
+    float crown=1.-smoothstep(.16,.87,sky+.19*(opening-.5));
+    float gap=smoothstep(.48,.72,opening);
+    return 1.-crown*(1.-.82*gap);
   }
 `;
 // One broad moving break in the cloud deck, broken up further by leaves.
@@ -140,25 +260,31 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
     return {radius,n,spacing,start,end:start+n*n,reach:(radius-.75)*spacing,x:Infinity,z:Infinity};
   }
   const near=band(low?8:13,.76,0),far=band(low?8:12,2.14,near.end);
-  const geo=new T.InstancedBufferGeometry();
-  geo.setAttribute('position',new T.Float32BufferAttribute([
-    -1,0,0, 1,0,0, 1,1,0, -1,1,0, 0,0,-1, 0,0,1, 0,1,1, 0,1,-1
-  ],3));
-  geo.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geo.instanceCount=far.end;
+  // The middle row keeps the lower stems upright as the tips curl.
+  // Economy mode retains the original pair of quads.
+  const geo=new T.InstancedBufferGeometry(),positions=[],triangles=[],cuts=low?1:2;
+  for(const face of [1,-1])for(let j=0;j<=cuts;j++)for(let i=0;i<=cuts;i++){
+    const k=positions.length/3;
+    positions.push(i*2/cuts-1,j/cuts,face);
+    if(i&&j)triangles.push(k-cuts-2,k-cuts-1,k,k-cuts-2,k,k-1);
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geo.setIndex(triangles);geo.instanceCount=far.end;
   function buffer(name){
     const attr=new T.InstancedBufferAttribute(new Float32Array(4*far.end),4);
     attr.setUsage(T.DynamicDrawUsage);geo.setAttribute(name,attr);return attr;
   }
   const anchor=buffer('anchor'),shape=buffer('shape'),grade=buffer('grade');
   const material=new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{blades:{value:meadowAtlas(season,texture)},shade:{value:canopy},
+    side:T.DoubleSide,uniforms:{...gladeContact(T,scene),blades:{value:meadowAtlas(season,texture)},shade:{value:canopy},
       sunPatches:cloudField,seconds:time,range2:{value:new T.Vector2(near.reach**2,far.reach**2)}},
     vertexShader:`
-      uniform float seconds;
+      uniform float seconds,motion;
+      ${gladeContactGLSL}
       uniform vec2 range2;
       uniform sampler2D shade,sunPatches;
       ${gladeWindGLSL}
-      ${night?moonPatchGLSL:''}
+      ${night?moonPatchGLSL:gladeSunGLSL}
       attribute vec4 anchor,shape,grade;
       varying vec2 tile;
       varying vec3 pigment;
@@ -172,43 +298,50 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         float handoff=smoothstep(.18,.97,d2/range2.x);
         float fade=outer?smoothstep(.04,.68,d2/range2.x)*(1.-smoothstep(.29,.98,d2/r2)):1.-handoff;
         if(anchor.w<0.||fade<.015){gl_Position=vec4(2.,2.,2.,1.);return;}
-        vec2 u=position.xz;
+        float plane=position.z;
+        vec2 u=plane>0.?vec2(position.x,0.):vec2(0.,position.x);
         vec2 side=mat2(shape.x,shape.y,-shape.y,shape.x)*u;
         float tip=position.y;
-        vec2 breeze=gladeWind(anchor.xz,seconds);
-        float ripple=sin(grade.w-2.14*seconds);
-        float wind=.058+.126*breeze.y+.079*ripple;
+        vec2 breeze=gladeWind(anchor.xz+side,seconds);
+        float ripple=sin(grade.w+dot(side,vec2(1.24,-.45))-3.37*seconds);
+        float sweep=gladeFlow(breeze);
+        float wind=.54*sweep+ripple*(.112+.086*abs(breeze.y));
         // Vary both the pitch and height of the crossed sprays, keeping
         // each root planted on its own slope as the sheaf bends downwind.
-        float plane=position.z==0.?1.:-1.;
-        float lift=(1.+plane*(grade.z-.88)*.64)*(1.-.11*abs(wind));
+        float lift=(1.+plane*(grade.z-.88)*.64)*(1.-.48*wind*wind*tip);
         float blade=shape.z*fade;
         vec3 p=anchor.xyz;
-        vec2 lean=vec2(wind,-.38*wind+.069*ripple)+plane*vec2(.058,.072);
-        p.xz+=side+lean*tip*blade;
+        vec2 lean=vec2(wind,-.39*wind+.095*ripple)+plane*vec2(.089,.12);
+        if(!outer&&motion>0.&&d2<144.){
+          vec2 push=motion*(disturbance(p,downwash,.29)+1.4*disturbance(p,tread,.76));
+          lean+=push;
+          lift-=.46*dot(push,push)*tip;
+        }
+        p.xz+=side+lean*tip*tip*blade;
         p.y+=dot(grade.xy,u)+blade*(tip*lift-.12)-.027;
-        float index=position.z==0.?mod(anchor.w,8.):shape.w;
+        float index=plane>0.?mod(anchor.w,8.):shape.w;
         tile=vec2(.25*mod(index,4.)+.125+.124*(u.x+u.y),
                    .516-.5*floor(index*.25)+tip*.474);
-        vec2 uv=(anchor.xz*vec2(1.,-1.)+vec2(2480.,2000.))/4000.;
-        vec2 patchUV=anchor.xz*mat2(.068,.087,-.132,.049);
-        float sky=texture2D(shade,uv).r;
-        ${night?`
+        vec2 foot=anchor.xz+side;
+        vec2 uv=(foot*vec2(1.,-1.)+vec2(2480.,2000.))/4000.;
+        vec2 patchUV=foot*mat2(.068,.087,-.132,.049);
         patchUV+=vec2(.009,-.006)*breeze.y;
-        float lit=moonPatch(texture2D(sunPatches,patchUV).rg,breeze)*(.31+.69*sky);
-        pigment=mix(vec3(.043,.087,.108),vec3(.238,.414,.312),lit);
-        pigment*=mix(.46,.96,tip)*mix(.72,grade.z,fade);
+        float sky=texture2D(shade,uv).r;
+        vec2 leaves=texture2D(sunPatches,patchUV).rg;
+        ${night?`
+        float lit=moonPatch(leaves,breeze)*(.31+.69*sky);
+        pigment=mix(vec3(.042,.076,.11),vec3(.26,.412,.394),lit);
+        pigment*=mix(.39,1.05,tip)*mix(.72,grade.z,fade);
         `:`
-        float gap=texture2D(sunPatches,patchUV).r;
-        float sun=smoothstep(.18,.96,sky+.69*(gap-.49));
-        pigment=mix(vec3(.21,.427,.59),vec3(1.22,1.07,.736),sun);
-        pigment*=mix(.66,1.18,tip)*mix(.76,grade.z,fade);
+        float sun=gladeSun(sky,leaves,breeze);
+        pigment=mix(vec3(.178,.376,.537),vec3(1.25,1.12,.756),sun);
+        pigment*=mix(.46,1.24,tip)*mix(.76,grade.z,fade);
         `}
         pigment*=.89+.16*breeze.x+.045*breeze.y+.043*ripple;
         // Let tips catch the light only in open gaps between crowns.
-        float glint=tip*smoothstep(.52,.96,breeze.y+.12*ripple);
+        float glint=tip*smoothstep(.055,.91,breeze.y+.11*ripple);
         ${night?'pigment+=vec3(.187,.217,.136)*lit*glint;':`
-        pigment+=vec3(.31,.243,.115)*sun*glint;
+        pigment+=vec3(.56,.43,.178)*(.25+.75*sun)*glint;
         if(outer)pigment=mix(pigment,vec3(.29,.43,.28),.22);
         `}
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -273,7 +406,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
       if(gap<(outer?.94:.8))return;
     }
     const y=terrainAt(x,z);
-    const w=min(outer?1.10+rand()*.57:.38+rand()*.34,gap-.16),a0=rand()*(2*Math.PI);
+    const w=min(outer?1.46+rand()*.69:.58+rand()*.39,gap-.16),a0=rand()*(2*Math.PI);
     const dx=w*Math.cos(a0),dz=w*Math.sin(a0);
     const slopeU=terrainAt(x+dx,z+dz)-y,slopeV=terrainAt(x-dz,z+dx)-y;
     if(max(abs(slopeU),abs(slopeV))>w*(outer?.31:.43))return;
@@ -284,7 +417,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
     // in small islands rather than raising every tuft to a common height.
     const patch=max(0,min(1,.53+.235*wave+.25*(rand()-.5)));
     const k=outer?floor(rand()*2):patch>.73&&rand()<.58?(patch>.93?7:6):floor(rand()*6);
-    const h=(outer?.33+.29*patch+.17*rand():.24+.29*patch+.16*rand())*(gap<1.1?.65:1);
+    const h=(outer?.39+.34*patch+.18*rand():.29+.34*patch+.16*rand())*(gap<1.1?.65:1);
     count++;
     anchor.setXYZW(key,x,y,z,outer?k+8:k);
     shape.setXYZW(key,dx,dz,grazedHeight(x,z,w,h),floor(rand()*(outer?2:5)));

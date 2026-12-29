@@ -1178,6 +1178,7 @@ const Laoshan=(()=>{
       const g=new T.BufferGeometry();
       for(const [name,values] of [['position',b.p],['normal',b.n],['uv',b.u],['color',b.c]])
         if(values?.length)g.setAttribute(name,new T.Float32BufferAttribute(values,name==='uv'?2:3));
+      if(b.flex)g.setAttribute('flex',new T.Uint8BufferAttribute(b.flex,1,true));
       g.setIndex(b.i);if(!b.n?.length)g.computeVertexNormals();
       g.computeBoundingSphere();
       return g;
@@ -1201,6 +1202,7 @@ const Laoshan=(()=>{
         if(!b.island){
           b.island=batch(b.map,b.block,b.cast,b.light);
           b.island.source=b;
+          if(b.flex)b.island.flex=[];
         }
         b=b.island;
       }
@@ -1213,6 +1215,7 @@ const Laoshan=(()=>{
         tmp.fromBufferAttribute(n,j).divide(dummy.scale).normalize().applyQuaternion(dummy.quaternion);
         b.n.push(tmp.x,tmp.y,tmp.z);
         b.c.push(rgb.r,rgb.g,rgb.b);
+        if(b.flex)b.flex.push(p.count===3?min(255,Math.round(119*p.getY(j)*dummy.scale.y)):119);
         if(b.map)b.u.push(uv.getX(j),uv.getY(j));
       }
       if(g.index)for(const i of g.index.array)b.i.push(base+i);
@@ -4028,7 +4031,7 @@ const Laoshan=(()=>{
       }
       tree(...root,5.33+1.88*random(),.209,tip);
     }
-    function clear(x,z,r){
+    function plantingSite(x,z,r){
       if(x< -212&&x> -322&&z< -568&&z> -629&&strandHomes.some(([u,v,w,d])=>
         abs(x-u)<w/2+1.4&&z>v-d/2-3.7&&z<v+d/2+1.3))return false;
       // Keep the two signs facing the arrival path, and keep trunks
@@ -4046,8 +4049,9 @@ const Laoshan=(()=>{
       }
       if(z>206&&z<268&&abs(x)<3+(264-z)*.115)return false;
       if(z<81&&z>-5&&abs(x+2)<3.6)return false;
-      return !built(x,z,r);
+      return true;
     }
+    const clear=(x,z,r)=>plantingSite(x,z,r)&&!built(x,z,r);
     // A sparse lattice keeps the enlarged forests out of the O(n²)
     // collision loop. A grove's spacing already separates its own trunks.
     const roots=footprints(obstacles);
@@ -4127,6 +4131,7 @@ const Laoshan=(()=>{
       clump(shrubs,x,relief(x,z)+d*.152,z,d,d*.79,0x87ab51,random()*5);
     }
     const grass=batch(null,false,false);
+    grass.flex=[];
     const blade=new T.BufferGeometry();
     blade.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.17,1,.45],3));blade.computeVertexNormals();
     for(let i=0;i<(mobile?5200:8600);i++){
@@ -5967,7 +5972,12 @@ const Laoshan=(()=>{
       // The bough atlas is used by unlit cutouts. Keep boats, signage and
       // the other cutout materials out of the foliage colour adjustment.
       material.onBeforeCompile=lakeAir;
+      if(b.flex)material.onBeforeCompile=shader=>{
+        gladeStems(shader,scene);
+        lakeAir(shader);
+      };
       if(b.map===leaf)material.onBeforeCompile=shader=>{
+        gladeBranches(shader,scene,'merged');
         lakeAir(shader);
         shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
           vec4 branch=texture2D(map,vMapUv);
@@ -6107,7 +6117,10 @@ const Laoshan=(()=>{
       return !occupiedGround(x,z,r);
     }
 
-    return {terrainAt,obstacles,occluders,lakeLife,openGround,shoreline,setSplats:()=>0,
+    // Match the same two local frames and exclusions as the tree pass.
+    // Do not retain the construction-time footprint index just for grass.
+    const meadowAt=surface((x,z)=>plantingSite(x,z,1.23),false,()=>false);
+    return {terrainAt,meadowAt,obstacles,occluders,lakeLife,openGround,shoreline,setSplats:()=>0,
       tick(t,camera,reduce,aboard=false){
         if(sailing!==aboard)cached=false;
         sailing=aboard;
