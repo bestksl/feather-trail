@@ -1132,10 +1132,10 @@ const World = (() => {
   function dropLight(){
     daylight?.dispose();daylight=null;lightError=false;
   }
-  function daylightView(t){
+  function daylightView(t,capture){
     try{
       daylight??=FieldLight.create(renderer,scene,camera,cam,mobilePreview,reduce);
-      daylight.draw(t,lensPass(false,canvas).preview,FramePace.atMinimum,flockMeshes);
+      daylight.draw(t,lensPass(capture,canvas).target,FramePace.atMinimum&&!capture,flockMeshes);
     }catch(error){
       renderer.setRenderTarget(null);
       dropLight();lightError=true;
@@ -1150,7 +1150,7 @@ const World = (() => {
       FieldLight.enabled&&FieldLight.supported(cam.place);
     if(!enabled&&(daylight||lightError))dropLight();
     const landscape=enabled&&!lightError&&observe&&!thermal&&!cam.binocular&&lift==null&&!eyecup&&!output;
-    if(landscape&&warmed){daylightView(t);return}
+    if(landscape&&warmed){daylightView(t,capture);return}
     // Before the eyecup opens the moving camera body covers the centre.
     // Keep the real perspective changing, deferring depth blur until visible.
     const moving=mobilePreview&&!capture&&lift!=null;
@@ -1254,7 +1254,7 @@ const World = (() => {
     warmed=true;
     // Keep the actual observation image, including the direct splat pass.
     if(thermal)heatMap(target);
-    else if(landscape)daylightView(t);
+    else if(landscape)daylightView(t,capture);
     else if(observe&&!quick)renderer.render(scene,camera);
   }
   // A soft contact shadow at the foot pivot, behind the bird and depth-tested

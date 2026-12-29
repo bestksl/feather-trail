@@ -59,6 +59,7 @@ const FieldLight=(()=>{
       gl_FragColor=vec4(vec2(sum,reach)*d*(.073/float(samples)),d/32.,1.);
     }`;
   const resolve=shared+`
+    uniform bool economy;
     void main(){
       vec3 p=pointAt(uv0),delta=p-eye;
       float d=length(delta);
@@ -66,10 +67,13 @@ const FieldLight=(()=>{
       vec3 c=texture2D(colour,uv0).rgb;
       // Offscreen previews have no hardware MSAA. Filter the four subpixel
       // corners together to soften hard alpha-tested leaves against the sky.
-      vec2 flip=vec2(subPixel.x,-subPixel.y);
-      vec3 aa=texture2D(colour,uv0+subPixel).rgb+texture2D(colour,uv0-subPixel).rgb+
-        texture2D(colour,uv0+flip).rgb+texture2D(colour,uv0-flip).rgb;
-      c=mix(c,.25*aa,.57);
+      // Save four full-resolution taps on a phone at its last preview tier.
+      if(!economy){
+        vec2 flip=vec2(subPixel.x,-subPixel.y);
+        vec3 aa=texture2D(colour,uv0+subPixel).rgb+texture2D(colour,uv0-subPixel).rgb+
+          texture2D(colour,uv0+flip).rgb+texture2D(colour,uv0-flip).rgb;
+        c=mix(c,.25*aa,.57);
+      }
       vec3 warm=mix(vec3(1.,.764,.435),vec3(1.,.9,.78),winter);
       float facing=max(0.,dot(ray,sun));
       vec3 q=(shadowClip*vec4(p,1.)).xyz*.5+.5;
@@ -136,7 +140,7 @@ const FieldLight=(()=>{
       colour:null,zScene:null,zSun:shade.depthTexture,air:fog.texture,grain:noise,
       inverseClip:new T.Matrix4(),shadowClip:new T.Matrix4(),eye:camera.position,
       sun,pixel:new T.Vector2(),subPixel:new T.Vector2(),stepUV:new T.Vector2(.66/res,.66/res),seconds:0,samples:16,
-      power:1,winter:cold?1:0
+      power:1,winter:cold?1:0,economy:false
     }))u[name]={value};
     function pass(fragmentShader,name){
       const plane=new T.Mesh(quad,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,
@@ -147,12 +151,16 @@ const FieldLight=(()=>{
     const shafts=pass(scatter,'林间散射'),finish=pass(resolve,'山湖光影');
     let loaded=false,previous=null,lastMirror=-Infinity;
     const hidden=[],visible=[];
+    // Most of the mountain lies far outside every pond. Reject those
+    // bounding squares before any polar lookup in the shoreline survey.
+    const bounds=park?[]:Shushan.lakes.map(l=>({lake:l,limit:85+Math.max(...l.radial)}));
     function bank(){
       const eye=camera.position;
       let pool=null,nearest=85;
-      for(const s of Shushan.lakes){
+      for(const {lake:s,limit} of bounds){
         if(eye.y<s.y+.06||eye.y>s.y+40)continue;
         const dx=eye.x-s.x,dz=eye.z-s.z;
+        if(Math.abs(dx)>limit||Math.abs(dz)>limit)continue;
         const distance=Math.hypot(dx,dz)-s.edge(Math.atan2(dz,dx));
         if(distance<nearest){nearest=distance;pool=s}
       }
@@ -235,6 +243,7 @@ const FieldLight=(()=>{
         u.inverseClip.value.multiplyMatrices(camera.matrixWorld,camera.projectionMatrixInverse);
         u.seconds.value=reduce?0:t;
         u.samples.value=mobile?(reduced?10:16):(reduced?16:24);
+        u.economy.value=mobile&&reduced;
         const limit=mobile?(reduced?240:336):(reduced?384:512);
         const ratio=Math.min(.32,limit/Math.max(source.width,source.height));
         fog.setSize(Math.max(1,Math.round(source.width*ratio)),Math.max(1,Math.round(source.height*ratio)));
