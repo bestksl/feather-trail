@@ -936,13 +936,14 @@ const Wildlife=(()=>{
     }
     return true;
   }
-  // An interrupted climb or hop starts flying at the current feet.
+  // The flight sampler keeps the surface swell until the bird clears the
+  // water. Carry the interrupted paddle or head dip, but count swell once.
+  const surfaceBob=(a,t)=>Math.sin(t*2.25+a.phase)*(rail(a.id)?.006:a.id===109?.003:.014);
+  const takeoffPoint=(a,p,t)=>[p.x,p.y-(p.water&&!low?surfaceBob(a,t):0),p.z];
   function departurePoint(a,t,practice=false){
-    if(!low&&(a.at.soil||a.at.bole||a.at.tangent!=null||practice&&!duck(a.id))&&!a.trip){
-      const p=sample(a.id,t,a);
-      return [p.x,p.y,p.z];
-    }
-    return a.at;
+    if(low||a.trip&&a.trip.type!=='swim')return a.at;
+    const moving=duck(a.id)?!a.at.bank:practice||a.at.soil||a.at.bole||a.at.tangent!=null;
+    return moving?takeoffPoint(a,sample(a.id,t,a),t):a.at;
   }
   function start(a,to,t,type,optional=false){
     const from=type==='flight'?departurePoint(a,t):a.at;
@@ -2000,7 +2001,7 @@ const Wildlife=(()=>{
           action={stage:'抖水抬喙'};
         }
       }
-      if(!low)y+=Math.sin(t*2.25+a.phase)*(rail(id)?.006:id===109?.003:.014)*Math.max(0,1-3*air);
+      if(!low)y+=surfaceBob(a,t)*Math.max(0,1-3*air);
     }
     // Stable throughout a landing, including repeated EVF and sensor reads.
     const rearPose=(id===27||id===28)&&!low&&Math.sin(a.phase*5.7+a.landed*2.19)>.48;
@@ -2651,5 +2652,5 @@ const Wildlife=(()=>{
     id===6?'听瀑滩小坝下游 · 乱石浅滩追鱼，进水闸下也有小白鹭':id===26?'丰源湖木桩、总干渠木桩与白鹭洲':id===0?'丰源湖栈桥与总干渠木桩，沿西岸留意俯冲捕鱼':
     id===273||id===4?'西岸栏杆与居民楼前，留意渠坡觅食的小鸟':id===1?'白鹭洲和听瀑滩之间的低草浅滩，也看渠坡与河边木桩':id===13?'沿两岸的陆地木桩寻找':'丰源湖浅滩、加宽河岸与白鹭洲';
   return {notice,lookBack,groundTrack,groundHop,branchHop,turnOnFoot,chaseFly,seedLanding,seedHops,onFoot,listen,tailBeat,islandHint,riverHint,stride,grove,behavior,flightAllowed,rotatingPitta,chooseSeat,habit,fishingBank,hunting,sheltered,owlStop,nearby,visits,riverVisitor,islandVisitor,residents,model,flightModel,routePace,frequency,facing:id=>restFace[id],exchange,duck,periods,present,lineup,starters,reset,populate,step,invite,launch,sample,ids:()=>actors.map(a=>a.id),guestLists,
-    alarm,pondPosition,wakeAt,checkShared,syncRoom,roomMember,mate,get paired(){return !!mandarin},get shared(){return !!room},get roomTime(){return room?.time}};
+    alarm,pondPosition,takeoffPoint,wakeAt,checkShared,syncRoom,roomMember,mate,get paired(){return !!mandarin},get shared(){return !!room},get roomTime(){return room?.time}};
 })();

@@ -45,6 +45,11 @@ function inspect(sample,t,i,cache){
   samples++;
   return p;
 }
+function checkTakeoff(before,after,id,t){
+  assert.equal(after.mode,'flight');
+  assert.ok(Math.hypot(after.x-before.x,after.y-before.y,after.z-before.z)<1e-6,
+    'discontinuous takeoff '+[id,t]);
+}
 for(let id=0;id<C.length;id++){
   if(!W.duck(id)||id===80||id===81)continue; // tested through real marsh paths by rail-run
   const a={id,phase:.52+id*.23,face:-1,size:1,at:[0,.2,0],heading:[-1,0],landed:0};
@@ -68,6 +73,16 @@ for(let id=0;id<C.length;id++){
   }
   assert.ok(port&&starboard,'no alternating scull '+id);
   assert.ok(Math.abs(last.x-11)<.00001);
+  // Interrupt, rather than finish, several alternating strokes. Flight
+  // coordinates must include the last kick and exactly one surface bob.
+  for(const phase of [.13,.41,1.08,1.69]){
+    const t=tr.start+tr.lead+(1+phase)/tr.hz;
+    const b={...a},before=read(t);
+    if(before.water.dive&&before.water.feed>.12)continue;
+    b.at=[before.x,before.water.line,before.z];
+    W.start(b,[15,.2,1],t,'flight');
+    checkTakeoff(before,W.sample(id,t,b),id,t);
+  }
   lines++;
 }
 assert.ok(rates[60]>rates[57]&&rates[57]>rates[32]&&rates[109]>rates[34]);
@@ -100,6 +115,9 @@ for(const id of [57,60])for(const rate of [-.14,.126]){
     }else ring=null;
     last=p;
   }
+  const t=42.05,before=read(t);
+  assert.ok(f.launch(a.key,t));
+  checkTakeoff(before,read(t),id,t);
 }
 assert.ok(lines>40&&contacts>800&&turns>60&&impacts>65&&pauses>100&&distance<.000001);
 console.log('PASS',{lines,lanes:kicks.size,samples,contacts,distance,turns,impacts,pauses});
