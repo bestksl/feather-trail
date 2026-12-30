@@ -44,6 +44,72 @@ const SightIndex=(()=>{
       (ray.intersectBox(box,point)&&point.distanceToSquared(ray.origin)<=far*far);
   }
 
+  function writeBox(values,i,box){
+    box.min.toArray(values,6*i);
+    box.max.toArray(values,6*i+3);
+  }
+  // Intersect the three slabs in place. The reciprocal direction is shared
+  // by all nodes of this ray. Strict comparisons also handle a ray exactly
+  // on a parallel face (zero times infinity leaves that interval open).
+  function reachesPacked(values,i,{ray,far},inv,point){
+    const o=ray.origin;
+    let enter=0,exit=Infinity;
+    i*=6;
+    const x0=(values[inv.x<0?i+3:i]-o.x)*inv.x;
+    const x1=(values[inv.x<0?i:i+3]-o.x)*inv.x;
+    if(x0>enter)enter=x0;
+    if(x1<exit)exit=x1;
+    if(enter>exit)return false;
+    const y0=(values[inv.y<0?i+4:i+1]-o.y)*inv.y;
+    const y1=(values[inv.y<0?i+1:i+4]-o.y)*inv.y;
+    if(y0>enter)enter=y0;
+    if(y1<exit)exit=y1;
+    if(enter>exit)return false;
+    const z0=(values[inv.z<0?i+5:i+2]-o.z)*inv.z;
+    const z1=(values[inv.z<0?i+2:i+5]-o.z)*inv.z;
+    if(z0>enter)enter=z0;
+    if(z1<exit)exit=z1;
+    if(enter>exit)return false;
+    return enter===0||ray.at(enter,point).distanceToSquared(o)<=far*far;
+  }
+  // Replace the temporary cell hierarchy with packed bounds and offsets.
+  // In depth-first order a miss skips the entire subtree, a hit descends to
+  // the next node. Only leaves own items, so first[i] === first[i+1] at forks.
+  function pack(root,itemCount){
+    let count=0;
+    function measure(nodes){
+      count+=nodes.length;
+      for(const node of nodes)if(node.children)measure(node.children);
+    }
+    measure(root);
+    // Keep the exact double-precision bounds, including the 1e-7 padding
+    // used on long branches and transformed trees.
+    const boxes=new Float64Array(count*6),after=new Uint32Array(count);
+    const first=new Uint32Array(count+1),items=new Uint32Array(itemCount);
+    let node=0,item=0;
+    function write(nodes){
+      for(const {box,children,ids} of nodes){
+        const i=node++;
+        writeBox(boxes,i,box);
+        first[i]=item;
+        if(children)write(children);
+        else{items.set(ids,item);item+=ids.length}
+        after[i]=node;
+      }
+    }
+    write(root);
+    first[count]=item;
+    return {boxes,after,first,items};
+  }
+  function intersects({boxes,after,first,items},probe,inv,point,test){
+    for(let i=0;i<after.length;){
+      if(!reachesPacked(boxes,i,probe,inv,point)){i=after[i];continue}
+      for(let j=first[i];j<first[i+1];j++)if(test(items[j],probe,inv))return true;
+      i++;
+    }
+    return false;
+  }
+
   // Assign a triangle to only one bin, but enclose all three vertices. This
   // also covers long bridges, slopes and branches crossing multiple cells.
   function triangles(mesh,position,index,batch){
@@ -83,64 +149,46 @@ const SightIndex=(()=>{
     }
     const list=grid.finish();
     for(const bin of list)split(bin,0);
-    function intersects(list,probe){
-      const {ray,near,far}=probe,side=mesh.material.side;
-      for(const {box,ids,children} of list){
-        if(!reaches(probe,box,hit))continue;
-        if(children){
-          if(intersects(children,probe))return true;
-          continue;
-        }
-        for(const i of ids){
-          a.fromBufferAttribute(position,vertices[i]);
-          b.fromBufferAttribute(position,vertices[i+1]);
-          c.fromBufferAttribute(position,vertices[i+2]);
-          if(!(side===T.BackSide?ray.intersectTriangle(c,b,a,true,hit):
-            ray.intersectTriangle(a,b,c,side!==T.DoubleSide,hit)))continue;
-          const distance=hit.distanceTo(ray.origin);
-          if(distance>=near&&distance<=far)return true;
-        }
-      }
-      return false;
+    const tree=pack(regions(list,batch),Math.ceil(index.count/3));
+    function test(i,{ray,near,far}){
+      const side=mesh.material.side;
+      a.fromBufferAttribute(position,vertices[i]);
+      b.fromBufferAttribute(position,vertices[i+1]);
+      c.fromBufferAttribute(position,vertices[i+2]);
+      if(!(side===T.BackSide?ray.intersectTriangle(c,b,a,true,hit):
+        ray.intersectTriangle(a,b,c,side!==T.DoubleSide,hit)))return false;
+      const distance=hit.distanceTo(ray.origin);
+      return distance>=near&&distance<=far;
     }
-    const root=regions(list,batch);
-    return probe=>intersects(root,probe);
+    return (probe,inv)=>intersects(tree,probe,inv,hit,test);
   }
 
   // Group the tree instances, keeping their exact local-space Three raycast
   // (including non-uniform scale) only for the few boxes along the segment.
   function instances(mesh,position,batch){
     const grid=cells(),bounds=new T.Box3().setFromBufferAttribute(position);
-    const matrix=new T.Matrix4(),point=new T.Vector3(),boxes=[];
+    const matrix=new T.Matrix4(),point=new T.Vector3(),box=new T.Box3();
+    const boxes=new Float64Array(mesh.count*6);
     for(let i=0;i<mesh.count;i++){
       mesh.getMatrixAt(i,matrix);
-      const box=bounds.clone().applyMatrix4(matrix).expandByScalar(1e-7);
+      box.copy(bounds).applyMatrix4(matrix).expandByScalar(1e-7);
       const bin=grid.at(box.getCenter(point));
-      boxes.push(box);
+      writeBox(boxes,i,box);
       bin.ids.push(i);
       bin.box.union(box);
     }
-    const root=regions(grid.finish(),batch),proxy=new T.Mesh(mesh.geometry,mesh.material),hits=[];
-    function intersects(list,probe){
-      for(const {box,ids,children} of list){
-        if(!reaches(probe,box,point))continue;
-        if(children){
-          if(intersects(children,probe))return true;
-          continue;
-        }
-        for(const i of ids){
-          if(!reaches(probe,boxes[i],point))continue;
-          mesh.getMatrixAt(i,proxy.matrixWorld);
-          hits.length=0;
-          proxy.raycast(probe,hits);
-          if(hits.length)return true;
-        }
-      }
-      return false;
+    const tree=pack(regions(grid.finish(),batch),mesh.count);
+    const proxy=new T.Mesh(mesh.geometry,mesh.material),hits=[];
+    function test(i,probe,inv){
+      if(!reachesPacked(boxes,i,probe,inv,point))return false;
+      mesh.getMatrixAt(i,proxy.matrixWorld);
+      hits.length=0;
+      proxy.raycast(probe,hits);
+      return hits.length>0;
     }
-    return probe=>{
+    return (probe,inv)=>{
       proxy.material=mesh.material;
-      return intersects(root,probe);
+      return intersects(tree,probe,inv,point,test);
     };
   }
 
@@ -157,14 +205,14 @@ const SightIndex=(()=>{
       return fallback;
     const check=mat?instances(mesh,pos,batch):triangles(mesh,pos,idx,batch);
     const pv=pos.version,iv=idx?.version,mv=mat?.version,count=mesh.count;
-    return probe=>{
+    return (probe,inv)=>{
       if(!probe.layers.test(mesh.layers))return false;
       if(mesh.geometry!==g||g.attributes.position!==pos||g.index!==idx||
         pos.version!==pv||idx?.version!==iv||mesh.instanceMatrix!==mat||
         mat?.version!==mv||mesh.count!==count||!mesh.matrixWorld.equals(identity)||
         !mesh.material||Array.isArray(mesh.material)||g.drawRange.start||g.drawRange.count<(idx||pos).count)
         return fallback(probe);
-      return check(probe);
+      return check(probe,inv);
     };
   }
 
@@ -183,16 +231,18 @@ const SightIndex=(()=>{
       }
       tests.push(test);
     }
-    const root=regions(fixed);
+    const root=regions(fixed),inv=new T.Vector3();
     function intersects(list,probe){
       for(const {box,children,test} of list){
         if(!reaches(probe,box,point))continue;
-        if(children?intersects(children,probe):test(probe))return true;
+        if(children?intersects(children,probe):test(probe,inv))return true;
       }
       return false;
     }
     return probe=>{
-      for(const test of tests)if(test(probe))return true;
+      const d=probe.ray.direction;
+      inv.set(1/d.x,1/d.y,1/d.z);
+      for(const test of tests)if(test(probe,inv))return true;
       return intersects(root,probe);
     };
   }

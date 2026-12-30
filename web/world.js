@@ -1584,7 +1584,7 @@ const World = (() => {
         let ring=wakes[used++];
         if(!ring){
           ring=new T.Mesh(shape,
-            new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide}));
+            new T.MeshBasicMaterial({color:0xfff6db,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true}));
           wakes.push(ring);scene.add(ring);
         }else ring.geometry=shape;
         if(stroke){

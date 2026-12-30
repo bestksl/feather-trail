@@ -141,7 +141,8 @@ const Dashu5Gates=(()=>{
     }
     const labelCache=new Map();
     function textPlane(g,name,text,u,y,d,w,h,color='#ffe8a6',back=false){
-      const part=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:labelTexture(text,color,w,h),transparent:true,alphaTest:.16,side:T.DoubleSide,depthWrite:false}),name,false,g);
+      const part=mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:labelTexture(text,color,w,h),
+        transparent:true,alphaTest:.16,side:T.DoubleSide,depthWrite:false,forceSinglePass:true}),name,false,g);
       part.position.set(u,y+h/2,d+(back?-.008:.008));
       if(back)part.rotation.y=PI;
       return part;
