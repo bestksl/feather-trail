@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['在「载具」中选择仿生鸟无人机，升空后可一键俯拍。','放下仿生鸭船，点「靠近水鸟」就能贴水跟拍。','点「图传」进入全屏画面，双指变焦，长按快门连拍。'];
+  const notes=['仿生鸟无人机展开双翼，小旋翼收在翼下。','竖屏飞行能看全翼尖，绕树时也会多留空间。','鸭船换上雏鸭羽色，点「靠近水鸟」贴水跟拍。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

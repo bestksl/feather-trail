@@ -46,8 +46,11 @@ const BioCam=(()=>{
   // Reuse the walking collision bins instead of raycasting every tree.
   function safeHeight(x,z,base){
     let result=base+1.1;
-    ParkRoute.someInBox(x,z,x,z,o=>{
-      if((o.x-x)**2+(o.z-z)**2<(o.r+.52)**2){
+    // Obstacles are already indexed with .65 m of padding. The extended
+    // wingtips sweep a .98 m radius, including when turning on the spot.
+    const span=1.04,pad=span-.65;
+    ParkRoute.someInBox(x-pad,z-pad,x+pad,z+pad,o=>{
+      if((o.x-x)**2+(o.z-z)**2<(o.r+span)**2){
         const top=o.top??(World.footing(o.x,o.z)+(o.bayRail?1.15:o.r>=1?5.5:o.r<.37?4.1:2.15));
         result=max(result,top+.65);
       }
@@ -329,9 +332,12 @@ const BioCam=(()=>{
   function chase(view){
     const d=cam.bio,air=d.kind==='bird';
     const k=cam.onboardShot?0:max(0,1-raised*2.5);
-    model.visible=k>.38&&cam.pitch>-.98;
+    // Keep both wings in frame on portrait screens, including the narrow
+    // space left by split view. Hide the model before entering its hull.
+    const aspect=cam.w/cam.h;
+    model.visible=k>(air?min(.88,.74/aspect):.38)&&cam.pitch>-.98;
     if(!k)return;
-    const reach=(air?2.32:1.28)*k;
+    const reach=(air?max(2.32,1.64/aspect):1.28)*k;
     const dz=cos(cam.pitch)*reach;
     const x=cam.x-sin(cam.yaw)*dz,z=cam.z+cos(cam.yaw)*dz;
     const y=cam.y-reach*sin(cam.pitch)+(air?.65:.19)*k;

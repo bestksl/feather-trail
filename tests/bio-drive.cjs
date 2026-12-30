@@ -183,6 +183,30 @@ assert.equal(new URL(origin).hostname,'127.0.0.1');
       document.querySelector('.bioLift').getBoundingClientRect().right));
     await snap('air-receipt');await record('bird');
     await tap('#af');await page.waitForFunction(()=>!travel&&!hold);
+    // The longest primary is almost a metre from the optical axis. Measure
+    // its actual screen position when the player rotates a narrow phone.
+    await page.evaluate(()=>document.fullscreenElement&&document.exitFullscreen());
+    for(const [width,height] of [[320,712],[390,844],[844,390]]){
+      await page.setViewportSize({width,height});
+      // Touch controls keep the canvas in landscape even when the physical
+      // phone is held in portrait. Wait for the post-rotation canvas size.
+      await page.waitForFunction(w=>cam.w===w&&World.field.scene.getObjectByName('BioModel-bird').visible,Math.max(width,height));
+      await page.waitForTimeout(180);
+      const [left,right]=await page.evaluate(()=>{
+        const {camera,scene}=World.field,hull=scene.getObjectByName('BioModel-bird').children[0];
+        const v=new THREE.Vector3();
+        let left=1,right=-1;
+        for(let i=0;i<hull.geometry.attributes.position.count;i++){
+          hull.getVertexPosition(i,v);
+          v.applyMatrix4(hull.matrixWorld).project(camera);
+          left=Math.min(left,v.x);right=Math.max(right,v.x);
+        }
+        return [left,right];
+      });
+      await snap('wing-'+width);
+      console.log('wing margins',width,left,right);
+      assert.ok(left>-.98&&left<-.15&&right<.98&&right>.15,'wing framing '+width);
+    }
     const h=(await at())[2];
     await press('[data-height="1"]',0,0,440);
     const high=(await at())[2];
