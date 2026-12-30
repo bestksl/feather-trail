@@ -201,11 +201,13 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   // All three exposures can start while the first JPEG is still pending.
   // A new lock waits for these saves to drain and never shoots after lowering.
   auto.endOuting();auto.toggle();
-  const queue=[],modes=[];
+  const queue=[],modes=[],sequences=[];
   env.driveFull=()=>queue.length>=3;
   env.CameraKit.drive.interval=100;
-  env.shoot=(automatic,continuous)=>{
+  env.shoot=(automatic,continuous,sequence)=>{
     assert.equal(automatic,true);
+    assert.ok(sequence);
+    sequences.push(sequence);
     modes.push(continuous);
     env.lastCapture=now;env.shooting=true;
     return new Promise(resolve=>queue.push(resolve));
@@ -213,6 +215,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   await frame();await frame(99);assert.equal(queue.length,1);
   await frame(1);await frame(100);await frame(100);
   assert.deepEqual(modes,[false,true,true]);
+  assert.equal(new Set(sequences).size,1,'one album group during delayed saves');
   queue.shift()(true);await frame(100);
   assert.equal(modes.length,3,'no fourth exposure even with a free slot');
   env.lock++;await frame();
@@ -221,6 +224,7 @@ async function frame(ms=350){now+=ms;auto.update();await new Promise(setImmediat
   for(const finish of queue.splice(0))finish(true);
   await frame();await frame();assert.equal(modes.length,3);
   env.hold=true;await frame();assert.deepEqual(modes,[false,true,true,false]);
+  assert.notEqual(sequences[3],sequences[0],'fresh group after lowering');
   queue.shift()(true);
   console.log('PASS automatic shutter, focus loss, two batteries, reload and mid-burst cutoff');
 })().catch(e=>{console.error(e);process.exitCode=1});

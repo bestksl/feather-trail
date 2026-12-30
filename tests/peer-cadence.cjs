@@ -129,6 +129,34 @@ assert.deepEqual(pose({...kit,lift:1}),pose({...kit,lift:1,signal:1}),'both hand
     }
   }
   assert.ok(hits>0&&hits<rays/2);
+  // Keep the geometry cache hot across pose changes, then switch lens
+  // topology, seat and outfit in the same slots. Probe from inside and
+  // outside the group, including rays that stop in front of a camera.
+  const compare=ray=>{
+    const expected=ray.intersectObject(people,false).length>0;
+    assert.equal(model.blocks(ray),expected,'posed occlusion at ray '+rays);
+    rays++;hits+=Number(expected);
+  };
+  for(let frame=0;frame<9;frame++){
+    const near=frame%3,t=frame*.28;
+    const rider=frame>=6?{base:.3,height:.813,bike:true,pilot:true,pedalPhase:t}:null;
+    const one={...kit,x:Math.sin(t)*.22,z:-3,yaw:2.95+t*.28,step:t,lift:near*.5,stance:near===1?.9:0,
+      pitch:Math.sin(t)*.4,rig:frame<3?32:128,skin:frame<3?'ember':'polar',wrap:frame<3?0:1,rider};
+    model.update([one,{...kit,id:4,x:4,z:-6,lod:frame<6?1:2}],()=>0);
+    stage.updateMatrixWorld(true);
+    for(let i=0;i<84;i++){
+      const y=.065+(i%21)*.093,x=one.x+Math.cos(i*3.52)*.34;
+      const origin=new THREE.Vector3(0,y,i%11?-1:-3);
+      const dir=new THREE.Vector3(x,.014*Math.sin(i),-3-origin.z).normalize();
+      const near=i%7===0&&i%5!==0 ? 1.91 : .01;
+      compare(new THREE.Raycaster(origin,dir,near,i%5?10:1.85));
+    }
+  }
+  const straight=new THREE.Raycaster(new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,-1));
+  straight.layers.set(3);compare(straight);
+  straight.layers.set(0);
+  people.position.x=.5;stage.updateMatrixWorld(true);compare(straight);
+  people.position.x=0;stage.updateMatrixWorld(true);
   model.hide();
   assert.equal(model.blocks(new THREE.Raycaster()),false);
   console.log('PASS photographer occlusion matches Three,',hits,'hits in',rays,'rays');
