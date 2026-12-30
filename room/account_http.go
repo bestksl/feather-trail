@@ -275,7 +275,7 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		if u != nil {
 			return nil, conflict("登录状态已变化，请刷新页面。")
 		}
-		token, err = newSession(tx, op, in, c)
+		token, err = a.newSession(tx, op, in, c)
 		if err != nil {
 			return nil, err
 		}
@@ -338,8 +338,10 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		}
 		switch op {
 		case "journal", "preferences", "reset", "undo":
-			if _, err = BumpCloudRevision(tx, u.ID, time.Now().Unix()); err != nil {
-				return nil, err
+			if !a.webOnly {
+				if _, err = BumpCloudRevision(tx, u.ID, time.Now().Unix()); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}
