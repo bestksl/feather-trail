@@ -94,7 +94,7 @@ const ShuRegion=(()=>{
     return Math.hypot(cam.x-(gate.x??gate[0]),cam.z-(gate.z??gate[1]))/scale();
   }
   function tick(){
-    if(!enabled()||busy||hold||travel||dialog.open||FieldMap.visible||Waypoint.goal||FieldDrive.cruise){
+    if(cam.bio||!enabled()||busy||hold||travel||dialog.open||FieldMap.visible||Waypoint.goal||FieldDrive.cruise){
       if(notice&&!notice.hidden)notice.hidden=true;
       return;
     }

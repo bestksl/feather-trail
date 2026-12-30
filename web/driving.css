@@ -162,3 +162,34 @@
   #rallyOptions [data-paint]::before{width:22px;height:22px}
   #rallyOptions [data-rally]{font-size:12px;padding:0 3px}
 }
+
+/* Keep the four choices and the action row in one thumb's reach. */
+#dialog.garagePanel:has([data-car=bird]){width:min(676px,calc(var(--field-w) - 20px))}
+#motorChoices:has([data-car=bird]){grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:9px}
+#motorChoices:has([data-car=bird]) button div{flex-direction:column;gap:1px;padding:4px 1px 8px}
+#motorChoices:has([data-car=bird]) button b{font-size:14px;white-space:nowrap}
+#motorChoices:has([data-car=bird]) button span{font-size:11px}
+#motorChoices:has([data-car=bird]) button[aria-pressed=true]::after{font-size:12px;line-height:19px;width:19px;height:19px;right:3px;top:3px}
+.garageBtns:has(#groupCar[hidden]) #mountCar{grid-column:1/-1}
+#camera.bioActive :is(#fieldSocial>:not(#bioHud),#jump,#crouch,#rideBike,#endurance,#macroOpen,#carried){display:none!important}
+#camera.bioActive #fieldSocial{display:flex;gap:0}
+#camera.bioActive:is(.aiming,.lifting) #fieldSocial{display:none}
+#bioHud:not([hidden]){display:flex;align-items:center;gap:4px;border:1px solid #e2efdc66;border-radius:28px;background:#102820dc;color:#f7f7eb;padding:3px;pointer-events:auto}
+#fieldSocial #bioHud button{border:0;border-radius:23px;background:#ffffff1f;color:inherit;font-weight:650;cursor:pointer;height:36px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#fieldSocial #bioHud #bioRecall{background:#ffdc85;color:#192b1d}
+#bioReadout{min-width:6.4em;text-align:center;font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+#fieldSocial #bioHud [data-height]{font-size:21px;min-width:38px;padding:0 6px}
+#fieldSocial #bioHud:not(.flying) [data-height]{display:none}
+#fieldSocial #bioHud button:active{background:#ffc452;color:#1c2923}
+@media(max-height:520px),(max-width:610px){
+ #motorChoices:has([data-car=bird]){gap:5px}
+ #motorChoices:has([data-car=bird]) button b{font-size:12px}
+ #motorChoices:has([data-car=bird]) button div{padding:1px 0 5px}
+ #motorChoices:has([data-car=bird]) button span{font-size:10px}
+ #fieldSocial #bioHud button{height:30px;padding:0 10px;font-size:12px}
+ #bioReadout{font-size:11px}
+}
+@media(max-height:350px){
+ #motorChoices:has([data-car=bird]) button span{display:none}
+ #motorChoices:has([data-car=bird]) img{max-height:calc(var(--field-h)*.17)}
+}

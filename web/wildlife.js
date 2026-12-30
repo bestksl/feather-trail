@@ -1240,8 +1240,6 @@ const Wildlife=(()=>{
     if(!a.trip){nextVisit=t+5;return}
     actors.push(a);lastGuest=id;nextVisit=Infinity;
   }
-  // The alarm is horizontal. Reconstruct standing eye height so crouching
-  // never changes which low branches or waterbirds are within earshot.
   const wary=new Set([15,16,18,24,25,29]);
   // Small songbirds flit between twigs much more often than the large/soaring birds.
   // Reduced-motion keeps the calm resting timings.
@@ -1253,8 +1251,32 @@ const Wildlife=(()=>{
     const weight=b?.motionScale??(typeof Catalog!=='undefined'?Catalog[id]?.motionScale:undefined);
     return weight!=null&&weight<=.42&&!/[鸮鹰隼鹗]/.test(b?.name||'');
   };
+  // A remote camera has no footsteps at the ground point below it. Use the
+  // physical craft's position even while its trailing view is above the water.
+  function craftAlarm(id,x,y,z,viewer,screened,feeding,tolerance){
+    const craft=viewer.bio,dx=x-viewer.x,dz=z-viewer.z,dy=y-craft.y;
+    const d2=dx*dx+dy*dy+dz*dz;
+    if(d2>100)return 0;
+    const units=typeof ParkRoute==='undefined'?1:ParkRoute.units(viewer.place);
+    const d=Math.sqrt(d2),boat=craft.kind==='duck',familiar=boat&&duck(id);
+    // Low wake and a familiar silhouette buy a closer view of swimmers.
+    // A fast pass, including one across the bird's line, still spooks it.
+    const speed=Math.abs(craft.speed||0);
+    const rush=boat?ease((speed-.9)/2.6):ease((speed-1)/6);
+    let radius=(familiar?1.18+2.55*rush:boat?2.7+1.9*rush:2.45+2.65*rush);
+    radius=(radius+(feeding?.55:0)+(wary.has(model(id))?.18:0))*units*tolerance;
+    const watch=(familiar?1.15:1.8)*units;
+    if(d>radius+watch)return 0;
+    if(d<radius*.77)return 2;
+    if(d<radius&&!screened?.(x,z))return 2;
+    const closing=dx*(viewer.velocityX||0)+dz*(viewer.velocityZ||0);
+    return closing>.05*d*units?1:0;
+  }
   function alarm(id,x,y,z,viewer,screened,feeding=false,tolerance=1){
     if(!viewer)return 0;
+    if(viewer.bio)return craftAlarm(id,x,y,z,viewer,screened,feeding,tolerance);
+    // Footsteps are horizontal. Reconstruct standing eye height so crouching
+    // never changes which low branches or waterbirds are within earshot.
     const stance=viewer.stance??(viewer.crouched?1:0),scale=1-.5*stance;
     const dx=x-viewer.x,dz=z-viewer.z,d=Math.hypot(dx,dz);
     const base=(viewer.flushRadius??5.2*scale)+(feeding?1.4*scale:0);
@@ -1532,7 +1554,7 @@ const Wildlife=(()=>{
     // Some side perches are already close to the starting point. Let the
     // player look around while the rest of the local flock loads.
     if(viewer&&!entry)entry={x:viewer.x,z:viewer.z,exit:Math.max(4,(viewer.flushRadius??5.2)+1.4)};
-    const entering=viewer?.walked===0&&!viewer.velocityX&&!viewer.velocityZ&&!viewer.ride&&!viewer.aboard&&
+    const entering=viewer?.walked===0&&!viewer.velocityX&&!viewer.velocityZ&&!viewer.ride&&!viewer.aboard&&!viewer.bio&&
       viewer.x===entry.x&&viewer.z===entry.z;
     if(widePark()&&viewer)surveyLake(t,viewer);
     if(t>=nextVisit&&visitors.length&&t-lastEvent>1.5)visit(t);
@@ -1585,7 +1607,7 @@ const Wildlife=(()=>{
         // Release the arrival grace beyond the full walking alarm range.
         // Turning away from a nearby bird should never count as an approach.
         if(entering)a.entryGap=gap<entry.exit?gap:null;
-        else if(gap>=entry.exit||gap<a.entryGap-.08||viewer.ride||viewer.aboard)a.entryGap=null;
+        else if(gap>=entry.exit||gap<a.entryGap-.08||viewer.ride||viewer.aboard||viewer.bio)a.entryGap=null;
       }
       // An underwater bird has to surface before it can take off.
       if(diver(a.id)&&forage(a,t)>.12)continue;

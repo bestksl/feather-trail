@@ -17,6 +17,7 @@ const Waypoint=(()=>{
     pause();goal=null;revision++;hud.hidden=true;
   }
   function mark(point){
+    if(cam.bio){toast('收回设备后可使用地图导航');return}
     if(!ready||cam.aboard||!point||!Number.isFinite(point.x+point.z))return false;
     if(FieldDrive.cruise)FieldDrive.brake();
     pause();goal=point;revision++;

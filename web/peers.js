@@ -153,7 +153,7 @@ window.PeerDemo=(()=>{
   function update(scene,cam,t,flock){
     if(scene!==sceneRef)attach(scene);
     if(!active)return;
-    if(cam.aboard){hide();lastStep=t;return}
+    if(cam.aboard||cam.bio){hide();lastStep=t;return}
     // The finder and full-resolution exposure reuse the same pose at a given time.
     const dt=t-lastStep;
     if(dt!==0){

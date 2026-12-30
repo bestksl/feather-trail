@@ -175,7 +175,7 @@ const Ferry=(()=>{
     return {...land,blocksBoat:craft.blocks,tick(t,lens,reduce){
       land.tick(t,lens,reduce,!!voyage);
       craft.tick(t,lens,reduce,voyage?.astern?-voyage.speed:voyage?.speed||0);
-      if(!voyage&&!cam.ride&&!hold&&near()&&!dialog.open){
+      if(!voyage&&!cam.ride&&!cam.bio&&!hold&&near()&&!dialog.open){
         const pilot=craft.boat.userData.captain;
         if(pilot)pilot.getWorldPosition(marker);
         else marker.set(0,2.36,1.25).applyMatrix4(craft.boat.matrixWorld);
@@ -341,7 +341,7 @@ const Ferry=(()=>{
     return Waypoint.pin((u*600-X(0))/scale,(v*600-Z(0))/scale);
   }
   function open(guide=false){
-    if(!ready||dialog.open||hold||travel||cam.place!==6)return;
+    if(!ready||dialog.open||hold||travel||cam.bio||cam.place!==6)return;
     show(guide===true);
   }
   function show(guide){

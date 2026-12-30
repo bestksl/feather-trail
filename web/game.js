@@ -373,7 +373,7 @@ jump.onpointerdown=e=>{
   }
 };
 jump.onclick=()=>{
-  if(!ready||dialog.open||cam.ride||cam.aboard||travel||cam.jumpTime>0)return;
+  if(!ready||dialog.open||cam.ride||cam.aboard||cam.bio||travel||cam.jumpTime>0)return;
   if(cam.crouched){cam.crouched=false;syncStance()}
   cam.jumpTime=.62;primeJump(0);jump.classList.add('airborne');clearFocus();
 };
@@ -401,13 +401,13 @@ function syncStance(){
 }
 syncStance();
 function toggleCrouch(){
-  if(!ready||dialog.open||travel||cam.ride||cam.aboard||cam.jumpTime>0)return;
+  if(!ready||dialog.open||travel||cam.ride||cam.aboard||cam.bio||cam.jumpTime>0)return;
   cam.crouched=!cam.crouched;syncStance();clearFocus();
   if(!hold&&!touchDisplay.matches)toast(cam.crouched?'已下蹲 · 惊飞距离减半':'已起身',cam.crouched?1650:900);
 }
 let lastWarning=-Infinity,lastFlush=-Infinity;
 function approachHint(level,id){
-  if(hold||travel||cam.ride||cam.aboard||Scouting.active||!$('receipt').hidden||
+  if(hold||travel||cam.ride||cam.aboard||cam.bio||Scouting.active||!$('receipt').hidden||
      !group.some(b=>b.id===id&&b.visible))return;
   const now=performance.now();
   const tip=touchDisplay.matches?'点「下蹲」':'轻按 Ctrl 蹲下';
@@ -462,7 +462,7 @@ function steer(e){
   const aiming=camera.classList.contains('aiming');
   if(!pad.box||pad.aiming!==aiming){
     pad.box=stick.getBoundingClientRect();pad.aiming=aiming;
-    pad.stanceBox=e.pointerType!=='mouse'&&!cam.ride&&!cam.aboard?crouch.getBoundingClientRect():null;
+    pad.stanceBox=e.pointerType!=='mouse'&&!cam.ride&&!cam.aboard&&!cam.bio?crouch.getBoundingClientRect():null;
   }
   const box=pad.box,r=box.width*.34;
   const {x,y}=vector(e.clientX-box.left-box.width/2,e.clientY-box.top-box.height/2);
@@ -476,8 +476,8 @@ function steer(e){
   if(pad.stanceBox&&e.type==='pointermove'){
     const reach=-y/box.width,forward=Math.abs(x)<-y*.75;
     if(reach<.46)pad.jumped=false;
-    primeJump(forward&&!pad.jumped&&!travel?reach:0);
-    if(forward&&reach>=jumpTrigger&&!pad.jumped&&!travel&&!cam.ride&&!cam.aboard){
+    primeJump(forward&&!pad.jumped&&!travel&&!cam.bio?reach:0);
+    if(forward&&reach>=jumpTrigger&&!pad.jumped&&!travel&&!cam.ride&&!cam.aboard&&!cam.bio){
       pad.jumped=true;
       jump.click();
     }
@@ -581,15 +581,17 @@ function lift(type,x=cam.w/2,y=cam.h/2,id=null,restore=null){
   if(rig.free){x=cam.w/2;y=cam.h/2}
   // Leave the aim point where the player touched the subject. A near miss
   // on a tiny bird gets a body-centred assist, never a preselected eye.
-  if(!restore&&(type==='right'||type==='touch'||type==='key'||type==='toggle')){
+  let aimed;
+  if(!restore&&(cam.bio||type==='right'||type==='touch'||type==='key'||type==='toggle')){
     const b=group.filter(o=>o.visible).sort((a,b)=>a.depth-b.depth).find(o=>World.onBird(o,x,y)||
       (Math.hypot(o.cx-x,o.cy-y)<17&&World.focusPoint(o,group)));
     if(b){
+      aimed=b;
       if(target!==b.id){chosenSpecies=null;target=b.id;updateGoal()}
       if(!World.onBird(b,x,y)){x=b.cx;y=b.cy}
     }
   }
-  const [u,v]=restore?[restore.yaw,restore.pitch]:World.point(x,y);
+  const [u,v]=restore?[restore.yaw,restore.pitch]:cam.bio?BioCam.aim(x,y,aimed):World.point(x,y);
   hold={type,id,offsetYaw:World.angle(u-cam.yaw),offsetPitch:v-cam.pitch};
   pointers.delete('mouse');
   clearFocus();moveRate=panDistance=0;
@@ -626,6 +628,7 @@ function lower(immediate=false){
   }else{travelTo(World.wide,x,y);audio.zoom()}
 }
 function releaseAll(){
+  if(cam.bio)BioCam.clearInput();
   if(Waypoint.planning)Waypoint.pause();
   if(cam.ride)FieldDrive.brake();
   Scouting.close();
@@ -831,6 +834,7 @@ function clue(){
 function nudge(dx,dy,sensor=false){
   if(!sensor&&(dx||dy))CallTrail.activity();
   if(cam.ride)return FieldDrive.pan(dx,dy);
+  if(cam.bio&&!sensor)BioCam.cancel();
   if(hold)panDistance+=Math.hypot(dx,dy)*720/Math.max(1,cam.h);
   if(travel){
     travel.yaw-=dx/World.scale();travel.pitch+=dy/World.scale();return;
@@ -871,7 +875,9 @@ function advance(dt,now,elapsed=dt){
   const stance=cam.stance;
   Waypoint.plan(dx,dy);
   let moved;
-  if(cam.ride||cam.aboard){
+  if(cam.bio){
+    moved=BioCam.step(dx,-dy,dt,!!hold||!!travel);
+  }else if(cam.ride||cam.aboard){
     const k=reduced.matches?1:1-Math.exp(-dt*18);
     rig.vx+=(dx-rig.vx)*k;rig.vy+=(dy-rig.vy)*k;
     if(Math.abs(rig.vx)<.005)rig.vx=0;
@@ -884,7 +890,7 @@ function advance(dt,now,elapsed=dt){
   if(cam.ride||cam.aboard)cam.jumpTime=0;
   if(!cam.jumpTime&&jump.classList.contains('airborne'))jump.classList.remove('airborne');
   CallTrail.tick(elapsed,!!(dx||dy||moved>0||travel||Pursuit.bursting));
-  Endurance.tick(dt,now,cam.ride?0:moved/Math.max(dt,.001));
+  Endurance.tick(dt,now,cam.ride||cam.bio?0:moved/Math.max(dt,.001));
   if(crouch.getAttribute('aria-pressed')!==String(cam.crouched))syncStance();
   if(hold)panDistance+=(moved+Math.abs(cam.stance-stance)*.62)*170*cam.swayFactor;
   if(cam.blocked&&!cam.ride){
@@ -900,7 +906,7 @@ function advance(dt,now,elapsed=dt){
       lastHint=now;
     }
   }else blockedAt=0;
-  if(!cam.ride)updateRig(dt);
+  if(!cam.ride&&!cam.bio)updateRig(dt);
   Waypoint.tick();
   if(typeof ShuRegion!=='undefined')ShuRegion.tick();
   if(cam.place===6&&!hold)Ferry.paint();
@@ -951,7 +957,7 @@ function render(now){
 }
 function drawField(now){
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot',travel&&!travel.dot?raised:null);
-  if(!cam.thermal&&!Scouting.active&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
+  if(!cam.thermal&&!Scouting.active&&!cam.ride&&!cam.bio&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
   if(FieldMedia.busy){
     const box=reticleBox;
     FieldMedia.frame(now,box.x/cam.w,box.y/cam.h,hold&&acquire!=null?box.size/cam.w:0,box.height/cam.h,lock!=null);
@@ -999,6 +1005,7 @@ function lakeClue(id){
   return '从长椅靠背开始，抬头看看两侧的树枝。';
 }
 async function locationChange(id,goal,staged,crossing){
+  if(cam.bio)BioCam.recall(true);
   FieldMedia.stop();
   Microflora.prepare();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
@@ -1266,14 +1273,19 @@ function saveInOrder(image,commit){
   saveTail=saved.catch(()=>{});
   return saved;
 }
-async function scenePhoto(pressedAt,continuous,press){
+$('bioSnap').onclick=()=>{
+  if(!cam.bio||!ready||dialog.open||document.hidden||hold||travel||driveFull()||!CameraPower.canShoot(true))return;
+  scenePhoto(performance.now(),false,null,World.wide);
+};
+async function scenePhoto(pressedAt,continuous,press,mm=tele){
   beginExposure();
   try{
     const walk=BirdWalk.frame();
-    const {image}=World.expose(clock,null,tele,false,null,continuous,previewDue);
+    const {image}=World.expose(clock,null,mm,false,null,continuous,previewDue);
     const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
-      body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
+      body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm,rigVersion:1,
       speed:speed(),fstop:fstop(),iso:iso(),gyro:PanGyro.active};
+    if(cam.bio)p.remote=cam.bio.kind;
     if(press)p.series=press.series??=time;
     lastCapture=pressedAt;CameraPower.spend();window.PlayerActivity?.stage?.('shot');shutterEffect(continuous);
     return await saveInOrder(image,async pixels=>{
@@ -1326,6 +1338,7 @@ async function shoot(auto=false,continuous=false,press=null){
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
     const time=photoTime();
     const p={...shot,trigger:auto===true?'auto':'manual',id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
+    if(cam.bio)p.remote=cam.bio.kind;
     if(press)p.series=press.series??=time;
     return await saveInOrder(image,async pixels=>{
       const first=!journal[b.id],record=!first && shot.score>journal[b.id].score;
@@ -1714,6 +1727,7 @@ function fieldKey(e){
 }
 document.onkeyup=e=>{
   const key=fieldKey(e);
+  if(cam.bio)BioCam.key(key,false);
   if(e.key==='Control'){
     if(ctrlAlone)toggleCrouch();
     ctrlAlone=false;
@@ -1752,6 +1766,8 @@ document.onkeydown=e=>{
   if(key==='z'&&!e.repeat&&!LiveRoom.self){Macro.switchToMacro();return}
   if(e.key==='Shift'){shiftKeys.add(e.code||e.location);keys.add('slow');return}
   if(cam.aboard&&key==='r'){e.preventDefault();if(!e.repeat)toast('靠岸下船后可导航回码头');return}
+  if(cam.bio&&BioCam.key(key,true)){e.preventDefault();return}
+  if(cam.bio&&(key==='u'||key==='r')){e.preventDefault();if(!e.repeat)BioCam.recall();return}
   if(key==='u'){e.preventDefault();if(!e.repeat){if(cam.place===6&&!cam.ride)Ferry.open();else FieldDrive.menu()}return}
   if(cam.place===6&&cam.aboard&&key==='g'){e.preventDefault();if(!e.repeat)Ferry.toggle();return}
   if(cam.ride?.kind==='wrc'&&['q','e','m',' '].includes(key)){
@@ -1924,6 +1940,7 @@ $('undoForget').onclick=()=>changeMemory(true);
 let queuedGoal;
 function locations(){
   if(!ready)return;
+  if(cam.bio)BioCam.recall(true);
   if(cam.ride&&!LiveRoom.self){toast('请先下车再更换地图');return}
   if(LiveRoom.self){LiveRoom.show();return}
   if(dialog.open)dialog.close();
@@ -1940,11 +1957,13 @@ function locations(){
   showProgress();
 }
 function spawnPhotoView(station){
+  if(cam.bio)BioCam.recall(true);
   Object.assign(cam,{x:station.x,z:station.z,y:1.62-.62*cam.stance+World.footing(station.x,station.z),
     yaw:station.yaw,pitch:station.pitch,bob:0,sway:0,blocked:false});
 }
 function openFieldMap(){
   if(!ready||dialog.open)return;
+  if(cam.bio){toast('收回设备后可使用地图导航');return}
   if(cam.place===6){Ferry.open(true);return}
   FieldMap.open(cam);
 }
@@ -2041,7 +2060,7 @@ function showPhoto(p,status='',transient=false,series){
   const other=habitats.slice(1).map((_,n)=>(p.place+n+1)%habitats.length).find(i=>residentGoal(i)!=null);
   const nextPlace=done && other!=null && !!status;
   const when=new Date(Number(p.time)).toLocaleDateString('zh-CN');
-  const meta=habitats[p.place][0]+(p.trigger==='auto'?' · 自动拍摄':p.trigger==='manual'?' · 手动拍摄':'')+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
+  const meta=habitats[p.place][0]+(p.remote==='bird'?' · 仿生鸟航拍':p.remote==='duck'?' · 仿生鸭船':'')+(p.trigger==='auto'?' · 自动拍摄':p.trigger==='manual'?' · 手动拍摄':'')+(Atlas.seasonal(p.place)&&Atlas.caption[p.season]?' · '+Atlas.caption[p.season]:'')+'　·　'+(p.pan?'飞版摇拍':p.flight?'飞行抓拍':p.habitat?'生境摄影 · '+when:status||when)+(p.gyro?' · 陀螺仪':'')+(p.guest?' · 过境':'');
   const scores=[['对焦',+p.sharp,45],['构图',+p.compose,30],[p.habitat?'生境':'占比',+p.size,25]];
   panel(b.name,meta,
     '<div class="resultGrid"><div class="photo"><button id="photoZoom" aria-label="双指缩放或点击放大，再点还原"><img src="'+validImage(p.src||p.thumb)+'" alt="'+b.name+'的照片"><small>双指缩放</small></button><div>'+CameraKit.caption(p)+Number(p.mm)+' mm　'+p.speed+'　'+p.fstop+'　ISO '+Number(p.iso)+'</div></div>'+
@@ -2198,8 +2217,8 @@ function help(){
   if(hasGyro)gainOptions('gyroGain',gyroGain,value=>gyroGain=value);
   refresh();$('trees').onclick=()=>{toggleTrees();refresh()};
   if(cam.place===6)$('home').textContent=cam.aboard?'航行中':Ferry.port?'导航回姥山岛码头':'导航回中庙码头';
-  $('home').disabled=!!cam.ride||!!cam.aboard;
-  $('home').onclick=()=>{dialog.close();if(!cam.ride&&!cam.aboard)Waypoint.home()};
+  $('home').disabled=!!cam.ride||!!cam.aboard||!!cam.bio;
+  $('home').onclick=()=>{dialog.close();if(!cam.ride&&!cam.aboard&&!cam.bio)Waypoint.home()};
   $('resume').onclick=()=>dialog.close();
 }
 async function init(){

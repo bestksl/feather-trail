@@ -959,6 +959,7 @@ const FieldMap=(()=>{
     }
     function show(){
       if(!sheet.hidden)return;
+      if(cam.bio){toast('收回设备后可使用地图导航');return}
       if(!ready||travel||hold||dialog.open||Scouting.active)return;
       exitRoam();hideTips();sheet.hidden=false;camera.classList.add('readingMap');
       trigger.setAttribute('aria-expanded','true');

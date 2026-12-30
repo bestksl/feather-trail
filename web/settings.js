@@ -160,6 +160,7 @@ const FieldSettings=(()=>{
     if(LiveRoom.self)LiveRoom.leave();
     AutoShot.endOuting();
     BirdRace.prepare(false);
+    if(cam.bio)BioCam.recall(true);
     FieldDrive.reset();if(typeof Ferry!=='undefined')Ferry.visit(cam.place);
     FieldInsects.search(false);
     leaveFieldInput();dismissReceipt();hideTips();Atlas.hideNote();

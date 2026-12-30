@@ -253,7 +253,7 @@ const World = (() => {
   function project(){
     cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
     // Preserve depth precision when surveying the lake from above.
-    camera.near=cam.place===8?Math.max(.09,(cam.y-8)*.024):cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
+    camera.near=cam.bio?.kind==='bird' ? .1 : cam.place===8?Math.max(.09,(cam.y-8)*.024):cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
     camera.far=cam.place===8?8100:cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?4000:165;
     camera.aspect=cam.w/cam.h;
     camera.fov=cam.w<cam.h?71:58;
@@ -261,6 +261,7 @@ const World = (() => {
     camera.position.set(cam.x+cam.sway*Math.cos(cam.yaw),cam.y+cam.bob,cam.z+cam.sway*Math.sin(cam.yaw));
     camera.rotation.set(cam.pitch,-cam.yaw,0,'YXZ');
     if(cam.ride)FieldDrive.chase(camera);
+    else if(cam.bio)BioCam.chase(camera);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   }
   const scale=()=>cam.h*camera.projectionMatrix.elements[5]*.5;
@@ -1879,13 +1880,13 @@ const World = (() => {
     }
   }
   function expose(t,id,mm,flight,grade,continuous=false,previewDue=false){
-    const previous={mm:cam.mm,frame:cam.frame,dpr:cam.dpr,streak:cam.streak};
+    const previous={mm:cam.mm,frame:cam.frame,dpr:cam.dpr,streak:cam.streak,onboardShot:cam.onboardShot};
     const mobile=matchMedia('(pointer:coarse)').matches;
     const edge=flight?(mobile?1440:1920):(mobile?2048:2560);
     const ratio=Math.max(previewRatio,Math.min(edge,renderer.capabilities.maxTextureSize)/Math.max(cam.w,cam.h));
     let output,handedOff=false;
     try{
-      cam.frame=1;cam.mm=mm;
+      cam.frame=1;cam.mm=mm;cam.onboardShot=!!cam.bio;
       if(cam.streak)cam.streak=cam.streak.map(x=>x*mm/(previous.mm*previous.frame));
       const birds=flock(t),subject=birds.find(b=>b.key===id);
       if(id!=null&&!subject?.visible)return null;

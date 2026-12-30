@@ -41,19 +41,20 @@ window.FieldDrive=(()=>{
     const images=portraits||{};
     try{
       renderer.setDrawingBufferSize(390,226,1);
-      for(const kind of Object.keys(kinds)){
+      for(const kind of [...Object.keys(kinds),...(allowRally?['bird','duck']:[])]){
+        const remote=kind==='bird'||kind==='duck';
         if(kind==='wrc'?!allowRally:images[kind])continue;
-        const vehicle=VehicleModel.create(kind);
+        const vehicle=remote?BioModel.create(kind):VehicleModel.create(kind);
         scene.add(vehicle);
         try{
-          const spec=specs[kind],y=spec.height*.48;
+          const spec=specs[kind],y=remote?(kind==='bird'?0:.14):spec.height*.48;
           if(kind==='wrc')lens.position.set(4,y+1.44,-5.14);
           else lens.position.set(5,y+2.6,-3.7);
-          lens.lookAt(0,y,0);lens.zoom=Math.min(1.8,4.6/(.88*spec.length+.61*spec.width));lens.updateProjectionMatrix();
+          lens.lookAt(0,y,0);lens.zoom=remote?(kind==='bird'?2.95:6):Math.min(1.8,4.6/(.88*spec.length+.61*spec.width));lens.updateProjectionMatrix();
           renderer.render(scene,lens);
           images[kind]=renderer.domElement.toDataURL('image/jpeg',.93);
           if(kind==='wrc')paintKey=RallyPaint.active.key;
-        }finally{scene.remove(vehicle);vehicle.userData.dispose()}
+        }finally{scene.remove(vehicle);if(remote)BioModel.dispose(vehicle);else vehicle.userData.dispose()}
       }
     }finally{renderer.setDrawingBufferSize(old.x,old.y,ratio)}
     portraits=images;
@@ -117,7 +118,7 @@ window.FieldDrive=(()=>{
   }
   const ride=by('rideBike');
   function eligible(){
-    return ready&&!hold&&!travel&&!cam.ride&&!cam.aboard&&!LiveRoom.self;
+    return ready&&!hold&&!travel&&!cam.ride&&!cam.aboard&&!cam.bio&&!LiveRoom.self;
   }
   const distanceTo=point=>Math.hypot(cam.x-point.x,cam.z-point.z);
   function rideBike(point=parked){
@@ -172,6 +173,7 @@ window.FieldDrive=(()=>{
     };
   }
   function menu(){
+    if(cam.bio){BioCam.recall();return}
     if(!ready||hold||travel||dialog.open)return;
     if(cam.ride){walk();return}
     if(cam.aboard)return;
@@ -195,7 +197,7 @@ window.FieldDrive=(()=>{
     panel('选择载具',atPeak()?'蜀山之巅':habitats[cam.place][0],
       '<div id="motorChoices"><button data-car="bike" aria-pressed="true" aria-label="小电驴，双人座"><img alt="青绿色双座小电驴"><div><b>小电驴</b><span>双人座</span></div></button>'+
       (allowRally?'<button data-car="wrc" aria-pressed="false" aria-label="拉力赛车"><img alt="宽体拉力赛车"><div><b>WRC</b><span>四驱 · 6 挡</span></div></button>':'')+
-      '</div>'+(allowRally?carOptions():'')+'<p id="driveGuide">'+guide+'</p>'+
+      (allowRally?BioCam.cards():'')+'</div>'+(allowRally?carOptions():'')+'<p id="driveGuide">'+guide+'</p>'+
       '<div id="rideOptions"></div>'+
       '<div class="garageBtns"><button class="secondary" id="groupCar">'+(atPeak()?'山顶合影':'车旁合影')+'</button>'+
         (self?'':'<button class="secondary" id="rideMap">地图导航</button>')+
@@ -210,14 +212,18 @@ window.FieldDrive=(()=>{
         for(const option of cards)option.setAttribute('aria-pressed',String(card===option));
         if(allowRally)by('rallyOptions').hidden=choice!=='wrc';
         if(choice==='wrc')BirdSound.prepareMotor();
-        by('mountCar').textContent=choice==='wrc'?'上车点火':bikeLabel;
-        by('driveGuide').textContent=choice==='wrc'?rallyGuide:guide;
+        const remote=choice==='bird'||choice==='duck';
+        by('groupCar').hidden=remote;
+        if(!self)by('rideMap').hidden=remote;
+        by('mountCar').textContent=remote?BioCam.control[choice]:choice==='wrc'?'上车点火':bikeLabel;
+        by('driveGuide').textContent=remote?BioCam.help(choice):choice==='wrc'?rallyGuide:guide;
         by('mountCar').focus({preventScroll:true});
       };
     }
     by('groupCar').onclick=()=>{selected=choice;portrait()};
     if(!self)by('rideMap').onclick=()=>{dialog.close();by('minimap').click()};
     by('mountCar').onclick=()=>{
+      if(choice==='bird'||choice==='duck'){BioCam.start(choice);return}
       if(choice==='wrc'&&allowRally){
         const spot=RallyField.startPoint();
         if(!spot){
@@ -468,7 +474,7 @@ window.FieldDrive=(()=>{
     by('driveGuide').textContent='这里暂时找不到接车路线，试试在地图上选站导航。';
   }
   function navigate(destination,prepared){
-    if(!ready||LiveRoom.self||cam.aboard||hold||travel)return;
+    if(!ready||LiveRoom.self||cam.aboard||cam.bio||hold||travel)return;
     if(!mountain()||cam.ride?.kind==='wrc'){
       const point=typeof destination!=='number'?destination:
         mountain()?Shushan.stations[destination]:cam.place===6?Ferry.station(destination):Trail.parks[cam.place].stations[destination];
@@ -501,7 +507,7 @@ window.FieldDrive=(()=>{
     Waypoint.detour(station);
   }
   function rideTrail(station,points){
-    if(!ready||LiveRoom.self||cam.aboard||hold||travel)return;
+    if(!ready||LiveRoom.self||cam.aboard||cam.bio||hold||travel)return;
     if(points.road){
       if(cam.ride?.kind!=='wrc')return;
       if(points.road.length<2){toast('没有足够的转向空间，请先移到宽处或下车步行');return}

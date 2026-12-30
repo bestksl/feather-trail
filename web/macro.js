@@ -169,6 +169,7 @@ const Macro=(()=>{
     FieldInsects.seek(request.id);
   }
   function switchToMacro(point=null){
+    if(cam.bio){toast('收回设备后可拍摄微距');return}
     if(KitSwap.busy||active||dialog.open)return;
     if(!ready||cam.ride||cam.aboard||LiveRoom.self||shooting){
       if(cam.ride||cam.aboard)toast('下车或上岸后，沿路边花草找虫');
@@ -239,6 +240,7 @@ const Macro=(()=>{
     });
   }
   function enter(){
+    if(cam.bio){toast('收回设备后可拍摄微距');return false}
     if(active)return true;
     if(shooting||cam.ride||LiveRoom.self){
       if(dialog.open)dialog.close();

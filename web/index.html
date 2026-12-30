@@ -161,6 +161,14 @@
   </aside>
   <button id="rideBike" hidden><i data-icon="next"></i>骑车</button>
   <div id="fieldSocial">
+    <div id="bioHud" role="group" aria-label="遥控摄影" hidden>
+      <button id="bioRecall" title="收回设备 (U)">收回</button>
+      <button data-height="-1" aria-label="下降" title="下降 (C)">−</button>
+      <span id="bioReadout"></span>
+      <button data-height="1" aria-label="上升" title="上升 (E)">+</button>
+      <button id="bioFind">靠近水鸟</button>
+      <button id="bioSnap">广角拍照</button>
+    </div>
   <button id="ferryOpen" hidden type="button" aria-haspopup="dialog" title="巢湖游船 (U)"><svg viewBox="0 0 26 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V5h16v6M11 5V2h4v3M6 17l-4-5 11-4 11 4-4 5M13 8v8M2 21q3-4 7 0 4-4 8 0 4-4 7 0"/></svg><span>乘船</span></button>
   <button type="button" hidden aria-haspopup="dialog" id="liveBadge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M8 7a6.4 6.4 0 0 0 0 10M16 7a6.4 6.4 0 0 1 0 10M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></svg><span>真人组队</span></button>
   <button id="peerBadge" hidden aria-label="AI 组队" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 19c.2-6.9 12.8-6.9 13 0M15.5 5a3.4 3.4 0 0 1 0 6.3m2 3.1q4 1 4 4.6"/></svg><span>AI 组队</span></button>
@@ -511,6 +519,9 @@
 <script src="rallytrail.js"></script>
 <script src="vehiclemodel.js"></script>
 <script src="roadguide.js"></script>
+<script src="biomodel.js"></script>
+<script src="biowater.js"></script>
+<script src="biocam.js"></script>
 <script src="driving.js"></script>
 <script src="peerphoto.js"></script>
 <script src="aiflock.js"></script>
