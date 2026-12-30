@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['桌面端首次按 Q 举镜时，镜头响应更快。','开启声音时，加载途中会提前准备音效。','高清连拍保留原有的清晰度和景深。'];
+  const notes=['大蜀山日间和夜观的内存占用更低。','金秋湖畔的鱼群和涟漪绘制更快。','高清连拍保留原有清晰度、景深和追焦范围。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
