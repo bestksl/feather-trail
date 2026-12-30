@@ -134,7 +134,9 @@
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="entrygates.css">
 <link rel="stylesheet" href="birdwalk.css">
+<link rel="stylesheet" href="rescue.css">
 <main id="camera">
+  <button id="flightReturn" type="button" hidden>返回取景</button>
   <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，Q 切换举镜，按住右键、F 或长按画面举镜，举镜后方向键跟拍，左键或空格拍摄，按住连拍"></canvas>
   <div class="shade"></div>
   <div id="carried" aria-hidden="true"><div class="grip"><img id="gear" alt="" draggable="false">
@@ -219,6 +221,7 @@
       <h1>旷野之翼</h1>
     </div>
     <button id="place" title="地图 · 选择观鸟地 (M)" aria-haspopup="dialog"><i data-icon="pin"></i><span class="mapHint">地图</span><span id="placeName">林荫步道</span><i data-icon="down"></i></button>
+    <button id="rescueOpen" hidden type="button" title="归野手记 · 救护主线 (L)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 15C5 8 11 4 21 3c0 8-3 14-12 14M2 21 15 9M10 13l-1-5M13 10h6"/></svg><span>主线</span><small></small></button>
     <button id="density" title="切换取景画质和林道细节 (G)" hidden></button>
     <div class="spacer"></div>
     <nav>
@@ -534,6 +537,12 @@
 <script src="macro.js"></script>
 <script src="settings.js"></script>
 <script src="shuregion.js"></script>
+<script src="rescuestart.js"></script>
+<script src="rescuebook.js"></script>
+<script src="rescuescene.js"></script>
+<script src="rescuefood.js"></script>
+<script src="rescueprint.js"></script>
+<script src="rescue.js"></script>
 <script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>

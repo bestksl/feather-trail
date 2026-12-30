@@ -331,6 +331,7 @@ const World = (() => {
     dropLight();dropStill();dropPrint();dropCopy();
     air?.dispose();air=null;
     if(typeof FieldInsects!=='undefined')FieldInsects.dispose();
+    if(typeof RescueScene!=='undefined')RescueScene.detach();
     window.FieldDrive?.dispose();
     if(typeof ParkRoute!=='undefined')ParkRoute.reset();
     land?.dispose?.();
@@ -827,6 +828,7 @@ const World = (() => {
           }
           return {id,key,x,y:a.y,z,mode,air,wing,flight:false,rig,rigKey:rig.key,length:base,plate,
             heading:a.bearing,water,dx:a.dx,dz:a.dz,inFrame,maskKey:id,tree:a.tree,guest:a.guest,
+            nibble:a.footwork?.bite!=null?a.footwork:undefined,
             shared:a.shared,wait:a.wait,action:a.action,stage:a.action?.stage,flip,...frame};
         }
       }
@@ -880,7 +882,7 @@ const World = (() => {
   // focus, photos and sound. A distant bird behind another is still real.
   function separate(group){
     const all=group.offscreen?group.concat(group.offscreen):group;
-    const priority=b=>b.key===cam.focusKey?4:
+    const priority=b=>b.caseBird?5:b.key===cam.focusKey?4:
       typeof CallTrail!=='undefined'&&CallTrail.tracks(b.id,b.key)?3:b.flight?0:1;
     // Compare the projected bodies of close neighbours only. Birds on
     // separate depth planes, passing flights and small edge contacts remain.
@@ -984,6 +986,13 @@ const World = (() => {
       group.push(b);
     });
     if(cam.place===6)Ferry.flock(group,t,pose,birds,id=>images[id]?.naturalWidth&&masks[id]);
+    if(typeof RescueScene!=='undefined'&&RescueScene.active){
+      const a=RescueScene.sample(t);
+      if(a&&images[a.id]?.naturalWidth&&masks[a.id]){
+        const b=pose(birds[a.id],t,a,a.key);
+        if(b.visible){b.caseBird=true;group.push(b)}
+      }
+    }
     if(typeof Soaring!=='undefined')Soaring.append(group,t,cam,pose,birds);
     if(notify)for(const b of group)if(b.spray&&b.spray.age<=.13)BirdSound.splash?.(cam,b.spray);
     return separate(group).sort((a,b)=>b.depth-a.depth);
@@ -1012,7 +1021,7 @@ const World = (() => {
     occlusion.far=b.depth*Math.hypot(1,(x-cam.w/2)/scale(),(y-cam.h/2)/scale())-.035;
     // Only test moving foreground geometry after a bird mask hit. Never
     // focus through a photographer or a vehicle, including in a saved JPEG.
-    return !blocked(occlusion)&&!window.PeerDemo?.blocks(occlusion)&&!window.FieldDrive?.blocks(occlusion);
+    return !blocked(occlusion)&&!(typeof RescueScene!=='undefined'&&RescueScene.blocks(occlusion))&&!window.PeerDemo?.blocks(occlusion)&&!window.FieldDrive?.blocks(occlusion);
   }
   function eyeVisible(b,frame,crop=1){
     if(!b.pair)return clearEye(b,b.eye,frame,crop);
@@ -1690,15 +1699,17 @@ const World = (() => {
           // during a short hop. It shares the existing contact pass.
           if(b.id===4)shadow.scale.set(.91,.57,1);
           else shadow.scale.set(.63,.38,1);
-          // The last successful probe lifts a grain or grub at the actual
-          // tip. Only a visible close-up needs these few triangles.
-          const bite=b.gait.bite;
+        }
+        // Both the ground and the folded rig can lift food at the bill.
+        if(b.gait||b.nibble||mesh.userData.food){
+          const bite=(b.gait??b.nibble)?.bite;
           let food=mesh.userData.food;
           const close=b.depth<26&&(b.sw>22||capture);
           if(bite>=0&&bite<1&&close){
             if(!food){food=mesh.userData.food=BirdFlight.morsel(b.id);mesh.add(food)}
             food.userData.hold(b,bite);
           }else if(food)food.visible=false;
+          if(!b.gait)continue;
           const {rake,midge,shell}=b.gait;
           let trace=mesh.userData.trace;
           if(close&&(rake>-.49&&rake<1||midge!=null||shell>=0)){

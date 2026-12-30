@@ -1,7 +1,7 @@
 // Up to eight photographers including the host in group shots. One shared
 // vertex buffer for the entire group. No GLTF, extra images or skeletons.
 const PeerBody=(()=>{
-  const T=THREE,cap=8,portraitVerts=4096;
+  const T=THREE,maxPeers=8,portraitVerts=4096;
   // Keep a recognisable kit for each slot while the cap and armband show team.
   // coat, sleeve, trousers, skin, hair, height scale, shoulder turn, lens yaw, carry pitch
   const styles=[
@@ -55,7 +55,8 @@ const PeerBody=(()=>{
     }
     return designs.get(key);
   }
-  function create(scene){
+  function create(scene,slotsNeeded=maxPeers){
+    const cap=Math.min(maxPeers,Math.max(1,slotsNeeded|0));
     let geo,pos,norm,colors,ix;
     const attr=(raw,step,normalized=false)=>new T.BufferAttribute(raw,step,normalized).setUsage(T.DynamicDrawUsage);
     function buffers(vertices,triangles){
@@ -977,6 +978,29 @@ const PeerBody=(()=>{
         }
         lean=0;
       }
+      if(p.duty){
+        // The patrol carries a waterproof field book in place of a lens.
+        // Hands and book share one local frame, including the greeting.
+        const rise=.012*Math.sin(phase),y=1.11+b+rise;
+        const page=(x,y,z,w,d,l,color)=>solid(v(x,y,z),v(x,y+d,z),[[0,w,l],[1,w,l]],color,8,false,housing);
+        const tint=p.duty==='doctor'?0x2d796e:p.duty==='ranger'?0xe1a357:0xb96337;
+        page(-.035,y-.108,-.326,.14,.223,.021,tint);
+        page(-.035,y-.092,-.35,.12,.192,.006,0xf6ecd7);
+        page(-.035,y+.08,-.358,.045,.027,.006,0x46595b);
+        for(let i=0;i<3;i++)page(-.041,y+.035-i*.036,-.357,.082,.004,.003,0x8a958b);
+        for(const s of [-1,1]){
+          const wave=s===1?signal:0;
+          const hand=v(s*.119-.035+.235*wave,y-.018+.443*wave,-.345+.09*wave);
+          const elbow=v(s*(.235+.08*wave),y-.078+.178*wave,-.071);
+          const shoulder=v(s*.188,h,-.05);
+          tube(shoulder,elbow,.088,.068,jacket,limb);
+          tube(toward(shoulder,elbow,.32),toward(shoulder,elbow,.48),.09,.087,tint,limb);
+          tube(elbow,hand,.071,.037,light,limb);
+          tube(toward(elbow,hand,.82),hand,.046,.042,skin,limb);
+          solid(hand,hand.clone().add(v(.013,.043+.05*wave,-.026)),[[0,.039],[1,.031]],skin,limb);
+        }
+        return;
+      }
       if(rider){
         // Seated observers stow gear. The driver's hands meet the controls.
         for(const s of [-1,1]){
@@ -1118,9 +1142,9 @@ const PeerBody=(()=>{
         const entry=slots[slot++],lod=style?2:p.lod,pose=(p.pose??p.id+1)&7;
         const gear=optics(p),seated=!!p.rider;
         if(entry.kit!==kit||entry.lod!==lod||entry.pose!==pose||entry.style!==style||
-           entry.gear!==gear||entry.wrap!==p.wrap||entry.team!==p.team||entry.seated!==seated){
+           entry.gear!==gear||entry.wrap!==p.wrap||entry.team!==p.team||entry.seated!==seated||entry.duty!==p.duty){
           changed=true;
-          Object.assign(entry,{kit,lod,pose,style,gear,wrap:p.wrap,team:p.team,seated});
+          Object.assign(entry,{kit,lod,pose,style,gear,wrap:p.wrap,team:p.team,seated,duty:p.duty});
         }
         const turn=p.yaw+(style&&p.posed?style[6]:0);
         H=style&&p.posed?style[5]:1;

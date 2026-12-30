@@ -15,6 +15,22 @@ function setup(count=1){
   for(let id=0;id<count;id++)people.push(AI.spawn(id,Number(id>=3),'AI'+id,cam,people));
   return {cam,people,p:people[0]};
 }
+for(const fps of [30,120]){
+  const {p,people,cam}=setup();
+  const b={x:0,y:0,z:-20,id:6,key:'rescue6',caseBird:true};
+  const view=AI.watchLane(cam,b);
+  Object.assign(p,{x:0,z:-3,homeX:0,homeZ:-3});
+  for(let i=0;i<fps*3;i++){
+    const {x,z}=p;
+    AI.step(people,cam,[b],6,i/fps,1/fps,view);
+    assert.ok(Math.hypot(p.x-x,p.z-z)<3.56/fps);
+    assert.equal(p.focus,null,'AI must not report a staged bird');
+  }
+  assert.ok(Math.abs(view.side(p.x,p.z))>1.1,'step clear of the observation lane');
+  assert.equal(view.side(0,2),Infinity,'behind the player');
+  assert.equal(view.side(0,-24),Infinity,'beyond the subject');
+  assert.equal(AI.watchLane(cam,{x:0,z:50}),null);
+}
 for(const fps of [15,24,30,60,90,120]){
   for(let radius=0;radius<=22;radius+=2){
     const {cam,p,people}=setup(),dt=1/fps;

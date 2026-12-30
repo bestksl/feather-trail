@@ -939,8 +939,8 @@ function render(now){
   // Bound walking physics separately so slow frames do not stretch the crossing.
   const elapsed=Math.max(0,(now-frameTime)/1000),dt=Math.min(.08,elapsed);frameTime=now;clock+=dt;BirdRace.tick(clock);
   if(cam.heatKit&&(cam.ride||cam.aboard||LiveRoom.self))KitSwap.heat(false);
-  advance(dt,now,elapsed);group=World.flock(clock,approachHint);audio.updateField(cam);drawCaller();
-  track(dt,Pursuit.step(dt));
+  advance(dt,now,elapsed);Rescue.update(clock);group=World.flock(clock,approachHint);audio.updateField(cam);drawCaller();
+  track(dt,Pursuit.step(dt));Rescue.evidence(dt,group);
   // The upcoming preview already restores the live lens. Pointer events
   // outside this loop still need their own immediate restore.
   previewDue=true;
@@ -951,7 +951,7 @@ function render(now){
 }
 function drawField(now){
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot',travel&&!travel.dot?raised:null);
-  if(!cam.thermal&&!Scouting.active&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
+  if(!cam.thermal&&!Scouting.active&&!Rescue.following&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
   if(FieldMedia.busy){
     const box=reticleBox;
     FieldMedia.frame(now,box.x/cam.w,box.y/cam.h,hold&&acquire!=null?box.size/cam.w:0,box.height/cam.h,lock!=null);
@@ -1002,7 +1002,7 @@ async function locationChange(id,goal,staged,crossing){
   FieldMedia.stop();
   Microflora.prepare();
   if(LiveRoom.self&&(id!==4||Atlas.season!==1))LiveRoom.leave('已离开真人房');
-  Waypoint.clear();FieldDrive.visit(id);
+  Rescue.leave();Waypoint.clear();FieldDrive.visit(id);
   const ticket=++placeTicket;
   if(cam.heatKit)KitSwap.heat(false);
   CallTrail.reset();nextHint=0;callCue.hidden=true;
@@ -1105,6 +1105,7 @@ async function locationChange(id,goal,staged,crossing){
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
   PanGyro.reset();ready=true;defaultGyro();window.XY_ENTERED=true;window.PlayerActivity?.stage?.('enter');Atlas.arrived();BirdRace.arrive();
+  Rescue.visit();
   if(crossing)ShuRegion.continueTrip(crossing);
   CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
@@ -1321,10 +1322,10 @@ async function shoot(auto=false,continuous=false,press=null){
     const walk=BirdWalk.frame();
     const {image,...shot}=exposure;
     lastCapture=pressedAt;CameraPower.spend();window.PlayerActivity?.stage?.('shot');shutterEffect(continuous);
-    if(!auto)AutoShot.manual(b.key);
+    const time=photoTime();
+    if(!auto){AutoShot.manual(b.key);Rescue.photo(b,String(time))}
     if(LiveRoom.self&&!shot.guest)LiveRoom.shot(b.id);
     const raceNew=LiveRoom.self?undefined:BirdRace.shot(b.id,clock);
-    const time=photoTime();
     const p={...shot,trigger:auto===true?'auto':'manual',id:String(time),bird:b.id,place:cam.place,time,season:Atlas.seasonal(cam.place)?cam.season:null,body:CameraKit.body.id,optic:CameraKit.optic.id,rigVersion:1,sight:CameraKit.mode,mm:tele,speed:speed(),fstop:fstop(),iso:iso()};
     if(press)p.series=press.series??=time;
     return await saveInOrder(image,async pixels=>{
@@ -1792,7 +1793,7 @@ document.onkeydown=e=>{
     ' ':()=>hold?Pursuit.press('key'):jump.click(),
     f:()=>lift('key',lastMouse?.x,lastMouse?.y),
     q:()=>hold?lower():lift('toggle',lastMouse?.x,lastMouse?.y),
-    h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[key];
+    h:clue,m:locations,l:Rescue.open,b:book,p:album,v:toggleRoam,'?':help}[key];
   if(action){e.preventDefault();action()}
 };
 
@@ -2035,8 +2036,8 @@ function download(p){
   link.href=validImage(p.src);link.download='旷野之翼-'+(p.bird===null?'风景':birds[p.bird].name)+'-'+Number(p.time)+'.jpg';
   document.body.append(link);link.click();link.remove();
 }
-function showPhoto(p,status='',transient=false,series){
-  const back=()=>gallery(series);
+function showPhoto(p,status='',transient=false,series,returnTo){
+  const back=returnTo||(()=>gallery(series));
   const scene=p.bird===null,b=scene?{name:'风景照片'}:birds[p.bird],done=!scene&&b.id<30&&residentGoal(p.place)==null;
   const other=habitats.slice(1).map((_,n)=>(p.place+n+1)%habitats.length).find(i=>residentGoal(i)!=null);
   const nextPlace=done && other!=null && !!status;
@@ -2048,7 +2049,7 @@ function showPhoto(p,status='',transient=false,series){
     '<div class="score">'+(scene?'<h3>'+habitats[p.place][0]+'</h3>':'<div class="points"><strong>'+Number(p.score)+'</strong> / 100 分</div>'+
     scores.map(([label,n,max])=>'<div class="rating"><span>'+label+'</span><div><i style="width:'+100*n/max+'%"></i></div><b>'+n+'</b></div>').join(''))+
     '<p id="critique"></p><div class="resultBtns"><button class="primary" id="continue">'+
-      (status?(nextPlace?'下一站 · '+habitats[other][0]:'继续拍摄'):series!=null?'回到连拍':'回到相册')+
+      (status?(nextPlace?'下一站 · '+habitats[other][0]:'继续拍摄'):returnTo?'返回手记':series!=null?'回到连拍':'回到相册')+
       '</button><button class="secondary" id="download" title="下载照片" aria-label="下载照片">'+icon('download')+'下载原图</button></div>'+
     (status?'':'<button id="remove" class="textBtn">'+icon('trash')+'删除照片</button>')+
     '</div></div>','result',status?null:back);
@@ -2075,7 +2076,7 @@ function showPhoto(p,status='',transient=false,series){
   if(!status)$('remove').onclick=()=>{
     panel('删除这张照片？','',
       '<p>这张照片将从相册移除。图鉴记录不受影响。</p><div class="resultBtns confirm"><button id="cancel" class="secondary">取消</button><button class="primary" id="delete">确认删除</button></div>','compact');
-    $('cancel').onclick=()=>showPhoto(p,'',false,series);
+    $('cancel').onclick=()=>showPhoto(p,'',false,series,returnTo);
     $('delete').onclick=async()=>{
       try{await db.remove(p.id);photos=await db.directory();updateGoal();back()}
       catch{$('delete').textContent='删除失败'}
@@ -2144,6 +2145,7 @@ function help(){
     (cam.place===6?'岛岸、山体与站点按公开数据 1:1 重构，仅作游戏导览，不用于实地导航。':ShuRegion.enabled()?'选站后打开山湖总览，可经南门来往两区。导航按米计，路线仅供游戏使用。':cam.place===4||cam.place===5?'请走门洞或路口，沿路围栏不可穿越。':'地图为游戏内尺度改编，不是现实等比地图，不能用于实地导航。')]);
   steps.splice(2,0,['camera','器材',(phone?'点右上方「器材」':'按 K 或点「器材」')+'分别装备 A 长焦和 B 微距。点「装备」选长焦套装、微距套装或热成像。热成像下暖色是鸟，举镜切回长焦。微距下走近后点虫子或对准它举镜。'+(phone?'':'电脑按 Z。')+'长焦 EVF 查看实际构图，红点保留外侧视野，框线内为拍摄范围。']);
   steps.splice(3,0,['focus','生境构图',phone?'点取景器下方的「中央」切换对焦点。点光圈值调整景深。':'举镜后，在 EVF 里点「中央」或按 C，把对焦点放在画面左侧或右侧。点光圈值或按 I 收小光圈，让周围枝叶更清晰。']);
+  if(!LiveRoom.self&&!BirdRace.running)steps.push(['leaf','归野手记',(phone?'点左上角的「主线」':'点「主线」或按 L')+'接下巡护任务。先在北雁湖望蜀台观察小白鹭，听巡护员的提示准备食物。随时可在手记中暂停，回来再继续。']);
   steps.splice(4,0,['wing','抓拍飞行','鸟会自然起飞，靠得太近也会惊飞。'+(phone?'滑动跟住鸟眼，绿框亮起后轻点拍一张，按住白色快门':'移动鼠标跟住鸟眼，合焦后按住左键或空格')+'持续连拍，松开停止。跟丢时拉远镜头再找。']);
   const hasGyro=!desktopApp&&matchMedia('(any-pointer:coarse),(pointer:coarse)').matches;
   steps.push(['waves','切换目标','左侧最多显示两只刚叫过的鸟。'+(phone?'点鸟名':'点鸟名或按 1、2')+'切换目标，点「停止」收起。骑车时也可'+(phone?'点「听声锁定」':'按 H 听声')+'，停好车再下车拍。']);

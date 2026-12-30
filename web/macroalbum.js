@@ -119,11 +119,12 @@ const MacroAlbum=(()=>{
     while(taken.has(next))next=id+'~'+(++i);
     return next;
   }
-  async function save(photo){
+  async function save(photo,{withId=false}={}){
     await ready;
     const p={...photo,id:unused(photo.id)};
     const past=champions.get(p.insect);
     const stored=await persist([p]);
+    if(withId)stored.id=p.id;
     return {first:!past,record:!!past&&p.score>past.score,...stored};
   }
   function download(href,name){
@@ -389,6 +390,13 @@ const MacroAlbum=(()=>{
     ready=load();
     return ready;
   }
-  return {init,save,open,close:()=>leave(),has:id=>champions.has(id),best:id=>champions.get(id),
+  // Only expose an exact local reference. A newer personal best of the
+  // same insect must not silently replace an earlier commissioned picture.
+  async function lookup(id,insect,place){
+    const p=photos.get(id);
+    if(!p||p.insect!==insect||p.place!==place)return null;
+    try{return await original(id)}catch{return jpeg(p.thumb)?p.thumb:null}
+  }
+  return {init,save,lookup,open,close:()=>leave(),has:id=>champions.has(id),best:id=>champions.get(id),
     get temporary(){return temporary.size>0},get count(){return champions.size},get opened(){return !!root&&!root.hidden}};
 })();
