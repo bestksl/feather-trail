@@ -100,30 +100,35 @@ url.searchParams.set('map','woods');
   await p.tap('#help');await p.tap('#trees');assert.equal(await p.evaluate(()=>TrailGS.quality),'low');
   await p.tap('#trees');assert.equal(await p.evaluate(()=>TrailGS.quality),'high');
   await p.tap('#home');await p.waitForTimeout(180);
-  // All three touch paths use a real resting subject. Seed just this flock so a
-  // natural departure cannot turn a control test into a flight-tracking test.
-  const id=await p.evaluate(()=>{
+  // Generate a complete visit, including the local flock's perch reservations.
+  // Resetting just Wildlife can put two birds on the same branch mid-swipe.
+  const kingfisher=process.argv.includes('--auto');
+  const id=await p.evaluate(kingfisher=>{
     let seed=808;
     const random=Math.random;
     try{
       Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
-      // The foraging flock can share a species ID. Its members use
-      // individual focus keys and may leave mid-swipe. Use a resident
-      // whose focus key is also the expected species in the JPEG.
+      // The first resident stays long enough to switch kits and batteries.
+      // Other individuals can leave mid-swipe or share a species ID.
       for(let i=0;i<60;i++){
-        Wildlife.reset(cam.place,true,cam.season);
+        clock=0;World.center(cam.place);
         group=World.flock(clock);
-        const b=group.find(b=>b.key===b.id&&b.visible&&Math.abs(b.x)<1&&b.z>0&&b.mode==='rest');
+        const first=Wildlife.ids()[0];
+        const b=group.find(b=>(!kingfisher||b.id===0)&&b.key===first&&b.id===first&&b.visible&&
+          Math.abs(b.x)<1&&b.z>0&&b.mode==='rest'&&World.eyeVisible(b,group));
         if(b)return b.id;
       }
     }finally{Math.random=random}
-  });
+  },kingfisher);
   assert.ok(Number.isInteger(id),'Expected a visible bird on the woodland approach');
+  if(kingfisher)assert.equal(id,0,'zero is a valid focus key');
   // Follow the visible perch with right thumb swipes only.
   async function follow(gain){
     for(let j=0;j<4;j++){
       const [x,y]=await p.evaluate(id=>{
-        const b=group.find(o=>o.id===id);
+        const b=group.find(o=>o.key===id);
+        if(!b?.eye)throw Error('Lost the test perch '+id+' at '+clock+
+          ', visible keys '+group.filter(o=>o.visible).map(o=>o.key));
         return [b.left+b.eye[0]*b.sw-cam.w/2,b.sy+b.eye[1]*b.sh-cam.h/2];
       },id);
       if(Math.hypot(x,y)<3.5)break;
@@ -175,6 +180,8 @@ url.searchParams.set('map','woods');
     await p.waitForFunction(()=>photos.length===3);
     await p.waitForTimeout(650);
     assert.deepEqual(await p.evaluate(()=>photos.map(o=>o.bird)),[id,id,id]);
+    assert.ok(await p.evaluate(()=>photos[0].series&&photos.every(o=>o.series===photos[0].series&&o.trigger==='auto')),
+      'one automatic lock should produce one album series');
     assert.equal(await p.textContent('#autoShot span'),'自动 · 197');
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'auto.jpg'),quality:94,scale:'css'});
   }
@@ -192,6 +199,7 @@ url.searchParams.set('map','woods');
   }
   const total=auto?4:1;
   await p.tap('#shutter');await p.waitForFunction(n=>photos.length===n,total);
+  if(auto)assert.ok(await p.evaluate(()=>photos[0].trigger==='manual'&&photos[0].series!==photos[1].series));
   const shot=await p.evaluate(()=>[photos[0].bird,photos[0].src.length,photos[0].score]);
   assert.equal(shot[0],id);assert.ok(shot[1]>20000);console.log('Two-thumb walk, pan, AF, shutter, JPEG',shot);
   const sensor=await p.evaluate(async()=>{
@@ -236,7 +244,16 @@ url.searchParams.set('map','woods');
     assert.equal(await p.textContent('#autoShot span'),'自动 · 196','resume after a manual shot');
     await p.tap('#autoShot');
   }
-  await p.tap('#album');assert.equal(await p.locator('.gallery button').count(),total);await p.tap('#close');
+  await p.tap('#album');
+  assert.equal(await p.locator('.gallery button').count(),auto?2:1);
+  if(auto){
+    const batch=p.locator('.gallery button').filter({hasText:'连拍 3 张'});
+    assert.equal(await batch.count(),1);
+    if(kingfisher)assert.match(await batch.textContent(),/翠鸟/);
+    await batch.tap();assert.equal(await p.locator('.gallery button').count(),3);
+    if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'touch-series.jpg'),quality:94,scale:'css'});
+  }
+  await p.tap('#close');
   const aim=await p.evaluate(()=>{
     const b=group.find(b=>b.visible&&b.z>0&&Math.abs(b.x)<1);
     return b?[b.left+b.eye[0]*b.sw,b.sy+b.eye[1]*b.sh]:[422,195];

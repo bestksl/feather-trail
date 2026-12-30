@@ -106,6 +106,22 @@ url.search='?map=woods';
     await p.waitForFunction(()=>photos.length===2&&!shooting,null,{timeout:6000});
     await p.waitForTimeout(350);
     assert.deepEqual(await p.evaluate(()=>[photos.length,photos[0].bird,photos[0].src.startsWith('data:image/jpeg;base64,')]),[2,0,true]);
+    // Species zero is a real kingfisher. Read the original after a reload
+    // to catch truthiness checks at either end of the album write.
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&photos.length===2);
+    const stored=await p.evaluate(async()=>{
+      const photo=await BirdAlbum.original(photos[0].id);
+      const img=new Image();img.src=photo.src;await img.decode();
+      return {species:photos.map(p=>p.bird),bird:photo.bird,score:photo.score,
+        src:photo.src,w:img.naturalWidth,h:img.naturalHeight};
+    });
+    assert.deepEqual(stored.species,[0,null]);assert.equal(stored.bird,0);
+    assert.ok(stored.score>0&&stored.w>=1920&&stored.h>0);
+    assert.match(stored.src,/^data:image\/jpeg;base64,/);
+    if(process.env.XY_CAPTURE)require('node:fs').writeFileSync(path.join(process.env.XY_CAPTURE,'kingfisher.jpg'),
+      Buffer.from(stored.src.split(',')[1],'base64'));
+    console.log('PASS kingfisher album original after reload',stored.w,stored.h,stored.score);
     assert.deepEqual(errors,[]);
     console.log('PASS approach warning, Ctrl, fine aim, immediate near-lock shot, blur cancellation, scenic exposure and bird JPEG');
   }finally{await browser.close()}

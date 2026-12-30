@@ -1,6 +1,7 @@
 // python3 tests/loopback.py tests/field-budget.cjs
 // XY_TOUCH=1 XY_SITES=shushan,night XY_MS=3200 python3 tests/loopback.py tests/field-budget.cjs
 // XY_REFERENCE_WEB=work/previous/web XY_TEST_TIMEOUT=600 python3 tests/loopback.py tests/field-budget.cjs
+// XY_CPU=3 XY_TOUCH=1 simulates a slower main thread after scene loading.
 // Count real field draws, including shutter work. No screenshots, forced
 // GPU synchronisation or storage reads inside the measured frame loop.
 'use strict';
@@ -10,6 +11,8 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const base=new URL(process.argv[2]),reference=process.argv[3]?new URL(process.argv[3]):null;
 for(const url of [base,reference].filter(Boolean))assert.equal(url.hostname,'127.0.0.1');
 const touch=process.env.XY_TOUCH==='1',ms=Number(process.env.XY_MS||2400);
+const cpuRate=Number(process.env.XY_CPU||1);
+assert.ok(Number.isFinite(cpuRate)&&cpuRate>=1);
 const sites=(process.env.XY_SITES||'shushan,night,beiyanhu,hengpaitou,laoshan').split(',');
 assert.ok(Number.isFinite(ms)&&ms>=500);
 async function measure(browser,site,url,direction){
@@ -30,6 +33,10 @@ async function measure(browser,site,url,direction){
     assert.equal(await p.evaluate(()=>habitats[cam.place][2]),site==='niujiao'?'marsh':site);
     if(site==='woods')await p.waitForFunction(()=>TrailGS.active&&!TrailGS.loading&&
       TrailGS.stats().count===GROVE.count&&TrailGS.stats().visible>0,null,{timeout:45000});
+    if(cpuRate>1){
+      const cdp=await p.context().newCDPSession(p);
+      await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpuRate});
+    }
     const stats=await p.evaluate(async({ms,direction})=>{
       if(SceneQuality.level!=='high')throw Error('Expected HD');
       // Pin this test to full resolution so a slow frame cannot be hidden
@@ -114,7 +121,7 @@ async function measure(browser,site,url,direction){
       keys.delete('up');
       return {size,view,rows,shots,saved,species,siteWrites,resizes,restored,gl:gl.getError()};
     },{ms,direction});
-    console.log(JSON.stringify({build:url===reference?'before':'after',site,touch,...stats}));
+    console.log(JSON.stringify({build:url===reference?'before':'after',site,touch,cpuRate,...stats}));
     assert.deepEqual(errors,[]);
     assert.equal(stats.gl,0);
     assert.ok(stats.shots>0);

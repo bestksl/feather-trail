@@ -684,14 +684,19 @@ const World = (() => {
     const body=(form?.length??b.length??lengths[id])*a.size;
     const restH=base*im.height/im.width;
     if(flight||a.gait)attention?.forget(key);
-    // An off-screen walker still needs a world position for audio and
-    // detection. Skip skinning and projecting its entire articulated mesh.
-    if((flight||a.gait)&&key!==id){
+    // Keep off-screen actors in the simulation and the sound field. A phone
+    // also skips the resident's mesh outside the view, unless it still owns
+    // AF or has a separate effect (a splash can stay behind the bird).
+    if((flight||a.gait)&&(key!==id||mobilePreview&&key!==cam.focusKey&&
+        !a.spray&&!a.fish&&!a.fromRear&&!a.rear)){
       const p=(flightCenter??=new T.Vector3()).set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
       const d=-p.z,r=4*Math.max(base,body,restH);
       const tx=cam.w/(2*scale()),ty=cam.h/(2*scale());
-      if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty))
-        return {id,key,x,y,z,mode,flight,visible:false,inFrame:false,depth:d};
+      if(d+r<.08||Math.abs(p.x)>d*tx+r*Math.hypot(1,tx)||Math.abs(p.y)>d*ty+r*Math.hypot(1,ty)){
+        if(key!==id)return {id,key,x,y,z,mode,flight,visible:false,inFrame:false,depth:d};
+        return {id,key,x,y,z,mode,flight,air,wing,visible:false,inFrame:false,depth:d,
+          guest:a.guest,shared:a.shared,wait:a.wait,gait:a.gait,action:a.action,stage:a.action?.stage};
+      }
     }
     if(a.gait){
       const rigKey='ground:'+(form?.key??id)+':'+key;
@@ -1341,7 +1346,9 @@ const World = (() => {
     uniforms.limits.value.set(camera.near,camera.far);
     uniforms.pixel.value.set(1/target.width,1/target.height);
     const [sx,sy]=sight();
-    let subject=group.find(o=>o.key===locked||locked==null&&o.afSubject);
+    // A tracked pupil can lie past the crop during a pan. Retain its
+    // depth and streak when projected, skip only unprojected sound cues.
+    let subject=group.find(o=>o.eye&&(o.key===locked||locked==null&&o.afSubject));
     for(let i=group.length-1;!subject&&i>=0;i--){
       if(onBird(group[i],sx,sy))subject=group[i];
     }
