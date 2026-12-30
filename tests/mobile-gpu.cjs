@@ -35,11 +35,12 @@ async function check(browser,mode,mobile=true){
       const stats=await page.evaluate(()=>{
         const r=World.field.renderer,gl=r.getContext(),w=canvas.width,h=canvas.height;
         const render=r.render,generate=gl.generateMipmap;
-        let sceneY,screenY,mips,taps;
+        let sceneY,screenY,mips,taps,panel,ortho;
         r.render=function(scene,lens){
           const target=r.getRenderTarget();
           if(target)sceneY=target.scissorTest?target.scissor.y:0;
           else if(scene.children[0]?.material?.uniforms?.hiddenRows){
+            panel=scene;ortho=lens;
             const {hiddenRows,taps:count}=scene.children[0].material.uniforms;
             screenY=hiddenRows.value;taps=count.value;
           }
@@ -55,17 +56,37 @@ async function check(browser,mode,mobile=true){
           if(r.getScissorTest()||!r.getScissor(new THREE.Vector4()).equals(before)||r.getRenderTarget())
             throw Error('Leaked clipping or target after '+mode);
           if(gl.getError()!==gl.NO_ERROR)throw Error('GL error during '+mode);
-          return {sceneY,screenY,mips,taps};
+          return {sceneY,screenY,mips,taps,variable:panel.children[0].material.defines.VARIABLE_TAPS};
         }
-        const pixels=()=>{
-          const y=Math.floor(h*.18),out=new Uint8Array(4*w*(h-y));
+        const pixels=(y=Math.floor(h*.18))=>{
+          const out=new Uint8Array(4*w*(h-y));
           gl.readPixels(0,y,w,h-y,gl.RGBA,gl.UNSIGNED_BYTE,out);
           return out;
         };
+        // Draw both loops from the exact same colour and depth textures.
+        // Moving the clock even one frame would change wings and shadows.
+        function compareDisk(){
+          const material=panel.children[0].material;
+          if(material.defines.VARIABLE_TAPS)return null;
+          const a=pixels(0);
+          try{
+            material.defines.VARIABLE_TAPS=1;material.needsUpdate=true;
+            render.call(r,panel,ortho);
+            const b=pixels(0);
+            let changed=0,total=0;
+            for(let i=0;i<a.length;i++)if(a[i]!==b[i]){
+              changed++;total+=Math.abs(a[i]-b[i]);
+            }
+            return {changed,mean:total/a.length};
+          }finally{
+            material.defines.VARIABLE_TAPS=0;material.needsUpdate=true;
+          }
+        }
         try{
           draw('evf');
           const dot=draw('dot'),full=pixels();
           const evf=draw('evf'),cropped=pixels();
+          const disk=compareDisk();
           const diff=full.reduce((n,v,i)=>n+(v!==cropped[i]),0);
           // A vertical streak can sample below the visible bottom row.
           // Apply the maximum trail to the same frozen pose in both views.
@@ -80,6 +101,7 @@ async function check(browser,mode,mobile=true){
             sweepDiff=pixels().reduce((n,v,i)=>n+(v!==all[i]),0);
           }finally{bird.flight=original;cam.streak=streak}
           const travel=draw('travel'),photo=draw('photo');
+          const originalDisk=compareDisk();
           const busy=Object.getOwnPropertyDescriptor(FieldMedia,'busy');
           let video;
           try{
@@ -88,7 +110,7 @@ async function check(browser,mode,mobile=true){
           }finally{Object.defineProperty(FieldMedia,'busy',busy)}
           draw('heat');
           const heat=draw('heat'),again=draw('evf');
-          return {w,h,diff,sweepDiff,sweep,evf,dot,travel,photo,video,heat,again};
+          return {w,h,diff,sweepDiff,sweep,evf,dot,travel,photo,video,heat,again,disk,originalDisk};
         }finally{r.render=render;gl.generateMipmap=generate;cam.thermal=false;camera.dataset.finder='evf'}
       });
       console.log(mobile?'touch':'desktop',mode,stats);
@@ -99,6 +121,14 @@ async function check(browser,mode,mobile=true){
       assert.equal(stats.evf.screenY,Math.floor(stats.h*.18));
       assert.ok(stats.evf.mips>0);
       assert.equal(stats.photo.taps,16);
+      assert.equal(stats.evf.variable,Number(mobile));
+      if(!mobile){
+        assert.equal(stats.evf.taps,16);
+        for(const image of [stats.disk,stats.originalDisk]){
+          // Some drivers round fused operations differently when unrolling.
+          assert.ok(image.mean<.001,'Both 16-tap programs must agree at native resolution');
+        }
+      }
       for(const f of [stats.dot,stats.travel,stats.photo,stats.video,stats.heat]){
         assert.equal(f.sceneY,0);assert.equal(f.screenY,0);
       }

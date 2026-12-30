@@ -260,12 +260,15 @@ const LakePark=(()=>{
     drifting.frustumCulled=false;
     const expansion=Lowlands.build(scene,3,obstacles,occluders,images);
     const seeds=Array.from({length:drifting.count},()=>[rnd()*29-14.5,rnd()*8,rnd()*21-2,rnd()*7]);
+    let leafTime;
     function tick(time,camera,reduce,group){
       expansion.tick(camera,time,reduce);
       uniforms.time.value=reduce?0:time;
       uniforms.light.value=camera.zoom>1.1?.32:1;
       drifting.visible=!reduce;
-      if(!reduce){
+      // The shutter and the finder share an instant. Wind moves these
+      // leaves in world space, so a different lens needs no second upload.
+      if(!reduce&&leafTime!==time){
         for(let i=0;i<seeds.length;i++){
           const [x,y,z,f]=seeds[i],a=f+time*.82;
           dummy.position.set(x+1.3*Math.sin(a*.65),8-(y+time*(.26+.05*f))%8,z+.45*Math.cos(a));
@@ -273,6 +276,7 @@ const LakePark=(()=>{
           dummy.updateMatrix();drifting.setMatrixAt(i,dummy.matrix);
         }
         drifting.instanceMatrix.needsUpdate=true;
+        leafTime=time;
       }
 
     }

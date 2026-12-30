@@ -232,7 +232,14 @@ const World = (() => {
     if(!renderer)init();
     cam.w=canvas.clientWidth;cam.h=canvas.clientHeight;
     const edge=Math.max(cam.w,cam.h),dpr=devicePixelRatio||1;
-    mobilePreview=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+    const mobile=location.protocol!=='feather:'&&matchMedia('(pointer:coarse)').matches;
+    if(optics&&mobile!==mobilePreview){
+      // A convertible can switch its primary input without a page reload.
+      optics.material.defines.VARIABLE_TAPS=Number(mobile);
+      optics.material.needsUpdate=true;
+      optics.printReady=warmed=false;
+    }
+    mobilePreview=mobile;
     if(air&&highPreview!==(SceneQuality.level==='high'))startAir();
     highPreview=SceneQuality.level==='high';
     // Allow the desktop HD preview to shed supersampling on slow frames.
@@ -1091,6 +1098,9 @@ const World = (() => {
         limits:{value:new T.Vector2(camera.near,camera.far)},spot:{value:new T.Vector2()},focus:{value:0},aperture:{value:0},tint:{value:new T.Vector3(1,1,1)}
       };
       const material=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,
+        // Desktop always uses the complete disk. Keep its loop bound and
+        // tap spacing constant so the GPU can schedule depth reads ahead.
+        defines:{VARIABLE_TAPS:Number(mobilePreview)},
         // WebGL reads from the bottom row. Flip UVs only for the photo
         // target so the JPEG encoder gets upright rows without a CPU copy.
         vertexShader:'uniform bool invert;varying vec2 tex;void main(){tex=vec2(uv.x,invert?1.-uv.y:uv.y);gl_Position=vec4(position.xy,0.,1.);}',
@@ -1101,7 +1111,11 @@ const World = (() => {
           uniform vec2 pixel,limits,flow;
           uniform float focus,aperture,cap,hiddenRows;
           uniform vec2 spot;
+          #if VARIABLE_TAPS
           uniform int taps;
+          #else
+          const int taps=16;
+          #endif
           uniform vec2 glass;
           uniform vec3 tint;
           uniform vec4 eye;
@@ -1168,7 +1182,9 @@ const World = (() => {
               // at the silhouette even when the depth tap is behind them.
               if(plume&&z>plane&&length((tex-eye.xy)*eye.zw)<1.3)lod=0.;
               for(int i=0;i<16;i++){
+                #if VARIABLE_TAPS
                 if(i>=taps)break;
+                #endif
                 float t=(float(i)+.5)/float(taps);
                 vec2 uv=tex+pixel*(dir*radius*sqrt(t)+smear*(fract(t*7.)-.5));
                 float sampleZ=distanceAt(uv);
@@ -1187,7 +1203,7 @@ const World = (() => {
           }`});
       const screen=new T.Scene();
       screen.add(new T.Mesh(new T.PlaneGeometry(2,2),material));
-      optics={screen,target,preview:target,uniforms,ortho:new T.OrthographicCamera(-1,1,1,-1,0,1)};
+      optics={screen,target,preview:target,uniforms,material,ortho:new T.OrthographicCamera(-1,1,1,-1,0,1)};
     }
     // Reuse one full-size target for a burst, leaving the preview's
     // colour, depth and framebuffer intact. Give it back after the press.
@@ -1280,8 +1296,17 @@ const World = (() => {
       restSample=new T.Mesh(new T.PlaneGeometry(1,1),restMaterial(new T.Texture()));
       restSample.add(footShadow());
       const map=restSample.material.map,side=T.DoubleSide;
-      const sample=material=>restSample.add(new T.Mesh(new T.PlaneGeometry(),material));
+      const sample=material=>{
+        const mesh=new T.Mesh(new T.PlaneGeometry(),material);
+        restSample.add(mesh);
+        return mesh;
+      };
       sample(rigMaterial(map));
+      // Include both the articulated and resting waterline shaders.
+      if(land.lakeLife){
+        clipWater(sample(rigMaterial(map)));
+        clipWater(sample(restMaterial(map)));
+      }
       sample(new T.MeshBasicMaterial());
       sample(new T.MeshBasicMaterial({side}));
       sample(new T.MeshBasicMaterial({side,vertexColors:true}));
@@ -1392,7 +1417,15 @@ const World = (() => {
       renderer.setRenderTarget(null);
       if(bottom){target.scissorTest=false;target.scissor.set(0,0,target.width,target.height)}
     }
-    if(!programsReady){compileLens();programsReady=true}
+    if(!programsReady){
+      compileLens();
+      // Three r160 defers uniform and attribute queries to the first draw.
+      // Resolve ready programs under the cover, without waiting for a link.
+      if(renderer.extensions.has('KHR_parallel_shader_compile')){
+        for(const program of renderer.info.programs)if(program.isReady())program.getUniforms();
+      }
+      programsReady=true;
+    }
     // Offscreen sRGB conversion uses a different fragment program. Warm
     // it once under the loading cover, using only a few pixels.
     if(!warmed&&!optics.printReady){
@@ -1864,11 +1897,11 @@ const World = (() => {
       if(output&&!handedOff)output.dispose?.();
       if(!output&&cam.dpr!==previous.dpr)renderer.setPixelRatio(previous.dpr);
       Object.assign(cam,previous);
-      project();
       if(mm!==previous.mm||ratio!==previous.dpr||previous.frame<1){
+        // flock() restores the projection before updating the preview poses.
         const preview=flock(t);
         if(!output?.isWebGLRenderTarget&&!previewDue)draw(t,preview,id,1,false,previous.frame<1);
-      }
+      }else project();
     }
   }
   // The same three-exposure limit also bounds pending frozen pixels.
