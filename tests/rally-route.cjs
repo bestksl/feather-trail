@@ -31,7 +31,9 @@ const cases={shushan:[19,11,42],hengpaitou:[1,5,14],beiyanhu:[1,4],laoshan:[3,4]
         const start=RallyField.startPoint();
         if(!start)throw Error('no parking');
         Object.assign(cam,start);
-        FieldDrive.resume('wrc');
+        if(FieldDrive.resume('wrc'))throw Error('unsigned driver mounted');
+        ForestPass.sign();
+        if(!FieldDrive.resume('wrc'))throw Error('cannot resume signed car');
         const driver=FieldDrive.rally;
         function reset(){
           FieldDrive.brake();Waypoint.clear();Object.assign(cam,start);

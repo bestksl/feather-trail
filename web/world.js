@@ -261,6 +261,7 @@ const World = (() => {
     camera.position.set(cam.x+cam.sway*Math.cos(cam.yaw),cam.y+cam.bob,cam.z+cam.sway*Math.sin(cam.yaw));
     camera.rotation.set(cam.pitch,-cam.yaw,0,'YXZ');
     if(cam.ride)FieldDrive.chase(camera);
+    else if(typeof RoadPatrol!=='undefined'&&RoadPatrol.inspecting)RoadPatrol.frame(camera);
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   }
   const scale=()=>cam.h*camera.projectionMatrix.elements[5]*.5;

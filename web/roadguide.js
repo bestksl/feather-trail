@@ -312,9 +312,10 @@ const RoadGuide=(()=>{
   // Speed limits along the entire route. Lateral acceleration and steering
   // rate both constrain curves. Propagate braking backwards through straights
   // so the vehicle never has to rotate at straight-line speed.
-  function limits(path,remaining,car){
+  function limits(path,remaining,car,care){
     const n=path.length,cap=new Float32Array(n);
     cap.fill(car?46:13.5);
+    if(car&&care)care(path,remaining,cap);
     for(let i=1;i<n;i++){
       const a=path[i-1],b=path[i],d=remaining[i-1]-remaining[i];
       if(car){

@@ -920,6 +920,9 @@ let previewDue=false;
 function render(now){
   requestAnimationFrame(render);
   if(!document.hidden)FramePace.browserFrame(now);
+  if(ready&&!document.hidden&&RoadPatrol.inspecting&&RoadPatrol.animate(now)){
+    frameTime=now;Endurance.pause();drawField(now);return;
+  }
   if (!ready || document.hidden || (dialog.open&&!FieldSettings.active())){
     if(!Macro.active)FieldSettings.pause();
     frameTime=now;FramePace.pause();Endurance.pause();return;
@@ -951,7 +954,7 @@ function render(now){
 }
 function drawField(now){
   World.draw(clock,group,lock,progress,false,!!hold&&!travel&&CameraKit.mode!=='dot',travel&&!travel.dot?raised:null);
-  if(!cam.thermal&&!Scouting.active&&!Rescue.following&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
+  if(!cam.thermal&&!Scouting.active&&!Rescue.following&&!RoadPatrol.inspecting&&!cam.ride&&!(FieldInsects.searching&&KitSwap.busy))World.foreground(clock,raised,KitSwap.dip);
   if(FieldMedia.busy){
     const box=reticleBox;
     FieldMedia.frame(now,box.x/cam.w,box.y/cam.h,hold&&acquire!=null?box.size/cam.w:0,box.height/cam.h,lock!=null);

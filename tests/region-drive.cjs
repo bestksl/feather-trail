@@ -68,7 +68,8 @@ assert.equal(site.hostname,'127.0.0.1');
     assert.deepEqual(await page.evaluate(()=>[cam.x,cam.z,cam.place]),before);
     assert.equal(await page.evaluate(()=>Waypoint.goal),null);
     await tap('#mapFollow');await tap('#mapClose');
-    await tap('#motor');await tap('[data-car=wrc]');await tap('#mountCar');await readyAt(8);
+    await tap('#motor');await tap('[data-car=wrc]');await tap('#mountCar');
+    await tap('#ecoAgree');await tap('#ecoSign');await readyAt(8);
     await page.evaluate(()=>{FramePace.frame=()=>false});
     for(const to of [4,8]){
       await tap('#minimap');await tap('#mapRegion');await page.waitForSelector('#walkMap.regionOpen');

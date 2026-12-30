@@ -162,3 +162,66 @@
   #rallyOptions [data-paint]::before{width:22px;height:22px}
   #rallyOptions [data-rally]{font-size:12px;padding:0 3px}
 }
+
+/* · 山湖护林站 · */
+#dialog.permitPanel{width:min(596px,calc(var(--field-w) - 22px));height:fit-content;max-height:calc(var(--field-h) - 18px);background:linear-gradient(142deg,#213f37,#102722)}
+#dialog.permitPanel #panel{padding:16px 24px 22px}
+.pledgeSheet,.passSignature,.passAgree,.stopNotice,#ecoLimit{display:flex;align-items:center}
+.pledgeSheet{gap:18px;padding:13px 18px;background:linear-gradient(102deg,#eae4cd,#cedfc7);color:#1c3b32;border-radius:6px 14px 6px 14px}
+.passSeal{width:50px;flex:none;color:#45634c}
+#panel .passSeal svg{width:100%;height:auto;display:block}
+#panel .pledgeSheet small{color:#355f4c;opacity:1;font-weight:600}
+.pledgeSheet small,.passSignature small{font-size:12px;opacity:.86;letter-spacing:.05em;display:block}
+.pledgeSheet h3,.stopNotice h3{font-size:20px;font-weight:700;line-height:1.4;margin:3px 0}
+#panel .pledgeSheet p,#panel .stopNotice p{font-size:14px;margin:0;color:inherit;line-height:1.5}
+#panel .permitLine{font-size:15px;line-height:1.7;padding:12px 1px 4px;margin:0;color:#e0e9de}
+.permitLine b,.stopNotice small,#passError{color:#ffdd8c}
+.passAgree{gap:10px;font-size:15px;font-weight:600;cursor:pointer;min-height:46px}
+#ecoAgree{appearance:auto;accent-color:#ffde87;width:22px;height:22px;margin:0;cursor:pointer;flex:none}
+.passSignature{border-top:1px solid #c7ddcc3d;margin-top:7px;padding-top:12px;justify-content:space-between;gap:10px}
+.passSignature b{display:block;font:600 18px/1.55 'Songti SC',serif;letter-spacing:.072em;color:#fff5d3}
+#ecoSign:disabled{opacity:.48;cursor:default}
+#ecoSign,#toGarage,#parkAcknowledge{min-height:42px;flex:none}
+#passError{font-size:13px}
+#depotTime{font-variant-numeric:tabular-nums;color:#82452e}
+#toGarage{margin-top:12px;width:100%}
+#camera.parkInspection>:not(#scene){visibility:hidden!important;pointer-events:none!important}
+#dialog.parkStop[open]{width:var(--field-w);max-width:var(--field-w);height:var(--field-h);max-height:var(--field-h);
+ border:0;box-shadow:none;border-radius:0;background:linear-gradient(#071a17a1,transparent 24%,transparent 58%,#0c201ebb);animation:none}
+#dialog.parkStop::backdrop{background:#0000;backdrop-filter:none;-webkit-backdrop-filter:none}
+#dialog.parkStop #panel{padding:0}
+#dialog.parkStop .modalHead{padding:8px var(--edge);min-height:52px;border:0;text-shadow:0 1px 4px #0b1d19}
+#dialog.parkStop #close{background:#15342bc4;border-radius:50%}
+.stopNotice{position:absolute;bottom:max(var(--safe-b,0px),4.5%);left:50%;transform:translateX(-50%);width:min(638px,92%);
+ gap:18px;justify-content:space-between;background:#102c26f5;color:#fbf9e9;padding:12px 18px;border:1px solid #dbe8c747;border-radius:14px}
+.stopNotice small{font-size:13px}
+#ecoLimit{display:none}
+.rallying #ecoLimit:not([hidden]){display:flex;gap:7px;position:absolute;bottom:calc(var(--safe-b,0px) + 84px);left:50%;transform:translateX(-50%);
+ pointer-events:none;white-space:nowrap;border:1px solid #fff5;border-radius:30px;background:#122b27da;
+ color:#f4f4d8;padding:3px 12px 3px 4px;font-size:12px;font-weight:600;text-shadow:none;font-variant-numeric:tabular-nums}
+#ecoLimit b{display:grid;place-items:center;border:3px solid #d86345;background:#fff8e9;color:#18302b;
+ border-radius:50%;width:28px;height:28px;font:750 13px/1 system-ui}
+.rallying #ecoLimit.caution:not([hidden]){background:#8c3424f7;color:white;border-color:#ffdcab}
+@media(pointer:coarse),(max-height:540px){
+ #dialog.permitPanel .modalHead{padding:5px 18px;min-height:40px}
+ #dialog.permitPanel #panel{padding:7px 17px 10px}
+ .pledgeSheet{padding:8px 14px;gap:12px}
+ .passSeal{width:40px}
+ .pledgeSheet h3,.stopNotice h3{font-size:17px;margin:2px 0}
+ #panel .pledgeSheet p,#panel .stopNotice p,.passAgree{font-size:13px}
+ #panel .permitLine{font-size:14px;line-height:1.5;padding:8px 0 1px}
+ .passSignature{margin:0;padding-top:6px}
+ .passSignature b{font-size:16px}
+ .passAgree{min-height:40px}
+ .stopNotice{padding:8px 14px;bottom:max(var(--safe-b,0px),7px)}
+ .rallying #ecoLimit:not([hidden]){bottom:calc(var(--safe-b,0px) + 72px)}
+}
+@media(max-height:345px),(max-width:345px){
+ #dialog.permitPanel .modalHead{min-height:32px;padding:2px 16px}
+ .pledgeSheet{padding:5px 12px}
+ #dialog.permitPanel #panel{padding-top:2px}
+ .passSignature{padding-top:4px}
+ .passAgree{min-height:35px}
+ #panel .permitLine{font-size:13px}
+ .stopNotice{gap:7px;padding:7px 10px}
+}

@@ -60,6 +60,7 @@ const {chromium}=require('playwright');
     assert.equal(await p.evaluate(()=>RallyPaint.active.key),'a3-pearl');
     assert.equal(await p.evaluate(()=>$('panel').scrollHeight-$('panel').clientHeight),0);
     await tap('#mountCar');
+    await tap('#ecoAgree');await tap('#ecoSign');
     await p.waitForFunction(()=>cam.ride?.kind==='wrc'&&sounds.playing===3);
     assert.equal(downloads,1);
     assert.equal(await p.evaluate(()=>sounds.starts),1);

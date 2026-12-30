@@ -802,7 +802,7 @@ const PeerBody=(()=>{
       const stride=Math.asin(.965*step)/(.965*4.6)*(walk-run)+step*run/2.55;
       const forward=stride*(p.forward??1),across=stride*(p.strafe||0)*.38;
       const team=p.team?0xbc4838:0x3576a3;
-      const jacket=kit?kit.coat:style?style[0]:p.team?0x756050:0x485e59;
+      const jacket=p.duty==='warden'?0x42705a:kit?kit.coat:style?style[0]:p.team?0x756050:0x485e59;
       const light=kit?kit.sleeve:style?style[1]:p.team?0x987d60:0x63847b;
       const pant=kit?kit.pants:style?style[2]:0x41443b,boot=kit?.gear==='plush'?kit.accent:0x27251e,bag=kit?kit.strap:0x2a3229;
       const skin=style?style[3]:kit?styles[k][3]:0xb78361,ink=0x24262a;
@@ -983,7 +983,7 @@ const PeerBody=(()=>{
         // Hands and book share one local frame, including the greeting.
         const rise=.012*Math.sin(phase),y=1.11+b+rise;
         const page=(x,y,z,w,d,l,color)=>solid(v(x,y,z),v(x,y+d,z),[[0,w,l],[1,w,l]],color,8,false,housing);
-        const tint=p.duty==='doctor'?0x2d796e:p.duty==='ranger'?0xe1a357:0xb96337;
+        const tint=p.duty==='warden'?0xf7aa42:p.duty==='doctor'?0x2d796e:p.duty==='ranger'?0xe1a357:0xb96337;
         page(-.035,y-.108,-.326,.14,.223,.021,tint);
         page(-.035,y-.092,-.35,.12,.192,.006,0xf6ecd7);
         page(-.035,y+.08,-.358,.045,.027,.006,0x46595b);
@@ -991,6 +991,18 @@ const PeerBody=(()=>{
         for(const s of [-1,1]){
           const wave=s===1?signal:0;
           const hand=v(s*.119-.035+.235*wave,y-.018+.443*wave,-.345+.09*wave);
+          if(s===1&&p.duty==='warden'){
+            const x=.084+.235*wave,z=-.345+.09*wave;
+            tube(hand,v(x,y+.22+.443*wave,z),.015,.015,0x293d37,7);
+            const center=y+.292+.443*wave;
+            tube(v(x,center,z+.012),v(x,center,z-.009),.148,.148,0xfff2db,12);
+            tube(v(x,center,z-.009),v(x,center,z-.02),.129,.129,0xb93029,12);
+            page(x,center-.024,z-.023,.092,.048,.004,0xfff8ee);
+            for(const side of [-1,1]){
+              tube(v(.109*side,h+.051,-.115),v(.116*side,h-.214,-.16),.026,.023,0xf6bd50,6);
+              tube(v(.114*side,h-.076,-.16),v(.115*side,h-.123,-.165),.028,.028,0xf9eed0,6);
+            }
+          }
           const elbow=v(s*(.235+.08*wave),y-.078+.178*wave,-.071);
           const shoulder=v(s*.188,h,-.05);
           tube(shoulder,elbow,.088,.068,jacket,limb);

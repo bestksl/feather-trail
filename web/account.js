@@ -1098,5 +1098,9 @@ window.FieldAccount=(()=>{
     for(const tab of tabs)tab.onclick=()=>show(tab.dataset.board);
     show(initial);
   }
-  return {ready,init,key,changed,reset,undo,preferences,syncSave,whenSaved:()=>tasks,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get camera(){return camera()},get enabled(){return enabled}};
+  function driving(action,previous,delayed){
+    if(!user||user.roadPermit!==1)throw Error('请刷新后重试。');
+    return api('driving',{uid:user.id,version:1,action,previous,delayed});
+  }
+  return {ready,init,key,driving,changed,reset,undo,preferences,syncSave,whenSaved:()=>tasks,loginGuide:open,get canLogin(){return (enabled||guestAfterFailure)&&!user},refresh(){if(user)sync(true).catch(()=>{})},get user(){return user},get camera(){return camera()},get enabled(){return enabled}};
 })();

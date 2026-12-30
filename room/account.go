@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS journal_rank_opt_in (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS park_driver (
+ uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
+ version INTEGER NOT NULL, signed_ms INTEGER NOT NULL, stop_ms INTEGER NOT NULL DEFAULT 0
+);
 -- This random namespace is a stable local album identifier, not a credential.
 CREATE TABLE IF NOT EXISTS account_preferences (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
@@ -115,6 +119,7 @@ type accountUser struct {
 	Generation   int64              `json:"generation"`
 	CanUndo      bool               `json:"canUndo"`
 	AlbumKey     string             `json:"albumKey"`
+	RoadPermit   int                `json:"roadPermit,omitempty"`
 	Preferences  accountPreferences `json:"preferences"`
 	digest       []byte
 }
@@ -317,7 +322,7 @@ func accountFor(q fetchSingle, token []byte) (*accountUser, error) {
 }
 
 func scanAccountUser(row *sql.Row, token []byte) (*accountUser, error) {
-	u := &accountUser{digest: token}
+	u := &accountUser{digest: token, RoadPermit: permitVersion}
 	p := &u.Preferences
 	err := row.Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.JournalRank, &u.Generation, &u.CanUndo,
 		&u.AlbumKey, &p.Body, &p.Optic, &p.Sight, &p.Skin, &u.Count)
