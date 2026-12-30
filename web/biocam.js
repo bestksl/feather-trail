@@ -4,6 +4,10 @@ const BioCam=(()=>{
   const {hypot,cos,sin,abs,min,max,atan2}=Math;
   const by=id=>document.getElementById(id);
   const hud=by('bioHud'),readout=by('bioReadout'),approach=by('bioFind');
+  const feed=by('bioFeed'),focus=by('bioFocus'),factor=by('bioFactor'),presets=feed.querySelectorAll('[data-power]');
+  const tape=by('bioTape'),course=by('bioCourse'),height=by('bioHeight'),range=by('bioRange'),velocity=by('bioSpeed'),tilt=by('bioTilt');
+  const gimbal=by('bioGimbal'),vertical=-Math.PI/2;
+  const pack=by('bioPack'),charge=by('bioCharge'),card=by('bioCard');
   const label={bird:'仿生鸟无人机',duck:'仿生鸭船'};
   const control={bird:'起飞',duck:'放船'};
   const damping=(dt,k)=>1-Math.exp(-dt*k);
@@ -11,8 +15,8 @@ const BioCam=(()=>{
   let model,origin,altPointer=null,altPress=0,altTime=0;
   function help(kind){
     const how=touchDisplay.matches?'左摇杆移动，滑动画面转向':'WASD 移动，拖动画面转向';
-    return kind==='bird'?how+'。'+(touchDisplay.matches?'按住升降键':'按 E 上升、C 下降')+'，松手悬停。举镜拍照，收回时返回原地。':
-      how+'。点「靠近水鸟」缓慢跟近，手动操作随时接管。举镜后可贴水拍照。';
+    return kind==='bird'?how+'。'+(touchDisplay.matches?'按住升降键':'按 E 上升、C 下降')+'，松手悬停。点「图传」变焦拍照。':
+      how+'。点「靠近水鸟」缓慢跟近，手动操作随时接管。点「图传」贴水拍照。';
   }
   function cards(){
     return Object.keys(label).map(id=>'<button data-car="'+id+'" aria-pressed="false"><img alt=""><div><b>'+
@@ -66,7 +70,7 @@ const BioCam=(()=>{
       by('driveGuide').textContent='这里没有可下水的开阔水面。去湖畔或湿地试试。';return;
     }
     const home={};
-    for(const f of ['x','y','z','yaw','pitch','stance','crouched','flushRadius'])home[f]=cam[f];
+    for(const f of ['x','y','z','yaw','pitch','stance','crouched','flushRadius','focusThird','swayFactor','tint'])home[f]=cam[f];
     if(cam.jumpTime)home.y=World.footing(cam.x,cam.z)+1.62-.62*home.stance;
     const size=bounds(),alt=bird?max(9,safeHeight(pos.x,pos.z,pos.y)-pos.y):.245;
     model=BioModel.create(kind);
@@ -76,27 +80,40 @@ const BioCam=(()=>{
     releaseAll();FieldMap.close();Waypoint.clear();dismissReceipt();CallTrail.clear();
     if(FieldInsects.searching)FieldInsects.search(false);
     if(cam.heatKit)KitSwap.heat(false);
-    const bio={kind,y:pos.y+alt,base:pos.y,bounds:size,height:alt,ceiling:cam.place<2?18:cam.place<4?38:100,
+    // The onboard camera uses its own zoom and burst rate, even if the
+    // photographer left a prime lens or a reflex sight on the handheld body.
+    const bio={kind,launched:clock,savedTele:tele,
+      optic:{id:'onboard',near:World.wide,far:World.wide*12,weight:0,f:2.8,endF:2.8,factor:4},
+      drive:{af:1,motor:1,fps:6,interval:1000/6},
+      y:pos.y+alt,base:pos.y,bounds:size,height:alt,ceiling:cam.place<2?18:cam.place<4?38:100,
       vx:0,vz:0,speed:0,turn:0,target:null,follow:null,yaw:pos.yaw,lastHint:-10};
-    Object.assign(cam,{bio,x:pos.x,z:pos.z,y:bio.y,yaw:pos.yaw,pitch:bird?-.26:-.03,
+    tele=World.wide;
+    Object.assign(cam,{bio,focusThird:0,swayFactor:.15,tint:[1,1,1],x:pos.x,z:pos.z,y:bio.y,yaw:pos.yaw,pitch:bird?-.26:-.03,
       velocityX:0,velocityZ:0,sway:0,bob:0,jumpTime:0,crouched:false,stance:0,blocked:false,steep:false,flushRadius:bird?4.5:1.3});
     syncStance();PanGyro.reset();clearInput();
+    camera.dataset.remote=kind;
     camera.classList.add('bioActive');hud.hidden=false;
+    by('bioName').textContent=bird?'空中图传':'小鸭视角';
+    gripState(false);lens();
     hud.classList.toggle('flying',bird);approach.hidden=bird;
     by('stick').setAttribute('aria-label',label[kind]+'移动摇杆');
     pose(0);World.project();focusScene();
-    toast(bird?'仿生鸟已起飞 · 松开摇杆悬停，举镜拍摄':'仿生鸭船已下水 · 轻推摇杆，靠近水鸟拍摄',2100);
+    toast(bird?'已起飞 · 点图传开镜':'小鸭已下水 · 可靠近水鸟',2100);
   }
   function recall(silent=false){
     if(!cam.bio)return;
     releaseAll();
     model.removeFromParent();BioModel.dispose(model);model=null;
+    tele=cam.bio.savedTele;
     Object.assign(cam,origin,{bio:null,velocityX:0,velocityZ:0,bob:0,sway:0,blocked:false,steep:false});
     origin=null;hud.hidden=true;camera.classList.remove('bioActive');
+    delete camera.dataset.remote;
+    gripState(false);lens();
     syncStance();PanGyro.reset();World.project();CallTrail.clear();
     if(!silent){focusScene();toast('已收回设备，回到出发点',1400)}
   }
   function cancel(){
+    if(cam.bio)cam.bio.tiltMove=null;
     if(cam.bio?.follow!=null){cam.bio.target=cam.bio.follow=null;approach.textContent='靠近水鸟'}
   }
   function waterBird(b){
@@ -130,6 +147,14 @@ const BioCam=(()=>{
   }
   function aim(x,y,b){
     const d=cam.bio;
+    // Start wide for navigation. When entering from a picked bird, give
+    // it room in the frame. Never override a user-selected magnification.
+    if(!d.manualZoom){
+      const small=b&&d.kind==='bird'&&max(b.sw,b.sh)<cam.h*.03;
+      tele=World.wide*(small?12:b||d.follow!=null?6:1);
+    }
+    zoom();
+    instruments(d);
     if(d.follow!=null){
       if((!b||b.key===d.follow)&&hypot(x-cam.w/2,y-cam.h/2)<18)return [cam.yaw,cam.pitch];
       cancel();
@@ -142,7 +167,7 @@ const BioCam=(()=>{
     const dx=b.x-cam.x,dz=b.z-cam.z,dist=hypot(dx,dz);
     if(d.target!=null&&(aiming||dist<=6.1)){
       d.target=null;approach.textContent='停止跟拍';
-      hint(d,'已停船 · 举镜跟拍，滑动接管');
+      hint(d,'已停船 · 点图传跟拍');
     }
     if(travel)return 0;
     const [yaw,pitch]=b.visible?point(b.cx+(b.eye[0]-.5)*b.sw*.44,b.cy+(b.eye[1]-.5)*b.sh*.44,b):
@@ -153,9 +178,33 @@ const BioCam=(()=>{
     if(abs(angle)>.17||d.target==null)return 0;
     return min(1,(dist-5.45)*.26);
   }
+  // Tilt only the stabilized camera. A second tap returns to the exact
+  // framing angle. Manual panning interrupts the servo at its current pose.
+  gimbal.onclick=e=>{
+    const d=cam.bio;
+    if(d?.kind!=='bird'||!hold||travel)return;
+    if(e.detail)focusScene();
+    const back=(d.tiltMove?.to??cam.pitch)<vertical+.01;
+    if(!back)d.previousPitch=cam.pitch;
+    d.tiltMove={from:cam.pitch,to:back?d.previousPitch??-.26:vertical,t:0};
+    clearFocus();
+  };
+  function leave(pitch){
+    const d=cam.bio;
+    d.tiltMove=null;
+    if(d.kind==='bird'&&pitch<-.94)return d.previousPitch>=-.94?d.previousPitch:-.26;
+    return pitch;
+  }
   function step(side,forward,dt,aiming){
     const d=cam.bio,air=d.kind==='bird';
-    if(side||forward)cancel();
+    if((side||forward)&&!air)cancel();
+    if(d.tiltMove&&hold&&!travel){
+      const move=d.tiltMove;
+      const t=move.t=reduced.matches?1:min(1,move.t+dt/.44);
+      cam.pitch=move.from+(move.to-move.from)*t*t*(3-2*t);
+      if(t===1)d.tiltMove=null;
+      else panDistance+=80;
+    }
     if(d.follow!=null)forward=steer(d,dt,aiming);
     const norm=max(1,hypot(side,forward)),u=ParkRoute.units(cam.place);
     const pace=(air?12:3.25)*(aiming||keys.has('slow') ? .23 : 1)*u/norm;
@@ -214,10 +263,67 @@ const BioCam=(()=>{
     d.turn=clamp(angle*1.4,-1,1);
     model.position.set(cam.x,air?d.y:d.base,cam.z);
     model.rotation.set(0,-d.yaw,air?-d.turn*.19:0,'YXZ');
-    BioModel.update(model,clock,d.speed,d.turn);
+    BioModel.update(model,clock-d.launched,d.speed,d.turn,reduced.matches);
     const text=air?'离地 '+(d.y-d.base).toFixed(1)+' m':d.speed<.08?'鸭船 · 停泊':'鸭船 '+(d.speed*3.6).toFixed(1)+' km/h';
     if(text!==d.text){readout.textContent=text;d.text=text}
+    if(hold)instruments(d);
   }
+  // Only the heading tape moves continuously. Keep the other readouts
+  // legible and avoid invalidating text layout at the simulation rate.
+  function instruments(d){
+    if(d.charge!==CameraPower.left){
+      d.charge=CameraPower.left;
+      const pct=Math.ceil(100*d.charge/CameraPower.capacity);
+      setLine(charge,pct+'%');
+      const remaining=CameraPower.summary().card;
+      setLine(card,remaining+' 张');
+      pack.setAttribute('aria-label','电池剩余 '+pct+'%，可存 '+remaining+' 张');
+      pack.style.setProperty('--charge',pct+'%');
+      pack.classList.toggle('low',pct<=15);
+    }
+    if(d.kind!=='bird')return;
+    const down=(d.tiltMove?.to??cam.pitch)<vertical+.01;
+    if(d.down!==down){
+      d.down=down;
+      gimbal.setAttribute('aria-pressed',String(down));
+      setLine(gimbal.lastElementChild,down?'复位':'俯拍');
+    }
+    const degrees=(Math.round(cam.yaw*180/Math.PI)+360)%360;
+    if(d.degrees!==degrees){
+      d.degrees=degrees;
+      tape.style.transform='translateX('+(-degrees%15*3)+'px)';
+      setLine(course,directions[Math.round(degrees/45)%8]+' '+String(degrees).padStart(3,'0')+'°');
+    }
+    if(clock<d.nextReadout)return;
+    d.nextReadout=clock+.1;
+    setLine(height,(d.y-d.base).toFixed(1));
+    setLine(range,(hypot(cam.x-origin.x,cam.z-origin.z)/ParkRoute.units(cam.place)).toFixed(0));
+    setLine(velocity,d.speed.toFixed(1));
+    setLine(tilt,Math.round(cam.pitch*180/Math.PI)+'°');
+  }
+  function zoom(){
+    const ratio=tele/World.wide;
+    let preset=false;
+    for(const b of presets){
+      const active=Number(b.dataset.power)===ratio;
+      if(active)preset=true;
+      if(b.getAttribute('aria-pressed')!==String(active))b.setAttribute('aria-pressed',String(active));
+    }
+    if(factor.hidden!==preset)factor.hidden=preset;
+    if(!preset)setLine(factor,ratio.toFixed(1)+'×');
+  }
+  function focusStatus(text,locked){
+    if(focus.hidden===!!text)focus.hidden=!text;
+    if(!text)return;
+    focus.classList.toggle('locked',locked);
+    setLine(focus,text);
+  }
+  for(const b of presets)b.onclick=e=>{
+    if(!cam.bio||!hold)return;
+    if(e.detail)focusScene();
+    cam.bio.manualZoom=true;
+    setZoom(World.wide*Number(b.dataset.power));
+  };
   // A single chase camera slides into the onboard lens during the lift.
   // At the shutter the model is hidden and camera.position equals the AF origin.
   function chase(view){
@@ -225,10 +331,10 @@ const BioCam=(()=>{
     const k=cam.onboardShot?0:max(0,1-raised*2.5);
     model.visible=k>.38&&cam.pitch>-.98;
     if(!k)return;
-    const reach=(air?2.45:1.13)*k;
+    const reach=(air?2.32:1.28)*k;
     const dz=cos(cam.pitch)*reach;
     const x=cam.x-sin(cam.yaw)*dz,z=cam.z+cos(cam.yaw)*dz;
-    const y=cam.y-reach*sin(cam.pitch)+(air?.74:.23)*k;
+    const y=cam.y-reach*sin(cam.pitch)+(air?.65:.19)*k;
     if(y<d.base+.15||(y<World.footing(x,z)+.1&&!openLake(x,z))){
       model.visible=false;return;
     }
@@ -237,7 +343,7 @@ const BioCam=(()=>{
   function altitude(e){
     if(!cam.bio||cam.bio.kind!=='bird'||e.button!==0||altPointer!=null)return;
     e.preventDefault();altPointer=e.pointerId;altTime=performance.now();
-    altPress=Number(e.currentTarget.dataset.height);
+    altPress=Number(e.currentTarget.dataset.height??e.currentTarget.dataset.lift);
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function release(e){
@@ -246,19 +352,21 @@ const BioCam=(()=>{
       cam.bio.height=clamp(cam.bio.height+altPress*.75,1.3,cam.bio.ceiling);
     altPointer=null;altPress=0;
   }
-  for(const b of hud.querySelectorAll('[data-height]')){
+  for(const b of document.querySelectorAll('#bioHud [data-height],#bioFeed [data-lift]')){
     b.onpointerdown=altitude;b.onpointerup=b.onpointercancel=b.onlostpointercapture=release;
     b.onclick=e=>{
-      if(!e.detail&&!e.pointerType&&cam.bio)cam.bio.height=clamp(cam.bio.height+Number(b.dataset.height),1.3,cam.bio.ceiling);
+      if(!e.detail&&!e.pointerType&&cam.bio)cam.bio.height=clamp(cam.bio.height+Number(b.dataset.height??b.dataset.lift),1.3,cam.bio.ceiling);
     };
   }
+  by('bioOpen').onclick=()=>{if(cam.bio)lift('toggle')};
+  by('bioReturn').onclick=()=>{if(cam.bio&&hold)lower()};
   by('bioRecall').onclick=()=>recall();
   approach.onclick=find;
   function key(name,down){
-    if(cam.bio?.kind!=='bird'||!['e','c'].includes(name)||hold&&name==='c'&&down)return false;
+    if(cam.bio?.kind!=='bird'||!['e','c'].includes(name))return false;
     if(down&&name==='e'&&!CameraPower.left)return false;
     if(down)heightKeys.add(name);else heightKeys.delete(name);
     return true;
   }
-  return {cards,help,control,start,recall,clearInput,cancel,key,aim,step,chase};
+  return {cards,help,control,start,recall,clearInput,cancel,key,aim,step,chase,zoom,focusStatus,leave};
 })();

@@ -49,8 +49,9 @@ window.FieldDrive=(()=>{
         try{
           const spec=specs[kind],y=remote?(kind==='bird'?0:.14):spec.height*.48;
           if(kind==='wrc')lens.position.set(4,y+1.44,-5.14);
+          else if(remote)lens.position.set(kind==='duck'?3.7:4.4,y+(kind==='duck'?1.8:3.6),-5.3);
           else lens.position.set(5,y+2.6,-3.7);
-          lens.lookAt(0,y,0);lens.zoom=remote?(kind==='bird'?2.95:6):Math.min(1.8,4.6/(.88*spec.length+.61*spec.width));lens.updateProjectionMatrix();
+          lens.lookAt(0,y,0);lens.zoom=remote?(kind==='bird'?2.55:5.85):Math.min(1.8,4.6/(.88*spec.length+.61*spec.width));lens.updateProjectionMatrix();
           renderer.render(scene,lens);
           images[kind]=renderer.domElement.toDataURL('image/jpeg',.93);
           if(kind==='wrc')paintKey=RallyPaint.active.key;

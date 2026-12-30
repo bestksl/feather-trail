@@ -3,8 +3,12 @@ const CameraKit=(()=>{
   let macro,field=null,initialMM=0,mounted=false,pendingPreset=null;
   let body,optic,mode,drive,zoom=new Map();
   const idPair=(b,l)=>b.id+'-'+l.id;
-  const clampZoom=n=>clamp(Math.round(n),optic.near,optic.far);
-  const view=()=>!field&&mode==='dot'?Math.min(tele,World.wide*1.22):tele;
+  const current=()=>cam.bio?.optic??field?.optic??optic;
+  const clampZoom=n=>{
+    const l=current();
+    return clamp(Math.round(n),l.near,l.far);
+  };
+  const view=()=>!cam.bio&&!field&&mode==='dot'?Math.min(tele,World.wide*1.22):tele;
   let iris=0;
   function widest(mm){
     if(field)return field.optic.f;
@@ -12,9 +16,9 @@ const CameraKit=(()=>{
     const fraction=clamp((mm-optic.near)/Math.max(1,optic.far-optic.near),0,1);
     return Math.round(10*(optic.f+(optic.endF-optic.f)*Math.pow(fraction,.72)))/10;
   }
-  function aperture(mm){return Math.max(widest(mm),iris)}
+  function aperture(mm){return cam.bio?.optic.f??Math.max(widest(mm),iris)}
   function cycleAperture(){
-    if(!hold||travel||dialog.open)return;
+    if(!hold||travel||dialog.open||cam.bio)return;
     const limit=!field&&body.fixed?(body.id==='rx10'?11:8):16;
     iris=[4,5.6,8,11,16].find(f=>f>aperture(tele)&&f<=limit)||0;
     lens();
@@ -97,6 +101,7 @@ const CameraKit=(()=>{
   const normalize=s=>s.toLowerCase().replace(/[\s–—-]/g,'');
   function open(){
     if((!ready&&!Macro.active)||dialog.open)return;
+    if(cam.bio){toast('收回设备后可更换器材');return}
     let isMacro=Macro.active||FieldInsects.searching;
     const drafts={tele:{b:body,l:optic,m:mode,preset:null},macro:{b:macro.body,l:macro.optic,m:'evf',preset:null}};
     let b,l,m,choices,preset;
@@ -225,6 +230,6 @@ const CameraKit=(()=>{
     return b.mark+' '+b.model+' · '+l.name+(photo.sight==='dot'?' · 红点':'')+'　'+(l.factor===1?'':'等效 ');
   }
   return {prepare,init,open,resume,fieldMacro,cycleMacro,caption,aperture,cycleAperture,view,clampZoom,bodies,lenses,
-    get drive(){return drive},get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
-    get longKit(){return {body,optic}},get macro(){return macro},get mode(){return field?'evf':mode},get optic(){return field?.optic??optic},get body(){return field?.body??body}};
+    get drive(){return cam.bio?.drive??drive},get teleMM(){return mounted?tele:optic.mm||clampZoom(pendingPreset?.mm||initialMM||defaultLens())},
+    get longKit(){return {body,optic}},get macro(){return macro},get mode(){return cam.bio?'remote':field?'evf':mode},get optic(){return current()},get body(){return field?.body??body}};
 })();

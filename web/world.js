@@ -251,7 +251,7 @@ const World = (() => {
     tune();project();
   }
   function project(){
-    cam.pitch=clamp(cam.pitch,-1.30,1.27);cam.yaw=angle(cam.yaw);
+    cam.pitch=clamp(cam.pitch,cam.bio?.kind==='bird'?-Math.PI/2:-1.30,1.27);cam.yaw=angle(cam.yaw);
     // Preserve depth precision when surveying the lake from above.
     camera.near=cam.bio?.kind==='bird' ? .1 : cam.place===8?Math.max(.09,(cam.y-8)*.024):cam.place===6?Math.max(.16,(cam.y-165)*.02):.046;
     camera.far=cam.place===8?8100:cam.place===6?14000:cam.place===7?790:cam.place>=4&&Shushan.big?4000:165;

@@ -193,3 +193,137 @@
  #motorChoices:has([data-car=bird]) button span{display:none}
  #motorChoices:has([data-car=bird]) img{max-height:calc(var(--field-h)*.17)}
 }
+
+/* The onboard camera occupies the entire sensor. The photo contains exactly
+   that projection, without the photographer's camera or the radio controls. */
+#camera.bioActive :is(#finderHud,#finderGlass,#centerDot,#touchPoint,#packReadout,#onboard,.frame,.zoom,#reticle,#focusMeter,#shotBuffer,#observe,#kitBtn){display:none!important}
+#bioFeed{display:none}
+#camera.bioActive.aiming #bioFeed{
+  --glass:#102026cb;--gold:#ffda80;--mint:#8df1c3;
+  --inset-l:calc(var(--safe-l) + 16px);--inset-t:calc(var(--safe-t) + 12px);
+  display:block;position:absolute;inset:0;pointer-events:none;z-index:6;
+  font-size:13px;font-weight:600;line-height:1;color:#fff;font-variant-numeric:tabular-nums;
+}
+#camera[data-remote=bird] #bioFeed .duckOnly,#camera[data-remote=duck] #bioFeed .airOnly{display:none}
+#bioFeed button{pointer-events:auto;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#bioFeed :is(.bioSource,.bioLift,.bioZoom,.bioTelemetry,#bioFocus){
+  background:var(--glass);border:1px solid #ffffff38;border-radius:22px;
+  display:flex;align-items:center;white-space:nowrap;box-shadow:0 2px 6px #02121519;
+}
+#bioFeed .bioSource{
+  position:absolute;left:var(--inset-l);top:var(--inset-t);gap:9px;
+  height:36px;padding:0 13px 0 10px;letter-spacing:.4px;
+}
+#bioFeed .bioSource svg{width:24px;height:24px;color:var(--gold)}
+#bioFeed .bioSource i{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px #87ffc41b}
+#bioFeed #bioFocus{position:absolute;left:var(--inset-l);top:calc(var(--inset-t) + 43px);font-size:12px;color:var(--gold);padding:7px 11px}
+#bioFeed #bioFocus.locked{color:var(--mint)}
+#bioFeed #bioFocus[hidden]{display:none}
+#bioFeed .bioHeading{
+  position:absolute;left:50%;top:var(--inset-t);transform:translateX(-50%);
+  width:clamp(124px,calc((var(--field-w) - var(--safe-l) - var(--safe-r))*.24),230px);text-align:center;
+  filter:drop-shadow(0 1px 2px #031e27a8);
+}
+#bioFeed .bioStrip{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 25% 75%,transparent)}
+#bioTape{
+  position:relative;left:50%;width:360px;height:11px;margin-left:-180px;
+  background:repeating-linear-gradient(90deg,white 0 1.5px,transparent 1.5px 45px),
+    repeating-linear-gradient(90deg,#fffc 0 1.5px,transparent 1.5px 15px) left bottom/100% 5px no-repeat;
+}
+#bioFeed .bioHeading:after{content:"";position:absolute;top:-1px;left:50%;margin-left:-4px;border:4px solid transparent;border-top:7px solid var(--gold)}
+#bioCourse{display:inline-block;margin-top:4px;padding:5px 9px;background:#0c222ba6;border-radius:5px;letter-spacing:.5px;font-size:12px}
+#bioFeed .bioLift{position:absolute;left:var(--inset-l);top:calc(var(--inset-t) + 81px);flex-direction:column;font-size:11px;color:#c2d4d8;padding:2px}
+#bioFeed .bioLift button{width:40px;height:42px;font-size:23px;border-radius:20px;color:white}
+#bioFeed button:active{background:#ffffff30}
+#bioFeed .bioDock{
+  position:absolute;bottom:calc(var(--safe-b) + 13px);left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+#bioFeed .bioTelemetry{gap:13px;padding:8px 13px;font-size:11px;color:#d7e2e5}
+#bioFeed .bioShort{display:none}
+#bioFeed .bioTelemetry b{font-size:13px;color:#fff}
+#bioFeed .bioTelemetry svg{display:inline-block;width:15px;height:13px;margin-right:4px;vertical-align:-2px}
+#bioFeed .bioZoom{gap:2px;padding:3px}
+#bioFeed .bioZoom button{height:36px;min-width:43px;border-radius:19px;font-size:13px;font-weight:650;padding:0 7px}
+#bioFeed .bioZoom button[aria-pressed=true]{color:#192729;background:var(--gold)}
+#bioFactor{border-left:1px solid #ffffff45;padding:2px 0 2px 8px;color:var(--gold);min-width:41px;text-align:center}
+#bioFeed .bioLens{display:flex;gap:8px}
+#bioGimbal{height:44px;border:1px solid #ffffff38;border-radius:22px;background:var(--glass);gap:5px;padding:0 12px}
+#bioGimbal svg{width:18px;height:18px}
+#bioGimbal[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+#bioFeed #bioPack{
+  position:absolute;display:flex;align-items:center;gap:6px;right:calc(var(--safe-r) + 68px);top:var(--inset-t);
+  height:36px;padding:0 13px;border:1px solid #ffffff38;border-radius:20px;background:var(--glass);font-size:12px;
+}
+#bioPack .bioBattery{width:19px;height:11px;padding:1px;border:1.5px solid currentColor;border-radius:3px;position:relative;margin-right:2px}
+#bioPack .bioBattery::after{content:'';position:absolute;top:2px;right:-4px;background:currentColor;width:2px;height:5px;border-radius:1px}
+#bioPack .bioBattery i{display:block;width:var(--charge);height:100%;border-radius:1px;background:#8df1c3}
+#bioPack.low .bioBattery i{background:#ff8c75}
+#bioPack.low #bioCharge{color:#ffb995}
+#bioPack svg{width:14px;height:16px;margin-left:6px}
+#camera.bioActive.aiming #finderClip{top:calc(var(--safe-t) + 12px);height:36px}
+#camera.bioActive.aiming:has(#finderClip[aria-pressed=true]) #bioPack{right:calc(var(--safe-r) + 90px)}
+#camera.bioActive.aiming #clipSave{top:calc(var(--safe-t) + 56px);right:calc(var(--safe-r) + 13px)}
+#camera.bioActive.aiming[data-finder] #toast{background:#102026cf;top:calc(var(--safe-t) + 59px);left:auto;right:calc(var(--safe-r) + 13px);transform:none}
+#camera.bioActive.aiming[data-finder] #receipt{
+  top:calc(var(--safe-t) + 57px);right:calc(var(--safe-r) + 16px);left:auto;bottom:auto;
+  transform:none;max-width:min(32%,210px);border-radius:12px;padding:6px 11px;background:#102026cf;
+  color:#ffdf8d;line-height:1.3;text-shadow:none;backdrop-filter:none;z-index:7;
+}
+#camera.bioActive.aiming #receipt :is(img,svg){display:none}
+#camera.bioActive.aiming:has(:is(#clipSave,#toast):not([hidden])) #receipt{visibility:hidden}
+#camera.bioActive.aiming:has(#clipSave:not([hidden])) #toast{top:calc(var(--safe-t) + 103px)}
+#camera.bioActive.aiming #finderSettings{display:none}
+#camera.bioActive.aiming footer #shutter.panMode{grid-template-columns:100%;grid-template-rows:100%}
+#bioFeed .bioSource .bioExit{width:10px;height:15px;color:white}
+#camera.bioActive.aiming footer .actions #af{background:#102026bd;border-color:#ffffff70;backdrop-filter:none}
+@media(pointer:fine) and (min-width:861px){
+  #camera.bioActive.aiming:not(.rightHold) footer{display:block;opacity:1;pointer-events:none}
+  #camera.bioActive.aiming footer :is(#album,#task,#listen,#af){display:none}
+  #camera.bioActive.aiming:not(.rightHold) footer .actions{
+    display:block;position:fixed;inset:auto calc(var(--safe-r) + 27px) calc(var(--safe-b) + 74px) auto;
+    transform:none;pointer-events:none;
+  }
+  #camera.bioActive.aiming:not(.rightHold) footer #shutter{
+    display:flex;pointer-events:auto;width:74px;height:74px;background:#102026bd;border-width:2px;
+  }
+  #camera.bioActive.aiming footer #shutter span{display:grid;place-items:center;color:#142621}
+  #camera.bioActive.aiming footer #shutter span i{display:flex}
+  #camera.bioActive.aiming footer #shutter svg{width:27px;height:27px}
+  #camera.bioActive.aiming footer #shutter span:after{display:none}
+}
+@media(pointer:fine){
+  #camera.bioActive.aiming .fieldKit{top:auto;bottom:calc(var(--safe-b) + 16px);right:calc(var(--safe-r) + 16px)}
+  #fieldSocial #bioHud #bioOpen{color:#192729;background:#ffda80;gap:6px}
+}
+@media(pointer:coarse){
+  #fieldSocial #bioHud #bioOpen,#bioFeed .bioSource .bioExit{display:none}
+}
+@media(max-height:360px),(max-width:700px){
+  #camera.bioActive.aiming #bioFeed{--inset-t:calc(var(--safe-t) + 7px);--inset-l:calc(var(--safe-l) + 8px)}
+  #bioFeed .bioDock{gap:4px;bottom:calc(var(--safe-b) + 6px)}
+  #bioFeed .bioTelemetry{gap:9px;padding:6px 10px}
+  #camera.bioActive:has(#shutter.panMode) #bioFeed .bioTelemetry{position:relative;right:4px}
+  #bioFeed .bioLift button{height:36px;width:36px}
+  #bioFeed .bioSource{height:32px}
+  #bioFeed #bioFocus{top:calc(var(--inset-t) + 36px)}
+  #bioFeed .bioLift{top:calc(var(--inset-t) + 69px)}
+  #bioFeed #bioPack{font-size:11px;height:32px;right:calc(var(--safe-r) + 60px);padding:0 8px;gap:4px}
+  #camera.bioActive.aiming #finderClip{top:calc(var(--safe-t) + 7px);height:32px}
+  #camera.bioActive.aiming:has(#finderClip[aria-pressed=true]) #bioPack :is(#bioCard,svg){display:none}
+}
+/* A full card still allows framing and recording. Keep the notice off
+   the lower zoom strip, even on the shortest landscape screens. */
+#camera.bioActive.aiming[data-pack="2"][data-bars="0"] > .batteryPrompt{top:36%}
+#camera.bioActive.aiming[data-pack="1"][data-bars="0"] > .batteryPrompt{top:40%}
+/* The second shutter in auto-pan mode sits to the left of the right stick. */
+@media(max-width:640px) and (orientation:landscape),(max-height:640px) and (orientation:portrait){
+  #camera.bioActive:has(#shutter.panMode) #bioFeed .bioDock{left:calc(50% - 14px)}
+  #bioFeed .bioTelemetry{gap:5px;font-size:10px;padding:6px 7px;word-spacing:-1px}
+  #bioFeed .bioTelemetry .bioLong{display:none}
+  #bioFeed .bioTelemetry .bioShort{display:inline}
+  #bioFeed .bioTelemetry svg{width:12px;margin-right:1px}
+  #bioFeed .bioTelemetry b{font-size:12px}
+  #bioFeed .bioZoom button{min-width:39px;padding-inline:5px}
+  #bioGimbal{gap:3px;padding-inline:9px}
+}
