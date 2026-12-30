@@ -27,7 +27,7 @@ async function load(page,albumKey='one',storage='indexedDB'){
     if(storage==='memory')Object.defineProperty(window,'localStorage',{value:undefined});
     window.calls=[];
     await MacroAlbum.init(MacroField.species,(id,site)=>{calls.push(id);window.lastSite=site},()=>calls.push('close'),MacroStage.thumbnail);
-    window.shot=async(id,score,insect=0)=>{
+    window.shot=async(id,score,insect=0,options)=>{
       const c=document.createElement('canvas'),ctx=c.getContext('2d');
       c.width=640;c.height=400;ctx.fillStyle='#355441';ctx.fillRect(0,0,640,400);
       const image=new Image();image.src=MacroStage.thumbnail(insect);await image.decode();
@@ -35,7 +35,7 @@ async function load(page,albumKey='one',storage='indexedDB'){
       const src=c.toDataURL('image/jpeg',.95),thumb=c.toDataURL('image/jpeg',.75);
       return MacroAlbum.save({id:String(id),insect,place:insect,time:1730000000000+id,
         mm:100,ratio:.84,speed:'1/640',iso:280,aperture:8,distance:18.74,
-        score,sharp:score-50,compose:28,size:22,note:'触角清晰，焦点准确。',src,thumb});
+        score,sharp:score-50,compose:28,size:22,note:'触角清晰，焦点准确。',src,thumb},options);
     };
   },{albumKey,storage});
 }
@@ -182,6 +182,11 @@ async function swipeList(p){
     await p.evaluate(()=>MacroAlbum.open('photo','1'));
     assert.match(await p.textContent('#maWarning'),/仅在本次/);
     assert.ok((await download(p,'#macroDownload')).length);
+    // The original receipt stays stable. A field report can opt into the resolved key after a collision.
+    assert.deepEqual(await p.evaluate(async()=>{
+      const {id}=await shot(1,79,0,{withId:true});
+      return [id,!!await MacroAlbum.lookup(id,0,0),await MacroAlbum.lookup(id,1,0),await MacroAlbum.lookup(id,0,2)];
+    }),['1~1',true,null,null]);
     assert.deepEqual(errors,[]);
     console.log('Macro journal OK: 48 models, sites, seek/close, best shot, originals, backup, account isolation, storage fallbacks, touch and rotation.');
   }finally{await browser.close()}

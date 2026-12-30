@@ -110,9 +110,9 @@
     </div>
     <div class="journal" aria-label="最近三次更新">
       <div class="head"><b>近期更新</b><span>当前版本 · <code id="launchBuild">本地版</code></span></div>
-      <article class="entry"><div><time datetime="2026-12-30">2026.12.30</time>本次更新<!-- online-film --></div><p>大蜀山日间和夜观占用的内存更少。金秋湖畔高清连拍时，鱼群和涟漪绘制更快，水面细节保持不变。</p></article>
-      <article class="entry"><div><time datetime="2026-12-30T11:51:58+08:00">2026.12.30 11:51</time><code>4c5c0a4a</code></div><p>开着声音进入地图时，桌面端会利用等待下载的时间准备音效，减少第一次按 Q 举镜时的停顿。</p></article>
-      <article class="entry"><div><time datetime="2026-12-30T11:16:10+08:00">2026.12.30 11:16</time><code>e4984108</code></div><p>桌面端高清连拍更流畅，追焦框跟着鸟眼移动时更平稳。在金秋湖畔追拍飞鸟，取景和照片都保留原来的清晰度与景深。</p></article>
+      <article class="entry"><div><time datetime="2026-12-30">2026.12.30</time>本次更新<!-- online-film --></div><p>在「载具」里选仿生鸟无人机，升空俯拍。也可以放下小鸭船，靠近水鸟。点「图传」就能变焦、拍照和录像。</p></article>
+      <article class="entry"><div><time datetime="2026-12-30T14:46:00+08:00">2026.12.30 14:46</time><code>fba5e52e</code></div><p>拉力赛车沿车道行驶，靠近路沿会停车，可以倒车驶回。修复山湖与湿地的导航路线。</p></article>
+      <article class="entry"><div><time datetime="2026-12-30T13:59:00+08:00">2026.12.30 13:59</time><code>8872eae1</code></div><p>翻开「归野手记」，跟随巡护伙伴完成救护故事和摄影委托，收集并佩戴勋章。</p></article>
     </div>
     <div id="launchMeter">
       <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime"></span><b id="launchPercent"></b></div>
@@ -134,7 +134,9 @@
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="entrygates.css">
 <link rel="stylesheet" href="birdwalk.css">
+<link rel="stylesheet" href="rescue.css">
 <main id="camera">
+  <button id="flightReturn" type="button" hidden>返回取景</button>
   <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，Q 切换举镜，按住右键、F 或长按画面举镜，举镜后方向键跟拍，左键或空格拍摄，按住连拍"></canvas>
   <div class="shade"></div>
   <div id="carried" aria-hidden="true"><div class="grip"><img id="gear" alt="" draggable="false">
@@ -238,6 +240,7 @@
   </div>
   <div id="motorHud" hidden>
     <div class="trip"><strong id="tripSpeed"></strong><small>km/h</small><span id="tripDetail"></span></div>
+    <div id="ecoLimit" hidden><b>30</b><span></span></div>
     <div id="rallyMeter">
       <button id="rallyGear" type="button" aria-label="切换自动或手动换挡" aria-pressed="false"><b>1</b><small>AUTO</small></button>
       <div class="rallyDial">
@@ -280,6 +283,7 @@
       <h1>旷野之翼</h1>
     </div>
     <button id="place" title="地图 · 选择观鸟地 (M)" aria-haspopup="dialog"><i data-icon="pin"></i><span class="mapHint">地图</span><span id="placeName">林荫步道</span><i data-icon="down"></i></button>
+    <button id="rescueOpen" hidden type="button" title="归野手记 · 救护主线 (L)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 15C5 8 11 4 21 3c0 8-3 14-12 14M2 21 15 9M10 13l-1-5M13 10h6"/></svg><span>主线</span><small></small></button>
     <button id="density" title="切换取景画质和林道细节 (G)" hidden></button>
     <div class="spacer"></div>
     <nav>
@@ -572,6 +576,8 @@
 <script src="rallytrail.js"></script>
 <script src="vehiclemodel.js"></script>
 <script src="roadguide.js"></script>
+<script src="forestpass.js"></script>
+<script src="roadpatrol.js"></script>
 <script src="biomodel.js"></script>
 <script src="biowater.js"></script>
 <script src="biocam.js"></script>
@@ -598,6 +604,16 @@
 <script src="macro.js"></script>
 <script src="settings.js"></script>
 <script src="shuregion.js"></script>
+<script src="rescuestart.js"></script>
+<script src="rescuebook.js"></script>
+<script src="rescuescene.js"></script>
+<script src="rescuefood.js"></script>
+<script src="rescueprint.js"></script>
+<script src="patrolbook.js"></script>
+<script src="patrolart.js"></script>
+<script src="patrolwork.js"></script>
+<script src="patrol.js"></script>
+<script src="rescue.js"></script>
 <script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>

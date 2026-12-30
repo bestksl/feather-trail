@@ -42,6 +42,10 @@ CREATE TABLE IF NOT EXISTS accounts (
 CREATE TABLE IF NOT EXISTS journal_rank_opt_in (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS park_driver (
+ uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
+ version INTEGER NOT NULL, signed_ms INTEGER NOT NULL, stop_ms INTEGER NOT NULL DEFAULT 0
+);
 -- This random namespace is a stable local album identifier, not a credential.
 CREATE TABLE IF NOT EXISTS account_preferences (
  uid INTEGER PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
@@ -98,6 +102,7 @@ CREATE TABLE IF NOT EXISTS room_species (
 );` + matchSchema
 
 type accounts struct {
+	webOnly  bool // A v1 database has no cloud revision table.
 	db       *sql.DB
 	file     os.FileInfo
 	hashing  chan struct{}
@@ -115,6 +120,7 @@ type accountUser struct {
 	Generation   int64              `json:"generation"`
 	CanUndo      bool               `json:"canUndo"`
 	AlbumKey     string             `json:"albumKey"`
+	RoadPermit   int                `json:"roadPermit,omitempty"`
 	Preferences  accountPreferences `json:"preferences"`
 	digest       []byte
 }
@@ -194,6 +200,13 @@ func (a *accounts) safeStaticFile(root, path string) bool {
 // Upgrade the journal and add cloud storage in one transaction, including
 // the version marker. Earlier databases may have a journal but no undo feature.
 func prepareAccountDB(db *sql.DB) error {
+	return prepareAccountSchema(db, true)
+}
+
+// Keep v1 compatible with web-only deployments and their existing readers.
+// In particular, the optional v2 challenge index requires SQLite >= 3.8.
+// Never downgrade a store that has already been migrated.
+func prepareAccountSchema(db *sql.DB, enableCloud bool) error {
 	tx, err := db.Begin()
 	if err != nil {
 		return err
@@ -236,7 +249,12 @@ func prepareAccountDB(db *sql.DB) error {
 			return err
 		}
 	}
-	if version < 2 {
+	if version == 0 && !enableCloud {
+		if _, err = tx.Exec("PRAGMA user_version = 1"); err != nil {
+			return err
+		}
+	}
+	if version < 2 && enableCloud {
 		if _, err = tx.Exec(cloudSchema); err != nil {
 			return err
 		}
@@ -248,6 +266,10 @@ func prepareAccountDB(db *sql.DB) error {
 }
 
 func openAccounts(path string) (*accounts, error) {
+	return openServerAccounts(path, true)
+}
+
+func openServerAccounts(path string, enableCloud bool) (*accounts, error) {
 	if path == "" {
 		return nil, errors.New("empty account database path")
 	}
@@ -283,11 +305,16 @@ func openAccounts(path string) (*accounts, error) {
 	// Keep serial transactions short. Password derivation and network I/O
 	// both run outside transactions.
 	db.SetMaxOpenConns(1)
-	if err = prepareAccountDB(db); err != nil {
+	if err = prepareAccountSchema(db, enableCloud); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("open account database (requires SQLite and CGO): %w", err)
 	}
-	a := &accounts{db: db, hashing: make(chan struct{}, 2), attempts: make(map[string]attemptWindow)}
+	var version int
+	if err = db.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		db.Close()
+		return nil, err
+	}
+	a := &accounts{db: db, webOnly: version == 1, hashing: make(chan struct{}, 2), attempts: make(map[string]attemptWindow)}
 	if path != ":memory:" {
 		if a.file, err = os.Stat(path); err != nil {
 			db.Close()
@@ -317,7 +344,7 @@ func accountFor(q fetchSingle, token []byte) (*accountUser, error) {
 }
 
 func scanAccountUser(row *sql.Row, token []byte) (*accountUser, error) {
-	u := &accountUser{digest: token}
+	u := &accountUser{digest: token, RoadPermit: permitVersion}
 	p := &u.Preferences
 	err := row.Scan(&u.ID, &u.Name, &u.Login, &u.Public, &u.JournalRank, &u.Generation, &u.CanUndo,
 		&u.AlbumKey, &p.Body, &p.Optic, &p.Sight, &p.Skin, &u.Count)
@@ -560,7 +587,7 @@ func (a *accounts) prepareCredential(op string, in accountInput) (credential, er
 	c.salt, c.key = salt, derive(in.Password, salt)
 	return c, nil
 }
-func newSession(tx *sql.Tx, op string, in accountInput, c credential) (string, error) {
+func (a *accounts) newSession(tx *sql.Tx, op string, in accountInput, c credential) (string, error) {
 	switch op {
 	case "register":
 		result, err := tx.Exec(`INSERT INTO accounts(login,nickname,salt,secret,recovery,created)
@@ -580,8 +607,10 @@ func newSession(tx *sql.Tx, op string, in accountInput, c credential) (string, e
 		if _, err = tx.Exec("INSERT INTO account_preferences(uid) VALUES(?)", c.uid); err != nil {
 			return "", err
 		}
-		if _, err = tx.Exec("INSERT INTO cloud_revisions(uid) VALUES(?)", c.uid); err != nil {
-			return "", err
+		if !a.webOnly {
+			if _, err = tx.Exec("INSERT INTO cloud_revisions(uid) VALUES(?)", c.uid); err != nil {
+				return "", err
+			}
 		}
 	case "recover":
 		result, err := tx.Exec("UPDATE accounts SET salt=?,secret=?,recovery=? WHERE uid=? AND recovery=?", c.salt, c.key, digest(c.code), c.uid, c.expected)

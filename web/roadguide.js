@@ -172,8 +172,7 @@ const RoadGuide=(()=>{
     }
     return out;
   }
-  const step=1.68;
-  function arcPoint(p,turn,dir,f){
+  function arcPoint(p,turn,dir,f,step){
     const h=turn*f,half=h*.5;
     const d=half?dir*step*f*sin(half)/half:dir*step*f;
     return [p[0]+d*sin(p[2]+half),p[1]-d*cos(p[2]+half),angle(p[2]+h),dir];
@@ -181,7 +180,8 @@ const RoadGuide=(()=>{
   // Local hybrid A* around a blocked link, acute corner or a car pointing
   // away from the route. Nodes include heading and gear. Each edge is a
   // swept, steerable arc, never a free rotation or a jump to another lane.
-  function* bypass(a,b,budget){
+  function* bypass(a,b,budget,fine){
+    const step=fine?.82:1.68,grid=fine?4.2:1.6,heads=fine?12:5;
     const direct=join(a,b);
     if(direct)return direct;
     const todo=ParkRoute.heap(),best=new Map();
@@ -195,7 +195,7 @@ const RoadGuide=(()=>{
     todo.push({p:a,g:0,f:0});
     const span=gap(a,b);
     let until=performance.now()+3;
-    for(let node=todo.pop(),loops=0;node&&loops<820&&budget.left>0;node=todo.pop()){
+    for(let node=todo.pop(),loops=0;node&&loops<(fine?1350:820)&&budget.left>0;node=todo.pop()){
       if(performance.now()>=until){yield;until=performance.now()+3}
       const {p}=node;
       if(node.prev){
@@ -205,7 +205,7 @@ const RoadGuide=(()=>{
         // A failed arc leaves the same cell available via another approach.
         const arc=[];
         for(let i=1;i<10;i++){
-          const v=arcPoint(node.prev.p,node.turn,p[3],i/10);
+          const v=arcPoint(node.prev.p,node.turn,p[3],i/10,step);
           if(!room(v))break;
           if(!(i%2))arc.push(v);
           if(i===9)arc.push(p);
@@ -223,9 +223,9 @@ const RoadGuide=(()=>{
       }
       for(const dir of [1,-1])for(const steer of [0,-1,1,-.5,.5]){
         const da=dir*steer*step/(radius+.12);
-        const q=arcPoint(p,da,dir,1);
+        const q=arcPoint(p,da,dir,1,step);
         if(gap(q,b)>span+10||gap(q,a)>span+12)continue;
-        const key=[Math.round(q[0]*1.6),Math.round(q[1]*1.6),Math.round(q[2]*5),dir].join(',');
+        const key=[Math.round(q[0]*grid),Math.round(q[1]*grid),Math.round(q[2]*heads),dir].join(',');
         const g=node.g+step*(dir>0?1:1.55)+abs(steer)*.24+(p[3]!==dir?3:0);
         if(best.get(key)<=g||!room(q))continue;
         todo.push({p:q,key,g,f:g+1.5*cost(q),prev:node,turn:da});
@@ -269,9 +269,51 @@ const RoadGuide=(()=>{
     }
     return out;
   }
+  // The bike planner allows a final shortcut across open ground. When that
+  // occurs, find a road connection through nearby surveyed segments instead.
+  // Sample lazily so a 4 km route does not scan every forest path at boot.
+  function* mountainLanes(raw){
+    const goal=raw.at(-1),origin=raw[0];
+    const todo=ParkRoute.heap(),cost=new Map();
+    let until=performance.now()+3;
+    const start={p:origin,g:0,f:gap(origin,goal)};
+    let near=start,closest=start.f;
+    todo.push(start);
+    for(let node=todo.pop();node&&cost.size<52000;node=todo.pop()){
+      if(performance.now()>=until){yield;until=performance.now()+3}
+      if(node.g>cost.get(node.key))continue;
+      const [x,z]=node.p,dist=gap(node.p,goal);
+      if(dist<closest){near=node;closest=dist}
+      if(dist<1.45)break;
+      const list=Shushan.driveEdges(x,z);
+      if(!list)continue;
+      for(const e of list){
+        if(e.stairs||e.road.raised)continue;
+        const t=min(1,max(0,((x-e.x)*e.a+(z-e.z)*e.b)/e.d));
+        const offset=(x-e.x-t*e.a)**2+(z-e.z-t*e.b)**2;
+        if(offset>(node===start?max(2,e.width/2):1.43)**2)continue;
+        const n=ceil(sqrt(e.d)/1.32),at=Math.round(n*t);
+        for(let k=max(0,at-1);k<=min(n,at+1);k++){
+          const u=e.x+e.a*k/n,v=e.z+e.b*k/n,d=hypot(u-x,v-z);
+          if(d<.01)continue;
+          const key=Math.round(u*100)*1048576+Math.round(v*100);
+          const g=node.g+d*(e.width>=3.3?1:1.65);
+          if(cost.get(key)<=g||!World.clear(u,v,.9))continue;
+          cost.set(key,g);
+          todo.push({p:[u,v],key,prev:node,g,f:g+hypot(u-goal[0],v-goal[1])});
+        }
+      }
+    }
+    const route=[];
+    if(closest<=1.45&&closest>.01)route.push(goal);
+    for(let p=near;p;p=p.prev)route.push(p.p);
+    return route.reverse();
+  }
   function* rally(raw){
     const start=[cam.x,cam.z,cam.yaw,1],result=[start];
     if(!RallyField.clear(start[0],start[1],start[2]))return result;
+    if((cam.place===4||cam.place===5)&&Shushan.driveEdges&&raw.some(p=>!RallyField.road(p[0],p[1])))
+      raw=yield* mountainLanes(raw);
     const src=yield* simplify(decks(raw),true);
     if(src.length<2)return result;
     const ref=reference(yield* round(src,true)),last=ref.length-1;
@@ -285,19 +327,23 @@ const RoadGuide=(()=>{
       if(!safe(ref[i-1],ref[i]))bad[i]=1;
       if(performance.now()>until){yield;until=performance.now()+3}
     }
-    const budget={left:3600};
+    // The smallest polder and maple paths need finer steering samples.
+    // Keep the long-road search coarse on wider routes.
+    const narrow=cam.place===2||cam.place===3;
+    const attempts=narrow?[[5,6],[9,10],[22,18],[3,4],[34,28]]:[[9,10],[22,18],[3,4],[34,28]];
+    const budget={left:6400};
     for(let i=1;i<=last;){
       if(!bad[i]){result.push(ref[i++]);continue}
       let j=i;
       while(j<last&&(bad[j+1]||bad[j+2]||bad[j+3]))j++;
       let patch;
-      for(const [extra,margin] of [[9,10],[22,18],[3,4],[34,28]]){
+      for(const [extra,margin] of attempts){
         const back=min(margin,result.length-1);
         const a=result[result.length-1-back];
         let k=min(last,j+extra);
         while(k<last&&(bad[k+1]||!room(ref[k])))k++;
         if(!room(ref[k]))continue;
-        patch=yield* bypass(a,ref[k],budget);
+        patch=yield* bypass(a,ref[k],budget,narrow&&(extra===3||extra===9));
         if(patch){
           result.length-=back;
           for(const p of patch)result.push(p);
@@ -312,9 +358,10 @@ const RoadGuide=(()=>{
   // Speed limits along the entire route. Lateral acceleration and steering
   // rate both constrain curves. Propagate braking backwards through straights
   // so the vehicle never has to rotate at straight-line speed.
-  function limits(path,remaining,car){
+  function limits(path,remaining,car,care){
     const n=path.length,cap=new Float32Array(n);
     cap.fill(car?46:13.5);
+    if(car&&care)care(path,remaining,cap);
     for(let i=1;i<n;i++){
       const a=path[i-1],b=path[i],d=remaining[i-1]-remaining[i];
       if(car){

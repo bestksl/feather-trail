@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['大蜀山日间和夜观的内存占用更低。','金秋湖畔的鱼群和涟漪绘制更快。','高清连拍保留原有清晰度、景深和追焦范围。'];
+  const notes=['在「载具」中选择仿生鸟无人机，升空后可一键俯拍。','放下仿生鸭船，点「靠近水鸟」就能贴水跟拍。','点「图传」进入全屏画面，双指变焦，长按快门连拍。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

@@ -916,7 +916,7 @@ const BirdFlight=(()=>{
   // mouth, bill and prey retain their scale on both the live and print pass.
   function morsel(id){
     const grain=id===4,fly=id===1;
-    const colour=grain?0xddad56:fly?0x363129:id===22?0xaa6650:0xd8b36d;
+    const colour=grain?0xddad56:fly?0x363129:id===22?0xaa6650:id===10?0x9cbe5a:0xd8b36d;
     const material=new T.MeshBasicMaterial({color:colour,side:T.DoubleSide});
     const geometry=new T.SphereGeometry(1,8,grain?5:10);
     const food=new T.Mesh(geometry,material);
@@ -935,7 +935,7 @@ const BirdFlight=(()=>{
     }
     food.name=grain?'草籽':fly?'小飞虫':id===22?'蚯蚓':'幼虫';
     food.userData.hold=(bird,bite)=>{
-      const {gait,rig}=bird;
+      const {gait=bird.nibble,rig}=bird;
       food.visible=true;
       food.position.copy(rig.bill).sub(rig.origin).multiplyScalar(1/bird.length);
       const x=food.position.x,z=food.position.z;
@@ -993,13 +993,15 @@ const BirdFlight=(()=>{
     // One batch, including the bent hocks and splayed yellow toes. Solve
     // in metres so the legs don't mirror or rotate with the fishing pose.
     const legs=new T.InstancedMesh(new T.CylinderGeometry(.81,1,1,8),
-      new T.MeshBasicMaterial(),12);
+      new T.MeshBasicMaterial(),13);
     legs.frustumCulled=false;legs.matrixAutoUpdate=false;
     legs.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const joint=new T.Object3D(),up=new T.Vector3(0,1,0),delta=new T.Vector3();
     const hip=new T.Vector3(),heel=new T.Vector3(),foot=new T.Vector3(),toe=new T.Vector3();
     const color=new T.Color();
     for(let i=0;i<12;i++)legs.setColorAt(i,color.setHex([0x35322e,0x232423,0xb89137,0xdbaf48,0xcaa342,0xa48138][i%6]));
+    legs.setColorAt(12,color.setHex(0x0a83ce));
+    const bandA=new T.Vector3(),bandB=new T.Vector3();
     let k;
     function segment(from,to,r){
       delta.subVectors(to,from);
@@ -1041,6 +1043,9 @@ const BirdFlight=(()=>{
         heel.x-=dx*back;heel.z-=dz*back;
         heel.y=hip.y-clamp(drop*along+flex*run/span,drop*.29,drop*.63);
         segment(hip,heel,.012*size);segment(heel,foot,.0095*size);
+        if(!i&&b.water.ring){
+          bandA.lerpVectors(foot,heel,.42);bandB.lerpVectors(foot,heel,.61);
+        }
         // The three front toes gather and point down as the foot clears
         // the water, then open before contact. The short hind toe trails.
         const fold=f.lift*(.7-.25*clamp(run/(.17*size),-1,1));
@@ -1051,6 +1056,8 @@ const BirdFlight=(()=>{
           segment(foot,toe,.005*size);
         }
       }
+      if(b.water.ring)segment(bandA,bandB,.017*size);
+      legs.count=k;
       legs.instanceMatrix.needsUpdate=true;
     };
   }
@@ -2534,6 +2541,14 @@ const BirdFlight=(()=>{
         const y=rest[k+1]*cr-rest[k+2]*sr,z=rest[k+2]*cr+rest[k+1]*sr;
         const x=rest[k]*cp-y*sp;
         p[k]=hx+x*ch-z*sh;p[k+1]=hy+rest[k]*sp+y*cp;p[k+2]=hz+x*sh+z*ch;
+      }
+      // Folded birds can pick up a morsel too. Sample the animated tip
+      // only for that action and keep the mouth in mesh-local units.
+      if(feet?.bite>=0&&feet.bite<1){
+        const bill=rig.bill??=new T.Vector3(),mouth=rig.mouth??=new T.Vector3();
+        bill.fromArray(p,tip);
+        mouth.set(hx,hy,hz).lerp(bill,.4);
+        bill.applyQuaternion(q).multiplyScalar(length).add(origin);
       }
       if(rail)patter(run,run?(a.water.line-origin.y)/length:0,p,drive,stroke);
       else if(feet?.feet)walkFeet(feet,p,length,vx,vy,ca,sa,sway,rise,detail);

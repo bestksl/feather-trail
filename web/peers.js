@@ -155,11 +155,13 @@ window.PeerDemo=(()=>{
     if(!active)return;
     if(cam.aboard||cam.bio){hide();lastStep=t;return}
     // The finder and full-resolution exposure reuse the same pose at a given time.
+    const lane=!live&&!cam.ride&&typeof RescueScene!=='undefined'&&RescueScene.active?
+      AiFlock.watchLane(cam,RescueScene.bird):null;
     const dt=t-lastStep;
     if(dt!==0){
       lastStep=t;
       if(live)LiveRoom.step();
-      else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
+      else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0,lane);
     }
     if(cam.place===4||cam.place===5||cam.ride||FieldDrive.parked||FieldDrive.fleet?.visible||people.some(p=>p.kind))FieldDrive.update(scene,t,people,live,quality);
     if(!people.length)return;
@@ -193,8 +195,12 @@ window.PeerDemo=(()=>{
     }
     if(quality==='off'){hide();return}
     visible.length=0;
+    // A near lens can cross the finder before a companion finishes moving
+    // aside. Limit the near clip to this one aim in a solo outing.
+    const observing=lane&&cam.mm>World.wide+2&&
+      lane.dx*Math.sin(cam.yaw)-lane.dz*Math.cos(cam.yaw)>.88;
     for(const p of people){
-      if(p.kind)continue;
+      if(p.kind||observing&&Math.abs(lane.side(p.x,p.z))<1.1)continue;
       const height=inFrame(p);
       if(height<10)continue;
       p.lod=quality==='lite'?0:height>(p.lod===2?164:188)?2:height>(p.lod>=1?47:54)?1:0;

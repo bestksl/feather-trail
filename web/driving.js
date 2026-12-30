@@ -192,9 +192,9 @@ window.FieldDrive=(()=>{
       RallyPaint.select(saved[0],saved[1]);
     }
     let choice='bike';
+    const permission=allowRally?RoadPatrol.describe():null;
     const bikeLabel=collect?'召唤并步行接车':far?'召唤并骑上':'骑上小电驴';
-    const rallyGuide=touchDisplay.matches?'按住右侧油门，左摇杆大幅转向漂移。按住刹车可倒车，点挡位切换手动。':
-      'W 加速，S 刹车或倒车，A / D 大幅转向漂移，空格手刹。Q / E 换挡，M 切回自动。';
+    const rallyGuide=permission?.note;
     panel('选择载具',atPeak()?'蜀山之巅':habitats[cam.place][0],
       '<div id="motorChoices"><button data-car="bike" aria-pressed="true" aria-label="小电驴，双人座"><img alt="青绿色双座小电驴"><div><b>小电驴</b><span>双人座</span></div></button>'+
       (allowRally?'<button data-car="wrc" aria-pressed="false" aria-label="拉力赛车"><img alt="宽体拉力赛车"><div><b>WRC</b><span>四驱 · 6 挡</span></div></button>':'')+
@@ -208,15 +208,17 @@ window.FieldDrive=(()=>{
     for(const card of cards){
       if(card.dataset.car==='wrc')setupRally(card,images);
       else card.firstChild.src=images[card.dataset.car];
+      if(card.dataset.car==='wrc'&&permission.held)card.querySelector('span').textContent='护林站暂扣';
       card.onclick=()=>{
         choice=card.dataset.car;
         for(const option of cards)option.setAttribute('aria-pressed',String(card===option));
         if(allowRally)by('rallyOptions').hidden=choice!=='wrc';
         if(choice==='wrc')BirdSound.prepareMotor();
         const remote=choice==='bird'||choice==='duck';
+        by('groupCar').disabled=choice==='wrc'&&permission.held;
         by('groupCar').hidden=remote;
         if(!self)by('rideMap').hidden=remote;
-        by('mountCar').textContent=remote?BioCam.control[choice]:choice==='wrc'?'上车点火':bikeLabel;
+        by('mountCar').textContent=remote?BioCam.control[choice]:choice==='wrc'?permission.label:bikeLabel;
         by('driveGuide').textContent=remote?BioCam.help(choice):choice==='wrc'?rallyGuide:guide;
         by('mountCar').focus({preventScroll:true});
       };
@@ -226,13 +228,15 @@ window.FieldDrive=(()=>{
     by('mountCar').onclick=()=>{
       if(choice==='bird'||choice==='duck'){BioCam.start(choice);return}
       if(choice==='wrc'&&allowRally){
-        const spot=RallyField.startPoint();
-        if(!spot){
-          by('driveGuide').textContent='车身放不下，往旁边开阔处走几步再上车。';return;
-        }
-        Object.assign(cam,spot);
-        mount({kind:'wrc',driver:0,seat:0});
-        return;
+        const back=()=>{dialog.close();menu()};
+        return RoadPatrol.request(()=>{
+          if(choice!=='wrc'||!RoadPatrol.allowed())return false;
+          const spot=RallyField.startPoint();
+          if(!spot)return false;
+          Object.assign(cam,spot);
+          mount({kind:'wrc',driver:0,seat:0});
+          return true;
+        },back);
       }
       if(!self){if(!rideBike())summon();return}
       if(!safe(cam.x,cam.z,cam.yaw,'bike')){
@@ -266,6 +270,7 @@ window.FieldDrive=(()=>{
     }else toast('暂时无法连接车队，请稍后重试');
   }
   function mount(p,silent=false){
+    if(p.kind==='wrc'&&!RoadPatrol.allowed())return;
     if(!silent){
       if(dialog.open)dialog.close();
       releaseAll();stopScan();hideTips();clearFocus();PanGyro.reset();
@@ -281,6 +286,7 @@ window.FieldDrive=(()=>{
     camera.classList.add('riding');
     camera.classList.toggle('rallying',p.kind==='wrc');
     if(p.kind==='wrc'){
+      RoadPatrol.enter();
       rally=RallyField.create();RallyField.hud(rally);
       by('rallySpeed').textContent='0';BirdSound.motorStart(rally,!silent);
     }
@@ -296,6 +302,7 @@ window.FieldDrive=(()=>{
   // not summon a second vehicle, teleport to parking or overwrite a save.
   function resume(kind){
     if(cam.ride||cam.aboard||LiveRoom.self||(kind!=='bike'&&kind!=='cycle'&&kind!=='wrc'))return false;
+    if(kind==='wrc'&&(!RoadPatrol.allowed()||!RallyField.clear(cam.x,cam.z,cam.yaw)))return false;
     if(kind==='cycle'){
       cycles??=mountain()?placeCycles():[];
       borrowed={x:cam.x,z:cam.z,yaw:cam.yaw,kind,driver:'cycle'+cycles.length,team:0,parked:true};
@@ -359,11 +366,11 @@ window.FieldDrive=(()=>{
     World.project();
     if(!silent)toast(atPeak()&&cam.place===4?'蜀山之巅 · 看向湖面上空，留意盘旋的猛禽':'已下车 · 可以举镜拍鸟了',2900);
   }
-  function visit(){ride.hidden=true;reset();parked=null;button.hidden=false}
+  function visit(){ride.hidden=true;reset();parked=null;button.hidden=false;RoadPatrol.reconnect()}
   function reset(){
     if(!cam.ride)return;
     if(rally){
-      BirdSound.motorStop();RallyField.release();
+      RoadPatrol.reset();BirdSound.motorStop();RallyField.release();
       trailFX?.dispose();trailFX=rally=null;
     }
     borrowed=nearCycle=null;
@@ -433,7 +440,7 @@ window.FieldDrive=(()=>{
   function brake(){
     if(Waypoint.planning)Waypoint.pause();
     if(rally){
-      RallyDrive.stop(rally);RallyField.release();rig.vx=rig.vy=0;
+      rally.edge=0;RallyDrive.stop(rally);RallyField.release();rig.vx=rig.vy=0;
       BirdSound.motorPark(rally);
       by('rallySpeed').textContent='0';rally.hudAt=-1;RallyField.hud(rally);
     }
@@ -547,7 +554,7 @@ window.FieldDrive=(()=>{
     rig.vx=rig.vy=0;
     const [x,z]=path[path.length-1];
     const gap=Math.hypot(x-station.x,z-station.z)/scale;
-    const caps=RoadGuide.limits(path,remaining,car);
+    const caps=RoadGuide.limits(path,remaining,car,car?RoadPatrol.limitRoute:null);
     guide={path,remaining,caps,index:1,station,gap,pickup,transfer,distance:remaining[0]};
     cam.ride.arrived=null;cam.ride.approach=pickup;
     if(!car)cam.yaw=RoadGuide.heading(guide,0);
@@ -682,7 +689,7 @@ window.FieldDrive=(()=>{
     if(!(dt>0))return 0;
     const {kind,seat,driver}=cam.ride;
     const x=cam.x,z=cam.z,scale=units();
-    let routeMetres;
+    let routeMetres,assisted=false;
     cam.blocked=cam.steep=false;
     if(seat){
       const p=LiveRoom.players.find(a=>a.id===driver);
@@ -695,10 +702,11 @@ window.FieldDrive=(()=>{
     }else if(kind==='wrc'){
       if(Math.abs(side)>.09||Math.abs(forward)>.09||RallyField.engaged){guide=null;cam.ride.arrived=null}
       if(guide?.path){
+        assisted=true;
         const yaw=cam.yaw;
         routeMetres=followRally(dt,scale);
         if(!rally||!cam.ride)return routeMetres;
-        RallyDrive.follow(rally,speed,World.angle(cam.yaw-yaw)/dt,!RallyField.road(cam.x,cam.z),dt);
+        RallyDrive.follow(rally,speed,World.angle(cam.yaw-yaw)/dt,false,dt);
       }else driveRally(side,forward,dt,scale);
       speed=rally.speed;
     }else{
@@ -734,6 +742,13 @@ window.FieldDrive=(()=>{
     }
     const distance=routeMetres??Math.hypot(cam.x-x,cam.z-z)/scale;
     if(!cam.ride)return distance;
+    if(rally){
+      const stopped=RoadPatrol.drive(dt,distance,assisted,rally);
+      if(stopped){
+        brake();Waypoint.clear();dismount(true,true);selected='bike';
+        RoadPatrol.halt(stopped);return distance;
+      }
+    }
     if(Math.abs(speed)>.5&&performance.now()>resetAt){
       const k=-Math.expm1(-dt*3);orbit*=1-k;tilt*=1-k;
     }

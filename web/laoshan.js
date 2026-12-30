@@ -1053,6 +1053,27 @@ const Laoshan=(()=>{
   channel.push(...landingPosts);
   for(const list of [posts,all])coordinates.get(list).unshift(...landingPosts);
   coordinates.get(ducks).unshift([5,0,44],[-18,0,5],[-43,0,15]);
+  // The whole headland is walkable and its generic path distance is zero.
+  // Cars use the actual market streets, ramp, harbour approach and parking
+  // aisles. Keep the courtyard steps, planters and inland slope off limits.
+  function capeLane(x,z){
+    return z>=-66&&z<=205&&abs(x+131)<=3.68||
+      z>=-66&&z<=205&&abs(x-promenadeX(z))<=(z>=140&&z<=150?2.14:5.85)||
+      abs(z-27)<=1.85&&x>=-131||abs(z-195)<=3.85&&x>=-262.5&&x<=-50||
+      abs(z-205)<=1.83&&x>=-131&&x<=-48||
+      carParks.some(([u,v])=>abs(x-u)<=20.5&&abs(z-v)<=12.7||abs(x-u)<=3.7&&z>v&&z<=v+15.55);
+  }
+  function landLane(x,z){
+    if(harbourSteps(x,z))return false;
+    if(z<144&&abs(x-hotel.x)<100&&abs(z-hotel.z)<107){
+      const [r,d]=courtPlan(x,z),u=abs(r)-court.half,v=court.bend-d;
+      if(u<=0&&d>=lobby.back&&d<lobbyTop)return false;
+      if(u<=0&&abs(d-court.bend+court.radius)<=court.width||
+        u>=0&&v>=0&&abs(hypot(u,v)-court.radius)<=court.width)return true;
+    }
+    return path(x,z,false,true)<=1.83;
+  }
+  const driveLane=surface(landLane,false,capeLane,()=>true);
   const surfaceWalk=surface(walkable,false,()=>true);
 
   // Snapshot a fixed set of footprints. Later plantings must not affect
@@ -6145,7 +6166,7 @@ const Laoshan=(()=>{
       },
       dispose(){for(const t of maps)t.dispose()}};
   }
-  return {create,shoreRoutes,sunDirection,towerX,promenadeX,courtView:[courtView[0],worldZ(courtView[1])],moon,rests,lanes:[...lanes,boatWalk,beachLane,southLane,quay,northLane,...restPaths],moles,southArm,strandHomes,carParks,ringRoad,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z),yaw:hotelYaw},gap,islandZ,worldZ,coast,resources,
+  return {create,driveLane,shoreRoutes,sunDirection,towerX,promenadeX,courtView:[courtView[0],worldZ(courtView[1])],moon,rests,lanes:[...lanes,boatWalk,beachLane,southLane,quay,northLane,...restPaths],moles,southArm,strandHomes,carParks,ringRoad,pools,shore,capeOutline,hotel:{...hotel,z:worldZ(hotel.z),yaw:hotelYaw},gap,islandZ,worldZ,coast,resources,
     bed:surface(bed,-5,paved,()=>-5),floor:surface(floor,-5,paved,pierY),board:surface(board,false,()=>false,()=>true),walkable:surfaceWalk,
     path:surface(path,Infinity,()=>0),radius:(x,z)=>radius(x,z+gap),
     islandPoint:(a,d)=>{const [x,z]=islandPoint(a,d);return [x,z-gap]},

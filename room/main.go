@@ -784,16 +784,16 @@ func main() {
 	}
 	r := newRoom()
 	if *database != "" {
-		r.accounts, err = openAccounts(*database)
-		if err != nil {
-			log.Fatal(err)
-		}
-		defer r.accounts.Close()
 		r.cloud, err = LoadCloudConfigFromEnv()
 		if err != nil {
 			log.Print("invalid cloud save configuration; cloud save disabled")
 			r.cloud = CloudConfig{}
 		}
+		r.accounts, err = openServerAccounts(*database, r.cloud.Enabled)
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer r.accounts.Close()
 	}
 	stop := make(chan struct{})
 	defer close(stop)

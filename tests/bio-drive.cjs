@@ -45,6 +45,9 @@ assert.equal(new URL(origin).hostname,'127.0.0.1');
     assert.equal(await page.textContent('#af span'),'图传');
     assert.equal(await page.isVisible('#bioFeed'),false);
     assert.equal(await page.isVisible('#touchPoint'),false);
+    assert.equal(await page.isVisible('#rescueOpen'),false);
+    await page.keyboard.press('l');
+    assert.ok(await page.evaluate(()=>!dialog.open&&!!cam.bio));
     assert.ok(await page.evaluate(kind=>{
       const model=World.field.scene.getObjectByName('BioModel-'+kind);
       const part=model.children[0].children[0];

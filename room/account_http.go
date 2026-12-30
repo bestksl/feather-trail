@@ -125,7 +125,7 @@ func apiOrigin(req *http.Request, local bool) bool {
 	return checkOrigin(req, local)
 }
 func (a *accounts) routes(mux *http.ServeMux, local bool) {
-	for _, op := range []string{"me", "device", "rank", "history", "register", "login", "recover", "profile", "preferences", "logout", "journal", "reset", "undo"} {
+	for _, op := range []string{"me", "device", "rank", "history", "register", "login", "recover", "profile", "preferences", "driving", "logout", "journal", "reset", "undo"} {
 		method := "POST"
 		if op == "me" || op == "rank" || op == "history" {
 			method = "GET"
@@ -167,6 +167,7 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 	ip := accountRequestIP(r, local)
 	var in accountInput
 	var device deviceRequest
+	var permit permitRequest
 	var preferenceFields map[string]json.RawMessage
 	if r.Method == "POST" {
 		kind, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -182,6 +183,9 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		if op == "device" {
 			payload = &device
 		}
+		if op == "driving" {
+			payload = &permit
+		}
 		if op == "preferences" {
 			payload = &preferenceFields
 		}
@@ -190,6 +194,9 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		}
 		if op == "preferences" && json.Unmarshal(preferenceFields["uid"], &in.UID) != nil {
 			return nil, badInput("缺少有效的用户 ID。")
+		}
+		if op == "driving" {
+			in.UID = permit.UID
 		}
 		in.Login = strings.TrimSpace(in.Login)
 		in.Name = strings.TrimSpace(in.Name)
@@ -268,7 +275,7 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		if u != nil {
 			return nil, conflict("登录状态已变化，请刷新页面。")
 		}
-		token, err = newSession(tx, op, in, c)
+		token, err = a.newSession(tx, op, in, c)
 		if err != nil {
 			return nil, err
 		}
@@ -284,6 +291,8 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 			return nil, conflict("账号已切换，请刷新页面。")
 		}
 		switch op {
+		case "driving":
+			return driverPermit(tx, permit, time.Now().UnixMilli())
 		case "logout":
 			_, err = tx.Exec("DELETE FROM sessions WHERE token=?", old)
 			old = nil
@@ -329,8 +338,10 @@ func (a *accounts) handleAccount(w http.ResponseWriter, r *http.Request, local b
 		}
 		switch op {
 		case "journal", "preferences", "reset", "undo":
-			if _, err = BumpCloudRevision(tx, u.ID, time.Now().Unix()); err != nil {
-				return nil, err
+			if !a.webOnly {
+				if _, err = BumpCloudRevision(tx, u.ID, time.Now().Unix()); err != nil {
+					return nil, err
+				}
 			}
 		}
 	}

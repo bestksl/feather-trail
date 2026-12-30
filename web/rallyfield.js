@@ -4,20 +4,41 @@ const RallyField=(()=>{
   const {sin,cos,abs,min,max,hypot}=Math;
   const by=id=>document.getElementById(id);
   const axle=1.27,track=.79,sides=[-1,1];
-  const road=(x,z)=>{
-    if(cam.place===8)return Beiyan.board(x,z)||Beiyan.district(x,z)||Beiyan.road(x,z)<2;
-    if(cam.place===7)return Heng.woodAt(x,z)||Heng.road(x,z,true)<2.25;
-    if(cam.place===4||cam.place===5)return Shushan.board(x,z)||Shushan.yard?.(x,z)||
-      (Shushan.paved?Shushan.paved(x,z):Shushan.road(x,z)<1.76);
-    const ground=World.groundKind(x,z,true);
-    return ground==='wood'||cam.place===6&&ground==='gravel';
-  };
+  // The terrain colour and the walkable area are deliberately broader than
+  // a road. Use the mapped lane widths, even on low detail and at night.
+  function road(x,z,inset=0){
+    const p=cam.place;
+    if(p===8)return Beiyan.driveLane(x,z);
+    if(p===7)return Heng.rideLane(x,z);
+    if(p===6)return Laoshan.driveLane(x,z);
+    if(p===4||p===5){
+      if(Shushan.driveLane)return Shushan.driveLane(x,z);
+      if(Shushan.carriageGap)return Shushan.carriageGap(x,z)<=0;
+      return Shushan.road(x,z)<=1.76;
+    }
+    if(p===3)return Trail.parkPath(x,z)<=1.48-inset||Trail.board(x,z,p);
+    if(p===2)return Trail.dike(x,z)<=1.48-inset||Trail.board(x,z,p)&&
+      (!inset||Trail.paiDistance(x,z)<=1.5-inset||Trail.pier2At(x,z)&&abs(x)<=1.75-inset);
+    if(p===0&&typeof TrailGS!=='undefined'&&TrailGS.active)return Trail.walkable(x,z,p);
+    return (p===0||p===1)&&(Trail.creekPath(x,z,p)<=1.48||Trail.board(x,z,p));
+  }
+  // Check at the yaw of the vehicle, not the travel vector: in a slide
+  // the outer rear tyre may reach the kerb before the front does.
+  function onRoad(x,z,s,c,pad=0){
+    const w=track+pad,dx=s*axle,dz=c*axle,u=c*w,v=s*w;
+    return road(x,z)&&road(x+dx-u,z-dz-v)&&road(x+dx+u,z-dz+v)&&
+      road(x-dx-u,z+dz-v)&&road(x-dx+u,z+dz+v);
+  }
   // Three overlapping discs for the shell; shores on several maps only
   // check a point. Verify the four tyre contacts independently of the body.
   function clear(x,z,yaw,pad=0){
+    const s=sin(yaw),c=cos(yaw);
+    return onRoad(x,z,s,c,pad)&&free(x,z,s,c,pad);
+  }
+  function free(x,z,s,c,pad=0){
     const halfTrack=track+pad;
     if(!World.clear(x,z,.91+pad))return false;
-    const s=sin(yaw),c=cos(yaw),y=World.footing(x,z);
+    const y=World.footing(x,z);
     for(const k of sides){
       const u=x+s*k*axle,v=z-c*k*axle;
       if(!World.clear(u,v,.923+pad))return false;
@@ -35,7 +56,8 @@ const RallyField=(()=>{
     let best=null,score=-Infinity;
     const base=cam.place===8&&hypot(cam.x+306,cam.z-348)<3?Math.atan2(-13,-17):cam.yaw;
     function tryPoint(x,z,loss){
-      for(const angle of [0,.42,-.42,.82,-.82,1.24,-1.24,1.57,-1.57,2.1,-2.1,2.62,-2.62,Math.PI]){
+      if(!road(x,z))return;
+      for(const angle of [0,.21,-.21,.42,-.42,.82,-.82,1.24,-1.24,1.57,-1.57,2.1,-2.1,2.62,-2.62,Math.PI]){
         const yaw=base+angle;
         if(!clear(x,z,yaw))continue;
         const s=sin(yaw),c=cos(yaw);
@@ -70,8 +92,8 @@ const RallyField=(()=>{
   function create(){
     const r=RallyDrive.create();
     r.viewYaw=cam.yaw;r.lift=0;r.elevation=0;r.hudAt=-1;r.reverseView=0;r.slope=r.bank=0;
-    r.lastX=r.soilX=cam.x;r.lastZ=r.soilZ=cam.z;
-    r.dirt=!road(cam.x,cam.z);
+    r.lastX=cam.x;r.lastZ=cam.z;
+    r.dirt=false;r.edge=0;
     return r;
   }
   // Substep both the translation and the sweep of the corners. In particular,
@@ -81,12 +103,15 @@ const RallyField=(()=>{
     const pedal=brake?-1:gas?1:forward;
     const turn=clamp(side,-1,1);
     const hand=keys.has(' ');
+    // Hold the stop while the same pedal is down. Repeated acceleration
+    // against the boundary would flicker the HUD and chatter the engine.
+    if(r.edge&&pedal*r.edge>.055&&abs(turn-r.edgeTurn)<.1){
+      RallyDrive.tick(r,turn,0,hand,false,dt);
+      r.braking=1;cam.blocked=true;return;
+    }
     const steps=Math.max(1,Math.ceil(dt*max(72,(abs(r.speed)+3)*scale/.225)));
     const h=dt/steps;
-    if(abs(cam.x-r.soilX)+abs(cam.z-r.soilZ)>.72){
-      r.dirt=!road(cam.x,cam.z);
-      r.soilX=cam.x;r.soilZ=cam.z;
-    }
+    r.edge=0;
     let x=cam.x,z=cam.z,yaw=cam.yaw;
     for(let i=0;i<steps;i++){
       RallyDrive.tick(r,turn,pedal,hand,r.dirt,h);
@@ -96,9 +121,11 @@ const RallyField=(()=>{
       x+=sin(travel)*run;z-=cos(travel)*run;
       if(!run&&yaw===yaw0)continue;
       if(i+1<steps&&abs(x-cam.x)+abs(z-cam.z)+2*abs(yaw-cam.yaw)<.11)continue;
+      const s=sin(yaw),c=cos(yaw);
+      if(!onRoad(x,z,s,c)){r.edge=run<0?-1:1;r.edgeTurn=turn}
       const grade=abs(World.footing(x,z)-World.footing(cam.x,cam.z));
-      if(grade>.255||ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,World.belowBridge(cam.x,cam.z))===ParkRoute.BLOCKED||
-        !clear(x,z,yaw)){
+      if(r.edge||grade>.255||ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,World.belowBridge(cam.x,cam.z))===ParkRoute.BLOCKED||
+        !free(x,z,s,c)){
         cam.steep=grade>.255;cam.blocked=true;
         const impact=min(1,abs(r.speed)/13),reverse=r.gear===0;
         RallyDrive.stop(r);
@@ -194,7 +221,7 @@ const RallyField=(()=>{
       by('rallyBar').style.transform='scaleX('+min(1,r.rpm/RallyDrive.limiter).toFixed(3)+')';
     }
     meter.classList.toggle('redline',r.rpm>=7200);
-    const note=cam.blocked?'倒车绕行':r.slide>.42?'漂移':r.dirt?'越野':'WRC';
+    const note=cam.blocked?(r.edge?'路沿':'倒车绕行'):r.slide>.42?'漂移':'WRC';
     if(by('rallyNote').textContent!==note)by('rallyNote').textContent=note;
   }
   return {create,clear,startPoint,drive,update,chase,shift,hud,controls,release,road,
