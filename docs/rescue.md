@@ -37,11 +37,39 @@
 
 手记按当前浏览器中的游客或登录账号单独保存。换设备、换浏览器或清除网站数据会影响续玩。手记不上传云端，不在进度里复制照片。浏览器禁用存储时会提示进度仅本次有效。原有相册遵循[图鉴与存档](guide.md#我的图鉴和存档)的设置。
 
+## 巡护任务
+
+第一章就可以从手记下方的「巡护任务」接取。一次跟进一项，可以同时做救护主线和通关后的伙伴委托。完成后点「巡护」读回信、佩戴勋章。想先回主线，在任务详情、任务列表各点一次返回。
+
+| 类别 | 任务 | 做法 |
+| --- | --- | --- |
+| 现场巡护 | 潮痕里的访客 | 在望蜀台分拣岸边物品，清走两件垃圾。 |
+| 现场巡护 | 让鸟看见窗 | 到北雁湖观鸟小屋，从左至右给三扇窗贴外侧点阵。 |
+| 现场巡护 | 河湾的两截线 | 依次到横排头听瀑滩、白鹭洲，沿金色断线辨认线轴。 |
+| 现场巡护 | 花田让一让 | 在牛角大圩风车花田给游客指路，绕开浅水和草窝。 |
+| 生态调查 | 同一片天空 | 同一张地图手动拍三种野鸟。第一张决定调查地图。 |
+| 生态调查 | 起飞之前，落地之后 | 记录飞行和非飞行两种姿态，不限先后。 |
+| 生态调查 | 水岸与树梢 | 在北雁湖拍水鸟，在大蜀山拍非水鸟。 |
+| 生态调查 | 小小食物网 | 微距拍昆虫，长焦拍野鸟。可分两次出行。 |
+| 轻行巡查 | 长椅旁的八秒 | 在金秋湖畔的湖畔长椅旁下车，关闭面板，连续静候八秒。 |
+| 轻行巡查 | 不用油的路 | 步行、骑自行车或小电驴共 300 米，沿路骑行也计入。 |
+| 轻行巡查 | 两岸一封信 | 上船前接信，乘游船或快艇去对岸，下船即交付。 |
+| 轻行巡查 | 慢过林间 | 签署[护林驾驶协议](guide.md)，手动驾驶拉力赛车在道路上以不高于 30 km/h 的速度累计走完 150 米。 |
+
+现场巡护请在站点 6 米内下车。调查只记录新拍的野鸟和昆虫，自动快门和救护中的鸟不计。重复拍同一种鸟不能补齐三个物种。换图时会记录已完成的步骤，连续静候、正在分拣的一组物品、还没交付的航次需要重新开始。
+
+### 佩戴勋章
+
+四章主线各一枚，集齐四封伙伴回信奖励一枚，每项巡护任务各一枚。前 17 枚集齐后获得「山湖守护者」。之前的章节和回信会自动计入。点「我的勋章」里的任一勋章看条件，点已获得的勋章可佩戴或摘下。佩戴后按钮上显示图案，导出纪念卡会写上勋章名。勋章和任务保存在本机当前浏览器，按游戏账号和游客分开。
+
 ## 给后续章节的作者
 
 - 在 `web/rescuebook.js` 维护角色、物种食性、病例和委托。按物种选食谱，再按个体状态决定这次是否需要食物。蓝环回访展示同一物种的不同处理方式。已有章节和签章按下标存档，调整顺序或改变旧章节完成条件时要迁移旧存档。
 - 在 `web/rescue.js` 绑定站点和交互距离，`web/rescuescene.js` 负责人物、任务鸟及放归表现，`web/rescuefood.js` 负责采集。新的交互要同时检查地点、目标个体、当前阶段和本次操作对应的进度版本。路标本身不会推进章节。
 - `web/rescuestart.js` 负责按需加载。普通线上单人探索无手记存档时，首次打开才请求剧情包。离线版已内嵌。手记存档键为 `FieldAccount.key('wing-rescue-v1')`，未知格式保留原值。扩展章节时还要检查 `web/rescueprint.js` 的版面以及小屏显示。
+
+- `web/patrolbook.js` 声明巡护任务、分类、证据和勋章，`web/patrol.js` 接收手动快门、微距入册、移动和靠岸事件。巡护进度独立保存在 `FieldAccount.key('wing-patrol-v1')`，签署与暂扣记录另存。任务和勋章图案与主线共用按需加载包。
+- 驾驶协议按玩家保存在 `wrc-forest-v1`。账号服务支持该版本时，点火核对、签署和暂扣走 `POST /api/driving`，服务端按账号和时间校验，车辆不持续上报位置。游客、旧服务和离线版只在本机检查。
 
 在仓库根目录执行以下命令。浏览器测试使用本地构建与模拟接口，不改动生产数据。
 
@@ -49,6 +77,15 @@
 npm run build
 npm run build:online
 npm run test:rescue
+npm run test:patrol
+node tests/isolated.cjs tests/rescue-field.cjs --online --home --all-jobs --marathon
+node tests/isolated.cjs tests/patrol-field.cjs --online --full --ride
+node tests/isolated.cjs tests/patrol-field.cjs --online --camera
+node tests/isolated.cjs tests/patrol-field.cjs --offline --portrait --trips
+python3 tests/loopback.py tests/ranger-field.cjs
+mkdir -p work
+(cd room && go build -o ../work/patrol-room . && go test ./...)
+node tests/isolated.cjs tests/ranger-account.cjs
 node tests/isolated.cjs tests/rescue-field.cjs --online --ride --all-jobs --retry --lag --storage
 node tests/isolated.cjs tests/rescue-field.cjs --offline --portrait --jobs --home --winter
 node tests/isolated.cjs tests/rescue-field.cjs --compact --observe-only

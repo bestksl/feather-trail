@@ -2,7 +2,7 @@
 // wildlife population, call tracker and multiplayer room stay independent.
 const RescueScene=(()=>{
   const T=THREE,pi=Math.PI,quiet=matchMedia('(prefers-reduced-motion: reduce)');
-  let scene,body,crate,line,bin,staff,subject,home,key,showBird=false,flight=null;
+  let scene,body,crate,line,bin,staff,visitor,subject,home,key,showBird=false,flight=null;
   let stamp=-1,token=0,hasImage=false,loadError=false;
   const ledges=new Map();
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -11,14 +11,14 @@ const RescueScene=(()=>{
     // World owns disposal of the objects still attached to its scene.
     ledges.clear();
     bin?.material.map.dispose();bin=null;
-    scene=body=crate=line=staff=subject=home=key=flight=null;
+    scene=body=crate=line=staff=visitor=subject=home=key=flight=null;
     token++;hasImage=showBird=loadError=false;stamp=-1;
   }
   function hide(){
     body?.hide();
     for(const obj of [crate,line,bin])if(obj)obj.visible=false;
     for(const mesh of ledges.values())mesh.visible=false;
-    staff=subject=home=key=flight=null;
+    staff=visitor=subject=home=key=flight=null;
     hasImage=showBird=loadError=false;stamp=-1;token++;
   }
   // Prefer an open patch beside the path, out of the approach line. Probe
@@ -33,6 +33,18 @@ const RescueScene=(()=>{
       }
     }
     return {x:p.x,y:World.footing(p.x,p.z),z:p.z};
+  }
+  // Use one rig for both journals. Visiting a field station temporarily
+  // shows its contact without discarding the current rescue or its bird.
+  function dispatch(p,role,person){
+    if(scene!==World.field.scene){detach();scene=World.field.scene}
+    if(visitor?.station===p&&visitor.role===role)return;
+    const at=nearby(p,2.95,(p.yaw??0)-.75,1.45);
+    visitor={...at,role,person,station:p,id:person.pose,skin:person.skin,pose:person.pose,
+      duty:role,lod:2,yaw:Math.atan2(p.x-at.x,at.z-p.z),pitch:0,step:0,signal:0,look:0};
+  }
+  function withdraw(){
+    if(visitor){visitor=null;body?.hide();stamp=-1}
   }
   function setup(s,base,worker,target,caseKey){
     if(scene!==World.field.scene){detach();scene=World.field.scene}
@@ -247,8 +259,10 @@ const RescueScene=(()=>{
     mesh.name=tit?'巡护 · 林缘折枝':'巡护 · 火山岩落叶台';mesh.receiveShadow=true;
     scene.add(mesh);return mesh;
   }
+  const contact=()=>visitor??staff;
   function tick(t,s){
-    if(!home)return;
+    if(!home&&!visitor)return;
+    const staff=contact();
     const rangeToStaff=staff?dist(cam,staff):Infinity,close=rangeToStaff<26;
     if(close){
       if(!body)body=PeerBody.create(scene,1);
@@ -268,7 +282,7 @@ const RescueScene=(()=>{
         staff.pitch=-.22*(1-staff.signal)*(.68+.32*Math.cos(t*.94));
         body.update([staff],World.footing);
       }
-    }else if(stamp>=0){body.hide();stamp=-1;staff.greeting=null}
+    }else if(stamp>=0){body.hide();stamp=-1;if(staff)staff.greeting=null}
     if(!subject)return;
     const range=dist(cam,subject);
     if(subject.ledge&&showBird){
@@ -382,8 +396,8 @@ const RescueScene=(()=>{
       action,wing:action.wing,dx:Math.cos(dir),dz:Math.sin(dir)});
     return p;
   }
-  return {setup,hide,detach,revisit,tick,sample,path,release,blocks:ray=>body?.blocks(ray)??false,
-    get active(){return showBird&&hasImage},get person(){return staff},get bird(){return subject},
+  return {setup,hide,detach,revisit,dispatch,withdraw,get dispatched(){return !!visitor},tick,sample,path,release,blocks:ray=>body?.blocks(ray)??false,
+    get active(){return showBird&&hasImage},get person(){return contact()},get bird(){return subject},
     get failed(){return loadError},get leaving(){return flight},
     finished:t=>flight&&t-flight.start>=flight.duration+flight.lead};
 })();

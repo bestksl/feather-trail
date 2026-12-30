@@ -61,9 +61,9 @@ const RescueJournal=(()=>{
   }
   function visit(){
     if(!entry){
-      entry=$('rescueOpen');entry.onclick=open;
+      entry=$('rescueOpen');entry.onclick=PatrolBoard.open;
       tag=document.createElement('button');tag.type='button';tag.id='patrolTag';tag.hidden=true;
-      tag.onclick=()=>{if(bankHost&&allowed()&&done()&&scene.revisit())jobs();else open()};tag.setAttribute('aria-haspopup','dialog');camera.append(tag);
+      tag.onclick=()=>{if(scene.dispatched)PatrolBoard.talk();else if(bankHost&&allowed()&&done()&&scene.revisit())jobs();else open()};tag.setAttribute('aria-haspopup','dialog');camera.append(tag);
       window.addEventListener('storage',event=>{
         if(event.key!==saveKey&&event.key!==null)return;
         if(refresh()&&dialog.open&&dialog.className.startsWith('rescue'))dialog.close();
@@ -81,6 +81,7 @@ const RescueJournal=(()=>{
     entry.dataset.active=String(!!started());
     delete entry.dataset.near;
     entry.title='归野手记 · '+(label||'救护主线')+' (L)';
+    PatrolBoard.visit(s);
     if(local())prepare();
   }
   function shore(index){
@@ -137,8 +138,9 @@ const RescueJournal=(()=>{
   }
   function completeFlight(t){
     if(!scene.finished(t))return;
+    const award=PatrolBook.medals[s.chapter].title;
     if(change({kind:'departed'})){
-      audio.success();toast('放归完成 · 点「主线」读回信',3300);
+      audio.success();toast('获得「'+award+'」勋章 · 点主线读回信',3300);
     }
   }
   function update(t){
@@ -147,6 +149,7 @@ const RescueJournal=(()=>{
       if(!allowed())leave();
       sync();
     }
+    PatrolBoard.tick(t,local());
     if(!local()){
       if(cam.place===8&&allowed()&&done()&&(t<latest||latest<0||t-latest>.24)){
         latest=t;
@@ -168,7 +171,7 @@ const RescueJournal=(()=>{
       if(entry.dataset.near!==canTalk)entry.dataset.near=canTalk;
       const status=entry.lastChild;
       const label=scene.leaving?(t-scene.leaving.start<scene.leaving.lead?'觅食':'起飞'):canTalk==='false'&&d>2?Math.round(World.metres(d))+' 米':stepName();
-      if(status.textContent!==label)status.textContent=label;
+      if(!PatrolBoard.tracking&&status.textContent!==label)status.textContent=label;
     }
     scene.tick(t,s);
     if(scene.leaving){
@@ -181,12 +184,12 @@ const RescueJournal=(()=>{
     }
   }
   function showTag(){
-    let p=bankHost??scene.person;
+    let p=scene.dispatched?scene.person:bankHost??scene.person;
     if(!p&&patches&&near&&current().site===8&&distance(near)<16){
       const [x,z]=BeiyanLife.banks[near.index];
       p=near.staff??={x,z,y:World.footing(x,z)-.6,person:near.index===0?book.people.angler:{name:'岸钓志愿者'}};
     }
-    const canSpeak=bankHost?ready&&allowed()&&!cam.ride&&!cam.aboard&&!FieldDrive.cruise:active();
+    const canSpeak=bankHost||scene.dispatched?ready&&allowed()&&!cam.ride&&!cam.aboard&&!FieldDrive.cruise:active();
     if(!p||hold||travel||!canSpeak||FieldMap.visible||Scouting.active||scene.leaving||FieldInsects.searching||
        distance(p)>14||dialog.open){if(!tag.hidden)tag.hidden=true;return}
     const at=World.bearing(p.x,p.y+1.93,p.z);
@@ -197,7 +200,7 @@ const RescueJournal=(()=>{
     if(v.z>1||v.z< -1||x<cam.w*.23||x>cam.w*.77||y<cam.h*.145||y>cam.h*.72){
       if(!tag.hidden)tag.hidden=true;return;
     }
-    const name=p.person.name+(bankHost?' · 委托':reaches()?' · 对话':'');
+    const name=p.person.name+(scene.dispatched?' · 巡护':bankHost?' · 委托':reaches()?' · 对话':'');
     if(tag.textContent!==name)tag.textContent=name;
     if(tag.hidden)tag.hidden=false;
     const transform='translate('+x+'px,'+y+'px) translate(-50%,-100%)';
@@ -206,8 +209,8 @@ const RescueJournal=(()=>{
   let projected;
   function evidence(dt,frame){
     if(!entry)return;
-    if(bankHost){showTag();return}
-    if(!local())return;
+    if(bankHost||scene.dispatched){showTag();return}
+    if(!local()){if(!tag.hidden)tag.hidden=true;return}
     showTag();
     if(!active()||FieldMap.visible||travel||document.hidden||scene.leaving){steady=0;return}
     const watching=s.phase==='observe',tracing=s.phase==='gather'&&book.isLeaf(s)&&s.trace===null&&!winterBox();
@@ -231,6 +234,7 @@ const RescueJournal=(()=>{
     return change({kind:'stamp',proof,place:cam.place});
   }
   function photo(b,capture){
+    PatrolBoard.photo(b,capture);
     if(s?.job!=null){
       if(!b.caseBird&&stamp({type:'bird',bird:b.id,capture,flying:b.flight,waterside:Wildlife.waterside(b.id)}))
         flashStamp();
@@ -240,9 +244,10 @@ const RescueJournal=(()=>{
     change({kind:'observe',bird:b.id,method:'camera',capture});
   }
   function macro(p){
+    const logged=PatrolBoard.macro(p);
     if(s?.job!=null&&p.place===cam.place&&stamp({type:'macro',micro:p.id,insect:p.insect})){flashStamp();return 'stamp'}
     if(!s||!local()||!book.isLeaf(s)||winterBox()||s.phase!=='gather'||s.trace!==null||p.place!==cam.place||
-       !book.canTrace(p.insect)||FieldInsects.current?.id!==p.insect||!reaches())return false;
+       !book.canTrace(p.insect)||FieldInsects.current?.id!==p.insect||!reaches())return logged?'patrol':false;
     return change({kind:'trace',id:p.insect})?'trace':false;
   }
   function aim(p,height){
@@ -386,7 +391,7 @@ const RescueJournal=(()=>{
     }).join('')+'</div>';
   }
   function banner(){
-    return '<div class="storyTools">'+button('storyLog','巡护档案 · '+s.records.length+'/4','storySub')+
+    return '<div class="storyTools">'+PatrolBoard.footer()+button('storyLog','巡护档案 · '+s.records.length+'/4','storySub')+
       (done()?button('storyCard','巡护纪念卡','storySub'):'')+
       (started()?button('storyPause','暂停主线','storySub'):'')+
       '<small>'+(volatile?'当前进度仅本次有效':FieldAccount.user?'本机 · 此账号':'本机 · 游客')+'</small></div>';
@@ -395,6 +400,7 @@ const RescueJournal=(()=>{
     const mark=s.stamps.at(-1);
     entry.lastChild.textContent='新回信';
     entry.title='巡护委托 · '+book.jobs[mark.job].label+' 已完成';
+    if(s.stamps.length===book.jobs.length&&!hold&&!Macro.active)toast('四封回信到齐 · 获得「四方回信」勋章');
   }
   async function macroMemory(mark){
     const insect=MacroField.species[mark.insect];
@@ -443,7 +449,7 @@ const RescueJournal=(()=>{
     }
   }
   function log(){
-    const crew=Object.entries(book.people).map(([id,p])=>{
+    const crew=Object.entries(PatrolBook.people).map(([id,p])=>{
       const line=id==='angler'&&s.records.length?'你带回了它的第一份鱼虾。他一直记着湖 01。':
         id==='doctor'&&s.records.length?'和你一起放归了 '+Math.min(3,s.records.length)+' 只鸟。':
         id==='naturalist'&&s.records[1]?'她把找到山雀食物的那片叶子夹进了手记。':
@@ -456,7 +462,7 @@ const RescueJournal=(()=>{
         '</strong><small>'+c.place+' · '+(r.proof==='camera'?'照片记录':'现场观察')+' · '+new Date(r.when).toLocaleDateString('zh-CN')+
         '</small></span><b>›</b></button>';
     }).join('');
-    panel('巡护档案',done()?'山湖巡护员':'山湖救护站',
+    panel('巡护档案',PatrolBoard.title||(done()?'山湖巡护员':'山湖救护站'),
       '<div class="storyRecords"><div><h3>我的记录</h3>'+(records||'<p>第一封放归回信会收藏在这里。</p>')+
       '</div><div><h3>一起巡护的人</h3><ul>'+crew+'</ul></div></div>'+
       '<p class="storyFine">手记按玩家保存在本机，离开游戏不扣进度。游戏中的食物交给救护站检查。现实中遇见受伤的野鸟，请联系专业救护人员，不自行投喂。</p>',
@@ -485,9 +491,11 @@ const RescueJournal=(()=>{
   }
   function open(){
     if(!ready||!entry||!allowed()||FieldMap.visible||Macro.active||KitSwap.busy)return;
-    RescueFood.stop();refresh();
+    RescueFood.stop();refresh();PatrolBoard.flush();PatrolBoard.storyFirst();
+    const letter=entry.lastChild.textContent==='新回信';
+    sync();
     if(local()){if(!home)prepare();choosePoint()}
-    if(done()&&entry.lastChild.textContent==='新回信'){sync();jobs();return}
+    if(done()&&letter){jobs();return}
     const c=current(),n=s.chapter,rev=s.revision;
     const phase=s.phase;
     const person=s.job==null&&near?.index>0&&phase==='gather'&&c.site===8?
@@ -512,7 +520,7 @@ const RescueJournal=(()=>{
     }else if(phase==='offer'){
       title=c.place+'的来讯';text=c.brief;
       main('接下任务',advance('accept'));
-      hint='随时可暂停，照常拍鸟。进度保存在这台设备上。';
+      hint='可随时暂停。完成本章能获勋章，也可以先接巡护任务。';
     }else if(phase==='done'){
       title=done()?'山湖巡护员':'收到回信 · '+c.reward;text=c.note;
       if(done()){
@@ -605,8 +613,9 @@ const RescueJournal=(()=>{
       b.onclick=()=>{if(s.records[i])memory(i,open);else open()};
     }
     if($('storyPause'))$('storyPause').onclick=()=>{change({kind:'pause'},rev);dialog.close();toast('主线已暂停 · 随时可继续')};
-    $('storyLog').onclick=log;
+    PatrolBoard.bind();$('storyLog').onclick=log;
     if($('storyCard'))$('storyCard').onclick=()=>RescuePrint.open(s,open);
   }
-  return {open,visit,leave,update,evidence,photo,macro,get following(){return !!view}};
+  return {open,home:PatrolBoard.open,visit,leave(){PatrolBoard.leave();leave()},update,evidence,photo,macro,
+    motion:PatrolBoard.motion,ferry:PatrolBoard.ferry,get following(){return !!view}};
 })();

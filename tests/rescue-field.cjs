@@ -1,4 +1,4 @@
-// node tests/isolated.cjs tests/rescue-field.cjs [--online | --offline] [--portrait | --compact] [--ride] [--jobs | --all-jobs] [--retry] [--lag] [--home] [--winter] [--storage] [--observe-only]
+// node tests/isolated.cjs tests/rescue-field.cjs [--online | --offline] [--portrait | --compact] [--ride] [--jobs | --all-jobs [--marathon]] [--retry] [--lag] [--home] [--winter] [--storage] [--observe-only]
 // All browser traffic is fulfilled locally. --ride actually rides every leg;
 // the short run only relocates the player after checking the navigation pin.
 'use strict';
@@ -358,6 +358,10 @@ const shots=process.env.XY_RESCUE_SHOTS;
       await snap('15-reward');
       console.log('PASS cross-map commission: auto photos excluded, manual wharf shot stamped and linked');
       if(on('all-jobs'))await require('./rescue-patrol.cjs')({p,tap,open,get,save,entered,snap,url,side,viewport,shots});
+    }
+    if(on('marathon')){
+      assert.ok(on('all-jobs'),'The marathon starts after all partner commissions');
+      await require('./patrol-field.cjs')(p);
     }
     assert.deepEqual(errors,[]);
     console.log('PASS four rescue cases, two proof paths, retry, reload, release, photo return and commissions',viewport);

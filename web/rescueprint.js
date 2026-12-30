@@ -78,7 +78,7 @@ const RescuePrint=(()=>{
     }
     text(art?'图鉴绘本':habitats[item.place][0]+'  ·  游戏实拍',972,825,26,500,sage,'right');
     text('归野手记',1048,250,86,700,dark,'left','"Songti SC", "Noto Serif CJK SC", serif');
-    text('山湖巡护员',1054,323,42,600,red);
+    text(PatrolBoard.title||'山湖巡护员',1054,323,42,600,red);
     text('三次放归，一次重逢。',1054,389,32);
     line(1054,438,482);
     const stamps=s.stamps||[];

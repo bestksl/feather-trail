@@ -97,7 +97,11 @@ module.exports=async function patrol({p,tap,open,get,save,entered,snap,url,side,
   await tap('stampShot2');await p.locator('#surveyPic').waitFor({state:'visible'});
   assert.ok(await p.evaluate(()=>$('surveyPic').naturalWidth>800));
   await snap('18-macro-original');await tap('back');
-  await tap('back');await tap('storyCard');
+  await tap('back');await tap('patrolMedals');
+  assert.equal(await p.locator('[data-medal].lit').count(),5,'four chapters + a full set of partner letters');
+  await tap('[data-medal="letters"]');await tap('wearPin');
+  assert.equal(await p.evaluate(()=>PatrolBoard.title),'四方回信');
+  await tap('back');await tap('back');await tap('storyCard');
   await p.locator('#cardSave:enabled').waitFor();
   assert.match(await p.innerText('#cardCaption'),/收齐/);
   await snap('19-finished');

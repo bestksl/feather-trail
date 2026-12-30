@@ -168,3 +168,121 @@
  .postcard>div{gap:8px}
  .storyTools .storySub{padding-inline:5px}
 }
+
+/* Patrol pages share the journal binding and a single scrolling surface. */
+#rescueOpen .fieldPin{width:23px;height:23px}
+.storyTools{flex-wrap:wrap;gap:3px 16px}
+.storyTools button{flex:none}
+.patrolNav,.patrolFoot,.taskSteps,.taskProgress,.pinTray h3{display:flex;align-items:center}
+.patrolNav{gap:16px;margin:0 0 16px}
+.patrolNav button{padding:0 4px;min-height:39px;gap:9px;flex:1;white-space:nowrap;
+ color:#cadace;border-bottom:2px solid #ffffff21;font-weight:570}
+.patrolNav [aria-pressed=true]{border-color:#efc981;color:#ffe2a7}
+.patrolNav small,.pinTray h3 small{font:12px var(--mono);opacity:.82}
+.patrolCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.patrolCard{display:grid;grid-template-columns:55px auto 1fr;grid-template-rows:1fr auto;align-items:center;
+ text-align:left;border:1px solid #aecab736;background:#142d27;border-radius:13px;gap:3px 12px;padding:16px 14px;color:#f7f3db}
+#panel .patrolCard .fieldPin{height:auto;grid-area:1/1/3/2;width:100%;align-self:center}
+.patrolCard>span{display:contents}
+.patrolCard strong{grid-area:1/2/2/3;font-size:16px;font-weight:580}
+.patrolCard small{grid-area:2/2/3/4;font-size:13px;line-height:1.5;color:#bbd1c5}
+.patrolCard em{grid-area:1/3/2/4;justify-self:end;font-style:normal;white-space:nowrap;color:#c5dea2;font-size:12px}
+.patrolCard[aria-pressed=true]{background:#214236;border-color:#d7c98a}
+.patrolCard[aria-pressed=true] em,.patrolFoot .storySub{color:#ffe2a7}
+.patrolFoot{justify-content:space-between;gap:12px;margin-top:9px}
+.patrolFoot small{line-height:1.5;color:#b6cdc0;font-size:13px}
+.patrolFoot button{white-space:nowrap;flex:none}
+.taskTicket{display:grid;align-items:stretch;grid-template-columns:27% minmax(0,1fr);gap:26px;padding:4px 0}
+.taskEmblem{display:flex;flex-direction:column;align-items:center;justify-content:center;
+ padding:14px;border:1px solid #d5e9c424;border-radius:14px;gap:3px;
+ background:radial-gradient(ellipse at 50% 40%,#94ae7d22,transparent 72%),repeating-radial-gradient(circle at 50% 40%,#bbd7bb0c,#bbd7bb0c 1px,transparent 1px,transparent 12px),#102a24}
+#panel .taskEmblem .fieldPin{height:auto;width:min(94%,120px);margin-bottom:8px;filter:drop-shadow(0 4px 6px #06191361)}
+.taskEmblem small{color:#bdd2c4;font-size:12px}
+.taskEmblem b{color:#f8db9c;font-weight:550;letter-spacing:.08em}
+.taskSteps{flex-wrap:wrap;gap:5px;margin-top:12px}
+.taskSteps span{padding:4px 8px;font-size:13px;color:#c9d7cd;border-radius:6px;background:#102822}
+.taskSteps .filled{color:#d2edae}
+.taskProgress{margin-top:10px;gap:14px}
+.taskProgress progress{width:54%;height:7px;accent-color:#d9c18a;border-radius:6px;overflow:hidden}
+.taskProgress progress::-webkit-progress-bar{background:#0d211b}
+.taskProgress progress::-webkit-progress-value{background:#e4c17a}
+.taskProgress b{font-size:13px;color:#e4cf98;font-weight:500}
+.pinTray{padding:12px 0;display:grid;grid-template-columns:14% minmax(0,1fr);align-items:center;border-top:1px solid #d5ecd423}
+#panel .pinTray h3{flex-direction:column;align-items:flex-start;gap:8px;margin:0;font-size:15px;color:#e4d8ab;font-weight:550}
+.pinTray>div{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.pinTray:not(:first-of-type)>div{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pinTray button{flex-direction:column;padding:4px 1px;gap:3px;min-width:0;white-space:nowrap;color:#f3e7c4;font-size:13px;
+ border:1px solid transparent;border-radius:10px}
+#panel .pinTray .fieldPin{width:min(62px,82%);height:auto}
+.pinTray button.dim{color:#b6c7bc}
+.pinTray [aria-pressed=true]{border-color:#e2bc75;background:#80634340}
+.pinTray button:hover,.patrolCard:hover{background-color:#335041}
+#dialog.patrolPanel .patrolFoot:first-child{margin:0 0 4px}
+.workbench{margin-bottom:8px}
+#workHint{color:#f1e6c3;font-size:15px;line-height:1.55;margin:0 0 11px}
+.taskScene{width:100%;position:relative;display:grid;border-radius:11px;overflow:hidden;isolation:isolate}
+#panel .taskScene>svg{height:auto;display:block;grid-column:1/-1;width:100%}
+.taskScene button{border-radius:9px;flex-direction:column;font-weight:550;font-size:14px;gap:4px;min-height:40px;color:#ffe7ad}
+#panel .taskScene button svg{height:auto;width:100%;pointer-events:none}
+.taskScene button:focus-visible{outline-offset:-3px;outline:3px solid #f9d078}
+.taskScene.bank{grid-template-columns:repeat(4,1fr);padding-top:7%;background:#c9b68d}
+#panel .taskScene.bank>svg{position:absolute;inset:0;z-index:-1;width:100%;height:100%}
+.taskScene.bank button{padding:6% 13% 9%;gap:2px;color:#253526}
+.taskScene.bank button.removed{visibility:hidden}
+.taskScene.pane,.taskScene.path{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.taskScene.pane button,.taskScene.path button{background:#29473c;padding-bottom:6px}
+.taskScene.pane span{padding-top:5px}
+.taskScene.line button{position:absolute;right:1.4%;background:#1b4037;border:1px solid #d7bf83;width:12%;min-width:64px;
+ height:26%;min-height:30px;transform:translateY(-50%)}
+.taskScene.line button:nth-of-type(1){top:18.5%}
+.taskScene.line button:nth-of-type(2){top:49.5%}
+.taskScene.line button:nth-of-type(3){top:81%}
+.taskScene.path button{padding:3px}
+@media (max-height:550px),(max-width:550px){
+ .storyTools{gap:1px 12px}
+ .storyTools small{font-size:11px}
+ .patrolNav{margin-bottom:9px}
+ .patrolNav button{min-height:34px;font-size:14px}
+ .patrolCards{gap:8px}
+ .patrolCard{grid-template-columns:45px auto 1fr;gap:2px 9px;padding:12px}
+ .patrolCard strong{font-size:15px}
+ .patrolCard small,.patrolFoot small{font-size:12px}
+ .patrolFoot{margin-top:4px}
+ .taskTicket{gap:16px}
+ #panel .taskEmblem .fieldPin{width:min(84%,97px)}
+ .taskSteps{margin-top:8px}
+ .taskSteps span{font-size:12px}
+ .pinTray{padding:4px 0}
+ #panel .pinTray .fieldPin{width:36px}
+ .pinTray button{font-size:12px;padding:2px 1px}
+ .pinTray:not(:first-of-type) button{flex-direction:row;gap:7px;text-align:left;justify-content:flex-start;padding:6px}
+ #panel .pinTray h3{font-size:13px}
+ #workHint{font-size:14px;margin-bottom:7px}
+ #panel .taskScene.path>svg{max-height:calc(var(--field-h) - 165px)}
+}
+@media (max-width:660px),(max-height:660px) and (orientation:portrait){
+ .patrolNav{gap:7px}
+ .patrolNav button{font-size:13px;gap:6px}
+ .patrolCard{grid-template-columns:34px auto 1fr;gap:2px 6px;padding:9px}
+ .patrolCard strong{font-size:14px}
+ .patrolCard em{font-size:11px}
+ .patrolCard small{font-size:11px}
+ .pinTray>div{gap:3px}
+ .pinTray button{font-size:11px}
+ .pinTray:not(:first-of-type){padding:2px 0}
+ .pinTray:not(:first-of-type) button{padding:3px;gap:4px}
+ #panel .pinTray:not(:first-of-type) .fieldPin{width:30px}
+ #dialog.patrolPanel .patrolFoot:first-child .storySub{min-height:30px}
+ .taskEmblem{padding:9px}
+ .taskEmblem b{font-size:13px}
+ .taskScene button{font-size:12px}
+ .storyTools small{display:none}
+}
+@media (max-width:510px) and (orientation:landscape){
+ .patrolCards{grid-template-columns:1fr}
+ .pinTray>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .pinTray:not(:first-of-type)>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .taskTicket{grid-template-columns:minmax(0,1fr)}
+ .taskEmblem{flex-direction:row;gap:9px}
+ #panel .taskEmblem .fieldPin{width:48px;margin:0}
+}

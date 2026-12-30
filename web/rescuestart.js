@@ -1,7 +1,7 @@
 // Only this entry point ships in the initial field bundle. The offline
 // edition and the source tree already have all the journal scripts.
 const Rescue=(()=>{
-  const slot='wing-rescue-v1',src=document.documentElement.dataset.rescue;
+  const slot='wing-rescue-v1',patrolSlot='wing-patrol-v1',src=document.documentElement.dataset.rescue;
   let journal,entry,here=false,loading=false,requested=false,waiting=null;
   // A fast first exposure can arrive before a saved commission downloads.
   // Hold only subject metadata for that outing, never photos or stale tasks.
@@ -11,10 +11,14 @@ const Rescue=(()=>{
     if(!waiting.events.some(([k,b])=>kind===k&&record.id===b.id&&record.flight===b.flight))
       waiting.events.push([kind,{id:record.id,flight:record.flight,place:record.place,insect:record.insect},id]);
   }
+  function ferry(port,depart){
+    if(journal){journal.ferry(port,depart);return}
+    if(waiting&&available()&&waiting.events.length<12)waiting.events.push(['ferry',port,depart]);
+  }
   function flush(){
     const pending=waiting;waiting=null;
     if(!pending||!pending.events.length||!available()||pending.key!==FieldAccount.key(slot))return;
-    try{if(localStorage.getItem(pending.key)!==pending.raw)return}catch{return}
+    try{if(localStorage.getItem(pending.key)!==pending.raw||localStorage.getItem(pending.other)!==pending.patrol)return}catch{return}
     for(const [kind,b,id] of pending.events)journal[kind](b,id);
   }
   const available=()=>!LiveRoom.self&&!BirdRace.running;
@@ -30,7 +34,7 @@ const Rescue=(()=>{
     window.removeEventListener('storage',resume);
     if(here){
       journal.visit();flush();
-      if(requested&&ready&&!dialog.open&&available()&&!hold&&!travel)journal.open();
+      if(requested&&ready&&!dialog.open&&available()&&!hold&&!travel)journal.home();
     }
     requested=false;
   }
@@ -46,13 +50,13 @@ const Rescue=(()=>{
   }
   function resume(event){
     if(!here||journal)return;
-    const key=FieldAccount.key(slot);
-    if(event&&event.key!==key&&event.key!==null)return;
+    const key=FieldAccount.key(slot),other=FieldAccount.key(patrolSlot);
+    if(event&&event.key!==key&&event.key!==other&&event.key!==null)return;
     waiting=null;
-    let raw;
-    try{raw=localStorage.getItem(key)}catch{return}
-    if(!raw)return;
-    try{if(JSON.parse(raw)?.job!=null)waiting={key,raw,events:[]}}catch{}
+    let raw,patrol;
+    try{raw=localStorage.getItem(key);patrol=localStorage.getItem(other)}catch{return}
+    if(!raw&&!patrol)return;
+    try{if(JSON.parse(raw)?.job!=null||JSON.parse(patrol)?.active)waiting={key,raw,other,patrol,events:[]}}catch{}
     load();
   }
   function visit(){
@@ -67,7 +71,7 @@ const Rescue=(()=>{
     else resume();
   }
   function open(){
-    if(journal){journal.open();return}
+    if(journal){journal.home();return}
     if(!here||!ready||!available()||FieldMap.visible||Macro.active||KitSwap.busy)return;
     requested=true;load();
   }
@@ -79,7 +83,9 @@ const Rescue=(()=>{
     if(journal)journal.update(t);
     else if(here&&entry.hidden===available())entry.hidden=!entry.hidden;
   }
-  return {slot,visit,leave,open,update,
+  return {slot,patrolSlot,visit,leave,open,update,
+    motion:(dt,d,elapsed)=>journal?.motion(dt,d,elapsed),
+    ferry,
     photo:(b,id)=>journal?journal.photo(b,id):queue('photo',b,id),
     macro:p=>journal?journal.macro(p):queue('macro',p),
     evidence:(dt,frame)=>journal?.evidence(dt,frame),get following(){return !!journal?.following}};

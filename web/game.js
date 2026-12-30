@@ -881,6 +881,7 @@ function advance(dt,now,elapsed=dt){
     const [side,back]=Handling.walk(rig,dx,dy,dt,reduced.matches);
     moved=World.walk(side,-back,dt,!!hold,keys.has('slow'));
   }
+  Rescue.motion(dt,moved,elapsed);
   if(cam.ride||cam.aboard)cam.jumpTime=0;
   if(!cam.jumpTime&&jump.classList.contains('airborne'))jump.classList.remove('airborne');
   CallTrail.tick(elapsed,!!(dx||dy||moved>0||travel||Pursuit.bursting));

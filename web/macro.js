@@ -585,7 +585,7 @@ const Macro=(()=>{
       r.querySelector('img').src=photo.thumb;
       const record=result.first?'新图鉴':result.record?'新纪录':'已保存';
       r.querySelector('span').innerHTML='<b>'+species[photo.insect].name+(photo.flight?' · 飞版':'')+'　'+photo.score+' 分</b><small>'+
-        (traced==='stamp'?'巡护委托已完成 · 回到主线读回信':traced?'找到食痕 · 收起微距，点「主线」翻看叶背':result.transient?'仅本次有效，请及时备份':record+' · '+photo.note)+'</small>';
+        (traced==='patrol'?'已记录昆虫 · 回到巡护查看进度':traced==='stamp'?'巡护委托已完成 · 回到主线读回信':traced?'找到食痕 · 收起微距，点「主线」翻看叶背':result.transient?'仅本次有效，请及时备份':record+' · '+photo.note)+'</small>';
       r.classList.toggle('temporary',!!result.transient);
       r.hidden=false;clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>r.hidden=true,5200);
     }catch(error){

@@ -87,13 +87,29 @@ const RoadPatrol=(()=>{
     return !!p.signed&&!rule.left(p)&&!LiveRoom.self&&!BirdRace.running;
   }
   function enter(){
+    reset();
     const id=cam.place;
     const pins=id===4||id===5?Shushan.stations:id===6?Ferry.stops[Ferry.port].map((_,i)=>Ferry.station(i)):Trail.parks[id]?.stations||[];
     trip={near:rule.reserve(pins,ParkRoute.units(id)),over:0,peak:0,caption:null,identity:rule.slot()};
     external=false;
+    if(rule.shared())trip.refresh=setInterval(checkDriver,90000);
     by('ecoLimit').hidden=true;
   }
-  function reset(){trip=null;by('ecoLimit').hidden=true}
+  function reset(){
+    if(trip?.refresh!=null)clearInterval(trip.refresh);
+    trip=null;by('ecoLimit').hidden=true;
+  }
+  // A second signed-in device may have been stopped while this one was
+  // already driving. Check only during that drive, never in a render frame.
+  function checkDriver(){
+    const run=trip;
+    if(!run||run.checking||!rule.shared()||document.hidden)return;
+    if(rule.slot()!==run.identity){external=true;return}
+    run.checking=true;
+    rule.sync().then(p=>{
+      if(run===trip&&(!p.signed||rule.left(p)))external=true;
+    }).catch(()=>{}).finally(()=>{run.checking=false});
+  }
   function zone(x,z,dirt){return trip.near(x,z)?1:dirt?2:0}
   // Apply the quiet zone caps *before* the route's braking pass. Skip dense
   // intermediate knots when testing the road surface on long approaches.
@@ -134,13 +150,14 @@ const RoadPatrol=(()=>{
     const p=rule.read();
     if(p.pending&&rule.left(p))rule.sync().catch(()=>{});
   }
-  window.addEventListener('online',reconnect);
+  window.addEventListener('online',()=>{if(trip)checkDriver();else reconnect()});
+  document.addEventListener('visibilitychange',()=>{if(trip&&!document.hidden)checkDriver()});
   function changed(e){
     if(!trip||e?.key&&e.key!==trip.identity)return;
     external=true;
   }
   window.addEventListener('storage',changed);
-  window.addEventListener('pageshow',changed);
+  window.addEventListener('pageshow',e=>{changed(e);if(e.persisted)checkDriver()});
   document.addEventListener('visibilitychange',changed);
   // The ranger and stationary car are a short staged view of the exact
   // stopping point. No traffic agents are simulated during ordinary play.
