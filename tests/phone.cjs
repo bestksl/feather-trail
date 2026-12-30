@@ -102,7 +102,9 @@ url.searchParams.set('map','woods');
   await p.tap('#home');await p.waitForTimeout(180);
   // Generate a complete visit, including the local flock's perch reservations.
   // Resetting just Wildlife can put two birds on the same branch mid-swipe.
-  const kingfisher=process.argv.includes('--auto');
+  // Both automatic cases require the same stationary target. A redstart
+  // can finish a hunting flight on another branch during the exchange.
+  const auto=lastPackShot||process.argv.includes('--auto');
   const id=await p.evaluate(kingfisher=>{
     let seed=808;
     const random=Math.random;
@@ -119,9 +121,9 @@ url.searchParams.set('map','woods');
         if(b)return b.id;
       }
     }finally{Math.random=random}
-  },kingfisher);
+  },auto);
   assert.ok(Number.isInteger(id),'Expected a visible bird on the woodland approach');
-  if(kingfisher)assert.equal(id,0,'zero is a valid focus key');
+  if(auto)assert.equal(id,0,'zero is a valid focus key');
   // Follow the visible perch with right thumb swipes only.
   async function follow(gain){
     for(let j=0;j<4;j++){
@@ -135,7 +137,6 @@ url.searchParams.set('map','woods');
       await swipe(540,175,Math.max(-141,Math.min(114,x/gain)),Math.max(-86,Math.min(84,y/gain)));
     }
   }
-  const auto=lastPackShot||process.argv.includes('--auto');
   assert.equal(await p.getAttribute('#autoShot','aria-pressed'),'false');
   if(auto){
     await p.tap('#autoShot');
@@ -249,7 +250,7 @@ url.searchParams.set('map','woods');
   if(auto){
     const batch=p.locator('.gallery button').filter({hasText:'连拍 3 张'});
     assert.equal(await batch.count(),1);
-    if(kingfisher)assert.match(await batch.textContent(),/翠鸟/);
+    assert.match(await batch.textContent(),/翠鸟/);
     await batch.tap();assert.equal(await p.locator('.gallery button').count(),3);
     if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'touch-series.jpg'),quality:94,scale:'css'});
   }
