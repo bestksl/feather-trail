@@ -2,7 +2,7 @@
 const AutoShot=(()=>{
   const button=document.getElementById('autoShot');
   let suspended=false,enabled=false,subject=null,count=0,lostAt=null,next=0;
-  let outing={pending:0};
+  let outing={pending:0},sequence=null;
   function paint(){
     const n=CameraPower.left;
     if(!n)enabled=false;
@@ -16,7 +16,7 @@ const AutoShot=(()=>{
     button.setAttribute('aria-label',button.title);
   }
   function reset(){
-    subject=null;count=0;lostAt=null;
+    subject=null;count=0;lostAt=null;sequence=null;
   }
   function manual(key){
     // A deliberate shot takes over this lock. Do not finish an automatic
@@ -35,7 +35,10 @@ const AutoShot=(()=>{
   async function capture(run){
     run.pending++;
     let saved;
-    try{saved=await shoot(true,count>0)}finally{run.pending--}
+    // Share the same album group and site-write cache as one manual press.
+    // A late encoder keeps its own reference even if AF has moved on.
+    if(!count)sequence={};
+    try{saved=await shoot(true,count>0,sequence)}finally{run.pending--}
     if(outing===run&&saved===false){enabled=false;paint()}
   }
   function update(){

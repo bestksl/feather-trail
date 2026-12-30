@@ -1096,11 +1096,11 @@ const PeerBody=(()=>{
     }
     // Bound each moving body and lens in world units. Avoid rescanning
     // every vertex in the eight-person buffer for each autofocus test.
-    const bounds=new T.Sphere(),individual=new T.Sphere(new T.Vector3(),1.65);
+    const bounds=new T.Sphere();
     // Vertex colours and indices stay on the GPU during motion. Re-upload
     // them only when a slot changes appearance, detail level or topology.
-    const slots=Array.from({length:cap},()=>({box:new T.Box3()}));
-    let degenerate=false,previous=-1;
+    const slots=Array.from({length:cap},()=>({box:new T.Box3(),sphere:new T.Sphere(new T.Vector3(),1.65)}));
+    let degenerate=false,previous=-1,topology=0;
     function update(list,floor){
       let changed=previous!==list.length||degenerate,slot=0;
       degenerate=false;
@@ -1131,8 +1131,8 @@ const PeerBody=(()=>{
         }
         const base=Y;
         Y+=p.hop||0;
-        individual.center.set(X,Y+1,Z);
-        bounds.union(individual);
+        entry.sphere.center.set(X,Y+1,Z);
+        bounds.union(entry.sphere);
         entry.first=at*3;entry.start=count;
         const stairs=body(p,lod,floor,base,style,kit,gear);
         entry.end=at*3;entry.stop=count;
@@ -1163,6 +1163,7 @@ const PeerBody=(()=>{
         if(changed||degenerate){
           upload(geo.attributes.color,at*3);
           upload(geo.index,count);
+          topology++;
         }
         shadow.instanceMatrix.needsUpdate=true;
       }
@@ -1174,6 +1175,26 @@ const PeerBody=(()=>{
     // Bound the posed vertices (including gear) once on the first such ray.
     const hit=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
     const identity=new T.Matrix4();
+    // Scan only the active float range, without creating subarrays or
+    // calling expandByPoint for each vertex of the detailed outfits.
+    function fit(box,first,end){
+      let x=Infinity,y=x,z=x,X=-Infinity,Y=X,Z=X;
+      for(let i=first;i<end;i+=3){
+        const u=pos[i],v=pos[i+1],w=pos[i+2];
+        if(u<x)x=u;if(u>X)X=u;
+        if(v<y)y=v;if(v>Y)Y=v;
+        if(w<z)z=w;if(w>Z)Z=w;
+      }
+      box.min.set(x,y,z);box.max.set(X,Y,Z);box.expandByScalar(1e-7);
+    }
+    function reaches(ray,box,far){
+      return box.containsPoint(ray.origin)||
+        ray.intersectBox(box,hit)&&hit.distanceToSquared(ray.origin)<=far*far;
+    }
+    // Indices for each solid are consecutive, including the camera and
+    // lens. Cache only the index spans. Refit the actual posed positions
+    // lazily on the first ray to reach each group after movement.
+    const span=48*3;
     function blocks(probe){
       if(!mesh.visible||!probe.layers.test(mesh.layers))return false;
       if(!mesh.matrixWorld.equals(identity)||mesh.material!==mat||mat.side!==T.FrontSide)
@@ -1181,18 +1202,32 @@ const PeerBody=(()=>{
       const {ray,near,far}=probe;
       if(!ray.intersectsSphere(bounds))return false;
       for(let i=0;i<previous;i++){
-        const {box,first,end,start,stop}=slots[i];
-        if(first===end)continue;
-        if(box.isEmpty())box.setFromArray(pos.subarray(first,end)).expandByScalar(1e-7);
-        if(!box.containsPoint(ray.origin)&&
-          (!ray.intersectBox(box,hit)||hit.distanceToSquared(ray.origin)>far*far))continue;
-        // Same front faces and distance range as Mesh.raycast. Only a
-        // yes/no answer is needed, with no UVs or sorted hit list.
-        for(let k=start;k<stop;k+=3){
-          a.fromArray(pos,ix[k]*3);b.fromArray(pos,ix[k+1]*3);c.fromArray(pos,ix[k+2]*3);
-          if(!ray.intersectTriangle(a,b,c,true,hit))continue;
-          const distance=hit.distanceTo(ray.origin);
-          if(distance>=near&&distance<=far)return true;
+        const entry=slots[i],{box,first,end,start,stop}=entry;
+        if(first===end||previous>1&&!ray.intersectsSphere(entry.sphere))continue;
+        if(box.isEmpty()){fit(box,first,end);entry.fitted=0}
+        if(!reaches(ray,box,far))continue;
+        const parts=entry.parts??=[];
+        for(let j=0,offset=start;offset<stop;j++,offset+=span){
+          const part=parts[j]??={box:new T.Box3()},limit=Math.min(stop,offset+span);
+          if(j>=entry.fitted){
+            if(part.version!==topology){
+              let lo=Infinity,hi=-1;
+              for(let k=offset;k<limit;k++){
+                const v=ix[k];
+                if(v<lo)lo=v;if(v>hi)hi=v;
+              }
+              part.first=lo*3;part.end=(hi+1)*3;part.version=topology;
+            }
+            fit(part.box,part.first,part.end);entry.fitted++;
+          }
+          if(!reaches(ray,part.box,far))continue;
+          // Preserve the exact front faces and near/far limits of Mesh.raycast.
+          for(let k=offset;k<limit;k+=3){
+            a.fromArray(pos,ix[k]*3);b.fromArray(pos,ix[k+1]*3);c.fromArray(pos,ix[k+2]*3);
+            if(!ray.intersectTriangle(a,b,c,true,hit))continue;
+            const distance=hit.distanceTo(ray.origin);
+            if(distance>=near&&distance<=far)return true;
+          }
         }
       }
       return false;

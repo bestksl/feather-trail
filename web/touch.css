@@ -19,6 +19,10 @@
    bottom:calc(var(--shoot-b) + var(--snap)*.63);
    right:calc(var(--shoot-r) + var(--snap) + 10px);width:50px;height:50px
  }
+ /* Keep the whole crouch target outside the stick, even on the notch side. */
+ #camera:not(.riding){
+   --rim:max(calc(var(--field-w)*.067),calc(var(--safe-r) + 14px),calc(var(--safe-l) + 7px + var(--motion-d)))
+ }
  #camera:not(.riding) #stick{left:var(--rim)}
  #camera #gyroRest,#camera.aiming #gyroRest{left:calc(var(--rim) + var(--joy) + 10px);bottom:var(--lift)}
  #camera .fieldKit #macroOpen,#microView:not(.miWide) #microTele{
@@ -81,6 +85,12 @@
  #camera[data-finder].aiming .zoom #mm{bottom:calc(100% + 6px)}
  #camera.aiming .settings :is(#third,#fstop){min-width:44px;min-height:30px;border-radius:8px;background:#0c1818a8}
  #camera.aiming .settings :is(#third,#fstop):after{inset:-7px 0}
+ /* Let the slot scale contract before it reaches the manual release or
+    finder settings. Neither the free count nor the card light may shrink. */
+ #camera.aiming[data-finder=evf] #shotBuffer{
+   max-width:calc(var(--field-w) - 2 * (var(--shoot-r) + var(--snap) + 65px))
+ }
+ #shotBuffer :is(.bufCount,.bufCard){flex:none}
  #camera[data-finder].aiming #onboard{
    display:block;left:var(--fv-tag-x);top:calc(var(--fv-tag-y) + 82px);bottom:auto;
    border:0;background:none;transform:none;text-align:left;padding:0;line-height:1.65;
@@ -401,11 +411,42 @@
 
 /* Reserve a separate column for the meter when the zoom dial, gear and shutter
    cannot stack vertically. Portrait phones have a rotated landscape field. */
-@media(pointer:coarse) and (max-height:389px),(pointer:coarse) and (max-width:389px){
-  #camera{--meter-offset:60px;--meter-top:calc(var(--dial-y) + 55px);--meter-bottom:auto;--dial-y:calc(var(--safe-t) + 51px)}
+@media(pointer:coarse) and (max-height:389px),(pointer:coarse) and (max-width:389px),
+      (pointer:coarse) and (orientation:landscape) and (max-width:768px),
+      (pointer:coarse) and (orientation:portrait) and (max-height:768px){
+  #camera{
+    --meter-offset:60px;--meter-top:calc(var(--dial-y) + 55px);--meter-bottom:auto;--dial-y:calc(var(--safe-t) + 51px);
+    --shoot-r:max(calc(var(--safe-r) + 14px),calc(var(--snap)*.34))
+  }
+  /* The finder is centred inside the field. Keep its battery indicator
+     left of both the 148px lens dial and the offset card meter. */
+  #camera[data-finder=evf].aiming .fvTop{
+    right:max(13%,calc(var(--safe-r) + 208px - (var(--field-w) - 100%)*.5))
+  }
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:960px),
+      (pointer:coarse) and (orientation:portrait) and (max-height:960px){
+  /* The third control shares the left column with crouch, clear of ISO. */
+  #camera:not(.riding) #gyroRest{
+    left:calc(var(--rim) - var(--motion-d));
+    bottom:calc(var(--lift) + var(--joy) - var(--motion-d))
+  }
 }
 @media(pointer:coarse) and (max-height:345px),(pointer:coarse) and (max-width:345px){
   #camera{--dial-y:calc(var(--safe-t) + 42px);--snap:88px}
+  #camera[data-finder].aiming #toast{
+    top:calc(var(--safe-t) + 29%);max-width:30%;padding:4px 9px
+  }
+}
+/* On a short field the LCD sits below the shutter. Reserve space for
+   the bottom-row buttons and keep all fifteen slot marks readable. */
+@media(pointer:coarse) and (orientation:landscape) and (max-width:650px),
+      (pointer:coarse) and (orientation:portrait) and (max-height:650px){
+  #camera.aiming[data-finder=evf] #shotBuffer{
+    --margin:max(calc(var(--auto-right) + 138px),calc(var(--rim) + var(--joy) + 5px));
+    max-width:calc(var(--field-w) - 2 * var(--margin))
+  }
+  #shotBuffer .bufCount span{display:none}
 }
 
 /* The same destination moves between the chart and a compact field bearing. */

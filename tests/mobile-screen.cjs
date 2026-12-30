@@ -107,6 +107,19 @@ async function check(browser,mode){
     console.log('PASS fullscreen',mode);
   }finally{await p.close()}
 }
+async function openWhileLoading(p){
+  // Evaluating JS while launch.js downloads can set userActivation
+  // before the first real tap. Observe the parser's load event passively.
+  await p.addInitScript(()=>{
+    document.addEventListener('load',e=>{
+      if(e.target.tagName==='SCRIPT'&&/\/launch\.js(?:\?|$)/.test(e.target.src)&&window.FieldScreen)
+        console.log('fullscreen handler installed');
+    },true);
+  });
+  const installed=p.waitForEvent('console',m=>m.text()==='fullscreen handler installed');
+  await p.goto(base.href,{waitUntil:'commit'});
+  await installed;
+}
 // Exercise Chromium's real fullscreen transition while game.js is stalled.
 async function nativePicker(browser,first){
   const p=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -114,7 +127,7 @@ async function nativePicker(browser,first){
   try{
     p.setDefaultTimeout(10000);
     await p.route('**/game.js*',async r=>{await gate.promise;await r.continue()});
-    await p.goto(base.href,{waitUntil:'commit'});
+    await openWhileLoading(p);
     await p.waitForSelector('#lessonOpen:enabled');
     assert.equal(await p.evaluate(()=>!!document.fullscreenElement),false);
     await p.tap(first);
@@ -134,8 +147,7 @@ async function duringLoad(browser,mode){
   try{
     await p.addInitScript(installScreen,mode);
     await p.route('**/style.css*',async r=>{await gate.promise;await r.continue()});
-    await p.goto(base.href,{waitUntil:'commit'});
-    await p.waitForFunction(()=>!!window.FieldScreen);
+    await openWhileLoading(p);
     if(mode==='splash')await p.tap('#launchStep');
     const expected=[[mode==='splash'?'launchStep':'',mode==='splash',true]];
     assert.deepEqual(await p.evaluate(()=>screenLog.entries),expected);
