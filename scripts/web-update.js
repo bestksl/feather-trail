@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['仿生鸟无人机展开双翼，小旋翼收在翼下。','竖屏飞行能看全翼尖，绕树时也会多留空间。','鸭船换上雏鸭羽色，点「靠近水鸟」贴水跟拍。'];
+  const notes=['仿生鸭船胸前多了一枚小镜头。','小鸭转头时，镜头依然朝前。','选「靠近水鸟」，点「图传」贴水跟拍。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

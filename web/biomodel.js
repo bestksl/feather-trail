@@ -57,7 +57,7 @@ const BioModel=(()=>{
       g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
       return g;
     }
-    return {loft,shell,ball,rod,geometry};
+    return {loft,shell,ball,rod,geometry,get count(){return p.length/3}};
   }
   // The objective's stepped bezel, recessed glass and glints share the shell draw.
   function optics(b,y,z,r){
@@ -266,10 +266,10 @@ const BioModel=(()=>{
   }
   // The moving neck overlaps the breast. Give both surfaces the same
   // radial normals through the join, even when the head turns.
-  function downGeometry(b,head){
+  function downGeometry(b,head,downCount=b.count){
     const g=b.geometry(),p=g.attributes.position,n=g.attributes.normal;
     const tangent=new T.Vector3(),normal=new T.Vector3();
-    for(let i=0;i<p.count;i++){
+    for(let i=0;i<downCount;i++){
       const y=p.getY(i)+(head ? .198 : 0),z=p.getZ(i)+(head ? 0 : .140);
       const mix=min(1,(y-.101)/.028,(.189-y)/.033,(.107-abs(z))/.033);
       if(mix<=0)continue;
@@ -279,7 +279,8 @@ const BioModel=(()=>{
     }
     // Stable object-space coordinates for fine down on both moving parts.
     const uv=new Float32Array(2*p.count);
-    for(let i=0;i<p.count;i++){
+    // The lens housing stays smooth by sampling one texel, even at close range.
+    for(let i=0;i<downCount;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
       uv[2*i]=(x+.76*z)*8;
       uv[2*i+1]=(y-.26*z+.21*x)*11;
@@ -314,6 +315,17 @@ const BioModel=(()=>{
     map.magFilter=T.LinearFilter;
     map.needsUpdate=true;
     return map;
+  }
+  // A short round port follows the breast, fixed to the bow as the head turns.
+  function bowCamera(b){
+    // Each ring is [depth, finish, radius]. Tilt the face to match the down.
+    const y=80;
+    b.loft([[-241,0x194454,0],[-240.5,0x295463,4],[-238.5,0x0f2832,8.5],
+      [-238,black,10],[-240,ink,11],[-240,0x918064,12],[-239.5,0xb69668,13],
+      [-238,walnut,13.5],[-236,ochre,14.5],[-234,buff,16],[-222,breast,18]],24,
+      ([z,c,r],u,v)=>[r*u,y+r*v,z+.23*r*v,c]);
+    b.ball(white,-3.5,y+3.5,-240,1.7,1.3,.9,8);
+    b.ball(0x73c8c9,3.5,y-2.5,-241,.85,.8,.6,6);
   }
   function duckBoat(){
     const b=batch();
@@ -384,7 +396,9 @@ const BioModel=(()=>{
     b.ball(umber,0,126,44,13,4,21,12);
     b.ball(ink,0,129,44,8,3,14);
     b.ball(0x79ccc0,0,131,46,4,2,5);
-    return downGeometry(b,false);
+    const downCount=b.count;
+    bowCamera(b);
+    return downGeometry(b,false,downCount);
   }
   function duckHead(){
     const b=batch();
@@ -425,7 +439,7 @@ const BioModel=(()=>{
       [-85,-2,41,19,0x604235],[-67,-3,44,21,walnut]],20);
     for(const s of sides){
       b.ball(umber,s*14,5,-115,3.7,2.5,6,8);
-      // The small cameras sit under convex eye windows.
+      // The eyes move with the head, independently of the fixed camera.
       b.loft([[-7,0,0,0,walnut],[-3,0,15,15,walnut],
         [-1,0,13.4,13,0x8d6037],[.7,0,12.7,12.5,0x221916],
         [2.7,0,10.5,10.5,0x0e1619],[4.9,0,6.3,6.3,0x11161a],[5.8,0,0,0,0x0d1114]],20,

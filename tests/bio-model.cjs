@@ -37,6 +37,20 @@ function checkFans(hull,box){
   assert.equal(quadrants.size,4,'one motor per quadrant');
 }
 
+function checkBowCamera(hull){
+  // Check the fixed hull alone. A turning head must not carry the lens.
+  const p=hull.geometry.attributes.position;
+  const port=new T.Box3(),v=new T.Vector3();
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i);
+    // The feathered breast ends at -239 mm. Account for its slope.
+    if(v.z-.23*(v.y-.08)<-.2395)port.expandByPoint(v);
+  }
+  const span=port.getSize(v);
+  assert.ok(span.x>.018&&span.x<.032&&span.y>.018&&span.y<.032,'small round chest port');
+  assert.ok(port.min.z>-.249&&port.min.y>.05&&port.max.y<.11,'flush and above water');
+}
+
 for(const kind of ['bird','duck']){
   const bird=kind==='bird',model=BioModel.create(kind),hull=model.children[0];
   const resources=new Set();
@@ -70,6 +84,7 @@ for(const kind of ['bird','duck']){
   assert.ok(size.x>(bird?1.5:.18)&&size.x<(bird?2.3:.4),kind+' width');
   assert.ok(size.z>.4&&size.z<1.1&&size.y>.18&&size.y<.55,kind+' dimensions');
   if(bird)checkFans(hull,box);
+  else checkBowCamera(hull);
   for(const [t,speed,turn,still] of [[0,0,0,true],[.8,0,0,false],[3,bird?12:3.25,-1,false]]){
     BioModel.update(model,t,speed,turn,still);
     model.updateMatrixWorld(true);
