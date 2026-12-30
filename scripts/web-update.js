@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['自动连拍按组保存，点开一组即可逐张挑选。','手机上的下蹲、回正和快门按钮更容易分开点按。','附近有摄友时，追焦连拍更流畅。'];
+  const notes=['桌面高清连拍时，取景画面更流畅。','追拍飞鸟时，对焦框移动更平稳。','金秋湖畔落叶飘动时，连拍更少卡顿。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
