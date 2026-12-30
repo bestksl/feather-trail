@@ -295,7 +295,7 @@ window.FieldDrive=(()=>{
   // not summon a second vehicle, teleport to parking or overwrite a save.
   function resume(kind){
     if(cam.ride||cam.aboard||LiveRoom.self||(kind!=='bike'&&kind!=='cycle'&&kind!=='wrc'))return false;
-    if(kind==='wrc'&&!RoadPatrol.allowed())return false;
+    if(kind==='wrc'&&(!RoadPatrol.allowed()||!RallyField.clear(cam.x,cam.z,cam.yaw)))return false;
     if(kind==='cycle'){
       cycles??=mountain()?placeCycles():[];
       borrowed={x:cam.x,z:cam.z,yaw:cam.yaw,kind,driver:'cycle'+cycles.length,team:0,parked:true};
@@ -433,7 +433,7 @@ window.FieldDrive=(()=>{
   function brake(){
     if(Waypoint.planning)Waypoint.pause();
     if(rally){
-      RallyDrive.stop(rally);RallyField.release();rig.vx=rig.vy=0;
+      rally.edge=0;RallyDrive.stop(rally);RallyField.release();rig.vx=rig.vy=0;
       BirdSound.motorPark(rally);
       by('rallySpeed').textContent='0';rally.hudAt=-1;RallyField.hud(rally);
     }
@@ -699,7 +699,7 @@ window.FieldDrive=(()=>{
         const yaw=cam.yaw;
         routeMetres=followRally(dt,scale);
         if(!rally||!cam.ride)return routeMetres;
-        RallyDrive.follow(rally,speed,World.angle(cam.yaw-yaw)/dt,!RallyField.road(cam.x,cam.z),dt);
+        RallyDrive.follow(rally,speed,World.angle(cam.yaw-yaw)/dt,false,dt);
       }else driveRally(side,forward,dt,scale);
       speed=rally.speed;
     }else{

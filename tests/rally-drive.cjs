@@ -79,7 +79,7 @@ const {chromium}=require('playwright');
       const fx=world.getObjectByName('Rear tyre spray');
       const car=world.getObjectByName('Vehicle-wrc');
       return {x:cam.x,z:cam.z,kmh:r.speed*3.6,gear:r.gear,slip:r.slip,slide:r.slide,
-        load:r.load,dirt:r.dirt,blocked:cam.blocked,count:fx?.geometry.instanceCount,
+        load:r.load,dirt:r.dirt,blocked:cam.blocked,edge:r.edge,count:fx?.geometry.instanceCount,
         draws:car.children.length,y:car.position.y-World.footing(cam.x,cam.z)};
     },n);
     assert.equal((await move(1)).draws,3);
@@ -88,12 +88,28 @@ const {chromium}=require('playwright');
     const bridge=await move(80);
     assert.ok(bridge.kmh>29&&!bridge.dirt&&!bridge.blocked&&bridge.count===0);
     assert.ok(Math.abs(bridge.y)<.08);
-    const field=await move(85);
-    assert.ok(field.kmh>63&&field.gear===2&&field.dirt&&field.count>1);
+    // The first bridge ends at a T junction. Holding the pedal must leave
+    // the whole tyre footprint on the dam, even after a second at the kerb.
+    const edge=await move(85);
+    assert.ok(edge.blocked&&edge.edge===1&&edge.kmh===0&&!edge.dirt,JSON.stringify(edge));
+    assert.match(await p.innerText('#ecoLimit'),/路沿.*倒车/);
+    const held=await move(60);
+    assert.deepEqual([held.x,held.z,held.kmh,held.blocked],[edge.x,edge.z,0,true]);
+    assert.ok(await p.evaluate(()=>RallyField.clear(cam.x,cam.z,cam.yaw)&&!ForestPass.read().stop));
+    await touch('Cancel');
+    // Exercise the full slide at the wide junction on the north road.
+    await p.evaluate(()=>{
+      FieldDrive.brake();
+      Object.assign(cam,{x:-156.3,z:-1984.3,yaw:0});
+      cam.y=World.footing(cam.x,cam.z)+1.62;
+    });
+    await touch('Start',gas);
+    const run=await move(165);
+    assert.ok(run.kmh>63&&run.gear===2&&!run.dirt&&!run.blocked,JSON.stringify(run));
     await touch('Start',gas,stick);
     await touch('Move',gas,{...stick,x:stick.x+52});
     const drift=await move(42);
-    assert.ok(drift.slip>.32&&drift.slide>.7&&drift.count>5&&drift.count<=49);
+    assert.ok(drift.slip>.32&&drift.slide>.7&&drift.count>5&&drift.count<=49,JSON.stringify(drift));
     // CDP expects the released finger here. Keep the throttle depressed.
     await touch('End',stick);
     const out=await move(28);
@@ -182,6 +198,6 @@ const {chromium}=require('playwright');
       !!World.field.scene.getObjectByName('Rear tyre spray')]),[1,6,null,false]);
     assert.equal(downloads,1);
     assert.deepEqual(errors,[]);
-    console.log('PASS tap to ignite, dual touch, bridge to soil, drift and recovery, six gears, bank, reverse, mute and cleanup',straight);
+    console.log('PASS tap to ignite, dual touch, bridge to kerb, drift and recovery, six gears, bank, reverse, mute and cleanup',straight);
   }finally{await browser.close()}
 })();

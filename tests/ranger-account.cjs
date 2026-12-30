@@ -41,6 +41,8 @@ const login='bird'+crypto.randomUUID().slice(0,15),password=crypto.randomUUID();
       await p.tap('#motor');await p.tap('[data-car=wrc]');await p.tap('#mountCar');
     }
     const a=await signIn(true);
+    // Stay on the dam road throughout the 4 s speeding scenario.
+    await a.evaluate(()=>{Object.assign(cam,{x:-295,z:504-155*221/285,yaw:Math.atan2(-285,221)})});
     await ignition(a);
     assert.equal(await a.innerText('#ecoDriver'),'候鸟守望员');
     await a.tap('#ecoAgree');await a.tap('#ecoSign');
@@ -53,7 +55,7 @@ const login='bird'+crypto.randomUUID().slice(0,15),password=crypto.randomUUID();
     assert.equal(await b.evaluate(()=>ForestPass.read().signed),since,'other device honours signature');
     await a.bringToFront();
     await a.evaluate(()=>{
-      for(let i=0;i<430&&cam.ride?.kind==='wrc';i++){clock+=1/60;FieldDrive.step(0,1,1/60)}
+      for(let i=0;i<430&&cam.ride?.kind==='wrc';i++){clock+=1/60;FieldDrive.step(0,FieldDrive.rally.speed>10.8?0:1,1/60)}
     });
     await a.waitForFunction(()=>!cam.ride&&RoadPatrol.locked&&!ForestPass.read().pending);
     const receipt=await a.evaluate(()=>ForestPass.read());

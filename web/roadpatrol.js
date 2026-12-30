@@ -3,7 +3,7 @@
 const RoadPatrol=(()=>{
   const rule=ForestPass,by=id=>document.getElementById(id);
   const time=ms=>new Date(ms).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  const line='爱护环境，不压草、不追鸟。静护区限速 30 km/h。';
+  const line='仅限沿路驾驶，保护草木和鸟类。观鸟点限速 30 km/h。';
   const badge='<svg viewBox="0 0 52 58" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">'+
     '<path d="M26 2 49 10v17q0 19-23 29Q3 46 3 27V10Z"/><path d="M26 8 43 14v13q0 14-17 22Q9 41 9 27V14Z" opacity=".42"/>'+
     '<path d="M26 15 16 28h5l-7 9h24l-7-9h5ZM26 35v8M12 18l4 1m20 0 4-1"/></svg>';
@@ -11,7 +11,7 @@ const RoadPatrol=(()=>{
   function describe(){
     const p=rule.read(),held=rule.left(p);
     return held?{label:'查看扣车单',note:'护林站暂扣全部 WRC，'+time(rule.until(p))+' 自动归还。可改骑小电驴。',held:true}:
-      {label:p.signed?'上车点火':'查看并签署',note:p.signed?line:'首次点火请签护林协议。爱护环境，静护区限速 30 km/h。',held:false};
+      {label:p.signed?'上车点火':'查看并签署',note:p.signed?line:'首次点火请签护林协议。仅限沿路驾驶，观鸟点限速 30 km/h。',held:false};
   }
   function receipt(p,back){
     const exact=rule.until(p);
@@ -36,8 +36,8 @@ const RoadPatrol=(()=>{
     const shared=rule.shared();
     panel('林区行车协议','护林员 · 许川',
       '<div class="pledgeSheet"><div class="passSeal">'+badge+'</div><div><small>山湖护林站　/　WRC</small><h3>把路留给车，把林子留给鸟</h3>'+
-      '<p>沿路行驶，礼让行人，保护草木，不追逐野生动物。</p></div></div>'+
-      '<p class="permitLine">观鸟点周围 48 米和路外为静护区，限速 <b>30 km/h</b>。提示出现后仍连续超速 <b>4 秒</b>，护林员将拦停并暂扣全部 WRC <b>24 小时</b>。减速至限速内即可解除预警。</p>'+
+      '<p>只在道路上行驶，礼让行人，不压草、不追鸟。</p></div></div>'+
+      '<p class="permitLine">观鸟点周围 48 米内限速 <b>30 km/h</b>。提示出现后仍连续超速 <b>4 秒</b>，护林员将拦停并暂扣全部 WRC <b>24 小时</b>。减速至限速内即可解除预警。</p>'+
       '<label class="passAgree"><input type="checkbox" id="ecoAgree"><span>我已阅读，承诺文明驾驶、爱护环境</span></label>'+
       '<div class="passSignature"><div><small>'+(shared?'随账号保存':'保存在本机')+' · 游戏内签署</small><b id="ecoDriver"></b></div>'+
       '<button class="primary" id="ecoSign" disabled>签署并点火</button></div><span id="passError" role="status"></span>',
@@ -61,7 +61,9 @@ const RoadPatrol=(()=>{
         if(rule.left(p)){receipt(p,back);return}
         if(!p.signed){pledge(b=>run(b,'sign'),back);return}
         if(!start()){
-          back();by('driveGuide').textContent='这里太窄。走到开阔处再上车，已签的协议仍有效。';
+          back();
+          dialog.querySelector('[data-car=wrc]')?.click();
+          by('driveGuide').textContent='WRC 仅限道路行驶。请在较宽的路段上车，协议已保存。';
         }
       }catch{
         if(current())(by('passError')||by('driveGuide')).textContent='护林站暂时无法核对，请重试。其他载具可照常使用。';
@@ -110,26 +112,26 @@ const RoadPatrol=(()=>{
       if(run===trip&&(!p.signed||rule.left(p)))external=true;
     }).catch(()=>{}).finally(()=>{run.checking=false});
   }
-  function zone(x,z,dirt){return trip.near(x,z)?1:dirt?2:0}
   // Apply the quiet zone caps *before* the route's braking pass. Skip dense
-  // intermediate knots when testing the road surface on long approaches.
+  // intermediate knots when checking station limits on long approaches.
   function limitRoute(path,remaining,caps){
     if(!trip)return;
     let first=0,last=false;
     for(let i=0;i<path.length;i++){
       if(i!==path.length-1&&first!==i&&remaining[first]-remaining[i]<1.6)continue;
-      const [x,z]=path[i],quiet=trip.near(x,z)||!RallyField.road(x,z);
+      const [x,z]=path[i],quiet=trip.near(x,z);
       if(quiet||last)for(let j=first;j<=i;j++)caps[j]=Math.min(caps[j],rule.limit/3.6);
       last=quiet;first=i;
     }
   }
-  function warn(q,auto){
+  function warn(q,auto,edge){
     const el=by('ecoLimit'),f=trip;
-    const text=f.over?'减速 · '+Math.max(1,Math.ceil(rule.grace-f.over))+' 秒后拦停':
-      q?(auto?'自动缓行':q===1?'观鸟点 · 慢行':'路外 · 请回到路上'):'';
+    const text=edge?(edge>0?'已到路沿 · 请倒车':'已到路沿 · 请前进'):f.over?'减速 · '+Math.max(1,Math.ceil(rule.grace-f.over))+' 秒后拦停':
+      q?(auto?'自动缓行':'观鸟点 · 慢行'):'';
     if(text===f.caption)return;
     f.caption=text;el.hidden=!text;
     el.classList.toggle('caution',f.over>0);
+    el.classList.toggle('edge',edge);
     el.lastChild.textContent=text;
   }
   function drive(dt,metres,auto,r){
@@ -140,9 +142,9 @@ const RoadPatrol=(()=>{
       if(rule.slot()!==trip.identity||!p.signed||rule.left(p))return {receipt:p,remote:true};
     }
     const kmh=Math.round(Math.abs(r.speed)*3.6),manual=!auto&&!cam.blocked&&!document.hidden;
-    const q=zone(cam.x,cam.z,r.dirt);
+    const q=trip.near(cam.x,cam.z)?1:0;
     if(rule.tick(trip,dt,q,kmh,metres,manual))return {receipt:rule.intercept(q,trip.peak),zone:q};
-    warn(q,auto);
+    warn(q,auto,cam.blocked&&r.edge);
     return null;
   }
   function reconnect(){
@@ -217,9 +219,8 @@ const RoadPatrol=(()=>{
     const r=info.receipt;
     if(!rule.left(r)){toast('行车状态已变更，请从车库重新出发。');return}
     if(info.remote||dialog.open){toast('护林站暂扣中 · '+time(rule.until(r))+' 归还');return}
-    const cause=info.zone===1?'观鸟点附近':'路外';
     panel('护林员 · 许川','静护区',
-      '<section class="stopNotice"><div><small>'+cause+'连续超速 4 秒 · 限速 30 km/h</small><h3>请停车，让鸟儿安心栖息。</h3>'+
+      '<section class="stopNotice"><div><small>观鸟点附近连续超速 4 秒 · 限速 30 km/h</small><h3>请停车，让鸟儿安心栖息。</h3>'+
       '<p>全部 WRC 暂扣 24 小时，'+time(rule.until(r))+' 自动归还。还可以骑车游览。</p></div>'+
       '<button class="primary" id="parkAcknowledge">下车步行</button></section>','parkStop');
     by('parkAcknowledge').onclick=()=>dialog.close();

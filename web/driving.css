@@ -201,6 +201,7 @@
  color:#f4f4d8;padding:3px 12px 3px 4px;font-size:12px;font-weight:600;text-shadow:none;font-variant-numeric:tabular-nums}
 #ecoLimit b{display:grid;place-items:center;border:3px solid #d86345;background:#fff8e9;color:#18302b;
  border-radius:50%;width:28px;height:28px;font:750 13px/1 system-ui}
+#ecoLimit.edge b{display:none}
 .rallying #ecoLimit.caution:not([hidden]){background:#8c3424f7;color:white;border-color:#ffdcab}
 @media(pointer:coarse),(max-height:540px){
  #dialog.permitPanel .modalHead{padding:5px 18px;min-height:40px}

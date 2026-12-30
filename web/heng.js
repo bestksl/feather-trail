@@ -67,7 +67,7 @@ const Heng=(()=>{
   }
   // Keep automatic rides through the gate on the same curves as the
   // walkable road. Each stop is still checked by the normal route planner.
-  function approachRoute(from,to){
+  function approachRoute(from,to,car=false){
     const i=linkIndex(from),j=linkIndex(to);
     if(i!==j){
       const back=i>j,start=back?to:from;
@@ -79,8 +79,11 @@ const Heng=(()=>{
     const reverse=from.z>to.z,a=reverse?to:from,b=reverse?from:to;
     if(a.z> -10||abs(a.x-spine(a.z))>6||b.x< -350)return [];
     const onRoad=abs(b.x-spine(b.z))<6;
-    const exit=!onRoad&&b.z< -68?-83:min(b.z,16);
+    // Take the graded access road instead of cutting down the bank.
+    const apron=car&&!onRoad&&b.z<=-104&&b.x<72&&a.z< -96;
+    const exit=apron?-94:!onRoad&&b.z< -68?-83:min(b.z,16);
     const turns=bend.filter(([z])=>z>a.z+1&&z<exit-1).map(([z,x])=>({x,z}));
+    if(apron)turns.push(...apronLink.slice(1).map(([x,z])=>({x,z})),{x:58,z:-112});
     return reverse?turns.reverse():turns;
   }
   // Start on the west sidewalk with the gate opening centred in view.
@@ -516,7 +519,11 @@ const Heng=(()=>{
   const WANGHE=[[71.0,48.6],[71.6,46.6],[73.2,45.4]];
   // Mark the connections from the lower embankment up to the main
   // road, the two bridge exits and the lakeside pier on the same surface as the map.
+  // Connect the existing graded ramp to the towpath on both the terrain
+  // and the chart. The bank immediately east of the court is too steep.
+  const apronLink=[[spine(-95),-95],[64,-94],[61,-95],[58,-100]];
   const access=[
+    apronLink,
     [[-501,-195],[-481,-190]],[[-501,-113],[-509,-102],[-509,-21]],
     [[21,-280],[21,-239],[25,-220],[32,-190],[36,-177]],
     [[36,-177],[36,-126],[38,-104],[38,-93],[41.16,-83.53],[43.16,-82.53],[44.16,-79.53],[48.16,-82.53],[49.16,-79.53],[51.16,-79.53],[54.43,-82.14],[spine(-83),-83]],
@@ -2042,7 +2049,8 @@ const Heng=(()=>{
       }
       if(z< -106||sin(z*.44)>.35)hedge(x+8.65+jitter(.42),crest-.07,z,.8+rand()*1.25);
     }
-    for(const z of [-147,-139,-127,-115,-109,-101,-95,-89])belt(spine(z)-5.8,z,8.2+rand()*3.2);
+    // Keep the last pair flanking the access road, clear of its turning arc.
+    for(const z of [-147,-139,-127,-115,-109,-101,-98.6,-89])belt(spine(z)-5.8,z,8.2+rand()*3.2);
     for(let z=-663;z< -79;z+=1.2+rand()*2.6){
       if(abs(z-archZ)<6||abs(z-eastZ)<10)continue;
       const x=spine(z)-5.01-jitter(.67);

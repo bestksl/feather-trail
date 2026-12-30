@@ -6,7 +6,7 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 const base=new URL(process.argv[2]);
 assert.equal(base.hostname,'127.0.0.1');
-const cases={shushan:[19,11,42],hengpaitou:[1,5,14],beiyanhu:[1,4],laoshan:[3,4],
+const cases={shushan:[19,11,42,5],hengpaitou:[1,5,12,14],beiyanhu:[1,4],laoshan:[3,4],
   autumn:[1,8],niujiao:[14,16],orchard:[1,2]};
 (async()=>{
   const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined,args:['--mute-audio']});
@@ -33,6 +33,18 @@ const cases={shushan:[19,11,42],hengpaitou:[1,5,14],beiyanhu:[1,4],laoshan:[3,4]
         Object.assign(cam,start);
         if(FieldDrive.resume('wrc'))throw Error('unsigned driver mounted');
         ForestPass.sign();
+        // A clear patch of grass is a valid walking position, never a
+        // vehicle respawn or a way around the road-only restriction.
+        let checked=false;
+        for(let z=-60;z<=60&&!checked;z+=2)for(let x=-60;x<=60;x+=2){
+          const u=start.x+x,v=start.z+z;
+          if(RallyField.road(u,v)||!World.clear(u,v,1))continue;
+          cam.x=u;cam.z=v;
+          if(RallyField.clear(u,v,start.yaw)||FieldDrive.resume('wrc'))throw Error('off-road resume');
+          checked=true;break;
+        }
+        if(!checked)throw Error('missing off-road control');
+        Object.assign(cam,start);
         if(!FieldDrive.resume('wrc'))throw Error('cannot resume signed car');
         const driver=FieldDrive.rally;
         function reset(){
@@ -62,6 +74,10 @@ const cases={shushan:[19,11,42],hengpaitou:[1,5,14],beiyanhu:[1,4],laoshan:[3,4]
             const d=FieldDrive.step(0,0,dt),v=driver.speed;
             const dy=World.angle(cam.yaw-yaw)/dt;
             if(cam.blocked||cam.steep||!RallyField.clear(cam.x,cam.z,cam.yaw))bad('obstruction');
+            const sin=Math.sin(cam.yaw),cos=Math.cos(cam.yaw);
+            for(const a of [-1.27,1.27])for(const b of [-.79,.79]){
+              if(!RallyField.road(cam.x+a*sin+b*cos,cam.z-a*cos+b*sin))bad('tyre left road');
+            }
             if(!(d>=0&&d<=46.001*dt&&Math.hypot(cam.x-x,cam.z-z)<=d*scale+.001))bad('jump');
             if(!(Math.abs(dy)<1.45)||dy*previous<-.25)bad('instant steering reversal');
             previous=dy;rate=Math.max(rate,Math.abs(dy));meters+=d;

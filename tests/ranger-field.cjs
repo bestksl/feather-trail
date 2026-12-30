@@ -43,7 +43,7 @@ const size={compact:[568,320],portrait:[390,844],desktop:[1366,768]}[process.env
     assert.ok(signed>0);
     const move=n=>p.evaluate(n=>{
       for(let i=0;i<n&&cam.ride?.kind==='wrc';i++){
-        clock+=1/60;FieldDrive.step(0,1,1/60);
+        clock+=1/60;FieldDrive.step(0,FieldDrive.rally.speed>10.8?0:1,1/60);
       }
       World.draw(clock,group,null);
       return [cam.ride?.kind||null,$('ecoLimit').classList.contains('caution'),ForestPass.read().stop];
@@ -51,9 +51,12 @@ const size={compact:[568,320],portrait:[390,844],desktop:[1366,768]}[process.env
     assert.deepEqual(await move(127),['wrc',true,0]);
     await snap('02-warning');await tap('#tripBrake');
     assert.deepEqual(await move(2),['wrc',false,0]);
-    // Return to the lake gate. This time ignore the warning on the open
-    // stretch. No custom poses or direct calls to the enforcement logic.
+    // Drive along the dam, past the gate within the quiet zone. A straight
+    // launch from the lookout now hits the opposite kerb before four seconds.
     await p.reload();await p.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open,null,{timeout:60000});
+    await p.evaluate(()=>{
+      Object.assign(cam,{x:-295,z:504-155*221/285,yaw:Math.atan2(-285,221)});
+    });
     await start();await p.waitForFunction(()=>cam.ride?.kind==='wrc');
     await p.evaluate(()=>{FramePace.frame=()=>false});
     const result=await move(430);

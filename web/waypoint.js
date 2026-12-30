@@ -189,7 +189,17 @@ const Waypoint=(()=>{
       result.push(...approach);
       origin=approach.at(-1);
     }
-    const turns=target.via||(cam.place===7?Heng.approachRoute(origin,target):[]);
+    const car=cam.ride?.kind==='wrc';
+    const turns=target.via||(cam.place===7?Heng.approachRoute(origin,target,car):[]);
+    // Approach the hairpin at Red Maple Ridge from the west. The shortcut
+    // from the east needs a U-turn in a single-lane junction.
+    if(car&&!target.via&&cam.place===3){
+      const ridge=p=>p.z>105&&p.z<175&&Math.abs(p.x-Trail.redTrail(p.z))<1.5;
+      const east=p=>p.z<100&&p.x> -102;
+      const west=[{x:-122,z:96},{x:-122,z:104}];
+      if(ridge(target)&&east(origin))turns.push(...west);
+      else if(ridge(origin)&&east(target))turns.push(...west.reverse());
+    }
     for(const dest of [...turns,target]){
       const leg=yield* legTo(origin,dest,dest===target);
       // Optional turns can be blocked. Retry from the last reachable turn.
@@ -212,7 +222,7 @@ const Waypoint=(()=>{
       for(let i=1;i<=n;i++){
         const x=a.x+dx*i/n,z=a.z+dz*i/n;
         const end=(a===start&&i*.16<.8)||(b===target&&(n-i)*.16<.8);
-        if(heng&&!car&&!Heng.rideLane(x,z))return false;
+        if(car?!RallyField.road(x,z):heng&&!Heng.rideLane(x,z))return false;
         if(!World.clear(x,z,end ? .24 : margin))return false;
         if(!end&&!LiveRoom.self){
           const w=(margin-.13)/len;
@@ -224,7 +234,8 @@ const Waypoint=(()=>{
     const distance=p=>Math.hypot(p.x-target.x,p.z-target.z);
     let closest=start;
     const island=cam.place===6&&start.z<Laoshan.islandZ+600;
-    for(const step of island&&distance(start)>100?[3,1.4,.65]:[1.4,.65]){
+    const narrow=car&&(cam.place===2||cam.place===3);
+    for(const step of narrow?[.5,.37]:island&&distance(start)>100?[3,1.4,.65]:[1.4,.65]){
       margin=car?(step<1?.94:1.12):LiveRoom.self||step<1 ? .29 : .4;
       if((heng||distance(start)<45)&&open(start,target))return [target];
       const queue=ParkRoute.heap(),best=new Map([[0,0]]),closed=new Set();
@@ -241,16 +252,25 @@ const Waypoint=(()=>{
         if(allowEdge&&distance(closest)<8&&++stale>800)break;
         // A narrow deck can fall between grid rows. Test the entire
         // approach from the bridgehead, including both railings.
-        if(gap<14&&open(p,target)){
+        if(gap<(narrow?2:14)&&open(p,target)){
           const path=[target];
           while(p.prev){path.push(p);p=p.prev}
           return path.reverse();
         }
         for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
           if(!i&&!j)continue;
-          const key=p.key+i*4096+j,g=p.g+step*(i&&j?Math.SQRT2:1);
-          if(closed.has(key)||best.get(key)<=g)continue;
+          const key=p.key+i*4096+j;
+          if(closed.has(key))continue;
           const x=p.x+i*step,z=p.z+j*step;
+          let g=p.g+step*(i&&j?Math.SQRT2:1);
+          if(best.get(key)<=g)continue;
+          if(narrow){
+            if(!RallyField.road(x,z,.81))continue;
+            const drift=cam.place===2?Math.min(Trail.dike(x,z),Trail.paiDistance(x,z)):Trail.parkPath(x,z);
+            g+=step*1.3*Math.min(.5,drift*drift);
+            if(best.get(key)<=g)continue;
+          }
+          if(car&&heng&&!Heng.rideLane(x,z,-.88))continue;
           if(!open(p,{x,z}))continue;
           best.set(key,g);
           queue.push({key,x,z,prev:p,g,f:g+(island?2:1.25)*Math.hypot(x-target.x,z-target.z)});
