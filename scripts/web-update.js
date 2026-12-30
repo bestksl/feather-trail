@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['桌面高清连拍时，取景画面更流畅。','追拍飞鸟时，对焦框移动更平稳。','金秋湖畔落叶飘动时，连拍更少卡顿。'];
+  const notes=['桌面端首次按 Q 举镜时，镜头响应更快。','开启声音时，加载途中会提前准备音效。','高清连拍保留原有的清晰度和景深。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
