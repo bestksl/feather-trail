@@ -1,6 +1,8 @@
 // python3 tests/loopback.py tests/field-budget.cjs
+// XY_SITES=autumn,shushan,beiyanhu,laoshan,hengpaitou,night,niujiao,orchard,woods XY_MS=3000 XY_BURST_MS=6000 XY_TEST_TIMEOUT=600 python3 tests/loopback.py tests/field-budget.cjs
 // XY_TOUCH=1 XY_SITES=shushan,night XY_MS=3200 python3 tests/loopback.py tests/field-budget.cjs
 // XY_REFERENCE_WEB=work/previous/web XY_TEST_TIMEOUT=600 python3 tests/loopback.py tests/field-budget.cjs
+// XY_CPU=3 XY_TOUCH=1 simulates a slower main thread after scene loading.
 // Count real field draws, including shutter work. No screenshots, forced
 // GPU synchronisation or storage reads inside the measured frame loop.
 'use strict';
@@ -10,8 +12,12 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
 const base=new URL(process.argv[2]),reference=process.argv[3]?new URL(process.argv[3]):null;
 for(const url of [base,reference].filter(Boolean))assert.equal(url.hostname,'127.0.0.1');
 const touch=process.env.XY_TOUCH==='1',ms=Number(process.env.XY_MS||2400);
-const sites=(process.env.XY_SITES||'shushan,night,beiyanhu,hengpaitou,laoshan').split(',');
+const cpuRate=Number(process.env.XY_CPU||1);
+assert.ok(Number.isFinite(cpuRate)&&cpuRate>=1);
+const burstMs=Number(process.env.XY_BURST_MS||ms);
+const sites=(process.env.XY_SITES||'autumn,shushan,night,beiyanhu,hengpaitou,laoshan').split(',');
 assert.ok(Number.isFinite(ms)&&ms>=500);
+assert.ok(Number.isFinite(burstMs)&&burstMs>=500);
 async function measure(browser,site,url,direction){
   const p=await browser.newPage({viewport:touch?{width:844,height:390}:{width:1440,height:900},
     deviceScaleFactor:touch?3:2,hasTouch:touch,isMobile:touch,serviceWorkers:'block'});
@@ -30,7 +36,11 @@ async function measure(browser,site,url,direction){
     assert.equal(await p.evaluate(()=>habitats[cam.place][2]),site==='niujiao'?'marsh':site);
     if(site==='woods')await p.waitForFunction(()=>TrailGS.active&&!TrailGS.loading&&
       TrailGS.stats().count===GROVE.count&&TrailGS.stats().visible>0,null,{timeout:45000});
-    const stats=await p.evaluate(async({ms,direction})=>{
+    if(cpuRate>1){
+      const cdp=await p.context().newCDPSession(p);
+      await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpuRate});
+    }
+    const stats=await p.evaluate(async({ms,burstMs,direction})=>{
       if(SceneQuality.level!=='high')throw Error('Expected HD');
       // Pin this test to full resolution so a slow frame cannot be hidden
       // by an adaptive pixel ratio. The normal game keeps its own policy.
@@ -84,7 +94,14 @@ async function measure(browser,site,url,direction){
         const duration=frames[n].start-frames[0].start;
         const gaps=frames.slice(1).map((f,i)=>f.start-frames[i].start).sort((a,b)=>a-b);
         const cpu=frames.map(f=>f.cpu).sort((a,b)=>a-b);
-        rows.push({stage,n,fps:+(1000*n/duration).toFixed(2),p95:q(gaps,.95),p99:q(gaps,.99),
+        // A brief dip can straddle two fixed one-second bins. Count actual
+        // draws in every complete second starting just after a frame.
+        let worstSecond=null;
+        for(let i=0,end=0;i<n&&frames[i].start+1000<=frames[n].start;i++){
+          while(end<n&&frames[end+1].start<=frames[i].start+1000)end++;
+          worstSecond=Math.min(worstSecond??Infinity,end-i);
+        }
+        rows.push({stage,n,worstSecond,fps:+(1000*n/duration).toFixed(2),p95:q(gaps,.95),p99:q(gaps,.99),
           worst:q(gaps,1),over12:gaps.filter(d=>d>12.5).length,over25:gaps.filter(d=>d>25).length,
           cpu95:q(cpu,.95),locked:frames.filter(f=>f.lock!=null).length,targets,links});
       }
@@ -100,7 +117,7 @@ async function measure(browser,site,url,direction){
       await sample('focus',ms);
       const before=CameraPower.summary().used,count=photos.length,preview=state();
       siteWrites=0;
-      await sample('burst',ms,()=>Pursuit.press('key'));
+      await sample('burst',burstMs,()=>Pursuit.press('key'));
       Pursuit.release('key');
       const shots=CameraPower.summary().used-before;
       await saveTail;
@@ -113,8 +130,8 @@ async function measure(browser,site,url,direction){
       await sample('walk',ms,()=>keys.add('up'));
       keys.delete('up');
       return {size,view,rows,shots,saved,species,siteWrites,resizes,restored,gl:gl.getError()};
-    },{ms,direction});
-    console.log(JSON.stringify({build:url===reference?'before':'after',site,touch,...stats}));
+    },{ms,burstMs,direction});
+    console.log(JSON.stringify({build:url===reference?'before':'after',site,touch,cpuRate,...stats}));
     assert.deepEqual(errors,[]);
     assert.equal(stats.gl,0);
     assert.ok(stats.shots>0);

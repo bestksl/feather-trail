@@ -156,3 +156,45 @@ for(const dynamic of [false,true]){
   assert.equal(geo.drawRange.count,Infinity);
   console.log('PASS fixed map batches and moving blockers,',n,'rays');
 }
+
+// Dense cells split into several levels. Check that misses skip only the
+// rejected subtree and that a hit on a child plane keeps its inclusive end.
+{
+  const terrain=new T.PlaneGeometry(6,6,25,19).translate(4,4,2);
+  // sqrt(18) squared rounds just below 18. Pad only the reference mesh's
+  // broad phase so Three tests the four exact corner hits against the faces.
+  terrain.computeBoundingSphere();
+  terrain.boundingSphere.radius*=1+Number.EPSILON;
+  const mesh=new T.Mesh(terrain,new T.MeshBasicMaterial({side:T.DoubleSide}));
+  const before=terrain.index.array.slice(),blocked=SightIndex.build([mesh]);
+  let n=0;
+  for(const z of [-2,6])for(const x of [.99,1,1.02,3.99,4,6.75,7,7.01])
+    for(const y of [1,1.1,3,4,6.9,7])for(const far of [3.9999,4,4.0001]){
+      const p=new T.Raycaster(new T.Vector3(x,y,z),new T.Vector3(-0,0,z>2?-1:1),.02,far);
+      const inside=x>=1&&x<=7&&y>=1&&y<=7&&far>=4;
+      assert.equal(p.intersectObject(mesh,false).length>0,inside);
+      assert.equal(blocked(p),inside);
+      n++;
+    }
+  for(const p of [
+    ray(new T.Vector3(4,4,0),new T.Vector3(6,5,4)),
+    ray(new T.Vector3(4,4,2),new T.Vector3(4,8,2)),
+    ray(new T.Vector3(4,4,0),new T.Vector3(19,3,2))
+  ])assert.equal(blocked(p),p.intersectObject(mesh,false).length>0);
+  assert.deepEqual(terrain.index.array,before);
+  console.log('PASS dense cell splits, signed zero and segment ends,',n+3,'rays');
+}
+
+// A float32 world-space box around this distant narrow instance collapses
+// to a single x coordinate. Keep the transformed bounds at full precision.
+{
+  const post=new T.InstancedMesh(new T.PlaneGeometry(.0001,2),new T.MeshBasicMaterial(),1);
+  post.setMatrixAt(0,new T.Matrix4().makeTranslation(4096,0,0));
+  const test=check(post);
+  test(visible(4,4096+.00004),true);
+  test(visible(4,4096-.00004),true);
+  test(visible(4,4096+.00006),false);
+  const empty=new T.InstancedMesh(shape,surface.material,0);
+  assert.equal(SightIndex.build([empty])(visible()),false);
+  console.log('PASS precise distant instance bounds and empty batches');
+}

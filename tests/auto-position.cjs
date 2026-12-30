@@ -1,11 +1,14 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
-const url=new URL(process.env.TEST_URL||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
+const url=new URL(process.env.TEST_URL||process.argv[2]||require('node:url').pathToFileURL(path.resolve('旷野之翼.html')));
 url.search='?map=shushan&v=4&season=summer';
 (async()=>{
  const browser=await chromium.launch({channel:process.env.CHROME_CHANNEL||undefined});
  try{
-  for(const [width,height] of [[844,390],[320,568],[667,375],[390,844]]){
+  for(const [width,height] of [[844,390],[320,568],[667,375],[390,844],[720,390],[782,718],[568,320]]){
    const p=await browser.newPage({viewport:{width,height},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+   await p.addInitScript(()=>{
+     Object.defineProperty(window,'DeviceOrientationEvent',{value:{requestPermission:async()=>'granted'}});
+   });
    const errors=[];p.on('pageerror',e=>{console.error(e.message);errors.push(e.message)});
    const shot=async key=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,key+width+'.jpg'),quality:94})};
    p.setDefaultTimeout(7500);
@@ -13,6 +16,9 @@ url.search='?map=shushan&v=4&season=summer';
    await p.waitForFunction(()=>typeof ready!=='undefined'&&ready,null,{timeout:65000});
    await p.waitForTimeout(350);
    assert.equal(await p.locator('#turnBack').count(),0);
+   await p.tap('#gyro');
+   await p.evaluate(()=>dispatchEvent(Object.assign(new Event('deviceorientation'),{alpha:0,beta:90,gamma:0})));
+   await p.waitForFunction(()=>PanGyro.active);
    const yaw=await p.evaluate(()=>cam.yaw);
    await p.keyboard.down('q');await p.waitForTimeout(250);
    assert.equal(await p.evaluate(()=>cam.yaw),yaw);
@@ -68,9 +74,35 @@ url.search='?map=shushan&v=4&season=summer';
        getComputedStyle(lcd).pointerEvents,blockers.filter(key=>overlaps($(key)))];
    });
    assert.deepEqual(panel,[true,'none',[]],'finder buffer must clear both shutters and the focus area');
-   await shot('finder');await p.tap('#autoShot');
+   await shot('finder');
+   // Simulate the landscape cutouts or a rotated phone's top/bottom insets.
+   // Measure actual hit testing and the readouts under the second shutter.
+   const collisions=await p.evaluate(()=>{
+     const c=$('camera'),insets=turned?{l:47,r:34,t:0,b:0}:{l:44,r:44,t:0,b:21};
+     for(const [side,v] of Object.entries(insets))c.style.setProperty('--safe-'+side,v+'px');
+     const ids=['stick','jump','crouch','gyroRest','af','shutter','manualShutter','autoShot',
+       'finderSettings','macroOpen','packReadout','shotBuffer','speed','iso','fstop','third',
+       'focusState','toast','.zoom','.fvLeft','.fvRight'];
+     const failed=[],rects=new Map();
+     const lcd=$('shotBuffer'),scale=lcd.querySelector('.bufScale').getBoundingClientRect();
+     if(lcd.scrollWidth>lcd.clientWidth+1||(turned?scale.height:scale.width)<30)failed.push(['slot scale','clipped']);
+     for(const id of ids){
+       const el=id.startsWith('.')?document.querySelector(id):$(id),r=el.getBoundingClientRect();
+       if(!r.width||!r.height||r.left<0||r.top<0||r.bottom>innerHeight||r.right>innerWidth)failed.push([id,'bounds']);
+       if(el.matches('button')&&!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))failed.push([id,'blocked']);
+       for(const [name,b] of rects){
+         if(Math.min(r.right,b.right)-Math.max(r.left,b.left)>.1&&
+           Math.min(r.bottom,b.bottom)-Math.max(r.top,b.top)>.1)failed.push([name,id]);
+       }
+       rects.set(id,r);
+     }
+     return failed;
+   });
+   await shot('safe');assert.deepEqual(collisions,[],'touch controls, meter and card on '+width+' × '+height);
+   await p.tap('#autoShot');
    assert.ok(await p.evaluate(()=>!AutoShot.active));
    await p.tap('#af');await p.waitForFunction(()=>!hold&&!travel);
+   await p.evaluate(()=>{for(const side of 'lrtb')$('camera').style.removeProperty('--safe-'+side)});
    if(!process.env.TEST_URL){
     for(let i=1;i<=4;i++){
      const bars=await p.evaluate(()=>{for(let j=0;j<50;j++)CameraPower.spend();return CameraPower.bars});

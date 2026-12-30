@@ -105,7 +105,9 @@ async function phone(browser,width,height){
   }finally{await ctx.close()}
 }
 (async()=>{
-  const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||undefined,
+  // The headless shell can report null angles despite a CDP override.
+  // Use full Chromium in headless mode, as in gyro-input.
+  const browser=await chromium.launch({headless:true,channel:process.env.CHROME_CHANNEL||'chromium',
     args:['--disable-background-networking','--disable-component-update','--disable-sync']});
   try{
     await phone(browser,844,390);

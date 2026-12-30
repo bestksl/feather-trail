@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['在超级大蜀山和北雁湖之间沿路导航。','选一辆拉力赛车，踩下踏板就能接管。','湖畔有鹭鸟追鱼，花草间藏着 48 种昆虫。'];
+  const notes=['大蜀山日间和夜观的内存占用更低。','金秋湖畔的鱼群和涟漪绘制更快。','高清连拍保留原有清晰度、景深和追焦范围。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

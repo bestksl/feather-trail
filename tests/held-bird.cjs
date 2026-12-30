@@ -116,11 +116,14 @@ async function exercise(browser,touch,auto){
     }
     if(!touch)await p.mouse.up({button:'right'});
     if(touch&&auto){
-      // Re-open with only the index, then expand this exact press.
+      // Re-open with only the index. The preceding automatic burst and
+      // the following manual press must have independent album groups.
       await p.evaluate(async()=>{photos=await db.directory();album()});
       const batch=p.locator('[data-shot]').filter({hasText:'连拍'});
-      assert.equal(await batch.count(),1);
-      await batch.tap();
+      assert.equal(await batch.count(),2);
+      assert.ok((await batch.nth(1).textContent()).includes('连拍 '+initial+' 张'));
+      assert.ok((await batch.first().textContent()).includes('连拍 '+(count-initial)+' 张'));
+      await batch.first().tap();
       assert.equal(await p.locator('[data-shot]').count(),count-initial);
       await p.locator('[data-shot]').first().tap();
       await p.waitForSelector('#download:enabled');

@@ -130,8 +130,10 @@ const Fishing=(()=>{
     }
     g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
     g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setIndex(indices);
+    // Each fish is a flat silhouette with the same winding throughout.
+    // Keep both faces visible without switching sides twice on every draw.
     const mesh=new T.InstancedMesh(g,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,
-      transparent:true,opacity:.58,depthWrite:false}),fish.length);
+      transparent:true,opacity:.58,depthWrite:false,forceSinglePass:true}),fish.length);
     const tint=new T.Color(),water=new T.Color(0x577e72),body=new T.Object3D();
     fish.forEach((f,i)=>mesh.setColorAt(i,tint.set(f.color).lerp(water,.48)));
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);

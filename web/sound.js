@@ -6,8 +6,32 @@
   const rand = (min, max) => min + Math.random() * (max - min);
   const index = (i, length) => Math.abs(i | 0) % length;
   const active = () => enabled && unlocked && !document.hidden;
-  const audible = () => active() && bus && ctx.state === 'running';
+  let primed = false;
+  // resume() can settle after the initial key or pointer event. Schedule that
+  // gesture's own sounds on the paused clock so they start with the ambience.
+  const audible = () => active() && bus && (ctx.state === 'running' ||
+    primed && ctx.state === 'suspended' && navigator.userActivation.isActive);
   const volumeOf = v => Math.max(0, Math.min(1, Number(v) || 0));
+
+  // A cold output device can block the first Q press for over 100 ms. Only
+  // prepare it during a desktop script download. Fast loads skip the work.
+  // No sources or mixer are connected until the visitor's first gesture.
+  function prepareOutput() {
+    if (ctx || unlocked || !enabled || document.hidden || document.readyState !== 'loading' ||
+        navigator.userActivation.hasBeenActive) return;
+    try {
+      if ((localStorage.getItem('xy:volume') ?? 'on') !== 'on') return;
+      ctx = new window.AudioContext();
+      primed = true;
+      if (ctx.state === 'running') ctx.suspend().catch(() => {});
+    } catch (_) { /* A browser may require construction inside unlock(). */ }
+  }
+  if (window.XY_BOOT && window.AudioContext && window.requestIdleCallback &&
+      navigator.userActivation && matchMedia('(pointer:fine)').matches) {
+    setTimeout(() => {
+      if (document.readyState === 'loading') requestIdleCallback(prepareOutput);
+    }, 180);
+  }
 
   function gain(level, out) {
     const g = ctx.createGain();
@@ -134,12 +158,14 @@
     loop.start();
   }
 
+  function clearPrime() { primed = false; }
   function sync() {
     if (!active()) { stop(); releaseMotor(); }
     if (!ctx) return;
     if (active()) {
       clearTimeout(suspendTimer);
-      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      if (primed) ctx.resume().then(clearPrime, clearPrime);
+      else if (ctx.state !== 'running') ctx.resume().catch(() => {});
       if (!bus) ambience();
     } else if (bus) {
       const old = bus, t = ctx.currentTime;
