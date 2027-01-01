@@ -13,7 +13,46 @@ assert.equal(site.hostname,'127.0.0.1');
   page.on('response',r=>{if(!r.ok()&&r.status()!==304)console.log(r.status(),r.url().slice(-45))});
   const screen=name=>page.screenshot({path:out+name+'.png'});
   try{
-    await page.goto(site.href);
+    // The current tower uses seasonal and passage routes. Exercise this
+    // map first and then retain the two fixed 4.0 ridge photo checks.
+    await page.addInitScript(()=>{
+      let seed=10871;Math.random=()=>(seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296;
+    });
+    await page.goto(site.href+'?map=shushan&season=summer',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.XY_ENTERED&&ready&&!dialog.open&&cam.place===4);
+    const gallery=await page.evaluate(async()=>{
+      FramePace.frame=()=>false;PeerDemo.mode('off');
+      const tower=Shushan.tower,x=tower.x+tower.deckOut-.65,z=tower.z;
+      if(!Shushan.big||!World.clear(x,z)||Math.abs(World.footing(x,z)-tower.top)>.1)throw Error('Missing tower deck');
+      const wide={mm:62,yaw:Math.PI/2,pitch:.57};
+      Object.assign(cam,wide,{x,z,y:tower.top+1.62,frame:1,sway:0,bob:0,walked:0});
+      await World.preload([164,166,168]);
+      let frames=0,eyes=0,width=0;
+      const keys=new Set();
+      for(let i=0;i<480;i++){
+        const t=clock+i/12;
+        Object.assign(cam,wide);
+        const target=World.flock(t).find(b=>b.visible&&/^(tower-soar-|pass-)/.test(b.key));
+        if(!target)continue;
+        const {key}=target;
+        const [yaw,pitch]=World.point(target.left+target.sw*target.eye[0],target.sy+target.sh*target.eye[1]);
+        Object.assign(cam,{yaw,pitch,mm:800});
+        const tele=World.flock(t),b=tele.find(b=>b.key===key);
+        if(!b||!World.focusPoint(b,tele))continue;
+        frames++;keys.add(key);
+        if(!World.eyeVisible(b,tele))continue;
+        eyes++;
+        if(!width){
+          const photo=await World.expose(t,key,800,true,()=>({})).image;
+          const img=new Image();img.src=photo.src;await img.decode();width=img.naturalWidth;
+        }
+      }
+      return {frames,eyes,width,keys:[...keys]};
+    });
+    console.log('Summit deck',gallery);
+    assert.ok(gallery.frames>100&&gallery.eyes>100&&gallery.width>=1440);
+    await page.route('**/dashu.js*',r=>r.fulfill({contentType:'application/javascript',body:'/* local forest */'}));
+    await page.goto(site.href+'?v=4');
     await page.click('[data-season=summer]');await page.click('#enterSite');await page.click('#startGame');
     await page.waitForFunction(()=>ready&&!dialog.open&&cam.place===4);
     await page.click('#minimap');await page.click('#mapStops');

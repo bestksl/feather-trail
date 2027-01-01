@@ -36,8 +36,11 @@ async function check(browser,mobile,width,height,deviceScaleFactor,wideMap){
     await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:60000});
     await p.waitForFunction(map=>typeof ready!=='undefined'&&ready&&habitats[cam.place][2]===map,wideMap||'laoshan');
     const point=wideMap?[width/2,height/2]:await p.evaluate(()=>{
-      const b=group.find(o=>o.key===6&&o.visible&&World.eyeVisible(o,group));
-      return [b.cx,b.cy];
+      // The wharf egret can be looking away on the first frame. Pick
+      // the same bird via its real AF target, including the visible torso.
+      const b=group.find(o=>o.key===6&&o.visible&&World.focusPoint(o,group));
+      if(!b)throw Error('No focusable wharf egret');
+      return [b.left+b.sw*b.focusAnchor[0],b.sy+b.sh*b.focusAnchor[1]];
     });
     // Tapping empty scenery does not select a bird. Use the AF control
     // for the wide landscape case and tap the actual bird for telephoto.
