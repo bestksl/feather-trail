@@ -862,6 +862,13 @@ const World = (() => {
       return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
         rig,rigKey,length:base,maskKey:id,glance,stage:glance?.stage,tree:a.tree,...frame};
     }
+    if(a.action?.sunning!=null&&inFrame&&!reduce&&Math.max(sw,sh)>12){
+      // The darter turns above its outstretched wings without tilting the feet.
+      glance=feathers.get(key);
+      if(!glance||!glance.sunning)feathers.set(key,glance=BirdFlight.darter(eye,restH/base));
+      const n=a.action.sunning;
+      glance.project(.38*n,.12*n,.17*n,.029*n,null,.034*n);
+    }
     if(plumage){
       if((x-cam.x)**2+(z-cam.z)**2<32**2||cam.aiming){
         glance=feathers.get(key);
@@ -1773,7 +1780,7 @@ const World = (() => {
       }
       mesh.visible=true;mesh.material.map=texture(b);
       if(b.glance||mesh.geometry.userData.head)BirdFlight.poseHead(mesh,b.glance);
-      if(b.id===26)Fishing.dry(mesh,b.action);
+      if(b.id===26||b.id===418)Fishing.dry(mesh,b.action);
       const shadow=mesh.children[0];
       catchInBill(mesh,b,t);
       if(mesh.userData.line)mesh.userData.line.value=b.water?.line??-1000;
