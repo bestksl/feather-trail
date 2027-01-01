@@ -381,6 +381,14 @@ const BirdFlight=(()=>{
   }
   const basis=new T.Matrix4(),axis=new T.Vector3(),up=new T.Vector3(),across=new T.Vector3();
   const view=new T.Matrix4(),point=new T.Vector3();
+  // Use the head's local axes. A bird can look back over its shoulder;
+  // the direction of travel alone cannot tell us which pupil we can see.
+  const skullInverse=new T.Quaternion();
+  function skullView(rig,skull,camera,unit){
+    return point.copy(camera.position).sub(rig.origin).applyQuaternion(skullInverse.copy(rig.q).invert())
+      .addScaledVector(skull.position,-unit).normalize().applyQuaternion(skullInverse.copy(skull.quaternion).invert());
+  }
+  function behindHead(lateral,forward){return abs(lateral)<.36&&forward<-.5}
   function project(r,a,camera,cam,focal,length,footX,footY,baseHeight,contact){
     const motion=a.action||{};
     const mix=(motion.enter??1)*(motion.leave??1);
@@ -405,7 +413,8 @@ const BirdFlight=(()=>{
     // eyes exchange sides. A hard sign change here makes AF jump.
     if(seated)point.set(contact.ex,contact.ey,contact.ez).lerp(r.origin,mix).sub(camera.position).negate();
     else point.copy(camera.position).sub(r.origin);
-    const near=clamp(point.normalize().dot(across)/.24,-1,1);
+    const lateral=point.normalize().dot(across),near=clamp(lateral/.24,-1,1);
+    const hidden=behindHead(lateral,point.dot(axis));
     r.origin.addScaledVector(axis,(.5-r.head)*length);
     if(!motion.plunge)r.origin.y+=motion.impact==null?baseHeight*.37+.09*length:.22*length;
     if(seated){
@@ -417,9 +426,9 @@ const BirdFlight=(()=>{
       rest.add(axis.set(a.x,a.y,a.z)).sub(eye.applyQuaternion(r.q).multiplyScalar(length));
       r.origin.lerp(rest,1-mix);
     }
-    return projectMesh(r,camera,cam,focal,length,0,r.eyeY,eyeZ*near);
+    return projectMesh(r,camera,cam,focal,length,0,r.eyeY,eyeZ*near,hidden);
   }
-  function projectMesh(r,camera,cam,focal,length,ex,ey,ez){
+  function projectMesh(r,camera,cam,focal,length,ex,ey,ez,eyeHidden=false){
     view.compose(r.origin,r.q,point.setScalar(length)).premultiply(camera.matrixWorldInverse);
     const m=view.elements,v=r.geometry.attributes.position.array;
     let left=Infinity,right=-Infinity,sy=Infinity,bottom=-Infinity;
@@ -434,7 +443,7 @@ const BirdFlight=(()=>{
     const sw=right-left,sh=bottom-sy;
     const eye=point.set(ex,ey,ez).applyMatrix4(view);
     const scale=focal/max(.015,-eye.z);
-    return {left,sy,sw,sh,cx:(left+right)*.5,cy:(sy+bottom)*.5,depth:-eye.z,
+    return {left,sy,sw,sh,cx:(left+right)*.5,cy:(sy+bottom)*.5,depth:-eye.z,eyeHidden,
       visible:eye.z<-.08&&right>0&&left<cam.w&&bottom>0&&sy<cam.h,
       eye:[clamp((cam.w/2+eye.x*scale-left)/sw,.001,.999),clamp((cam.h/2-eye.y*scale-sy)/sh,.001,.999)]};
   }
@@ -590,7 +599,6 @@ const BirdFlight=(()=>{
       const g=a.gait,{heading,dip,hop,swallow=0,alert=0,load=0,husk=0,scan=0}=g;
       const unit=k*length;
       rig.origin.set(a.x,a.y-(g.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
-      const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
       groundBeat(beat,g,unit,id===1);
       const {sway,rise,drive,brake,reach:thrust,sweep,lag,breath}=beat;
       const hipY=f.foot-hy-f.knee*dip-16*hop+5*alert-13*load;
@@ -669,8 +677,9 @@ const BirdFlight=(()=>{
       }
       rig.mouth.set((bx-cx)*.45,(cy-by)*.45,0).applyMatrix4(skull.matrix).multiplyScalar(k);
       rig.bill.set(bx-cx,cy-by,0).applyMatrix4(skull.matrix).multiplyScalar(unit).applyQuaternion(rig.q).add(rig.origin);
+      const look=skullView(rig,skull,camera,unit),side=look.z<0?-1:1;
       v.set(ex-cx,cy-ey,ez*side).applyMatrix4(skull.matrix).multiplyScalar(k);
-      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
+      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z,behindHead(look.z,look.x));
     };
     return rig;
   }
@@ -757,7 +766,6 @@ const BirdFlight=(()=>{
     rig.project=(a,camera,cam,focal,length)=>{
       const {dip,hop,heading,nurse,swallow=0}=a.gait;
       rig.origin.set(a.x,a.y-(a.gait.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
-      const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
       groundBeat(beat,a.gait,length,false);
       const {sway,rise,drive,brake,reach,sweep,lag,breath}=beat;
       const angle=.62-(nurse?.715:1.01)*dip+.13*hop+.09*swallow;
@@ -831,8 +839,9 @@ const BirdFlight=(()=>{
       p.needsUpdate=true;
       rig.mouth.set(.098,.006,0).applyMatrix4(skull.matrix);
       rig.bill.set(.231,-.003,0).applyMatrix4(skull.matrix).multiplyScalar(length).applyQuaternion(rig.q).add(rig.origin);
+      const look=skullView(rig,skull,camera,length),side=look.z<0?-1:1;
       v.set(.03,.025,.11*side).applyMatrix4(skull.matrix);
-      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
+      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z,behindHead(look.z,look.x));
     };
     return rig;
   }
@@ -1777,8 +1786,10 @@ const BirdFlight=(()=>{
         }
       }
       attr.needsUpdate=true;
-      const near=point.copy(camera.position).sub(origin).dot(across.set(-sy,0,cy).applyQuaternion(q))<0?-depth:depth;
-      return projectMesh(rig,camera,cam,focal,length,hx-sy*near,hy,cy*near);
+      point.set(hx,hy,0).multiplyScalar(length).applyQuaternion(q).add(origin).sub(camera.position).normalize();
+      const lateral=-point.dot(across.set(-sy,0,cy).applyQuaternion(q)),near=lateral<0?-depth:depth;
+      const hidden=behindHead(lateral,-point.dot(across.set(cy*c,s,sy*c).applyQuaternion(q)));
+      return projectMesh(rig,camera,cam,focal,length,hx-sy*near,hy,cy*near,hidden);
     }
     return rig;
   }
@@ -2037,8 +2048,10 @@ const BirdFlight=(()=>{
       attr.needsUpdate=true;
       const eyeX=hx+(ex-skull)*cp*ch,eyeY=hy+(ex-skull)*sp,eyeZ=hz+(ex-skull)*cp*sh;
       point.set(eyeX,eyeY,eyeZ).multiplyScalar(length).applyQuaternion(q).add(origin);
-      const near=across.set(-sh,0,ch).applyQuaternion(q).dot(point.sub(camera.position))>0?-eyeDepth:eyeDepth;
-      return projectMesh(rig,camera,cam,focal,length,eyeX-near*sh,eyeY,eyeZ+near*ch);
+      const lateral=-across.set(-sh,0,ch).applyQuaternion(q).dot(point.sub(camera.position).normalize());
+      const near=lateral<0?-eyeDepth:eyeDepth;
+      const hidden=behindHead(lateral,-point.dot(across.set(ch*cp,sp,sh*cp).applyQuaternion(q)));
+      return projectMesh(rig,camera,cam,focal,length,eyeX-near*sh,eyeY,eyeZ+near*ch,hidden);
     }
     return rig;
   }
@@ -2676,8 +2689,9 @@ const BirdFlight=(()=>{
       point.set(ox,oy,oz).applyQuaternion(q).multiplyScalar(length).add(origin);
       const zx=sr*sp*ch-cr*sh,zy=-sr*cp,zz=sr*sp*sh+cr*ch;
       across.set(zx,zy,zz).applyQuaternion(q);
-      const near=clamp(point.sub(camera.position).normalize().dot(across)/-.24,-1,1);
-      return projectMesh(rig,camera,cam,focal,length,ox+near*eyeZ*zx,oy+near*eyeZ*zy,oz+near*eyeZ*zz);
+      const lateral=-point.sub(camera.position).normalize().dot(across),near=clamp(lateral/.24,-1,1);
+      const hidden=behindHead(lateral,-point.dot(across.set(ch*cp,sp,sh*cp).applyQuaternion(q)));
+      return projectMesh(rig,camera,cam,focal,length,ox+near*eyeZ*zx,oy+near*eyeZ*zy,oz+near*eyeZ*zz,hidden);
     }
     return rig;
   }

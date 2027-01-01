@@ -1194,7 +1194,7 @@ function evaluateShot(b,frameBirds=[]){
     const legible=clamp((frame-.032)/.068,0,1);
     sharp=eye?Math.round(sharp*(.47+.53*legible)):Math.min(18,sharp);
     size=eye?Math.round(legible*(12+9*clamp(margin/.13,0,1)+(layers?4:0))):0;
-    note=!safe?'主鸟被裁切了，稍微拉远一点。':!eye?'枝叶或前景挡住了鸟眼，换个角度试试。':
+    note=!safe?'主鸟被裁切了，稍微拉远一点。':b.eyeHidden?'鸟背对着镜头，等它回头再拍。':!eye?'枝叶或前景挡住了鸟眼，换个角度试试。':
       frame<.09?'主鸟太小，再拉近一点，保留一些环境。':sharp<40?'对准主鸟的眼睛，稳住镜头。':
       neighbours.length?(neighbours.length+1)+' 只同框，'+(layers?'前后层次分明。':'在枝间留些空间，突出主鸟。')+'同种只记 1 种。':
       margin<.1?'给主鸟周围多留一点空间。':'鸟眼清晰，留白交代了周围的生境。';

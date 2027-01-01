@@ -1046,6 +1046,7 @@ const World = (() => {
     return !blocked(occlusion)&&!(typeof RescueScene!=='undefined'&&RescueScene.blocks(occlusion))&&!window.PeerDemo?.blocks(occlusion)&&!window.FieldDrive?.blocks(occlusion);
   }
   function eyeVisible(b,frame,crop=1){
+    if(b.eyeHidden)return false;
     if(!b.pair)return clearEye(b,b.eye,frame,crop);
     for(const point of b.pair){
       if(!clearEye(b,point,frame,crop))continue;
