@@ -2070,6 +2070,7 @@ const Wildlife=(()=>{
     const p={x,y,z,air,dx,dz,wing,mode,action,trunk,tilt,water,rear,fromRear:rearPose&&!!tr,tree:tr?undefined:a.at.tree,landed:a.landed,feeding:a.feeding,departFace:tr?.departFace,guest:!!a.guest,size:a.size,face:a.face,flip:a.face!==restFace[id],poseX,poseY,
       shared:!!a.path,wait:a.wait||0};
     if(climb)p.climb=climb;
+    if(!low&&!tr&&owlStop(id)!=null)p.owlPhase=a.phase;
     if(!tr)feeding?.pose(a,t,p);
     if(!low&&!tr&&p.water?.watch!=null){
       // Reuse the shoal's timed catch or miss. Do not start an
@@ -2097,7 +2098,7 @@ const Wildlife=(()=>{
       p.tilt=-restFace[id]*.62*Math.max(0,Math.sin(angle*2))**4*strength;
       p.action={stage:'旋游取食'};
     }
-    if(!low&&!a.path&&!tr&&!p.reach&&!p.action&&!a.feeding&&!a.pond&&!trunk&&!a.towerSeat){
+    if(!low&&!a.path&&!tr&&p.owlPhase==null&&!p.reach&&!p.action&&!a.feeding&&!a.pond&&!trunk&&!a.towerSeat){
       if(a.at.layer==='ground'&&a.at.soil)groundForage(a,p,t);
       else stationary(a,p,t);
     }

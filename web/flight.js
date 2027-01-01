@@ -1301,13 +1301,16 @@ const BirdFlight=(()=>{
         look.aim=clamp(Math.atan2(sin(angle),cos(angle)),-3.05,3.05);
       }
       const swing=sin(f*PI),tilt=look?.settle||0,push=motion?1-open:load;
-      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt-tiltForward*.81,
-        rest+(look?.aim||0)*f-.052*tilt+.24*open,(look?.roll||0)*f-.069*swing+.123*tilt,'YXZ'));
+      const idle=look?.listen,weight=idle?(1-f)*(1-push):0;
+      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt-tiltForward*.81+(idle?.pitch||0)*weight,
+        rest+(look?.aim||0)*f-.052*tilt+.24*open+(idle?.yaw||0)*weight*2.4,
+        (look?.roll||0)*f-.069*swing+.123*tilt+(idle?.roll||0)*weight,'YXZ'));
       // Lean towards the near shoulder on the turn, then settle back
       // into the ruff. Feet and folded wings remain planted on the perch.
       const lean=f*ease((look?.pitch||0)/.36);
       neckBase.set(23+24*swing+5*f,(foot-eyeY)*crouch+5+8*swing+f*(9+(look?.lift||0)*43)-5*tilt+19*lean-58*push,
         -24+63*f+24*lean-62*push).multiplyScalar(1/size);
+      if(weight){neckBase.x+=idle.slide*weight;neckBase.y+=idle.lift*weight}
       // AF and capture may project the same pose several times. Only
       // upload the moving part, and skip the upload while the bird rests.
       if(!rotation.equals(lastRotation)||!neckBase.equals(lastBase)){
@@ -1394,7 +1397,8 @@ const BirdFlight=(()=>{
   }
   function headRig(id,eye,aspect,face,foot){
     const [ex,ey]=eye,other=otherPupil(id),disc=!!other;
-    const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
+    const owl=owlScore[id]!=null;
+    const radius=disc?.22:clamp(ey*aspect*.91,owl?.147:.071,owl?.185:.173);
     const cx=disc?.708:ex-face*radius*.29;
     // Skull cross sections (u, depth). The two three-quarter views have
     // a visible far eye. Rotate the cheek, bill and far brow together.
@@ -1422,12 +1426,13 @@ const BirdFlight=(()=>{
     const eyeOut=[ex,ey],far=other?.slice();
     const farAnchor=disc?2*n+section.findIndex(([x])=>x===other[0]):0;
     let spring=false;
-    function project(yaw,pitch,roll,lift,hop){
+    function project(yaw,pitch,roll,lift,hop,slide=0,ears=0){
       spring=!!hop;
       const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch),cr=cos(roll),sr=sin(roll);
       let k=0;
       for(const v of rows){
-        const f=ease((throat-v)/(throat-ey)*(disc?2.15:1.23));
+        const f=ease((throat-v)/(throat-ey)*(disc?1.35:1.23));
+        const tip=ears?ears*ease(1-v/(ey*.78)):0;
         for(const [u,depth] of section){
           const x=u-cx,y=(v-ey)*aspect;
           // Ear tufts sit above the curved face. The short bill projects
@@ -1435,10 +1440,11 @@ const BirdFlight=(()=>{
           const bill=disc?ease((v-ey-.02)/.075)*ease((u-.78)/.045)*ease((.936-u)/.058):0;
           const cheek=disc?blend(.116,depth,ease(v/ey)):depth;
           const z=blend(cheek,.187,bill);
-          const w=f*(disc?1:ease(2.25-abs(x)/radius));
+          const w=f*(disc?ease((u-.11)/.42):ease(2.25-abs(x)/radius));
+          const ear=tip*ease((abs(x)-.035)/.11);
           const side=x*cy-sy*z,down=y*cp+sp*(x*sy+z*cy);
-          pos[k++]=u-.5+w*(side*cr-down*sr-x);
-          pos[k++]=.5-v-w*(side*sr+down*cr-y-lift)/aspect;
+          pos[k++]=u-.5+w*(side*cr-down*sr-x+slide-ear*x*.065);
+          pos[k++]=.5-v-w*(side*sr+down*cr-y-lift-ear*.023)/aspect;
           k++;
         }
       }
@@ -2569,6 +2575,85 @@ const BirdFlight=(()=>{
     return rig;
   }
 
+  // A perched owl can listen without detecting a photographer. Rows are
+  // seconds, yaw/pitch/roll (rad), lift/slide (body widths), ear feather
+  // extension. Author timing separately from the distance/escape simulation.
+  // In particular a bob is a change of viewpoint, not a nod in place.
+  const owlScore={
+    27:['侧耳辨声',5.1,.98,[
+      [.34,.12,.02,.06,.017,0,.35],[.66,.18,.08,.28,.021,-.014,.82],
+      [1.17,.18,.08,.28,.021,-.014,.82],[1.42,.23,.045,.14,.028,0,.76],
+      [1.79,.23,.045,.14,.028,0,.76],[2.32]]],
+    28:['左右探看',3.3,.82,[
+      [.16,.21,.02,-.08,.019,-.014],[.45,.21,.02,-.08,.019,-.014],
+      [.65,.08,.04,.09,-.012,.022],[.79,.07,-.04,.04,.023,.022],
+      [1.02,.23,-.06,-.09,.017,-.005],[1.46]]],
+    155:['高枝远眺',4.4,.89,[
+      [.25,.29,-.09,-.04,.036,-.008],[.96,.3,-.13,-.06,.036,-.008],
+      [1.21,-.09,-.06,.055,.029,.014],[1.73,-.09,-.06,.055,.029,.014],[2.22]]],
+    156:['探肩回望',3.7,.76,[
+      [.14,.24,.025,.12,0,-.017],[.39,.24,.025,.12,0,-.017],
+      [.58,.09,.15,.19,-.015,.008],[.73,.16,.08,.12,.008,.018],
+      [1.12,.16,.08,.12,.008,.018],[1.45]]],
+    157:['竖耳隐蔽',6.3,1.04,[
+      [.44,.1,-.025,-.07,.033,0,.92],[.77,.12,-.07,-.07,.042,-.009,1],
+      [2.13,.12,-.07,-.07,.042,-.009,1],[2.58,.1,.015,.02,.021,0,.61],[3.17]]],
+    158:['仰头追虫',4.2,.92,[
+      [.19,.07,-.04,.045,.012,0,.18],[.52,.22,-.19,-.11,.022,-.004,.34],
+      [.82,.27,-.19,-.11,.022,-.004,.34],[1.18,.09,-.12,.12,.007,.014,.05],
+      [1.39,-.1,-.07,.16,0,.017],[1.78]]],
+    159:['俯察草丛',4.8,.97,[
+      [.42,.27,.18,.06,-.007,-.014],[1.03,.29,.19,.08,-.011,-.013],
+      [1.59,.03,.17,-.11,-.019,.026],[2.15,-.11,.16,-.08,-.011,.026],[2.77]]],
+    370:['缓转巡视',7.6,1.31,[
+      [.65,.25,.02,-.015,.018,-.023,.26],[.94,.34,.045,-.025,.022,-.025,.33],
+      [2.1,.34,.045,-.025,.022,-.025,.33],[2.6,.31,.16,.085,.003,-.008,.13],
+      [3.18,.31,.16,.085,.003,-.008,.13],[4.04]]],
+    371:['伸颈竖耳',5.9,1.12,[
+      [.23,.16,-.01,.01,.027,-.005,.5],[.53,.15,-.035,-.04,.046,-.005,1],
+      [1.6,.15,-.035,-.04,.046,-.005,1],[1.93,.27,.015,.06,.041,-.007,.83],
+      [2.4,.27,.015,.06,.041,-.007,.83],[3.03]]],
+    372:['起伏测距',3.55,.78,[
+      [.16,.08,.055,.04,-.039,.015],[.38,.09,-.02,.016,.049,.02],
+      [.55,.10,.065,-.02,-.023,.009],[.75,.15,0,-.065,.033,-.012],
+      [1.13,.15,0,-.065,.033,-.012],[1.55]]],
+    373:['倾听林下',6.1,1.15,[
+      [.45,.12,.09,.23,.005,-.011],[1.13,.12,.09,.23,.005,-.011],
+      [1.52,.19,.23,.12,-.016,.016],[2.15,.19,.23,.12,-.016,.016],
+      [2.58,.15,.08,-.055,.009,0],[3.28]]],
+    402:['侧移定位',4.9,1.02,[
+      [.27,.03,.095,-.09,.005,.041],[.61,.04,.095,-.09,.005,.041],
+      [1.11,.1,.1,.12,.003,-.037],[1.36,.1,.1,.12,.003,-.037],
+      [1.83,.07,.22,.035,-.016,.018],[2.06,.07,.22,.035,-.016,.018],[2.61]]]
+  };
+  const neutral=[0];
+  function listenPose(out,score,a,t){
+    // Vary the interval, direction of tilt and extent each time. No
+    // per-frame random draws or timers in the focus / photo paths.
+    const time=t-a.landed,phase=a.owlPhase;
+    if(time<.7)return false;
+    const cycle=score[1],age=time-.7+cycle*(.17+.16*sin(phase*5.28));
+    const index=Math.floor(age/cycle);
+    const n=sin(phase*3.61+index*7.35+a.landed*.23);
+    const u=(age-index*cycle-.26*(1+n))*(1+.092*n);
+    const keys=score[3];
+    if(u<=0||u>=keys[keys.length-1][0])return false;
+    let k=0;
+    while(u>keys[k][0])k++;
+    const prev=keys[k-1]||neutral,next=keys[k];
+    const f=ease((u-prev[0])/(next[0]-prev[0]));
+    const amplitude=(.87+.13*n)*ease((time-.7)/.43);
+    // Keep the face on the visible side; alternate the listening shoulder.
+    const sign=cos(phase+index*2.42)<0?-1:1;
+    out.yaw=blend(prev[1]||0,next[1]||0,f)*amplitude;
+    out.pitch=blend(prev[2]||0,next[2]||0,f)*amplitude;
+    out.roll=blend(prev[3]||0,next[3]||0,f)*amplitude*sign;
+    out.lift=blend(prev[4]||0,next[4]||0,f)*amplitude;
+    out.slide=blend(prev[5]||0,next[5]||0,f)*amplitude*sign;
+    out.ears=blend(prev[6]||0,next[6]||0,f)*amplitude;
+    return true;
+  }
+
   // One decision per encounter or quiet interval, independent of FPS,
   // autofocus retries and the second pass used for full-size photos.
   function attention(random=Math.random){
@@ -2578,7 +2663,9 @@ const BirdFlight=(()=>{
       const distance=hypot(dx,dy,dz),limit=owl?12:8.8;
       const hop=foot&&a.action?.hop;
       const scan=a.action?.scan??(hop?0:undefined);
-      if(distance>=limit||a.mode!=='rest'||a.feeding||a.trunk||a.water||a.gait||
+      const score=owl&&a.owlPhase!=null?owlScore[id]:null;
+      const inReach=distance<limit;
+      if((!inReach&&!score)||a.mode!=='rest'||a.feeding||a.trunk||a.water||a.gait||
          (a.action&&(scan==null||owl||a.rear))){
         nearby.delete(key);return null;
       }
@@ -2597,46 +2684,62 @@ const BirdFlight=(()=>{
       }
       if(a.tilt){nearby.delete(key);return null}
       if(!s||s.anchor||s.id!==id||s.rear!==a.rear||s.landed!==a.landed||t<s.last||t-s.last>.75){
-        s={id,rear:a.rear,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
+        s={id,rear:a.rear,landed:a.landed,last:t,next:Infinity,end:-1};
         nearby.set(key,s);
       }
+      // A long lens sees the ambient pose too. It cannot consume a
+      // proximity roll, start a scare or keep an old alarm alive.
+      if(!inReach){s.flush=s.next=Infinity;s.end=-1;s.prepare=false}
+      else if(s.next===Infinity)s.next=t+.17+.35*random();
       s.last=t;
       if(t>=s.next){
         const chance=(owl?.76:.49)*ease((limit-distance)/3);
         s.next=t+(distance>limit-2 ? .85+random() : (owl?4.8:3.2)+random()*4);
-        if(random()>=chance||screened(a.x,a.z))return null;
-        s.start=t;s.turn=(a.rear?.54:owl?.21:.12)+random()*.11;
-        s.hold=(a.rear?1.12:owl?.66:.28)+random()*(owl?1.02:.52);
-        s.release=s.start+s.turn+s.hold;
-        // One response per sighting. Keep the original glance probability
-        // and random stream. Only a completed look can start a departure.
-        s.flush=owl&&distance<10.5?s.start+s.turn+.52+.15*s.hold:Infinity;
-        s.prepare=false;
-        s.end=s.release+s.turn*1.54;
-        s.next=max(s.next,s.end+1.4);
-        const peek=random()<.26;
-        s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
-        s.roll=face*(random()-.5)*(owl?.105:.24);
-        const pitch=Math.atan2(dy,hypot(dx,dz));
-        s.pitch=a.rear?clamp(pitch,-.48,.48)*.84:clamp(pitch,-.24,.24)*(owl?.48:.44);
-        s.lift=peek?.16:random()*.065;
-        if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
-        else s.rig??=headRig(id,eye,aspect,face);
+        if(random()<chance&&!screened(a.x,a.z))react(s,id,a,t,face,owl,score,dx,dy,dz,distance);
       }
-      if(!(t>s.start&&t<s.end))return null;
-      const amount=ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5);
-      const settle=ease((t-s.start-s.turn-.1)/.24);
+      const active=t>s.start&&t<s.end;
+      const idle=score&&listenPose(s.listen??={},score,a,t)?s.listen:null;
+      if(!active&&!idle)return null;
+      const amount=active?ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5):0;
+      const settle=active?ease((t-s.start-s.turn-.1)/.24):0;
+      const stage=owl?(amount>.25?'回望':idle?score[0]:undefined):undefined;
       if(a.rear){
         // Look back along the branch before pushing off. The foot
         // vertices stay on the wood until the flight rig takes over.
+        s.neck??={};
+        s.neck.listen=idle;s.neck.stage=stage;
         s.neck.push=s.prepare?ease(1-(s.flush-t)/.19):0;
         s.neck.amount=amount*(1-s.neck.push);
-        s.neck.settle=amount*(settle-.56*ease((t-s.start-s.turn-.49)/.36));
+        s.neck.settle=active?amount*(settle-.56*ease((t-s.start-s.turn-.49)/.36)):0;
         return s.neck;
       }
-      s.rig.project(s.yaw*amount,s.pitch*amount,s.roll*amount*(1-.49*settle),
-        s.lift*s.rig.radius*amount*(1-.33*settle));
-      return s.rig;
+      const rig=s.rig??=headRig(id,eye,aspect,face);
+      rig.stage=stage;
+      const k=idle?1-amount:0;
+      rig.project((s.yaw||0)*amount+(idle?.yaw||0)*k,(s.pitch||0)*amount+(idle?.pitch||0)*k,
+        (s.roll||0)*amount*(1-.49*settle)+(idle?.roll||0)*k,
+        (s.lift||0)*rig.radius*amount*(1-.33*settle)+(idle?.lift||0)*k,
+        null,(idle?.slide||0)*k,(idle?.ears||0)*k);
+      return rig;
+    }
+    function react(s,id,a,t,face,owl,score,dx,dy,dz,distance){
+      s.start=t;s.turn=(a.rear?.54:owl?.21:.12)+random()*.11;
+      s.hold=(a.rear?1.12:owl?.66:.28)+random()*(owl?1.02:.52);
+      if(score){s.turn*=score[2];s.hold*=.5+.5*score[2]}
+      s.release=s.start+s.turn+s.hold;
+      // One response per sighting. Keep the original glance probability
+      // and random stream. Only a completed look can start a departure.
+      s.flush=owl&&distance<10.5?s.start+s.turn+.52+.15*s.hold:Infinity;
+      s.prepare=false;
+      s.end=s.release+s.turn*1.54;
+      s.next=max(s.next,s.end+1.4);
+      const peek=random()<.26;
+      s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
+      s.roll=face*(random()-.5)*(owl?.105:.24);
+      const pitch=Math.atan2(dy,hypot(dx,dz));
+      s.pitch=a.rear?clamp(pitch,-.48,.48)*.84:clamp(pitch,-.24,.24)*(owl?.48:.44);
+      s.lift=peek?.16:random()*.065;
+      if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
     }
     // Polled by the simulation, never by autofocus or the shutter.
     // A stale view, another individual or a new landing cannot inherit it.

@@ -846,7 +846,8 @@ const World = (() => {
             shared:a.shared,wait:a.wait,action:a.action,stage:a.action?.stage,flip,...frame};
         }
       }
-    }else if(!reduce&&!water&&!a.action?.feeding&&(x-cam.x)**2+(z-cam.z)**2<169){
+    }else if(!reduce&&!water&&!a.action?.feeding&&(
+        (x-cam.x)**2+(z-cam.z)**2<169||a.owlPhase!=null&&inFrame&&Math.max(sw,sh)>12)){
       const owl=Wildlife.owlStop(id)!=null;
       if(owl||b.motionScale<=.6&&!/(鹭|鹳|鹬|鸥|鸭|鹤|雁|鸬鹚|䴙䴘)$/.test(b.name)){
         attention??=BirdFlight.attention();
@@ -859,7 +860,7 @@ const World = (() => {
       if(!rig){rig=BirdFlight.rearOwl(id);rigs.set(rigKey,rig)}
       const frame=rig.project(a,camera,cam,scale(),base,glance);
       return {id,key,x,y,z,mode,air,wing,flight:false,guest:a.guest,shared:a.shared,wait:a.wait,
-        rig,rigKey,length:base,maskKey:id,glance,tree:a.tree,...frame};
+        rig,rigKey,length:base,maskKey:id,glance,stage:glance?.stage,tree:a.tree,...frame};
     }
     if(plumage){
       if((x-cam.x)**2+(z-cam.z)**2<32**2||cam.aiming){
@@ -888,7 +889,7 @@ const World = (() => {
     // the actual water plane, so AF and the rendered silhouette agree.
     if(water)water.cut=cam.h/2-s*(local.y+(water.line-y)/Math.max(.01,camera.matrixWorld.elements[5]));
     return {id,key,x,y,z,mode,air,visible,water,egretRight,glance,fish:a.fish,spray:a.spray,inFrame,dx:a.dx,dz:a.dz,depth,guest:a.guest,wing,flight,flip,width:w,height:h,pivotX,pivotY,
-      action:a.action,stage:a.action?.stage,tree:a.tree,clinging:!!a.trunk,tilt,shared:a.shared,wait:a.wait,
+      action:a.action,stage:a.action?.stage??glance?.stage,tree:a.tree,clinging:!!a.trunk,tilt,shared:a.shared,wait:a.wait,
       left,sy,sw,sh,cx:left+sw*.5,cy:sy+sh*.5,maskKey:id,plate,pair,eye:pair?pair[0]:primary};
   }
   // Independent routes (family flocks, shared rooms, swimmers) can
