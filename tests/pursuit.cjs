@@ -23,6 +23,10 @@ async function run(browser,width,height,touch,site,season,bird,automatic=false){
   if(touch)await p.addInitScript(()=>{
    localStorage.setItem('xy:body','canon');localStorage.setItem('xy:optic','zoom');
   });
+  if(process.env.XY_LETTERS==='1')await p.addInitScript(()=>{
+   const key='xy:field-letters-v1';
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({version:1,pin:'pan'}));
+  });
   const shot=async label=>{if(process.env.XY_CAPTURE)await p.screenshot({path:path.join(process.env.XY_CAPTURE,'pursuit-'+label+width+(automatic?'-auto':'')+'.jpg'),quality:95,scale:'css'})};
   url.searchParams.set('map',site);url.searchParams.set('season',season);
   // Default to the live mountain, preserving the packaged URL's build ID.
@@ -191,6 +195,15 @@ async function run(browser,width,height,touch,site,season,bird,automatic=false){
   }
   await p.reload({waitUntil:'domcontentloaded',timeout:60000});
   await p.waitForFunction(()=>typeof ready!=='undefined'&&ready&&photos.length===3,null,{timeout:60000});
+  if(process.env.XY_LETTERS==='1'){
+   const s=await p.evaluate(()=>JSON.parse(localStorage.getItem(FieldAccount.key('field-letters-v1'))));
+   assert.equal(s.pages.length,0);
+   for(const id of ['burst','lift','pan']){
+    assert.equal(s.receipts[id]?.bird,bird,id);
+    assert.ok(shots.some(p=>p.id===s.receipts[id].id));
+   }
+   console.log('PASS flight, pan and same-burst letters after reload',width,automatic?'auto':'manual');
+  }
   await tap('#album');
   assert.equal(await p.locator('[data-shot]').count(),1);
   await tap('[data-shot="0"]');

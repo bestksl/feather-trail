@@ -254,12 +254,13 @@ window.PeerDemo=(()=>{
   // Keep changes local to the dialog until the player actually leaves the map.
   function chooseGame(go,host=false){
     if(dialog.open||live)return;
+    const following=window.XY_ENTERED&&window.PostOffice?.tracking();
     let versus=host,duration=180,allies=chosen.filter(id=>id<3).length,size=2;
     const single='<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>';
     function draw(){
       panel(host?'举办鸟赛':'选择玩法',FieldAccount.user?$('destination').textContent:'游客可直接玩 · 清理浏览器数据会丢失本机存档',
         '<div class="playModes" role="group" aria-label="游戏模式">'+
-        '<button data-play="solo">'+single+'<span>自由探索<small>可带 AI 队友，随时拍摄</small></span></button>'+
+        '<button data-play="solo">'+single+'<span>'+(following?'继续跟拍<small>换图后继续记录山湖来信</small>':'自由探索<small>可带 AI 队友，随时拍摄</small>')+'</span></button>'+
         '<button data-play="team">'+button.querySelector('svg').outerHTML+'<span>组队游戏<small>红蓝两队，限时鸟赛</small></span></button></div>'+
         '<div class="playChoices"><strong id="partyTitle"></strong><div id="partySizes" role="group" aria-labelledby="partyTitle"></div></div>'+
         '<div id="partyRule"><select id="partyTime" aria-label="鸟赛时长"><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="600">10 分钟</option></select><p id="partyNote" aria-live="polite"></p></div>'+
@@ -295,7 +296,7 @@ window.PeerDemo=(()=>{
       $('partyTime').hidden=!versus;
       $('partyNote').textContent=versus?'你和 '+(size-1)+' 名 AI 队友对阵 '+size+' 名 AI。拍到的鸟种多就赢，同队去重。'+(duration===600?'战术赛锁定器材，注意体力和电量。':''):
         allies?'你和 '+allies+' 名 AI 队友一起探索。举镜也能拍到队友。':'独自探索，没有队友和对手。随时可以在场内添加队友。';
-      $('startGame').textContent=versus?'开始鸟赛':'开始探索';
+      $('startGame').textContent=versus?'开始鸟赛':following?'继续跟拍':'开始探索';
       $('setupLive').hidden=!versus||!LiveRoom.supported||BirdRace.running;
     }
     function launch(){
@@ -312,6 +313,7 @@ window.PeerDemo=(()=>{
       const own=versus?size-1:allies;
       const fill=(pool,n)=>pool.filter(i=>chosen.includes(i)).concat(pool.filter(i=>!chosen.includes(i))).slice(0,n);
       const roster=fill([0,1,2],own).concat(versus?fill([3,4,5,6],size):[]);
+      if(!versus&&!window.XY_ENTERED)window.PostOffice?.freeStart();
       BirdRace.prepare(versus,duration);
       if(quality==='off'&&roster.length)mode('field');
       lineup(roster);store.set('aiSquad',chosen.join(','));

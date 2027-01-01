@@ -800,6 +800,7 @@ function drawCaller(){
 }
 function listenTo(b){
   CallTrail.start(b);nextHint=0;drawCaller();
+  PostOffice.heard(b.id);
 }
 function selectCaller(source){
   if(!ready||hold||dialog.open||!source||source.expires<=Date.now())return;
@@ -856,6 +857,7 @@ function compass(){
     lastDegree=deg;
     headingText.data=directions[Math.round(deg/45)%8]+'  '+String(deg).padStart(3,'0')+'°';
     needle.style.transform='rotate('+(-deg)+'deg)';
+    PostOffice.onBearing?.(deg);
   }
   const metres=Math.floor(cam.walked);
   if(lastMetres!==metres){
@@ -1105,6 +1107,7 @@ async function locationChange(id,goal,staged,crossing){
     setTimeout(()=>$('observe').hidden=true,6800);
   }else $('observe').hidden=true;
   PanGyro.reset();ready=true;defaultGyro();window.XY_ENTERED=true;window.PlayerActivity?.stage?.('enter');Atlas.arrived();BirdRace.arrive();
+  PostOffice.paint();
   if(crossing)ShuRegion.continueTrip(crossing);
   CameraKit.resume();
   if(!Wildlife.ids().includes(target))requestTarget(target);
@@ -1269,7 +1272,7 @@ function saveInOrder(image,commit){
 async function scenePhoto(pressedAt,continuous,press){
   beginExposure();
   try{
-    const walk=BirdWalk.frame();
+    const walk=BirdWalk.frame(),mail=PostOffice.frame();
     const {image}=World.expose(clock,null,tele,false,null,continuous,previewDue);
     const time=photoTime(),p={id:String(time),time,trigger:'manual',bird:null,place:cam.place,season:Atlas.seasonal(cam.place)?Atlas.season:null,
       body:CameraKit.body.id,optic:CameraKit.optic.id,sight:CameraKit.mode,mm:tele,rigVersion:1,
@@ -1281,7 +1284,7 @@ async function scenePhoto(pressedAt,continuous,press){
       const stored=await db.put(p);
       showExposure(p);updateGoal();
       if(cam.place===p.place&&!dialog.open)receipt(p,'风景照片',!stored);
-      if(stored)BirdWalk.record(walk,p);
+      if(stored){BirdWalk.record(walk,p);PostOffice.commit(mail,p)}
       return stored;
     });
   }catch{toast('没有保存成功，请检查设备空间。');return false}
@@ -1318,7 +1321,7 @@ async function shoot(auto=false,continuous=false,press=null){
     // Both sights show extra live space outside the recorded frame.
     const exposure=World.expose(clock,b.key,tele,b.flight,evaluateShot,continuous,previewDue);
     if(!exposure){toast('主体被遮挡或已出画，请重新瞄准');return}
-    const walk=BirdWalk.frame();
+    const walk=BirdWalk.frame(),mail=PostOffice.frame();
     const {image,...shot}=exposure;
     lastCapture=pressedAt;CameraPower.spend();window.PlayerActivity?.stage?.('shot');shutterEffect(continuous);
     if(!auto)AutoShot.manual(b.key);
@@ -1348,7 +1351,7 @@ async function shoot(auto=false,continuous=false,press=null){
       updateGoal();
       if(first||record)audio.success();
       if(cam.place===p.place&&!dialog.open)receipt(p,first?anyCount()===birds.length?'全部鸟种已集齐':'新鸟种':record?'刷新纪录':'已保存',!stored,raceNew);
-      if(stored)BirdWalk.record(walk,p);
+      if(stored){BirdWalk.record(walk,p);PostOffice.commit(mail,p)}
       return stored;
     });
   }catch(err){toast(err.name==='SecurityError'?'请打开打包好的《旷野之翼》离线版，或通过网站拍摄。':'照片未能保存，请检查浏览器存储空间。');return false}
@@ -1646,7 +1649,7 @@ $('closer').onclick=()=>setZoom(tele+50);
 $('further').onclick=()=>setZoom(tele-50);
 
 
-$('place').onclick=locations;$('task').onclick=()=>targets(cam.place);
+$('place').onclick=locations;$('task').onclick=()=>PostOffice.tracking()?PostOffice.open():targets(cam.place);
 $('book').onclick=book;$('album').onclick=album;$('help').onclick=help;
 function setAudio(value){
   if(!value){CallTrail.silence();$('callHint').hidden=true;callers.forEach(btn=>btn.source=null)}
@@ -1792,7 +1795,7 @@ document.onkeydown=e=>{
     ' ':()=>hold?Pursuit.press('key'):jump.click(),
     f:()=>lift('key',lastMouse?.x,lastMouse?.y),
     q:()=>hold?lower():lift('toggle',lastMouse?.x,lastMouse?.y),
-    h:clue,m:locations,b:book,p:album,v:toggleRoam,'?':help}[key];
+    h:clue,m:locations,b:book,p:album,l:PostOffice.open,v:toggleRoam,'?':help}[key];
   if(action){e.preventDefault();action()}
 };
 
@@ -1982,6 +1985,7 @@ function targets(i){
     (tip?'<button class="textBtn fieldTip" data-id="'+tip.id+'">'+icon('pin')+'今日鸟情 · '+tip.name+'　'+(Wildlife.ids().includes(tip.id)?'已到场':'去守候')+'</button>':'')+
     '<div class="birdGrid">'+[...visitors,...residents(i)].map(b=>Guide.card(b,i)).join('')+'</div>'+
     '<button id="different" class="textBtn">'+icon('pin')+'切换观鸟地</button>');
+  PostOffice.door(()=>targets(i));
   dialog.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>chooseBird(+el.dataset.id,i));
   $('different').onclick=locations;
   $('browseSite').onclick=()=>Guide.open(i);
@@ -2018,6 +2022,7 @@ function gallery(series){
       (p.bird===null?'风景':birds[p.bird].name)+'<b>'+(count>1?'连拍 '+count+' 张 ›':p.bird===null?habitats[p.place][0]:(+p.score)+' 分')+'</b></span></button>').join('')+'</div>':
       '<div class="empty">'+icon('image')+'<h3>还没有照片</h3><p>' +(touchDisplay.matches?AutoShot.active?'举镜后推右摇杆跟鸟，合焦后自动拍摄。':'点举镜后可随时拍风景，锁定鸟眼后拍摄可记录鸟种。':'按 Q 或按住右键举镜，合焦后按左键或空格拍照。')+'</p><button class="primary" id="resume">继续找鸟</button></div>')+
     '<p class="muted">'+(FieldAccount.user?'账号同步图鉴摘要，照片原片仅保存在本机。':'相册和图鉴仅保存在本机。')+'更换设备前，请分别备份鸟类和微距相册。</p>','',series!=null?album:null);
+  if(series==null)PostOffice.door(album);
   if(BirdWalk.available()){
     $('albumWalk').hidden=false;
     $('albumWalk').textContent=BirdWalk.label();
@@ -2220,6 +2225,7 @@ async function init(){
   window.FieldLoad?.startup(2,'正在确认登录状态');
   await FieldAccount.ready;
   PeerDemo.init();LiveRoom.init();FieldAccount.init();CameraKit.prepare();Macro.init();FieldSettings.init();FieldMedia.init(canvas);CameraPower.init(AutoShot.paint);packReady=true;$('hostRace').disabled=$('enterSite').disabled=false;
+  PostOffice.init();
   showProgress();$('forget').disabled=$('homeGuide').disabled=false;
   if(window.FieldLoad)window.FieldLoad.playable();
   else $('launch')?.remove();

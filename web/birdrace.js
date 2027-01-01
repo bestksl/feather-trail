@@ -18,6 +18,7 @@ window.BirdRace=(()=>{
   function display(){
     const a=teams[0].size,b=teams[1].size,key=[phase,left,a,b].join('/');
     if(lastKey===key)return;
+    if(badge.dataset.phase!==phase)window.PostOffice?.paint();
     lastKey=key;
     const live=phase==='running';
     badge.hidden=phase==='idle';

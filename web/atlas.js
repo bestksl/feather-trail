@@ -319,8 +319,9 @@ const Atlas=(()=>{
     if(seasonal(i))visited=true;
     loading(i,true);
   });
-  function startField(place){
+  function startField(place,period){
     select(place);
+    if(Number.isInteger(period)&&period>=0&&period<seasons.length&&seasonal(place))pickSeason(period);
     enterSelected();
   }
   return {shushanLake,otherRegions,seasonal,first,open,startField,mountGates,hasGate,takeGate,joinField:()=>enterLive(),summer:()=>{season=1;visited=true},loading,arrived,hideNote,go:(place,id)=>enterGoal(place,id),caption,follow,get season(){return season},get selected(){return selected}};

@@ -1,0 +1,318 @@
+/* The map and the album offer the story. While tracking, reuse the existing
+   target button rather than adding a second row over the landscape. */
+#postOpen{height:3.38em;gap:.6em;padding:0 1.28em;border-radius:2em;border:1px solid #f2deb180;color:#ffedc3;
+ background:#1c3832eb;font-weight:600;white-space:nowrap;box-shadow:0 3px 12px #0b140e23}
+#postOpen:hover{background:#355346;color:#fff8e2}
+#postOpen.replyReady{background:#fcf1d2;color:#883b2f;text-shadow:none;border-color:#fff6dc}
+#postOpen:disabled,.atlasSelect:has(#launchMeter) #postOpen,#task.hasMail>:not(#fieldMail){display:none}
+#fieldMail{display:flex;gap:14px;align-items:center}
+#fieldMail>i{display:grid;place-items:center;border-radius:50%;border:1px solid #f4e2b37a;color:#ffe5a7;
+ background:linear-gradient(145deg,#315348e6,#102c25d9);width:58px;height:58px}
+#fieldMail>span{display:grid;gap:4px}
+#fieldMail #letterNumber{color:#ffe198}
+#fieldMail #letterCue{font-size:18px;font-weight:600;letter-spacing:.03em}
+#task #fieldMail i svg{width:48%;height:48%}
+#task.replyReady #fieldMail i{background:#ffe4a8;color:#7d371f}
+#postDoor{padding:9px 15px;margin:0 0 14px;min-height:44px;width:100%;gap:10px;color:#ffe4a7;
+ border:1px solid #f8ce7e48;background:#fff0d209;border-radius:10px;font-size:14px}
+#postDoor span{font-size:13px;color:#e1e9de;margin-right:auto}
+#postDoor kbd{padding:1px 6px;font:11px var(--mono);border:1px solid #ffffff48;border-radius:4px}
+#postDoor:hover{background:#ffdf9a1c}
+@media(pointer:coarse),(max-width:960px){
+ #postOpen{height:3.1em;padding:0 1em;gap:.38em}
+ #fieldMail{gap:6px}
+ #fieldMail>i{width:31px;height:31px}
+ #fieldMail>span{gap:0}
+ #fieldMail #letterCue{font-size:13px;letter-spacing:0}
+ #postDoor{padding:6px 10px;margin-bottom:8px;font-size:12px;min-height:36px}
+ #postDoor span{font-size:11px}
+}
+@media (max-width:665px) and (orientation:landscape),(max-height:665px) and (orientation:portrait){
+ #postOpen{padding-inline:.78em}
+ #fieldMail>i{width:27px;height:27px}
+ #fieldMail #letterCue{font-size:12px}
+ #camera #task.hasMail{padding-inline:4px 8px}
+}
+#dialog.postPanel{
+ --paper:#f7f1de;--ink:#1b3c32;--ink2:#506459;--copper:#934737;
+ --serif:"Songti SC",STSong,"Noto Serif CJK SC","Source Han Serif SC",serif;
+ width:min(986px,calc(var(--field-w) - max(36px,var(--safe-l) + var(--safe-r) + 20px)));
+ height:min(660px,calc(var(--field-h)*.91));
+ max-width:calc(var(--field-w) - 16px);max-height:calc(var(--field-h) - 16px);
+ border-radius:21px;background:linear-gradient(138deg,#203f35,#122d27 82%);border-color:#fff5c440;
+}
+#dialog.postPanel .modalHead{padding:10px 22px;flex:none;gap:14px;border-color:#fef8db21}
+#dialog.postPanel #panelTitle{font:650 23px/1.4 var(--serif);color:#ffebbc;letter-spacing:.12em}
+#dialog.postPanel #panelMeta{color:#cedbcf;font-size:13px;letter-spacing:.025em}
+#dialog.postPanel #panel{padding:0;min-height:0;flex:1;overflow:hidden;display:flex}
+#postBoard{container-type:size;position:relative;min-width:0;min-height:0;flex:1;display:flex;flex-direction:column;--br:13px}
+#postBoard small{letter-spacing:.02em;color:inherit;line-height:1.55}
+#postBoard h3{margin:0;font-family:var(--serif);font-weight:650;line-height:1.3;letter-spacing:.045em}
+#postBoard :focus-visible{outline-offset:-3px}
+#postBoard svg{width:18px;height:18px}
+#postBoard button{touch-action:manipulation}
+#postBoard button:disabled{cursor:default}
+#postError{position:absolute;top:8px;left:50%;transform:translateX(-50%);pointer-events:none;
+ max-width:95%;width:max-content;background:#703023;color:white;box-shadow:0 2px 15px #0005;border-radius:14px;font-size:14px;padding:7px 19px}
+.poTabs,.poTabs>div,.poSubnav,.poActions,.poChoices,.poPick,.poTools,.poFrom,.poProof{display:flex;align-items:center;gap:10px;flex:none}
+.poTabs{justify-content:space-between;padding:9px 20px}
+.poTabs button,.poSubnav button:not(.poBtn){min-height:38px;padding:4px 13px;border-radius:8px;gap:8px;color:#e1eee6;font-weight:550}
+.poTabs button:hover,.poSubnav button:hover{background:#f9f5d614}
+#postBoard .poTabs small{font:13px var(--mono);opacity:.82}
+.poTabs button[aria-pressed=true]{background:#f6e3aa;color:#223e32}
+.poTabs>div:last-child button{border:1px solid #e3ecda45;font-size:14px}
+.poTabs>div:last-child button:hover{color:#ffeeaa}
+.poSpread,.poScroll,.poPrint{min-height:0;min-width:0;flex:1}
+.poSpread{display:grid;grid-template-columns:38% minmax(0,1fr);margin:3px 20px 20px;border-radius:var(--br);overflow:hidden;
+ box-shadow:0 10px 28px #07160f40;isolation:isolate}
+.poArt,.poSealSheet{position:relative;min-height:0;isolation:isolate;background:#335349;overflow:hidden;color:#fdf9e9}
+.poPlate,.poWash{position:absolute;width:100%;height:100%;inset:0;z-index:-1}
+.poPlate,.poCard img,.poArchive img,.poPicker img{object-fit:cover}
+.poPlate{object-position:61% 48%}
+.poWash{background:linear-gradient(180deg,#102a2314 0%,#152c2110 23%,#142b2399 66%,#081e18f2 100%)}
+.poStamp{position:absolute;display:grid;place-items:center;top:7%;left:9%;width:clamp(58px,9.6cqw,100px);
+ aspect-ratio:1;transform:rotate(-9deg);color:var(--copper);border:4px dotted #eae0c3;
+ box-shadow:0 7px 15px #101d1a38;background:var(--paper)}
+#postBoard .poMark{width:100%;height:auto}
+.poLegend{position:absolute;inset:auto 8.5% 8%;display:flex;flex-direction:column;align-items:flex-start;
+ text-shadow:0 2px 8px #09130e8c;gap:13px}
+#postBoard .poLegend small{color:#ffe3a3;font-size:14px;letter-spacing:.12em}
+#postBoard .poLegend h3{font-size:clamp(20px,3.65cqw,37px);letter-spacing:.04em;text-wrap:balance}
+#postBoard .poLegend p{color:#f5eedc;font-size:15px;line-height:1.72}
+.poLeaf,.poSealSheet{
+ min-height:0;display:flex;flex-direction:column;color:var(--ink);color-scheme:light;
+ background:linear-gradient(90deg,#a8895324,transparent 3%),radial-gradient(ellipse at top right,#fffcef,#f6efdc 84%);
+}
+.poText,.poScroll{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#6984736b transparent}
+.poText{padding:clamp(22px,5.7cqh,36px) 7.5% 18px;min-height:0;flex:1}
+.poFrom{font-size:14px;letter-spacing:.065em;color:var(--copper);font-weight:600;margin:0 0 19px}
+.poFrom:after{content:"";height:1px;flex:1;background:#9c694033}
+#postBoard .poFrom small{order:1;font-size:12px;font-weight:500;letter-spacing:.22em}
+.poText h3{font-size:clamp(24px,3.35cqw,35px);margin-bottom:14px!important}
+#postBoard .poText p{font-size:clamp(15px,1.85cqw,18px);line-height:1.9;color:#29453c;letter-spacing:.02em}
+.poGoal{margin-top:20px;padding:14px 18px;border-left:3px solid #b77a40;background:#aa813a14;border-radius:0 7px 7px 0;display:grid;gap:5px}
+.poGoal b{font-size:16px;line-height:1.65}
+#postBoard .poGoal small{font-size:14px;line-height:1.6;color:var(--ink2)}
+#postBoard .poText .poFine,.poFine{font-size:13px;color:#53695e;line-height:1.6;margin:14px 0 0}
+.poChoices,.poPick{margin-top:16px}
+.poChoices button,.poPick select,#postInk{padding:8px 13px;border:1px solid #476c5866;color:var(--ink);border-radius:8px;font-size:14px;min-height:40px}
+.poChoices button[aria-pressed=true],.poChoices button:hover{color:white;background:#315d50}
+.poChoices button[aria-pressed=true]:before{content:"✓";padding-right:4px}
+.poProof{background:#3658420d;font-size:14px;margin-top:15px;color:#315b48;border-radius:8px;padding:9px 13px}
+.poProof+.poProof{margin-top:5px}
+.poFound{margin-top:9px;padding:6px 9px;font-size:14px;border-radius:7px;min-height:38px;gap:8px;
+ width:100%;color:var(--copper);background:#9c4c2610;text-align:left}
+.poFound:hover{background:#9c4c261c}
+.poFound span{flex:1}
+#postBoard .poFound .poMark{width:27px;height:27px}
+.poReply{margin-top:15px;border-top:1px dashed #907847;padding-top:9px}
+.poActions{justify-content:flex-end;padding:16px 6%;border-top:1px solid #766e4329}
+#postBoard .poActions small{margin-right:auto;font-size:14px;color:var(--ink2)}
+.poBtn{min-height:44px;gap:7px;color:var(--ink);border:1px solid #32554359;padding:8px 18px;border-radius:9px;
+ font-weight:550;line-height:1.3;font-size:15px;white-space:nowrap}
+.poBtn:hover{background:#32624712;color:#1d483a}
+.poBtn.poPrimary{background:#205544;color:#fff6da;border-color:transparent}
+.poBtn.poPrimary:hover{background:#34715d;color:white}
+.poLegend .poBtn,.poTools .poBtn,.poSubnav .poBtn{color:#fff4d5;border-color:#fff1c763;background:#15362da3}
+.poLegend .poBtn:hover,.poTools .poBtn:hover,.poSubnav .poBtn:hover{background:#305a4a}
+.poScroll{padding:5px 20px 20px;color:#f7f1de}
+#postBoard .poIntro{display:flex;align-items:center;gap:20px;padding:7px 0 15px}
+#postBoard .poIntro p,#postBoard .poScroll .poFine{color:#d4e2d7;font-size:13px}
+.poArchive{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.poArchive button{gap:13px;border:1px solid #fbf7d927;padding:10px 14px;justify-content:flex-start;background:#fff9de07;border-radius:10px}
+.poArchive img,.poArchive button>svg:first-of-type:not(:last-child){width:72px;height:52px;border-radius:5px}
+.poArchive button>b{color:#fedf9b;font:14px var(--mono)}
+.poArchive button>span{font-size:16px;text-align:left;display:grid;gap:4px;margin-right:auto}
+.poArchive button:hover:not(:disabled){border-color:#ffe3a5}
+.poSubnav{padding:4px 20px 11px}
+.poSubnav button:not(.poBtn){font-size:14px;min-height:33px;border:1px solid #e6f0e72e;border-radius:2em}
+.poSubnav button[aria-pressed=true]:not(.poBtn){border-color:#ecd99194;color:#ffe4a3}
+#postBoard .poSubnav small{margin-left:auto;font-size:13px;color:#d7e8de}
+.poSubnav button:not(.poBtn){white-space:nowrap}
+@container (max-width:880px){#postBoard .poSubnav:has([data-value="replies"]) small{display:none}}
+.poCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.poCard{isolation:isolate;position:relative;overflow:hidden;align-items:flex-end;justify-content:space-between;
+ min-height:138px;height:clamp(138px,24cqh,184px);border-radius:var(--br);padding:13px 16px;
+ text-align:left;border:1px solid #d9e9ce42}
+.poCard img,.poCard:after{position:absolute;width:100%;height:100%;inset:0;z-index:-2}
+.poCard:after{content:"";z-index:-1;background:linear-gradient(180deg,#132f2726,#091f1b0a 15%,#0a241df5 100%)}
+.poTag{position:absolute;left:12px;top:10px;border-radius:5px;background:#0c241ec9;padding:3px 8px;font-size:12px}
+.poCard strong{font:14px var(--mono);color:#ffe4a5;display:flex;align-items:center;gap:3px}
+.poCardCopy{display:grid;gap:1px;color:white}
+.poCardCopy b{font:650 clamp(15px,1.95cqw,21px)/1.5 var(--serif)}
+.poCard:hover,.poCard.selected{border-color:#ffe4a5}
+.poCard.selected .poTag{background:#f6df9a;color:#213d30}
+.poRequests{display:grid;grid-template-rows:repeat(4,minmax(min-content,1fr));padding:12px 5%}
+.poRequest{gap:14px;justify-content:flex-start;text-align:left;border-bottom:1px solid #203d322c;padding:12px 4px;font-size:17px}
+.poRequest:last-child{border:0}
+.poRequest span{display:grid;gap:3px;margin-right:auto}
+.poRequest em{color:#935132;font-size:13px;font-style:normal;white-space:nowrap}
+#postBoard .poRequest small{font-size:14px;color:#526858}
+.poRequest.done,.poRequest.done em{color:#376d53}
+.poRequest i{border:1px solid #314a352e;border-radius:50%;height:32px;width:32px;flex:none;align-items:center;justify-content:center}
+.poRequest.done i{color:#fff9da;background:#33715b}
+.poRequest:hover,.poRequest.selected{color:#a4442c;background:#ccab691f}
+.poStampHelp{justify-content:space-between;font-size:14px;color:#e9f1e8}
+.poAlbum{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.poEdition{display:flex;flex-direction:column;gap:7px;padding:17px 6px 10px;border-radius:9px;border:1px solid #fffae133;background:#0a231d8a}
+.poEdition.ink,.poEdition.ink:hover{background:#f5eed8;color:#203f37}
+.poEdition:not(.ink) .poMark,.poSealSheet:not(.ink) .poMark{filter:grayscale(1);opacity:.45}
+.poEdition:not(.ink) .poMark{color:#ecebd7!important}
+.poEdition:hover{border-color:#ffe097}
+#postBoard .poEdition .poMark{width:82%}
+.poEdition b,.poSealSheet h3{letter-spacing:.18em}
+.poSealSheet{align-items:center;justify-content:center;gap:15px;border-right:1px dashed #8e8967}
+.poSpread.poLab{grid-template-columns:50% minmax(0,1fr)}
+.poNegative{overflow:hidden;background:radial-gradient(circle at 50% 46%,#a45738,#442729 80%);min-height:0;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;color:#ffd9a6;padding:5%;gap:18px}
+#postBoard .poNegative svg{width:100%;height:auto;min-height:0;filter:drop-shadow(0 8px 14px #160f1688)}
+.poNegative use{pointer-events:none}
+.poRegister{display:grid;margin-top:20px;font-size:16px;line-height:1.5;font-weight:600}
+#postBoard #poRegister{min-width:0;width:100%;height:44px;margin:3px 0;accent-color:var(--copper);touch-action:none;cursor:ew-resize}
+#postBoard #poAlignHint{font-size:13px;color:#8c4531}
+.poBonus{display:flex;gap:14px;align-items:center;margin-top:16px;color:var(--copper);font-size:16px}
+.poBonus span{display:grid;gap:5px}
+#postBoard .poBonus .poMark{width:68px;height:68px;transform:rotate(-11deg)}
+#postBoard .poBonus small{font-size:13px;color:var(--ink2)}
+#postBoard .poLab p+p{margin-top:12px}
+#postBoard .poSealSheet .poMark{width:min(61%,37cqh);transform:rotate(-9deg)}
+.poSealSheet h3{font-size:30px}
+.poPrint{display:flex;flex-direction:column;align-items:center;padding:4px 15px 14px;gap:14px}
+.poPreview{display:flex;align-items:center;justify-content:center;min-height:0;flex:1;width:100%}
+#postCanvas{display:block;height:100%;width:100%;object-fit:contain;max-width:100%}
+.poTools{gap:8px;justify-content:center}
+#poCaption{width:100%;min-width:0;min-height:42px;color:var(--ink);border:1px solid #4267586b;
+ background:#fff8e8;border-radius:6px;padding:7px 9px;font-size:16px}
+#poCaption::placeholder{color:var(--ink2)}
+#postInk{background:#153b32;color:#fff2cd;border:1px solid #fff2cd75;font:inherit}
+.poTools .poPrimary,.poSubnav .poPrimary{background:#ffe09d;color:#1e3a2f}
+.poTools .poPrimary:hover,.poSubnav .poPrimary:hover{background:#fff1c2;color:#213c30}
+.poPicker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.poPicker button{display:grid;gap:3px;font-size:13px}
+.poPicker img{width:100%;aspect-ratio:1.9;border-radius:6px}
+.poEmpty,.poNoPrint{padding:18px;text-align:center}
+@media(max-height:620px),(pointer:coarse) and (max-width:620px){
+ #dialog.postPanel{height:calc(var(--field-h) - max(16px,var(--safe-t) + var(--safe-b) + 8px));border-radius:15px}
+ #dialog.postPanel .modalHead{padding:2px 13px;gap:9px}
+ #dialog.postPanel #panelTitle{font-size:18px}
+ #dialog.postPanel #panelMeta{font-size:11px}
+ #dialog.postPanel #close,#dialog.postPanel #back{width:32px;height:32px}
+}
+@container (max-height:475px) or (max-width:775px){
+ .poTabs,.poSubnav{padding:5px 10px;gap:6px}
+ .poTabs>div,.poTools{gap:5px}
+ .poTabs button,.poSubnav button:not(.poBtn),.poTabs>div:last-child button{padding:4px 9px;font-size:13px;min-height:32px;gap:5px}
+ #postBoard .poTabs small{font-size:11px}
+ .poSpread{margin:2px 10px 10px;grid-template-columns:33% minmax(0,1fr)}
+ .poStamp{width:min(10cqw,21cqh);border-width:3px}
+ .poLegend{inset:auto 7% 6%;gap:6px}
+ #postBoard .poLegend small{font-size:11px}
+ #postBoard .poLegend h3{font-size:clamp(18px,3.1cqw,24px)}
+ #postBoard .poLegend p{font-size:13px;line-height:1.5}
+ .poText{padding:12px 5% 8px}
+ .poFrom{font-size:12px;margin-bottom:7px;gap:6px}
+ #postBoard .poFrom small{font-size:11px}
+ .poText h3{font-size:21px;margin-bottom:5px!important}
+ #postBoard .poText p{font-size:14px;line-height:1.65}
+ .poGoal{margin-top:9px;padding:6px 11px;gap:2px}
+ .poGoal b{font-size:14px;line-height:1.5}
+ #postBoard .poGoal small,#postBoard .poText .poFine,#postBoard .poRequest small{font-size:12px;line-height:1.45}
+ #postBoard .poText .poFine,.poProof,.poChoices,.poPick{margin-top:7px}
+ .poProof{padding:6px 8px;font-size:12px}
+ .poChoices,.poPick,.poActions{gap:6px}
+ .poActions{padding:7px 5%}
+ #postBoard .poActions small{font-size:12px}
+ .poBtn,.poChoices button,.poPick select,#postInk{padding:5px 11px;font-size:13px;gap:4px;min-height:35px}
+ .poRequests{padding:4px 4%}
+ .poRequest{gap:8px;padding:6px 0;font-size:14px}
+ .poRequest span{gap:1px}
+ .poRequest em{font-size:11px}
+ .poRequest i{width:25px;height:25px}
+ #postBoard .poRequest svg{width:15px;height:15px}
+ .poScroll{padding:3px 10px 14px}
+ #postBoard .poIntro{gap:10px;padding:3px 0 7px}
+ #postBoard .poIntro p,#postBoard .poSubnav small,.poStampHelp{font-size:12px}
+ .poArchive,.poPicker,.poCards,.poAlbum{gap:8px}
+ .poArchive button{padding:6px 9px;gap:8px}
+ .poArchive button>span{font-size:13px}
+ .poArchive img{width:55px;height:39px}
+ .poCard{height:111px;min-height:0;padding:8px 10px}
+ .poTag{left:8px;top:7px;font-size:11px}
+ .poCard strong{font-size:12px}
+ .poEdition{padding:8px 3px;gap:3px;font-size:13px}
+ #postBoard .poEdition small{font-size:11px}
+ .poPrint{padding:4px 9px 9px;gap:6px}
+ .poFound{margin-top:5px;min-height:29px;font-size:12px;padding:4px 8px}
+ .poNegative,.poBonus{gap:7px}
+ .poNegative small{font-size:10px}
+ .poRegister,.poBonus{margin-top:7px;font-size:13px}
+ #postBoard .poLab .poText{padding:9px 5% 6px}
+ #postBoard .poLab .poFrom{margin-bottom:6px}
+ #postBoard .poLab .poText p{font-size:14px;line-height:1.48}
+ #postBoard #poRegister{height:31px}
+ #postBoard .poBonus .poMark{width:39px;height:39px}
+ #postBoard .poBonus small,#postBoard #poAlignHint{font-size:11px}
+ #postBoard .poLab p+p{margin-top:5px}
+}
+@container (max-width:660px) or (max-height:285px){
+ #postBoard .poLab .poText{padding:5px 4%}
+ #postBoard .poLab .poText p{font-size:12px;line-height:1.4}
+ #postBoard .poLab .poBonus{margin-top:3px}
+ #postBoard .poLab .poText h3{margin-bottom:2px!important}
+ #postBoard .poDone,#postBoard .poWelcome{display:none}
+ #postBoard .poText:has(.poWelcome){padding-block:4px}
+ #postBoard .poText:has(.poWelcome) .poGoal{padding-block:3px;margin-top:4px}
+ #postBoard .poBonus small{display:none}
+ #postBoard .poBonus .poMark{width:24px;height:24px}
+ .poTabs,.poSubnav{padding:3px 7px}
+ .poTabs button,.poSubnav button:not(.poBtn),.poTabs>div:last-child button{gap:3px;padding:3px 7px;min-height:30px;font-size:12px}
+ #postBoard .poTabs svg,#postBoard .poSubnav small{display:none}
+ .poSpread{margin:2px 7px 7px;grid-template-columns:32% minmax(0,1fr)}
+ .poLegend{gap:4px}
+ #postBoard .poLegend p{font-size:12px;line-height:1.45}
+ #postBoard .poLegend small{font-size:10px;letter-spacing:0}
+ #postBoard .poLegend h3{font-size:17px}
+ .poText{padding:8px 4%}
+ .poText h3{font-size:17px;margin-bottom:4px!important}
+ #postBoard .poText p,.poGoal b{font-size:13px;line-height:1.5;letter-spacing:0}
+ .poFrom{font-size:11px;margin-bottom:4px}
+ .poGoal{margin-top:6px;padding:4px 8px}
+ .poBtn,.poChoices button,.poPick select,#postInk{font-size:12px;padding:4px 8px;min-height:32px}
+ .poActions{padding:4px 3.5%}
+ .poCards{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .poRequests{padding:2px 4%}
+ .poRequest{padding:2px 0;gap:5px;font-size:13px}
+ #postBoard .poRequest small{line-height:1.35}
+ .poRequest i,.poRequest>svg{display:none}
+ #postBoard .poRequest small{font-size:11px}
+ .poArchive button{padding:6px;gap:4px}
+ .poArchive button>b,.poArchive button>svg{display:none}
+ .poArchive button>span{font-size:12px}
+ #postBoard .poArchive small{font-size:10px}
+ .poStampHelp{font-size:11px}
+ .poPicker{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@container (max-width:470px){
+ .poTabs>div:last-child button,.poTabs button{padding:4px 6px}
+ #postBoard .poTabs small{display:none}
+ .poAlbum{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .poActions,.poTools,.poChoices,.poSubnav{flex-wrap:wrap}
+ .poStamp{display:none}
+ .poLegend .poBtn{font-size:10px;padding-inline:2px}
+ .poLegend .poBtn svg{display:none}
+ .poRequest em{display:none}
+ .poSpread{grid-template-columns:1fr}
+ .poSpread.poLab{grid-template-columns:1fr;grid-template-rows:38% 1fr}
+ .poNegative{padding:2%}
+ #postBoard .poNegative small{display:none}
+ .poArt{min-height:73px;max-height:91px}
+ .poLegend{inset:0 5%;align-items:center;display:flex;flex-direction:row;justify-content:space-between}
+ #postBoard .poLegend small,#postBoard .poLegend p{display:none}
+ .poSealSheet{display:none}
+ .poArchive,.poCards{grid-template-columns:1fr}
+}
+@media(pointer:fine) and (max-width:530px){
+ #postOpen{padding-inline:.6em}
+ #postOpen i{display:none}
+ #dialog.postPanel #panelMeta{display:none}
+}

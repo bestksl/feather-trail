@@ -553,7 +553,7 @@ const Macro=(()=>{
     track.aim(stage,view,subject);focus();status();
     if(!af.hit){mark(subject.airborne?'滑动跟住昆虫，绿框亮起再拍':'轻点虫身重新对焦',1200);return}
     if(!locked()){mark('等对焦框变绿再按快门',900);return}
-    const from=session,hit=af.hit,time=Date.now();
+    const from=session,hit=af.hit,time=Date.now(),mail=PostOffice.frame(true);
     const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,body:CameraKit.macro.body.id,
       aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
     if(hit.spot.airborne)photo.flight=hit.spot.phase;
@@ -568,6 +568,7 @@ const Macro=(()=>{
       CameraPower.spend();window.PlayerActivity?.stage?.('shot');
       if(!CameraPower.left)track.burst=null;
       const result=await MacroAlbum.save(photo);
+      if(!result.transient)PostOffice.commit(mail,photo);
       if(!active||from!==session)return;
       if(result.transient)track.burst=null;
       progress();if(result.first||result.record)audio.success();

@@ -134,6 +134,7 @@
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="entrygates.css">
 <link rel="stylesheet" href="birdwalk.css">
+<link rel="stylesheet" href="postoffice.css">
 <main id="camera">
   <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，Q 切换举镜，按住右键、F 或长按画面举镜，举镜后方向键跟拍，左键或空格拍摄，按住连拍"></canvas>
   <div class="shade"></div>
@@ -274,6 +275,7 @@
   <div class="pill" id="toast" role="status" hidden></div>
   <footer>
     <button id="task" title="选择本地点的拍摄目标">
+      <span id="fieldMail" hidden><i data-icon="mail"></i><span><small id="letterNumber"></small><strong id="letterCue"></strong></span></span>
       <span class="portrait"><img id="goalImage" alt=""></span>
       <span class="targetText"><small id="goalTitle">拍摄目标</small><strong id="goalName">普通翠鸟</strong></span><i data-icon="next"></i>
     </button>
@@ -336,6 +338,7 @@
         </div>
         <button id="hostRace" disabled aria-haspopup="dialog">举办鸟赛</button>
         <button id="enterSite" disabled aria-haspopup="dialog"><span id="enterText">进入游戏<small id="outingLeft" hidden></small></span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="postOpen" disabled aria-haspopup="dialog"><i data-icon="mail"></i><span>山湖来信</span></button>
       </div>
     </div>
     <div id="mapTools"><span id="featureBird"></span></div>
@@ -534,6 +537,10 @@
 <script src="macro.js"></script>
 <script src="settings.js"></script>
 <script src="shuregion.js"></script>
+<script src="letters.js"></script>
+<script src="correspondence.js"></script>
+<script src="postprint.js"></script>
+<script src="postoffice.js"></script>
 <script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>
