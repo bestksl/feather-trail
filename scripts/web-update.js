@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['迎着阳光也能看清树枝和林间光束。','草浪随风起伏，队友的步子更自然。','抬头看看北雁湖的黑鸢和斑鸠群。'];
+  const notes=['三款拉力赛车换上新轮圈和宽体包围。','加速、换挡和收油时，声浪更有层次。','下车原地停放，走远后可召到身边。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
