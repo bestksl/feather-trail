@@ -28,6 +28,14 @@ const RallyPaint=(()=>{
     return active;
   }
   select('a3');
+  // Garage previews can change colour while a different finish is parked.
+  // Resolve a parked template only on creation, never during each draw.
+  function withFinish(finish,make){
+    if(!finish||finish===active)return make();
+    const current=active,canvas=sheet;
+    active=finish;sheet=null;
+    try{return make()}finally{active=current;sheet=canvas}
+  }
   const decals={
     total:[0,0,256,53],front:[256,0,256,53],hood:[0,54,256,99],wing:[256,54,256,41],
     rear:[256,96,256,57],door:[0,154,200,116],plate:[200,154,126,38],tyre:[327,154,185,38],
@@ -91,7 +99,7 @@ const RallyPaint=(()=>{
         shape('#e8e6dc',[115,45],[200,45],[200,82],[108,82]);
         t('辛地机械',16,142,57,'#12161a',54);
         t('quattro',11,142,73,'#15191e',52,true);
-        t('Audi Sport',10,51,92,ink,56,true);
+        t('Audi Sport',10,51,84,ink,56,true);
       }else{
         shape(trim,[0,56],[200,27],[200,116],[0,116]);
         shape(accent,[0,72],[200,9],[200,23],[0,81]);
@@ -100,8 +108,11 @@ const RallyPaint=(()=>{
         t('WRC',21,46,23,'#fff',61,true);t('RALLY',10,90,24,'#fff',29);
         t(car.number,23,120,22,'#ffc043',24,true);
         shape('#f6f6f2',[7,35],[145,35],[145,82],[7,82]);
-        t(mark,36,78,61,'#c8172a',109,true);t(car.brand,12,54,91,'#fff',68);
+        t(mark,36,78,61,'#c8172a',109,true);t(car.brand,11,59,88,'#fff',60);
       }
+      const shade=c.createLinearGradient(0,0,0,116);
+      for(const [k,col] of [[0,'#02091166'],[.18,'#e0f7ff05'],[.53,'#1816230c'],[.89,'#050f2370'],[1,'#0a111e91']])shade.addColorStop(k,col);
+      c.fillStyle=shade;c.fillRect(0,0,200,116);
     });
     tile('plate','#f0f0df',t=>{c.fillStyle='#16478f';c.fillRect(0,0,16,38);t(audi?'A3  •  020':citroen?'C3  •  017':'GR  •  010',23,70,21,'#141b21',100)});
     tile('tyre',audi?'#ffd348':'#214685',t=>{
@@ -112,8 +123,8 @@ const RallyPaint=(()=>{
       // Offset expanded metal, with the light falling off inside the intake.
       const g=c.createLinearGradient(0,0,0,77);
       g.addColorStop(0,audi?'#a5b5be':'#67717b');g.addColorStop(.45,'#3b444b');g.addColorStop(.92,'#191d21');
-      c.lineWidth=audi?1.43:.75;c.strokeStyle=g;
-      const d=audi?11:5,pitch=audi?.41:.62;
+      c.lineWidth=audi?.99:.75;c.strokeStyle=g;
+      const d=audi?7.9:5,pitch=audi?.49:.62;
       c.beginPath();
       for(let j=-1;j<=80/(d*pitch);j++)for(let i=-2;i<=156/d;i++){
         const x=(i+(j&1)*.5)*d,y=j*d*pitch;
@@ -128,7 +139,7 @@ const RallyPaint=(()=>{
     tile('roof',base,t=>t(car.number,99,69,52,trim===base?'#fff':accent,117,true));
     function glass(t,w,h,id){
       const g=c.createLinearGradient(0,0,0,h);
-      g.addColorStop(0,'#13212e');g.addColorStop(.42,'#415865');g.addColorStop(.55,'#283d49');g.addColorStop(1,'#0b121a');
+      g.addColorStop(0,'#081018');g.addColorStop(.42,'#23343f');g.addColorStop(.55,'#13222c');g.addColorStop(1,'#070c12');
       c.fillStyle=g;c.fillRect(0,0,w,h);
       function line(x,y,u,v,col,b){
         c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.lineWidth=b;c.strokeStyle=col;c.stroke();
@@ -153,7 +164,7 @@ const RallyPaint=(()=>{
         line(-11,112,w+5,42,'#c3e7fa1c',4);
         if(id==='screen'){line(0,115,w,113,'#121b27',21);line(117,39,137,39,'#17222c',8)}
       }
-      line(w*.74,h,w*1.16,0,'#d0eaff38',33);line(w*.62,h,w*1.04,0,'#d0eaff25',8);
+      line(w*.74,h,w*1.16,0,'#d0eaff0d',26);line(w*.62,h,w*1.04,0,'#d0eaff12',5);
       if(id==='number'){
         t(car.number,audi?76:81,46,57,audi?'#ff631f':'#ff9e11',74,true);
         if(audi){
@@ -176,12 +187,12 @@ const RallyPaint=(()=>{
     sheet=a;return a;
   }
 
-  // The splashes are stamped once, in local body space. A single 64 KiB
-  // coverage map is enough for both flanks, the bumpers and fine gravel.
+  // Two halves of one 128 KiB single-channel texture. The first is a local
+  // spray mask, the other a prefiltered horizon used by the clear coat.
   function dirt(){
     if(!soil){
       const w=512,h=128;
-      soil=new Uint8Array(w*h);
+      soil=new Uint8Array(w*h*2);
       let seed=461;
       const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -212,58 +223,106 @@ const RallyPaint=(()=>{
           dot(x+20*rnd(),y+rnd()*10,s*1.3,s,90+150*rnd());
         }
       }
+      // Store brightness across the treeline and the sky. The lookup moves
+      // with the reflection direction. No scene copies, cube map or passes.
+      for(let x=0;x<w;x++){
+        const a=x/w*2-1,trees=.08+.039*Math.sin(x*.061)+.035*Math.sin(x*.188)+.023*Math.sin(x*.425)+.043*rnd();
+        const seam=.32+.101*a+.031*Math.sin(x*.048),glint=.076*Math.sin(x*.012);
+        for(let y=0;y<h;y++){
+          const k=y/(h-1)*2-1;
+          let l=k<-.16?.081+.098*(-k):k<trees?.035+.052*rnd():.51-.29*k;
+          l+=.4*Math.exp(-(((k-seam)/.05)**2))+.23*Math.exp(-(((k-.7-glint)/.064)**2));
+          l+=.31*Math.exp(-(((k+.2+.075*a)/.026)**2));
+          soil[w*h+x+y*w]=255*Math.min(1,l);
+        }
+      }
     }
-    const mask=new T.DataTexture(soil,512,128,T.RedFormat);
+    const mask=new T.DataTexture(soil,512,256,T.RedFormat);
     mask.wrapS=T.RepeatWrapping;mask.generateMipmaps=true;
     mask.minFilter=T.LinearMipmapLinearFilter;mask.magFilter=T.LinearFilter;
     mask.needsUpdate=true;
     return mask;
   }
-  function wrap(geo,{marks}){
+  function wrap(geo,{marks,brake,reverse}){
     const uv=new Float32Array(geo.attributes.position.count*2);
+    // One byte per vertex keeps trim, enamel, glass and the lamp lenses in
+    // one draw. No per-frame material or texture swaps when the driver exits.
+    const panel=new Uint8Array(geo.attributes.position.count);
+    const rgb=geo.attributes.color.array,pos=geo.attributes.position.array;
+    for(let i=0,j=0;i<panel.length;i++,j+=3){
+      const peak=Math.max(rgb[j],rgb[j+1],rgb[j+2]);
+      panel[i]=peak>12?1:0;
+      if(pos[j+2]<-1.88&&rgb[j+2]===255&&rgb[j]>180&&rgb[j]<212)panel[i]=5;
+    }
+    panel.fill(4,...brake);panel.fill(6,...reverse);
     for(let i=0;i<uv.length;i+=2){uv[i]=.977;uv[i+1]=.019}
     for(const [offset,id,u=0,v=0,U=1,V=1] of marks){
       const [x,y,w,h]=decals[id];
       const l=(x+2+u*(w-4))/512,r=(x+2+U*(w-4))/512;
       const t=1-(y+2+v*(h-4))/512,b=1-(y+2+V*(h-4))/512;
       uv.set([l,t,r,t,r,b,l,b],offset*2);
+      const kind=id==='screen'||id==='side'?3:id==='number'||id==='hatch'?2:id==='grille'?0:1;
+      panel.fill(kind,offset,offset+4);
     }
     geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+    geo.setAttribute('panelKind',new T.Uint8BufferAttribute(panel,1));
   }
   function paint(){
     const canvas=artwork(),map=canvas?new T.CanvasTexture(canvas):null;
     if(map){map.colorSpace=T.SRGBColorSpace;map.anisotropy=2}
-    const mat=new T.MeshPhongMaterial({map,vertexColors:true,side:T.DoubleSide,specular:0x3e4146,shininess:43});
+    const mat=new T.MeshPhongMaterial({map,vertexColors:true,side:T.DoubleSide,specular:0x555d69,shininess:78});
+    mat.userData.vacant={value:0};
     const mask=dirt();
     mat.addEventListener('dispose',()=>{mask.dispose();map?.dispose()});
     // Pseudo sky reflection only on the car, without rendering a cube map
     // or capturing an extra frame. Match the scene's own illumination.
     mat.onBeforeCompile=shader=>{
       shader.uniforms.sprayMask={value:mask};
-      shader.vertexShader='varying vec3 rallyPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nrallyPos=position;');
-      shader.fragmentShader='varying vec3 rallyPos; uniform sampler2D sprayMask;\n'+shader.fragmentShader
+      shader.uniforms.vacant=mat.userData.vacant;
+      shader.vertexShader='attribute float panelKind; varying vec4 rallyPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nrallyPos=vec4(position,panelKind);');
+      shader.fragmentShader='varying vec4 rallyPos; uniform float vacant; uniform sampler2D sprayMask;\n'+shader.fragmentShader
         .replace('#include <color_fragment>',`
           #include <color_fragment>
           float endCap=smoothstep(1.65,1.96,abs(rallyPos.z));
           float u=.5+rallyPos.z*.205+rallyPos.x*mix(.018,.27,endCap);
-          float wear=texture2D(sprayMask,vec2(u,rallyPos.y*.94)).r;
-          wear*=.74*(1.-smoothstep(.54,.92,rallyPos.y))*mix(1.,.31,endCap);
+          float wear=texture2D(sprayMask,vec2(u,clamp(rallyPos.y*.47,.003,.49))).r;
+          wear*=.61*(1.-smoothstep(.43,.81,rallyPos.y))*mix(1.,.25,endCap);
           vec3 dirtColor=mix(vec3(.261,.151,.067),vec3(.117,.066,.037),wear);
           diffuseColor.rgb=mix(diffuseColor.rgb,dirtColor,wear);
+          float kind=rallyPos.w;
+          float glass=step(1.5,kind)*(1.-step(3.5,kind));
+          #ifdef USE_MAP
+            if(vacant>.5 && abs(kind-3.)<.1 && vMapUv.y<.405) {
+              float edge=smoothstep(.97,1.34,rallyPos.y);
+              diffuseColor.rgb=mix(vec3(.004,.009,.016),vec3(.021,.035,.047),edge);
+            }
+          #endif
+          float groundShade=mix(.47,1.,smoothstep(.08,.74,rallyPos.y));
+          diffuseColor.rgb*=groundShade;
         `)
         .replace('#include <opaque_fragment>',`
           vec3 toEye=normalize(vViewPosition);
-          float reflectionY=inverseTransformDirection(reflect(-toEye,normal),viewMatrix).y;
-          float sky=smoothstep(.035,.26,reflectionY)*(1.-.83*smoothstep(.27,.72,reflectionY));
+          vec3 R=inverseTransformDirection(reflect(-toEye,normal),viewMatrix);
+          float env=texture2D(sprayMask,vec2(.5+dot(R.xz,vec2(.414,.223)),.75+.241*R.y)).r;
           float fresnel=1.-abs(dot(toEye,normal));
-          float coat=(.035+.18*fresnel*fresnel)*(1.-wear);
-          float light=clamp(.17+dot(outgoingLight,vec3(.63,1.28,.38)),.05,1.);
-          outgoingLight+=vec3(.82,.91,1.)*(coat*(.15+sky)*light);
+          float paint=step(.5,kind);
+          float light=clamp(.055+dot(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse,
+            vec3(.25,.62,.13))/(.032+dot(diffuseColor.rgb,vec3(.25,.62,.13))),.04,1.);
+          float coat=(.048+.135*paint+.23*glass+(.13+.34*paint)*fresnel*fresnel)*(1.-wear);
+          outgoingLight-=reflectedLight.directSpecular*(.86-.52*paint-.12*glass);
+          outgoingLight*=1.-.19*paint-.16*glass;
+          outgoingLight+=vec3(.76,.88,1.)*env*coat*light*groundShade;
+          if(kind>3.5) {
+            float tail=1.-step(4.5,kind),brake=smoothstep(.6,.98,diffuseColor.r);
+            vec3 emit=mix(vec3(.04,.057,.08),vec3(.82,1.,1.),smoothstep(.39,.68,diffuseColor.b));
+            emit=mix(emit,mix(vec3(.55,.008,.002),vec3(1.6,.106,.022),brake),tail);
+            outgoingLight+=emit*(1.-.83*vacant);
+          }
           #include <opaque_fragment>
         `);
     };
     return mat;
   }
-  return {cars,colors,hex,select,low,get active(){return active},wrap,paint};
+  return {cars,colors,hex,select,withFinish,low,get active(){return active},wrap,paint};
 })();

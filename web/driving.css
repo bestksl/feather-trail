@@ -14,6 +14,11 @@
 #driveGuide{font-size:14px;line-height:1.65;color:#d5e3d8;margin:7px 0 0}
 .garageBtns{display:grid;gap:12px;grid-template-columns:1fr 1.4fr}
 .garageBtns:has(#rideMap){grid-template-columns:1fr 1fr 1.4fr;gap:7px}
+.garageBtns:has(#recallRally:not([hidden])){grid-template-columns:1fr 1fr 1fr 1.22fr}
+.garageBtns:has(#recallRally:not([hidden])) button{padding-inline:3px;white-space:nowrap}
+@media(max-width:419px){
+  .garageBtns:has(#recallRally:not([hidden])){grid-template-columns:1fr 1fr}
+}
 #camera.onFerry :is(#motor,#rideBike){display:none}
 .garageBtns button{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center}
 #rideOptions:empty{display:none}
@@ -225,6 +230,14 @@
  .passAgree{min-height:35px}
  #panel .permitLine{font-size:13px}
  .stopNotice{gap:7px;padding:7px 10px}
+}
+
+/* On wide phones place the speed sign alongside the dash, clear of the
+   diffuser and brake lights. The full warning retains its central position. */
+@media(min-width:840px) and (min-height:360px){
+ .rallying #ecoLimit:not([hidden]):not(.caution):not(.edge){
+    left:auto;right:calc(50% + 103px);bottom:calc(var(--safe-b,0px) + 24px);transform:none
+ }
 }
 
 /* Keep the four choices and the action row in one thumb's reach. */

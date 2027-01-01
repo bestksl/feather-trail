@@ -4,6 +4,7 @@ const AiFlock=(()=>{
   const slots=[[-2.1,4.1],[2.15,4.8],[-1.6,7.4],[4.05,5.6],[-4.5,6.1],[1.6,8.35],[-3.6,10.4]];
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const parkedCar=(x,z)=>typeof FieldDrive!=='undefined'&&FieldDrive.atCar?.(x,z,.24);
   // Allow room for a whole person even in a narrow, unrotated browser window.
   const spread=cam=>Math.min(.78,.75*cam.w/(2*World.scale())*cam.mm/World.wide);
   function slot(id,cam,angle){
@@ -22,7 +23,7 @@ const AiFlock=(()=>{
       const q=slot(id,cam,a);
       if(k>15){q.x=(q.x+cam.x)/2;q.z=(q.z+cam.z)/2}
       if((cam.place===4||cam.place===5)&&q.x>13&&q.z>-5&&q.z<13)continue;
-      if(World.clear(q.x,q.z)&&others.every(p=>distance(p,q)>.92)){
+      if(!parkedCar(q.x,q.z)&&World.clear(q.x,q.z)&&others.every(p=>distance(p,q)>.92)){
         if(spot===cam)spot=q;
         if(!preferred||preferred(q)){spot=q;break}
       }
@@ -88,7 +89,7 @@ const AiFlock=(()=>{
   function clear(p,cam,people,x,z){
     if(closer(p,x,z,cam,1.2))return false;
     for(const q of people)if(q!==p&&closer(p,x,z,q,.82))return false;
-    return World.clear(x,z);
+    return !parkedCar(x,z)&&World.clear(x,z);
   }
   function move(p,cam,people,dx,dz,dt,following){
     const d=Math.hypot(dx,dz);
@@ -188,7 +189,7 @@ const AiFlock=(()=>{
       const jump=Math.hypot(cam.x-p.lastX,cam.z-p.lastZ);
       // Only a station change or dismount resets formation. A lagging walker
       // must catch up on foot, even when off screen.
-      if(jump>6)
+      if(jump>6||!p.kind&&parkedCar(p.x,p.z))
         Object.assign(p,spawn(p.id,p.team,p.name,cam,people.filter(q=>q!==p)));
       p.lastX=cam.x;p.lastZ=cam.z;
       const walking=Math.hypot(cam.x-p.anchorX,cam.z-p.anchorZ);

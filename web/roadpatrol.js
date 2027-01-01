@@ -47,15 +47,17 @@ const RoadPatrol=(()=>{
     yes.onchange=()=>sign.disabled=!yes.checked;
     sign.onclick=()=>{if(yes.checked&&!sign.disabled)accept(sign)};
   }
-  function request(start,back){
+  function request(start,back,door=null){
     const identity=rule.slot();
     const run=async(button,action)=>{
       const original=button.textContent;
       const selected=()=>action==='sign'||dialog.querySelector('[data-car=wrc]')?.getAttribute('aria-pressed')==='true';
-      const current=()=>dialog.open&&button.isConnected&&selected()&&rule.slot()===identity&&!cam.ride&&!cam.aboard&&!cam.bio&&!LiveRoom.self&&!BirdRace.running;
+      const direct=door&&action==='check';
+      const current=()=>button.isConnected&&(direct?!dialog.open&&door.current():dialog.open&&selected())&&
+        rule.slot()===identity&&!cam.ride&&!cam.aboard&&!cam.bio&&!LiveRoom.self&&!BirdRace.running;
       if(button.disabled||!current())return;
       button.disabled=true;
-      if(rule.shared())button.textContent='核对中…';
+      if(!direct&&rule.shared())button.textContent='核对中…';
       try{
         const p=rule.shared()?await rule.sync(action):action==='sign'?rule.sign():rule.read();
         if(!current())return;
@@ -67,11 +69,14 @@ const RoadPatrol=(()=>{
           by('driveGuide').textContent='WRC 仅限道路行驶。请在较宽的路段上车，协议已保存。';
         }
       }catch{
-        if(current())(by('passError')||by('driveGuide')).textContent='护林站暂时无法核对，请重试。其他载具可照常使用。';
+        if(current()){
+          const message='护林站暂时无法核对，请重试。其他载具可照常使用。';
+          if(direct)toast(message);else (by('passError')||by('driveGuide')).textContent=message;
+        }
       }finally{
         if(button.isConnected){
           // The player may have switched to a camera while the permit was checked.
-          if(selected())button.textContent=original;
+          if(!direct&&selected())button.textContent=original;
           button.disabled=action==='sign'&&!by('ecoAgree')?.checked;
         }
       }
@@ -82,7 +87,7 @@ const RoadPatrol=(()=>{
       if(p.pending&&rule.shared())rule.sync().catch(()=>{});
       return;
     }
-    run(by('mountCar'),'check');
+    run(door?.button||by('mountCar'),'check');
   }
   // Cross-region transitions are a continuation of an authorized drive.
   // They must not mount an unsigned or impounded vehicle on a new map.

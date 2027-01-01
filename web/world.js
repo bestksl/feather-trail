@@ -513,7 +513,7 @@ const World = (() => {
   let lastFoot=0,vault;
   function advance(dx,dz){
     const x=cam.x+dx,z=cam.z+dz;
-    if(!clear(x,z))return false;
+    if(!clear(x,z)||typeof FieldDrive!=='undefined'&&FieldDrive.blocksStep?.(x,z))return false;
     if(ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,belowBridge(x,z))===ParkRoute.BLOCKED){
       cam.steep=true;
       return false;
