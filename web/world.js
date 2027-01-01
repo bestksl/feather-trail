@@ -460,10 +460,11 @@ const World = (() => {
       land.localBirds=[...new Set(seats.map(a=>a.id))];
       preload(land.localBirds,'low').catch(()=>{});
     }
-    Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife,land.roost?.members,
-      typeof ParkRoute==='undefined'?null:{birds,floor:place===7?Heng.flightFloor:Trail.floor,someInBox:ParkRoute.someInBox});
+    const airspace=typeof ParkRoute==='undefined'?null:
+      {birds,floor:place===7?Heng.flightFloor:Trail.floor,someInBox:ParkRoute.someInBox};
+    Wildlife.reset(place,reduce,cam.season,(land.obstacles||[]).filter(o=>o.bark).map(o=>o.bark),land.lakeLife,land.roost?.members,airspace);
     if(typeof FieldInsects!=='undefined')FieldInsects.visit(place,scene);
-    if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload,land.lakeLife);
+    if(typeof Soaring!=='undefined')Soaring.visit(place,cam.season,preload,land.lakeLife,airspace);
     if(!air)startAir();
   }
   function startAir(){
@@ -472,6 +473,7 @@ const World = (() => {
     air?.dispose();
     air=FieldAir.create({T,scene,floorAt:surfaceHeight,reduced:reduce,
       shadedGround:place===8||place===4&&Shushan.big,
+      feeding:place===8?Beiyan.meadowSeats():[],
       treeTops:place===4||place===5||place===6,
       meadow:place===1||place===2||place===3||place===6||place===7||place===8,
       season:cam.season>=0?cam.season:place===1?0:place===3?2:1,night:place===5,
@@ -511,7 +513,7 @@ const World = (() => {
   let lastFoot=0,vault;
   function advance(dx,dz){
     const x=cam.x+dx,z=cam.z+dz;
-    if(!clear(x,z))return false;
+    if(!clear(x,z)||typeof FieldDrive!=='undefined'&&FieldDrive.blocksStep?.(x,z))return false;
     if(ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,belowBridge(x,z))===ParkRoute.BLOCKED){
       cam.steep=true;
       return false;

@@ -51,6 +51,8 @@ for(const hz of [30,60,120]){
     step:0,forward:1,strafe:0,signalAt:0};
   const other={...runner,id:2,z:-6,yaw:-Math.PI/2,forward:-1};
   demo.realtime([runner,other]);frame(0);
+  assert.notEqual(runner.footLead,other.footLead,'avoid synchronized marching across slots');
+  const lead=runner.footLead;
   const pos=scene.getObjectByName('Photographers').geometry.attributes.position;
   const speed=3.8,dx=speed/hz;
   let phase=0;
@@ -58,6 +60,7 @@ for(const hz of [30,60,120]){
     for(const a of [runner,other]){a.x+=dx;a.step+=dx*4.6}
     const last=runner.sprint;
     frame(i/hz);
+    assert.equal(runner.footLead,lead,'the leading leg cannot change on a new frame');
     assert.equal(other.sprint,0);assert.equal(other.strideOffset,0);
     assert.equal(runner.signal,0,'a live pose cannot trigger a local discovery');
     assert.ok(runner.sprint>last&&runner.sprint-last<.3,'ease into a run');
@@ -106,6 +109,39 @@ for(const leg of [0,1]){
 }
 assert.deepEqual(walk,pose({...actor,step:actor.step+1,strideOffset:1}));
 assert.deepEqual(pose({...actor,gait:0,sprint:1}),pose({...actor,gait:0}));
+// Relative leg length, weight transfer and heel/toe contacts are measured
+// on the rendered mesh, not at the inputs to the walk cycle.
+{
+  const centre=(data,i,n)=>{
+    const p=new THREE.Vector3();
+    for(let j=i;j<i+n;j++)p.add(new THREE.Vector3().fromArray(data,j*3));
+    return p.multiplyScalar(1/n);
+  };
+  const right=(step,z=0)=>{
+    const data=pose({...actor,lod:2,step,z});
+    // Each near trouser leg and boot has 211 vertices, without costume trim.
+    const at=(i,n=7)=>centre(data,211+i,n);
+    return {knee:at(0),hip:at(35),ankle:at(42),heel:at(149,8),toe:at(173,8)};
+  };
+  for(let i=-60;i<=60;i++){
+    const t=Math.PI*i/60;
+    const {knee,hip,ankle}=right(t,-t/4.6);
+    if(Math.abs(t)<1)near(ankle.z,0,.0001);
+    for(const d of [knee.distanceTo(ankle),knee.distanceTo(hip)])
+      assert.ok(d>.40&&d<.412,'walking must not stretch either leg segment');
+  }
+  const push=right(Math.PI/2),land=right(-Math.PI/2);
+  assert.ok(push.heel.y-push.toe.y>.04&&land.toe.y-land.heel.y>.025,'toe-off and heel strike');
+  assert.ok(right(0).hip.x>right(Math.PI).hip.x+.04,'shift towards supporting leg');
+  for(const direction of [-1,1]){
+    const data=pose({...actor,step:direction*Math.PI/2});
+    const hips=centre(data,20,4).z-centre(data,8,4).z;
+    const shoulders=data[28*3+2]-data[30*3+2];
+    assert.ok(hips*direction>.03&&shoulders*direction<-.03,'counter-rotation even at low detail');
+  }
+  const lite=pose({...actor,step:Math.PI});
+  assert.ok(centre(lite,16,4).z<centre(lite,12,4).z-.1,'distant knee leads the recovering foot');
+}
 const kit={...actor,lod:2,skin:'ember',rig:32,gait:0};
 assert.notDeepEqual(pose(kit),pose({...kit,signal:1}));
 assert.deepEqual(pose({...kit,lift:1}),pose({...kit,lift:1,signal:1}),'both hands on the raised camera');

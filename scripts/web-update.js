@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['仿生鸭船胸前多了一枚小镜头。','小鸭转头时，镜头依然朝前。','选「靠近水鸟」，点「图传」贴水跟拍。'];
+  const notes=['420 种鸟的觅食和飞行节奏更丰富。','夜游大蜀山，看看 12 种鸮如何侧听、探身。','单人设置可确认开启「WRC 邪恶模式」。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

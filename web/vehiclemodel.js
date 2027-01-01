@@ -704,7 +704,7 @@ const VehicleModel=(()=>{
       group.userData.rallyFinish=source.paint.key;
       group.userData.low=source.paint.low;
       const pose=RallyModel.suspension(hull,source.paint);
-      group.userData.drive=(r,distance)=>{steer=r.axle;roll(distance);pose(r)};
+      group.userData.drive=(r,distance,parked=false)=>{steer=r.axle;roll(distance);pose(r,parked)};
     }
     group.userData.dispose=()=>{
       if(rally)hull.material.dispose();

@@ -29,6 +29,14 @@ const PeerBody=(()=>{
   const v=(x,y,z)=>new T.Vector3(x,y,z);
   const toward=(a,b,u)=>a.clone().lerp(b,u);
   const ease=u=>u*u*(3-2*u);
+  // A half step is heel strike to toe-off. Match the distance clock in
+  // AiFlock and LiveRoom through mid-stance, easing only at the two ends.
+  const halfStride=.2941,rollSpan=Math.PI-2*halfStride*4.6;
+  function stride(t){
+    if(t>0)return halfStride*(1-2*ease(t)); // swing
+    const a=(t+.5)*Math.PI,edge=Math.max(0,Math.abs(a)+rollSpan-Math.PI*.5);
+    return (a-Math.sign(a)*edge*edge/(2*rollSpan))/4.6;
+  }
   // One optional wire number, independent of catalogue ordering. Four
   // 2-bit classes: body, accent, physical length and diameter. Zero means
   // a legacy peer (or local AI) with only the white/long flags.
@@ -609,10 +617,22 @@ const PeerBody=(()=>{
       const lift=Math.max(0,left+.068*dx,right-.068*dx,heel-.07*dz,tip-tx*dx+.186*dz);
       return {x,z,sx:C*dx-S*dz,sz:S*dx+C*dz,lift:lift/H};
     }
-    function fitBoot(start,foot,{x,z,sx,sz},near){
-      const sole=Y+H*(foot.y-.079),offset=near?0:.019*H;
-      for(let i=start*3+1;i<at*3;i+=3)
-        pos[i]=Math.max(sole,pos[i]-offset)+sx*(pos[i-1]-x)+sz*(pos[i+1]-z);
+    function fitBoot(start,foot,{x,z,sx,sz},hasSole,sn,cs){
+      const sole=Y+H*(foot.y-.079),offset=hasSole?0:.019*H;
+      for(let i=start*3+1;i<at*3;i+=3){
+        let y=Math.max(sole,pos[i]-offset);
+        // Roll the whole boot about the ankle before conforming it to
+        // the ground. This also carries the sole, laces and their normals.
+        if(sn){
+          const dy=(y-sole)/H-.079,dz=C*(pos[i+1]-z)-S*(pos[i-1]-x);
+          const shift=dz*(cs-1)-dy*sn;
+          pos[i-1]-=S*shift;pos[i+1]+=C*shift;
+          y+=H*(dy*(cs-1)+dz*sn);
+          const nz=C*norm[i+1]-S*norm[i-1],dn=nz*(cs-1)-norm[i]*sn;
+          norm[i-1]-=S*dn;norm[i+1]+=C*dn;norm[i]=norm[i]*cs+nz*sn;
+        }
+        pos[i]=y+sx*(pos[i-1]-x)+sz*(pos[i+1]-z);
+      }
     }
     function tilt(a,b,base){
       return Math.abs(a-base)<=maxStep&&Math.abs(b-base)<=maxStep?Math.atan2(a-b,.30):0;
@@ -710,6 +730,12 @@ const PeerBody=(()=>{
     // Match the run and tread spacing in Dashu5Scene.flight. Index only
     // stair segments, once, and sample the actual rendered surface for height.
     const ramp=u=>ease(Math.max(0,Math.min(1,u)));
+    // First land on the heel, then roll through the toes and recover.
+    // Backwards travel reverses the same arc. Angles meet at both ends.
+    function bootPitch(t){
+      return t<=0?.21*ramp((t+.23)/.23)-.117*(1-ramp((t+1)/.2)):
+        .21+.18*ramp(t/.18)-.507*ramp((t-.18)/.61);
+    }
     let flights;
     function stairPose(p,floor,base){
       if(!p.gait||typeof Shushan==='undefined'||!Shushan.v5||!Shushan.roads)return;
@@ -781,10 +807,10 @@ const PeerBody=(()=>{
       const posed=style&&p.posed,k=(p.pose??p.id+1)&7;
       const rider=p.rider,stairs=posed||rider?null:stairPose(p,floor,base);
       if(stairs)Y+=stairs.base-base;
-      const stridePhase=(p.step||0)-(p.strideOffset||0);
+      const stridePhase=(p.step||0)-(p.strideOffset||0)+(p.footLead||0);
       const phase=stairs?(stairs.blend===1?stairs.phase:stridePhase+stairs.blend*
         Math.atan2(Math.sin(stairs.phase-stridePhase),Math.cos(stairs.phase-stridePhase))):stridePhase;
-      const active=!posed&&!rider,walk=active?p.gait||0:0,step=Math.sin(phase);
+      const active=!posed&&!rider,walk=active?p.gait||0:0,step=Math.sin(phase),contactPhase=Math.cos(phase);
       const lift=active?ease(p.lift||0):0,low=active?ease(p.stance||0):0;
       // The run is a continuous blend. Keep both hands on the camera
       // except for a deliberate signal with the support hand.
@@ -796,11 +822,15 @@ const PeerBody=(()=>{
       // Bend at the hips on low shots. Keep the sole on its terrain sample
       // and let the elbows settle towards the knees as the pelvis moves back.
       const seat=.175*low;
-      const b=rider?rider.height-.813:-.041*lift-(.032-.016*(stairs?.blend||0))*walk*step*step+run*(.108*step*step-.034)-.542*low-.012*review;
-      // Step phase is measured in radians per metre. Approximate a planted
-      // foot's constant speed relative to the torso, rounding the reversals.
-      const stride=Math.asin(.965*step)/(.965*4.6)*(walk-run)+step*run/2.55;
-      const forward=stride*(p.forward??1),across=stride*(p.strafe||0)*.38;
+      const flat=1-(stairs?.blend||0),travel=walk*(1-low)*flat;
+      const facing=p.forward??1,sideways=p.strafe||0;
+      // The hips settle a moment after landing. Keep the tread-locked
+      // height and existing stair contacts when blending onto a staircase.
+      const settle=step-.15*contactPhase*flat;
+      const b=rider?rider.height-.813:-.041*lift-(.016+.021*flat)*(walk-run)*settle*settle+
+        run*(.076*settle*settle-.034)-.542*low-.012*review;
+      const balance=travel*(contactPhase+.14*step),pivot=travel*step*facing;
+      const cycle=phase/Math.PI+.5;
       const team=p.team?0xbc4838:0x3576a3;
       const jacket=p.duty==='warden'?0x42705a:kit?kit.coat:style?style[0]:p.team?0x756050:0x485e59;
       const light=kit?kit.sleeve:style?style[1]:p.team?0x987d60:0x63847b;
@@ -808,28 +838,38 @@ const PeerBody=(()=>{
       const skin=style?style[3]:kit?styles[k][3]:0xb78361,ink=0x24262a;
       // The ankle follows the floor at each foot, not just the hip height.
       for(const s of [-1,1]){
-        const x=s*(posed?.128+(k%4)*.011:.126-across),z=s*(posed?style[6]*.32:(k%2?-.08:.093)*(1-walk)+forward);
-        const swing=Math.max(0,-s*Math.cos(phase));
+        const q=cycle+(s<0?1:0),t=q-2*Math.floor(q/2)-1;
+        const reach=(walk-run)*stride(t)+run*s*step/2.55;
+        // A side step opens the stance, but never crosses the ankles.
+        const across=sideways*reach,spread=.126-.027*travel*Math.abs(facing);
+        const x=posed?s*(.128+(k%4)*.011):s*spread-across*(s*across>0?.125:.44);
+        const z=posed?s*style[6]*.32:s*(k%2?-.08:.093)*(1-walk)+reach*facing;
+        const swing=Math.max(0,-s*contactPhase);
         // Short contact and a folded trailing leg on recovery. Both
         // feet briefly leave the road between alternating footfalls.
-        const airborne=Math.max(0,.59-s*Math.cos(phase));
-        const rise=.112*swing*swing*(walk-run)+run*airborne*(.15+.091*s*step);
+        const airborne=Math.max(0,.59-s*contactPhase);
+        const rise=(.071+.024*s*step*facing)*swing*swing*(walk-run)+run*airborne*(.15+.091*s*step);
+        const roll=facing<0?(t>0?1-t:-1-t):t;
+        const angle=mid&&travel?travel*Math.abs(facing)*bootPitch(roll)+.23*run*swing:0;
+        const sn=Math.sin(angle),cs=Math.cos(angle);
         const foot=v(x,.081+rise,z);
         const aligned=stairs?.blend===1;
         const ankle=rider||aligned?0:plant(foot,floor,base),tx=(posed?.034:.016)*s;
         const contact=mid&&!rider?(aligned?{sx:0,sz:0,lift:0}:bootSupport(foot,tx,floor,base+H*ankle)):null;
         const ground=ankle+(contact?.lift??0);
-        foot.y+=ground;
-        const knee=v(s*(.122+.05*low-.45*across),.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.21*low);
-        const hip=v(s*.083+weight,.877+b,.03+seat);
-        if(run){
-          // Solve the knee in the plane of travel instead of lengthening
-          // the shin when the ankle folds behind the runner.
+        const paw=near&&kit?.gear==='plush',tip=paw?.235:.166;
+        foot.y+=ground+Math.max(0,sn*tip,-sn*.076);
+        const knee=v(s*(.122+.05*low)-across*.16,.476+b*.24+rise*.42+ground*.5,foot.z*.55-.068-rise*.5-.21*low);
+        const hip=v(s*.083+weight+.023*balance,.877+b+s*.008*balance,.03+seat+s*.022*pivot);
+        if(travel){
+          // Bend the two links as the heel recovers. The knee travels
+          // ahead of the swinging ankle, even in a walking shuffle.
           const dy=hip.y-foot.y,dz=hip.z-foot.z;
-          const d2=Math.max(.001,dy*dy+dz*dz);
-          const bend=Math.sqrt(Math.max(.002,.415**2/d2-.25));
-          knee.y+=run*((hip.y+foot.y)*.5+dz*bend-knee.y);
-          knee.z+=run*((hip.z+foot.z)*.5-dy*bend-knee.z);
+          const d2=Math.max(.001,dy*dy+dz*dz),link=.406+.009*run;
+          const bend=Math.sqrt(Math.max(.002,link*link/d2-.25));
+          knee.x+=travel*((hip.x+foot.x)*.5+.012*s-knee.x);
+          knee.y+=travel*((hip.y+foot.y)*.5+dz*bend-knee.y);
+          knee.z+=travel*((hip.z+foot.z)*.5-dy*bend-knee.z);
         }
         if(stairs)climb(stairs,s,foot,knee,hip,contact,walk);
         if(rider?.pedalPhase!=null){
@@ -866,13 +906,13 @@ const PeerBody=(()=>{
           const back=foot.clone().add(v(0,-.023,.07)),toe=foot.clone().add(v(tx,-.037,-.186));
           solid(back,toe,[[0,.051,.036],[.34,.069,.053],[.82,.065,.029],[1,.047,.018]],boot,limb);
           for(let i=bootStart*3+1;i<at*3;i+=3)pos[i]=Math.max(Y+H*(foot.y-.057),pos[i]);
-          if(near&&kit?.gear==='plush'){
+          if(paw){
             for(const side of [-1,0,1]){
               const tip=toe.clone().add(v(side*.039,0,.017));
               tube(tip,tip.clone().add(v(0,-.009,side?-.044:-.062)),.026,.016,kit.accent,6);
             }
           }
-          if(near&&kit?.gear!=='plush'){
+          if(near&&!paw){
             const heel=back.clone().add(v(0,-.044,0)),tip=toe.clone().add(v(0,-.024,0));
             solid(heel,tip,[[0,.056,.013],[.4,.074,.014],[.84,.069,.014],[1,.049,.012]],0x796b56,8);
             tube(toward(foot,knee,.03),toward(foot,knee,.1),.065,.067,boot,7);
@@ -881,18 +921,29 @@ const PeerBody=(()=>{
               tube(pt.clone().add(v(-.046,-.006,.008)),pt.add(v(.046,-.006,-.008)),.004,.004,0x90846c,4);
             }
           }
-          if(contact)fitBoot(bootStart,foot,contact,near);
+          if(contact)fitBoot(bootStart,foot,contact,near&&!paw,sn,cs);
         }else{
           foot.y-=.081;
+          const start=at;
           solid(foot,hip,[[0,.065],[.5,.08],[1,.11]],pant,4);
+          // Reuse the middle ring for a bent knee in the distant silhouette.
+          if(walk&&at===start+12){
+            const bend=ramp(walk/.45);
+            const dx=(knee.x-(foot.x+hip.x)*.5)*bend,dz=(knee.z-(foot.z+hip.z)*.5)*bend;
+            const dy=(knee.y-(foot.y+hip.y)*.5)*bend;
+            for(let i=(start+4)*3;i<(start+8)*3;i+=3){
+              pos[i]+=C*dx-S*dz;pos[i+1]+=H*dy;pos[i+2]+=S*dx+C*dz;
+            }
+          }
         }
       }
       // Transfer weight to the planted foot, then counter-rotate the torso.
       // Feet and contact shadows stay in the original frame.
-      const sway=.027*walk*Math.cos(phase)*(1-low)+weight;
-      const twist=.112*walk*step*(1-lift)+.21*lift+.20*look;
+      const sway=.019*walk*(contactPhase+.27*step)*(1-low)+weight;
+      const armSwing=walk*(step-.21*contactPhase)*facing*(1-lift);
+      const twist=-(.127+.043*run)*armSwing+.21*lift+.20*look;
       X+=C*sway-S*seat;Z+=S*sway+C*seat;
-      const slope=active ? .054*walk+.184*run+.126*lift+.237*low+.055*review : 0;
+      const slope=active ? .054*walk+.184*run+.126*lift+.237*low+.055*review+.013*armSwing*contactPhase : 0;
       waist=.877+b;
       lean=slope;
       if(twist){
@@ -927,7 +978,7 @@ const PeerBody=(()=>{
           tube(v(.146*s,h+.047,-.138),v(.114*s,1.047+b,-.123),.036,.029,bag,5);
         }
       }
-      const hy=1.605+b,hz=-.064-slope*(hy-waist)-.023*lift;
+      const hy=1.605+b+.015*(travel-2*run)*settle*settle*(1-lift),hz=-.064-slope*(hy-waist)-.023*lift;
       const aimPitch=Math.max(-.78,Math.min(.78,p.pitch||0));
       const tilt=active?aimPitch*(.67+.17*lift)-.055*walk-.50*review:0;
       // Clothing follows the spine. Keep the head and all camera parts rigid.
@@ -936,7 +987,7 @@ const PeerBody=(()=>{
       const shoulderZ=-.047-slope*(h-waist);
       if(mid)tube(v(0,h+.03,shoulderZ),v(0,hy-.042,hz),.077,.067,skin,7);
       const oldX=X,oldZ=Z,oldC=C,oldS=S;
-      const faceYaw=p.yaw+look-.032*walk*step*(1-lift);
+      const faceYaw=p.yaw+look-.026*armSwing;
       C=Math.cos(faceYaw);S=Math.sin(faceYaw);
       X+=(S-oldS)*hz;Z+=(oldC-C)*hz;
       if(style){
@@ -1032,7 +1083,7 @@ const PeerBody=(()=>{
       const carry=styles[k],arc=4*lift*(1-lift);
       const dip=.042*walk*Math.sin(phase*2-.7)+run*(.14+.035*Math.sin(phase*2))-.22*signal;
       const pitch=(carry[8]+dip)*(1-lift)+lift*aimPitch-(.31+carry[8])*review+.095*arc;
-      const aim=posed?style[7]:(.057*walk*step+carry[7]*.68)*(1-lift)*(1-review)-twist*lift;
+      const aim=posed?style[7]:(.051*armSwing+carry[7]*.68*(1-lift))*(1-review)-twist*lift;
       const ca=Math.cos(aim),sa=Math.sin(aim),cp=Math.cos(pitch),sp=Math.sin(pitch);
       const axis=v(sa*cp,sp,-ca*cp),up=v(-sa*sp,cp,ca*sp);
       // Seat the eyecup on the right eye, not the optical axis on the nose.
@@ -1061,7 +1112,7 @@ const PeerBody=(()=>{
         tube(lens(mount),lens(L),R*.75,R*1.1,barrel,5);
       }
       for(const s of [-1,1]){
-        const shoulder=v(s*.196,h+.036*lift+(s*.018*step*walk),shoulderZ-.023*lift);
+        const shoulder=v(s*.196,h+.036*lift+s*.015*balance,shoulderZ-.023*lift-s*.023*armSwing);
         const hand=mid?(s===1?grip(.048,.096,0):point(support,-.044,-R)):
           s===1?lens(.047).add(v(.09*scale,0,0)):lens(support).addScaledVector(up,-R).add(v(-.046,0,0));
         const pointUp=s===-1&&signal;
@@ -1078,7 +1129,7 @@ const PeerBody=(()=>{
           };
         }
         const dir=hand.clone().sub(shoulder),d=dir.length();dir.normalize();
-        const bend=v(s*(.42+.17*arc+.12*walk-(s<0?.17:.08)*lift),-1,.08+.13*lift);
+        const bend=v(s*(.42+.17*arc+.12*walk-(s<0?.17:.08)*lift),-1,.08+.13*lift-s*.20*armSwing);
         bend.addScaledVector(dir,-dir.dot(bend)).normalize();
         const elbow=toward(shoulder,hand,.52).addScaledVector(bend,Math.sqrt(Math.max(.002,.307**2-d*d*.25)));
         const padded=kit?.gear==='puffer';

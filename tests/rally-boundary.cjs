@@ -71,7 +71,10 @@ assert.ok(cam.blocked&&slide.edge===1&&Math.abs(cam.x)<1.21);
 // swept collision, steep banks, or the outer water boundary.
 for(const fps of [12,30,60,120,144])for(const dir of [-1,1]){
   reset(6,0,Math.PI/2);
-  assert.ok(!field.startPoint()&&field.startPoint(true));
+  assert.ok(!field.startPoint()&&field.startPoint(false,null,true));
+  const call=field.startPoint(true,null,true);
+  assert.ok(call&&Math.hypot(cam.x-call.x,cam.z-call.z)>1.35);
+  assert.equal(field.startPoint(true,()=>false,true),undefined,'recall cannot overlap another vehicle');
   const r=field.create(true);
   assert.ok(!field.clear(cam.x,cam.z,cam.yaw)&&r.dirt);
   r.gear=dir>0?6:0;r.speed=dir>0?55:-9;

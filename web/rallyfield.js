@@ -50,7 +50,33 @@ const RallyField=(()=>{
     }
     return true;
   }
-  function startPoint(unrestricted=false){
+  // Only used on a door/garage interaction. A nearby road may be across a
+  // wall, up on a viaduct or on the other side of a narrow strip of water.
+  function reachable(x,z){
+    const dx=x-cam.x,dz=z-cam.z,n=Math.ceil(hypot(dx,dz)/.24);
+    const below=World.belowBridge(cam.x,cam.z);
+    let u=cam.x,v=cam.z,y=World.footing(u,v);
+    for(let i=1;i<=n;i++){
+      const a=cam.x+dx*i/n,b=cam.z+dz*i/n;
+      if(!World.clear(a,b)||ParkRoute.passage(u,v,a,b,cam.place,false,below)===ParkRoute.BLOCKED)return false;
+      const h=World.footing(a,b);
+      if(abs(h-y)>.42)return false;
+      u=a;v=b;y=h;
+    }
+    return true;
+  }
+  function exitPoint(){
+    const s=sin(cam.yaw),c=cos(cam.yaw);
+    // Look back at the car from the driver's side. At a barrier, try the
+    // passenger door, then the two ends, without moving the parked car.
+    for(const [side,along] of [[-3.18,2.8],[3.18,2.8],[-2.65,2.28],[2.65,2.28],[-1.8,0],[1.8,0],[0,-3.6],[0,3.6],
+      [-1.28,0],[1.28,0],[0,-2.42],[0,2.42],[-1.3,1.45],[1.3,1.45],[-1.3,-1.45],[1.3,-1.45]]){
+      const x=cam.x+c*side+s*along,z=cam.z+s*side-c*along;
+      if(reachable(x,z))return {x,z,yaw:Math.atan2(cam.x-x,z-cam.z),pitch:Math.atan2(
+        World.footing(cam.x,cam.z)-World.footing(x,z)-.81,hypot(side,along))};
+    }
+  }
+  function startPoint(beside=false,available=null,unrestricted=false){
     // Align with a clear exit. This is especially useful at a lakeside
     // lookout where the initial camera is pointing over the water.
     let best=null,score=-Infinity;
@@ -59,8 +85,12 @@ const RallyField=(()=>{
       if(!unrestricted&&!road(x,z))return;
       for(const angle of [0,.21,-.21,.42,-.42,.82,-.82,1.24,-1.24,1.57,-1.57,2.1,-2.1,2.62,-2.62,Math.PI]){
         const yaw=base+angle;
-        if(!clear(x,z,yaw,0,unrestricted))continue;
         const s=sin(yaw),c=cos(yaw);
+        if(beside){
+          const dx=cam.x-x,dz=cam.z-z;
+          if(abs(dx*c+dz*s)<1.34&&abs(dx*s-dz*c)<2.52)continue;
+        }
+        if(!clear(x,z,yaw,0,unrestricted)||available&&!available(x,z,s,c))continue;
         let room=0;
         for(const d of [1.2,2.7,5,8,12]){
           if(!clear(x+d*s,z-d*c,yaw,0,unrestricted))break;
@@ -71,20 +101,16 @@ const RallyField=(()=>{
         if(room>=8&&score>=7)return;
       }
     }
-    tryPoint(cam.x,cam.z,0);
+    if(!beside)tryPoint(cam.x,cam.z,0);
     if(best)return best;
     // In a doorway shorten the walk to the nearest open spot. Do not cross
     // a bank, fence or building to spawn a vehicle on the other side.
-    for(const d of [1.25,2.5,4.5]){
-      for(let i=0;i<10;i++){
-        const a=base+i*Math.PI/5,s=sin(a),c=cos(a);
-        let ok=true;
-        for(let k=.21;k<d;k+=.21){
-          if(!World.clear(cam.x+s*k,cam.z-c*k)){ok=false;break}
-        }
-        const x=cam.x+s*d,z=cam.z-c*d;
-        if(ok&&ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,World.belowBridge(cam.x,cam.z))!==ParkRoute.BLOCKED)
-          tryPoint(x,z,d);
+    const order=beside?[1.5,-1.5,1,-1,0,2,-2,3,-3,4,-4,5,-5,6]:[0,1,-1,2,-2,3,-3,4,-4,5,-5,6];
+    for(const d of beside?[4.2,3.25,2.12]:[1.25,2.5,4.5]){
+      for(const i of order){
+        const a=(beside?cam.yaw:base)+i*Math.PI/6;
+        const x=cam.x+sin(a)*d,z=cam.z-cos(a)*d;
+        if((unrestricted||road(x,z))&&reachable(x,z))tryPoint(x,z,d);
         if(best)return best;
       }
     }
@@ -142,22 +168,23 @@ const RallyField=(()=>{
       cam.x=x;cam.z=z;cam.yaw=yaw;
     }
   }
+  function ground(r,{x,z,yaw},y){
+    const s=sin(yaw),c=cos(yaw);
+    const front=World.footing(x+s*axle,z-c*axle);
+    const rear=World.footing(x-s*axle,z+c*axle);
+    r.lift=clamp((front+rear)*.5-y,-.06,.19);
+    r.slope=Math.atan((front-rear)/(2*axle));
+    r.bank=clamp(Math.atan((World.footing(x+c*track,z+s*track)-
+      World.footing(x-c*track,z-s*track))/(2*track)),-.58,.58);
+  }
   function update(r,dt){
-    const s=sin(cam.yaw),c=cos(cam.yaw);
-    const y=cam.y-1.62;
-    const front=World.footing(cam.x+s*axle,cam.z-c*axle);
-    const rear=World.footing(cam.x-s*axle,cam.z+c*axle);
-    const pitch=Math.atan((front-rear)/(2*axle));
+    ground(r,cam,cam.y-1.62);
     const k=-Math.expm1(-dt*10);
-    r.elevation+=(pitch-r.elevation)*k;
+    r.elevation+=(r.slope-r.elevation)*k;
     r.reverseView+=((r.gear===0?1:0)-r.reverseView)*k*.55;
     // The camera follows the path more than the nose in a slide.
     const target=cam.yaw-.76*r.slip;
     r.viewYaw=World.angle(r.viewYaw+World.angle(target-r.viewYaw)*k);
-    r.lift=clamp((front+rear)*.5-y,-.06,.19);
-    r.slope=pitch;
-    r.bank=clamp(Math.atan((World.footing(cam.x+c*track,cam.z+s*track)-
-      World.footing(cam.x-c*track,cam.z-s*track))/(2*track)),-.58,.58);
     BirdSound.motorTick(r);
   }
   function chase(view,r,orbit,tilt){
@@ -231,6 +258,6 @@ const RallyField=(()=>{
     const note=cam.blocked?(r.edge?'路沿':'倒车绕行'):r.slide>.42?'漂移':r.unrestricted?r.dirt?'越野':'邪恶':'WRC';
     if(by('rallyNote').textContent!==note)by('rallyNote').textContent=note;
   }
-  return {create,setTerrain,clear,startPoint,drive,update,chase,shift,hud,controls,release,road,
+  return {create,setTerrain,clear,startPoint,reachable,exitPoint,ground,drive,update,chase,shift,hud,controls,release,road,
     get engaged(){return pedals.gas!=null||pedals.brake!=null||keys.has(' ')}};
 })();

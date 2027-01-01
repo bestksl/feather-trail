@@ -79,12 +79,37 @@ const shots=process.env.XY_CAPTURE;
       return [r?.dirt,RallyField.road(cam.x,cam.z),cam.blocked,r?.edge,Math.hypot(cam.x-x,cam.z-z)];
     },grass);
     assert.deepEqual(result.slice(0,4),[true,false,false,0],JSON.stringify({result,grass}));
-    await tap('#tripWalk');await start(); // Off-road start, still no signature.
+    // Closing the door on grass must not let a direct remount bypass
+    // confirmation or silently move the car back to the road.
+    const tick=()=>p.evaluate(()=>{
+      FieldDrive.update(World.field.scene,clock,[],false,'high');
+      const car=FieldDrive.fleet?.getObjectByName('Vehicle-wrc');
+      return [FieldDrive.parked,!!car,$('rideBike').hidden];
+    });
+    const parked=await p.evaluate(()=>[cam.x,cam.z,cam.yaw]);
+    await tap('#tripWalk');
+    assert.deepEqual(await tick(),[true,true,false]);
+    await tap('#rideBike');
+    assert.deepEqual(await p.evaluate(()=>[cam.x,cam.z,cam.yaw]),parked);
+    assert.deepEqual(await state(),[true,0,0,true]);
+    await tap('#tripWalk');await start(); // Garage off-road start, still no signature.
     assert.deepEqual(await state(),[true,0,0,true]);
     await open();await tap('#evilMode');assert.deepEqual(await state(),[false,0,0,false]);
-    await tap('#resumeGame');await start();assert.ok(await p.isVisible('#ecoSign'));await tap('#close');
+    await tap('#resumeGame');assert.deepEqual(await tick(),[true,true,true]);
+    await start();assert.ok(await p.isVisible('#ecoSign'));await tap('#close');
+    // A legal recall on a road brings the same car back under the ranger.
+    await p.evaluate(()=>{Object.assign(cam,{x:-152.1,z:-1010,yaw:0});cam.y=World.footing(cam.x,cam.z)+1.62;World.project()});
+    await tap('#motor');await tap('[data-car=wrc]');
+    assert.match(await p.innerText('#driveGuide'),/限速/);
+    await tap('#recallRally');await tap('#ecoAgree');await tap('#ecoSign');
+    assert.deepEqual(await tick(),[true,true,false]);
+    await tap('#rideBike');assert.ok(await p.evaluate(()=>cam.ride&&FieldDrive.rally&&!FieldDrive.rally.unrestricted));
+    await open();await confirm();
+    assert.ok(await p.evaluate(()=>FieldDrive.rally?.unrestricted&&FieldDrive.rally.speed===0&&$('ecoLimit').hidden));
+    await tap('#evilMode');await tap('#resumeGame');
+    assert.ok(await p.evaluate(()=>!cam.ride&&!RoadPatrol.evil&&FieldDrive.parked));
     // A normal-mode impound belongs to its original slot and cannot be erased by toggling.
-    const receipt=await p.evaluate(()=>{ForestPass.sign();return ForestPass.intercept(1,47)});
+    const receipt=await p.evaluate(()=>{return ForestPass.intercept(1,47)});
     await open();await confirm();await tap('#resumeGame');
     await p.reload({waitUntil:'domcontentloaded'});await readyPage(p);
     assert.deepEqual(await state(),[true,receipt.signed,receipt.stop,false]);
