@@ -67,4 +67,18 @@ const slide=reset(0,0,0);
 slide.gear=4;slide.speed=31;
 for(let i=0;i<100&&!cam.blocked;i++){field.drive(slide,1,1,1/60,1);inspect()}
 assert.ok(cam.blocked&&slide.edge===1&&Math.abs(cam.x)<1.21);
+// Free driving changes lane access, not the map's surveyed road graph,
+// swept collision, steep banks, or the outer water boundary.
+for(const fps of [12,30,60,120,144])for(const dir of [-1,1]){
+  reset(6,0,Math.PI/2);
+  assert.ok(!field.startPoint()&&field.startPoint(true));
+  const r=field.create(true);
+  assert.ok(!field.clear(cam.x,cam.z,cam.yaw)&&r.dirt);
+  r.gear=dir>0?6:0;r.speed=dir>0?55:-9;
+  World.clear=(x,z,pad)=>dir*(x-6)+pad<7;
+  for(let i=0;i<fps&&!cam.blocked;i++)field.drive(r,0,dir,1/fps,1);
+  const travel=dir*(cam.x-6);
+  assert.ok(cam.blocked&&!r.edge&&r.speed===0&&travel>4&&travel<5);
+  World.clear=()=>true;
+}
 console.log('PASS WRC road boundaries:',cases,'forward/reverse stops and recoveries, spawn, grass median and drift.');

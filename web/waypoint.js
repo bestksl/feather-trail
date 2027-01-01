@@ -427,7 +427,7 @@ const Waypoint=(()=>{
       const point=landing(stop.x,stop.z);
       if(!point){endShuttle();toast('下车点暂不可用，请重新选站');return}
       trip.arrived=true;cancel.hidden=true;coolUntil=Date.now()+SHUTTLE_COOLDOWN;syncShuttle();
-      if(cam.ride)FieldDrive.parkForShuttle();
+      if(cam.ride)FieldDrive.parkHere();
       const dx=target.x-point.x,dz=target.z-point.z,gap=Math.hypot(dx,dz)/units();
       const yaw=gap>1.8?Math.atan2(dx,-dz):target.yaw??cam.yaw;
       Object.assign(cam,point,{y:World.footing(point.x,point.z)+1.62,yaw,pitch:gap>1.8?-.045:target.pitch??-.035,stance:0,crouched:false,

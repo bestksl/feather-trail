@@ -8,7 +8,35 @@ const RoadPatrol=(()=>{
     '<path d="M26 2 49 10v17q0 19-23 29Q3 46 3 27V10Z"/><path d="M26 8 43 14v13q0 14-17 22Q9 41 9 27V14Z" opacity=".42"/>'+
     '<path d="M26 15 16 28h5l-7 9h24l-7-9h5ZM26 35v8M12 18l4 1m20 0 4-1"/></svg>';
   let trip=null,stop=null,receiptTimer=null,external=false;
+  // A local sandbox for one player in this tab. Keep the signed permit,
+  // any active receipt and all server timestamps completely separate.
+  let modeKey=null,freeDrive=false;
+  function evil(){
+    const key=FieldAccount.key('wrc-evil-v1');
+    if(modeKey!==key){
+      modeKey=key;freeDrive=false;
+      try{freeDrive=sessionStorage.getItem(key)==='on'}catch{}
+    }
+    return freeDrive&&!LiveRoom.self&&!BirdRace.running;
+  }
+  function setEvil(on){
+    if(on===evil()||on&&(LiveRoom.self||BirdRace.running))return;
+    freeDrive=on;
+    try{if(on)sessionStorage.setItem(modeKey,'on');else sessionStorage.removeItem(modeKey)}catch{}
+    if(!FieldDrive.rally)return;
+    // Never transfer a pending four-second timer, a too-fast cruise,
+    // a loose pedal or an unsigned drive into the other rule set.
+    FieldDrive.brake();
+    if(on){
+      reset();
+      RallyField.setTerrain(FieldDrive.rally,true);
+    }else{
+      FieldDrive.parkHere();
+      Waypoint.pause();
+    }
+  }
   function describe(){
+    if(evil())return {label:'自由驾驶',note:'邪恶模式 · 可驶离道路，护林员不拦车。自动导航仍沿道路行驶。',held:false};
     const p=rule.read(),held=rule.left(p);
     return held?{label:'查看扣车单',note:'护林站暂扣全部 WRC，'+time(rule.until(p))+' 自动归还。可改骑小电驴。',held:true}:
       {label:p.signed?'上车点火':'查看并签署',note:p.signed?line:'首次点火请签护林协议。仅限沿路驾驶，观鸟点限速 30 km/h。',held:false};
@@ -48,6 +76,10 @@ const RoadPatrol=(()=>{
     sign.onclick=()=>{if(yes.checked&&!sign.disabled)accept(sign)};
   }
   function request(start,back){
+    if(evil()){
+      if(!cam.ride&&!cam.aboard&&!cam.bio&&!start())by('driveGuide').textContent='这里放不下赛车，请移到开阔的平地。';
+      return;
+    }
     const identity=rule.slot();
     const run=async(button,action)=>{
       const original=button.textContent;
@@ -87,11 +119,14 @@ const RoadPatrol=(()=>{
   // Cross-region transitions are a continuation of an authorized drive.
   // They must not mount an unsigned or impounded vehicle on a new map.
   function allowed(){
+    if(LiveRoom.self||BirdRace.running)return false;
+    if(evil())return true;
     const p=rule.read();
-    return !!p.signed&&!rule.left(p)&&!LiveRoom.self&&!BirdRace.running;
+    return !!p.signed&&!rule.left(p);
   }
   function enter(){
     reset();
+    if(evil())return;
     const id=cam.place;
     const pins=id===4||id===5?Shushan.stations:id===6?Ferry.stops[Ferry.port].map((_,i)=>Ferry.station(i)):Trail.parks[id]?.stations||[];
     trip={near:rule.reserve(pins,ParkRoute.units(id)),over:0,peak:0,caption:null,identity:rule.slot()};
@@ -230,6 +265,6 @@ const RoadPatrol=(()=>{
     dialog.addEventListener('close',end,{once:true});
     animate(performance.now());
   }
-  return {describe,reconnect,request,allowed,enter,reset,limitRoute,drive,halt,frame,animate,end,
-    get inspecting(){return !!stop},get speeding(){return !!trip?.over},get locked(){return !!rule.left(rule.read())}};
+  return {get evil(){return evil()},setEvil,describe,reconnect,request,allowed,enter,reset,limitRoute,drive,halt,frame,animate,end,
+    get inspecting(){return !!stop},get speeding(){return !!trip?.over},get locked(){return !evil()&&!!rule.left(rule.read())}};
 })();

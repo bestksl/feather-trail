@@ -31,9 +31,9 @@ const RallyField=(()=>{
   }
   // Three overlapping discs for the shell; shores on several maps only
   // check a point. Verify the four tyre contacts independently of the body.
-  function clear(x,z,yaw,pad=0){
+  function clear(x,z,yaw,pad=0,unrestricted=false){
     const s=sin(yaw),c=cos(yaw);
-    return onRoad(x,z,s,c,pad)&&free(x,z,s,c,pad);
+    return (unrestricted||onRoad(x,z,s,c,pad))&&free(x,z,s,c,pad);
   }
   function free(x,z,s,c,pad=0){
     const halfTrack=track+pad;
@@ -50,20 +50,20 @@ const RallyField=(()=>{
     }
     return true;
   }
-  function startPoint(){
+  function startPoint(unrestricted=false){
     // Align with a clear exit. This is especially useful at a lakeside
     // lookout where the initial camera is pointing over the water.
     let best=null,score=-Infinity;
-    const base=cam.place===8&&hypot(cam.x+306,cam.z-348)<3?Math.atan2(-13,-17):cam.yaw;
+    const base=!unrestricted&&cam.place===8&&hypot(cam.x+306,cam.z-348)<3?Math.atan2(-13,-17):cam.yaw;
     function tryPoint(x,z,loss){
-      if(!road(x,z))return;
+      if(!unrestricted&&!road(x,z))return;
       for(const angle of [0,.21,-.21,.42,-.42,.82,-.82,1.24,-1.24,1.57,-1.57,2.1,-2.1,2.62,-2.62,Math.PI]){
         const yaw=base+angle;
-        if(!clear(x,z,yaw))continue;
+        if(!clear(x,z,yaw,0,unrestricted))continue;
         const s=sin(yaw),c=cos(yaw);
         let room=0;
         for(const d of [1.2,2.7,5,8,12]){
-          if(!clear(x+d*s,z-d*c,yaw))break;
+          if(!clear(x+d*s,z-d*c,yaw,0,unrestricted))break;
           room=d;
         }
         const merit=min(room,8)-abs(angle)*1.33-loss;
@@ -89,11 +89,16 @@ const RallyField=(()=>{
       }
     }
   }
-  function create(){
+  function setTerrain(r,unrestricted){
+    r.unrestricted=unrestricted;
+    r.dirt=unrestricted&&!onRoad(cam.x,cam.z,sin(cam.yaw),cos(cam.yaw));
+    r.edge=0;r.hudAt=-1;
+  }
+  function create(unrestricted=false){
     const r=RallyDrive.create();
     r.viewYaw=cam.yaw;r.lift=0;r.elevation=0;r.hudAt=-1;r.reverseView=0;r.slope=r.bank=0;
     r.lastX=cam.x;r.lastZ=cam.z;
-    r.dirt=false;r.edge=0;
+    setTerrain(r,unrestricted);
     return r;
   }
   // Substep both the translation and the sweep of the corners. In particular,
@@ -122,7 +127,8 @@ const RallyField=(()=>{
       if(!run&&yaw===yaw0)continue;
       if(i+1<steps&&abs(x-cam.x)+abs(z-cam.z)+2*abs(yaw-cam.yaw)<.11)continue;
       const s=sin(yaw),c=cos(yaw);
-      if(!onRoad(x,z,s,c)){r.edge=run<0?-1:1;r.edgeTurn=turn}
+      const outside=!onRoad(x,z,s,c);
+      if(outside&&!r.unrestricted){r.edge=run<0?-1:1;r.edgeTurn=turn}
       const grade=abs(World.footing(x,z)-World.footing(cam.x,cam.z));
       if(r.edge||grade>.255||ParkRoute.passage(cam.x,cam.z,x,z,cam.place,false,World.belowBridge(cam.x,cam.z))===ParkRoute.BLOCKED||
         !free(x,z,s,c)){
@@ -132,6 +138,7 @@ const RallyField=(()=>{
         r.braking=1;r.gear=reverse?0:1;r.pitch=-.041*impact;
         break;
       }
+      r.dirt=outside;
       cam.x=x;cam.z=z;cam.yaw=yaw;
     }
   }
@@ -221,9 +228,9 @@ const RallyField=(()=>{
       by('rallyBar').style.transform='scaleX('+min(1,r.rpm/RallyDrive.limiter).toFixed(3)+')';
     }
     meter.classList.toggle('redline',r.rpm>=7200);
-    const note=cam.blocked?(r.edge?'路沿':'倒车绕行'):r.slide>.42?'漂移':'WRC';
+    const note=cam.blocked?(r.edge?'路沿':'倒车绕行'):r.slide>.42?'漂移':r.unrestricted?r.dirt?'越野':'邪恶':'WRC';
     if(by('rallyNote').textContent!==note)by('rallyNote').textContent=note;
   }
-  return {create,clear,startPoint,drive,update,chase,shift,hud,controls,release,road,
+  return {create,setTerrain,clear,startPoint,drive,update,chase,shift,hud,controls,release,road,
     get engaged(){return pedals.gas!=null||pedals.brake!=null||keys.has(' ')}};
 })();

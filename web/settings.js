@@ -84,6 +84,11 @@ const FieldSettings=(()=>{
   }
   function open(){
     if((!ready&&!Macro.active)||dialog.open||KitSwap.busy)return;
+    preferences();
+  }
+  function preferences(){
+    const rally=!Macro.active&&!LiveRoom.self&&!BirdRace.running;
+    const lightOption=!Macro.active&&typeof FieldLight!=='undefined'&&FieldLight.supported(cam.place)&&World.field.renderer.capabilities.isWebGL2;
     // Sample the preview separately from the field and the loading interval.
     first=frames=0;value='—';
     panel('游戏设置','',`
@@ -93,8 +98,11 @@ const FieldSettings=(()=>{
         </div>
       </div>
       <p id="prefsHint"></p>
-      ${!Macro.active&&typeof FieldLight!=='undefined'&&FieldLight.supported(cam.place)&&World.field.renderer.capabilities.isWebGL2?
-        '<label class="prefsRow lightPref"><input id="fieldLight" type="checkbox">实时光影<span>高清漫游时生效</span></label>':''}
+      ${rally||lightOption?`<div class="prefsExtras">
+        ${lightOption?'<label class="prefsRow lightPref"><input id="fieldLight" type="checkbox">实时光影<span>高清漫游时生效</span></label>':''}
+        ${rally?`<button type="button" id="evilMode" role="switch" aria-checked="${RoadPatrol.evil}" aria-label="WRC 邪恶模式">
+          <small>WRC</small>邪恶模式<i aria-hidden="true"></i></button>`:''}
+      </div>`:''}
       <div class="prefsRow"><strong>预览帧率</strong><span class="prefsMeter"><b id="fpsValue">—</b> FPS</span>
         <button id="fpsSwitch" role="switch" aria-label="游戏中显示帧率"><span>常显</span><i></i></button>
       </div>
@@ -109,6 +117,13 @@ const FieldSettings=(()=>{
         <label class="prefsRow"><input type="checkbox" id="activityOpt" ${window.PlayerActivity.enabled?'checked':''}>允许加载、活跃和游客鸟种统计</label>
         <p>统计打开、首页就绪、选图、进图、首次操作和首次拍摄。进图并操作才计为活跃。游客使用浏览器随机编号，另汇总图鉴鸟种编号。统计记录最多保留 90 天，不含照片、位置和操作内容。可在此关闭本浏览器后续上报。</p>
       </details>`:''}`,'fieldPrefs');
+    if(rally)$('evilMode').onclick=()=>{
+      if(!RoadPatrol.evil){confirmEvil();return}
+      const mounted=!!FieldDrive.rally;
+      RoadPatrol.setEvil(false);
+      $('evilMode').setAttribute('aria-checked','false');
+      $('panelMeta').textContent=mounted?'已停车 · 恢复巡护':'已恢复巡护';
+    };
     const activity=$('activityOpt');
     const light=$('fieldLight');
     if(light)light.onchange=()=>FieldLight.set(light.checked);
@@ -141,6 +156,29 @@ const FieldSettings=(()=>{
     };
     $('resumeGame').onclick=()=>dialog.close();
     $('exitGame').onclick=confirmExit;
+  }
+  function confirmEvil(){
+    stopProbe();
+    const back=()=>{preferences();$('evilMode')?.focus({preventScroll:true})};
+    panel('开启邪恶模式？','单人 · WRC',`
+      <div class="pledgeSheet"><div class="passSeal"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 21Q4 15 6 5l10 9a22 22 0 0 1 16 0l10-9q2 10-3 16a16 16 0 1 1-30 0Z"/>
+        <path d="m15 23 5 3m13-3-5 3M18 33q7 5 13-2"/></svg></div>
+        <div><small>护林员将暂停巡查</small><h3>这回，要当个坏人吗？</h3>
+        <p>赛车可以驶离道路，超速也不会被拦停。</p></div></div>
+      <p class="permitLine">驶入林地会碾压植被、惊扰鸟类。仅当前标签页生效，关闭模式会停车并恢复巡护。原扣车计时继续，文明驾驶里程暂停累计。</p>
+      <label class="passAgree"><input type="checkbox" id="evilAgree"><span>我知道越野会破坏环境，仍要开启</span></label>
+      <div class="passSignature"><button id="evilCancel" class="secondary">保持原样</button>
+      <button id="evilConfirm" class="primary" disabled>确认开启</button></div>`,'permitPanel evilPanel',back);
+    const agree=$('evilAgree'),yes=$('evilConfirm');
+    $('evilCancel').onclick=back;
+    agree.onchange=()=>yes.disabled=!agree.checked;
+    yes.onclick=()=>{
+      if(!agree.checked||yes.disabled||!yes.isConnected||!dialog.open)return;
+      RoadPatrol.setEvil(true);
+      back();
+      if(RoadPatrol.evil)$('panelMeta').textContent='自由驾驶已开启';
+    };
   }
   function confirmExit(){
     stopProbe();

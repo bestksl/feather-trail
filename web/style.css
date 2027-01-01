@@ -1665,6 +1665,25 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
 #fpsSwitch i:before{content:'';display:block;width:19px;height:19px;border-radius:50%;background:#fff}
 #fpsSwitch[aria-checked=true] i{background:#ffdb87}
 #fpsSwitch[aria-checked=true] i:before{transform:translateX(18px);background:#153225}
+.prefsExtras,#evilMode{display:flex;align-items:center}
+.prefsExtras{flex-wrap:wrap;justify-content:space-between;border-block:1px solid #ffffff17;margin-top:9px}
+#evilMode{gap:7px;font-size:14px;min-height:44px;margin-left:auto}
+#evilMode small{color:#c8d7cf;letter-spacing:.04em;font:700 11px var(--mono)}
+#evilMode i{display:block;border-radius:15px;width:43px;padding:3px;background:#ffffff38}
+#evilMode i:before{content:'';display:block;border-radius:50%;width:19px;height:19px;background:#fff}
+#evilMode[aria-checked=true] i{background:#f2ad85}
+#evilMode[aria-checked=true] i:before{transform:translateX(18px);background:#482517}
+#evilMode[aria-checked=true],#evilMode[aria-checked=true] small{color:#ffc297}
+#dialog.evilPanel .pledgeSheet{color:#482619;background:linear-gradient(104deg,#f3e1cc,#e1bc9b)}
+#dialog.evilPanel :is(.pledgeSheet small,.passSeal){color:#84432b}
+#evilAgree{appearance:auto;accent-color:#f4b691;width:22px;height:22px;margin:0;cursor:pointer;flex:none}
+#evilConfirm,#evilCancel{min-height:42px;flex:1}
+#evilConfirm{background:#ffc196;color:#351c13}
+#evilConfirm:disabled{opacity:.45;cursor:default}
+@media(pointer:coarse),(max-height:570px){
+ .prefsExtras{margin-top:2px}
+ .prefsExtras .lightPref span{display:none}
+}
 .fieldPrefs .prefsActions{margin-top:23px}
 .fieldPrefs .prefsActions button{height:45px;flex:1;background:#ffffff0d;border-radius:14px;border:1px solid #ffffff32;font-size:15px}
 #exitGame{color:#ffcebd}
@@ -1690,6 +1709,10 @@ html[data-offline] #atlasBrand::after{content:"离线版";white-space:nowrap;fon
  .fieldPrefs .prefsRow+p+.prefsRow{margin-top:4px;padding-top:2px}
  .fieldPrefs .prefsActions{margin-top:5px}
  .fieldPrefs .prefsActions button{height:40px}
+ #dialog.fieldPrefs .modalHead{min-height:34px;padding-block:1px}
+ .fieldPrefs .prefsExtras :is(.lightPref,#evilMode),#fpsSwitch{min-height:36px;height:36px}
+ .fieldPrefs .probeRow{margin-top:1px}
+ #dialog.fieldPrefs p{margin-top:2px}
 }
 @media(pointer:coarse){
  #camera #frameRate{left:calc(var(--rim) + var(--joy)*.5);transform:translateX(-50%)}

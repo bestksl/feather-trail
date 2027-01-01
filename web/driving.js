@@ -231,7 +231,7 @@ window.FieldDrive=(()=>{
         const back=()=>{dialog.close();menu()};
         return RoadPatrol.request(()=>{
           if(choice!=='wrc'||!RoadPatrol.allowed())return false;
-          const spot=RallyField.startPoint();
+          const spot=RallyField.startPoint(RoadPatrol.evil);
           if(!spot)return false;
           Object.assign(cam,spot);
           mount({kind:'wrc',driver:0,seat:0});
@@ -287,7 +287,7 @@ window.FieldDrive=(()=>{
     camera.classList.toggle('rallying',p.kind==='wrc');
     if(p.kind==='wrc'){
       RoadPatrol.enter();
-      rally=RallyField.create();RallyField.hud(rally);
+      rally=RallyField.create(RoadPatrol.evil);RallyField.hud(rally);
       by('rallySpeed').textContent='0';BirdSound.motorStart(rally,!silent);
     }
     hud.hidden=false;button.hidden=true;
@@ -302,7 +302,7 @@ window.FieldDrive=(()=>{
   // not summon a second vehicle, teleport to parking or overwrite a save.
   function resume(kind){
     if(cam.ride||cam.aboard||LiveRoom.self||(kind!=='bike'&&kind!=='cycle'&&kind!=='wrc'))return false;
-    if(kind==='wrc'&&(!RoadPatrol.allowed()||!RallyField.clear(cam.x,cam.z,cam.yaw)))return false;
+    if(kind==='wrc'&&(!RoadPatrol.allowed()||!RallyField.clear(cam.x,cam.z,cam.yaw,0,RoadPatrol.evil)))return false;
     if(kind==='cycle'){
       cycles??=mountain()?placeCycles():[];
       borrowed={x:cam.x,z:cam.z,yaw:cam.yaw,kind,driver:'cycle'+cycles.length,team:0,parked:true};
@@ -706,6 +706,7 @@ window.FieldDrive=(()=>{
         const yaw=cam.yaw;
         routeMetres=followRally(dt,scale);
         if(!rally||!cam.ride)return routeMetres;
+        rally.dirt=false;
         RallyDrive.follow(rally,speed,World.angle(cam.yaw-yaw)/dt,false,dt);
       }else driveRally(side,forward,dt,scale);
       speed=rally.speed;
@@ -931,6 +932,6 @@ window.FieldDrive=(()=>{
   button.onclick=menu;
   by('tripWalk').onclick=walk;by('tripBrake').onclick=brake;
   by('summitRide').onclick=toPeak;by('tripPortrait').onclick=portrait;
-  return {blocks,menu,parkForShuttle(){dismount(true,true)},resume,navigate,rideTrail,get viewYaw(){return cam.ride?(rally?.viewYaw??cam.yaw)+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
+  return {blocks,menu,parkHere(){dismount(true,true)},resume,navigate,rideTrail,get viewYaw(){return cam.ride?(rally?.viewYaw??cam.yaw)+orbit:cam.yaw},get trip(){return guide?.path?guide:null},pickBike,visit,step,key,reset,brake,dispose,update,receive,chase,pan,previews,stageCar,atPeak,kinds,
     surface,get rally(){return rally},get chosen(){return borrowed?'cycle':selected==='wrc'?'wrc':'bike'},get parked(){return !!parked},get fleet(){return container},get cruise(){return !!guide}};
 })();

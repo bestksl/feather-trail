@@ -160,7 +160,7 @@ const PatrolBoard=(()=>{
       if(cam.ride&&!['cycle','bike'].includes(cam.ride.kind))return;
     }else{
       const car=FieldDrive.rally;
-      if(cam.ride?.kind!=='wrc'||!car||FieldDrive.cruise||car.dirt||RoadPatrol.speeding||
+      if(cam.ride?.kind!=='wrc'||!car||car.unrestricted||FieldDrive.cruise||car.dirt||RoadPatrol.speeding||
           Math.round(Math.abs(car.speed)*3.6)>ForestPass.limit||!RallyField.road(cam.x,cam.z))return;
     }
     metres+=d;
@@ -323,6 +323,9 @@ const PatrolBoard=(()=>{
       }else if(id==='ferry'){
         action('taskFerry','找周船长',()=>{dialog.close();Ferry.open()});
         hint='登船后请到对岸下船。';
+      }else if(id==='slow'&&RoadPatrol.evil){
+        action('taskRules','打开游戏设置',()=>{dialog.close();document.getElementById('settingsBtn').click()});
+        hint='邪恶模式下不累计文明驾驶里程。关闭后即可继续。';
       }else if(id==='slow'&&!cam.ride&&!cam.aboard){
         const held=RoadPatrol.locked;
         action('taskCar',held?'查看车库':'选择赛车',()=>{dialog.close();FieldDrive.menu()});
