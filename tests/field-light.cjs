@@ -112,6 +112,47 @@ async function test(browser,site){
     console.log(site,'lateral shafts',side);
     assert.ok(side.p98>=6&&side.p98-side.median>=5,'no distinct shafts across the path');
     assert.ok(side.median<12,'broad veil over the neighbouring shadows');
+    if(site!=='night'){
+      // Exact same camera, cloud clock, no moving birds. Face the solar
+      // disc through two different gaps, then compare to unlit silhouettes.
+      const backlight=await p.evaluate(site=>{
+        const sky=World.field.scene.userData.skyAxis||new THREE.Vector3(-.66,.52,-.59).normalize();
+        const {x,z,y,pitch,yaw}=cam;
+        const c=document.createElement('canvas');c.width=320;c.height=148;
+        const g=c.getContext('2d',{willReadFrequently:true});
+        function read(on){
+          FieldLight.set(on);World.project();World.draw(9.6,[],null);
+          g.drawImage(canvas,0,0,c.width,c.height);
+          return g.getImageData(0,0,c.width,c.height).data;
+        }
+        const spots=site==='shushan'?[[-767,20],[-729,-18]]:[[-513,-721],[-512,-717]];
+        try{
+          return spots.map(([x,z])=>{
+            Object.assign(cam,{x,z,y:World.footing(x,z)+1.62,yaw:Math.atan2(sky.x,-sky.z),pitch:Math.asin(sky.y)});
+            const a=read(false),b=read(true),shade=[],lift=[];
+            let edges=0,litEdges=0;
+            for(let row=10;row<138;row++)for(let col=25;col<295;col++){
+              const i=(row*c.width+col)*4+1;
+              lift.push(b[i]-a[i]);
+              if(a[i]<90)shade.push(b[i]-a[i]);
+              // Preserve fine edges against the sky beside the sun.
+              if(Math.abs(col-160)<65&&Math.abs(a[i]-a[i-8])>50){
+                edges+=Math.abs(a[i]-a[i-8]);litEdges+=Math.abs(b[i]-b[i-8]);
+              }
+            }
+            const quantile=(list,q)=>list.sort((x,y)=>x-y)[Math.floor(list.length*q)];
+            return {x,z,shade:quantile(shade,.5),p90:quantile(shade,.9),mid:quantile(lift,.5),
+              rays:quantile(lift,.98),contrast:litEdges/Math.max(1,edges)};
+          });
+        }finally{Object.assign(cam,{x,z,y,pitch,yaw});FieldLight.set(true);World.project()}
+      },site);
+      console.log(site,'backlight',backlight);
+      for(const b of backlight){
+        assert.ok(b.contrast>.73,'sun-facing edges lost their contrast');
+        assert.ok(b.shade<24&&b.mid<20,'veiling glare filled the shadows');
+        assert.ok(b.rays-b.mid>17,'direct light lost its distinct shafts');
+      }
+    }
     await p.tap('#settingsBtn');await p.tap('[data-level=low]');
     assert.ok(await p.isDisabled('#fieldLight'));
     await wait();

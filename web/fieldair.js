@@ -169,25 +169,28 @@ const FieldAir=(()=>{
           }`:''}
           if(id>7.5){
             // A leaf turns over on its way down, gliding further in a gust.
-            float age=fract(seconds*(.029+.012*shape.w)+shape.w*8.)*3.6;
+            // A short flush from neighbouring crowns, with long lulls.
+            float age=fract(seconds*(.034+.011*shape.w)+shape.w*8.)*2.73;
+            if(age>=1.||motion<=0.){gl_Position=vec4(2.,2.,2.,1.);return;}
             float spin=shape.z+age*9.+.79*wind.y;
-            float travel=(age-.5)*3.6+.31*sin(spin)-.24*cos(8.*age+shape.z);
+            float travel=(age-.5)*3.6+.31*sin(spin)-.24*cos(8.*age+shape.z)+.54*wind.y;
             p.xz+=vec2(.92,-.37)*travel+.42*across*cos(spin);
             p.y+=shape.y*(1.-age)+.147*sin(spin*1.46)+.24*gladeFlow(wind);
             float away=smoothstep(1.9,3.7,length(p.xz-cameraPosition.xz));
             w*=away*smoothstep(0.,.19,age)*(1.-smoothstep(.73,.99,age))*motion;
-            w*=.98+.19*wind.y;
+            w*=.89+.19*wind.y;
             p.xz+=w*(across*v.x*cos(spin)+vec2(-across.y,across.x)*v.y);
             p.y+=w*v.x*sin(spin);
             id=0.;
           }else if(grass){
-            float bend=gladeFlow(wind)+.14*sin(dot(p.xz,vec2(1.24,-.45))-3.37*seconds);
             vec2 foot=across*w*v.x;
+            float wave=sin(dot(p.xz+foot,vec2(1.24,-.45))-3.37*seconds);
+            float bend=gladeFlow(wind)+(.12+.10*abs(wind.y))*wave;
             ${lush?`// A curved fan, so an edge-on clump keeps some depth.
-            foot+=vec2(-across.y,across.x)*v.x*v.x*w*.67;
-            bend+=.18*v.x*sin(shape.z*7.+seconds*2.27);`:''}
-            p.xz+=foot+.38*push*h*w+vec2(.52,-.204)*bend*h*h*shape.y*fade;
-            p.y+=dot(grade,foot)+shape.y*(h*fade*(1.-.14*bend*bend)-.104);
+            foot+=vec2(-across.y,across.x)*(v.x*v.x-.105)*w*(.69+.27*shape.w);`:''}
+            vec2 lean=vec2(.55,-.215)*bend+.39*v.x*across;
+            p.xz+=foot+.38*push*h*w+lean*h*h*shape.y*fade;
+            p.y+=dot(grade,foot)+shape.y*(h*fade*(1.-.14*bend*bend*h)-.104);
           }else{
             vec2 drift=vec2(.89,-.36);
             float turn=0.;
@@ -204,7 +207,7 @@ const FieldAir=(()=>{
             p.y+=dot(grade,p.xz-anchor.xz);
           }
           uvTile=(vec2(mod(id,4.),floor(id*.25))+.032+.936*position.xy)*vec2(.25,.5);
-          light=grass?(.28+.34*wind.x+.48*shape.w)*(.38+h*(.69+.56*gladeFlow(wind))):
+          light=grass?(.39+.24*wind.x+.49*shape.w)*(.65+.54*h+.42*h*h*smoothstep(.10,.83,wind.y)):
             .7+.22*wind.x+.15*shape.w;
           gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
         }`,
@@ -213,13 +216,13 @@ const FieldAir=(()=>{
         varying vec2 uvTile;
         varying float light;
         void main(){
-          vec4 col=texture2D(atlas,uvTile,${lush?'-.86':'-.6'});
+          vec4 col=texture2D(atlas,uvTile,${lush?'-.56':'-.6'});
           if(col.a<.38)discard;
           col.rgb*=1.+.82*(1.-col.a);
           ${lush?`if(uvTile.y>.5){
             // Cool roots unite the clumps with the shaded forest floor.
             // Only the windlit tips keep their warm yellow.
-            col.rgb*=mix(vec3(.52,.76,1.39),vec3(1.,1.,.93),smoothstep(.52,.92,uvTile.y));
+            col.rgb*=mix(vec3(.82,.92,1.23),vec3(1.12,1.,.86),smoothstep(.52,.92,uvTile.y));
           }`:''}
           gl_FragColor=vec4(col.rgb*light*${night?'vec3(.117,.18,.29)':'vec3(1.,.955,.87)'},1.);
           #include <colorspace_fragment>
@@ -293,20 +296,22 @@ const FieldAir=(()=>{
           if(kind<1.5){
             bool blossom=kind>.5;
             float age=fract(seed+seconds*(blossom?.071+.027*seed:.041+.017*seed));
-            float turn=phase+age*(blossom?13.:7.);
+            float turn=phase+age*(blossom?15.:7.)+.57*air.y;
             float lift=.24*gladeFlow(air)+.21*sin(turn*1.41);
-            float drift=(age-.5)*(blossom?3.9:6.2)-.25*cos(turn);
+            float drift=(age-.5)*(blossom?4.4:6.2)-.25*cos(turn)+.48*air.y;
             p.xz+=vec2(1.,-.39)*drift+vec2(.16,.34)*sin(turn);
             p.y+=lift+(blossom?(.23+(2.9+seed*1.86)*(1.-age)):
               (.47+seed*1.45+.82*sin(age*3.14159)));
             fade*=smoothstep(0.,.18,age)*(1.-smoothstep(.79,1.,age));
-            float size=blossom?.071+.061*seed:.09+.064*seed;
+            // A nearby tuft should read as fine silk, not a white flash.
+            float size=blossom?.064+.045*seed:.073+.045*seed;
+            fade*=.68+.32*smoothstep(-.44,.45,air.y);
             float angle=blossom?turn:.37*sin(turn)-.47*gladeFlow(air);
             float c=cos(angle),s=sin(angle);
             if(blossom)u.x*=.19+.81*abs(cos(turn*.72));
             eye=viewMatrix*vec4(p,1.);
             eye.xy+=mat2(c,s,-s,c)*u*size;
-            gleam=blossom?.82+.28*sin(turn):1.39+.52*air.x;
+            gleam=blossom?.77+.27*sin(turn):.92+.43*air.x;
           }else{
             // Two resting points, a quick change of course, then a hover.
             // The wing pairs pivot at the thorax, slightly out of phase.
@@ -335,7 +340,7 @@ const FieldAir=(()=>{
             eye=viewMatrix*vec4(p,1.);
           }
           // Cut the near plane softly and never let a single seed fill a lens.
-          strength=fade*smoothstep(.78,1.42,-eye.z);
+          strength=fade*smoothstep(1.,2.18,-eye.z);
           gl_Position=strength<.003?vec4(2.,2.,2.,1.):projectionMatrix*eye;
         }`,
       fragmentShader:`
@@ -348,14 +353,14 @@ const FieldAir=(()=>{
           // Preserve their ivory colour while retaining translucent tips.
           if(tile.x<.25){
             ink.rgb*=1.+1.62*(1.-ink.a);
-            ink.a=min(1.,1.44*ink.a);
+            ink.a=min(.82,1.26*ink.a);
           }
           gl_FragColor=vec4(ink.rgb*gleam,ink.a*strength);
           #include <colorspace_fragment>
         }`
     });
   }
-  function create({T,scene,floorAt,walkable,surface,bank=()=>Infinity,nearby,season=1,night=false,reduced=false,low=false,shadedGround=false,treeTops=false,meadow=false}){
+  function create({T,scene,floorAt,walkable,surface,bank=()=>Infinity,nearby,season=1,night=false,reduced=false,low=false,shadedGround=false,treeTops=false,meadow=false,feeding=[]}){
     const time=gladeClock(scene),{motion,downwash,tread}=gladeContact(T,scene);
     const ripple={value:new T.Vector4(0,0,0,-1)};
     downwash.value.w=tread.value.w=-10;
@@ -424,9 +429,12 @@ const FieldAir=(()=>{
         // must not teleport a dragonfly that is already in view.
         if(a.bank>.38&&!a.paved&&(a.i+4*a.j)%19===0&&!scene.userData.trailSplats){
           for(let i=2;i<=6;i++)origins.setXYZW(total++,x,a.y,z,i+seed);
-        }else if(season===0&&a.tree>.46&&(id>>>22)<(meadow?689:422)){
+        }else if(season===0&&a.tree>.38&&(id>>>22)<(meadow?758:548)){
           origins.setXYZW(total++,x,a.y,z,1+seed);
-        }else if((a.soil||a.tree>.62&&!a.paved)&&(id>>>22)<(season===0?569:447)){
+          // Occasionally release a pair, with a different fall and spin.
+          // Stable cell keys keep the second petal in place across strides.
+          if((id&7)===0)origins.setXYZW(total++,x+.36,a.y+.22,z-.42,1+((id+109)&1023)/1024);
+        }else if((a.soil||a.tree>.62&&!a.paved)&&(id>>>22)<(season===0?588:527)){
           origins.setXYZW(total++,x,a.y,z,seed);
         }
         if(total>origins.count-5)break;
@@ -477,6 +485,15 @@ const FieldAir=(()=>{
         if(cell.tree>.99)break;
       }
     }
+    // Hold short turf around potential feeding spots even while no bird
+    // is there. Pick the nearest spot once per recycled cell, never while
+    // panning or focusing. A soft margin avoids a square two-metre cut.
+    function grazed(site,x,z,h){
+      if(!site)return h;
+      const r2=(x-site[0])**2+(z-site[1])**2;
+      const t=clamp((r2-2.56)/8);
+      return min(.13,h)+max(0,h-.13)*t*t*(3-2*t);
+    }
     function detail(a,b,c,d){
       a.ready=true;a.flat=false;
       const pieces=a.pieces;pieces.length=0;
@@ -494,33 +511,38 @@ const FieldAir=(()=>{
       a.flat=flat;
       const r=random(Math.imul(a.i,2654435761)^Math.imul(a.j,1597334677));
       const trees=(a.tree+b.tree+c.tree+d.tree)*.25;
+      let site=null,closest=25;
+      if(feeding.length&&a.soil)for(const spot of feeding){
+        const d2=(x-spot[0])**2+(z-spot[1])**2;
+        if(d2<closest){site=spot;closest=d2}
+      }
       if(meadowCell&&surface(x,z)==='grass'){
         // Offset each fan independently. Even from above, the roots don't
         // intersect in a repeating X. Reuse one grade per two-metre cell.
         const dx=(b.y+d.y-a.y-c.y)*.25,dz=(c.y+d.y-a.y-b.y)*.25;
-        const height=.79+.15*sin(.68*x-.41*z)+.23*cos(z*.71+x*.36);
+        const height=.86+.15*sin(.68*x-.41*z)+.19*cos(z*.71+x*.36);
         for(let k=0;k<12;k++){
           const du=(k&1?.49:-.49)+(r()-.5)*.82,dv=(k&2?.49:-.49)+(r()-.5)*.82;
           // The last four short-range fans use a negative angle to mark
           // the inner band. Rotation stays uniform in both bands.
-          const width=1.32+.61*r(),angle=2*PI*(r()-(k>=8?1:0)),h=(.48+.36*r())*height;
+          const width=1.36+.58*r(),angle=2*PI*(r()-(k>=8?1:0)),h=(.49+.37*r())*height;
           const light=.79-.5*trees+.18*r();
           const y=mid+dx*du+dz*dv-.031;
-          pieces.push(x+du,y,z+dv,4+(r()<.094?2+floor(r()*2):floor(r()*2)),width,h,angle,light);
+          pieces.push(x+du,y,z+dv,4+(r()<.094?2+floor(r()*2):floor(r()*2)),width,grazed(site,x+du,z+dv,h),angle,light);
         }
       }else if(flat&&season!==3&&a.soil&&b.soil&&c.soil&&d.soil&&max(trees,a.bank)>.18){
         const u=x-.47+r()*.94,v=z-.47+r()*.94;
         if(walkable(u,v)&&surface(u,v)==='grass'){
           const h=floorAt(u,v,root),angle=PI*r(),width=.66+.75*r();
           if(!root.paved&&h>=lo-.03&&h<=hi+.03)for(let j=0;j<2;j++)
-            pieces.push(u,h-.027,v,4+floor(r()**1.9*4),width,width*(.24+r()*.2),angle+j*1.57,r());
+            pieces.push(u,h-.027,v,4+floor(r()**1.9*4),width,grazed(site,u,v,width*(.24+r()*.2)),angle+j*1.57,r());
         }
       }
       // A sloping meadow may support rooted grass. Loose leaves and the
       // projected light still require the stricter continuous surface.
       if(!flat)return;
-      if(!low&&!night&&!reduced&&season!==3&&trees>.39&&r()<(season===2?.57:.34)){
-        pieces.push(x,(a.y+d.y)*.5,z,8,season===0?.084:.11+.075*r(),2.3+2*r(),r()*PI*2,r());
+      if(!low&&!night&&!reduced&&season!==3&&trees>.35&&r()<(season===2?.72:.42)){
+        pieces.push(x,(a.y+d.y)*.5,z,8,season===0?.084:.11+.071*r(),2.8+2.7*r(),r()*PI*2,r());
       }
       if(r()>trees*(season===2?1.12:season===3?.17:.73))return;
       const u=x-.6+1.2*r(),v=z-.6+1.2*r(),h=floorAt(u,v);

@@ -61,30 +61,42 @@ function paintMeadow(g,season,tiles,open=false){
     const k=tiles[i];
     g.save();g.translate((i%4)*256,(i>>2)*128);
     g.beginPath();g.rect(8,6,240,116);g.clip();
-    const colors=fall?['#654922','#a17a34','#d9a850','#f3d997']:
-      ['#698840','#86ac4d','#bcd968','#f2ebb1'];
-    const tilt=30*random()-15;
-    // Build fans from shared roots. Short leaves cross the stems of a
-    // taller row; both ends of the spray taper away before the atlas edge.
-    const fans=k<2?15:11+Math.floor(4*random());
-    for(let j=0;j<fans;j++){
-      const cx=19+(j+random())*218/fans;
-      const height=(69+random()*43)*Math.sin(Math.PI*cx/256)**.32;
-      const lean=tilt+(random()-.5)*24;
-      const blades=(open?4:7)+Math.floor(random()*6);
-      for(let l=0;l<blades;l++){
-        const x=cx+(random()-.5)*10,y=119-random()*8;
-        const arc=random()*2-1;
-        const h=height*(.68+.31*random())*(1-.32*Math.abs(arc));
-        const w=(.94+random()*2.34)*(open?.78:k<2?.94:1);
-        const d=Math.max(10-x,Math.min(246-x,lean+arc*(13+.162*h)));
-        const tip=x+d,knee=x+d*(.14+.18*random());
-        const ink=g.createLinearGradient(x,y,tip,y-h);
-        ink.addColorStop(0,colors[0]);ink.addColorStop(.59,colors[1]);
-        ink.addColorStop(1,colors[l%5?2:3]);g.fillStyle=ink;
-        g.beginPath();g.moveTo(x-w,y);
-        g.quadraticCurveTo(knee-w,y-h*.79,tip,y-h);
-        g.quadraticCurveTo(knee+w,y-h*.63,x+w,y);g.fill();
+    const colors=fall?['#775535','#b78035','#e8ac53','#ffdf94','#fff1be']:
+      season===0?['#42744b','#77ae4f','#a3d462','#d8ee8f','#fff5c4']:
+      ['#557d40','#79aa49','#9ace59','#d2e781','#fff3b1'];
+    const tilt=32*random()-16;
+    // Several tall strokes behind each shorter tuft. A narrow fold along
+    // the face catches more light than the back. Bake it into the atlas,
+    // including a little root shadow, so the shader needs just one lookup.
+    const roots=k<2?7:5+k%2;
+    for(let row=0;row<2;row++){
+      const fans=row?roots+3:roots*2;
+      for(let j=0;j<fans;j++){
+        // Leave breaks between roots to avoid a single hard edge along
+        // the ground, while the taller tips can still overlap.
+        const cx=17+(j%roots+.50+.35*(random()-.5))*222/roots;
+        const height=(row?41+35*random():82+33*random())*Math.sin(Math.PI*cx/256)**.42;
+        const lean=tilt+(random()-.5)*30,blades=(open?4:5)+Math.floor(random()*4);
+        for(let l=0;l<blades;l++){
+          const x=cx+(random()-.5)*9,y=120-random()*5,arc=2*random()-1;
+          const h=height*(.71+.29*random())*(1-.31*Math.abs(arc));
+          const w=(1.6+random()*2.1)*(open?.80:1);
+          const d=Math.max(10-x,Math.min(246-x,lean+arc*(14+.24*h)));
+          const tip=x+d,bow=d*(.18+.14*random()),knee=x+bow;
+          const rim=random();
+          const ink=g.createLinearGradient(x,y,tip,y-h);
+          ink.addColorStop(.12,colors[0]);ink.addColorStop(.59,colors[1]);
+          ink.addColorStop(1,colors[row||rim<.47?2:rim<.91?3:4]);
+          g.fillStyle=ink;g.beginPath();g.moveTo(x,y);
+          g.quadraticCurveTo(knee-w*1.61,y-h*.80,tip,y-h);
+          g.quadraticCurveTo(knee+w*1.61,y-h*.80,x,y);g.fill();
+          if(rim>.46){
+            g.fillStyle=fall?'rgba(107,48,18,.28)':'rgba(24,86,54,.28)';
+            g.beginPath();g.moveTo(x,y);
+            g.quadraticCurveTo(knee-w*1.61,y-h*.80,tip,y-h);
+            g.quadraticCurveTo(knee,y-h*.80,x,y);g.fill();
+          }
+        }
       }
     }
     // Keep most tufts plain. The last three tiles appear in small colonies.
@@ -299,19 +311,24 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         float fade=outer?smoothstep(.04,.68,d2/range2.x)*(1.-smoothstep(.29,.98,d2/r2)):1.-handoff;
         if(anchor.w<0.||fade<.015){gl_Position=vec4(2.,2.,2.,1.);return;}
         float plane=position.z;
-        vec2 u=plane>0.?vec2(position.x,0.):vec2(0.,position.x);
+        // The two fans sweep past one another rather than drawing a
+        // straight X. Keep the arc inside the planted radius even on a grade.
+        float bend=plane*(.21-.26*position.x*position.x+grade.z-.87);
+        vec2 u=plane>0.?vec2(position.x*.95,bend):vec2(bend,position.x*.95);
         vec2 side=mat2(shape.x,shape.y,-shape.y,shape.x)*u;
         float tip=position.y;
         vec2 breeze=gladeWind(anchor.xz+side,seconds);
         float ripple=sin(grade.w+dot(side,vec2(1.24,-.45))-3.37*seconds);
         float sweep=gladeFlow(breeze);
-        float wind=.54*sweep+ripple*(.112+.086*abs(breeze.y));
+        float wind=.56*sweep+ripple*(.068+.096*abs(breeze.y));
         // Vary both the pitch and height of the crossed sprays, keeping
         // each root planted on its own slope as the sheaf bends downwind.
         float lift=(1.+plane*(grade.z-.88)*.64)*(1.-.48*wind*wind*tip);
         float blade=shape.z*fade;
         vec3 p=anchor.xyz;
         vec2 lean=vec2(wind,-.39*wind+.095*ripple)+plane*vec2(.089,.12);
+        // Let the outer leaves open away from the root of the tussock.
+        lean+=side*(outer?.073:.22);
         if(!outer&&motion>0.&&d2<144.){
           vec2 push=motion*(disturbance(p,downwash,.29)+1.4*disturbance(p,tread,.76));
           lean+=push;
@@ -320,7 +337,7 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         p.xz+=side+lean*tip*tip*blade;
         p.y+=dot(grade.xy,u)+blade*(tip*lift-.12)-.027;
         float index=plane>0.?mod(anchor.w,8.):shape.w;
-        tile=vec2(.25*mod(index,4.)+.125+.124*(u.x+u.y),
+        tile=vec2(.25*mod(index,4.)+.125+.124*position.x,
                    .516-.5*floor(index*.25)+tip*.474);
         vec2 foot=anchor.xz+side;
         vec2 uv=(foot*vec2(1.,-1.)+vec2(2480.,2000.))/4000.;
@@ -334,14 +351,14 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
         pigment*=mix(.39,1.05,tip)*mix(.72,grade.z,fade);
         `:`
         float sun=gladeSun(sky,leaves,breeze);
-        pigment=mix(vec3(.178,.376,.537),vec3(1.25,1.12,.756),sun);
-        pigment*=mix(.46,1.24,tip)*mix(.76,grade.z,fade);
+        pigment=mix(vec3(.228,.41,.56),vec3(1.26,1.12,.79),sun);
+        pigment*=mix(.78,1.18,tip)*mix(.76,grade.z,fade);
         `}
         pigment*=.89+.16*breeze.x+.045*breeze.y+.043*ripple;
         // Let tips catch the light only in open gaps between crowns.
-        float glint=tip*smoothstep(.055,.91,breeze.y+.11*ripple);
+        float glint=tip*tip*smoothstep(.10,.83,breeze.y+.08*ripple);
         ${night?'pigment+=vec3(.187,.217,.136)*lit*glint;':`
-        pigment+=vec3(.56,.43,.178)*(.25+.75*sun)*glint;
+        pigment+=vec3(.56,.41,.178)*(.21+.68*sun)*glint;
         if(outer)pigment=mix(pigment,vec3(.29,.43,.28),.22);
         `}
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
@@ -351,8 +368,8 @@ function mountainMeadow({T,scene,S,season,night,texture,terrainAt,canopy,cloudFi
       varying vec2 tile;
       varying vec3 pigment;
       void main(){
-        vec4 t=texture2D(blades,tile,-.68);
-        if(t.a<.43)discard;
+        vec4 t=texture2D(blades,tile,-.46);
+        if(t.a<.39)discard;
         // Restore edge light lost when transparent texels enter a mip.
         t.rgb*=1.+.98*(1.-t.a);
         ${night?'t.rgb=mix(t.rgb,vec3(.84,1.,1.03)*dot(t.rgb,vec3(.26,.62,.12)),.69);':''}
@@ -492,8 +509,13 @@ function meadowLights(T,scene,anchor,count,time,reach,night){
         hue=.24*phase+.76*gathering;
         `:''}
         intensity=level*(.018+.982*flash*flash)*smoothstep(1.6,3.6,dist)*(1.-smoothstep(.63*reach,reach,dist));
+        ${night?'':`// Pollen catches sunlight at changing angles. Suppress glints
+        // in the near field, where a sprite could cover a bird's eye.
+        vec3 ray=normalize(p-cameraPosition);
+        float back=smoothstep(.18,.96,dot(ray,normalize(vec3(.45,.45,-1.))));
+        intensity*=smoothstep(1.6,3.7,-eye.z)*(.27+.58*back);`}
         uvGlow=position.xy;
-        eye.xy+=position.xy*(${night?'.109+.0068*dist':'.038+.0015*dist'})*(.72+.49*flash);
+        eye.xy+=position.xy*(${night?'.109+.0068*dist':'.025+.00125*dist'})*(.72+.49*flash);
         gl_Position=projectionMatrix*eye;
       }`,
     fragmentShader:`
@@ -505,7 +527,7 @@ function meadowLights(T,scene,anchor,count,time,reach,night){
         vec3 glow=mix(vec3(.62,1.,.27),vec3(1.,.79,.16),hue)*exp(-4.6*r)*.49;
         glow+=vec3(1.,.929,.541)*(1.-smoothstep(.001,.017,r));
         `: `
-        vec3 glow=vec3(1.,.889,.539)*(.17*exp(-4.6*r)+.68*(1.-smoothstep(.005,.07,r)));
+        vec3 glow=vec3(1.,.889,.539)*(.14*exp(-5.8*r)+.72*exp(-44.*r));
         `}
         gl_FragColor=vec4(glow,intensity);
       }`
@@ -631,7 +653,7 @@ function woodlandLight({T,scene,S,night,winter,uniforms,canopy}){
           if(root.w<0.||seed<.19)light=0.;
           vec2 wind=gladeWind(p.xz,clock);
           light*=(.36+.54*wind.x)*(.91+.09*wind.y);
-          float width=(3.3+seed*3.75)*(1.-uv.y*.25);
+          float width=(2.4+seed*3.25)*(1.-uv.y*.31);
           p.y-=.65;
           p+=sun*(span*uv.y)+side*(width*uv.x/max(.01,len));
           tex=vec2(uv.x*.48+seed*4.+.017*wind.y,seed+.043*uv.y);
@@ -661,7 +683,7 @@ function woodlandLight({T,scene,S,night,winter,uniforms,canopy}){
         if(patchData.z<.5){
           float reaches=smoothstep(.0,.35,uv.y)*(1.-smoothstep(.46,1.,uv.y));
           float slit=smoothstep(.43,.67,pigment);
-          alpha*=reaches*(.057+.402*slit);
+          alpha*=reaches*(.029+.334*slit);
           tint=vec3(.372,.293,.192);
         }else{
           float y=abs(uv.y-.44+(pigment-.49)*.39);

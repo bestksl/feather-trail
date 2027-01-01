@@ -131,6 +131,29 @@ for(const mode of [{night:true},{low:true},{reduced:true},{season:3}]){
   open.close();
 }
 {
+  // Ground-feeding birds keep a cropped lane. Planting cannot shift or
+  // rescan possible feeding sites when the viewer just turns or zooms.
+  const plain=create({meadow:true,nearby:null});
+  let scans=0;
+  const feeding=[[0,0],[5,3]];
+  feeding[Symbol.iterator]=function(){scans++;return Array.prototype.values.call(this)};
+  const plot=create({meadow:true,nearby:null,feeding});
+  assert.deepEqual(plot.pieces(),plain.pieces(),'clipping grass must preserve placement');
+  const {shape,anchor}=plot.verge.geometry.attributes,uncut=plain.verge.geometry.attributes.shape;
+  let close=0,margin=0,far=0;
+  plot.pieces().forEach(([x,,z],i)=>{
+    const d=Math.min(Math.hypot(x,z),Math.hypot(x-5,z-3));
+    if(d<1.6){close++;assert.ok(shape.getY(i)<=.131)}
+    else if(d>3.3){far++;assert.equal(shape.getY(i),uncut.getY(i))}
+    else if(shape.getY(i)<uncut.getY(i))margin++;
+  });
+  assert.ok(close&&margin&&far&&scans>0&&scans<=19*19);
+  const reads=scans,v=anchor.version;
+  for(let j=1;j<=15;j++){plot.cam.mm=62+j*12;plot.tick(j/30)}
+  assert.equal(scans,reads);assert.equal(anchor.version,v);
+  plain.close();plot.close();
+}
+{
   // A smooth grassy hillside may be too steep for projected light. A
   // stair with the same slope at the four corners must stay completely bare.
   const hillside=create({meadow:true,floorAt:(x,z)=>.29*x-.14*z});

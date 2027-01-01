@@ -170,18 +170,22 @@ window.PeerDemo=(()=>{
     if(dt>0)for(const p of people){
       const angle=p.step||0,delta=angle-(p.lastStride??angle);
       p.lastStride=angle;
+      // Stable per-person lead keeps a group from marching in lockstep.
+      p.footLead=(p.id&7)*2.4;
       if(p.kind||dt>.4||delta<0){
         p.sprint=p.strideOffset=p.signal=0;
         p.signalAt=undefined;
         continue;
       }
       const speed=delta/(4.6*dt);
-      if(quality!=='off'&&speed>.5&&!(p.hop>.02)&&Math.floor(angle/Math.PI)!==Math.floor((angle-delta)/Math.PI))
-        World.stir?.(p.x,undefined,p.z,t);
+      const previous=angle-delta-(p.strideOffset||0)+p.footLead;
       const target=Math.min(1,Math.max(0,(speed-2.32)/1.2))*Math.max(0,p.forward??1);
       const sprint=p.sprint||0;
       p.sprint=sprint+(target-sprint)*(-Math.expm1(-dt*10));
       p.strideOffset=(p.strideOffset||0)+delta*(2.05/4.6)*(p.sprint+sprint)*.5;
+      const phase=angle-p.strideOffset+p.footLead;
+      if(quality!=='off'&&speed>.5&&!(p.hop>.02)&&Math.floor(phase/Math.PI+.5)!==Math.floor(previous/Math.PI+.5))
+        World.stir?.(p.x,undefined,p.z,t);
       const cue=t-p.signalAt;
       p.signal=!live&&cue>0&&cue<1.28?Math.sin(Math.PI*cue/1.28)**2:0;
     }

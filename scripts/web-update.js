@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['仿生鸭船胸前多了一枚小镜头。','小鸭转头时，镜头依然朝前。','选「靠近水鸟」，点「图传」贴水跟拍。'];
+  const notes=['迎着阳光也能看清树枝和林间光束。','草浪随风起伏，队友的步子更自然。','抬头看看北雁湖的黑鸢和斑鸠群。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){

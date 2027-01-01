@@ -3,16 +3,23 @@
 const Soaring=(()=>{
   const {sin,cos,PI,hypot}=Math,turn=2*PI;
   const seasonal=[175,166,162,170]; // spring and autumn passage, summer, winter
-  let routes=[],schools=[];
+  let routes=[],schools=[],crossings;
 
-  function visit(place,season,preload,life){
-    routes=[];schools=[];
-    if(place!==4&&place!==7)return;
+  function visit(place,season,preload,life,airspace){
+    routes=[];schools=[];crossings=null;
     // World.trim also protects these IDs while their masks are still loading.
     // Never let a previous visit's late completion enable the new scene.
     const load=async keys=>{
       try{await preload(keys,'low');return true}catch{return false}
     };
+    const pending=[];
+    // Existing summit and dam routes remain independent of daylight traffic.
+    // The night walk and previews without the navigation grid have neither.
+    if(airspace&&place!==5){
+      crossings=traffic(place,airspace);
+      for(const bird of crossings.members)pending.push(load([bird.id]).then(ok=>{bird.ready=ok}));
+    }
+    if(place!==4&&place!==7)return Promise.all(pending);
     // At the expanded summit, draw once per outing. Never stack two
     // scarce raptors, or repeat one on three simultaneous flight paths.
     let pair=[164,seasonal[season]??166];
@@ -33,9 +40,164 @@ const Soaring=(()=>{
       }
     }
     routes=(place===7?[174,160]:[...pair,160]).map(id=>({id,key:'soar-'+id,ready:false}));
-    return Promise.all(routes.map(async bird=>{
-      bird.ready=await load([bird.id]);
-    }));
+    for(const bird of routes)pending.push(load([bird.id]).then(ok=>{bird.ready=ok}));
+    return Promise.all(pending);
+  }
+
+  // A few real visitors in the open sky, not a panorama layer. Reuse each
+  // species' plate and a fixed set of AF/mesh keys across successive passes.
+  // Beiyan alternates doves with its already loaded egrets and mallards.
+  function traffic(place,space){
+    // The itinerary must not advance the encounter RNG when rendering a frame.
+    let seed=Math.floor(Math.random()*4294967296);
+    const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const lake=place===8,dove=random()<.55?149:151;
+    const flock=place<2?[dove]:place===4?[23]:lake?[dove,6,8]:[6,8];
+    const kite=lake||place===3||place===6?174:place===2&&random()<.3?161:null;
+    const members=(kite?[...flock,kite]:flock).map(id=>({id,ready:false}));
+    const gap=(lake?43:54)+random()*10,first=6+7*random();
+    const highFirst=kite&&random()<.45;
+    const lanes=[{high:false,first:first+(highFirst?gap*.5:0),period:gap,paths:[]}];
+    if(kite)lanes.push({high:true,first:first+(highFirst?0:gap*.5),period:gap*2,paths:[]});
+    const visitors=members.map(b=>b.id).filter(id=>id>=30);
+    return {place,space,members,lanes,flock,kite,random,visitors};
+  }
+
+  // The thermal drifts downwind for one turn, tangent to the arrival and
+  // departure legs. The smaller birds take parallel, gently weaving lines.
+  function course(p,t,i=0){
+    const {x,z,c,s,dir,speed,high,phase}=p;
+    let run=t*speed,side,dr=speed,ds,bank;
+    if(high){
+      const u=Math.max(-8,Math.min(8,t)),w=PI/8,a=u*w,r=p.radius;
+      run=p.drift*t+r*(w*(t-u)-sin(a));
+      side=r*cos(a);
+      dr=p.drift-r*w*cos(a);
+      ds=-r*w*sin(a);
+      const bend=r*w*w*(r*w-p.drift*cos(a))/hypot(dr,ds);
+      bank=-dir*Math.atan(bend/9.81)*Math.min(1,(8-Math.abs(u))*2);
+    }else{
+      const a=t*.44+phase,b=t*.92+i*2.3+phase;
+      side=(i===0?0:i===1?2.6:-2.4)+3*sin(a)+.54*sin(b);
+      ds=1.32*cos(a)+.4968*cos(b);
+      bank=dir*(.058*sin(a)+.045*sin(b));
+    }
+    run*=dir;dr*=dir;
+    return {x:x+c*run+s*side,z:z+s*run-c*side,dx:c*dr+s*ds,dz:s*dr-c*ds,bank};
+  }
+
+  // Survey the swept corridor once, never on each frame/AF retry. Propagate
+  // the climb both ways so a high tree or a ridge causes no vertical jump.
+  function clearance(p,{floor,someInBox},place,start,end,height=-Infinity){
+    const line=[],pad=p.high?2.5:5;
+    let previous=course(p,start-1),top,trees;
+    const scan=o=>{
+      if(o.top>top)top=o.top;
+      if(o.bark)trees=true;
+      return false;
+    };
+    for(let t=start;t<=end;t++){
+      const next=course(p,t),{x,z}=next;
+      top=-Infinity;trees=false;
+      someInBox(Math.min(previous.x,x)-pad,Math.min(previous.z,z)-pad,
+        Math.max(previous.x,x)+pad,Math.max(previous.z,z)+pad,scan);
+      const base=Math.max(floor(x,z,place),floor((x+previous.x)/2,(z+previous.z)/2,place));
+      // Let low parties fly close enough to read against the sky without
+      // enlarging the models. Climb early on approaching the wooded shore.
+      const water=place===8&&!p.high&&!trees&&Beiyan.swimmingWater(x,z);
+      height=Math.max(base+p.altitude-(water?6:0),top+6,height-2.2);
+      line.push(height);
+      previous=next;
+    }
+    for(let i=line.length-2;i>=0;i--)line[i]=Math.max(line[i],line[i+1]-2.2);
+    return {line,start,end};
+  }
+
+  function planCrossing(day,high,lap,cam,group){
+    const {place,members,kite,flock,random}=day,lake=place===8;
+    // Keep quiet intervals. A busy harbour already has whole parties of gulls.
+    if(random()<(lake?.09:.21)||group.filter(b=>b.flight&&b.visible).length>=4)return;
+    const id=high?kite:lake&&random()<.42?flock[0]:flock[Math.floor(random()*flock.length)];
+    const yaw=cam.yaw+(random()-.5)*(lap?2.6:1.32),c=cos(yaw),s=sin(yaw);
+    const distance=(high?47:lake?28:place<2?32:42)+random()*(high?14:lake?8:13);
+    const p={high,member:members.find(b=>b.id===id),c,s,x:cam.x+s*distance,z:cam.z-c*distance,
+      dir:random()<.5?-1:1,phase:random()*turn,
+      radius:17+random()*6,drift:2.2+random(),
+      speed:(id===6?9.1:id===8?12.8:10.8)+random()*1.6,
+      altitude:(high?21:lake?16:place<2?13:15)+random()*(high?6:3),
+      birds:[]};
+    const depth=high?31:23;
+    p.path=clearance(p,day.space,place,-depth,depth);
+    const count=high?1:random()<.55?2:3;
+    for(let i=0;i<count;i++){
+      const phase=random()*turn,rate=Wildlife.routePace(id)*(.96+.08*random());
+      p.birds.push({id,key:'sky-'+id+'-'+i,phase,lag:i*(.31+.06*random()),
+        size:.97+random()*.06,trip:{duration:52,rate,glide:id===6}});
+    }
+    return p;
+  }
+
+  function overhead(day,t,cam,group,pose,birds){
+    for(const lane of day.lanes){
+      // Retain an actively tracked individual beyond the ordinary cull
+      // window. Never recycle its key under a player following by vehicle.
+      const held=lane.lock&&lane.lock.key===cam.focusKey&&t>=lane.lock.since;
+      if(!held)lane.lock=null;
+      const lap=held?lane.lock.lap:Math.floor((t-lane.first)/lane.period+.5);
+      if(lap<0)continue;
+      const dt=t-lane.first-lap*lane.period;
+      const ended=Math.abs(dt)>(lane.high?29:20);
+      if(ended&&!held)continue;
+      // Choose one world-space path when the flight enters the district.
+      // Panning, zooming or walking after this point cannot drag a bird.
+      // Replay a recent exposure without re-rolling that passage.
+      const slot=lap%4;
+      if(lane.paths[slot]?.lap!==lap){
+        lane.paths[slot]={lap,path:planCrossing(day,lane.high,lap,cam,group)};
+      }
+      const p=lane.paths[slot].path;
+      if(!p?.member.ready)continue;
+      for(const [i,b] of p.birds.entries()){
+        if(ended&&b.key!==cam.focusKey)continue;
+        if(b.key===cam.focusKey&&!held)lane.lock={lap,key:b.key,since:t};
+        const sec=dt-b.lag,q=course(p,sec,i);
+        if((q.x-cam.x)**2+(q.z-cam.z)**2>175**2&&cam.focusKey!==b.key)continue;
+        // Quadratic interpolation shares the slope at every join. A steady
+        // climb must not repeatedly level off at terrain sample boundaries.
+        const k=Math.floor(sec),u=sec-k;
+        let path=p.path;
+        // A vehicle can follow a bird into the next valley. Keep one rolling
+        // survey ahead of the locked bird without altering prior exposures.
+        if(cam.focusKey===b.key&&k>=path.end-12){
+          if(lane.lock.next&&k>=lane.lock.next.start+1)path=lane.lock.next;
+          if(k>=path.end-12){
+            const start=k-3;
+            path=lane.lock.next=clearance(p,day.space,day.place,start,k+31,path.line[start-path.start-1]);
+          }
+        }
+        const {line,start}=path,j=k-start,h=line[j];
+        const up=line[j+1]-h,down=h-line[j-1];
+        const freq=p.high?.23:.62,lift=p.high?2.6:.57,a=sec*freq+b.phase;
+        const y=h+.5*(up*u*u-down*(1-u)*(1-u))+lift*sin(a);
+        const dy=down*(1-u)+up*u+freq*lift*cos(a);
+        let state;
+        if(p.high){
+          state=glide(sec+p.phase,false,false,sec*PI/8,q.x,y,q.z,q.dx,q.dz,dy);
+          if(Math.abs(sec)<7&&state.action.glide>.5)state.action.stage='盘旋';
+        }else{
+          const elapsed=sec+24+b.phase*.38;
+          b.trip.duration=Math.max(52,elapsed+3);
+          const action=Wildlife.stroke(b,b.trip,elapsed/b.trip.duration,
+            Wildlife.flightModel(b.id),Math.atan2(dy,hypot(q.dx,q.dz)),0);
+          state={x:q.x,y:y+action.bob,z:q.z,dx:q.dx,dz:q.dz,mode:'flight',wing:action.wing,
+            action,guest:false,air:1,face:1};
+        }
+        state.action.bank=q.bank;state.size=b.size;
+        state.action.aboveHaze=day.place<2;
+        const actor=pose(birds[b.id],t,state,b.key);
+        if(actor.visible)group.push(actor);
+      }
+    }
   }
 
   function sample(t,high,shared,river){
@@ -400,6 +562,7 @@ const Soaring=(()=>{
   }
 
   function append(group,t,cam,pose,birds){
+    if(crossings?.place===cam.place&&Wildlife.roomTime==null)overhead(crossings,t,cam,group,pose,birds);
     const river=cam.place===7;
     if(!routes.length||(!river&&cam.place!==4))return;
     const ridge=river||hypot(cam.x+48,cam.z)<=24;
@@ -453,5 +616,5 @@ const Soaring=(()=>{
       }
     }
   }
-  return {visit,append,ids:()=>routes.map(b=>b.id),grip,gnat};
+  return {visit,append,ids:()=>routes.map(b=>b.id).concat(crossings?.visitors??[]),grip,gnat};
 })();
