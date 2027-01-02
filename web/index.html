@@ -110,9 +110,9 @@
     </div>
     <div class="journal" aria-label="最近三次更新">
       <div class="head"><b>近期更新</b><span>当前版本 · <code id="launchBuild">本地版</code></span></div>
-      <article class="entry"><div><time datetime="2026-12-30">2026.12.30</time>本次更新<!-- online-film --></div><p>大蜀山日间和夜观占用的内存更少。金秋湖畔高清连拍时，鱼群和涟漪绘制更快，水面细节保持不变。</p></article>
-      <article class="entry"><div><time datetime="2026-12-30T11:51:58+08:00">2026.12.30 11:51</time><code>4c5c0a4a</code></div><p>开着声音进入地图时，桌面端会利用等待下载的时间准备音效，减少第一次按 Q 举镜时的停顿。</p></article>
-      <article class="entry"><div><time datetime="2026-12-30T11:16:10+08:00">2026.12.30 11:16</time><code>e4984108</code></div><p>桌面端高清连拍更流畅，追焦框跟着鸟眼移动时更平稳。在金秋湖畔追拍飞鸟，取景和照片都保留原来的清晰度与景深。</p></article>
+      <article class="entry"><div><time datetime="2027-01-02">2027.01.02</time>本次更新<!-- online-film --></div><p>「山湖来信」到了。跟着 10 封信寻找母女合影，或挑一件摄影委托，盖上邮戳，做张自己的明信片。想随处走走，点「进入游戏」即可。</p></article>
+      <article class="entry"><div><time datetime="2027-01-02T01:21:00+08:00">2027.01.02 01:21</time><code>95bec892</code></div><p>420 种鸟有了更细的觅食和飞行动作。夜游大蜀山，等 12 种鸮歪头、探身。单人游戏可在设置里确认开启「WRC 邪恶模式」。</p></article>
+      <article class="entry"><div><time datetime="2027-01-02T00:56:00+08:00">2027.01.02 00:56</time><code>93fbaff9</code></div><p>三款拉力赛车换上新轮圈和宽体包围，加速、换挡和收油的声浪更鲜明。下车后赛车停在原地，走远了点「载具 → WRC → 召到身边」。</p></article>
     </div>
     <div id="launchMeter">
       <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime"></span><b id="launchPercent"></b></div>
@@ -134,7 +134,10 @@
 <link rel="stylesheet" href="touch.css">
 <link rel="stylesheet" href="entrygates.css">
 <link rel="stylesheet" href="birdwalk.css">
+<link rel="stylesheet" href="rescue.css">
+<link rel="stylesheet" href="postoffice.css">
 <main id="camera">
+  <button id="flightReturn" type="button" hidden>返回取景</button>
   <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，Q 切换举镜，按住右键、F 或长按画面举镜，举镜后方向键跟拍，左键或空格拍摄，按住连拍"></canvas>
   <div class="shade"></div>
   <div id="carried" aria-hidden="true"><div class="grip"><img id="gear" alt="" draggable="false">
@@ -150,6 +153,58 @@
   </svg></div></div>
   <div id="finderGlass" aria-hidden="true"><div class="dial"></div><div class="optics"></div></div>
   <div id="centerDot" hidden></div>
+  <section id="bioFeed" aria-label="机载图传">
+    <button class="bioSource" id="bioReturn" title="退出图传 (Q)" aria-label="退出图传">
+      <svg class="bioExit" viewBox="0 0 12 20" aria-hidden="true" stroke="currentColor" stroke-width="2.2" fill="none"><path d="M10 2 2 10l8 8"/></svg>
+      <svg class="airOnly" viewBox="0 0 32 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M6 5l20 16M6 21L26 5"/>
+        <circle cx="6" cy="5" r="4"/><circle cx="26" cy="5" r="4"/><circle cx="6" cy="21" r="4"/><circle cx="26" cy="21" r="4"/>
+        <rect x="12" y="7" width="8" height="12" rx="3" fill="currentColor" stroke="none"/>
+      </svg>
+      <svg class="duckOnly" viewBox="0 0 32 30" aria-hidden="true">
+        <path fill="#ffdd6a" d="M2 17Q2 7 12 5L10 1Q14 1 17 4Q18 2 21 2L20 5C33 8 34 27 17 27S1 20 2 17"/>
+        <g fill="#272118"><circle cx="9" cy="15" r="2"/><circle cx="23" cy="15" r="2"/></g>
+        <path fill="#ff9250" d="M11 20Q16 15 21 20Q16 26 11 20"/>
+        <path d="M6 19h2m16 0h2" stroke="#ff997e" stroke-width="2.8" stroke-linecap="round"/>
+      </svg>
+      <strong id="bioName"></strong><span id="bioFactor" hidden></span><i></i>
+    </button>
+    <div id="bioFocus" hidden></div>
+    <div id="bioPack">
+      <span class="bioBattery"><i></i></span><b id="bioCharge"></b>
+      <svg viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 6 7 1h7v16H2Z M8 4v3m3-3v3"/>
+      </svg><b id="bioCard"></b>
+    </div>
+    <div class="bioHeading airOnly" aria-label="航向">
+      <div class="bioStrip"><div id="bioTape"></div></div>
+      <b id="bioCourse"></b>
+    </div>
+    <div class="bioLift airOnly">
+      <button data-lift="1" aria-label="图传上升" title="上升 (E)">+</button>
+      <span>升降</span>
+      <button data-lift="-1" aria-label="图传下降" title="下降 (C)">−</button>
+    </div>
+    <div class="bioDock">
+      <div class="bioTelemetry airOnly">
+        <span title="离地高度"><span class="bioLong">离地</span><span class="bioShort">高</span> <b id="bioHeight"></b> m</span>
+        <span title="距起飞点的水平距离">距<span class="bioLong">离</span> <b id="bioRange"></b> m</span>
+        <span><b id="bioSpeed"></b> m/s</span>
+        <span title="云台俯仰角"><svg aria-hidden="true" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 13h16M2 13 15 2M10 6q3 3 3 7"/></svg><b id="bioTilt"></b></span>
+      </div>
+      <div class="bioLens">
+        <div class="bioZoom" role="group" aria-label="图传变焦">
+          <button data-power="1">1×</button><button data-power="3">3×</button>
+          <button data-power="6">6×</button><button data-power="12">12×</button>
+        </div>
+        <button id="bioGimbal" class="airOnly" aria-pressed="false" title="垂直俯拍或恢复原角度">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 4h16M5 4v4q5 5 10 0V4M10 11v7m-3-3 3 3 3-3"/>
+          </svg><span>俯拍</span>
+        </button>
+      </div>
+    </div>
+  </section>
   <div id="peerFind" hidden role="status"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 2 28 28 16 22 4 28Z"/></svg><div><strong></strong><span></span></div></div>
   <aside id="soundDock" aria-label="听声追踪">
     <button id="rideListen" type="button" title="听声锁定 (H)" aria-pressed="false">听声锁定</button>
@@ -161,6 +216,15 @@
   </aside>
   <button id="rideBike" hidden><i data-icon="next"></i>骑车</button>
   <div id="fieldSocial">
+    <div id="bioHud" role="group" aria-label="遥控摄影" hidden>
+      <button id="bioRecall" title="收回设备 (U)">收回</button>
+      <button data-height="-1" aria-label="下降" title="下降 (C)">−</button>
+      <span id="bioReadout"></span>
+      <button data-height="1" aria-label="上升" title="上升 (E)">+</button>
+      <button id="bioFind">靠近水鸟</button>
+      <button id="bioSnap">广角拍照</button>
+      <button id="bioOpen" title="打开机载图传 (Q)">图传 <kbd>Q</kbd></button>
+    </div>
   <button id="ferryOpen" hidden type="button" aria-haspopup="dialog" title="巢湖游船 (U)"><svg viewBox="0 0 26 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 11V5h16v6M11 5V2h4v3M6 17l-4-5 11-4 11 4-4 5M13 8v8M2 21q3-4 7 0 4-4 8 0 4-4 7 0"/></svg><span>乘船</span></button>
   <button type="button" hidden aria-haspopup="dialog" id="liveBadge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M8 7a6.4 6.4 0 0 0 0 10M16 7a6.4 6.4 0 0 1 0 10M5 4a10.6 10.6 0 0 0 0 16M19 4a10.6 10.6 0 0 1 0 16"/></svg><span>真人组队</span></button>
   <button id="peerBadge" hidden aria-label="AI 组队" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 19c.2-6.9 12.8-6.9 13 0M15.5 5a3.4 3.4 0 0 1 0 6.3m2 3.1q4 1 4 4.6"/></svg><span>AI 组队</span></button>
@@ -177,6 +241,7 @@
   </div>
   <div id="motorHud" hidden>
     <div class="trip"><strong id="tripSpeed"></strong><small>km/h</small><span id="tripDetail"></span></div>
+    <div id="ecoLimit" hidden><b>30</b><span></span></div>
     <div id="rallyMeter">
       <button id="rallyGear" type="button" aria-label="切换自动或手动换挡" aria-pressed="false"><b>1</b><small>AUTO</small></button>
       <div class="rallyDial">
@@ -219,6 +284,7 @@
       <h1>旷野之翼</h1>
     </div>
     <button id="place" title="地图 · 选择观鸟地 (M)" aria-haspopup="dialog"><i data-icon="pin"></i><span class="mapHint">地图</span><span id="placeName">林荫步道</span><i data-icon="down"></i></button>
+    <button id="rescueOpen" hidden type="button" title="归野手记 · 救护主线 (L)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M5 15C5 8 11 4 21 3c0 8-3 14-12 14M2 21 15 9M10 13l-1-5M13 10h6"/></svg><span>主线</span><small></small></button>
     <button id="density" title="切换取景画质和林道细节 (G)" hidden></button>
     <div class="spacer"></div>
     <nav>
@@ -274,6 +340,7 @@
   <div class="pill" id="toast" role="status" hidden></div>
   <footer>
     <button id="task" title="选择本地点的拍摄目标">
+      <span id="fieldMail" hidden><i data-icon="mail"></i><span><small id="letterNumber"></small><strong id="letterCue"></strong></span></span>
       <span class="portrait"><img id="goalImage" alt=""></span>
       <span class="targetText"><small id="goalTitle">拍摄目标</small><strong id="goalName">普通翠鸟</strong></span><i data-icon="next"></i>
     </button>
@@ -336,6 +403,7 @@
         </div>
         <button id="hostRace" disabled aria-haspopup="dialog">举办鸟赛</button>
         <button id="enterSite" disabled aria-haspopup="dialog"><span id="enterText">进入游戏<small id="outingLeft" hidden></small></span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="postOpen" disabled aria-haspopup="dialog"><i data-icon="mail"></i><span>山湖来信</span></button>
       </div>
     </div>
     <div id="mapTools"><span id="featureBird"></span></div>
@@ -511,6 +579,11 @@
 <script src="rallytrail.js"></script>
 <script src="vehiclemodel.js"></script>
 <script src="roadguide.js"></script>
+<script src="forestpass.js"></script>
+<script src="roadpatrol.js"></script>
+<script src="biomodel.js"></script>
+<script src="biowater.js"></script>
+<script src="biocam.js"></script>
 <script src="driving.js"></script>
 <script src="peerphoto.js"></script>
 <script src="aiflock.js"></script>
@@ -534,6 +607,20 @@
 <script src="macro.js"></script>
 <script src="settings.js"></script>
 <script src="shuregion.js"></script>
+<script src="rescuestart.js"></script>
+<script src="rescuebook.js"></script>
+<script src="rescuescene.js"></script>
+<script src="rescuefood.js"></script>
+<script src="rescueprint.js"></script>
+<script src="patrolbook.js"></script>
+<script src="patrolart.js"></script>
+<script src="patrolwork.js"></script>
+<script src="patrol.js"></script>
+<script src="rescue.js"></script>
+<script src="letters.js"></script>
+<script src="correspondence.js"></script>
+<script src="postprint.js"></script>
+<script src="postoffice.js"></script>
 <script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>

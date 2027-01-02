@@ -65,6 +65,7 @@ const FieldInsects=(()=>{
     if(f===1)lowerGaze=null;
   }
   function search(on,keepAim=false){
+    if(on&&cam.bio){toast('收回设备后可寻找昆虫');return}
     if(on!==searching&&(hold||travel))releaseAll();
     searching=on;
     CameraKit.fieldMacro(on);

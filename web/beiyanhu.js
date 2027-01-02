@@ -67,7 +67,8 @@ const Beiyan=(()=>{
     lines.forEach((l,id)=>{
       for(let i=1;i<l.length;i++){
         const [x,z]=l[i-1],[u,v]=l[i],dx=u-x,dz=v-z;
-        const edge={x,z,dx,dz,k:1/(dx*dx+dz*dz||1),wood:lines===roads&&timber(id,i)};
+        const wood=lines===roads&&timber(id,i);
+        const edge={x,z,dx,dz,k:1/(dx*dx+dz*dz||1),wood,half:wood?1.9:id===0||id===15?2.7:1.85};
         for(let a=Math.floor((Math.min(x,u)-radius)/32);a<=Math.floor((Math.max(x,u)+radius)/32);a++)
           for(let b=Math.floor((Math.min(z,v)-radius)/32);b<=Math.floor((Math.max(z,v)+radius)/32);b++){
             const n=key(a,b);
@@ -76,15 +77,17 @@ const Beiyan=(()=>{
           }
       }
     });
-    return (x,z,wood=false)=>{
+    return (x,z,wood=false,lane=false)=>{
       let best=radius*radius;
       const list=bins.get(key(Math.floor(x/32),Math.floor(z/32)));
       if(list)for(const e of list){
         if(wood&&!e.wood)continue;
         const a=x-e.x,b=z-e.z,t=Math.max(0,Math.min(1,(a*e.dx+b*e.dz)*e.k));
-        best=Math.min(best,(a-t*e.dx)**2+(b-t*e.dz)**2);
+        const d=(a-t*e.dx)**2+(b-t*e.dz)**2;
+        if(lane){if(d<=e.half*e.half)return true}
+        else best=Math.min(best,d);
       }
-      return Math.sqrt(best);
+      return lane?false:Math.sqrt(best);
     };
   }
   const road=index(roads,24),shore=index(edges,55);
@@ -96,6 +99,7 @@ const Beiyan=(()=>{
     const a=x-damX,b=z-damZ;
     return Math.abs(a*dx+b*dz-12)<7.9+r&&Math.abs(a*dz-b*dx-5.9)<4.35+r;
   }
+  const driveLane=(x,z)=>district(x,z)||road(x,z,false,true)||platform(x,z);
   const board=(x,z)=>road(x,z,true)<1.67||platform(x,z);
   const walkable=(x,z,r=0)=>district(x,z,r)||board(x,z)||road(x,z)<1.65||inPark(x,z)&&!wet(x,z)&&shore(x,z)>.35;
   const swimmingWater=(x,z)=>wet(x,z)&&shore(x,z)>1.7&&road(x,z)>2.8&&!platform(x,z,1);
@@ -2350,5 +2354,5 @@ const Beiyan=(()=>{
       },
       dispose(){if(warmup!=null)cancelIdleCallback(warmup);connector?.dispose();birdPlane.dispose();reflection.dispose();textures.forEach(t=>t.dispose());farPole.dispose()}};
   }
-  return {plan,chart,board,walkable,floor,road,district,waterDist,swimmingWater,spots,birds,meadowSeats,route,create};
+  return {plan,chart,board,driveLane,walkable,floor,road,district,waterDist,swimmingWater,spots,birds,meadowSeats,route,create};
 })();

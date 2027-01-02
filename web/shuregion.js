@@ -74,7 +74,9 @@ const ShuRegion=(()=>{
     // Do not let a double tap undo a crossing. Re-enable an explicit
     // return once the arrival message has had time to appear.
     returnAfter=performance.now()+1800;
-    if(trip.kind)FieldDrive.resume(trip.kind);
+    if(trip.kind&&!FieldDrive.resume(trip.kind)&&trip.kind==='wrc'){
+      toast('赛车未能接续，请在道路上重新上车');return;
+    }
     if(trip.pin){
       if(Waypoint.pin(trip.pin.x,trip.pin.z)&&Waypoint.goal&&trip.auto)Waypoint.guide(Waypoint.goal);
       return;
@@ -94,7 +96,7 @@ const ShuRegion=(()=>{
     return Math.hypot(cam.x-(gate.x??gate[0]),cam.z-(gate.z??gate[1]))/scale();
   }
   function tick(){
-    if(!enabled()||busy||hold||travel||dialog.open||FieldMap.visible||Waypoint.goal||FieldDrive.cruise){
+    if(cam.bio||!enabled()||busy||hold||travel||dialog.open||FieldMap.visible||Waypoint.goal||FieldDrive.cruise){
       if(notice&&!notice.hidden)notice.hidden=true;
       return;
     }

@@ -4,6 +4,7 @@ const AiFlock=(()=>{
   const slots=[[-2.1,4.1],[2.15,4.8],[-1.6,7.4],[4.05,5.6],[-4.5,6.1],[1.6,8.35],[-3.6,10.4]];
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
   const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const parkedCar=(x,z)=>typeof FieldDrive!=='undefined'&&FieldDrive.atCar?.(x,z,.24);
   // Allow room for a whole person even in a narrow, unrotated browser window.
   const spread=cam=>Math.min(.78,.75*cam.w/(2*World.scale())*cam.mm/World.wide);
   function slot(id,cam,angle){
@@ -22,7 +23,7 @@ const AiFlock=(()=>{
       const q=slot(id,cam,a);
       if(k>15){q.x=(q.x+cam.x)/2;q.z=(q.z+cam.z)/2}
       if((cam.place===4||cam.place===5)&&q.x>13&&q.z>-5&&q.z<13)continue;
-      if(World.clear(q.x,q.z)&&others.every(p=>distance(p,q)>.92)){
+      if(!parkedCar(q.x,q.z)&&World.clear(q.x,q.z)&&others.every(p=>distance(p,q)>.92)){
         if(spot===cam)spot=q;
         if(!preferred||preferred(q)){spot=q;break}
       }
@@ -50,6 +51,7 @@ const AiFlock=(()=>{
     let best=Infinity;
     const mirror=!p.scout&&follow(p,target);
     for(const bird of group){
+      if(bird.caseBird)continue;
       const d=distance(p,bird);
       // Multiple individuals of the same species can be hundreds of
       // metres apart. Keep the selected individual through exposure.
@@ -87,7 +89,7 @@ const AiFlock=(()=>{
   function clear(p,cam,people,x,z){
     if(closer(p,x,z,cam,1.2))return false;
     for(const q of people)if(q!==p&&closer(p,x,z,q,.82))return false;
-    return World.clear(x,z);
+    return !parkedCar(x,z)&&World.clear(x,z);
   }
   function move(p,cam,people,dx,dz,dt,following){
     const d=Math.hypot(dx,dz);
@@ -164,13 +166,30 @@ const AiFlock=(()=>{
     p.look+=(lead*(1-p.lift)-p.look)*(-Math.expm1(-dt*12));
     p.review+=clamp((review?1:0)-p.review,-dt*3.6,dt*3);
   }
-  function step(people,cam,group,target,t,dt){
+  // Keep solo companions off the rescue sightline. Only the intended
+  // waypoint moves sideways. Existing obstacle, stride and turn checks
+  // still decide where the photographer can put their feet.
+  const lane={
+    side(x,z){
+      const d=(x-this.x)*this.dx+(z-this.z)*this.dz;
+      if(d<-.2||d>this.range+.6)return Infinity;
+      return (z-this.z)*this.dx-(x-this.x)*this.dz;
+    }
+  };
+  function watchLane(cam,b){
+    const range=distance(cam,b);
+    if(range<1.25||range>29)return null;
+    lane.x=cam.x;lane.z=cam.z;lane.range=range;
+    lane.dx=(b.x-cam.x)/range;lane.dz=(b.z-cam.z)/range;
+    return lane;
+  }
+  function step(people,cam,group,target,t,dt,view){
     dt=clamp(dt||0,0,.1);
     for(const p of people){
       const jump=Math.hypot(cam.x-p.lastX,cam.z-p.lastZ);
       // Only a station change or dismount resets formation. A lagging walker
       // must catch up on foot, even when off screen.
-      if(jump>6)
+      if(jump>6||!p.kind&&parkedCar(p.x,p.z))
         Object.assign(p,spawn(p.id,p.team,p.name,cam,people.filter(q=>q!==p)));
       p.lastX=cam.x;p.lastZ=cam.z;
       const walking=Math.hypot(cam.x-p.anchorX,cam.z-p.anchorZ);
@@ -188,12 +207,22 @@ const AiFlock=(()=>{
         p.homeX=q.x;p.homeZ=q.z;p.anchorX=cam.x;p.anchorZ=cam.z;
       }
       const period=5.8+(p.id*1.3)%2.7;
-      const newTarget=follow(p,target)&&(target!==p.watch||!p.scout&&p.focus!==target&&group.some(b=>b.id===target&&distance(p,b)<=24));
+      const newTarget=follow(p,target)&&(target!==p.watch||!p.scout&&p.focus!==target&&group.some(b=>!b.caseBird&&b.id===target&&distance(p,b)<=24));
       const focused=b=>b.id===p.focus&&b.key===p.focusKey;
       if(p.since===null||t<p.since||t-p.since>period||newTarget||
         (p.focus===null?group.length:!group.some(focused)))choose(p,group,target,t,cam);
       const bird=group.find(focused),elapsed=t-p.since;
-      const speed=move(p,cam,people,p.homeX+p.dx-p.x,p.homeZ+p.dz-p.z,dt,!p.team&&walking>.001);
+      let gx=p.homeX+p.dx,gz=p.homeZ+p.dz;
+      if(view){
+        const side=view.side(gx,gz);
+        if(Math.abs(side)<1.65){
+          const current=view.side(p.x,p.z);
+          const sign=Number.isFinite(current)&&Math.abs(current)>.14?Math.sign(current):Math.sign(side)||((p.id%2)*2-1);
+          const push=sign*1.65-side;
+          gx-=view.dz*push;gz+=view.dx*push;
+        }
+      }
+      const speed=move(p,cam,people,gx-p.x,gz-p.z,dt,!p.team&&walking>.001);
       const k=-Math.expm1(-dt*7);
       const age=p.cheer==null?-1:t-p.cheer;
       if(speed||age>=1.1||age<0)p.cheer=null;
@@ -229,5 +258,5 @@ const AiFlock=(()=>{
       }
     }
   }
-  return {spawn,step,celebrate};
+  return {spawn,step,celebrate,watchLane};
 })();

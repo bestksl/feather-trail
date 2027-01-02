@@ -68,7 +68,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
     assert.equal((await state()).kind,'cycle');
     await tap('tripWalk');
     await tap('motor');
-    assert.deepEqual(await p.locator('[data-car]').evaluateAll(items=>items.map(b=>b.dataset.car)),['bike','wrc']);
+    assert.deepEqual(await p.locator('[data-car]').evaluateAll(items=>items.map(b=>b.dataset.car)),['bike','wrc','bird','duck']);
     assert.match(await p.innerText('#motorChoices'),/小电驴/);
     await p.locator('#dialog').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     await shot('garage');

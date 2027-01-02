@@ -14,6 +14,11 @@
 #driveGuide{font-size:14px;line-height:1.65;color:#d5e3d8;margin:7px 0 0}
 .garageBtns{display:grid;gap:12px;grid-template-columns:1fr 1.4fr}
 .garageBtns:has(#rideMap){grid-template-columns:1fr 1fr 1.4fr;gap:7px}
+.garageBtns:has(#recallRally:not([hidden])){grid-template-columns:1fr 1fr 1fr 1.22fr}
+.garageBtns:has(#recallRally:not([hidden])) button{padding-inline:3px;white-space:nowrap}
+@media(max-width:419px){
+  .garageBtns:has(#recallRally:not([hidden])){grid-template-columns:1fr 1fr}
+}
 #camera.onFerry :is(#motor,#rideBike){display:none}
 .garageBtns button{width:100%;min-height:42px;display:flex;align-items:center;justify-content:center}
 #rideOptions:empty{display:none}
@@ -161,4 +166,241 @@
   #rallyOptions [data-paint]{width:33px}
   #rallyOptions [data-paint]::before{width:22px;height:22px}
   #rallyOptions [data-rally]{font-size:12px;padding:0 3px}
+}
+
+/* · 山湖护林站 · */
+#dialog.permitPanel{width:min(596px,calc(var(--field-w) - 22px));height:fit-content;max-height:calc(var(--field-h) - 18px);background:linear-gradient(142deg,#213f37,#102722)}
+#dialog.permitPanel #panel{padding:16px 24px 22px}
+.pledgeSheet,.passSignature,.passAgree,.stopNotice,#ecoLimit{display:flex;align-items:center}
+.pledgeSheet{gap:18px;padding:13px 18px;background:linear-gradient(102deg,#eae4cd,#cedfc7);color:#1c3b32;border-radius:6px 14px 6px 14px}
+.passSeal{width:50px;flex:none;color:#45634c}
+#panel .passSeal svg{width:100%;height:auto;display:block}
+#panel .pledgeSheet small{color:#355f4c;opacity:1;font-weight:600}
+.pledgeSheet small,.passSignature small{font-size:12px;opacity:.86;letter-spacing:.05em;display:block}
+.pledgeSheet h3,.stopNotice h3{font-size:20px;font-weight:700;line-height:1.4;margin:3px 0}
+#panel .pledgeSheet p,#panel .stopNotice p{font-size:14px;margin:0;color:inherit;line-height:1.5}
+#panel .permitLine{font-size:15px;line-height:1.7;padding:12px 1px 4px;margin:0;color:#e0e9de}
+.permitLine b,.stopNotice small,#passError{color:#ffdd8c}
+.passAgree{gap:10px;font-size:15px;font-weight:600;cursor:pointer;min-height:46px}
+#ecoAgree{appearance:auto;accent-color:#ffde87;width:22px;height:22px;margin:0;cursor:pointer;flex:none}
+.passSignature{border-top:1px solid #c7ddcc3d;margin-top:7px;padding-top:12px;justify-content:space-between;gap:10px}
+.passSignature b{display:block;font:600 18px/1.55 'Songti SC',serif;letter-spacing:.072em;color:#fff5d3}
+#ecoSign:disabled{opacity:.48;cursor:default}
+#ecoSign,#toGarage,#parkAcknowledge{min-height:42px;flex:none}
+#passError{font-size:13px}
+#depotTime{font-variant-numeric:tabular-nums;color:#82452e}
+#toGarage{margin-top:12px;width:100%}
+#camera.parkInspection>:not(#scene){visibility:hidden!important;pointer-events:none!important}
+#dialog.parkStop[open]{width:var(--field-w);max-width:var(--field-w);height:var(--field-h);max-height:var(--field-h);
+ border:0;box-shadow:none;border-radius:0;background:linear-gradient(#071a17a1,transparent 24%,transparent 58%,#0c201ebb);animation:none}
+#dialog.parkStop::backdrop{background:#0000;backdrop-filter:none;-webkit-backdrop-filter:none}
+#dialog.parkStop #panel{padding:0}
+#dialog.parkStop .modalHead{padding:8px var(--edge);min-height:52px;border:0;text-shadow:0 1px 4px #0b1d19}
+#dialog.parkStop #close{background:#15342bc4;border-radius:50%}
+.stopNotice{position:absolute;bottom:max(var(--safe-b,0px),4.5%);left:50%;transform:translateX(-50%);width:min(638px,92%);
+ gap:18px;justify-content:space-between;background:#102c26f5;color:#fbf9e9;padding:12px 18px;border:1px solid #dbe8c747;border-radius:14px}
+.stopNotice small{font-size:13px}
+#ecoLimit{display:none}
+.rallying #ecoLimit:not([hidden]){display:flex;gap:7px;position:absolute;bottom:calc(var(--safe-b,0px) + 84px);left:50%;transform:translateX(-50%);
+ pointer-events:none;white-space:nowrap;border:1px solid #fff5;border-radius:30px;background:#122b27da;
+ color:#f4f4d8;padding:3px 12px 3px 4px;font-size:12px;font-weight:600;text-shadow:none;font-variant-numeric:tabular-nums}
+#ecoLimit b{display:grid;place-items:center;border:3px solid #d86345;background:#fff8e9;color:#18302b;
+ border-radius:50%;width:28px;height:28px;font:750 13px/1 system-ui}
+#ecoLimit.edge b{display:none}
+.rallying #ecoLimit.caution:not([hidden]){background:#8c3424f7;color:white;border-color:#ffdcab}
+@media(pointer:coarse),(max-height:540px){
+ #dialog.permitPanel .modalHead{padding:5px 18px;min-height:40px}
+ #dialog.permitPanel #panel{padding:7px 17px 10px}
+ .pledgeSheet{padding:8px 14px;gap:12px}
+ .passSeal{width:40px}
+ .pledgeSheet h3,.stopNotice h3{font-size:17px;margin:2px 0}
+ #panel .pledgeSheet p,#panel .stopNotice p,.passAgree{font-size:13px}
+ #panel .permitLine{font-size:14px;line-height:1.5;padding:8px 0 1px}
+ .passSignature{margin:0;padding-top:6px}
+ .passSignature b{font-size:16px}
+ .passAgree{min-height:40px}
+ .stopNotice{padding:8px 14px;bottom:max(var(--safe-b,0px),7px)}
+ .rallying #ecoLimit:not([hidden]){bottom:calc(var(--safe-b,0px) + 72px)}
+}
+@media(max-height:345px),(max-width:345px){
+ #dialog.permitPanel .modalHead{min-height:32px;padding:2px 16px}
+ .pledgeSheet{padding:5px 12px}
+ #dialog.permitPanel #panel{padding-top:2px}
+ .passSignature{padding-top:4px}
+ .passAgree{min-height:35px}
+ #panel .permitLine{font-size:13px}
+ .stopNotice{gap:7px;padding:7px 10px}
+}
+
+/* On wide phones place the speed sign alongside the dash, clear of the
+   diffuser and brake lights. The full warning retains its central position. */
+@media(min-width:840px) and (min-height:360px){
+ .rallying #ecoLimit:not([hidden]):not(.caution):not(.edge){
+    left:auto;right:calc(50% + 103px);bottom:calc(var(--safe-b,0px) + 24px);transform:none
+ }
+}
+
+/* Keep the four choices and the action row in one thumb's reach. */
+#dialog.garagePanel:has([data-car=bird]){width:min(676px,calc(var(--field-w) - 20px))}
+#motorChoices:has([data-car=bird]){grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:9px}
+#motorChoices:has([data-car=bird]) button div{flex-direction:column;gap:1px;padding:4px 1px 8px}
+#motorChoices:has([data-car=bird]) button b{font-size:14px;white-space:nowrap}
+#motorChoices:has([data-car=bird]) button span{font-size:11px}
+#motorChoices:has([data-car=bird]) button[aria-pressed=true]::after{font-size:12px;line-height:19px;width:19px;height:19px;right:3px;top:3px}
+.garageBtns:has(#groupCar[hidden]) #mountCar{grid-column:1/-1}
+#camera.bioActive :is(#patrolTag,#rescueOpen,#fieldSocial>:not(#bioHud),#jump,#crouch,#rideBike,#endurance,#macroOpen,#carried){display:none!important}
+#camera.bioActive #fieldSocial{display:flex;gap:0}
+#camera.bioActive:is(.aiming,.lifting) #fieldSocial{display:none}
+#bioHud:not([hidden]){display:flex;align-items:center;gap:4px;border:1px solid #e2efdc66;border-radius:28px;background:#102820dc;color:#f7f7eb;padding:3px;pointer-events:auto}
+#fieldSocial #bioHud button{border:0;border-radius:23px;background:#ffffff1f;color:inherit;font-weight:650;cursor:pointer;height:36px;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#fieldSocial #bioHud #bioRecall{background:#ffdc85;color:#192b1d}
+#bioReadout{min-width:6.4em;text-align:center;font-size:12px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+#fieldSocial #bioHud [data-height]{font-size:21px;min-width:38px;padding:0 6px}
+#fieldSocial #bioHud:not(.flying) [data-height]{display:none}
+#fieldSocial #bioHud button:active{background:#ffc452;color:#1c2923}
+@media(max-height:520px),(max-width:610px){
+ #motorChoices:has([data-car=bird]){gap:5px}
+ #motorChoices:has([data-car=bird]) button b{font-size:12px}
+ #motorChoices:has([data-car=bird]) button div{padding:1px 0 5px}
+ #motorChoices:has([data-car=bird]) button span{font-size:10px}
+ #fieldSocial #bioHud button{height:30px;padding:0 10px;font-size:12px}
+ #bioReadout{font-size:11px}
+}
+@media(max-height:350px){
+ #motorChoices:has([data-car=bird]) button span{display:none}
+ #motorChoices:has([data-car=bird]) img{max-height:calc(var(--field-h)*.17)}
+}
+
+/* The onboard camera occupies the entire sensor. The photo contains exactly
+   that projection, without the photographer's camera or the radio controls. */
+#camera.bioActive :is(#finderHud,#finderGlass,#centerDot,#touchPoint,#packReadout,#onboard,.frame,.zoom,#reticle,#focusMeter,#shotBuffer,#observe,#kitBtn){display:none!important}
+#bioFeed{display:none}
+#camera.bioActive.aiming #bioFeed{
+  --glass:#102026cb;--gold:#ffda80;--mint:#8df1c3;
+  --inset-l:calc(var(--safe-l) + 16px);--inset-t:calc(var(--safe-t) + 12px);
+  display:block;position:absolute;inset:0;pointer-events:none;z-index:6;
+  font-size:13px;font-weight:600;line-height:1;color:#fff;font-variant-numeric:tabular-nums;
+}
+#camera[data-remote=bird] #bioFeed .duckOnly,#camera[data-remote=duck] #bioFeed .airOnly{display:none}
+#bioFeed button{pointer-events:auto;touch-action:none;user-select:none;-webkit-touch-callout:none}
+#bioFeed :is(.bioSource,.bioLift,.bioZoom,.bioTelemetry,#bioFocus){
+  background:var(--glass);border:1px solid #ffffff38;border-radius:22px;
+  display:flex;align-items:center;white-space:nowrap;box-shadow:0 2px 6px #02121519;
+}
+#bioFeed .bioSource{
+  position:absolute;left:var(--inset-l);top:var(--inset-t);gap:9px;
+  height:36px;padding:0 13px 0 10px;letter-spacing:.4px;
+}
+#bioFeed .bioSource svg{width:24px;height:24px;color:var(--gold)}
+#bioFeed .bioSource i{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px #87ffc41b}
+#bioFeed #bioFocus{position:absolute;left:var(--inset-l);top:calc(var(--inset-t) + 43px);font-size:12px;color:var(--gold);padding:7px 11px}
+#bioFeed #bioFocus.locked{color:var(--mint)}
+#bioFeed #bioFocus[hidden]{display:none}
+#bioFeed .bioHeading{
+  position:absolute;left:50%;top:var(--inset-t);transform:translateX(-50%);
+  width:clamp(124px,calc((var(--field-w) - var(--safe-l) - var(--safe-r))*.24),230px);text-align:center;
+  filter:drop-shadow(0 1px 2px #031e27a8);
+}
+#bioFeed .bioStrip{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 25% 75%,transparent)}
+#bioTape{
+  position:relative;left:50%;width:360px;height:11px;margin-left:-180px;
+  background:repeating-linear-gradient(90deg,white 0 1.5px,transparent 1.5px 45px),
+    repeating-linear-gradient(90deg,#fffc 0 1.5px,transparent 1.5px 15px) left bottom/100% 5px no-repeat;
+}
+#bioFeed .bioHeading:after{content:"";position:absolute;top:-1px;left:50%;margin-left:-4px;border:4px solid transparent;border-top:7px solid var(--gold)}
+#bioCourse{display:inline-block;margin-top:4px;padding:5px 9px;background:#0c222ba6;border-radius:5px;letter-spacing:.5px;font-size:12px}
+#bioFeed .bioLift{position:absolute;left:var(--inset-l);top:calc(var(--inset-t) + 81px);flex-direction:column;font-size:11px;color:#c2d4d8;padding:2px}
+#bioFeed .bioLift button{width:40px;height:42px;font-size:23px;border-radius:20px;color:white}
+#bioFeed button:active{background:#ffffff30}
+#bioFeed .bioDock{
+  position:absolute;bottom:calc(var(--safe-b) + 13px);left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+#bioFeed .bioTelemetry{gap:13px;padding:8px 13px;font-size:11px;color:#d7e2e5}
+#bioFeed .bioShort{display:none}
+#bioFeed .bioTelemetry b{font-size:13px;color:#fff}
+#bioFeed .bioTelemetry svg{display:inline-block;width:15px;height:13px;margin-right:4px;vertical-align:-2px}
+#bioFeed .bioZoom{gap:2px;padding:3px}
+#bioFeed .bioZoom button{height:36px;min-width:43px;border-radius:19px;font-size:13px;font-weight:650;padding:0 7px}
+#bioFeed .bioZoom button[aria-pressed=true]{color:#192729;background:var(--gold)}
+#bioFactor{border-left:1px solid #ffffff45;padding:2px 0 2px 8px;color:var(--gold);min-width:41px;text-align:center}
+#bioFeed .bioLens{display:flex;gap:8px}
+#bioGimbal{height:44px;border:1px solid #ffffff38;border-radius:22px;background:var(--glass);gap:5px;padding:0 12px}
+#bioGimbal svg{width:18px;height:18px}
+#bioGimbal[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+#bioFeed #bioPack{
+  position:absolute;display:flex;align-items:center;gap:6px;right:calc(var(--safe-r) + 68px);top:var(--inset-t);
+  height:36px;padding:0 13px;border:1px solid #ffffff38;border-radius:20px;background:var(--glass);font-size:12px;
+}
+#bioPack .bioBattery{width:19px;height:11px;padding:1px;border:1.5px solid currentColor;border-radius:3px;position:relative;margin-right:2px}
+#bioPack .bioBattery::after{content:'';position:absolute;top:2px;right:-4px;background:currentColor;width:2px;height:5px;border-radius:1px}
+#bioPack .bioBattery i{display:block;width:var(--charge);height:100%;border-radius:1px;background:#8df1c3}
+#bioPack.low .bioBattery i{background:#ff8c75}
+#bioPack.low #bioCharge{color:#ffb995}
+#bioPack svg{width:14px;height:16px;margin-left:6px}
+#camera.bioActive.aiming #finderClip{top:calc(var(--safe-t) + 12px);height:36px}
+#camera.bioActive.aiming:has(#finderClip[aria-pressed=true]) #bioPack{right:calc(var(--safe-r) + 90px)}
+#camera.bioActive.aiming #clipSave{top:calc(var(--safe-t) + 56px);right:calc(var(--safe-r) + 13px)}
+#camera.bioActive.aiming[data-finder] #toast{background:#102026cf;top:calc(var(--safe-t) + 59px);left:auto;right:calc(var(--safe-r) + 13px);transform:none}
+#camera.bioActive.aiming[data-finder] #receipt{
+  top:calc(var(--safe-t) + 57px);right:calc(var(--safe-r) + 16px);left:auto;bottom:auto;
+  transform:none;max-width:min(32%,210px);border-radius:12px;padding:6px 11px;background:#102026cf;
+  color:#ffdf8d;line-height:1.3;text-shadow:none;backdrop-filter:none;z-index:7;
+}
+#camera.bioActive.aiming #receipt :is(img,svg){display:none}
+#camera.bioActive.aiming:has(:is(#clipSave,#toast):not([hidden])) #receipt{visibility:hidden}
+#camera.bioActive.aiming:has(#clipSave:not([hidden])) #toast{top:calc(var(--safe-t) + 103px)}
+#camera.bioActive.aiming #finderSettings{display:none}
+#camera.bioActive.aiming footer #shutter.panMode{grid-template-columns:100%;grid-template-rows:100%}
+#bioFeed .bioSource .bioExit{width:10px;height:15px;color:white}
+#camera.bioActive.aiming footer .actions #af{background:#102026bd;border-color:#ffffff70;backdrop-filter:none}
+@media(pointer:fine) and (min-width:861px){
+  #camera.bioActive.aiming:not(.rightHold) footer{display:block;opacity:1;pointer-events:none}
+  #camera.bioActive.aiming footer :is(#album,#task,#listen,#af){display:none}
+  #camera.bioActive.aiming:not(.rightHold) footer .actions{
+    display:block;position:fixed;inset:auto calc(var(--safe-r) + 27px) calc(var(--safe-b) + 74px) auto;
+    transform:none;pointer-events:none;
+  }
+  #camera.bioActive.aiming:not(.rightHold) footer #shutter{
+    display:flex;pointer-events:auto;width:74px;height:74px;background:#102026bd;border-width:2px;
+  }
+  #camera.bioActive.aiming footer #shutter span{display:grid;place-items:center;color:#142621}
+  #camera.bioActive.aiming footer #shutter span i{display:flex}
+  #camera.bioActive.aiming footer #shutter svg{width:27px;height:27px}
+  #camera.bioActive.aiming footer #shutter span:after{display:none}
+}
+@media(pointer:fine){
+  #camera.bioActive.aiming .fieldKit{top:auto;bottom:calc(var(--safe-b) + 16px);right:calc(var(--safe-r) + 16px)}
+  #fieldSocial #bioHud #bioOpen{color:#192729;background:#ffda80;gap:6px}
+}
+@media(pointer:coarse){
+  #fieldSocial #bioHud #bioOpen,#bioFeed .bioSource .bioExit{display:none}
+}
+@media(max-height:360px),(max-width:700px){
+  #camera.bioActive.aiming #bioFeed{--inset-t:calc(var(--safe-t) + 7px);--inset-l:calc(var(--safe-l) + 8px)}
+  #bioFeed .bioDock{gap:4px;bottom:calc(var(--safe-b) + 6px)}
+  #bioFeed .bioTelemetry{gap:9px;padding:6px 10px}
+  #camera.bioActive:has(#shutter.panMode) #bioFeed .bioTelemetry{position:relative;right:4px}
+  #bioFeed .bioLift button{height:36px;width:36px}
+  #bioFeed .bioSource{height:32px}
+  #bioFeed #bioFocus{top:calc(var(--inset-t) + 36px)}
+  #bioFeed .bioLift{top:calc(var(--inset-t) + 69px)}
+  #bioFeed #bioPack{font-size:11px;height:32px;right:calc(var(--safe-r) + 60px);padding:0 8px;gap:4px}
+  #camera.bioActive.aiming #finderClip{top:calc(var(--safe-t) + 7px);height:32px}
+  #camera.bioActive.aiming:has(#finderClip[aria-pressed=true]) #bioPack :is(#bioCard,svg){display:none}
+}
+/* A full card still allows framing and recording. Keep the notice off
+   the lower zoom strip, even on the shortest landscape screens. */
+#camera.bioActive.aiming[data-pack="2"][data-bars="0"] > .batteryPrompt{top:36%}
+#camera.bioActive.aiming[data-pack="1"][data-bars="0"] > .batteryPrompt{top:40%}
+/* The second shutter in auto-pan mode sits to the left of the right stick. */
+@media(max-width:640px) and (orientation:landscape),(max-height:640px) and (orientation:portrait){
+  #camera.bioActive:has(#shutter.panMode) #bioFeed .bioDock{left:calc(50% - 14px)}
+  #bioFeed .bioTelemetry{gap:5px;font-size:10px;padding:6px 7px;word-spacing:-1px}
+  #bioFeed .bioTelemetry .bioLong{display:none}
+  #bioFeed .bioTelemetry .bioShort{display:inline}
+  #bioFeed .bioTelemetry svg{width:12px;margin-right:1px}
+  #bioFeed .bioTelemetry b{font-size:12px}
+  #bioFeed .bioZoom button{min-width:39px;padding-inline:5px}
+  #bioGimbal{gap:3px;padding-inline:9px}
 }

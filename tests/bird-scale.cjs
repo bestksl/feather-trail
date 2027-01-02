@@ -67,10 +67,15 @@ function project(bird,changes){
       const far=project(b,{z:-40,size:.94,face:-1});
       close(far.sw,.47*rest.sw,key+' distance/individual');
       assert.ok(World.focusPoint(far,[far]),key+' focus');
-      if(id===22){
-        const walking=project(b,{gait:{dip:0,hop:0,heading:0}});
-        close(walking.length,source.length,key+' walking');
-        assert.ok(World.eyeVisible(walking,[walking]),key+' walking AF');
+      if([1,4,9,22].includes(id)){
+        for(const heading of [0,-Math.PI/2,Math.PI,.5*Math.PI,0]){
+          const walking=project(b,{gait:{dip:0,hop:0,heading}});
+          const back=heading===-Math.PI/2;
+          close(walking.length,source.length,key+' walking');
+          assert.equal(World.eyeVisible(walking,[walking]),!back,key+' walking AF at '+heading);
+          assert.ok(World.focusPoint(walking,[walking]),key+' lost subject');
+          assert.equal(walking.bodyFocus,back,key+' body fallback');
+        }
       }
       const flight={wing:1,air:1,mode:'flight',action:{glide:1,bank:.17}};
       const air=project(b,flight);

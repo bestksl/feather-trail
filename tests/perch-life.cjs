@@ -51,6 +51,7 @@ const flat=points=>Array.from(points,Math.fround);
   // shoulder three times and the feet must stay on the same twig.
   const actor=seat(5,1.08);
   let previous,reference,eye,strokes=0,down=false,active=false,frames=0;
+  const targets=[];
   for(let j=0;j<=330;j++){
     const t=j/120,b=shot(5,t,actor),r=b.rig;
     assert(r&&r=== (previous??r));previous=r;
@@ -58,7 +59,13 @@ const flat=points=>Array.from(points,Math.fround);
     const feet=flat(p.subarray((r.feetStart+15)*3,(r.feetStart+45)*3));
     reference??=feet;assert.deepEqual(feet,reference,'sliding toe');
     if(b.stage!=='整理羽毛')continue;
-    assert.ok(world.eyeVisible(b,[b]),'AF at '+t);
+    // The bill sweeps past the far shoulder twice. The pupil disappears
+    // behind the head, but the subject must stay selectable throughout.
+    assert.ok(world.focusPoint(b,[b]),'lost subject at '+t);
+    assert.equal(world.eyeVisible(b,[b]),!b.eyeHidden,'pupil at '+t);
+    assert.equal(b.bodyFocus,b.eyeHidden,'AF at '+t);
+    assert.equal(b.focusAnchor===b.eye,!b.eyeHidden,'target at '+t);
+    if(targets.at(-1)!==b.bodyFocus)targets.push(b.bodyFocus);
     const tip=p[(r.feetStart-16)*3+1],pressed=tip<p[r.headStart*3+1]-.036;
     if(!down&&pressed)strokes++;
     down=pressed;
@@ -74,6 +81,7 @@ const flat=points=>Array.from(points,Math.fround);
       eye=before;frames++;
     }
   }
+  assert.deepEqual(targets,[false,true,false,true,false],'eye → body → eye through both turns');
   assert(active&&eye&&frames>36&&strokes>=2,'missing preen strokes '+strokes);
   // Same landing, species and twig. Changing only the individual phase
   // must change both the choice and timing, without drawing on each read.

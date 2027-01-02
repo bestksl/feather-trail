@@ -94,15 +94,23 @@ const Backup=(()=>{
     if(row.series!=null){check(timestamp(row.series)&&row.series<=time);p.series=row.series}
     if(row.season!=null)check(integer(row.season,3));
     p.season=row.season??null;
-    const cameraBody=typeof Shelf!=='undefined'&&Shelf.bodies.find(b=>b.id===row.body);
-    if(row.body!=null){check(cameraBody||['nikon','canon','sony'].includes(row.body));p.body=row.body}
-    if(row.optic!=null){
-      check((cameraBody&&[...Shelf.lenses(cameraBody),...(Shelf.macroLenses?.(cameraBody)||[])].some(l=>l.id===row.optic))||
-        (!row.rigVersion&&['640','863','663','zoom'].includes(row.optic)));
-      p.optic=row.optic;
+    // Older remote photos recorded the handheld rig too. Accept that
+    // combination while allowing only the two actual onboard cameras.
+    if(row.remote!=null){check(['bird','duck'].includes(row.remote));p.remote=row.remote}
+    if(row.sight==='remote'){
+      check(p.remote&&row.body===p.remote&&row.optic==='onboard'&&row.rigVersion===1);
+      Object.assign(p,{body:p.remote,optic:'onboard',sight:'remote',rigVersion:1});
+    }else{
+      const cameraBody=typeof Shelf!=='undefined'&&Shelf.bodies.find(b=>b.id===row.body);
+      if(row.body!=null){check(cameraBody||['nikon','canon','sony'].includes(row.body));p.body=row.body}
+      if(row.optic!=null){
+        check((cameraBody&&[...Shelf.lenses(cameraBody),...(Shelf.macroLenses?.(cameraBody)||[])].some(l=>l.id===row.optic))||
+          (!row.rigVersion&&['640','863','663','zoom'].includes(row.optic)));
+        p.optic=row.optic;
+      }
+      if(row.rigVersion!=null){check(row.rigVersion===1&&cameraBody&&p.optic);p.rigVersion=1}
+      if(row.sight!=null){check(['evf','dot'].includes(row.sight));p.sight=row.sight}
     }
-    if(row.rigVersion!=null){check(row.rigVersion===1&&cameraBody&&p.optic);p.rigVersion=1}
-    if(row.sight!=null){check(['evf','dot'].includes(row.sight));p.sight=row.sight}
     if(row.trigger!=null){check(['auto','manual'].includes(row.trigger));p.trigger=row.trigger}
     if(row.note!=null){
       check(typeof row.note==='string'&&row.note.length<=256&&!/[<>\x00-\x1f]/.test(row.note));

@@ -240,6 +240,19 @@ const Fishing=(()=>{
   // strike about the planted feet, using the very same grip as the fish.
   const impacts=new WeakMap();
   const compression=.28,contactLead=.036;
+  // The shoal and a returning patient use the same head motion, fish grip
+  // and water contact. Feet and the approach path stay with the caller.
+  function waderStrike(p,id,age,hit,walking){
+    const strike=pulse(age,-.26,-contactLead,.085,.4);
+    const swallow=hit?pulse(age,.72,.94,1,1.27):0;
+    p.tilt=Wildlife.facing(id)*(-.91*strike+.24*swallow);
+    p.poseY*=1-compression*strike;
+    p.water.strike=strike;
+    p.water.swallow=swallow;
+    p.water.ready=pulse(age,-1.8,-.81,-.29,-.17);
+    p.fish=hit?pulse(age,.04,.093,.91,1.08):0;
+    p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':walking?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
+  }
   function alignStrike(p,profile,width,height,[u,v],m){
     const {strike,contact,landed,compress=compression}=p.water;
     let point=contact&&impacts.get(contact);
@@ -431,17 +444,11 @@ const Fishing=(()=>{
       }else{
         // Keep the feet on the shoal. Egrets use the same stepped legs as
         // their river visitors. Night herons retain their own shorter legs.
-        const strike=pulse(age,-.26,-contactLead,.085,.4);
-        const swallow=hit?pulse(age,.72,.94,1,1.27):0;
         const walk=4*fade(age,-1.9,-.54),back=4*fade(age,1.31,2.86);
         const travel=walk-back,step=a.id===6?.093:0;
         p.x+=travel*step*c;p.z+=travel*step*s;
         if(back>0&&back<4){p.dx=-c;p.dz=-s}
-        p.tilt=Wildlife.facing(a.id)*(-.91*strike+.24*swallow);
-        p.poseY*=1-compression*strike;
-        p.water.strike=strike;
-        p.water.swallow=swallow;
-        p.water.ready=pulse(age,-1.8,-.81,-.29,-.17);
+        waderStrike(p,a.id,age,hit,travel*step>0);
         p.water.remaining-=4*step;
         if(step){
           function foot(progress,i){
@@ -463,8 +470,6 @@ const Fishing=(()=>{
             }
           }
         }
-        p.fish=hit?pulse(age,.04,.093,.91,1.08):0;
-        p.action={stage:strike>.3?'探颈啄鱼':swallow?'吞鱼':p.fish?'衔鱼':travel*step>0?'涉水':'守候',feeding:true,swallow:hit?fade(age,.73,1.08):0};
       }
       const splash=age+(fly?.028:contactLead);
       if(splash>=0&&splash<1.36){
@@ -567,5 +572,5 @@ const Fishing=(()=>{
     fish.material.depthWrite=false;scene.add(fish);
     return fish;
   }
-  return {grounds,shallows,margins,effects,bills,alignStrike,catchMesh,school,scatter,probe,billReach,dry,minnow};
+  return {grounds,shallows,margins,effects,bills,waderStrike,contactLead,alignStrike,catchMesh,school,scatter,probe,billReach,dry,minnow};
 })();

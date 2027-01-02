@@ -31,6 +31,9 @@ const Pursuit=(()=>{
   // The red dot shows scenery beyond the sensor, which cannot be focused.
   function candidate(b,cx,cy,limit=Infinity){
     if(!b?.visible)return Infinity;
+    // A wide drone feed covers much more ground than a long lens. Don't
+    // lock on an unresolved speck behind the bird the player can see.
+    if(cam.bio&&Math.max(b.sw,b.sh)<Math.min(cam.w,cam.h)*.015)return Infinity;
     const crop=Math.min(1,cam.mm*cam.frame/tele);
     const reach=Math.max(12,Math.min(cam.w,cam.h)*.29*Math.min(1,cam.mm/tele));
     // Cheap screen-space bounds before any occlusion ray. Birds can still

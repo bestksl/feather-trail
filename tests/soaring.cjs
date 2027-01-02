@@ -85,6 +85,21 @@ const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
   assert.equal(World.flock(1).length,0,'visible outside summit');
   Object.assign(cam,summit);
   assert.equal(Pursuit.flying,false);
+  let rear=0,pupils=0;
+  // Validate the projection independently with the orbit tangent in world
+  // space. At the far end of a turn the back of the head hides the eyes.
+  function checkFocus(b){
+    const dx=cam.x-b.x,dy=cam.y-b.y,dz=cam.z-b.z;
+    const forward=new sim.THREE.Vector3(1,0,0).applyQuaternion(b.rig.q);
+    const side=new sim.THREE.Vector3(0,0,1).applyQuaternion(b.rig.q);
+    const toward=new sim.THREE.Vector3(dx,dy,dz).normalize();
+    const back=toward.dot(forward)<-.5&&Math.abs(toward.dot(side))<.36;
+    assert.equal(World.eyeVisible(b,sim.group),!back,b.key+' pupil vs bearing');
+    assert.ok(World.focusPoint(b,sim.group),b.key+' dropped from AF');
+    assert.equal(b.bodyFocus,back,b.key+' focus plane');
+    assert.equal(b.focusAnchor===b.eye,!back);
+    back?rear++:pupils++;
+  }
   for(let t=0;t<36;t+=.25){
     Object.assign(cam,summit);
     const wide=World.flock(t);
@@ -97,7 +112,7 @@ const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
       Object.assign(cam,{yaw,pitch,mm:380});
       sim.group=World.flock(t);
       const target=sim.group.find(o=>o.key===b.key);
-      assert.ok(World.eyeVisible(target,sim.group));
+      checkFocus(target);
       assert.equal(Pursuit.choose(null)?.key,b.key);
       // Different species used to fill almost the same frame at 380 mm.
       // Check the new bill-to-tail scales as well as projected framing.
@@ -146,7 +161,7 @@ const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
         Object.assign(cam,{yaw,pitch,mm:600,frame:.6});
         sim.group=World.flock(t);
         const subject=sim.group.find(o=>o.key===b.key);
-        assert.ok(World.eyeVisible(subject,sim.group));
+        checkFocus(subject);
         assert.equal(Pursuit.choose(null)?.key,b.key);
         const extent=Math.max(subject.sw,subject.sh)/cam.h;
         assert.ok(extent>(subject.id===164?.04:.06)&&extent<.35);
@@ -154,6 +169,9 @@ const lower=t=>frames(t).filter(b=>b.key.startsWith('soar-'));
       }
     }
   }
+  assert.equal(rear+pupils,1696);
+  assert.ok(rear>150&&pupils>1300,'check both the back and the visible pupils');
+  console.log('PASS continuous AF through the orbit',{rear,pupils});
   // A fishing pass has one contact per lap, then a recovery or a miss.
   for(const [x,z,period,first] of [[12,3,41,11],[-20,89,37,7]]){
     const view={place:4,x,z},hunter=t=>frames(t,view).find(b=>b.key==='hunt-160');

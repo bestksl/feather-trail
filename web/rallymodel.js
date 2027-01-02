@@ -52,27 +52,35 @@ const RallyModel=(()=>{
         return [(w-.036*(1-l))*sin(a),top-.071*(1-k),
           end*(z-round*(1-cos(a))-.036*(1-l))];
       };
-      patch(color,28,4,profile);
-      patch(color,28,3,(u,v)=>{
+      patch(color,20,3,profile);
+      patch(color,20,2,(u,v)=>{
         const [x,y,a]=profile(u,0);
         return [x*(1-.021*v),mix(y,base,v),a-end*.021*v*v];
       });
-      patch(color,28,1,(u,v)=>{
+      patch(color,20,1,(u,v)=>{
         const [x,y,a]=profile(u,1);
         return [x,y,mix(a,end*(z-depth),v)];
       });
     }
     return {...b,vertices:()=>b.vertices,face,panel,pipe,patch,bumper,marks,
-      bubble:(c,x,y,z,w,h,d,tilt=0,n=14,p=.8)=>b.bubble(c,x,y,z,w,h,d,tilt,light?Math.max(6,Math.round(n*.55)):n,p)};
+      // A fastening or vent slat occupies only a couple of pixels behind
+      // the car. Save the heavy bevels for the larger stamped panels.
+      box:(c,x,y,z,w,h,d,corner,bevel,...turn)=>{
+        const small=Math.min(w,h,d)<(light?.048:.026);
+        b.box(c,x,y,z,w,h,d,small?0:corner,small?0:bevel,...turn);
+      },
+      bubble:(c,x,y,z,w,h,d,tilt=0,n=14,p=.8)=>b.bubble(c,x,y,z,w,h,d,tilt,
+        Math.max(6,Math.round(n*(light?.5:Math.max(w,h,d)<.18?.68:.92))),p)};
   }
-  function wrap(geo,{marks,normals}){
+  function wrap(geo,paint){
+    const {normals}=paint;
     const attr=geo.attributes.normal;
     let k=0;
     for(const [start,n] of normals.offsets)for(let j=0;j<n;j++){
       const v=normals[k++];
       attr.setXYZ(start+j,v.x,v.y,v.z);
     }
-    RallyPaint.wrap(geo,{marks});
+    RallyPaint.wrap(geo,paint);
   }
   function body(batch){
     const marks=[],normals=[];normals.offsets=[];
@@ -86,10 +94,11 @@ const RallyModel=(()=>{
     const noseY=audi?.68:citroen?.721:.73;
     const bonnet=(u,v,lift=0)=>{
       const x=2*u-1;
-      return [x*(.804-.026*v),mix(.942,noseY,v)-.043*x*x+.049*sin(v*PI)+.079*x*x*v*v+lift,
+      const fold=.026*Math.exp(-((abs(x)-.69)**2)/.022)*sin(v*PI);
+      return [x*(.804-.026*v),mix(.942,noseY,v)-.043*x*x+.049*sin(v*PI)+.079*x*x*v*v+fold+lift,
         -.86-v*1.152+.128*x*x*v];
     };
-    patch(paint,18,7,bonnet);
+    patch(paint,24,6,bonnet);
     // Wrap the nose under the bonnet so even the swept lamp corners
     // have a continuous painted surround when seen from above.
     patch(paint,22,4,(u,v)=>{
@@ -103,7 +112,7 @@ const RallyModel=(()=>{
       patch('hood',10,4,(u,v)=>bonnet(.76-.52*u,.095+.572*v,.008));
     }
     for(const side of sides){
-      const wingX=(z,h)=>side*(sideX+.009*sin(h*PI)+.005*cos(z*3.7));
+      const wingX=(z,h)=>side*(sideX+.018*sin(h*PI*1.6)+.005*cos(z*3.7)+.006*sin(h*PI*4));
       // Dark arch liners sit inside a genuine cut-out, visible on opposite lock.
       for(const axle of [-1.27,1.27]){
         const front=axle<0,shell=audi?.426:.417,raise=front?.864:audi?.925:.947;
@@ -111,8 +120,10 @@ const RallyModel=(()=>{
           const a=u*PI,dx=-cos(a),h=sin(a);
           return [side*mix(.686,aero,v),.33+.397*h,axle+.394*dx];
         };
-        patch(shade,26,1,arch);
-        patch(trim,26,2,(u,v)=>{
+        patch(shade,22,1,arch);
+        face(rubber,[side*.737,.764,axle-.403],[side*.737,.764,axle+.403],
+          [side*.737,.152,axle+.403],[side*.737,.152,axle-.403]);
+        patch(trim,22,2,(u,v)=>{
           const a=u*PI;
           return [side*(aero+.003*sin(PI*v)),.33+(.397+.029*v)*sin(a),axle-(.394+.022*v)*cos(a)];
         });
@@ -122,16 +133,17 @@ const RallyModel=(()=>{
           const h=sin(PI*u),dx=-cos(PI*u),edge=.33+.426*h;
           const sideFall=front?.069*dx:-.059*dx;
           const wide=raise+sideFall-(audi?.022:.062)*(1-h);
-          return [side*(aero-.015*v*v),mix(edge,wide,v),axle+dx*mix(.416,shell+.057,v)];
+          return [side*(aero-.053*v*v+.018*h*sin(v*PI)+.01*h),mix(edge,wide,v),
+            axle+dx*mix(.416,shell+.057,v)];
         };
-        patch(paint,24,3,flare);
+        patch(paint,20,4,flare);
         const shoulder=(u,v)=>{
           const [x,y,z]=flare(u,1);
           const a=v*PI*.5;
           return [mix(x,side*.697,1-cos(a)),y+sin(a)*(audi?.024:.046),z];
         };
-        patch(paint,22,4,shoulder);
-        patch(paint,22,1,(u,v)=>{
+        patch(paint,20,3,shoulder);
+        patch(paint,20,1,(u,v)=>{
           const [x,y,z]=shoulder(u,1);
           return [x,mix(y,.552,v),z];
         });
@@ -139,12 +151,18 @@ const RallyModel=(()=>{
           const z=axle+dir*.41;
           const [x0,y0,z0]=flare(dir>0?1:0,1);
           const outside=dir===(front?-1:1);
-          const end=outside?(front?-1.925:1.885):z+dir*.163;
+          const end=outside?(front?-1.906:1.796):z+dir*.163;
           patch(outside?paint:trim,4,3,(u,v)=>[
-            mix(x0,side*(outside?.812:sideX),u),
+            mix(mix(x0,side*aero,v),side*(outside?.812:sideX),u)+side*.023*sin(u*PI),
             mix(mix(y0,outside?(front?.606:.78):.84,u),.19,v),
             mix(mix(z0,z,v),end,u)
           ]);
+          if(outside){
+            patch(trim,4,1,(u,v)=>[side*(mix(aero,.812,u)+.023*sin(u*PI)),
+              .197-.067*v,mix(z,end,u)]);
+            if(!front)patch(paint,6,4,(u,v)=>[side*mix(.747,.918,u),.269+.48*v-.038*u,
+              mix(1.876,1.702,u)+.035*sin(PI*u)+.006*sin(PI*v)]);
+          }
           patch(outside?paint:trim,2,2,(u,v)=>[side*mix(aero,.723,u),.33-.165*v,z-dir*.003+dir*.007*v]);
         }
         box(rubber,side*.842,.195,axle+.42,.208,.239,.023,.008);
@@ -165,7 +183,16 @@ const RallyModel=(()=>{
         const z=(side>0?1-u:u)*1.706-.853;
         return [wingX(z,v),mix(.912+.035*z,.174,v),z];
       };
-      patch('door',12,5,door);
+      patch('door',10,8,door);
+      // Deep shut line, pressing at the belt line, and a raked carbon sill.
+      patch(coal,10,1,(u,v)=>{
+        const p=door(u,.035+.009*v);p[0]+=.003*side;return p;
+      });
+      patch(black,6,2,(u,v)=>{
+        const p=door(u,.825+.16*v);p[0]+=.006*side;return p;
+      });
+      patch(black,8,2,(u,v)=>[side*(.783+.151*v),.284-.08*v+.037*(u*2-1)**2,
+        -.864+1.721*u]);
       for(const z of [-.754,.328,.786]){
         const x=wingX(z,.5)+side*.005;
         rod(coal,[x,.236,z],[x,.937+.02*z,z+.015],.005,5);
@@ -173,11 +200,15 @@ const RallyModel=(()=>{
       box(black,side*(sideX+.019),.857,.207,.037,.033,.143,.015,.009);
       box(chrome,side*(sideX+.038),.865,.211,.007,.012,.1,.002);
       box(carbon,side*.841,.175,-.012,.174,.104,1.84,.03,.019);
-      box(audi?paint:trim,side*.924,.187,-.028,.027,.068,1.747,.009,.009);
-      box(accent,side*.935,.189,-.014,.009,.014,1.707);
+      box(black,side*.924,.169,-.028,.04,.084,1.747,.009,.009);
+      box(accent,side*.946,.193,-.014,.009,.015,1.707);
       for(const dir of sides){
         const z=.701*dir;
-        for(let j=0;j<3;j++)box(coal,side*.886,.452+j*.071,z+.023*dir,.049,.028,.116,.012,0,0,-side*dir*.392);
+        const vane=(u,v)=>[side*(.866+.034*v),.34+.377*v,dir*(.689+.136*u+.019*v)];
+        patch(shade,1,1,vane);
+        for(let j=0;j<4;j++)patch(carbon,1,1,(u,v)=>{
+          const p=vane(u,.104+.218*j+.077*v);p[0]+=side*(.007+.024*(1-v));return p;
+        });
       }
       // Belt and gap between the pillar and the rear wing.
       patch(paint,12,2,(u,v)=>{
@@ -186,9 +217,11 @@ const RallyModel=(()=>{
       });
 
       rod(coal,[side*.749,.953,-.605],[side*.863,1.026,-.573],.021,7);
+      rod(black,[side*.736,.923,-.611],[side*.879,1.032,-.573],.029,6,.019);
       if(audi){
-        box(black,side*.889,1.05,-.568,.066,.142,.089,.015,.009,0,-side*.183);
-        box(alum,side*.884,1.047,-.519,.042,.115,.012,.006);
+        b.bubble(black,side*.896,1.05,-.568,.167,.102,.132,-.099,12,.66);
+        box(alum,side*.899,1.047,-.512,.121,.059,.013,.006);
+        box(accent,side*.903,1.066,-.624,.104,.013,.01);
       }else{
         b.bubble(black,side*.89,1.049,-.519,.191,.108,.136,0,14);
         box(alum,side*.895,1.048,-.466,.162,.064,.014,.005);
@@ -204,6 +237,10 @@ const RallyModel=(()=>{
       const pin=bonnet(.5+side*.31,.606,.006);
       b.bubble(coal,...pin,.067,.021,.085,0,8);
       rod(alum,pin,[pin[0],pin[1]+.018,pin[2]],.009,7);
+      patch(0x35383b,1,10,(u,v)=>bonnet(.5+side*(.422+.029*v+.004*u),v,.004));
+      // Small diagonal flashes carry the door livery over the shoulder.
+      patch(accent,2,7,(u,v)=>bonnet(.5+side*(.321+.047*v+.012*u),.082+.833*v,.006));
+      patch(trim,1,6,(u,v)=>bonnet(.5+side*(.351+.042*v+.006*u),.163+.714*v,.006));
     }
     const hatch=cabin(b,s,sideX);
     if(audi)audiNose(b,s);
@@ -351,14 +388,22 @@ const RallyModel=(()=>{
     const {body:paint,accent}=color,{box,patch,face,rod}=b;
     fascia(b,paint,.644);
     grille(b,[[.394,.625,-2.028,0],[.544,.553,-2.036,.16],[.507,.349,-2.042,.61],
-      [.45,.238,-2.035,.894],[.387,.211,-2.027,1]],paint,.019);
+      [.45,.238,-2.035,.894],[.387,.211,-2.027,1]],coal,.022);
     // The top bar follows the curvature of the grille and tucks under the rings.
     patch(alum,16,1,(u,v)=>{
       const k=2*u-1;
       return [.41*k,.675-.019*v+.004*k*k,-2.017+.013*k*k];
     });
     rings(b,.609,-2.053,.047,-1);
-    box(paint,0,.164,-2.026,.973,.087,.044,.019,.008);
+    box(black,0,.164,-2.026,.973,.087,.044,.019,.008);
+    patch(black,14,2,(u,v)=>{
+      const k=u*2-1;
+      return [.961*k,.102+.006*k*k+.026*v,-2.068+.127*k**4+.26*v];
+    });
+    patch(coal,14,1,(u,v)=>{
+      const k=u*2-1;
+      return [.961*k,.102+.006*k*k-.024*v,-2.068+.127*k**4];
+    });
     for(let i=-3;i<=3;i++){
       const x=i*.132;
       face('grille',[x+.058,.18,-2.052],[x-.058,.18,-2.052],[x-.058,.148,-2.052],[x+.058,.148,-2.052]);
@@ -373,7 +418,25 @@ const RallyModel=(()=>{
       const inner=surround.map(p=>lerp(p,[s*.847,.399,-2.002],.284));
       for(const p of inner)p[2]-=.021;
       face(shade,...inner);
-      b.pipe(paint,[...surround,surround[0]],.016,7);
+      b.pipe(coal,[...surround,surround[0]],.015,6);
+      for(let i=0;i<3;i++){
+        const y=.236+i*.07;
+        patch(carbon,4,1,(u,v)=>[s*(.584+.293*u+.018*i),y+.03*u+.019*v,
+          -2.057+.117*u+.012*i+.011*v]);
+      }
+      patch(black,6,2,(u,v)=>{
+        const x=.457+.491*u;
+        return [s*x,.167-.063*v,-2.046+.099*u*u-.011*v];
+      });
+      patch(accent,6,1,(u,v)=>{
+        const x=.466+.472*u;
+        return [s*x,.105-.017*v,-2.071+.124*(x/.961)**4];
+      });
+      for(let j=0;j<2;j++){
+        const h=.216+j*.104;
+        face(black,[s*.815,h,-1.992],[s*.892,h+.042,-1.839],[s*.963,h+.026,-1.827],[s*.958,h-.013,-1.965]);
+        face(coal,[s*.958,h-.013,-1.965],[s*.963,h+.026,-1.827],[s*.963,h+.007,-1.827],[s*.958,h-.029,-1.965]);
+      }
       rod(coal,[s*.632,.449,-2.035],[s*.592,.268,-2.047],.014,6);
       // Wrap the leading edge of the wing over the bumper, from the hood
       // cut line to the outer shoulder. Keep the arch opening unobstructed.
@@ -492,6 +555,13 @@ const RallyModel=(()=>{
     box(black,0,high+.007,2.012,2*width,.054,.081,.019,.009,-.213);
     panel('wing',2.055,high+.031,high-.018,.409);
     for(const s of sides){
+      // Finite-thickness end caps and a contrasting trailing edge.
+      b.face(accent,[s*.45,high+.031,2.056],[s*(width-.028),high+.031,2.056],
+        [s*(width-.07),high+.014,2.056],[s*.53,high+.014,2.056]);
+      patch(carbon,5,2,(u,v)=>{
+        const h=high-.085+.062*v;
+        return [s*(.295+u*(width-.35)),h+.027*u,1.688-.062*v+.132*u];
+      });
       const x=s*(audi?.48:.363);
       // The hatches have different rakes. Seat both legs of each pylon on
       // the actual glass instead of assuming a common mounting height.
@@ -525,19 +595,56 @@ const RallyModel=(()=>{
     const {box,rod,patch,panel,face}=b,{body:paint,accent,trim}=color;
     b.bumper(paint,1,.906,1.915,.231,.932,.516,.227);
     b.bumper(black,1,.929,1.969,.111,.337,.374,.249);
-    patch(paint,24,5,(u,v)=>{
+    patch(paint,22,7,(u,v)=>{
       const k=u*2-1;
-      return [.89*k,.335+.589*v,1.91-.123*k**4+.007*sin(v*PI)];
+      return [.89*k,.335+.589*v,1.916-.123*k**4+.015*sin(v*PI)+.01*sin(v*PI*4)];
     });
-    panel('grille',1.979,.365,.243,.722,.637);
-    panel('plate',1.934,.625,.526,.156);
-    panel('rear',1.936,.799,.652,.296);
-    if(audi)rings(b,.865,1.943,.032);
-    for(let i=-3;i<=3;i++)if(i)box(coal,i*.206,.188,1.898,.017,.141,.297,0,0,.206);
-    box(carbon,0,.233,1.94,.299,.174,.112,.044,.023);
+    // Fold the tailgate over the number plate and carry the dark lamp
+    // surround across the hatch. Keep the contours readable in chase view.
+    patch(black,14,2,(u,v)=>{
+      const k=2*u-1;
+      return [.789*k,.92+.014*k*k-v*(.106+.038*k*k),1.949-.086*k**4+.004*sin(v*PI)];
+    });
+    patch(coal,16,2,(u,v)=>{
+      const k=2*u-1;
+      return [.745*k,.946+.011*k*k-.028*v,1.968-.074*k**4-.043*(1-v)];
+    });
+    panel('rear',1.948,.796,.665,.264);
+    if(audi)rings(b,.863,1.962,.033);
+    box(coal,0,.574,1.945,.385,.128,.03,.029,.012);
+    panel('plate',1.962,.62,.53,.158);
+    for(const s of sides){
+      const p=(u,v)=>[s*mix(.182,.643,u),.652-.038*u-v*(.156-.126*u),1.951-.016*u+.016*v];
+      patch(paint,5,2,p);
+      patch(trim,5,1,(u,v)=>{
+        const a=p(u,.941+.059*v);a[2]+=.003;return a;
+      });
+      patch(black,1,5,(u,v)=>[s*(.663-.094*v+.008*u),.785-.31*v,1.912+.012*v]);
+    }
+    // A recessed vent and a continuous kick-up at the diffuser. Taper
+    // each strake so it joins the undertray instead of floating below it.
+    patch(black,18,4,(u,v)=>{
+      const k=2*u-1;
+      return [.875*k,.412-.217*v-.062*k*k,1.981-.136*k**4-.042*v];
+    });
+    patch(accent,18,1,(u,v)=>{
+      const k=2*u-1;
+      return [.875*k,.414-.018*v-.062*k*k,1.985-.136*k**4-.002*v];
+    });
+    panel('grille',1.989,.366,.259,.564,.485);
+    for(let i=-3;i<=3;i++)if(i){
+      const x=i*.195;
+      const t=(u,v)=>[x*(1+v*.082),.292-.151*v+.025*u-.041*Math.abs(i)*.3,1.73+.303*u-.027*v];
+      patch(carbon,2,1,t);
+      patch(0x62686a,1,1,(u,v)=>{
+        const a=t(1,v);a[0]+=(u-.5)*.017;return a;
+      });
+    }
+    box(carbon,0,.233,1.969,.299,.174,.112,.044,.023);
     const exhaust=(x,r)=>{
-      rod(alum,[x,.231,1.979],[x,.231,2.051],r,22);
-      rod(shade,[x,.231,2.038],[x,.231,2.054],r-.009,20);
+      patch(0x748797,18,1,(u,v)=>[x+r*cos(2*PI*u),.231+r*sin(2*PI*u),2.023+.032*v]);
+      patch(chrome,18,1,(u,v)=>[x+(r-.01*v)*cos(2*PI*u),.231+(r-.01*v)*sin(2*PI*u),2.056+.003*v]);
+      rod(shade,[x,.231,2.038],[x,.231,2.053],r-.008,14);
     };
     if(audi)for(const s of sides)exhaust(s*.06,.053);
     else exhaust(0,.078);
@@ -545,7 +652,15 @@ const RallyModel=(()=>{
     for(const s of sides){
       const x=s*.613;
       face(paint,[s*.76,.798,1.806],[s*.891,.756,1.727],[s*.907,.276,1.691],[s*.767,.313,1.875]);
-      for(let i=0;i<3;i++)box(trim,s*.824,.429+i*.072,1.819,.169,.034,.12,.01,0,0,s*.492);
+      const vent=(u,v)=>[s*(.699+.158*u-.022*v),.402+.225*v+.041*u,1.952-.113*u+.007*v];
+      patch(black,5,3,vent);
+      for(const edge of [0,1])patch(coal,1,1,(u,v)=>{
+        const p=vent(edge,v);p[2]-=.091*u;return p;
+      });
+      for(let i=0;i<3;i++)patch(carbon,4,2,(u,v)=>{
+        const p=vent(.021+.958*u,.16+i*.256+.085*v);
+        p[2]+=.017-.013*v;return p;
+      });
       b.bubble(accent,s*.79,.388,1.844,.109,.052,.081,0,10);
       if(citroen){
         b.bubble(black,x,.805,1.896,.436,.214,.147,0,16,.59);
@@ -556,9 +671,8 @@ const RallyModel=(()=>{
           const p=line(s,.021+.959*u,.115+.771*v);p[2]+=.005;return p;
         });
       }
-      const l=s<0?-.684:.367,r=s<0?-.367:.684;
-      face('tyre',[l,.51,1.939],[r,.51,1.939],[r,.435,1.939],[l,.435,1.939]);
-      for(const dy of [.42,.483,.546])box(black,.721*s,dy,1.879,.121,.022,.047,.007,0,0,.261*s);
+      const l=s<0?-.596:.332,r=s<0?-.332:.596;
+      face('tyre',[l,.50,1.961],[r,.50,1.961],[r,.438,1.961],[l,.438,1.961]);
     }
     const start=b.vertices();
     for(const s of sides){
@@ -579,7 +693,7 @@ const RallyModel=(()=>{
         }
       }
     }
-    box(hot,0,.949,1.878,.446,.022,.026);
+    box(hot,0,.956,1.963,.446,.02,.024);
     const stop=b.vertices();
     for(const s of sides)box(lens,s*.479,.779,citroen?2.003:1.971,.123,.027,.022,.008,0,s*.151);
     return {brake:[start,stop],reverse:[stop,b.vertices()]};
@@ -587,16 +701,19 @@ const RallyModel=(()=>{
   function suspension(hull,{brake,reverse}){
     let lit=-1;
     const attr=hull.geometry.attributes.color;
-    return r=>{
+    const pose=(r,parked=false)=>{
+      hull.material.userData.vacant.value=parked?1:0;
       hull.rotation.set(r.pitch,0,r.roll);
       hull.position.y=r.rumble*.007*Math.sin(r.elapsed*47);
       const on=r.braking>.12,back=r.gear===0,mode=(back?2:0)+(on?1:0);
       if(lit===mode)return;
       lit=mode;
-      for(let i=brake[0];i<brake[1];i++)attr.setXYZ(i,on?1:.58,on?.215:.017,on?.075:.012);
+      for(let i=brake[0];i<brake[1];i++)attr.setXYZ(i,on?1:.58,on?.148:.012,on?.05:.009);
       for(let i=reverse[0];i<reverse[1];i++)attr.setXYZ(i,back?.95:.185,back?1:.18,back?1:.17);
       attr.addUpdateRange?.(brake[0]*3,3*(reverse[1]-brake[0]));attr.needsUpdate=true;
     };
+    pose({pitch:0,roll:0,elapsed:0,rumble:0,gear:1,braking:0},true);
+    return pose;
   }
   // The inside of each wheel is a dark brake shield. Turn the left instances
   // outwards instead of drawing a detailed second set of spokes inside the car.
@@ -608,19 +725,19 @@ const RallyModel=(()=>{
     const rings=[
       [-.105,.035,black],[-.105,.294,rubber],[-.082,.332,0x26241f],
       [-.061,.335,0x282621],[.063,.335,0x252421],[.087,.33,0x383329],
-      [.103,.31,0x292825],[.108,.295,0x1e1d1c],[.107,.266,0x2f2c27],
-      [.104,.246,black],[.11,.24,edge],[.108,.224,alloy],[.077,.216,coal],
-      [.052,.212,black],[.044,.18,0x696562],[.044,.162,0x868683],[.044,.069,0x45494e]
+      [.106,.295,0x18191c],[.105,.269,0x343336],
+      [.104,.246,black],[.11,.24,edge],[.108,.224,alloy],[.052,.212,black],
+      [.044,.18,0x595a58],[.044,.165,0x848486],[.044,.069,0x383d40]
     ];
     for(let j=1;j<rings.length;j++){
-      const [x,r]=rings[j-1],[u,q,c]=rings[j];annulus(c,1,x,u,r,q,light?19:28);
+      const [x,r]=rings[j-1],[u,q,c]=rings[j];annulus(c,1,x,u,r,q,light?18:26);
     }
     const spokes=audi?10:toyota?8:12;
     for(let i=0;i<spokes;i++){
       const a=i*2*PI/spokes;
       const count=audi?2:1;
       for(let j=0;j<count;j++){
-        const offset=audi?(j?.089:-.089):.035;
+        const offset=audi?(j?.114:-.06):.086;
         const spoke=(r,t,x)=>[x,r*cos(a+t),r*sin(a+t)];
         const w=audi?.043:.071;
         const top=[spoke(.064,-.095,.082),spoke(.23,offset-w,.102),spoke(.233,offset+w,.102),spoke(.067,.108,.082)];
@@ -633,11 +750,11 @@ const RallyModel=(()=>{
     }
     if(!light)for(let j=0;j<6;j++){
       const a=j*PI/3,y=.051*cos(a),z=.051*sin(a);
-      box(coal,.091,y,z,.018,.014,.014,0,0,a);
+      box(alum,.091,y,z,.018,.014,.014,0,0,a);
     }
     rod(alloy,[.034,0,0],[.089,0,0],.077,light?8:14);
     rod(alum,[.089,0,0],[.096,0,0],.037,light?7:12);
-    rod(black,[.096,0,0],[.099,0,0],.028,light?7:10);
+    rod(0x9d2b21,[.096,0,0],[.099,0,0],.028,light?7:10);
     return b.geometry();
   }
   return {body,wrap,wheel,suspension};

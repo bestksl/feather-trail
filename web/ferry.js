@@ -175,7 +175,7 @@ const Ferry=(()=>{
     return {...land,blocksBoat:craft.blocks,tick(t,lens,reduce){
       land.tick(t,lens,reduce,!!voyage);
       craft.tick(t,lens,reduce,voyage?.astern?-voyage.speed:voyage?.speed||0);
-      if(!voyage&&!cam.ride&&!hold&&near()&&!dialog.open){
+      if(!voyage&&!cam.ride&&!cam.bio&&!hold&&near()&&!dialog.open){
         const pilot=craft.boat.userData.captain;
         if(pilot)pilot.getWorldPosition(marker);
         else marker.set(0,2.36,1.25).applyMatrix4(craft.boat.matrixWorld);
@@ -246,6 +246,7 @@ const Ferry=(()=>{
     voyage={...route,deck,index,astern:route.back>0,dwell:0,done:false,wait:false,speed:0,distance:0,time:0,resume:1,yaw};
     Object.assign(cam,{pitch:-.098,yaw,blocked:false,sway:0,bob:0,velocityX:0,velocityZ:0,
       crouched:false,stance:0,y:2.4,flushRadius:5.2});
+    if(typeof Rescue!=='undefined')Rescue.ferry(port,true);
     status();step(0);paint(true);
     toast(deck?(route.back?'倒船离泊':'游船开航')+' · 沿两侧走到后甲板，下楼进客舱':'周船长 · 开船喽！想拍水鸟就叫我停船。',3200);
   }
@@ -253,6 +254,7 @@ const Ferry=(()=>{
     if(!voyage||dialog.open||hold||travel)return;
     if(voyage.done){
       port=1-port;voyage=null;dockSelected();status();
+      if(typeof Rescue!=='undefined')Rescue.ferry(port,false);
       settle(...stops[port][0].slice(1,5));
       toast(port?'已登岛 · 沿石路上山，或点小地图去文峰塔、圣妃庙':'回到中庙 · 点小地图逛老街、昭忠祠和红石矶',3100);
       return;
@@ -341,7 +343,7 @@ const Ferry=(()=>{
     return Waypoint.pin((u*600-X(0))/scale,(v*600-Z(0))/scale);
   }
   function open(guide=false){
-    if(!ready||dialog.open||hold||travel||cam.place!==6)return;
+    if(!ready||dialog.open||hold||travel||cam.bio||cam.place!==6)return;
     show(guide===true);
   }
   function show(guide){

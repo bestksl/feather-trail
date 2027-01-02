@@ -169,6 +169,7 @@ const Macro=(()=>{
     FieldInsects.seek(request.id);
   }
   function switchToMacro(point=null){
+    if(cam.bio){toast('收回设备后可拍摄微距');return}
     if(KitSwap.busy||active||dialog.open)return;
     if(!ready||cam.ride||cam.aboard||LiveRoom.self||shooting){
       if(cam.ride||cam.aboard)toast('下车或上岸后，沿路边花草找虫');
@@ -238,7 +239,15 @@ const Macro=(()=>{
       blend(start*(1-dip));stage.setCamera(view);paint();
     });
   }
+  function albumReady(){
+    return archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
+  }
+  async function albumPhoto(id,insect,place){
+    await albumReady();
+    return MacroAlbum.lookup(id,insect,place);
+  }
   function enter(){
+    if(cam.bio){toast('收回设备后可拍摄微距');return false}
     if(active)return true;
     if(shooting||cam.ride||LiveRoom.self){
       if(dialog.open)dialog.close();
@@ -250,8 +259,7 @@ const Macro=(()=>{
     raisedView=ready&&hold?{yaw:travel?.yaw??cam.yaw,pitch:travel?.pitch??cam.pitch}:null;
     if(ready){exitRoam();releaseAll();dismissReceipt();hideTips();Atlas.hideNote();ready=false}
     active=true;session++;
-    archiveReady??=MacroAlbum.init(species,seek,resume,id=>MacroStage.thumbnail(id));
-    archiveReady.then(progress);
+    albumReady().then(progress);
     for(const el of camera.children)if(el!==root&&el.id!=='macroArchive'&&el.id!=='frameRate'&&el.id!=='clipSave'&&!el.inert){
       el.inert=true;blocked.push(el);
     }
@@ -553,7 +561,7 @@ const Macro=(()=>{
     track.aim(stage,view,subject);focus();status();
     if(!af.hit){mark(subject.airborne?'滑动跟住昆虫，绿框亮起再拍':'轻点虫身重新对焦',1200);return}
     if(!locked()){mark('等对焦框变绿再按快门',900);return}
-    const from=session,hit=af.hit,time=Date.now();
+    const from=session,hit=af.hit,time=Date.now(),mail=PostOffice.frame(true);
     const photo={id:'micro-'+time,insect:hit.spot.id,place:site,time,mm:view.mm,body:CameraKit.macro.body.id,
       aperture,ratio:view.ratio,distance:+(hit.distance/10).toFixed(1),speed:speed(),iso:iso(),...calculate(hit)};
     if(hit.spot.airborne)photo.flight=hit.spot.phase;
@@ -567,7 +575,10 @@ const Macro=(()=>{
       Object.assign(photo,stage.snapshot(width,Math.round(width/view.aspect),af.depth,aperture,continuous));
       CameraPower.spend();window.PlayerActivity?.stage?.('shot');
       if(!CameraPower.left)track.burst=null;
-      const result=await MacroAlbum.save(photo);
+      const result=await MacroAlbum.save(photo,{withId:true});
+      photo.id=result.id;
+      const traced=from===session&&Rescue.macro(photo);
+      if(!result.transient)PostOffice.commit(mail,photo);
       if(!active||from!==session)return;
       if(result.transient)track.burst=null;
       progress();if(result.first||result.record)audio.success();
@@ -577,7 +588,7 @@ const Macro=(()=>{
       r.querySelector('img').src=photo.thumb;
       const record=result.first?'新图鉴':result.record?'新纪录':'已保存';
       r.querySelector('span').innerHTML='<b>'+species[photo.insect].name+(photo.flight?' · 飞版':'')+'　'+photo.score+' 分</b><small>'+
-        (result.transient?'仅本次有效，请及时备份':record+' · '+photo.note)+'</small>';
+        (traced==='patrol'?'已记录昆虫 · 回到巡护查看进度':traced==='stamp'?'巡护委托已完成 · 回到主线读回信':traced?'找到食痕 · 收起微距，点「主线」翻看叶背':result.transient?'仅本次有效，请及时备份':record+' · '+photo.note)+'</small>';
       r.classList.toggle('temporary',!!result.transient);
       r.hidden=false;clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>r.hidden=true,5200);
     }catch(error){
@@ -651,5 +662,5 @@ const Macro=(()=>{
       i:()=>{if(!wide)$('microAperture').click()},'?':()=>tips(true)}[k];
     if(action)action();
   }
-  return {init,switchToMacro,updateKit,close,get saving(){return saving},get active(){return active}};
+  return {init,switchToMacro,updateKit,albumPhoto,close,get saving(){return saving},get active(){return active}};
 })();

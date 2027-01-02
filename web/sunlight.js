@@ -15,12 +15,13 @@ const FieldLight=(()=>{
   const shared=`
     varying vec2 uv0;
     uniform sampler2D colour,air,grain;
-    uniform highp sampler2D zScene,zSun;
+    uniform highp sampler2D zScene;
+    uniform highp sampler2DShadow zSun;
     uniform mat4 inverseClip,shadowClip;
     uniform vec3 eye,sun,tint;
     uniform vec2 pixel,subPixel;
     uniform float seconds,power,forwardGain,forest,leafTurn;
-    uniform bool trail,wideLight;
+    uniform bool trail;
     vec3 pointAt(vec2 uv){
       vec4 w=inverseClip*vec4(uv*2.-1.,texture2D(zScene,uv).r*2.-1.,1.);
       vec3 p=w.xyz/w.w;
@@ -30,18 +31,19 @@ const FieldLight=(()=>{
       return p;
     }
     float lightAt(vec3 q){
-      float dep=texture2D(zSun,q.xy).r;
-      return smoothstep(-.00035,.00047,dep-q.z+.00062);
+      // Compare four adjacent depths before filtering, in one hardware tap.
+      // Interpolating depth itself leaks light around thin branches.
+      return texture(zSun,vec3(q.xy,q.z-.00062));
     }
     vec2 gaps(vec2 uv){
       vec2 wind=vec2(seconds*.00023,0.);
       // Keep the gaps between shafts fixed as the sun camera recentres.
       vec4 g=texture2D(grain,(uv-.5*shadowClip[3].xy+wind)*.51);
-      float gap=.6*g.x+.4*g.y;
+      float gap=.58*g.x+.42*g.y;
       // The remaining two channels describe opposite edges of each
       // opening. Flutter changes their balance, not the sun's direction.
-      float slit=gap+.21*(mix(g.b,g.a,leafTurn)-.5);
-      return vec2(smoothstep(.23,.76,gap),smoothstep(.536,.754,slit));
+      float slit=gap+.17*(mix(g.b,g.a,leafTurn)-.5);
+      return vec2(smoothstep(.31,.76,gap),smoothstep(.55,.735,slit));
     }
   `;
   // Integrate only the first 32 metres. The low resolution buffer carries
@@ -58,36 +60,44 @@ const FieldLight=(()=>{
       if(d<3.||(forest<=0.&&facing<.42)){
         gl_FragColor=vec4(0.,0.,d/32.,0.);return;
       }
-      float stride=d/float(samples);
+      float stepUV=1./float(samples);
+      float stride=d*stepUV;
       float span=16.+16.*smoothstep(.10,.42,facing);
       vec3 from=(shadowClip*vec4(eye,1.)).xyz*.5+.5;
-      vec3 inc=(shadowClip*vec4(ray,0.)).xyz*.5*stride;
-      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
-      vec3 q=from+inc*jitter;
+      vec3 axis=(shadowClip*vec4(ray,0.)).xyz*.5;
+      // Near the optical axis successive samples cover nearly the
+      // same leaf. A shallower dither there avoids granular moving edges.
+      float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      float jitter=.5+(noise-.5)*mix(1.,.53,smoothstep(.80,1.,facing));
       float sum=0.,reach=0.,total=0.,core=0.;
       for(int i=0;i<24;i++){
         if(i>=samples)break;
-        float t=(float(i)+jitter)*stride;
+        // Spend more of the same sample budget near the viewer. The
+        // derivative compensates for the widening intervals in the distance.
+        float u=(float(i)+jitter)*stepUV;
+        float t=d*u*(.56+.44*u);
         if(t>span)break;
+        vec3 q=from+axis*t;
         float edge=1.-smoothstep(.39,.50,max(abs(q.x-.5),abs(q.y-.5)));
-        float f=smoothstep(.25,2.,t)*exp2(-.091*t)*edge;
+        float f=smoothstep(.25,2.,t)*exp2(-.091*t)*edge*(.56+.88*u);
         float lit=f*lightAt(q);
         vec2 gap=gaps(q.xy);
         sum+=lit*(.08+.92*gap.x);
         reach+=lit;
         total+=f;
         core+=lit*gap.y*smoothstep(1.25,4.65,t)*(1.-smoothstep(span-4.,span,t));
-        q+=inc;
       }
       // A shaft needs both shade and light. Suppress unbroken sun over
       // clearings, then roll off the brightest cores instead of clipping.
       float broken=1.-smoothstep(.53,.97,reach/max(total,.001));
-      float flux=max(0.,core-.091*reach)*stride*.57;
+      float flux=max(0.,core-.086*reach)*stride*.67;
       float beam=broken*mix(.53,1.,smoothstep(-1.,.1,facing))*flux/(1.+flux);
       // Keep the gaps between neighbouring shafts dark. On the smaller
       // trails the painted sky already includes its own forward glow.
       beam*=.27+.73*smoothstep(.02,.30,beam);
-      float fill=wideLight?1.:.12+.88*broken;
+      // Unbroken sunlight has almost no visible path. Keep a hint of
+      // warm air in a clearing without laying haze over open water.
+      float fill=.12+.88*broken;
       gl_FragColor=vec4(vec2(sum,reach)*stride*.073*fill,d/32.,beam);
     }`;
   const resolve=shared+`
@@ -104,7 +114,9 @@ const FieldLight=(()=>{
         vec2 flip=vec2(subPixel.x,-subPixel.y);
         vec3 aa=texture2D(colour,uv0+subPixel).rgb+texture2D(colour,uv0-subPixel).rgb+
           texture2D(colour,uv0+flip).rgb+texture2D(colour,uv0-flip).rgb;
-        c=mix(c,.25*aa,.34);
+        vec3 residual=abs(c-.25*aa);
+        float edge=max(residual.r,max(residual.g,residual.b));
+        c=mix(c,.25*aa,.32*smoothstep(.016,.135,edge));
       }
       // Maps already shade the ground and fog the distance. The sun
       // depth atlas only lights air, never projects its texels on the path.
@@ -117,8 +129,9 @@ const FieldLight=(()=>{
           if(economy&&j>=2)break;
           vec2 v=economy?vec2(float(j)-.5):vec2(float(j-2*(j/2)),float(j/2))-.5;
           vec4 sampleAir=texture2D(air,uv0+v*pixel);
-          float w=1./(.07+abs(sampleAir.b-limit));
-          beam+=vec3(max(0.,sampleAir.r-.22*sampleAir.g),sampleAir.a,1.)*w;
+          float dz=abs(sampleAir.b-limit);
+          float w=1./(.004+dz*dz);
+          beam+=vec3(max(0.,sampleAir.r-.29*sampleAir.g),sampleAir.a,1.)*w;
         }
         float angle=smoothstep(.46,1.,facing);
         // The wide view keeps its distance fade. Light integrated in the
@@ -126,9 +139,17 @@ const FieldLight=(()=>{
         // Applying the long-range fade to it outlines every leaf at night.
         float forward=forwardGain*angle*angle*beam.x*(1.-.80*smoothstep(45.,180.,d));
         float local=power*forest*beam.y*smoothstep(-.54,.02,ray.y);
+        // A face-on shaft foreshortens to a bright opening, not a
+        // luminous sheet. Keep the sun disc in the sky shader, separate
+        // from the scattered light in front of foliage and wildlife.
+        float crossLight=smoothstep(.0006,.043,1.-facing);
         float shaft=smoothstep(3.5,14.,d)*(forward+local)/max(.001,beam.z);
+        shaft*=.38+.62*crossLight;
+        float luminance=dot(c,vec3(.22,.71,.07));
+        float contrast=.61+.39*smoothstep(.008,.095,luminance);
+        float scatter=shaft/(1.+1.23*shaft);
         vec3 room=max(vec3(0.),vec3(1.)-c);
-        c+=tint*room*shaft;
+        c+=tint*room*contrast*scatter;
       }
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
@@ -149,6 +170,8 @@ const FieldLight=(()=>{
     const res=mobile?768:1024;
     const shade=new T.WebGLRenderTarget(res,res);
     shade.depthTexture=new T.DepthTexture(res,res);
+    shade.depthTexture.compareFunction=T.LessEqualCompare;
+    shade.depthTexture.minFilter=shade.depthTexture.magFilter=T.LinearFilter;
     const fog=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
     const reflected=new T.WebGLRenderTarget(1,1,{colorSpace:T.SRGBColorSpace});
     const sunCamera=new T.OrthographicCamera(-40,40,40,-40,.15,125);
@@ -169,15 +192,17 @@ const FieldLight=(()=>{
     }
     const noise=new T.DataTexture(data,size,size);
     noise.wrapS=noise.wrapT=T.RepeatWrapping;
-    noise.magFilter=T.LinearFilter;noise.minFilter=T.LinearMipmapLinearFilter;
-    noise.generateMipmaps=true;noise.needsUpdate=true;
+    // Ray jitter is not a texture footprint. Implicit mip selection
+    // would blur adjacent gaps together as the view pans.
+    noise.magFilter=noise.minFilter=T.LinearFilter;
+    noise.generateMipmaps=false;noise.needsUpdate=true;
     const u={};
     for(const [name,value] of Object.entries({
       colour:null,zScene:null,zSun:shade.depthTexture,air:fog.texture,grain:noise,
       inverseClip:new T.Matrix4(),shadowClip:new T.Matrix4(),eye:camera.position,
       sun,pixel:new T.Vector2(),subPixel:new T.Vector2(),seconds:0,samples:16,
-      power:night?.105:cold?.39:(wide||place===6)?.56:.37,
-      forwardGain:0,forest:0,leafTurn:.5,tint,trail:!!splats,wideLight:wide,economy:false
+      power:night?.16:cold?.52:(wide||place===6)?.76:.49,
+      forwardGain:0,forest:0,leafTurn:.5,tint,trail:!!splats,economy:false
     }))u[name]={value};
     function pass(fragmentShader,name){
       const plane=new T.Mesh(quad,new T.ShaderMaterial({uniforms:u,vertexShader,fragmentShader,
@@ -246,7 +271,7 @@ const FieldLight=(()=>{
     }
     function draw(t,source,reduced,dynamic,forest=0,present){
       u.forest.value=forest;
-      u.forwardGain.value=wide?(cold?.78:1.12):forest*(night?.067:cold?.30:.39);
+      u.forwardGain.value=wide?(cold?.45:.62):forest*(night?.067:cold?.22:.30);
       const pos=camera.position;
       // Anchored in the world, independent of yaw. A turn in place costs
       // no extra shadow pass, and the active volume fits inside the atlas.

@@ -66,6 +66,7 @@ window.LiveRoom=(()=>{
     departures={};offset=NaN;prevPose='';lastAt=lastSent=0;
     if(joined){
       Waypoint.clear();FieldDrive.reset();Scouting.state();PeerDemo.online(false);controls();FieldAccount.refresh();
+      window.PostOffice?.paint();
       if(dialog.open&&(dialog.matches('.livePanel,.liveStandings,.portraitDialog,.skinDialog')))dialog.close();
       if(cam.place>=4&&ready)FieldMap.paint(cam,true);
     }

@@ -310,7 +310,7 @@ const BirdFlight=(()=>{
       const launch=4*enter*(1-enter),lag=tip-shoulder;
       // Tail opens as the bird pushes off. Brake against the air before
       // touching down, then gather the fan at contact. Steer into a bank.
-      const fan=.94*flare*(.24+.76*leave)+.48*launch+.54*abs(bank)+.1*lag;
+      const fan=.94*flare*(.24+.76*leave)+.48*launch+.54*abs(bank)+.1*lag+(action.fan||0);
       const rudder=(longTail?.132:gull?.078:.088)*bank;
       const tailY=.019*tip+.021*lag-.096*flare-.054*launch+(gull?.034*(action.pitch||0):0);
       // Write the torso only at contact and once to restore its bind
@@ -381,6 +381,14 @@ const BirdFlight=(()=>{
   }
   const basis=new T.Matrix4(),axis=new T.Vector3(),up=new T.Vector3(),across=new T.Vector3();
   const view=new T.Matrix4(),point=new T.Vector3();
+  // Use the head's local axes. A bird can look back over its shoulder;
+  // the direction of travel alone cannot tell us which pupil we can see.
+  const skullInverse=new T.Quaternion();
+  function skullView(rig,skull,camera,unit){
+    return point.copy(camera.position).sub(rig.origin).applyQuaternion(skullInverse.copy(rig.q).invert())
+      .addScaledVector(skull.position,-unit).normalize().applyQuaternion(skullInverse.copy(skull.quaternion).invert());
+  }
+  function behindHead(lateral,forward){return abs(lateral)<.36&&forward<-.5}
   function project(r,a,camera,cam,focal,length,footX,footY,baseHeight,contact){
     const motion=a.action||{};
     const mix=(motion.enter??1)*(motion.leave??1);
@@ -405,7 +413,8 @@ const BirdFlight=(()=>{
     // eyes exchange sides. A hard sign change here makes AF jump.
     if(seated)point.set(contact.ex,contact.ey,contact.ez).lerp(r.origin,mix).sub(camera.position).negate();
     else point.copy(camera.position).sub(r.origin);
-    const near=clamp(point.normalize().dot(across)/.24,-1,1);
+    const lateral=point.normalize().dot(across),near=clamp(lateral/.24,-1,1);
+    const hidden=behindHead(lateral,point.dot(axis));
     r.origin.addScaledVector(axis,(.5-r.head)*length);
     if(!motion.plunge)r.origin.y+=motion.impact==null?baseHeight*.37+.09*length:.22*length;
     if(seated){
@@ -417,9 +426,9 @@ const BirdFlight=(()=>{
       rest.add(axis.set(a.x,a.y,a.z)).sub(eye.applyQuaternion(r.q).multiplyScalar(length));
       r.origin.lerp(rest,1-mix);
     }
-    return projectMesh(r,camera,cam,focal,length,0,r.eyeY,eyeZ*near);
+    return projectMesh(r,camera,cam,focal,length,0,r.eyeY,eyeZ*near,hidden);
   }
-  function projectMesh(r,camera,cam,focal,length,ex,ey,ez){
+  function projectMesh(r,camera,cam,focal,length,ex,ey,ez,eyeHidden=false){
     view.compose(r.origin,r.q,point.setScalar(length)).premultiply(camera.matrixWorldInverse);
     const m=view.elements,v=r.geometry.attributes.position.array;
     let left=Infinity,right=-Infinity,sy=Infinity,bottom=-Infinity;
@@ -434,7 +443,7 @@ const BirdFlight=(()=>{
     const sw=right-left,sh=bottom-sy;
     const eye=point.set(ex,ey,ez).applyMatrix4(view);
     const scale=focal/max(.015,-eye.z);
-    return {left,sy,sw,sh,cx:(left+right)*.5,cy:(sy+bottom)*.5,depth:-eye.z,
+    return {left,sy,sw,sh,cx:(left+right)*.5,cy:(sy+bottom)*.5,depth:-eye.z,eyeHidden,
       visible:eye.z<-.08&&right>0&&left<cam.w&&bottom>0&&sy<cam.h,
       eye:[clamp((cam.w/2+eye.x*scale-left)/sw,.001,.999),clamp((cam.h/2-eye.y*scale-sy)/sh,.001,.999)]};
   }
@@ -590,7 +599,6 @@ const BirdFlight=(()=>{
       const g=a.gait,{heading,dip,hop,swallow=0,alert=0,load=0,husk=0,scan=0}=g;
       const unit=k*length;
       rig.origin.set(a.x,a.y-(g.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
-      const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
       groundBeat(beat,g,unit,id===1);
       const {sway,rise,drive,brake,reach:thrust,sweep,lag,breath}=beat;
       const hipY=f.foot-hy-f.knee*dip-16*hop+5*alert-13*load;
@@ -634,7 +642,7 @@ const BirdFlight=(()=>{
       skull.position.set(dx*c-dy*s+f.pivot*(1-dip)+thrust+11*(g.inspect||0)-9*sweep,
         dx*s+dy*c+hipY+7*swallow-18*(g.inspect||0)+rise+.42*breath,2*sway);
       // These rotations also drive the pupil, bill and food contact below.
-      skull.rotation.set(.1*scan,.32*scan,(slope-f.probe)*dip+.34*swallow+.18*alert-.012*rise-.12*husk-.11*load-.23*(g.inspect||0)+.09*(g.shake||0));
+      skull.rotation.set(.1*scan+.26*(g.cheek||0),.32*scan+.19*(g.cheek||0),(slope-f.probe)*dip+.34*swallow+.18*alert-.012*rise-.12*husk-.11*load-.23*(g.inspect||0)+.09*(g.shake||0));
       if(a.notice){
         skull.position.y+=7*a.notice.amount;
         skull.rotation.y-=.86*a.notice.yaw;skull.rotation.z+=.47*a.notice.pitch;
@@ -669,8 +677,9 @@ const BirdFlight=(()=>{
       }
       rig.mouth.set((bx-cx)*.45,(cy-by)*.45,0).applyMatrix4(skull.matrix).multiplyScalar(k);
       rig.bill.set(bx-cx,cy-by,0).applyMatrix4(skull.matrix).multiplyScalar(unit).applyQuaternion(rig.q).add(rig.origin);
+      const look=skullView(rig,skull,camera,unit),side=look.z<0?-1:1;
       v.set(ex-cx,cy-ey,ez*side).applyMatrix4(skull.matrix).multiplyScalar(k);
-      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
+      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z,behindHead(look.z,look.x));
     };
     return rig;
   }
@@ -757,7 +766,6 @@ const BirdFlight=(()=>{
     rig.project=(a,camera,cam,focal,length)=>{
       const {dip,hop,heading,nurse,swallow=0}=a.gait;
       rig.origin.set(a.x,a.y-(a.gait.clearance||0),a.z);rig.q.setFromAxisAngle(vertical,-heading);
-      const side=point.copy(camera.position).sub(rig.origin).dot(across.set(-sin(heading),0,cos(heading)))<0?-1:1;
       groundBeat(beat,a.gait,length,false);
       const {sway,rise,drive,brake,reach,sweep,lag,breath}=beat;
       const angle=.62-(nurse?.715:1.01)*dip+.13*hop+.09*swallow;
@@ -793,7 +801,10 @@ const BirdFlight=(()=>{
         .607-(nurse?.281:.401)*dip+.018*hop+.003*rise+.001*breath,.004*sway);
       // Listen with one side of the head, then rake backwards with the
       // bill. The eye and beak below are sampled from this same bone.
-      const {cock=0,flick=0}=a.gait;
+      const {cock=0,flick=0,inspect=0}=a.gait;
+      skull.position.x+=.051*inspect;
+      skull.position.y-=.049*inspect;
+      skull.position.z+=.019*cock;
       skull.rotation.set(.41*cock,.22*cock-.29*flick,.03-(nurse?.827:1.126)*dip-.18*abs(cock)+.12*flick);
       // Keep the cheek ahead of the breast when pulling back a leaf.
       skull.position.x-=.041*flick;skull.position.y-=.064*abs(cock)+.076*flick;
@@ -828,8 +839,9 @@ const BirdFlight=(()=>{
       p.needsUpdate=true;
       rig.mouth.set(.098,.006,0).applyMatrix4(skull.matrix);
       rig.bill.set(.231,-.003,0).applyMatrix4(skull.matrix).multiplyScalar(length).applyQuaternion(rig.q).add(rig.origin);
+      const look=skullView(rig,skull,camera,length),side=look.z<0?-1:1;
       v.set(.03,.025,.11*side).applyMatrix4(skull.matrix);
-      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z);
+      return projectMesh(rig,camera,cam,focal,length,v.x,v.y,v.z,behindHead(look.z,look.x));
     };
     return rig;
   }
@@ -916,7 +928,7 @@ const BirdFlight=(()=>{
   // mouth, bill and prey retain their scale on both the live and print pass.
   function morsel(id){
     const grain=id===4,fly=id===1;
-    const colour=grain?0xddad56:fly?0x363129:id===22?0xaa6650:0xd8b36d;
+    const colour=grain?0xddad56:fly?0x363129:id===22?0xaa6650:id===10?0x9cbe5a:0xd8b36d;
     const material=new T.MeshBasicMaterial({color:colour,side:T.DoubleSide});
     const geometry=new T.SphereGeometry(1,8,grain?5:10);
     const food=new T.Mesh(geometry,material);
@@ -935,7 +947,7 @@ const BirdFlight=(()=>{
     }
     food.name=grain?'草籽':fly?'小飞虫':id===22?'蚯蚓':'幼虫';
     food.userData.hold=(bird,bite)=>{
-      const {gait,rig}=bird;
+      const {gait=bird.nibble,rig}=bird;
       food.visible=true;
       food.position.copy(rig.bill).sub(rig.origin).multiplyScalar(1/bird.length);
       const x=food.position.x,z=food.position.z;
@@ -993,13 +1005,15 @@ const BirdFlight=(()=>{
     // One batch, including the bent hocks and splayed yellow toes. Solve
     // in metres so the legs don't mirror or rotate with the fishing pose.
     const legs=new T.InstancedMesh(new T.CylinderGeometry(.81,1,1,8),
-      new T.MeshBasicMaterial(),12);
+      new T.MeshBasicMaterial(),13);
     legs.frustumCulled=false;legs.matrixAutoUpdate=false;
     legs.instanceMatrix.setUsage(T.DynamicDrawUsage);
     const joint=new T.Object3D(),up=new T.Vector3(0,1,0),delta=new T.Vector3();
     const hip=new T.Vector3(),heel=new T.Vector3(),foot=new T.Vector3(),toe=new T.Vector3();
     const color=new T.Color();
     for(let i=0;i<12;i++)legs.setColorAt(i,color.setHex([0x35322e,0x232423,0xb89137,0xdbaf48,0xcaa342,0xa48138][i%6]));
+    legs.setColorAt(12,color.setHex(0x0a83ce));
+    const bandA=new T.Vector3(),bandB=new T.Vector3();
     let k;
     function segment(from,to,r){
       delta.subVectors(to,from);
@@ -1041,6 +1055,9 @@ const BirdFlight=(()=>{
         heel.x-=dx*back;heel.z-=dz*back;
         heel.y=hip.y-clamp(drop*along+flex*run/span,drop*.29,drop*.63);
         segment(hip,heel,.012*size);segment(heel,foot,.0095*size);
+        if(!i&&b.water.ring){
+          bandA.lerpVectors(foot,heel,.42);bandB.lerpVectors(foot,heel,.61);
+        }
         // The three front toes gather and point down as the foot clears
         // the water, then open before contact. The short hind toe trails.
         const fold=f.lift*(.7-.25*clamp(run/(.17*size),-1,1));
@@ -1051,6 +1068,8 @@ const BirdFlight=(()=>{
           segment(foot,toe,.005*size);
         }
       }
+      if(b.water.ring)segment(bandA,bandB,.017*size);
+      legs.count=k;
       legs.instanceMatrix.needsUpdate=true;
     };
   }
@@ -1294,13 +1313,16 @@ const BirdFlight=(()=>{
         look.aim=clamp(Math.atan2(sin(angle),cos(angle)),-3.05,3.05);
       }
       const swing=sin(f*PI),tilt=look?.settle||0,push=motion?1-open:load;
-      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt-tiltForward*.81,
-        rest+(look?.aim||0)*f-.052*tilt+.24*open,(look?.roll||0)*f-.069*swing+.123*tilt,'YXZ'));
+      const idle=look?.listen,weight=idle?(1-f)*(1-push):0;
+      rotation.setFromEuler(angles.set((look?.pitch||0)*f+.045*swing+.027*tilt-tiltForward*.81+(idle?.pitch||0)*weight,
+        rest+(look?.aim||0)*f-.052*tilt+.24*open+(idle?.yaw||0)*weight*2.4,
+        (look?.roll||0)*f-.069*swing+.123*tilt+(idle?.roll||0)*weight,'YXZ'));
       // Lean towards the near shoulder on the turn, then settle back
       // into the ruff. Feet and folded wings remain planted on the perch.
       const lean=f*ease((look?.pitch||0)/.36);
       neckBase.set(23+24*swing+5*f,(foot-eyeY)*crouch+5+8*swing+f*(9+(look?.lift||0)*43)-5*tilt+19*lean-58*push,
         -24+63*f+24*lean-62*push).multiplyScalar(1/size);
+      if(weight){neckBase.x+=idle.slide*weight;neckBase.y+=idle.lift*weight}
       // AF and capture may project the same pose several times. Only
       // upload the moving part, and skip the upload while the bird rests.
       if(!rotation.equals(lastRotation)||!neckBase.equals(lastBase)){
@@ -1387,7 +1409,8 @@ const BirdFlight=(()=>{
   }
   function headRig(id,eye,aspect,face,foot){
     const [ex,ey]=eye,other=otherPupil(id),disc=!!other;
-    const radius=disc?.22:clamp(ey*aspect*.91,.071,.173);
+    const owl=owlScore[id]!=null;
+    const radius=disc?.22:id===418?.15:clamp(ey*aspect*.91,owl?.147:.071,owl?.185:.173);
     const cx=disc?.708:ex-face*radius*.29;
     // Skull cross sections (u, depth). The two three-quarter views have
     // a visible far eye. Rotate the cheek, bill and far brow together.
@@ -1396,7 +1419,7 @@ const BirdFlight=(()=>{
       [0,ex-radius*2,ex-radius,ex,ex+radius,ex+radius*2,1]
         .filter((x,i)=>i===0||i===6||x>0&&x<1)
         .map(x=>[x,radius*max(0,1-((x-cx)/(1.8*radius))**2)]);
-    const n=section.length,throat=disc?ey+.264:min(.65,ey+1.52*radius/aspect);
+    const n=section.length,throat=disc?ey+.264:id===418?.51:min(.65,ey+1.52*radius/aspect);
     const rows=[0,ey*.58,ey,...[.2,.4,.6,.8,1].map(f=>blend(ey,throat,f)),1];
     // Split the legs from the trunk of the body. The ankle row stays
     // locked to the branch while the torso rotates above bent legs.
@@ -1415,12 +1438,13 @@ const BirdFlight=(()=>{
     const eyeOut=[ex,ey],far=other?.slice();
     const farAnchor=disc?2*n+section.findIndex(([x])=>x===other[0]):0;
     let spring=false;
-    function project(yaw,pitch,roll,lift,hop){
+    function project(yaw,pitch,roll,lift,hop,slide=0,ears=0){
       spring=!!hop;
       const cy=cos(yaw),sy=sin(yaw),cp=cos(pitch),sp=sin(pitch),cr=cos(roll),sr=sin(roll);
       let k=0;
       for(const v of rows){
-        const f=ease((throat-v)/(throat-ey)*(disc?2.15:1.23));
+        const f=ease((throat-v)/(throat-ey)*(disc?1.35:1.23));
+        const tip=ears?ears*ease(1-v/(ey*.78)):0;
         for(const [u,depth] of section){
           const x=u-cx,y=(v-ey)*aspect;
           // Ear tufts sit above the curved face. The short bill projects
@@ -1428,10 +1452,11 @@ const BirdFlight=(()=>{
           const bill=disc?ease((v-ey-.02)/.075)*ease((u-.78)/.045)*ease((.936-u)/.058):0;
           const cheek=disc?blend(.116,depth,ease(v/ey)):depth;
           const z=blend(cheek,.187,bill);
-          const w=f*(disc?1:ease(2.25-abs(x)/radius));
+          const w=f*(disc?ease((u-.11)/.42):ease(2.25-abs(x)/radius));
+          const ear=tip*ease((abs(x)-.035)/.11);
           const side=x*cy-sy*z,down=y*cp+sp*(x*sy+z*cy);
-          pos[k++]=u-.5+w*(side*cr-down*sr-x);
-          pos[k++]=.5-v-w*(side*sr+down*cr-y-lift)/aspect;
+          pos[k++]=u-.5+w*(side*cr-down*sr-x+slide-ear*x*.065);
+          pos[k++]=.5-v-w*(side*sr+down*cr-y-lift-ear*.023)/aspect;
           k++;
         }
       }
@@ -1473,6 +1498,12 @@ const BirdFlight=(()=>{
       return inverse(u,v,pos,indices,uv);
     }
     return {project,source,eye:eyeOut,far,pos,uv,indices,radius,edge:n-1};
+  }
+
+  function darter(eye,aspect){
+    const rig=headRig(418,eye,aspect,1);
+    rig.sunning=true;
+    return rig;
   }
 
   const pulse=(u,start,rise,hold,release)=>
@@ -1755,8 +1786,10 @@ const BirdFlight=(()=>{
         }
       }
       attr.needsUpdate=true;
-      const near=point.copy(camera.position).sub(origin).dot(across.set(-sy,0,cy).applyQuaternion(q))<0?-depth:depth;
-      return projectMesh(rig,camera,cam,focal,length,hx-sy*near,hy,cy*near);
+      point.set(hx,hy,0).multiplyScalar(length).applyQuaternion(q).add(origin).sub(camera.position).normalize();
+      const lateral=-point.dot(across.set(-sy,0,cy).applyQuaternion(q)),near=lateral<0?-depth:depth;
+      const hidden=behindHead(lateral,-point.dot(across.set(cy*c,s,sy*c).applyQuaternion(q)));
+      return projectMesh(rig,camera,cam,focal,length,hx-sy*near,hy,cy*near,hidden);
     }
     return rig;
   }
@@ -1914,11 +1947,12 @@ const BirdFlight=(()=>{
     function pose(a,camera,cam,focal,length,detail){
       const g=a.reach,d=g.amount,w=g.swallow,watch=a.notice?.amount||0;
       const sight=g.check,settle=g.settle,sign=g.lead?1:-1;
+      const pick=g.pick||0,freeze=(g.freeze||0)*(1-watch),rock=g.rock||0;
       const idle=detail*(1-d)*(1-watch),beat=a.time*(a.tempo?.tempo||1)+a.phase;
       const shift=idle*.006*sin(beat*3.26)+.039*d;
       const sway=-sign*.031*settle;
       const drop=height*(.107*d+.048*settle)+idle*.004*sin(beat*2.68);
-      const lean=-g.lean*d-.057*sight+.047*watch;
+      const lean=-g.lean*d-.057*sight+.047*watch+(.102*freeze-.149*rock+.075*pick)*(1-d);
       const c=cos(lean),s=sin(lean);
       origin.set(a.x,a.y,a.z);
       q.set(0,-sin(a.bearing*.5),0,cos(a.bearing*.5));
@@ -1928,15 +1962,16 @@ const BirdFlight=(()=>{
       }
       const ax=bx*c-(by-height)*s+shift,ay=height+(by-height)*c+bx*s-drop;
       const yaw=(a.notice?.yaw||0)+g.side*.83+idle*(.223*sin(beat*2.38)+.126*sin(beat*1.03));
-      const pitch=blend(.042*idle*sin(beat*3.14)-.24*sight+.34*w+(a.notice?.pitch||0),-g.angle-tipAngle,d);
+      const pitch=blend(.042*idle*sin(beat*3.14)-.24*sight+.34*w+.64*pick+1.02*freeze+
+        (a.notice?.pitch||0),-g.angle-tipAngle,d);
       const ch=cos(yaw),sh=sin(yaw),cp=cos(pitch),sp=sin(pitch);
       const reach=tipX*cp-billY*sp,tipHeight=tipX*sp+billY*cp;
-      const neckDrop=fy-ey-drop-.055*sight+.075*watch+.046*w;
+      const neckDrop=fy-ey-drop-.055*sight+.075*watch+.046*w+.124*freeze+.044*pick;
       const reachAtContact=bx*cos(g.lean)+(by-height)*sin(g.lean)+.039;
       const billSpan=hypot(tipX,billY)*cos(g.angle);
       const extend=g.hunt&&a.water.remaining!=null?
         clamp(a.water.remaining/length-reachAtContact-billSpan,.12,min(.56,.21+.65*neckLength)):tall?.31:.196;
-      const hx=blend(skull-fx+.109*sight+.037*w-.056*watch+shift,ax+extend*ch,d);
+      const hx=blend(skull-fx+.109*sight+.037*w-.056*watch+shift-.068*freeze+.061*pick,ax+extend*ch,d);
       const target=a.water?(a.water.line-a.y)/length:0;
       const hy=blend(neckDrop,target-tipHeight-.007,d),hz=sway+(.051+extend*d)*sh;
       if(g.hunt&&a.spray){
@@ -1989,6 +2024,9 @@ const BirdFlight=(()=>{
         const side=leg?1:-1,foot=g.hunt&&a.water.feet?.[leg];
         const lift=foot?foot.lift:leg===g.lead?settle:0;
         let x=side*.051+.042*lift,y=.004+.22*height*lift,z=side*.38*depth;
+        if(g.stir&&leg===g.lead){
+          x+=.092*g.stir;z+=side*.046*g.stir;
+        }
         if(foot){
           const u=(foot.x-a.x)/length,v=(foot.z-a.z)/length;
           x=u*cos(a.bearing)+v*sin(a.bearing);
@@ -2010,21 +2048,100 @@ const BirdFlight=(()=>{
       attr.needsUpdate=true;
       const eyeX=hx+(ex-skull)*cp*ch,eyeY=hy+(ex-skull)*sp,eyeZ=hz+(ex-skull)*cp*sh;
       point.set(eyeX,eyeY,eyeZ).multiplyScalar(length).applyQuaternion(q).add(origin);
-      const near=across.set(-sh,0,ch).applyQuaternion(q).dot(point.sub(camera.position))>0?-eyeDepth:eyeDepth;
-      return projectMesh(rig,camera,cam,focal,length,eyeX-near*sh,eyeY,eyeZ+near*ch);
+      const lateral=-across.set(-sh,0,ch).applyQuaternion(q).dot(point.sub(camera.position).normalize());
+      const near=lateral<0?-eyeDepth:eyeDepth;
+      const hidden=behindHead(lateral,-point.dot(across.set(ch*cp,sp,sh*cp).applyQuaternion(q)));
+      return projectMesh(rig,camera,cam,focal,length,eyeX-near*sh,eyeY,eyeZ+near*ch,hidden);
     }
     return rig;
   }
   // Sculpt a folded bird from the same plumage and alpha mask used by the
   // flight rig. Sample once, in bill-right image widths, relative to its feet.
   // The head has its own mesh rings so looking back never turns the breast.
+  // Complement the primary gait or feeding action. Local translations are
+  // in skull radii. One scratch pose belongs to the rig, not to the species:
+  // comparing, focusing and exposing a frame cannot advance any clock.
+  function fieldPose(m,kind,u,amount,variation,turn,follow,flick){
+    let yaw=0,pitch=0,roll=0,lean=0,reach=0,lift=0,tail=0,fan=0,swing=0,cover=0,jaw=0;
+    if(amount>.002){
+      const side=variation>0?1:-1;
+      // Approach, precise contact, follow-through. A second smaller motion
+      // is offset from the first, leaving a quiet interval before the repeat.
+      const a=follow,b=pulse(u,1.09,.19,.085,.26),c=pulse(u,1.61,.13,.036,.21);
+      switch(kind){
+        case 'hang':
+          lean=-.12*a;pitch=-.51*a+.14*b;roll=side*.42*a;reach=.42*a;tail=.18*a;break;
+        case 'balance':
+          lean=-.08*a;pitch=-.27*a+.14*b;tail=-.28*a+.16*b;swing=.082*side*b;cover=.15*c;break;
+        case 'leaflet':case 'peek':
+          roll=.35*side*turn;pitch=-.21*a-.26*c;reach=.47*b+.21*c;lift=.25*a;cover=.18*flick;break;
+        case 'reed':
+          lift=.32*a-.18*b;yaw=side*(.46*turn-.29*b);pitch=-.39*b;tail=.17*a;lean=-.06*b;break;
+        case 'twitch':case 'sally':case 'air':
+          pitch=.27*turn+.17*a-.17*b;lift=.19*a;reach=.39*b;lean=-.085*b;
+          cover=.44*c+.31*max(0,flick);fan=.3*c;break;
+        case 'nectar':
+          pitch=-.29*turn-.23*b;reach=.55*a+.36*b;lift=-.19*a;lean=-.091*a;tail=.16*b;break;
+        case 'fruit':case 'toss':
+          pitch=-.29*a+(kind==='toss'?.63:.47)*c;
+          lean=-.06*a;reach=.34*a-.17*c;lift=.24*c;jaw=.58*b+.42*c;break;
+        case 'crack':case 'husk':case 'seed':{
+          const nip=b*(.5+.5*cos((kind==='crack'?41:59)*u));
+          pitch=-.15*a+.13*c+.08*nip;roll=.19*side*a;jaw=.64*nip+.38*c;lift=.092*nip;break;
+        }
+        case 'quiver':case 'cock':
+          tail=(kind==='cock'?.31:.16)*a+.105*a*sin(u*32)+.1*c;fan=.3*a;
+          pitch=-.22*turn;cover=.18*max(0,flick);break;
+        case 'fork':
+          fan=.72*turn+.35*c;tail=.21*b;swing=.059*side*b;pitch=.17*turn-.19*b;break;
+        case 'swing':case 'streamer':case 'brush':
+          swing=side*(.096*a-.071*b);tail=.14*turn-.1*b;lean=-.087*turn;cover=.17*c;break;
+        case 'wag':case 'rock':case 'march':
+          tail=.23*turn-.12*a+.15*c;lift=.18*b;roll=side*.15*b;pitch=-.15*a;break;
+        case 'listen':case 'leaf':case 'crow':case 'pry':
+          roll=side*(kind==='listen'?.41:.28)*a;pitch=-.17*a-.37*b+.085*c;
+          yaw=side*(.25*turn-.43*b);lean=-.069*b;reach=.41*b;lift=.18*c;jaw=.31*c;break;
+        case 'bob':
+          reach=.48*turn-.18*a+.33*c;lift=-.12*b;lean=-.065*a;pitch=.1*a-.2*b;break;
+        case 'scratch':case 'train':case 'probe':case 'sew':
+          lean=-.095*a;reach=.39*a;pitch=-.26*a+.23*b;
+          swing=(kind==='train'?.106:.043)*side*a;tail=.095*b;fan=.16*c;break;
+        case 'twist':
+          roll=.37*side*a;yaw=side*(.69*turn-.71*b);pitch=.21*a-.25*c;lift=.23*a;break;
+        case 'cuckoo':
+          lean=.12*a;lift=.26*a;fan=.59*b;tail=-.17*turn;jaw=.39*c;break;
+        case 'sight':case 'stake':case 'watch':case 'quarter':case 'track':case 'hover':
+          // Head first, then shoulders. A hunting bird keeps its gaze
+          // almost fixed while the body shifts along the observation line.
+          yaw=.29*side*turn;pitch=-.31*turn-.16*b;roll=.148*side*a;
+          reach=.42*a;lift=kind==='sight'?.24*(c-b):.13*b;lean=-.094*a;fan=kind==='hover'?.38*b:0;break;
+        case 'flick':
+          yaw=side*(.72*b-.58*c);pitch=.29*max(0,flick);reach=.25*a;jaw=.62*c;break;
+        case 'dip':case 'skim':case 'float':case 'scoop':
+          pitch=-.31*turn+.17*b;reach=.32*a;lift=.17*b;roll=side*.17*a;break;
+        case 'coot':case 'lily':case 'sneak':case 'pair':
+          reach=.33*turn+.19*c;lift=.18*b;tail=.23*c;pitch=-.16*a;break;
+        case 'bottom':case 'dabchick':case 'pursuit':
+          reach=.42*a;lift=-.23*a;pitch=-.33*turn+.12*c;lean=-.07*a;break;
+        case 'swan':case 'graze':case 'crop':case 'upend':case 'filter':
+          lift=.21*a;yaw=side*.32*turn;pitch=-.13*b+.12*c;jaw=.33*b;break;
+        case 'dry':case 'still':
+          yaw=side*.38*turn;lift=.18*a;pitch=.15*b;break;
+      }
+    }
+    m.yaw=yaw*amount;m.pitch=pitch*amount;m.roll=roll*amount;
+    m.reach=reach*amount;m.lift=lift*amount;m.lean=lean*amount;
+    m.tail=tail*amount;m.fan=fan*amount;m.swing=swing*amount;
+    m.cover=cover*amount;m.jaw=jaw*amount;
+  }
   const swimBelly=id=>id===80?.685:id===81?.704:id===109?.74:0;
   const swimDepth=run=>.094-(run?run.drive*(.294+.056*run.spring):0);
   function folded(bird,image,mask,eye,right,water,compact=false,bank=false){
     const aspect=image.height/image.width;
     // Standing plates need a belly pivot on the water. Only the two
     // rails can raise their legs above it. Phalaropes keep paddling.
-    const grazer=water&&typeof Wildlife!=='undefined'&&Wildlife.behavior(bird.id).key==='graze';
+    const skimmer=water&&[30,51,52,53,56,59,331].includes(bird.id);
+    const grazer=skimmer||water&&typeof Wildlife!=='undefined'&&Wildlife.behavior(bird.id).key==='graze';
     const belly=water&&swimBelly(bird.id),rail=water&&(bird.id===80||bird.id===81);
     let fx=right?bird.fx:1-bird.fx,fy=(belly||bird.fy)*aspect;
     const ex=right?eye[0]:1-eye[0],ey=eye[1]*aspect;
@@ -2225,7 +2342,10 @@ const BirdFlight=(()=>{
       for(let j=0;j<sides;j++){
         const v=cos(2*PI*j/sides),d=sin(2*PI*j/sides);
         const y=mid+(mid-top)*v;
-        vertex(x-skull,ey-y,z*d,x,blend(y,mid,.096*abs(v)),.955-.073*v+.032*abs(d));
+        // The unused head weight stores the lower mandible's influence.
+        // It is exactly zero at the pupil and the maxilla.
+        const bill=ease((x-ex-radius*.35)/max(.03,.98-ex-radius*.35))*max(0,v);
+        vertex(x-skull,ey-y,z*d,x,blend(y,mid,.096*abs(v)),.955-.073*v+.032*abs(d),bill);
       }
     }
     tube(headStart,headRings,sides);
@@ -2371,6 +2491,7 @@ const BirdFlight=(()=>{
     }
     const tip=3*(feetStart-sides);
     const peckAngle=clamp(Math.atan2(fy-ey,.995-fx)-.43,.14,.56);
+    const m={},mark=typeof Wildlife!=='undefined'&&Wildlife.signature?.(bird.id);
     function pose(a,camera,cam,focal,length,detail,calling,edge=false){
       const heading=a.bearing,vy=sin(heading),vx=cos(heading);
       const feet=a.footwork,peck=feet?.dip||0,alert=a.notice?.amount||0;
@@ -2389,10 +2510,11 @@ const BirdFlight=(()=>{
       const action=a.action,hop=action?.hop,fast=a.tempo?.quick;
       const clock=t*(a.tempo?.tempo||1)+(phase*1.73+id*.419);
       const tempo=water?.76:fast?1.26:clamp(.68+(a.tempo?.hz||5)*.057,.7,1.1);
-      const beat=clock*tempo/(3.18+.52*sin(phase*2.27+id)),cycle=Math.floor(beat),u=(beat-cycle)*3.12;
+      const pace=mark?mark.period:3.18/tempo;
+      const beat=clock/(pace*(1+.126*sin(phase*2.27+id))),cycle=Math.floor(beat),u=(beat-cycle)*3.12;
       const variation=sin(phase*3.41+cycle*4.36+id);
       const start=.16+.24*(1+variation),hold=.23+.32*abs(variation);
-      const watch=variation>-.83;
+      const watch=variation>(mark?.kind==='still'? .45:-.83);
       const turn=watch?pulse(u,start,.105,hold,.18):0;
       const again=watch&&variation<.32?pulse(u,start+hold+.27,.13,.21,.22):0;
       const follow=watch?pulse(u,start+.077,.19,hold,.28):0;
@@ -2401,6 +2523,7 @@ const BirdFlight=(()=>{
       const rustle=variation>.41?detail*pulse(u,2.2-.21*variation,.19,.12,.37):0;
       const breathe=sin(clock*(fast?5.4:3.8)+.45*sin(1.6*clock));
       const lower=a.water?.lower||0,swallow=a.water?.swallow||0;
+      const sweep=a.water?.sweep||0,scout=a.water?.scout||0;
       const dipping=water?clamp((a.water?.feed||0)*3.3+lower*2+swallow):clamp(abs(a.tilt||0)*1.8);
       const settling=a.impact!=null?ease(a.impact/.25):a.untilFlight!=null?ease(a.untilFlight/.25):1;
       const active=run?0:detail*(1-dipping)*settling*(1-alert)*(feet?1-.67*(feet.beat||0):1);
@@ -2408,7 +2531,12 @@ const BirdFlight=(()=>{
       const occupied=gesture?pulse(h,0,.13,.69,.18):0;
       const free=active*(1-occupied)*(hop?1-.8*max(hop.push,hop.tuck,hop.load,hop.reach,hop.land):1);
       const scan=(action?.scan||0)*active;
-      const seek=free*((variation<0?-1:1)*turn-.72*again);
+      // Give priority to footing, prey contact, vigilance and takeoff.
+      // Tiny silhouettes never enter this part of the rig.
+      const accent=mark&&!a.fish&&!action?.bow&&!(feet?.bite>=0)&&!calling?
+        free*(1-peck)*(1-.83*abs(scan)):0;
+      fieldPose(m,mark?.kind,u,accent,variation,turn,follow,flick);
+      const seek=(free-.53*accent)*((variation<0?-1:1)*turn-.72*again);
       const call=calling?free*(.53+.47*cos(23*t+phase)):0;
       const steady=free*follow;
       const waterBeat=water&&a.mode==='swim'?active*(a.water?.nod??sin(6.35*clock+.5*sin(clock*2.24))):0;
@@ -2441,29 +2569,29 @@ const BirdFlight=(()=>{
       // Shift the crown toward food while the shoulder stays over
       // the branch. Preserve the independent walking and swimming rigs.
       const inspect=!water&&!feet?clamp(-lean*1.63,0,1):0;
-      const bow=(water||feet?1:.33)*lean-.088*load-.039*steady+.048*push+.051*flutter-.089*stretch+.05*sky;
+      const bow=(water||feet?1:.33)*lean-.088*load-.039*steady+.048*push+.051*flutter-.089*stretch+.05*sky+m.lean;
       const ca=cos(bow),sa=sin(bow);
       const rise=radius*(.041*active*breathe-.46*load+.18*push+.07*rustle+.073*waterBeat+
         (feet?.105*(feet.beat||0)-.23*(feet.load||0):0));
       const sway=radius*(.14*load+.13*steady+.094*waterBeat);
-      const tailAngle=free*(water?.07:.19)*(flick-.27*follow)+.134*load-.114*push+
+      const tailAngle=m.tail+(free-.52*accent)*(water?.07:.19)*(flick-.27*follow)+.134*load-.114*push+
         (shake?.075*shake*sin(wave-1.28):0)-.124*stretch+
         .16*(action?.tail||0)+.036*rustle*sin(39*t+phase)+drive*(.115+.061*stroke);
-      const headYaw=(a.notice?.yaw||0)-.033*scull+relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
+      const headYaw=m.yaw+sweep+(a.notice?.yaw||0)-.033*scull+relax*(.83*seek+.51*scan)+side*(2.39*turnBack+.295*strokes+
         cock*.73+sky*(.36+style*.24)-.58*stretch)+.18*flutter;
-      const headPitch=bow+(a.notice?.pitch||0)-.99*lower+.29*swallow+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.67*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
+      const headPitch=bow+m.pitch+(a.notice?.pitch||0)-.32*scout-(skimmer?.44:.99)*lower+.29*swallow+.133*drive+(feet?-(1.17-peckAngle)*peck:water?0:.67*lean)+relax*(.106*seek+.071*scan+.052*waterBeat+.117*call)+
         .167*turnBack-.69*strokes-.34*wing+.056*flutter+sky*.61-cock*.22+.16*stretch;
-      const roll=side*(cock*(.37+.132*style)-.17*sky+.117*stretch)+.09*seek+.38*(feet?.cock||0);
+      const roll=m.roll+side*(cock*(.37+.132*style)-.17*sky+.117*stretch)+.09*seek+.38*(feet?.cock||0);
       const cr=cos(roll),sr=sin(roll);
       const ch=cos(headYaw),sh=sin(headYaw),cp=cos(headPitch),sp=sin(headPitch);
       const neckX=hinge*ca-(fy-ey)*sa+sway;
       const neckY=(fy-ey)*ca+hinge*sa+rise;
       const reach=rail?.051*waterBeat+.103*drive:(feet?.reach||0)/length;
-      let hx=neckX+radius*(.17*steady-.16*again*free-.74*turnBack-.56*strokes+.64*peck-.29*alert+.46*inspect)+reach;
-      let hy=neckY+radius*(.075*abs(seek)+.123*call+.065*waterBeat-.18*strokes+.12*turnBack+.47*stretchUp);
+      let hx=neckX+radius*(.43*scout+m.reach+.17*steady-.16*again*free-.74*turnBack-.56*strokes+.64*peck-.29*alert+.46*inspect)+reach;
+      let hy=neckY+radius*(m.lift+.075*abs(seek)+.123*call+.065*waterBeat-.18*strokes+.12*turnBack+.47*stretchUp);
       // Reach with the neck. The breast settles only a little. Locate the
       // actual bill tip of this plate and sample the soil *below the bill*.
-      let neckDrop=(.47*stretchUp-.49*inspect)*radius;
+      let neckDrop=(m.lift+.47*stretchUp-.49*inspect)*radius;
       hy-=.49*radius*inspect;
       if(peck>0){
         const ahead=(hx+rest[tip]*cp-rest[tip+1]*sp)*length;
@@ -2472,7 +2600,7 @@ const BirdFlight=(()=>{
         neckDrop=(contact-hy)*ease(peck);
         hy+=neckDrop;
       }
-      const hz=side*depth*(.57*turnBack+.19*strokes)+.16*radius*sh-.022*scull*depth;
+      let hz=side*depth*(.57*turnBack+.19*strokes)+.16*radius*sh-.022*scull*depth;
       // Use one position buffer and one draw for neck, torso, feet and tail.
       const p=attr.array;
       if(grazer){
@@ -2480,13 +2608,16 @@ const BirdFlight=(()=>{
         // attached to the breast. At full reach the actual bill tip,
         // including the species' bill angle, meets the water.
         const depth=fy-ey,reach=stemX+.79*depth;
-        hx=blend(hx,reach,lower)+.09*depth*sin(PI*lower);
+        hx=blend(hx,stemX+(reach-stemX)*cos(sweep),lower)+.09*depth*sin(PI*lower);
+        if(skimmer)hz=blend(hz,(reach-stemX)*sin(sweep),lower);
         const billY=(rest[tip+1]+rest[tip+1+3*sides/2])*.5;
         const surface=((a.water?.line??a.y)-origin.y)/length;
         hy=blend(hy,surface-rest[tip]*sp-billY*cp-.009,lower)+.056*depth*swallow;
         if(a.water?.wavePhase!=null){
-          const offset=length*(reach+rest[tip]*cos(1.075)+billY*sin(1.075));
-          a.water.impact={x:a.x+vx*offset,z:a.z+vy*offset};
+          const pitch=skimmer?.512:1.075,azimuth=a.water.mark||0;
+          const r=reach-stemX+rest[tip]*cos(pitch)+billY*sin(pitch);
+          const offset=length*(stemX+r*cos(azimuth)),lateral=length*r*sin(azimuth);
+          a.water.impact={x:a.x+vx*offset-vy*lateral,z:a.z+vy*offset+vx*lateral};
         }
         const bx=stemX*ca-stemY*sa+sway,by=stemY*ca+stemX*sa+rise;
         for(let i=0;i<=12;i++){
@@ -2523,17 +2654,27 @@ const BirdFlight=(()=>{
       for(let k=0,end=3*(jointed||grazer?shoulder:headStart);k<end;k+=3){
         const x=rest[k],y=rest[k+1],z=rest[k+2];
         const tail=w[k],coverts=w[k+1],throat=w[k+2];
-        const out=side*z>0?coverts:0,lift=out*wing,open=out*stretch;
+        const out=side*z>0?coverts:0,lift=out*wing+coverts*m.cover,open=out*stretch;
         p[k]=x*ca-y*sa+sway+(hx-neckX)*throat-radius*(lift*.33+open*.83);
         p[k+1]=x*sa+y*ca+rise+neckDrop*throat+tail*tailAngle*span+lift*depth*(.46+.15*strokes)+
           (puff*coverts-open*.37)*radius;
-        p[k+2]=z*(1+puff+lift*.34+open*.61+tail*.46*stretch)+hz*throat+
-          tail*(.033*seek+.046*flutter+side*.062*stretch+.018*scull);
+        p[k+2]=z*(1+puff+lift*.34+open*.61+tail*(.46*stretch+m.fan))+hz*throat+
+          tail*(m.swing+.033*seek+.046*flutter+side*.062*stretch+.018*scull);
       }
+      const openBill=radius*(m.jaw*.14+call*.19);
       for(let k=headStart*3;k<feetStart*3;k+=3){
-        const y=rest[k+1]*cr-rest[k+2]*sr,z=rest[k+2]*cr+rest[k+1]*sr;
+        const jaw=rest[k+1]-openBill*w[k];
+        const y=jaw*cr-rest[k+2]*sr,z=rest[k+2]*cr+jaw*sr;
         const x=rest[k]*cp-y*sp;
         p[k]=hx+x*ch-z*sh;p[k+1]=hy+rest[k]*sp+y*cp;p[k+2]=hz+x*sh+z*ch;
+      }
+      // Folded birds can pick up a morsel too. Sample the animated tip
+      // only for that action and keep the mouth in mesh-local units.
+      if(feet?.bite>=0&&feet.bite<1){
+        const bill=rig.bill??=new T.Vector3(),mouth=rig.mouth??=new T.Vector3();
+        bill.fromArray(p,tip);
+        mouth.set(hx,hy,hz).lerp(bill,.4);
+        bill.applyQuaternion(q).multiplyScalar(length).add(origin);
       }
       if(rail)patter(run,run?(a.water.line-origin.y)/length:0,p,drive,stroke);
       else if(feet?.feet)walkFeet(feet,p,length,vx,vy,ca,sa,sway,rise,detail);
@@ -2548,10 +2689,90 @@ const BirdFlight=(()=>{
       point.set(ox,oy,oz).applyQuaternion(q).multiplyScalar(length).add(origin);
       const zx=sr*sp*ch-cr*sh,zy=-sr*cp,zz=sr*sp*sh+cr*ch;
       across.set(zx,zy,zz).applyQuaternion(q);
-      const near=clamp(point.sub(camera.position).normalize().dot(across)/-.24,-1,1);
-      return projectMesh(rig,camera,cam,focal,length,ox+near*eyeZ*zx,oy+near*eyeZ*zy,oz+near*eyeZ*zz);
+      const lateral=-point.sub(camera.position).normalize().dot(across),near=clamp(lateral/.24,-1,1);
+      const hidden=behindHead(lateral,-point.dot(across.set(ch*cp,sp,sh*cp).applyQuaternion(q)));
+      return projectMesh(rig,camera,cam,focal,length,ox+near*eyeZ*zx,oy+near*eyeZ*zy,oz+near*eyeZ*zz,hidden);
     }
     return rig;
+  }
+
+  // A perched owl can listen without detecting a photographer. Rows are
+  // seconds, yaw/pitch/roll (rad), lift/slide (body widths), ear feather
+  // extension. Author timing separately from the distance/escape simulation.
+  // In particular a bob is a change of viewpoint, not a nod in place.
+  const owlScore={
+    27:['侧耳辨声',5.1,.98,[
+      [.34,.12,.02,.06,.017,0,.35],[.66,.18,.08,.28,.021,-.014,.82],
+      [1.17,.18,.08,.28,.021,-.014,.82],[1.42,.23,.045,.14,.028,0,.76],
+      [1.79,.23,.045,.14,.028,0,.76],[2.32]]],
+    28:['左右探看',3.3,.82,[
+      [.16,.21,.02,-.08,.019,-.014],[.45,.21,.02,-.08,.019,-.014],
+      [.65,.08,.04,.09,-.012,.022],[.79,.07,-.04,.04,.023,.022],
+      [1.02,.23,-.06,-.09,.017,-.005],[1.46]]],
+    155:['高枝远眺',4.4,.89,[
+      [.25,.29,-.09,-.04,.036,-.008],[.96,.3,-.13,-.06,.036,-.008],
+      [1.21,-.09,-.06,.055,.029,.014],[1.73,-.09,-.06,.055,.029,.014],[2.22]]],
+    156:['探肩回望',3.7,.76,[
+      [.14,.24,.025,.12,0,-.017],[.39,.24,.025,.12,0,-.017],
+      [.58,.09,.15,.19,-.015,.008],[.73,.16,.08,.12,.008,.018],
+      [1.12,.16,.08,.12,.008,.018],[1.45]]],
+    157:['竖耳隐蔽',6.3,1.04,[
+      [.44,.1,-.025,-.07,.033,0,.92],[.77,.12,-.07,-.07,.042,-.009,1],
+      [2.13,.12,-.07,-.07,.042,-.009,1],[2.58,.1,.015,.02,.021,0,.61],[3.17]]],
+    158:['仰头追虫',4.2,.92,[
+      [.19,.07,-.04,.045,.012,0,.18],[.52,.22,-.19,-.11,.022,-.004,.34],
+      [.82,.27,-.19,-.11,.022,-.004,.34],[1.18,.09,-.12,.12,.007,.014,.05],
+      [1.39,-.1,-.07,.16,0,.017],[1.78]]],
+    159:['俯察草丛',4.8,.97,[
+      [.42,.27,.18,.06,-.007,-.014],[1.03,.29,.19,.08,-.011,-.013],
+      [1.59,.03,.17,-.11,-.019,.026],[2.15,-.11,.16,-.08,-.011,.026],[2.77]]],
+    370:['缓转巡视',7.6,1.31,[
+      [.65,.25,.02,-.015,.018,-.023,.26],[.94,.34,.045,-.025,.022,-.025,.33],
+      [2.1,.34,.045,-.025,.022,-.025,.33],[2.6,.31,.16,.085,.003,-.008,.13],
+      [3.18,.31,.16,.085,.003,-.008,.13],[4.04]]],
+    371:['伸颈竖耳',5.9,1.12,[
+      [.23,.16,-.01,.01,.027,-.005,.5],[.53,.15,-.035,-.04,.046,-.005,1],
+      [1.6,.15,-.035,-.04,.046,-.005,1],[1.93,.27,.015,.06,.041,-.007,.83],
+      [2.4,.27,.015,.06,.041,-.007,.83],[3.03]]],
+    372:['起伏测距',3.55,.78,[
+      [.16,.08,.055,.04,-.039,.015],[.38,.09,-.02,.016,.049,.02],
+      [.55,.10,.065,-.02,-.023,.009],[.75,.15,0,-.065,.033,-.012],
+      [1.13,.15,0,-.065,.033,-.012],[1.55]]],
+    373:['倾听林下',6.1,1.15,[
+      [.45,.12,.09,.23,.005,-.011],[1.13,.12,.09,.23,.005,-.011],
+      [1.52,.19,.23,.12,-.016,.016],[2.15,.19,.23,.12,-.016,.016],
+      [2.58,.15,.08,-.055,.009,0],[3.28]]],
+    402:['侧移定位',4.9,1.02,[
+      [.27,.03,.095,-.09,.005,.041],[.61,.04,.095,-.09,.005,.041],
+      [1.11,.1,.1,.12,.003,-.037],[1.36,.1,.1,.12,.003,-.037],
+      [1.83,.07,.22,.035,-.016,.018],[2.06,.07,.22,.035,-.016,.018],[2.61]]]
+  };
+  const neutral=[0];
+  function listenPose(out,score,a,t){
+    // Vary the interval, direction of tilt and extent each time. No
+    // per-frame random draws or timers in the focus / photo paths.
+    const time=t-a.landed,phase=a.owlPhase;
+    if(time<.7)return false;
+    const cycle=score[1],age=time-.7+cycle*(.17+.16*sin(phase*5.28));
+    const index=Math.floor(age/cycle);
+    const n=sin(phase*3.61+index*7.35+a.landed*.23);
+    const u=(age-index*cycle-.26*(1+n))*(1+.092*n);
+    const keys=score[3];
+    if(u<=0||u>=keys[keys.length-1][0])return false;
+    let k=0;
+    while(u>keys[k][0])k++;
+    const prev=keys[k-1]||neutral,next=keys[k];
+    const f=ease((u-prev[0])/(next[0]-prev[0]));
+    const amplitude=(.87+.13*n)*ease((time-.7)/.43);
+    // Keep the face on the visible side; alternate the listening shoulder.
+    const sign=cos(phase+index*2.42)<0?-1:1;
+    out.yaw=blend(prev[1]||0,next[1]||0,f)*amplitude;
+    out.pitch=blend(prev[2]||0,next[2]||0,f)*amplitude;
+    out.roll=blend(prev[3]||0,next[3]||0,f)*amplitude*sign;
+    out.lift=blend(prev[4]||0,next[4]||0,f)*amplitude;
+    out.slide=blend(prev[5]||0,next[5]||0,f)*amplitude*sign;
+    out.ears=blend(prev[6]||0,next[6]||0,f)*amplitude;
+    return true;
   }
 
   // One decision per encounter or quiet interval, independent of FPS,
@@ -2563,7 +2784,9 @@ const BirdFlight=(()=>{
       const distance=hypot(dx,dy,dz),limit=owl?12:8.8;
       const hop=foot&&a.action?.hop;
       const scan=a.action?.scan??(hop?0:undefined);
-      if(distance>=limit||a.mode!=='rest'||a.feeding||a.trunk||a.water||a.gait||
+      const score=owl&&a.owlPhase!=null?owlScore[id]:null;
+      const inReach=distance<limit;
+      if((!inReach&&!score)||a.mode!=='rest'||a.feeding||a.trunk||a.water||a.gait||
          (a.action&&(scan==null||owl||a.rear))){
         nearby.delete(key);return null;
       }
@@ -2582,46 +2805,62 @@ const BirdFlight=(()=>{
       }
       if(a.tilt){nearby.delete(key);return null}
       if(!s||s.anchor||s.id!==id||s.rear!==a.rear||s.landed!==a.landed||t<s.last||t-s.last>.75){
-        s={id,rear:a.rear,landed:a.landed,last:t,next:t+.17+.35*random(),end:-1};
+        s={id,rear:a.rear,landed:a.landed,last:t,next:Infinity,end:-1};
         nearby.set(key,s);
       }
+      // A long lens sees the ambient pose too. It cannot consume a
+      // proximity roll, start a scare or keep an old alarm alive.
+      if(!inReach){s.flush=s.next=Infinity;s.end=-1;s.prepare=false}
+      else if(s.next===Infinity)s.next=t+.17+.35*random();
       s.last=t;
       if(t>=s.next){
         const chance=(owl?.76:.49)*ease((limit-distance)/3);
         s.next=t+(distance>limit-2 ? .85+random() : (owl?4.8:3.2)+random()*4);
-        if(random()>=chance||screened(a.x,a.z))return null;
-        s.start=t;s.turn=(a.rear?.54:owl?.21:.12)+random()*.11;
-        s.hold=(a.rear?1.12:owl?.66:.28)+random()*(owl?1.02:.52);
-        s.release=s.start+s.turn+s.hold;
-        // One response per sighting. Keep the original glance probability
-        // and random stream. Only a completed look can start a departure.
-        s.flush=owl&&distance<10.5?s.start+s.turn+.52+.15*s.hold:Infinity;
-        s.prepare=false;
-        s.end=s.release+s.turn*1.54;
-        s.next=max(s.next,s.end+1.4);
-        const peek=random()<.26;
-        s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
-        s.roll=face*(random()-.5)*(owl?.105:.24);
-        const pitch=Math.atan2(dy,hypot(dx,dz));
-        s.pitch=a.rear?clamp(pitch,-.48,.48)*.84:clamp(pitch,-.24,.24)*(owl?.48:.44);
-        s.lift=peek?.16:random()*.065;
-        if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
-        else s.rig??=headRig(id,eye,aspect,face);
+        if(random()<chance&&!screened(a.x,a.z))react(s,id,a,t,face,owl,score,dx,dy,dz,distance);
       }
-      if(!(t>s.start&&t<s.end))return null;
-      const amount=ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5);
-      const settle=ease((t-s.start-s.turn-.1)/.24);
+      const active=t>s.start&&t<s.end;
+      const idle=score&&listenPose(s.listen??={},score,a,t)?s.listen:null;
+      if(!active&&!idle)return null;
+      const amount=active?ease((t-s.start)/s.turn)*ease((s.end-t)/(s.end-s.release))*ease((limit-distance)/1.5):0;
+      const settle=active?ease((t-s.start-s.turn-.1)/.24):0;
+      const stage=owl?(amount>.25?'回望':idle?score[0]:undefined):undefined;
       if(a.rear){
         // Look back along the branch before pushing off. The foot
         // vertices stay on the wood until the flight rig takes over.
+        s.neck??={};
+        s.neck.listen=idle;s.neck.stage=stage;
         s.neck.push=s.prepare?ease(1-(s.flush-t)/.19):0;
         s.neck.amount=amount*(1-s.neck.push);
-        s.neck.settle=amount*(settle-.56*ease((t-s.start-s.turn-.49)/.36));
+        s.neck.settle=active?amount*(settle-.56*ease((t-s.start-s.turn-.49)/.36)):0;
         return s.neck;
       }
-      s.rig.project(s.yaw*amount,s.pitch*amount,s.roll*amount*(1-.49*settle),
-        s.lift*s.rig.radius*amount*(1-.33*settle));
-      return s.rig;
+      const rig=s.rig??=headRig(id,eye,aspect,face);
+      rig.stage=stage;
+      const k=idle?1-amount:0;
+      rig.project((s.yaw||0)*amount+(idle?.yaw||0)*k,(s.pitch||0)*amount+(idle?.pitch||0)*k,
+        (s.roll||0)*amount*(1-.49*settle)+(idle?.roll||0)*k,
+        (s.lift||0)*rig.radius*amount*(1-.33*settle)+(idle?.lift||0)*k,
+        null,(idle?.slide||0)*k,(idle?.ears||0)*k);
+      return rig;
+    }
+    function react(s,id,a,t,face,owl,score,dx,dy,dz,distance){
+      s.start=t;s.turn=(a.rear?.54:owl?.21:.12)+random()*.11;
+      s.hold=(a.rear?1.12:owl?.66:.28)+random()*(owl?1.02:.52);
+      if(score){s.turn*=score[2];s.hold*=.5+.5*score[2]}
+      s.release=s.start+s.turn+s.hold;
+      // One response per sighting. Keep the original glance probability
+      // and random stream. Only a completed look can start a departure.
+      s.flush=owl&&distance<10.5?s.start+s.turn+.52+.15*s.hold:Infinity;
+      s.prepare=false;
+      s.end=s.release+s.turn*1.54;
+      s.next=max(s.next,s.end+1.4);
+      const peek=random()<.26;
+      s.yaw=face*((id===27||id===28)?.49:owl?.32:.23)*(peek?.41:.84+.16*random());
+      s.roll=face*(random()-.5)*(owl?.105:.24);
+      const pitch=Math.atan2(dy,hypot(dx,dz));
+      s.pitch=a.rear?clamp(pitch,-.48,.48)*.84:clamp(pitch,-.24,.24)*(owl?.48:.44);
+      s.lift=peek?.16:random()*.065;
+      if(a.rear)s.neck={pitch:s.pitch,roll:s.roll,lift:s.lift};
     }
     // Polled by the simulation, never by autofocus or the shutter.
     // A stale view, another individual or a new landing cannot inherit it.
@@ -2665,5 +2904,5 @@ const BirdFlight=(()=>{
     }
     p.needsUpdate=true;
   }
-  return {forageTrace,morsel,plumage,climber,folded,swimBelly,swimDepth,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
+  return {forageTrace,morsel,plumage,darter,climber,folded,swimBelly,swimDepth,owlProfile,rearOwl,otherPupil,attention,poseHead,make,project,projectMesh,hit,forager,thrush,egretBody,waderBody,waderLegs};
 })();

@@ -153,13 +153,15 @@ window.PeerDemo=(()=>{
   function update(scene,cam,t,flock){
     if(scene!==sceneRef)attach(scene);
     if(!active)return;
-    if(cam.aboard){hide();lastStep=t;return}
+    if(cam.aboard||cam.bio){hide();lastStep=t;return}
     // The finder and full-resolution exposure reuse the same pose at a given time.
+    const lane=!live&&!cam.ride&&typeof RescueScene!=='undefined'&&RescueScene.active?
+      AiFlock.watchLane(cam,RescueScene.bird):null;
     const dt=t-lastStep;
     if(dt!==0){
       lastStep=t;
       if(live)LiveRoom.step();
-      else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0);
+      else if(people.length)AiFlock.step(cam.ride?people.filter(p=>!p.kind):people,cam,flock,target,t,Number.isFinite(dt)&&dt>0?dt:0,lane);
     }
     if(cam.place===4||cam.place===5||cam.ride||FieldDrive.parked||FieldDrive.fleet?.visible||people.some(p=>p.kind))FieldDrive.update(scene,t,people,live,quality);
     if(!people.length)return;
@@ -168,18 +170,22 @@ window.PeerDemo=(()=>{
     if(dt>0)for(const p of people){
       const angle=p.step||0,delta=angle-(p.lastStride??angle);
       p.lastStride=angle;
+      // Stable per-person lead keeps a group from marching in lockstep.
+      p.footLead=(p.id&7)*2.4;
       if(p.kind||dt>.4||delta<0){
         p.sprint=p.strideOffset=p.signal=0;
         p.signalAt=undefined;
         continue;
       }
       const speed=delta/(4.6*dt);
-      if(quality!=='off'&&speed>.5&&!(p.hop>.02)&&Math.floor(angle/Math.PI)!==Math.floor((angle-delta)/Math.PI))
-        World.stir?.(p.x,undefined,p.z,t);
+      const previous=angle-delta-(p.strideOffset||0)+p.footLead;
       const target=Math.min(1,Math.max(0,(speed-2.32)/1.2))*Math.max(0,p.forward??1);
       const sprint=p.sprint||0;
       p.sprint=sprint+(target-sprint)*(-Math.expm1(-dt*10));
       p.strideOffset=(p.strideOffset||0)+delta*(2.05/4.6)*(p.sprint+sprint)*.5;
+      const phase=angle-p.strideOffset+p.footLead;
+      if(quality!=='off'&&speed>.5&&!(p.hop>.02)&&Math.floor(phase/Math.PI+.5)!==Math.floor(previous/Math.PI+.5))
+        World.stir?.(p.x,undefined,p.z,t);
       const cue=t-p.signalAt;
       p.signal=!live&&cue>0&&cue<1.28?Math.sin(Math.PI*cue/1.28)**2:0;
     }
@@ -193,8 +199,12 @@ window.PeerDemo=(()=>{
     }
     if(quality==='off'){hide();return}
     visible.length=0;
+    // A near lens can cross the finder before a companion finishes moving
+    // aside. Limit the near clip to this one aim in a solo outing.
+    const observing=lane&&cam.mm>World.wide+2&&
+      lane.dx*Math.sin(cam.yaw)-lane.dz*Math.cos(cam.yaw)>.88;
     for(const p of people){
-      if(p.kind)continue;
+      if(p.kind||observing&&Math.abs(lane.side(p.x,p.z))<1.1)continue;
       const height=inFrame(p);
       if(height<10)continue;
       p.lod=quality==='lite'?0:height>(p.lod===2?164:188)?2:height>(p.lod>=1?47:54)?1:0;
@@ -254,12 +264,13 @@ window.PeerDemo=(()=>{
   // Keep changes local to the dialog until the player actually leaves the map.
   function chooseGame(go,host=false){
     if(dialog.open||live)return;
+    const following=window.XY_ENTERED&&window.PostOffice?.tracking();
     let versus=host,duration=180,allies=chosen.filter(id=>id<3).length,size=2;
     const single='<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21c0-10 16-10 16 0"/></svg>';
     function draw(){
       panel(host?'举办鸟赛':'选择玩法',FieldAccount.user?$('destination').textContent:'游客可直接玩 · 清理浏览器数据会丢失本机存档',
         '<div class="playModes" role="group" aria-label="游戏模式">'+
-        '<button data-play="solo">'+single+'<span>自由探索<small>可带 AI 队友，随时拍摄</small></span></button>'+
+        '<button data-play="solo">'+single+'<span>'+(following?'继续跟拍<small>换图后继续记录山湖来信</small>':'自由探索<small>可带 AI 队友，随时拍摄</small>')+'</span></button>'+
         '<button data-play="team">'+button.querySelector('svg').outerHTML+'<span>组队游戏<small>红蓝两队，限时鸟赛</small></span></button></div>'+
         '<div class="playChoices"><strong id="partyTitle"></strong><div id="partySizes" role="group" aria-labelledby="partyTitle"></div></div>'+
         '<div id="partyRule"><select id="partyTime" aria-label="鸟赛时长"><option value="60">1 分钟</option><option value="180">3 分钟</option><option value="600">10 分钟</option></select><p id="partyNote" aria-live="polite"></p></div>'+
@@ -295,7 +306,7 @@ window.PeerDemo=(()=>{
       $('partyTime').hidden=!versus;
       $('partyNote').textContent=versus?'你和 '+(size-1)+' 名 AI 队友对阵 '+size+' 名 AI。拍到的鸟种多就赢，同队去重。'+(duration===600?'战术赛锁定器材，注意体力和电量。':''):
         allies?'你和 '+allies+' 名 AI 队友一起探索。举镜也能拍到队友。':'独自探索，没有队友和对手。随时可以在场内添加队友。';
-      $('startGame').textContent=versus?'开始鸟赛':'开始探索';
+      $('startGame').textContent=versus?'开始鸟赛':following?'继续跟拍':'开始探索';
       $('setupLive').hidden=!versus||!LiveRoom.supported||BirdRace.running;
     }
     function launch(){
@@ -312,6 +323,7 @@ window.PeerDemo=(()=>{
       const own=versus?size-1:allies;
       const fill=(pool,n)=>pool.filter(i=>chosen.includes(i)).concat(pool.filter(i=>!chosen.includes(i))).slice(0,n);
       const roster=fill([0,1,2],own).concat(versus?fill([3,4,5,6],size):[]);
+      if(!versus&&!window.XY_ENTERED)window.PostOffice?.freeStart();
       BirdRace.prepare(versus,duration);
       if(quality==='off'&&roster.length)mode('field');
       lineup(roster);store.set('aiSquad',chosen.join(','));
