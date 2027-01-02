@@ -110,9 +110,9 @@
     </div>
     <div class="journal" aria-label="最近三次更新">
       <div class="head"><b>近期更新</b><span>当前版本 · <code id="launchBuild">本地版</code></span></div>
-      <article class="entry"><div><time datetime="2027-01-02">2027.01.02</time>本次更新<!-- online-film --></div><p>420 种鸟有了更细的觅食和飞行动作。夜游大蜀山，等 12 种鸮歪头、探身。单人游戏可在设置里确认开启「WRC 邪恶模式」。</p></article>
+      <article class="entry"><div><time datetime="2027-01-02">2027.01.02</time>本次更新<!-- online-film --></div><p>「山湖来信」到了。跟着 10 封信寻找母女合影，或挑一件摄影委托，盖上邮戳，做张自己的明信片。想随处走走，点「进入游戏」即可。</p></article>
+      <article class="entry"><div><time datetime="2027-01-02T01:21:00+08:00">2027.01.02 01:21</time><code>95bec892</code></div><p>420 种鸟有了更细的觅食和飞行动作。夜游大蜀山，等 12 种鸮歪头、探身。单人游戏可在设置里确认开启「WRC 邪恶模式」。</p></article>
       <article class="entry"><div><time datetime="2027-01-02T00:56:00+08:00">2027.01.02 00:56</time><code>93fbaff9</code></div><p>三款拉力赛车换上新轮圈和宽体包围，加速、换挡和收油的声浪更鲜明。下车后赛车停在原地，走远了点「载具 → WRC → 召到身边」。</p></article>
-      <article class="entry"><div><time datetime="2027-01-02T00:43:00+08:00">2027.01.02 00:43</time><code>ff8aedb9</code></div><p>逆光下的枝叶更清晰，光束穿过树冠，草叶和花瓣随风起伏。队友的步子更自然了。去北雁湖抬头找找黑鸢和斑鸠群。</p></article>
     </div>
     <div id="launchMeter">
       <div class="numbers"><span id="launchStep" role="status">正在连接游戏</span><span id="launchTime"></span><b id="launchPercent"></b></div>
@@ -135,6 +135,7 @@
 <link rel="stylesheet" href="entrygates.css">
 <link rel="stylesheet" href="birdwalk.css">
 <link rel="stylesheet" href="rescue.css">
+<link rel="stylesheet" href="postoffice.css">
 <main id="camera">
   <button id="flightReturn" type="button" hidden>返回取景</button>
   <canvas id="scene" aria-label="WASD 行走，单击或按 V 环视，Esc 释放鼠标，Q 切换举镜，按住右键、F 或长按画面举镜，举镜后方向键跟拍，左键或空格拍摄，按住连拍"></canvas>
@@ -339,6 +340,7 @@
   <div class="pill" id="toast" role="status" hidden></div>
   <footer>
     <button id="task" title="选择本地点的拍摄目标">
+      <span id="fieldMail" hidden><i data-icon="mail"></i><span><small id="letterNumber"></small><strong id="letterCue"></strong></span></span>
       <span class="portrait"><img id="goalImage" alt=""></span>
       <span class="targetText"><small id="goalTitle">拍摄目标</small><strong id="goalName">普通翠鸟</strong></span><i data-icon="next"></i>
     </button>
@@ -401,6 +403,7 @@
         </div>
         <button id="hostRace" disabled aria-haspopup="dialog">举办鸟赛</button>
         <button id="enterSite" disabled aria-haspopup="dialog"><span id="enterText">进入游戏<small id="outingLeft" hidden></small></span><svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h15m-6-6 6 6-6 6"/></svg></button>
+        <button id="postOpen" disabled aria-haspopup="dialog"><i data-icon="mail"></i><span>山湖来信</span></button>
       </div>
     </div>
     <div id="mapTools"><span id="featureBird"></span></div>
@@ -614,6 +617,10 @@
 <script src="patrolwork.js"></script>
 <script src="patrol.js"></script>
 <script src="rescue.js"></script>
+<script src="letters.js"></script>
+<script src="correspondence.js"></script>
+<script src="postprint.js"></script>
+<script src="postoffice.js"></script>
 <script src="waypoint.js"></script>
 <script src="game.js"></script>
 </body>

@@ -4,7 +4,7 @@
   const root=document.documentElement;
   if(root.hasAttribute('data-offline')||!/^https?:$/.test(location.protocol))return;
   root.dataset.build=current;
-  const notes=['420 种鸟的觅食和飞行节奏更丰富。','夜游大蜀山，看看 12 种鸮如何侧听、探身。','单人设置可确认开启「WRC 邪恶模式」。'];
+  const notes=['点「山湖来信」找回一张合影。','48 件委托，集邮戳做明信片。','可随时自由拍摄，进度存本机。'];
   const seenKey='xy:lastRelease';
   let shown=false;
   function show(){
